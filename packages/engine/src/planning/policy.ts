@@ -6,8 +6,9 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
-import { cueClassOf, cueDelaySeconds, earliestTimers, perceivedSeconds, timerLeaves, type CueClass, type PlayerProfile } from "./policyplayer.ts";
+import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
+import { Noticing, pressName, type Noticed, type Reactions, type Seen, type Thing } from "./noticing.ts";
+import { playerReactions, type PlayerProfile } from "./policyplayer.ts";
 
 // --- The format ----------------------------------------------------------------
 
@@ -497,9 +498,10 @@ export interface PolicyOptions {
   /** Each delay is drawn uniformly within ± this fraction of it (default 0.5). */
   readonly jitter?: number;
   /**
-   * Seed of the delays' draws (default the scenario's seed, else 1). Common random numbers: the delay of a rule's k-th
-   * cue onset depends only on (seed, the rule, k), the rule known by its cue and presses (policyDelay), so two runs that
-   * differ a little (gear, another rule) draw the same delays wherever their cues' onsets line up.
+   * Seed of the delays' draws (default the scenario's seed, else 1). Common random numbers (policyDelay): a player's
+   * draw depends only on (seed, the frame a press begins to be called for), the uniform delay's on (seed, the press by
+   * the first rule that names it, how often it was called for), so runs that differ a little draw the same delays
+   * wherever those line up.
    */
   readonly seed?: number;
   /** Watches the run frame by frame (the rules' diagnosis: policydiag.ts); never changes it. */
@@ -507,8 +509,8 @@ export interface PolicyOptions {
   /** A press of the opener or of a rule's sequence that can't start within this many seconds is given up (default 6). */
   readonly waitSeconds?: number;
   /**
-   * The player model (policyplayer.ts; docs/design/rules.md "The player model"): each rule's delay drawn from its cue
-   * class's distribution and its timers misjudged both ways, from the same draws. Absent: the one uniform delay
+   * The player model (policyplayer.ts; docs/design/rules.md "The player model"): each thing noticed after a delay drawn
+   * from its cue class's distribution, waits counted in the head wrong both ways. Absent: the one uniform delay
    * (`reactionSeconds` ± `jitter`), the `tight` profile every example and test plays.
    */
   readonly player?: PlayerProfile;
@@ -535,14 +537,14 @@ export interface PolicyOptions {
 /**
  * The rule driver's state at a frame it visits, before it reads the cues there (round 85: planning/rollout.ts goes on
  * from it with another press, or with a rule held): everything playRules carries from frame to frame, so a run from an
- * unchanged fork on the same seed is the run it was taken from (tests/rollout.test.ts). Arrays are per rule of the list.
+ * unchanged fork on the same seed is the run it was taken from (tests/rollout.test.ts).
  */
 export interface PolicyFork {
   readonly frame: number;
   readonly st: TimelineState;
-  readonly onsets: readonly number[];
-  readonly onset: readonly (number | null)[];
-  readonly readyAt: readonly number[];
+  /** What the player has noticed (noticing.ts). */
+  readonly noticed: Noticed;
+  /** Per rule, the Final Strikes since a rule with its press was last followed. */
   readonly strikesSince: readonly number[];
   readonly lastPress: ReadonlyMap<string, number>;
   /** Presses waiting to start, each with its rule (null: the opener's, or one a rollout put there) and the frame it waits from. */
@@ -556,8 +558,7 @@ export interface PolicyFork {
 export const POLICY_REACTION_SECONDS = 0.3;
 export const POLICY_JITTER = 0.5;
 export const POLICY_WAIT_SECONDS = 6;
-/** Folded into a rule's delay key for its timers' draws (a stream apart from its delays'). */
-const TIMER_DRAW_SALT = 0x5f3759df;
+
 
 export interface PolicyRun {
   /** Damage of every hit landed within the fight. */
@@ -608,7 +609,7 @@ export interface PolicyFrameView {
   readonly list: RuleList;
   /** Whether a cue holds now (a Final Strikes count as reached: the observer has no rule to count since). */
   readonly cueHolds: (cue: PolicyCue) => boolean;
-  /** Rule i's cue: `off` (doesn't hold), `waiting` (holds, within its reaction delay), `seen` (holds, delay over). */
+  /** Rule i: `off` (something it needs isn't so), `waiting` (all of it is, not yet noticed), `seen` (noticed). */
   readonly ruleState: (i: number) => "off" | "waiting" | "seen";
   /** A press of the opener or of a fired rule's sequence is still waiting to start. */
   readonly queued: boolean;
@@ -681,7 +682,7 @@ function keyedUniform(...parts: readonly number[]): number {
   return mix32(h);
 }
 
-/** The identity of each rule for its delays: its cue and presses, and among identical rules its place among them. */
+/** The stream of draws of each rule: its cue and presses, and among identical rules its place among them. The rules of one press share its first rule's (noticing.ts). */
 export function ruleDelayKeys(list: RuleList): number[] {
   const seen = new Map<string, number>();
   return list.rules.map((r) => {
@@ -693,9 +694,9 @@ export function ruleDelayKeys(list: RuleList): number[] {
 }
 
 /**
- * The uniform draw (0–1) behind the delay of a rule's k-th cue onset (k from 0): common random numbers, a function of
- * (seed, the rule's key, k) only. (Stratified draws across seeds, a Latin hypercube per rule onset, were measured on
- * the owner's team, 2026-11-16: no clear drop in the spread of a 5-seed mean or of a difference, so not kept.)
+ * A uniform draw (0–1) behind the player's delays: common random numbers, a function of (seed, a stream's key, its place
+ * k in the stream) only. (Stratified draws across seeds, a Latin hypercube per rule onset, were measured on the owner's
+ * team, 2026-11-16: no clear drop in the spread of a 5-seed mean or of a difference, so not kept.)
  */
 export function policyDelay(seed: number, key: number, k: number): number {
   return keyedUniform(seed, key, k);
@@ -727,8 +728,8 @@ interface CueEnv {
   /** The controlled operator's Final Strikes since the rule last fired. */
   readonly strikes: number;
   readonly lastPress: ReadonlyMap<string, number>;
-  /** The `combo` cue as seen: its icon up, whatever its place in the queue (the onset a rule's reaction delay runs from). */
-  readonly iconUp?: true;
+  /** The `combo` cue as seen: its icon up, whatever its place in the queue (what the player notices). */
+  readonly iconUp?: boolean;
   /**
    * Each operator's comboIcon on this state and frame, kept while the driver reads one frame's cues (round 65: an icon
    * rule's cue is read twice, with the icon up and with the queue, and several rules read one operator's icon).
@@ -762,15 +763,36 @@ export function comboIcon(ctx: TimelineContext, st: TimelineState, op: string, f
  * queue (docs/design/rules.md "The combo cue under the queue").
  */
 function comboNext(env: CueEnv, op: string): boolean {
+  const icon = iconOf(env, op);
+  return icon !== null && (env.iconUp === true || icon.ahead.length === 0);
+}
+
+/** An operator's comboIcon on the environment's state, read once a frame (CueEnv.icons). */
+function iconOf(env: CueEnv, op: string): ReturnType<typeof comboIcon> {
   let icon = env.icons?.get(op);
   if (icon === undefined) {
     icon = comboIcon(env.ctx, env.st, op, env.frame);
     env.icons?.set(op, icon);
   }
-  return icon !== null && (env.iconUp === true || icon.ahead.length === 0);
+  return icon;
 }
 
-/** Whether a cue reads a combo's icon (`combo`): its onset is read with the icon up, its firing with the queue (playRules). */
+/**
+ * Whether a button shows what a step wants and can be used: ready, its SP or energy there, a combo's icon up (what the
+ * player sees light up, policyplayer.ts's classes; whether the operator is busy isn't on the button).
+ */
+function buttonUsable(env: CueEnv, s: PolicyStep): boolean {
+  const { ctx, st, frame } = env;
+  if (s.cast !== "battle" && s.cast !== "combo" && s.cast !== "ultimate") return true;
+  if (s.cast === "ultimate" ? !ultimateReady(env, s.operator) : s.cast === "combo" && iconOf(env, s.operator) === null) return false;
+  const id = buttonSkill(ctx, st, s.operator, s.cast, frame);
+  if (id === null || (s.shows !== undefined && labelOf(ctx, s.operator, id) !== s.shows)) return false;
+  return s.cast !== "battle" || ((st.readyAt[id] ?? 0) <= frame && spAt(st, frame) >= spCostAt(ctx, st, s.operator, skillCosts(ctx, s.operator, id, frame), frame));
+}
+
+const labelOf = (ctx: TimelineContext, op: string, skill: string) => ctx.kits.get(op)?.skills.find((k) => k.skillId === skill)?.label ?? skill;
+
+/** Whether a cue reads a combo's icon (`combo`): it is seen with the icon up, and followed when the shared key would fire it (playRules). */
 function readsComboIcon(cue: PolicyCue): boolean {
   if ("all" in cue) return cue.all.some(readsComboIcon);
   if ("any" in cue) return cue.any.some(readsComboIcon);
@@ -972,10 +994,10 @@ function expectedAttack(x: PendingEnemyAction, frame: number): number {
 }
 
 /**
- * Every SP level a list's cues compare with, every `since` timer (operator:cast → seconds) and every attack cue's
- * seconds (frames): what changes a cue with time alone.
+ * Every SP level some cues compare with, every `since` timer (operator:cast → seconds) and every attack cue's seconds
+ * (frames): what changes a cue with time alone.
  */
-function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly since: readonly { readonly key: string; readonly frames: number }[]; readonly attack: readonly number[] } {
+function cueClocks(cues: readonly PolicyCue[]): { readonly sp: readonly number[]; readonly since: readonly { readonly key: string; readonly frames: number }[]; readonly attack: readonly number[] } {
   const sp = new Set<number>();
   const since: { key: string; frames: number }[] = [];
   const attack = new Set<number>();
@@ -988,7 +1010,7 @@ function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly s
     if ("attack" in c) attack.add(c.attack.within * FPS);
     if ("rhythm" in c) attack.add(c.rhythm.within * FPS);
   };
-  for (const r of list.rules) walk(r.when);
+  cues.forEach(walk);
   return { sp: [...sp], since, attack: [...attack] };
 }
 
@@ -999,11 +1021,10 @@ function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly s
  * 1. The opener's presses, in order, each at the first frame it can start (canStartAt; no reaction delay: the player
  *    planned them), the controlled operator's basic attacks in between; a press that can't start within `waitSeconds`
  *    is given up. No rule is read before the opener is over.
- * 2. Then the rules, in order: a rule may fire once its cue has held for its reaction delay (drawn at the cue's onset,
- *    jittered, seeded) and its first press can start now; its later presses then play as the opener's do (each as soon
- *    as it can start, waiting for a combo's window, up to `waitSeconds`), no other rule meanwhile. A rule that fired
- *    sees its own cue afresh (a new delay) before it fires again. A rule whose cue holds but whose press can't start
- *    yet doesn't block the next ones.
+ * 2. Then the rules, in order: a rule may fire once the player has noticed what it needs (noticing.ts) and its first
+ *    press can start now; its later presses then play as the opener's do (each as soon as it can start, waiting for a
+ *    combo's window, up to `waitSeconds`), no other rule meanwhile. After a press the player looks at its
+ *    button afresh. A rule whose press can't start yet doesn't block the next ones.
  * 3. Else the controlled operator's basic attack (a finisher when the enemy is Staggered; the input's own mapping, e.g.
  *    Typhoeus's aerial attacks while she hovers), as soon as it can start.
  *
@@ -1013,39 +1034,32 @@ function cueClocks(list: RuleList): { readonly sp: readonly number[]; readonly s
  * at nextWake); `frames` visits every frame and gives the same run (tests/policy.test.ts).
  */
 export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rotation">, given: RuleList, options: PolicyOptions = {}): PolicyRun {
-  // A rule of a set is read with its set's condition (effectiveRules); rule i is still the list's rule i. A player
-  // profile with a timer error reads each timer from its earliest perceived end (policyplayer.ts earliestTimers).
+  // A rule of a set is read with its set's condition (effectiveRules); rule i is still the list's rule i.
   const player = options.player;
-  const list = effectiveRules(player ? earliestTimers(given, player) : given);
+  const list = effectiveRules(given);
   const ctx = memoised(createContext(data, { ...scenario, rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
   const reaction = Math.round((options.reactionSeconds ?? POLICY_REACTION_SECONDS) * FPS);
   const jitter = options.jitter ?? POLICY_JITTER;
   const wait = Math.round((options.waitSeconds ?? POLICY_WAIT_SECONDS) * FPS);
   if (!(reaction >= 0) || !(jitter >= 0 && jitter <= 1) || !(wait > 0)) throw new EngineError("reaction delay ≥ 0, jitter 0–1, wait > 0");
   const seed = options.seed ?? scenario.options.seed ?? 1;
-  const delayKeys = ruleDelayKeys(list);
-  const onsets = list.rules.map(() => 0);
-  // Under a profile: each rule's class (the given rule's own cue, not its set's) and the timers it waits for.
-  const classes = player ? given.rules.map((r) => cueClassOf(player, r.when)) : [];
-  const timers = player ? given.rules.map((r) => timerLeaves(r.when)) : [];
-  const drawDelay = (i: number, frame: number) => {
-    const k = onsets[i] as number;
-    onsets[i] = k + 1;
-    const u = policyDelay(seed, delayKeys[i] as number, k);
-    if (!player) return reaction === 0 ? 0 : Math.max(0, Math.round(reaction * (1 + jitter * (2 * u - 1))));
-    // The class's delay, and no press before each timer's perceived end (its own draw, both ways).
-    let d = Math.round(cueDelaySeconds(player, classes[i] as CueClass, u) * FPS);
-    (timers[i] ?? []).forEach((t, j) => {
-      const last = lastPress.get(t.key);
-      if (last === undefined) return;
-      const seen = Math.round(perceivedSeconds(player, t.seconds, policyDelay(seed, ((delayKeys[i] as number) ^ (TIMER_DRAW_SALT + j)) >>> 0, k)) * FPS);
-      d = Math.max(d, last + seen - frame);
-    });
-    return d;
-  };
+  const streams = ruleDelayKeys(list);
+  const reactions: Reactions = player
+    ? playerReactions(player)
+    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => seconds * FPS };
+  const called = hashText("called");
+  const noticing = new Noticing(
+    list.rules.map((r, i) => ({ when: r.when, first: stepsOf(r)[0] as PolicyStep, stream: streams[i] as number })),
+    reactions,
+    {
+      called: player ? (frame) => policyDelay(seed, called, frame) : (_frame, stream, k) => policyDelay(seed, stream, k),
+      count: (press, at) => policyDelay(seed, hashText(`count|${press}`), at),
+    },
+    !player,
+  );
   const from = options.from;
   const end = Math.min(scenario.durationFrames, options.until ?? Infinity);
-  if (from && from.onsets.length !== list.rules.length) throw new EngineError("a fork goes on with the list it was taken from (one entry per rule)");
+  if (from && from.strikesSince.length !== list.rules.length) throw new EngineError("a fork goes on with the list it was taken from (one entry per rule)");
 
   const everyFrame = options.stepping === "frames";
   const observer = options.observer;
@@ -1070,7 +1084,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // Every press a list names is checked up front (an operator without that button fails loudly, not when first read).
   for (const s of [...list.opener, ...list.rules.flatMap(stepsOf)]) checkStep(ctx, s, controlled);
   const strikeSkills = finalStrikes(ctx, controlled);
-  const clocks = cueClocks(list);
+  const clocks = cueClocks(noticing.things.flatMap(({ thing }) => ("button" in thing.sight ? [] : [thing.sight])));
   // The team's buttons with a ring-timed skill ("<operator>:<button>").
   const ringButtons = new Set(scenario.team.flatMap((b) => (["battle", "combo", "ultimate"] as const).filter((k) => buttonSkills(ctx, b.operator, k).some((s) => s.pressRing !== undefined)).map((k) => `${b.operator}:${k}`)));
 
@@ -1078,11 +1092,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const presses: { step: PolicyStep | null; rule: number | null }[] = [];
   const fired = list.rules.map(() => 0);
   const givenUp: { frame: number; step: PolicyStep; rule: number | null }[] = [];
-  const onset: (number | null)[] = list.rules.map(() => null);
-  // Per rule: whether its cue reads a combo's icon, and whether its cue holds with the queue read (its combo next).
-  const iconCue = list.rules.map((r) => readsComboIcon(r.when));
-  const queueNext: boolean[] = list.rules.map(() => false);
-  const readyAt: number[] = list.rules.map(() => 0);
   const strikesSince: number[] = list.rules.map(() => 0);
   const lastPress = new Map<string, number>(from?.lastPress);
   // Presses queued: the opener's, then a fired rule's later ones; each with the frame it started waiting.
@@ -1090,14 +1099,10 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   let openerEnd = from ? from.openerEnd : list.opener.length === 0 ? 0 : -1;
   const heldUntil = from?.heldUntil;
   if (from) {
-    for (let i = 0; i < list.rules.length; i++) {
-      onsets[i] = from.onsets[i] as number;
-      onset[i] = from.onset[i] as number | null;
-      readyAt[i] = from.readyAt[i] as number;
-      strikesSince[i] = from.strikesSince[i] as number;
-    }
+    noticing.goOn(from.noticed);
+    from.strikesSince.forEach((n, i) => (strikesSince[i] = n));
   }
-  const take = (): PolicyFork => ({ frame: st.frame, st, onsets: [...onsets], onset: [...onset], readyAt: [...readyAt], strikesSince: [...strikesSince], lastPress: new Map(lastPress), queue, openerEnd, ...(heldUntil ? { heldUntil } : {}) });
+  const take = (): PolicyFork => ({ frame: st.frame, st, noticed: noticing.take(), strikesSince: [...strikesSince], lastPress: new Map(lastPress), queue, openerEnd, ...(heldUntil ? { heldUntil } : {}) });
 
   const checkHook = observer?.check;
   const canPress = (a: RotationAction): boolean => {
@@ -1115,7 +1120,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     presses.push({ step, rule });
     if (action.operator === controlled && strikeSkills.has(action.skill)) for (let i = 0; i < strikesSince.length; i++) strikesSince[i] = (strikesSince[i] as number) + 1;
   };
-  const labelOf = (op: string, skill: string) => ctx.kits.get(op)?.skills.find((k) => k.skillId === skill)?.label ?? skill;
+
   /** The press of a step that can start now, null, or "skip" (its button shows another skill than `shows`). */
   const startable = (s: PolicyStep): RotationAction | null | "skip" => {
     // A dive (a jump) only once the current skill is past its exclusive frames, as the search dives: the timeline lets a
@@ -1134,7 +1139,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // The skill the button shows now; with `shows`, only that one (the player doesn't press a button that changed).
     const skill = buttonSkill(ctx, st, s.operator, s.cast, st.frame);
     if (skill === null) return null;
-    if (s.shows !== undefined && labelOf(s.operator, skill) !== s.shows) return "skip";
+    if (s.shows !== undefined && labelOf(ctx, s.operator, skill) !== s.shows) return "skip";
     if (awaitsRing(s.operator, skill)) return null;
     const a = { operator: s.operator, skill };
     return canPress(a) ? a : null;
@@ -1177,7 +1182,10 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     }
     return null;
   };
-  const record = (s: PolicyStep, frame: number) => lastPress.set(`${s.operator}:${s.cast}`, frame);
+  const record = (s: PolicyStep, frame: number) => {
+    lastPress.set(pressName(s), frame);
+    noticing.pressed(s, frame, openerEnd < 0);
+  };
 
   // The next frame anything the driver reads can change, after `frame` (its presses made): the frame-by-frame driver
   // would do the same at every frame in between. The state changes only as something scheduled comes due (hits,
@@ -1209,7 +1217,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
         }
       }
     }
-    for (let i = 0; i < list.rules.length; i++) if (onset[i] !== null) mark(readyAt[i]);
+    mark(noticing.next());
     if (heldUntil) for (const g of heldUntil) mark(g);
     if (queue.length > 0) mark((queue[0] as (typeof queue)[number]).since + wait);
     return w;
@@ -1225,7 +1233,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       frame: f,
       list,
       cueHolds: (cue) => cueHolds(env, cue),
-      ruleState: (i) => (onset[i] === null ? "off" : f < (readyAt[i] as number) ? "waiting" : "seen"),
+      ruleState: (i) => noticing.stateOf(i),
       queued: queue.length > 0,
     });
   };
@@ -1236,26 +1244,17 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       const env: CueEnv = { ctx, st, frame, strikes: Infinity, lastPress, icons: new Map() };
       observer.visit({ ctx, st, frame, take, cueHolds: (cue) => cueHolds(env, cue) });
     }
-    // What the player sees now: each rule's cue, its onset and the delay to it (watched during the opener too). A
-    // `combo` cue's onset is its icon's coming up, wherever it stands in the queue: the player has seen it; the rule
-    // fires once its combo is also the one the key fires next (`next`; round 59: no second reaction delay after the
-    // older icon's press, which the player sees coming).
+    // What the player sees now (watched during the opener too). A combo is seen as its icon comes up, wherever it stands
+    // in the queue; its rule is followed once the shared key would fire it (`queued` until then; round 59: no second
+    // reaction delay after the older icon's press, which the player sees coming).
     const icons: Map<string, ReturnType<typeof comboIcon>> = new Map();
-    for (let i = 0; i < list.rules.length; i++) {
-      const env: CueEnv = { ctx, st, frame, strikes: strikesSince[i] as number, lastPress, icons };
-      const when = (list.rules[i] as PolicyRule).when;
-      const icon = iconCue[i] === true;
-      if (cueHolds(icon ? { ...env, iconUp: true } : env, when)) {
-        if (onset[i] === null) {
-          onset[i] = frame;
-          readyAt[i] = frame + drawDelay(i, frame);
-        }
-        queueNext[i] = !icon || cueHolds(env, when);
-      } else {
-        onset[i] = null;
-        queueNext[i] = false;
-      }
-    }
+    const all: CueEnv = { ctx, st, frame, strikes: 0, lastPress, icons };
+    noticing.look(frame, ({ sight }: Thing, rule): Seen => {
+      if ("button" in sight) return buttonUsable(all, sight.button) ? "yes" : "no";
+      const env = rule === undefined ? all : { ...all, strikes: strikesSince[rule] as number };
+      if (cueHolds(env, sight)) return "yes";
+      return readsComboIcon(sight) && cueHolds({ ...env, iconUp: true }, sight) ? "queued" : "no";
+    });
     // A press changes what the cues read: they are read again at the next frame (as the frame-by-frame driver does).
     let pressedNow = false;
     for (let n = 0; n < 8; n++) {
@@ -1278,21 +1277,20 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
         // The operator whose press's ring a rule above waits for (ringOf).
         let waiting: string | null = null;
         for (let i = 0; i < list.rules.length && action === null; i++) {
-          if (onset[i] === null || !queueNext[i] || (heldUntil !== undefined && frame < (heldUntil[i] ?? 0))) continue;
+          const noticed = noticing.stateOf(i);
+          if (noticed === "off" || (heldUntil !== undefined && frame < (heldUntil[i] ?? 0))) continue;
           const rule = list.rules[i] as PolicyRule;
           const [first, ...rest] = stepsOf(rule);
           const ring = ringOf(first as PolicyStep);
           if (ring === "coming") waiting = (first as PolicyStep).operator;
-          if (waiting === (first as PolicyStep).operator || (frame < (readyAt[i] as number) && ring !== "on")) continue;
+          if (waiting === (first as PolicyStep).operator || (noticed === "waiting" && ring !== "on")) continue;
           const next = startable(first as PolicyStep);
           action = next === "skip" ? null : next;
           if (action) {
             record(first as PolicyStep, frame);
             by = { step: first as PolicyStep, rule: i, starts: true };
             fired[i] = (fired[i] as number) + 1;
-            onset[i] = frame;
-            readyAt[i] = frame + 1 + drawDelay(i, frame + 1);
-            strikesSince[i] = 0;
+            for (const j of noticing.samePress(i)) strikesSince[j] = 0;
             queue = rest.map((step) => ({ step, rule: i, since: frame }));
           }
         }

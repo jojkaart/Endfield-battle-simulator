@@ -113,11 +113,12 @@ frame it visits, on the state after the last press advanced to the frame:
    (no reaction delay: planned), basic attacks in between; a press that
    can't start within `waitSeconds` (6 s) is given up. No rule fires
    before the opener is over.
-2. Then the first rule whose cue the player has seen for its **reaction
-   delay** and whose first press can start now. The delay is drawn when a
-   cue appears (onset): 0.3 s by default (`--reaction`; 0: a bot),
-   uniform within ±50% (seeded; common random numbers, below). A rule that fired sees
-   its own cue afresh (a new delay) before firing again. A rule whose
+2. Then the first rule whose cue the player has noticed ("Noticing"
+   below) and whose first press can start now: 0.3 s after the cue
+   appears by default (`--reaction`; 0: a bot), uniform within ±50%
+   (seeded; common random numbers, below), a player profile by what there
+   is to see. After its press the button has to be noticed anew before it
+   fires again. A rule whose
    cue holds but whose press can't start yet doesn't block the rules
    after it. A rule's later presses play as the opener's (each as soon
    as it can start, a combo waiting for its window, up to 6 s), and no
@@ -483,13 +484,15 @@ its parts, and each rule set's condition once (when a rule uses the set);
 one number the search trades DPS against. The report gives each rule's
 cost and the hardest rank used.
 
-**Common random numbers** (2026-11-16): the delay of rule i's k-th cue
-onset (a rule firing counts as an onset: it sees its cue afresh) is a
-function of (seed, the rule, k) only (`policyDelay`), the rule known by
-its cue and presses (`ruleDelayKeys`; among identical rules, by its place
-among them), not by its index or the order other rules drew in. So two
-runs of a list with a little different gear, or two lists that differ in
-one rule, see the same delays wherever their cues' onsets line up, and a
+**Common random numbers** (2026-11-16; per press since round 93): the
+0.3 s player's draw for a press's k-th call ("Noticing" below; the one
+after a press of it counts) is a function of (seed, the press, k) only
+(`policyDelay`), the press known by the cue and presses of the first rule
+that names it (`ruleDelayKeys`), not by its index or the order other
+presses drew in; a profile's draw is one of (seed, the call's frame), so
+editing a rule re-deals none.
+So two runs of a list with a little different gear, or two lists that
+differ in one rule, see the same delays wherever their calls line up, and a
 difference measured on common seeds is mostly the change's. Measured on
 the owner's team (300 s, 10 seeds; sample sd of the per-seed
 difference): Estella's gear swapped for the logs' loadout, 64 with common
@@ -1445,38 +1448,16 @@ needs every kept edit tried on every candidate's list.
 
 ### What a second rule for one press buys (round 88)
 
-The player model draws a reaction delay per rule, not per press: two rules
-that name the same press draw twice, and the earlier draw presses. For
-the 0.3 s player that is nothing; for the casual one it is a hole. Three
-lists with every rule said twice (the copy's cue worded differently: "and
-SP at least 0"), the same play otherwise, 24 seeds from 13101, both starts:
-
-| List | Tight | Casual |
-|---|---|---|
-| Si, Mimino, Rossi, Akekuri | −0.3% ± 0.9 | **+15.4% ± 1.4** |
-| with Gilberta in Mimino's place | +1.6% ± 1.1 | **+17.5% ± 1.7** |
-| with Perlica | +0.7% ± 0.7 | **+13.9% ± 1.2** |
-
-The guided search under `--player casual` finds this by itself: the edits
-it kept in round 88 were mostly a second rule for a press the list already
-had (Rossi's second combo first, Rossi's ultimate under another
-condition), worth 6 points on Gilberta's team, and on Estella's team a
-timer in place of "the combo lights up and …" (the timer class reacts
-faster than the button's gauge). The
-same family: a cue's class is read from its words, so "Si's battle skill
-while Akekuri's combo isn't lit, only if the button shows it" is pressed
-the moment it can start (a `shows` filter has no delay), where "while
-Artful Intent isn't up" costs a gauge's 3.6 s: the free wording is worth
-+1.6 to +3.6% on the five teams (± 1.2 each, 32 seeds), though the play it
-stands for is no better.
-
-Until the model notices a press once, whatever the number of rules that
-name it, and prices a `shows`: **a list for the casual player says each
-press once and names what the player sees**, a casual search's edit that
-adds a rule for a press the list has is checked against the same edit
-merged into the old rule, and a gain a casual search reports is an upper
-bound. Rounds 71 to 87's casual results on lists without such a second
-rule stand (round 85's casual list had none).
+Nothing, since round 93 ("Noticing" below). Until then the player model
+drew a reaction delay per rule, not per press: two rules that named the
+same press drew twice, and the earlier draw pressed. For the 0.3 s player
+that was noise; for the casual one a hole, and the guided search under
+`--player casual` found it by itself: the edits it kept in round 88 were
+mostly a second rule for a press the list already had, worth 6 points on
+Gilberta's team, and on Estella's team a timer in place of "the combo
+lights up and …". A `shows` filter had no delay either, so "Si's battle
+skill, only if the button shows it" was pressed the moment it could start
+where "while Artful Intent isn't up" cost a gauge's 3.6 s.
 
 ### The objective across starts (2026-11-22)
 
@@ -1722,9 +1703,9 @@ same for every cue. A **player profile** (engine planning/policyplayer.ts,
 PolicyOptions.player) gives each **cue class** (what the player must
 notice) its own delay: a lognormal body (median, sigma) and a share of
 onsets missed at first, whose delay is a slower lognormal (the heavy
-tail), capped at 15 s. The delay is drawn from the same uniform draw per
-rule onset as before (common random numbers, `policyDelay`) through the
-class's quantile function, monotone in the draw. Commands take
+tail), capped at 15 s. A delay is a uniform draw (common random numbers,
+`policyDelay`) put through the class's quantile function, monotone in the
+draw; what is noticed, and when it is drawn: "Noticing" below. Commands take
 `--player tight|logs|casual|<profile.json>`; `efsim player [<rules.json>…]`
 prints the profiles and each list's rules by class, and how each visible
 state a cue reads shows on screen (engine `cueSigns`: the kit's
@@ -1760,17 +1741,175 @@ takes the player's wording from there, not from the kit file).
 | timer | `since`, `rhythm` | "timers are pretty much impossible to do in my head": a wait timed in the head, misjudged both ways (`rhythm`, the enemy's next attack anticipated, takes the class's delay without the timer's error) |
 | windup | `attack` | "most attacks are preceded by visual cues from the enemy's movement animation" (the owner, 2026-12-21): the enemy's wind-up seen, at most its skill's lead before the hit (round 82) |
 
-A rule's class is the slowest (by the profile's mean delay) of its
-leaves that come true (not under a `not`: a `not` is a guard the player
-keeps in mind), else of its negated leaves (an absence noticed: a buff's
-end, Si's "Artful Intent isn't up" is her button, the gauge's class). A
-rule's set condition isn't counted (a phase the player is already in). A
-timer leaf (`since`, not negated) is apart: the player's "7 s" is
-7 s × (1 + timerError × z), z standard normal clipped at ±2, drawn per
-onset from its own stream, so the press comes early as often as late:
-the driver reads the timer from its earliest perceived end
-(`earliestTimers`) and the rule's delay waits for the drawn end
-(drawDelay). A `not since` guard keeps its exact seconds (not modelled).
+#### Noticing (round 93, 2026-12-22)
+
+The player notices things, not rules (engine planning/noticing.ts). Said
+twice, or split in two by a condition, a list asks for the same presses,
+so it must be worth the same.
+
+- **Things.** Each condition a rule reads (a `not`'s too) is one thing,
+  with the frame it last changed. A change is noticed a delay later, by
+  its cue class; until then the player takes the thing for the opposite.
+  What has long been so costs nothing: "Typhoeus's combo lights up and she
+  hovers", seconds into her hovering, is as fast as the icon alone.
+- **The button** a rule presses is a thing too, with or without `shows`:
+  noticed a delay after it can be used and shows what the step wants
+  (off cooldown, SP or energy there, the icon up), and again after each
+  press of it. A battle skill's button is the gauge's class, a combo's the
+  icon's, an ultimate's the ultimate's.
+- **One draw per call.** A press is called for from the frame one of its
+  rules holds until none does or it is pressed. One uniform draw, by that
+  frame, says how attentive the player is meanwhile; each class turns it
+  into its own delay. So a faster cue is still faster, but two wordings
+  can't race, nor four battle skills waiting for the same SP: the list's
+  first goes first.
+- **A rule is followed** when it holds in the game and, by what the player
+  has noticed, some rule for its press asks for it. "Some rule" is what
+  makes a split rule free: as the condition between its halves flips, the
+  player goes on wanting the same press.
+- **The player's own skill**: what it changes at once (the SP spent, the
+  cooldown started) is known at once, but the button.
+- **A wait counted in the head** (`since`): the player's "7 s" is
+  7 s × (1 + timerError × z), z standard normal clipped at ±2, one draw
+  per press counted from, whichever rules read it. It ends, for a
+  `not since` too, when the player's count does, with no delay of the
+  timer class on top (until round 93 there was one, and a `not since` ended
+  at the exact seconds). That class is left with an attack expected from
+  the enemy's rhythm.
+- A combo behind an older icon is noticed as its icon comes up and pressed
+  once the shared key would fire it. A rule set's condition is a condition
+  of its rules like any other. What counts the Final Strikes since a rule
+  fired starts anew for every rule of that press.
+
+What this leaves out: a change undone before it was noticed is a fresh
+change the next time, though the player never saw it go; and what changes
+by itself on the frame after the player's own skill passes for that
+skill's doing.
+
+`tight` is simpler: a rule's whole cue is one thing, noticed 0.3 s ± 50%
+after it comes true and after each press, its button free, each press
+with draws of its own ("The precise player's free presses" below says
+what that leaves out).
+
+*Considered and dropped*:
+
+- One draw per press occasion with the rule's slowest class for its delay.
+  The wording still matters there: a cue that always holds has its delay
+  over before the SP is there, and one half of a split rule can be slower
+  than the other.
+- A new rule waiting for its own conditions: a rule split by the enemy's
+  infliction lost 23% (4 seeds), the player noticing each flip of something
+  that changed nothing about the press.
+- What the player takes each thing for kept per press, with a draw per
+  glance (this round's first version). The code review broke it: any press
+  made everything still being noticed known (the basic attack as a last
+  rule: +5.4% ± 1.4 on Estella's list), and a condition that says nothing
+  new ("SP at least 60" beside "at least 100") took part in the draw and
+  so changed the delay.
+
+**What a wording is worth**: nothing, for a player with a profile. All
+eleven of `node scripts/probes/player/wordings.ts` play the Akekuri list to
+the hit as it is written (casual, 8 seeds from 13101, both starts, 300 s:
++0.0% ± 0.0 each), and tests/noticing.test.ts holds that for `casual` and
+`logs` on a list of its own. Before, under the same player (24 seeds from
+13101, both starts, on the engine before round 91):
+
+| Wording | Mimino's list | Gilberta's | Perlica's |
+|---|---|---|---|
+| each rule twice | +22.2% ± 1.3 | +16.1% ± 1.4 | +19.1% ± 1.1 |
+| twice, the copy with a condition that always holds | +17.2% ± 1.3 | +13.6% ± 1.5 | +14.9% ± 1.1 |
+| twice, the copy from 101 SP | +12.5% ± 1.4 | +10.8% ± 1.8 | +7.9% ± 1.1 |
+| split by the enemy's infliction | −15.1% ± 1.6 | −7.9% ± 1.8 | −14.1% ± 1.1 |
+| split by a half full Stagger bar | −0.5% ± 1.9 | +0.0% ± 1.7 | −1.8% ± 1.4 |
+| "at least 0 SP" for "at least 100" | +5.3% ± 1.4 | +1.4% ± 1.1 | +1.7% ± 1.2 |
+
+Under `tight` (12 seeds from 13101, both starts, the engine since round
+91) a rule said twice is worth exactly 0, twice with the copy from 101 SP
++0.5% ± 0.8, split by the infliction +0.6% ± 1.5, by the Stagger bar +0.8%
+± 1.2. "At least 0 SP" for "at least 100" still changes the play (−11.4% ±
+1.3): the press then waits for no look at all ("The precise player's free
+presses" below).
+
+Lists compared under `casual` or `logs` before 2026-12-22 were played by the
+old player; they are redone with the next search (`shut`).
+
+**What moved** (every example and variant list, 32 seeds from 1001, both
+starts, the rule's code at adf92fc3 against main before it, 0944b766; both
+with round 91's hit-stops and with `combo-window-cooldown` `trigger`, which
+is to become `shut`):
+
+| List | tight | casual |
+|---|---|---|
+| estella-si-akekuri-arcane | 57,428 → 58,075 (+1.1% ± 0.3) | 45,120 → 43,209 (−4.2% ± 1.2) |
+| ink-melt | 57,970 → 57,744 (−0.4% ± 0.7) | 51,624 → 49,325 (−4.5% ± 1.1) |
+| si-mimino-rossi-akekuri | 81,712, unmoved | 63,693 → 60,793 (−4.6% ± 1.4) |
+| typhoeus-arcane-liino-kay | 94,942 → 94,661 (−0.3% ± 0.5) | 56,057 → 60,687 (+8.3% ± 1.4) |
+| typhoeus-arcane-liino-perlica | 68,496 → 68,995 (+0.7% ± 0.7) | 51,670 → 53,075 (+2.7% ± 1.2) |
+| estella-si-akekuri-arcane-casual | 55,563 → 55,749 (+0.3% ± 0.4) | 45,374 → 43,744 (−3.6% ± 1.0) |
+| si-gilberta-rossi-akekuri-precise | 90,819, unmoved | 67,774 → 66,381 (−2.1% ± 1.6) |
+| si-gilberta-rossi-akekuri | 89,464, unmoved | 72,686 → 70,408 (−3.1% ± 1.2) |
+| si-mimino-rossi-arcane | 65,388, unmoved | 55,876 → 54,523 (−2.4% ± 1.3) |
+| si-mimino-rossi-endmin | 69,218, unmoved | 53,366 → 54,430 (+2.0% ± 1.4) |
+| si-mimino-rossi-perlica | 67,653, unmoved | 56,776 → 53,503 (−5.8% ± 1.5) |
+| typhoeus-arcane-int | 58,832 → 58,228 (−1.0% ± 0.7) | 52,233 → 49,015 (−6.2% ± 0.9) |
+
+Under `tight` a list that names each press once plays the same fight to the
+hit. The five that name one twice move, only Estella's beyond the noise
+(+1.1%): there a rule that takes over from another rule for the same
+press costs no new delay (without that, +0.6% ± 0.3), and the two rules
+share their draws.
+
+The casual player loses 2 to 6% on most lists and gains on the two
+Typhoeus lists. Two parts of the rule fit that, their shares not split:
+looking at a button now takes time, and "and she hovers", long true, no
+longer slows Typhoeus's combo and the ultimates to the gauge's class. The casual wordings the hole had shaped are Estella's two: the
+timers of the promoted list (rules 3 and 11) and Akekuri's battle skill
+said twice in both. The others were found by precise players or already
+said each press once.
+
+**The delays' numbers keep their meaning.** The calibration below measured
+each logged press from the last gate that opened before it, by that
+gate's class. That is what the player now draws: the last thing to change
+decides, by its own class. Before, the slowest class of the whole rule
+did, which no log had measured, so nothing needs to be read again
+from the logs.
+
+#### The precise player's free presses (open)
+
+Under `tight` a rule that doesn't say its SP (Si's battle skill while
+Artful Intent isn't up) or whose `shows` comes true (Mimino's MOVE 1) is
+pressed on the frame it becomes possible: the button costs no look. Taking
+`tight` as a plain profile, 0.3 s ± 50% for every class and every button,
+needs no other mode of the driver (Noticing's `whole` goes), but the lists
+are tuned to the free presses. Measured with this round's first version of
+the rule on the engine before round 91 (32 seeds from 1001, both starts, at
+eb5e1300 with policy.ts's `!player` for `whole` set to `false`):
+
+| List | plain profile against `tight` |
+|---|---|
+| si-mimino-rossi-arcane, si-mimino-rossi-perlica | −15.6% ± 1.2 each |
+| si-gilberta-rossi-akekuri-precise, si-gilberta-rossi-akekuri | −8.4% ± 0.7, −4.6% ± 0.9 |
+| si-mimino-rossi-akekuri | −7.8% ± 0.8 |
+| typhoeus-arcane-liino-perlica, typhoeus-arcane-liino-kay | −4.9% ± 0.8, −2.2% ± 0.9 |
+| ink-melt, estella-si-akekuri-arcane | −3.5% ± 0.6, −3.1% ± 0.4 |
+| estella-si-akekuri-arcane-casual, typhoeus-arcane-int, si-mimino-rossi-endmin | level |
+
+The numbers for the rule as it is now come with the next search of the
+lists.
+
+Why: on the Akekuri list it is all the look at the buttons: with buttons
+noticed at once as they come up, the plain profile gives +0.5% ± 0.5
+against `tight`. At a delay of 0 s the two give the same DPS. The
+other lists weren't split so; that they lose for the same reason is
+likely, not shown.
+
+What it means for comparing teams: the free presses are worth a different
+amount to each list, so a precise ranking is partly a ranking of how far
+each search exploited them. The casual and `logs` profiles don't have them.
+Next: the example lists searched again under the plain profile, together
+with `combo-window-cooldown` `shut` (round 94), then the port to lean,
+which plays today's `tight`.
+
 Reports flag the hard classes a list reads (corner, timer: `efsim player`,
 gear-loop's report), since dodging isn't modelled and the owner's cost of
 looking at a corner bar (a missed dodge) isn't counted: prefer a list
@@ -1802,8 +1941,8 @@ always lands; the owner, 2026-12-19: the Inksoul "can help ensure they
 hit too", Gilberta's battle skill "feels unreliable as enemies that are
 not affected by the crowd control feature, often move out of its range
 before it applies the infliction"); the opener (planned,
-no delay, as before); the `shows` filter of a press (the button the
-player presses is in view: no delay).
+no delay, as before); a press on a cue that has just gone (the player
+would still make it: here a rule that no longer holds isn't followed).
 
 **The logs' calibration** (scripts/probes/player/reaction-delays.ts; its
 README line; `--from <rows.jsonl>` re-prints without replaying). For each
@@ -1847,6 +1986,23 @@ mental the condition presses' fit (a kit condition is mostly a status or
 a buff), corner the gauge's body with a fifth of the onsets missed (the
 owner: "I tend to not look"), timer the icon's reaction once the counted
 time has run, with a 15% timing sd, and windup the Stagger class's fit (round 82: no log records an enemy's attack; the Stagger bar is the other cue read off the enemy itself).
+
+**Short delays are anticipation** (the owner, 2026-12-22): experienced
+players seem to have inhuman reaction speeds on combos and other things
+because they aren't reacting, they're anticipating. So a short delay in
+the table isn't a reaction time but how predictable the cue was: a combo
+the player's own action sets off or a cooldown they know is ending,
+against one a teammate's attacks or the enemy sets off. A tenth of the
+icon presses come within 0.30 s, about as fast as anyone can react at
+all. The `logs` profile's classes mix anticipated and noticed cues, and
+mix players.
+
+*Still open*: a cue the player's own press makes predictable, noticed at
+once (or expected before it comes), by profile. It takes the logged
+delays split by what opened the gate, own press against the rest (`zmdlogs
+gates` names each window's opener), to say how much of a class's spread
+that is. The driver so far knows in advance only what a press changes at
+once ("Noticing" above).
 
 Every profile's numbers (`efsim player --player <name>` prints median,
 mean, 90th and 99th percentiles and the miss share per class):
