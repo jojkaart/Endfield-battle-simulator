@@ -164,6 +164,12 @@ describe("how a kit gives a buff", () => {
   const gift = (more: Partial<GivesBuff>, on: "battle" | "combo" | "ultimate" = "battle") => when(`up-${on}`, onCast(on), { ...gives("up"), ...more });
   const damage = (kit: Kit, casts: readonly (readonly [number, string])[]) => play({ a: { ...kit, skills: { strike, idle, call: { kind: "combo", hits: [] }, burst: { kind: "ultimate", hits: [] }, ...kit.skills } } }, casts).landed.map(([, , x]) => x);
 
+  it("worth the same in every layer given at once, whatever it reads of itself", () => {
+    const value = { sum: [0.1, { product: [0.1, { buffLayers: "up" }] }] };
+    const buff = raises("up", 0, { duration: 9, maxStacks: 9, modifiers: [{ zone: "damageBonus", value }] });
+    expect(damage({ buffs: [buff], triggers: [gift({ layers: 2 })] }, [[0, "a.strike"], [40, "a.strike"]])).toEqual([1.2, 1.8]);
+  });
+
   it("in as many layers as a value says, each read with those before it", () => {
     const layers = { max: [1, { min: [3, { sum: [5, { product: [-1, { buffLayers: "up" }] }] }] }] };
     expect(damage({ buffs: [each("up")], triggers: [gift({ layers })] }, [[0, "a.strike"], [40, "a.strike"], [80, "a.strike"]])).toEqual([1.3, 1.5, 1.6]);
@@ -247,6 +253,15 @@ describe("what a buff had left as it ended", () => {
     const stop = when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.long", frame: 5, scales: new Array<number>(8).fill(0), operator: true, target: false }, { delay: 5 });
     expect([ends(pauses({}, long), 50), ends(pauses({}, long), 90)]).toEqual([110, 150]);
     expect([ends(pauses({}, jumps), 90), ends(pauses({ triggers: [stop] }, long), 98)]).toEqual([130, 158]);
+  });
+
+  it("is what it was then, whatever the skill that ended it slows", () => {
+    const long: Act = { kind: "battle", hits: [], timing: { durationFrames: 60, exclusiveFrames: 10 } };
+    const slow: Act = { kind: "ultimate", hits: [], timing: { durationFrames: 10, slowdowns: [{ from: 0, scales: new Array<number>(12).fill(0) }] } };
+    const { skills, ...kit } = pauses({}, long);
+    // 90 frames of its own, 60 more, 40 of them not needed after 20, and 12 of the stop.
+    const landed = play({ a: { ...kit, skills: { ...skills, slow } } }, [[0, "a.call"], [30, "a.long"], [50, "a.slow"], [90, "a.each"]]).landed;
+    expect(Math.max(...landed.filter(([, , x]) => x === 1.5).map(([frame]) => frame))).toBe(121);
   });
 });
 
@@ -361,6 +376,13 @@ describe("a buff on an attribute", () => {
     expect([left(-60) - left(0), left(-400) - left(0)]).toEqual([60, 150]);
     const second = (more: number) => press({ a: kit(more) }, [["a", "battle"], ["a", "combo"], ["a", "battle"]])[2];
     expect([second(-400), second(-90)]).toEqual(["20 a.dear", "53 a.dear"]);
+  });
+
+  it("counts for the press that ends it with the skill before", () => {
+    const [idles, dear]: Act[] = [{ kind: "battle", hits: [] }, { kind: "battle", hits: [], sp: 100 }];
+    const kit = (more: object) => ({ skills: { idles, dear }, buffs: [attribute("cheap", 45, -60, {}, more)], triggers: [when("cheap", onCast("battle"), gives("cheap"), { cooldown: 5 })] }) as Kit;
+    const left = (more: object) => play({ a: kit(more) }, [[0, "a.idles"], [10, "a.dear"]], { durationFrames: 11 }).state.sp.amount;
+    expect(left({ endsWithCast: true })).toBe(left({}));
   });
 
   it("makes combos ready sooner for as long as it is on, whenever their cooldown began", () => {

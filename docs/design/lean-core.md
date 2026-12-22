@@ -205,6 +205,12 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
 - **The ATK of Combustion's next tick** and a buff to ATK that asks for the enemy's infliction or status: Yvonne's asks for
   them, but for Crit DMG; no kit has one to ATK.
 - **A Lift on a hit that itself uses up the Solidification** still sees it. No kit has such a hit.
+- **What a buff is worth** is read as it is given, after what the triggers before it on the same event did, as its layers
+  and every other action's numbers are. The old engine reads it as the event happened. Of the kits only Gilberta's field
+  reads the fight for it (the enemy's Vulnerable), and nothing else on its event changes that.
+- **Whether a stack is as many as a trigger waits for** is judged with every other condition, before any trigger acts on
+  the change. In the old engine it alone is judged as the trigger's turn comes. No kit has a trigger that takes from a
+  stack another waits for.
 
 And one rule where the old engine has two:
 
@@ -605,9 +611,8 @@ core never works out when a cooldown will be over, only what is left of it, so n
 buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
 part of a frame is ever left over; another number is refused.
 
-Three things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
-hears being given; the seconds a skill blocks its operator's ultimate energy; and the clock beside a buff whose unused
-time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit-stop of the skill touches.
+Two things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
+hears being given; and the seconds a skill blocks its operator's ultimate energy.
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.

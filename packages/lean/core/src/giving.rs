@@ -15,15 +15,22 @@ use crate::time::{Frame, NEVER, rounded};
 pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: OperatorId, moment: Moment) {
     let Some(times) = times(model, fight, giving) else { return };
     let layers = rounded(amount(fight, &giving.layers, moment));
+    // Of several layers none sees those given with it.
+    let worth = worth(model, fight, giving.buff, moment);
     for _ in 0..layers {
-        give_layer(model, fight, giving.buff, &times, moment);
+        give_layer(model, fight, giving.buff, &times, worth);
     }
     if layers > 0 {
         fight.events.add(by, 1, Happened::BuffGiven(giving.buff));
     }
 }
 
-fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, moment: Moment) {
+/// What the effects of a buff given now are multiplied by.
+fn worth(model: &Model, fight: &Fight, id: BuffId, moment: Moment) -> f64 {
+    model.buffs[id.0].value.as_ref().map_or(1.0, |value| amount(fight, value, moment))
+}
+
+fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value: f64) {
     let buff = &model.buffs[id.0];
     let last_tick_class = buff.ticks.as_ref().and_then(|ticks| ticks.atk_of_last_tick);
     let new = ActiveBuff {
@@ -31,11 +38,12 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, momen
         given: fight.now,
         ends: times.ends,
         next_tick: times.next_tick,
-        value: buff.value.as_ref().map_or(1.0, |value| amount(fight, value, moment)),
+        value,
         recorded: 0.0,
         atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).whole_atk()),
         kept_by: None,
         ends_with: times.ends_with,
+        skipped: 0,
     };
     fight.buffs.add(model, new);
 }
@@ -43,7 +51,7 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, momen
 /// Puts a control on the enemy. Its time runs from the hit, also through a stop that a buff a kit gives would wait for.
 pub fn put_control(model: &Model, fight: &mut Fight, buff: BuffId, frames: Frame) {
     let times = Times { ends: fight.now + frames, next_tick: NEVER, ends_with: None };
-    give_layer(model, fight, buff, &times, Moment::with_count(1));
+    give_layer(model, fight, buff, &times, worth(model, fight, buff, Moment::with_count(1)));
 }
 
 struct Times {
@@ -71,8 +79,8 @@ fn times(model: &Model, fight: &Fight, giving: &Giving) -> Option<Times> {
 
 /// Ends the oldest layers of a buff, or all, as used up; `by` is who the event of it names.
 pub fn end_buff(fight: &mut Fight, id: BuffId, layers: Option<usize>, by: OperatorId) {
-    if let Some(recorded) = fight.buffs.end_oldest(id, layers.unwrap_or(usize::MAX), fight.now) {
-        fight.events.add(by, 1, Happened::BuffEnded { buff: id, used_up: true, recorded });
+    if let Some(remains) = fight.buffs.end_oldest(id, layers.unwrap_or(usize::MAX), fight.now) {
+        fight.events.add(by, 1, Happened::BuffEnded { buff: id, used_up: true, remains });
     }
 }
 

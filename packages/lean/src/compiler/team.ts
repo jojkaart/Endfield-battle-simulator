@@ -53,7 +53,7 @@ export class Team {
     this.data = ctx.data;
     this.gaps = gaps;
     this.builds = ctx.scenario.team;
-    this.kits = this.builds.map((build) => withControls(withClocks(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit)))));
+    this.kits = this.builds.map((build) => withControls(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit))));
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
@@ -113,11 +113,10 @@ export class Team {
 const ENERGY_BLOCK = "'s energy block";
 /** The Links an operator's triggers give the team. */
 export const LINK = "Link";
-const CLOCK = "'s clock";
-export const clockOf = (buff: string) => buff + CLOCK;
+
 const CONTROL = " on the enemy";
 /** The engine has it, but not as a buff. */
-export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CLOCK, CONTROL].some((end) => buff.endsWith(end));
+export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CONTROL].some((end) => buff.endsWith(end));
 
 /** A control the kit asks for is a buff on the enemy, whoever puts it there. */
 function withControls(kit: OperatorKit): OperatorKit {
@@ -146,19 +145,6 @@ function withLinks(kit: OperatorKit): OperatorKit {
   return { ...kit, triggers, buffs: [...kit.buffs, { id: LINK, label: LINK, target: "team", link: true, instances: 0, modifiers: [] }] };
 }
 
-/**
- * Where a trigger asks how much of its time a buff had left as it ended, another buff is given with it that neither the
- * skill's end nor its jumps nor a hit-stop touch: it tells. It lasts twice as long, so that it is on whenever the first
- * ends, a hit-stop having made that longer.
- */
-function withClocks(kit: OperatorKit): OperatorKit {
-  const asked = kit.triggers.flatMap(({ on, do: actions }) => (on.event === "buffEnded" && "buff" in on && JSON.stringify(actions).includes("eventRemaining") ? [on.buff] : []));
-  const timed = kit.buffs.filter(({ id, duration }) => asked.includes(id) && typeof duration === "number");
-  const clocks = timed.map(({ id, target, duration }): KitBuff => ({ id: clockOf(id), label: clockOf(id), target, duration: 2 * (duration as number), modifiers: [] }));
-  const withClock = (action: TriggerAction): TriggerAction[] =>
-    action.kind === "buff" && timed.some(({ id }) => id === action.buff) ? [action, { ...action, buff: clockOf(action.buff) }] : [action];
-  return { ...kit, buffs: [...kit.buffs, ...clocks], triggers: kit.triggers.map((trigger) => ({ ...trigger, do: trigger.do.flatMap(withClock) })) };
-}
 
 const actionsOf = (kit: OperatorKit): TriggerAction[] => kit.triggers.flatMap((trigger) => allActions(trigger.do));
 

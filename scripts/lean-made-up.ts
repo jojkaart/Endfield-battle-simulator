@@ -1,19 +1,22 @@
 // Fights of kits made up at random, for the lean core against the engine (`node scripts/lean.ts random --made-up`): what a
-// hit does to the enemy, with buffs under conditions, stacks and triggers on it. Real kits seldom meet in the ways these
-// do. One that differs is made as small as it can be, which is then nearly the test to write.
+// hit does to the enemy, and what kits give: buffs of every form, stacks, attributes, SP, ultimate energy, cooldowns.
+// Real kits seldom meet in the ways these do. One that differs is made as small as it can be, which is then nearly the
+// test to write.
 //
 // Left out, as the two differ there or may (docs/design/lean-core.md, "Meant differences"):
 // - triggers that apply something to the enemy; `--applying` puts them in;
 // - a condition on what a buff adds to ATK or Arts Intensity;
 // - what acts before the damage of a hit with a Lift, Knock Down or Crush that Shatters: the hit's own buff, a trigger on
 //   the Shatter; and a debuff conditional on the Solidification it ends;
-// - stops that overlap.
+// - stops that overlap;
+// - a buff worth more by what another trigger on its event changes, and a trigger that takes from a stack others wait for;
+// - a Link given inside a stop, which the engine doesn't hold (the roadmap has it): Links come with battle skills alone.
 // Known, once in some thousand: a reaction made on a frame a stop runs in can have by chance the start, end and level of
 // the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
 // holdNewStatuses); the core is right. Seeds 1539, 1637 and 1805 are such.
-import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
+import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { Unsupported } from "@efsim/lean";
-import { gives, inflict, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
+import { gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
 import { drawsFrom, oneOf, type Draw } from "./lean-random.ts";
 
 interface MadeUp {
@@ -31,6 +34,8 @@ const REACTIONS = ["combustion", "electrification", "solidification", "corrosion
 const PHYSICAL: readonly PhysicalStatus[] = ["crush", "breach", "lift", "knockdown"];
 const LEVELS = [1, 2, 3, 4] as const;
 const BUFFS = ["b0", "b1", "b2", "b3", "b4"] as const;
+/** The team's, for one operator at a time. */
+const FOR_ONE = "one's";
 const STACK = "stack";
 const PRESSES = 26;
 /** Frames after a combo's or an ultimate's press in which its stop runs. */
@@ -64,17 +69,18 @@ class Maker {
     const buffs = BUFFS.map((id) => this.buff(id));
     // One that never acts gives each buff, so that none is refused as one nothing gives.
     const never = BUFFS.map((id) => when(`never ${id}`, { event: "fightStart" }, gives(id), { if: { enemyVulnerable: 4 } }));
-    const triggers = [...BUFFS.map((id) => this.trigger(id)), ...never];
+    const links = when("links", onCast("battle"), { kind: "link", count: this.one([1, 2]), seconds: this.one([1, 20]) }, { cooldown: 3 });
+    const triggers = [...BUFFS.map((id) => this.trigger(id)), ...BUFFS.map((_, i) => this.giving(`gives ${i}`)), ...(this.often(50) ? [links] : []), ...never];
     const slowed = (scale: number, frames: number) => ({ slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(scale) }] });
     const kit = (): Kit => ({
       skills: {
         x: { kind: "battle", hits: [this.hit(), this.hit()] },
         y: { kind: "battle", hits: [this.hit()] },
-        z: { kind: "combo", hits: [this.hit()], timing: slowed(0.1, 20) },
-        u: { kind: "ultimate", hits: [this.hit(), this.hit()], timing: slowed(0, 25) },
+        z: { kind: "combo", hits: [this.hit()], timing: slowed(0.1, 20), cooldown: 4 },
+        u: { kind: "ultimate", hits: [this.hit(), this.hit()], timing: slowed(0, 25), energy: 50 },
       },
-      buffs,
-      stacks: [{ id: STACK, label: STACK, max: 4 }],
+      buffs: [...buffs, raises(FOR_ONE, 0.2, { target: "team", maxStacks: 2 })],
+      stacks: [{ id: STACK, label: STACK, max: 4, initial: this.one([0, 0, 2]) }],
       triggers,
       panel: { [Attr.PhysicalAndSpellInflictionEnhance]: this.one([0, 50]) },
     });
@@ -102,13 +108,24 @@ class Maker {
       { not: { enemyVulnerable: 1 } },
       { enemyPhysical: "breach" },
       { enemyStaggered: true },
-      { buffActive: "b0" },
+      { buffActive: this.one(BUFFS) },
+      { buffLayers: this.one(BUFFS), atLeast: 2 },
+      { controlled: true },
       ...more,
     ]);
   }
 
   private number(): ValueExpr {
-    return this.one<ValueExpr>([{ stackCount: STACK }, { enemyInflictionStacks: this.one(ELEMENTS) }, { enemyVulnerableStacks: true }]);
+    return this.one<ValueExpr>([{ stackCount: STACK }, { buffLayers: this.one(BUFFS) }, this.ofTheEnemy()]);
+  }
+
+  private ofTheEnemy(): ValueExpr {
+    return this.one<ValueExpr>([{ enemyInflictionStacks: this.one(ELEMENTS) }, { enemyVulnerableStacks: true }]);
+  }
+
+  /** So much, or more by what the fight counts, or something else under a condition. */
+  private value(plain: number): ValueExpr {
+    return this.one<ValueExpr>([plain, plain, { sum: [plain, { product: [plain, this.number()] }] }, { if: this.condition({ stack: STACK, atLeast: 2 }), then: plain, else: 2 * plain }]);
   }
 
   private buff(id: string): KitBuff {
@@ -116,8 +133,60 @@ class Maker {
     const zone = this.one(["damageBonus", "atk", "artsIntensity", "amp", "critRate", "critDamage", "damageTaken", "susceptibility"] as const);
     const under = zone === "atk" || zone === "artsIntensity" || this.often(60) ? undefined : this.condition();
     const isLeftOut = target === "enemy" && JSON.stringify(under)?.includes("solidification");
-    const modifier = { zone, value: zone === "artsIntensity" ? 60 : 0.3, ...(under && !isLeftOut ? { if: under } : {}) };
-    return raises(id, 0, { duration: this.one([0.5, 1, 3]), target, maxStacks: this.one([1, 1, 3]), modifiers: [modifier] });
+    const worth = this.often(70) ? 0.3 : { sum: [0.3, { product: [0.1, this.ofTheEnemy()] }] };
+    const modifier = { zone, value: zone === "artsIntensity" ? 60 : worth, ...(under && !isLeftOut ? { if: under } : {}) };
+    const layers = this.one<Partial<KitBuff>>([{}, {}, { maxStacks: 3 }, { maxStacks: 3, sharedTimer: true }, { instances: 2, priority: { from: "kit", value: 1 } }]);
+    return raises(id, 0, {
+      duration: this.one([0.5, 1, 3]),
+      target,
+      ...layers,
+      modifiers: [target !== "enemy" && this.often(30) ? this.attribute(target, layers) : modifier],
+      ...(this.often(20) ? { every: this.one([0.3, 1]), ...(this.often(50) ? { tickOnApply: true } : {}), ...(this.often(50) ? { noTickAtEnd: true } : {}) } : {}),
+      ...(this.often(10) ? { blocksEnergy: true } : {}),
+      ...(target === "self" && this.often(15) ? { endsWithCast: true } : {}),
+    });
+  }
+
+  /** What no zone of damage is named after; what multiplies ATK by whole points only for its owner. */
+  private attribute(target: KitBuff["target"], layers: Partial<KitBuff>): KitBuffModifier {
+    const forAnyone: KitBuffModifier[] = [{ attr: Attr.PoiseDamageOutputScalar, value: 0.5 }, { attr: Attr.UltimateSpGainScalar, value: 0.5 }];
+    const forItsOwner: KitBuffModifier[] = [{ attr: Attr.Wisd, value: 37.3 }, { attr: Attr.Will, value: 0.13, percent: true }];
+    return this.one(target === "self" && Object.keys(layers).length === 0 ? [...forAnyone, ...forItsOwner] : forAnyone);
+  }
+
+  /** What gives and takes, on what a kit does itself. */
+  private giving(id: string): KitTrigger {
+    const buff = this.one(BUFFS);
+    const on = this.one<KitTrigger["on"]>([
+      onCast("battle"),
+      onCast("combo"),
+      onCast("ultimate"),
+      { event: "buffApplied", buff },
+      { event: "buffEnded", buff },
+      { event: "buffTick", buff },
+      { event: "stackAtLeast", stack: STACK, atLeast: this.one([1, 2, 3]) },
+      { event: "linkGained" },
+      { event: "heal" },
+    ]);
+    const more: Partial<KitTrigger> = { ...(this.often(25) ? { if: this.condition({ stack: STACK, atLeast: 2 }) } : {}), ...(this.often(15) ? { delay: 4 } : {}) };
+    return when(id, on, this.gift(), { by: this.one(["self", "self", "anyone"]), cooldown: 0.3, ...more });
+  }
+
+  private gift(): KitTrigger["do"][number] {
+    const buff = this.one(BUFFS);
+    return this.one<KitTrigger["do"][number]>([
+      { ...gives(buff), layers: this.value(1) },
+      { ...gives(buff), duration: this.value(1) },
+      { ...gives(FOR_ONE), to: "eventSubject" },
+      { kind: "endBuff", buff, ...(this.often(50) ? { layers: 1 } : {}) },
+      { kind: "extendBuff", buff, seconds: this.value(this.one([1, -0.5])), ...(this.often(30) ? { atLeast: true } : {}) },
+      { kind: "gain", gains: [{ stack: STACK, amount: this.one([1, 2]) }] },
+      { kind: "energy", value: this.value(9), ...(this.often(30) ? { ignoreEfficiency: true } : {}), ...(this.often(30) ? { ignoreBlock: true } : {}) },
+      { kind: "sp", value: this.value(9) },
+      { kind: "heal", target: this.one(["self", "team", "controlled"] as const) },
+
+      { kind: "cooldown", who: "self", skills: "combo", ...this.one([{ seconds: this.value(-1) }, { fraction: -0.3 }, { set: 1 }, { setFraction: 0.5 }]) },
+    ]);
   }
 
   private trigger(buff: string): KitTrigger {
@@ -151,11 +220,13 @@ class Maker {
       element: this.one(["physical", "fire", "natural"] as const),
       ...this.maybe(30, () => ({ poise: this.one([5, 20]) })),
       ...this.maybe(25, () => ({ buffs: [{ buff: this.one(BUFFS), beforeDamage: !lands && this.often(50) }] })),
+      ...this.maybe(10, () => ({ energy: this.value(9) })),
+      ...this.maybe(10, () => ({ heals: this.one(["self", "team", "controlled"] as const) })),
       ...this.maybe(15, () => ({ if: this.condition({ stack: STACK, atLeast: 2 }) })),
       ...this.maybe(10, () => ({ extraScale: [{ value: 2, if: this.condition({ stack: STACK, atLeast: 2 }) }] })),
       ...this.maybe(10, () => ({ scaleValue: { sum: [1, this.often(30) ? { consumed: true } : this.number()] } })),
       ...this.maybe(15, () => ({ gains: [{ stack: STACK, amount: this.one([1, 2, -1]) }] })),
-      ...this.maybe(10, () => ({ sp: 5, ...(this.often(50) ? { spBeforeDamage: true } : {}) })),
+      ...this.maybe(10, () => ({ sp: this.value(5), ...(!lands && this.often(50) ? { spBeforeDamage: true } : {}) })),
       ...this.maybe(8, () => ({ reaction: { kind: "burst", element: this.one(ELEMENTS) } })),
     };
   }
@@ -224,7 +295,7 @@ function without<T extends object>(of: T, [key, ...rest]: readonly string[]): T 
 }
 
 /** Members nothing works without. */
-const NEEDED = /^(id|label|kind|on|do|target|event|zone|value|status|element|stack|buff|scales|from|max)$/;
+const NEEDED = /^(id|label|sp|kind|on|do|target|event|zone|value|status|element|stack|buff|scales|from|max)$/;
 
 function partsOf(of: object, path: readonly string[]): string[][] {
   const keys = Object.keys(of).reverse().filter((key) => !NEEDED.test(key));
