@@ -4,9 +4,64 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 421 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 422 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
+
+**Goal.** Round 86 ranked Gilberta 26% over Mimino in the owner's team;
+round 85's rollouts then improved Mimino's list by 9% alone. Rank the slot
+again with one search for all, under the precise and the casual player,
+and promote the lists that search found.
+
+**Done.**
+- Five candidates (Mimino, Gilberta, Perlica, Pogranichnik, Arcane), each
+  the same starting shapes screened on 8 and 24 seeds, a guided search with
+  rollouts from the best one (default budget) for the precise player and
+  from the best one or two for the casual one, then every edit any search
+  kept tried on all five teams, twice. Final lists on 48 seeds from
+  11001, after merging main with round 89 (Rossi's ring and hit-stop).
+- examples/si-mimino-rossi-akekuri.rules.json is one list for both
+  players: +13.1% ± 0.7 precise, +3.9% ± 0.9 casual over the old one.
+  Gilberta's team has a casual list (no timer, no gauge) and a -precise one.
+- Estella's and the Endministrator's -rollouts lists measured under the
+  casual player for the first time and promoted: +5.0% ± 0.2 and +8.7% ±
+  0.6 precise, both 0 casual. Estella's -casual variant has no timer.
+- docs/teams/si-mimino-rossi-akekuri.md rewritten: both rotations in plain
+  words, the new table; round 86's sweep kept for the other operators.
+
+**Result.** Against Mimino's best list, precise / casual: Gilberta +14.6%
+± 0.6 / +14.2% ± 1.1, Perlica +12.2% ± 0.5 / +9.0% ± 0.9, Pogranichnik
++11.1% ± 0.5 / +8.8% ± 1.0 (Thermite Cutter without dupes; +18.0% / +14.8%
+with the five round 86 had assumed), Arcane −0.3% ± 0.6 / +2.5% ± 0.7.
+
+**The player model's hole.** It draws a reaction delay per rule. A press
+named by two rules is noticed twice, so every rule said twice is worth +14
+to +18% to the casual player with the play unchanged (0 to the precise
+one). The casual guided searches had found it: Gilberta's kept three edits
+"worth" 8.7%, most of it gone with each press named once. Found
+because a redundant last rule (Rossi's battle skill at 200 SP behind the
+same press at 100) gained on every team. The lists here name each press
+once; the fix is the lead's call (docs/design/rules.md "What a second rule
+for one press buys (round 88)").
+
+**Dead ends.**
+- Rossi's battle skill first on a Vulnerable enemy: −7 to −17% precise.
+- Rollout proposals for Akekuri's combo lacked the "not in the ultimate"
+  guard and failed the checks; with it by hand, nothing gained.
+- Seven more operators on the found shapes (8 seeds): none near the top.
+
+**Cut.** Everybody's second precise start and Arcane's second casual one;
+the casual searches of the two Typhoeus teams (they were queued behind
+other work, and a casual search's gain isn't trustworthy until the hole
+is closed).
+
+**Problems.** The searches took 15 to 33 min each behind the shared lock; a
+background task's 2 h limit counts the queue, which ended two chains. `efsim
+rules`' "Robustness" line plays one seed without rolled crits, so on a
+team with crit triggers its 0 s and 0.6 s figures sit 30% below the 0.3 s
+one beside them.
 
 ## 2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window
 
@@ -455,42 +510,3 @@ Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two script
 says about 15 s for the related set).
 
 CLAUDE.md lines: applied by the lead at the merge.
-
-## 2026-12-21: Round 83: allocations per landing
-
-**Goal.** Round 79's sampled heap profile put about 80 KB on each landing of
-the Si team's `rules` run; the owner asked what that is. Verify it, attribute
-it, bound it, cut the largest sources.
-
-**Done.**
-- scripts/probes/speed/alloc-census.ts: the bytes from V8's GC accounting
-  (GCProfiler, with --trace-gc-nvp beside it) per phase and landing, by
-  innermost function (`--functions`, the heap's used size at each wrapped
-  call, nothing sampled), by line (`--lines`), and the CPU a GB of garbage
-  costs (`--bound-garbage`).
-- The number is real: 3793 MB by GCProfiler, 3814 by the tracer, 3770 by
-  the sampler, over 47,660 landings, 79.6 KB each (22,299 of them the
-  checks' replays). c77c: 345 KB a landing, the log check's own work most
-  of it. About a thousand small objects a landing, no big one: closure
-  contexts made at every call of a function holding a capturing arrow, lists
-  built to be read once, and HeapNumbers (17.5% of the bytes: double fields
-  read megamorphically, ActiveBuff.expiresAt's Infinity among them).
-- The bound: 0.50 s of CPU a GB, so the run's 3.4 GB were 17% of its CPU.
-- Cuts, each exact (identity "same", the rule runs' digests unchanged):
-  castSkill's teammate flag, lazy buff lists, closures out of eventMatches,
-  runTriggers, applies, kitSkill, expireStatus, nextDue, nextChangeAfter and
-  the buffs.ts scans, one buffDueOf per buff list, and in the log check
-  countedInstances, buffFile, buffSkillType, teamStackCaps and logModifiers.
-  Si run 79.6 → 62.4 KB a landing (32 seeds: 74.5 → 57.5), c77c 345 → 279
-  KB; CPU, 32 seeds 53.3 → 47.3 s (×0.89), c77c 18.8 → 17.8 s (×0.94); the
-  numbers and the bench in docs/design/timeline.md "Allocations per landing
-  (round 83)".
-
-**Decisions.** The HeapNumbers (about 0.5 GB, 2.7% of the CPU at the bound)
-were left: a sentinel for an endless expiry or fixed shapes for every buff
-and modifier is a shape change across the engine for under 3%. GC tuning is
-no lever (a larger young generation: CPU ×1.01).
-
-**Problems.** The machine's load (13 to 22 under the lock, other worktrees'
-unlocked jobs) made the GC pause shares and the bench noisy; the CPU medians
-are quoted with their load.
