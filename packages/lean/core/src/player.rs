@@ -196,7 +196,7 @@ impl Player {
             self.run.opener_end = Some(fight.now);
             self.run.damage_in_opener = fight.statistics.damage();
         }
-        if fight.now == FIRST_MINUTE {
+        if fight.now <= FIRST_MINUTE {
             self.run.damage_in_first_minute = fight.statistics.damage();
         }
     }
