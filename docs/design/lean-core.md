@@ -514,7 +514,7 @@ The numbers of this document and the ceilings
 | `condition enemyPhysical` 1, `condition consumedAtLeast` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
 | `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `status tweaks` 1, `hit.base` 1, `hit.zoneScale` 1, `DMG vs Staggered in the panel` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
 | `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met. Against 100 elites it is only `action apply` above |
-| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy |
+| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`, set B), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
 
 First kits that need nothing else: Wulfgard, Aethertech.
 
@@ -525,7 +525,7 @@ First kits that need nothing else: Wulfgard, Aethertech.
 |---|---|
 
 | `modifier.percent` 4 | a share of a panel's attribute: DEF left out, by name; the main attributes with their row below |
-| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy, which `statuses.rs` doesn't keep yet |
+| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy. The control is a buff on the enemy, made by the compiler (as a skill's energy block is) and named by the application beside its event: `Applied::Control` gets the buff it gives. Only a control some kit asks for has one; the condition is `anyBuff` |
 | `a priority the fight changes` 6, `a priority that differs by the skill giving the buff` 1 | a value read when the buff is given |
 | `value if` 6, `value min` 2, `value buffLayers` 2, `value eventRemaining` 1, `condition buffLayers.below` 2 | variants of `Value`, and a second number of a condition. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
 
