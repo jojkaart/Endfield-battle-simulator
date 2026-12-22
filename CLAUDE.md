@@ -1996,6 +1996,8 @@ branch's merge is committed and tested (its premerge passed, the merge's
 related tests passed, pushed), remove its worktree and the `scratch/at/`
 copies inside it (`git worktree remove`; the branch stays), so finished
 worktrees don't fill the disk (the owner, 2026-11-26: 66 of them, 28 GB).
+First check that every rule list and scenario behind a table of its docs
+is committed (examples/variants/): its scratch/ goes with it (round 88).
 
 ## Friction reports
 
