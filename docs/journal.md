@@ -4,9 +4,48 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 416 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 417 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-21: Round 87: a lean core, prototyped
+
+**Goal.** The owner believes per-hit work can fall by one or two orders of
+magnitude; rounds 79, 81 and 83 measured the engine's suspects one by one
+and found no single part to blame. Build the smallest prototype that says
+what a lean core costs per landing on the same fight, giving the same hits.
+Midway the owner proposed a compiler for the kits that keeps the kit file
+format: the prototype's compiler was reported on as its own result.
+
+**Done.** prototypes/lean-core/ (a measurement, imported by nothing):
+- A kit compiler: a team's TimelineContext to flat tables, by asking the
+  engine's own evaluate, test, eventMatches and skillCosts once; a feature
+  it lacks is refused with its kit, trigger and field.
+- The kernel: one 40 KB block changed in place. On Si, Mimino, Rossi and
+  Akekuri (300 s) every landing and the end state match the engine's over
+  32 seeds (worst relative difference 8e-16), and over 96 builds of other
+  weapons, gear sets and controlled operators it was never fitted to.
+- The rule driver: the same presses at the same frames and the same report,
+  32 seeds from both starts. Snapshots and a search's branches. The kernel
+  in Rust, native and as WASM, the same to the bit.
+- The locked bench: 77.8 → 1.22 µs of CPU a landing for the press schedule
+  (÷64), 137 → 2.15 µs for the whole rule run (÷64), 47 to 68 KB → 0.1 to
+  0.2 KB allocated; Rust 0.52 µs, WASM 0.77. A snapshot 0.9 µs, a search's
+  branch ÷71.
+- docs/design/timeline.md "A lean core, prototyped (round 87)": the table,
+  what the gain is made of, the compiler, forking, a migration's size and
+  order, what it would cost to keep.
+
+**Decisions.** Go for simulations (rules runs, the gear loop, searches); the
+log check keeps today's engine, which stays the reference the lean core is
+proven against. Tables rather than generated JavaScript: specialised code
+for a hit's triggers and conditions gained a tenth at most. TypeScript
+first: the design gives the gain, Rust adds little.
+
+**Problems.** Several cores made by one module in a process run at half
+speed (V8 shares their feedback): one core that loads any team's tables, or
+a module instance each. The bench waited over an hour behind other rounds'
+tickets; the matching and profiling ran outside the lock.
 
 ## 2026-12-21: Round 84 C: the example checks' false cuts, team cases for efsim rules, the guided search's and rule-runs' proofs
 
@@ -390,37 +429,3 @@ Decision: the suspicions hold as counts but not as CPU: removing the avoidable
 half saves at most 2–3% of a rule run, 1–1.5% of a log replay; nothing built
 (the brief's stop rule). The owner's later relaxation (small floating-point
 drift allowed) doesn't change it: the bound is on the work, not on its order.
-
-## 2026-12-21: Round 80: who takes the Endministrator's slot in the Si team
-
-**Goal.** The owner: "there's other operators Endmin can be swapped with who will give significant boosts for both
-Rossi and Si." Which of the owner's operators in the Endministrator's slot of the owner-gear Si, Mimino, Rossi team
-gives the most damage.
-
-**Done.** 26 candidates (every kit the owner has), each on its example build (4★ and 5★ at P5, 6★ at P0, Gilberta
-P2, the owner's 2026-12-21 roster), placeholder gear (the build's own; the logs' most common loadout for the five
-builds without gear or with T3), a starting list (the example's with the candidate's ultimate when ready, combo when
-lit, battle skill from 200 SP) and one guided search each, the same budget for all and for the current list (4 rounds
-of 14 edits, 4 screen and 16 confirm seeds, both starts). The final lists against the current team on seeds from 1001,
-the top five on 48 from 2001 and under the casual player, the top three's contribution reports. Write-up:
-docs/teams/si-mimino-rossi-endmin.md "Who could take the Endministrator's slot (round 80)"; the top three's
-scenarios and lists in examples/variants/si-mimino-rossi-{akekuri,perlica,arcane}.*; the pairing probe
-scripts/probes/teams/slot-swap.ts.
-
-**Result.** Akekuri +12.01% ± 0.82 (32 seeds), +11.77% ± 0.80 (48 from 2001), casual +10.44% ± 0.94: her SP (combo on
-Stagger, ultimate flares: +17% of the team's income) buys Rossi five more battle skills (seed 1: 30 against 25), and Thermite Cutter's
-team ATK per skill SP is 5.6% of the team's damage. Perlica, Arcane and Pogranichnik +2–3% (a tie), Da Pan ties the
-Endministrator, the other 21 lose 2–35%. Each of the top three raises both Rossi's and Si's own damage.
-
-**Decisions.** Akekuri's list guards her combo outside her ultimate by hand: the search's list pressed it inside her
-ultimate (+13.63%), which the example checks refuse (squad_atk, zone_hold cut). Laevatain was also played without her
-ultimate (it keeps her controlled to the end: no swap back in the rule driver). Alesh's search's final list failed the
-example checks, so his input list stayed.
-
-**Gaps, named for the lead.** `efsim rules` has no `--player` (the casual numbers came through the probe, which
-builds the rules jobs itself) and pairs lists only on one scenario (another team's list can't be compared: the
-probe). On the owner-gear scenario the example checks flag Rossi's combo and battle skill as cutting ult_crit_damage
-in about a third of runs at seeds 1001+, the current list included (11 of 32). The checks flag Da Pan's combo
-spending Prep Ingredients and Avywenna's battle skill pulling back her Thunderlance EX, both by design. The
-simulated enemy attacks no one, so the combos of Ember, Snowshine, Catcher and Purrchena never light. Every list's
-robustness line has the bot (no delay) 25–35% below the 0.3 s player (not followed).

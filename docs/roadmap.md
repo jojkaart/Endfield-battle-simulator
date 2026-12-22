@@ -70,7 +70,9 @@ only where it hides such a mechanism.
   timeline.md "Allocations per landing (round 83)": the HeapNumbers
   left); what is left is work not done: a fork of the current list's run
   at a candidate's first differing press, the driver's gates, the
-  replay's passes, start-up.
+  replay's passes, start-up; round 87's prototype of a lean core gives the
+  same hits at about a sixtieth of the cost (timeline.md "A lean core,
+  prototyped (round 87)": the owner's to decide, its migration in rounds).
 - **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
   done (round 73, 2026-12-20, three agents and a fresh paperwork agent,
   12 points, all done; summary
