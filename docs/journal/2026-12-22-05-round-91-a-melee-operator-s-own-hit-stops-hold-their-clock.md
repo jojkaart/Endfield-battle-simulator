@@ -126,6 +126,31 @@ A bug on the way: the rule driver's event stepping didn't wake at a stop's
 end (timeline/wake.ts), so a press waiting for it came at the next event.
 tests/policy-stepping.test.ts found it against the frame-by-frame run.
 
+**What the premerge caught.** Two real faults:
+- The log replay kept a replaced cast's stop where it keeps that cast's hits,
+  and the stop held the cast after it: Zhuang Fangyi's ultimate in 4bfc, 7
+  frames (tests/slow/log-cases.test.ts, unchanged). casting.ts now drops it
+  with the follow-ups. A simulation cancels the cut cast's stops anyway.
+- The loop search called a round an exact replay after dropping a finisher
+  from it (planning/loop.ts; older than this round, first shown by it).
+
+Moved numbers, each explained before its test changed:
+- tests/search.test.ts, Laevatain alone in 30 s: 1,278,921 → 1,066,156
+  (−17%). Not the narrow beam: 8, 24 and 48 find the same, and without the
+  stops the old total comes back to the bit. One enhanced chain and one
+  Twilight battle skill fewer fit. Not held twice either: from first hit to
+  first hit, on the logs' raw times, her four enhanced attacks take 16.8,
+  30.4, 31.1 and 32.4 frames (medians; 9, 13, 14 and 5 gaps); the engine now
+  17, 30, 31 and 33, before 15, 26, 27 and 25.
+- tests/leave-out-examples.test.ts: the same cast of Tangtang's in c627, whose
+  third shot now comes at 4.80 s. Her shots lie 0, 3, 7, 10 and 13 frames
+  apart from the first, the logs' 0, 3.1, 6.2 to 6.9, 10 and 13.2 to 13.8.
+- tests/views-replay.test.ts: 9c0b's INSIDE is a battle skill 4 frames before
+  her finisher's stop ends, one of the presses inside a stop above; the view
+  now names the stop.
+- The loop tests play Laevatain without the stops, as they already leave out
+  three readings: with them she settles into no exact loop in 12 rounds.
+
 **Examples.** Nine timelines stopped playing. Repaired: Lifeng alone, Mimino
 with Chen, both of Typhoeus and Perlica. Searched again: Ink Melt 4,371,597
 (3,331,596 before, a repaired rotation), Estella 3,957,707
