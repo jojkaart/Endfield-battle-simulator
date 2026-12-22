@@ -236,8 +236,10 @@ export type SuiteName = keyof typeof SUITES;
 const ALWAYS = ["tests/setup-shared-data.ts", "vitest.config.ts", "vitest.logs.config.ts", "vitest.shared.ts"];
 /** Shared inputs read by every test (blobs at the top). */
 const SHARED_TOP = ["package-lock.json", "package.json", "tsconfig.json"];
+/** The lean core's crate: read by what builds it (packages/lean/src/build.ts names it) and no other test. */
+const CRATE = "packages/lean/core";
 /** The folders a path literal may name, beside tests/snapshots. */
-const FOLDERS = ["docs", "fixtures", "examples", "schemas", "scripts", "tools", "reference", ".github", "tests/snapshots"];
+const FOLDERS = [CRATE, "docs", "fixtures", "examples", "schemas", "scripts", "tools", "reference", ".github", "tests/snapshots"];
 
 export interface Tree {
   readonly commit: string;
@@ -643,9 +645,15 @@ function sharedLines(tree: Tree): string[] {
   for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
   for (const [p, id] of tree.blobs) {
     if (p.startsWith("data/")) lines.push(`${p}:${id}`);
-    else if (/^(packages|tests|scripts)\//.test(p) && !p.endsWith(".ts") && !p.startsWith("tests/snapshots/")) lines.push(`${p}:${id}`);
+    else if (/^(packages|tests|scripts)\//.test(p) && !p.endsWith(".ts") && !p.startsWith("tests/snapshots/") && !p.startsWith(`${CRATE}/`)) lines.push(`${p}:${id}`);
   }
   return lines.sort();
+}
+
+/** A folder's id in a key: a top one's by git, one under packages/ by its files. */
+function folderId(tree: Tree, folder: string): string {
+  const files = () => [...tree.blobs].filter(([p]) => p.startsWith(`${folder}/`)).map(([p, id]) => `${p}:${id}`);
+  return tree.folders.get(folder) ?? (files().sort().join(" ") || "none");
 }
 
 /** A closure file's id in a key: its blob id (inputKeys' default). */
@@ -693,7 +701,7 @@ export function inputKeys(tree: Tree, files: readonly string[], graph = new Impo
     for (const l of shared) h.update(`shared ${l}\n`);
     for (const d of folders) {
       if (d === SNAPSHOT_DIR && snapshots) for (const s of snapshots) h.update(`snapshot ${s}:${tree.blobOf(s)}\n`);
-      else if (tree.folders.has(d) || FOLDERS.includes(d)) h.update(`folder ${d}:${tree.folders.get(d) ?? "none"}\n`);
+      else if (tree.folders.has(d) || FOLDERS.includes(d)) h.update(`folder ${d}:${folderId(tree, d)}\n`);
       else h.update(`file ${d}:${tree.blobOf(d)}\n`);
       if (d === "docs") for (const l of md) h.update(`md ${l}\n`);
     }
@@ -1380,7 +1388,7 @@ export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: K
   const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !(opts.sharedOut?.(l.slice(0, l.lastIndexOf(":"))) ?? false)));
   const [sa, sb] = [shared(ta), shared(tb)];
   for (const p of new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))) out.push(`shared ${p}`);
-  const id = (t: Tree, d: string) => t.folders.get(d) ?? t.blobOf(d);
+  const id = (t: Tree, d: string) => (FOLDERS.includes(d) ? folderId(t, d) : (t.folders.get(d) ?? t.blobOf(d)));
   for (const d of new Set([...a.folders, ...b.folders])) {
     if (d === SNAPSHOT_DIR && a.snapshots && b.snapshots && a.folders.includes(d) && b.folders.includes(d)) {
       for (const s of new Set([...a.snapshots, ...b.snapshots])) if (ta.blobOf(s) !== tb.blobOf(s) || a.snapshots.includes(s) !== b.snapshots.includes(s)) out.push(`snapshot ${s}`);
