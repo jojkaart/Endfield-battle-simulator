@@ -194,6 +194,8 @@ export class Hits {
   /** What a hit needs as its cast starts: some of a stack, or a Link, which the cast takes then. */
   private atCast({ if: when, requires }: KitHit, kind: SkillType | "none", reader: Reader): object | string | null {
     const { gaps } = this.team;
+    const { stack: _, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...rest } = requires ?? { stack: "" };
+    gaps.rest(rest, "hit.requires", reader.where);
     if (when === undefined || !("castLink" in when)) return requires === undefined ? null : this.expressions.condition(needed(requires), { ...reader, event: [] });
     gaps.rest({ ...when, castLink: undefined }, "castLink", reader.where);
     gaps.lackIf(requires || when.castLink.atLeast, reader.where, "a hit that needs a Link and more");
@@ -253,11 +255,22 @@ export class Hits {
     const kind = reaction?.kind ?? status;
     if (kind) parts.push(part("the level coefficient", levelCoefficient(team, reader.operator, kind)));
     for (const { zone, key } of hit.bonuses ?? []) if (zone === "multiplicative") parts.push(part("the hit's own", 1 + this.number(key, reader)));
+    let read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, reader);
+    if (hit.base !== undefined) {
+      const base = expressions.value(hit.base, { ...reader, attribute: (attribute) => this.buffs.attribute(reader.operator, attribute, null) });
+      if (isFixed(base)) parts.push(part("the hit's own base", base.fixed));
+      else read = productOf([read, base]);
+    }
     if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
     if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
     let extra: object | null = null;
     for (const { value, if: condition, ...rest } of hit.extraScale ?? []) {
       team.gaps.rest(rest, "extraScale", reader.where);
+      if (condition !== undefined && "consumedAtLeast" in condition) {
+        // The one thing of the hit that is known only after it applied something.
+        read = { product: [read, expressions.value({ if: condition, then: value, else: 1 }, reader)] };
+        continue;
+      }
       // It is judged before anything of the hit happened (landing.rs), its infliction stacks used up included.
       const compiled = expressions.condition(condition, { ...reader, event: [] });
       if (compiled === "never") continue;
@@ -269,7 +282,6 @@ export class Hits {
       team.gaps.lackIf(extra, reader.where, "two extra multipliers with a condition");
       extra = { condition: compiled, factor };
     }
-    const read = hit.scaleValue === undefined ? { fixed: 1 } : expressions.value(hit.scaleValue, reader);
     return { always: { product: parts }, read, extra };
   }
 
@@ -288,7 +300,7 @@ export class Hits {
     for (const { zone: _zone, value: _value, ...rest } of zoneScale) team.gaps.rest(rest, "a hit's zoneScale", reader.where);
     return {
       bonuses: bonuses.filter(({ zone }) => zone !== "multiplicative").map(({ zone, key }) => ({ zone, amount: this.number(key, reader) })),
-      base: base === undefined ? null : expressions.mustBeFixed(base, reader, "a hit's base"),
+      withoutAtk: base !== undefined,
       susceptibility: scale === undefined ? 1 : expressions.mustBeFixed(scale.value, reader, "a hit's scale of a zone"),
     };
   }

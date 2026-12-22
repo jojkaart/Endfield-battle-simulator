@@ -119,7 +119,7 @@ interface CoreState {
   readonly casts: number;
   readonly now: number;
   readonly schedule: { readonly entries: readonly { readonly due: { readonly frame: number } }[] };
-  readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly (NextStep | null)[] }[] };
+  readonly acts: { readonly controlled: number; readonly operators: readonly { readonly running: Acting | null; readonly chain: readonly NextStep[] }[] };
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
@@ -165,7 +165,7 @@ interface Statuses {
   readonly vulnerable: { readonly stacks: number; readonly ends: number } | null;
   readonly reactions: readonly ({ readonly level: number; readonly ends: number; readonly next_tick: number } | null)[];
   readonly breach: { readonly level: number; readonly ends: number } | null;
-  readonly frozen_until: number;
+  readonly frozen_until: readonly number[];
 }
 
 /** The engine's fight against the core's, which was asked for its landings and its end state. */
@@ -340,7 +340,7 @@ function engineWords(state: TimelineState, names: Names): State {
     cooldowns: names.skills.map((skill) => Math.ceil(state.readyAt[skill.id] ?? 0)),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
     energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, ...kits }) => [sp, Object.values(kits).reduce((sum, more) => sum + more, 0)]),
-    frozenUntil: Math.max(state.enemyFrozenUntil, state.frame),
+    frozenUntil: Math.max(state.enemyFrozenUntil, ...Object.values(state.enemyFrozenBy), state.frame),
     infliction: infliction && infliction.expiresAt > state.frame ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     // By "operator:trigger", ":whom" for each operator and "@cast" for each cast; once a fight is only a count.
     limits: Object.entries(state.triggerState).flatMap(([key, x]) => (key.includes("@") ? [key] : x.readyAt > state.frame ? [`${key} until ${x.readyAt}`] : [])).sort(),
@@ -416,7 +416,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     cooldowns: state.cooldowns.over.map((over, skill) => cooldownOver(names, state, over, skill)),
     energy: state.energy.amounts,
     energyGiven: statistics.energy.map(({ fromSpentSp, fromKits }) => [fromSpentSp, fromKits]),
-    frozenUntil: Math.max(statuses.frozen_until, now),
+    frozenUntil: Math.max(...statuses.frozen_until, now),
     infliction: infliction && infliction.ends > now ? [infliction.element, infliction.stacks, infliction.ends] : null,
     limits: state.limits.waiting.flatMap(({ trigger, until, on }) => {
       const { owner, id } = names.triggers[trigger] as Names["triggers"][number];

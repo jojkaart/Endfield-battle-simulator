@@ -53,6 +53,9 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Layers { buff, at_least } => fight.buffs.layers(*buff, now) >= *at_least,
         Condition::Never => false,
         Condition::Not(part) => !holds(fight, part, moment),
+        Condition::Playing { operator, before } => fight.acts.running(*operator).is_some_and(|acting| {
+            before.iter().any(|&(skill, frame)| acting.skill == skill && now < acting.frame_of(frame))
+        }),
         Condition::Reaction { reaction, at_least } => {
             fight.statuses.reaction(*reaction, now).is_some_and(|x| x.level >= *at_least)
         }

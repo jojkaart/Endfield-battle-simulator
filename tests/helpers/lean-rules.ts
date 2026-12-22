@@ -45,13 +45,14 @@ export const inflict = (element: ArtsElement, stacks = 1): KitApplication => ({ 
 export const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
 
 /** What a test's fight has of its own beside the example's enemy and options. */
-type More = Partial<Omit<TimelineScenario, "options">> & { readonly options?: Partial<TimelineScenario["options"]> };
+type More = Partial<Omit<TimelineScenario, "options" | "target">> & { readonly options?: Partial<TimelineScenario["options"]>; readonly target?: Partial<TimelineScenario["target"]> };
 
 /** Its frame; the hit by its skill or trigger and its place ("a.strike 1"), or the status whose damage it is; what it does against a hit of 100% ATK without a modifier. */
 export type Landed = readonly [frame: number, what: string, damage: number];
 
 /** The parts of the core's state a rule's test looks at. */
 export interface EndState {
+  readonly buffs: { readonly active: readonly { readonly ends: number }[] };
   readonly sp: { readonly amount: number; readonly returned: number };
   readonly energy: { readonly amounts: readonly number[] };
   readonly stacks: { readonly counts: readonly number[] };
@@ -115,7 +116,7 @@ function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonly data:
     kits: { ...data.kits, operators: { ...data.kits.operators, ...Object.fromEntries(made.map(({ id, kit }) => [id, kit])) } },
   };
   const { target, options } = scenario;
-  return { data: written, scenario: { target, durationFrames: 600, rotation: [], team, controlled: IDS.a, ...more, options: { ...options, ...more.options } } as unknown as TimelineScenario };
+  return { data: written, scenario: { durationFrames: 600, rotation: [], team, controlled: IDS.a, ...more, target: { ...target, ...more.target }, options: { ...options, ...more.options } } as unknown as TimelineScenario };
 }
 
 /** Every fight played here so far, for whoever changes them (tests/slow/lean-mutations.test.ts). */

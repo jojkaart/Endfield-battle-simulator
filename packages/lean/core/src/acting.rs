@@ -1,7 +1,7 @@
 //! Who does what: each operator's running skill, how far it is, and the next step of their basic attacks.
 
 use crate::ids::{CastId, OperatorId, SkillId};
-use crate::model::{Chain, Model};
+use crate::model::{Chain, ChainStep, Model, Skill};
 use crate::time::{Frame, Hold};
 use serde::Serialize;
 
@@ -20,8 +20,6 @@ pub struct Acting {
 
 /// The most jumps a skill can have.
 pub const MOST_JUMPS: usize = 3;
-/// The most steps that can come next in a chain of basic attacks.
-const MOST_NEXT_STEPS: usize = 2;
 
 #[derive(Clone, Copy, Serialize)]
 struct JumpTaken {
@@ -81,8 +79,9 @@ impl Acting {
     pub fn free_from(&self, model: &Model) -> Frame {
         let skill = &model.skills[self.skill.0];
         let skipped = |mark: Frame| self.jumps.iter().flatten().any(|jump| jump.skipped.passes(mark));
-        let mark = skill.exclusive_mark.filter(|&mark| !skipped(mark)).unwrap_or(skill.exclusive);
-        self.over(model).min(self.frame_of(mark.min(skill.exclusive)))
+        let marks = &skill.exclusive;
+        let mark = marks.iter().find(|&&mark| !skipped(mark)).or(marks.last());
+        self.over(model).min(self.frame_of(*mark.expect("a skill nothing can cut short")))
     }
 }
 
@@ -95,11 +94,11 @@ pub struct NextStep {
     pub holds_off_first: Frame,
 }
 
-#[derive(Clone, Copy, Default, Serialize)]
+#[derive(Clone, Default, Serialize)]
 struct OperatorActs {
     running: Option<Acting>,
     last_cast: Option<CastId>,
-    chain: [Option<NextStep>; MOST_NEXT_STEPS],
+    chain: Vec<NextStep>,
 }
 
 #[derive(Clone, Serialize)]
@@ -139,7 +138,7 @@ impl Acts {
     }
 
     pub fn next_steps(&self, operator: OperatorId) -> impl Iterator<Item = &NextStep> {
-        self.operators[operator.0].chain.iter().flatten()
+        self.operators[operator.0].chain.iter()
     }
 
     /// A cast beside the running skill leaves that running.
@@ -147,28 +146,28 @@ impl Acts {
         self.operators[operator.0].last_cast = Some(cast);
     }
 
-    pub fn start(&mut self, model: &Model, new: Acting) {
-        let skill = &model.skills[new.skill.0];
-        let now = new.started;
-        let acts = &mut self.operators[skill.operator.0];
+    pub fn start(&mut self, operator: OperatorId, new: Acting, next: Vec<NextStep>) {
+        let acts = &mut self.operators[operator.0];
         acts.last_cast = Some(new.cast);
         acts.running = Some(new);
-        acts.chain = match &skill.chain {
-            Chain::Steps(steps) => {
-                assert!(steps.len() <= MOST_NEXT_STEPS, "a chain with too many next steps");
-                std::array::from_fn(|index| {
-                    let step = steps.get(index)?;
-                    let [from, until, holds_off_first] = [step.from, step.until, step.holds_off_first].map(|x| now + x);
-                    Some(NextStep { skill: step.skill, from, until, holds_off_first })
-                })
-            }
-            Chain::Kept(frames) => {
-                let kept = acts.chain[0].filter(|step| step.until >= now);
-                let until = now + frames;
-                [kept.map(|step| NextStep { from: now, until, holds_off_first: until, ..step }), None]
-            }
-            Chain::Over => [None; MOST_NEXT_STEPS],
+        acts.chain = next;
+    }
+
+    /// What can come next in the chain of basic attacks once a skill starts now.
+    pub fn next_after(&self, skill: &Skill, now: Frame, open: impl Fn(&ChainStep) -> bool) -> Vec<NextStep> {
+        let next = |step: &ChainStep| {
+            let [from, until, holds_off_first] = [step.from, step.until, step.holds_off_first].map(|x| now + x);
+            NextStep { skill: step.skill, from, until, holds_off_first }
         };
+        match &skill.chain {
+            Chain::Steps(steps) => steps.iter().filter(|step| open(step)).map(next).collect(),
+            Chain::Kept(frames) => {
+                let kept = self.next_steps(skill.operator).next().filter(|step| step.until >= now);
+                let until = now + frames;
+                kept.map(|step| NextStep { from: now, until, holds_off_first: until, ..*step }).into_iter().collect()
+            }
+            Chain::Over => Vec::new(),
+        }
     }
 
     pub fn end(&mut self, operator: OperatorId) {
@@ -196,7 +195,7 @@ impl Acts {
             hold.delays(&mut acting.stopped_until);
             acting.jumps.iter_mut().flatten().for_each(|jump| jump.on += hold.frames);
         }
-        for step in acts.chain.iter_mut().flatten() {
+        for step in &mut acts.chain {
             hold.delays(&mut step.from);
             hold.delays(&mut step.until);
             hold.delays(&mut step.holds_off_first);

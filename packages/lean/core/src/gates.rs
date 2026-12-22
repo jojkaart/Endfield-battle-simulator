@@ -16,9 +16,9 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
         && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
         && fight.energy.enough(operator, skill.energy_cost)
         && (!skill.finisher || fight.stagger.can_be_finished(fight.now))
-        && press.basic.is_none_or(|basic| fits_the_chain(fight, operator, id, basic))
+        && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
         && lets_go(model, fight, id)
-        && (skill.beside || own_hits_left(fight, operator))
+        && (own_hits_left(fight, operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
         && skill.window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
 }
@@ -49,7 +49,11 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let playing = acting.skill_frame(fight.now);
     let goes_over = || {
         let mut ways = running.goes_over.iter().filter(|way| way.skills.contains(&id));
-        ways.any(|way| way.from <= playing && playing <= way.until)
+        ways.any(|way| {
+            way.from <= playing
+                && playing <= way.until
+                && (!way.as_next_step || is_next_step(fight, skill.operator, id))
+        })
     };
     let held_off = running
         .held_off
@@ -59,14 +63,24 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     free && !held_off
 }
 
-/// A later step of the basic attacks comes in its window; the first one when no other step still can.
-fn fits_the_chain(fight: &Fight, operator: OperatorId, id: SkillId, basic: BasicAttack) -> bool {
+/// A later step of the basic attacks comes in its window; the first one when no other step still can. While a buff
+/// makes the attack button something else, only that.
+fn fits_the_chain(model: &Model, fight: &Fight, id: SkillId, basic: BasicAttack) -> bool {
+    let operator = model.skills[id.0].operator;
+    if let Some(button) = fight.buffs.attack_button(model, operator, fight.now) {
+        return button == id;
+    }
     let now = fight.now;
     let mut steps = fight.acts.next_steps(operator);
     match basic {
         BasicAttack::First => !steps.any(|step| step.skill != id && step.from <= now && now <= step.holds_off_first),
-        BasicAttack::Later => steps.any(|step| step.skill == id && step.from <= now && now <= step.until),
+        BasicAttack::Later => is_next_step(fight, operator, id),
     }
+}
+
+fn is_next_step(fight: &Fight, operator: OperatorId, id: SkillId) -> bool {
+    let now = fight.now;
+    fight.acts.next_steps(operator).any(|step| step.skill == id && step.from <= now && now <= step.until)
 }
 
 /// The hits of the operator's last cast have landed or left it.

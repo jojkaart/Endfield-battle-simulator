@@ -2,7 +2,7 @@
 
 use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
-use crate::ids::{ClassId, ControlId, HitId, OperatorId, SpSourceId};
+use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
 use crate::kinds::{ByLevel, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -100,14 +100,17 @@ pub enum Applied {
     /// Uses up at most so many stacks of an infliction of one of these.
     Consume {
         elements: Vec<Element>,
-        stacks: i32,
+        stacks: Value,
     },
     /// Ends those of these reactions that run.
     ConsumeReactions(Vec<Reaction>),
     Control {
         control: ControlId,
-        /// How long it stops the enemy's clock, for a control that does.
-        freezes: Option<Frame>,
+        frames: Frame,
+        /// It stops the enemy's clock meanwhile.
+        freezes: bool,
+        /// Says that it is on, for a control some condition asks for.
+        buff: Option<BuffId>,
     },
     Infliction {
         element: Element,

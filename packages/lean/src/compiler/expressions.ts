@@ -1,6 +1,6 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { FPS, NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { FPS, NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr, timingOf, type AttrType } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
 import { clockOf, type OwnedBuff, type Team } from "./team.ts";
 
@@ -32,7 +32,9 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   buffLayers: ["atLeast", "below"],
   consumed: [],
   consumedAtLeast: [],
+  currentAction: [],
   enemyBuff: [],
+  enemyControl: [],
   enemyInfliction: ["minStacks"],
   enemyInflictionStacks: [],
   enemyModifier: [],
@@ -70,6 +72,8 @@ export interface Reader {
   readonly event: readonly EventNumber[];
   /** The buff whose end the event is. */
   readonly ended?: string | undefined;
+  /** An attribute with what buffs give it, where the core may read that; without it one a buff changes is refused. */
+  readonly attribute?: (attribute: AttrType) => Value;
 }
 
 export function isFixed(value: Value): value is { readonly fixed: number } {
@@ -147,7 +151,10 @@ export class Expressions {
 
   /** A value the build fixes, or undefined. */
   fixed(value: ValueExpr, reader: Reader): number | undefined {
-    this.checkAttributes(value, reader);
+    if (this.readsBuffed(value, reader.operator)) {
+      if (reader.attribute) return undefined;
+      this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
+    }
     try {
       return evaluate(value, this.context(reader));
     } catch (e) {
@@ -163,11 +170,10 @@ export class Expressions {
     return known ?? 0;
   }
 
-  private checkAttributes(value: unknown, reader: Reader): void {
-    if (typeof value !== "object" || value === null) return;
-    const attr = (value as { attr?: number }).attr;
-    if (attr !== undefined && this.buffed[reader.operator]?.has(attr)) this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
-    for (const part of Object.values(value)) this.checkAttributes(part, reader);
+  private readsBuffed(value: unknown, operator: number): boolean {
+    if (typeof value !== "object" || value === null) return false;
+    const { attr } = value as { readonly attr?: number };
+    return (attr !== undefined && this.buffed[operator]?.has(attr)) || Object.values(value).some((part) => this.readsBuffed(part, operator));
   }
 
   condition(predicate: Predicate | undefined, reader: Reader): Condition {
@@ -192,6 +198,7 @@ export class Expressions {
       return inRange({ atLeast: many(atLeast), below: many(below) }, (layers) => ({ layers: { buff: team.buff(reader.operator, buffLayers), atLeast: layers } }));
     }
     if ("controlled" in predicate) return { controlled: reader.operator };
+    if ("currentAction" in predicate) return this.playing(predicate.currentAction, reader);
     if ("stack" in predicate) return inRange(predicate, (atLeast) => ({ stack: { stack: team.stack(reader.operator, predicate.stack), atLeast } }));
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
     if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
@@ -208,9 +215,20 @@ export class Expressions {
     // Only where the tables name no rank of it: the engine takes it as not met.
     if ("enemyRank" in predicate) return "never";
     if ("enemyStaggered" in predicate) return "staggered";
+    if ("enemyControl" in predicate) return { anyBuff: [team.buffOfControl(predicate.enemyControl) as number] };
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
     return this.lackCondition(predicate, reader);
+  }
+
+  private playing({ kinds, beforeExclusive, ...rest }: Extract<Predicate, { readonly currentAction: unknown }>["currentAction"], { operator, where }: Reader): Condition {
+    const { team } = this;
+    team.gaps.rest(rest, "condition currentAction", where);
+    const before = team.skillsOf(operator, (skill) => kinds.includes(skill.kind)).map((skill) => {
+      const { durationFrames, exclusiveFrames } = timingOf(team.ctx, team.skills[skill]?.part.skillId as string);
+      return [skill, beforeExclusive ? Math.min(exclusiveFrames, durationFrames) : durationFrames];
+    });
+    return { playing: { operator, before } };
   }
 
   /** Whether a buff that isn't on the enemy is on an operator. */
@@ -251,6 +269,7 @@ export class Expressions {
       if ("min" in value) return { min: value.min.map((part) => this.value(part, reader)) };
       if ("max" in value) return { max: value.max.map((part) => this.value(part, reader)) };
       if ("if" in value) return this.either(value, reader);
+      if ("attr" in value && reader.attribute) return reader.attribute(value.attr);
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
       if (reader.readsFight) {

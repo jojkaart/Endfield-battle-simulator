@@ -471,6 +471,12 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   as the enemy's clock stands still in every stop. Round 97 mends the engine; until then `node scripts/lean.ts random
   --teams --kits "Camille" --seed 7 --lists 1` differs by those 5 frames, and about one random fight in 20 with her.
 
+- *A Corrosion applied inside a stop grows too soon where another stop begins before that one is over*, in the engine
+  alone: the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a
+  Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both. In
+  `node scripts/lean.ts random --teams --kits "Camille" --seed 94 --lists 1` a Corrosion and a Stagger break come with
+  the hit that opens a combo: its third second counts 3 frames early.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -546,14 +552,19 @@ stop holds it, so that no step of the fight is needed; what a kit makes of its r
 one procedure and a table (which use up Vulnerable, which land before their hit), a Breach's zone in the same function as
 Electrification's; what a Shatter sets off; a cue on a reaction and its level; a hit whose damage is computed in its own
 way (bonuses, another base, a burst's or a Crush's), as a damage class of its own in the compiler; a burst without an
-infliction, an infliction used up in part, and one of whichever element is there; a combo that repeats what opened its
-window, which the window remembers; a hit that needs a Link, known as its cast starts.
+infliction, an infliction used up in part, as a value of the fight says, and one of whichever element is there; a combo that
+repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's extra
+multiplier where it used up an infliction, which is a part of what the fight reads for its strength, since it is known only
+after it applied something; a hit whose base is an attribute that buffs raise (Catcher's DEF), a part of its strength for the
+same reason; an enemy no control stops; a condition on a control.
 
-| feature (kits) | how |
-|---|---|
-| `condition consumedAtLeast` 1 | Typhoeus's more damage where her hit used up an infliction, the one thing of a hit's `extra` that is known only after it applied something: `value if` (set B) says it, as a part of the strength |
-| `a value of an attribute a buff changes` 1 | Catcher's hit whose base is his DEF, which his own buff raises, and a weapon's: such a buff's part goes to the base of that hit's class. Where no hit reads it the compiler leaves DEF out (attributes.ts) |
-| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
+A control and the stop it puts on the enemy are two things. Whether the control is on is a buff on the enemy that the
+compiler makes for a control some kit asks for, but not one given as a kit gives its own: a given buff waits for the rest of
+a stop that runs, and a control's time runs from its hit (giving.rs `put_control`). How long it stops the enemy is by
+operator (statuses.rs `frozen_until`): an ordinary enemy stands still while any operator's lasts; one immune to controls
+goes on, and only the debuffs of whoever gave the control wait.
+
+Nothing of the set is left.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
 `expressions.ts`, `attributes.ts`, `giving.ts`. Done: no kit lacks anything of it. How the less plain parts are said:
@@ -581,7 +592,6 @@ time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit
 
 | feature (kits) | how |
 |---|---|
-| `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
 | `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
 | dives, dodges, the cues no list so far has | with the first list that needs them |

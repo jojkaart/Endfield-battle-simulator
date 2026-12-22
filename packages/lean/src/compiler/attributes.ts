@@ -3,7 +3,7 @@ import { ATK_ATTRIBUTES, Attr, atkAttributeBonus, percentOfLine, type AttrType, 
 import { ALL_HITS, type Modifier } from "./classes.ts";
 import type { OwnedBuff, Team } from "./team.ts";
 
-/** Attributes no simulated number reads: Haste, and an operator's own defence (a hit whose damage is made of it is refused, expressions.ts). */
+/** Attributes no simulated number reads: Haste, and an operator's own defence, but for a hit whose damage is made of it (hits.ts). */
 const INERT: ReadonlySet<number> = new Set([Attr.Def, Attr.KeywordSpeedUpScalar, Attr.WeaknessDmgScalar, Attr.ShelterDmgScalar]);
 /** Attributes a number of its own reads (Buffs, `attribute` and `fasterCooldowns`). */
 const READ_APART: ReadonlySet<number> = new Set([Attr.PoiseDamageOutputScalar, Attr.UltimateSpGainScalar, Attr.AtbCostAddition, Attr.ComboSkillCooldownRecoveryScalar]);

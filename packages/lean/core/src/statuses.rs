@@ -1,7 +1,7 @@
 //! What the enemy suffers from: an infliction, Vulnerable, the Arts reactions, a freeze. A status that ran out is not
 //! there for whoever asks; nothing has to take it off.
 
-use crate::ids::OperatorId;
+use crate::ids::{MOST_OPERATORS, OperatorId};
 use crate::kinds::{Element, Reaction};
 use crate::model::Model;
 use crate::time::{Frame, Hold, SECOND};
@@ -63,7 +63,8 @@ pub struct Statuses {
     /// By reaction.
     reactions: [Option<RunningStatus>; 4],
     breach: Option<RunningStatus>,
-    frozen_until: Frame,
+    /// By operator: when the last of their controls that stop the enemy ends.
+    frozen_until: [Frame; MOST_OPERATORS],
 }
 
 impl Statuses {
@@ -144,7 +145,7 @@ impl Statuses {
         self.infliction.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.vulnerable.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.breach.iter_mut().for_each(|x| hold.delays(&mut x.ends));
-        hold.delays(&mut self.frozen_until);
+        self.frozen_until.iter_mut().for_each(|x| hold.delays(x));
         if !by_freeze {
             self.reactions[Reaction::Corrosion as usize].iter_mut().for_each(|x| x.grow(model, hold.start));
             for reaction in self.reactions.iter_mut().flatten() {
@@ -154,11 +155,13 @@ impl Statuses {
         }
     }
 
-    pub fn frozen_until(&self) -> Frame {
-        self.frozen_until
+    /// How long the controls of these operators still stop the enemy.
+    pub fn frozen_until(&self, counts: impl Fn(OperatorId) -> bool) -> Frame {
+        let ends = self.frozen_until.iter().enumerate().filter(|(by, _)| counts(OperatorId(*by)));
+        ends.map(|(_, ends)| *ends).max().unwrap_or(0)
     }
 
-    pub fn freeze_until(&mut self, frame: Frame) {
-        self.frozen_until = frame;
+    pub fn freeze_until(&mut self, by: OperatorId, frame: Frame) {
+        self.frozen_until[by.0] = frame;
     }
 }

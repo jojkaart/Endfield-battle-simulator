@@ -75,6 +75,12 @@ describe("what a hit gives after its damage", () => {
     expect([giving(true), giving(false)]).toEqual([[1, 1.5, 1.5], [1, 1, 1.5]]);
   });
 
+  it("is multiplied by one more number where it used up an infliction, which is known only then", () => {
+    const takes: Act = { kind: "battle", hits: [{ extraScale: [{ value: 2, if: { consumedAtLeast: 2 } }], applies: [{ kind: "consumeInfliction" }] }] };
+    const after = (stacks: number) => played({ skills: { fire: applies(inflict("fire", stacks)), takes } }, "fire", "takes").landed.at(-1)?.[2];
+    expect([after(1), after(2)]).toEqual([1, 2]);
+  });
+
   it("uses an infliction up after the damage it raised, and before the buff that asks for it", () => {
     const hits = [{ extraScale: [{ value: 2, if: { enemyInfliction: "fire" } }], applies: [{ kind: "consumeInfliction", afterDamage: true }], buffs: [{ buff: "own", if: { consumedAtLeast: 2 } }] }, { at: 9 }] as const;
     const { landed, state } = played({ skills: { fire: applies(inflict("fire", 2)), take: { kind: "battle", hits } }, buffs: [raises("own", 0.5)] }, "fire", "take");
@@ -287,6 +293,18 @@ describe("a hit whose damage is computed in its own way", () => {
     expect(dealt(hits, { zone: "damageBonus", value: 0.5 }, { more: 0.5 })).toEqual([1.5, 2, 2.25]);
   });
 
+  it("multiplies an attribute that buffs raise, a share of it also of what the others give", () => {
+    const def = (id: string, value: number, percent = false) => raises(id, 0, { modifiers: [{ attr: Attr.Def, value, percent }] });
+    const [more, half] = [def("points", 100), def("share", 0.5, true)];
+    const [plain, points, share, both] = [[], [more], [half], [more, half]].map((buffs) => {
+      const triggers = buffs.map(({ id }) => when(id, onCast("battle"), gives(id)));
+      return played({ panel: { [Attr.Def]: 200 }, skills: { strike: { kind: "battle", hits: [{ base: { attr: Attr.Def } }] } }, buffs, triggers }, "strike").landed[0]?.[2];
+    }) as [number, number, number, number];
+    expect(points).toBeGreaterThan(plain);
+    expect(share / plain).toBeCloseTo(1.5, 3);
+    expect(both / points).toBeCloseTo(1.5, 3);
+  });
+
   it("multiplies another base than the ATK, which no share of ATK raises", () => {
     const [plain, based] = dealt([{}, { base: 1000 }], none) as [number, number];
     const [morePlain, moreBased] = dealt([{}, { base: 1000 }], { zone: "atk", value: 0.5 }) as [number, number];
@@ -320,6 +338,12 @@ describe("an infliction", () => {
     const { landed, state } = played({ skills: { cryst: applies(inflict("cryst")), burst: applies({ kind: "forcedBurst", element: "natural" }) } }, "cryst", "burst");
     expect(names(landed).slice(1)).toEqual(["45 a.burst 1", "75 a burst natural"]);
     expect(state.statuses.infliction).toMatchObject({ element: "cryst", stacks: 1 });
+  });
+
+  it("is used up as far as a value of the fight says", () => {
+    const takes = applies({ kind: "consumeInfliction", stacks: { enemyVulnerableStacks: true } });
+    const skills = { fire: applies(inflict("fire", 3)), cracks: applies(vulnerable), takes };
+    expect(played({ skills }, "fire", "cracks", "cracks", "takes").state.statuses.infliction).toMatchObject({ element: "fire", stacks: 1 });
   });
 
   it("is used up in part, and the rest lasts as long as before", () => {
@@ -383,6 +407,37 @@ describe("what a trigger applies", () => {
     const { landed } = played({ skills, buffs: [raises("own", 0.5)], triggers: [reacts, heard] }, "fire", "strike");
     expect(names(landed)).toEqual(["5 a.fire 1", "40 a reaction cryst", "45 a.strike 1"]);
     expect(landed.at(-1)?.[2]).toBe(1.5);
+  });
+
+  const control = (seconds: number, more: object = {}): KitApplication => ({ kind: "control", status: "slow", seconds, ...more });
+
+  it("puts a control on the enemy, on which a bonus of anybody's kit can depend", () => {
+    const bonus = raises("own", 0.5, { modifiers: [{ zone: "damageBonus", value: 0.5, if: { enemyControl: "slow" } }] });
+    const kit = { skills: { strike }, buffs: [bonus], triggers: [when("own", onCast("battle"), gives("own"))] };
+    const b = { skills: { slows: applies(control(1)) } };
+    const after = (frame: number) => play({ a: kit, b }, [[10, "b.slows"], [frame, "a.strike"]]).landed.at(-1)?.[2];
+    expect([after(39), after(40)]).toEqual([1.5, 1]);
+  });
+
+  it("starts the time of a control on the enemy at once, though a stop runs", () => {
+    const bonus = raises("own", 0.5, { duration: 9, modifiers: [{ zone: "damageBonus", value: 0.5, if: { enemyControl: "slow" } }] });
+    const stop: Act = { kind: "ultimate", hits: [{ at: 10, applies: [control(1)] }], timing: { slowdowns: [{ from: 0, scales: new Array<number>(20).fill(0) }] as never } };
+    const kit = { skills: { strike, stop }, buffs: [bonus], triggers: [when("own", onCast("ultimate"), gives("own"))] };
+    const after = (frame: number) => play({ a: kit }, [[0, "a.stop"], [frame, "a.strike"]]).landed.at(-1)?.[2];
+    expect([after(34), after(35)]).toEqual([1.5, 1]);
+  });
+
+  it("doesn't stop an immune enemy, but holds the debuffs of whoever gives the control, once for controls at once", () => {
+    const debuff = raises("weak", 0.5, { target: "enemy", modifiers: [{ zone: "damageTaken", value: 0.5 }] });
+    const kit: Kit = { skills: { weakens: applies(inflict("fire")), freezes: applies(control(1, { freezes: true })) }, buffs: [debuff], triggers: [when("weak", { event: "cast", skills: ["a.weakens", "b.weakens"] }, gives("weak"))] };
+    const ends = (controlImmune: boolean) => {
+      const { state } = play({ a: kit, b: kit }, [[0, "a.weakens"], [0, "b.weakens"], [10, "a.freezes"], [20, "a.freezes"]], { target: { controlImmune }, durationFrames: 30 });
+      return { infliction: state.statuses.infliction?.ends, weak: state.buffs.active.map((x) => x.ends) };
+    };
+    const [stopped, immune] = [ends(false), ends(true)];
+    expect(immune.weak).toEqual([100, 60]);
+    expect(stopped.weak).toEqual([100, 100]);
+    expect((stopped.infliction as number) - (immune.infliction as number)).toBe(40);
   });
 
   it("freezes the enemy", () => {

@@ -1,8 +1,8 @@
 //! The buffs that are on, and the debuffs on the enemy, in the order they were given.
 
 use crate::events::{Events, Happened};
-use crate::ids::{BuffId, CastId};
-use crate::model::Model;
+use crate::ids::{BuffId, CastId, OperatorId, SkillId};
+use crate::model::{Buff, Model};
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
 use serde::Serialize;
@@ -61,6 +61,14 @@ impl Buffs {
 
     pub fn has(&self, buff: BuffId, now: Frame) -> bool {
         self.active.iter().any(|x| x.buff == buff && x.is_on(now))
+    }
+
+    /// What a buff makes the operator's attack button.
+    pub fn attack_button(&self, model: &Model, operator: OperatorId, now: Frame) -> Option<SkillId> {
+        self.active.iter().filter(|x| x.is_on(now)).find_map(|x| {
+            let buff = &model.buffs[x.buff.0];
+            buff.attack_button.filter(|_| buff.owner == operator)
+        })
     }
 
     /// Adds one; beyond the limit the oldest goes, without an event.
@@ -150,13 +158,9 @@ impl Buffs {
         self.active.iter_mut().filter(|x| x.ends_with == Some(cast)).for_each(|x| hold.delays(&mut x.ends));
     }
 
-    /// Every buff's timer stands still, or only those a freeze of the enemy holds.
-    pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
-        for x in &mut self.active {
-            let buff = &model.buffs[x.buff.0];
-            if by_freeze && (!buff.on_enemy || buff.runs_through_freeze) {
-                continue;
-            }
+    /// The timers of these buffs stand still.
+    pub fn hold(&mut self, model: &Model, hold: Hold, holds: impl Fn(&Buff) -> bool) {
+        for x in self.active.iter_mut().filter(|x| holds(&model.buffs[x.buff.0])) {
             hold.delays(&mut x.ends);
             hold.delays(&mut x.next_tick);
         }

@@ -14,7 +14,7 @@ import {
 import type { Buffs } from "./buffs.ts";
 import { isFixed, sumOf, type Expressions, type Value } from "./expressions.ts";
 import { FINISHER, type Giver, type Hits } from "./hits.ts";
-import { CHAIN_ATTACK, interruptions, pressOf } from "./presses.ts";
+import { CHAIN_ATTACK, interruptions, pressOf, waysOver, type WayOver } from "./presses.ts";
 import type { Owned, Team } from "./team.ts";
 
 /** The game's number for an ultimate (SkillTiming.specification). */
@@ -22,7 +22,7 @@ const ULTIMATE = 5;
 
 /** What the core has room for (acting.rs). */
 const MOST_JUMPS = 3;
-const MOST_NEXT_STEPS = 2;
+
 
 interface Jump {
   readonly at: number;
@@ -63,40 +63,45 @@ export class Skills {
     // Its energy block is a buff (team.ts).
     const { skillId, kind, teamEnergy, energyBlockSeconds: _block, takesControl, jumps: _jumps, beside, comboWindow: _comboWindow, hits: ofKit, ...more } = part;
     // What only a press asks about (presses.ts), and dodges, which no simulation has.
-    const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, ...rest } = more;
+    const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, windows: _windows, cooldownGroup: _group, cooldownGroupSets: _groupSets, ...rest } = more;
     gaps.rest(rest, "skill", reader.where);
-    gaps.lackIf(beside !== undefined && beside !== true, reader.where, "skill.beside with a condition");
     gaps.lackIf(part.followUpOnly && kind === "combo", reader.where, "a combo as a follow-up");
     const { timing, ...costs } = skillCosts(ctx, this.team.id(operator), skillId, 0);
     const { spCost, energyCost } = part.followUpOnly ? { spCost: 0, energyCost: 0 } : costs;
-    this.checkTiming(timing, reader.where);
-    const cooldown = part.followUpOnly ? 0 : (this.cooldowns[number] as number);
+    gaps.lackIf(timing.resets?.length, reader.where, "timing resets (a dilation back to 1)");
     const jumps = this.jumps[number] as readonly Jump[];
+    const ways = waysOver(this.team, this.expressions, owned, reader);
     return {
       operator,
       kind,
       finisher: timing.specification === FINISHER,
-      beside: beside === true,
+      beside: this.expressions.condition(beside === true ? undefined : (beside ?? { any: [] }), reader) ?? { all: [] },
       takesControl: takesControl === true,
       spCost: spCost > 0 ? atLeastNone(sumOf([{ fixed: spCost }, buffs.attribute(operator, Attr.AtbCostAddition, null)])) : { fixed: 0 },
       energyCost,
-      cooldown: cooldown > 0 ? (timing.startCdFrame ?? 0) + cooldown : null,
+      cooldowns: part.followUpOnly ? [] : this.cooldownsOf(owned, number, timing),
       window: needsWindow(ctx, this.team.id(operator), part) ? this.windowOf(operator, number) : null,
       press: pressOf(this.team, this.expressions, owned, reader),
-      ...interruptions(this.team, operator, timing),
+      ...interruptions(this.team, operator, timing, ways, reader.where),
       duration: timing.durationFrames,
-      exclusive: timing.exclusiveFrames,
-      exclusiveMark: timing.interruptibleFrom?.[0] ?? null,
       hits: hits.ofSkill(ofKit, { reader, kind, ofSkill: true }),
       uses: hits.usedByCast(ofKit, reader),
       sp: this.sp(owned, timing, hits),
-      energyComes: beside ? [] : this.energyComes(teamEnergy ?? [], reader.where),
+      energyComes: beside === true ? [] : this.energyComes(teamEnergy ?? [], reader.where),
       jumps,
       ends: timing.ends,
       slowdowns: this.slowdowns(timing, jumps),
       slowsAs: timing.specification === ULTIMATE ? "ultimate" : kind === "combo" ? "combo" : "other",
-      chain: this.chain(owned, timing, reader.where),
+      chain: this.chain(owned, timing, ways, reader.where),
     };
+  }
+
+  /** What a cast puts on cooldown: itself, and the skills that share it. */
+  private cooldownsOf({ operator, part }: Owned<KitSkill>, number: number, timing: SkillTiming): [number, number][] {
+    const { cooldownGroup: group, cooldownGroupSets: sets } = part;
+    const shared = group === undefined || sets === false ? [] : this.team.skillsOf(operator, (x) => x.cooldownGroup === group && x !== part);
+    const all = [number, ...shared].map((skill): [number, number] => [skill, this.cooldowns[skill] as number]);
+    return all.filter(([, frames]) => frames > 0).map(([skill, frames]) => [skill, (timing.startCdFrame ?? 0) + frames]);
   }
 
   /** When the team's ultimate energy for the SP comes; none: at the press. */
@@ -107,13 +112,6 @@ export class Skills {
     });
   }
 
-  private checkTiming(timing: SkillTiming, where: string): void {
-    const { gaps } = this.team;
-    gaps.lackIf(timing.resets?.length, where, "timing resets (a dilation back to 1)");
-
-    gaps.lackIf(timing.windows.some((x) => x.conditional), where, "a conditional skill window");
-    gaps.lackIf((timing.interruptibleFrom?.length ?? 0) > 1, where, "two interruptible marks");
-  }
 
   /** The combo window a skill is lit by: its operator's, or its own where a trigger names it. */
   private windowOf(operator: number, skill: number): number {
@@ -179,18 +177,27 @@ export class Skills {
     return known >= 0 ? known : this.curves.push([...scales]) - 1;
   }
 
-  private chain({ operator, part }: Owned<KitSkill>, timing: SkillTiming, where: string): object | "over" {
+  private chain({ operator, part }: Owned<KitSkill>, timing: SkillTiming, ways: readonly WayOver[], where: string): object | "over" {
     if (part.kind !== "basic" || timing.specification !== CHAIN_ATTACK) {
       return timing.keepsChain ? { kept: timing.exclusiveFrames + CHAIN_CACHE_FRAMES } : "over";
     }
     const isStep = (id: string) => this.team.kit(operator).skills.some((x) => x.skillId === id && x.kind === "basic" && x.chainStep);
-    const steps = timing.windows.flatMap(({ from, to, skills }) => {
+    const found = ways.flatMap(({ from, to, skills, condition }) => {
       const step = skills.find((id) => isStep(id) && (timing.inputMap?.includes(id) ?? true));
-      // The chain waits as long as the action still runs.
-      return step === undefined ? [] : [{ skill: this.team.skill(operator, step), from, until: Math.max(to, timing.durationFrames), holdsOffFirst: to }];
+      return step === undefined ? [] : [{ skill: this.team.skill(operator, step), condition, from, to }];
     });
-    this.team.gaps.lackIf(new Set(steps.map((step) => step.skill)).size > 1, where, "a chain with alternatives");
-    this.team.gaps.lackIf(steps.length > MOST_NEXT_STEPS, where, `a chain with more than ${MOST_NEXT_STEPS} windows`);
+    const steps = distinct(found).map(({ to, ...step }, i, all) => {
+      // The chain waits as long as the action still runs, unless another step takes its place.
+      const isReplaced = all.slice(i + 1).some((other) => other.skill !== step.skill);
+      return { ...step, until: isReplaced ? to : Math.max(to, timing.durationFrames), holdsOffFirst: to };
+    });
+    const isChoice = new Set(steps.map((step) => step.skill)).size > 1;
+    this.team.gaps.lackIf(isChoice && steps.some((step) => step.condition !== null), where, "a chain with alternatives under a condition");
     return { steps };
   }
+}
+
+/** Each of them once. */
+function distinct<T>(all: readonly T[]): T[] {
+  return [...new Map(all.map((x) => [JSON.stringify(x), x])).values()];
 }

@@ -176,6 +176,7 @@ function enemyRules(team: Team, skills: Skills): object {
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,
     burstDelay: byElement((element) => ctx.burstDelayFrames[element]),
+    controlImmune: (ctx.scenario.target.controlImmune ?? ctx.enemy.controlImmune) === true,
     rhythms: rhythms(team),
   };
 }

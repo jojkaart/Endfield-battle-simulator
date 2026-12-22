@@ -1,8 +1,8 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
+import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr, type StatLine } from "@efsim/engine";
 import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, numbersOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
@@ -92,7 +92,7 @@ export class Buffs {
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
     const { id, target, duration: _duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, noTickAtEnd, ...more } = part;
-    const { blocksEnergy, runsThroughFreeze, endsWithCast: _endsWithCast, records, stackGroup, priority, categories: _, modifiers: _modifiers, ...rest } = more;
+    const { basicAttack, blocksEnergy, runsThroughFreeze, endsWithCast: _endsWithCast, records, stackGroup, priority, categories: _, modifiers: _modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
     this.gaps.lackIf(stackGroup !== undefined && consumedBy, where, "a stack group a cast uses up");
@@ -121,6 +121,7 @@ export class Buffs {
       runsThroughFreeze: runsThroughFreeze === true,
       link: link === true,
       blocksEnergy: blocksEnergy === true,
+      attackButton: basicAttack === undefined ? null : this.team.skill(operator, basicAttack),
       records: number(rate, "a recording rate") ?? null,
       value,
     };
@@ -130,9 +131,9 @@ export class Buffs {
   /** An operator's attribute with their buffs on it, for a hit of this class or where it is about none (null). */
   attribute(operator: number, attribute: AttrType, of: DamageClass | null): Value {
     const { ctx, data } = this.team;
-    const raised = this.team.buffs.flatMap((owned, buff) => {
+    const raised = (inPercent: boolean) => this.team.buffs.flatMap((owned, buff) => {
       const { part } = owned;
-      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute);
+      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute && (x.percent ?? false) === inPercent);
       if (changes.length === 0 || !this.expressions.reaches(owned, operator)) return [];
       const where = `${this.team.id(owned.operator)} buff ${part.id}`;
       const readers = this.givers(owned, where);
@@ -145,9 +146,15 @@ export class Buffs {
         return [condition === null ? amount : { if: { condition, then: amount, otherwise: { fixed: 0 } } }];
       });
     });
-    const inPanel = attrTotal(ctx, this.team.panel(operator), attribute);
-    this.gaps.lackIf(raised.length > 0 && data.attributeLimits[attribute]?.max !== undefined, this.team.id(operator), "a buffed attribute with a limit");
-    return sumOf([{ fixed: clampAttr(data, attribute, inPanel) }, ...raised]);
+    const panel = this.team.panel(operator);
+    const inPanel = attrTotal(ctx, panel, attribute);
+    const [points, shares] = [raised(false), raised(true)];
+    this.gaps.lackIf(points.length + shares.length > 0 && data.attributeLimits[attribute]?.max !== undefined, this.team.id(operator), "a buffed attribute with a limit");
+    const all = [{ fixed: clampAttr(data, attribute, inPanel) }, ...points];
+    if (shares.length === 0) return sumOf(all);
+    // A share is of the points buffs give, too.
+    const { base, add, multiply } = panel.attrs[attribute] as StatLine;
+    return sumOf([...all, productOf([sumOf(shares), { fixed: multiply }, sumOf([{ fixed: base + add }, ...points])])]);
   }
 
   /** The buffs that let their owner's combos be ready sooner (model.rs FasterCooldowns). */
@@ -269,6 +276,7 @@ function carriedLink(team: Team, owner: number): CompiledBuff {
     runsThroughFreeze: false,
     link: false,
     blocksEnergy: false,
+    attackButton: null,
     records: null,
     value: null,
   };

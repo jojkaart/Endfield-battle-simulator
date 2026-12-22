@@ -53,7 +53,7 @@ export class Team {
     this.data = ctx.data;
     this.gaps = gaps;
     this.builds = ctx.scenario.team;
-    this.kits = this.builds.map((build) => withClocks(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit))));
+    this.kits = this.builds.map((build) => withControls(withClocks(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit)))));
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
@@ -92,6 +92,11 @@ export class Team {
   buffOfEach(operator: number, id: string): number[] {
     return this.buffs.flatMap((buff, number) => (buff.operator === operator && buff.part.id === id ? [number] : []));
   }
+  /** The buff that says a control is on the enemy; undefined: no kit asks for it. */
+  buffOfControl(status: string): number | undefined {
+    const at = this.buffs.findIndex(({ part }) => part.id === status + CONTROL);
+    return at < 0 ? undefined : at;
+  }
   /** What an operator's kit counts, by its name for it. */
   stack(operator: number, id: string): number {
     return found(this.stacks, operator, (stack) => stack.id === id, `stack ${id}`);
@@ -110,8 +115,15 @@ const ENERGY_BLOCK = "'s energy block";
 export const LINK = "Link";
 const CLOCK = "'s clock";
 export const clockOf = (buff: string) => buff + CLOCK;
-/** The engine has a frame for it, not a buff. */
-export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CLOCK].some((end) => buff.endsWith(end));
+const CONTROL = " on the enemy";
+/** The engine has it, but not as a buff. */
+export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CLOCK, CONTROL].some((end) => buff.endsWith(end));
+
+/** A control the kit asks for is a buff on the enemy, whoever puts it there. */
+function withControls(kit: OperatorKit): OperatorKit {
+  const asked = [...new Set([...JSON.stringify(kit).matchAll(/"enemyControl":"(\w+)"/g)].map(([, status]) => status + CONTROL))];
+  return { ...kit, buffs: [...kit.buffs, ...asked.map((id): KitBuff => ({ id, label: id, target: "enemy", duration: 0, modifiers: [] }))] };
+}
 
 /** A skill that blocks its caster's ultimate energy for some seconds gives them a buff that does. */
 function withEnergyBlocks(kit: OperatorKit): OperatorKit {
