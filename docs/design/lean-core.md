@@ -13,7 +13,9 @@ right on its own. So a principle here is something a round can be refused for, a
 round 87's port was faster again (0.77 µs a landing as WASM against 1.22) with no warm-up, and Rust's compiler holds many
 of these principles by itself. What runs in a fight is Rust: the rules, the gates of a press, and the player that follows
 a rule list. The kit compiler, searches, reports and commands stay TypeScript. One build, WebAssembly, loaded by Node; a
-native program only when a job shows it needs one. No crates from outside: the core needs none.
+native program only when a job shows it needs one. One library from outside, serde with serde_json, at the border only: it
+reads the compiled fight into the core's structs and refuses a mismatch by name, faster and in less code than a reader
+of our own (round 90's plan review: 1.5 ms a team). The rules use none.
 
 ## Principles
 
@@ -117,8 +119,9 @@ and a comment cost nothing when a fight runs, and the compiler inlines a small f
 - **The state is one plain struct** of the subsystems' structs, each of fixed size. That is its declaration: a branch is a
   copy of it, a fight's start a value of it, and nobody writes an offset.
 - **The border has one description.** The compiled model that the kit compiler hands over is declared once, and a
-  mismatch between the two languages is refused at load, by name. Results come back the same way: the landings and the end
-  state. Nothing calls across the border while a fight plays.
+  mismatch between the two languages is refused at load, by name. A fight's result comes back as sums; its landings and
+  end state only when asked for (as text they cost more than the fight). Nothing calls across the border while a fight
+  plays.
 - **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
   things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
   bugs, no type checker and no debugger. Rust's compiler makes readable functions fast.
