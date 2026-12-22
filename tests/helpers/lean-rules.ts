@@ -1,7 +1,7 @@
 // Made-up kits for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts): two operators without weapon,
 // gear or potentials, "a" whom the player controls and "b" beside them, whose skills, buffs and triggers a test writes.
 // Played by the lean core and by the engine; both must come to the same landings and state.
-import { createContext, playRules, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { createContext, playRules, type ArtsElement, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, LeanCore, compareFight, compileFight, compileRules, engineReplay, pressesOf, type Player } from "@efsim/lean";
 import { expect } from "vitest";
 import { readFight } from "../../scripts/lean.ts";
@@ -29,6 +29,7 @@ export interface Kit {
   readonly skills?: Readonly<Record<string, Act>>;
   readonly buffs?: readonly KitBuff[];
   readonly triggers?: readonly KitTrigger[];
+  readonly statusTweaks?: OperatorKit["statusTweaks"];
   /** More of an attribute in its panel, by the attribute's number. */
   readonly panel?: Readonly<Record<number, number>>;
 }
@@ -39,7 +40,7 @@ export const raises = (id: string, value: number, more: Partial<KitBuff> = {}): 
 /** A trigger on what its operator does. */
 export const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
 export const gives = (buff: string) => ({ kind: "buff", buff }) as const;
-export const inflict = (element: "fire" | "cryst", stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
+export const inflict = (element: ArtsElement, stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
 export const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
 
 /** What a test's fight has of its own beside the example's enemy and options. */
@@ -84,7 +85,7 @@ export function hitOf(id: string, { at, ...hit }: Partial<KitHit> & { readonly a
   return { id, label: id, scale: hit.scaleValue === undefined ? ["atk_scale"] : [], count: 1, events: [], damageType: "battle", element: "physical", frames: [at ?? 5], ...hit };
 }
 
-function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers = [] }: Kit): { readonly kit: OperatorKit; readonly skills: Readonly<Record<string, SkillData>> } {
+function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers = [], statusTweaks = [] }: Kit): { readonly kit: OperatorKit; readonly skills: Readonly<Record<string, SkillData>> } {
   const compiled = Object.entries(skills).map(([skill, act]) => {
     const { hits = [{}], group: _group, timing: _timing, sp: _sp, energy: _energy, cooldown: _cooldown, values: _values, ...rest } = act;
     const id = `${name}.${skill}`;
@@ -92,7 +93,7 @@ function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers =
   });
   const byId = Object.fromEntries(Object.entries(skills).map(([skill, act]) => [`${name}.${skill}`, skillData(`${name}.${skill}`, act)]));
   const { [`${IDS[name]}.numbers`]: _none, ...known } = data.skills;
-  return { kit: { operator: IDS[name], stacks: [], buffs, triggers, skills: compiled }, skills: { ...known, ...byId } };
+  return { kit: { operator: IDS[name], stacks: [], buffs, triggers, statusTweaks, skills: compiled }, skills: { ...known, ...byId } };
 }
 
 /** A fight with these kits, as the engine and the kit compiler take it. */

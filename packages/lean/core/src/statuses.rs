@@ -3,7 +3,9 @@
 
 use crate::ids::OperatorId;
 use crate::kinds::{Element, Reaction};
-use crate::time::{Frame, Hold};
+use crate::model::Model;
+use crate::time::{Frame, Hold, SECOND};
+use crate::zones::{Zone, Zones};
 use serde::Serialize;
 
 pub const MOST_STACKS: i32 = 4;
@@ -28,16 +30,29 @@ pub struct RunningReaction {
     pub level: i32,
     pub ends: Frame,
     pub by: OperatorId,
-    /// What a kit makes of its effect: a factor.
-    pub strength: f64,
+    /// What its operator makes of its effect: a factor.
+    pub scale: f64,
+    /// What it does to the enemy: Electrification adds it to the damage taken, Corrosion has taken it from the
+    /// resistance.
+    pub effect: f64,
+    /// Every second Combustion deals damage, up to the frame it ends on, and Corrosion's effect grows.
+    pub next_tick: Frame,
+    /// The ATK Combustion's next tick takes: its operator's as the tick before it landed.
+    pub atk: f64,
 }
 
-/// Combustion's damage over time: a tick falls due up to the frame Combustion ends on.
-#[derive(Clone, Copy, Serialize)]
-pub struct Burning {
-    pub next_tick: Frame,
-    /// The ATK the next tick takes: its operator's as the tick before it landed.
-    pub atk: f64,
+impl RunningReaction {
+    /// Lets Corrosion grow up to a frame. What it took over from another may be above its own limit, and stays.
+    fn grow(&mut self, model: &Model, until: Frame) {
+        if self.next_tick > until {
+            return;
+        }
+        let ticks = 1 + (until - self.next_tick) / SECOND;
+        self.next_tick += ticks * SECOND;
+        let corroded = model.operators[self.by.0].status_effects.corroded.of(self.level);
+        let most = self.effect.max(corroded.most * self.scale);
+        self.effect = most.min(self.effect + f64::from(ticks) * corroded.each_second * self.scale);
+    }
 }
 
 #[derive(Clone, Default, Serialize)]
@@ -46,7 +61,6 @@ pub struct Statuses {
     vulnerable: Option<Vulnerable>,
     /// By reaction.
     reactions: [Option<RunningReaction>; 4],
-    burning: Option<Burning>,
     frozen_until: Frame,
 }
 
@@ -79,41 +93,50 @@ impl Statuses {
         self.reactions[reaction as usize].filter(|x| x.ends > now)
     }
 
-    pub fn set_reaction(&mut self, reaction: Reaction, new: RunningReaction) {
-        self.reactions[reaction as usize] = Some(new);
+    /// The resistance Corrosion has taken from the enemy.
+    pub fn corroded(&self, model: &Model, now: Frame) -> f64 {
+        let Some(mut corrosion) = self.reaction(Reaction::Corrosion, now) else { return 0.0 };
+        corrosion.grow(model, now);
+        corrosion.effect
     }
 
-    pub fn end_reaction(&mut self, reaction: Reaction) {
-        self.reactions[reaction as usize] = None;
+    /// Puts another in its place, or none; what was there.
+    pub fn put_reaction(&mut self, reaction: Reaction, new: Option<RunningReaction>) -> Option<RunningReaction> {
+        std::mem::replace(&mut self.reactions[reaction as usize], new)
     }
 
-    pub fn burn(&mut self, new: Burning) {
-        self.burning = Some(new);
+    /// What the enemy's statuses change of a hit's zones; `arts`: the hit is of an Arts element.
+    pub fn raise(&self, model: &Model, arts: bool, now: Frame, zones: &mut Zones) {
+        if let Some(electrification) = self.reaction(Reaction::Electrification, now).filter(|_| arts) {
+            zones.raise(Zone::DamageTaken, electrification.effect);
+        }
+        zones.raise(Zone::Resistance, self.corroded(model, now));
     }
 
-    /// The Combustion whose tick is the next to land, and its frame.
-    pub fn next_combustion_tick(&self) -> Option<(Frame, RunningReaction, Burning)> {
-        let combustion = self.reactions[Reaction::Combustion as usize]?;
-        let burning = self.burning.filter(|x| x.next_tick <= combustion.ends)?;
-        Some((burning.next_tick, combustion, burning))
+    /// The Combustion whose tick is still to land.
+    pub fn burning(&self) -> Option<RunningReaction> {
+        self.reactions[Reaction::Combustion as usize].filter(|x| x.next_tick <= x.ends)
     }
 
-    pub fn pass_combustion_tick(&mut self, every: Frame) {
-        self.burning.iter_mut().for_each(|x| x.next_tick += every);
+    pub fn pass_combustion_tick(&mut self) {
+        self.reactions[Reaction::Combustion as usize].iter_mut().for_each(|x| x.next_tick += SECOND);
     }
 
     pub fn set_combustion_atk(&mut self, atk: f64) {
-        self.burning.iter_mut().for_each(|x| x.atk = atk);
+        self.reactions[Reaction::Combustion as usize].iter_mut().for_each(|x| x.atk = atk);
     }
 
     /// The enemy's clock stands still; reactions run on through a freeze.
-    pub fn hold(&mut self, hold: Hold, by_freeze: bool) {
+    pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
         self.infliction.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.vulnerable.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         hold.delays(&mut self.frozen_until);
         if !by_freeze {
-            self.reactions.iter_mut().flatten().for_each(|x| hold.delays(&mut x.ends));
-            self.burning.iter_mut().for_each(|x| hold.delays(&mut x.next_tick));
+            self.reactions[Reaction::Corrosion as usize].iter_mut().for_each(|x| x.grow(model, hold.start));
+            for reaction in self.reactions.iter_mut().flatten() {
+                hold.delays(&mut reaction.ends);
+                hold.delays(&mut reaction.next_tick);
+            }
         }
     }
 

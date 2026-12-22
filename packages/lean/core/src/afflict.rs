@@ -1,13 +1,16 @@
 //! What a hit applies to the enemy: inflictions and the reactions they make, Vulnerable, Lift, controls.
 
 use crate::conditions::{Moment, amount};
+use crate::damage::{NO_CAST, zones};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
-use crate::ids::OperatorId;
+use crate::ids::{ClassId, OperatorId};
 use crate::kinds::{Element, Reaction};
-use crate::model::{Applied, ForcedReaction, Model};
+use crate::model::{Applied, ForcedReaction, Model, Operator};
 use crate::schedule::{Coming, Due};
-use crate::statuses::{Burning, Infliction, MOST_STACKS, RunningReaction, Vulnerable};
+use crate::statuses::{Infliction, MOST_STACKS, RunningReaction, Vulnerable};
+use crate::time::{Frame, SECOND};
+use crate::zones::Zone;
 
 /// Applies one thing; the infliction stacks it used up.
 pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, moment: Moment) -> i32 {
@@ -55,21 +58,50 @@ fn react(model: &Model, fight: &mut Fight, element: Element, met: Infliction, by
         Element::Natural => Reaction::Corrosion,
     };
     let level = met.stacks;
-    let ends = fight.now + model.enemy.reaction_frames.of(reaction).of(level);
+    let frames = *model.operators[by.0].status_effects.reaction_frames.of(reaction).of(level);
     fight.statuses.take_infliction();
-    start_reaction(model, fight, reaction, RunningReaction { level, ends, by, strength: 1.0 });
+    start_reaction(model, fight, New { reaction, level, frames, scale: 1.0 }, by);
     fight.events.add(by, level, Happened::ReactionMade { reaction, met: met.element });
+}
+
+/// A reaction to begin; its effect is multiplied by the scale.
+struct New {
+    reaction: Reaction,
+    level: i32,
+    frames: Frame,
+    scale: f64,
 }
 
 /// A reaction made while a stop runs waits for the rest of it, as a new buff does; an infliction's and Vulnerable's time
 /// runs from the hit (docs/design/lean-core.md, "Settled rules").
-fn start_reaction(model: &Model, fight: &mut Fight, reaction: Reaction, new: RunningReaction) {
-    let held = fight.stops.hold_on_new_timer(model, fight.now, None);
-    fight.statuses.set_reaction(reaction, RunningReaction { ends: new.ends + held, ..new });
-    if reaction == Reaction::Combustion {
-        let next_tick = fight.now + model.enemy.combustion_every + held;
-        fight.statuses.burn(Burning { next_tick, atk: 0.0 });
-    }
+fn start_reaction(model: &Model, fight: &mut Fight, new: New, by: OperatorId) {
+    let New { reaction, level, frames, scale } = new;
+    let starts = fight.now + fight.stops.hold_on_new_timer(model, fight.now, None);
+    let Operator { status_effects: effects, status_hits: hits, .. } = &model.operators[by.0];
+    let scale = match reaction {
+        // Combustion's ticks have the Arts Intensity they land with.
+        Reaction::Combustion | Reaction::Solidification => scale,
+        Reaction::Electrification | Reaction::Corrosion => {
+            scale * intensity_effect(model, fight, hits.reaction.of(reaction).of(level).class)
+        }
+    };
+    let effect = match reaction {
+        Reaction::Combustion | Reaction::Solidification => 0.0,
+        Reaction::Electrification => effects.electrified.of(level) * scale,
+        // It goes on from what a running one has taken already, if that is more.
+        Reaction::Corrosion => {
+            (effects.corroded.of(level).at_first * scale).max(fight.statuses.corroded(model, fight.now))
+        }
+    };
+    let running =
+        RunningReaction { level, ends: starts + frames, by, scale, effect, next_tick: starts + SECOND, atk: 0.0 };
+    fight.statuses.put_reaction(reaction, Some(running));
+}
+
+/// What the Arts Intensity behind a status's damage makes of its effect on the enemy: up to three times as much.
+fn intensity_effect(model: &Model, fight: &Fight, class: ClassId) -> f64 {
+    let intensity = zones(model, fight, class, NO_CAST).of(Zone::ArtsIntensity) - 1.0;
+    1.0 + 2.0 * intensity / (intensity + 3.0)
 }
 
 fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by: OperatorId, moment: Moment) {
@@ -77,9 +109,8 @@ fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by:
     if level == 0 {
         return;
     }
-    let ends = fight.now + forced.frames.of(level);
     let reaction = forced.reaction;
-    start_reaction(model, fight, reaction, RunningReaction { level, ends, by, strength: forced.strength });
+    start_reaction(model, fight, New { reaction, level, frames: *forced.frames.of(level), scale: forced.scale }, by);
     fight.events.add(by, level, Happened::ReactionForced(reaction));
 }
 
@@ -87,7 +118,7 @@ fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by:
 fn consume_reactions(fight: &mut Fight, reactions: &[Reaction], by: OperatorId) {
     for &reaction in reactions {
         if let Some(there) = fight.statuses.reaction(reaction, fight.now) {
-            fight.statuses.end_reaction(reaction);
+            fight.statuses.put_reaction(reaction, None);
             fight.events.add(by, there.level, Happened::ReactionConsumed(reaction));
         }
     }
@@ -127,7 +158,7 @@ fn lift(model: &Model, fight: &mut Fight, forced: bool, by: OperatorId) {
 /// Physical status and Vulnerable end a Solidification.
 fn shatter(fight: &mut Fight, by: OperatorId) {
     if let Some(there) = fight.statuses.reaction(Reaction::Solidification, fight.now) {
-        fight.statuses.end_reaction(Reaction::Solidification);
+        fight.statuses.put_reaction(Reaction::Solidification, None);
         fight.events.add(by, there.level, Happened::Shatter);
     }
 }

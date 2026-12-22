@@ -2,6 +2,7 @@
 import { FPS, STATUS_FRAMES, skillValue, type KitHit } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 import type { Expressions, Reader } from "./expressions.ts";
+import { tweaksOf, type Tweaks } from "./statuses.ts";
 import type { Team } from "./team.ts";
 import { ELEMENTS, REACTION_OF } from "./words.ts";
 
@@ -13,10 +14,16 @@ export class Applications {
   readonly controls: string[] = [];
   private readonly team: Team;
   private readonly expressions: Expressions;
+  private readonly tweaksBy: readonly Tweaks[];
 
   constructor(team: Team, expressions: Expressions) {
     this.team = team;
     this.expressions = expressions;
+    this.tweaksBy = team.builds.map((_, operator) => tweaksOf(team, expressions, operator));
+  }
+
+  tweaks(operator: number): Tweaks {
+    return this.tweaksBy[operator] as Tweaks;
   }
 
   /** Those of a hit that come before its damage, and those after it. */
@@ -45,8 +52,7 @@ export class Applications {
       case "infliction": {
         const { kind: _kind, element, stacks, ...others } = named;
         rest(others);
-        // What Electrification and Corrosion do to the enemy isn't there yet.
-        if (element !== "fire" && element !== "cryst") return lack(`an infliction of ${element}`);
+        if (typeof element !== "string" || element === "enemy") return lack(`an infliction of ${element}`);
         return { infliction: { element, stacks: stacks === undefined ? 1 : expressions.mustBeFixed(stacks, reader, "infliction stacks") } };
       }
       case "consumeInfliction": {
@@ -87,12 +93,12 @@ export class Applications {
   private forcedReaction({ status, level, durationKey, scaleKey, extraSeconds, ...others }: ForcedReaction, reader: Reader): object | null {
     const { team, expressions } = this;
     team.gaps.rest(others, "forcedReaction", reader.where);
-    team.gaps.lackIf(status === "electrification" || status === "corrosion", reader.where, `a forced ${status}`);
-    const longer = extraSeconds === undefined ? 0 : Math.round(expressions.mustBeFixed(extraSeconds, reader, "a reaction's length") * FPS);
+    const more = extraSeconds === undefined ? 0 : Math.round(expressions.mustBeFixed(extraSeconds, reader, "a reaction's length") * FPS);
+    const longer = more + (this.tweaks(reader.operator).get(status)?.longer ?? 0);
     const own = durationKey ? Math.round(this.skillsOwn(durationKey, reader) * FPS) : undefined;
     const lasts = STATUS_FRAMES[status].map((frames) => (own ?? frames) + longer);
-    const strength = scaleKey ? this.skillsOwn(scaleKey, reader) : 1;
-    return { reaction: { reaction: status, level: level === undefined ? { fixed: 1 } : expressions.value(level, reader), frames: lasts, strength } };
+    const scale = scaleKey ? this.skillsOwn(scaleKey, reader) : 1;
+    return { reaction: { reaction: status, level: level === undefined ? { fixed: 1 } : expressions.value(level, reader), frames: lasts, scale } };
   }
 
   /** A number of the skill that applies it. */

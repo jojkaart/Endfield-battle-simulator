@@ -185,13 +185,26 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-None shows in a fight so far. Three things of the old engine were left out as they have no meaning in the game, and a
-fight where one shows is meant to differ:
+Three things of the old engine were left out as they have no meaning in the game, and none shows in a fight so far:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
+
+And one rule where the old engine has two:
+
+- **What a trigger applies acts as what a hit applies**, status by status: the triggers that act before damage, the
+  status's damage, the other triggers. The old engine does so for a Combustion alone (packages/engine/src/timeline/actions.ts,
+  `case "apply"`); every other status's damage comes first, and all its triggers wait until the trigger's later actions
+  are done. Combustion was changed by itself because a log asked for it: "A Combustion's ticks keep the applier's
+  attacker side; the engine took it as the status was made, before the beforeDamage triggers on its reaction ran, so Hot
+  Work's Heat DMG, Scorching Fangs and Rational Farewell's ATK (all created by the Combustion) were missing" (commit
+  e8054696, Wulfgard's ultimate). Nothing says why the others should differ. The old engine gets the one rule in a
+  timing round, measured on the logs, where Da Pan's forced Lift can decide it. Until then a fight differs where a trigger
+  applies a physical status, Vulnerable or a reaction other than Combustion and another waits for it with
+  `beforeDamage`, or an action after it asks for what those give: of today's kits Da Pan's ultimate alone, with
+  Æthertech on, or beside Pogranichnik or the Endministrator. The suite's fights have none of these teams.
 
 ## The migration
 
@@ -438,6 +451,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 
 **Doubts**, for the accuracy rounds:
 
+- *SP of a hit whose condition fails.* It comes, and no trigger hears it. No kit has such a hit.
 - *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, though
   the game rolls one; the mean of damage is right and the trigger too rare.
 - *Vulnerable in a stop*: above.
@@ -487,18 +501,20 @@ The numbers of this document and the ceilings
 Done: a hit's condition, and of a branch one entry of the schedule that brings the hits in its place (two entries with
 opposite conditions would both land where the first one's effect meets the other's condition: Ardelia's ram); a hit that
 only staggers; what comes after a hit's damage; reactions made without an infliction or used up; what a trigger applies,
-by the same steps as a hit's; the panel's damage against Staggered enemies.
+by the same steps as a hit's; the panel's damage against Staggered enemies; Electrification and Corrosion, which one
+function of statuses.rs adds to a hit's zones, and Corrosion's growth, counted when someone asks for it and before a
+stop holds it, so that no step of the fight is needed; what a kit makes of its reactions.
 
 | feature (kits) | how |
 |---|---|
 | `hit.bonuses` 4 | a class of its own: the fixed part of a bonus folds, the rest is `extra` as there is |
-| `an infliction of natural` 5, `an infliction of pulse` 4 | Electrification and Corrosion with them. The infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()` in damage.rs beside `add_buffs`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
+
 | `application forcedBurst` 1 | a burst scheduled without its infliction |
 | `physical status knockdown` 4, `physical status crush` 3, `physical status breach` 1 | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
 | `an infliction of event` 2, `an infliction of window` 1, `an infliction of enemy` 1 | a kind of element judged when it is applied |
 | `event shatter` 3, `beforeDamage on shatter` 1 | the event is there; the rule of the Lift that Shatters (above) comes with it |
 | `condition enemyPhysical` 1, `condition enemyStaggered` 1, `value enemyInflictionStacks` 1 | one function each of `statuses.rs` or `stagger.rs`, called by conditions.rs |
-| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `status tweaks` 1, `hit.base` 1, `hit.zoneScale` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
+| `consumeInfliction.stacks` 1, `hit.reaction` 1, `hit.status` 1, `physicalStatus.multiplierKey` 1, `physical status event` 1, `hit.base` 1, `hit.zoneScale` 1 | one or two lines each with its kit; most are the compiler's (a class of its own, a multiplier folded) |
 | `condition enemyRank`, against 26 enemies | Rossi's ultimate stops elites. The compiler folds the rank; for these the tables give none, and the engine takes the condition as not met |
 | `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy |
 

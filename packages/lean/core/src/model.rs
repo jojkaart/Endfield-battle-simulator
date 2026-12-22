@@ -59,6 +59,7 @@ pub struct Operator {
     /// Whose combo the shared key fires first, of two whose icons came up together.
     pub combo_rank: usize,
     pub status_hits: StatusHits,
+    pub status_effects: StatusEffects,
 }
 
 /// The skills an operator's buttons can cast: the first that can be is.
@@ -91,6 +92,26 @@ pub struct StatusHit {
     pub strength: f64,
 }
 
+/// What the statuses an operator causes do to the enemy, by level and without Arts Intensity.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct StatusEffects {
+    /// Frames a reaction lasts.
+    pub reaction_frames: ByReaction<ByLevel<Frame>>,
+    /// What Electrification adds to the Arts damage taken.
+    pub electrified: ByLevel<f64>,
+    pub corroded: ByLevel<Corroded>,
+}
+
+/// The resistance Corrosion takes away.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Corroded {
+    pub at_first: f64,
+    pub each_second: f64,
+    pub most: f64,
+}
+
 /// A combo window, with the skills it is for.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -104,6 +125,8 @@ pub struct Window {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct DamageClass {
     pub operator: OperatorId,
+    /// Of an Arts element, not Physical.
+    pub arts: bool,
     /// Its zones without buffs.
     pub start: Zones,
     /// By buff; none where the operator doesn't have it.
@@ -140,9 +163,6 @@ pub struct EnemyRules {
     pub vulnerable_frames: Frame,
     /// Frames before an Arts Burst lands.
     pub burst_delay: ByElement<Frame>,
-    /// Frames a reaction lasts.
-    pub reaction_frames: ByReaction<ByLevel<Frame>>,
-    pub combustion_every: Frame,
 }
 
 /// The most Links that count for one cast.

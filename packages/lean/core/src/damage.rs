@@ -24,6 +24,7 @@ pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zo
     let class = &model.classes[class.0];
     let mut zones = class.start;
     add_buffs(model, fight, class, asking, &mut zones);
+    fight.statuses.raise(model, class.arts, fight.now, &mut zones);
     zones
 }
 

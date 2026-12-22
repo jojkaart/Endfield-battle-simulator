@@ -115,6 +115,57 @@ describe("a reaction made without an infliction", () => {
   });
 });
 
+describe("Electrification", () => {
+  const skills = { fire: applies(inflict("fire", 2)), pulse: applies(inflict("pulse")), strike, arts: { kind: "battle", hits: [{ element: "natural" }] } } as const;
+  const last = ({ landed }: ReturnType<typeof played>) => landed.at(-1)?.[2] as number;
+  const after = (before: readonly string[], skill: string, kit: Kit = {}) => last(played({ skills, ...kit }, ...before, skill)) / last(played({ skills, ...kit }, skill));
+
+  it("raises the damage of every Arts hit by its level, and no Physical one", () => {
+    expect(after(["fire", "pulse"], "arts")).toBeCloseTo(1.16, 3);
+    expect(after(["fire", "pulse"], "strike")).toBeCloseTo(1, 3);
+  });
+
+  it("does more with its operator's Arts Intensity as it is made", () => {
+    expect(after(["fire", "pulse"], "arts", { panel: { [Attr.PhysicalAndSpellInflictionEnhance]: 100 } })).toBeCloseTo(1 + 0.16 * 1.5, 3);
+  });
+
+  it("raises its own damage only by the one before", () => {
+    const own = ({ landed }: ReturnType<typeof played>) => landed.filter(([, what]) => what === "a reaction pulse").map(([, , damage]) => damage);
+    const [first, second] = own(played({ skills }, "fire", "pulse", "fire", "pulse"));
+    expect((second as number) / (first as number)).toBeCloseTo(1.16, 3);
+  });
+});
+
+describe("Corrosion", () => {
+  const skills = { cryst: applies(inflict("cryst")), more: applies(inflict("cryst", 4)), natural: applies(inflict("natural")), strike };
+  /** What a strike does so many frames after a Corrosion of level 1, against one without. */
+  const taken = (frames: number, kit: Kit = {}, before: readonly (readonly [number, string])[] = [[0, "a.cryst"], [40, "a.natural"]]) => {
+    const all = { skills, ...kit };
+    const { landed } = play({ a: all }, [...before, [40 + frames, "a.strike"]], { durationFrames: 40 + frames + 10 });
+    return Number(((landed.at(-1)?.[2] as number) - 1).toFixed(4));
+  };
+
+  it("takes resistance from every hit, more with each full second, up to a limit", () => {
+    expect([29, 30, 60, 330, 449].map((frames) => taken(frames))).toEqual([0.036, 0.0444, 0.0528, 0.12, 0.12]);
+  });
+
+  it("goes on from what the one before had taken, though that is more than its own limit", () => {
+    const again = [[0, "a.more"], [40, "a.natural"], [380, "a.cryst"], [400, "a.natural"]] as const;
+    expect(taken(390, {}, again)).toBeCloseTo(0.24, 3);
+  });
+
+  it("stands at what it had reached while a stop holds the enemy, and goes on after it", () => {
+    const stop: Act = { kind: "ultimate", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(40).fill(0) }] as never } };
+    const during = (frames: number) => taken(frames, { skills: { ...skills, stop } }, [[0, "a.cryst"], [40, "a.natural"], [80, "a.stop"]]);
+    expect([60, 90, 110].map(during)).toEqual([0.0444, 0.0444, 0.0528]);
+  });
+
+  it("lasts longer and takes more by its operator's own", () => {
+    const statusTweaks = [{ status: "corrosion", extraSeconds: 5, capScale: 1.5 }] as const;
+    expect([taken(560), taken(560, { statusTweaks })]).toEqual([0, 0.18]);
+  });
+});
+
 describe("a reaction used up", () => {
   const ends = (...statuses: ("combustion" | "solidification")[]): KitApplication => ({ kind: "consumeStatus", afterDamage: true, ...(statuses.length > 0 ? { statuses } : {}) });
   const skills = { fire: applies(inflict("fire", 2)), cryst: applies(inflict("cryst")), other: applies(ends("combustion")), any: applies(ends()), strike };

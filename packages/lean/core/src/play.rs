@@ -40,7 +40,7 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
     loop {
         let first = fight.schedule.next();
         let scheduled = first.map(|(_, frame, step)| (frame, step));
-        let combustion = fight.statuses.next_combustion_tick().map(|(frame, ..)| (frame, Step::CombustionTick));
+        let combustion = fight.statuses.burning().map(|burning| (burning.next_tick, Step::CombustionTick));
         let next = [scheduled, combustion, fight.buffs.next()].into_iter().flatten().min();
         let Some((frame, step)) = next.filter(|&(frame, _)| frame <= to) else { break };
         fight.now = frame;

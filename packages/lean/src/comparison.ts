@@ -161,8 +161,7 @@ interface ActiveBuff {
 interface Statuses {
   readonly infliction: { readonly element: string; readonly stacks: number; readonly ends: number } | null;
   readonly vulnerable: { readonly stacks: number; readonly ends: number } | null;
-  readonly reactions: readonly ({ readonly level: number; readonly ends: number } | null)[];
-  readonly burning: { readonly next_tick: number } | null;
+  readonly reactions: readonly ({ readonly level: number; readonly ends: number; readonly next_tick: number } | null)[];
   readonly frozen_until: number;
 }
 
@@ -368,7 +367,7 @@ function together(amounts: readonly (readonly [from: string, amount: number])[])
 function coreWords({ endState, statistics }: Report, names: Names): State {
   const state = endState as CoreState;
   const { now, statuses } = state;
-  const { infliction, vulnerable, reactions, burning } = statuses;
+  const { infliction, vulnerable, reactions } = statuses;
   const skill = (number: number) => names.skills[number]?.id;
   const { active } = state.buffs;
   const runs = (buff: number, since: number) => active.some((x) => x.buff === buff && x.kept_by === null && x.given <= since && x.ends > now);
@@ -392,7 +391,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
       return until > now && until < NEVER ? [`${owner}:${id}${operator === null ? "" : `:${names.operators[operator]}`} until ${until}`] : [];
     }).sort(),
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
-    reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? burning?.next_tick : undefined)}`] : [])).sort(),
+    reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
     scheduled: state.schedule.entries.map((x) => x.due.frame).sort((a, b) => a - b),
     sp: [spNow(state), state.sp.returned],
     spGiven: together(statistics.sp.map((sp, i) => [`${names.operators[names.spSources[i]?.operator ?? -1]} ${names.spSources[i]?.from}`, sp])),

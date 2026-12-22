@@ -3,27 +3,23 @@
 // worked out here; what the core can't play is refused by name.
 import {
   Attr,
-  COMBUSTION_TICK_FRAMES,
+
   ENERGY,
   FPS,
   INFLICTION_FRAMES,
   SP,
-  STATUS_FRAMES,
   VULNERABLE_FRAMES,
   attrTotal,
   breakHoldFrames,
   comboRank,
   createContext,
-  levelCoefficientAttr,
   linkValue,
   maxEnergy,
   maxPoise,
-  reactionBase,
   staggerFrames,
   teammatePauseFrames,
   teammateStartFrames,
   type GameData,
-  type ReactionKind,
   type TimelineContext,
   type TimelineScenario,
 } from "@efsim/engine";
@@ -38,9 +34,10 @@ import { Hits, type SpSource } from "./hits.ts";
 import { compileListeners } from "./listeners.ts";
 import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
+import { statusEffects, statusHits } from "./statuses.ts";
 import { Team } from "./team.ts";
 import { compileTriggers } from "./triggers.ts";
-import { LEVELS, byElement, byReaction } from "./words.ts";
+import { LEVELS, byElement } from "./words.ts";
 
 /** What the core's numbers stand for, for reports. */
 export interface Names {
@@ -86,7 +83,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   // They add their own hits, whose events the listeners are asked for.
   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
   const listeners = compileListeners(team, { applications, buffs, hits });
-  const operators = team.builds.map((_, operator) => compileOperator(team, classes, operator));
+  const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes }, operator));
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,
@@ -129,7 +126,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   };
 }
 
-function compileOperator(team: Team, classes: Classes, operator: number): object {
+function compileOperator(team: Team, { applications, classes }: { readonly applications: Applications; readonly classes: Classes }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
   const panel = team.panel(operator);
@@ -149,22 +146,7 @@ function compileOperator(team: Team, classes: Classes, operator: number): object
     buttons: buttonsOf(team, operator),
     comboRank: comboRank(ctx, id),
     statusHits: statusHits(team, classes, operator),
-  };
-}
-
-/** The damage of the statuses an operator causes, with the coefficient of their level. */
-function statusHits(team: Team, classes: Classes, operator: number): object {
-  const hit = (kind: ReactionKind, element: string, level: number) => {
-    const coefficient = team.panel(operator).attrs[levelCoefficientAttr(kind)]?.total;
-    team.gaps.lackIf(coefficient === undefined, team.id(operator), `no level coefficient of ${kind}`);
-    return { class: classes.ofStatus(operator, element, kind), strength: reactionBase(kind, level) * (coefficient ?? 0) };
-  };
-  return {
-    burst: byElement((element) => hit("burst", element, 1)),
-    reaction: byReaction((_reaction, element) => LEVELS.map((level) => hit("reaction", element, level))),
-    combustionTick: LEVELS.map((level) => hit("combustionTick", "fire", level)),
-    lift: hit("lift", "physical", 1),
-    shatter: LEVELS.map((level) => hit("shatter", "physical", level)),
+    statusEffects: statusEffects(applications.tweaks(operator)),
   };
 }
 
@@ -180,7 +162,6 @@ function enemyRules(team: Team, skills: Skills): object {
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,
     burstDelay: byElement((element) => ctx.burstDelayFrames[element]),
-    reactionFrames: byReaction((reaction) => STATUS_FRAMES[reaction]),
-    combustionEvery: COMBUSTION_TICK_FRAMES,
+
   };
 }

@@ -118,7 +118,7 @@ pub struct ForcedReaction {
     pub level: Value,
     pub frames: ByLevel<Frame>,
     /// What its effect is multiplied by.
-    pub strength: f64,
+    pub scale: f64,
 }
 
 #[derive(Deserialize)]
