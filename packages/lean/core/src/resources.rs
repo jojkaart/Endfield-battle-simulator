@@ -131,6 +131,15 @@ impl Cooldowns {
         self.over[skill.0] = now + frames;
     }
 
+    /// Between two frames, each takes `by` more off a running one.
+    pub fn run_faster(&mut self, skill: SkillId, by: Frame, now: Frame, to: Frame) {
+        let over = &mut self.over[skill.0];
+        if *over > now {
+            let at_this_speed = now + (*over - now + by) / (1 + by);
+            *over = if at_this_speed <= to { at_this_speed } else { *over - by * (to - now) };
+        }
+    }
+
     /// A running cooldown gets longer, or shorter by a negative number.
     pub fn add(&mut self, skill: SkillId, now: Frame, frames: Frame) {
         let over = &mut self.over[skill.0];

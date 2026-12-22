@@ -69,6 +69,10 @@ pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
         Value::Fixed(number) => *number,
+        Value::FramesLeft(buff) => {
+            let on = fight.buffs.all().iter().find(|x| x.buff == *buff && x.is_on(fight.now));
+            on.map_or(0.0, |x| f64::from(x.ends - fight.now))
+        }
         Value::If { condition, then, otherwise } => {
             worth(if holds(fight, condition, moment) { then } else { otherwise })
         }

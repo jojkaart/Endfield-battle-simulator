@@ -1,6 +1,6 @@
 //! What a press waits for: whether a skill can start now, what each button shows, and which combo the shared key fires.
 
-use crate::conditions::{Moment, met};
+use crate::conditions::{Moment, amount, met};
 use crate::fight::Fight;
 use crate::ids::{OperatorId, SkillId, WindowId};
 use crate::kinds::SkillKind;
@@ -13,7 +13,7 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let Some(press) = &skill.press else { return false };
     let operator = skill.operator;
     ready(model, fight, id)
-        && fight.sp.enough(&model.sp, fight.now, skill.sp_cost)
+        && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
         && fight.energy.enough(operator, skill.energy_cost)
         && (!skill.finisher || fight.stagger.can_be_finished(fight.now))
         && press.basic.is_none_or(|basic| fits_the_chain(fight, operator, id, basic))

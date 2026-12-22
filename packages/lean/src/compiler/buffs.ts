@@ -1,17 +1,23 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
+import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
 import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
 import { NUMBERS_OF_A_HIT, isFixed, numbersOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
-
 /** How a kit gives a buff, where it isn't as the buff itself says. */
 interface Given {
   readonly layers?: ValueExpr;
   readonly duration?: ValueExpr;
   readonly untilFrame?: number;
+}
+
+/** While it is on, each frame takes so many more off the cooldowns of some skills. */
+export interface FasterCooldowns {
+  readonly buff: number;
+  readonly skills: readonly number[];
+  readonly by: number;
 }
 
 interface CompiledBuff {
@@ -144,6 +150,25 @@ export class Buffs {
     return sumOf([{ fixed: clampAttr(data, attribute, inPanel) }, ...raised]);
   }
 
+  /** The buffs that let their owner's combos be ready sooner (model.rs FasterCooldowns). */
+  fasterCooldowns(): FasterCooldowns[] {
+    const { team, gaps } = this;
+    const attribute = Attr.ComboSkillCooldownRecoveryScalar;
+    const faster = team.buffs.flatMap((owned, buff) => {
+      const { operator, part } = owned;
+      const where = `${team.id(operator)} buff ${part.id}`;
+      return part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute).map(({ value, if: when }) => {
+        const by = this.number(value, this.givers(owned, where), where, "a cooldown's speed") ?? 0;
+        const isPlain = part.target === "self" && when === undefined && (part.maxStacks ?? part.instances ?? part.consumedBy ?? part.stackGroup) === undefined;
+        gaps.lackIf(!isPlain || by < 0 || !Number.isInteger(by), where, "a cooldown's speed for others, in layers, or that isn't so many times more");
+        return { buff, skills: team.skillsOf(operator, ({ kind }) => kind === "combo"), by };
+      });
+    });
+    gaps.lackIf(new Set(faster.map(({ buff }) => team.buffs[buff]?.operator)).size < faster.length, "the team", "two buffs on a cooldown's speed");
+    team.builds.forEach((_, operator) => gaps.lackIf(attrTotal(team.ctx, team.panel(operator), attribute) !== 1, team.id(operator), "a cooldown's speed in the panel"));
+    return faster;
+  }
+
   /** A number of the buff the build fixes, the same whichever skill gives it; undefined: it has none. */
   private number(value: ValueExpr | undefined, readers: readonly Reader[], where: string, what: string): number | undefined {
     if (value === undefined) return undefined;
@@ -225,7 +250,6 @@ export class Buffs {
     return isFixed(value) ? value.fixed : { read: value };
   }
 }
-
 
 /** What Links give a cast: ×(1 + the buff's value) on each of its hits. */
 function carriedLink(team: Team, owner: number): CompiledBuff {

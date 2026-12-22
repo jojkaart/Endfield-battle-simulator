@@ -55,7 +55,8 @@ export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
     const reading = readingOf(ctx.scenario.options.assume, id);
     gaps.lackIf(reading !== READINGS[id], "the scenario", `engine reading ${id}=${reading}`);
   }
-  gaps.lackIf(ctx.foodEnds, "the scenario", "food");
+  // Its panel is the whole fight's, but for a hit on the last frame of a fight that ends with it.
+  gaps.lackIf([...(ctx.foodEnds?.values() ?? [])].some(({ frame }) => frame < ctx.scenario.durationFrames), "the scenario", "food that ends before the fight");
   gaps.lackIf(ctx.scenario.target.controlImmune ?? ctx.enemy.controlImmune, ctx.enemy.id, "a control-immune enemy");
   for (const { operator } of ctx.scenario.team) {
     const kit = ctx.kits.get(operator);

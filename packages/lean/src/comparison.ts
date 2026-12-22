@@ -337,7 +337,7 @@ function engineWords(state: TimelineState, names: Names): State {
     buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
     casts: state.casts.length,
     controlled: names.operators.indexOf(state.controlled),
-    cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
+    cooldowns: names.skills.map((skill) => Math.ceil(state.readyAt[skill.id] ?? 0)),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
     energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, ...kits }) => [sp, Object.values(kits).reduce((sum, more) => sum + more, 0)]),
     frozenUntil: Math.max(state.enemyFrozenUntil, state.frame),
@@ -378,6 +378,15 @@ function spNow({ now, sp }: CoreState): number {
   return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
 }
 
+/** When a cooldown is over as things are. While a buff makes it faster the engine says so, the core as if the buff had gone. */
+function cooldownOver(names: Names, { now, buffs }: CoreState, over: number, skill: number): number {
+  const faster = names.fasterCooldowns.find((x) => x.skills.includes(skill) && buffs.active.some(({ buff, ends }) => buff === x.buff && ends > now));
+  if (!faster || over <= now) return over;
+  const ends = buffs.active.find(({ buff }) => buff === faster.buff)?.ends as number;
+  const atThisSpeed = now + Math.ceil((over - now) / (1 + faster.by));
+  return atThisSpeed <= ends ? atThisSpeed : over - faster.by * (ends - now);
+}
+
 /** Amounts with a name each, those of one name added up; none of 0. */
 function together(amounts: readonly (readonly [from: string, amount: number])[]): [string, number][] {
   const sums = new Map<string, number>();
@@ -404,7 +413,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     }).sort(),
     casts: state.casts,
     controlled: state.acts.controlled,
-    cooldowns: state.cooldowns.over,
+    cooldowns: state.cooldowns.over.map((over, skill) => cooldownOver(names, state, over, skill)),
     energy: state.energy.amounts,
     energyGiven: statistics.energy.map(({ fromSpentSp, fromKits }) => [fromSpentSp, fromKits]),
     frozenUntil: Math.max(statuses.frozen_until, now),

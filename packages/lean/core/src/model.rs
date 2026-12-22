@@ -35,6 +35,7 @@ pub struct Model {
     /// The scales of slow-downs, frame by frame: 1 is full speed. A hit-stop says itself how long it holds.
     pub curves: Vec<Vec<f64>>,
     pub windows: Vec<Window>,
+    pub faster_cooldowns: Vec<FasterCooldowns>,
     pub listeners: Listeners,
     pub sp: SpRules,
     pub enemy: EnemyRules,
@@ -123,6 +124,15 @@ pub struct Corroded {
 pub struct Window {
     pub operator: OperatorId,
     pub skills: Vec<SkillId>,
+}
+
+/// While a buff is on, each frame takes so many more off the cooldowns of some skills.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct FasterCooldowns {
+    pub buff: BuffId,
+    pub skills: Vec<SkillId>,
+    pub by: Frame,
 }
 
 /// Hits that every modifier treats alike, with what each buff does to them.

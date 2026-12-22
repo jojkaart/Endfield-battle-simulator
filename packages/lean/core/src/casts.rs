@@ -76,7 +76,8 @@ fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
 /// Spends its SP and ultimate energy; the team gets ultimate energy for the natural SP in it.
 fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let skill = &model.skills[id.0];
-    let natural = fight.sp.spend(&model.sp, fight.now, skill.sp_cost);
+    let cost = amount(fight, &skill.sp_cost, Moment::with_count(1));
+    let natural = fight.sp.spend(&model.sp, fight.now, cost);
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
         let gain = natural * amount(fight, &model.operators[operator.0].energy_per_sp, Moment::with_count(1));
         if skill.energy_comes.is_empty() {

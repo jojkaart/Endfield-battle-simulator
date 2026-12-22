@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import type { EnemyData, GameData, KitBuff, PolicyCue, PolicyStep, RuleList, TimelineScenario } from "@efsim/engine";
+import { FPS, type EnemyData, type FoodData, type GameData, type KitBuff, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { play, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
@@ -84,6 +84,15 @@ describe("the kit compiler", () => {
     expect(playing({ hits: [{ extraScale: more }] })).toThrow("two extra multipliers with a condition isn't supported");
     const jumps = [{ at: 10, to: 20 }, { at: 10, to: 30 }].map((jump) => ({ ...jump, conditional: false }));
     expect(playing({ timing: { jumps } })).toThrow("two jumps on one frame without a condition isn't supported");
+  });
+
+  it("refuses a food that ends before the fight", () => {
+    const { data, scenario } = fight;
+    const [eaten] = Object.values(data.foods ?? {}) as [FoodData];
+    const team = scenario.team.map((build, i) => (i === 0 ? { ...build, food: eaten.id } : build));
+    const lasting = (duration: number) => () => compileFight({ ...data, foods: { [eaten.id]: { ...eaten, duration } } }, { ...scenario, team, durationFrames: 60 * FPS });
+    expect(lasting(60)).not.toThrow();
+    expect(lasting(59)).toThrow("the scenario: food that ends before the fight isn't supported");
   });
 
   it("refuses an enemy without a Stagger bar, and one without attributes at its level", () => {

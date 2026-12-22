@@ -5,16 +5,18 @@ import type { OwnedBuff, Team } from "./team.ts";
 
 /** Attributes no simulated number reads: Haste, and an operator's own defence (a hit whose damage is made of it is refused, expressions.ts). */
 const INERT: ReadonlySet<number> = new Set([Attr.Def, Attr.KeywordSpeedUpScalar, Attr.WeaknessDmgScalar, Attr.ShelterDmgScalar]);
-/** Attributes a number of its own reads (Buffs, `attribute`). */
-const READ_APART: ReadonlySet<number> = new Set([Attr.PoiseDamageOutputScalar, Attr.UltimateSpGainScalar]);
+/** Attributes a number of its own reads (Buffs, `attribute` and `fasterCooldowns`). */
+const READ_APART: ReadonlySet<number> = new Set([Attr.PoiseDamageOutputScalar, Attr.UltimateSpGainScalar, Attr.AtbCostAddition, Attr.ComboSkillCooldownRecoveryScalar]);
 
 const isBehindAtk = ({ zone, attr }: KitBuffModifier) => zone === undefined && attr !== undefined && ATK_ATTRIBUTES.has(attr);
 
 /** Whether the compiler knows what a buff on an attribute without a zone does. */
 export function isKnown({ target }: KitBuff, modifier: KitBuffModifier): boolean {
   const { attr = -1, percent } = modifier;
-  if (attr === Attr.Def && target === "enemy") return false;
-  return INERT.has(attr) || (isBehindAtk(modifier) && target !== "enemy") || (READ_APART.has(attr) && target !== "enemy" && !percent);
+  if (target === "enemy") return INERT.has(attr) && attr !== Attr.Def;
+  // A speed is 1 in every panel, so that a percentage of it is as much more.
+  const isAmount = !percent || attr === Attr.ComboSkillCooldownRecoveryScalar;
+  return INERT.has(attr) || isBehindAtk(modifier) || (READ_APART.has(attr) && isAmount);
 }
 
 /**

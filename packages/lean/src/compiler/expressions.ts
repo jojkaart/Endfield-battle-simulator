@@ -1,8 +1,8 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { FPS, NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
-import type { OwnedBuff, Team } from "./team.ts";
+import { clockOf, type OwnedBuff, type Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
 export type Condition = object | "never" | "breached" | "staggered" | null;
@@ -68,6 +68,8 @@ export interface Reader {
   readonly readsFight: boolean;
   /** The numbers its event has (model.rs Value); the core would read any other as 0. */
   readonly event: readonly EventNumber[];
+  /** The buff whose end the event is. */
+  readonly ended?: string | undefined;
 }
 
 export function isFixed(value: Value): value is { readonly fixed: number } {
@@ -252,6 +254,7 @@ export class Expressions {
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
       if (reader.readsFight) {
+        if ("eventRemaining" in value && reader.ended !== undefined) return this.unused(reader.operator, reader.ended);
         if ("stackCount" in value) return { stack: this.team.stack(reader.operator, value.stackCount) };
         if ("buffLayers" in value) return { layers: this.team.buff(reader.operator, value.buffLayers) };
         if ("enemyInflictionStacks" in value) return { inflictionStacks: value.enemyInflictionStacks };
@@ -260,6 +263,13 @@ export class Expressions {
     }
     this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);
     return { fixed: 0 };
+  }
+
+  /** The seconds a buff had left of its own time as it ended, whatever made it end sooner or later (team.ts `withClocks`). */
+  private unused(operator: number, ended: string): Value {
+    const clock = this.team.buff(operator, clockOf(ended));
+    const { part } = this.team.buffs[clock] as OwnedBuff;
+    return sumOf([{ fixed: -(part.duration as number) / 2 }, times({ framesLeft: clock }, 1 / FPS)]);
   }
 
   private either({ if: when, then, else: otherwise }: Extract<ValueExpr, { readonly if: Predicate }>, reader: Reader): Value {

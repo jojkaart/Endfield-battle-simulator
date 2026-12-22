@@ -185,12 +185,16 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-Three things of the old engine were left out as they have no meaning in the game, and none shows in a fight so far:
+Things of the old engine that were left out as they have no meaning in the game; none shows in a fight so far:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
+
+- **A food lasts the whole fight**, as every one in the data lasts as long as the fights we play. The old engine's is over
+  on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
+  refused.
 
 And one rule where the old engine has two:
 
@@ -552,13 +556,7 @@ window, which the window remembers; a hit that needs a Link, known as its cast s
 | `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
-`expressions.ts`, `giving.ts`.
-
-| feature (kits) | how |
-|---|---|
-| `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
-| `a modifier of attribute 45` 1, `a modifier of attribute 93` 1 | Zhuang Fangyi's: an SP cost, and how fast a combo's cooldown runs |
-| food | buffs from the fight's start, with an end |
+`expressions.ts`, `attributes.ts`, `giving.ts`. Done: no kit lacks anything of it. How the less plain parts are said:
 
 How long a buff lasts and how many layers come at once belong to what gives it (model/effects.rs `Giving`), not to the buff:
 one kit gives the same buff for 15 s and for less. A buff given to one operator alone keeps its layers apart for each, so
@@ -569,8 +567,14 @@ layer of the buff that is on). Those behind ATK are a zone of their own: a perce
 multiply the flat ATK too. They count by whole points, so what two such buffs give together isn't the sum of what each
 gives; the compiler works out both cases (attributes.ts).
 
-A Link is a buff of the team's that the compiler makes (team.ts `withLinks`), and a trigger on a Link gained listens to that
-buff being given.
+A buff on the speed of a cooldown takes so many more frames off it for each frame that passes (play.rs `pass_time`): the
+core never works out when a cooldown will be over, only what is left of it, so nothing has to be put right when such a
+buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
+part of a frame is ever left over; another number is refused.
+
+Three things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
+hears being given; the seconds a skill blocks its operator's ultimate energy; and the clock beside a buff whose unused
+time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit-stop of the skill touches.
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
@@ -603,8 +607,7 @@ begin with what frees a kit together:
 
 A kit's stack (`resources.rs` `Stacks`) is a number, not buffs without effects, which was tried first: Pogranichnik keeps
 up to 1000 SP in one, a gain at the cap changes nothing and tells nobody where a buff at its limit replaces the oldest, and
-some amounts have the sign the fight gives them. What blocks an operator's ultimate energy for some seconds is a buff, though
-the kit's data has a number for it (`team.ts`).
+some amounts have the sign the fight gives them.
 
 ## Stage 3's map: statistics
 

@@ -8,7 +8,7 @@ use crate::giving::gain_energy;
 use crate::ids::{CastId, OperatorId, SkillId};
 use crate::kinds::Attack;
 use crate::landing::land_hit;
-use crate::model::Model;
+use crate::model::{FasterCooldowns, Model};
 use crate::schedule::{Coming, Due, Step};
 use crate::statistics::EnergyFrom;
 use crate::status_damage::{land_burst, land_combustion_tick};
@@ -44,7 +44,7 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
         let next =
             [scheduled, combustion, fight.buffs.next(model), fight.enemy_attacks.next()].into_iter().flatten().min();
         let Some((frame, step)) = next.filter(|&(frame, _)| frame <= to) else { break };
-        fight.now = frame;
+        pass_time(model, fight, frame);
         match step {
             Step::CombustionTick => land_combustion_tick(model, fight),
             Step::BuffEnd => end_buffs(model, fight),
@@ -63,6 +63,16 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
             }
         }
         fight.let_go_of_buffs(model);
+    }
+    pass_time(model, fight, to);
+}
+
+/// Nothing happens between now and that frame: whatever buff is on now is on until then.
+fn pass_time(model: &Model, fight: &mut Fight, to: Frame) {
+    for FasterCooldowns { buff, skills, by } in &model.faster_cooldowns {
+        if fight.buffs.all().iter().any(|x| x.buff == *buff) {
+            skills.iter().for_each(|&skill| fight.cooldowns.run_faster(skill, *by, fight.now, to));
+        }
     }
     fight.now = to;
 }
