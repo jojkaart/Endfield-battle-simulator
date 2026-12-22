@@ -212,11 +212,14 @@ only where it hides such a mechanism.
   Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; next the
   owner's own gear for Gilberta and `efsim gear-loop` on that team, the
   controlled operator, a replay once the controlled melee attacks slow down.
-- **The casual player notices a press once per rule** (round 88, rules.md
-  "What a second rule for one press buys"): a press named twice is worth
-  +14–18% to that player with the play unchanged, and a `shows` cue costs no
-  delay; next one noticing per press in policy.ts, then the casual
-  searches (the two Typhoeus teams' first).
+- **The simulated player notices things, not rules** (round 93, rules.md
+  "Noticing"): a reworded list is worth the same, a button costs a look.
+  Next the casual searches again (the two Typhoeus teams' first).
+- **The precise player presses some buttons for free** (round 93, rules.md
+  "The precise player's free presses"): a rule that doesn't say its SP, or
+  whose `shows` comes true, has no delay under `tight`, and the lists are
+  tuned to it (0 to −16% without). Next `tight` as a plain profile: the
+  example lists searched again under it, then the port to lean.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled
