@@ -10,14 +10,20 @@
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
 //            team costs before its first fight
+//   --against <ref>   speed: one team's rule runs with that commit's compiler and core and with this tree's, in turn,
+//            and whether the difference is more than the noise (a copy of it in scratch/at/, its core built once)
 //   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
-import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { readRules, readScenario } from "@efsim/cli";
 import { loadGameData } from "@efsim/data";
 import { rulesScenario, type Build, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { ComparedFight, LeanCore, Unsupported, builtCore, compileFight, compileRules, lintCore, type Gap, type Statistics } from "@efsim/lean";
+import * as lean from "@efsim/lean";
+import { ComparedFight, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
+import { atCommit, atDir } from "./at-commit.ts";
+import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
 import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
@@ -153,34 +159,54 @@ function cpuMs(run: () => void): number {
 
 const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1] as number;
 
-function speed({ data, scenario, list }: Fight): void {
-  const seeds = Array.from({ length: 16 }, (_, i) => 1001 + i);
+const TIMED_SEEDS = Array.from({ length: 16 }, (_, i) => 1001 + i);
+
+/** Plays the timed fights each time it is called; how many landings they had. Its first fight is behind it. */
+function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof lean): () => number {
+  const { model, names } = compileFight(data, scenario);
+  const [core, rules] = [new LeanCore(model), compileRules(names, list)];
+  core.play([1000], { rules });
+  const landings = ({ hits, statuses }: Statistics) => [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0);
+  return () => landings(core.play(TIMED_SEEDS, { rules }).statistics);
+}
+
+async function speedAgainst(fight: Fight, ref: string): Promise<void> {
+  const commit = execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8" }).trim();
+  const copy = atDir(commit.slice(0, 9));
+  atCommit(commit, copy);
+  const theirs = (await import(join(copy, "packages/lean/src/index.ts"))) as typeof lean;
+  const sides = [timed(fight, theirs), timed(fight, lean)];
+  const pairs = Array.from({ length: 40 }, () => sides.map((play) => cpuMs(play)));
+  const [then, now] = [0, 1].map((side) => pairs.map((pair) => pair[side] as number)) as [number[], number[]];
+  const perRun = (all: readonly number[]) => (middle(all) / TIMED_SEEDS.length).toFixed(2);
+  const ratio = pairedRatio(then, now);
+  say(`a rule run (CPU, median of ${pairs.length}, in turn): ${perRun(then)} ms at ${ref}, ${perRun(now)} ms here`);
+  say(`${pairWords(ratio)}; ${verdictWords(ratio)}`);
+}
+
+function speed(fight: Fight): void {
   const taught = (build: Build, less: number) => ({ ...build, weapon: { ...build.weapon as NonNullable<Build["weapon"]>, skillLevels: [9 - less, 9, 4] } });
-  const teams = [0, 1, 2, 3].map((less) => ({ ...scenario, team: scenario.team.map((build) => taught(build, less)) }));
+  const teams = [0, 1, 2, 3].map((less) => ({ ...fight, scenario: { ...fight.scenario, team: fight.scenario.team.map((build) => taught(build, less)) } }));
   const cores = teams.map((team, i) => {
-    let ready = { play: () => 0 };
+    let play = () => 0;
     const first = cpuMs(() => {
-      const { model, names } = compileFight(data, team);
-      const [core, rules] = [new LeanCore(model), compileRules(names, list)];
-      core.play([1000], { rules });
-      const landings = ({ hits, statuses }: Statistics) => [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0);
-      ready = { play: () => landings(core.play(seeds, { rules }).statistics) };
+      play = timed(team, lean);
     });
     say(`team ${i + 1}: ${first.toFixed(0)} ms from its scenario to the end of its first fight`);
-    return ready;
+    return play;
   });
   for (const [what, played] of [["one team", cores.slice(0, 1)], ["four teams in turn", cores]] as const) {
     const costs = Array.from({ length: 40 }, () => {
       let landings = 0;
-      const ms = cpuMs(() => played.forEach((team) => (landings += team.play())));
-      return { run: ms / played.length / seeds.length, landing: (ms * 1000) / landings };
+      const ms = cpuMs(() => played.forEach((play) => (landings += play())));
+      return { run: ms / played.length / TIMED_SEEDS.length, landing: (ms * 1000) / landings };
     });
     say(`${what}: ${middle(costs.map((x) => x.run)).toFixed(2)} ms a rule run, ${middle(costs.map((x) => x.landing)).toFixed(2)} µs a landing (CPU, median of 40)`);
   }
 }
 
-function main(argv: readonly string[]): number {
-  const options = { seeds: { type: "string", default: "4" }, team: { type: "string", default: TEAM } } as const;
+async function main(argv: readonly string[]): Promise<number> {
+  const options = { against: { type: "string" }, seeds: { type: "string", default: "4" }, team: { type: "string", default: TEAM } } as const;
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options });
   switch (positionals[0]) {
     case "build":
@@ -196,7 +222,7 @@ function main(argv: readonly string[]): number {
   }
 }
 
-function onTeam(what: string | undefined, values: { readonly team: string; readonly seeds: string }): number {
+async function onTeam(what: string | undefined, values: { readonly against?: string | undefined; readonly team: string; readonly seeds: string }): Promise<number> {
   const fight = readFight(values.team);
   switch (what) {
     case "match":
@@ -207,7 +233,8 @@ function onTeam(what: string | undefined, values: { readonly team: string; reado
       printCensus(fight);
       return 0;
     case "speed":
-      speed(fight);
+      if (values.against) await speedAgainst(fight, values.against);
+      else speed(fight);
       return 0;
     default:
       process.stderr.write("node scripts/lean.ts match | builds | census | speed | build | lint (its header has the options)\n");
@@ -217,5 +244,5 @@ function onTeam(what: string | undefined, values: { readonly team: string; reado
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
-  process.exitCode = main(process.argv.slice(2));
+  void main(process.argv.slice(2)).then((code) => (process.exitCode = code));
 }
