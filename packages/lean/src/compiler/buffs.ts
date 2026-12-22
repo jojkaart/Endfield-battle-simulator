@@ -78,7 +78,6 @@ export class Buffs {
       if (actions.some((action) => action.kind === "buff" && action.buff === part.id)) givers.push(giver(skillId, numbersOf(trigger.on)));
       if (byHits(hitsOf(actions))) givers.push(giver(skillId, NUMBERS_OF_A_HIT.ofTrigger));
     }
-    this.gaps.lackIf(givers.length === 0, where, "a buff nothing gives");
     return givers;
   }
 
@@ -86,7 +85,7 @@ export class Buffs {
     const { operator, part } = owned;
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
-    const { id, target, duration: _duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, ...more } = part;
+    const { id, target, duration: _duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, noTickAtEnd, ...more } = part;
     const { blocksEnergy, runsThroughFreeze, endsWithCast: _endsWithCast, records, stackGroup, priority, categories: _, modifiers: _modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
@@ -95,8 +94,7 @@ export class Buffs {
 
     // Instances are layers that end as one; 0: any number of them. No layers: a new one replaces the old.
     const limit = instances === undefined ? (number(maxStacks, "a number of layers") ?? 1) : (number(instances, "a number of instances") ?? 0);
-    const interval = number(every, "a tick interval");
-    this.gaps.lackIf(interval !== undefined && !tickOnApply, where, "a first tick that waits");
+    const interval = Math.round((number(every, "a tick interval") ?? 0) * FPS);
     const { rate, ...ofRecording } = records ?? {};
     this.gaps.rest(ofRecording, "records", where);
     const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
@@ -113,7 +111,7 @@ export class Buffs {
       ranked: stackGroup === undefined || !this.isRead(stackGroup) ? null : { group: this.group(stackGroup), priority: this.priority(priority, value, readers, where) },
       usedUpBy: consumedBy ?? [],
       whileCasting: consumedScope === "whileCasting",
-      ticks: interval === undefined ? null : { every: Math.round(interval * FPS), atkOfLastTick: this.lastTickClass(operator, id, where) },
+      ticks: interval === 0 ? null : { first: tickOnApply ? 0 : interval, every: interval, atItsEnd: noTickAtEnd !== true, atkOfLastTick: this.lastTickClass(operator, id, where) },
       runsThroughFreeze: runsThroughFreeze === true,
       link: link === true,
       blocksEnergy: blocksEnergy === true,

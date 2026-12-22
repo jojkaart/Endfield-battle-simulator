@@ -24,8 +24,9 @@ const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/^operator\.assumptions/, "the engine has applied them"],
   [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
   [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
-  [/\.(chance|cooldown|duration|fraction|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
-  [/\.(cooldownFrom|reading|visible)\b/, "describes (gaps.ts)"],
+  [/\.(chance|cooldown|duration|every|fraction|maxStacks|poise|scaleValue|seconds|sp|value)\b/, "the same of values"],
+  [/\.(cooldownFrom|reading|targetCheck|visible)\b/, "describes (gaps.ts)"],
+  [/\.do\[\]\.hits\[\]\.buffs\[\]$/, "the one kit that has them (Camille) gives them at a target's death, which no simulation has"],
   [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
 ];
 

@@ -462,6 +462,11 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
   ultimate would be a teammate's.
 
+- *The enemy's next attack misses a stop that a running cast makes later*, in the engine alone: it is scheduled as the
+  attack before it acts, after the cast's stops held what was there (advance.ts `enemyAction`). The core holds them all,
+  as the enemy's clock stands still in every stop. Round 97 mends the engine; until then `node scripts/lean.ts random
+  --teams --kits "Camille" --seed 7 --lists 1` differs by those 5 frames, and about one random fight in 20 with her.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -544,16 +549,14 @@ window, which the window remembers; a hit that needs a Link, known as its cast s
 |---|---|
 | `condition consumedAtLeast` 1 | Typhoeus's more damage where her hit used up an infliction, the one thing of a hit's `extra` that is known only after it applied something: `value if` (set B) says it, as a part of the strength |
 | `a value of an attribute a buff changes` 1 | Catcher's hit whose base is his DEF, which his own buff raises, and a weapon's: such a buff's part goes to the base of that hit's class. Where no hit reads it the compiler leaves DEF out (attributes.ts) |
-| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`, set B), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
+| `a control-immune enemy`, 2 enemies | a control holds the debuffs of whoever gave it, and not the enemy. How long each operator's controls still do is no state of its own: the control is a buff on the enemy (`condition enemyControl`), here one per operator that runs through a freeze, and its end is what `freeze` counts from |
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
 `expressions.ts`, `giving.ts`.
 
 | feature (kits) | how |
 |---|---|
-| `condition enemyControl` 1 | behind `modifier.if`, for Fluorite: whether a control of a kind is on the enemy. The control is a buff on the enemy, made by the compiler (as a skill's energy block is) and named by the application beside its event: `Applied::Control` gets the buff it gives. Only a control some kit asks for has one; the condition is `anyBuff` |
 | `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
-| `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
 | `a modifier of attribute 45` 1, `a modifier of attribute 93` 1 | Zhuang Fangyi's: an SP cost, and how fast a combo's cooldown runs |
 | food | buffs from the fight's start, with an end |
 
@@ -566,6 +569,9 @@ layer of the buff that is on). Those behind ATK are a zone of their own: a perce
 multiply the flat ATK too. They count by whole points, so what two such buffs give together isn't the sum of what each
 gives; the compiler works out both cases (attributes.ts).
 
+A Link is a buff of the team's that the compiler makes (team.ts `withLinks`), and a trigger on a Link gained listens to that
+buff being given.
+
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
 
@@ -574,7 +580,6 @@ gives; the compiler works out both cases (attributes.ts).
 | `two interruptible marks` 4, `skill.windows` 2, `a conditional skill window` 2, `skill.cooldownGroup` 2, `skill.cooldownGroupSets` 1, `a chain with alternatives` 1, `skill.beside with a condition` 2, `buff.basicAttack` 1 | the compiled skill's lists get longer; `gates.rs` asks a condition |
 | `hit.world` 3, `action hits.world` 2, `hit.enemyDelay` 1, `hit.enemyHeld` 1, `a number of landings the fight changes` 2, `hit.landedCount` 1, `0 landings at 1 frames` 2, `0 landings at 11 frames` 1, `0 landings at 23 frames` 1, `0 landings at 35 frames` 1 | an entry of the schedule says whose clock; a number read as the cast starts (0 landings at a frame: none until the fight says more) |
 | `hit.followsControlled` 1, `action endControl` 1, `timing resets (a dilation back to 1)` 1, `a hit-stop on the target` 1 | the last three are `stops.rs` and `holds.rs`, the very last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
-| `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
@@ -586,7 +591,7 @@ Stagger bar (14) or without attributes at the fight's level (20) stays refused, 
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for:
 listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
-sides, hits on the world's clock, a Lift's own end, a first tick that waits, the Lift that Shatters.
+sides, hits on the world's clock, a Lift's own end, the Lift that Shatters.
 
 25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
 its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and
@@ -594,10 +599,7 @@ begin with what frees a kit together:
 
 | sets | kits | what each lacks |
 |---|---|---|
-
-| B and C | Camille | `action link`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
-| A and B | Arclight | six of each |
 
 A kit's stack (`resources.rs` `Stacks`) is a number, not buffs without effects, which was tried first: Pogranichnik keeps
 up to 1000 SP in one, a gain at the cap changes nothing and tells nobody where a buff at its limit replaces the oldest, and

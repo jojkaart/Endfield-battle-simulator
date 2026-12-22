@@ -14,6 +14,7 @@ export type EventNumber = "count" | "consumed" | "recorded";
 
 /** The numbers a trigger can read of its event. */
 export function numbersOf(on: TriggerOn): readonly EventNumber[] {
+  if (on.event === "linkGained") return [];
   return on.event === "buffEnded" ? ["count", "recorded"] : ["count"];
 }
 

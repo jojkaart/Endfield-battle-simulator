@@ -189,7 +189,46 @@ describe("how a kit gives a buff", () => {
   });
 });
 
+describe("a Link a kit gives", () => {
+  const call: Act = { kind: "combo", hits: [] };
+  const links = (more: { readonly count?: number; readonly seconds?: number }) => when("link", onCast("combo"), { kind: "link", ...more });
+
+  it("is the team's, lasts as long as the kit says, and goes to a battle skill", () => {
+    const kits = (more: Parameters<typeof links>[0]) => ({ a: { skills: { call, strike }, triggers: [links(more)] }, b: { skills: { strike } } });
+    const second = (more: Parameters<typeof links>[0]) => play(kits(more), [[0, "a.call"], [40, "b.strike"], [70, "a.strike"]]).landed.map(([, , x]) => x);
+    expect(second({ count: 2, seconds: 2 })).toEqual([1.45, 1]);
+    expect(second({ seconds: 1 })).toEqual([1, 1]);
+    expect(play(kits({}), [[0, "a.call"], [440, "b.strike"]]).landed.map(([, , x]) => x)).toEqual([1.3]);
+  });
+
+  it("is heard by everyone as one they gained, and from whom", () => {
+    const up = (fromSelf: boolean) => when("up", { event: "linkGained", ...(fromSelf ? { fromSelf } : {}) }, gives("up"));
+    const damage = (fromSelf: boolean) => play({ a: { skills: { call }, triggers: [links({})] }, b: { skills: { jab: { kind: "combo" } }, buffs: [raises("up", 0.5)], triggers: [up(fromSelf)] } }, [[0, "a.call"], [5, "b.jab"]]).landed.map(([, , x]) => x);
+    expect([false, true].map(damage)).toEqual([[1.5], [1]]);
+  });
+});
+
+describe("a buff that ticks", () => {
+  const idle: Act = { kind: "battle", hits: [] };
+  const tick = when("tick", { event: "buffTick", buff: "beat" }, { kind: "hits", hits: [hitOf("tick", { frames: [0] })] }, { skill: "a.idle" });
+  const frames = (more: Partial<KitBuff>) => play({ a: { skills: { idle }, buffs: [raises("beat", 0, { every: 1, ...more })], triggers: [when("beat", onCast("battle"), gives("beat")), tick] } }, [[10, "a.idle"]]).landed.map(([frame]) => frame);
+
+  it("does so first when its time has gone by, unless its kit has it tick at once", () => {
+    expect(frames({})).toEqual([40, 70]);
+    expect(frames({ tickOnApply: true })).toEqual([10, 40, 70]);
+  });
+
+  it("and not on the frame it ends where the kit says so", () => {
+    expect(frames({ noTickAtEnd: true })).toEqual([40]);
+  });
+});
+
 describe("a buff's value", () => {
+  it("reads one that nothing gives as not on", () => {
+    const counted: Act = { kind: "battle", hits: [{ scaleValue: { sum: [1, { buffLayers: "never" }] } }] };
+    expect(play({ a: { skills: { counted }, buffs: [raises("never", 0.5)] } }, [[0, "a.counted"]]).landed).toEqual([[5, "a.counted 1", 1]]);
+  });
+
   const idle: Act = { kind: "battle", hits: [] };
   const damage = (value: KitBuffModifier["value"], more: Partial<KitBuff> = {}) => {
     const buffs = [raises("up", 0, { duration: 9, modifiers: [{ zone: "damageBonus", value }], ...more })];

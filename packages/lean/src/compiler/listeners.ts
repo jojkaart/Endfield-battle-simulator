@@ -12,7 +12,7 @@ import {
 } from "@efsim/engine";
 import type { Buffs } from "./buffs.ts";
 import { FINISHER, type Hits } from "./hits.ts";
-import type { Team } from "./team.ts";
+import { LINK, type Team } from "./team.ts";
 import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.ts";
 
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
@@ -74,8 +74,10 @@ function castAndBuffs(team: Team, compiled: Buffs, hear: (event: BattleEvent) =>
     const recipients = part.target === "enemy" ? [] : team.builds.flatMap((build, i) => (compiled.list[number]?.reaches[i] ? [build.operator] : []));
     const reach = buffReach(part);
     const given: BattleEvent = { type: "buffApplied", ...named, categories: Object.keys(reach) as BuffCategory[], reach, recipients, fromKind: "none" };
+    // Links are the team's: everyone gains them.
+    const gained = team.builds.map((build): BattleEvent => ({ type: "linkGained", frame: 0, operator: build.operator, from: team.id(operator), count: 1 }));
     return {
-      given: hear(given),
+      given: part.id === LINK ? gained.flatMap((event) => hear(event)) : hear(given),
       ended: [hear({ type: "buffEnded", ...named, remaining: 0 }), hear({ type: "buffEnded", ...named, remaining: 0, consumed: true })],
       tick: hear({ type: "buffTick", ...named }),
     };

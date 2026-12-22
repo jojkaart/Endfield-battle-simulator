@@ -51,7 +51,7 @@ fn times(model: &Model, fight: &Fight, giving: &Giving) -> Option<Times> {
     let buff = &model.buffs[giving.buff.0];
     let now = fight.now;
     let ends = giving.duration.map_or(NEVER, |frames| now + frames);
-    let next_tick = if buff.ticks.is_some() { now } else { NEVER };
+    let next_tick = buff.ticks.as_ref().map_or(NEVER, |ticks| now + ticks.first);
     if let Some(frame) = giving.skill_frame {
         let acting = fight.acts.running(buff.owner)?;
         let over = acting.frame_of(frame.min(model.skills[acting.skill.0].duration));
