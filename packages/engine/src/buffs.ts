@@ -353,7 +353,8 @@ export function recordedOf(buffs: readonly ActiveBuff[]): number | undefined {
 /**
  * Frames the longest of some buffs had left at a frame (0 for buffs without an end), counting what its cast's jumps
  * took from it (`skipped`: casting.ts takeJump moves an endsWithCast buff's expiry that much sooner) as time it had
- * left, and what the cast's hit-stops gave it as time it had not (negative where it outlived its own timer): a
+ * left, and what the cast's hit-stops gave it as time it had not (negative where it outlived its own timer; the value
+ * `eventRemaining` is a buffEnded event's one reader, and Laevatain's twilight_pause_cut its one use in the kits): a
  * `buffEnded` event's `remaining` is what its own timer lost to the jumps and a cut, so a trigger that gives
  * back an unused pause by it (Laevatain's twilight_pause_cut) holds for the cast's real length (docs/design/timeline.md
  * "A jump and a buff that ends with its cast"; round 70, the round-69-fire-chains report point 4).
