@@ -24,6 +24,7 @@ import {
   teammateStartFrames,
   type GameData,
   type ReactionKind,
+  type StackDef,
   type TimelineContext,
   type TimelineScenario,
 } from "@efsim/engine";
@@ -37,7 +38,7 @@ import { Hits, type SpSource } from "./hits.ts";
 import { compileListeners } from "./listeners.ts";
 import { buttonsOf } from "./presses.ts";
 import { Skills } from "./skills.ts";
-import { Team } from "./team.ts";
+import { Team, type Owned } from "./team.ts";
 import { compileTriggers } from "./triggers.ts";
 import { LEVELS, byElement, byReaction } from "./words.ts";
 
@@ -48,6 +49,7 @@ export interface Names {
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
   readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
+  readonly stacks: readonly { readonly owner: string; readonly id: string }[];
   readonly triggers: readonly { readonly owner: string; readonly id: string }[];
   readonly spSources: readonly SpSource[];
   /** A status's damage goes by its class. */
@@ -92,6 +94,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     operators,
     skills: skills.list,
     hits: hits.list,
+    stacks: team.stacks.map((stack) => compileStack(team, expressions, stack)),
     buffs: buffs.list.map((buff) => buff.core),
     triggers,
     classes: classes.compile(buffs.list),
@@ -107,6 +110,14 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   return { model, names: namesOf(team, { buffs, classes, hits, skills }), folded, ctx };
 }
 
+function compileStack(team: Team, expressions: Expressions, { operator, part }: Owned<StackDef>): object {
+  const { id: stack, max, initial, ...rest } = part;
+  const where = `${team.id(operator)} stack ${stack}`;
+  team.gaps.rest(rest, "stack", where);
+  const atStart = expressions.mustBeFixed(initial ?? 0, { operator, skillId: "", where, readsFight: false, event: [] }, "a stack at the start");
+  return { atStart: Math.min(atStart, max), max };
+}
+
 function links(kind: "battle" | "ultimate"): number[] {
   return LEVELS.map((taken) => linkValue(kind, taken));
 }
@@ -120,6 +131,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],
+    stacks: team.stacks.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     triggers: team.triggers.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     spSources: parts.hits.spSources,
     classes: parts.classes.list,

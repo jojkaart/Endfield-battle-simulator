@@ -21,4 +21,4 @@ export type Action = Without<TriggerAction, "if" | "off">;
 export type ActionOf<Kind extends TriggerAction["kind"]> = Extract<Action, { readonly kind: Kind }>;
 
 /** The deed (model/effects.rs) an action of a kind is; null: nothing in a simulated fight. */
-export type Compile<Kind extends TriggerAction["kind"]> = (parts: Parts, action: ActionOf<Kind>, reader: Giver) => object | null;
+export type Compile<Kind extends TriggerAction["kind"]> = (parts: Parts, action: ActionOf<Kind>, reader: Giver) => object | string | null;

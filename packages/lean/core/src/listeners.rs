@@ -20,6 +20,8 @@ pub struct Listeners {
     pub buff_tick: Vec<Vec<TriggerId>>,
     /// By the gain's source.
     pub sp: Vec<Vec<TriggerId>>,
+    /// By stack: those that wait for so many of it have the number in their condition.
+    pub stack_changed: Vec<Vec<TriggerId>>,
     // The statuses, each by operator last.
     /// By the stacks there are now.
     pub inflicted: ByElement<ByLevel<Vec<Vec<TriggerId>>>>,

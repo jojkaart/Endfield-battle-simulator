@@ -4,6 +4,7 @@
 import { FPS, SP, advance, applyNow, createContext, hitAt, hitCount, init, playRules, type GameData, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
+import { isOnlyOurs } from "./compiler/team.ts";
 import { LeanCore, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
@@ -124,6 +125,7 @@ interface CoreState {
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
   readonly sp: { readonly amount: number; readonly returned: number; readonly counted_at: number; readonly paused_until: number };
   readonly energy: { readonly amounts: readonly number[] };
+  readonly stacks: { readonly counts: readonly number[] };
   readonly cooldowns: { readonly over: readonly number[] };
   readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly operator: number | null; readonly cast: number | null }[] };
   readonly windows: { readonly open: readonly (OpenWindow | null)[] };
@@ -294,6 +296,8 @@ interface State {
   readonly sp: readonly number[];
   /** By operator and the skill or trigger that gave it, so far. */
   readonly spGiven: readonly (readonly [from: string, amount: number])[];
+  /** What the kits count. */
+  readonly stacks: readonly number[];
   readonly stagger: readonly (number | null)[];
   /** The frames what slows the clocks starts and ends on. */
   readonly stops: readonly string[];
@@ -327,7 +331,7 @@ function engineWords(state: TimelineState, names: Names): State {
     casts: state.casts.length,
     cooldowns: names.skills.map((skill) => state.readyAt[skill.id] ?? 0),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
-    energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, hits = 0 }) => [sp, hits]),
+    energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, ...kits }) => [sp, Object.values(kits).reduce((sum, more) => sum + more, 0)]),
     frozenUntil: Math.max(state.enemyFrozenUntil, state.frame),
     infliction: infliction && infliction.expiresAt > state.frame ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     // By "operator:trigger", ":whom" for each operator and "@cast" for each cast; once a fight is only a count.
@@ -339,6 +343,7 @@ function engineWords(state: TimelineState, names: Names): State {
     sp: [state.sp, state.spReturned],
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".
     spGiven: together(Object.entries(state.spGained).flatMap(([operator, given]) => Object.entries(given).map(([source, sp]) => [`${operator} ${/^hit (\S+)|^kit:(.*)/.exec(source)?.slice(1).join("")}`, sp] as const))),
+    stacks: names.stacks.map(({ owner, id }) => state.stacks[owner]?.[id] ?? 0),
     stagger: [state.stagger.poise, state.stagger.until ?? null],
     stops: state.slowdowns.map((x) => ({ start: x.start, end: x.start + x.scales.length })).filter((x) => x.end > state.frame).map((x) => `${x.start} to ${x.end}`).sort(),
     vulnerable: vulnerable && vulnerable.expiresAt > state.frame ? [vulnerable.stacks, vulnerable.expiresAt] : null,
@@ -370,14 +375,15 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
   const step = ([next]: readonly (NextStep | null)[]) => (next && next.until >= now ? `${skill(next.skill)} from ${next.from} to ${next.until}` : "none");
   return {
     acting: state.acts.operators.map(({ running }) => (running ? `${skill(running.skill)} of cast ${running.cast} from ${running.started}` : "nothing")),
-    buffs: active.map((x) => {
+    buffs: active.flatMap((x) => {
       const { owner, id } = names.buffs[x.buff] as Names["buffs"][number];
+      if (isOnlyOurs(id)) return [];
       return buffWords(`${owner} ${id}`, { given: x.given, ends: x.ends, nextTick: x.next_tick, recorded: x.recorded, kept: x.kept_by !== null });
     }).sort(),
     casts: state.casts,
     cooldowns: state.cooldowns.over,
     energy: state.energy.amounts,
-    energyGiven: statistics.energy.map(({ fromSpentSp, fromHits }) => [fromSpentSp, fromHits]),
+    energyGiven: statistics.energy.map(({ fromSpentSp, fromKits }) => [fromSpentSp, fromKits]),
     frozenUntil: Math.max(statuses.frozen_until, now),
     infliction: infliction && infliction.ends > now ? [infliction.element, infliction.stacks, infliction.ends] : null,
     limits: state.limits.waiting.flatMap(({ trigger, until, operator, cast }) => {
@@ -390,6 +396,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     scheduled: state.schedule.entries.map((x) => x.due.frame).sort((a, b) => a - b),
     sp: [spNow(state), state.sp.returned],
     spGiven: together(statistics.sp.map((sp, i) => [`${names.operators[names.spSources[i]?.operator ?? -1]} ${names.spSources[i]?.from}`, sp])),
+    stacks: state.stacks.counts,
     stagger: [state.stagger.bar, state.stagger.staggered_until],
     stops: state.stops.running.map((x) => ({ start: x.start, end: x.start + x.length })).filter((x) => x.end > now).map((x) => `${x.start} to ${x.end}`).sort(),
     vulnerable: vulnerable && vulnerable.ends > now ? [vulnerable.stacks, vulnerable.ends] : null,

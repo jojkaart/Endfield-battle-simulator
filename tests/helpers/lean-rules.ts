@@ -1,7 +1,7 @@
 // Made-up kits for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts): two operators without weapon,
 // gear or potentials, "a" whom the player controls and "b" beside them, whose skills, buffs and triggers a test writes.
 // Played by the lean core and by the engine; both must come to the same landings and state.
-import { createContext, playRules, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { createContext, playRules, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type StackDef, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, LeanCore, compareFight, compileFight, compileRules, engineReplay, pressesOf, type Player } from "@efsim/lean";
 import { expect } from "vitest";
 import { readFight } from "../../scripts/lean.ts";
@@ -26,6 +26,7 @@ export interface Kit {
   /** By name: a skill's id is the operator's and its name ("a.strike"). */
   readonly skills?: Readonly<Record<string, Act>>;
   readonly buffs?: readonly KitBuff[];
+  readonly stacks?: readonly StackDef[];
   readonly triggers?: readonly KitTrigger[];
 }
 
@@ -48,6 +49,7 @@ export type Landed = readonly [frame: number, what: string, damage: number];
 export interface EndState {
   readonly sp: { readonly amount: number; readonly returned: number };
   readonly energy: { readonly amounts: readonly number[] };
+  readonly stacks: { readonly counts: readonly number[] };
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
   readonly statuses: {
     readonly infliction: { readonly element: string; readonly stacks: number; readonly ends: number } | null;
@@ -58,7 +60,7 @@ export interface EndState {
 
 const fight = readFight();
 const [first, second] = fight.scenario.team.map((build) => build.operator).sort() as [string, string];
-const IDS: Readonly<Record<Name, string>> = { a: first, b: second };
+export const IDS: Readonly<Record<Name, string>> = { a: first, b: second };
 /** The game's numbers for a skill's kind (SkillTiming.specification). */
 const SPECIFICATION: Readonly<Record<SkillType, number>> = { basic: 1, battle: 3, combo: 4, ultimate: 5 };
 
@@ -77,7 +79,7 @@ export function hitOf(id: string, { at, ...hit }: Partial<KitHit> & { readonly a
   return { id, label: id, scale: hit.scaleValue === undefined ? ["atk_scale"] : [], count: 1, events: [], damageType: "battle", element: "physical", frames: [at ?? 5], ...hit };
 }
 
-function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers = [] }: Kit): { readonly kit: OperatorKit; readonly skills: Readonly<Record<string, SkillData>> } {
+function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], stacks = [], triggers = [] }: Kit): { readonly kit: OperatorKit; readonly skills: Readonly<Record<string, SkillData>> } {
   const compiled = Object.entries(skills).map(([skill, act]) => {
     const { hits = [{}], group: _group, timing: _timing, sp: _sp, energy: _energy, cooldown: _cooldown, ...rest } = act;
     const id = `${name}.${skill}`;
@@ -85,7 +87,7 @@ function kitOf(data: GameData, name: Name, { skills = {}, buffs = [], triggers =
   });
   const byId = Object.fromEntries(Object.entries(skills).map(([skill, act]) => [`${name}.${skill}`, skillData(`${name}.${skill}`, act)]));
   const { [`${IDS[name]}.numbers`]: _none, ...known } = data.skills;
-  return { kit: { operator: IDS[name], stacks: [], buffs, triggers, skills: compiled }, skills: { ...known, ...byId } };
+  return { kit: { operator: IDS[name], stacks, buffs, triggers, skills: compiled }, skills: { ...known, ...byId } };
 }
 
 /** A fight with these kits, as the engine and the kit compiler take it. */

@@ -57,7 +57,7 @@ export interface Statistics {
   /** By source. */
   readonly sp: readonly number[];
   /** By operator. */
-  readonly energy: readonly { readonly fromSpentSp: number; readonly fromHits: number }[];
+  readonly energy: readonly { readonly fromSpentSp: number; readonly fromKits: number }[];
   readonly damage: number;
   readonly landings: readonly Landing[] | null;
 }

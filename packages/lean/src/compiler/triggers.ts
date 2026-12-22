@@ -1,18 +1,21 @@
 // Triggers: when each acts and what it does.
-import { FPS, triggerSkillId, type KitTrigger, type TriggerAction } from "@efsim/engine";
+import { FPS, triggerSkillId, type KitTrigger, type Predicate, type TriggerAction } from "@efsim/engine";
 import type { Action, Compile, Parts } from "./actions.ts";
 import { hitStop, judgeJump, openCombo, triggerHits } from "./acting.ts";
 import { numbersOf } from "./expressions.ts";
-import { changeCooldowns, endBuff, extendBuff, giveBuff, giveSp } from "./giving.ts";
+import { changeCooldowns, endBuff, extendBuff, gainStacks, giveBuff, giveEnergy, giveSp } from "./giving.ts";
 import type { Giver } from "./hits.ts";
 import type { Owned } from "./team.ts";
 
 /** The kinds of action the core knows. */
 const DEEDS: { readonly [Kind in TriggerAction["kind"]]?: Compile<Kind> } = {
   buff: giveBuff,
+  clearEnergy: () => "clearEnergy",
   cooldown: changeCooldowns,
   endBuff,
+  energy: giveEnergy,
   extendBuff,
+  gain: gainStacks,
   // Only triggers on heals ask for one, which are refused (listeners.ts).
   heal: () => null,
   hits: triggerHits,
@@ -95,7 +98,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     phase,
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
     byControlled: by === "controlled",
-    condition: expressions.condition(condition, reader),
+    condition: expressions.condition(on.event === "stackAtLeast" ? withStack(on, condition) : condition, reader),
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
     delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
@@ -103,12 +106,17 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   };
 }
 
+/** It hears every change of its stack (listeners.ts) and waits for so many of it. */
+function withStack({ stack, atLeast }: Extract<KitTrigger["on"], { event: "stackAtLeast" }>, condition: Predicate | undefined): Predicate {
+  return { all: [{ stack, atLeast }, ...(condition ? [condition] : [])] };
+}
+
 function compileAction(parts: Parts, action: TriggerAction, reader: Giver): object[] {
   const { if: when, off, ...rest } = action;
   if (off) return [];
   const condition = parts.expressions.condition(when, reader);
   if (condition === "never") return [];
-  const compile = DEEDS[action.kind] as ((parts: Parts, action: Action, reader: Giver) => object | null) | undefined;
+  const compile = DEEDS[action.kind] as ((parts: Parts, action: Action, reader: Giver) => object | string | null) | undefined;
   parts.team.gaps.lackIf(!compile, reader.where, `action ${action.kind}`);
   const what = compile?.(parts, rest, reader) ?? null;
   return what === null ? [] : [{ condition, what }];

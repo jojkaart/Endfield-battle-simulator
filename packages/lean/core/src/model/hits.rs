@@ -1,5 +1,6 @@
 //! A hit: its damage, what it applies to the enemy and what it gives.
 
+use super::StackGain;
 use super::expressions::{Condition, Value};
 use crate::ids::{BuffId, ClassId, ControlId, OperatorId, SpSourceId};
 use crate::kinds::{Element, SkillKind};
@@ -17,6 +18,8 @@ pub struct Hit {
     pub frames: Vec<Frame>,
     pub leaves: Leaves,
     pub damage: HitDamage,
+    /// Judged as the cast starts: without it the hit isn't one of the cast's.
+    pub at_cast: Option<Condition>,
     /// More damage under a condition, read before anything the hit does.
     pub extra: Option<Extra>,
     /// Always the damage on a Staggered enemy.
@@ -28,6 +31,7 @@ pub struct Hit {
     /// Damage of a buff's tick, with the ATK of the tick before.
     pub atk_of_last_tick: bool,
     pub applies: Vec<Application>,
+    pub gains: Vec<StackGain>,
     /// Given before its damage.
     pub buffs: Vec<BuffId>,
     pub sp: Option<SpGain>,

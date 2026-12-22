@@ -1,7 +1,8 @@
-// The actions that give and take (packages/lean/core/src/giving.rs): buffs, SP, cooldowns.
-import { FPS, type ValueExpr } from "@efsim/engine";
+// The actions that give and take (packages/lean/core/src/giving.rs): buffs, stacks, SP, ultimate energy, cooldowns.
+import { FPS, maxEnergy, type ValueExpr } from "@efsim/engine";
 import type { ActionOf, Compile, Parts, Without } from "./actions.ts";
 import { times, type Value } from "./expressions.ts";
+import { amountOf } from "./folded.ts";
 import type { Giver } from "./hits.ts";
 import { bySkillKind } from "./words.ts";
 
@@ -20,6 +21,19 @@ export const endBuff: Compile<"endBuff"> = ({ team }, { kind: _kind, buff, layer
 export const extendBuff: Compile<"extendBuff"> = ({ team, expressions }, { kind: _kind, buff, seconds, ...rest }, reader) => {
   team.gaps.rest(rest, "action extendBuff", reader.where);
   return { extendBuff: { buff: team.buff(reader.operator, buff), frames: times(expressions.value(seconds, reader), FPS) } };
+};
+
+export const gainStacks: Compile<"gain"> = ({ team, hits }, { kind: _kind, gains, ...rest }, reader) => {
+  team.gaps.rest(rest, "action gain", reader.where);
+  const compiled = hits.stackGains(gains, reader);
+  return compiled.length === 0 ? null : { gainStacks: compiled };
+};
+
+export const giveEnergy: Compile<"energy"> = ({ team, expressions, hits }, { kind: _kind, value, percentOfMax, ignoreEfficiency, ignoreBlock, ...rest }, reader) => {
+  team.gaps.rest(rest, "action energy", reader.where);
+  const of = percentOfMax ? maxEnergy(team.ctx, team.id(reader.operator)) : 1;
+  const amount = times(expressions.value(value, reader), of * (ignoreEfficiency ? 1 : amountOf(hits.energyFactor(reader.operator))));
+  return { giveEnergy: { amount, unblocked: ignoreBlock === true } };
 };
 
 export const giveSp: Compile<"sp"> = ({ team, hits }, { kind: _kind, value, spKind, ...rest }, reader) => {

@@ -4,7 +4,7 @@ use crate::conditions::{Moment, amount, met};
 use crate::damage::{Asking, Strike, land, land_fixed, staggered_factor, zones};
 use crate::events::{Happened, Origin};
 use crate::fight::Fight;
-use crate::giving::{gain_energy, gain_sp, give_buff};
+use crate::giving::{gain_energy, gain_sp, gain_stacks, give_buff};
 use crate::holds::stop_for_break;
 use crate::model::{Hit, HitDamage, Model, Phase};
 use crate::schedule::{ComingHit, Read};
@@ -28,9 +28,11 @@ pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
     let extra = extra.map_or(1.0, |extra| extra.factor);
 
     let afflicted = afflict(model, fight, &hit.applies, by, &mut moment);
-    give_before_damage(model, fight, hit, by, moment);
+    // Before what it gains: a hit that uses up a stack still counts it.
+    let strength = strength(fight, hit, moment).map(|strength| strength * extra);
+    let gained = give_before_damage(model, fight, hit, by, moment);
     land_first(model, fight, &afflicted, by);
-    let crit = deal_damage(model, fight, coming, extra, moment);
+    let crit = deal_damage(model, fight, coming, strength);
 
     let sp_of_hit = gain_from_hit(model, fight, hit, moment);
     land_reactions(model, fight, &afflicted, by.operator);
@@ -41,16 +43,20 @@ pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
     let set_off = fight.events.end();
     hear(model, fight, landed..set_off, Phase::AfterDamage, Some(by));
     freeze_enemy(model, fight, &afflicted);
-    for events in [afflicted.events, stagger, sp_of_cast, sp_of_hit] {
+    for events in [afflicted.events, stagger, sp_of_cast, sp_of_hit, gained] {
         hear(model, fight, events, Phase::AfterDamage, Some(by));
     }
     hear_new(model, fight, set_off, Some(by));
     fight.events.forget_from(start);
 }
 
-/// The buffs and SP a hit gives before its damage, and what they set off.
-fn give_before_damage(model: &Model, fight: &mut Fight, hit: &Hit, by: Origin, moment: Moment) {
+/// The stacks, buffs and SP a hit gives before its damage, and what they set off. The stacks' own events come with the
+/// SP's, or are returned for the end of the landing.
+fn give_before_damage(model: &Model, fight: &mut Fight, hit: &Hit, by: Origin, moment: Moment) -> Range<usize> {
     let start = fight.events.end();
+    gain_stacks(model, fight, &hit.gains, by.operator, moment);
+    let gained = fight.events.since(start);
+    let start = gained.end;
     for &buff in &hit.buffs {
         give_buff(model, fight, buff, by.operator, moment);
     }
@@ -59,21 +65,31 @@ fn give_before_damage(model: &Model, fight: &mut Fight, hit: &Hit, by: Origin, m
         && let Some(gain) = &hit.sp
     {
         gain_sp(model, fight, gain, by.operator, moment);
-        hear_new(model, fight, start, Some(by));
+        let set_off = fight.events.end();
+        hear(model, fight, start..set_off, Phase::AfterDamage, Some(by));
+        hear(model, fight, gained, Phase::AfterDamage, Some(by));
+        hear_new(model, fight, set_off, Some(by));
+        return start..start;
+    }
+    gained
+}
+
+/// A hit's multiplier; None for one of fixed damage.
+fn strength(fight: &Fight, hit: &Hit, moment: Moment) -> Option<f64> {
+    match &hit.damage {
+        HitDamage::Fixed => None,
+        HitDamage::Strength(strength) => Some(amount(fight, strength, moment)),
     }
 }
 
 /// The hit's own damage; whether it crit.
-fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, extra: f64, moment: Moment) -> bool {
+fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: Option<f64>) -> bool {
     let hit = &model.hits[coming.hit.0];
     let source = Source::Hit(coming.hit);
-    let strength = match &hit.damage {
-        HitDamage::Fixed => {
-            let Read::Damage(damage) = coming.read else { panic!("a hit of fixed damage without its damage") };
-            land_fixed(fight, source, damage);
-            return false;
-        }
-        HitDamage::Strength(strength) => amount(fight, strength, moment),
+    let Some(strength) = strength else {
+        let Read::Damage(damage) = coming.read else { panic!("a hit of fixed damage without its damage") };
+        land_fixed(fight, source, damage);
+        return false;
     };
     let asking = Asking { cast: coming.cast, not_raised_by: coming.not_raised_by };
     let mut read = zones(model, fight, hit.class, asking);
@@ -84,7 +100,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, extra: f64, 
     let strike = Strike {
         source,
         cast: coming.cast,
-        damage: read.factor() * strength * extra * staggered,
+        damage: read.factor() * strength * staggered,
         crit_rate: read.of(Zone::CritRate),
         crit_damage: read.of(Zone::CritDamage),
         rolls: hit.rolls,
@@ -100,7 +116,7 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
     }
     if let Some(energy) = &hit.energy {
         let gain = amount(fight, energy, moment);
-        gain_energy(model, fight, hit.operator, gain, EnergyFrom::AHit);
+        gain_energy(model, fight, hit.operator, gain, EnergyFrom::AKit);
     }
     fight.events.since(start)
 }

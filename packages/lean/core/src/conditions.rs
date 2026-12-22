@@ -46,16 +46,13 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Never => false,
         Condition::Not(part) => !holds(fight, part, moment),
         Condition::Reaction(reaction) => fight.statuses.reaction(*reaction, now).is_some(),
+        Condition::Stack { stack, at_least } => fight.stacks.of(*stack) >= *at_least,
         Condition::Staggered => fight.stagger.staggered(now),
         Condition::Vulnerable(stacks) => fight.statuses.vulnerable_stacks(now) >= *stacks,
     }
 }
 
 /// What a value is worth now.
-#[expect(
-    clippy::only_used_in_recursion,
-    reason = "a kit stack or a buff's layers will be read from the fight, as conditions are"
-)]
 pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
     match value {
         Value::Consumed => f64::from(moment.consumed),
@@ -63,6 +60,7 @@ pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
         Value::Fixed(number) => *number,
         Value::Product(parts) => parts.iter().map(|part| amount(fight, part, moment)).product(),
         Value::Recorded => moment.recorded,
+        Value::Stack(stack) => fight.stacks.of(*stack),
         Value::Sum(parts) => parts.iter().map(|part| amount(fight, part, moment)).sum(),
     }
 }

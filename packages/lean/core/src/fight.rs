@@ -6,7 +6,7 @@ use crate::events::Events;
 use crate::limits::Limits;
 use crate::model::Model;
 use crate::random::{CHANCES, CRITS, Random};
-use crate::resources::{Cooldowns, Energy, Sp};
+use crate::resources::{Cooldowns, Energy, Sp, Stacks};
 use crate::schedule::Schedule;
 use crate::stagger::Stagger;
 use crate::statistics::Statistics;
@@ -29,6 +29,7 @@ pub struct Fight {
     pub stagger: Stagger,
     pub sp: Sp,
     pub energy: Energy,
+    pub stacks: Stacks,
     pub cooldowns: Cooldowns,
     pub windows: Windows,
     pub stops: Stops,
@@ -55,6 +56,7 @@ impl Fight {
             stagger: Stagger::new(&model.enemy),
             sp: Sp::new(&model.sp),
             energy: Energy::new(model),
+            stacks: Stacks::new(model),
             cooldowns: Cooldowns::new(model),
             windows: Windows::new(model),
             stops: Stops::new(),

@@ -5,7 +5,8 @@ use crate::acting::Skip;
 use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, listeners};
 use crate::fight::Fight;
-use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_sp, give_buff};
+use crate::giving::{change_cooldowns, end_buff, extend_buff, gain_energy, gain_energy_unblocked};
+use crate::giving::{gain_sp, gain_stacks, give_buff};
 use crate::holds::hit_stop;
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
@@ -13,6 +14,7 @@ use crate::landing::land_hit;
 use crate::limits::Waiting;
 use crate::model::{ComboOpening, Deed, Model, Per, Phase, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
+use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER};
 use crate::windows::OpenWindow;
 use std::ops::Range;
@@ -108,9 +110,16 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
         }
         match &action.what {
             Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, moment),
+            Deed::ClearEnergy => fight.energy.spend(owner, model.operators[owner.0].energy_max),
             Deed::EndBuff(buff) => end_buff(fight, *buff, owner),
             Deed::ExtendBuff { buff, frames } => extend_buff(fight, *buff, frames, moment),
+            Deed::GainStacks(gains) => gain_stacks(model, fight, gains, owner, moment),
             Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
+            Deed::GiveEnergy { amount: more, unblocked } => {
+                let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
+                let more = amount(fight, more, moment);
+                gain(model, fight, owner, more, EnergyFrom::AKit);
+            }
             Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, moment),
             Deed::HitStop(curve) => hit_stop(model, fight, owner, *curve),
             Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
