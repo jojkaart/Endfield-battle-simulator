@@ -81,11 +81,36 @@ the cue changes little for it (above).
   holds the seal: rules sd 53,162 → 53,103 / 52,826 → 52,717 (full / zero,
   −0.1% / −0.2%, within the noise), the 60 s timeline 57,900 → 57,926.
 
-### Rules: what to play (2026-11-16; the Corrosion setup 2026-11-22)
+### The list since round 88
+
+**[The example's list](../../examples/estella-si-akekuri-arcane.rules.json)
+is round 85's** (docs/design/rules.md "Rollouts from the list's own
+fight"), against the list described in the next section, 96 seeds from
+9001 and 10001, both starts:
+
+| List | Precise player | Casual player |
+|---|---|---|
+| the next section's | 59,486 | 48,240 |
+| **the example** | **62,468 (+5.0% ± 0.2)** | 48,230 (−0.0% ± 0.5) |
+| [-casual](../../examples/variants/estella-si-akekuri-arcane-casual.rules.json) | 59,517 (+0.1% ± 0.2) | **48,866 (+1.3% ± 0.4)** |
+
+What the example does differently: Akekuri's ultimate only on a Solidified enemy;
+Si's ultimate only while there is Heat on the enemy or Estella's ultimate
+is ready too; Estella's ultimate only while Si's combo is on cooldown;
+Akekuri's combo already 11 s after Akekuri's ultimate while SP is below
+200; Akekuri's battle skill for the Corrosion setup only below 250 SP. It
+asks for two timers in the head and a look at Si's combo's cooldown
+(complexity 125), which a precise player can use and a casual one can't.
+
+**Playing it relaxed: the -casual list.** The next section's rules with
+one change: rule 8's 15 s become "when Akekuri's combo lights up and
+Akekuri isn't in the ultimate any more", which you see. Nothing to count,
+complexity 65 against 82, and the best list found for the casual player.
+
+### Rules: what to play (2026-11-16; the Corrosion setup 2026-11-22; the example until round 88)
 
 A rotation to learn rather than a timeline (docs/design/rules.md "Rule-based
-rotations"; [examples/estella-si-akekuri-arcane.rules.json](../../examples/estella-si-akekuri-arcane.rules.json),
-`efsim rules`). Estella controlled, no swaps. Start with **Si's battle
+rotations"; `efsim rules`). Estella controlled, no swaps. Start with **Si's battle
 skill**; then at every moment do the first of these that applies:
 
 - **While the enemy hasn't Corrosion at level 4** (the setup set; rule

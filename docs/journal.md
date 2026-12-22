@@ -4,9 +4,69 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 422 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 423 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
+
+**Goal.** Round 86 ranked Gilberta 26% over Mimino in the owner's team;
+round 85's rollouts then improved Mimino's list by 9% alone. Rank the slot
+again with one search for all, under the precise and the casual player,
+and promote the lists that search found.
+
+**Done.**
+- Five candidates (Mimino, Gilberta, Perlica, Pogranichnik, Arcane), each
+  the same starting shapes screened on 8 and 24 seeds, a guided search with
+  rollouts from the best one (default budget) for the precise player and
+  from the best one or two for the casual one, then every edit any search
+  kept tried on all five teams, twice. Final lists on 48 seeds from
+  11001, after merging main with round 89 (Rossi's ring and hit-stop).
+- examples/si-mimino-rossi-akekuri.rules.json is one list for both
+  players: +13.1% ± 0.7 precise, +3.9% ± 0.9 casual over the old one.
+  Gilberta's team has a casual list (no timer, no gauge) and a -precise one.
+- Estella's and the Endministrator's -rollouts lists measured under the
+  casual player for the first time and promoted: +5.0% ± 0.2 and +8.7% ±
+  0.6 precise, both 0 casual. Estella's -casual variant has no timer.
+- docs/teams/si-mimino-rossi-akekuri.md rewritten: both rotations in plain
+  words, the new table; round 86's sweep kept for the other operators.
+
+**Result.** Against Mimino's best list, precise / casual: Gilberta +14.6%
+± 0.6 / +14.2% ± 1.1, Perlica +12.2% ± 0.5 / +9.0% ± 0.9, Pogranichnik
++11.1% ± 0.5 / +8.8% ± 1.0 (Thermite Cutter without dupes; +18.0% / +14.8%
+with the five round 86 had assumed), Arcane −0.3% ± 0.6 / +2.5% ± 0.7.
+
+**The player model's hole.** It draws a reaction delay per rule. A press
+named by two rules is noticed twice, so every rule said twice is worth +14
+to +18% to the casual player with the play unchanged (0 to the precise
+one). The casual guided searches had found it: Gilberta's kept three edits
+"worth" 8.7%, most of it gone with each press named once. Found
+because a redundant last rule (Rossi's battle skill at 200 SP behind the
+same press at 100) gained on every team. The lists here name each press
+once; the fix is the lead's call (docs/design/rules.md "What a second rule
+for one press buys (round 88)").
+
+**Dead ends.**
+- Rossi's battle skill first on a Vulnerable enemy: −7 to −17% precise.
+- Rollout proposals for Akekuri's combo lacked the "not in the ultimate"
+  guard and failed the checks; with it by hand, nothing gained.
+- Seven more operators on the found shapes (8 seeds): none near the top.
+
+**Cut.** Everybody's second precise start and Arcane's second casual one;
+the casual searches of the two Typhoeus teams (they were queued behind
+other work, and a casual search's gain isn't trustworthy until the hole
+is closed).
+
+**Merged with round 90.** The lean core plays the example team, whose new
+list reads three cues it refuses (an infliction, the Stagger bar, a partly
+full gauge): scripts/lean.ts and its tests keep the old list, now a fixed
+one (tests/helpers/rules/akekuri-plain.rules.json), until it has them.
+
+**Problems.** The searches took 15 to 33 min each behind the shared lock; a
+background task's 2 h limit counts the queue, which ended two chains. `efsim
+rules`' "Robustness" line plays one seed without rolled crits, so on a
+team with crit triggers its 0 s and 0.6 s figures sit 30% below the 0.3 s
+one beside them.
 
 ## 2026-12-22: Round 90: the lean core's foundation
 
@@ -496,49 +556,3 @@ script; nine points from the reports of rounds 74 and 78–81.
 
 **Problems.** None left open. The docs/design/rules.md half of the
 round-79-state-sharing report (its points 1 and 4) is not in this list.
-
-## 2026-12-21: Round 84 A: test run records, lint's callers, scan tests' code, the guard, small tools
-
-Goal: friction round 84's agent A, eleven weighted points of the round-73, 74, 75 and 81 reports (branch
-worktree-agent-ade29cf05fdcdf8fa, base bc557a4d). Tooling only: nothing under packages/ or docs/design changed. All
-points still held at the base and all are done.
-
-- **The suites' run records** (round-73-b-runs-records 1): runstate.ts `RUNS_DIR` is a folder in the temporary
-  directory under vitest, so a premerge no longer leaves `done-line-test.json` or `bench.json` in the checkout's
-  scratch/runs/, nor writes over a real job's record. The report suggested vitest.shared.ts; that file is an input of
-  every test file and of the pending logs' check, so changing it would have run both suites and snapshots' pending step
-  again on every branch. runstate.ts reads the `VITEST` variable instead, which vitest sets in its workers and a job a
-  test spawns inherits.
-- **lint:changed's named tests** (round-73-a-lint-guard 1, round-73-c-records-docs-checks 1): test-inputs.ts
-  `callersOf` adds the test files naming an exported caller of a changed function, one hop. On the report's own commit
-  (1b9cc64a, `latestTimes`) it names tests/premerge.test.ts. Two limits came from running it over the last 40 code
-  commits: a function with more than 8 callers is a hub, and a caller more than 8 test files name is left out (without
-  the second, a change to `runActions` named 74 files through `advance`). `--related` prints them as "by callers". The
-  line says what becomes of each file: "running 2 as the changed sources' own tests (…), 1 more within the 30 s
-  budget", in place of "running 0".
-- **A new `// scans:` header** (round-73-a-lint-guard 2) runs the registry's own tests, as an edit of
-  registry-checks.ts does.
-- **Scratch citations** (round-73-c-records-docs-checks 2): the words "scratch script" in a table row's first cell, a
-  question, are no citation; docs/design/data.md's two rows were the only false notes. Every other prose form counts as
-  before.
-- **Code without comments** (round-73-b-runs-records 3): tests/helpers/code-text.ts `codeText` / `codeLines`, by the
-  parser's tokens; the seven scan tests with a comment regex of their own use it. A helper of tests/ rather than of
-  test-inputs.ts, which would have joined those tests' input keys with all it imports.
-- **The guard** (round-74-a-teammates 3) leaves redirections out of a zmdlogs view's arguments wherever they stand:
-  `2>/dev/null` had left a `2`, read as a fixture's name.
-- **The --help test** (round-74-d-si-rossi 4, round-81-b-compiled-kits 2) takes any line comparing `process.argv[1]`
-  with `import.meta.url` as an entry guard, and its message quotes scratch-template.ts's.
-- **smoke --examples** (round-75-contribution 2) ends with `EFSIM-DONE smoke pass|fail`. The line alone, no run
-  record: lint:changed and measure play the examples while a queued smoke waits, and doneJob would have written over
-  its record.
-- **The next round's number** (round-75-contribution 1): `node scripts/journal.ts round`, over every branch's and
-  worktree's entries and the branches' recent commit subjects, so a round still running counts; `new` prints it too.
-  The report's optional clash check isn't built: agents of one round share its number, so a check couldn't tell them
-  from a clash.
-- **"Closed by"** (round-73-b-runs-records 2): docs/friction/README.md step 4 leaves the line to the paperwork in an
-  improvement round.
-
-Seen and left: `test-inputs.ts --related` takes about 47 s of CPU for two scripts' files at the base too (its header
-says about 15 s for the related set).
-
-CLAUDE.md lines: applied by the lead at the merge.

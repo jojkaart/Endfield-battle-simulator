@@ -1,0 +1,20 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella, Si, Akekuri, Arcane for a casual player (--player casual; docs/teams/estella-si-akekuri-arcane.md): the example's list until round 88 with its one timer (Akekuri's combo 15 s after Akekuri's ultimate) made a thing to see: Akekuri isn't in the ultimate any more. 96 seeds (9001, 10001), both starts: +1.30% ± 0.44 over that list and +1.32% ± 0.48 over the example's for the casual player, +0.05% ± 0.17 and -4.72% ± 0.20 for the 0.3 s one. The example checks pass.",
+  "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
+  "opener": [{"operator": "Si", "cast": "battle"}],
+  "rules": [
+    {"when": {"infliction": {"element": "heat", "atLeast": 4}}, "do": {"operator": "Arcane", "cast": "battle"}, "set": "corrosion setup"},
+    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}}
+  ]
+}

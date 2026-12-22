@@ -31,6 +31,12 @@ import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
 
+/**
+ * The teams played by another list than their example's, whose cues the core doesn't have yet: rules.ts compileRules
+ * refuses an infliction, the Stagger bar and a partly full ultimate gauge, which the example's list reads since round 88.
+ */
+const LISTS: Readonly<Record<string, string>> = { [TEAM]: "tests/helpers/rules/akekuri-plain.rules.json" };
+
 export interface Fight {
   readonly data: GameData;
   readonly scenario: TimelineScenario;
@@ -41,7 +47,8 @@ export interface Fight {
 export function readFight(team = TEAM): Fight {
   const data = loadGameData();
   const scenario = rulesScenario(data, readScenario(`${team}.scenario.json`));
-  return { data, scenario, list: readRules(`${team.replace(/-zero$/, "")}.rules.json`, data, scenario.team) };
+  const example = team.replace(/-zero$/, "");
+  return { data, scenario, list: readRules(LISTS[example] ?? `${example}.rules.json`, data, scenario.team) };
 }
 
 const say = (line: string) => process.stdout.write(`${line}\n`);

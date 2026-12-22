@@ -392,6 +392,9 @@ another's. The number is of kits that need it.
 - **Ceilings** raised once for the stage, by the lead.
 - **The player's tests** (done): his rules one by one, the rule list's entries in the mutation test, random lists; the
   comparison also reads SP by source and energy by operator.
+- **The example's own cues.** Since round 88 the example team's list reads an infliction on the enemy, how full the
+  Stagger bar and an ultimate's gauge are; the core refuses them, so scripts/lean.ts plays the team by its list until then
+  (`LISTS`, tests/helpers/rules/akekuri-plain.rules.json). That entry goes once the three cues are in.
 - **Refused by name**: a finisher where an enhanced basic attack may take the attack button (Laevatain, Zhuang Fangyi,
   Typhoeus: timing.ts enhancedBasic), until set C has the rule; a jump inside the frames another one skips.
 - Smaller: a combo without a window always counts as the next one of the key (gates.rs `combo_next`; it matters with

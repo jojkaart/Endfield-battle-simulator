@@ -1,18 +1,19 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Mimino, Rossi, Akekuri (the owner's team since 2026-12-21; docs/teams/si-mimino-rossi-akekuri.md). A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's (Si's) basic attacks. Round 80's list (one guided search and a hand guard on Akekuri's combo) without Akekuri's battle skill at 200 SP, which hardly ever fired (+0.39% ± 0.52 without it), and with her ultimate's rule before Rossi's (−0.04% ± 0.03: the same play, easier to read). Round 86's guided searches (8 rounds of 36 + 8 edits, 6 screen and 32 confirm seeds, both starts, from each of the four operators in the first slot and two starting lists) kept nothing over it on this order. Sustained DPS over both starts: 78,608 ± 379 (0.3 s player), 61,266 ± 476 (casual), 48 seeds from 2001.",
-  "opener": [{"operator": "Si", "cast": "battle"}],
+  "description": "Si, Mimino, Rossi, Akekuri (the owner's team since 2026-12-21; docs/teams/si-mimino-rossi-akekuri.md). A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's (Si's) basic attacks. Round 85's list (found by efsim rules --guided with rollout edits: Rossi's ultimate only while the enemy has no Cryo infliction, that is after Rossi's combo sequence 2 has used it up; Si's battle skill only when Rossi's ultimate gauge is at least half full or Si's combo is lit; Mimino's MOVE 1 only below an 85% Stagger bar; the opener Si's ultimate) with two edits round 88's searches kept on the other candidates for Mimino's slot: Akekuri's ultimate only below a 70% Stagger bar or when Rossi's combo is lit, and Akekuri's battle skill only from 250 SP. One list for both players: 48 seeds from 10001, both starts, against the list until round 88: +13.11% ± 0.73 for the 0.3 s player (78,982 -> 89,338), +3.86% ± 0.92 for the casual one (62,971 -> 65,405). The example checks pass.",
+  "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Akekuri"}, {"ultimate": "Rossi"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
-    {"when": {"ultimate": "Rossi"}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
     {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
-    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }
