@@ -91,7 +91,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   } = part;
   team.gaps.rest(rest, "trigger", where);
   team.gaps.lackIf(beforeDamage && !BEFORE_DAMAGE.has(on.event), where, `beforeDamage on ${on.event}`);
-  const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
+  const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on), ended: on.event === "buffEnded" && "buff" in on ? on.buff : undefined };
   const ofCast = !detached || launch !== undefined;
   return {
     owner: operator,

@@ -33,9 +33,10 @@ impl ActiveBuff {
         self.kept_by.is_none() && self.ends > now
     }
 
-    /// A tick on the very frame a buff ends still happens.
-    fn tick_due(&self) -> bool {
-        self.next_tick != NEVER && self.next_tick <= self.ends
+    /// Whether it ticks once more before it ends.
+    fn tick_due(&self, model: &Model) -> bool {
+        let at_its_end = || model.buffs[self.buff.0].ticks.as_ref().is_some_and(|ticks| ticks.at_its_end);
+        self.next_tick < self.ends || (self.next_tick == self.ends && self.ends != NEVER && at_its_end())
     }
 }
 
@@ -176,14 +177,15 @@ impl Buffs {
     }
 
     /// The next frame one ends or ticks, and which.
-    pub fn next(&self) -> Option<(Frame, Step)> {
-        let due = |x: &ActiveBuff| if x.tick_due() { (x.next_tick, Step::BuffTick) } else { (x.ends, Step::BuffEnd) };
+    pub fn next(&self, model: &Model) -> Option<(Frame, Step)> {
+        let due =
+            |x: &ActiveBuff| if x.tick_due(model) { (x.next_tick, Step::BuffTick) } else { (x.ends, Step::BuffEnd) };
         self.active.iter().map(due).min().filter(|(frame, _)| *frame < NEVER)
     }
 
     /// Ends those whose time is over.
     pub fn run_out(&mut self, model: &Model, events: &mut Events, now: Frame) {
-        let over = |x: &ActiveBuff| x.ends == now && !x.tick_due();
+        let over = |x: &ActiveBuff| x.ends == now && !x.tick_due(model);
         for (index, x) in self.active.iter().enumerate().filter(|(_, x)| over(x) && x.kept_by.is_none()) {
             let buff = &model.buffs[x.buff.0];
             let later = |(other, y): (usize, &ActiveBuff)| {
@@ -200,7 +202,7 @@ impl Buffs {
 
     /// The buff that ticks now, with its next tick set.
     pub fn tick(&mut self, model: &Model, now: Frame) -> ActiveBuff {
-        let ticks = |x: &&mut ActiveBuff| x.next_tick == now && x.tick_due();
+        let ticks = |x: &&mut ActiveBuff| x.next_tick == now && x.tick_due(model);
         let x = self.active.iter_mut().find(ticks).expect("no buff ticks on this frame");
         let every = model.buffs[x.buff.0].ticks.as_ref().expect("a buff without ticks ticked").every;
         x.next_tick += every;

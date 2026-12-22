@@ -1,7 +1,7 @@
 //! A skill: what a press of it needs, its timeline and what it leaves of the basic attacks.
 
 use super::SpGain;
-use super::expressions::Condition;
+use super::expressions::{Condition, Value};
 use crate::ids::{BuffId, CurveId, HitId, OperatorId, SkillId, StackId, WindowId};
 use crate::kinds::SkillKind;
 use crate::time::Frame;
@@ -18,7 +18,7 @@ pub struct Skill {
     pub beside: Condition,
     /// The player controls its operator from then on.
     pub takes_control: bool,
-    pub sp_cost: f64,
+    pub sp_cost: Value,
     pub energy_cost: f64,
     /// What a press of it needs besides its costs; None: no press casts it.
     pub press: Option<Press>,

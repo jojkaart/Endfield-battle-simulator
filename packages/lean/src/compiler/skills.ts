@@ -1,5 +1,6 @@
 // Skills: what a cast costs, when its hits land, the frames it can skip and what it slows, and the step after it.
 import {
+  Attr,
   CHAIN_CACHE_FRAMES,
   allActions,
   cutAtResets,
@@ -11,7 +12,8 @@ import {
   type KitSkill,
   type SkillTiming,
 } from "@efsim/engine";
-import type { Expressions } from "./expressions.ts";
+import type { Buffs } from "./buffs.ts";
+import { isFixed, sumOf, type Expressions, type Value } from "./expressions.ts";
 import { FINISHER, type Giver, type Hits } from "./hits.ts";
 import { CHAIN_ATTACK, interruptions, pressOf, waysOver, type WayOver } from "./presses.ts";
 import type { Owned, Team } from "./team.ts";
@@ -32,6 +34,8 @@ interface Jump {
   readonly condition: unknown;
 }
 
+const atLeastNone = (value: Value): Value => (isFixed(value) ? { fixed: Math.max(0, value.fixed) } : { max: [{ fixed: 0 }, value] });
+
 export class Skills {
   readonly list: readonly object[];
   readonly curves: number[][] = [];
@@ -43,20 +47,20 @@ export class Skills {
   private readonly team: Team;
   private readonly expressions: Expressions;
 
-  constructor(team: Team, expressions: Expressions, hits: Hits) {
+  constructor(team: Team, expressions: Expressions, hits: Hits, buffs: Buffs) {
     this.team = team;
     this.expressions = expressions;
     this.windows = team.builds.map((_, operator) => ({ operator, skills: [] }));
     this.cooldowns = team.skills.map(({ operator, part }) => skillCosts(team.ctx, team.id(operator), part.skillId, 0).cooldownFrames);
     this.jumps = team.skills.map((skill) => this.jumpsOf(skill));
-    this.list = team.skills.map((skill, number) => this.skill(skill, number, hits));
+    this.list = team.skills.map((skill, number) => this.skill(skill, number, hits, buffs));
   }
 
   private reader({ operator, part }: Owned<KitSkill>): Giver {
     return { operator, skillId: part.skillId, from: part.skillId, where: `${this.team.id(operator)} skill ${part.skillId}`, readsFight: true, event: [] };
   }
 
-  private skill(owned: Owned<KitSkill>, number: number, hits: Hits): object {
+  private skill(owned: Owned<KitSkill>, number: number, hits: Hits, buffs: Buffs): object {
     const { operator, part } = owned;
     const { ctx, gaps } = this.team;
     const reader = this.reader(owned);
@@ -78,7 +82,7 @@ export class Skills {
       finisher: timing.specification === FINISHER,
       beside: this.expressions.condition(beside === true ? undefined : (beside ?? { any: [] }), reader) ?? { all: [] },
       takesControl: takesControl === true,
-      spCost,
+      spCost: spCost > 0 ? atLeastNone(sumOf([{ fixed: spCost }, buffs.attribute(operator, Attr.AtbCostAddition, null)])) : { fixed: 0 },
       energyCost,
       cooldowns: part.followUpOnly ? [] : this.cooldownsOf(owned, number, timing),
       window: needsWindow(ctx, this.team.id(operator), part) ? this.windowOf(operator, number) : null,

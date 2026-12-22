@@ -185,15 +185,26 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-Four things of the old engine were left out, and none shows in a fight so far; the first three have no meaning in the game:
+Things of the old engine that were left out as they have no meaning in the game; none shows in a fight so far:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
-- **What opened a combo's window is repeated once a window**, for Arcane's touch as for Antal's and Fluorite's combos. In the
-  old engine a second touch in the same window repeats the last such event, or adds to the infliction that is there; her
-  cooldown is longer than a window, so only something that ends it early could show the difference.
+- **A food lasts the whole fight**, as every one in the data lasts as long as the fights we play. The old engine's is over
+  on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
+  refused.
+
+Moments the core reads otherwise, found by fights of made-up kits (`random --made-up`):
+
+- **What a hit gives before its damage** counts for its Lift, Knock Down or Crush on a Solidified enemy as on any other. The
+  old engine leaves it out there, with what the Shatter's triggers give the attacker. Those come after the status in the
+  core, so a debuff they put on the enemy doesn't count for it either; in the old engine it does.
+- **The Arts Intensity of a status** that Electrification, Corrosion and Breach keep and the one behind a status's own
+  damage are read at different moments, where what the hit sets off changes it in between.
+- **The ATK of Combustion's next tick** and a buff to ATK that asks for the enemy's infliction or status: Yvonne's asks for
+  them, but for Crit DMG; no kit has one to ATK.
+- **A Lift on a hit that itself uses up the Solidification** still sees it. No kit has such a hit.
 
 And one rule where the old engine has two:
 
@@ -235,7 +246,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 - Does it play as the engine does? `match` a team over seeds, `builds` its operators in other weapons and sets, `random`
   a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
-  with a new kit in them.
+  with a new kit in them; with `--made-up` the kits themselves are made, and what their hits do to the enemy.
 - What is missing? `census` by feature, `--with` for what a feature would free, `--sets` against the map below: its rows'
   kits now, what the map has wrong, and which kits wait for which sets.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
@@ -359,9 +370,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 |---|---|---|
 | Inflictions, reactions and controls come before the hit's damage; the hit's own buffs that act before it too | landing.ts landHit | data (the actions' order), Mechanics 8.4 |
 | Triggers on an infliction act before the ones on the reaction it becomes | landing.ts landHit | logs: Arcane's Corrosion with Solemn Phalanx |
-| A reaction's own damage has the attacker's side of the moment, but its DMG bonus from before the triggers on the reaction; Corrosion's own all of it from before | landing.ts reactionHitSide, recordStatus | logs: Wulfgard's Combustion, Perlica's Electrification, Corrosion |
+| A reaction's own damage has the attacker's side of the moment, but its DMG bonus from before the triggers on the reaction; Corrosion's own is all as before them, the enemy's side too | landing.ts reactionHitSide, recordStatus | logs: Wulfgard's Combustion, Perlica's Electrification, Corrosion |
 | A Lift's damage, and what it sets off, comes before the hit's | `status-hit-order` | data and logs |
-| *Not in the core yet:* a Lift that Shatters takes the attacker's side from before the Shatter's triggers | landing.ts landHit | logs: Estella's combo, 5 of 5 |
+| A Lift that Shatters still sees the Solidification, and nothing of what the Shatter's triggers give | landing.ts landHit | logs: Estella's combo, 5 of 5 |
 | A burst's own triggers act before its damage | landing.ts landBurstOn | data (abilityEvent 127), logs |
 | A tick of Combustion takes the ATK of the tick before; all else is read as it lands | `combustion-snapshot`, `combustion-snapshot-zones` | logs |
 | Combustion's last tick comes on the frame it ends, a burst on that frame or not | status.ts withDueTicks | logs count 10 ticks |
@@ -474,6 +485,21 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
   ultimate would be a teammate's.
 
+- *The enemy's next attack misses a stop that a running cast makes later*, in the engine alone: it is scheduled as the
+  attack before it acts, after the cast's stops held what was there (advance.ts `enemyAction`). The core holds them all,
+  as the enemy's clock stands still in every stop. Round 97 mends the engine; until then `node scripts/lean.ts random
+  --teams --kits "Camille" --seed 7 --lists 1` differs by those 5 frames, and about one random fight in 20 with her.
+
+- *A Corrosion applied inside a stop grows too soon where another stop begins before that one is over*, in the engine
+  alone: the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a
+  Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both. In
+  `node scripts/lean.ts random --teams --kits "Camille" --seed 94 --lists 1` a Corrosion and a Stagger break come with
+  the hit that opens a combo: its third second counts 3 frames early.
+
+- *A Link given while a stop runs* doesn't wait for the rest of the stop in the engine alone (actions.ts, `case "link"`);
+  every buff a trigger gives does, and here a Link is one. `node scripts/lean.ts random --teams --kits "Laevatain" --seed 14
+  --lists 1`: 2 frames, which no cast has met yet.
+
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
@@ -550,10 +576,9 @@ one procedure and a table (which use up Vulnerable, which land before their hit)
 Electrification's; what a Shatter sets off; a cue on a reaction and its level; a hit whose damage is computed in its own
 way (bonuses, another base, a burst's or a Crush's), as a damage class of its own in the compiler; a burst without an
 infliction, an infliction used up in part, as a value of the fight says, and one of whichever element is there; a combo that
-repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's extra
-multiplier where it used up an infliction, which is a part of what the fight reads for its strength, since it is known only
-after it applied something; a hit whose base is an attribute that buffs raise (Catcher's DEF), a part of its strength for the
-same reason; an enemy no control stops; a condition on a control.
+repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's
+strength in two numbers, one read before the hit does anything and one as it deals its damage, for what is known only then:
+the infliction stacks it used up, and a base that buffs raise (Catcher's DEF); an enemy no control stops; a condition on a control.
 
 A control and the stop it puts on the enemy are two things. Whether the control is on is a buff on the enemy that the
 compiler makes for a control some kit asks for, but not one given as a kit gives its own: a given buff waits for the rest of
@@ -564,14 +589,7 @@ goes on, and only the debuffs of whoever gave the control wait.
 Nothing of the set is left.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
-`expressions.ts`, `giving.ts`.
-
-| feature (kits) | how |
-|---|---|
-| `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
-| `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
-| `a modifier of attribute 45` 1, `a modifier of attribute 93` 1 | Zhuang Fangyi's: an SP cost, and how fast a combo's cooldown runs |
-| food | buffs from the fight's start, with an end |
+`expressions.ts`, `attributes.ts`, `giving.ts`. Done: no kit lacks anything of it. How the less plain parts are said:
 
 How long a buff lasts and how many layers come at once belong to what gives it (model/effects.rs `Giving`), not to the buff:
 one kit gives the same buff for 15 s and for less. A buff given to one operator alone keeps its layers apart for each, so
@@ -582,6 +600,15 @@ layer of the buff that is on). Those behind ATK are a zone of their own: a perce
 multiply the flat ATK too. They count by whole points, so what two such buffs give together isn't the sum of what each
 gives; the compiler works out both cases (attributes.ts).
 
+A buff on the speed of a cooldown takes so many more frames off it for each frame that passes (play.rs `pass_time`): the
+core never works out when a cooldown will be over, only what is left of it, so nothing has to be put right when such a
+buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
+part of a frame is ever left over; another number is refused.
+
+Three things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
+hears being given; the seconds a skill blocks its operator's ultimate energy; and the clock beside a buff whose unused
+time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit-stop of the skill touches.
+
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
 
@@ -589,7 +616,6 @@ gives; the compiler works out both cases (attributes.ts).
 |---|---|
 | `hit.enemyDelay` 1, `hit.enemyHeld` 1, `hit.landedCount` 1 | an entry of the schedule says whose clock (kinds.rs `Clock`); how many of a number planned land |
 | `action endControl` 1, `a hit-stop on the target` 1 | `stops.rs` and `holds.rs`, the last also the deed (model/effects.rs `HitStop`) and the compiler's `hitStop` (acting.ts) |
-| `event linkGained` 2 | a Link given, where set B gives it |
 | dives, dodges, the cues no list so far has | with the first list that needs them |
 
 First: 21 weapons and gear sets that lack only this: Umbral Torch, Never Rest, Exemplar, Swordmancer, and so on.
@@ -601,7 +627,7 @@ Stagger bar (14) or without attributes at the fight's level (20) stays refused, 
 
 **Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for:
 listeners on Combustion's ticks, control actions and their timers, a value's two
-sides, a Lift's own end, a first tick that waits, the Lift that Shatters.
+sides, a Lift's own end.
 
 25 of the 31 operators left need all three sets, so the operators come in the last third. Until then a feature's proof is
 its small test on a made-up kit, and the kits of one or two sets as soon as they play. The three agents merge often, and
@@ -609,15 +635,11 @@ begin with what frees a kit together:
 
 | sets | kits | what each lacks |
 |---|---|---|
-
-| B and C | Camille | `action link`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
-| A and B | Arclight | six of each |
 
 A kit's stack (`resources.rs` `Stacks`) is a number, not buffs without effects, which was tried first: Pogranichnik keeps
 up to 1000 SP in one, a gain at the cap changes nothing and tells nobody where a buff at its limit replaces the oldest, and
-some amounts have the sign the fight gives them. What blocks an operator's ultimate energy for some seconds is a buff, though
-the kit's data has a number for it (`team.ts`).
+some amounts have the sign the fight gives them.
 
 ## Stage 3's map: statistics
 

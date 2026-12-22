@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import type { EnemyData, GameData, KitBuff, KitTrigger, PolicyCue, PolicyStep, RuleList, TimelineScenario } from "@efsim/engine";
+import { FPS, type EnemyData, type FoodData, type GameData, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { inflict, play, when, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
@@ -21,11 +21,13 @@ const TRIES = 10;
 /** The objects the compiler never takes apart itself, so that a field nobody knows passes. */
 const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/^equipment$/, "the engine puts the parts of a weapon's or set's kit into its wearer's"],
+  [/^operator\.activeConditions/, "the engine puts them in place of the game's own conditions"],
   [/^operator\.assumptions/, "the engine has applied them"],
   [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
   [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
-  [/\.(amount|base|chance|cooldown|duration|fraction|maxStacks|poise|seconds|sp|value)\b/, "the same of values"],
-  [/\.(cooldownFrom|reading|visible)\b/, "describes (gaps.ts)"],
+  [/\.followsControlled$/, "the engine knows whom such a hit follows, and says its share"],
+  [/\.(amount|base|capScale|chance|cooldown|duration|every|fraction|initial|maxStacks|poise|scaleValue|seconds|sp|value)\b/, "the same of values"],
+  [/\.(cooldownFrom|reading|targetCheck|visible)\b/, "describes (gaps.ts)"],
   [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
 ];
 
@@ -93,6 +95,15 @@ describe("the kit compiler", () => {
     const openedOn = (on: KitTrigger["on"]) => () => play({ a: { skills: { again }, triggers: [when("light", on, { kind: "openCombo" })] } }, []);
     expect(openedOn({ event: "inflictionApplied" })).not.toThrow();
     expect(openedOn({ event: "burst" })).toThrow("a repeated event that is no infliction or physical status isn't supported");
+  });
+
+  it("refuses a food that ends before the fight", () => {
+    const { data, scenario } = fight;
+    const [eaten] = Object.values(data.foods ?? {}) as [FoodData];
+    const team = scenario.team.map((build, i) => (i === 0 ? { ...build, food: eaten.id } : build));
+    const lasting = (duration: number) => () => compileFight({ ...data, foods: { [eaten.id]: { ...eaten, duration } } }, { ...scenario, team, durationFrames: 60 * FPS });
+    expect(lasting(60)).not.toThrow();
+    expect(lasting(59)).toThrow("the scenario: food that ends before the fight isn't supported");
   });
 
   it("refuses an enemy without a Stagger bar, and one without attributes at its level", () => {

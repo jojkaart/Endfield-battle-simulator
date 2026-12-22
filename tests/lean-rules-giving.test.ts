@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitBuff, KitBuffModifier, KitTrigger, StackDef, StackGain } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { IDS, gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { IDS, gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
 
@@ -189,7 +189,68 @@ describe("how a kit gives a buff", () => {
   });
 });
 
+describe("a Link a kit gives", () => {
+  const call: Act = { kind: "combo", hits: [] };
+  const links = (more: { readonly count?: number; readonly seconds?: number }) => when("link", onCast("combo"), { kind: "link", ...more });
+
+  it("is the team's, lasts as long as the kit says, and goes to a battle skill", () => {
+    const kits = (more: Parameters<typeof links>[0]) => ({ a: { skills: { call, strike }, triggers: [links(more)] }, b: { skills: { strike } } });
+    const second = (more: Parameters<typeof links>[0]) => play(kits(more), [[0, "a.call"], [40, "b.strike"], [70, "a.strike"]]).landed.map(([, , x]) => x);
+    expect(second({ count: 2, seconds: 2 })).toEqual([1.45, 1]);
+    expect(second({ seconds: 1 })).toEqual([1, 1]);
+    expect(play(kits({}), [[0, "a.call"], [440, "b.strike"]]).landed.map(([, , x]) => x)).toEqual([1.3]);
+  });
+
+  it("is heard by everyone as one they gained, and from whom", () => {
+    const up = (fromSelf: boolean) => when("up", { event: "linkGained", ...(fromSelf ? { fromSelf } : {}) }, gives("up"));
+    const damage = (fromSelf: boolean) => play({ a: { skills: { call }, triggers: [links({})] }, b: { skills: { jab: { kind: "combo" } }, buffs: [raises("up", 0.5)], triggers: [up(fromSelf)] } }, [[0, "a.call"], [5, "b.jab"]]).landed.map(([, , x]) => x);
+    expect([false, true].map(damage)).toEqual([[1.5], [1]]);
+  });
+});
+
+describe("what a buff had left as it ended", () => {
+  /** "up" stands still while "pause" is on: it is given 2 s as that comes, and loses what was left of them as that ends. */
+  const pauses = (more: Partial<Kit>, long: Act) => {
+    const end = { product: [-1, { eventRemaining: true }] } as const;
+    const buffs = [raises("up", 0.5, { duration: 3 }), raises("pause", 0, { duration: 2, endsWithCast: true, modifiers: [] })];
+    const pause = when("pause", onCast("battle"), gives("pause"), { do: [gives("pause"), { kind: "extendBuff", buff: "up", seconds: 2 }] });
+    const over = when("over", { event: "buffEnded", buff: "pause" }, { kind: "extendBuff", buff: "up", seconds: end });
+    const each: Act = { kind: "basic", hits: [{ count: 70, frames: Array.from({ length: 70 }, (_, i) => i + 1) }], timing: { durationFrames: 80 } };
+    return { skills: { call: { kind: "combo", hits: [] }, long, each } as const, buffs, triggers: [when("up", onCast("combo"), gives("up")), pause, over, ...(more.triggers ?? [])] };
+  };
+  /** The frame "up" ends on. */
+  const ends = (kit: Kit, cut: number) => 1 + Math.max(...play({ a: kit }, [[0, "a.call"], [30, "a.long"], [cut, "a.each"]]).landed.filter(([, , x]) => x === 1.5).map(([frame]) => frame));
+
+  it("is counted by the buff's own time: more where a jump or another skill ended it, less where a hit-stop kept it", () => {
+    const long: Act = { kind: "battle", hits: [], timing: { durationFrames: 60, exclusiveFrames: 10 } };
+    const jumps: Act = { ...long, timing: { ...long.timing, jumps: [{ at: 20, to: 40, conditional: false }] } };
+    const stop = when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.long", frame: 5, scales: new Array<number>(8).fill(0), operator: true, target: false }, { delay: 5 });
+    expect([ends(pauses({}, long), 50), ends(pauses({}, long), 90)]).toEqual([110, 150]);
+    expect([ends(pauses({}, jumps), 90), ends(pauses({ triggers: [stop] }, long), 98)]).toEqual([130, 158]);
+  });
+});
+
+describe("a buff that ticks", () => {
+  const idle: Act = { kind: "battle", hits: [] };
+  const tick = when("tick", { event: "buffTick", buff: "beat" }, { kind: "hits", hits: [hitOf("tick", { frames: [0] })] }, { skill: "a.idle" });
+  const frames = (more: Partial<KitBuff>) => play({ a: { skills: { idle }, buffs: [raises("beat", 0, { every: 1, ...more })], triggers: [when("beat", onCast("battle"), gives("beat")), tick] } }, [[10, "a.idle"]]).landed.map(([frame]) => frame);
+
+  it("does so first when its time has gone by, unless its kit has it tick at once", () => {
+    expect(frames({})).toEqual([40, 70]);
+    expect(frames({ tickOnApply: true })).toEqual([10, 40, 70]);
+  });
+
+  it("and not on the frame it ends where the kit says so", () => {
+    expect(frames({ noTickAtEnd: true })).toEqual([40]);
+  });
+});
+
 describe("a buff's value", () => {
+  it("reads one that nothing gives as not on", () => {
+    const counted: Act = { kind: "battle", hits: [{ scaleValue: { sum: [1, { buffLayers: "never" }] } }] };
+    expect(play({ a: { skills: { counted }, buffs: [raises("never", 0.5)] } }, [[0, "a.counted"]]).landed).toEqual([[5, "a.counted 1", 1]]);
+  });
+
   const idle: Act = { kind: "battle", hits: [] };
   const damage = (value: KitBuffModifier["value"], more: Partial<KitBuff> = {}) => {
     const buffs = [raises("up", 0, { duration: 9, modifiers: [{ zone: "damageBonus", value }], ...more })];
@@ -264,6 +325,24 @@ describe("a buff on an attribute", () => {
     };
     // 6.5 for the SP, and for the one who hits 10 more.
     expect([energy(1), energy(2)]).toEqual([[1.5 * 6.5, 1.5 * 16.5], [2 * 6.5, 2 * 16.5]]);
+  });
+
+  it("changes what a skill costs, at the least to nothing, and with it what a press waits for", () => {
+    const dear: Act = { kind: "battle", hits: [], sp: 150 };
+    const kit = (more: number) => ({ skills: { dear, call: { kind: "combo", hits: [] } } as const, buffs: [attribute("cheap", 45, more)], triggers: [when("cheap", onCast("combo"), gives("cheap"))] });
+    const left = (more: number) => play({ a: kit(more) }, [[0, "a.call"], [30, "a.dear"]], { durationFrames: 31 }).state.sp.amount;
+    expect([left(-60) - left(0), left(-400) - left(0)]).toEqual([60, 150]);
+    const second = (more: number) => press({ a: kit(more) }, [["a", "battle"], ["a", "combo"], ["a", "battle"]])[2];
+    expect([second(-400), second(-90)]).toEqual(["20 a.dear", "53 a.dear"]);
+  });
+
+  it("makes combos ready sooner for as long as it is on, whenever their cooldown began", () => {
+    const fast = attribute("fast", 93, 3);
+    const kit = (cooldown: number, duration: number) => ({ skills: { idle, call: { kind: "combo", hits: [], cooldown } } as const, buffs: [{ ...fast, duration }], triggers: [when("fast", onCast("battle"), gives("fast"))] });
+    const second = (cooldown: number, duration: number) => press({ a: kit(cooldown, duration) }, [["a", "combo"], ["a", "battle"], ["a", "combo"]])[2];
+    expect([second(4, 9), second(4.1, 9), second(4, 0.5)]).toEqual(["45 a.call", "46 a.call", "75 a.call"]);
+    const during = press({ a: kit(4, 1.5) }, [["a", "battle"], ["a", "combo"], ["a", "combo"]]);
+    expect(during).toEqual(["0 a.idle", "0 a.call", "30 a.call"]);
   });
 
   it("that nothing reads changes nothing", () => {

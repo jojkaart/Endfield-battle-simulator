@@ -4,9 +4,9 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import type { RuleList } from "@efsim/engine";
-import { ComparedFight, Unsupported, builtCore } from "@efsim/lean";
+import { ComparedFight, Unsupported, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
-import { readFight, supported } from "../scripts/lean.ts";
+import { readFight } from "../scripts/lean.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -18,9 +18,18 @@ const PLAYED = [
 
 /** Both starts of each example team. */
 const teams = exampleTeams().flatMap((team) => [`examples/${team}`, `examples/${team}-zero`]);
+const compile = (team: string) => {
+  const { data, scenario, list } = readFight(team);
+  compileRules(compileFight(data, scenario).names, list);
+};
 const played = teams.filter((team) => {
-  const { data, scenario } = readFight(team);
-  return supported(data, scenario);
+  try {
+    compile(team);
+    return true;
+  } catch (error) {
+    if (error instanceof Unsupported) return false;
+    throw error;
+  }
 });
 
 describe("the lean core against the engine", () => {
@@ -29,10 +38,7 @@ describe("the lean core against the engine", () => {
   });
 
   it.each(teams.filter((team) => !played.includes(team)))("refuses %s by what it lacks", (team) => {
-    const { data, scenario, list } = readFight(team);
-    const refusal = () => new ComparedFight(data, scenario, list);
-    expect(refusal).toThrow(Unsupported);
-    expect(refusal).toThrow(/chr_\d+_\w+ (stack|trigger|hit|buff|skill) \w+.*: .+ isn't supported/);
+    expect(() => compile(team)).toThrow(/(chr_\d+_\w+ (stack|trigger|hit|buff|skill) \w+.*|rule \d+): .+ isn't supported/);
   });
 
   it("finds the frame on which two fights come apart", () => {

@@ -2,7 +2,7 @@
 // (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.
-import { nextRandom, rulePool, type Build, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, nextRandom, rulePool, type Build, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, Unsupported, compileFight, compileRules, type Names } from "@efsim/lean";
 import { everyKit, supported, type Fight } from "./lean.ts";
 
@@ -73,8 +73,8 @@ export function randomLists({ data, scenario }: Fight): (seed: number) => Random
 }
 
 /**
- * Fights by seed of one to four operators in weapons and gear sets that play, at any potential, one of them controlled,
- * with crits rolled or expected, the enemy and the levels the given team's. Where kits are named, by name, all are in it.
+ * Fights by seed of one to four operators in weapons and gear sets that play, at any potential, some with a food, one of
+ * them controlled, with crits rolled or expected, the enemy and the levels the given team's. Where kits are named, by name, all are in it.
  */
 export function randomTeams(from: Fight, named: readonly string[]): (seed: number) => RandomFight {
   const { data, scenario } = from;
@@ -85,6 +85,8 @@ export function randomTeams(from: Fight, named: readonly string[]): (seed: numbe
   const operators = worn.filter(({ name, build }) => name === data.operators[build.operator]?.name);
   const weapons = worn.filter(({ name, build }) => name === data.weapons[build.weapon?.id ?? ""]?.name);
   const sets = worn.filter(({ build }) => build.gear.length > 0);
+  // How a food's DEF counts isn't known (engine stats.ts `lineValue`), and a kit may read it.
+  const foods = Object.values(data.foods ?? {}).filter(({ buffs }) => buffs.every((x) => x.modifiers.every(({ attr }) => attr !== Attr.Def))).map(({ id }) => id);
   const teamOf = (draw: Draw) => {
     const chosen = several(operators, 4, draw).filter((x, i, all) => all.indexOf(x) === i);
     const wearing = chosen.map(({ name, build }) => {
@@ -102,7 +104,8 @@ export function randomTeams(from: Fight, named: readonly string[]): (seed: numbe
       const made = { ...scenario, team, controlled: oneOf(team, draw).operator, options: { ...scenario.options, crit }, durationFrames: FRAMES } as const;
       if (!named.every((name) => names.includes(name)) || !supported(data, made)) continue;
       const list = listsFor(data, made)(draw);
-      return { data, scenario: made, list, fight: new ComparedFight(data, made, list) };
+      const fed = { ...made, team: team.map((build) => (draw(2) === 0 ? { ...build, food: oneOf(foods, draw) } : build)) };
+      return { data, scenario: fed, list, fight: new ComparedFight(data, fed, list) };
     }
     throw new Error(`no team of four that plays has all of ${named.join(", ")}`);
   };

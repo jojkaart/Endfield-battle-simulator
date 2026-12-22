@@ -2,13 +2,11 @@
 // nested object the core reads (packages/lean/core/src/model.rs, which describes it). Whatever a fight can't change is
 // worked out here; what the core can't play is refused by name.
 import {
-  Attr,
   ENERGY,
   FPS,
   INFLICTION_FRAMES,
   SP,
   VULNERABLE_FRAMES,
-  attrTotal,
   breakHoldFrames,
   comboRank,
   createContext,
@@ -24,7 +22,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { Applications } from "./applies.ts";
-import { Buffs } from "./buffs.ts";
+import { Buffs, type FasterCooldowns } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions, times } from "./expressions.ts";
@@ -49,6 +47,7 @@ export interface Names {
   /** `needsLink`: it lands only in a cast that took a Link. */
   readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly needsLink: boolean }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
+  readonly fasterCooldowns: readonly FasterCooldowns[];
   readonly stacks: readonly { readonly owner: string; readonly id: string }[];
   readonly triggers: readonly { readonly owner: string; readonly id: string }[];
   readonly spSources: readonly SpSource[];
@@ -83,7 +82,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const buffs = new Buffs(team, expressions, classes);
   const applications = new Applications(team, expressions);
   const hits = new Hits(team, expressions, applications, classes, buffs);
-  const skills = new Skills(team, expressions, hits);
+  const skills = new Skills(team, expressions, hits, buffs);
   // They add their own hits, whose events the listeners are asked for.
   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
   const listeners = compileListeners(team, { applications, buffs, hits });
@@ -101,6 +100,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     classes: classes.compile(buffs.list),
     curves: skills.curves,
     windows: skills.windows.map((window) => ({ operator: window.operator, skills: window.skills })),
+    fasterCooldowns: buffs.fasterCooldowns(),
     listeners,
     sp: { start: SP.start, max: SP.max, perFrame: SP.perSecond / FPS, pause: SP.pauseAfterSpendFrames },
     enemy,
@@ -133,6 +133,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],
+    fasterCooldowns: parts.buffs.fasterCooldowns(),
     stacks: team.stacks.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     triggers: team.triggers.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     spSources: parts.hits.spSources,
@@ -144,11 +145,9 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
 function compileOperator(team: Team, { applications, classes, hits }: { readonly applications: Applications; readonly classes: Classes; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
-  const panel = team.panel(operator);
   const full = maxEnergy(ctx, id);
   const start = ctx.scenario.startEnergy?.[id] ?? 0;
   const ids = team.builds.map((build) => build.operator).sort();
-  team.gaps.lackIf(attrTotal(ctx, panel, Attr.AtbCostAddition) !== 0, id, "an SP cost addition in the panel");
 
   return {
     energyAtStart: start === "full" ? full : Math.min(start, full),
