@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Perlica, Rossi, Akekuri, the precise player's list (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"; the casual player's has no suffix): Mimino's list with Rossi's ultimate also waiting for Electrification, Akekuri's and Perlica's battle skills never pressed.",
+  "opener": [{"operator": "Si", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}, {"status": "electrification"}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"combo": "Perlica"}, "do": {"operator": "Perlica", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

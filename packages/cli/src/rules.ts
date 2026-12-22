@@ -206,7 +206,7 @@ interface Evaluation {
    */
   readonly distribution: SustainedDistribution;
   readonly critNote?: string;
-  /** Mean sustained DPS at delay 0 (one run: no jitter), as the runs play (dps) and at twice the uniform delay. */
+  /** Mean sustained DPS on the same seeds at delay 0, as the runs play (dps) and at twice the uniform delay. */
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   readonly first60: readonly number[];
   readonly totals: readonly number[];
@@ -268,8 +268,9 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
   const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
   const jobs: RulesJob[] = [
     ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, { player: o.player, detailFirst: true, check: check ? seeds : 0, contribution }),
-    { scenario, list, options: { reactionSeconds: 0 } },
-    ...Array.from({ length: seeds }, (_, i): RulesJob => ({ scenario, list, options: { reactionSeconds: reaction * 2, seed: firstSeed + i } })),
+    // The slow player and the bot on the same seeds and crit mode (the bot too: a kit's rolls and the enemy's attacks differ by seed).
+    ...seedRuns(data, scenario, list, reaction * 2, seeds, firstSeed),
+    ...seedRuns(data, scenario, list, 0, seeds, firstSeed),
   ];
   const res = await runRulesJobs(data, jobs, workers);
   const runs = res.slice(0, seeds);
@@ -283,7 +284,7 @@ async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleLi
     dps,
     distribution: policyDistribution(runs.map((r) => r.moments)),
     ...(triggers.length ? { critNote: `crit-triggered effects (${triggers.join(", ")}): the crits they read are rolled, seeded with the delay's seed` } : {}),
-    robust: { bot: (res[seeds] as RulesResult).sustainedDps, normal: mean(dps), slow: mean(res.slice(seeds + 1).map((r) => r.sustainedDps)) },
+    robust: { bot: mean(res.slice(2 * seeds).map((r) => r.sustainedDps)), normal: mean(dps), slow: mean(res.slice(seeds, 2 * seeds).map((r) => r.sustainedDps)) },
     first60: runs.map((r) => r.first60),
     totals: runs.map((r) => r.total),
     checks: check ? runs.map((r) => r.checks as RuleRunChecks) : null,

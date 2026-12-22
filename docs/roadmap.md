@@ -50,9 +50,23 @@ only where it hides such a mechanism.
   need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
   the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
   test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now). Round 95, first: why those cooldowns end late, since
-  under `shut` a late end loses real triggers. The Ink Melt and Estella lists round 91's search found
+  searched again once (teams −7–15% as tuned now). Round 95: Tower 25's layers are ×0.96 each (fixed); the other
+  late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
+  With `shut`, in both engines: clock.ts `stoppedUntil` takes
+  the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
+  core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every
+  status a trigger applies, not for a Combustion alone (a hit's own statuses do; Da Pan's forced Lift on the
+  logs decides). And in the rule driver (policy.ts `basicAttack`): the attack button is whoever is controlled,
+  and the player swaps back once what a teammate's ultimate gave its caster's own attacks is over (Laevatain,
+  Yvonne; when, from the logs): today no basic attack is pressed for the rest of the fight, so Laevatain's rows
+  in the slot sweeps are artefacts. The Ink Melt and Estella lists round 91's search found
   (unconfirmed) are starts for it, beside the examples' own.
+  After it, for the next engine round (rare, 3 frames; found by the lean core's random teams, not yet read on the
+  logs): a Corrosion applied inside a stop grows too soon when another stop begins before that one is over (clock.ts
+  `shiftedStatuses` holds only one with `appliedAt <= start`; the core holds both); and a Link given while a stop runs
+  doesn't wait for the rest of it, as every other buff does (actions.ts, `case "link"`: `+ heldFromNow(st, frame)`);
+  and clock.ts `holdNewStatuses` doesn't hold a reaction made during a stop that has by chance the start, end and level
+  of the one it replaces (some made-up fights in a thousand; no log checked).
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
@@ -225,16 +239,18 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  its list gained 13% (4% casual) in round 88; for Mimino's slot, one search for
-  all, Gilberta is first (+14.6% precise, +14.2% casual), then Perlica and
-  Pogranichnik (+12/+9%, +11/+9%), Arcane level with Mimino when precise; the owner's own
-  Gilberta plays the same (+14.3 / +14.8%); next `efsim gear-loop` on that team, the
-  controlled operator, a replay once the controlled melee attacks slow down.
-- **The casual player notices a press once per rule** (round 88, rules.md
-  "What a second rule for one press buys"): a press named twice is worth
-  +14–18% to that player with the play unchanged, and a `shows` cue costs no
-  delay; next one noticing per press in policy.ts, then the casual
-  searches (the two Typhoeus teams' first).
+  its list gained 13% (4% casual) in round 88; for Mimino's slot Gilberta is first
+  for a casual player (+17.8%, round 93), then Perlica and Pogranichnik (+10.5, +7.1%);
+  the precise order is open since round 91 (+11 to +16% for the three): next the lists
+  searched again with `shut`, then `efsim gear-loop` on that team and the controlled operator.
+- **The simulated player notices things, not rules** (round 93, rules.md
+  "Noticing"): a reworded list is worth the same, a button costs a look.
+  Next the casual searches again (the two Typhoeus teams' first).
+- **The precise player presses some buttons for free** (round 93, rules.md
+  "The precise player's free presses"): a rule that doesn't say its SP, or
+  whose `shows` comes true, has no delay under `tight`, and the lists are
+  tuned to it (0 to −16% without). Next `tight` as a plain profile: the
+  example lists searched again under it, then the port to lean.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

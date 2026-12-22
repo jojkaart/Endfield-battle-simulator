@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { cueClassOf, cueDelaySeconds, cueSigns, describeCue, earliestTimers, normalCdf, normalQuantile, perceivedSeconds, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, timerLeaves, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
+import { cueDelaySeconds, cueSigns, describeCue, normalCdf, normalQuantile, perceivedSeconds, playerReactions, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { hardCueLines, listClasses, readPlayer } from "../packages/cli/src/player.ts";
 import { describeRuleList } from "../packages/cli/src/rules.ts";
@@ -43,13 +43,15 @@ describe("a press the game times with a ring (KitSkill.pressRing: Rossi's sequen
       { when: { not: { buff: { operator: SI, buff: "artful_intent" } } }, do: { operator: SI, cast: "battle" } },
     ],
   });
-  /** Sequence 2's first pairs: frames after sequence 1, under a player. */
+  /** Sequence 2's presses in two fights: frames after sequence 1, under a player (without the ring, her battle skill can cut in first, at 93). */
   const lags = (player?: PlayerProfile): number[] => {
     const out: number[] = [];
-    let first = NaN;
-    for (const a of playRules(data, scenario, list, { seed: 1001, ...(player ? { player } : {}) }).rotation) {
-      if (a.skill === SEQ1) first = a.at as number;
-      if (a.skill === SEQ2) out.push((a.at as number) - first);
+    for (const seed of [1001, 1002]) {
+      let first = NaN;
+      for (const a of playRules(data, scenario, list, { seed, ...(player ? { player } : {}) }).rotation) {
+        if (a.skill === SEQ1) first = a.at as number;
+        if (a.skill === SEQ2) out.push((a.at as number) - first);
+      }
     }
     return out;
   };
@@ -95,22 +97,17 @@ describe("delays by cue class", () => {
       }
   });
 
-  it("a rule's class: the slowest of the leaves that come true, a negated buff the gauge's, a timer apart", () => {
-    expect(listClasses(casual, LIST).map((r) => r.cls)).toEqual(["ultimate", "icon", "gauge", "gauge", "corner", "status"]);
-    expect(cueClassOf(casual, { since: { operator: ROSSI, cast: "ultimate", atLeast: 7 } })).toBe("timer");
-    expect(timerLeaves(LIST.rules[1]?.when ?? { combo: SI })).toEqual([{ key: `${ROSSI}:ultimate`, seconds: 7 }]);
-    expect(hardCueLines(casual, LIST)).toEqual(["rule 5 reads a corner bar (a combo's cooldown or a partial gauge: mostly not watched)", "rule 2 reads a timer kept in the head (misjudged both ways)"]);
+  it("the classes each rule reads, and the hard ones a report flags", () => {
+    expect(listClasses(LIST).map((r) => r.leaves.join(" "))).toEqual(["ultimate", "icon timer", "gauge", "gauge", "corner", "status icon"]);
+    expect(hardCueLines(LIST)).toEqual(["rule 5 reads a corner bar (a combo's cooldown or a partial gauge: mostly not watched)", "rule 2 reads a timer kept in the head (misjudged both ways)"]);
   });
 
   it("a timer starts at its earliest perceived end and is read both ways around its seconds", () => {
-    const early = earliestTimers(LIST, casual).rules[1]?.when as { all: [unknown, { since: { atLeast: number } }] };
-    expect(early.all[1].since.atLeast).toBeCloseTo(7 * (1 - TIMER_CLIP * casual.timerError), 9);
     expect(perceivedSeconds(casual, 7, 0.5)).toBeCloseTo(7, 9);
     expect(perceivedSeconds(casual, 7, 0.1)).toBeLessThan(7);
     expect(perceivedSeconds(casual, 7, 0.9)).toBeGreaterThan(7);
     expect(perceivedSeconds(casual, 7, 1e-12)).toBeCloseTo(7 * (1 - TIMER_CLIP * casual.timerError), 9);
-    // No timer error: the list as it was.
-    expect(earliestTimers(LIST, { ...casual, timerError: 0 })).toBe(LIST);
+    expect(playerReactions({ ...casual, timerError: 0 }).counts(7, 0.9)).toBe(210);
   });
 });
 
@@ -126,6 +123,7 @@ describe("profiles", () => {
     expect(me.name).toBe("me");
     expect(me.delays.gauge).toEqual({ ...casual.delays.gauge, median: 1 });
     expect(me.delays.icon).toEqual(casual.delays.icon);
+    expect(me).toEqual({ ...casual, name: me.name, note: me.note, delays: me.delays });
     writeFileSync(file, JSON.stringify({ extends: "casual", delays: { gauge: { miss: 1.5 } } }));
     expect(() => readPlayer(file)).toThrow(/miss 0–1/);
     expect(() => readPlayer("sloppy")).toThrow(/tight, logs, casual or a profile file/);

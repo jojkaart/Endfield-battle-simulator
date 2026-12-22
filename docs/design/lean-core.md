@@ -485,6 +485,11 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   combo at frame 2, C's at 6, Arcane's at 10, which resets at 19. A hit of B's due at 30, held by nothing, lands at 20 in
   the engine, and B's combo counts as begun at frame -25.
 
+- *A reaction made during a stop isn't always held by it.* The engine takes a new one for the one it replaces when it has
+  by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
+  Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
+  holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
+
 - *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the engine's player, who never swaps back, makes no
   basic attack any more: Si, Laevatain, Liino and Gilberta (examples/si-laevatain-liino-gilberta), Si controlled, 300 s,
   seed 1, make 382 without a rule and 1 with the one rule `{"when": {"ultimate": "Laevatain"}, "do": {"operator":
