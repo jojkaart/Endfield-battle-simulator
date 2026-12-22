@@ -32,6 +32,13 @@ describe("a kit's stack", () => {
     expect(damage(play({ a: { skills: { bash }, stacks: [stack("n", 3, 2)] } }, [[0, "a.bash"], [30, "a.bash"]]))).toEqual([3, 1]);
   });
 
+  it("holds a trigger back until there is enough of it", () => {
+    const enough = when("up", onCast("battle"), gives("up"), { if: { stack: "n", atLeast: 2 } });
+    const triggers = [when("n", onCast("combo"), gains({ stack: "n", amount: 1 })), enough];
+    const { landed } = play({ a: { skills: { strike, call: { kind: "combo", hits: [] } }, stacks: [stack("n", 3)], buffs: [raises("up", 0.5)], triggers } }, [[0, "a.call"], [10, "a.strike"], [40, "a.call"], [50, "a.strike"]]);
+    expect(landed.map(([, , damage]) => damage)).toEqual([1, 1.5]);
+  });
+
   it("sets something off when it changes and is so many, not when it is full already", () => {
     const more = { kind: "hits", hits: [hitOf("more", { frames: [0] })] } as const;
     const triggers = [when("n", onCast("battle"), gains({ stack: "n", amount: 1 })), when("more", { event: "stackAtLeast", stack: "n", atLeast: 2 }, more, { skill: "a.none" })];
@@ -136,6 +143,13 @@ describe("a modifier under a condition", () => {
     expect([damage("physical"), damage("fire")]).toEqual([[1, 1.2, 1.8], [1, 1, 1]]);
   });
 
+  it("knows whether another buff is on", () => {
+    const kit = buffed({ buffActive: "key" });
+    const call: Act = { kind: "combo", hits: [] };
+    const { landed } = play({ a: { ...kit, skills: { strike, call }, buffs: [...kit.buffs, raises("key", 0, { duration: 1 })], triggers: [...kit.triggers, when("key", onCast("combo"), gives("key"))] } }, [[0, "a.strike"], [20, "a.call"], [30, "a.strike"], [60, "a.strike"]]);
+    expect(landed.map(([, , damage]) => damage)).toEqual([1, 1.5, 1]);
+  });
+
   it("reads the panel of whoever hits, not of whoever gave the buff", () => {
     const buffs = [raisesIf("controlled", { controlled: true }, { target: "team" })];
     const { landed } = play({ a: { skills: { strike }, buffs, triggers: [when("controlled", onCast("battle"), gives("controlled"))] }, b: { skills: { strike } } }, [[10, "a.strike"], [20, "b.strike"]]);
@@ -151,9 +165,15 @@ describe("how a kit gives a buff", () => {
   const damage = (kit: Kit, casts: readonly (readonly [number, string])[]) => play({ a: { ...kit, skills: { strike, idle, call: { kind: "combo", hits: [] }, burst: { kind: "ultimate", hits: [] }, ...kit.skills } } }, casts).landed.map(([, , x]) => x);
 
   it("in as many layers as a value says, each read with those before it", () => {
-    const layers = { max: [1, { min: [3, { sum: [2, { product: [-1, { buffLayers: "up" }] }] }] }] };
-    expect(damage({ buffs: [each("up")], triggers: [gift({ layers })] }, [[0, "a.strike"], [40, "a.strike"], [80, "a.strike"]])).toEqual([1.2, 1.3, 1.4]);
-    expect(damage({ buffs: [each("up")], triggers: [gift({ layers: { sum: [-1, { buffLayers: "up" }] } })] }, [[0, "a.strike"]])).toEqual([1]);
+    const layers = { max: [1, { min: [3, { sum: [5, { product: [-1, { buffLayers: "up" }] }] }] }] };
+    expect(damage({ buffs: [each("up")], triggers: [gift({ layers })] }, [[0, "a.strike"], [40, "a.strike"], [80, "a.strike"]])).toEqual([1.3, 1.5, 1.6]);
+    const less = [gift({ layers: 3 }), gift({ layers: { sum: [-1, { buffLayers: "up" }] } }, "combo")];
+    expect(damage({ buffs: [each("up")], triggers: less }, [[0, "a.call"], [10, "a.idle"], [40, "a.call"], [80, "a.strike"]])).toEqual([1.8]);
+  });
+
+  it("with a hit in one layer, before its damage or after it", () => {
+    const kit = (beforeDamage: boolean) => ({ skills: { twice: { kind: "battle" as const, hits: [{ buffs: [{ buff: "up", beforeDamage }] }, { at: 9 }] } }, buffs: [each("up")] });
+    expect([damage(kit(true), [[0, "a.twice"]]), damage(kit(false), [[0, "a.twice"]])]).toEqual([[1.1, 1.1], [1, 1.1]]);
   });
 
   it("for a time of its own, whatever the buff's is", () => {
@@ -174,8 +194,8 @@ describe("how a kit gives a buff", () => {
     const heals: Act = { kind: "battle", hits: [{ heals: "team" }] };
     const cheers = when("cheer", { event: "heal" }, { ...gives("up"), to: "eventSubject" });
     const own = when("own", onCast("battle"), { ...gives("up"), to: "eventSubject" }, { by: "anyone" });
-    const [a, b] = [(trigger: KitTrigger) => ({ skills: { heals, strike }, buffs: [each("up", { target: "team" })], triggers: [trigger] }), { skills: { strike } }];
-    expect(play({ a: a(own), b }, [[0, "a.strike"], [10, "b.strike"], [40, "b.strike"]]).landed.map(([, , x]) => x)).toEqual([1.1, 1.1, 1.2]);
+    const [a, b] = [(trigger: KitTrigger) => ({ skills: { heals, strike }, buffs: [each("up", { target: "team", duration: 2 })], triggers: [trigger] }), { skills: { strike } }];
+    expect(play({ a: a(own), b }, [[0, "a.strike"], [10, "b.strike"], [40, "b.strike"], [80, "b.strike"]]).landed.map(([, , x]) => x)).toEqual([1.1, 1.1, 1.2, 1.2]);
     expect(play({ a: a(cheers), b }, [[0, "a.heals"], [10, "b.strike"], [40, "a.strike"]]).landed.map(([, , x]) => x)).toEqual([1, 1.1, 1.1]);
   });
 
@@ -252,6 +272,13 @@ describe("a buff's value", () => {
   });
 
   const idle: Act = { kind: "battle", hits: [] };
+
+  it("can be asked how many layers of a buff are on", () => {
+    const counted: Act = { kind: "battle", hits: [{ scaleValue: { sum: [1, { buffLayers: "up" }] } }] };
+    const kit = { skills: { counted, call: { kind: "combo", hits: [] } }, buffs: [raises("up", 0, { maxStacks: 3 })], triggers: [when("up", onCast("combo"), { ...gives("up"), layers: 2 })] } as const;
+    expect(play({ a: kit }, [[0, "a.call"], [10, "a.counted"], [70, "a.counted"]]).landed.map(([, , x]) => x)).toEqual([3, 1]);
+  });
+
   const damage = (value: KitBuffModifier["value"], more: Partial<KitBuff> = {}) => {
     const buffs = [raises("up", 0, { duration: 9, modifiers: [{ zone: "damageBonus", value }], ...more })];
     const weakens: Act = { kind: "combo", hits: [{ applies: [{ kind: "vulnerable", stacks: 2 }, inflict("cryst")], scaleValue: 0 }] };
