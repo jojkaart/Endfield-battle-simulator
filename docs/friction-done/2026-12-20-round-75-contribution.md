@@ -158,3 +158,11 @@ base 0771bc58.
   premerge gave the "nothing moved" proof without any extra work.
 - The bash guard's refusal of a heredoc said what to do instead, and
   nothing ran.
+
+## Outcome (round 84)
+
+- 1 (Nothing tells an agent what number the next round is): done (1cdc7a98): agent A: `node scripts/journal.ts round`, over every branch's and worktree's entries and commit subjects, and `new` prints it; the README and CLAUDE.md ask a brief for its number. The optional clash check isn't built: agents of one round share a number.
+- 2 (`smoke --examples` prints no EFSIM-DONE line): done (4b7a536a): agent A: the `EFSIM-DONE smoke` line on `--examples`, with readings too; the line alone, no run record, so a queued smoke keeps its own.
+- 3 (Who made a modifier is only in its text, for statuses and Stagger): carried (2026-12-22-backlog-after-round-84.md point 1)
+- 4 (Which landings have no `inputs` is not documented): carried (2026-12-22-backlog-after-round-84.md point 4)
+- 5 (The owner's gear scenario lives only in the main checkout's scratch/): already so: round 76 (e7f02773, before this round) committed examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json with a description of its own, the team page's table links it, and a test holds it to its example but for the gear.

@@ -65,3 +65,10 @@ Task: speed round 78, agent A. Make the log replay faster (`zmdlogs totals c77c`
 - identity on three logs at once outside the lock (`--logs c77c,d572,6271`) was a fast check after every edit, and `--full` at the end proved the whole branch.
 - `bench --at <ref> --at HEAD` gave paired numbers without a hand-made copy.
 - Immutable states and buff lists made identity-keyed WeakMap caches safe with no invalidation logic.
+
+## Outcome (round 84)
+
+- 1 (Benches under load can't decide a change of a few percent, and nothing says so): done (5c8878ff): agent B: bench prints the CPU's ratio pair by pair, its mean's 95% interval and `decided` or `UNDECIDED` with about how many pairs would decide (scripts/bench-noise.ts); a paired interval, not the spread suggested, which never shrinks with more runs. docs/design/tests.md sends an undecided change to the profile's per-function times.
+- 2 (No view lists the replays one log's check runs, and why each runs): carried (2026-12-22-backlog-after-round-84.md point 14)
+- 3 (replayOnce's loop state lives in many closure locals, so saving and resuming it meant hunting for each one): carried (2026-12-22-backlog-after-round-84.md point 15)
+- 4 (`zmdlogs list --costs` falls back to main's answers, not to the nearest measured ancestor): carried (2026-12-22-backlog-after-round-84.md point 16)

@@ -180,3 +180,11 @@ variant. Branch: the worktree agent-a7cca5b3fd2944730, base 48e27b73.
   the repository.
 - measure's answer cache and premerge's "No log's verdicts moved" line:
   a one-line proof that a report-only change touched nothing.
+
+## Outcome (round 84)
+
+- 1 (A state doesn't record what the team regenerated or what each cast spent): carried (2026-12-22-backlog-after-round-84.md point 2)
+- 2 (spGained's sources are strings, and a `kit:<id>` source doesn't say whose trigger it is): carried (2026-12-22-backlog-after-round-84.md point 3)
+- 3 (The skill kinds named in comments include ones that don't exist): carried (2026-12-22-backlog-after-round-84.md point 4)
+- 4 (examples/variants/ has no naming rule, no test and no doc): carried (2026-12-22-backlog-after-round-84.md point 5)
+- 5 (`efsim rules`'s fight length is `--duration`, but the code and the tests call it `seconds`): carried (2026-12-22-backlog-after-round-84.md point 7)

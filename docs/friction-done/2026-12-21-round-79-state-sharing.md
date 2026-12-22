@@ -139,3 +139,10 @@ Branch: worktree-agent-a539d350d4a9716b8. Journal entry:
   docs-and-probe branch was proved in seconds plus one suite run.
 - **`profile.ts --read` on a plain `node --cpu-prof` run:** a way around the
   missing flag (point 3) without editing profile.ts.
+
+## Outcome (round 84)
+
+- 1 (A redesign brief rested on a cost no one had measured): carried (2026-12-22-backlog-after-round-84.md point 18)
+- 2 (A locked bench still ran at load 3–4, and its first result was noise): done (5c8878ff): agent B: with the round-78-a-replay-speed report's point 1, and what else used the CPU meanwhile, under `--lock` too.
+- 3 (profile.ts still runs the CLI without the young generation): done (e007bf9f): agent B: with the round-78-c-per-landing-core report's point 1.
+- 4 ("Hot-path shapes" quotes nanoseconds that depend on the benchmark's own site): carried (2026-12-22-backlog-after-round-84.md point 19)

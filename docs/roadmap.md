@@ -77,23 +77,25 @@ only where it hides such a mechanism.
   replay's passes, start-up; round 87's prototype of a lean core gives the
   same hits at about a sixtieth of the cost (timeline.md "A lean core,
   prototyped (round 87)": the owner's to decide, its migration in rounds).
-- **Friction rounds** ([friction/](friction/README.md)): rounds up to 73
-  done (round 73, 2026-12-20, three agents and a fresh paperwork agent,
-  12 points, all done; summary
-  [2026-12-20-round-73.md](friction-done/2026-12-20-round-73.md): A: a
-  test's own timeout lifted by the re-runs (testTimeout), a real-tree
-  test reading the working tree, `lint:changed --paths`; B: merge's
-  saved test list off scratch/runs/, the lock history's estimate and
-  threads, verify-at's type check at the base; C: `lead-files --record
-  type:`'s holder-field readers, check-links' scratch citations, the
-  checks lines naming exampleChecks); the backlog
-  ([2026-12-20-backlog-after-round-73.md](friction/2026-12-20-backlog-after-round-73.md):
-  no numbered point) and round 73's three reports are the next round's;
+- **Friction rounds** ([friction/](friction/README.md)): the last one
+  round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
+  points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
+  [2026-12-22-round-84.md](friction-done/2026-12-22-round-84.md): A: a
+  changed function's callers' tests in lint:changed, `journal.ts round`;
+  B: bench's `decided`, the CLI's young generation measured,
+  repeat-bound.ts, `with-lock --each` and `--at`'s outputs kept; C: the
+  example checks' false cuts, `efsim rules` over different teams,
+  guided-ab `--weak`; D: `zmdlogs unaided --by-hit`, `--stagger`,
+  `--windows --summary`); next: the backlog
+  ([2026-12-22-backlog-after-round-84.md](friction/2026-12-22-backlog-after-round-84.md):
+  20 points, many in the engine's records and the log replay) and the
+  reports of rounds 82, 83, 84 and 87, more than one round (`node
+  scripts/friction.ts size`);
   its accuracy list
   adds the landing phases that read only the first target, a tail cut whose cast's own
-  actions run on and one rule for what a jump skips (Laevatain),
+  actions run on and one rule for what a jump skips (Laevatain; both built in part, held back),
   Typhoeus's slot-named cast events read by slot,
-  after the Si boss's revival (ResetComboSkill, SP to its start) and
+  after
   6a02's combo ready frames moved by a teammate's slow-down, the situation's enemy and HP per target and the
   own-stop rule's unification to round 25's
   and chance triggers from the log, a kept cast's pending jumps: the casts made before their cooldown (26) and the logged

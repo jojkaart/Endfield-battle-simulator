@@ -184,3 +184,10 @@ entry is
   rule-runs) were the whole final proof at once, apart from point 1.
 - `npm run journal` resolved the journal conflict of the merge with main
   in one step.
+
+## Outcome (round 84)
+
+- 1 (The final proof's rule runs check neither the example checks nor the guide): done (d7922232): agent C: measure `--with-rule-runs` always runs rule-runs with `--check --guide` (about 1.5 min of CPU a side), and `--base` names the part that differs.
+- 2 (`bench --at` doesn't bring a git-ignored script into its copy, and fails silently): done (2ce1e5e0): agent B: bench `--at` copies a command's git-ignored files into its copy and refuses one the commit lacks before any run.
+- 3 (The guide record's giver counts depend on object identity, so its digest isn't a behaviour digest): done (c8d100b3): agent C: an application counts once by owner, buff, frame and cast, so the digest is the same under both steppings; the directed edits on the five example teams are the same.
+- 4 (rule-runs reports one CPU figure for play, check and guide together): done (19dd035d): agent C: rule-runs gives the seconds of play, checks and guide apart, on both sides of `--base`.

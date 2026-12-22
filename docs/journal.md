@@ -4,9 +4,36 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 418 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 419 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-22: Friction round 84: the paperwork
+
+Goal: round 84's paperwork (docs/friction/README.md step 5), from main at d1a7307e, after its four branches (base
+bc557a4d) had merged.
+
+- **The new backlog**, docs/friction/2026-12-22-backlog-after-round-84.md. Round 84 read 69 points (rounds 73 to 81;
+  round 73's backlog had none): the commits and the four journal entries name 44, all done whole. Each of the other 25
+  was checked in the code at d1a7307e: one was done before the round (the owner's gear scenario, committed by round 76),
+  24 still hold and are carried as 20 points, where several reports ask for one text (the speed rules, two doc
+  comments, two lines for the lead).
+- **Brought back from the parked list**: round 5's "Status and Stagger modifiers identified by their `source` text",
+  which round 75's contribution report hit again. Nothing newly parked: every carried point is a first carry.
+- **The accuracy list had stale entries**: the Si boss's revival was modelled in round 47 (44c69e39) and is dropped;
+  the staged rule search (round 81), a cut tail's own actions and one rule for what a jump skips (both round 55) now say
+  what was built and what is left. Nothing in the paperwork checks that list against the code; an accuracy round that
+  works on an entry should close it there.
+- **The outcomes, the summary** (docs/friction-done/2026-12-22-round-84.md) and the move of the nineteen files to
+  docs/friction-done/; the roadmap's friction line points at the new backlog.
+- **Problem**: the brief had no final-checks lines, as in round 73, and the agents' worktrees were gone. The suites'
+  results per commit are in premerge's step records (efsim-premerge-steps.jsonl beside the test lock, in the git
+  folder), which filled the summary; whether agent C ran snapshots:update is in no record.
+- **The next round** has 56 points (80 weighted): the backlog and the reports of rounds 82, 83, 84 (A
+  to D) and 87. That is two rounds of up to four agents: the tools first (guard and lint, the lock and test-inputs, the
+  rules tools, small views and docs), then the engine, the log replay and kits, once nothing else is changing them.
+
+Documentation only: no code changed and no snapshots:update was needed.
 
 ## 2026-12-21: Round 85: rollouts from the rule lists' own fights
 
@@ -449,29 +476,3 @@ search pressed her combo 0 times. Adding the attacks in playRules instead
 broke the run checks (policydiag.ts checkRuleRun replays the job's own
 scenario: "its combo trigger hasn't happened"); seedJobs puts them in the
 job's scenario, which both read.
-
-## 2026-12-21: Round 81 B: compiled kits measured, not built
-
-**Goal.** Speed round 81, the lead's suspicion 3: the kits are interpreted
-(each trigger, condition and value walks the kit's data every time it runs), so
-a compile step where kits load could cut the work per hit. Measure first; stop
-under about 10%.
-
-**Done.** scripts/probes/speed/kit-walk.ts: a loader hook wraps the
-interpreter's functions (expr.ts test, evaluate; decide, skillValue,
-evalContext; eventMatches, causeMatches, triggersOn; the kit facts derived
-again per call: allActions, valueKeys, kitSkill, timingOf, hasComboTrigger)
-and counts their calls per landing, or makes every outermost call k more
-times and reads the CPU it adds. About 60 calls a landing, mostly leaves and
-lookups; 2.51 M outermost calls cost 0.25 s of the 4-seed Si rules run (about
-9.5 s: at most 2.6%, 5.1 µs a landing) and 1.12 M cost 0.22 s of `zmdlogs
-totals c77c` (17 s: 1.3%), the leaf reads a compiled kit still does
-included. The profile agrees. The rule cues were compiled in round 78 and
-earliestStart's conditions are 0.02 s. Numbers: docs/design/timeline.md
-"Compiled kits (round 81)".
-
-**Decision.** No compile step: its whole bound is under the round's 3% bar
-for a change on its target, so the bit-exactness question never came up. The
-re-derived kit facts (hasComboTrigger's scan with an evalContext per trigger,
-33.7 k calls in the run; kitSkill's `find`, 9.5 a landing; earliestStart's and
-startsBy's `ends` scan) are the cheapest leftovers, inside that bound.

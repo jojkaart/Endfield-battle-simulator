@@ -76,3 +76,9 @@ her Power Shots through her combos' Signs (docs/journal/2026-12-20-06-round-74-a
 - `zmdlogs which`: found `--kit-buff <owner:id>` per press (time left on both sides), which would have answered my
   hover-end ties directly; I had written a scratch script for them before asking.
 - `node scripts/runstate.ts wait … --limit 9.5` for every background job: no lost runs.
+
+## Outcome (round 84)
+
+- 1 (An unaided bound for one operator takes a hand-written engine patch and a locked copy): carried (2026-12-22-backlog-after-round-84.md point 9)
+- 2 (Nothing splits an operator's unaided deficit by skill and hit, count against value): done (c6e88373): agent D: every kept unaided run carries its hits (UnaidedRun.byHit), and `--by-hit [--operator <op>]` splits the gap exactly in count, value and the check's own error; scripts/probes/unaided/skill-counts.ts is gone.
+- 3 (`--chain-pairs` gives each pair's position, not its offset from the window): done (ebeebe29): agent D: ChainPair carries the window's frames and the offset; `--chain-pairs --offsets` counts the presses from -4 to +4 per operator and pair of steps.

@@ -76,3 +76,8 @@ Branch worktree-agent-a7567e2c5db6d45fe.
   and the second premerge reused 338 of 378 files' passes: 75 s.
 - `lint:changed -- --paths` (this round's point 4) committed the two
   premerge fixes in separate commits without a whole-tree run.
+
+## Outcome (round 84)
+
+- 1 (lint:changed passed a test-times change whose test reaches it through another script's function): done (030b20b9): agent A: test-inputs.ts callersOf adds the test files naming an exported caller of a changed function, one hop; on this point's own commit (1b9cc64a) it names tests/premerge.test.ts. Two limits, a decision: a function with more than 8 callers is a hub and left out, as is a caller more than 8 test files name.
+- 2 (A new `// scans:` header changed a registry another test pins exactly, and lint:changed didn't run that test): done (ae20e889): agent A: a diff adding a `// scans:` header line runs what an edit of registry-checks.ts runs (tests/engine-assumptions.test.ts, tests/test-inputs.test.ts's registry cases).

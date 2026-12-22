@@ -83,3 +83,10 @@ error "Laevatain's teammate chain doubled after her ultimate takes control", the
 - teammate-steps.ts `--rows` plus `--from`: every later table from the same run without a replay.
 - `with-lock --set <file>:<CONST>=<value>` ran a constant's variant without editing the tree, and `tried.ts new
   --set` kept it as a diff.
+
+## Outcome (round 84)
+
+- 1 (The census rows can't answer one operator again: two more locked replays): done (e29d5d12): agent D: the census rows keep totals and each key's numbers per hitting operator, and `modifier-census.ts --from <rows> --operator <op>` prints that operator's census; a test holds it to a replay with `--operator`.
+- 2 (The teammate-steps rows hold the answers, but each question took a scratch script): done (fcd181b9): agent D: step-value.ts `--pace`, `--runs`, `--consistency`, `--by-length` and `--operator`, from the rows, nothing replayed.
+- 3 (The guard refuses a `--kept-from` view once stderr is redirected): done (3bb7a5c9): agent A: bash-guard.ts zmdlogsView leaves a redirection out wherever it stands; tests/viewlock.test.ts pins the forms.
+- 4 (The forced run's step counts mix steps the log can't show): done (b1aa57c4): agent D: TeammateSide.landedSteps, the model's share taken from the steps that land a hit; `zmdlogs unaided`'s teammate lines too.

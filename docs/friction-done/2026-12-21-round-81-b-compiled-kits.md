@@ -149,3 +149,10 @@ Branch: worktree-agent-a5ba332014d1372e6. Journal entry:
   per-line question with nothing run again.
 - Round 78 had already compiled the rule cues (policy.ts compileCue), with a
   comment on what keys the cache. Finding it took one grep.
+
+## Outcome (round 84)
+
+- 1 (Each speed probe writes its own loader hook and its own k× runner): done (f553ae96): agent B: with the round-81-a-buffs-per-hit report's point 2; the three probes' censuses print the same counts.
+- 2 (The probes' --help test misses the entry guard spreads.ts uses): done (56951c69): agent A: with the round-74-d-si-rossi report's point 4.
+- 3 (Rows and sections appended by parallel agents conflict at every merge of main): done (82ce329f): agent B: `npm run merge` keeps both sides of a Markdown file where each only added lines, naming it to read, and `npm run merge -- --resolve` does so for a plain git merge.
+- 4 (Most of the session was lock queue, for a few minutes of CPU): carried (2026-12-22-backlog-after-round-84.md point 18)

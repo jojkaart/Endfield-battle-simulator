@@ -75,3 +75,10 @@ docs/open-problems.md's unaided item 7.
 - `--against combo-queue=free` on the kept fixtures: the queue's whole share in one run.
 - `node scripts/probes/timing/combo-order.ts --kept-from <ref> --list`: the check's older-icon classes without a replay.
 - The modifier census (scripts/probes/unaided/modifier-census.ts): per-key value losses by hitter.
+
+## Outcome (round 84)
+
+- 1 (A queue-gated press can't be told from a press the log itself made past an older icon): done (2e7721e9): agent D: UnaidedPress.ahead holds the older icons with what the check has of the same icon at the same press (gatesview.ts checkIcon), and the lines split the queue's holds and drops by it.
+- 2 (Window openers over many fights: one fixture at a time): done (5e7f847a, d6f1ba4d): agent D: `zmdlogs unaided --windows <op>|all --summary` (UnaidedPress.simOpener), from kept runs; scripts/probes/unaided/late-openers.ts is gone.
+- 3 (The modifier-census row's own command writes its output into a copy that is removed): done (291765a7): agent B: with-lock `--at` moves what the command wrote under scratch/, or at a path it names, back to the checkout (scripts/copy-outputs.ts); the README row works as written; the refusal suggested is not needed.
+- 4 (The probes' --help test recognizes one guard line and doesn't say which): done (56951c69): agent A: any line comparing process.argv[1] with import.meta.url is a guard, and the failure quotes scratch-template.ts's.

@@ -64,3 +64,9 @@ agent-abb6d9d614194323e, base fbc28f03.
 - `npm run lint:changed` ran the four named test files and the typecheck of the importers each time in seconds.
   `premerge --preflight`'s snapshots line said no snapshots:update was due, which saved the run.
 - `node scripts/edit.ts <proposal> --dry-run` checked the for-the-lead block against CLAUDE.md before I committed it.
+
+## Outcome (round 84)
+
+- 1 (The test suites write the checkout's own run records in scratch/runs/): done (90b7fefb): agent A: runstate.ts RUNS_DIR is a temporary folder where vitest's `VITEST` is set, which a spawned job inherits; not vitest.shared.ts, as suggested: that file is an input of every test file and of the pending logs' check. 3410b588 (the lead, at the merge) made with-lock `--at`'s copy-back read the checkout's folder, not that one.
+- 2 (The round's "don't edit the reports" rule against the backlog's "Closed by" line): done (f69aaeaf): agent A: README step 4: in an improvement round the commit names the point and the paperwork's outcomes close it; any other branch adds the line.
+- 3 (A source-scan test has no shared "code without comments" reader): done (01d24bea): agent A: tests/helpers/code-text.ts codeText / codeLines, by the parser's tokens, used by the seven scan tests with a comment regex of their own; not in test-inputs.ts, whose imports would have joined those tests' keys.
