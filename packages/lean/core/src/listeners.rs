@@ -1,0 +1,38 @@
+//! Who hears each event: part of the compiled fight, worked out for every event a fight can have.
+
+use crate::ids::TriggerId;
+use crate::kinds::{ByElement, ByLevel, ByReaction};
+use serde::Deserialize;
+
+/// The triggers that hear each event, in the order they act; an `operator` is who caused it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Listeners {
+    /// By hit, then whether it crit.
+    pub hit: Vec<[Vec<TriggerId>; 2]>,
+    /// By skill.
+    pub cast: Vec<Vec<TriggerId>>,
+    /// By buff.
+    pub buff_given: Vec<Vec<TriggerId>>,
+    /// By buff, then whether it was used up.
+    pub buff_ended: Vec<[Vec<TriggerId>; 2]>,
+    pub buff_tick: Vec<Vec<TriggerId>>,
+    /// By the gain's source.
+    pub sp: Vec<Vec<TriggerId>>,
+    // The statuses, each by operator last.
+    /// By the stacks there are now.
+    pub inflicted: ByElement<ByLevel<Vec<Vec<TriggerId>>>>,
+    pub burst_applied: ByElement<Vec<Vec<TriggerId>>>,
+    pub burst: ByElement<Vec<Vec<TriggerId>>>,
+    pub consumed: ByElement<Vec<Vec<TriggerId>>>,
+    /// By the element that was there.
+    pub reaction: ByReaction<ByElement<Vec<Vec<TriggerId>>>>,
+    /// By the stacks before, from none, and the stacks now.
+    pub vulnerable: [ByLevel<Vec<Vec<TriggerId>>>; 5],
+    /// By whether it was forced.
+    pub lift: [Vec<Vec<TriggerId>>; 2],
+    /// By control.
+    pub control: Vec<Vec<Vec<TriggerId>>>,
+    pub stagger_node: Vec<Vec<TriggerId>>,
+    pub staggered: Vec<Vec<TriggerId>>,
+}

@@ -1,0 +1,168 @@
+// Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
+// build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
+import { NeedsSituation, evalContext, evaluate, test, type EvalContext, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import type { Team } from "./team.ts";
+
+/** A condition the core judges; null: it always holds. */
+export type Condition = object | "never" | null;
+/** A value the core works out (model.rs Value). */
+export type Value = { readonly fixed: number } | object | EventNumber;
+
+/** The event's count, the infliction stacks the hit used up, the damage the ended buff recorded. */
+export type EventNumber = "count" | "consumed" | "recorded";
+
+/** The numbers a trigger can read of its event. */
+export function numbersOf(on: TriggerOn): readonly EventNumber[] {
+  return on.event === "buffEnded" ? ["count", "recorded"] : ["count"];
+}
+
+/** What a value of a hit can read of the hit itself: one of a skill's knows its combo window's count. */
+export const NUMBERS_OF_A_HIT: { readonly ofSkill: readonly EventNumber[]; readonly ofTrigger: readonly EventNumber[] } = {
+  ofSkill: ["count", "consumed"],
+  ofTrigger: ["consumed"],
+};
+
+/** What an expression is read for. */
+export interface Reader {
+  readonly operator: number;
+  /** The skill whose numbers a bare key names. */
+  readonly skillId: string;
+  /** The place in the kit, for a refusal. */
+  readonly where: string;
+  /** The core may read the fight's state for it; false: only its event's numbers. */
+  readonly readsFight: boolean;
+  /** The numbers its event has (model.rs Value); the core would read any other as 0. */
+  readonly event: readonly EventNumber[];
+}
+
+export function isFixed(value: Value): value is { readonly fixed: number } {
+  return typeof value === "object" && "fixed" in value;
+}
+
+/** A value times a number the build fixes. */
+export function times(value: Value, factor: number): Value {
+  return productOf([value, { fixed: factor }]);
+}
+
+/** A sum or product with what the build fixes of it worked out. */
+function sumOf(parts: readonly Value[]): Value {
+  const [fixed, read] = apart(parts);
+  const sum = fixed.reduce((all, x) => all + x, 0);
+  return oneOf(sum === 0 && read.length > 0 ? read : [...read, { fixed: sum }], "sum");
+}
+
+function productOf(parts: readonly Value[]): Value {
+  const [fixed, read] = apart(parts);
+  const product = fixed.reduce((all, x) => all * x, 1);
+  if (product === 0) return { fixed: 0 };
+  return oneOf(product === 1 && read.length > 0 ? read : [...read, { fixed: product }], "product");
+}
+
+function apart(parts: readonly Value[]): [readonly number[], readonly Value[]] {
+  return [parts.filter(isFixed).map((part) => part.fixed), parts.filter((part) => !isFixed(part))];
+}
+
+function oneOf(parts: readonly Value[], how: "sum" | "product"): Value {
+  return parts.length === 1 ? (parts[0] as Value) : { [how]: parts };
+}
+
+export class Expressions {
+  private readonly team: Team;
+  /** Per operator, the panel attributes a buff of its kit changes: a value of one isn't the build's alone. */
+  private readonly buffed: readonly ReadonlySet<number>[];
+
+  constructor(team: Team) {
+    this.team = team;
+    this.buffed = team.kits.map((kit) => {
+      const attributes = kit.buffs.flatMap((buff) => buff.modifiers.flatMap((m) => (m.zone === undefined && m.attr !== undefined ? [m.attr] : [])));
+      return new Set(attributes);
+    });
+  }
+
+  /** What a build alone says about its kit: the engine's context without a fight. */
+  context(reader: Reader): EvalContext {
+    const { ctx, data, builds } = this.team;
+    const { rank, superArmor } = ctx.enemy;
+    return evalContext(data, this.team.build(reader.operator), this.team.panel(reader.operator), reader.skillId, {
+      team: builds,
+      controlled: this.team.id(this.team.controlled),
+      enemyHp: 1,
+      ...(rank !== undefined ? { enemyRank: rank } : {}),
+      ...(superArmor && superArmor.initial === superArmor.staggered ? { enemySuperArmor: superArmor.initial } : {}),
+    });
+  }
+
+  /** A value the build fixes, or undefined. */
+  fixed(value: ValueExpr, reader: Reader): number | undefined {
+    this.checkAttributes(value, reader);
+    try {
+      return evaluate(value, this.context(reader));
+    } catch (e) {
+      if (e instanceof NeedsSituation) return undefined;
+      throw e;
+    }
+  }
+
+  /** The same where the core knows no other: `what` names it in the refusal. */
+  mustBeFixed(value: ValueExpr, reader: Reader, what: string): number {
+    const known = this.fixed(value, reader);
+    if (known === undefined) this.team.gaps.lack(reader.where, `${what} the fight changes`);
+    return known ?? 0;
+  }
+
+  private checkAttributes(value: unknown, reader: Reader): void {
+    if (typeof value !== "object" || value === null) return;
+    const attr = (value as { attr?: number }).attr;
+    if (attr !== undefined && this.buffed[reader.operator]?.has(attr)) this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
+    for (const part of Object.values(value)) this.checkAttributes(part, reader);
+  }
+
+  condition(predicate: Predicate | undefined, reader: Reader): Condition {
+    if (predicate === undefined) return null;
+    const known = test(predicate, this.context(reader));
+    if (known !== undefined) return known ? null : "never";
+    if ("all" in predicate) return { all: predicate.all.map((part) => this.condition(part, reader)).filter((part) => part !== null) };
+    if ("any" in predicate) return { any: predicate.any.map((part) => this.condition(part, reader)) };
+    if ("not" in predicate) return { not: this.condition(predicate.not, reader) };
+    if ("consumedAtLeast" in predicate && reader.event.includes("consumed")) return { consumed: predicate.consumedAtLeast };
+    if (!reader.readsFight) return this.lackCondition(predicate, reader, " read as the event happens");
+    return this.fightCondition(predicate, reader);
+  }
+
+  private fightCondition(predicate: Predicate, reader: Reader): Condition {
+    const { team } = this;
+    if ("buffActive" in predicate) return { buff: team.buff(reader.operator, predicate.buffActive) };
+    if ("buffLayers" in predicate) {
+      const { atLeast, below } = predicate;
+      team.gaps.lackIf(below !== undefined, reader.where, "condition buffLayers below a number");
+      const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
+      return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
+    }
+    if ("enemyBuff" in predicate) {
+      const is = ({ part }: (typeof team.buffs)[number]) => part.target === "enemy" && part.gameBuff === predicate.enemyBuff;
+      return { anyBuff: team.buffs.flatMap((buff, i) => (is(buff) ? [i] : [])) };
+    }
+    if ("enemyStatus" in predicate) return { reaction: predicate.enemyStatus };
+    if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
+    if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
+    return this.lackCondition(predicate, reader);
+  }
+
+  private lackCondition(predicate: Predicate, reader: Reader, when = ""): Condition {
+    this.team.gaps.lack(reader.where, `condition ${Object.keys(predicate)[0]}${when}`);
+    return "never";
+  }
+
+  value(value: ValueExpr, reader: Reader): Value {
+    const known = this.fixed(value, reader);
+    if (known !== undefined) return { fixed: known };
+    if (typeof value === "object") {
+      if ("sum" in value) return sumOf(value.sum.map((part) => this.value(part, reader)));
+      if ("product" in value) return productOf(value.product.map((part) => this.value(part, reader)));
+      const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
+      if (number && reader.event.includes(number)) return number;
+    }
+    this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);
+    return { fixed: 0 };
+  }
+}

@@ -17,6 +17,8 @@ research or the first fixtures. Game terms: [glossary.md](glossary.md).
 
 ## Architectural principles
 
+Which changes are reviewed against them, and how: [review.md](review.md).
+
 These hold for all code, in TypeScript now and in Rust later. A change that
 breaks one needs a recorded reason (in this document or the journal).
 
@@ -33,8 +35,11 @@ breaks one needs a recorded reason (in this document or the journal).
    energy, cooldowns), buffs, reactions and damage are each callable on
    their own with explicit inputs, so they can be tested without a whole
    timeline.
-4. **No dependencies in the engine.** It imports nothing outside its own
-   package, which keeps it small and easy to port.
+4. **A library earns its place.** Standard, widely used ones are fine (the
+   owner, 2026-12-22); bloat from one that is barely used isn't. It goes in
+   when it replaces code we would have to write and keep right, with only
+   the features we use, and comes out when little of it is used. The
+   TypeScript engine imports nothing outside its own package.
 
 **Correctness**
 5. **One place per rule.** Each formula zone, stacking rule or constant is
@@ -110,7 +115,7 @@ producing the same `DataBundle` JSON for it.
 The design by subsystem (2026-11-16: design.md was one 2,700-line file; its sections moved, unchanged, to these files):
 
 - [Data layer](design/data.md): DataBundle (sketch); Skills and buffs from SkillData / BuffData
-- [The lean core](design/lean-core.md): the core simulations are moving to: its principles, its migration
+- [The lean core](design/lean-core.md): the core simulations are moving to: its principles, its migration, what there is, the settled rules, the features still missing
 - [The timeline engine](design/timeline.md): Input: Scenario; Rotation; Stepping API; Time; Skill timing; Simulation model; Engine modules; Order within a frame; Output: Result
 - [Engine assumptions: the evidence](design/assumptions.md): each engine reading's measures and logs, by id and reading
 - [Rotation search](design/search.md): Payoffs and chains; Pruning the search

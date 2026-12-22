@@ -1,0 +1,28 @@
+[package]
+name = "lean-core"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+# The border's text both ways, checked against the structs (docs/design/lean-core.md, "Libraries").
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_path_to_error = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+wildcard_enum_match_arm = "deny"
+too_many_arguments = "deny"
+too_many_lines = "deny"

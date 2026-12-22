@@ -117,6 +117,19 @@ describe("test-inputs: the folders and the key", () => {
     expect(inputKeys(tree(base, { docs: "d2" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key).toBe(inputKeys(tree(base, { docs: "d1" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key);
   });
 
+  it("reads the lean core's crate where a file it reaches names it, and nowhere else", () => {
+    const base = {
+      "packages/lean/src/build.ts": 'export const CRATE = join(ROOT, "packages/lean/core");\n',
+      "packages/lean/core/src/lib.rs": "mod ids;",
+      "tests/core.test.ts": 'import { CRATE } from "../packages/lean/src/build.ts";\nCRATE;\n',
+      "tests/other.test.ts": "const x = 1;\n",
+    };
+    const files = ["tests/core.test.ts", "tests/other.test.ts"];
+    const [ta, tb] = [tree(base), tree({ ...base, "packages/lean/core/src/lib.rs": "mod ids; mod kinds;" })];
+    const reach = keyReach(ta, tb, inputKeys(ta, files), inputKeys(tb, files));
+    expect([...reach.byFile]).toEqual([["tests/core.test.ts", ["folder packages/lean/core"]]]);
+  });
+
   // Round 62 (the round-60-test-reach report point 2): an example's total moved every snapshot reader's key.
   it("reads tests/snapshots as the files a closure names, the folder whole when it lists or builds a path there", () => {
     const snaps = { "tests/snapshots/examples.json": "{}", "tests/snapshots/log-verdicts.json": "{}", "tests/snapshots/log-verdicts-holdout.json": "{}" };

@@ -1,27 +1,45 @@
 # The lean core: principles and migration
 
 Simulations move to a small core that plays a fight on fixed blocks of numbers, fed by a kit compiler; the owner's
-decision, 2026-12-22, on round 87's prototype ([timeline.md "A lean core, prototyped (round
-87)"](timeline.md#a-lean-core-prototyped-round-87): the same hits at about a sixtieth of the cost). This file holds the
-principles that keep it lean, for every round that touches it, and the migration's plan.
+decision, 2026-12-22, on [round 87's prototype](#the-prototype-round-87): the same hits at about a sixtieth of the cost.
+This file holds the principles that keep it lean, for every round that touches it, the migration's plan, what there is
+so far, the rules the core follows and what is still missing.
 
 The owner's aim: a core that gets every feature it needs without gathering complexity it could avoid. Today's engine
 shows how that happens. No round made it slow or large; each added one record, one option or one special case that was
 right on its own. So a principle here is something a round can be refused for, and wherever a test can hold it, a test does.
 
+**The core is written in Rust** (the owner, 2026-12-22), from its first real version: the engine was always to end there,
+round 87's port was faster again (0.77 µs a landing as WASM against 1.22) with no warm-up, and Rust's compiler holds many
+of these principles by itself. What runs in a fight is Rust: the rules, the gates of a press, and the player that follows
+a rule list. The kit compiler, searches, reports and commands stay TypeScript. One build, WebAssembly, loaded by Node; a
+native program only when a job shows it needs one. One library from outside, serde with serde_json, at the border only: it
+reads the compiled fight into the core's structs and refuses a mismatch by name, faster and in less code than a reader
+of our own (round 90's plan review: 1.5 ms a team). Another may join by design.md's principle 4.
+
 ## Principles
+
+**Complexity has to have a useful purpose** (the owner, 2026-12-22). Every principle below is a case of it. Whoever adds a
+part, a step or an exception says what it is for: a rule of the game that a team comparison needs, a measured speed, a
+mistake it prevents. Without such an answer it doesn't go in, and what has lost its purpose comes out.
 
 The project's own principles ([design.md](../design.md#architectural-principles)) hold too. These are stricter.
 
 **What goes in**
 
-1. **The core holds the game's rules and nothing else.** Kits are the compiler's. Players, rule lists and searches are
-   the drivers'. Explanations are the reports'. The core knows no operator, weapon, gear or enemy id. *(Test.)*
+1. **The core holds the game's rules and nothing else.** Kits are the compiler's, searches and reports are TypeScript's.
+   The player that follows a rule list runs beside the rules, for speed, but is a module of its own that no rule uses.
+   The core knows no operator, weapon, gear or enemy id. *(Test.)*
 2. **A feature needs a customer.** It goes in for a named kit, stage or team that can't be played without it, never for a
    case that might come. Before a new opcode or table: can the compiler say it with the ones there are? An opcode, table
    or state field that no kept kit compiles to is deleted. *(Test: each opcode has a kit.)*
 3. **What the fight doesn't change, the compiler decides.** Levels, potentials, gear, who matches which event, a settled
-   reading of an open question: all constants in the tables. The core branches only on what happens in the fight.
+   reading of an open question: all constants in the tables. The core branches only on what happens in the fight, and it
+   holds no code that works out something a fight can't change (the owner, 2026-12-22). A calculation whose inputs are
+   all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
+   multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
+   resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
+   branch looks for these by name.)* How a folded number came about stays known: the auxiliary data of principle 7.
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -31,8 +49,19 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 
 6. **Nothing is created while a fight plays.** Every number lives in the block and is changed in place. *(Test: no
    allocation per landing.)*
-7. **No field exists only to be reported.** The core writes the landings and what each needs to be explained; a report
-   works from that, or plays the fight again with an observer. History, sources and labels never sit in the state.
+7. **Statistics are a feature, kept in one place.** Comparing teams is what the tool is for, so the core keeps the fight's
+   statistics itself (the owner, 2026-12-22): one module, told by the rules what happened (a hit landed, SP or energy came
+   or went, a buff began or ended, a press was made, waited or was given up), which adds it up. No rule ever reads it, so
+   it can't change a fight, and the rules' own state holds nothing for it. *(Test: the same fight with and without it.)*
+   - *In every run:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; buff and
+     debuff uptime; Stagger dealt, breaks and the damage inside them; presses by skill, given up and wasted; damage over
+     time. Sums in fixed places, added up over a run's seeds.
+   - *On request, since it costs more:* the full list of hits and events, for a timeline or a question about one moment, and
+     with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
+     (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
+     outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
+     compiled fight as auxiliary data (each part, its size, whose, from what): the report reads it, the core never gets it.
+   A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
    can be checked: a checking mode works every one out again at every hit and compares. *(Test, over every example team.)*
@@ -45,17 +74,91 @@ The project's own principles ([design.md](../design.md#architectural-principles)
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
     against the logs, and never ported. Numbers need to be right enough to compare teams, not equal to the last bit of an
-    accident; but the two engines must agree with each other, or the comparison proves nothing.
-11. **Proven against the old engine, and the proof is proven.** Every feature arrives with a fight that uses it, equal
-    landing by landing and at the end, and with the check that the comparison fails when that feature's table is changed.
+    accident.
+11. **The game is the target; the old engine is a tool for getting there** (the owner, 2026-12-22: it has a lot of
+    inaccuracies left). Two checks, for two questions:
+    - *Did we port what we meant to?* The comparison with the old engine, landing by landing and at the end, for every
+      feature, and shown to fail when that feature's table is changed. A difference nobody meant is a bug.
+    - *Is it right?* The logs. Their presses are played as simulations on both cores and each operator's damage is set
+      against the log's (what `zmdlogs unaided` does today). The new core should come closer, never further away.
+
+    So a rule known or found to be wrong isn't copied. Where the fix is known, it is made: in the old engine too when that
+    is cheap, since its log check can then prove it; else in the new core alone, as a line under "Meant differences" with
+    the evidence, and the comparison uses fights that don't meet it or stops there. A rule that only looks wrong is ported
+    and goes on the list of doubts for the accuracy rounds. The core never gets a switch to imitate the old engine.
 12. **One engine in the end.** Two copies of every rule are the opposite of simple; they are the price of moving safely.
     Every stage ends by deleting what it replaced. While both exist, a rule change goes into both in the same round.
+
+**How the code is written**
+
+The aim: someone who knows the game can open the file for a rule, read it once, and say whether it is right. The prototype
+was written to be measured and fails this (one function of 2,178 lines; names like `cc`, `bo`, `z`; `side & 1024`; calls
+with nine numbers in a row). Flat data is the design; code that is hard to read isn't part of it. A name, a named constant
+and a comment cost nothing when a fight runs, and the compiler inlines a small function in a hot path.
+
+- **Names are the game's words, written out.** `buffEnd[slot]`, `staggeredUntil`, `landHit`: the glossary's terms, and the
+  old engine's name where a function does the same job. A short name only for a loop's index or a formula's symbol inside
+  a few lines. A unit that isn't obvious is in the name (`delayFrames`).
+- **No bare number means something.** Opcodes, flags, sentinels and slots are named constants declared once, in one file.
+  "None" has one name and one value for each kind of id. An id is one kind of thing: no second meaning in its sign or its
+  high bits.
+- **A function does one thing, and its name says all of it.** A game rule is one function, and a landing reads as the list
+  of its phases. A function that answers a question changes nothing; one that changes the state says so by its verb.
+  *(Clippy: at most 40 lines of code and 5 parameters.)*
+- **A file is one subsystem.** Statuses, buffs, SP and energy, clocks, casts, landings: each owns its part of the state,
+  and only that file writes it: its fields are private. Others call its functions. Uses go one way, without cycles.
+  *(The compiler holds the ownership; a test the 400 lines of code a file and the cycles.)*
+- **Reading and writing the state looks the same everywhere.** One way to lay out a table, to take a row, to walk the
+  active buffs, to add and remove. Someone who has read one subsystem can read them all.
+- **Straight code before clever code.** Early returns instead of nesting, a plain loop instead of a trick, no assignment
+  inside an expression, one statement a line. *(rustfmt, with lines of at most 120 characters.)* A trick for speed stays
+  only with a comment giving what it saves, measured, and what the plain form would be.
+- **Plain Rust.** Structs, enums, matches and functions. An enum rather than a number with a meaning, matched without a
+  catch-all, so that a new kind shows every place that must know it. No `unsafe` but at the border to WebAssembly, no
+  macros of our own, no traits or generics with one user, no lifetimes a reader has to work out. A reader who knows the
+  game and TypeScript should be able to follow a rule.
+- **Repeat it twice, share it the third time.** No helper, option or parameter for a caller that doesn't exist, and no
+  layer that only passes a call on. Two rules that look alike but have different reasons in the game stay apart.
+- **A comment says why.** Each rule's function has one or two lines: the game rule in plain words and where it comes from
+  (table, wiki, log, in-game test). What the code does is the code's to say; what it used to do is the journal's, not a
+  comment's. No round numbers and no log ids in the core.
+- **The type checker works for us.** Ids of different kinds are different types where they cross a function's boundary, so
+  a buff can't be passed as a skill. An index out of range or an impossible case stops the fight with what was wrong; it
+  is never papered over with a default.
+- **Dead code goes the day it dies.** Nothing commented out, no unused branch kept in case, no to-do without an owner in
+  the open problems.
+- **A rule is tested by its name.** Each rule has a small test on a synthetic kit, stating the rule in its title, beside
+  the comparison of whole fights. The comparison says that something is wrong; the small test says what.
+
+**Rules as tables, and rules as code** (the owner's question, 2026-12-22: a compiler for the game's rules, as for kits?)
+
+- **What the game has as a table is a table here**, declared once in a form a person can read, and turned into constants
+  and flat columns as the core is built: the order within a frame, which infliction meets
+  which to make what, a status's durations and strength by level, which zones add and which multiply, what each phase of
+  a landing reads. Where the old engine can read the same table, it does: one rule less written twice while both live.
+- **The state is one plain struct** of the subsystems' structs, each of fixed size. That is its declaration: a branch is a
+  copy of it, a fight's start a value of it, and nobody writes an offset.
+- **The border has one description.** The compiled model that the kit compiler hands over is declared once, and a
+  mismatch between the two languages is refused at load, by name. A fight's result comes back as its statistics; its
+  landings and end state only when asked for (as text they cost more than the fight). Nothing calls across the border
+  while a fight plays.
+- **What the game has as a procedure is a plain function.** A kit language pays because about 150 kits say the same few
+  things; a rule is said once. A language able to say every rule would be a programming language of our own, with its own
+  bugs, no type checker and no debugger. Rust's compiler makes readable functions fast.
+- **One core for every team**, never code made for one: building Rust takes seconds, and a gear search tries a new build
+  every fraction of one (it may not get slower, the owner, 2026-12-22). What such code would have baked in is in the
+  compiled model: the core reads fixed facts only from there and works none of them out.
+
+Every change here has its plan and its code reviewed by someone who didn't write it ([review.md](../review.md)), and what
+the reader had to puzzle over is rewritten, not explained. If a rule here costs speed that `bench` can show, readable wins below a tenth;
+above that the exception is written down.
 
 **How it stays small**
 
 13. **Size is a number we watch.** A test holds ceilings: the core's lines of code (comments left out), its opcodes and its
     state fields. They start at what the first stage needs and rise only in a commit of their own that says what was tried
     instead. The aim for the finished core is under half of today's timeline code (about 9,000 lines).
+    A ceiling is met by simpler rules, never by denser lines or shorter names.
 14. **Speed is one too.** Each round quotes the µs per landing of the reference fight, before and after. A slower core needs
     a reason; a faster one that is harder to read needs a better one.
 15. **Every stage ends with a round that only removes.** What two features share, what nothing uses, what the compiler
@@ -65,7 +168,20 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Exceptions
 
-None.
+- **Principle 6's test** (no allocation per landing). In the prototype an allocation meant garbage for V8 to collect. The
+  Rust core collects nothing, and a trigger's short list of who acts is a small vector that goes at once; as bits in a
+  number it was no faster. The test asks what matters now: nothing of the fight's state is created while it plays, and the
+  core's memory is as large after hundreds of fights as after the first.
+
+### Meant differences from the old engine
+
+None shows in a fight so far. Three things of the old engine were left out as they have no meaning in the game, and a
+fight where one shows is meant to differ:
+
+- **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
+  missed by less than a billionth is paid.
+- **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
+- **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
 
 ## The migration
 
@@ -73,12 +189,308 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 
 | stage | what | done when |
 |---|---|---|
-| 1. Foundation | the package (`packages/lean`), the core split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
+| 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use | rule lists, the example checks, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
-Stage 5 is the open one. Round 87 left the log check on the old engine, because a log replay would hardly get faster. But
-speed isn't the reason to move it: as long as the old engine lives, every rule is written twice. What has to be found out is
+From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
+above means equal but for the meant differences.
+
+Stage 5 is the open one, and the aim. Round 87 left the log check on the old engine, because a log replay would hardly get
+faster. But speed isn't the reason to move it: the finest check against the game, hit by hit, should judge the core we use, and
+as long as the old engine lives, every rule is written twice. What has to be found out is
 whether the check's needs fit in a driver, or would bring back the complexity these principles keep out.
+
+## What there is
+
+`packages/lean` (`@efsim/lean`) since round 90. `node scripts/lean.ts` has its commands: `match`, `builds`, `census`,
+`speed`, `build`, `lint`.
+
+| part | what |
+|---|---|
+| `src/compiler/` | the kit compiler: a team → the compiled fight and its auxiliary data (`folded.ts`); refuses by name (`gaps.ts`) |
+| `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
+| `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
+| `src/build.ts` | builds the core when its files changed; kept in node_modules/.cache/efsim/lean, never committed |
+| `src/comparison.ts` | the same fight on both engines, every difference in words |
+
+**The core's files**, each using only those above it (the groups of `lib.rs`; a test holds the order):
+
+| files | what they hold |
+|---|---|
+| `ids`, `kinds`, `time`, `zones` | numbers of things, words, frames and clocks that stand still, a hit's zones |
+| `model`, `listeners` | the compiled fight, read-only: the one description of what crosses the border |
+| `events` | what happened, one queue |
+| `acting`, `schedule`, `buffs`, `random`, `resources`, `stagger`, `statuses`, `stops`, `windows`, `statistics` | the state, a subsystem each, its fields private; each moves its own timers |
+| `fight` | the state together |
+| `conditions`, `damage`, `holds` | what a kit's conditions and values are now; a hit's number; whose timers a stop holds |
+| `afflict`, `giving`, `landing`, `triggers` | statuses, buffs and SP, a landing's phases, what a trigger does. Landings and triggers set each other off: the one circle |
+| `casts`, `teammates`, `play` | a press and its path; a teammate's own attacks; whatever comes next, in its order |
+| `gates`, `rules`, `player`, `border` | what a press waits for; the cues; the player; what Node calls |
+
+A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` is the frame. Where a new kind of thing
+comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, and the compiler of Rust
+names every place that must know it.
+
+**Sizes** at the end of stage 1, with the ceilings of tests/lean-principles.test.ts: 3361 lines of code (3400), the
+largest file under 220 (400), 68 kinds of condition, value, deed and so on (70), 106 state fields (110). The compiler and
+the comparison are about 2000 lines of TypeScript. The ceilings leave no room on purpose: stage 2's first feature raises
+them in a commit that says what was tried instead.
+
+**Libraries**: `serde` (reads and writes the structs), `serde_json` (the text; `float_roundtrip`: a number arrives as it
+was sent), `serde_path_to_error` (says where in the compiled fight a mismatch sits). At the border alone.
+
+**Kept sums** (principle 8): none. A damage class's zones are summed at every landing. The prototype kept them and it was
+its largest single gain; here it is worth less than a tenth of a rule run, so it isn't there, and neither is the list of
+what would make a sum stale nor the mode that checks it. Whoever adds the first adds all three.
+
+**Speed**, against the prototype in one process, taking turns (a loaded machine; the medians of 25, 300 s fights of
+examples/si-mimino-rossi-akekuri):
+
+| | this core | the prototype |
+|---|---|---|
+| a rule run, one team | 19.4 ms, 6.2 µs a landing | 20.2 ms, 6.5 µs |
+| a rule run, four teams in turn | 18.4 ms, 5.9 µs | 24.0 ms, 7.7 µs |
+| presses alone, one team | 8.3 ms, 2.7 µs | 10.2 ms, 3.3 µs |
+| presses alone, four teams in turn | 7.8 ms, 2.5 µs | 11.6 ms, 3.7 µs |
+
+Only a row's two numbers compare: the same code reads 12.9 ms and 4.1 µs a landing an hour earlier, and round 87's quiet
+machine read the prototype at 2.15 µs. One core serves any number of teams at one team's speed. It has no warm-up; what a
+new team costs is its compiling, 50 to 150 ms from scenario to the end of its first fight. The statistics cost a rule run
+less than the measurement can tell (×0.98 with them), so there is no switch for them.
+
+### How it is checked
+
+| test | what it holds |
+|---|---|
+| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
+| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
+| tests/lean-rules.test.ts | 36 rules, each on a made-up kit both engines play |
+| tests/lean-border.test.ts | what is refused and in which words; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
+| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight changed: another fight, or the entry is on the list of what these fights can't show, with why |
+
+What they can't hold: that a rule both engines have is the game's (the logs, from stage 2 on), and the rules only a
+refused kit would meet.
+
+## Settled rules
+
+What the core does that its tables don't say, with where the engine does it and what settles it. "Mechanics" is
+[combat-mechanics.md](../combat-mechanics.md), whose tags give the logs; a name in `code` alone is an engine reading, its
+evidence in [assumptions.md](assumptions.md). The order of one frame is in [timeline.md "Order within a
+frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's phases"](timeline.md#a-landings-phases).
+
+**A landing**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| Inflictions, reactions and controls come before the hit's damage; the hit's own buffs that act before it too | landing.ts landHit | data (the actions' order), Mechanics 8.4 |
+| Triggers on an infliction act before the ones on the reaction it becomes | landing.ts landHit | logs: Arcane's Corrosion with Solemn Phalanx |
+| A reaction's own damage has the attacker's side of the moment, but its DMG bonus from before the triggers on the reaction; Corrosion's own all of it from before | landing.ts reactionHitSide, recordStatus | logs: Wulfgard's Combustion, Perlica's Electrification, Corrosion |
+| A Lift's damage, and what it sets off, comes before the hit's | `status-hit-order` | data and logs |
+| *Not in the core yet:* a Lift that Shatters takes the attacker's side from before the Shatter's triggers | landing.ts landHit | logs: Estella's combo, 5 of 5 |
+| A burst's own triggers act before its damage | landing.ts landBurstOn | data (abilityEvent 127), logs |
+| A tick of Combustion takes the ATK of the tick before; all else is read as it lands | `combustion-snapshot`, `combustion-snapshot-zones` | logs |
+| Combustion's last tick comes on the frame it ends, a burst on that frame or not | status.ts withDueTicks | logs count 10 ticks |
+| Stagger is read after the statuses' damage; a hit and the status it makes are one blow; a Staggered enemy takes none | landing.ts, resources.ts dealPoise | logs, Mechanics 5 |
+| A hit triggers others with its crit; a status's crit is heard by nobody while its damage is the mean of both | landing.ts | **a doubt**, below |
+| Damage read from an event (a recorded burst) is raised by nothing and recorded by nothing | landing.ts | logs |
+| What a hit sets off acts once the hit is over, its events in the order: the hit, statuses, Stagger, SP | landing.ts landHit, actions.ts runTriggers | **no reason found** for the order of these four |
+
+**Buffs**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| Of a stack group the highest priority counts, of equals the last given | buffs.ts | data, Mechanics 8.1 |
+| Over its limit the oldest layer goes; on a shared timer each new one starts all again | buffs.ts applyBuff | data |
+| A layer pushed out that way tells nobody it ended | buffs.ts applyBuff | **no reason found** |
+| A cast that uses a buff up keeps it for its own hits alone, to the last one, however late | casting.ts settleCastBuffs | logs, Mechanics 8.3 |
+| It is over the frame after that hit, so what the hit sets off still has it | casting.ts settleCastBuffs | test of the engine; the game's buff goes by its cast's id |
+| A battle skill or ultimate takes every Link | casting.ts castSkill | logs, Mechanics 7.6 |
+| A ticking buff's first tick doesn't have the buff, its last comes on the frame it ends | advance.ts | logs, Mechanics 8.3 |
+| A buff given while a stop runs waits for the rest of it, but one a combo's caster gives themself inside their own | `buff-in-stop`, `own-slowdown` | logs |
+
+**The enemy's statuses**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| The same element stacks to 4 and bursts; another uses the infliction up for its own reaction, at the level of its stacks | status.ts applyToEnemy | Mechanics 3.1, 3.2 |
+| A reaction made while a stop runs waits for the rest of it | `status-in-stop` | logs |
+| An infliction and Vulnerable made then don't | clock.ts holdNewStatuses | **no reason found** |
+| Vulnerable or a physical status ends Solidification with a Shatter, which is whose the first Vulnerable stack was | status.ts addVulnerable | data (the buff's source) and a log: Ember's |
+| A freeze holds inflictions, Vulnerable, Stagger and debuffs, not the reactions | `freeze-ramp` | logs |
+
+**Time**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| Of several stops the slowest counts; a new one holds only for what the others don't | clock.ts slowDown | data |
+| A cast slows everyone but its caster; the world has every buff, status and window | clock.ts slowDown | data, logs |
+| Inside their own ultimate an operator isn't held; from its end on they are | clock.ts slowDown | logs, Mechanics 6.2 |
+| Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
+| SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
+| A Stagger's stop is none inside an ultimate's; inside a combo's slow-down both count in full | `break-hold`, `break-hold-combo` | logs |
+| An Arts Burst on its way is held by every ultimate, its operator's too, and by no hit-stop | `burst-stops`, clock.ts dilateClocks | logs |
+
+**Casts and presses**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| What hasn't left a cast goes when it is cut | schedule.ts cancelCast | data, Mechanics 7.1 |
+| The SP a skill gives comes with its first landing | casting.ts plannedLandings | assumed |
+| SP given back is spent first and gives no energy | resources.ts gainSp | data |
+| A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
+| A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
+| A combo's icon stays up after a press; an open window keeps the highest count; it opens during the cooldown too | `combo-window-press`, `combo-window-count`, `combo-window-cooldown` | logs |
+| One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
+| A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
+
+**Order**
+
+| rule | in the engine | settled by |
+|---|---|---|
+| The steps of a frame | schedule.ts IN_FRAME | the engine's from the start; the logs only for hits before jumps and bursts before ticks |
+| On one frame the hits of an operator with one that uses up an infliction come first | schedule.ts consumerOperators | one log |
+| Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
+| Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
+| What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
+
+**Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
+
+- *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
+  player's rule. In the core it goes from the gates to the player when a list first wants to cut; the engine keeps it.
+- *An infliction and Vulnerable made in a stop run on.* Ask the logs first (their listed ends after an ultimate's hits). If
+  they wait too, one rule for every status, in both engines, and less code.
+- *A layer pushed out tells nobody.* Leave it: the plain reading of the data (a replaced buff doesn't finish), and no kit
+  listens to such an end.
+- *The order of a landing's four groups of events*, *conditions judged before any trigger acts*, *what waits for the
+  event's other triggers*: leave them. Any order is a choice, one is needed, and the core has the shortest.
+
+**Doubts**, for the accuracy rounds: a team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a
+status's crit, though the game rolls one; the mean of damage is right and the trigger too rare. And whether Vulnerable
+waits in a stop, above.
+
+## Stage 2's map
+
+`node scripts/lean.ts census` lists what each kit lacks: 64 of 145 kits play, 121 features are missing. Three sets whose
+work lies in different files. All three add variants to the enums of `model/` and `events.rs`, a line each: nobody changes
+another's. The number is of kits that need it.
+
+**First, a preparation by one agent** (from round 90's final review), so that the three can work side by side:
+
+- **Features all three need**: crit mode `expected` (three example teams play it: no roll, every landing the mean); events
+  by the skill behind them (19 kits). And what round 91 changed of a melee operator's hit-stops.
+- **Seams.** `act` in triggers.rs is split: each deed a call into its subsystem's file; the compiler's triggers.ts one
+  function per action. `zones()` calls one function of statuses.rs, empty until set A fills it. The four steps of applying
+  statuses in landing.rs become one thing a deed can call too. Lists that everyone adds to have one entry a line, sorted.
+- **Ceilings** raised once for the stage, by the lead.
+- **The player's tests**, which so far only whole fights hold: a rule's delay, the next one after a press, a cue gone for a
+  frame, a button that shows another skill, the opener before the rules, the ring coming and there, a combo behind an
+  older icon; the rule list's entries in the mutation test; some 60 random lists from a seed against the engine, in the
+  slow tests. The comparison also reads SP by source and energy by operator.
+- **Refused by name**: a finisher where an enhanced basic attack may take the attack button (Laevatain, Zhuang Fangyi,
+  Typhoeus: timing.ts enhancedBasic), until set C has the rule; a jump inside the frames another one skips.
+- Smaller: a combo without a window always counts as the next one of the key (gates.rs `combo_next`; it matters with
+  Camille). The player picks a press and ends the opener in one function (player.rs `next_press`), which could say "a press",
+  "waits" or "nothing left" instead.
+
+**Set A, what a hit does to the enemy.** `afflict.rs`, `landing.rs`, `statuses.rs`; `hits.ts`, `classes.ts`.
+
+| feature (kits) | how |
+|---|---|
+| a hit's condition (19), Stagger alone (3) | a condition on the hit, judged first in `land_hit`: `met` and `return`; Stagger alone is a hit without damage |
+| branches (6), bonuses under a condition (4) | hits of their own with opposite conditions; the fixed part of a bonus folds, the rest is `extra` as there is |
+| Electric and Nature inflictions (9), so Electrification and Corrosion | the infliction and the reaction are there; what these two change of a zone is one function of `statuses.rs`, called by `zones()`; Corrosion grows on the enemy's clock, so `holds.rs` has a part |
+| a reaction without its infliction (9), a burst without one (1) | an application that calls `react` with a level; its event has no element met |
+| Knock Down (4), Crush (3), Breach (1), statuses used up (2) | `lift` made general over the physical statuses: which stacks it takes, its strength by them |
+| applications after the damage (5), by a trigger (6) | the afflict phases called a second time, and from a deed: they don't ask for a hit |
+| buffs a hit gives after its damage (9), under a condition (4) | the list of `give_before_damage` a second time, with a condition |
+| the element of the event, window or enemy (3) | a kind of element judged when it is applied |
+| one kit each | the enemy's physical status or Stagger as a condition, a status hit's own multiplier, a hit counted as a reaction or a status, tweaks of a status, Vulnerable's or an infliction's stacks as a value, using up some of the stacks, bonus vs Staggered in the panel |
+| listening to a Shatter (3) | the event is there; the rule of the Lift that Shatters (above) comes with it |
+
+First kits that need nothing else: Wulfgard, Aethertech.
+
+**Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
+`expressions.ts`.
+
+| feature (kits) | how |
+|---|---|
+| kit stacks: gained, asked for, heard (12) | first try a stack as a buff without effects and with a limit; a file of its own only for what that can't say (a stack kept at its cap, taken in part) |
+| modifiers under a condition (9), against an enemy with a debuff (4), a percent of an attribute (4) | a condition beside the `Effect`, judged in `zones()`: measure, it is the hottest loop |
+| energy from a trigger (7), blocked energy (8), taken away (1), in several parts (3) | a deed; a frame until which an operator gains none, in `Energy`; several `energyComes` |
+| a priority the fight changes (7) | a value read when the buff is given |
+| values: a condition's two sides, the least of two, layers, a stack (6) | variants of `Value` |
+| a cast's buffs for all its caster does (5) | `kept_by` also by operator, until the cast ends |
+| layers given or ended by number, to whom, how long (5) | fields of the deed |
+| Link by a deed (2), a first tick that waits (4), no tick at the end (1) | one field each |
+| attributes that change while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes (6) | the compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
+| DEF of an operator (3) | nothing a simulation has reads it: the compiler leaves it out, by name |
+| food | buffs from the fight's start, with an end |
+
+First: Ancient Canal, Eminent Repute, Grand Vision, Grizzled Edge, OBJ Velocitous, Amaranthine Tassel.
+
+**Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
+`triggers.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
+
+| feature (kits) | how |
+|---|---|
+| a trigger's cooldown (31), on the world's clock (7), by who set it off (2) | the frame it is over, by trigger, in a file of its own beside `buffs`; `holds.rs` moves those on the world's clock |
+| events of the controlled operator (14), of whoever (4) | listeners: who is known where the event is made; the compiler answers for each |
+| finishers while an enhanced basic attack has the button (3) | `gates.rs` and the player's `attack`, as timing.ts enhancedBasic |
+| the fight's start (18) | an event before the first frame |
+| the enemy's attacks (7), a charge (1) | a coming thing on the enemy's clock |
+| at most so often a cast (5) or a fight (1), a chance (3) | counts beside the cooldown; a draw of the fight's random numbers |
+| actions that jump (4), cast (4), end or cancel (2), choose (2) | things on the schedule for this very frame where the order allows it, so `casts` needn't be above `triggers` |
+| after the frame's hits (4), a delay on anything but a cast (3) | a step of `Step`; `Delay` without its cast |
+| two marks of a skill (4), windows (2), a cooldown shared (2), a chain that parts (1), presses again (2), beside another under a condition (2) | the compiled skill's lists get longer; `gates.rs` asks a condition |
+| hits on the world's clock (3), the enemy's (2), as many as the fight says (3) | an entry of the schedule says whose clock; a number read as the cast starts |
+| taking control (2), hits of whoever is controlled (1), a slow-down cut short (1), ending a control (1) | the controlled operator becomes state: `fight`, not `model` |
+| dives, dodges, the cues no list so far has | with the first list that needs them |
+
+First: about thirty weapons and gear sets that lack only this and the preparation: Umbral Torch, Rational Farewell, Never Rest, and so on.
+
+**Deleted in stage 1 because nothing that plays used it**, so to write again with its first kit, not to look for: enemy
+attacks, listeners on Combustion's ticks, control actions and their timers, conditions on being controlled, a value's two
+sides, `afterHits`, hits on the world's clock, a Lift's own end, a first tick that waits, the Lift that Shatters.
+
+25 of the 31 operators left need all three sets. So the three agents merge often (each feature with its kits' weapons as
+its proof), and the operators come in the last third.
+
+## Stage 3's map: statistics
+
+`statistics.rs` has damage, landings and crits by hit and by status, SP by source, energy by operator, and the whole
+damage over time as far as the player's report needs it. What the rest needs to be told, by whom:
+
+| statistic | told by |
+|---|---|
+| uptime of buffs, debuffs, statuses | `buffs`, `statuses`: given, ended, held for so long |
+| Stagger dealt, breaks, damage inside them | `stagger`: each blow with its operator, the break, its end |
+| presses by skill, given up, waited for how long | `player`: the cue's frame, the press's, the gate that held it |
+| SP and energy wasted | `resources`: what a full bar lost |
+| the spread of a fight's damage by crits (the report's least, most and variance) | `damage::land`: each landing's chance and both damages are there; sums of them |
+| contribution, on request | per landing its buffs that counted, with zone and value (`damage::zones` walks them one by one already), whether the enemy was Staggered; who made each stack of a status; who dealt each blow; SP by operator and source |
+
+For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
+the enemy) is exactly what the compiler folds, so `folded.ts` gives those parts and the core only the ones above. It is a
+list a landing, filled only when asked for, like the landings.
+
+## The prototype (round 87)
+
+Round 87 asked what a landing could cost and built the other design to find out, in `prototypes/lean-core/`: one block of
+typed arrays, changed in place, fed by tables. On one team's fight it gave the engine's own hits, 197,542 landings, at
+1.22 µs a landing against 77.8 for the presses alone and 2.15 against 137 for a whole rule run. A port to Rust took 0.77 µs
+as WebAssembly. What stays worth knowing:
+
+- **No single part was to blame.** The engine's cost is its representation, spread over every function: a record for each
+  state, buff, event, hit and situation, arrays rebuilt to change one entry, ids compared as text. Putting any one of them
+  back into the prototype cost at most a doubling, against sixty times in all.
+- **Code made for one team** (JavaScript generated from the tables) saved a tenth at most.
+- **A second core in one process** ran at half speed: V8 shares what it learns of a function between all that use it.
+  Rust has no such thing.
+- **A search's branch**, a saved state and 60 frames, cost 22 µs against 1572, the copies 5% of it: stage 4 needs no
+  sharing between states, only a cheap copy.
+- **A log's replay** gains little: the engine is a quarter of it.
+
+Git keeps it: the folder and the whole account (docs/design/timeline.md, its section "A lean core, prototyped (round 87)") at 916bd394.

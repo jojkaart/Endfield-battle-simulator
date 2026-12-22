@@ -1,0 +1,299 @@
+// The lean core's rules, one made-up kit each (tests/helpers/lean-rules.ts): the title is the rule, and the engine plays
+// every fight beside it and must agree. A press on frame 10 whose hit is at 5 lands on frame 15.
+// scans: packages/lean/
+import { describe, expect, it } from "vitest";
+import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
+import { builtCore } from "@efsim/lean";
+import { hitOf, play, press, type Act } from "./helpers/lean-rules.ts";
+
+builtCore();
+
+const strike: Act = { kind: "battle" };
+const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
+const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
+const gives = (buff: string) => ({ kind: "buff", buff }) as const;
+const inflict = (element: "fire" | "cryst", stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
+const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
+
+describe("damage", () => {
+  it("adds up what one zone gets and multiplies the zones", () => {
+    const buffs = [raises("more", 0.2), raises("more-again", 0.3), raises("amp", 0.1, { modifiers: [{ zone: "amp", value: 0.1 }] })];
+    const triggers = buffs.map((buff) => when(buff.id, onCast("battle"), gives(buff.id)));
+    expect(play({ a: { skills: { strike }, buffs, triggers } }, [[10, "a.strike"]]).landed).toEqual([[15, "a.strike 1", 1.65]]);
+  });
+
+  it("raises a hit by the buff it gives, and by a trigger's on the hit only the next one", () => {
+    const skills = { strike: { kind: "battle", hits: [{ buffs: [{ buff: "own", beforeDamage: true }] }, { at: 9 }] } } as const;
+    const buffs = [raises("own", 0.5), raises("after", 0.5)];
+    const triggers = [when("after", { event: "hit" }, gives("after"))];
+    expect(play({ a: { skills, buffs, triggers } }, [[10, "a.strike"]]).landed).toEqual([[15, "a.strike 1", 1.5], [19, "a.strike 2", 2]]);
+  });
+
+  it("counts of a group of buffs the one of the highest priority, of equals the last given", () => {
+    const ranked = (id: string, value: number, priority: number) => raises(id, value, { stackGroup: "one", priority: { from: "kit", value: priority } });
+    const buffs = [ranked("high", 0.1, 2), ranked("low", 0.9, 1), ranked("last", 0.4, 2)];
+    const triggers = buffs.map((buff) => when(buff.id, onCast("battle"), gives(buff.id)));
+    expect(play({ a: { skills: { strike }, buffs, triggers } }, [[10, "a.strike"]]).landed).toEqual([[15, "a.strike 1", 1.4]]);
+  });
+
+  it("raises the enemy's debuffs for the whole team, and an operator's own buff for them alone", () => {
+    const buffs = [raises("own", 0.5), raises("debuff", 0.2, { target: "enemy", modifiers: [{ zone: "damageTaken", value: 0.2 }] })];
+    const triggers = buffs.map((buff) => when(buff.id, onCast("battle"), gives(buff.id)));
+    const { landed } = play({ a: { skills: { strike }, buffs, triggers }, b: { skills: { strike } } }, [[10, "a.strike"], [20, "b.strike"]]);
+    expect(landed).toEqual([[15, "a.strike 1", 1.8], [25, "b.strike 1", 1.2]]);
+  });
+
+  it("doesn't raise damage read from an event, which a recording buff doesn't record again", () => {
+    const buffs = [raises("records", 1, { duration: 1, records: { rate: 0.5 } })];
+    const burst = { ...hitOf("burst", { scaleValue: 0, frames: [0] }), fixedDamage: { eventRecorded: true } } as const;
+    const triggers = [when("start", onCast("battle"), gives("records")), when("end", { event: "buffEnded", buff: "records" }, { kind: "hits", hits: [burst] })];
+    const { landed } = play({ a: { skills: { strike }, buffs, triggers } }, [[10, "a.strike"]]);
+    expect(landed.map(([frame, , damage]) => [frame, damage])).toEqual([[15, 2], [40, 1]]);
+  });
+
+  it("lands what two operators hit on one frame in the order of their ids, whoever pressed first", () => {
+    const { landed } = play({ a: { skills: { strike } }, b: { skills: { strike } } }, [[10, "b.strike"], [10, "a.strike"]]);
+    expect(landed.map(([, what]) => what)).toEqual(["a.strike 1", "b.strike 1"]);
+  });
+});
+
+describe("buffs", () => {
+  const layered = (more: Partial<KitBuff>) => ({
+    skills: { strike },
+    buffs: [raises("layer", 0.1, { duration: 1, maxStacks: 2, ...more })],
+    triggers: [when("layer", onCast("battle"), gives("layer"))],
+  });
+
+  it("keeps as many layers as it may, the oldest going first", () => {
+    const { landed } = play({ a: layered({}) }, [[0, "a.strike"], [10, "a.strike"], [20, "a.strike"], [36, "a.strike"]]);
+    expect(landed).toEqual([[5, "a.strike 1", 1.1], [15, "a.strike 1", 1.2], [25, "a.strike 1", 1.2], [41, "a.strike 1", 1.2]]);
+  });
+
+  it("starts every layer's time again on a shared timer", () => {
+    const late: Act = { kind: "battle", hits: [{ at: 32 }] };
+    const presses = [[0, "a.strike"], [10, "a.late"]] as const;
+    const own = { ...layered({}), skills: { strike, late } };
+    const shared = { ...layered({ sharedTimer: true }), skills: { strike, late } };
+    expect(play({ a: own }, presses).landed.at(-1)).toEqual([42, "a.late 1", 1]);
+    expect(play({ a: { ...shared, skills: { strike, late: { kind: "battle", hits: [{ at: 28 }] } } } }, presses).landed.at(-1)).toEqual([38, "a.late 1", 1.2]);
+    expect(play({ a: { ...own, skills: { strike, late: { kind: "battle", hits: [{ at: 28 }] } } } }, presses).landed.at(-1)).toEqual([38, "a.late 1", 1.1]);
+  });
+
+  it("gives a buff a cast uses up to that cast's hits alone", () => {
+    const buffs = [raises("next", 0.5, { consumedBy: ["battle"], target: "team" })];
+    const triggers = [when("next", onCast("combo"), gives("next"))];
+    const late: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }] };
+    const { landed } = play({ a: { skills: { call: { kind: "combo", hits: [] }, late }, buffs, triggers }, b: { skills: { strike } } }, [[0, "a.call"], [31, "a.late"], [45, "b.strike"]]);
+    expect(landed).toEqual([[36, "a.late 1", 1.5], [50, "b.strike 1", 1], [56, "a.late 2", 1.5]]);
+  });
+
+  it("gives every Link there is to the next battle skill or ultimate", () => {
+    const buffs = [raises("link", 0, { link: true, target: "team", maxStacks: 4, modifiers: [] })];
+    const triggers = [when("link", onCast("combo"), gives("link"))];
+    const kit = { skills: { call: { kind: "combo", hits: [] }, strike } as const, buffs, triggers };
+    const { landed } = play({ a: kit }, [[0, "a.call"], [31, "a.call"], [62, "a.strike"], [93, "a.strike"]]);
+    expect(landed).toEqual([[67, "a.strike 1", 1.3], [98, "a.strike 1", 1]]);
+  });
+
+  it("ticks from its start on, its first tick without the buff, and once more on the frame it ends", () => {
+    const buffs = [raises("aura", 0.5, { duration: 2, every: 1, tickOnApply: true })];
+    const triggers = [when("aura", onCast("battle"), gives("aura")), when("tick", { event: "buffTick", buff: "aura" }, { kind: "hits", hits: [hitOf("tick", { frames: [0], scale: ["atk_scale"] })] }, { skill: "a.none" })];
+    const { landed } = play({ a: { skills: { none: { kind: "battle", hits: [] } }, buffs, triggers } }, [[10, "a.none"]]);
+    expect(landed.map(([frame, , damage]) => [frame, damage])).toEqual([[10, 1], [40, 1.5], [70, 1]]);
+  });
+
+  it("lasts longer by what a trigger adds to a running one", () => {
+    const buffs = [raises("long", 0.5, { duration: 1 })];
+    const triggers = [when("long", onCast("battle"), gives("long")), when("longer", { event: "hit" }, { kind: "extendBuff", buff: "long", seconds: 1 })];
+    const skills = { late: { kind: "battle", hits: [{ at: 5 }, { at: 58 }, { at: 91 }] } } as const;
+    expect(play({ a: { skills, buffs, triggers } }, [[0, "a.late"]]).landed.map(([, , damage]) => damage)).toEqual([1.5, 1.5, 1]);
+  });
+
+  it("ends with the cast it lasts as long as", () => {
+    const buffs = [raises("while", 0.5, { duration: 9, endsWithCast: true })];
+    const triggers = [when("while", onCast("battle"), gives("while"))];
+    const { landed } = play({ a: { skills: { strike, call: { kind: "combo" } }, buffs, triggers } }, [[0, "a.strike"], [25, "a.call"]]);
+    expect(landed).toEqual([[5, "a.strike 1", 1.5], [30, "a.call 1", 1]]);
+  });
+});
+
+describe("the enemy's statuses", () => {
+  const applies = (...what: KitApplication[]): Act => ({ kind: "battle", hits: [{ applies: what }] });
+
+  it("bursts when an element meets itself, and stacks up to 4", () => {
+    const { landed, state } = play({ a: { skills: { fire: applies(inflict("fire", 3)) } } }, [[0, "a.fire"], [40, "a.fire"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.fire 1"], [45, "a.fire 1"], [75, "a burst fire"]]);
+    expect(state.statuses.infliction).toMatchObject({ element: "fire", stacks: 4, ends: 645 });
+  });
+
+  it("forgets an infliction and Vulnerable once their time is over", () => {
+    const skills = { fire: applies(inflict("fire", 2), { kind: "vulnerable" }), hit: { kind: "battle" }, again: applies(inflict("cryst")) } as const;
+    const after = (...then: [number, string][]) => play({ a: { skills } }, [[0, "a.fire"], ...then], { durationFrames: 640 });
+    expect(after([620, "a.hit"]).landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.fire 1"], [625, "a.hit 1"]]);
+    expect(after([620, "a.again"]).landed.map(([, what]) => what)).toEqual(["a.fire 1", "a.again 1"]);
+  });
+
+  it("makes a reaction of the infliction another element meets, at the level of its stacks", () => {
+    const { landed, state } = play({ a: { skills: { fire: applies(inflict("fire", 2)), cryst: applies(inflict("cryst")) } } }, [[0, "a.fire"], [40, "a.cryst"]], { durationFrames: 60 });
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.fire 1"], [45, "a.cryst 1"], [45, "a reaction cryst"]]);
+    expect(state.statuses.infliction).toBeNull();
+    expect(state.statuses.reactions[2]).toMatchObject({ level: 2 });
+  });
+
+  it("ticks Combustion with the ATK its operator had at the tick before", () => {
+    const skills = { cryst: applies(inflict("cryst")), fire: applies(inflict("fire")), rise: { kind: "battle", hits: [] } } as const;
+    const buffs = [raises("rise", 0, { duration: 1, modifiers: [{ zone: "atk", value: 1 }] })];
+    const triggers = [when("rise", { event: "cast", skills: ["a.rise"] }, gives("rise"))];
+    const { landed } = play({ a: { skills, buffs, triggers } }, [[0, "a.cryst"], [40, "a.fire"], [80, "a.rise"]], { durationFrames: 170 });
+    const ticks = landed.filter(([frame]) => frame > 45).map(([frame, , damage]) => [frame, damage]);
+    expect(ticks.map(([frame]) => frame)).toEqual([75, 105, 135, 165]);
+    const [plain] = ticks.map(([, damage]) => damage) as [number];
+    expect(ticks.map(([, damage]) => Number(((damage as number) / plain).toFixed(2)))).toEqual([1, 1, 2, 1]);
+  });
+
+  it("lifts a Vulnerable enemy, and makes any other Vulnerable", () => {
+    const lift = applies({ kind: "physicalStatus", status: "lift" });
+    const { landed, state } = play({ a: { skills: { lift } } }, [[0, "a.lift"], [40, "a.lift"]], { durationFrames: 60 });
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.lift 1"], [45, "a lift physical"], [45, "a.lift 1"]]);
+    expect(state.statuses.vulnerable).toMatchObject({ stacks: 2 });
+  });
+
+  it("shatters a Solidification by Vulnerable", () => {
+    const skills = { fire: applies(inflict("fire")), cryst: applies(inflict("cryst")), crack: applies({ kind: "vulnerable" }) };
+    const { landed, state } = play({ a: { skills } }, [[0, "a.fire"], [40, "a.cryst"], [80, "a.crack"]], { durationFrames: 100 });
+    expect(landed.slice(3).map(([frame, what]) => [frame, what])).toEqual([[85, "a.crack 1"], [85, "a shatter physical"]]);
+    expect(state.statuses.reactions[2]).toBeNull();
+  });
+
+  it("counts the stacks a hit used up in that hit", () => {
+    const skills = { fire: applies(inflict("fire", 3)), take: { kind: "battle", hits: [{ applies: [{ kind: "consumeInfliction" }], scale: [], scaleValue: { consumed: true } }] } } as const;
+    const { landed, state } = play({ a: { skills } }, [[0, "a.fire"], [40, "a.take"]]);
+    expect(landed.at(-1)).toEqual([45, "a.take 1", 3]);
+    expect(state.statuses.infliction).toBeNull();
+  });
+
+  it("holds the enemy's inflictions through a freeze, and not its reactions", () => {
+    const freeze: KitApplication = { kind: "control", status: "frozen", seconds: 2, freezes: true };
+    const kit = (...then: KitApplication[]) => ({ a: { skills: { cryst: applies(inflict("cryst")), fire: applies(inflict("fire")), hold: applies(...then) } } });
+    const ends = (presses: readonly (readonly [number, string])[], ...then: KitApplication[]) => play(kit(...then), presses, { durationFrames: 60 }).state.statuses;
+    expect(ends([[0, "a.fire"], [20, "a.hold"]], freeze).infliction?.ends).toBe((ends([[0, "a.fire"], [20, "a.hold"]]).infliction?.ends ?? 0) + 60);
+    const reaction = [[0, "a.cryst"], [10, "a.fire"], [20, "a.hold"]] as const;
+    expect(ends(reaction, freeze).reactions[0]).toEqual(ends(reaction).reactions[0]);
+  });
+});
+
+describe("Stagger", () => {
+  it("breaks once the bar is empty, takes no more until it is over, and raises damage meanwhile", () => {
+    const heavy: Act = { kind: "battle", hits: [{ poise: 9999 }] };
+    const { landed, state } = play({ a: { skills: { heavy, strike } } }, [[0, "a.heavy"], [60, "a.strike"], [90, "a.heavy"]], { durationFrames: 120 });
+    expect(landed.map(([, , damage]) => damage)).toEqual([1, 1.3, 1.3]);
+    expect(state.stagger).toMatchObject({ bar: 0 });
+    expect(state.stagger.staggered_until).toBeGreaterThan(120);
+  });
+});
+
+describe("SP, energy and cooldowns", () => {
+  it("regenerates 8 SP a second, half a second after any is spent", () => {
+    const skills = { strike: { ...strike, sp: 180 } };
+    expect(press({ a: { skills } }, [["a", "battle"], ["a", "battle"]], { durationFrames: 900 })).toEqual(["0 a.strike"]);
+    const cheaper = { strike: { ...strike, sp: 120 } };
+    expect(press({ a: { skills: cheaper } }, [["a", "battle"], ["a", "battle"]])).toEqual(["0 a.strike", "165 a.strike"]);
+  });
+
+  it("spends the SP skills gave back first, which gives no ultimate energy", () => {
+    const back: Act = { kind: "battle", sp: 100, hits: [{ sp: 50, spKind: "returned" }] };
+    const energy = (skill: string) => play({ a: { skills: { back, plain: { kind: "battle", sp: 100 }, big: { kind: "ultimate", energy: 300 } } } }, [[0, skill], [40, "a.plain"]], { startEnergy: {} }).state.energy.amounts[0] as number;
+    expect(energy("a.back") / energy("a.plain")).toBeCloseTo(0.75, 9);
+  });
+
+  it("starts a skill again once its cooldown is over, sooner by what a trigger takes off", () => {
+    const slow: Act = { kind: "battle", cooldown: 5 };
+    const triggers = [when("sooner", { event: "hit" }, { kind: "cooldown", who: "self", skills: "battle", seconds: -2 })];
+    expect(press({ a: { skills: { slow } } }, [["a", "battle"], ["a", "battle"]])).toEqual(["0 a.slow", "150 a.slow"]);
+    expect(press({ a: { skills: { slow }, triggers } }, [["a", "battle"], ["a", "battle"]])).toEqual(["0 a.slow", "90 a.slow"]);
+  });
+});
+
+describe("time standing still", () => {
+  const slowdown = (frames: number) => ({ slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0) }] });
+  const burst: Act = { kind: "ultimate", timing: slowdown(30) };
+
+  it("holds teammates and buffs through an ultimate, and not who cast it", () => {
+    const buffs = [raises("short", 0.5, { duration: 1, target: "team" })];
+    const triggers = [when("short", onCast("battle"), gives("short"))];
+    const { landed } = play({ a: { skills: { burst } }, b: { skills: { long: { kind: "battle", hits: [{ at: 28 }] } }, buffs, triggers } }, [[0, "b.long"], [10, "a.burst"]]);
+    expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
+  });
+
+  it("lets two combos pressed together each run on", () => {
+    const combo: Act = { kind: "combo", hits: [{ at: 20 }], timing: slowdown(10) };
+    const { landed } = play({ a: { skills: { combo } }, b: { skills: { combo, strike } } }, [[0, "a.combo"], [2, "b.combo"]]);
+    expect(landed).toEqual([[20, "a.combo 1", 1], [22, "b.combo 1", 1]]);
+  });
+});
+
+describe("a cast", () => {
+  it("loses the hits that haven't left it when another skill starts", () => {
+    const long: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }, { at: 26, detached: true }, { at: 27, launch: 8 }] };
+    const { landed } = play({ a: { skills: { long, call: { kind: "combo", hits: [] } } } }, [[0, "a.long"], [10, "a.call"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.long 1"], [26, "a.long 3"], [27, "a.long 4"]]);
+  });
+
+  it("skips the frames of a jump", () => {
+    const skips: Act = { kind: "battle", hits: [{ at: 5 }, { at: 15 }, { at: 25 }], timing: { jumps: [{ at: 10, to: 20, conditional: false }] } };
+    const { landed } = play({ a: { skills: { skips } } }, [[0, "a.skips"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.skips 1"], [15, "a.skips 3"]]);
+  });
+
+  it("lets the next one start near its end, or at once for a skill of a higher priority", () => {
+    const skills = { strike, ultimate: { kind: "ultimate", energy: 0 } } as const;
+    expect(press({ a: { skills } }, [["a", "battle"], ["a", "battle"], ["a", "ultimate"]])).toEqual(["0 a.strike", "20 a.strike", "25 a.ultimate"]);
+  });
+
+  it("goes on with the attack chain in the next step's window, and else starts it anew", () => {
+    const window = { from: 10, to: 25, skills: ["a.two"] };
+    const skills = {
+      one: { kind: "basic", timing: { windows: [window], inputMap: ["a.two"] } },
+      two: { kind: "basic", chainStep: true },
+    } as const;
+    expect(press({ a: { skills } }, [["a", "basic"]], { durationFrames: 60 })).toEqual(["0 a.one", "10 a.two", "30 a.one", "40 a.two", "60 a.one"]);
+  });
+
+  it("goes over into the skills its window names before its end", () => {
+    const skills = { first: { kind: "combo", comboWindow: false, timing: { windows: [{ from: 8, to: 12, skills: ["a.second"] }] } }, second: { kind: "battle" } } as const;
+    expect(press({ a: { skills } }, [["a", "combo"], ["a", "battle"]])).toEqual(["0 a.first", "8 a.second"]);
+  });
+});
+
+describe("combos", () => {
+  const combo: Act = { kind: "combo", cooldown: 10 };
+  const lights = (seconds?: number) => when("light", onCast("battle"), { kind: "openCombo", ...(seconds === undefined ? {} : { seconds }) }, { by: "anyone" });
+
+  it("starts a combo only while its icon is up", () => {
+    const late: Act = { kind: "battle", hits: [{ at: 35 }], timing: { durationFrames: 80 } };
+    expect(press({ a: { skills: { strike, combo }, triggers: [lights()] } }, [["a", "battle"], ["a", "combo"]])).toEqual(["0 a.strike", "5 a.combo"]);
+    expect(press({ a: { skills: { late, combo }, triggers: [lights(1)] } }, [["a", "battle"], ["a", "combo"]])).toEqual(["0 a.late"]);
+  });
+
+  it("fires the icon that came up first, and another one only after it", () => {
+    const early = lights(1);
+    const later = when("light", { event: "hit", kinds: ["battle"] }, { kind: "openCombo" }, { by: "anyone" });
+    const kits = { a: { skills: { strike, combo }, triggers: [later] }, b: { skills: { combo }, triggers: [early] } };
+    expect(press(kits, [["a", "battle"], ["b", "combo"], ["a", "combo"]])).toEqual(["0 a.strike", "0 b.combo", "5 a.combo"]);
+    expect(press(kits, [["a", "battle"], ["a", "combo"], ["b", "combo"]])).toEqual(["0 a.strike", "31 a.combo"]);
+  });
+});
+
+describe("the others", () => {
+  it("attack by themselves, one chain after the other, and wait for a skill of theirs", () => {
+    const attack: Act = { kind: "basic", timing: { inputMap: ["b.attack"] } };
+    const { landed } = play({ b: { skills: { attack, strike } } }, [[100, "b.strike"]], { durationFrames: 300 });
+    const [first, second] = landed.map(([frame]) => frame) as [number, number];
+    expect(second - first).toBeGreaterThan(30);
+    expect(landed.filter(([frame]) => frame > 105 && frame < 125)).toEqual([]);
+  });
+
+  it("don't attack when the player controls them", () => {
+    expect(play({ a: { skills: { attack: { kind: "basic" } } } }, []).landed).toEqual([]);
+  });
+});
