@@ -26,6 +26,7 @@ pub enum Condition {
     Never,
     Not(Box<Condition>),
     Reaction(Reaction),
+    Staggered,
     Vulnerable(i32),
 }
 

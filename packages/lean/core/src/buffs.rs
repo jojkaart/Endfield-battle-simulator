@@ -121,11 +121,11 @@ impl Buffs {
         }
     }
 
-    /// What a cast kept is over the frame after its last hit.
-    pub fn let_go(&mut self, now: Frame, has_hits: impl Fn(CastId) -> bool) {
+    /// Ends what a cast kept when the cast needs it no longer.
+    pub fn let_go(&mut self, needed_until: impl Fn(BuffId, CastId) -> Frame) {
         for x in &mut self.active {
-            if x.ends == NEVER && x.kept_by.is_some_and(|cast| !has_hits(cast)) {
-                x.ends = now + 1;
+            if let Some(cast) = x.kept_by.filter(|_| x.ends == NEVER) {
+                x.ends = needed_until(x.buff, cast);
             }
         }
     }

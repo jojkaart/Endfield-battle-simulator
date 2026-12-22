@@ -1,10 +1,11 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { NeedsSituation, evalContext, evaluate, test, type EvalContext, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { NeedsSituation, evalContext, evaluate, test, type EvalContext, type KitBuff, type KitBuffModifier, type Predicate, type TriggerOn, type ValueExpr } from "@efsim/engine";
+import { zoneOf } from "./classes.ts";
 import type { Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
-export type Condition = object | "never" | null;
+export type Condition = object | "never" | "staggered" | null;
 /** A value the core works out (model.rs Value). */
 export type Value = { readonly fixed: number } | object | EventNumber;
 
@@ -32,6 +33,8 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   consumedAtLeast: [],
   enemyBuff: [],
   enemyInfliction: ["minStacks"],
+  enemyModifier: [],
+  enemyStaggered: [],
   enemyStatus: [],
   enemyVulnerable: [],
   eventCount: [],
@@ -157,14 +160,24 @@ export class Expressions {
       const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
       return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
-    if ("enemyBuff" in predicate) {
-      const is = ({ part }: (typeof team.buffs)[number]) => part.target === "enemy" && part.gameBuff === predicate.enemyBuff;
-      return { anyBuff: team.buffs.flatMap((buff, i) => (is(buff) ? [i] : [])) };
+    if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
+    if ("enemyModifier" in predicate) {
+      const { zone, element } = predicate.enemyModifier;
+      const asked = (modifier: KitBuffModifier) => {
+        const { zone: of, elements } = zoneOf(modifier);
+        return of === zone && (element === undefined || elements === undefined || elements.includes(element));
+      };
+      return this.anyDebuff((buff) => buff.modifiers.some(asked));
     }
     if ("enemyStatus" in predicate) return { reaction: predicate.enemyStatus };
+    if ("enemyStaggered" in predicate) return "staggered";
     if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
     if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
     return this.lackCondition(predicate, reader);
+  }
+
+  private anyDebuff(is: (buff: KitBuff) => boolean): Condition {
+    return { anyBuff: this.team.buffs.flatMap(({ part }, number) => (part.target === "enemy" && is(part) ? [number] : [])) };
   }
 
   private checkFields(expression: object, reader: Reader, what: "condition" | "value"): void {

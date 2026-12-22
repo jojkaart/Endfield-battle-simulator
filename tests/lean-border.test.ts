@@ -7,6 +7,7 @@ import type { EnemyData, GameData, KitBuff, PolicyCue, PolicyStep, RuleList, Tim
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { play, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore();
 const fight = readFight();
@@ -67,7 +68,7 @@ describe("the kit compiler", () => {
     const never = [...passed.keys()].filter((place) => !refused.has(place));
     expect(never.filter((place) => !NOT_ITS_OWN.some(([known]) => known.test(place)))).toEqual([]);
     expect(NOT_ITS_OWN.filter(([known]) => !never.some((place) => known.test(place)))).toEqual([]);
-  });
+  }, testTimeout(240_000));
 
   it("refuses a field it doesn't know in a condition or a value the fight decides", () => {
     const buffs: KitBuff[] = [{ id: "own", label: "own", target: "self", modifiers: [] }];

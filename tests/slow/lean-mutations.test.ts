@@ -10,6 +10,7 @@ import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
 import { fixedRules } from "../helpers/rule-lists.ts";
 import "../lean-player.test.ts";
+import "../lean-rules-giving.test.ts";
 import "../lean-rules.test.ts";
 
 /** So often a place is tried in a fight, in values spread over it: in the example's, and in a made-up one or for a listed place. */
