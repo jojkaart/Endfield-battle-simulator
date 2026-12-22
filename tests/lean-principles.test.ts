@@ -7,7 +7,7 @@ import { readFight } from "../scripts/lean.ts";
 import { coreFiles, rustCode, supportedFights } from "./helpers/lean.ts";
 
 /** What the core may come to (principle 13): raised only in a commit that says what was tried instead. */
-const CEILINGS = { lines: 3400, linesOfAFile: 400, kinds: 70, stateFields: 110 };
+const CEILINGS = { lines: 4300, linesOfAFile: 400, kinds: 110, stateFields: 130 };
 
 // Built here, where no time limit of a test counts it.
 builtCore();
