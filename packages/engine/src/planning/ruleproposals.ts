@@ -149,7 +149,7 @@ function bestSplits(samples: readonly DeviationSample[], literals: readonly Lite
   const singles = literals.flatMap((l) => judge([l]) ?? []).sort((a, b) => b.score - a.score);
   // A press just made stands alone: a sequence has no second condition to carry.
   for (const s of singles.filter((x) => !x.literals[0]?.after).slice(0, 6)) for (const l of literals) if (l !== s.literals[0] && !l.after) judge([...s.literals, l]);
-  return [...seen.values()].filter((s) => s.score > 0).sort((a, b) => b.score - a.score);
+  return [...seen.values()].filter((s) => s.perFight > 0).sort((a, b) => b.score - a.score);
 }
 
 const allOf = (cues: readonly PolicyCue[]): PolicyCue => (cues.length === 1 ? (cues[0] as PolicyCue) : { all: cues });
@@ -196,7 +196,7 @@ export function proposeRules(data: GameData, list: RuleList, cues: readonly Poli
     for (const seconds of new Set(held.map((s) => s.hold as number))) {
       for (const split of bestSplits(held.filter((s) => s.hold === seconds), literals, fights, o, true)) {
         const k = JSON.stringify(split.literals.map((l) => l.after ?? l.cue));
-        if (split.score > (found.get(k)?.split.score ?? 0)) found.set(k, { split, seconds });
+        if (split.score > (found.get(k)?.split.score ?? -Infinity)) found.set(k, { split, seconds });
       }
     }
     const byScore = [...found.values()].sort((a, b) => b.split.score - a.split.score);
@@ -242,5 +242,5 @@ export function proposeRules(data: GameData, list: RuleList, cues: readonly Poli
       add("press", `${describeStep(data, step)}${split.literals.length ? ` while ${words(split)}` : " whenever it can"}, ${at < list.rules.length ? `before rule ${at + 1}` : "last"}`, { ...list, rules: [...list.rules.slice(0, at), rule, ...list.rules.slice(at)] }, split);
     }
   }
-  return out.filter((p) => p.score > 0).sort((a, b) => b.score - a.score).slice(0, o.most);
+  return out.filter((p) => p.perFight > 0).sort((a, b) => b.score - a.score).slice(0, o.most);
 }
