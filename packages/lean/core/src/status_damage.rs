@@ -193,7 +193,7 @@ pub fn land_combustion_tick(model: &Model, fight: &mut Fight) {
     let mut status = *model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level);
     status.strength *= combustion.scale;
     let mut read = zones(model, fight, status.class, NO_CAST);
-    read.set(Zone::Atk, combustion.atk);
+    read.set_whole_atk(combustion.atk);
     fight.statuses.pass_combustion_tick();
     land_status(model, fight, status, read, false);
     note_combustion_atk(model, fight);
@@ -202,6 +202,6 @@ pub fn land_combustion_tick(model: &Model, fight: &mut Fight) {
 fn note_combustion_atk(model: &Model, fight: &mut Fight) {
     let Some(combustion) = fight.statuses.reaction(Reaction::Combustion, fight.now) else { return };
     let class = model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level).class;
-    let atk = zones(model, fight, class, NO_CAST).of(Zone::Atk);
+    let atk = zones(model, fight, class, NO_CAST).whole_atk();
     fight.statuses.set_combustion_atk(atk);
 }

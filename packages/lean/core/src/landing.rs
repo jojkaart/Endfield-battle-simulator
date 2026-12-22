@@ -123,7 +123,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
     let asking = Asking { cast: coming.cast, not_raised_by: coming.not_raised_by };
     let mut read = zones(model, fight, hit.class, asking);
     if let Read::Atk(atk) = coming.read {
-        read.set(Zone::Atk, atk);
+        read.set_whole_atk(atk);
     }
     let staggered = hit.finisher || fight.stagger.staggered(fight.now);
     let strike = Strike {

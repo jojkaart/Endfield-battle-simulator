@@ -1,10 +1,7 @@
 // Hits: a skill's and a trigger's, with what each applies to the enemy and gives its operator.
 import {
   Attr,
-  attrName,
-  attrTotal,
   causeMatches,
-  clampAttr,
   enemyAttr,
   eventMatches,
   finisherModifier,
@@ -22,8 +19,8 @@ import {
 } from "@efsim/engine";
 import type { Applications } from "./applies.ts";
 import type { Buffs } from "./buffs.ts";
-import { classOfHit, type Classes, type OwnNumbers } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, times, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { classOfHit, type Classes, type DamageClass, type OwnNumbers } from "./classes.ts";
+import { NUMBERS_OF_A_HIT, isFixed, productOf, times, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { amountOf, part, type FoldedHit, type Part } from "./folded.ts";
 import { healOf } from "./giving.ts";
 import { levelCoefficient } from "./statuses.ts";
@@ -157,13 +154,13 @@ export class Hits {
       ...(reaction ? { reaction: true } : {}),
     });
     const { always, read, extra } = this.strength(hit, reader, finisher);
-    const folded = { strength: always, energy: this.energyFactor(operator), stagger: this.staggerFactor(operator) };
+    const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(applies ?? [], reader);
     const multiplier = { strength: times(read, amountOf(always)) };
     this.list.push({
       operator,
       kind,
-      class: this.classes.number(classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader))),
+      class: this.classes.number(ofClass),
       frames: at,
       leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
@@ -183,12 +180,12 @@ export class Hits {
       buffsAfter: this.given((buffs ?? []).filter((x) => !x.beforeDamage), reader),
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
-      energy: energy === undefined ? null : times(expressions.value(energy, reader), amountOf(folded.energy)),
-      stagger: poise === undefined ? null : times(expressions.value(poise, reader), amountOf(folded.stagger)),
+      energy: energy === undefined ? null : productOf([expressions.value(energy, reader), this.energyFactor(operator)]),
+      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass)]),
       staggersOnlyControlled: poiseControlledOnly === true,
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
-    this.folded.push(folded);
+    this.folded.push({ strength: always });
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when }) - 1;
@@ -340,17 +337,14 @@ export class Hits {
     return known >= 0 ? known : this.spSources.push(wanted) - 1;
   }
 
-  /** What an operator's Stagger is multiplied by: their strength and what the enemy takes of it. */
-  private staggerFactor(operator: number): Part {
-    const { data, ctx } = this.team;
-    const dealt = clampAttr(data, Attr.PoiseDamageOutputScalar, attrTotal(ctx, this.team.panel(operator), Attr.PoiseDamageOutputScalar));
-    return { product: [part(attrName(Attr.PoiseDamageOutputScalar), dealt), part("the enemy's", enemyAttr(ctx, Attr.PoiseDamageTakenScalar))] };
+  /** What a hit's Stagger is multiplied by: its operator's strength and what the enemy takes of it. */
+  private staggerFactor(of: DamageClass): Value {
+    return times(this.buffs.attribute(of.operator, Attr.PoiseDamageOutputScalar, of), enemyAttr(this.team.ctx, Attr.PoiseDamageTakenScalar));
   }
 
   /** What an operator's ultimate energy is multiplied by. */
-  energyFactor(operator: number): Part {
-    const { ctx } = this.team;
-    return part(attrName(Attr.UltimateSpGainScalar), attrTotal(ctx, this.team.panel(operator), Attr.UltimateSpGainScalar));
+  energyFactor(operator: number): Value {
+    return this.buffs.attribute(operator, Attr.UltimateSpGainScalar, null);
   }
 }
 

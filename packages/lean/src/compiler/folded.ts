@@ -21,6 +21,4 @@ export function amountOf(of: Part): number {
 /** The parts of a hit's numbers; what the fight still changes of one is multiplied with it there. */
 export interface FoldedHit {
   readonly strength: Part;
-  readonly energy: Part;
-  readonly stagger: Part;
 }

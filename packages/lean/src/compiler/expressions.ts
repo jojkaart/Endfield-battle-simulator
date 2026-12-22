@@ -80,13 +80,13 @@ export function times(value: Value, factor: number): Value {
 }
 
 /** A sum or product with what the build fixes of it worked out. */
-function sumOf(parts: readonly Value[]): Value {
+export function sumOf(parts: readonly Value[]): Value {
   const [fixed, read] = apart(parts);
   const sum = fixed.reduce((all, x) => all + x, 0);
   return oneOf(sum === 0 && read.length > 0 ? read : [...read, { fixed: sum }], "sum");
 }
 
-function productOf(parts: readonly Value[]): Value {
+export function productOf(parts: readonly Value[]): Value {
   const [fixed, read] = apart(parts);
   const product = fixed.reduce((all, x) => all * x, 1);
   if (product === 0) return { fixed: 0 };
@@ -119,14 +119,14 @@ function hasModifier({ zone, element }: Extract<Predicate, { readonly operatorMo
 
 export class Expressions {
   private readonly team: Team;
-  /** Per operator, the panel attributes a buff of its kit changes: a value of one isn't the build's alone. */
+  /** Per operator, the panel attributes a buff of theirs or a teammate's may change: a value of one isn't the build's alone. */
   private readonly buffed: readonly ReadonlySet<number>[];
 
   constructor(team: Team) {
     this.team = team;
-    this.buffed = team.kits.map((kit) => {
-      const attributes = kit.buffs.flatMap((buff) => buff.modifiers.flatMap((m) => (m.zone === undefined && m.attr !== undefined ? [m.attr] : [])));
-      return new Set(attributes);
+    this.buffed = team.kits.map((_, operator) => {
+      const theirs = team.buffs.filter((buff) => buff.operator === operator || buff.part.target === "team");
+      return new Set(theirs.flatMap(({ part }) => part.modifiers.flatMap((m) => (m.zone === undefined && m.attr !== undefined ? [m.attr] : []))));
     });
   }
 

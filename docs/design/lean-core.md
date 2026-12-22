@@ -540,7 +540,8 @@ way (bonuses, another base, a burst's or a Crush's), as a damage class of its ow
 infliction, an infliction used up in part, as a value of the fight says, and one of whichever element is there; a combo that
 repeats what opened its window, which the window remembers; a hit that needs a Link, known as its cast starts; a hit's extra
 multiplier where it used up an infliction, which is a part of what the fight reads for its strength, since it is known only
-after it applied something; an enemy no control stops; a condition on a control.
+after it applied something; a hit whose base is an attribute that buffs raise (Catcher's DEF), a part of its strength for the
+same reason; an enemy no control stops; a condition on a control.
 
 A control and the stop it puts on the enemy are two things. Whether the control is on is a buff on the enemy that the
 compiler makes for a control some kit asks for, but not one given as a kit gives its own: a given buff waits for the rest of
@@ -548,28 +549,26 @@ a stop that runs, and a control's time runs from its hit (giving.rs `put_control
 operator (statuses.rs `frozen_until`): an ordinary enemy stands still while any operator's lasts; one immune to controls
 goes on, and only the debuffs of whoever gave the control wait.
 
-| feature (kits) | how |
-|---|---|
-| `a value of an attribute a buff changes` 1 | Catcher's hit whose base is his DEF, which his own buff raises, and a weapon's: such a buff's part goes to the base of that hit's class. So DEF can't be left out as something nothing reads (set B's row) |
+Nothing of the set is left.
 
 **Set B, what a kit remembers and gives.** `buffs.rs`, `giving.rs`, `resources.rs`, `conditions.rs`, `damage.rs`; `buffs.ts`,
 `expressions.ts`, `giving.ts`.
 
 | feature (kits) | how |
 |---|---|
-
-| `modifier.percent` 4 | a share of a panel's attribute: DEF left out, by name; the main attributes with their row below |
-
 | `value eventRemaining` 1 | a variant of `Value`. What a buff had left when it ended counts the frames a jump took from it, less those a hit-stop gave it (clock.ts dilateClocks, `skipped`) |
-
 | `action link` 2, `a first tick that waits` 4, `buff.noTickAtEnd` 1, `a buff nothing gives` 1 | one field each |
-| `a modifier of attribute 44` 1, `a modifier of attribute 45` 1, `a modifier of attribute 93` 1, `a modifier of attribute 26` 1, `a modifier of attribute 39` 1, `a modifier of attribute 40` 1, `a modifier of attribute 41` 1, `a modifier of attribute 42` 1 | what changes while a fight plays: energy gain, SP cost, cooldown rate, Stagger strength, main attributes. The compiler still folds what is fixed; a buff's part becomes a factor read where it counts |
-| `a modifier of attribute 3` 3 | DEF of an operator: nothing a simulation has reads it, so the compiler leaves it out, by name |
+| `a modifier of attribute 45` 1, `a modifier of attribute 93` 1 | Zhuang Fangyi's: an SP cost, and how fast a combo's cooldown runs |
 | food | buffs from the fight's start, with an end |
 
 How long a buff lasts and how many layers come at once belong to what gives it (model/effects.rs `Giving`), not to the buff:
 one kit gives the same buff for 15 s and for less. A buff given to one operator alone keeps its layers apart for each, so
 the compiler makes it as many buffs as there are operators (team.ts `OwnedBuff`), and the core learns nothing new.
+
+An attribute a buff changes is a `Value` where the core reads it (in buffs.ts: the panel's, and so much for each
+layer of the buff that is on). Those behind ATK are a zone of their own: a percentage of ATK is of the base alone, while they
+multiply the flat ATK too. They count by whole points, so what two such buffs give together isn't the sum of what each
+gives; the compiler works out both cases (attributes.ts).
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.
@@ -599,8 +598,7 @@ begin with what frees a kit together:
 
 | sets | kits | what each lacks |
 |---|---|---|
-| B and C | OBJ Heavy Burden; Farsight | `modifier.percent`, DEF left out; `trigger.cooldown`; `event fightStart` |
-| B and C | Sundered Prince, then Mountain Bearer | main attributes; `event fightStart`, for the second `trigger.cooldown` |
+
 | B and C | Camille | `action link`; `event linkGained` |
 | A and C | Ardelia, Antal | four of A's, then four of C's; two of A's, then six of C's |
 | A and B | Arclight | six of each |
