@@ -8,7 +8,7 @@ list current and mentions new **ready** tests to the owner; results go in
 the "Results" section with the date and game version, then into fixtures or
 [data-sources.md](data-sources.md).
 
-Status: **ready** (worth doing now), **later** (waits on the engine or on
+Status: **ready** (worth doing now, once investigated: below), **later** (waits on the engine or on
 choosing a setup), **done**, **not testable by hand** (kept so the question
 and the engine's interim stay recorded; don't ask the owner for it).
 Link a test by its own anchor, `#test-N` (a new test's heading:
@@ -56,6 +56,15 @@ must be something a person can do by hand while playing:
   every count cites its selection (the `rerun:` line of `efsim zmdlogs
   census`) and what it rests on (listing only, damage checked, engine
   compared).
+- **Investigated first, by a sub-agent** (the owner, 2026-12-22): before a
+  question is brought to the owner, one agent has tried to determine the
+  answer from the data we have, indirect evidence too (what would differ in
+  the presses, their order or the damage under each answer; what separates
+  the cases that disagree). The test's section says so in a line:
+  `**Investigated:** round N (journal file): what was tried, why it can't
+  decide, what observation would.` A test without that line isn't brought
+  up, whatever its status; the older ones get theirs on demand, when the
+  answer matters to the work at hand.
 - **Honest priorities:** say what a test needs. The owner doesn't use
   Catcher, Ember, Snowshine or Purrchena, so tests that need them are low
   priority; tests that affect every operator come first.

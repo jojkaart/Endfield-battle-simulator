@@ -1243,7 +1243,19 @@ or hidden holds, a stage's scripted stop) are TimelineScenario.clockHolds
 The owner plays daily and may run simple in-game tests. Keep
 [docs/in-game-tests.md](docs/in-game-tests.md) current (link a test by
 `#test-N`, never its heading's slug: `node scripts/check-links.ts
---fix`) and tell the owner
+--fix`). **No question about the game reaches the owner before a
+sub-agent has tried to answer it from what we have** (the owner,
+2026-12-22): the logs, the game data and texts, the web sources, the
+owner's earlier answers. That a log doesn't record the thing itself is no
+answer: its brief asks what else in the logs would differ under each
+answer (presses, order, damage), and what separates the cases that
+disagree (test 128 stood "ready" on 87 against 47 presses nobody had
+compared). The test's section then carries an "**Investigated:**" line
+(round, what was tried, why it can't decide); a test without one isn't
+brought up, "ready" or not. The tests there are get theirs on demand,
+when a round needs the answer or before one is mentioned, never in bulk.
+The owner's own facts (builds, preferences, how play feels) are asked
+directly. Then tell the owner
 when a new test becomes ready. A round whose agents may add tests: the
 lead's brief gives each its next number ("B: 132"); a clash (`node
 scripts/premerge.ts --preflight` names one: check-links.ts
