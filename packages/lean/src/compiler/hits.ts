@@ -103,13 +103,15 @@ export class Hits {
     });
     const { always, read, extra } = this.strength({ scale, factor, extraScale, scaleValue }, reader, finisher);
     const folded = { strength: always, energy: this.energyFactor(operator), stagger: this.staggerFactor(operator) };
-    const given = (before: boolean) =>
-      (buffs ?? []).filter((x) => (x.beforeDamage === true) === before).flatMap(({ buff, if: condition, beforeDamage: _before, ...other }) => {
-        team.gaps.rest(other, "a hit's buff", reader.where);
-        const number = team.buff(operator, buff);
-        const compiled = expressions.condition(condition, reader);
-        return compiled === "never" || this.buffs.neverLasts(number) ? [] : [{ buff: number, condition: compiled }];
-      });
+    const given = (buffs ?? []).flatMap(({ buff, if: condition, beforeDamage, ...other }) => {
+      team.gaps.rest(other, "a hit's buff", reader.where);
+      const number = team.buff(operator, buff);
+      const compiled = expressions.condition(condition, reader);
+      if (compiled === "never" || this.buffs.neverLasts(number)) return [];
+      team.gaps.lackIf(compiled !== null, reader.where, "a hit's buff under a condition");
+      team.gaps.lackIf(!beforeDamage, reader.where, "a hit's buff after its damage");
+      return [number];
+    });
     this.list.push({
       operator,
       kind,
@@ -123,8 +125,7 @@ export class Hits {
       consumes: ofSkill && (applies ?? []).some((application) => application.kind === "consumeInfliction"),
       atkOfLastTick: atkSnapshot === true,
       applies: (applies ?? []).flatMap((application) => this.application(application, reader)),
-      buffsBeforeDamage: given(true),
-      buffsAfterDamage: given(false),
+      buffs: given,
       sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : times(expressions.value(energy, reader), amountOf(folded.energy)),

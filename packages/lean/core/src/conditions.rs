@@ -38,10 +38,7 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Not(part) => !holds(fight, part, moment),
         Condition::Never => false,
         Condition::Buff(buff) => fight.buffs.has(*buff, now),
-        Condition::Layers { buff, at_least, below } => {
-            let layers = fight.buffs.layers(*buff, now);
-            layers >= *at_least && below.is_none_or(|below| layers < below)
-        }
+        Condition::Layers { buff, at_least } => fight.buffs.layers(*buff, now) >= *at_least,
         Condition::AnyBuff(buffs) => buffs.iter().any(|&buff| fight.buffs.has(buff, now)),
         Condition::Reaction(reaction) => fight.statuses.reaction(*reaction, now).is_some(),
         Condition::Vulnerable(stacks) => fight.statuses.vulnerable_stacks(now) >= *stacks,

@@ -31,7 +31,6 @@ pub struct Listeners {
     pub vulnerable: [ByLevel<Vec<Vec<TriggerId>>>; 5],
     /// By whether it was forced.
     pub lift: [Vec<Vec<TriggerId>>; 2],
-    pub shatter: Vec<Vec<TriggerId>>,
     /// By control.
     pub control: Vec<Vec<Vec<TriggerId>>>,
     pub stagger_node: Vec<Vec<TriggerId>>,

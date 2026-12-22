@@ -64,17 +64,15 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let natural = fight.sp.spend(&model.sp, fight.now, skill.sp_cost);
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
         let gain = natural * model.operators[operator.0].energy_per_sp;
-        let Some(parts) = &skill.energy_parts else {
+        let Some(comes) = &skill.energy_comes else {
             gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
             continue;
         };
-        for part in parts {
-            let frame = fight.now + part.frame;
-            let leaves = if part.detached { fight.now } else { frame };
-            let what = Coming::Energy { to: operator, amount: gain * part.ratio };
-            let cast = Some(OfCast { cast, leaves });
-            fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
-        }
+        let frame = fight.now + comes.at;
+        let leaves = if comes.detached { fight.now } else { frame };
+        let what = Coming::Energy { to: operator, amount: gain };
+        let cast = Some(OfCast { cast, leaves });
+        fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
     }
     fight.energy.spend(skill.operator, skill.energy_cost);
 }

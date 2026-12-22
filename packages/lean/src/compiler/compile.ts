@@ -74,7 +74,6 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const ctx = createContext(data, { ...scenario, rotation: [] });
   const gaps = new Gaps();
   checkFight(ctx, gaps);
-  gaps.refuse();
   const team = new Team(ctx, gaps);
   const expressions = new Expressions(team);
   const classes = new Classes(team);

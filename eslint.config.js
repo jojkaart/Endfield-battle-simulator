@@ -112,17 +112,10 @@ export default tseslint.config(
     },
   },
   {
-    // The lean core (docs/design/lean-core.md): flat tables read by index thousands of times a fight, its `!` those reads.
+    // The lean core's TypeScript side (docs/design/lean-core.md); its Rust: node scripts/lean.ts lint.
     files: ["packages/lean/src/**/*.ts"],
     rules: {
-      "@typescript-eslint/no-non-null-assertion": "off",
-      "@typescript-eslint/no-unused-expressions": "off",
       "no-restricted-imports": ["error", { patterns: [{ group: ["@efsim/*", "!@efsim/engine", "../../*"], message: "The lean package reads the engine through its façade (@efsim/engine) and nothing else." }] }],
     },
-  },
-  {
-    // The core itself knows no engine, compiler or driver: only the tables it is given.
-    files: ["packages/lean/src/core/**/*.ts"],
-    rules: { "no-restricted-imports": ["error", { patterns: [{ group: ["@efsim/*", "../*", "node:*"], message: "The lean core imports nothing but its own modules." }] }] },
   },
 );

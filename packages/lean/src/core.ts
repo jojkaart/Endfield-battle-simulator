@@ -58,6 +58,7 @@ export interface Statistics {
   readonly sp: readonly number[];
   /** By operator. */
   readonly energy: readonly { readonly fromSpentSp: number; readonly fromHits: number }[];
+  readonly damage: number;
   readonly landings: readonly Landing[] | null;
 }
 
@@ -91,6 +92,11 @@ export class LeanCore {
   play(seeds: readonly number[], by: Player, also: { readonly landings?: boolean; readonly endState?: boolean } = {}): Report {
     const order = { seeds, by, landings: also.landings ?? false, endState: also.endState ?? false };
     return JSON.parse(this.ask("play", JSON.stringify(order, refuseHoles))) as Report;
+  }
+
+  /** What the core's memory has grown to. */
+  memoryBytes(): number {
+    return this.loaded().memory.buffer.byteLength;
   }
 
   /** The core with its fight loaded: one is made for the first call, and after an error. */

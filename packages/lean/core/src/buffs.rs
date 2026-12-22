@@ -99,20 +99,12 @@ impl Buffs {
         }
     }
 
-    /// Ends the oldest `layers` of a buff, or all; the damage they had recorded, or None where none was on.
-    pub fn end_layers(&mut self, buff: BuffId, layers: Option<usize>, now: Frame) -> Option<f64> {
-        let mut left = layers.unwrap_or(usize::MAX);
-        let mut recorded = 0.0;
-        let before = self.active.len();
-        self.active.retain(|x| {
-            let goes = left > 0 && x.buff == buff && x.is_on(now);
-            if goes {
-                left -= 1;
-                recorded += x.recorded;
-            }
-            !goes
-        });
-        (self.active.len() < before).then_some(recorded)
+    /// Ends every layer of a buff; the damage they had recorded, or None where none was on.
+    pub fn end_all(&mut self, buff: BuffId, now: Frame) -> Option<f64> {
+        let goes = |x: &ActiveBuff| x.buff == buff && x.is_on(now);
+        let recorded = self.active.iter().filter(|x| goes(x)).map(|x| x.recorded).reduce(|sum, more| sum + more);
+        self.active.retain(|x| !goes(x));
+        recorded
     }
 
     pub fn extend(&mut self, buff: BuffId, frames: Frame, now: Frame) {

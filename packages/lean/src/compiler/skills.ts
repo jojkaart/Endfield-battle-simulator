@@ -60,7 +60,6 @@ export class Skills {
     const { available: _available, followUpOnly: _followUpOnly, pressRing: _pressRing, chainStep: _chainStep, noDodge: _noDodge, ...rest } = more;
     gaps.rest(rest, "skill", reader.where);
     gaps.lackIf(beside !== undefined && beside !== true, reader.where, "skill.beside with a condition");
-    gaps.lackIf(teamEnergy?.some((x) => x.if), reader.where, "ultimate energy for SP with a condition");
     const { spCost, energyCost, timing } = skillCosts(ctx, this.team.id(operator), skillId, 0);
     this.checkTiming(timing, reader.where);
     const cooldown = this.cooldowns[number] as number;
@@ -81,13 +80,23 @@ export class Skills {
       exclusiveMark: timing.interruptibleFrom?.[0] ?? null,
       hits: ofKit.map((hit) => hits.add(hit, { reader, kind, ofSkill: true })),
       sp: this.sp(owned, timing, hits),
-      energyParts: teamEnergy === undefined || beside ? null : teamEnergy.map(({ frame, ratio, detached }) => ({ frame, ratio, detached: detached === true })),
+      energyComes: beside ? null : this.energyComes(teamEnergy, reader.where),
       jumps,
       ends: timing.ends,
       slowdowns: this.slowdowns(timing, jumps),
       slowsAs: timing.specification === ULTIMATE ? "ultimate" : kind === "combo" ? "combo" : "other",
       chain: this.chain(owned, timing, reader.where),
     };
+  }
+
+  /** When the team's ultimate energy for the SP comes; null: at the press. */
+  private energyComes(parts: KitSkill["teamEnergy"], where: string): object | null {
+    const [part, ...others] = parts ?? [];
+    if (part === undefined) return null;
+    const { frame, ratio, detached, ...rest } = part;
+    this.team.gaps.rest(rest, "teamEnergy", where);
+    this.team.gaps.lackIf(others.length > 0 || ratio !== 1, where, "ultimate energy for SP in several parts");
+    return { at: frame, detached: detached === true };
   }
 
   private checkTiming(timing: SkillTiming, where: string): void {

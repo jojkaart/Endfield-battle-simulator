@@ -46,7 +46,8 @@ function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
     const where = `${team.id(operator)} trigger ${part.id}`;
     const { on } = part;
     const anyOfItsKind = { event: on.event } as TriggerOn;
-    const isAsked = asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
+    // Only the controls the team applies were asked for: a trigger on another never acts either.
+    const isAsked = on.event === "control" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
     team.gaps.lackIf(!isAsked, where, `event ${on.event}`);
     team.gaps.lackIf("fromKinds" in on && on.fromKinds, where, "event fromKinds");
   }
@@ -87,7 +88,6 @@ function statuses(controls: readonly string[], hear: (event: (operator: string) 
     ),
     vulnerable: [0, ...LEVELS].map((before) => LEVELS.map((stacks) => hear((operator) => ({ kind: "vulnerable", frame, operator, stacks, before })))),
     lift: [false, true].map((forced) => hear((operator) => ({ kind: "physical", frame, operator, status: "lift", level: 1, forced }))),
-    shatter: hear((operator) => ({ kind: "shatter", frame, operator, level: 1 })),
     control: controls.map((status) => hear((operator) => ({ kind: "control", frame, operator, status, frames: 1, freezes: false }))),
   };
 }

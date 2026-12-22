@@ -103,7 +103,8 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::Reaction { reaction, met } => &heard.reaction.of(reaction).of(met)[by],
         Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],
         Happened::Lift { forced } => &heard.lift[usize::from(forced)][by],
-        Happened::Shatter => &heard.shatter[by],
+        // No kit's trigger acts on one yet.
+        Happened::Shatter => &[],
         Happened::Control { control, .. } => &heard.control[control.0][by],
         Happened::StaggerNode => &heard.stagger_node[by],
         Happened::Staggered => &heard.staggered[by],

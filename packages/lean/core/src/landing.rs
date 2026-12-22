@@ -9,7 +9,7 @@ use crate::giving::{gain_energy, gain_sp, give_buff};
 use crate::holds::{freeze, stop_for_break};
 use crate::ids::OperatorId;
 use crate::kinds::{Element, Reaction, SkillKind};
-use crate::model::{Application, GivenBuff, Hit, HitDamage, Model, Phase};
+use crate::model::{Application, Hit, HitDamage, Model, Phase};
 use crate::schedule::{ComingHit, Read};
 use crate::statistics::{EnergyFrom, Source};
 use crate::triggers::{act_on, hear, hear_new};
@@ -34,7 +34,6 @@ pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
     land_first(model, fight, &afflicted, by);
     let crit = deal_damage(model, fight, coming, extra, moment);
 
-    let buffs = give_buffs(model, fight, &hit.buffs_after_damage, by.operator, moment);
     let sp_of_hit = gain_from_hit(model, fight, hit, moment);
     land_reactions(model, fight, &afflicted, by.operator);
     let stagger = deal_stagger(model, fight, hit, moment);
@@ -44,7 +43,7 @@ pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
     let set_off = fight.events.end();
     hear(model, fight, landed..set_off, Phase::AfterDamage, Some(by));
     freeze_enemy(model, fight, &afflicted);
-    for events in [afflicted.events, stagger, buffs, sp_of_cast, sp_of_hit] {
+    for events in [afflicted.events, stagger, sp_of_cast, sp_of_hit] {
         hear(model, fight, events, Phase::AfterDamage, Some(by));
     }
     hear_new(model, fight, set_off, Some(by));
@@ -60,12 +59,10 @@ struct Afflicted {
     /// By reaction made: its damage's zones before the triggers that act on it.
     before_triggers: [Option<Zones>; 4],
     lifted: bool,
-    /// The Lift's zones before the triggers that act on the Shatter it caused.
-    before_shatter: Option<Zones>,
 }
 
 /// Applies them and lets the triggers act that do so before any damage: those on an infliction before it becomes a
-/// reaction, those on a Shatter last.
+/// reaction.
 fn afflict(
     model: &Model,
     fight: &mut Fight,
@@ -84,13 +81,8 @@ fn afflict(
     let before_triggers = zones_of_reactions(model, fight, events.clone(), by.operator);
 
     act_on(model, fight, events.clone(), Phase::BeforeDamage, Some(by));
-    let happened = |is: fn(&Happened) -> bool| events.clone().any(|index| is(&fight.events.at(index).what));
-    let lifted = happened(|what| matches!(what, Happened::Lift { .. }));
-    let shattered = happened(|what| matches!(what, Happened::Shatter));
-    let lift = model.operators[by.operator.0].status_hits.lift.class;
-    let before_shatter = (lifted && shattered).then(|| zones(model, fight, lift, NO_CAST));
-    act_on(model, fight, events.clone(), Phase::OnShatter, Some(by));
-    Afflicted { events, before_triggers, lifted, before_shatter }
+    let lifted = events.clone().any(|index| matches!(fight.events.at(index).what, Happened::Lift { .. }));
+    Afflicted { events, before_triggers, lifted }
 }
 
 fn zones_of_reactions(model: &Model, fight: &Fight, events: Range<usize>, by: OperatorId) -> [Option<Zones>; 4] {
@@ -124,10 +116,7 @@ fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: Origi
         return;
     }
     let lift = model.operators[by.operator.0].status_hits.lift;
-    let mut read = zones(model, fight, lift.class, NO_CAST);
-    if let Some(before) = &afflicted.before_shatter {
-        read.take_from(before, &ATTACKERS_OWN);
-    }
+    let read = zones(model, fight, lift.class, NO_CAST);
     land_status(model, fight, lift, read, true);
     act_on(model, fight, afflicted.events.clone(), Phase::OnLift, Some(by));
 }
@@ -164,7 +153,9 @@ fn freeze_enemy(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
 /// The buffs and SP a hit gives before its damage, and what they set off.
 fn give_before_damage(model: &Model, fight: &mut Fight, hit: &Hit, by: Origin, moment: Moment) {
     let start = fight.events.end();
-    give_buffs(model, fight, &hit.buffs_before_damage, by.operator, moment);
+    for &buff in &hit.buffs {
+        give_buff(model, fight, buff, by.operator, moment);
+    }
     hear_new(model, fight, start, Some(by));
     if hit.sp_before_damage
         && let Some(gain) = &hit.sp
@@ -201,16 +192,6 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, extra: f64, 
         rolls: hit.rolls,
     };
     land(model, fight, strike)
-}
-
-fn give_buffs(model: &Model, fight: &mut Fight, buffs: &[GivenBuff], by: OperatorId, moment: Moment) -> Range<usize> {
-    let start = fight.events.end();
-    for given in buffs {
-        if met(fight, given.condition.as_ref(), moment) {
-            give_buff(model, fight, given.buff, by, moment);
-        }
-    }
-    fight.events.since(start)
 }
 
 /// The SP and ultimate energy a hit gives after its damage.

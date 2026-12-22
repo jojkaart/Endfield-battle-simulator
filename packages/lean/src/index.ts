@@ -1,8 +1,9 @@
-// @efsim/lean: the small core simulations move to (docs/design/lean-core.md): the kit compiler, the core, the rule driver's
-// lean part, and the comparison with the engine that proves them.
-export * from "./compile.ts";
-export * from "./compare.ts";
-export * from "./driver.ts";
-export * from "./features.ts";
-export { createCore, type Attacks, type Core, type StateView } from "./core/core.ts";
-export type { Model, Names } from "./core/model.ts";
+// @efsim/lean: the small core simulations move to (docs/design/lean-core.md): the kit compiler, the Rust core as Node calls
+// it, and the comparison with the engine that proves both.
+export { builtCore, lintCore } from "./build.ts";
+export * from "./comparison.ts";
+export { compileFight, type CompiledFight, type Folded, type Names } from "./compiler/compile.ts";
+export { amountOf, type FoldedHit, type Part } from "./compiler/folded.ts";
+export { Unsupported, type Gap } from "./compiler/gaps.ts";
+export { compileRules } from "./compiler/rules.ts";
+export * from "./core.ts";

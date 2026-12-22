@@ -78,8 +78,8 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
         }
         match &action.what {
             Deed::GiveBuff(buff) => give_buff(model, fight, *buff, owner, moment),
-            Deed::EndBuff { buff, layers } => {
-                if let Some(recorded) = fight.buffs.end_layers(*buff, *layers, fight.now) {
+            Deed::EndBuff(buff) => {
+                if let Some(recorded) = fight.buffs.end_all(*buff, fight.now) {
                     fight.events.add(owner, 1, Happened::BuffEnded { buff: *buff, used_up: true, recorded });
                 }
             }
@@ -88,7 +88,7 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
                 fight.buffs.extend(*buff, frames, fight.now);
             }
             Deed::OpenCombo(opening) => open_combo(fight, opening, event.count, owner, by),
-            Deed::ChangeCooldowns(change) => change_cooldowns(model, fight, change, event),
+            Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, event),
             Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
             Deed::GiveSp(gains) => {
                 let of_owner = by.filter(|by| by.operator == owner);
@@ -116,9 +116,8 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, count: i32, owner: Oper
     }
 }
 
-fn change_cooldowns(model: &Model, fight: &mut Fight, change: &CooldownChange, event: Event) {
-    let named = |skill: SkillId| !change.of_event_operator || model.skills[skill.0].operator == event.operator;
-    for (skill, frames) in change.skills.iter().filter(|(skill, _)| named(*skill)) {
+fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, event: Event) {
+    for (skill, frames) in &change.skills {
         let frames = rounded(amount(fight, frames, Moment::of(&event)));
         if change.set {
             fight.cooldowns.start(*skill, fight.now, frames);

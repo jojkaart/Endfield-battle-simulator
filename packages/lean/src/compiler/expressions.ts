@@ -41,8 +41,29 @@ export function isFixed(value: Value): value is { readonly fixed: number } {
 
 /** A value times a number the build fixes. */
 export function times(value: Value, factor: number): Value {
-  if (isFixed(value)) return { fixed: value.fixed * factor };
-  return factor === 1 ? value : { product: [value, { fixed: factor }] };
+  return productOf([value, { fixed: factor }]);
+}
+
+/** A sum or product with what the build fixes of it worked out. */
+function sumOf(parts: readonly Value[]): Value {
+  const [fixed, read] = apart(parts);
+  const sum = fixed.reduce((all, x) => all + x, 0);
+  return oneOf(sum === 0 && read.length > 0 ? read : [...read, { fixed: sum }], "sum");
+}
+
+function productOf(parts: readonly Value[]): Value {
+  const [fixed, read] = apart(parts);
+  const product = fixed.reduce((all, x) => all * x, 1);
+  if (product === 0) return { fixed: 0 };
+  return oneOf(product === 1 && read.length > 0 ? read : [...read, { fixed: product }], "product");
+}
+
+function apart(parts: readonly Value[]): [readonly number[], readonly Value[]] {
+  return [parts.filter(isFixed).map((part) => part.fixed), parts.filter((part) => !isFixed(part))];
+}
+
+function oneOf(parts: readonly Value[], how: "sum" | "product"): Value {
+  return parts.length === 1 ? (parts[0] as Value) : { [how]: parts };
 }
 
 export class Expressions {
@@ -113,9 +134,9 @@ export class Expressions {
     if ("buffActive" in predicate) return { buff: team.buff(reader.operator, predicate.buffActive) };
     if ("buffLayers" in predicate) {
       const { atLeast, below } = predicate;
-      const bound = (value: ValueExpr) => this.mustBeFixed(value, reader, "a number of layers");
-      const upTo = below === undefined ? null : bound(below);
-      return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: atLeast === undefined ? 0 : bound(atLeast), below: upTo } };
+      team.gaps.lackIf(below !== undefined, reader.where, "condition buffLayers below a number");
+      const needed = atLeast === undefined ? 0 : this.mustBeFixed(atLeast, reader, "a number of layers");
+      return { layers: { buff: team.buff(reader.operator, predicate.buffLayers), atLeast: needed } };
     }
     if ("enemyBuff" in predicate) {
       const is = ({ part }: (typeof team.buffs)[number]) => part.target === "enemy" && part.gameBuff === predicate.enemyBuff;
@@ -136,8 +157,8 @@ export class Expressions {
     const known = this.fixed(value, reader);
     if (known !== undefined) return { fixed: known };
     if (typeof value === "object") {
-      if ("sum" in value) return { sum: value.sum.map((part) => this.value(part, reader)) };
-      if ("product" in value) return { product: value.product.map((part) => this.value(part, reader)) };
+      if ("sum" in value) return sumOf(value.sum.map((part) => this.value(part, reader)));
+      if ("product" in value) return productOf(value.product.map((part) => this.value(part, reader)));
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
       if (number && reader.event.includes(number)) return number;
     }

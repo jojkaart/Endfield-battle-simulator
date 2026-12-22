@@ -6,7 +6,7 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId};
-use crate::model::{Model, SpGain, Ticks};
+use crate::model::{Model, SpGain};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER};
 use crate::zones::Zone;
@@ -42,8 +42,7 @@ fn times(model: &Model, fight: &Fight, id: BuffId) -> Option<Times> {
     let buff = &model.buffs[id.0];
     let now = fight.now;
     let ends = buff.duration.map_or(NEVER, |frames| now + frames);
-    let first_tick = |ticks: &Ticks| if ticks.at_once { now } else { now + ticks.every };
-    let next_tick = buff.ticks.as_ref().map_or(NEVER, first_tick);
+    let next_tick = if buff.ticks.is_some() { now } else { NEVER };
     if buff.ends_with_cast {
         let acting = fight.acts.running(buff.owner)?;
         let over = acting.frame_of(model.skills[acting.skill.0].duration);

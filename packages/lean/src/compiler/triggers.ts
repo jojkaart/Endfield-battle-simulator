@@ -17,8 +17,6 @@ function phaseOf({ on, beforeDamage }: KitTrigger): string | null {
   switch (on.event) {
     case "inflictionApplied":
       return beforeDamage ? "infliction" : "afterDamage";
-    case "shatter":
-      return beforeDamage ? "onShatter" : "afterDamage";
     case "physicalStatus":
       return beforeDamage ? "beforeDamage" : "onLift";
     case "burst":
@@ -97,7 +95,8 @@ export class Triggers {
       case "endBuff": {
         const { kind: _kind, buff, layers, ...rest } = action;
         check(rest);
-        return { endBuff: { buff: ofBuff(buff), layers: layers ?? null } };
+        team.gaps.lackIf(layers !== undefined, reader.where, "ending some of a buff's layers");
+        return { endBuff: ofBuff(buff) };
       }
       case "extendBuff": {
         const { kind: _kind, buff, seconds, ...rest } = action;
@@ -162,14 +161,14 @@ export class Triggers {
 
   private cooldowns({ kind: _kind, who, skills: ofKind, ...change }: ActionOf<"cooldown">, reader: Giver): object | null {
     const { team } = this;
-    const everyone = who === "eventOperator";
+    team.gaps.lackIf(who === "eventOperator", reader.where, "a cooldown of the event's operator");
     const whose = who === "self" ? reader.operator : typeof who === "object" ? who.slot : -1;
     const skills = team.skills.flatMap(({ operator, part }, skill) => {
-      if (part.kind !== ofKind || (!everyone && operator !== whose)) return [];
+      if (part.kind !== ofKind || operator !== whose) return [];
       return [[skill, this.framesOf(change, this.skills.cooldowns[skill] as number, reader)]];
     });
     const set = "set" in change || "setFraction" in change;
-    return skills.length === 0 ? null : { changeCooldowns: { ofEventOperator: everyone, skills, set } };
+    return skills.length === 0 ? null : { changeCooldowns: { skills, set } };
   }
 
   /** What a cooldown changes by, or is set to: seconds, or a share of the skill's own. */

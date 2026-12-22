@@ -12,10 +12,11 @@ mod model;
 mod events;
 
 mod acting;
+mod schedule;
+
 mod buffs;
 mod random;
 mod resources;
-mod schedule;
 mod stagger;
 mod statistics;
 mod statuses;
@@ -39,7 +40,8 @@ mod teammates;
 mod play;
 
 mod gates;
-mod player;
 mod rules;
+
+mod player;
 
 mod border;

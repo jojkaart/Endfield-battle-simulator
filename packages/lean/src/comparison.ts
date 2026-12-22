@@ -1,9 +1,10 @@
 // The proof while the core is being built up: the engine and the core play the same fight, by the same presses or each by
 // the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
 // crits must be equal; damage may differ by the order in which sums are added.
-import { FPS, SP, advance, applyNow, hitAt, hitCount, init, type PolicyRun, type RotationAction, type TimelineContext, type TimelineState } from "@efsim/engine";
-import type { Names } from "./compiler/compile.ts";
-import type { Landing, Presses, Report, Run, Tally } from "./core.ts";
+import { FPS, SP, advance, applyNow, createContext, hitAt, hitCount, init, playRules, type GameData, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
+import { compileRules } from "./compiler/rules.ts";
+import { LeanCore, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -16,13 +17,57 @@ export interface Comparison {
   readonly problems: readonly string[];
 }
 
+/** A team's fight compiled for the core, with the rule list both sides play it by. */
+export class ComparedFight {
+  readonly compiled: CompiledFight;
+  private readonly data: GameData;
+  private readonly scenario: TimelineScenario;
+  private readonly list: RuleList;
+  private readonly core: LeanCore;
+
+  constructor(data: GameData, scenario: TimelineScenario, list: RuleList) {
+    this.data = data;
+    this.scenario = scenario;
+    this.list = list;
+    this.compiled = compileFight(data, scenario);
+    this.core = new LeanCore(this.compiled.model);
+  }
+
+  /** The engine's run by the rules against the core's: by the engine's presses, and by the rules themselves. */
+  compare(seed: number): Comparison {
+    const { names } = this.compiled;
+    const { run, ctx } = this.engineRun(seed);
+    const engine = engineReplay(ctx, run.rotation);
+    const also = { landings: true, endState: true };
+    const byPresses = compareFight(engine, this.core.play([seed], { presses: pressesOf(names, run.rotation) }, also), names);
+    const own = this.core.play([seed], { rules: compileRules(names, this.list) }, also);
+    const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
+    return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)] };
+  }
+
+  /** What differs between the two states in the middle of a fight, at each of some frames. */
+  compareAt(seed: number, frames: readonly number[]): string[] {
+    const { model, names } = this.compiled;
+    const { run, ctx } = this.engineRun(seed);
+    return frames.flatMap((frame) => {
+      const rotation = run.rotation.filter(({ at }) => (at as number) <= frame);
+      const core = new LeanCore({ ...model, fightFrames: frame });
+      const report = core.play([seed], { presses: pressesOf(names, rotation) }, { endState: true });
+      return compareStates(engineReplay(ctx, rotation, frame), report, names);
+    });
+  }
+
+  private engineRun(seed: number): { readonly run: PolicyRun; readonly ctx: TimelineContext } {
+    const scenario = { ...this.scenario, options: { ...this.scenario.options, seed } };
+    const run = playRules(this.data, scenario, this.list, { seed });
+    return { run, ctx: createContext(this.data, { ...scenario, rotation: [] }) };
+  }
+}
+
 /** The engine playing a schedule of presses up to a frame and nothing else: no gate is judged. */
 export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAction[], until = ctx.scenario.durationFrames): TimelineState {
   let state = init(ctx);
-  for (const press of rotation) {
-    if ((press.at as number) > until) break;
-    state = applyNow(ctx, advance(ctx, state, press.at as number), press);
-  }
+  for (const press of rotation) state = applyNow(ctx, advance(ctx, state, press.at as number), press);
   return advance(ctx, state, until);
 }
 

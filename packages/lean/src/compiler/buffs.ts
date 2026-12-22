@@ -72,6 +72,7 @@ export class Buffs {
     // Instances are layers that end as one; 0: any number of them. No layers: a new one replaces the old.
     const limit = instances === undefined ? (number(maxStacks, "a number of layers") ?? 1) : (number(instances, "a number of instances") ?? 0);
     const interval = number(every, "a tick interval");
+    this.gaps.lackIf(interval !== undefined && !tickOnApply, where, "a first tick that waits");
     const { value, read } = this.modifiers(modifiers, readers, where);
     const reaches = this.reaches(operator, target, recipients, where);
     const core = {
@@ -85,7 +86,7 @@ export class Buffs {
       sharedTimer: sharedTimer === true,
       ranked: stackGroup === undefined ? null : { group: this.group(stackGroup), priority: this.priority(priority, readers, where) },
       usedUpBy: consumedBy ?? [],
-      ticks: interval === undefined ? null : { every: Math.round(interval * FPS), atOnce: tickOnApply === true, atkOfLastTick: this.lastTickClass(operator, id, where) },
+      ticks: interval === undefined ? null : { every: Math.round(interval * FPS), atkOfLastTick: this.lastTickClass(operator, id, where) },
       runsThroughFreeze: runsThroughFreeze === true,
       endsWithCast: endsWithCast === true,
       link: link === true,
@@ -122,7 +123,7 @@ export class Buffs {
     if (priority === undefined) return 0;
     const named = readers.filter((reader) => !priority.skills || priority.skills.includes(reader.skillId));
     this.gaps.lackIf(named.length !== 0 && named.length !== readers.length, where, "a priority that differs by the skill giving the buff");
-    return named.length === 0 ? (priority.otherwise ?? 0) : (this.number(priority.value, readers, where, "a priority") ?? 0);
+    return named.length === 0 ? (priority.otherwise ?? 0) : (this.number(priority.value, named, where, "a priority") ?? 0);
   }
 
   /** The class of the tick damage that takes the ATK of the tick before. */
