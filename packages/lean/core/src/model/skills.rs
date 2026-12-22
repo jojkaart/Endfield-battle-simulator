@@ -47,6 +47,8 @@ pub struct Skill {
     /// the sum of the jumps it takes, the first of `jumps` counting 1, the next 2, then 4.
     pub slowdowns: Vec<Vec<Slowdown>>,
     pub slows_as: SlowdownKind,
+    /// On this frame the slow-downs end that a reset ends.
+    pub resets: Option<Frame>,
     pub chain: Chain,
 }
 
@@ -112,6 +114,8 @@ pub struct Jump {
 pub struct Slowdown {
     pub from: Frame,
     pub curve: CurveId,
+    /// A skill's reset ends it.
+    pub until_reset: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]

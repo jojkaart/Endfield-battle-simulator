@@ -9,10 +9,11 @@ use crate::giving::gain_energy;
 use crate::holds::slow_down;
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
-use crate::model::{ChainStep, Leaves, MOST_LINKS, Model};
+use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::NEVER;
+use std::iter::repeat_n;
 
 /// Casts a skill now, whatever a press would have to wait for (gates.rs). `by_itself`: a teammate's own attack.
 pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> CastId {
@@ -100,8 +101,13 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, beside: bool
 /// `count` and `read`: what a combo's window gives its hits.
 fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (count, read): (i32, Read)) {
     let skill = &model.skills[id.0];
-    let of_cast = |hit: &&HitId| met(fight, model.hits[hit.0].at_cast.as_ref(), Moment::with_count(count));
-    let landings_of = |&hit: &HitId| model.hits[hit.0].frames.iter().map(move |&frame| (hit, frame));
+    let moment = Moment::with_count(count);
+    let of_cast = |hit: &&HitId| met(fight, model.hits[hit.0].at_cast.as_ref(), moment);
+    let landings_of = |&hit: &HitId| {
+        let Hit { frames, times, .. } = &model.hits[hit.0];
+        let times = times.as_ref().map_or(1, |times| amount(fight, times, moment) as usize);
+        frames.iter().flat_map(move |&frame| repeat_n((hit, frame), times))
+    };
     let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
     let first = landings.iter().min_by_key(|(_, frame)| frame).filter(|_| skill.sp.is_some());
     let mut first_to_come = first.copied();
@@ -122,12 +128,13 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
     }
 }
 
-/// The jumps the cast takes, and its end.
+/// The jumps the cast takes, its reset of the slow-downs, and its end.
 fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, path: usize) {
     let skill = &model.skills[id.0];
     let jumps = skill.jumps.iter().enumerate().filter(|(index, _)| path & (1 << index) != 0);
     let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
-    for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
+    let resets = skill.resets.iter().map(|&frame| (frame, Coming::Reset));
+    for (frame, what) in jumps.chain(resets).chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
         let frame = fight.now + frame;
         let cast = Some(OfCast { cast, leaves: Some(frame) });
         fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });

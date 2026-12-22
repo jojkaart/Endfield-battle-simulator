@@ -3,10 +3,11 @@
 import { COMBO_WINDOW_FRAMES, FPS, heldFrames, skillCosts, type KitSkill } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
 
-export const triggerHits: Compile<"hits"> = (parts, { kind: _kind, hits, now, ...rest }, reader) => {
+export const triggerHits: Compile<"hits"> = (parts, { kind: _kind, hits, now, world, ...rest }, reader) => {
   parts.team.gaps.rest(rest, "action hits", reader.where);
+  parts.team.gaps.lackIf(now && hits.some(({ count }) => typeof count !== "number"), reader.where, "hits inside an event whose number the fight says");
   const triggered = hits.map((hit) => ({
-    hit: parts.hits.add(hit, { reader, kind: hit.damageType, ofSkill: false }),
+    hit: parts.hits.add(world ? { ...hit, world } : hit, { reader, kind: hit.damageType, ofSkill: false }),
     damage: hit.fixedDamage === undefined ? null : parts.expressions.value(hit.fixedDamage, { ...reader, readsFight: false }),
   }));
   return { hits: { hits: triggered, now: now === true } };

@@ -16,6 +16,7 @@ pub struct Stop {
     pub caster: Option<OperatorId>,
     #[serde(skip)]
     pub kind: SlowdownKind,
+    pub until_reset: bool,
 }
 
 impl Stop {
@@ -88,6 +89,27 @@ impl Stops {
             frame += 1;
         }
         frame + rounded(left).max(0)
+    }
+
+    /// Combos pressed together each run on their own caster's clock.
+    pub fn spares(&self, stop: &Stop, operator: OperatorId) -> bool {
+        let combo = SlowdownKind::Combo;
+        stop.caster == Some(operator) || stop.kind == combo && self.in_own(operator, combo, stop.start)
+    }
+
+    /// What the running stops are still to take from a clock from now on. An own ultimate's keeps the others' off.
+    pub fn still_to_take(&self, model: &Model, operator: Option<OperatorId>, now: Frame) -> f64 {
+        let end = self.running.iter().map(Stop::end).max().unwrap_or(now);
+        let is_held = |&frame: &Frame| operator.is_none_or(|x| !self.in_own(x, SlowdownKind::Ultimate, frame));
+        let holds = |stop: &Stop| operator.is_none_or(|x| !self.spares(stop, x));
+        (now..end).filter(is_held).map(|frame| 1.0 - self.speed(model, frame, holds)).sum()
+    }
+
+    /// The running slow-downs end that a reset ends.
+    pub fn reset(&mut self, now: Frame) {
+        for stop in self.running.iter_mut().filter(|stop| stop.until_reset && stop.runs(now)) {
+            stop.length = now - stop.start;
+        }
     }
 
     pub fn any_ultimate(&self, now: Frame) -> bool {

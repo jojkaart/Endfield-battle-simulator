@@ -46,6 +46,16 @@ pub enum Element {
     Natural,
 }
 
+/// Whose time something runs on.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Clock {
+    /// Its operator's.
+    Own,
+    /// Every stop holds it, its operator's own too.
+    World,
+}
+
 /// What the enemy does by itself: a blow of an element or of none, or the start of a charge.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]

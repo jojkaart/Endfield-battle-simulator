@@ -3,7 +3,7 @@
 use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
 use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
-use crate::kinds::{ByLevel, Element, Physical, Reaction, SkillKind};
+use crate::kinds::{ByLevel, Clock, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
 
@@ -16,13 +16,17 @@ pub struct Hit {
     pub class: ClassId,
     /// Its landings, by the frame of the skill.
     pub frames: Vec<Frame>,
+    /// How often it lands on each, read as the cast starts; None: once.
+    pub times: Option<Value>,
     pub leaves: Leaves,
+    /// Whose time it is on once it has left its cast.
+    pub clock: Clock,
     /// It lands only where this holds, judged before anything it does.
     pub condition: Option<Condition>,
     /// The hit that lands in its place where that doesn't.
     pub otherwise: Option<HitId>,
     pub damage: HitDamage,
-    /// Judged as the cast starts: without it the hit isn't one of the cast's.
+    /// Judged as the cast starts, or as its trigger acts: without it the hit doesn't come.
     pub at_cast: Option<Condition>,
     /// More damage under a condition, read before anything the hit does.
     pub extra: Option<Extra>,
