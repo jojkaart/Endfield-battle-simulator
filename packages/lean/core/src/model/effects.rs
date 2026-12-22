@@ -191,7 +191,7 @@ pub enum Deed {
     /// apart.
     GiveSp(BySkillKind<SpGain>),
     Heal(Heal),
-    /// Slows its operator's own clock.
+    /// Slows its operator's own clock, and the enemy's.
     HitStop(HitStop),
     /// Hits of its own; `now`: those of frame 0 land inside the event.
     Hits {
@@ -248,6 +248,8 @@ pub struct HitStop {
     pub length: Frame,
     /// How long it holds a clock until that has played so many of its own frames, by their number; the last is all of it.
     pub held: Vec<Frame>,
+    /// How long it holds the enemy, by how many of its frames a control stops the enemy anyway; none where it doesn't.
+    pub holds_enemy: Vec<Frame>,
 }
 
 #[derive(Deserialize)]

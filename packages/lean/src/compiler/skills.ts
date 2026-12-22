@@ -14,7 +14,7 @@ import {
 } from "@efsim/engine";
 import type { Buffs } from "./buffs.ts";
 import { isFixed, sumOf, type Expressions, type Value } from "./expressions.ts";
-import { FINISHER, type Giver, type Hits } from "./hits.ts";
+import { FINISHER, type Giver, type Hits, type Jump } from "./hits.ts";
 import { CHAIN_ATTACK, interruptions, pressOf, waysOver, type WayOver } from "./presses.ts";
 import type { Owned, Team } from "./team.ts";
 
@@ -27,12 +27,6 @@ const COMBO_PRIORITY = -593023102;
 /** What the core has room for (acting.rs). */
 const MOST_JUMPS = 3;
 
-
-interface Jump {
-  readonly at: number;
-  readonly to: number;
-  readonly condition: unknown;
-}
 
 const atLeastNone = (value: Value): Value => (isFixed(value) ? { fixed: Math.max(0, value.fixed) } : { max: [{ fixed: 0 }, value] });
 
@@ -89,7 +83,7 @@ export class Skills {
       press: pressOf(this.team, this.expressions, owned, reader),
       ...interruptions(this.team, operator, timing, ways, reader.where),
       duration: timing.durationFrames,
-      hits: hits.ofSkill(ofKit, { reader, kind, ofSkill: true }),
+      hits: hits.ofSkill(ofKit, { reader, kind, ofSkill: true, jumps }),
       uses: hits.usedByCast(ofKit, reader),
       sp: this.sp(owned, timing, hits),
       energyComes: beside === true ? [] : this.energyComes(teamEnergy ?? [], reader.where),

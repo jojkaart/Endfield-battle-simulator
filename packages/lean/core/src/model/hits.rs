@@ -72,6 +72,8 @@ pub enum HitDamage {
     Strength(Value),
     /// A number its trigger reads from the event (`TriggeredHit.damage`), which nothing raises.
     Fixed,
+    /// Another hit deals it, so many frames later on the enemy's clock; till then no trigger hears a hit.
+    Later { hit: HitId, after: Frame },
     /// It only staggers, and no trigger hears a hit.
     OnlyStagger,
 }
@@ -114,6 +116,8 @@ pub enum Applied {
         element: Element,
         stacks: Value,
     },
+    /// The hit sets off an Arts Burst, for the triggers that act before a burst's damage.
+    BurstBegins(Element),
     /// The hit's own damage is an Arts Burst's, for triggers too.
     IsBurst(Element),
     /// One more stack of the infliction that is there.

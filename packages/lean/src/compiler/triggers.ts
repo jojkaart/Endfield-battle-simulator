@@ -4,7 +4,7 @@ import type { Action, ActionOf, Compile, Parts } from "./actions.ts";
 import { cancelHits, followUp, hitStop, judgeJump, jumpNow, openCombo, triggerHits } from "./acting.ts";
 import { apply } from "./applies.ts";
 import { numbersOf } from "./expressions.ts";
-import { changeCooldowns, endBuff, extendBuff, gainStacks, giveBuff, giveEnergy, giveHeal, giveSp } from "./giving.ts";
+import { changeCooldowns, endBuff, endControl, extendBuff, gainStacks, giveBuff, giveEnergy, giveHeal, giveSp } from "./giving.ts";
 import type { Giver } from "./hits.ts";
 import type { Owned } from "./team.ts";
 
@@ -19,6 +19,7 @@ const DEEDS: { readonly [Kind in TriggerAction["kind"]]?: Compile<Kind> } = {
   cooldown: changeCooldowns,
   endAction: () => "endSkill",
   endBuff,
+  endControl,
   energy: giveEnergy,
   extendBuff,
   gain: gainStacks,

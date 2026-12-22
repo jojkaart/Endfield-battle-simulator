@@ -180,7 +180,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         }
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
         Deed::Heal(given) => heal(fight, given, owner, event.operator),
-        Deed::HitStop(stop) => hit_stop(fight, owner, stop),
+        Deed::HitStop(stop) => hit_stop(model, fight, owner, stop),
         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
         Deed::Jump(taken) => jump_now(model, fight, taken),

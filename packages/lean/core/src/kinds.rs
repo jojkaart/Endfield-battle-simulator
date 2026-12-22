@@ -50,6 +50,8 @@ pub enum Element {
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Clock {
+    /// What stops the enemy alone holds it too.
+    Enemy,
     /// Its operator's.
     Own,
     /// Every stop holds it, its operator's own too.
