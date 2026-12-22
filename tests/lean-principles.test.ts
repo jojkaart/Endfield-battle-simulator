@@ -1,6 +1,9 @@
 // The principles of the lean core a test can hold (docs/design/lean-core.md): what is in it, how large it is, and that
 // nothing is made while it plays. Clippy holds the length of a function and its parameters (npm run lint).
 // scans: packages/lean/
+import { execFile } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
@@ -133,6 +136,20 @@ describe("playing", () => {
     expect(tallies.reduce((all, x) => all + x.landings, 0)).toBe(landings.length);
     expect(sum(tallies) / statistics.damage).toBeCloseTo(1, 12);
     expect(sum(landings) / statistics.damage).toBeCloseTo(1, 12);
+  });
+
+  it("plays the same in four processes at once, and waits for none", async () => {
+    const plays = `
+      import { LeanCore, compileFight, compileRules } from "@efsim/lean";
+      import { readFight } from "./scripts/lean.ts";
+      const { data, scenario, list } = readFight();
+      const { model, names } = compileFight(data, { ...scenario, durationFrames: 900 });
+      console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list) })));`;
+    const answers = await Promise.all([1, 2, 3, 4].map(() => promisify(execFile)("node", ["--input-type=module", "-e", plays])));
+    expect(JSON.parse(answers[0]?.stdout as string)).toMatchObject({ statistics: { damage: expect.any(Number) } });
+    expect(new Set(answers.map(({ stdout }) => stdout)).size).toBe(1);
+    const code = readdirSync("packages/lean/src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
+    expect(code.filter((file) => /\w*lock(ed|file)?\(|(test|view)lock|"wx"/i.test(readFileSync(`packages/lean/src/${file}`, "utf8")))).toEqual([]);
   });
 
   it("plays a seed the same beside other seeds and after other teams", () => {

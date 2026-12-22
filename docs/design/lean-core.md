@@ -165,6 +165,15 @@ above that the exception is written down.
 15. **Every stage ends with a round that only removes.** What two features share, what nothing uses, what the compiler
     could decide.
 
+**Many copies at once**
+
+16. **Any number of processes and workers play side by side** (the owner, 2026-12-22). Each has a core of its own and shares
+    nothing it changes. A run only reads files others read too and never waits for another run; what it keeps for later
+    ones it writes whole, under a name of its content, and puts in place by a rename. No lock, neither in `packages/lean`
+    nor in a command that plays on it. The one wait: a core whose files changed is built once, and whoever needs it
+    meanwhile waits for that build (cargo's own lock, some 35 s), since two builds of the same thing would each take
+    longer. *(Test: four processes at once, and no lock in the package.)*
+
 A round that must break one of these writes down which, why, and what would let it be undone, here under "Exceptions".
 
 ### Exceptions
@@ -298,7 +307,7 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 
 | test | what it holds |
 |---|---|
-| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit (in stage 2 a test's made-up one counts too); every state field read; memory level over hundreds of fights; seeds and teams don't touch each other |
+| tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit (in stage 2 a test's made-up one counts too); every state field read; memory level over hundreds of fights; seeds, teams and processes don't touch each other |
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 100 other builds |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
@@ -544,6 +553,12 @@ damage over time as far as the player's report needs it. What the rest needs to 
 | SP and energy wasted | `resources`: what a full bar lost |
 | the spread of a fight's damage by crits (the report's least, most and variance) | `damage::land`: each landing's chance and both damages are there; sums of them |
 | contribution, on request | per landing its buffs that counted, with zone and value (`damage::zones` walks them one by one already), whether the enemy was Staggered; who made each stack of a status; who dealt each blow; SP by operator and source |
+
+Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
+and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the
+game's data most; and 1.6 s, of which 0.9 load the code, 0.4 the data, 0.1 compile the team and 0.1 play 300 s. A second
+team in the same process costs 1.5 MB and its compiling, so workers and processes are for the machine's threads, not for
+teams.
 
 For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
 the enemy) is exactly what the compiler folds, so `folded.ts` gives those parts and the core only the ones above. It is a
