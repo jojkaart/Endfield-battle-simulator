@@ -125,7 +125,7 @@ interface CoreState {
   readonly sp: { readonly amount: number; readonly returned: number; readonly counted_at: number; readonly paused_until: number };
   readonly energy: { readonly amounts: readonly number[] };
   readonly cooldowns: { readonly over: readonly number[] };
-  readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly operator: number | null; readonly cast: number | null }[] };
+  readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly on: "Anything" | { readonly By: number } | { readonly Of: number } }[] };
   readonly windows: { readonly open: readonly (OpenWindow | null)[] };
   readonly stops: { readonly running: readonly { readonly start: number; readonly length: number }[] };
 }
@@ -380,10 +380,10 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     energyGiven: statistics.energy.map(({ fromSpentSp, fromHits }) => [fromSpentSp, fromHits]),
     frozenUntil: Math.max(statuses.frozen_until, now),
     infliction: infliction && infliction.ends > now ? [infliction.element, infliction.stacks, infliction.ends] : null,
-    limits: state.limits.waiting.flatMap(({ trigger, until, operator, cast }) => {
+    limits: state.limits.waiting.flatMap(({ trigger, until, on }) => {
       const { owner, id } = names.triggers[trigger] as Names["triggers"][number];
-      if (cast !== null) return [`${owner}:${id}@${cast}`];
-      return until > now && until < NEVER ? [`${owner}:${id}${operator === null ? "" : `:${names.operators[operator]}`} until ${until}`] : [];
+      if (on !== "Anything" && "Of" in on) return [`${owner}:${id}@${on.Of}`];
+      return until > now && until < NEVER ? [`${owner}:${id}${on === "Anything" ? "" : `:${names.operators[on.By]}`} until ${until}`] : [];
     }).sort(),
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? burning?.next_tick : undefined)}`] : [])).sort(),

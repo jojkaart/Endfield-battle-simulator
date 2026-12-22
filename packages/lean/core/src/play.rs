@@ -39,7 +39,7 @@ pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, SkillId
 /// Plays on, up to and with everything of a frame.
 pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
     loop {
-        let first = fight.schedule.next();
+        let first = fight.schedule.next(model);
         let scheduled = first.map(|(_, frame, step)| (frame, step));
         let combustion = fight.statuses.next_combustion_tick().map(|(frame, ..)| (frame, Step::CombustionTick));
         let next = [scheduled, combustion, fight.buffs.next(), fight.enemy_attacks.next()].into_iter().flatten().min();
@@ -96,7 +96,7 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
 /// The enemy's blow meets everyone.
 fn attack_the_team(model: &Model, fight: &mut Fight) {
     let start = fight.events.end();
-    let attack = fight.enemy_attacks.take(model, fight.now);
+    let attack = fight.enemy_attacks.take();
     let met =
         if attack == Attack::Charge { model.controlled.0..model.controlled.0 + 1 } else { 0..model.operators.len() };
     met.for_each(|operator| fight.events.add(OperatorId(operator), 1, Happened::EnemyAttack(attack)));

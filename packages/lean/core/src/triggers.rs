@@ -11,7 +11,7 @@ use crate::holds::hit_stop;
 use crate::ids::{CastId, OperatorId, SkillId, TriggerId};
 use crate::kinds::SkillKind;
 use crate::landing::land_hit;
-use crate::limits::Waiting;
+use crate::limits::{Waiting, What};
 use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, Phase, TriggeredHit};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::time::{Frame, NEVER};
@@ -84,13 +84,12 @@ fn starts(model: &Model, fight: &mut Fight, id: TriggerId, by: OperatorId, cast:
     for limit in &trigger.limits {
         let held = if limit.on_world_clock { fight.stops.hold_on_new_timer(model, now, None) } else { 0 };
         let until = limit.frames.map_or(NEVER, |frames| now + frames + held);
-        let operator = (limit.per == Per::Operator).then_some(by);
-        let cast = cast.filter(|_| limit.per == Per::Cast);
-        if limit.per != Per::Cast || cast.is_some() {
-            fight
-                .limits
-                .start(Waiting { trigger: id, until, on_world_clock: limit.on_world_clock, operator, cast }, now);
-        }
+        let on = match limit.per {
+            Per::Cast => cast.map(What::Of),
+            Per::Operator => Some(What::By(by)),
+            Per::Trigger => Some(What::Anything),
+        };
+        on.into_iter().for_each(|on| fight.limits.start(Waiting { trigger: id, until, on }, now));
     }
     true
 }
