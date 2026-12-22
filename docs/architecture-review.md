@@ -52,7 +52,7 @@ M = a day or two, L = several days.
 | **Larger** | | | | | |
 | 8 | A button model in the engine: `buttonSkill(state, operator, button)` gives what each button casts now, from the kits (stance and replacement skills), and its label is the visible cue. Presses resolve through it, not as "the first startable skill of that kind" | engine timeline/timing.ts (new), policy.ts | A: removes the wrong-skill press class; `shows` becomes redundant; the rule lists are exactly what a player presses | M | Changes rules results where the old guess differed (that is the point) |
 | 9 | One legality oracle, and event-driven stepping in the rule driver | engine policy.ts, timeline/timing.ts, drivers.ts | S: rules runs 3–10× faster (estimate); `gear --rules` 18–20 min → a few minutes; the noisy cases can afford more seeds. A: one answer to "can this start now" | M–L | A missed wake-up changes results; keep an exact frame-by-frame mode and test that the two agree (the `judgeEveryFrame` pattern) |
-| 10 | Assumption toggles: each unverified rule (Haste paths, finisher input, teammates' pace, SP stop) gets a named switch. `efsim rules`, `gear` and `diagnose` report whether a conclusion flips under the alternatives | engine timeline/rules.ts `TIMELINE_ASSUMPTIONS`, CLI | A: recommendations show their dependence on open in-game tests (done by hand for test 109: ±3%) | M | More runs per report |
+| 10 | Assumption toggles: each unverified rule (Haste paths, finisher input, teammates' pace, SP stop) gets a named switch. `efsim rules`, `gear` and `diagnose` report whether a conclusion flips under the alternatives | engine timeline/rules.ts `timelineAssumptions`, CLI | A: recommendations show their dependence on open in-game tests (done by hand for test 109: ±3%) | M | More runs per report |
 | 11 | An accuracy scoreboard: `efsim accuracy` writes development aggregates (plain %, mismatch %, mean \|damage error\|, per operator) to a committed file at each snapshot update. Hold-outs are counted blind, as aggregates only | CLI, tests/snapshots/ | A/S: every merge shows its accuracy delta in the diff; no more hand-computed numbers in the journal | M | None |
 | 12 | Split the engine into core and planning, with a lint-enforced boundary: planning imports only the timeline façade. Move `diveOf` and `nextBasics` into the timeline | packages/engine (or a new packages/planning) | S: smaller surface for agents; defines the Rust port's scope; stops planning code depending on timeline internals (40 imports today) | M | Mechanical moves; big diff |
 | 13 | Log tooling as its own package. Break the `logcheck` ⇄ `enginecheck` cycle. Retire `reactioncheck`'s own enemy replay and the alternative-trying fallback once the replay covers them | packages/cli → packages/logcheck | S/A: 5.6k lines out of the CLI; one replay of the enemy | M–L | Verdict snapshots move; review each one |
@@ -450,7 +450,7 @@ reach because about half of a run is now the simulation itself
 (docs/design/rules.md "Speed, round 55").
 
 **10. Assumption toggles.**
-- Collect the open readings that move results (`TIMELINE_ASSUMPTIONS`
+- Collect the open readings that move results (`timelineAssumptions`
   plus kit branches tied to in-game tests 101, 102, 108, 109) as named
   switches in the scenario options.
 - `efsim rules`, `diagnose` and `gear` take `--assumptions all` and add

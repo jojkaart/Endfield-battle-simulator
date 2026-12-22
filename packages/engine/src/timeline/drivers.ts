@@ -11,7 +11,7 @@ import { NO_STATUS } from "../status.ts";
 import { type DamageMoments, hitsMoments } from "../moments.ts";
 import { FPS } from "../units.ts";
 import { type Cast, type LandedHit, type PendingEnemyAction, type PendingHit, type PendingJump, type ReactionRecord, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
-import { SP, TIMELINE_ASSUMPTIONS } from "./rules.ts";
+import { SP, timelineAssumptions } from "./rules.ts";
 import { createContext, enemyActionsOf, kitSkill, maxPoise, panelAt, skillCosts } from "./context.ts";
 import { maxEnergy, spAt, spCostAt } from "./resources.ts";
 import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, windowOpen } from "./timing.ts";
@@ -622,7 +622,7 @@ export function simulate(data: GameData, scenario: TimelineScenario): TimelineRe
     casts: state.casts,
     hits: landedHits(state),
     reactions: state.reactions,
-    assumptions: [...TIMELINE_ASSUMPTIONS, ...(missingFrames ? ["Some hits have no frames in their kit and land at the skill's start."] : [])],
+    assumptions: [...timelineAssumptions(ctx.scenario.options.assume), ...(missingFrames ? ["Some hits have no frames in their kit and land at the skill's start."] : [])],
     moments: { ...hitsMoments(landedHits(state)), mean: total },
     ...(ctx.mutedCritTriggers ? { mutedCritTriggers: ctx.mutedCritTriggers } : {}),
   };

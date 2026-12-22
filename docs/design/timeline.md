@@ -554,7 +554,7 @@ stepping API as `@efsim/engine` exports it) is split by concern under
 |---|---|
 | `state.ts` | the types: scenario, context, state, scheduled items (`Scheduled`), casts, landed hits |
 | `statekey.ts` | the rotation search's state key rules beside those records (`STATE_KEY`, `SCHEDULED_KEY`, `BUFF_KEY`; `stateKeyText`, which planning/search.ts stateKeyer calls): a new TimelineState, Pending* or ActiveBuff field gets its rule here (round 56) |
-| `rules.ts` | fixed rules: team SP, energy, combo windows, dives, priorities, Link, `TIMELINE_ASSUMPTIONS` |
+| `rules.ts` | fixed rules: team SP, energy, combo windows, dives, priorities, Link, `timelineAssumptions` |
 
 | (outside timeline/) | the engine's own open readings, switched by `TimelineOptions.assume`: `packages/engine/src/assumptions.ts` (`SIMULATION_ASSUMPTIONS`, read here through `engineReading`; `ENGINE_ASSUMPTIONS`, both lists; `readingOf` for any other reader, `traceReadings` for tests) and `replay-assumptions.ts` (`REPLAY_ASSUMPTIONS`: hidden-holds, stagger-holds, pause-holds, break-hold-place, enemy-away, …, read only by the log check), their evidence in [assumptions.md](assumptions.md) (round 19) |
 | `context.ts` | `createContext` (the build stage), panels, kit and skill lookups, skill costs and timing, the enemy's attributes |
