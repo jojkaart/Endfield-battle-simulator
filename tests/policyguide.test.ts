@@ -86,6 +86,14 @@ describe("windows and multipliers on a small fight", () => {
     expect(guide.total).toBeCloseTo(plain.total, 6);
   });
 
+  // Round 84 (the round-78-b-rule-run-speed report point 3): an application counts once by its value; counted by its
+  // object, the frames stepping (a new state every frame) counted a buff applied the frame before twice.
+  it("records the same however the driver steps, so the record's digest is the fight's", () => {
+    const frames = guideRules(data, fight, list, { reactionSeconds: 0, stepping: "frames" });
+    expect(frames.run.rotation).toEqual(run.rotation);
+    expect(frames.guide).toEqual(guide);
+  });
+
   it("finds who gives Si's Amp (her ultimate), its ×1.36 where it was on, and a loss where it wasn't", () => {
     expect(guide.multipliers[`${SI}:ultimate_amp`]?.givers[`${SI}:ultimate`]).toBeGreaterThan(0);
     const s = summariseGuide([guide]);

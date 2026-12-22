@@ -7,6 +7,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { codeLines } from "./helpers/code-text.ts";
 import { HitLog, hitAt, hitCount, hitsExact, landedHits, type LandedHit } from "@efsim/engine";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -29,12 +30,7 @@ describe("TimelineState.hits' direct uses", () => {
   const lines = ["packages/engine/src", "packages/logs/src", "packages/cli/src", "packages/data/src", "scripts", "tests"]
     .flatMap(sources)
     .filter((f) => f !== "packages/engine/src/timeline/hitlog.ts" && f !== "tests/hit-log-readers.test.ts")
-    .flatMap((f) =>
-      readFileSync(join(ROOT, f), "utf8")
-        .split("\n")
-        .map((line, i) => ({ f, i, line }))
-        .filter(({ line }) => DIRECT.test(line) && !/^\s*(\/\/|\/?\*)/.test(line)),
-    );
+    .flatMap((f) => codeLines(readFileSync(join(ROOT, f), "utf8"), DIRECT).map((l) => ({ f, ...l })));
 
   it("lists every direct use of a HitLog's methods, with why (else: hitlog.ts landedHits, hitCount, hitAt, hitsExact)", () => {
     const unlisted = lines.filter(({ f, line }) => !DIRECT_USES.some((r) => r.file === f && line.includes(r.line))).map(({ f, i, line }) => `${f}:${i + 1}: ${line.trim().slice(0, 140)}`);

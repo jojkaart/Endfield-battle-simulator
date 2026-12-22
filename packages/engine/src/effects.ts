@@ -214,7 +214,18 @@ export function applies(m: Modifier, hit: HitContext): boolean {
     (m.skillType === undefined || m.skillType === hit.skillType) &&
     (!m.staggeredOnly || hit.staggered) &&
     (!m.onlyKinds || (hit.kind !== undefined && m.onlyKinds.includes(hit.kind))) &&
-    (!m.decorations || m.decorations.some((d) => hit.decorations?.includes(d) === true));
+    (!m.decorations || anyDecoration(m.decorations, hit.decorations));
+}
+
+/**
+ * Whether a landing has any of the decorations. A loop of its own, not an arrow over `hit` in applies: a closure
+ * capturing a parameter makes V8 allocate the function's context at every call (round 83: applies runs 23 times a
+ * landing).
+ */
+function anyDecoration(wanted: readonly HitDecoration[], has: readonly HitDecoration[] | undefined): boolean {
+  if (!has) return false;
+  for (const d of wanted) if (has.includes(d)) return true;
+  return false;
 }
 
 /** Sum of a zone's modifiers that apply to the hit. */

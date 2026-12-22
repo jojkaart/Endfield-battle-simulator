@@ -30,13 +30,44 @@ import { otherTargetTick, withTarget } from "./targets.ts";
  * the enemy's statuses tick on their end frame too (status.ts nextTick);
  * not a buff's with ActiveBuff.noTickAtEnd.
  */
-function nextBuffTick(buffs: readonly ActiveBuff[], frame: number): { b: ActiveBuff; frame: number } | null {
-  let next: { b: ActiveBuff; frame: number } | null = null;
+function nextBuffTick(buffs: readonly ActiveBuff[], frame: number): { readonly b: ActiveBuff; readonly frame: number } | null {
+  const tick = buffDueOf(buffs).tick;
+  return tick !== null && tick.frame <= frame ? tick : null;
+}
+
+/**
+ * What a buffs list makes due, whatever the frame (nextBuffTick, nextExpiry): its earliest periodic tick still due by
+ * its buff's end (the first such buff in the list's order on a tie), and the earliest end of a buff with no tick still
+ * due (Infinity: none). The frame only bounds them: the earliest at or before it is the earliest, or there is none.
+ */
+interface BuffDue {
+  readonly tick: { readonly b: ActiveBuff; readonly frame: number } | null;
+  readonly end: number;
+}
+
+/**
+ * The last BUFF_DUE_KEPT lists' BuffDue, by list (TimelineState.buffs: a list is never changed in place, a change is a
+ * new list; nothing goes stale). nextDue reads one list again at each step of an advance that changes no buff (round
+ * 83: each read was two passes over the buffs, and a megamorphic read of a buff's time allocates a HeapNumber).
+ */
+const BUFF_DUE_KEPT = 4;
+const buffDueKept: { readonly buffs: readonly ActiveBuff[]; readonly due: BuffDue }[] = [];
+let buffDueNext = 0;
+
+function buffDueOf(buffs: readonly ActiveBuff[]): BuffDue {
+  for (const k of buffDueKept) if (k.buffs === buffs) return k.due;
+  let tick: { b: ActiveBuff; frame: number } | null = null;
+  let end = Infinity;
   for (const b of buffs) {
     const t = b.nextTick;
-    if (t !== undefined && t <= frame && tickDueBeforeEnd(b) && (next === null || t < next.frame)) next = { b, frame: t };
+    if (t !== undefined && tickDueBeforeEnd(b)) {
+      if (tick === null || t < tick.frame) tick = { b, frame: t };
+    } else if (b.expiresAt < end) end = b.expiresAt;
   }
-  return next;
+  const due: BuffDue = { tick, end };
+  buffDueKept[buffDueNext] = { buffs, due };
+  buffDueNext = (buffDueNext + 1) % BUFF_DUE_KEPT;
+  return due;
 }
 
 /** Whether a buff still has a periodic tick due before its end, or at it (it ends after that tick; not with noTickAtEnd). */
@@ -46,9 +77,8 @@ function tickDueBeforeEnd(b: ActiveBuff): boolean {
 
 /** Earliest frame at or before `frame` when an active buff ends (one with a tick still due by then waits for it), or null. */
 function nextExpiry(buffs: readonly ActiveBuff[], frame: number): number | null {
-  let next: number | null = null;
-  for (const b of buffs) if (b.expiresAt <= frame && !tickDueBeforeEnd(b) && (next === null || b.expiresAt < next)) next = b.expiresAt;
-  return next;
+  const end = buffDueOf(buffs).end;
+  return end <= frame ? end : null;
 }
 
 /**
@@ -123,24 +153,47 @@ type Due =
  */
 function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
   let item: Scheduled | null = null;
-  // Read only where two operators' hits at one frame are compared (dueBefore), built once per call then.
-  let byFrame: ReturnType<typeof consumerOperators> | undefined;
-  const consumers = { get: (f: number) => (byFrame ??= consumerOperators(ctx, st.scheduled, frame)).get(f) };
+  // The consumers are read only where two operators' hits at one frame are compared (dueBefore), built once per call
+  // then (LazyConsumers). No arrow in this function: one over its variables made V8 allocate its context and the
+  // closures at every call (round 83: 2.6 calls a landing).
+  const consumers = new LazyConsumers(ctx, st.scheduled, frame);
   for (const x of st.scheduled) if (x.frame <= frame && (!item || dueBefore(x, item, orderAt, consumers))) item = x;
   let due: Due | null = item ? { step: "scheduled", frame: item.frame, item } : null;
-  const rank = (d: Due) => IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
-  const consider = (d: Due) => {
-    if (!due || d.frame < due.frame || (d.frame === due.frame && rank(d) < rank(due))) due = d;
-  };
   const tick = nextTick(st.enemy);
-  if (tick !== null && tick <= frame) consider({ step: "statusTick", frame: tick });
+  if (tick !== null && tick <= frame) due = earlierDue(due, { step: "statusTick", frame: tick });
   const other = otherTargetTick(st);
-  if (other !== null && other.frame <= frame) consider({ step: "statusTick", frame: other.frame, target: other.target });
+  if (other !== null && other.frame <= frame) due = earlierDue(due, { step: "statusTick", frame: other.frame, target: other.target });
   const expiry = nextExpiry(st.buffs, frame);
-  if (expiry !== null) consider({ step: "buffExpiry", frame: expiry });
+  if (expiry !== null) due = earlierDue(due, { step: "buffExpiry", frame: expiry });
   const buffTick = nextBuffTick(st.buffs, frame);
-  if (buffTick) consider({ step: "buffTick", frame: buffTick.frame, buff: buffTick.b });
+  if (buffTick) due = earlierDue(due, { step: "buffTick", frame: buffTick.frame, buff: buffTick.b });
   return due;
+}
+
+/** A Due's place in the in-frame order (IN_FRAME_RANK). */
+function dueRank(d: Due): number {
+  return IN_FRAME_RANK[d.step === "scheduled" ? stepOf(d.item) : d.step];
+}
+
+/** The one of two that runs first (the one held on a tie of frame and rank). */
+function earlierDue(due: Due | null, d: Due): Due {
+  return !due || d.frame < due.frame || (d.frame === due.frame && dueRank(d) < dueRank(due)) ? d : due;
+}
+
+/** consumerOperators of a scheduled list up to a frame, worked out on the first read (nextDue: most calls read none). */
+class LazyConsumers {
+  private byFrame: ReturnType<typeof consumerOperators> | undefined;
+  private readonly ctx: TimelineContext;
+  private readonly scheduled: TimelineState["scheduled"];
+  private readonly frame: number;
+  constructor(ctx: TimelineContext, scheduled: TimelineState["scheduled"], frame: number) {
+    this.ctx = ctx;
+    this.scheduled = scheduled;
+    this.frame = frame;
+  }
+  get(f: number): ReadonlyMap<string, number> | undefined {
+    return (this.byFrame ??= consumerOperators(this.ctx, this.scheduled, this.frame)).get(f);
+  }
 }
 
 /**
@@ -148,18 +201,21 @@ function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt
  * status ticks; buffs' ends and periodic ticks), or null: the frames at which a state can change on its own.
  */
 export function nextEventAfter(st: TimelineState, frame: number): number | null {
+  // No arrow over `next` and `frame` (round 83: its context and closure at every call): each time through laterOf.
   let next: number | null = null;
-  const consider = (f: number | null | undefined) => {
-    if (f !== null && f !== undefined && Number.isFinite(f) && f > frame && (next === null || f < next)) next = f;
-  };
-  for (const x of st.scheduled) consider(x.frame);
-  for (const x of st.enemy.statuses) if (x.nextTickAt !== undefined && x.nextTickAt <= x.expiresAt) consider(x.nextTickAt);
-  consider(otherTargetTick(st)?.frame);
+  for (const x of st.scheduled) next = laterOf(next, frame, x.frame);
+  for (const x of st.enemy.statuses) if (x.nextTickAt !== undefined && x.nextTickAt <= x.expiresAt) next = laterOf(next, frame, x.nextTickAt);
+  next = laterOf(next, frame, otherTargetTick(st)?.frame);
   for (const b of st.buffs) {
-    consider(b.expiresAt);
-    if (tickDueBeforeEnd(b)) consider(b.nextTick);
+    next = laterOf(next, frame, b.expiresAt);
+    if (tickDueBeforeEnd(b)) next = laterOf(next, frame, b.nextTick);
   }
   return next;
+}
+
+/** nextEventAfter's earliest frame so far after `frame`, with another time (none: null, undefined or not finite). */
+function laterOf(next: number | null, frame: number, f: number | null | undefined): number | null {
+  return f !== null && f !== undefined && Number.isFinite(f) && f > frame && (next === null || f < next) ? f : next;
 }
 
 /**

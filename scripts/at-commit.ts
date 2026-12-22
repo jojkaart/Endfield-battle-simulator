@@ -53,6 +53,7 @@ import { setsPatchFile } from "./set-constants.ts";
 import { setupWorktree } from "./worktree-links.ts";
 import { printHelp } from "./usage.ts";
 import { runRecordFile } from "./runstate.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -257,7 +258,7 @@ function snapshotsInFlight(root: string): string | null {
  * reach the tree's packages), run with the tree as cwd, then the tree's own file put back (or removed). The exit code.
  */
 export function runInTree(dir: string, script: string, args: readonly string[], root = ROOT): number {
-  return withScriptInTree(dir, script, root, (target) => spawnSync(process.execPath, [target, ...args], { cwd: dir, stdio: "inherit" }).status ?? 1);
+  return withScriptInTree(dir, script, root, (target) => spawnSync(process.execPath, [target, ...args], { cwd: dir, env: youngGenerationEnv(process.env), stdio: "inherit" }).status ?? 1);
 }
 
 /**
@@ -268,7 +269,7 @@ export function runInTree(dir: string, script: string, args: readonly string[], 
  */
 export function outputInTree(dir: string, script: string, args: readonly string[], root = ROOT): string {
   return withScriptInTree(dir, script, root, (target) => {
-    const r = spawnSync(process.execPath, [target, ...args], { cwd: dir, encoding: "utf8", maxBuffer: 256 << 20 });
+    const r = spawnSync(process.execPath, [target, ...args], { cwd: dir, env: youngGenerationEnv(process.env), encoding: "utf8", maxBuffer: 256 << 20 });
     if (r.status !== 0) throw new Error(`${script} failed in ${dir}: ${(r.stderr || r.stdout).trim().split("\n").slice(-5).join("\n")}`);
     return r.stdout;
   });

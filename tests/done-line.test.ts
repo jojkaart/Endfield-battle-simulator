@@ -8,9 +8,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { runRecordFile } from "../scripts/runstate.ts";
 
 const LIB = resolve(import.meta.dirname, "../scripts/done-line.ts");
 const JOB = "done-line-test";
+/** The record a job of this name would have among the checkout's own runs. */
+const OWN_RECORD = resolve(import.meta.dirname, `../scratch/runs/${JOB}.json`);
 const dir = mkdtempSync(join(tmpdir(), "efsim-done-line-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -28,10 +31,13 @@ const lastLine = (out: string) => out.trim().split("\n").at(-1);
 const node = (file: string) => spawnSync(process.execPath, [file], { cwd: dir, encoding: "utf8" });
 
 describe("the EFSIM-DONE line (scripts/done-line.ts)", () => {
-  it("says pass only when the body returned 0", () => {
+  it("says pass only when the body returned 0, its run record the suites' own (round 84), not the checkout's", () => {
+    const before = existsSync(OWN_RECORD) ? readFileSync(OWN_RECORD, "utf8") : null;
     const r = node(script("pass", `return (await run([process.execPath, "-e", ""])) === 0 ? 0 : 1;`));
     expect(r.status).toBe(0);
     expect(lastLine(r.stdout)).toBe(`EFSIM-DONE ${JOB} pass`);
+    expect(JSON.parse(readFileSync(runRecordFile(JOB), "utf8"))).toMatchObject({ job: JOB, result: "pass" });
+    expect(existsSync(OWN_RECORD) ? readFileSync(OWN_RECORD, "utf8") : null).toBe(before);
   });
 
   it("says fail on a non-zero return, a failed step and a thrown error", () => {

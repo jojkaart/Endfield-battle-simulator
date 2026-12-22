@@ -9,6 +9,7 @@ import {
   adoptPlan,
   buildIndex,
   buildJournal,
+  lastRound,
   linksToDocs,
   linksToEntries,
   newFileName,
@@ -62,6 +63,17 @@ describe("journal entries", () => {
     expect(path).toMatch(/^docs\/journal\/\d{4}-\d{2}-\d{2}-\d{2,}-a-printed-title-no-file\.md$/);
     expect(heading).toBe(`## ${path.slice(13, 23)}: A printed title: no file`);
     expect(existsSync(join(ROOT, path))).toBe(false);
+  });
+
+  // Round 84 (the round-75-contribution report point 1): work a brief gave no number was called round 74, taken that day.
+  it("names the last round in use, from the entries' names and the commits' subjects", () => {
+    const files = ["2026-12-20-04-round-74-agent-a-the-teammate-model.md", "2026-12-20-01-friction-round-73-the-paperwork.md", "2026-12-19-02-after-round-90-s-idea.md", "README.md"];
+    expect(lastRound(files, ["Round 74: x", "measure: round 99's flag"])).toEqual({ n: 74, from: "docs/journal/2026-12-20-04-round-74-agent-a-the-teammate-model.md" });
+    // A round still running has commits before its entry.
+    expect(lastRound(files, ["Friction round 76 B: y", "Round 75: x"])).toEqual({ n: 76, from: 'the commit "Friction round 76 B: y"' });
+    expect(lastRound(["2026-11-16-01-a.md"], [])).toBeUndefined();
+    const r = spawnSync("node", ["scripts/journal.ts", "round"], { cwd: ROOT, encoding: "utf8" });
+    expect(r.stdout).toMatch(/^journal: the last round in use: \d+ \(.+\); new work your brief gives no number is round \d+\n$/);
   });
 
   it("renumbers entries sharing a date and number, the merged-into side's keeping theirs (round 28)", () => {

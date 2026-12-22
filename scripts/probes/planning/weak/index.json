@@ -1,0 +1,7 @@
+[
+  { "team": "estella-si-akekuri-arcane", "weakened": "Arcane's combo no longer followed by Estella's battle skill", "restores": "{\"operator\": \"Estella\", \"cast\": \"battle\"}" },
+  { "team": "ink-melt", "weakened": "Si's battle skill before Laevatain's combo without its `shows`", "restores": "\"shows\": \"Battle skill (Artful Intent)\"" },
+  { "team": "si-mimino-rossi-endmin", "weakened": "Rossi's combo rule removed", "restores": "{\"operator\": \"Rossi\", \"cast\": \"combo\"}" },
+  { "team": "typhoeus-arcane-liino-kay", "weakened": "Typhoeus's ultimate when ready without its hover cue", "restores": "\"shows\": \"Combo skill\"" },
+  { "team": "typhoeus-arcane-liino-perlica", "weakened": "the corrosion setup set and its two rules removed", "restores": "\"name\": \"corrosion setup\"" }
+]

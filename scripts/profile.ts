@@ -33,10 +33,19 @@
 //          --no-lock        run without the test lock (a quick command; the timings then carry the machine's load)
 //          --alloc          also the allocations (what feeds GC, memory): the command run again under the sampling heap profiler (slower; its
 //                           .heapprofile files beside the CPU ones, in <time>/tree-alloc), MB per allocating function,
-//                           and with --base both trees side by side (the base's kept as its CPU profiles are)
+//                           and with --base both trees side by side (the base's kept as its CPU profiles are). A rules
+//                           command (rules, diagnose, gear --rules, gear-loop) runs that second time with --workers 1
+//                           unless it names a number: its pool's threads end with the process, their heap profile
+//                           unwritten, and the table was the main thread's module loading (round 84, the
+//                           round-78-c-per-landing-core report point 2). A run whose heap profiles cover fewer threads
+//                           than its CPU ones says so
 //          --lines <f>      function f's self time by source line (several functions of that name summed per file:line)
-//        node scripts/profile.ts --read <file.cpuprofile|.heapprofile|dir> [--top <n>] [--children <f>[:<d>]] [--lines <f>]
-//          read profiles made earlier (node --cpu-prof, or --alloc's .heapprofile files), nothing run
+//        node scripts/profile.ts --read <file.cpuprofile|.heapprofile|dir> [--top <n>] [--children <f>[:<d>]] [--lines <f>] [--alloc] [--tables]
+//          read profiles made earlier (node --cpu-prof, or --alloc's .heapprofile files), nothing run: every table, or
+//          with --children, --lines or --alloc only those (--tables: every table too; round 84)
+// A run's last line on stdout is `EFSIM-DONE profile pass|fail|killed` (fail: the command failed, its tables printed all
+// the same; round 84, the round-78-c-per-landing-core report point 5: `runstate.ts wait <file> profile` called a finished
+// profile STOPPED). --read prints none.
 // scripts/lead-files.ts --profile <file|dir> names the source files of a profile's top functions (a speed brief's files).
 
 import { spawnSync } from "node:child_process";
@@ -44,9 +53,12 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { YOUNG_GENERATION_FLAG } from "../packages/data/src/heap.ts";
 import { atCommit, atDir } from "./at-commit.ts";
+import { doneLine } from "./done-line.ts";
 import { runLockedAsync } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
+import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
@@ -318,6 +330,24 @@ export const heapProfileFiles = (path: string): string[] => profileFiles(path, "
 
 export const readHeapProfile = (file: string): HeapProfile => JSON.parse(readFileSync(file, "utf8")) as HeapProfile;
 
+/** The efsim commands that play rules on the worker pool (packages/cli rulespool.ts commandPool) and take --workers. */
+export const POOL_COMMANDS: readonly string[] = ["rules", "diagnose", "gear", "gear-loop"];
+
+/**
+ * The words --alloc runs: a pool command's with `--workers 1` where they name no number. The pool's threads are
+ * unref'ed and never closed, so they die with the process and allocPreload's exit handler never runs in them.
+ */
+export function allocWords(words: readonly string[]): readonly string[] {
+  const pool = POOL_COMMANDS.includes(words[0] ?? "") && (words[0] !== "gear" || words.some((w) => w === "--rules" || w.startsWith("--rules=")));
+  return pool && !words.some((w) => w === "--workers" || w.startsWith("--workers=")) ? [...words, "--workers", "1"] : words;
+}
+
+/** What the allocation table leaves out: the words changed for it, or CPU profiles of more threads than wrote a heap one. */
+export function allocNote(words: readonly string[], cpuProfiles: number, heapProfiles: number): string | undefined {
+  if (allocWords(words) !== words) return "(allocations: the command with --workers 1, its runs on the main thread; a pool's threads write no heap profile)";
+  return heapProfiles < cpuProfiles ? `(allocations: ${heapProfiles} heap profile(s) against ${cpuProfiles} thread(s) in the CPU profiles: a thread the process ended with wrote none, so its allocations are missing here; run the command on one thread)` : undefined;
+}
+
 export const readProfile = (file: string): CpuProfile => JSON.parse(readFileSync(file, "utf8")) as CpuProfile;
 
 /** The command to profile: a script's path (.ts/.js) as it is, else efsim's arguments, from `root`'s checkout. */
@@ -330,9 +360,9 @@ export function commandOf(words: readonly string[], root: string): string[] {
 /** The file in a base profile's folder that keeps its key (baseKey). */
 export const BASE_KEY_FILE = "efsim-base-key";
 
-/** A base profile's key: the base commit's tree (a commit of the same code, the same key) and the command's words. */
+/** A base profile's key: the base commit's tree (a commit of the same code, the same key), the young generation it ran with (none before round 84) and the command's words. */
 export function baseKey(tree: string, words: readonly string[]): string {
-  return createHash("sha256").update(tree).update("\0").update(words.join("\0")).digest("hex").slice(0, 16);
+  return createHash("sha256").update(tree).update("\0").update(YOUNG_GENERATION_FLAG).update("\0").update(words.join("\0")).digest("hex").slice(0, 16);
 }
 
 /** The newest kept base folder (`<profiles>/<time>/base`) whose key file holds `key` and which has profiles, or undefined. */
@@ -351,14 +381,22 @@ export function keptBase(profiles: string, key: string, sub = "base", ext = ".cp
   return undefined;
 }
 
+/** The runs whose command failed (their profiles are read all the same): the done line's verdict. */
+let failedRuns = 0;
+
 /** Runs the command once under a profiler (CPU, or `alloc`: the heap sampler of allocPreload) and returns its profile files. */
 async function profileRunFiles(words: readonly string[], root: string, out: string, lock: boolean, label: string, mode: "cpu" | "alloc"): Promise<string[]> {
   mkdirSync(out, { recursive: true });
   const flags = mode === "cpu" ? ["--cpu-prof", `--cpu-prof-dir=${out}`] : [allocPreload(out)];
   const cmd = [process.execPath, ...flags, ...commandOf(words, root)];
   process.stderr.write(`profile: ${label}${mode === "alloc" ? " (allocations)" : ""}: ${cmd.slice(1 + flags.length).map((w) => relative(ROOT, w) || w).join(" ")}\n`);
-  const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit" }).status ?? 1);
-  if (status !== 0) process.stderr.write(`profile: ${label}: the command exited ${status} (its profile is read all the same)\n`);
+  // The young generation `npm run efsim` gives (young-generation.ts): GC's share is then the one its users pay.
+  const env = youngGenerationEnv(process.env);
+  const status = lock ? await runLockedAsync(cmd, { kind: "single", who: "profile", label: "profile", cwd: ROOT, env, done: "profile" }) : (spawnSync(cmd[0] as string, cmd.slice(1), { cwd: ROOT, stdio: "inherit", env }).status ?? 1);
+  if (status !== 0) {
+    failedRuns++;
+    process.stderr.write(`profile: ${label}: the command exited ${status} (its profile is read all the same)\n`);
+  }
   const files = profileFiles(out, mode === "cpu" ? ".cpuprofile" : ".heapprofile");
   if (!files.length) throw new Error(`profile: ${label}: no profile written under ${relative(ROOT, out)}`);
   return files;
@@ -383,6 +421,20 @@ function childLines(profiles: readonly CpuProfile[], c: { fn: string; depth: num
   return [`Under ${c.fn} (${(r.totalMs / 1000).toFixed(2)} s, its callees ${c.depth} deep):`, ...r.chains.slice(0, top).map((x) => `${secs(x.ms)} s ${share(x.ms, r.totalMs)}  ${x.chain}`)];
 }
 
+/** `--read`'s tables: every one, or only the ones asked for (`--children`, `--lines`, `--alloc`) without `tables`. */
+export function readLines(files: readonly string[], heapFiles: readonly string[], o: { readonly top: number; readonly children?: { readonly fn: string; readonly depth: number } | undefined; readonly fnLines?: string | undefined; readonly alloc?: boolean; readonly tables?: boolean }): string[] {
+  const profiles = files.map(readProfile);
+  const every = o.tables === true || (!o.children && o.fnLines === undefined && !o.alloc);
+  const sections = [
+    ...(every && files.length ? [summaryLines(summarize(profiles), o.top, `${files.length} profile(s)`)] : []),
+    ...(o.children ? [childLines(profiles, o.children, o.top)] : []),
+    ...(o.fnLines !== undefined ? [lineTickLines(profiles, o.fnLines, o.top)] : []),
+    ...((every || o.alloc) && heapFiles.length ? [allocLines(allocations(heapFiles.map(readHeapProfile)), o.top, `${heapFiles.length} heap profile(s)`)] : []),
+    ...(o.alloc && !heapFiles.length ? [["no .heapprofile there: profile the command with --alloc"]] : []),
+  ];
+  return sections.flatMap((s, i) => (i ? ["", ...s] : s));
+}
+
 async function main(argv: string[]): Promise<number> {
   const sep = argv.indexOf("--");
   const opts = sep >= 0 ? argv.slice(0, sep) : argv;
@@ -400,23 +452,17 @@ async function main(argv: string[]): Promise<number> {
     const files = profileFiles(read);
     const heaps = heapProfileFiles(read);
     if (!files.length && !heaps.length) throw new Error(`profile: no .cpuprofile or .heapprofile under ${read}`);
-    const profiles = files.map(readProfile);
-    const lines = [
-      ...(files.length ? summaryLines(summarize(profiles), top, `${files.length} profile(s)`) : []),
-      ...(children ? ["", ...childLines(profiles, children, top)] : []),
-      ...(fnLines !== undefined ? ["", ...lineTickLines(profiles, fnLines, top)] : []),
-      ...(heaps.length ? ["", ...allocLines(allocations(heaps.map(readHeapProfile)), top, `${heaps.length} heap profile(s)`)] : []),
-    ];
-    process.stdout.write(lines.join("\n").replace(/^\n/, "") + "\n");
+    process.stdout.write(readLines(files, heaps, { top, children, fnLines, alloc, tables: opts.includes("--tables") }).join("\n") + "\n");
     return 0;
   }
   if (!words.length) {
-    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--alloc] [--lines f] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> (--help)\n");
+    process.stderr.write("usage: node scripts/profile.ts [--top n] [--children f[:d]] [--alloc] [--lines f] [--base <ref> [--fresh | --base-from <dir>]] [--no-lock] -- <efsim args | script args> | --read <file|dir> [--children f[:d]] [--lines f] [--alloc] [--tables] (--help)\n");
     return 2;
   }
   const lock = !opts.includes("--no-lock");
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const dir = join(ROOT, "scratch", "profile", stamp);
+  // Two runs of one second don't share a folder: each would read the other's profiles too.
+  const dir = join(ROOT, "scratch", "profile", existsSync(join(ROOT, "scratch", "profile", stamp)) ? `${stamp}-${process.pid}` : stamp);
   const tree = await profileRun(words, ROOT, join(dir, "tree"), lock, "this tree");
   const s = summarize(tree);
   const lines = [
@@ -424,8 +470,12 @@ async function main(argv: string[]): Promise<number> {
     ...(children ? ["", ...childLines(tree, children, top)] : []),
     ...(fnLines !== undefined ? ["", ...lineTickLines(tree, fnLines, top)] : []),
   ];
-  const treeAlloc = alloc ? allocations(await allocRun(words, ROOT, join(dir, "tree-alloc"), lock, "this tree")) : undefined;
-  if (treeAlloc) lines.push("", ...allocLines(treeAlloc, top, `this tree, in ${relative(ROOT, join(dir, "tree-alloc"))}`));
+  const heaps = alloc ? await allocRun(allocWords(words), ROOT, join(dir, "tree-alloc"), lock, "this tree") : undefined;
+  const treeAlloc = heaps ? allocations(heaps) : undefined;
+  if (heaps && treeAlloc) {
+    const note = allocNote(words, tree.length, heaps.length);
+    lines.push("", ...allocLines(treeAlloc, top, `this tree, in ${relative(ROOT, join(dir, "tree-alloc"))}`), ...(note !== undefined ? [note] : []));
+  }
   const base = opt("--base");
   if (base !== undefined) {
     const short = spawnSync("git", ["rev-parse", "--short=9", "--verify", `${base}^{commit}`], { cwd: ROOT, encoding: "utf8" });
@@ -453,32 +503,34 @@ async function main(argv: string[]): Promise<number> {
     if (fnLines !== undefined) lines.push("", ...lineTickLines(b, fnLines, top).map((l, i) => (i ? l : `${l.replace(/:$/, "")} at ${base}:`)));
     if (treeAlloc) {
       // The base's allocations, kept beside its CPU profiles by the same key (`base-alloc`).
-      const allocKey = baseKey(treeHash, ["--alloc", ...words]);
+      const allocKey = baseKey(treeHash, ["--alloc", ...allocWords(words)]);
       const kept = opts.includes("--fresh") ? undefined : keptBase(profilesDir, allocKey, "base-alloc", ".heapprofile");
       let hb: HeapProfile[];
       if (kept !== undefined) {
         hb = heapProfileFiles(kept).map(readHeapProfile);
         process.stderr.write(`profile: ${base}: the base's allocations from ${relative(ROOT, kept) || kept} (kept; --fresh profiles them again)\n`);
       } else {
-        hb = await allocRun(words, atReady(), join(dir, "base-alloc"), lock, `${base} (${relative(ROOT, at)})`);
+        hb = await allocRun(allocWords(words), atReady(), join(dir, "base-alloc"), lock, `${base} (${relative(ROOT, at)})`);
         writeFileSync(join(dir, "base-alloc", BASE_KEY_FILE), allocKey + "\n");
       }
       lines.push("", ...allocCompareLines(treeAlloc, allocations(hb), top, base));
     }
   }
   process.stdout.write(lines.join("\n") + "\n");
-  return 0;
+  return failedRuns ? 1 : 0;
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   // --help before `--` only: after it, the words are the profiled command's.
   const sep = process.argv.indexOf("--");
   if (printHelp(process.argv.slice(2, sep < 0 ? undefined : sep), import.meta.url)) process.exit(0);
-  void main(process.argv.slice(2)).then(
-    (c) => (process.exitCode = c),
-    (e: unknown) => {
-      process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
-      process.exitCode = 1;
-    },
-  );
+  // A run (words after `--`) ends with its done line; --read runs nothing.
+  const done = (code: number) => {
+    if (sep >= 0) process.stdout.write(doneLine("profile", code === 0 ? "pass" : "fail") + "\n");
+    process.exitCode = code;
+  };
+  void main(process.argv.slice(2)).then(done, (e: unknown) => {
+    process.stderr.write(`${e instanceof Error ? e.message : String(e)}\n`);
+    done(1);
+  });
 }

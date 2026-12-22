@@ -37,6 +37,7 @@ the licences cover each site's own content. Not legal advice.
 | GameKee | No licence found. Formula article credits Bilibili users 吃我无痕 and 卡诺kan0. | Read and cite, crediting the authors. |
 | end.canmoe.com | The CEP planner, source [cmyyx/cep](https://github.com/cmyyx/cep), **AGPL-3.0**. | Compare only; don't copy code or data. |
 | arknightsendfield.gg | "© 2025", no terms page; robots allows all. Run figures come from Datafield. | Cite. |
+| datafield.cc | No terms page seen; robots.txt allows all; "a hobby project", its results computed from the authors' own sheets (2026-12-21). | Cite builds; its team DPS is computed, a comparison and not ground truth. No bulk copies of its tables. |
 | Endaxis (end-axis.com) | No licence anywhere. | Compare outputs only (unchanged). |
 | Zero Sanity | MIT, © 2026 Mitchell Ma. | Reuse with attribution (unchanged). |
 

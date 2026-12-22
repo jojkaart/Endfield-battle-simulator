@@ -398,9 +398,9 @@ skill waiting for a Stagger (+53.58% ± 2.85 on a poor start); the
 current list kept nothing. Each final list against the current team
 (the example list, 70,277 sustained DPS over both starts) on common
 seeds, the objective across both starts (full energy and from zero, the
-mean per seed), by `node scripts/probes/teams/slot-swap.ts` (`efsim
-rules` with several lists plays them on one scenario, so another
-team's list can't be paired there).
+mean per seed), by a probe that `efsim rules
+<scenario.json>:<rules.json> <scenario.json>:<rules.json>… --player
+casual` replaced in round 84 (the same runs).
 
 | # | In the slot | Element | 32 seeds from 1001 | 48 from 2001 | casual, 48 from 2001 | In this team |
 |---|---|---|---|---|---|---|
@@ -553,14 +553,13 @@ taken (0.7%).
   picked up in a simulation. Laevatain's ultimate keeps her the
   controlled operator to the fight's end (the rule driver has no swap
   back).
-- **The example checks**: Rossi's combo and battle skill are flagged
-  as cutting her ultimate's Crit DMG buff (ult_crit_damage) in about a
-  third of the runs on this owner-gear scenario, the current team's
-  list included (11 of 32 runs), so it is the same for every list
-  here. Da Pan's combo is flagged as cutting his ultimate's Prep
-  Ingredients, which his talent's combo is meant to spend (a cooldown
-  cut), and Avywenna's battle skill her ultimate's Thunderlance EX,
-  which it pulls back by design: both lists kept as found.
+- **The example checks** flagged three of these lists wrongly in round
+  80: Rossi's combo and battle skill as cutting her ultimate's Crit DMG
+  buff (ult_crit_damage; 11 of 32 runs of the current list), Da Pan's
+  combo his Prep Ingredients and Avywenna's battle skill her
+  Thunderlance EX, both spent by design. Since round 84 the checks know
+  them (docs/design/rules.md "Checks on a run"): the current list makes
+  no real cut on the owner's gear (0 of 32 runs, seeds 1001–1032).
 - The searches used a small budget (one to four rounds of 16 edits);
   the top lists are near the example's, so a larger search may find
   more for any of them, the current team included.

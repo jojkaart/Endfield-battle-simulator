@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { codeLines } from "./helpers/code-text.ts";
 import { loadGameData } from "@efsim/data";
 import { pathSlowdowns } from "@efsim/engine";
 import { skillStops } from "@efsim/logs";
@@ -27,10 +28,7 @@ describe("time-stop lists in packages/logs come from skillStops", () => {
   it("reads SkillTiming.slowdowns / .resets only where ALLOWED says", () => {
     const found: Record<string, number> = {};
     for (const f of readdirSync(SRC).filter((x) => x.endsWith(".ts"))) {
-      const code = readFileSync(join(SRC, f), "utf8")
-        .split("\n")
-        .filter((l) => !/^\s*(\/\/|\*|\/\*\*)/.test(l));
-      const n = code.reduce((k, l) => k + (l.match(/\.(slowdowns|resets)\b/g)?.length ?? 0), 0);
+      const n = codeLines(readFileSync(join(SRC, f), "utf8"), /\.(slowdowns|resets)\b/).reduce((k, { line }) => k + (line.match(/\.(slowdowns|resets)\b/g)?.length ?? 0), 0);
       if (n) found[f] = n;
     }
     const want = Object.fromEntries(Object.entries(ALLOWED).map(([f, a]) => [f, a.n]));
