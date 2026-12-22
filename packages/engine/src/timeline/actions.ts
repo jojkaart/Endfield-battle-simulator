@@ -17,8 +17,8 @@ import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, sp
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
-import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
-import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
+import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
+import { delayBursts, draw, landHit, landTriggerStatuses, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump, ultimateChannelHold } from "./casting.ts";
 import { ofCast, schedule } from "./schedule.ts";
 import { hitAt, hitCount } from "./hitlog.ts";
@@ -372,26 +372,15 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const resolved = resolveApplication(app, (v) => evaluate(v, ec()), eventSourceOf(e), st.comboTrigger[owner]?.source);
           if (!resolved) continue;
           const side = st;
+          const was = expireStatus(st.enemy, frame);
           // A stage's status rules on what it did (EnemyData.statusRules), its SP on the team: as a hit's (landing.ts).
-          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, expireStatus(st.enemy, frame), resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame)), frame, owner, ai);
+          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, was, resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame)), frame, owner, ai);
           st = staged.st;
           const r = staged.r;
           const fromKind = origin && origin.operator === owner ? origin.kind : "none";
           const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, frame) }, r.events, fromKind);
           for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;
-          if (ctx.beforeDamage && d.now.some((x) => x.kind === "reaction" && x.status === "combustion")) {
-            // A Combustion keeps the attacker side with what the triggers on its application give (retakeCombustionSnapshots):
-            // those acting before damage run first, as for a hit's (landing.ts landHit), then its damage, then the others.
-            const now = asEvents(d.now, fromKind);
-            st = retakeCombustionSnapshots(runTriggers(ctx, d.state, now, origin, (x) => x.beforeDamage === true, false), d.now);
-            const crits: StatusCrits = new Map();
-            st = recordStatus(ctx, st, d.now, r.state, undefined, d.state, crits);
-            st = runTriggers(ctx, st, asEvents(d.now, fromKind, undefined, crits), origin, (x) => !x.beforeDamage);
-            continue;
-          }
-          const crits: StatusCrits = new Map();
-          st = recordStatus(ctx, d.state, d.now, r.state, undefined, undefined, crits);
-          events.push(...asEvents(d.now, fromKind, undefined, crits));
+          st = landTriggerStatuses(ctx, d.state, d.now, was, { operator: owner, frame, fromKind, origin });
         }
         break;
       }
