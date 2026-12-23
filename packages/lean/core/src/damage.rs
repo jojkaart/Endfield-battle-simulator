@@ -1,6 +1,7 @@
 //! What a hit's damage is: its strength × each of its zones, which start at the panel's values and grow by the buffs.
 
 use crate::buffs::ActiveBuff;
+use crate::conditions::{Moment, met};
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, ClassId, OperatorId};
 use crate::model::{DamageClass, Model, StatusHit};
@@ -15,48 +16,60 @@ pub struct Asking {
     pub cast: Option<CastId>,
     /// A tick at a buff's very start isn't raised by that buff, given at this frame.
     pub not_raised_by: Option<(BuffId, Frame)>,
+    /// Whom the player controlled as that cast began.
+    pub controlled: Option<OperatorId>,
 }
 
-pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None };
+pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None, controlled: None };
 
 /// A damage class's zones with the buffs that are on now.
 pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zones {
     let class = &model.classes[class.0];
     let mut zones = class.start;
     add_buffs(model, fight, class, asking, &mut zones);
+    fight.statuses.raise(model, class.arts, fight.now, &mut zones);
     zones
 }
 
 fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, zones: &mut Zones) {
     for (index, active) in fight.buffs.all().iter().enumerate() {
         let effects = &class.effects[active.buff.0];
-        if effects.is_empty() || !counts(model, fight, active, asking) {
+        if effects.is_empty() || !counts(model, fight, active, class.operator, asking) {
             continue;
         }
-        if !outranked(model, fight, index, class.operator, asking) {
-            zones.add(effects, active.value);
+        if !outranked(model, fight, index, class.operator) {
+            let moment = Moment { controlled: asking.controlled, ..Moment::with_count(1) };
+            let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), moment));
+            hold.for_each(|effect| zones.add(effect.zone, effect.amount * active.value));
         }
     }
 }
 
-fn counts(model: &Model, fight: &Fight, active: &ActiveBuff, asking: Asking) -> bool {
+fn counts(model: &Model, fight: &Fight, active: &ActiveBuff, operator: OperatorId, asking: Asking) -> bool {
     let buff = &model.buffs[active.buff.0];
-    // What a cast uses up raises that cast's hits alone.
-    let for_this_cast = active.kept_by == asking.cast && (active.kept_by.is_some() || buff.used_up_by.is_empty());
-    let for_any = active.kept_by.is_none() && buff.used_up_by.is_empty();
-    active.ends > fight.now && (for_this_cast || for_any) && asking.not_raised_by != Some((active.buff, active.given))
+    let is_for = match active.kept_by {
+        None => buff.used_up_by.is_empty(),
+        Some(cast) => asking.cast == Some(cast) || buff.while_casting && runs(model, fight, operator, cast),
+    };
+    active.ends > fight.now && is_for && asking.not_raised_by != Some((active.buff, active.given))
+}
+
+/// Whether a cast is the operator's, and not over.
+fn runs(model: &Model, fight: &Fight, operator: OperatorId, cast: CastId) -> bool {
+    let running = fight.acts.running(operator).filter(|acting| acting.cast == cast);
+    running.is_some_and(|acting| acting.over(model) > fight.now)
 }
 
 /// Whether another buff of its group counts instead: the highest priority does, of equals the last given.
-fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId, asking: Asking) -> bool {
+fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId) -> bool {
     let all = fight.buffs.all();
     let Some(ranked) = &model.buffs[all[index].buff.0].ranked else { return false };
     all.iter().enumerate().any(|(other_index, other)| {
         let other_buff = &model.buffs[other.buff.0];
         let same_group = other_buff.ranked.as_ref().filter(|x| x.group == ranked.group);
         same_group.is_some_and(|x| {
-            let counts = other.is_on(fight.now) && asking.not_raised_by != Some((other.buff, other.given));
-            counts && other_buff.reaches[operator.0] && (x.priority, other_index) > (ranked.priority, index)
+            let over = (x.of(other.value), other_index) > (ranked.of(all[index].value), index);
+            other.is_on(fight.now) && other_buff.reaches[operator.0] && over
         })
     })
 }
@@ -75,7 +88,7 @@ pub struct Strike {
 /// Deals it; whether it crit.
 pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
     let rate = strike.crit_rate.clamp(0.0, 1.0);
-    let crit = strike.rolls && fight.random.draw() < rate;
+    let crit = strike.rolls && fight.crits.draw() < rate;
     let share = if strike.rolls { f64::from(u8::from(crit)) } else { rate };
     let damage = strike.damage * (1.0 + share * strike.crit_damage);
     fight.buffs.record(model, damage, fight.now);
@@ -98,15 +111,21 @@ pub fn land_fixed(fight: &mut Fight, source: Source, damage: f64) {
     fight.statistics.landed(landing);
 }
 
-/// More damage while the enemy is Staggered.
-pub fn staggered_factor(model: &Model, fight: &Fight) -> f64 {
-    if fight.stagger.staggered(fight.now) { model.enemy.staggered_damage } else { 1.0 }
+/// What the zones make of a hit of this class, and more against a Staggered enemy.
+pub fn factor(model: &Model, class: ClassId, mut zones: Zones, staggered: bool) -> f64 {
+    let class = &model.classes[class.0];
+    let intensity = if class.of_status { zones.of(Zone::ArtsIntensity) } else { 1.0 };
+    if !staggered {
+        return zones.factor() * intensity;
+    }
+    zones.raise(Zone::DamageBonus, class.against_staggered);
+    zones.factor() * intensity * model.enemy.staggered_damage
 }
 
-/// A status's own damage: raised by Arts Intensity, never by what a cast used up.
+/// A status's own damage: never raised by what a cast used up.
 pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, zones: Zones, can_crit: bool) {
-    let intensity = zones.of(Zone::ArtsIntensity);
-    let damage = zones.factor() * status.strength * intensity * staggered_factor(model, fight);
+    let staggered = fight.stagger.staggered(fight.now);
+    let damage = factor(model, status.class, zones, staggered) * status.strength;
     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
     let crit_rate = zones.of(Zone::CritRate);
     let source = Source::Status(status.class);

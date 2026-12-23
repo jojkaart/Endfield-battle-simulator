@@ -60,11 +60,16 @@ only where it hides such a mechanism.
   (unconfirmed) are starts for the new searches, beside the examples' own.
   After it, for the next engine round, one rule instead of single cases (round 97's friction report, point 2): whatever
   is made on the world's clock while a stop runs waits out its rest, read on the logs where they can tell. Buffs,
-  reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit and a Link don't, and Arcane's
+  reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit, a Link and the wait before the
+  attacks of an operator the player lets go of (inside the stop of the ultimate that took control) don't, and Arcane's
   reset gives them back time they never waited. Found by the lean core's random teams, rare, a few frames: any Corrosion
   that two overlapping stops hold grows too soon (clock.ts `shiftedStatuses` asks `appliedAt <= start`, which the first
-  stop has moved; the fix also holds one whose `rampHeld.until` is past the start), and `holdNewStatuses` misses a
-  reaction with by chance the start, end and level of the one it replaces. The core follows that round.
+  stop has moved; the fix also holds one whose `rampHeld.until` is past the start: measured and held back,
+  docs/tried/2026-12-23-corrosion-held-by-both-stops.diff, start at 7910, plain 503 → 362 with 90 more mismatches while
+  its total goes 1.9 → 0% off), and `holdNewStatuses` misses a
+  reaction with by chance the start, end and level of the one it replaces. The core follows that round. In it too, found
+  the same way: a buff kept for a whole cast (Aspirant's, Glorious Memory's: `whileCasting.until`) isn't held with the
+  cast by a teammate's stop.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).

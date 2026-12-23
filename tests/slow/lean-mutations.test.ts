@@ -4,12 +4,15 @@
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
-import { LeanCore, compileFight, compileRules, type Player } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, compileFight, compileRules, type Player } from "@efsim/lean";
 import { readFight } from "../../scripts/lean.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
 import { fixedRules } from "../helpers/rule-lists.ts";
+import "../lean-acting.test.ts";
+import "../lean-enemy.test.ts";
 import "../lean-player.test.ts";
+import "../lean-rules-giving.test.ts";
 import "../lean-rules.test.ts";
 
 /** So often a place is tried in a fight, in values spread over it: in the example's, and in a made-up one or for a listed place. */
@@ -18,16 +21,9 @@ const FEW_TRIES = 5;
 
 /** The places no fight shows; one a line, sorted. A small fight in tests/lean-rules.test.ts takes a line away. */
 const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
-  [/^\.by\.rules\.presses$/, "only how much room the presses get"],
-  [/^\.by\.rules\.rules\[\]\.atPress\.(?!.*comboNext)/, "these cues hold at the press whenever the rule's own does"],
-  [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
-  [/^\.model\.enemy\.burstDelay\.(natural|pulse)$/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.enemy\.reactionFrames\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.listeners\.inflicted\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.listeners\.reaction\./, "no trigger hears a reaction by its infliction's element"],
-  [/^\.model\.operators\[\]\.statusHits\.burst\.(natural|pulse)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.operators\[\]\.statusHits\.reaction\.(corrosion|electrification)/, "no infliction of Electric or Nature yet"],
-  [/^\.model\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
+  [/^\.model\..*(appliesAfter|apply)\[\]\.what\.consume\.stacks\.fixed$/, "all there are, so more is as good"],
+  [/^\.model\.listeners\.attackedWithArts\.pulse/, "no enemy attacks with Electric"],
+  [/^\.model\.listeners\.reactionMade\.(combustion\.fire|electrification\.pulse|solidification\.cryst|corrosion\.natural)\b/, "an element makes no reaction of itself"],
   [/^\.model\.skills\[\]\.press\.available\.all/, "the button shows another skill then"],
   [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
 ];
@@ -42,7 +38,7 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
   const { model, names } = compileFight(data, scenario);
   // Not the example's own list, which the searches keep changing.
   const list = resolveRuleList(data, scenario.team.map((build) => build.operator), fixedRules("akekuri"));
-  const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list) } }];
+  const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list, USUAL_PLAYER) } }];
   const places = fights.map((fight) => byPlace(leavesOf(fight)));
   const seen = new Set<string>();
   const tried = new Set<string>();
@@ -94,5 +90,5 @@ function changesOf(tries: number, leaves: readonly Leaf[], values: ReadonlySet<u
 function otherValue(value: unknown, known: ReadonlySet<unknown>): unknown {
   if (typeof value === "boolean") return !value;
   if (typeof value !== "number") return [...known].find((other) => other !== value);
-  return Number.isInteger(value) ? value + 1 + (value >> 1) : value * 1.5 + 1;
+  return Number.isInteger(value) ? value + 1 + (Math.abs(value) >> 1) : value * 1.5 + 1;
 }

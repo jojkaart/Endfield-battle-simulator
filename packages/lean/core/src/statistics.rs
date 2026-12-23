@@ -38,14 +38,14 @@ struct Tally {
 #[derive(Clone, Copy)]
 pub enum EnergyFrom {
     SpentSp,
-    AHit,
+    AKit,
 }
 
 #[derive(Clone, Copy, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct EnergyTally {
     from_spent_sp: f64,
-    from_hits: f64,
+    from_kits: f64,
 }
 
 #[derive(Clone, Serialize)]
@@ -87,7 +87,7 @@ impl Statistics {
         self.sp.iter_mut().zip(&other.sp).for_each(|(sp, other)| *sp += other);
         for (energy, other) in self.energy.iter_mut().zip(&other.energy) {
             energy.from_spent_sp += other.from_spent_sp;
-            energy.from_hits += other.from_hits;
+            energy.from_kits += other.from_kits;
         }
         self.damage += other.damage;
         if let (Some(landings), Some(others)) = (&mut self.landings, other.landings) {
@@ -121,7 +121,7 @@ impl Statistics {
         let tally = &mut self.energy[operator.0];
         match from {
             EnergyFrom::SpentSp => tally.from_spent_sp += amount,
-            EnergyFrom::AHit => tally.from_hits += amount,
+            EnergyFrom::AKit => tally.from_kits += amount,
         }
     }
 }

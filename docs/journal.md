@@ -4,9 +4,103 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 430 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 434 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 96, agent D: the player who notices things, on the lean core
+
+Goal: the lean core's player follows a rule list as the engine's does since round 93 ([rules.md
+"Noticing"](design/rules.md#noticing-round-93-2026-12-22)), and since rounds 97 and 98: he takes his operator back
+after a teammate's ultimate, and `tight` is an ordinary player.
+
+**Done.** [lean-core.md "The player"](design/lean-core.md#the-player), planned and reviewed before the code, and the
+code reviewed once: its eight points are settled but one (`ring()` counts a skill's casts by going through the presses;
+left as it is). What a rule reads and what is a thing is said once, by the engine's `readThings`; delays are tables of
+frames both sides read, so no draw rounds differently. The comparison by rules is back for every example team.
+
+**What the ports found.**
+- *Who is controlled is, for a cast's hits, who was as the cast began* (engine `controlledAtCast`, engine-rules.md S5). The
+  core asked as they landed, and gave no SP and no Stagger for a Final Strike still on its way when Laevatain's ultimate
+  came. `tight` never pressed it then; `logs` and `casual` did.
+- Who is let go on the fight's first frame begins as late as every teammate does at its start.
+- No finisher while a buff makes the attack button another attack: missing in the core for every team, met by none.
+- The random teams started without ultimate energy, so that in their minute nobody's control ever changed. They start with
+  their ultimates ready now, and found the second of these at once.
+
+**What the review of the two changes to the fight found**, all of it settled:
+- *A buff that makes the attack button one of the ordinary chain* (Yvonne's first talent) counted as an attack her ultimate
+  brings: no finisher while it was on, and no swap back from her. The core asks one compiled condition now, whether an
+  attack a battle skill or an ultimate brings is available.
+- Of two such buffs the first given counts, as in the engine; the core took the first the kit names. No source says which
+  the game takes (engine-rules.md K39).
+- No random team had met either (200 with Yvonne play alike at the code before): of 100 of them, 24 have the player swap and 54 a finisher, but 5 that buff, none
+  together. `random --made-up --control` makes kits of just that: at the code before, 3 of its first 5 fights differ;
+  now none of 1000.
+- Who is let go is one function, for the fight's start too; two of the four kinds of a teammate's next attack went.
+- A trigger on the controlled operator's cast, in a team where one takes control, is refused by name.
+- Written down as open: a trigger on the controlled operator's Final Strike asks who that is as it lands; and the wait of
+  who is let go runs on in the stop of the ultimate that took control.
+
+**An engine error found on the way:** a buff that acts on all its operator does while a cast runs isn't held with the cast
+by a teammate's stop, so it ends too early ([Changes on their way](design/lean-core.md)). It parted two builds in the
+state at one look, not in a landing, since the new player's presses put that look between the two ends.
+tests/slow/lean-builds.test.ts had failed for it from the player's port on, unseen: `lint:changed` names the tests of
+tests/slow a change reaches and doesn't run them, and I had read that line as a pass.
+
+**What still differs, by the rules and by the same presses alike:** a Corrosion applied inside a stop ([Changes on their
+way](design/lean-core.md)). Of 216 fights (every example and variant list, both starts, three players, two seeds) 19 have
+it; with the engine's held-back line
+([diff](tried/2026-12-23-corrosion-held-by-both-stops.diff)) all are equal. In the comparison test it is Ink Melt's
+fight at seed 1001.
+
+**What it costs.** A landing takes 45,375 instructions on the example team where it took 30,355, and 6.77 µs where it took
+5.52 (`node scripts/lean.ts speed --player tight --against 6ca2caba~1`, ×1.20 to ×1.26): the player looks at each
+of the 20 to 31 things of a list on every frame, where he had looked at a rule's first missing one. Working out what the
+rules call for only on frames on which something changed saves 4.5% of it and needs one more field of state; measured and
+left out.
+
+**Dead ends.** The first form of the port waited for rounds 97 and 98, which changed the same functions of the engine; the
+[friction report](friction/2026-12-23-round-96-d-player.md) says how to give such work out.
+
+## 2026-12-23: Round 96, agent C: who acts, when, and a cast's path on the lean core
+
+Goal: set C of [stage 2's map](design/lean-core.md#stage-2s-map): triggers and what they do to skills, cooldowns, combo
+windows, chains, jumps, stops, the enemy's attacks, who is controlled; so that the kits play on the lean core and give the
+engine's fight.
+
+**Done.** All rows of the set but one: dives, dodges and the cues no list uses wait for the first list that needs them.
+205 builds of the example team are equal to the engine, none is refused. `lean.ts random --made-up --paths` makes fights of
+casts' paths; it, the fights of triggers that apply something and the ones of hits are in the slow suite, with the seeds
+that differ and why. Round 97's engine changes are in the core.
+
+**Decisions.**
+- *The reset of the combos' slow-downs is worked out as Arcane's cast starts*, as in the engine. The review found that this
+  is wrong for a cast cut before its frame 9, and asked for a step of the cast. Built so, what is made between the press and
+  that frame got time back it had never waited, and 30 of 36 fights of her teams came apart; worked out at the cast 1 did.
+  The lead chose the second until whatever is made inside a stop waits out its rest (the engine's next round).
+- A reset gives time back per operator and cast: not to a cast pressed inside the slow-down, nor to who was spared by it.
+- The engine's line for a Corrosion under two stops is measured and held back
+  ([diff](tried/2026-12-23-corrosion-held-by-both-stops.diff)): hold-outs 4 better, 0 worse, but 7910 loses 141 plain
+  hits while its total goes from 1.9% to 0% off.
+- Of the review, not done: dropping an operator's old once-a-cast limits (at most 10 wait at the end of 300 s), and another
+  way of finding the rings (no shorter).
+
+**Found on the way.**
+- A shrunk made-up fight can show another difference than the fight it came from: two of my explanations of the resets came
+  from such fights and were wrong. The whole fights said what it was.
+- The engine counts a Corrosion as older from Arcane's press on by what her reset will give back
+  ([Changes on their way](design/lean-core.md)).
+
+**What still differs.**
+- By the same presses 39 of 40 fights of the five example teams are equal. The other (Typhoeus, Arcane, Liino, Perlica from
+  zero, seed 1004) is the Corrosion under two stops: with the held-back line it is equal. So is, by set B's account, the
+  rotation of Si, Laevatain, Liino and Gilberta, the only one of the examples' rotations that plays and differs.
+- By their rules every example team but Si, Mimino, Rossi and Akekuri parts from the engine within two minutes, half of the fights in the first six seconds, and 4
+  of the slow suite's 60 random lists do: the core's player still waits per rule, the engine's per thing it sees (set D's
+  work). That this is the whole cause is read off the code, not shown. The slow suite is red until then.
+- A landing takes 30,351 instructions on the example team, 29,303 before this merge. Its fights have 3% fewer landings
+  since a trigger during the cooldown is lost; a whole run takes the same.
 
 ## 2026-12-23: Round 98, step 1: the precise player looks at buttons too
 
@@ -36,6 +130,60 @@ the driver looks at next: after a press that is always the next one. At a
 delay of 0 the Kay list plays otherwise (82,592 → 87,983 from full energy)
 from one press on: Typhoeus's attack brought the SP to 100 in the middle of a
 frame, and the old player pressed Kay's battle skill on that same frame.
+
+## 2026-12-23: Round 96, agent B: what a kit remembers and gives, in the lean core
+
+Goal: set B of [stage 2's map](design/lean-core.md#stage-2s-map): buffs, stacks, energy, SP and the values a kit's numbers
+are read from, as far as the kits need them, so that they play on the lean core and give the old engine's fight.
+
+**Done.** All rows of the set, and no kit lacks anything of it: modifiers under a condition; stacks; ultimate energy given,
+taken, blocked; buffs on attributes; how a buff is given (its length, its layers, to whom, until when); Links a kit gives;
+costs and cooldowns that buffs change; food. The map says how the less plain parts are built.
+
+**Decisions.**
+- A stack is a number with a limit. As a buff without effects it was tried first, over every kit that has one, and can't
+  say three things that kits do (the map names them).
+- How long a buff lasts and how many layers come at once belong to what gives it, not to the buff.
+- What the compiler can turn into something the core knows, it does: a buff given to one operator alone is as many buffs as
+  there are operators, a Link is a buff of the team's, a skill's block on energy is a buff.
+- A modifier's condition is judged where the hit reads the modifier, in the hottest loop. Counted, it is 0.01% of a run of a
+  team that has one, and the loop itself 0.6% more of a team that has none: judging it at events would save next to nothing.
+
+**Found on the way.**
+- *Of several of a buff that count as one, the weakest goes at their limit.* The core dropped the oldest, and Mi Fu lost her
+  stronger Amaranthine Cleave to two weaker ones. `builds` (205 equal), random teams and made-up fights had not shown it:
+  the made-up kits had no such buff. An example's rotation did
+  (`node scripts/probes/timing/lean-rotations.ts`), and the made-up kits have such buffs now.
+- What a buff had left is read as it ends, not when a trigger hears of it: the slow-down of the skill that ended it had
+  held its clock by then (Ink Melt's team, frame 819; set C found the cause).
+- *The stage had made a landing dearer,* 28,433 → 32,396 instructions on the example team, all of it one line of set A's:
+  each judged press looked through every buff that is on for one that changes the attack button. The operator's buttons
+  name those buffs now: 28,468. `node scripts/probes/speed/lean-instructions.ts` counts this exactly, whatever else the
+  machine does; CPU time waits for the stage's last speed run.
+- The engine's own: a Corrosion applied inside a stop, and a new reaction taken for the one it replaces
+  ([Changes on their way](design/lean-core.md)). With the first mended in a copy, two more of the examples' rotations are
+  equal (Si, Laevatain, Liino, Gilberta; Typhoeus, Arcane, Liino, Perlica).
+
+**What still differs, and what isn't known.**
+- Of 2,038 made-up fights three differ, each as the reaction taken for another one would have it.
+- The examples' lists, two seeds: Typhoeus's teams with Arcane parted ways at frames 1198 (Kay) and 1893 (Perlica), and so
+  did the rotation of Estella, Si, Akekuri and Arcane from zero (3 frames). All three were one thing: the core played the
+  reset of Arcane's combo 9 frames into it, as a step of the cast, where the engine works it out at the cast. With that
+  alone moved in a copy of the old core (and a combo pressed in between slowed only until the reset) all three are equal.
+  Set C had mended it by then. The guess here before, that the engine gives back too much, was wrong for these: with
+  nothing given back to whom a slow-down spares they stayed as they were.
+- Three examples need the enemy's attacks at frames of their own and weren't compared: Catcher's, Ember's, Purrchena's.
+- Random teams' fights differ in about one of twenty since main's new player of the rule lists is in the engine: the core
+  still has the one before. With the engine's old player files put back in a copy, 250 of 250 are equal, 60 of them with
+  Arcane.
+
+**The review** (at f5678021) found no kit that plays wrong: 18 fights with Arcane's two touches in one window, which this
+round had never played, are equal. Mended after it: a status of no stacks or more than 4 is refused, or stops the fight
+with a name; unknown fields beside three more conditions and values are refused; what no kit needed is gone from the core
+and refused by the compiler.
+- *Dead end:* one of those refusals was at first any stack group whose buff ticks as it is given, and refused Liino, whose
+  ticks only heal. The border test then called an exemption unneeded, because her kit was no longer among those it
+  tries. A refusal is checked with `lean.ts census` before anything else is believed.
 
 ## 2026-12-22: Round 97: who may act when, as the logs have it
 
@@ -129,6 +277,46 @@ teammate's combo runs at that press, so it isn't point 5.
 
 **Next:** every list searched again on these rules (round 98), Laevatain's
 rows of the slot sweeps included.
+
+## 2026-12-22: Round 96, agent A: what a hit does to the enemy, in the lean core
+
+Goal: set A of [stage 2's map](design/lean-core.md#stage-2s-map): what a hit does to the enemy, as far as the kits need
+it, so that they play on the lean core and give the old engine's fight.
+
+**Done.** All rows of the set: hits under a condition and branches; Electrification, Corrosion and what a kit makes of
+them; the four physical statuses and the Shatter; hits computed in their own way (another base, a burst's, a base made of
+DEF that buffs raise); inflictions used up, in part or as a value of the fight says; what a trigger applies; a combo that
+repeats what opened its window; controls, and enemies immune to them. The map says how each is built.
+
+**Decisions.**
+- The physical statuses are one procedure and a table of two answers (does it use up Vulnerable, does it land before its
+  hit), not four rules.
+- What statuses change of a hit's zones is one function (`statuses.rs`, `raise`). Leaving it out makes no measurable
+  difference to a landing.
+- A control and the stop it puts on the enemy are two things: a buff given as kits give theirs waits for a stop that
+  runs, a control doesn't. A form with one buff an operator for both was dropped for that.
+- What a trigger applies acts as what a hit applies, for every status; the old engine did so for Combustion alone.
+
+**Found on the way.**
+- The core's player pressed all of a frame's skills before the first had landed, so an ultimate filled by the skill before
+  it came a frame late. Random teams found it, twice: the first fix let the press come after the landing, but judged it
+  before. One step after each press is both shorter and right.
+- A trigger on an infliction that also hears the reaction it becomes has to act before that reaction's own damage. Going
+  by the event alone broke Si with Long Heritage, which only `builds` showed; it now runs before every push that touches
+  the core.
+- One error of the old engine besides the trigger's applications above: a reaction made during a stop, with by chance the
+  times and level of the one it replaces, isn't held by it ([Changes on their way](design/lean-core.md)).
+- The review found what `builds` and random teams hadn't: what Corrosion's own damage sees, a use-up of 0 stacks, and a
+  hit's strength read too late. Its reviewer had written a generator of fights with made-up kits, which shows each in a
+  few fights. It is `node scripts/lean.ts random --made-up` now: real kits meet in too few ways to try the rules.
+
+**Doubts carried over,** each ported as the old engine has it (open-problems): a forced Electrification on a stronger one,
+whether a reaction's Electrification raises all damage or Arts alone, how long a Solidification lasts, a Shatter as a
+reaction used up, Breach's lengths. Another one, not in the list there: how a Corrosion made inside a stop grows when a
+second stop overlaps the first.
+
+**For the removing round:** what a status's own damage sees of its status is written in five cases, and one rule would need
+the logs to allow it. (A hit's `extra` multiplier, the other idea, went into its strength with the review.)
 
 ## 2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25
 
@@ -364,402 +552,3 @@ the stop, so the core has to tell them from launched ones.
 
 **`combo-window-cooldown`** will move to `shut` (round 94). Tried in the core: a few lines, equal to the engine; they are in
 the document's "Changes on their way", for the round that moves the default.
-
-## 2026-12-22: Round 88: Gilberta or Mimino beside Si, Rossi and Akekuri, and round 85's lists promoted
-
-**Goal.** Round 86 ranked Gilberta 26% over Mimino in the owner's team;
-round 85's rollouts then improved Mimino's list by 9% alone. Rank the slot
-again with one search for all, under the precise and the casual player,
-and promote the lists that search found.
-
-**Done.**
-- Five candidates (Mimino, Gilberta, Perlica, Pogranichnik, Arcane), each
-  the same starting shapes screened on 8 and 24 seeds, a guided search with
-  rollouts from the best one (default budget) for the precise player and
-  from the best one or two for the casual one, then every edit any search
-  kept tried on all five teams, twice. Final lists on 48 seeds from
-  11001, after merging main with round 89 (Rossi's ring and hit-stop).
-- examples/si-mimino-rossi-akekuri.rules.json is one list for both
-  players: +13.1% ± 0.7 precise, +3.9% ± 0.9 casual over the old one.
-  Gilberta's team has a casual list (no timer, no gauge) and a -precise one.
-- Estella's and the Endministrator's -rollouts lists measured under the
-  casual player for the first time and promoted: +5.0% ± 0.2 and +8.7% ±
-  0.6 precise, both 0 casual. Estella's -casual variant has no timer.
-- docs/teams/si-mimino-rossi-akekuri.md rewritten: both rotations in plain
-  words, the new table; round 86's sweep kept for the other operators.
-
-**Result.** Against Mimino's best list, precise / casual: Gilberta +14.6%
-± 0.6 / +14.2% ± 1.1, Perlica +12.2% ± 0.5 / +9.0% ± 0.9, Pogranichnik
-+11.1% ± 0.5 / +8.8% ± 1.0 (Thermite Cutter without dupes; +18.0% / +14.8%
-with the five round 86 had assumed), Arcane −0.3% ± 0.6 / +2.5% ± 0.7.
-
-**The player model's hole.** It draws a reaction delay per rule. A press
-named by two rules is noticed twice, so every rule said twice is worth +14
-to +18% to the casual player with the play unchanged (0 to the precise
-one). The casual guided searches had found it: Gilberta's kept three edits
-"worth" 8.7%, most of it gone with each press named once. Found
-because a redundant last rule (Rossi's battle skill at 200 SP behind the
-same press at 100) gained on every team. The lists here name each press
-once; the fix is the lead's call (docs/design/rules.md "What a second rule
-for one press buys (round 88)").
-
-**Dead ends.**
-- Rossi's battle skill first on a Vulnerable enemy: −7 to −17% precise.
-- Rollout proposals for Akekuri's combo lacked the "not in the ultimate"
-  guard and failed the checks; with it by hand, nothing gained.
-- Seven more operators on the found shapes (8 seeds): none near the top.
-
-**Cut.** Everybody's second precise start and Arcane's second casual one;
-the casual searches of the two Typhoeus teams (they were queued behind
-other work, and a casual search's gain isn't trustworthy until the hole
-is closed).
-
-**Merged with round 90.** The lean core plays the example team, whose new
-list reads three cues it refuses (an infliction, the Stagger bar, a partly
-full gauge): scripts/lean.ts and its tests keep the old list, now a fixed
-one (tests/helpers/rules/akekuri-plain.rules.json), until it has them.
-
-**Problems.** The searches took 15 to 33 min each behind the shared lock; a
-background task's 2 h limit counts the queue, which ended two chains. `efsim
-rules`' "Robustness" line plays one seed without rolled crits, so on a
-team with crit triggers its 0 s and 0.6 s figures sit 30% below the 0.3 s
-one beside them.
-
-## 2026-12-22: Round 91: a melee operator's own hit-stops hold their clock; one derived mechanism for every kit
-
-**Goal.** "Known model errors" 5: a melee operator in control attacked 10 to
-20% faster than in the game and gained more SP and energy; a ranged one
-didn't. A bias between teams.
-
-**The data.** The compiler finds 294 enabled HitStopActions on an attacker
-over the kept operators' skills (skillCompile.ts CompiledSkill.hitStops):
-the frame, the seconds, the curve and the conditions around it. Nearly every
-basic attack's, dive's and finisher's asks for the main character; most
-battle skills', combos' and ultimates' ask for nothing. The logs agree with
-both: two hits of one cast lie further apart by the stop between them
-(scripts/probes/hitstop/held-share.ts), Last Rite's attack 2 by 2.1 frames in
-control and −0.2 as a teammate, while Pogranichnik's battle skill holds a
-teammate 4.3 of 4.5 frames, Arclight's combo 4.0 and 4.6 of 4.
-
-**The curves.** A direct curve is in the data; a named one isn't, so its
-time scale comes from the logs' gaps (frames held ÷ length):
-
-| Curve | Read as | The logs |
-|---|---|---|
-| `char_normal_attack` | ×0, all held | 1.16 ± 0.04 (a stop under 2 frames reads long; the longer ones 0.96 to 1.22) |
-| `char_hard_stop` | ×0.2 | 0.80 ± 0.03 |
-| `common` | ×0.05 | 0.95 ± 0.20, 7 gaps, all Kay's ultimate |
-| `endminf_stone` | ×0, all held | 1.7 ± 0.5, taken as at most its length |
-| nine more | ×0.05 (`char_hard_zero` ×0) | none: assumed (skillData.ts ASSUMED_HIT_STOPS) |
-
-Another curve is refused by name.
-
-**What changed.** One mechanism, round 89's `timeDilation` action:
-- The loader derives a trigger on the skill's cast per stop (kits.ts
-  hitStopTriggers), so no kit names one; Rossi's hand-written sequence 1 is
-  gone. Two stay in kits because the compiler can't say their condition (the
-  Endministrator's combo, within 5 m; Rossi's perfect path).
-- A stop keeps its scale in each frame: what falls inside it comes later by
-  what it has held by then (Last Rite's attack 3 hits a frame after its stop
-  starts: 4 frames, the logs 3.9 to 5.8, where the whole stop is 10).
-- It holds what the running cast still has to do, not a projectile or entity
-  already out (Tangtang's spouts), and a buff that ends with the cast ends as
-  much later (Laevatain's Twilight waits for her whole battle skill). It does
-  nothing while the enemy is away: it sits under the hit's target search.
-- While stopped, the operator starts no basic attack, battle skill or combo.
-  The logs: 4 of 87 own battle skills and none of 68 own combos start inside
-  a stop of 4 frames or more, but behind one stop of Laevatain's
-  (open-problems). An ultimate and a dodge are assumed free.
-- A press judged at the cast waits for the stops still to come (timing.ts
-  mayMove): Da Pan's fourth attack was let through 8 frames early.
-- The placement adds, landing by landing, what the cast's own stops hold it
-  (KitHit.ownHeld), and the chain views shift a window by them.
-- Apart, a commit of its own: a cut tail no longer waits on a status's tick
-  (replayrun.ts tailCuts); a Combustion tick is no landing of the cut cast
-  (0c14 35.40 s).
-
-**The chains.** The next basic attack's start less the frame the engine
-first lets it, in frames, over the logs' own hits
-(scripts/probes/hitstop/chain-offsets.ts; a player's delay makes a ranged
-operator's +1):
-
-| In control | pairs | median without → with stops | within ±2.5 |
-|---|---|---|---|
-| Arcane (ranged; attack 5 stops) | 380 | 1.4 → 1.1 | 64 → 66% |
-| Si | 350 | 4.6 → 1.3 | 30 → 62% |
-| Laevatain | 345 | 3.5 → 1.5 | 28 → 66% |
-| Rossi | 205 | 2.7 → 0.4 | 40 → 64% |
-| Chen Qianyu | 143 | 1.0 → 0.8 | 70 → 72% |
-| Ember | 109 | 5.5 → −0.3 | 6 → 80% |
-| Endministrator (f / m) | 95 / 89 | 4.8 → 1.1 / 5.8 → 1.1 | 19 → 61 / 16 → 63% |
-| Mi Fu | 54 | 5.8 → 1.9 | 9 → 48% |
-| Last Rite | 28 | 7.9 → 2.4 | 4 → 46% |
-
-Estella has no logged pair in control: her team's change rests on the data
-and the others' curves. On the unaided runs' view, 1382 → 1989 of 3949
-logged pairs start −1 to +2 frames from their window.
-
-**The logs.** The check counts its hits from the logged presses, so it moves
-little and says little: 15 development logs (6 better, 4 worse) and 4
-hold-outs (1 better, 3 worse) moved, verified unchanged; development mismatch
-5.0 → 5.1%, every group's plain share as before. Worse:
-- 4aa7 (−1 plain): Lifeng's battle slam, replay-only there, lands 6 frames
-  later, and his Susceptibility misses one hit.
-- 9090 (−1) and fc63 (−4, mismatch +3): Typhoeus's floating ultimate's ticks,
-  already out, are no longer held by her 5th arrow's stop; fc63's hidden hold
-  moves from 98.40 to 95.26 s.
-- d572 (−1): Rossi's finisher 2 frames later against a bleed tick.
-- 9238 read 6.1% for a while instead of 7.9%: the kept stop below had cut an
-  ultimate's unlisted hits. Without that fault it is as before the round.
-- The unaided runs' mean error goes −25.2 → −26.1%: a logged press a few
-  frames before its window now waits for it, as a ranged operator's always
-  did, and the rest of the chain with it (basic attacks logged before the
-  engine's lock: 1333 → 1434 of 9802).
-
-**489c, round 89's 752 → 747.** Rossi's crit buff from sequence 2 starts 10
-frames sooner since then, with her press, and ends 10 frames too soon. The
-logs' ends fit the reading own-slowdown `holds` (489c back to 752 and 3
-mismatches), which over every log reads worse (hold-out mismatch 10.4 →
-11.2%). Left at the default; the evidence is in open-problems ("Rossi's combo
-Crit DMG window").
-
-**The example teams** (`node scripts/team-ab.ts --base 8c7445e0`, round 88's
-lists on both sides, 32 paired seeds, both starts, 300 s, the 0.3 s player):
-
-| Team | In control | Before → after | Change |
-|---|---|---|---|
-| Typhoeus, Arcane, Liino, Kay | Typhoeus, ranged | 95,299 → 94,942 | −0.4% ± 0.6 |
-| Si, Mimino, Rossi, Akekuri | Si, melee | 89,030 → 81,712 | −8.2% ± 0.6 |
-| Ink Melt | Laevatain, melee | 70,331 → 57,970 | −17.6% ± 0.7 |
-| Typhoeus, Arcane, Liino, Perlica | Typhoeus, ranged | 69,870 → 68,496 | −2.0% ± 0.7 |
-| Estella, Si, Akekuri, Arcane | Estella, melee | 62,693 → 57,428 | −8.4% ± 0.4 |
-
-So a melee team loses 8 to 18% against a ranged one: Ink Melt was level with
-Typhoeus's Perlica team and is now 15% behind it.
-
-**Ink Melt, its list searched again on both codes** (`efsim rules --guided`).
-Before: 69,878 → 71,958 on 32 fresh seeds, confirmed. After: 57,255 → 58,843,
-+0.7% ± 0.6 on the 48 check seeds, not confirmed, so the list stays. Found
-against found that is −18%, so a guided search doesn't win the loss back
-(both started from the list tuned to the faster chain: another list may still
-do better). Much of it is a step: her enhanced chain takes 111 frames instead
-of 93 where nothing interrupts it, and a Twilight ends four of them where it
-ended five. In the development logs, of the 12 Twilights over 20 s six end
-four chains and none five (scripts/probes/hitstop/twilights.ts), which fits,
-though a player who presses late would show the same. Estella's list, searched
-again after: +0.5% ± 0.4, not confirmed, unchanged.
-
-A bug on the way: the rule driver's event stepping didn't wake at a stop's
-end (timeline/wake.ts), so a press waiting for it came at the next event.
-tests/policy-stepping.test.ts found it against the frame-by-frame run.
-
-**What the premerge caught.** Two real faults:
-- The log replay kept a replaced cast's stop where it keeps that cast's hits,
-  and the stop held the cast after it: Zhuang Fangyi's ultimate in 4bfc, 7
-  frames (tests/slow/log-cases.test.ts, unchanged). casting.ts now drops it
-  with the follow-ups. A simulation cancels the cut cast's stops anyway.
-- The loop search called a round an exact replay after dropping a finisher
-  from it (planning/loop.ts; older than this round, first shown by it).
-
-Moved numbers, each explained before its test changed:
-- tests/search.test.ts, Laevatain alone in 30 s: 1,278,921 → 1,066,156
-  (−17%). Not the narrow beam: 8, 24 and 48 find the same, and without the
-  stops the old total comes back to the bit. One enhanced chain and one
-  Twilight battle skill fewer fit. Not held twice either: from first hit to
-  first hit, on the logs' raw times, her four enhanced attacks take 16.8,
-  30.4, 31.1 and 32.4 frames (medians; 9, 13, 14 and 5 gaps); the engine now
-  17, 30, 31 and 33, before 15, 26, 27 and 25.
-- tests/leave-out-examples.test.ts: the same cast of Tangtang's in c627, whose
-  third shot now comes at 4.80 s. Her shots lie 0, 3, 7, 10 and 13 frames
-  apart from the first, the logs' 0, 3.1, 6.2 to 6.9, 10 and 13.2 to 13.8.
-- tests/views-replay.test.ts: 9c0b's INSIDE is a battle skill 4 frames before
-  her finisher's stop ends, one of the presses inside a stop above; the view
-  now names the stop.
-- The loop tests play Laevatain without the stops, as they already leave out
-  three readings: with them she settles into no exact loop in 12 rounds.
-
-**Examples.** Nine timelines stopped playing. Repaired: Lifeng alone, Mimino
-with Chen, both of Typhoeus and Perlica. Searched again: Ink Melt 4,371,597
-(3,331,596 before, a repaired rotation), Estella 3,957,707
-(3,488,163) and 2,811,785 from zero (2,139,485), Si with Laevatain 2,642,084
-(2,581,190), Ink Melt from zero 2,054,884 at beam 10 (2,605,171; beam 24 ran
-out of memory). All are lower bounds, so none measures the change.
-
-**The lean core** (packages/lean, round 90) refuses an operator's own hit-stop
-until these rules are ported; its tests play the kits without them
-(tests/helpers/lean.ts fightWithoutHitStops) and say so in their names.
-docs/design/lean-core.md "Stage 2's map" lists what the port adds.
-
-**Reviewed** (code, by a fresh agent): the stops' scales were first summed
-into whole frames (a hit inside a stop came the whole stop late), presses
-could start inside a stop, and Laevatain's Twilight ran out during her own
-battle skill; all three are fixed above.
-
-**Open** (open-problems "Known model errors" 5): Laevatain's 20-frame stop
-reads as about 16; twelve of Rossi's 34 logged restarts come before even an
-unheld one; ultimates and dodges inside a stop; the assumed curves.
-
-**Tests.** tests/hit-stops.test.ts holds the mechanism. The kit tests that
-assert SkillData frames read kits without the derived stops
-(tests/helpers/rotation.ts withoutHitStops).
-
-## 2026-12-22: Round 90: the lean core's foundation
-
-Goal: stage 1 of [the lean core's migration](design/lean-core.md#the-migration): the round-87 prototype becomes the
-package `packages/lean`, its kit compiler in TypeScript and its core in Rust (the owner, this round), written so a person
-who knows the game can check it, with tests that hold the principles. The engine keeps playing everything.
-
-### The plan
-
-**For whom.** Stage 2's three agents, who add kit features side by side, and whoever checks a rule by reading it. The
-prototype is the specification and the test oracle, not the text.
-
-**Written afresh, not ported file by file.** Carving up the working port needs both hand-overs at once for as long as it
-lasts, everything numbered twice. The engine and the TypeScript prototype judge every step instead.
-
-**The border is one text each way.** The compiler returns a plain nested object (`skills`, `hits`, `buffs`, conditions as
-`{ all: [{ buff: 3 }, …] }`), which crosses as JSON; `model.rs` and `listeners.rs` are its one description, and what they
-don't know, or miss, is refused at load by its path. `core.ts` refuses `undefined` and numbers that aren't finite, which
-JSON would turn into "none". One call plays a list of fights and answers with their statistics; every landing and the last
-state only on request. A panic's text reaches Node, and the instance goes.
-
-**The core** (`packages/lean/core/src/`): `Model` is read-only; `Fight` is the state, a struct of each subsystem's struct
-with private fields. A rule is a function of `(&Model, &mut Fight, …)`. Each file uses only those above it, but for
-triggers and landings, which set each other off.
-
-| files | what they hold |
-|---|---|
-| `ids`, `time`, `listeners`, `model` | numbers of things; frames and clocks that stand still; the compiled fight |
-| `events` | what happened, one queue; whoever adds events has them heard |
-| `acting`, `buffs`, `resources`, `schedule`, `stagger`, `statuses`, `stops`, `windows`, `random` | the state, a subsystem each: its timers and what holds them |
-| `statistics` | what the rules tell and no rule reads |
-| `fight` | the state together |
-| `conditions`, `damage`, `holds` | what the rules read; a hit's number; whose timers a stop holds |
-| `afflict`, `giving`, `landing`, `triggers` | statuses, buffs, a landing's phases, what a trigger does |
-| `casts`, `teammates`, `play`, `border` | a press and its path; a teammate's own attacks; the loop; what Node calls |
-
-**Folded by the compiler**: a zone's start (the whole ATK behind the enemy's defence, resistance, Arts Intensity), each
-modifier's worth in its class, a status's strength by level, Stagger with the operator's strength and what the enemy takes,
-energy's efficiency, who hears each event. What a class's and a hit's numbers were made of stays in Node beside the names
-(`folded.ts`: the number is always worked out from its recorded parts, so they can't differ), for a report.
-
-**Libraries**: `serde` and `serde_json` read and write the text, `serde_path_to_error` says where a mismatch sits.
-
-### The plan review's points
-
-First set: (1) proof from the first step: see "Written afresh"; the files were ordered so that a fight's border, state and
-hits stood before the rest. (2) Files split by what they know: stops and the event queue low, holding and hearing high; the
-one circle is triggers ↔ landing. (3) No clock table: each owner holds its own timers (`hold` beside them), `holds.rs` calls
-them. (4) The player without `nextChange` first, measured. (5) `features.ts` goes: each part takes a kit's object apart and
-refuses the rest; one list of describing fields. (6) Listeners come compiled; one enumerator in TypeScript, one match in
-Rust. (7) The comparison reports named end-state numbers per owner. (8) One condition language for kits and cues. (9) An ATK
-buff's effect is its share times its value, folded per class. (10) Combo windows in a file of their own; no sums kept so far.
-
-Second set: serde, not a reader of our own; statistics come back, landings on request, a list of seeds a call; a rule's
-test is a synthetic kit through the compiler, played on both sides; listeners are nested lists; port or afresh: above.
-
-### What came of it
-
-- **The package**: [lean-core.md "What there is"](design/lean-core.md#what-there-is). 3361 lines of Rust in files of at
-  most 213, about 2000 of TypeScript. 64 of 145 kits play, 121 features are missing and refused by name.
-- **Equal to the engine**: the example team from both starts, by presses and by its rule list, and all its builds the
-  compiler takes (another weapon, gear set or controlled operator, about 100 of 175), in every landing's frame, hit, cast
-  and crit, damage within 7e-16, and the state in between and at the end.
-- **Speed**: a rule run 19.4 ms against the prototype's 20.2 with one team, 18.4 against 24.0 with four in turn (one
-  process, taking turns, a loaded machine). Statistics cost less than the measurement can tell.
-- **No kept sums.** The prototype's largest gain; here under a tenth of a rule run, so not worth a table of what makes
-  them stale and a mode to check them.
-- **Found on the way**: a fight shorter than a minute reported no damage for its first minute (a rule's own small test
-  showed it, no whole fight did).
-- **The tests** hold the principles, 36 rules one by one, the refusals, the whole fights, and that every kind of entry of
-  the compiled fight matters or is on a list with why not.
-- **A changed .rs file** re-runs the tests that build the core and no other: before, scripts/test-inputs.ts had it among
-  the inputs of every test.
-
-**Decided on the way.** The core in Rust from the start, one WebAssembly build, serde at the border (the owner). Statistics
-in the core, contribution's data on request (the owner). Not equal to the old engine where it is wrong (the owner): nothing
-of that kind met a rule this stage has. A settled rule with no reason found is listed, with whether to remove it from the
-engine first ([lean-core.md "Settled rules"](design/lean-core.md#settled-rules)); none was removed.
-
-**The code reviews.** The first, of the rules: buffs whose giver was missed, words the core lacked, events by name rather
-than by number, statuses no longer welded to a hit, tuples and bare numbers named, comments with the game's reason. All
-answered in commit aac5f8d2 but two: `met` stays a plain element until a forced reaction needs none (principle 2), and the
-statistics stay inside `Fight`, since taking them out adds a parameter to some 25 functions. The final one, of the player,
-the gates and those answers: 900 random rule lists on both engines without a real difference. Fixed: a list's `filler`
-was never read and four mistakes in a list went unsaid (now refused by name), the comparison called an infliction that
-had run out a difference, presses out of order turned the clock back (now refused), and a file saved while cargo ran
-could keep a wrong core. The rest is the [preparation of stage 2](design/lean-core.md#stage-2s-map).
-
-## 2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window
-
-**Goal.** Four engine leads by what they do to a team comparison: Rossi's
-sequence 2 (perfect 46 of 53 times in the log check, 4 of 43 in the unaided
-simulation), a jump under a running hold, an Arts Burst on a Combustion's
-last frame, three stale lines of the assumptions `simulate` prints.
-
-**Rossi's sequence 2.** Both sides were off. The ring is right (sequence 1's
-frames 52 to 64, the data's 0.5 s and 0.4 s).
-- The check read the perfect hit at frame 29 of its cast. The data stops her
-  0.4 s at frame 27 of that path (a HitStopAction, 10 frames held), so the
-  hit comes 39 frames after the press, and every logged press was placed 10
-  frames late: 60 to 76 frames after sequence 1, past the ring. The
-  simulation pressed there and landed late. The logs alone show it
-  (scripts/probes/rossi/sequence2.ts): 33 of 53 hits come 1.91 to 2.34 s
-  after sequence 1's first afterhit, the ring plus 39 frames being 1.93 to
-  2.30; the presses that missed (7) are all but one before the ring. Sequence
-  1 has its own, 7 frames, while she's controlled (its two hits 203–244 ms
-  apart in one group of casts, 416–460 in another).
-- A `timeDilation` action now reads a skill's HitStopAction
-  (kits.ts hitStopAsDilation), and a hit its own cast's stop holds carries it
-  for the placement (KitHit.ownHeld).
-- A hit-stop no longer holds its operator's buffs: held, Rossi's Wolven
-  Blood outlasted the log's (8f32 plain 448 → 401); run on, that is gone and
-  five Typhoeus logs gain. The target's part holds nothing (802e 442 → 366
-  with it).
-- The rule driver's 0.3 s player pressed 5 to 13 frames after the icon,
-  always before the ring. It now waits for it (KitSkill.pressRing, buttons.ts
-  pressRing), and a player profile misses a share (ringMiss). The example
-  with Rossi gains nothing measurable (−0.18% ± 0.98): the perfect hit has
-  the late one's multiplier, and nobody there consumes the extra Vulnerable
-  stack. Mi Fu does: her unaided error went −52.7 → −35.3%.
-
-**The others.**
-- A jump on the frame a hold starts (a hit there breaks the Stagger bar):
-  takeJump reads the hold from the action's playhead. No example fight in 80
-  met it, no log moved.
-- The burst: the game's Combustion ticks on a buff of its own of 11 s, so
-  nothing at 10 s takes the tenth tick; the logs can't say (one series of
-  303 reaches nine ticks). 2 of 2384 bursts in 80 fights met it.
-- The assumptions a result carries come from the registry's words for the
-  run's own readings.
-
-**Found on the way.** A combo behind Rossi's sequence 2 icon waited for good
-in earliestStart (its window has no end but a buff's), and under Tower 25's
-combo rate the unaided run of 6a02 never came back: it waits for the buff's
-end now.
-
-**Decisions.**
-- Kept though the hold-outs lose 15 plain hits (74.8 → 74.7%; mismatch 10.4%
-  and damage 2.5% the same; 2 better, 3 worse, 1 mixed). What the
-  development logs lose is Corrosion's ramp a step off for some hits (6a02
-  16, 3f78 and 4a64 one), her combo's slow-down 10 frames earlier and the
-  hidden holds placed anew around it; the cause is in the data and in the
-  logs' timing apart from the check.
-- Held back: a perfect start past the ring's end as a late press
-  (docs/tried/2026-12-22-ring-end-late-path.diff).
-
-**Checks.** Development plain 85.1 → 85.0%, 7 better, 5 worse; the times the
-replay had to drop her late path's jump for a logged perfect hit 40 → 18
-(`zmdlogs decisions --all --kind JUMPDROP`), the kit's own ring agreeing in
-the others; the unaided
-runs' mean −25.6 → −25.2% (d572 −40 → −29, 99fb −39 → −23, 2fd9 −56 → −46,
-c7dd −37 → −23%; 802e −26 → −52%: her perfect hit at 34.47 s, half a second
-after the late one's, finds no infliction to consume, so no Lift, no
-Vulnerable for the next battle skill's wolves and no Razor Clawmark under
-her ultimate). The lean core
-agrees with the engine over 32 seeds; its Rust port isn't updated.
-
-**Left.** The large one: every melee basic attack has such a stop on its
-attacker, which the engine leaves out, and the logs' chains are 10–20%
-slower for it (open-problems "Known model errors" 5): a bias between a melee
-and a ranged operator in control, −1.8% on the Si team by a first try.

@@ -215,7 +215,7 @@ describe("one draw from when a press is called for", () => {
 it("counts the Final Strikes since a press for each press by itself", () => {
   const strikes: PolicyCue = { finalStrikes: { atLeast: 3 } };
   const { noticing } = watching([{ when: strikes }, { when: strikes, first: other }, { when: { all: [strikes, sp] } }]);
-  expect(noticing.things.flatMap(({ thing, rule }) => ("finalStrikes" in thing.sight ? [rule] : []))).toEqual([0, 1]);
+  expect(noticing.things.flatMap(({ thing, press }) => ("finalStrikes" in thing.sight ? [press] : []))).toEqual([0, 1]);
 });
 
 describe("a fight played by a list worded otherwise", () => {

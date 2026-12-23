@@ -1,15 +1,15 @@
-//! The player: sees a rule's cue, presses a moment later, finishes what a rule started, and attacks in between.
+//! The player: follows a rule once what it needs is noticed, finishes what a rule started, and attacks in between.
 
-use crate::casts::cast_skill;
 use crate::fight::Fight;
-use crate::gates::{Ring, can_start, ring, shown};
+use crate::gates::{Ring, can_start, ring, shown, swaps_back};
 use crate::ids::{OperatorId, SkillId};
 use crate::model::Model;
-use crate::play::advance;
+use crate::noticing::Noticing;
+use crate::play::{Press, advance, press, start};
 use crate::random::keyed;
-use crate::rules::{Input, Rule, RuleList, Step, seen};
-use crate::teammates;
-use crate::time::{Frame, rounded};
+use crate::rules::{Input, MissedRings, RuleList, Step};
+use crate::time::Frame;
+
 use serde::Serialize;
 
 /// The most presses on one frame: more are a circle of skills that take no time.
@@ -28,18 +28,7 @@ pub struct Run {
     /// By rule, how often it was followed.
     pub followed: Vec<u32>,
     pub given_up: u32,
-    pub presses: Vec<(Frame, SkillId)>,
-}
-
-/// What the player knows about a rule.
-#[derive(Clone, Copy, Default)]
-struct Watch {
-    /// The frame from which the player presses; None while the cue is away.
-    ready_at: Option<Frame>,
-    /// As the frame began: another press on it doesn't change it.
-    may_press: bool,
-    /// How many of its stream were drawn.
-    delays: u32,
+    pub presses: Vec<(Frame, Press)>,
 }
 
 /// What is still to be pressed: the rest of the opener or of a rule.
@@ -54,8 +43,7 @@ struct ToCome {
 
 struct Player {
     seed: u32,
-    watches: Vec<Watch>,
-    last: Vec<Option<Frame>>,
+    noticing: Noticing,
     to_come: ToCome,
     opener_over: bool,
     run: Run,
@@ -79,13 +67,11 @@ enum Next {
 /// Plays a fight by a rule list.
 pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
     let mut player = Player::new(list, seed);
-    teammates::start(model, fight);
+    start(model, fight);
     for frame in 0..=model.fight_frames {
         advance(model, fight, frame);
-        player.watch(model, list, fight);
+        player.noticing.look(model, list, fight);
         player.press(model, list, fight);
-        // What the presses land at once.
-        advance(model, fight, frame);
         player.count(fight);
     }
     player.run.damage = fight.statistics.damage();
@@ -105,42 +91,29 @@ impl Player {
         };
         Player {
             seed,
-            watches: vec![Watch::default(); list.rules.len()],
-            last: vec![None; list.presses],
+            noticing: Noticing::new(list, seed),
             to_come: ToCome { rule: None, next: 0, since: 0 },
             opener_over: false,
             run,
         }
     }
 
-    /// Looks for every rule's cue.
-    fn watch(&mut self, model: &Model, list: &RuleList, fight: &Fight) {
-        for (index, rule) in list.rules.iter().enumerate() {
-            let sees = seen(model, fight, &rule.cue, &self.last);
-            if !sees {
-                self.watches[index].ready_at = None;
-            } else if self.watches[index].ready_at.is_none() {
-                self.react(list, index, fight.now);
-            }
-            self.watches[index].may_press =
-                sees && rule.at_press.as_ref().is_none_or(|cue| seen(model, fight, cue, &self.last));
-        }
-    }
-
-    /// The press follows after the player's next delay.
-    fn react(&mut self, list: &RuleList, index: usize, from: Frame) {
-        let watch = &mut self.watches[index];
-        let drawn = keyed([self.seed, list.rules[index].stream, watch.delays]);
-        let varied = 1.0 + list.player.varies * (2.0 * drawn - 1.0);
-        watch.ready_at = Some(from + rounded(list.player.reaction * varied).max(0));
-        watch.delays += 1;
-    }
-
     fn press(&mut self, model: &Model, list: &RuleList, fight: &mut Fight) {
+        let now = fight.now;
         for _ in 0..MOST_PRESSES {
-            let Some(skill) = self.next_press(model, list, fight) else { break };
-            cast_skill(model, fight, skill, false);
-            self.run.presses.push((fight.now, skill));
+            let what = if swaps_back(model, fight) {
+                None
+            } else {
+                let Some(skill) = self.next_press(model, list, fight) else { break };
+                Some(skill)
+            };
+            press(model, fight, what);
+            self.run.presses.push((now, what));
+            if what.is_some_and(|skill| list.final_strikes.contains(&skill)) {
+                self.noticing.count_a_strike();
+            }
+            // What it lands at once: the frame's next press comes after it.
+            advance(model, fight, now);
         }
     }
 
@@ -160,15 +133,16 @@ impl Player {
 
     fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Next {
         while let Some(step) = steps_to_come(list, self.to_come).get(self.to_come.next) {
-            let button = button_now(model, fight, step);
-            let given_up = fight.now - self.to_come.since >= list.player.patience;
+            let button = self.button_now(model, list, fight, step);
+            let given_up = fight.now - self.to_come.since >= list.patience;
             if matches!(button, ButtonNow::NotYet) && !given_up {
                 return Next::Waits;
             }
             self.to_come.next += 1;
             self.to_come.since = fight.now;
             if let ButtonNow::Starts(skill) = button {
-                self.last[step.press] = Some(fight.now);
+                let is_planned = self.to_come.rule.is_none();
+                self.noticing.pressed(list, step, fight.now, is_planned);
                 return Next::Press(skill);
             }
             self.run.given_up += 1;
@@ -179,26 +153,55 @@ impl Player {
     fn follow_a_rule(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {
         // The operator whose ring a rule above waits for: no other rule presses anything of theirs until it is there.
         let mut awaited = None;
-        for (index, rule) in list.rules.iter().enumerate() {
-            let watch = self.watches[index];
-            let Some(ready_at) = watch.ready_at.filter(|_| watch.may_press) else { continue };
-            let ring = ring_of(model, fight, rule);
-            let operator = operator_of(model, &rule.steps[0]);
+        for (index, rule) in list.rules.iter().enumerate().filter(|(_, rule)| self.noticing.holds(rule, false)) {
+            let step = &rule.steps[0];
+            let ring = self.ring_of(model, list, fight, step);
+            let operator = operator_of(model, step);
             if ring == Ring::Coming {
                 awaited = Some(operator);
             }
-            if awaited == Some(operator) || (fight.now < ready_at && ring != Ring::On) {
+            let is_noticed = || self.noticing.is_noticed(list, step.press, fight.now);
+            if awaited == Some(operator) || (ring != Ring::On && !is_noticed()) {
                 continue;
             }
-            let ButtonNow::Starts(skill) = button_now(model, fight, &rule.steps[0]) else { continue };
-            self.last[rule.steps[0].press] = Some(fight.now);
+            let ButtonNow::Starts(skill) = self.button_now(model, list, fight, step) else { continue };
+            self.noticing.pressed(list, step, fight.now, false);
+            self.noticing.followed(step.press);
             self.run.followed[index] += 1;
-            // A cue that stays is seen anew on the next frame.
-            self.react(list, index, fight.now + 1);
             self.to_come = ToCome { rule: Some(index), next: 1, since: fight.now };
             return Some(skill);
         }
         None
+    }
+
+    fn button_now(&self, model: &Model, list: &RuleList, fight: &Fight, step: &Step) -> ButtonNow {
+        let starts = match &step.input {
+            Input::Attack => attack(model, fight),
+            Input::Button { operator, kind, shows } => {
+                let Some(skill) = shown(model, fight, *operator, *kind) else { return ButtonNow::NotYet };
+                if shows.as_ref().is_some_and(|shows| !shows.contains(&skill)) {
+                    return ButtonNow::Other;
+                }
+                let waits = self.ring(model, list, fight, skill) == Ring::Coming;
+                Some(skill).filter(|&skill| !waits && can_start(model, fight, skill))
+            }
+        };
+        starts.map_or(ButtonNow::NotYet, ButtonNow::Starts)
+    }
+
+    fn ring_of(&self, model: &Model, list: &RuleList, fight: &Fight, step: &Step) -> Ring {
+        let Input::Button { operator, kind, .. } = &step.input else { return Ring::None };
+        shown(model, fight, *operator, *kind).map_or(Ring::None, |skill| self.ring(model, list, fight, skill))
+    }
+
+    /// The ring around a skill's button, if the player doesn't miss it this time.
+    fn ring(&self, model: &Model, list: &RuleList, fight: &Fight, skill: SkillId) -> Ring {
+        let ring = ring(model, fight, skill);
+        let is_missed = |MissedRings { share, streams }: &MissedRings| {
+            let casts = self.run.presses.iter().filter(|press| press.1 == Some(skill)).count();
+            keyed([self.seed, streams[skill.0], casts as u32]) < *share
+        };
+        if ring != Ring::None && list.missed_rings.as_ref().is_some_and(is_missed) { Ring::None } else { ring }
     }
 
     /// The damage at the end of the opener and of the first minute.
@@ -224,31 +227,14 @@ fn operator_of(model: &Model, step: &Step) -> OperatorId {
     }
 }
 
-fn ring_of(model: &Model, fight: &Fight, rule: &Rule) -> Ring {
-    let Input::Button { operator, kind, .. } = &rule.steps[0].input else { return Ring::None };
-    shown(model, fight, *operator, *kind).map_or(Ring::None, |skill| ring(model, fight, skill))
-}
-
-fn button_now(model: &Model, fight: &Fight, step: &Step) -> ButtonNow {
-    let starts = match &step.input {
-        Input::Attack => attack(model, fight),
-        Input::Button { operator, kind, shows } => {
-            let Some(skill) = shown(model, fight, *operator, *kind) else { return ButtonNow::NotYet };
-            if shows.as_ref().is_some_and(|shows| !shows.contains(&skill)) {
-                return ButtonNow::Other;
-            }
-            let waits = ring(model, fight, skill) == Ring::Coming;
-            Some(skill).filter(|&skill| !waits && can_start(model, fight, skill))
-        }
-    };
-    starts.map_or(ButtonNow::NotYet, ButtonNow::Starts)
-}
-
-/// The attack button: a Staggered enemy's finisher, the next step of the chain, or a new one.
+/// The attack button, of whomever the player controls: a Staggered enemy's finisher, the next step of the chain, or a
+/// new one.
 fn attack(model: &Model, fight: &Fight) -> Option<SkillId> {
-    let buttons = &model.operators[model.controlled.0].buttons;
-    let steps = fight.acts.next_steps(model.controlled).map(|step| step.skill);
+    let controlled = fight.acts.controlled();
+    let buttons = &model.operators[controlled.0].buttons;
+    let steps = fight.acts.next_steps(controlled).map(|step| step.skill);
     let finishers = buttons.finishers.iter().copied();
+    let brought = fight.buffs.attack_button(buttons, fight.now);
     let first = buttons.first_attacks.iter().copied();
-    finishers.chain(steps).chain(first).find(|&skill| can_start(model, fight, skill))
+    finishers.chain(steps).chain(brought).chain(first).find(|&skill| can_start(model, fight, skill))
 }

@@ -218,7 +218,9 @@ export function snapshotCommit(root = ROOT, opts: { readonly quiet?: boolean } =
       return r.stdout.trim();
     };
     run(["read-tree", "HEAD"]);
-    run(["add", "-A", "--", "."]);
+    // A copy of a commit has links in place of its data submodules (linkTreeData): its pins stay HEAD's.
+    const linked = SUBMODULES.filter(({ path }) => lstatSync(join(root, path), { throwIfNoEntry: false })?.isSymbolicLink());
+    run(["add", "-A", "--", ".", ...linked.map(({ path }) => `:!${path}`)]);
     const tree = run(["write-tree"]);
     if (tree === git(["rev-parse", "HEAD^{tree}"], root)) return { commit: head, head, dirty: false, taken, paths: 0, snapshotPaths: 0 };
     const changed = run(["diff", "--cached", "--name-only", "HEAD"]).split("\n").filter(Boolean);

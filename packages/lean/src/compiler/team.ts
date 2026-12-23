@@ -1,12 +1,17 @@
 // The team being compiled: the engine's own fight context (builds, panels, kits with their equipment and readings) and the
 // number of each operator, skill, buff and trigger. The rest of the compiler reads names through it.
-import { allActions, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
+import { FPS, LINK_FRAMES, allActions, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StackDef, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
 import type { Gaps } from "./gaps.ts";
 
 /** A part of an operator's kit (or its equipment's), with the operator it belongs to. */
 export interface Owned<T> {
   readonly operator: number;
   readonly part: T;
+}
+
+/** A buff given to one operator alone is as many buffs as there are operators, each with its own layers. */
+export interface OwnedBuff extends Owned<KitBuff> {
+  readonly only?: number;
 }
 
 /** Every hit and action of the team's kits. */
@@ -18,8 +23,7 @@ interface Parts {
 const never = () => false;
 /** Whether something of the team causes these events: a trigger on one that nothing does is no gap, it never acts. */
 const CAUSED: Readonly<Partial<Record<TriggerOn["event"], (parts: Parts) => boolean>>> = {
-  statusConsumed: ({ hits }) => hits.some((hit) => hit.applies?.some((application) => application.kind === "consumeStatus")),
-  linkGained: ({ actions }) => actions.some((action) => action.kind === "link"),
+  linkGained: ({ actions }) => actions.some((action) => action.kind === "buff" && action.buff === LINK),
   heal: ({ hits, actions }) => hits.some((hit) => hit.heals !== undefined) || actions.some((action) => action.kind === "heal"),
   // One enemy that doesn't die, nobody who walks or dodges (dodges are refused).
   targetDeath: never,
@@ -36,8 +40,11 @@ export class Team {
   readonly panels: readonly StatPanel[];
   /** The operator the player plays, for the whole fight. */
   readonly controlled: number;
+  /** The teammates with a skill that puts them under the player's control. */
+  readonly takingControl: readonly number[];
   readonly skills: readonly Owned<KitSkill>[];
-  readonly buffs: readonly Owned<KitBuff>[];
+  readonly buffs: readonly OwnedBuff[];
+  readonly stacks: readonly Owned<StackDef>[];
   /** In the order they act: the team's, then the kit's. */
   readonly triggers: readonly Owned<KitTrigger>[];
 
@@ -46,13 +53,15 @@ export class Team {
     this.data = ctx.data;
     this.gaps = gaps;
     this.builds = ctx.scenario.team;
-    this.kits = this.builds.map((build) => ctx.kits.get(build.operator) as OperatorKit);
+    this.kits = this.builds.map((build) => withControls(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit))));
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
+    this.takingControl = this.kits.flatMap((kit, operator) => (operator !== this.controlled && kit.skills.some((skill) => skill.takesControl) ? [operator] : []));
     this.skills = this.owned((kit) => kit.skills);
-    this.buffs = this.owned((kit) => kit.buffs);
-    const actions = this.kits.flatMap((kit) => kit.triggers.flatMap((trigger) => allActions(trigger.do)));
+    this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (isForOne(this.kit(buff.operator), buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
+    this.stacks = this.owned((kit) => kit.stacks);
+    const actions = this.kits.flatMap(actionsOf);
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
     this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
   }
@@ -75,7 +84,26 @@ export class Team {
   }
   /** An operator's own buff, by the name its kit gives it. */
   buff(operator: number, id: string): number {
-    return found(this.buffs, operator, (buff) => buff.id === id, `buff ${id}`);
+    const number = found(this.buffs, operator, (buff) => buff.id === id, `buff ${id}`);
+    this.gaps.lackIf(this.buffs[number]?.only !== undefined, `${this.id(operator)} buff ${id}`, "a buff given to one operator, and to all or asked for");
+    return number;
+  }
+  /** The same given to one operator alone: by operator, theirs. */
+  buffOfEach(operator: number, id: string): number[] {
+    return this.buffs.flatMap((buff, number) => (buff.operator === operator && buff.part.id === id ? [number] : []));
+  }
+  /** The buff that says a control is on the enemy; undefined: no kit asks for it. */
+  buffOfControl(status: string): number | undefined {
+    const at = this.buffs.findIndex(({ part }) => part.id === status + CONTROL);
+    return at < 0 ? undefined : at;
+  }
+  /** Whether some trigger ends a control before its time. */
+  endsControl(status: string): boolean {
+    return this.triggers.some(({ part }) => allActions(part.do).some((action) => action.kind === "endControl" && action.status === status));
+  }
+  /** What an operator's kit counts, by its name for it. */
+  stack(operator: number, id: string): number {
+    return found(this.stacks, operator, (stack) => stack.id === id, `stack ${id}`);
   }
   skill(operator: number, id: string): number {
     return found(this.skills, operator, (skill) => skill.skillId === id, `skill ${id}`);
@@ -84,6 +112,48 @@ export class Team {
   skillsOf(operator: number, which: (skill: KitSkill) => boolean = () => true): number[] {
     return this.skills.flatMap((x, skill) => (x.operator === operator && which(x.part) ? [skill] : []));
   }
+}
+
+const ENERGY_BLOCK = "'s energy block";
+/** The Links an operator's triggers give the team. */
+export const LINK = "Link";
+
+const CONTROL = " on the enemy";
+/** The engine has it, but not as a buff. */
+export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CONTROL].some((end) => buff.endsWith(end));
+
+/** A control the kit asks for is a buff on the enemy, whoever puts it there. */
+function withControls(kit: OperatorKit): OperatorKit {
+  const asked = [...new Set([...JSON.stringify(kit).matchAll(/"enemyControl":"(\w+)"/g)].map(([, status]) => status + CONTROL))];
+  return { ...kit, buffs: [...kit.buffs, ...asked.map((id): KitBuff => ({ id, label: id, target: "enemy", duration: 0, modifiers: [] }))] };
+}
+
+/** A skill that blocks its caster's ultimate energy for some seconds gives them a buff that does. */
+function withEnergyBlocks(kit: OperatorKit): OperatorKit {
+  const blocks = kit.skills.flatMap(({ skillId, energyBlockSeconds }) => (energyBlockSeconds === undefined ? [] : [{ id: skillId + ENERGY_BLOCK, skillId, seconds: energyBlockSeconds }]));
+  // Not only its caster's, so that their own combo's stop holds it too.
+  const buffs = blocks.map(({ id, seconds }): KitBuff => ({ id, label: id, target: "team", duration: seconds, blocksEnergy: true, modifiers: [] }));
+  const triggers = blocks.map(({ id, skillId }): KitTrigger => ({ id, on: { event: "cast", skills: [skillId] }, by: "self", do: [{ kind: "buff", buff: id }] }));
+  return { ...kit, buffs: [...kit.buffs, ...buffs], triggers: [...triggers, ...kit.triggers] };
+}
+
+/** A Link is a buff of the team's that a battle skill or an ultimate takes. */
+function withLinks(kit: OperatorKit): OperatorKit {
+  const asBuff = (action: TriggerAction): TriggerAction => {
+    if (action.kind !== "link") return action;
+    const { count = 1, seconds = LINK_FRAMES / FPS, ...rest } = action;
+    return { ...rest, kind: "buff", buff: LINK, layers: count, duration: seconds };
+  };
+  const triggers = kit.triggers.map((trigger) => ({ ...trigger, do: trigger.do.map(asBuff) }));
+  if (!actionsOf({ ...kit, triggers }).some((action) => action.kind === "buff" && action.buff === LINK)) return kit;
+  return { ...kit, triggers, buffs: [...kit.buffs, { id: LINK, label: LINK, target: "team", link: true, instances: 0, modifiers: [] }] };
+}
+
+const actionsOf = (kit: OperatorKit): TriggerAction[] => kit.triggers.flatMap((trigger) => allActions(trigger.do));
+
+/** Whether a kit gives a buff to whom an event is about alone. */
+function isForOne(kit: OperatorKit, buff: string): boolean {
+  return actionsOf(kit).some((action) => action.kind === "buff" && action.buff === buff && action.to !== undefined);
 }
 
 /** The hits some actions make. */
