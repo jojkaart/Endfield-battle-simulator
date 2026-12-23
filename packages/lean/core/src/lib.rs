@@ -42,11 +42,11 @@ mod status_damage;
 mod landing;
 mod triggers;
 
+mod gates;
 mod teammates;
 
 mod play;
 
-mod gates;
 mod rules;
 
 mod noticing;

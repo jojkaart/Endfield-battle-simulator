@@ -285,8 +285,8 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `afflict`, `giving` | statuses; buffs, SP, energy and cooldowns |
 | `casts` | a cast and its path, which only notes its events, so that a trigger can cast |
 | `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
-| `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `gates` | what a press waits for |
+| `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `rules`, `noticing`, `player` | a rule list; what the player has noticed; what he presses |
 | `border` | what Node calls |
 
