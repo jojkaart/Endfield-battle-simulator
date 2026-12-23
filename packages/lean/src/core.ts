@@ -14,7 +14,8 @@ interface Exports {
 }
 
 /** Each press's frame and skill. */
-export type Presses = readonly (readonly [frame: number, skill: number])[];
+/** Null: the player takes back whom they control. */
+export type Presses = readonly (readonly [frame: number, skill: number | null])[];
 /** Who plays: these presses, whatever a press would wait for, or the player of a compiled rule list. */
 export type Player = { readonly presses: Presses } | { readonly rules: object };
 
@@ -57,7 +58,7 @@ export interface Statistics {
   /** By source. */
   readonly sp: readonly number[];
   /** By operator. */
-  readonly energy: readonly { readonly fromSpentSp: number; readonly fromHits: number }[];
+  readonly energy: readonly { readonly fromSpentSp: number; readonly fromKits: number }[];
   readonly damage: number;
   readonly landings: readonly Landing[] | null;
 }

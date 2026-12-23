@@ -1,26 +1,26 @@
-//! What applying statuses does, whoever applies them. `afflict` first, then `land_first`, `land_reactions` and
-//! `freeze_enemy`: a hit does its own damage and gains in between (landing.rs). And the status damage with a time of its
-//! own.
+//! What applying statuses does, whoever applies them. `afflict` first, then `land_first` and `land_reactions`: a hit does
+//! its own damage and gains in between (landing.rs). And the status damage with a time of its own.
 
-use crate::afflict::apply;
+use crate::afflict::{apply, breach};
 use crate::conditions::{Moment, met};
 use crate::damage::{NO_CAST, land_status, zones};
-use crate::events::{Happened, Origin};
+use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
-use crate::holds::freeze;
-use crate::ids::OperatorId;
-use crate::kinds::{Element, Reaction, SkillKind};
-use crate::model::{Application, Model, Phase};
+use crate::ids::{ClassId, OperatorId};
+use crate::kinds::{Element, Physical, Reaction, SkillKind};
+use crate::model::{Application, Model};
+use crate::statuses::{RunningStatus, Statuses};
 use crate::triggers::act_on;
-use crate::zones::{ATTACKERS_OWN, Zone, Zones};
+use crate::zones::{Zone, Zones};
 use std::ops::Range;
+use std::slice::from_ref;
 
 /// What some applications did to the enemy, and what the damage of it reads from an earlier moment.
 pub struct Afflicted {
     pub events: Range<usize>,
-    /// By reaction made: its damage's zones before the triggers that act on it.
-    before_triggers: [Option<Zones>; 4],
-    lifted: bool,
+    before: Statuses,
+    /// The zones of a reaction's own damage before the triggers that act on it; a hit makes one at most.
+    before_triggers: Option<Zones>,
 }
 
 /// Applies them and lets the triggers act that do so before any damage: those on an infliction before it becomes a
@@ -33,88 +33,136 @@ pub fn afflict(
     moment: &mut Moment,
 ) -> Afflicted {
     let start = fight.events.end();
+    if applications.is_empty() {
+        return Afflicted { events: start..start, before: Statuses::default(), before_triggers: None };
+    }
+    let before = fight.statuses.clone();
     for application in applications {
         if met(fight, application.condition.as_ref(), *moment) {
-            moment.consumed += apply(model, fight, &application.what, by);
+            moment.consumed += apply(model, fight, &application.what, by, *moment);
         }
     }
     let events = fight.events.since(start);
     act_on(model, fight, events.clone(), Phase::Infliction, Some(by));
-    let before_triggers = zones_of_reactions(model, fight, events.clone(), by.operator);
+    let mut before_triggers = None;
+    for index in events.clone() {
+        let event = fight.events.at(index);
+        if let Happened::ReactionMade { reaction, .. } = event.what {
+            let class = model.operators[event.operator.0].status_hits.reaction.of(reaction).of(event.count).class;
+            before_triggers = Some(zones_of_reaction(model, fight, class, reaction, &before));
+        }
+    }
 
     act_on(model, fight, events.clone(), Phase::BeforeDamage, Some(by));
-    let lifted = events.clone().any(|index| matches!(fight.events.at(index).what, Happened::Lift { .. }));
-    Afflicted { events, before_triggers, lifted }
-}
-
-fn zones_of_reactions(model: &Model, fight: &Fight, events: Range<usize>, by: OperatorId) -> [Option<Zones>; 4] {
-    let status_hits = &model.operators[by.0].status_hits;
-    let mut all = [None; 4];
-    for event in events.map(|index| fight.events.at(index)) {
-        if let Happened::Reaction { reaction, .. } = event.what {
-            let class = status_hits.reaction.of(reaction).of(event.count).class;
-            all[reaction as usize] = Some(zones(model, fight, class, NO_CAST));
+    // A Breach takes the Arts Intensity those triggers gave.
+    for index in events.clone() {
+        let event = fight.events.at(index);
+        if let Happened::Physical(Physical::Breach) = event.what {
+            breach(model, fight, event.count, by.operator);
         }
     }
-    all
+    Afflicted { events, before, before_triggers }
 }
 
-/// What a reaction's own damage has as it was before the triggers that act on the reaction: Corrosion everything of the
-/// attacker's, the others their damage bonus alone.
-fn read_before_triggers(reaction: Reaction) -> &'static [Zone] {
-    match reaction {
-        Reaction::Corrosion => &ATTACKERS_OWN,
-        Reaction::Combustion | Reaction::Electrification | Reaction::Solidification => &[Zone::DamageBonus],
+/// What a trigger applies, one after the other: each does all it does before the next.
+pub fn apply_each(model: &Model, fight: &mut Fight, applications: &[Application], by: Origin, moment: &mut Moment) {
+    for application in applications {
+        let start = fight.events.end();
+        let afflicted = afflict(model, fight, from_ref(application), by, moment);
+        land_first(model, fight, &afflicted, by);
+        land_reactions(model, fight, &afflicted);
+        act_on(model, fight, afflicted.events, Phase::AfterDamage, Some(by));
+        fight.events.forget_from(start);
     }
 }
 
-/// What comes before the damage of the hit behind it: Combustion takes its operator's ATK, and a Lift lands, whose
-/// triggers act at once.
+/// The zones with another reaction on the enemy for the moment, or none.
+fn zones_if(
+    model: &Model,
+    fight: &mut Fight,
+    class: ClassId,
+    reaction: Reaction,
+    seen: Option<RunningStatus>,
+) -> Zones {
+    let there = fight.statuses.put_reaction(reaction, seen);
+    let read = zones(model, fight, class, NO_CAST);
+    fight.statuses.put_reaction(reaction, there);
+    read
+}
+
+/// What comes before the damage of the hit behind it: Combustion takes its operator's ATK, and a Lift, Knock Down or
+/// Crush lands, whose triggers act at once. It still sees the Solidification it shatters; the triggers on the Shatter
+/// come after it.
 pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: Origin) {
-    if afflicted.before_triggers[Reaction::Combustion as usize].is_some() {
-        note_combustion_atk(model, fight);
+    for index in afflicted.events.clone() {
+        if let Happened::ReactionMade { reaction: Reaction::Combustion, .. }
+        | Happened::ReactionForced(Reaction::Combustion) = fight.events.at(index).what
+        {
+            note_combustion_atk(model, fight);
+        }
     }
-    if !afflicted.lifted {
-        return;
-    }
-    let lift = model.operators[by.operator.0].status_hits.lift;
-    let read = zones(model, fight, lift.class, NO_CAST);
-    land_status(model, fight, lift, read, true);
-    act_on(model, fight, afflicted.events.clone(), Phase::OnLift, Some(by));
-}
-
-/// The damage of the reactions and Shatters.
-pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: OperatorId) {
     for index in afflicted.events.clone() {
         let event = fight.events.at(index);
-        if let Happened::Reaction { reaction, .. } = event.what {
-            let status = *model.operators[by.0].status_hits.reaction.of(reaction).of(event.count);
-            let before = afflicted.before_triggers[reaction as usize].expect("a reaction without its zones");
-            let mut read = zones(model, fight, status.class, NO_CAST);
-            read.take_from(&before, read_before_triggers(reaction));
-            land_status(model, fight, status, read, true);
-        } else if matches!(event.what, Happened::Shatter) {
-            let status = *model.operators[event.operator.0].status_hits.shatter.of(event.count);
+        if let Happened::Physical(status) = event.what
+            && status.lands_first()
+        {
+            let hit = *model.operators[by.operator.0].status_hits.physical.of(status).of(event.count);
+            let solidified = afflicted.before.reaction(Reaction::Solidification, fight.now);
+            let read = zones_if(model, fight, hit.class, Reaction::Solidification, solidified);
+            land_status(model, fight, hit, read, true);
+            act_on(model, fight, afflicted.events.clone(), Phase::AfterStatus, Some(by));
+        }
+    }
+    act_on(model, fight, afflicted.events.clone(), Phase::Shatter, Some(by));
+}
+
+/// The damage of the reactions, Breaches and Shatters.
+pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
+    for index in afflicted.events.clone() {
+        let event = fight.events.at(index);
+        let hits = &model.operators[event.operator.0].status_hits;
+        if let Happened::ReactionMade { reaction, .. } = event.what {
+            let status = hits.reaction.of(reaction).of(event.count);
+            let before_triggers = afflicted.before_triggers.expect("a reaction without its zones");
+            // Corrosion's damage is all as before them, the others' has the damage bonus of then.
+            let read = if reaction == Reaction::Corrosion {
+                before_triggers
+            } else {
+                let mut now = zones_of_reaction(model, fight, status.class, reaction, &afflicted.before);
+                now.set(Zone::DamageBonus, before_triggers.of(Zone::DamageBonus));
+                now
+            };
+            land_status(model, fight, *status, read, true);
+        } else if let Happened::Physical(Physical::Breach) = event.what {
+            let status = hits.physical.of(Physical::Breach).of(event.count);
+            let there = fight.statuses.put_breach(None);
             let read = zones(model, fight, status.class, NO_CAST);
-            land_status(model, fight, status, read, true);
+            fight.statuses.put_breach(there);
+            land_status(model, fight, *status, read, true);
+        } else if let Happened::Shatter = event.what {
+            let status = hits.shatter.of(event.count);
+            let read = zones(model, fight, status.class, NO_CAST);
+            land_status(model, fight, *status, read, true);
         }
     }
 }
 
-/// The controls among them that stop the enemy's clock.
-pub fn freeze_enemy(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
-    for index in afflicted.events.clone() {
-        if let Happened::Control { freezes: Some(frames), .. } = fight.events.at(index).what {
-            freeze(model, fight, frames);
-        }
-    }
+/// A reaction's own damage comes before what the reaction does to the enemy: Corrosion's and Electrification's sees the
+/// one that ran before, Solidification's none.
+fn zones_of_reaction(model: &Model, fight: &mut Fight, class: ClassId, reaction: Reaction, before: &Statuses) -> Zones {
+    let seen = match reaction {
+        Reaction::Combustion => return zones(model, fight, class, NO_CAST),
+        Reaction::Corrosion | Reaction::Electrification => before.reaction(reaction, fight.now),
+        Reaction::Solidification => None,
+    };
+    zones_if(model, fight, class, reaction, seen)
 }
 
 // Later
 
 /// An Arts Burst, by its operator's own damage; `kind` is of the skill whose infliction made it.
 pub fn land_burst(model: &Model, fight: &mut Fight, operator: OperatorId, element: Element, kind: SkillKind) {
-    let by = Some(Origin { operator, kind });
+    let by = Some(Origin { operator, kind, cast: None });
     let start = fight.events.end();
     fight.events.add(operator, 1, Happened::Burst(element));
     let burst = fight.events.since(start);
@@ -128,11 +176,12 @@ pub fn land_burst(model: &Model, fight: &mut Fight, operator: OperatorId, elemen
 
 /// A tick of Combustion takes the ATK its operator had at the tick before.
 pub fn land_combustion_tick(model: &Model, fight: &mut Fight) {
-    let (_, combustion, burning) = fight.statuses.next_combustion_tick().expect("a tick without Combustion");
-    let status = *model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level);
+    let combustion = fight.statuses.burning().expect("a tick without Combustion");
+    let mut status = *model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level);
+    status.strength *= combustion.scale;
     let mut read = zones(model, fight, status.class, NO_CAST);
-    read.set(Zone::Atk, burning.atk);
-    fight.statuses.pass_combustion_tick(model.enemy.combustion_every);
+    read.set_whole_atk(combustion.atk);
+    fight.statuses.pass_combustion_tick();
     land_status(model, fight, status, read, false);
     note_combustion_atk(model, fight);
 }
@@ -140,6 +189,6 @@ pub fn land_combustion_tick(model: &Model, fight: &mut Fight) {
 fn note_combustion_atk(model: &Model, fight: &mut Fight) {
     let Some(combustion) = fight.statuses.reaction(Reaction::Combustion, fight.now) else { return };
     let class = model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level).class;
-    let atk = zones(model, fight, class, NO_CAST).of(Zone::Atk);
+    let atk = zones(model, fight, class, NO_CAST).whole_atk();
     fight.statuses.set_combustion_atk(atk);
 }

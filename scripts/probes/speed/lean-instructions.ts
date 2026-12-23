@@ -1,0 +1,120 @@
+// How many instructions the lean core takes for a landing, at some commits or in this tree, and which functions differ:
+// an exact count, the same on a loaded machine, where `node scripts/lean.ts speed --against` measures CPU time in Node.
+// Each core is built for this machine, not as WebAssembly, and plays the rule runs of five seeds under valgrind; the
+// first seed's are taken off, and with them what loading costs. The functions' counts are of all five.
+//
+// Usage: node scripts/probes/speed/lean-instructions.ts [--team <scenario>] [<ref>…]   (without a ref: this tree alone)
+//   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { atCommit, atDir } from "../../at-commit.ts";
+import { TEAM, readFight, type Fight } from "../../lean.ts";
+import { printHelp } from "../../usage.ts";
+
+const SEEDS = [1001, 1002, 1003, 1004, 1005];
+const DIFFERING = 15;
+
+/** What Node does by the border, as a program: loads the model, plays the order and prints the report. */
+const MAIN = `
+fn put(file: &str) {
+    let text = std::fs::read(file).unwrap();
+    let at = border::reserve(text.len());
+    #[allow(unsafe_code)]
+    unsafe { std::ptr::copy_nonoverlapping(text.as_ptr(), at, text.len()) };
+}
+
+fn main() {
+    let files: Vec<String> = std::env::args().skip(1).collect();
+    put(&files[0]);
+    border::load();
+    put(&files[1]);
+    border::play();
+    #[allow(unsafe_code)]
+    let text = unsafe { std::slice::from_raw_parts(border::address(), border::length()) };
+    println!("{}", std::str::from_utf8(text).unwrap());
+}
+`;
+
+interface Counted {
+  readonly landings: number;
+  readonly instructions: number;
+  readonly byFunction: ReadonlyMap<string, number>;
+}
+
+function run(command: string, args: readonly string[], cwd?: string): { stdout: string; stderr: string } {
+  const { error, status, stdout, stderr } = spawnSync(command, args, { cwd, encoding: "utf8", maxBuffer: 1 << 28 });
+  if (error) throw error;
+  if (status !== 0) throw new Error(`${command} ${args.join(" ")}:\n${stderr.slice(-2000)}`);
+  return { stdout, stderr };
+}
+
+/** The core of a tree as a program of its own, under `at`. */
+function build(tree: string, at: string): string {
+  mkdirSync(at, { recursive: true });
+  cpSync(join(tree, "packages/lean/core"), at, { recursive: true, filter: (file) => !file.includes("/target") });
+  const rewrite = (file: string, to: (text: string) => string, as = file) => writeFileSync(join(at, as), to(readFileSync(join(at, file), "utf8")));
+  rewrite("src/lib.rs", (text) => text + MAIN, "src/main.rs");
+  rewrite("src/border.rs", (text) => text.replaceAll('extern "C" fn', 'pub extern "C" fn'));
+  rewrite("Cargo.toml", (text) => `${text.replace("[profile.release]", "[profile.release]\ndebug = 1")}\n[workspace]\n`);
+  run("cargo", ["build", "--release", "--bin", "lean-core"], at);
+  return join(at, "target/release/lean-core");
+}
+
+async function count({ data, scenario, list }: Fight, tree: string, at: string): Promise<Counted> {
+  const program = build(tree, at);
+  const { USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
+  const { model, names } = compileFight(data, scenario);
+  const [modelFile, orderFile] = [join(at, "model.json"), join(at, "order.json")];
+  writeFileSync(modelFile, JSON.stringify(model));
+  const play = (seeds: readonly number[]) => {
+    writeFileSync(orderFile, JSON.stringify({ seeds, by: { rules: compileRules(names, list, USUAL_PLAYER) }, landings: false, endState: false }));
+    const counts = join(at, `callgrind.${seeds.length}`);
+    const { stdout, stderr } = run("valgrind", ["--tool=callgrind", `--callgrind-out-file=${counts}`, program, modelFile, orderFile]);
+    const { hits, statuses } = (JSON.parse(stdout) as { statistics: Record<"hits" | "statuses", { landings: number }[]> }).statistics;
+    return { counts, instructions: Number(/Collected : (\d+)/.exec(stderr)?.[1]), landings: [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0) };
+  };
+  const [first, all] = [play(SEEDS.slice(0, 1)), play(SEEDS)];
+  return { landings: all.landings - first.landings, instructions: all.instructions - first.instructions, byFunction: byFunction(all.counts) };
+}
+
+/** callgrind_annotate has a line for each function and source file, a recursive call's own too. */
+function byFunction(counts: string): Map<string, number> {
+  const by = new Map<string, number>();
+  for (const line of run("callgrind_annotate", ["--auto=no", "--threshold=100", counts]).stdout.split("\n")) {
+    const [, instructions, name] = /^\s*([\d,]+) \([^)]*\)\s+\S+?:(.*?)(?:'\d+)?(?: \[.*)?$/.exec(line) ?? [];
+    if (instructions && name) by.set(name, (by.get(name) ?? 0) + Number(instructions.replaceAll(",", "")));
+  }
+  return by;
+}
+
+function tellDifference(then: Counted, now: Counted): void {
+  const millions = (of: Counted, name: string) => (of.byFunction.get(name) ?? 0) / 1e6;
+  const names = [...new Set([...then.byFunction.keys(), ...now.byFunction.keys()])];
+  const rows = names.map((name) => ({ name, was: millions(then, name), is: millions(now, name) }));
+  for (const { name, was, is } of rows.sort((a, b) => Math.abs(b.is - b.was) - Math.abs(a.is - a.was)).slice(0, DIFFERING)) {
+    process.stdout.write(`  ${(is - was).toFixed(1).padStart(7)} M  ${was.toFixed(1).padStart(7)} → ${is.toFixed(1).padStart(7)}  ${name}\n`);
+  }
+}
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { team: { type: "string", default: TEAM } } });
+  const fight = readFight(values.team);
+  let before: Counted | undefined;
+  for (const ref of [...positionals, undefined]) {
+    const commit = ref && run("git", ["rev-parse", "--verify", `${ref}^{commit}`]).stdout.trim();
+    const tree = commit ? atDir(commit.slice(0, 9)) : resolve(".");
+    if (commit) atCommit(commit, tree);
+    const counted = await count(fight, tree, resolve("scratch/lean-instructions", commit ?? "tree"));
+    process.stdout.write(`${ref ?? "this tree"}: ${(counted.instructions / counted.landings).toFixed(0)} instructions a landing, over ${counted.landings} landings\n`);
+    if (before) tellDifference(before, counted);
+    before = counted;
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  await main();
+}

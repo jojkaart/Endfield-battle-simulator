@@ -1,6 +1,6 @@
 //! What a press waits for: whether a skill can start now, what each button shows, and which combo the shared key fires.
 
-use crate::conditions::{Moment, met};
+use crate::conditions::{Moment, amount, met};
 use crate::fight::Fight;
 use crate::ids::{OperatorId, SkillId, WindowId};
 use crate::kinds::SkillKind;
@@ -11,16 +11,37 @@ use crate::time::Frame;
 pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(press) = &skill.press else { return false };
-    let operator = skill.operator;
-    ready(model, fight, id)
-        && fight.sp.enough(&model.sp, fight.now, skill.sp_cost)
-        && fight.energy.enough(operator, skill.energy_cost)
-        && (!skill.finisher || fight.stagger.can_be_finished(fight.now))
-        && press.basic.is_none_or(|basic| fits_the_chain(fight, operator, id, basic))
+    usable(model, fight, id)
+        && (!skill.finisher
+            || fight.stagger.can_be_finished(fight.now) && !attacks_are_enhanced(model, fight, skill.operator))
+        && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
         && lets_go(model, fight, id)
-        && (skill.beside || own_hits_left(fight, operator))
+        && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
         && skill.window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
+}
+
+/// Whether the attack button is one of the attacks a battle skill or an ultimate brings.
+fn attacks_are_enhanced(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
+    met(fight, Some(&model.operators[operator.0].buttons.enhanced), Moment::with_count(1))
+}
+
+/// Whether the player takes back whom they control from the one whose ultimate took it: once that ultimate can be cut
+/// short and what it brought of attacks is over.
+pub fn swaps_back(model: &Model, fight: &Fight) -> bool {
+    let controlled = fight.acts.controlled();
+    let running = fight.acts.running(controlled);
+    let is_taking = running.is_some_and(|x| model.skills[x.skill.0].takes_control && x.free_from(model) > fight.now);
+    controlled != model.controlled && !is_taking && !attacks_are_enhanced(model, fight, controlled)
+}
+
+/// What lights a skill's button up: off its cooldown, a combo's window open, its SP and energy there. Whether its
+/// operator is busy isn't on the button.
+fn usable(model: &Model, fight: &Fight, id: SkillId) -> bool {
+    let skill = &model.skills[id.0];
+    ready(model, fight, id)
+        && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
+        && fight.energy.enough(skill.operator, skill.energy_cost)
 }
 
 /// Off its cooldown, and for a combo its window open.
@@ -37,8 +58,8 @@ fn is_open(fight: &Fight, window: WindowId) -> bool {
 }
 
 /// Whether the operator's running skill lets this one start: near its end, for a skill of a higher priority, or on
-/// frames at which it can go over into this one; never on frames that hold off every skill, nor in a hit-stop, which
-/// only an ultimate cuts short.
+/// frames at which it can go over into this one; never on frames that hold it off, nor in a hit-stop, which only an
+/// ultimate cuts short.
 fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(acting) = fight.acts.running(skill.operator).filter(|acting| !acting.by_itself) else { return true };
@@ -49,7 +70,11 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let playing = acting.skill_frame(fight.now);
     let goes_over = || {
         let mut ways = running.goes_over.iter().filter(|way| way.skills.contains(&id));
-        ways.any(|way| way.from <= playing && playing <= way.until)
+        ways.any(|way| {
+            way.from <= playing
+                && playing <= way.until
+                && (!way.as_next_step || is_next_step(fight, skill.operator, id))
+        })
     };
     let held_off = running
         .held_off
@@ -59,14 +84,24 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     free && !held_off
 }
 
-/// A later step of the basic attacks comes in its window; the first one when no other step still can.
-fn fits_the_chain(fight: &Fight, operator: OperatorId, id: SkillId, basic: BasicAttack) -> bool {
+/// A later step of the basic attacks comes in its window; the first one when no other step still can. While a buff
+/// makes the attack button something else, only that.
+fn fits_the_chain(model: &Model, fight: &Fight, id: SkillId, basic: BasicAttack) -> bool {
+    let operator = model.skills[id.0].operator;
+    if let Some(button) = fight.buffs.attack_button(&model.operators[operator.0].buttons, fight.now) {
+        return button == id;
+    }
     let now = fight.now;
     let mut steps = fight.acts.next_steps(operator);
     match basic {
         BasicAttack::First => !steps.any(|step| step.skill != id && step.from <= now && now <= step.holds_off_first),
-        BasicAttack::Later => steps.any(|step| step.skill == id && step.from <= now && now <= step.until),
+        BasicAttack::Later => is_next_step(fight, operator, id),
     }
+}
+
+fn is_next_step(fight: &Fight, operator: OperatorId, id: SkillId) -> bool {
+    let now = fight.now;
+    fight.acts.next_steps(operator).any(|step| step.skill == id && step.from <= now && now <= step.until)
 }
 
 /// The hits of the operator's last cast have landed or left it.
@@ -116,9 +151,10 @@ pub fn shown(model: &Model, fight: &Fight, operator: OperatorId, button: SkillKi
     })
 }
 
-/// Whether an operator's combo icon is up.
-pub fn combo_lit(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    shown(model, fight, operator, SkillKind::Combo).is_some_and(|skill| ready(model, fight, skill))
+/// Whether an operator's combo is off its cooldown, its icon up or not.
+pub fn combo_cooled(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
+    let skill = shown(model, fight, operator, SkillKind::Combo);
+    skill.is_some_and(|skill| fight.cooldowns.over(skill) <= fight.now)
 }
 
 /// Whether the combo key fires this operator's.
@@ -128,10 +164,16 @@ pub fn combo_next(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
     ready(model, fight, skill) && window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
 }
 
-pub fn ultimate_ready(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    let enough = |skill: SkillId| fight.energy.enough(operator, model.skills[skill.0].energy_cost);
-    let skill = shown(model, fight, operator, SkillKind::Ultimate);
-    skill.is_some_and(|skill| ready(model, fight, skill) && enough(skill))
+/// Whether a button is lit up, and shows one of some skills.
+pub fn button_usable(
+    model: &Model,
+    fight: &Fight,
+    operator: OperatorId,
+    button: SkillKind,
+    shows: Option<&[SkillId]>,
+) -> bool {
+    shown(model, fight, operator, button)
+        .is_some_and(|skill| shows.is_none_or(|shows| shows.contains(&skill)) && usable(model, fight, skill))
 }
 
 /// The ring the game closes around some buttons: a press counts for more once it is there.
@@ -148,7 +190,7 @@ pub fn ring(model: &Model, fight: &Fight, id: SkillId) -> Ring {
     if fight.buffs.has(ring, fight.now) {
         return Ring::On;
     }
-    let brings = |deed: &Deed| matches!(deed, Deed::GiveBuff(buff) if *buff == ring);
+    let brings = |deed: &Deed| matches!(deed, Deed::GiveBuff(giving) if giving.buff == ring);
     let coming = fight.schedule.triggers().any(|id| model.triggers[id.0].actions.iter().any(|x| brings(&x.what)));
     if coming { Ring::Coming } else { Ring::None }
 }

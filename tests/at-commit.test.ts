@@ -1,12 +1,13 @@
 // scripts/at-commit.ts --run (misprediction-stats report point 3): a script of this checkout run against another
 // commit's tree, copied to the same path there and put back after.
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { applyPatch, atDir, patchesHash, pinnedDir, runInTree, snapshotLines } from "../scripts/at-commit.ts";
+import { applyPatch, atDir, patchesHash, pinnedDir, runInTree, snapshotCommit, snapshotLines } from "../scripts/at-commit.ts";
+import { SUBMODULES } from "../scripts/fetch-data.ts";
 import { setsPatchFile } from "../scripts/set-constants.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "efsim-at-commit-"));
@@ -110,5 +111,28 @@ describe("snapshotCommit's lines", () => {
     expect(lines[0]).toBe(`at-commit: snapshot 012345678 of the working tree taken ${at}: 5 path(s) differ from HEAD, 2 under tests/snapshots/`);
     expect(lines[1]).toMatch(/warning: tests\/snapshots\/ is dirty while a snapshots run is in flight \(started x, pid 1\)/);
     expect(snapshotLines("0123456789abcdef", at, 5, 2, null)).toHaveLength(1);
+  });
+});
+
+describe("snapshotCommit", () => {
+  it("keeps the data's pins in a copy of a commit, where links stand in for the submodules", () => {
+    const repo = join(dir, "copy");
+    mkdirSync(join(repo, "data"), { recursive: true });
+    const git = (...args: string[]) => {
+      const { status, stdout, stderr } = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+      if (status !== 0) throw new Error(stderr);
+      return stdout;
+    };
+    git("init", "-q");
+    git("config", "user.name", "t");
+    git("config", "user.email", "t@t");
+    const pin = "a".repeat(40);
+    for (const { path } of SUBMODULES) git("update-index", "--add", "--cacheinfo", `160000,${pin},${path}`);
+    git("commit", "-q", "-m", "pins");
+    for (const { path } of SUBMODULES) symlinkSync(dir, join(repo, path));
+    writeFileSync(join(repo, "changed.txt"), "changed\n");
+    const { commit, paths } = snapshotCommit(repo, { quiet: true });
+    expect(paths).toBe(1);
+    expect(git("ls-tree", "-r", commit).match(new RegExp(`160000 commit ${pin}`, "g"))).toHaveLength(SUBMODULES.length);
   });
 });

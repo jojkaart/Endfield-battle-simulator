@@ -21,8 +21,8 @@ export interface Thing {
 /** Whether a thing is so; `queued`: it is, but the press still waits (a combo's icon behind an older one). */
 export type Seen = "no" | "yes" | "queued";
 
-/** What a rule needs: a thing (its place in Noticing.things) or its absence, all of some, or any one of some. */
-type Need = { readonly of: number; readonly absent: boolean } | { readonly all: readonly Need[] } | { readonly any: readonly Need[] };
+/** What a rule needs: a thing (its place in Read.things) or its absence, all of some, or any one of some. */
+export type Need = { readonly of: number; readonly absent: boolean } | { readonly all: readonly Need[] } | { readonly any: readonly Need[] };
 
 /** How long the player takes, for a uniform draw (0–1) each. */
 export interface Reactions {
@@ -51,16 +51,27 @@ export interface Noticed {
 }
 
 /** One press (an operator's button), for every rule whose first press it is. */
-interface Press {
+interface ReadPress {
   readonly name: string;
-  /** The first rule that names it. */
-  readonly rule: number;
   /** What its rules need, and the things they read. */
   readonly needs: Need[];
   readonly things: Set<number>;
+}
+
+interface Press extends ReadPress {
   /** Noticed.draws. */
   draw: number | null;
 }
+
+/** What a rule list comes to for whoever notices things: the same for every fight (the lean core's compiler reads a list so too). */
+export interface Read {
+  /** Everything the rules read, each once; with a press's place where it is that press's own (its button, a count since it was last made). */
+  readonly things: readonly { readonly thing: Thing; readonly press?: number }[];
+  readonly presses: readonly ReadPress[];
+  /** By rule its press, by its place in `presses`, and what the rule needs. */
+  readonly rules: readonly { readonly press: number; readonly need: Need }[];
+}
+
 
 export const pressName = (s: { readonly operator: string; readonly cast: string }) => `${s.operator}:${s.cast}`;
 
@@ -70,36 +81,22 @@ function buttonOf({ operator, cast, shows }: PolicyStep): Thing {
   return { sight: { button: { operator, cast, ...(shows === undefined ? {} : { shows }) } }, cls, anew: true };
 }
 
-export class Noticing {
-  /** Everything the rules read, each once; with a rule where it is one press's own (a button, a count since the press was last made). */
-  readonly things: { readonly thing: Thing; readonly rule?: number }[] = [];
-  private readonly presses: Press[] = [];
-  private readonly rules: { readonly press: Press; readonly need: Need }[] = [];
-  private acted = true;
-  private seen: Seen[] = [];
-  private since: number[] = [];
-  private ends: number[] = [];
-  private frame = 0;
-  private readonly player: Reactions;
-  private readonly draws: Draws;
-
-  constructor(rules: readonly { readonly when: PolicyCue; readonly first: PolicyStep }[], player: Reactions, draws: Draws) {
-    this.player = player;
-    this.draws = draws;
-    rules.forEach(({ when, first }, rule) => {
-      const name = pressName(first);
-      let press = this.presses.find((p) => p.name === name);
-      if (!press) this.presses.push((press = { name, rule, needs: [], things: new Set(), draw: null }));
-      const need: Need = { all: [this.needOf(press, when, false), this.place(press, buttonOf(first), false)] };
-      press.needs.push(need);
-      this.rules.push({ press, need });
-    });
-  }
-
-  private needOf(press: Press, cue: PolicyCue, absent: boolean): Need {
-    if ("not" in cue) return this.needOf(press, cue.not, !absent);
+export function readThings(rules: readonly { readonly when: PolicyCue; readonly first: PolicyStep }[]): Read {
+  const things: { readonly thing: Thing; readonly press?: number }[] = [];
+  const presses: ReadPress[] = [];
+  /** A thing's place, one for each different thing. */
+  const place = (by: ReadPress, thing: Thing, absent: boolean): Need => {
+    const text = JSON.stringify(thing);
+    const press = thing.anew || text.includes('"finalStrikes"') ? presses.indexOf(by) : undefined;
+    let of = things.findIndex((x) => x.press === press && JSON.stringify(x.thing) === text);
+    if (of < 0) of = things.push({ thing, ...(press === undefined ? {} : { press }) }) - 1;
+    by.things.add(of);
+    return { of, absent };
+  };
+  const needOf = (press: ReadPress, cue: PolicyCue, absent: boolean): Need => {
+    if ("not" in cue) return needOf(press, cue.not, !absent);
     if ("all" in cue || "any" in cue) {
-      const parts = ("all" in cue ? cue.all : cue.any).map((c) => this.needOf(press, c, absent));
+      const parts = ("all" in cue ? cue.all : cue.any).map((c) => needOf(press, c, absent));
       return "all" in cue !== absent ? { all: parts } : { any: parts };
     }
     // A range is its two thresholds, each noticed as it is passed: said in pieces or as a whole, the same.
@@ -107,32 +104,53 @@ export class Noticing {
     if (value.below !== undefined) {
       const { atLeast, below, ...of } = value;
       const from = (n: number) => ({ [kind]: { ...of, atLeast: n } }) as unknown as PolicyCue;
-      return this.needOf(press, { all: [...(atLeast === undefined ? [] : [from(atLeast)]), { not: from(below) }] }, absent);
+      return needOf(press, { all: [...(atLeast === undefined ? [] : [from(atLeast)]), { not: from(below) }] }, absent);
     }
     const count = "since" in cue ? { count: { press: pressName(cue.since), seconds: cue.since.atLeast } } : {};
-    return this.place(press, { sight: cue, cls: leafClass(cue), ...count }, absent);
-  }
+    return place(press, { sight: cue, cls: leafClass(cue), ...count }, absent);
+  };
+  const read = rules.map(({ when, first }) => {
+    const name = pressName(first);
+    const known = presses.findIndex((p) => p.name === name);
+    const number = known < 0 ? presses.push({ name, needs: [], things: new Set() }) - 1 : known;
+    const press = presses[number] as ReadPress;
+    const need: Need = { all: [needOf(press, when, false), place(press, buttonOf(first), false)] };
+    press.needs.push(need);
+    return { press: number, need };
+  });
+  return { things, presses, rules: read };
+}
 
-  /** A thing's place, one for each different thing. */
-  private place(press: Press, thing: Thing, absent: boolean): Need {
-    const text = JSON.stringify(thing);
-    const rule = thing.anew || text.includes('"finalStrikes"') ? press.rule : undefined;
-    let of = this.things.findIndex((x) => x.rule === rule && JSON.stringify(x.thing) === text);
-    if (of < 0) {
-      of = this.things.push({ thing, ...(rule === undefined ? {} : { rule }) }) - 1;
-      this.seen.push("no");
-      this.since.push(-Infinity);
-      this.ends.push(-Infinity);
-    }
-    press.things.add(of);
-    return { of, absent };
+export class Noticing {
+  readonly things: Read["things"];
+  private readonly presses: readonly Press[];
+  private readonly rules: Read["rules"];
+  private acted = true;
+  private seen: Seen[];
+  private since: number[];
+  private ends: number[];
+  private frame = 0;
+  private readonly player: Reactions;
+  private readonly draws: Draws;
+
+  constructor(rules: Parameters<typeof readThings>[0], player: Reactions, draws: Draws) {
+    this.player = player;
+    this.draws = draws;
+    const read = readThings(rules);
+    const presses = read.presses.map((p): Press => ({ ...p, draw: null }));
+    this.things = read.things;
+    this.presses = presses;
+    this.rules = read.rules;
+    this.seen = read.things.map(() => "no");
+    this.since = read.things.map(() => -Infinity);
+    this.ends = read.things.map(() => -Infinity);
   }
 
   /** Looks at everything at a frame: `see` says whether a thing is so now (never asked for a count, which is the player's own). */
-  look(frame: number, see: (thing: Thing, rule?: number) => Seen): void {
+  look(frame: number, see: (thing: Thing, press?: number) => Seen): void {
     this.frame = frame;
-    this.things.forEach(({ thing, rule }, k) => {
-      const so = thing.count ? (frame >= (this.ends[k] as number) ? "yes" : "no") : see(thing, rule);
+    this.things.forEach(({ thing, press }, k) => {
+      const so = thing.count ? (frame >= (this.ends[k] as number) ? "yes" : "no") : see(thing, press);
       if ((so === "no") !== (this.seen[k] === "no")) this.since[k] = thing.count || (this.acted && !thing.anew) ? -Infinity : frame;
       this.seen[k] = so;
     });
@@ -187,8 +205,8 @@ export class Noticing {
   stateOf(rule: number): "off" | "waiting" | "seen" {
     const { press, need } = this.rules[rule] as (typeof this.rules)[number];
     if (!this.holds(need, false)) return "off";
-    const { draw } = press;
-    return draw !== null && press.needs.some((n) => this.believed(n, draw)) ? "seen" : "waiting";
+    const { needs, draw } = this.presses[press] as Press;
+    return draw !== null && needs.some((n) => this.believed(n, draw)) ? "seen" : "waiting";
   }
 
   /** The next frame at which the player notices something about a press called for, or a count ends; Infinity without one. */
@@ -202,10 +220,9 @@ export class Noticing {
     return next;
   }
 
-  /** The rules that start with this rule's press, itself among them. */
-  samePress(rule: number): readonly number[] {
-    const press = this.rules[rule]?.press;
-    return this.rules.flatMap((r, i) => (r.press === press ? [i] : []));
+  /** The place of the press a rule starts with. */
+  pressOf(rule: number): number {
+    return (this.rules[rule] as Read["rules"][number]).press;
   }
 
   take(): Noticed {

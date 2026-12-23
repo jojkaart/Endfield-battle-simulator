@@ -205,6 +205,7 @@ are at 30 FPS.
 - K36. Heals are events without amounts; operator HP isn't tracked (low-HP conditions never hold, full-HP ones always do). [ASSUMED]
 - K37. One enemy; every hit lands on it (but K38).
 - K38. A skill hit with `landedCount` (Ardelia's sheep) lands a random number N of its L planned landings (its frames less those the cast's jumps decided at the cast skip: 11 below P3, 14 from P3), N from the observed counts, each equally likely (`fromPotential` from a potential on). `expected` / `distribution` / `never` / `always` crits: all L land, damage and Stagger × E[N] / L (a `multiplicative` modifier); the distribution counts the cast's landings as one random sum. `rolled`: N drawn and N of the L landings chosen uniformly (stream `landed`). Bound battles (`landedCounts` least / most): the first min / max N. Log replays land every planned one (the log shows which). [ASSUMED] counts from 21 logged casts (in-game test 96)
+- K39. A buff can make the attack input another basic attack (`ComboCacheAction`: Yvonne's Final Strike after her talent, her ultimate's last shot). Of two on at once the first given counts. [DATA] each; [ASSUMED] which of two: no source says
 
 ## B. Buffs
 

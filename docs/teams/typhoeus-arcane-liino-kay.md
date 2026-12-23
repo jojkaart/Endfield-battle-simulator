@@ -3,7 +3,8 @@
 > **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
 > clock at its own hit-stops: this team's list plays −0.4% since (32 paired seeds, both starts), and
 > round 97, since which a combo trigger during its cooldown is lost: −14.3% more, with a list made for the old
-> rule. Round 98 searches the lists again and replaces them.
+> rule. The lists are to be searched again once Typhoeus's combo follows round 99's rule (her icon also comes up when
+> the combo's cooldown ends while she holds 8 Signs); until then neither the numbers nor the lists here are today's.
 
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
 Arcane, Liino and Kay", 2026-11-28; game 1.7). The Perlica team

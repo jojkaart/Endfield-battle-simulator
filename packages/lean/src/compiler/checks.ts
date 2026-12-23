@@ -55,19 +55,17 @@ export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
     const reading = readingOf(ctx.scenario.options.assume, id);
     gaps.lackIf(reading !== READINGS[id], "the scenario", `engine reading ${id}=${reading}`);
   }
-  gaps.lackIf(ctx.foodEnds, "the scenario", "food");
-  gaps.lackIf(ctx.scenario.target.controlImmune ?? ctx.enemy.controlImmune, ctx.enemy.id, "a control-immune enemy");
+  // Its panel is the whole fight's, but for a hit on the last frame of a fight that ends with it.
+  gaps.lackIf([...(ctx.foodEnds?.values() ?? [])].some(({ frame }) => frame < ctx.scenario.durationFrames), "the scenario", "food that ends before the fight");
   for (const { operator } of ctx.scenario.team) {
     const kit = ctx.kits.get(operator);
     if (!kit) {
       gaps.lack(operator, "an operator without a kit");
       return gaps.refuse();
     }
-    // Its skills, buffs and triggers are the compiler's; its assumptions and conditions are in them already.
-    const { operator: _operator, skills: _skills, buffs: _buffs, triggers: _triggers, assumptions: _assumptions, activeConditions: _conditions, stacks, statusTweaks, ...rest } = kit;
+    // Its skills, buffs, stacks and triggers are the compiler's; its assumptions and conditions are in them already.
+    const { operator: _operator, skills: _skills, buffs: _buffs, triggers: _triggers, assumptions: _assumptions, activeConditions: _conditions, stacks: _stacks, statusTweaks: _tweaks, ...rest } = kit;
     gaps.rest(rest, "kit", operator);
-    for (const stack of stacks) gaps.lack(`${operator} stack ${stack.id}`, "a kit stack");
-    gaps.lackIf(statusTweaks?.length, operator, "status tweaks");
   }
 }
 
@@ -75,7 +73,7 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   const where = "the scenario";
   const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, enemyActions, ...rest } = scenario;
   gaps.rest(rest, "scenario", where);
-  // The enemy's own attacks set off only triggers on them, which are refused (listeners.ts).
+  // Its own attacks come as the logs show them (enemy.ts).
   for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
   const { enemy: _enemy, level: _level, controlImmune: _immune, ...ofTarget } = target;
   gaps.rest(ofTarget, "target", where);

@@ -543,7 +543,7 @@ export interface PolicyFork {
   readonly st: TimelineState;
   /** What the player has noticed (noticing.ts). */
   readonly noticed: Noticed;
-  /** Per rule, the Final Strikes since a rule with its press was last followed. */
+  /** By press (noticing.ts `pressOf`), the Final Strikes since a rule for it was last followed; as long as the list. */
   readonly strikesSince: readonly number[];
   readonly lastPress: ReadonlyMap<string, number>;
   /** Presses waiting to start, each with its rule (null: the opener's, or one a rollout put there) and the frame it waits from. */
@@ -664,8 +664,8 @@ function mix32(a: number): number {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-/** FNV-1a of a string (a rule's identity for its delays). */
-function hashText(text: string): number {
+/** FNV-1a of a string: a stream of draws by its name. */
+export function hashText(text: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
   return h;
@@ -681,16 +681,6 @@ function keyedUniform(...parts: readonly number[]): number {
   return mix32(h);
 }
 
-/** The stream of draws of each rule: its cue and presses, and among identical rules its place among them. Only the lean core's player still draws so (packages/lean): it goes with that. */
-export function ruleDelayKeys(list: RuleList): number[] {
-  const seen = new Map<string, number>();
-  return list.rules.map((r) => {
-    const text = JSON.stringify([r.when, stepsOf(r)]);
-    const n = seen.get(text) ?? 0;
-    seen.set(text, n + 1);
-    return hashText(`${text}#${n}`);
-  });
-}
 
 /**
  * A uniform draw (0–1) behind the player's delays: common random numbers, a function of (seed, a stream's key, its place
@@ -1261,9 +1251,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // reaction delay after the older icon's press, which the player sees coming).
     const icons: Map<string, ReturnType<typeof comboIcon>> = new Map();
     const all: CueEnv = { ctx, st, frame, strikes: 0, lastPress, icons };
-    noticing.look(frame, ({ sight }: Thing, rule): Seen => {
+    noticing.look(frame, ({ sight }: Thing, press): Seen => {
       if ("button" in sight) return buttonUsable(all, sight.button) ? "yes" : "no";
-      const env = rule === undefined ? all : { ...all, strikes: strikesSince[rule] as number };
+      const env = press === undefined ? all : { ...all, strikes: strikesSince[press] as number };
       if (cueHolds(env, sight)) return "yes";
       return readsComboIcon(sight) && cueHolds({ ...env, iconUp: true }, sight) ? "queued" : "no";
     });
@@ -1302,7 +1292,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
             record(first as PolicyStep, frame);
             by = { step: first as PolicyStep, rule: i, starts: true };
             fired[i] = (fired[i] as number) + 1;
-            for (const j of noticing.samePress(i)) strikesSince[j] = 0;
+            strikesSince[noticing.pressOf(i)] = 0;
             queue = rest.map((step) => ({ step, rule: i, since: frame }));
           }
         }

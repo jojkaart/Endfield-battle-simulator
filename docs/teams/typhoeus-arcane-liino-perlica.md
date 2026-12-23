@@ -3,7 +3,8 @@
 > **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
 > clock at its own hit-stops: this team's list plays −2.0% since (32 paired seeds, both starts), and
 > round 97, since which a combo trigger during its cooldown is lost: −6.1% more, with a list made for the old
-> rule. Round 98 searches the lists again and replaces them.
+> rule. The lists are to be searched again once Typhoeus's combo follows round 99's rule (her icon also comes up when
+> the combo's cooldown ends while she holds 8 Signs); until then neither the numbers nor the lists here are today's.
 
 The owner asked for this team next to the other two, under the same
 conditions: Rhodagn Lv90, 60 s, expected crits, with full ultimate energy at
@@ -606,6 +607,8 @@ simulated totals (bdf2 +5.0 → +0.2%, 92b4 +2.7 → +0.1%) and hidden
 shortfalls (1cd1 −9.1 → −13.8%, af7b −4.1 → −8.0%, dbae −2.0 → −5.7%).
 
 ## Compared with the other two teams
+
+*Of 2026-11-15; Ink Melt's and the owner's team's numbers since are on their pages.*
 
 | | Typhoeus, Arcane, Liino, Perlica | Ink Melt | The owner's team |
 |---|---|---|---|

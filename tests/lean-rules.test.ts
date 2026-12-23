@@ -4,16 +4,9 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { hitOf, play, press, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
-
-const strike: Act = { kind: "battle" };
-const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
-const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
-const gives = (buff: string) => ({ kind: "buff", buff }) as const;
-const inflict = (element: "fire" | "cryst", stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
-const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
 
 describe("damage", () => {
   it("adds up what one zone gets and multiplies the zones", () => {
@@ -299,10 +292,34 @@ describe("time standing still", () => {
     expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [29, "a.strike 4"]]);
   });
 
+  it("holds nothing that comes on the first frame of its hit-stop", () => {
+    const hits = [{ at: 5 }, { at: 5, detached: true }, { at: 6 }];
+    const { landed } = play({ a: { skills: { strike: { kind: "battle", hits } }, triggers: [hitStop(5, [0, 0, 0])] } }, [[0, "a.strike"]]);
+    expect(landed.map(([frame]) => frame)).toEqual([5, 5, 9]);
+  });
+
   it("lets nothing start in a hit-stop but an ultimate", () => {
     const skills = { strike, combo: { kind: "combo" }, ultimate: { kind: "ultimate", energy: 0 } } as const;
     const after = (cast: "combo" | "ultimate") => press({ a: { skills, triggers: [hitStop(5, new Array<number>(10).fill(0.1))] } }, [["a", "battle"], ["a", cast]]).at(-1);
     expect([after("combo"), after("ultimate")]).toEqual(["15 a.combo", "5 a.ultimate"]);
+  });
+
+  it("holds a hit-stop, and the chain of attacks, through a teammate's slow-down", () => {
+    // b's ultimate comes at 8, once its battle skill has hit.
+    const b: Kit = { skills: { wait: { kind: "battle", hits: [{ at: 8 }] }, burst: { ...burst, energy: 0 } } };
+    const pressed = (a: Kit, first: "basic" | "battle", then: "basic" | "combo") => press({ a, b }, [["a", first], ["b", "battle"], ["b", "ultimate"], ["a", then]], { durationFrames: 60 })[3];
+    const stopped: Kit = { skills: { strike, combo: { kind: "combo" } }, triggers: [hitStop(5, new Array<number>(10).fill(0.1))] };
+    expect(pressed(stopped, "battle", "combo")).toBe("45 a.combo");
+    const window = { from: 10, to: 25, skills: ["a.two"] };
+    const chain: Kit = { skills: { one: { kind: "basic", timing: { windows: [window], inputMap: ["a.two"] } }, two: { kind: "basic", chainStep: true } } };
+    expect(pressed(chain, "basic", "basic")).toBe("40 a.two");
+  });
+
+  it("leaves a jump judged again inside a hit-stop where the stop has moved it", () => {
+    const skips: Act = { kind: "battle", hits: [{ at: 8 }], jumps: [{ at: 7, to: 20, if: { enemyVulnerable: 0 } }], timing: { jumps: [{ at: 7, to: 20, conditional: true }] } };
+    const stop = when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.skips", frame: 5, scales: new Array<number>(8).fill(0.5), operator: true, target: false }, { delay: 5 });
+    const judge = when("judge", onCast("battle"), { kind: "judgeJump", skill: "a.skips", at: 7 }, { delay: 6 });
+    expect(play({ a: { skills: { skips }, triggers: [stop, judge] } }, [[0, "a.skips"]]).landed).toEqual([]);
   });
 
   it("lets a hit-stop inside a longer one end nothing", () => {
@@ -341,6 +358,19 @@ describe("a cast", () => {
     expect(press({ a: kit }, [["a", "battle"], ["a", "ultimate"]], { durationFrames: 90 })).toEqual(["0 a.skips", "20 a.ultimate"]);
   });
 
+  it("comes to a jump on whose frame it is held only after that, and later by as much", () => {
+    const skips: Act = { kind: "battle", hits: [{ at: 3 }, { at: 12 }, { at: 25 }], timing: { jumps: [{ at: 5, to: 20, conditional: false }] } };
+    const slows: Act = { kind: "combo", hits: [], timing: { slowdowns: [{ from: 3, scales: new Array<number>(10).fill(0) }] } };
+    const { landed } = play({ a: { skills: { skips } }, b: { skills: { slows } } }, [[0, "a.skips"], [2, "b.slows"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[3, "a.skips 1"], [20, "a.skips 3"]]);
+  });
+
+  it("takes as many as three jumps", () => {
+    const jumps = [{ at: 2, to: 10, conditional: false }, { at: 12, to: 20, conditional: false }, { at: 22, to: 30, conditional: false }];
+    const three: Act = { kind: "battle", hits: [{ at: 11 }, { at: 21 }, { at: 31 }], timing: { durationFrames: 60, jumps } };
+    expect(play({ a: { skills: { three } } }, [[0, "a.three"]]).landed.map(([frame]) => frame)).toEqual([3, 5, 7]);
+  });
+
   it("isn't a finisher while the attack button is an attack of the ultimate's", () => {
     const finisher: Act = { kind: "basic", timing: { specification: 8 } };
     const raised: Act = { kind: "basic", group: "ultimate", available: { buffActive: "raised" }, hits: [] };
@@ -349,6 +379,12 @@ describe("a cast", () => {
     const triggers: KitTrigger[] = [{ id: "raise", on: { event: "cast", skills: ["a.breaks"] }, by: "self", do: [{ kind: "buff", buff: "raised" }] }];
     const attacks = press({ a: { skills: { finisher, raised, breaks }, buffs, triggers } }, [["a", "battle"], ["a", "basic"], ["a", "basic"], ["a", "basic"]], { durationFrames: 100 });
     expect(attacks.map((x) => x.split(".")[1])).toEqual(["breaks", "raised", "raised", "finisher"]);
+    const made = (raised: Act) => press({ a: { skills: { finisher, raised, breaks }, buffs: [{ ...(buffs[0] as KitBuff), basicAttack: "a.raised" }], triggers } }, [["a", "battle"], ["a", "basic"], ["a", "basic"], ["a", "basic"]], { durationFrames: 100 });
+    expect(made(raised).slice(0, 4)).toEqual(attacks);
+    // One of the ordinary chain leaves the finisher be.
+    expect(made({ ...raised, group: "basic" }).slice(0, 2).map((x) => x.split(".")[1])).toEqual(["breaks", "finisher"]);
+    const { available: _available, ...always } = raised;
+    expect(() => made(always)).toThrow("which doesn't wait for that buff");
   });
 
   it("lets the next one start near its end, or at once for a skill of a higher priority", () => {
@@ -404,6 +440,17 @@ describe("combos", () => {
     const again = (cooldown: number) => press({ a: { skills: { strike, combo: { ...combo, cooldown } }, triggers: [lights(2)] } }, [["a", "battle"], ["a", "combo"], ["a", "battle"], ["a", "combo"]]);
     expect(again(0)).toEqual(["0 a.strike", "5 a.combo", "25 a.strike", "30 a.combo"]);
     expect(again(2)).toEqual(["0 a.strike", "5 a.combo", "25 a.strike"]);
+  });
+
+  it("keeps the highest count of a window's openings, but for those before its combo's last cooldown", () => {
+    const fire: Act = { kind: "battle", hits: [{ applies: [inflict("fire", 2)] }] };
+    const shared: Act = { ...combo, cooldown: 2, cooldownGroup: "both", hits: [{}] };
+    const opens = { kind: "openCombo", skills: ["a.two"] } as const;
+    const buffs = [raises("count", 0, { modifiers: [{ zone: "damageBonus", value: { product: [0.25, { eventCount: true }] } }] })];
+    const triggers = [when("two", { event: "inflictionApplied" }, opens), when("one", { event: "cast", skills: ["a.strike"] }, opens), when("count", onCast("combo"), gives("count"))];
+    const a: Kit = { skills: { fire, strike, one: { ...shared, comboWindow: false }, two: shared }, buffs, triggers };
+    const last = (...between: (readonly [number, string])[]) => play({ a }, [[0, "a.fire"], ...between, [80, "a.strike"], [90, "a.two"]]).landed.at(-1);
+    expect([last(), last([10, "a.one"])]).toEqual([[95, "a.two 1", 1.5], [95, "a.two 1", 1.25]]);
   });
 
   it("fires the icon that came up first, and another one only after it", () => {

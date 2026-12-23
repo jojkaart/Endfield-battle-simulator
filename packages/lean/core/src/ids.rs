@@ -21,6 +21,10 @@ pub struct TriggerId(pub usize);
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct ClassId(pub usize);
 
+/// What a kit counts for its operator.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+pub struct StackId(pub usize);
+
 /// A combo window: an operator's, or one combo skill's own.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct WindowId(pub usize);
@@ -44,3 +48,6 @@ pub struct CurveId(pub usize);
 /// A cast of the fight, numbered as they start.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct CastId(pub usize);
+
+/// The most a team has.
+pub const MOST_OPERATORS: usize = 4;

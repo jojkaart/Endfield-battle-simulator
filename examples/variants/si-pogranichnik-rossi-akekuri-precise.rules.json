@@ -1,6 +1,6 @@
 {
-  "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Pogranichnik, Rossi, Akekuri, the precise player's list (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"; the casual player's has no suffix): Mimino's list with his own battle skill while the enemy hasn't Breach.",
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the precise player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 88,774 (86,209 the list before): Si's battle skill and Rossi's in turn from three quarters of Rossi's ultimate gauge; a guided search from it kept nothing.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
@@ -14,6 +14,6 @@
     {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "breach"}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Pogranichnik", "cast": "battle"}},
     {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}, {"sp": {"atLeast": 250}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
-    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }

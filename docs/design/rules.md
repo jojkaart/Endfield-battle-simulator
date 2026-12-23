@@ -1068,6 +1068,10 @@ a list, as `--search` does):
      200 SP on a battle skill;
    - *move up* the giver's rule; and four of the random search's moves as
      a complement.
+   Tried and dropped (round 98): a combo's opener held until that combo is
+   off cooldown, where the cooldown loses its trigger (`shut`). Of 22 such
+   edits on six lists none gained beyond the noise, eight lost by over twice
+   it, up to 18% (docs/tried/2026-12-23-guided-wait-combo.diff).
    The giver of a window's own operator counts only for its ultimate on a
    window its ultimate doesn't start (Si's Amp on her combos).
 4. **Judged by play** (`judgeEdit`): every candidate on seeds 1–6
@@ -1436,8 +1440,8 @@ variant files are gone; the first two rows 96 seeds from 9001 and 10001, the thi
 Estella's list reads two timers and a combo's cooldown; for the casual
 player the earlier list with its timer replaced by "Akekuri isn't in the
 ultimate any more" is better and simpler (+1.3% ± 0.5, complexity 65
-against 125):
-[estella-si-akekuri-arcane-casual.rules.json](../../examples/variants/estella-si-akekuri-arcane-casual.rules.json).
+against 125). Since round 98 that simpler list is the example, for both
+players ([the team's page](../teams/estella-si-akekuri-arcane.md)).
 
 **Trying one team's edits on another (round 88).** Five teams that differ
 in one operator (docs/teams/si-mimino-rossi-akekuri.md) were searched from

@@ -1,17 +1,17 @@
 {
-  "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Gilberta, Rossi, Akekuri, the precise player's list (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"): the rules of examples/si-mimino-rossi-akekuri.rules.json with Gilberta's ultimate when ready and her combo when lit in Mimino's place, no battle skill of Gilberta's and none of Akekuri's. A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled Si's basic attacks. 48 seeds from 11001, both starts, against Mimino's best list: +14.59% ± 0.64 for the 0.3 s player (101,728), +5.70% for the casual one (69,330), whose list is si-gilberta-rossi-akekuri.rules.json. It replaces round 86's list with a 9 s timer (98,619 on the same seeds).",
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Si, Gilberta, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the precise player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 100,409 (84,602 the list before): the guided search's list (rollouts every round, the precise player) without its Akekuri-then-Rossi ultimate sequence, which gave 0.4%.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
-    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 75}}, {"sp": {"atLeast": 100}}]}, {"not": {"status": "combustion"}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
-    {"when": {"ultimate": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"ultimate": "Rossi"}]}, "do": {"operator": "Gilberta", "cast": "ultimate"}},
     {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
     {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 150}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }
