@@ -117,21 +117,24 @@ export function applyNow(ctx: TimelineContext, state: TimelineState, action: Rot
   return applyAt(ctx, state, action, state.frame);
 }
 
-/** An action applied from its start frame (apply's second half). */
+/**
+ * An action applied from its start frame (apply's second half), with what it lands on that frame: another press on the
+ * frame is judged after that (its SP, a hit-stop, what a kit wants), as it is cast after it.
+ */
 function applyAt(ctx: TimelineContext, state: TimelineState, action: RotationAction, frame: number): TimelineState {
-  const start = { frame };
-  const advanced = advance(ctx, state, start.frame);
-  if (action.skill === "swap") {
-    // The operator left starts attacking on its own (teammates.ts controlChange).
-    const left = advanced.controlled;
-    return { ...advanced, controlled: action.operator, scheduled: controlChange(ctx, advanced.scheduled, left, action.operator, start.frame) };
-  }
+  return advance(ctx, begin(ctx, advance(ctx, state, frame), action, frame), frame);
+}
+
+/** An action begun on the state at its start frame. */
+function begin(ctx: TimelineContext, st: TimelineState, action: RotationAction, frame: number): TimelineState {
+  // The operator left starts attacking on its own (teammates.ts controlChange).
+  if (action.skill === "swap") return { ...st, controlled: action.operator, scheduled: controlChange(ctx, st.scheduled, st.controlled, action.operator, frame) };
   const dive = ctx.data.operators[action.operator]?.dive;
   if (dive?.end === action.skill) {
-    const j = jumpToDive(ctx, advanced, action.operator, dive, start.frame);
+    const j = jumpToDive(ctx, st, action.operator, dive, frame);
     return runTriggers(ctx, j.state, j.events, null);
   }
-  const r = castSkill(ctx, advanced, action.operator, action.skill, start.frame, false);
+  const r = castSkill(ctx, st, action.operator, action.skill, frame, false);
   return runTriggers(ctx, r.state, r.events, r.origin);
 }
 

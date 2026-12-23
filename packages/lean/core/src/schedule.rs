@@ -2,9 +2,9 @@
 
 use crate::acting::Skip;
 use crate::events::{Event, Origin};
-use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
+use crate::ids::{BuffId, CastId, CurveId, HitId, OperatorId, SkillId, TriggerId};
 use crate::kinds::{Element, SkillKind};
-use crate::model::Model;
+use crate::model::{Model, SlowdownKind};
 use crate::time::{Frame, Hold};
 use serde::Serialize;
 use std::cmp::Reverse;
@@ -12,6 +12,7 @@ use std::cmp::Reverse;
 /// The order of what falls on one frame. The logs settle it (docs/design/lean-core.md, "Settled rules").
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum Step {
+    SlowDown,
     Burst,
     CombustionTick,
     BuffEnd,
@@ -49,6 +50,12 @@ impl OfCast {
 
 #[derive(Clone, Copy, Serialize)]
 pub enum Coming {
+    /// Of a cast, later than its start: only then it's known that the cast comes to it, and what it holds.
+    SlowDown {
+        curve: CurveId,
+        #[serde(skip)]
+        kind: SlowdownKind,
+    },
     /// `kind`: of the skill whose infliction made it.
     Burst {
         element: Element,
@@ -107,6 +114,7 @@ pub enum AttackAfter {
 impl Coming {
     fn step(&self) -> Step {
         match self {
+            Coming::SlowDown { .. } => Step::SlowDown,
             Coming::Burst { .. } => Step::Burst,
             Coming::Actions { .. } => Step::Action,
             Coming::Energy { .. } => Step::Energy,
@@ -156,7 +164,7 @@ impl Schedule {
         let order = if by_operator { model.operators[due.clock.0].order_in_frame } else { 0 };
         let consumes = match due.what {
             Coming::Hit(hit) => model.hits[hit.hit.0].consumes,
-            Coming::Burst { .. } | Coming::Actions { .. } | Coming::Energy { .. } => false,
+            Coming::SlowDown { .. } | Coming::Burst { .. } | Coming::Actions { .. } | Coming::Energy { .. } => false,
             Coming::Jump(_) | Coming::End | Coming::TeammateAttack(_) => false,
         };
         let new = Entry { due, step, order, number: self.added, consumes };

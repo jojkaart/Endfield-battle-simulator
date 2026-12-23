@@ -66,8 +66,8 @@ function windowSkills(ctx: QueueContext, key: string): readonly string[] {
  * Where a combo window stands in the shared combo key's queue (engine assumption `combo-queue`; the owner, 2026-12-05:
  * "you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
  * available"): the frame its icon became available, its latest opening or refresh (TimelineState.comboWindow `from`)
- * or its combo's cooldown's end, whichever is later (a window the cooldown kept, combo-window-cooldown `trigger`, or one
- * a press ran in, combo-window-press `kept`, is available once the combo is ready). Infinity: no window.
+ * or its combo's cooldown's end, whichever is later (a window a press ran in, combo-window-press `kept`, is available
+ * once the combo is ready, as is one opened inside the cooldown under combo-window-cooldown `trigger`). Infinity: no window.
  */
 export function queueFrame(ctx: QueueContext, st: Pick<TimelineState, "comboWindow" | "readyAt">, key: string): number {
   const w = st.comboWindow[key];
@@ -521,7 +521,7 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
   if (!cur || cur.auto || ("frame" in r && r.frame <= state.frame) || !mayMove(ctx, state, action.operator)) return r;
   const t = timingOf(ctx, cur.skill);
   const horizon = Math.min(ctx.scenario.durationFrames, "frame" in r ? r.frame : actionFrame(cur, t.durationFrames));
-  // Over, replaced, moved on by a jump or held by a hit-stop.
+  // Over, replaced, moved on by a jump or held by a stop.
   const same = (x: TimelineState) => x.acting[action.operator]?.frame === cur.frame && x.acting[action.operator]?.skill === cur.skill && (x.acting[action.operator]?.skips?.length ?? 0) === (cur.skips?.length ?? 0);
   if (horizon <= state.frame || same(advance(ctx, state, horizon))) return r;
   // The first frame its action is over or replaced: everything before it is as the plain judgement saw it.
@@ -539,12 +539,13 @@ export function earliestStart(ctx: TimelineContext, state: TimelineState, action
 /**
  * Whether an operator's current action may move from where its timing has it: end sooner (a kit's endAction or follow-up
  * cast: Purrchena's block or loop replaces the current skill; a jump or end on its timeline; a perfect dodge) or later
- * (a delayed action of its cast, its own hit-stops: Da Pan's fourth attack waits for the third's, round 91).
+ * (a delayed action of its cast, its own hit-stops: Da Pan's fourth attack waits for the third's, round 91; a slow-down
+ * still to come in a teammate's cast, PendingStop).
  */
 function mayMove(ctx: TimelineContext, state: TimelineState, operator: string): boolean {
   return (
     ctx.kits.get(operator)?.triggers.some((t) => allActions(t.do).some((a) => a.kind === "endAction" || a.kind === "cast")) ||
-    state.scheduled.some((x) => (x.kind === "jump" && x.operator === operator) || (x.kind === "action" && ofCast(x, operator, state.acting[operator]?.cast))) ||
+    state.scheduled.some((x) => (x.kind === "jump" && x.operator === operator) || (x.kind === "stop" && x.operator !== operator) || (x.kind === "action" && ofCast(x, operator, state.acting[operator]?.cast))) ||
     (ctx.scenario.options.dodge !== undefined && state.scheduled.some((x) => x.kind === "enemyAction" && x.act === "attack"))
   );
 }

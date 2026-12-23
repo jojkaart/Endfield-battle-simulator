@@ -41,14 +41,20 @@ describe("time gates", () => {
 describe("time gates: the combo icons up at a press (combo-queue)", () => {
   // Round 51 (the owner, 2026-12-05: one shared combo key, the icons fired in the order they became available): 79cc
   // presses Laevatain's combo at 46.50 s and Arcane's at 49.37 s with Si's icon up since her cooldown's end at 45.83 s
-  // (her window from 41.73 s), Arcane's 0.4 s after her own window's refresh at 48.97 s: newest first each time.
-  it("names the older icons up at 79cc's Laevatain and Arcane presses, none newer", () => {
-    const { rows } = gateRows(data, "79cc", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-79cc42ff7a18.json")));
-    const at = (op: string, s: number) => rows.find((r) => r.operator === op && r.kind === "combo" && Math.abs(r.frame - Math.round(s * 30)) <= 1);
+  // (her window from 41.73 s), Arcane's 0.4 s after her own window's refresh at 48.97 s: newest first each time. Those
+  // icons are windows a trigger inside their combo's cooldown opened: none is up since such a trigger is lost (round 97).
+  it("names the older icons up at 79cc's Laevatain and Arcane presses, none newer; none opened inside its cooldown", () => {
+    const icons = (assume: Record<string, string>) => {
+      const { rows } = gateRows(data, "79cc", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-79cc42ff7a18.json")), { assume });
+      return (op: string, s: number) => rows.find((r) => r.operator === op && r.kind === "combo" && Math.abs(r.frame - Math.round(s * 30)) <= 1)?.icons;
+    };
     // Round 60: why each was up (PressIcons.why), as scripts/probes/timing/combo-order.ts --list 79cc classes them.
-    expect(at("chr_0016_laevat", 46.5)?.icons).toEqual({ older: ["chr_0032_lizhiyan", "chr_0036_jsspsi"], newer: [], why: ["cooldown", "cooldown"] });
-    expect(at("chr_0032_lizhiyan", 49.37)?.icons).toEqual({ older: ["chr_0036_jsspsi"], newer: [], why: ["cooldown"] });
-    expect(at("chr_0032_lizhiyan", 22.73)?.icons?.why).toEqual(["other"]);
+    const before = icons({ "combo-window-cooldown": "trigger" });
+    expect(before("chr_0016_laevat", 46.5)).toEqual({ older: ["chr_0032_lizhiyan", "chr_0036_jsspsi"], newer: [], why: ["cooldown", "cooldown"] });
+    expect(before("chr_0032_lizhiyan", 49.37)).toEqual({ older: ["chr_0036_jsspsi"], newer: [], why: ["cooldown"] });
+    const now = icons({});
+    expect([now("chr_0016_laevat", 46.5), now("chr_0032_lizhiyan", 49.37)]).toEqual([undefined, undefined]);
+    for (const at of [before, now]) expect(at("chr_0032_lizhiyan", 22.73)?.why).toEqual(["other"]);
   });
 });
 

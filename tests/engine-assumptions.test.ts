@@ -32,7 +32,7 @@ describe("the assumptions a result carries (rules.ts timelineAssumptions)", () =
       const a = engineAssumption(id);
       expect(lines).toContain(a?.readings[a.default]);
     }
-    expect(timelineAssumptions({ "combo-window-cooldown": "shut" }).join("\n")).toContain("not at all: the combo stays dark");
+    expect(timelineAssumptions({ "combo-window-cooldown": "trigger" }).join("\n")).toContain("the window opens at the trigger");
     // A free value has no words of its own.
     expect(timelineAssumptions({ "teammate-pause": "5.2s" }).join("\n")).toContain("Its pause after a full chain: 5.2s (engine assumption teammate-pause, 5.2s).");
   });
@@ -154,7 +154,7 @@ describe("the engine's assumptions", () => {
     expect(registryChecks(["packages/logs/src/views.ts"], [], exact).map((x) => x.test)).not.toContain("tests/landing-value-readers.test.ts");
     expect(registryChecks(["packages/engine/src/core.ts"], [], () => ["l.exact"]).map((x) => x.test)).not.toContain("tests/landing-value-readers.test.ts");
     // Round 66 (the round-65-test-time-friction report point 3): a test file the kit assumptions' index cites by path.
-    const doc = (f: string) => (f === "docs/design/assumptions.md" ? "| typhoeus-combo-kept | … | tests/buffreplay-typhoeus-signs.test.ts |" : undefined);
+    const doc = (f: string) => (f === "docs/design/assumptions.md" ? "| typhoeus-sign-cooldown | … | tests/buffreplay-typhoeus-signs.test.ts |" : undefined);
     const index = (changed: string[]) => registryChecks(changed, [], () => [], doc).filter((x) => x.names === "index every kit assumption").length;
     expect(index(["tests/buffreplay-typhoeus-signs.test.ts"])).toBe(1);
     expect(index(["tests/buffreplay-typhoeus.test.ts"])).toBe(0);

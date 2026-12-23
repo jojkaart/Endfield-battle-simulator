@@ -101,9 +101,9 @@ describe("kit-edit", () => {
     expect(() => parseEditSpec("k.json .a[0]")).toThrow(/kit-edit spec/);
     const kit = "packages/data/kits/operators/chr_0034_typhoea.json";
     const before = readFileSync(join(ROOT, kit), "utf8");
-    const diff = kitEditsAt([`${kit} .triggers[*].do[?kind=openCombo][?reading.reading=trigger].onCooldown --set "shut"`], "HEAD");
+    const diff = kitEditsAt([`${kit} .triggers[?reading.assumption=typhoeus-sign-cooldown].do[?kind=openCombo].whileBuff --set "hovering"`], "HEAD");
     expect(diff).toMatch(new RegExp(`^diff --git a/${kit} b/${kit}\\n--- a/${kit}\\n\\+\\+\\+ b/${kit}\\n@@ `));
-    expect(diff.match(/^\+ +"onCooldown": "shut"$/gm)?.length).toBeGreaterThanOrEqual(1);
+    expect(diff.match(/^\+ +"whileBuff": "hovering"$/gm)?.length).toBeGreaterThanOrEqual(1);
     expect(readFileSync(join(ROOT, kit), "utf8")).toBe(before);
     expect(() => kitEditsAt([`${kit} .triggers[?id=no-such-trigger].x --set 1`], "HEAD")).toThrow(/names nothing/);
   });

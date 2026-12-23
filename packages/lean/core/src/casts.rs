@@ -9,7 +9,7 @@ use crate::giving::gain_energy;
 use crate::holds::slow_down;
 use crate::ids::{CastId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
-use crate::model::{Leaves, MOST_LINKS, Model};
+use crate::model::{Leaves, MOST_LINKS, Model, Slowdown};
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::NEVER;
@@ -46,12 +46,21 @@ pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool
     if let Some(frames) = skill.cooldown {
         fight.cooldowns.start(id, fight.now, frames);
     }
-    slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
+    for &Slowdown { from, curve } in &skill.slowdowns {
+        if from == 0 {
+            slow_down(model, fight, operator, skill.slows_as, curve);
+        } else {
+            let frame = fight.now + from;
+            let cast = Some(OfCast { cast, leaves: Some(frame) });
+            let what = Coming::SlowDown { curve, kind: skill.slows_as };
+            fight.schedule.add(model, Due { frame, clock: operator, cast, what });
+        }
+    }
     hear_new(model, fight, start, Some(Origin { operator, kind: skill.kind }));
     fight.let_go_of_buffs();
 }
 
-/// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.
+/// The jumps it takes, judged as it starts, as one number: the first of `Skill.jumps` counts 1, the next 2, then 4.
 fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
     let jumps = model.skills[id.0].jumps.iter().enumerate();
     let taken = jumps.filter(|(_, jump)| met(fight, jump.condition.as_ref(), Moment::with_count(1)));

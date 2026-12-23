@@ -69,17 +69,17 @@ describe("time gates", () => {
     const { windows } = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true });
     const liino = windows.filter((w) => w.operator === "chr_0035_liino");
     expect(liino.filter((w) => w.source === "?")).toEqual([]);
-    expect(new Set(liino.map((w) => w.trigger))).toEqual(new Set(["combo_on_reaction", "combo_on_consumed"]));
+    expect(new Set(liino.filter((w) => w.source !== "forced").map((w) => w.trigger))).toEqual(new Set(["combo_on_reaction", "combo_on_consumed"]));
     expect(liino.find((w) => w.trigger === "combo_on_consumed")?.source).toBe("trigger combo_on_consumed");
   });
 
   // Round 58 (the round-57-combo-windows report point 1): each opening keeps the ready frame of its window's combos
   // just before it (GateWindow.ready) and its stretch's press (`pressed`), so `gates --windows-in-cooldown` reads from
-  // kept answers which presses combo-window-cooldown `shut` would find shut. 4d60's Arcane: the stretch from 85.33 s,
+  // kept answers which presses combo-window-cooldown `shut` finds shut. 4d60's Arcane: the stretch from 85.33 s,
   // refreshed at 96.17 s, 1.87 s before her combo was ready at 98.03 s, pressed at 97.00 s (round 59: her 80.13 s combo's
   // cooldown runs from 0.10 s before its placed start, combo-press-in-stop; 98.13 s before).
   it("keeps each opening's ready frame and its stretch's press: 4d60's Arcane window opened inside her cooldown", () => {
-    const log = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true });
+    const log = gateRows(data, "4d60", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-4d60e7fe92c2.json")), { windows: true, assume: { "combo-window-cooldown": "trigger" } });
     const sec = (f: number | undefined) => (f === undefined ? undefined : Math.round((f / 30) * 100) / 100);
     const arcane = cooldownStretches(log).stretches.filter((x) => x.operator === "chr_0032_lizhiyan");
     const pressed = arcane.filter((x) => x.pressed !== undefined);
@@ -172,11 +172,13 @@ describe("gates --openers (round 52, the round-50-signs report point 2)", () => 
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1d9198480e75.json"));
     const lines = pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"]);
     expect(lines).toContain("  1d91 70.20 Typhoeus combo_skill: window shut; in the 6.00 s before (its openCombo triggers talent_sign, talent_sign_own, talent_sign_team, sign_window):");
-    expect(lines).toContain("      window: the one from 56.10 ran out at 64.23");
+
     expect(lines.some((l) => l.includes("no candidate"))).toBe(true);
     // Round 54 (the backlog-after-round-52 point 3): the log's side per openCombo trigger, here none on either side.
     expect(lines).toContain("      log: trigger sign_window (inflictionConsumed): none in the log");
     expect(lines.filter((l) => l.startsWith("      log: trigger talent_sign (burst)"))).toEqual(["      log: trigger talent_sign (burst): none in the log", "      log: trigger talent_sign (burst): none in the log"]);
+    // Further back: the press before, and the Sign its cooldown kept out.
+    expect(pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"], { seconds: 20 })).toContain("      window: an event at 50.60 kept shut by the cooldown (ready at 69.30; trigger talent_sign_team, event: burstApplied natural by Arcane)");
   });
 });
 

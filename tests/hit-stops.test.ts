@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { apply, advance, castHitStops, createContext, earliestStart, heldFrames, init, landedHits, startsBy, type RotationAction, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { attackerHitStop, loadGameData } from "@efsim/data";
+import { dilateClocks } from "../packages/engine/src/timeline/clock.ts";
 import { loggedFrames } from "@efsim/logs";
 
 const data = loadGameData();
@@ -103,6 +104,17 @@ describe("a hit-stop holds its operator (clock.ts dilateClocks)", () => {
     // The hit at 26 pays for it (SP): so does a press waiting for that.
     expect([24, 26, 29, 32, 33].map(from)).toEqual([32, 32, 32, 32, 33]);
     expect([startsBy(ctx, advance(ctx, st, st.frame + 27), battle, st.frame + 31), startsBy(ctx, advance(ctx, st, st.frame + 27), battle, st.frame + 32)]).toEqual([false, true]);
+  });
+
+  it("a shorter stop inside a longer one doesn't let the operator act before the longer one's end", () => {
+    const { ctx, st } = play(scenario(LAEVATAIN), [1, 2, 3, 4, 5].map((n) => op(LAEVATAIN, `attack${n}`)));
+    const inside = advance(ctx, st, st.frame + 28);
+    const end = inside.acting[LAEVATAIN]?.stoppedUntil as number;
+    expect(end).toBe(st.frame + 32);
+    const until = (scales: readonly number[]) => dilateClocks(ctx, inside, LAEVATAIN, inside.frame, { scales, operator: true, target: false }).acting[LAEVATAIN]?.stoppedUntil;
+    expect(until([0, 0])).toBe(end + 2); // what is left of the longer one comes after the 2 frames that stood still
+    expect(until([0, 0, 0, 0, 0, 0, 0, 0, 0, 0])).toBe(end + 10);
+    expect(until([0.9, 0.9, 0.9, 0.9, 0.9, 0.9])).toBe(inside.frame + 6);
   });
 
   it("a buff that ends with the cast ends that much later, so Twilight waits for her whole empowered battle skill", () => {

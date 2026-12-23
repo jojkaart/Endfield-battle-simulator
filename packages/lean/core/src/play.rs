@@ -5,6 +5,7 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
+use crate::holds::slow_down;
 use crate::ids::{CastId, SkillId};
 use crate::landing::land_hit;
 use crate::model::Model;
@@ -41,7 +42,13 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
             Step::CombustionTick => land_combustion_tick(model, fight),
             Step::BuffEnd => end_buffs(model, fight),
             Step::BuffTick => tick_buff(model, fight),
-            Step::Burst | Step::Action | Step::Energy | Step::Hit | Step::SkillPath | Step::TeammateAttack => {
+            Step::SlowDown
+            | Step::Burst
+            | Step::Action
+            | Step::Energy
+            | Step::Hit
+            | Step::SkillPath
+            | Step::TeammateAttack => {
                 let (index, ..) = first.expect("something is scheduled");
                 let due = fight.schedule.take(index);
                 happen(model, fight, due);
@@ -56,6 +63,7 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
     let cast = due.cast.map(|of| of.cast);
     let of_a_cast = |cast: Option<CastId>| cast.expect("a skill's path without its cast");
     match due.what {
+        Coming::SlowDown { curve, kind } => slow_down(model, fight, due.clock, kind, curve),
         Coming::Burst { element, kind } => land_burst(model, fight, due.clock, element, kind),
         Coming::Actions { trigger, event, by, .. } => {
             let start = fight.events.end();

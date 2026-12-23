@@ -4,7 +4,7 @@ import type { Element, SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
 import type { CritMode, DamageOptions, DamageTarget, HitDamage, TargetSituation } from "../damage.ts";
 import type { Modifier } from "../effects.ts";
-import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SpKind, StageSp } from "../model.ts";
+import type { EnemyData, EventSource, GameData, KitHit, KitSkill, OperatorKit, SkillTiming, SpKind, StageSp } from "../model.ts";
 import type { BattleEvent, KitTrigger } from "../events.ts";
 import type { Predicate } from "../expr.ts";
 import type { ActiveBuff } from "../buffs.ts";
@@ -468,6 +468,18 @@ export interface PendingJump extends ScheduledHeader {
   readonly landing?: string;
 }
 
+/**
+ * A slow-down of a cast that comes later than its start (Camille's finisher at its frame 46): the cast's own, as its
+ * hits are, so a jump or the cast's end can take it and it holds what is there when it starts (clock.ts slowDown).
+ */
+export interface PendingStop extends ScheduledHeader {
+  readonly kind: "stop";
+  readonly cast: CastRef;
+  readonly operator: string;
+  readonly skill: string;
+  readonly slowdown: SkillTiming["slowdowns"][number];
+}
+
 /** An Arts Burst on its way (BattleConstants.burstDelayFrames after its infliction, on its operator's clock: clock.ts operatorClockDue): it lands, deals its damage and is a `burst` event at its frame. */
 export interface PendingBurst extends ScheduledHeader {
   readonly kind: "burst";
@@ -510,7 +522,7 @@ export interface PendingAuto extends ScheduledHeader {
 }
 
 /** Everything due at a later frame (TimelineState.scheduled); advance.ts runs them in the order of docs/design/timeline.md "Order within a frame". */
-export type Scheduled = PendingHit | PendingAction | PendingEnergy | PendingJump | PendingBurst | PendingEnemyAction | PendingAuto;
+export type Scheduled = PendingHit | PendingAction | PendingEnergy | PendingJump | PendingStop | PendingBurst | PendingEnemyAction | PendingAuto;
 
 export interface Cast {
   readonly frame: number;
@@ -690,7 +702,7 @@ export interface WindowOpener {
  *   - `opened`: an openCombo opened it, no window open before (none, run out, its buff ended);
  *   - `refreshed`: an openCombo moved an open window's start, its count kept (the largest, combo-window-count);
  *   - `replaced`: an openCombo replaced an open window rather than merge with it: one a press ran in (combo-window-press
- *     `kept`), or one the cooldown kept that the combo was ready since (actions.ts openCombo);
+ *     `kept`), or one from inside the cooldown that the combo was ready since (combo-window-cooldown `trigger`);
  *   - `shut`: the event an openCombo saw while the combo's cooldown kept the window shut (combo-window-cooldown `shut`);
  *   - `pressed`: a press ran in it and left it open to its end (combo-window-press `kept`);
  *   - `used`: a press took it away (`used`);
@@ -918,11 +930,13 @@ export interface TimelineState {
    * `start`, all but `exempt` (the caster). `ultimate`: an ultimate's (its caster isn't held by another ultimate's while
    * it runs: clock.ts slowDown). `combo`: a combo's (its caster isn't held by another combo's that starts while it runs,
    * engine assumption combo-overlap). `priority`: its dilation's priority tag, which a reset of the same priority ends
-   * (SkillTiming.resets: clock.ts resetSlowdowns). A working list: a later state has dropped the slow-downs that ended
+   * (SkillTiming.resets: clock.ts resetSlowdowns), giving its time back to what it held alone: not to `spares`, the
+   * other operators it didn't hold, nor to a cast from `casts` on (the length of the cast list as it began), pressed
+   * inside it. A working list: a later state has dropped the slow-downs that ended
    * before it, so the world frames between two of a replay's frames are packages/logs replayclock.ts worldFramesBetween
    * (BuffReplay.appliedStops, every slow-down the run applied), never a sum over one state's list (round 58).
    */
-  readonly slowdowns: readonly { readonly start: number; readonly scales: readonly number[]; readonly exempt: string; readonly ultimate?: true; readonly combo?: true; readonly priority?: number }[];
+  readonly slowdowns: readonly { readonly start: number; readonly scales: readonly number[]; readonly exempt: string; readonly ultimate?: true; readonly combo?: true; readonly priority?: number; readonly spares?: readonly string[]; readonly casts: number }[];
   /**
    * Resets still to come (SkillTiming.resets, combo-reset `reaches`): at `frame` the reset of `by`'s cast ends the
    * slow-downs of its priority, so one of that priority starting before it ends there too (clock.ts slowDown).

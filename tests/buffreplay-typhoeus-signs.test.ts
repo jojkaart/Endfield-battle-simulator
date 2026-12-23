@@ -48,14 +48,6 @@ describe("1d9198480e75: her own and a teammate's Nature bursts 0.1 s apart each 
     }
   });
 
-  it("kit assumption typhoeus-combo-kept `ready` (round 53, test 127): the Signs at 8 added inside her cooldown (13.83 and 56.10 s) open her window at its end, so the combos at 28.7 and 70.2 s find it open", () => {
-    const ready = logBuffReplay(data, fx, { assume: { "typhoeus-combo-kept": "ready" } });
-    const combos = ready.replay.made.filter((m) => m.cast.operator === T && m.cast.kind === "combo" && !m.cast.unlogged);
-    for (const t of [8.6, 28.7, 70.2]) {
-      const c = combos.find((x) => Math.abs(x.frame / FPS - t) < 0.5);
-      expect(c?.window ?? 0, `the combo at ${t} s`).toBeGreaterThanOrEqual(1);
-    }
-  });
 });
 
 describe("bdf223db8e49: Typhoeus's hover through her shots and her hovering combo", () => {

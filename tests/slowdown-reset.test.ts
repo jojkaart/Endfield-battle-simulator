@@ -16,7 +16,7 @@ const ctxWith = (assume: Record<string, string> = {}) => ({ scenario: { options:
 const corrosion = { status: "corrosion", level: 1, appliedAt: 0, expiresAt: 900, operator: "arc", artsIntensity: 0 };
 const state = (): TimelineState =>
   ({
-    frame: 0, link: [], scheduled: [], slowdowns: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, acting: {}, chainNext: {}, readyAt: {}, triggerState: {},
+    frame: 0, link: [], casts: [], scheduled: [], slowdowns: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, acting: {}, chainNext: {}, readyAt: {}, triggerState: {},
     buffs: [{ id: "x", owner: "si", target: "team", appliedAt: 0, expiresAt: 300 }],
     enemy: { vulnerable: null, physical: [], controls: [], infliction: null, statuses: [corrosion] },
   }) as unknown as TimelineState;
@@ -70,6 +70,48 @@ describe("resets", () => {
     const none = slowDown(ctxWith({ "combo-reset": "none" }), slowDown(ctxWith({ "combo-reset": "none" }), state(), "si", timingOf(SI), 0), "arc", timingOf(ARCANE), 3);
     expect(expiry(none)).toBe(316);
     expect(none.slowdowns.map((s) => s.scales.length)).toEqual([24, 18]);
+  });
+
+  it("a reset gives time back only to what the slow-down held: not to a skill pressed inside it, nor to an operator it spared", () => {
+    const ctx = { scenario: { options: { assume: {} }, team: ["si", "arc", "own", "kay"].map((operator) => ({ operator })) } } as unknown as TimelineContext;
+    const hit = (operator: string, index: number, frame: number) => ({ kind: "hit", clock: { operator }, cast: { operator, index }, operator, hitId: `${operator}${index}`, frame });
+    const acting = (cast: number, frame: number) => ({ skill: "x", frame, cast });
+    const add = (st: TimelineState, items: readonly unknown[], operator: string, cast: number, frame: number): TimelineState =>
+      ({ ...st, casts: Array.from({ length: cast + 1 }, () => ({})), scheduled: [...st.scheduled, ...items], acting: { ...st.acting, [operator]: acting(cast, frame) } }) as unknown as TimelineState;
+    const frames = (st: TimelineState) => Object.fromEntries(st.scheduled.map((x) => [(x as unknown as { hitId: string }).hitId, x.frame]));
+    // Casts: 0 Kay's and 1 "own"'s combo under way, 2 Si's combo at frame 0; then, inside it, 3 Kay's next skill and 4 Arcane's combo at frame 3.
+    let st = add(state(), [hit("kay", 0, 40)], "kay", 0, -10);
+    st = slowDown(ctx, add(st, [hit("own", 1, 40)], "own", 1, -5), "own", { ...timingOf(SI), resets: [], slowdowns: [{ from: 0, scales: new Array<number>(8).fill(0.01), priority: COMBO }] } as unknown as SkillTiming, -5, "combo");
+    st = slowDown(ctx, add(st, [hit("si", 2, 40)], "si", 2, 0), "si", timingOf(SI), 0, "combo");
+    const held = frames(st).kay0 as number;
+    st = add(st, [hit("kay", 3, 30)], "kay", 3, 2);
+    st = slowDown(ctx, add(st, [hit("arc", 4, 18)], "arc", 4, 3), "arc", timingOf(ARCANE), 3, "combo");
+    const after = frames(st);
+    // Kay's first skill gets back the 4 frames Si's slow-down would still have taken (Arcane's own holds it no more than Si's did).
+    expect(after.kay0).toBe(held - 4);
+    // Pressed inside: held by nothing that ended, so no sooner. Arcane's touch comes 15 frames after her press, as ever.
+    expect(after.kay3).toBe(30);
+    expect(after.arc4).toBe(18);
+    expect(st.acting.arc?.frame).toBe(3);
+    // Its own combo still ran as Si's began, so Si's never held it (combo-overlap), nor Arcane's, pressed 3 frames later while Si's ran.
+    expect(after.own1).toBe(40);
+    expect(st.acting.own?.frame).toBe(-5);
+  });
+
+  it("with nothing running, the next chain step goes with its operator's last cast: made inside the slow-down, it comes no sooner", () => {
+    const ctx = { scenario: { options: { assume: {} }, team: ["si", "arc", "kay"].map((operator) => ({ operator })) } } as unknown as TimelineContext;
+    const casts = (...operators: string[]) => operators.map((operator) => ({ operator, skill: "x", frame: 0 }));
+    const step = (st: TimelineState, list: readonly unknown[], chain?: object): TimelineState => ({ ...st, casts: list, ...(chain ? { chainNext: { kay: chain } } : {}) }) as unknown as TimelineState;
+    const chain = { skill: "attack2", from: 30, until: 60 };
+    const arcane = (st: TimelineState) => slowDown(ctx, st, "arc", timingOf(ARCANE), 3, "combo").chainNext.kay;
+    // Kay's cast before Si's combo: held by it, then given back the 4 frames it would still have taken.
+    const held = slowDown(ctx, step(state(), casts("kay", "si"), chain), "si", timingOf(SI), 0, "combo");
+    const from = held.chainNext.kay?.from as number;
+    expect(from).toBeGreaterThan(30);
+    expect(arcane(step(held, casts("kay", "si", "arc")))?.from).toBe(from - 4);
+    // Her cast inside it.
+    const inside = slowDown(ctx, step(state(), casts("si")), "si", timingOf(SI), 0, "combo");
+    expect(arcane(step(inside, casts("si", "kay", "arc"), chain))).toEqual(chain);
   });
 
   it("a teammate's combo pressed inside Arcane's first 9 frames ends at her frame 9 too, and doesn't hold her (reaches)", () => {

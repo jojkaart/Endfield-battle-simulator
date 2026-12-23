@@ -369,6 +369,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 |---|---|---|
 | Of several stops the slowest counts; a new one holds only for what the others don't | clock.ts slowDown | data |
 | A cast slows everyone but its caster; the world has every buff, status and window | clock.ts slowDown | data, logs |
+| A slow-down later than its cast's start is the cast's own, as a hit: a jump or the cast's end can take it, and it holds what is there when it starts | casting.ts castSkill | the game's timeline: an action a cast doesn't come to isn't run |
 | Inside their own ultimate an operator isn't held; from its end on they are | clock.ts slowDown | logs, Mechanics 6.2 |
 | Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
@@ -388,7 +389,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
 | A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
-| A trigger during the cooldown opens the window at once, its icon comes up when the cooldown is over | `combo-window-cooldown` `trigger` | **to change**: the logs say such a trigger is lost (round 94); "Changes on their way" below |
+| A trigger during the cooldown is lost | `combo-window-cooldown` | logs (round 94) |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
@@ -401,16 +402,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
+| But what a status it applies sets off acts at once, before the trigger's next action | landing.ts landTriggerStatuses | as a hit's own statuses do; no log decides it (round 97) |
 
-**Changes on their way**
-
-- *A combo trigger during the cooldown is lost* (`combo-window-cooldown` `shut`, decided in round 94, the default to move in
-  a round of its own). In that round's commit: triggers.rs `open_combo` returns when `ready`, which it has already, is
-  after `fight.now`; `Windows::open` loses its `ready > now ||`, which can't be so any more; checks.ts names `shut`; a
-  test in tests/lean-rules.test.ts. Tried with those lines: two seeds and 32 other builds equal to the engine under
-  `shut`. gates.rs `up_since` stays: a window kept through a press still waits for the cooldown. If a kit is to differ
-  (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
-  until set C has her.
 
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 

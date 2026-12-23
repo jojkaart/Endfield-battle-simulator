@@ -29,11 +29,11 @@ impl Windows {
     }
 
     /// Opens a window, or again: an open one keeps the higher count unless its press is behind it. `ready`: when the
-    /// cooldown of its combo is over; an opening while it runs keeps the window, one after starts a new one.
+    /// cooldown of its combo was over; the first opening after that starts a new one.
     pub fn open(&mut self, window: WindowId, new: OpenWindow, ready: Frame) {
         let now = new.from;
         let old = self.open[window.0].filter(|old| old.until >= now && !old.pressed);
-        let kept = old.filter(|old| ready > now || old.from >= ready);
+        let kept = old.filter(|old| old.from >= ready);
         let count = kept.map_or(new.count, |old| old.count.max(new.count));
         self.open[window.0] = Some(OpenWindow { count, ..new });
     }

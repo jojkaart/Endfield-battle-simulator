@@ -83,7 +83,16 @@ team next to its scenario):
   skill's label; the controlled operator's `dive`, `basic` (whatever the
   attack input is then) or `finisher`. Operators by ID or by the name the
   game shows. **No swaps** (as the search's default): the scenario's
-  controlled operator does every basic attack, dive and finisher.
+  controlled operator does every basic attack, dive and finisher, but
+  after an ultimate that takes control (Laevatain's, Yvonne's; round 97):
+  the attack button is whoever is controlled, so the player makes her
+  ultimate's own attacks, and swaps back the frame they are over
+  (policy.ts `swapBack`; recorded as a `swap` step). When, the logs hardly
+  say: of 27 such ultimates against one target, 25 are their player's
+  main operator's, who stays controlled; the two others are one player's
+  Yvonne from Si, one at the fight's end, one with every attack of the
+  state made and the swap back after one plain attack, 0.95 s
+  (scripts/probes/player/take-control.ts).
 - *Cues* (`when`): `combo` (lit: off cooldown, its window open,
   available, and the combo the shared combo key fires next: "The combo
   cue under the queue" below; rank 1), `stacks` and `sp` (2), `infliction`, `status`
