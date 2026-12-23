@@ -76,8 +76,7 @@ Three things, and TypeScript works out every report from them:
 - **A record, on request**: lists of what happened, told by the module that knows. The landings: 2,950 of them cost 2 ms, a
   fifth of a run, with writing and reading them. From these alone come damage by minute and the crits' spread. Each gain of
   SP and of energy: from what, how much, and what the full bar lost of it. Step 4 adds who made each stack of a status and
-  who dealt each blow. The auxiliary data (`folded.ts`) goes from the compiler to the contribution function and never to the
-  core.
+  who dealt each blow, and does away with the auxiliary data (`folded.ts`), which no credit needs.
 - **Looks, on request** (below), and with them on each landing the buffs that raised it, each with its zone and amount.
 
 **Looks.** The plan was a list of beginnings and ends: each buff, status, Stagger, icon and rule. Round 107 keeps instead what
@@ -132,9 +131,21 @@ where they read from changes.
 *From the compiler, beside the fight:* what each zone of a damage class starts at. A landing's base is these starts and its
 strength; what is above it are the raises, in the unit of their zone, so that the shares inside a zone are their amounts
 (ATK and the attributes' bonus as each would add alone, crit rate and crit damage by the two-way split). The model has the
-starts already. The *parts* of a start and of a strength (`folded.ts`: the operator's base ATK, the weapon's, the enemy's
-defence) are read by nothing, and contribution won't read them either: its base is one row, by skill kind. So step 4 either
-finds a report that shows them or deletes them. To decide with the lead.
+starts already.
+
+*The auxiliary data goes.* The owner asked for it so that what the compiler folds into a number still gets its credit. That
+matters only where a teammate gave it, since an operator's own part is their base either way, and no teammate gives any:
+
+- What a damage class starts at and what a hit's strength is made of come from one build (`computeStats`: its level, gear,
+  weapon, talents, potentials, food), the hit's own numbers and the enemy's data.
+- What a kit gives others, for the whole fight too (Gilberta's Messenger's Song), is a buff its trigger gives. The core has it
+  as any other buff, and its raises name the giver.
+- What the fight itself would give everyone (a stage's team buff, fight-wide modifiers) is refused by name.
+
+Measured: each of the 147 kits (operators, weapons, gear sets) put into a team moved none of the 16,790 folded numbers of
+its teammates, while taking one teammate's gear off moved 3,066. So `folded.ts` is deleted, and a test with a made-up kit
+holds what it was for: a teammate's permanent buff moves no start and no strength, and its raise names them. The old engine
+does the same, so no credit changes by this. lean-core.md's principle 7 says it once the code is gone.
 
 *Deleted*: of contribution.ts all that reads the old engine's state (`contributionOf`, `splitLanding`, `statusLedger`,
 `staggerLedger`, `spIncomeOf`'s reading, `spFunded`), PolicyOptions.contribution, the workers' `contribution`,
