@@ -18,9 +18,9 @@ export const SCREEN_SEED = 5001;
 type Fight = Omit<TimelineScenario, "rotation">;
 
 export interface GearStartsOptions extends GearLoopOptions {
-  /** Waiting lists the loop starts from besides the given one (default 2; 0: none). */
+  /** Waiting lists the loop starts from besides the given one (default 0: none, for the time each takes). */
   readonly waiting?: number;
-  /** Seeds of the waiting lists' screen (default 32) and of the choice between the loops' ends (default 64). */
+  /** Seeds of the waiting lists' screen (default 128) and of the choice between the loops' ends (default 256). */
   readonly startSeeds?: number;
   readonly choiceSeeds?: number;
 }
@@ -56,11 +56,10 @@ export interface GearStartsResult {
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-/** The fights of one loop: the measured ones took 4,410 and 5,068 (docs/design/gear.md "The gear loop"). */
-const LOOP_RUNS = 5000;
+/** What one loop took on the teams measured, in minutes with two workers (docs/design/gear.md "The gear loop"): a team's own pace on a few fights said 8 min for loops that took 47. */
+const LOOP_MINUTES = [3, 18] as const;
 
-/** How long the loops take, from the screen's own pace (`ms` a fight, as many at once as the command has threads). */
-export const loopsWords = (loops: number, ms: number): string => `${loops} loop${loops === 1 ? "" : "s"} to run, about ${Math.max(1, Math.round((loops * LOOP_RUNS * ms) / 60_000))} min in all`;
+export const loopsWords = (loops: number): string => `${loops} loop${loops === 1 ? "" : "s"} to run, ${loops * LOOP_MINUTES[0]} to ${loops * LOOP_MINUTES[1]} min in all by those measured`;
 
 /**
  * The end to keep: the given list's (the first) unless another beats it by more than twice the error; of those, the
@@ -90,12 +89,11 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
 
   // The waiting lists, in the order they pay once each giver's gear has one efficiency line more: on the gear as it is
   // they mostly lose, and which loses least isn't which wins on the gear the loop ends with (round 104).
-  const seeds = o.startSeeds ?? 32;
-  const most = o.waiting ?? 2;
+  const seeds = o.startSeeds ?? 128;
+  const most = o.waiting ?? 0;
   let made: WaitingLists = { givers: [], lists: [], left: [] };
   let main = "";
   let screened: ScreenedList[] = [];
-  const t0 = performance.now();
   if (most > 0) {
     const first = play(scenario.team, list, seeds, SCREEN_SEED);
     const dealt = (op: string) => first.flat().reduce((a, r) => a + (r.perOperator[op] ?? 0), 0);
@@ -115,7 +113,7 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
   const { waiting: _w, startSeeds: _s, choiceSeeds: _c, ...loop } = o;
   const loops: { text: string; result: GearLoopResult }[] = [];
   const starts = [{ text: "the given list", list }, ...screened.filter((x) => x.start)];
-  if (core.count > 0) o.progress?.(`gear-loop: ${loopsWords(starts.length, (performance.now() - t0) / core.count)}`);
+  o.progress?.(`gear-loop: ${loopsWords(starts.length)}`);
   for (const s of starts) {
     o.progress?.(`gear-loop from ${s.text}`);
     const result = await gearLoop(data, scenario, s.list, candidates, loop);
@@ -127,7 +125,7 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
     return { main, givers: made.givers, screened, left: made.left, ends: [{ ...only, gain: 0, se: 0 }], kept: 0, result: only.result, runs: looped + core.count };
   }
 
-  const n = o.choiceSeeds ?? 64;
+  const n = o.choiceSeeds ?? 256;
   o.progress?.(`gear-loop: the ${loops.length} ends against each other on ${n} seeds from ${CHOICE_SEED}`);
   const at = loops.map((l) => objective(play(l.result.team, l.result.list, n, CHOICE_SEED)));
   const ends = loops.map((l, i): LoopEnd => ({ ...l, ...(i === 0 ? { gain: 0, se: 0 } : paired(at[0] as number[], at[i] as number[])) }));

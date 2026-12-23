@@ -90,9 +90,9 @@ describe("the waiting lists", () => {
   });
 });
 
-it("says how long the loops take, by the screen's pace", () => {
-  expect(loopsWords(3, 100)).toBe("3 loops to run, about 25 min in all");
-  expect(loopsWords(1, 1)).toBe("1 loop to run, about 1 min in all");
+it("says how long the loops take", () => {
+  expect(loopsWords(3)).toBe("3 loops to run, 9 to 54 min in all by those measured");
+  expect(loopsWords(1)).toBe("1 loop to run, 3 to 18 min in all by those measured");
 });
 
 describe("the end kept", () => {

@@ -76,13 +76,26 @@ candidates from the game's T4 pieces, not only the logs' loadouts:
   that stat (`pieceWorth`); the report lists each slot's best three
   (`slotPicks`; a piece is played only inside a loadout below).
 - **Sets**: each set with T4 pieces gets its best three-or-four-piece
-  build by the lines (`setProposals`), all screened by play against the
-  scenario's loadout on the screen's seeds (2). The played gain is split
+  build by the lines (`setProposals`), and beside it those that trade
+  Ultimate Gain Efficiency for other lines or the other way round, each at
+  least one gear line of it from the others (round 104). The marginal
+  values count every line of efficiency alike, but it pays only until the
+  ultimates come when they are wanted; how much a build should have, only
+  its fights say. That makes about 40 builds an operator instead of 16,
+  all screened by play against the scenario's loadout on the screen's
+  seeds (16; about 30 s for a team). The played gain is split
   into the wearer's own damage and the teammates' (each over the team's
   whole-fight damage, `SetScreen`), so a set that buffs the team (Type 50
   Yinglung, Eternal Xiranite) shows on the teammates' side, and the set
   effect's estimate is the played gain less what the lines predict. The
   best two builds per operator go on to the ascent.
+  Measured on the Si teams (scripts/probes/gear/screen-luck.ts: 64 seeds
+  no pick was made on): in four of eight cases the best build is a new
+  one, by 1.1 to 2.8 points over the best of one a set; the best two by 2
+  seeds, the count until then, lose up to 3.1 points to the best there is,
+  by 6 up to 0.9, by 16 up to 0.6. On two unrelated teams (Ink Melt,
+  Kay) only one new build is best, Kay's, by 0.25 points, and 16 seeds
+  lose at most 0.4.
 - **Swaps**: one piece for another of its part that keeps every active
   set, ranked by the lines' predicted worth (the best four a pass).
 - **The logs' loadouts** and a candidates file's (`gearCandidates`).
@@ -121,7 +134,28 @@ reads that the profile's player watches badly (a corner bar, a timer).
 `--out` writes the final list, `--gear-out` the scenario with the chosen
 gear, both refused inside examples/ (advice, never an example).
 
-Cost: each round is a gear ascent (about 1,000–1,500 runs) and a guided
+Since round 104 the ascent plays every loadout on 6 seeds, then those
+that may still be the best on twice as many, up to 128, until the best is
+beyond its noise; and it takes a change only when it holds on fresh seeds
+(from 6001), whose gain it reports. On 16 seeds, the most until then, a
+change of the ultimates' timing has an error of about 2%, so no gain
+under 4% was ever taken; and of so many loadouts some look good by luck:
+Si's +8.9% ± 2.9 on the first seeds was +1.8% ± 0.6 on fresh ones.
+
+Cost since then (2 workers, a machine others used too): the whole loop
+took 6,048 runs and 3 min on Ink Melt (the code before: 2,008 runs, 3
+min), and on the Si teams the kept loops took 15,866 and 18,588 runs, 17
+to 18 min each (the code before wasn't timed there). Where the fights go,
+the loop from the given list with Gilberta (casual, two rounds; counted
+from its log, the list search's about 1,000 apart, against the same
+loadouts under the counts before): the set screen 5,150 (before about
+260), the seeds for those that may still be the best 3,300 (330), the
+ends 2,300 (580), the confirmations 580 (none), the rest the same: about
+13,700 against 3,500; with Mimino, precise, about 10,000 against 3,000. With
+`--waiting-starts 2` (below) that is three loops, 47 min, so it is off by
+default.
+
+Cost before: each round was a gear ascent (about 1,000–1,500 runs) and a guided
 search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
 play on the lean core in one thread; the list search's rollouts and its
 analysis still take the old engine and its workers, so run it under `node
@@ -191,6 +225,18 @@ misleads: with Gilberta, casually, the two best there don't include the
 one that wins in the new gear; with the free line the winner was among
 the first two in all four cases tried (two teams, two players; the "new
 gear" had been tuned with a list much like the winner).
+
+**Does the loop find it by itself?** `efsim gear-loop --waiting-starts 2`
+from today's gear and list, its end against the set the probes had found
+with its list, 512 seeds from 160001: Gilberta casual +1.2% ± 0.3 (−1.6%
+from the given start, +4.2% from zero energy), Mimino precise +5.1% ±
+0.1. In both the end kept came from a waiting list, +3.4% ± 0.5 and
++5.5% ± 0.2 over the end of the loop from the given list. An earlier
+form of the ascent's seeds had missed (Gilberta +1.9% over today's where
+the farm set has +8%), so the ascent was changed on these two teams and
+they don't show what it does on others. Ink Melt has no teammate whose
+ultimate buffs the main damage dealer's, and stays as it was; the Kay
+team's loop was stopped unfinished, its ends not compared.
 
 **The diagnosis** prints how the ultimates come ready
 (ultimateready.ts): how often each does, and how far on average from the

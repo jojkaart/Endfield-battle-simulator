@@ -999,9 +999,12 @@ marginal values: **swaps** (one piece for another T4 piece of the same
 part that keeps every active set, ranked by the lines' predicted worth,
 linear in their sizes, the best 4 a pass) and **set builds** (each set's
 best three or four pieces by the lines' worth, the rest the best piece
-of any set; all screened by play on 2 seeds, the best 2 per operator
+of any set, and since round 104 its builds with more and with less Ultimate
+Gain Efficiency; all screened by play on 16 seeds, the best 2 per operator
 kept: a set's effect is in no marginal value). A gain whose standard error is over 0.25%
-(a change of timing) gets 16 seeds before it's taken. The chosen gear is
+(a change of timing) gets up to 128 seeds, and every change is confirmed
+on fresh seeds before it's taken (round 104, docs/design/gear.md "The
+gear loop"). The chosen gear is
 checked against the start on 8 fresh seeds (1001…), since the ascent's
 best-of-many gain is biased up (Ink Melt: +7.3% in the ascent, +2.1% and
 +3.9% on fresh seeds). A loadout that flips a mode decided by two

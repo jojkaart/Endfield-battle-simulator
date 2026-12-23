@@ -165,6 +165,16 @@ seeds from 120001, the mean of a full and an empty start):
 | Mimino | casual | 58,896 | +6.0% ± 0.3 | **62,920 (+6.8% ± 0.3)** |
 | Mimino | precise | 75,979 | +3.7% ± 0.2 | **80,567 (+6.0% ± 0.2)** |
 
+**It holds under the coming combo-icon rule** (round 106: pressing a combo
+uses up its icon, docs/design/assumptions.md `combo-window-press`). Played
+as `used`, the whole set gains +6.3% ± 1.0 (Gilberta casual), +6.1% ± 0.3
+(Gilberta precise, today's list), +8.1% ± 0.9 (Mimino casual) and
++8.6% ± 0.6 (Mimino precise), 64 seeds each. The ultimates together still
+beat today's list in the new gear: +1.2% ± 0.5 (Gilberta casual, 256
+seeds), +3.1% ± 0.9 and +3.4% ± 0.6 (Mimino). Every step of the order
+below gains or is level there too. The numbers on this page are from
+before that rule and are to be measured again after it.
+
 ### In which order (casual)
 
 | # | Do this | With Gilberta, in all | With Mimino, in all |
@@ -202,7 +212,13 @@ Everything else stays as in [the lists above](#what-to-play).
   then Si's and Rossi's in a row. Mimino's and Akekuri's as before
   ([casual](../../examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json),
   [precise](../../examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.json)).
-- **Not in today's gear**: there it is level or worse (Gilberta casual
+  The precise list also uses Mimino's battle skill whenever Si's combo
+  isn't lit: a later search found it, and in the new gear it is 4.2% ± 0.2
+  ahead of the list the numbers above are from.
+- **The gear to farm stays**: `efsim gear-loop`, from today's gear, ends on
+  gear only 1.2% ± 0.6 (Gilberta casual) and 0.6% ± 0.1 (Mimino precise)
+  ahead of it with the same list.
+- **Not in today's gear**: there waiting is level or worse (Gilberta casual
   −0.5% ± 0.4, `logs` −1.5% ± 0.3; Mimino casual −0.4% ± 0.3, precise
   −8.9% ± 0.2).
 - **Not with Gilberta played precisely**: her precise list already gets

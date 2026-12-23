@@ -34,7 +34,7 @@ export interface GearLoopOptions extends PlayOptions {
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
   /** The guided search's settings (guidedSearch; default 3 rounds, 16 candidates, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
   readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
-  /** Seeds of the final comparisons (default 32). */
+  /** Seeds of the final comparisons (default 128). */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
   readonly ties?: number;
@@ -146,7 +146,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
     seen.add(k);
   }
   // The final comparisons, on seeds no choice was made on: each setup on every start, scored per seed by the starts' mean.
-  const n = o.finalSeeds ?? 32;
+  const n = o.finalSeeds ?? 128;
   const { settings } = playSettings(data, scenario, playOptionsOf(o));
   const starts = [{ label: "the given start", scenario: scenario as Omit<TimelineScenario, "rotation"> }, ...(o.also ? [{ label: o.also.label, scenario: o.also.scenario }] : [])];
   const core = new SearchRuns(data, settings);

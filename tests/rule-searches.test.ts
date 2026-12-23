@@ -11,7 +11,7 @@ import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { formatGearLoop, gearLoop, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
-import { gearOnRules } from "../packages/cli/src/gearrules.ts";
+import { gearOnRules, holdsAfresh, TAKE_SEED } from "../packages/cli/src/gearrules.ts";
 import { formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
@@ -147,6 +147,31 @@ describe("gear on rules", () => {
     expect(start).not.toEqual(dps(inHealingGear, whole, 3, 1));
     expect(r.confirm).toEqual({ start, final, ...paired(start, final) });
     expect(r.lacks).toEqual([{ operator: TYPHOEUS, gear: strange, features: ["buff.madeUp"] }]);
+  });
+});
+
+describe("a change of gear", () => {
+  const candidates = new Map([[TYPHOEUS, [from(herGear)]]]);
+
+  it("is taken by its gain on fresh seeds, both starts together", async () => {
+    const { changes, rejected } = await gearOnRules(data, inHealingGear, whole, candidates, { ...onlyHers, ...ascent, maxSeeds: 4, noAfter: true, also: fromZero });
+    const starts = [inHealingGear, fromZero.scenario];
+    const seeds = [4, 16].map((n) => {
+      const [worn, hers] = [inHealingGear.team, inHealingGear.team.map((build) => (build.operator === TYPHOEUS ? { ...build, gear: herGear.map((id) => liinos.team.flatMap((b) => b.gear).find((piece) => piece.id === id) as Build["gear"][number]) } : build))].map((team) => {
+        const [a, b] = starts.map((scenario) => dps({ ...scenario, team }, whole, n, TAKE_SEED)) as [number[], number[]];
+        return a.map((x, i) => (x + (b[i] as number)) / 2);
+      }) as [number[], number[]];
+      return paired(worn, hers);
+    });
+    expect(rejected).toEqual([]);
+    expect(changes).toHaveLength(1);
+    expect(seeds).toContainEqual({ gain: changes[0]?.gain, se: changes[0]?.se });
+  });
+
+  it("isn't taken within the noise there, or where the second start loses", () => {
+    const [gain, noisy, loss] = [{ gain: 0.03, se: 0.01 }, { gain: 0.03, se: 0.02 }, { gain: -0.03, se: 0.01 }];
+    expect([holdsAfresh(gain), holdsAfresh(noisy), holdsAfresh(loss)]).toEqual([true, false, false]);
+    expect([holdsAfresh(gain, noisy), holdsAfresh(gain, { gain: -0.01, se: 0.02 }), holdsAfresh(gain, loss)]).toEqual([true, true, false]);
   });
 });
 

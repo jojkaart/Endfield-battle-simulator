@@ -314,6 +314,11 @@ const s1 = (x: number) => x.toFixed(1);
 /** A marginal value "+0.84% ± 0.05". */
 export const mvText = gainText;
 
+/** How many standard errors below another a candidate may be on its first seeds and still be played on more (the searches' staged seeds). */
+export const DROP_Z = 2;
+/** Below that bar: `m` is a paired gain over what the candidate would have to beat. */
+export const dropped = (m: { readonly gain: number; readonly se: number }) => m.gain + DROP_Z * m.se < 0;
+
 /** Whether a measured change is beyond its noise (two standard errors) and at least 0.1%. */
 export const beyondNoise = (m: { readonly gain: number; readonly se: number }) => Math.abs(m.gain) > 2 * m.se && Math.abs(m.gain) >= 0.001;
 

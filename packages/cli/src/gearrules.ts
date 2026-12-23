@@ -5,13 +5,18 @@
 // when its gain is beyond the seeds' spread of the difference (docs/design/rules.md "Rule-based rotations", gear on rules).
 
 import { activeGearSets, Attr, attrLabel, computeStats, resolveRuleList, Target, type AttrType, type Build, type GameData, type GearData, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { beyondNoise, diagnose, findings, formatDiagnosis, gearProbes, MARGINAL_NOISY, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
+import { beyondNoise, diagnose, dropped, findings, formatDiagnosis, gearProbes, MARGINAL_NOISY, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
 import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { num, pct, table } from "./format.ts";
 import { SearchRuns, type ListRun } from "./ruleruns.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, holds, underAssume } from "./assume.ts";
+
+/** The first seed a change is confirmed on before it is taken: no choice is made on seeds from there. */
+export const TAKE_SEED = 6001;
+/** Seeds that settle a change without noise (one that moves no press). */
+const TAKE_SEEDS = 16;
 
 const FULL = [3, 3, 3] as const;
 const key = (gear: readonly string[]) => [...gear].sort().join("+");
@@ -179,10 +184,10 @@ export interface RuleGearResult {
   readonly after: Diagnosed | null;
   readonly team: readonly Build[];
   readonly tables: ReadonlyMap<string, readonly RuleGearRow[]>;
-  /** The changes taken, in order: operator, from, to, gain, se, why. */
+  /** The changes taken, in order: operator, from, to, why, and the gain on fresh seeds (TAKE_SEED…) over the starts' mean, `also` on the second start alone. */
   readonly changes: readonly { readonly operator: string; readonly from: readonly string[]; readonly to: readonly string[]; readonly gain: number; readonly se: number; readonly sources: readonly string[]; readonly also?: { readonly gain: number; readonly se: number } }[];
-  /** Changes that gained but were worse on the second start (RuleGearOptions.also) by more than one standard error. */
-  readonly rejected: readonly { readonly operator: string; readonly to: readonly string[]; readonly gain: number; readonly se: number; readonly also: { readonly gain: number; readonly se: number } }[];
+  /** Changes that looked better on the seeds they were chosen by (`chosenBy`) and not beyond the noise on fresh ones, or worse there on the second start (RuleGearOptions.also) by more than one standard error. */
+  readonly rejected: readonly { readonly operator: string; readonly to: readonly string[]; readonly gain: number; readonly se: number; readonly chosenBy: { readonly gain: number; readonly se: number }; readonly also?: { readonly gain: number; readonly se: number } }[];
   /** Loadouts that weren't tried, and what the lean core lacks for them. */
   readonly lacks: readonly { readonly operator: string; readonly gear: readonly string[]; readonly features: readonly string[] }[];
   /** The second start's label, and the chosen gear against the start there on the fresh seeds. */
@@ -214,11 +219,16 @@ export interface RuleGearOptions extends DiagnoseOptions {
   readonly generated?: number;
   /** Set builds kept per operator after screening (default 2; 0: none). */
   readonly sets?: number;
-  /** Seeds of the set builds' screening (default 2). */
+  /** Seeds of the set builds' screening (default 16: on 2 its best two lost up to three points to luck, round 104). */
   readonly screenSeeds?: number;
   /** Pieces per slot in the report's per-slot shortlist (default 3). */
   readonly slotTop?: number;
-  /** Seeds a gain with a large noise (standard error over MARGINAL_NOISY) is taken to (default 16). */
+  /**
+   * The most seeds a loadout is played on (default 128): those with a large noise (standard error over MARGINAL_NOISY)
+   * go on by twice as many while they may still be the best (`dropped`), until the best is beyond its noise. Gear that
+   * changes the ultimates' timing has an error of 2% on 16 seeds, the most until round 104: no gain under 4% was taken.
+   * A change with such a noise is confirmed on as many fresh seeds.
+   */
   readonly maxSeeds?: number;
   /** Skip the diagnosis with the chosen gear. */
   readonly noAfter?: boolean;
@@ -229,6 +239,14 @@ export interface RuleGearOptions extends DiagnoseOptions {
    */
   readonly also?: { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
 }
+
+interface Gain {
+  readonly gain: number;
+  readonly se: number;
+}
+
+/** Whether a change that looked better is taken, by its fresh seeds alone: a gain beyond the noise over the starts' mean, and no loss of more than one standard error on the second start. */
+export const holdsAfresh = (gain: Gain, second?: Gain): boolean => gain.gain > 0 && beyondNoise(gain) && !(second && second.gain < -second.se);
 
 /** Gear chosen by playing the rule list (see the file's comment). `candidates`: the logs' and file's (gear.ts gearCandidates). */
 export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenario, "rotation">, rawList: RuleList, candidates: ReadonlyMap<string, readonly GearCandidate[]>, o: RuleGearOptions = {}): Promise<RuleGearResult> {
@@ -268,7 +286,7 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   // Set builds per operator, screened once on a few seeds against the scenario's gear: each set's played gain split
   // into the wearer's own damage and the teammates' (a set that buffs the team shows there), and its effect's
   // estimate, the played gain less what its lines predict.
-  const screenSeeds = Math.min(o.screenSeeds ?? 2, seeds);
+  const screenSeeds = o.screenSeeds ?? 16;
   const setPicks = new Map<string, { gear: readonly string[]; why: string; predicted: number }[]>();
   const screens = new Map<string, SetScreen[]>();
   const worthOf = (op: string, gear: readonly string[]) => gear.reduce((a, id) => a + (data.gear[id] ? pieceWorth(data, op, data.gear[id] as GearData, mvFor(op)) : 0), 0);
@@ -357,37 +375,40 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
         return { gear: r.gear, sources: r.sources, dps: d.reduce((a, b) => a + b, 0) / d.length, ...paired(base, d), seeds: d.length, ...(r.predicted !== undefined ? { predicted: r.predicted } : {}), ...(f ? { modeFlip: f } : {}) };
       };
       const scoredOn = (j: number, n?: number) => rowOf(list2[j] as (typeof list2)[number], score(team, n), score(teams[j] as Build[], n));
-      let scored: RuleGearRow[] = list2.map((_, j) => scoredOn(j));
-      // Gains with a large noise (a change of timing) get more seeds, up to maxSeeds, before one is taken.
-      const maxSeeds = o.maxSeeds ?? 16;
-      const close = list2.map((_, j) => j).filter((j) => {
-        const x = scored[j] as RuleGearRow;
-        return x.gain > 0 && x.se > MARGINAL_NOISY;
-      });
-      if (close.length && maxSeeds > seeds) {
-        o.progress?.(`  ${close.length} noisy gain${close.length === 1 ? "" : "s"}: ${maxSeeds} seeds`);
-        scored = scored.map((x, j) => (close.includes(j) ? scoredOn(j, maxSeeds) : x));
+      const scored: RuleGearRow[] = list2.map((_, j) => scoredOn(j));
+      const maxSeeds = Math.max(seeds, o.maxSeeds ?? 128);
+      let open = list2.map((_, j) => j);
+      for (let n = seeds; n < maxSeeds; ) {
+        const best = scored.reduce((a, b) => (b.gain > a.gain ? b : a));
+        if (best.gain > 0 && beyondNoise(best)) break;
+        const bestDps = score(teams[scored.indexOf(best)] as Build[], n);
+        open = open.filter((j) => (scored[j] as RuleGearRow).se > MARGINAL_NOISY && !dropped(scored[j] as RuleGearRow) && !dropped(paired(bestDps, score(teams[j] as Build[], n))));
+        if (open.length === 0) break;
+        n = Math.min(2 * n, maxSeeds);
+        o.progress?.(`  ${open.length} may still be the best: ${n} seeds`);
+        for (const j of open) scored[j] = scoredOn(j, n);
       }
       scored.sort((a, b) => b.gain - a.gain);
       tables.set(op, scored);
-      const best = scored[0];
-      if (best && key(best.gear) !== key(cur.gear.map((g) => g.id)) && best.gain > 0 && beyondNoise(best)) {
-        const next = wearing(team, op, best.gear);
-        let alsoGain: { gain: number; se: number } | undefined;
-        if (o.also) {
-          const second = o.also.scenario;
-          const [now, then] = [team, next].map((x) => core.dps({ ...second, team: x }, list, best.seeds));
-          alsoGain = paired(now as number[], then as number[]);
-          if (alsoGain.gain < -alsoGain.se) {
-            rejected.push({ operator: op, to: best.gear, gain: best.gain, se: best.se, also: alsoGain });
-            o.progress?.(`  ✗ ${describeGear(data, best.gear)}: ${mvText(best)}, but ${mvText(alsoGain)} on ${o.also.label}: not taken`);
-            continue;
-          }
+      // Of so many some look better by luck: each that does is played on fresh seeds and both starts, and the first
+      // that is better there too is taken. (The current gear's own row has no gain.)
+      for (const x of scored.filter((row) => row.gain > 0 && beyondNoise(row))) {
+        const next = wearing(team, op, x.gear);
+        const n = x.se > MARGINAL_NOISY ? maxSeeds : TAKE_SEEDS;
+        const fresh = [scenario, ...(o.also ? [o.also.scenario] : [])].map((start) => [team, next].map((worn) => core.dps({ ...start, team: worn }, list, n, TAKE_SEED)) as [number[], number[]]);
+        const both = (side: 0 | 1) => Array.from({ length: n }, (_, s) => fresh.reduce((a, start) => a + (start[side][s] as number), 0) / fresh.length);
+        const gain = paired(both(0), both(1));
+        const also = fresh[1] && paired(...fresh[1]);
+        if (!holdsAfresh(gain, also)) {
+          rejected.push({ operator: op, to: x.gear, ...gain, chosenBy: { gain: x.gain, se: x.se }, ...(also ? { also } : {}) });
+          o.progress?.(`  ✗ ${describeGear(data, x.gear)}: ${mvText(x)}, but ${mvText(gain)} on ${n} fresh seeds${also && o.also ? ` (${mvText(also)} on ${o.also.label})` : ""}: not taken`);
+          continue;
         }
-        changes.push({ operator: op, from: cur.gear.map((g) => g.id), to: best.gear, gain: best.gain, se: best.se, sources: best.modeFlip ? [...best.sources, `NOTE: ${best.modeFlip}`] : best.sources, ...(alsoGain ? { also: alsoGain } : {}) });
+        changes.push({ operator: op, from: cur.gear.map((g) => g.id), to: x.gear, ...gain, sources: x.modeFlip ? [...x.sources, `NOTE: ${x.modeFlip}`] : x.sources, ...(also ? { also } : {}) });
         team = next;
         changed = true;
-        o.progress?.(`  → ${describeGear(data, best.gear)}: ${mvText(best)}`);
+        o.progress?.(`  → ${describeGear(data, x.gear)}: ${mvText(gain)} on ${n} fresh seeds`);
+        break;
       }
     }
     if (!changed) break;
@@ -458,7 +479,7 @@ export function formatRuleGear(data: GameData, r: RuleGearResult, title: string)
   if (r.confirmAlso) lines.push(`On ${r.also} (the second start), the same fresh seeds: ${mvText(r.confirmAlso)}${beyondNoise(r.confirmAlso) ? (r.confirmAlso.gain > 0 ? "" : ": worse from this start") : " (within the noise)"}.`);
   lines.push("", r.changes.length ? "Changes taken:" : "No change beyond the noise: the scenario's gear stays.");
   for (const c of r.changes) lines.push(`- ${name(c.operator)}: ${describeGear(data, c.from)} → ${describeGear(data, c.to)} (${mvText(c)}${c.also ? `; ${mvText(c.also)} on ${r.also}` : ""}; ${c.sources.join("; ")})`);
-  if (r.rejected.length) lines.push("", `Gains not taken: worse on ${r.also} by more than one standard error:`, ...r.rejected.map((c) => `- ${name(c.operator)}: ${describeGear(data, c.to)} (${mvText(c)}; ${mvText(c.also)} there)`));
+  if (r.rejected.length) lines.push("", `Gains not taken: not beyond the noise on fresh seeds${r.also ? `, or worse on ${r.also} by more than one standard error` : ""}:`, ...r.rejected.map((c) => `- ${name(c.operator)}: ${describeGear(data, c.to)} (${mvText(c.chosenBy)}; fresh ${mvText(c)}${c.also ? `, ${mvText(c.also)} on the second start` : ""})`));
   if (r.assumptions) {
     lines.push("", r.assumptions.length ? "The chosen gear under the kits' open assumptions (each other reading of an in-game test; fresh seeds, paired):" : "The kits' open assumptions: none for this team (or no change to check).");
     for (const a of r.assumptions) lines.push(`- ${a.label}: ${mvText(a)}: ${a.holds}`);
