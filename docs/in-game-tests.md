@@ -135,6 +135,12 @@ goes under the entry, and a solved one moves to "Results".
    Sign source missing from her kit (her shots on a Nature-inflicted enemy, any Nature burst, the fight's start are all the
    data has), her grounded Final Strike, a teammate's skill adding a Sign, a trigger kept to the cooldown's end (test 127). What
    could light her icon there?
+   **What "no new Sign" means** (the owner asked, 2026-12-23): no event that gives one, not only no change of the number; a
+   Sign that comes at 8 counts as new. Listed case by case the same day (17 with round 95's cooldowns, 14 of them pressed
+   within 6 s of the end): between the end and the press no Nature Burst is made in any, and one (9090, 60.63 s) has aerial
+   shots, on an enemy without Nature Infliction. In 13 the enemy carries none at the cooldown's end. In c77c (47.63 s) a
+   burst made 0.5 s before the end shows its damage 0.5 s after it. What does happen there: her grounded attacks and her
+   teammates' attacks and skills.
 
 ## The queue: the tests that decide the most now
 

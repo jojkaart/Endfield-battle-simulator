@@ -44,7 +44,9 @@ The principles a review reads against: [design.md](design.md#architectural-princ
 ## Keeping it honest
 
 - A finding names a principle, a failure or a simpler way, sketched far enough to compare. Taste alone isn't one, and a
-  reviewer who finds nothing says so.
+  reviewer who finds nothing says so. One about a rule of the fight also says what its fix does to the example teams
+  (the lean core: `node scripts/lean.ts match`), or that nobody looked: a made-up fight can be right and rare.
+- An author whose proof gets worse by a finding's fix reports both numbers and asks before choosing another form.
 - The reviewer changes no code: whoever fixes and judges at once stops seeing.
 - What a machine can check isn't left to a reviewer. A kind of finding that comes up in two rounds becomes a lint rule or a
   test.
