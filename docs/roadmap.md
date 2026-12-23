@@ -244,9 +244,9 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  lists for both players since round 98 (59,245 casual, 75,764 precise); for Mimino's slot
-  Gilberta is first (+21.0% casual, +32.4% precise), then Pogranichnik and Perlica.
-  Next Akekuri instead of Si controlled (round 98's end), Laevatain
+  lists for both players since round 98 (58,717 casual, 76,279 precise); for Mimino's slot
+  Gilberta is first (+18.3% casual, +32.4% precise), then Pogranichnik and Perlica. Si is the
+  one to control (Akekuri −2.2% ± 1.1 casual, −9.7% ± 0.6 precise). Next Laevatain
   in Mimino's slot (its row predates round 97), then `efsim gear-loop` on that team
   with ultimates matched across the team (roadmap-details.md "Ultimates ready together").
 - **The Typhoeus teams** (docs/teams/): new lists in round 98 under round

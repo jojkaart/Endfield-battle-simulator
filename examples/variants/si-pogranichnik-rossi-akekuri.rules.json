@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 63,308 (60,734 the list before): the shape of Mimino's casual list, his battle skill whenever the enemy hasn't Breach.",
+  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 18001, both starts: 62,917 (Mimino's 58,717): the shape of Mimino's casual list, his battle skill whenever the enemy hasn't Breach, Akekuri's never.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
@@ -13,7 +13,6 @@
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
     {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"not": {"status": "breach"}}, "do": {"operator": "Pogranichnik", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }
