@@ -882,6 +882,14 @@ replay's start, 0.6–2.4 s late in fc63, 9090 and 00ae.
 - **Not decided:** whether the icon goes after 6 s (the ordinary window, played) or stays until pressed: three presses sit
   at the limit, 5.8–6.2 s after the end by their cast events (a1aa 5.79, 9090 5.98, fc63 6.15), and the replay, which
   places them up to 1 s later, finds those shut that it places past 6 s: a placement's error, not the rule's.
+- **In the replay** (at f93e0dc6) 4 of the 70 find the window shut, 17 before: 9c6e's, and three placed late, 9090 60.63,
+  fc63 35.97 and 00ae 54.97 s (its cast event at 53.47 s, the window up to 53.70). Hold-outs 15 → 12. No verdict moved.
+- **The count against it:** development presses made past an older icon rise 140 → 145
+  (scripts/probes/timing/combo-order.ts `--list`). Four of the five are teammates' combos pressed while her icon is now
+  up: 8bca 58.37 s (Liino) and fc63 78.93 s (Perlica), and 00ae 75.00 s (Gilberta) and 8bca 59.20 s (Arcane) inside one
+  slow-down, where the order isn't known; the fifth is her own press past Arcane's icon (c77c 47.63 s, inside one too).
+  And three passed her icon before as well, but one a press of hers had run in, now a new one: 543f 12.47, 14.90 and
+  19.40 s. So five clear cases against the 13 presses that now find their icon.
 - **Dropped:** a window opened at the Sign with its end set to the ready frame plus 6 s (openCombo `onCooldown`, commit
   4473ee38). The stops between the Sign and the cooldown's end lengthened the icon by as much (7–11 s in fc63 and 1d91),
   and a cooldown moved after the Sign left the window's end where it was (18 s after a reset, none after a slower rate).

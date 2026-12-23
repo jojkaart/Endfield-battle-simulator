@@ -31,6 +31,21 @@ combo_trigger_combo, and nothing adds a Sign over time.
    forms of her combo, none for a combo ready since the fight's start.
 5. Her trigger cooldown_end opens the ordinary window if she holds 8 Signs.
 
+**Measured** (f93e0dc6 against 84dd44a4): no log's verdicts moved. Combo
+presses that find the window shut: development 57 → 45, hold-outs 15 → 12;
+her own 17 → 4, three of them placed late and one after an away stretch.
+Against it: presses past an older icon 140 → 145, five clear cases of her
+icon passed over (assumptions.md lists them). The unaided simulation's mean
+−27.4 → −26.3% (Typhoeus −31.2 → −25.2%); 8bca alone is worse, not looked
+into (open-problems, the unaided simulation). The example lists as they are:
+the Kay team +4.31% ± 0.56, the Perlica team −1.55% ± 0.77 (its list was
+searched under the old rule; round 98 searches both). Every list passes its
+300 s checks.
+
+**Found by the second review:** a press made before the log
+(replayrun.ts `withCastBeforeLog`) moves the ready frames back by itself and
+lost the mark. It carries it now.
+
 **Dropped, the first form** (4473ee38, found wrong in the code review): the
 four triggers opened the window at the Sign, its end set to the ready frame
 plus 6 s. Every stop before the cooldown's end lengthened the icon (7–11 s
