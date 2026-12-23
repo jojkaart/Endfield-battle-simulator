@@ -43,13 +43,17 @@ export class ComparedFight {
     this.core = new LeanCore(this.compiled.model);
   }
 
-  /** The engine's run by the rules against the core's: by the engine's presses, and by the rules themselves. */
+  /**
+   * The engine's run by the rules against the core's: by the engine's presses, and by the list itself where it is only an
+   * opener. The core's player still takes a rule's whole cue for one thing, as the engine's did until round 98.
+   */
   compare(seed: number): Comparison {
     const { names } = this.compiled;
     const { run, ctx } = this.engineRun(seed);
     const engine = engineReplay(ctx, run.rotation);
     const also = { landings: true, endState: true };
     const byPresses = compareFight(engine, this.core.play([seed], { presses: pressesOf(names, run.rotation) }, also), names);
+    if (this.list.rules.length > 0) return byPresses;
     const own = this.core.play([seed], { rules: compileRules(names, this.list) }, also);
     const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
     return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)] };

@@ -1,8 +1,8 @@
 // Made-up kits for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts): two operators without weapon,
 // gear or potentials, "a" whom the player controls and "b" beside them, whose skills, buffs and triggers a test writes.
 // Played by the lean core and by the engine; both must come to the same landings and state.
-import { createContext, playRules, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
-import { ComparedFight, LeanCore, compareFight, compileFight, compileRules, engineReplay, pressesOf, type Player } from "@efsim/lean";
+import { createContext, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type PolicyRule, type PolicyStep, type RuleList, type SkillData, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { ComparedFight, LeanCore, compareFight, compileFight, compileRules, engineReplay, pressesOf, type Player, type Run } from "@efsim/lean";
 import { expect } from "vitest";
 import { readFight } from "../../scripts/lean.ts";
 
@@ -127,17 +127,22 @@ export interface Rules {
   readonly rules?: readonly PolicyRule[];
 }
 
-/** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
+/**
+ * What the core's player does with a rule list: what was pressed and when ("15 a.strike"), and how often he gave up. The
+ * engine plays the same presses; by the rules it plays otherwise until the core's player notices things (ComparedFight).
+ */
 export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
   // Operators are the only values of a list that are a name alone.
   const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
   const list = JSON.parse(JSON.stringify({ opener, rules }), named) as RuleList;
   const fight = new ComparedFight(data, scenario, list);
-  madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list) } });
+  const { model, names } = fight.compiled;
+  const by = { rules: compileRules(names, list) };
+  madeUpFights.push({ model, by });
   expect(fight.compare(1).problems).toEqual([]);
-  const run = playRules(data, scenario, list, { seed: 1 });
-  return { presses: run.rotation.map(({ at, skill }) => `${at} ${skill}`), givenUp: run.givenUp.length };
+  const run = new LeanCore(model).play([1], by).runs[0] as Run;
+  return { presses: run.presses.map(([at, skill]) => `${at} ${names.skills[skill]?.id}`), givenUp: run.givenUp };
 }
 
 /** What a hit of 100% ATK does without a modifier. */

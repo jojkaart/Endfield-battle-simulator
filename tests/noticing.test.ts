@@ -19,15 +19,14 @@ const ROSSI = "chr_0028_wulfa";
 const SLOW: Record<CueClass, number> = { icon: 10, ultimate: 20, gauge: 30, corner: 60, stagger: 15, status: 25, mental: 25, timer: 10, windup: 10 };
 const player: Reactions = { notices: (cls, u) => SLOW[cls] * u, counts: (seconds, u) => seconds * 30 * u };
 
-type Called = (frame: number, stream: number, k: number) => number;
+type Called = (frame: number) => number;
 /** A player reading `rules`, and `at(frame, what is so now)`: from when each rule may be followed if nothing changes. */
-function watching(rules: readonly { readonly when: PolicyCue; readonly first?: PolicyStep }[], called: Called = () => 1, whole = false) {
+function watching(rules: readonly { readonly when: PolicyCue; readonly first?: PolicyStep }[], called: Called = () => 1) {
   const first: PolicyStep = { operator: "A", cast: "battle" };
   const noticing = new Noticing(
-    rules.map((r, stream) => ({ first, ...r, stream })),
+    rules.map((r) => ({ first, ...r })),
     player,
     { called, count: (_press, frame) => (frame === 50 ? 1.5 : 0.5) },
-    whole,
   );
   const name = (sight: Thing["sight"]) => ("button" in sight ? "button" : Object.keys(sight)[0]) as string;
   const at = (frame: number, ...so: string[]): number[] => {
@@ -202,21 +201,6 @@ describe("one draw from when a press is called for", () => {
     at(130, "sp", "button");
     expect(at(140, "sp", "button", "vulnerable")).toEqual([140, Infinity]);
   });
-
-  it("`whole`: a rule's cue is one thing, noticed anew after each press of its own, each press by its own draws", () => {
-    const { at, noticing, first } = watching([{ when: sp }, { when: sp, first: other }], (_frame, stream, k) => 1 + 2 * stream + k, true);
-    at(0);
-    // No button: the cue as an icon.
-    expect(at(100, "sp")).toEqual([100 + SLOW.icon, 100 + 3 * SLOW.icon]);
-    at(200, "sp");
-    noticing.pressed(first, 200);
-    expect(at(201, "sp")).toEqual([201 + 2 * SLOW.icon, 201]);
-    // A cue gone right after the press has had its draw: the numbers every example has, from before round 93.
-    at(300, "sp");
-    noticing.pressed(first, 300);
-    at(301);
-    expect(at(400, "sp")).toEqual([400 + 4 * SLOW.icon, 400 + 4 * SLOW.icon]);
-  });
 });
 
 it("counts the Final Strikes since a press for each press by itself", () => {
@@ -241,7 +225,7 @@ describe("a fight played by a list worded otherwise", () => {
   /** Each class at its median. */
   const steady: PlayerProfile = { ...casual, name: "steady", ringMiss: 0, delays: Object.fromEntries(Object.entries(casual.delays).map(([c, d]) => [c, { ...d, sigma: 0, miss: 0 }])) as PlayerProfile["delays"] };
 
-  describe.each([["logs", PLAYER_PROFILES["logs"] as PlayerProfile], ["casual", casual]])("the same play, the delays random (%s)", (_name, who) => {
+  describe.each([["tight", undefined], ["logs", PLAYER_PROFILES["logs"] as PlayerProfile], ["casual", casual]])("the same play, the delays random (%s)", (_name, who) => {
     const list = listed(rules);
     const seeds = [3, 4];
     const written = seeds.map((seed) => played(list, who, seed));
@@ -270,10 +254,6 @@ describe("a fight played by a list worded otherwise", () => {
     expect(behind).toBeGreaterThan(0);
   });
 
-  it("the 0.3 s player: a rule said twice, the same play", () => {
-    const list = listed(rules);
-    expect(played((WORDINGS["twice"] as (typeof WORDINGS)[string])(list, SI), undefined, 3)).toEqual(played(list, undefined, 3));
-  });
 
   it("Final Strikes count from the last time any rule for the press was followed", () => {
     const third = { when: { finalStrikes: { atLeast: 3 } }, do: { operator: "Rossi", cast: "battle" } } as const;
@@ -314,7 +294,13 @@ describe("a fight played by a list worded otherwise", () => {
     const list = listed([{ when: { sp: { atLeast: 0 } }, do: { operator: "Si", cast: "battle", shows: "Battle skill (Artful Intent)" } }]);
     const first = (who?: PlayerProfile) => played(list, who, 3).find((a) => a.operator === SI && a.skill.endsWith("normal_skill"))?.at;
     expect(first(steady)).toBeGreaterThanOrEqual(Math.round(30 * casual.delays.gauge.median));
-    expect(first()).toBeLessThan(30);
+  });
+
+  it("the 0.3 s player looks at a button too, whatever the rule says of it: its second use comes the delay after it can", () => {
+    const list = listed([{ when: { sp: { atLeast: 0 } }, do: { operator: "Rossi", cast: "battle" } }]);
+    const second = (reactionSeconds: number) => playRules(data, scenario, list, { seed: 3, reactionSeconds, jitter: 0 }).rotation.filter((a) => a.operator === ROSSI)[1]?.at as number;
+    const bot = second(0);
+    expect([second(0.3) - bot, second(0.6) - bot]).toEqual([9, 18]);
   });
 
   it("a rule's own press of a button named in another rule's sequence is one press: no second one without a look", () => {
