@@ -63,7 +63,7 @@ pub struct GivenEnergy {
 pub enum EnergyFrom {
     SpentSp,
     Hit,
-    Trigger(TriggerId),
+    Trigger { id: TriggerId, raised: bool },
 }
 
 /// What happened to the enemy besides damage.

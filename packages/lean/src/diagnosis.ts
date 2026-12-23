@@ -101,7 +101,7 @@ class Diagnosis {
     const { ctx, model, names } = this.fight;
     const { operators } = model as { readonly operators: readonly { readonly energyAtStart: number }[] };
     const given = this.record.energy.filter(({ to }) => to === operator);
-    const source = (from: (typeof given)[number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger]?.id}`);
+    const source = (from: (typeof given)[number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger.id]?.id}`);
     const gained = given.reduce((all, { amount }) => all + amount, 0);
     const wasted = given.reduce((all, { lost }) => all + lost, 0);
     const start = operators[operator]?.energyAtStart as number;

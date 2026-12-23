@@ -43,7 +43,7 @@ export const giveEnergy: Compile<"energy"> = ({ team, expressions, hits }, { kin
   const of = percentOfMax ? maxEnergy(team.ctx, team.id(reader.operator)) : 1;
   const efficiency = ignoreEfficiency ? { fixed: 1 } : hits.energyFactor(reader.operator);
   const amount = productOf([expressions.value(value, reader), { fixed: of }, efficiency]);
-  return { giveEnergy: { amount, unblocked: ignoreBlock === true } };
+  return { giveEnergy: { amount, unblocked: ignoreBlock === true, raised: ignoreEfficiency !== true } };
 };
 
 export const giveSp: Compile<"sp"> = ({ team, hits }, { kind: _kind, value, spKind, ...rest }, reader) => {

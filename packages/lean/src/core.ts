@@ -117,7 +117,7 @@ export interface FightRecord {
   readonly sp: readonly { readonly source: number; readonly amount: number; readonly lost: number }[];
   /** By all casts. */
   readonly sp_spent: number;
-  readonly energy: readonly { readonly to: number; readonly from: "spentSp" | "hit" | { readonly trigger: number }; readonly amount: number; readonly lost: number }[];
+  readonly energy: readonly { readonly to: number; readonly from: "spentSp" | "hit" | { readonly trigger: { readonly id: number; readonly raised: boolean } }; readonly amount: number; readonly lost: number }[];
 }
 
 /** What a fight comes to (statistics.rs). */

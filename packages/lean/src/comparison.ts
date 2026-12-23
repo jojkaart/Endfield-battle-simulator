@@ -432,7 +432,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
   const state = endState as CoreState;
   const { now, statuses } = state;
   const { sp, energy } = statistics.record as FightRecord;
-  const energySource = (from: FightRecord["energy"][number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger]?.id}`);
+  const energySource = (from: FightRecord["energy"][number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger.id]?.id}`);
   const { infliction, vulnerable, reactions, breach } = statuses;
   const skill = (number: number) => names.skills[number]?.id;
   const { active } = state.buffs;

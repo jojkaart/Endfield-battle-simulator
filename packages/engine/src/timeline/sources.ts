@@ -102,6 +102,10 @@ export function sourceLabel(data: GameData, operator: string, key: string): stri
       return `SP: ${sourceLabel(data, operator, id)}`;
     case "sp-funded":
       return "SP-funded damage passed on";
+    case "energy":
+      return `energy: ${sourceLabel(data, operator, id)}`;
+    case "energy-funded":
+      return "energy-funded damage passed on";
     default:
       return key;
   }

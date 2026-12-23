@@ -23,7 +23,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { Applications } from "./applies.ts";
-import { Buffs, type FasterCooldowns } from "./buffs.ts";
+import { Buffs, type EnergyEfficiency, type FasterCooldowns } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions, times } from "./expressions.ts";
@@ -44,6 +44,7 @@ export interface Names {
   readonly operators: readonly string[];
   /** By operator, a full gauge of their ultimate. */
   readonly energyMax: readonly number[];
+  readonly energyEfficiency: readonly EnergyEfficiency[];
   readonly controlled: number;
   /** Whether the controlled operator has a finisher. */
   readonly finisher: boolean;
@@ -129,6 +130,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     finalStrikes: team.skills.flatMap(({ operator, part }, i) => (isChainAttack(team, part) && skillSpGain(team.ctx, team.id(operator), part.skillId) > 0 ? [i] : [])),
     operators: team.builds.map((build) => build.operator),
     energyMax: team.builds.map((build) => maxEnergy(team.ctx, build.operator)),
+    energyEfficiency: team.builds.map((_, operator) => parts.buffs.energyEfficiency(operator)),
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],

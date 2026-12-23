@@ -322,7 +322,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5082 | 117 | 130 | 300 |
+| 5083 | 117 | 130 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -330,7 +330,8 @@ every rule that makes one ([why](lean-core-stage3.md#3-statistics)). From 4991 a
 (round 107): the kinds are the five things that raise a hit (a buff, three statuses, the Stagger), the lines what the enemy
 suffered and by whom. Less was tried: without the names the report would tell a Breach from an Electrification by the zone
 and the hit's element, a rule of the core written a second time; and who made each stack is worked out in the report, not
-kept by the core.
+kept by the core. The last line says of an energy gain whether the efficiency is in it: Arcane's Cluster Strike gives some
+of either kind in one trigger.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.

@@ -173,10 +173,10 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::GiveBuffOf(by_operator) => {
             give_buff(model, fight, &by_operator[event.subject().0], owner, *moment);
         }
-        Deed::GiveEnergy { amount: more, unblocked } => {
+        Deed::GiveEnergy { amount: more, unblocked, raised } => {
             let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
             let more = amount(fight, more, *moment);
-            gain(model, fight, owner, more, EnergyFrom::Trigger(trigger));
+            gain(model, fight, owner, more, EnergyFrom::Trigger { id: trigger, raised: *raised });
         }
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
         Deed::Heal(given) => heal(fight, given, owner, event.operator),

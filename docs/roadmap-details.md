@@ -47,13 +47,13 @@ skill SP moves its share of it, the passive and the controlled
 operator's attacks stay the team's, a refund of a skill's own cost is
 netted. The round-75 plan, a counterfactual per operator with its SP
 and energy grants to the others removed, was dropped (the owner,
-2026-12-20: too heavy). Next: a recording buff's Fixed DMG burst (Si's
-Artful Intent) credited as its recorded landings were, not wholly to the
-recorder. Open: the SP share counts only the battle skills' own
+2026-12-20: too heavy). Round 107: the energy share (Gilberta's
+efficiency buff), and a recording buff's Fixed DMG burst (Si's Artful
+Intent) is its recorder's alone and not SP-funded (the owner,
+2026-12-23). The shares count only the battle skills' or ultimates' own
 landings, not the statuses, stacks or ultimate energy the SP buys (on
 the Typhoeus, Kay team 5% of the damage is SP-funded, so Kay's 21% of
-the SP moves under 1%); the ultimate energy a teammate gives isn't
-credited (not asked for).
+the SP moves under 1%): one step only, the owner's rule.
 
 **Rule-based rotations (2026-11-16, phases 1 and 2 done: design/rules.md
 "Rule-based rotations", `efsim rules`, `efsim diagnose`, `efsim gear

@@ -801,9 +801,19 @@ gets the rest of the report, and a line naming what the core lacks.
    that damage only exists when she uses her battle skill. It's
    essentially a multiplier on every else's damage."
 
-**Not credited**: the ultimate energy a teammate gives (not asked for:
-the owner asked for SP alone, round 76), Link stacks, a combo window
-another's hit opens, control. SP is the SP share's, below. Round 75
+**One step only.** What someone gave that paid for a teammate's damage,
+SP or ultimate energy, is passed on once, from the per-landing split
+alone (the SP share and the energy share, below, side by side): neither
+reads what the other moved, and nothing passed on is passed on again. So
+what an ultimate's buffs are worth on teammates' hits stays with its
+operator, whoever gave the energy, as with the SP of a battle skill's
+debuff. The owner (2026-12-23): "Got to keep things somewhat sensible
+and too much recursion in contribution would make it unwieldy." The two
+shares never meet on a landing: no ultimate costs SP
+(tests/contribution.test.ts).
+
+**Not credited**: Link stacks, a combo window another's hit opens,
+control. Round 75
 proposed a counterfactual for SP and energy (per operator, the team's
 run on the same seeds with its grants to the others removed); the
 owner dropped it as too heavy (2026-12-20) for the SP share's cheaper
@@ -870,7 +880,7 @@ the direct damage of the same skills that the burst amplifies." And of
 any other skill that records and replays: "should get the same
 treatment"; Si's is the only one so far.
 
-**The credit** (contribution.ts `spShare`; ContributionReport.
+**The credit** (contribution.ts `PaidFor`; ContributionReport.
 spCredits, signed, summing to 0): with F the SP-funded damage, operator
 o gets F × K_o / I (`sp:<source>`, by the hitters of the funded
 landings), and every credit on a funded landing gives up the share
@@ -878,7 +888,7 @@ landings), and every credit on a funded landing gives up the share
 the battle skill, a debuff, alike). The pool's share (1 − ΣK / I) stays
 where the per-landing split put it: the controlled operator's attacks
 and the passive are everyone's, so they move nobody's percentage. The
-credits after it, split + SP share, still sum to the team's total.
+credits after it still sum to the team's total.
 
 *Worked example* (the Typhoeus, Arcane, Liino, Kay team, 32 seeds from
 1001): I = 14.71 SP/s, the pool's regeneration 7.32 and Typhoeus's
@@ -907,6 +917,55 @@ difference as a share of the income. It is shown, not credited: the
 choice of whom to control is the player's (the owner). The Si team (300
 s): the Endministrator 7.80, Rossi 7.35, Si 7.07 (controlled), Mimino
 5.87 SP/s (−1.20, −9% of the income).
+
+### The energy share (round 107)
+
+The owner (2026-12-23): "A lot of ultimate energy comes battle skills
+and most operators' battle skills are quite interchangeable for the
+purpose of generating it and player essentially chooses who gets to
+contribute it, so I feel like UE from battle skills doesn't make sense
+to count for the contributing operator, at least when any operator
+would've contributed the same. For combo skills or ultimates (if they
+provide any) and passive buffs it probably makes sense since operators
+are not interchangeable in that sense."
+
+**The energy** an operator's ultimates were paid with (contribution.ts
+`energyIncome`, over the whole fight, without what a full gauge didn't
+take) is
+
+1. what was there at the start: nobody's;
+2. what the team's casts gave for the natural SP they spent, 0.065 for
+   each SP to everyone, whoever casts: the receiver's own. No battle
+   skill gives more. One that did would be credited for the excess
+   alone; nothing is built for it, and a test fails when one comes;
+3. what the operator's own hits, talents and the like gave: their own;
+4. of 2 and 3, *what a teammate's buff on their Ultimate Gain Efficiency
+   added*: its points over the whole efficiency, of every gain that has
+   the efficiency in it (Arcane's Cluster Strike gives some without).
+
+Only 4 is a teammate's today. Kits' hits and talents give their own
+operator energy, never another. And only one buff does it: Gilberta's
+Messenger's Song, 7 points for Guards, Supporters and Casters. It is on
+from the fight's start to its end, so that every gain has it; a buff that
+came and went would need the core to say which gains it was in, and a
+test fails when a kit has one.
+
+**The credit** (ContributionReport.energyCredits, signed, summing to 0)
+goes as the SP share's: of an ultimate's own landings (rule 1's source
+`ultimate`, not a replay of others: rule 5) every credit gives up the
+teammates' part of its operator's energy (`energy-funded`), and the
+teammate gets that part of the landings' damage (`energy:<buff>`).
+
+*Worked example*: Si, Gilberta, Rossi and Akekuri from empty gauges (the
+casual list, seed 1001). Rossi's efficiency is 116.0% and 7 points of
+Gilberta's: 7 / 123.0 = 5.7% of her energy, 43.8 of 770. Her ultimates'
+landings deal 6.11 million of the team's 21.46, so Gilberta gets 0.35
+million, 1.6 points. The landings' credits give it up as they stand:
+Rossi herself 0.19, Gilberta 0.08, Si 0.05, Akekuri 0.03. With full
+gauges at the start it is 4.9%, for the first ultimate was nobody's gift.
+
+The report prints the energy share beside the SP share, and one line of
+where the team's energy came from (cli rules.ts `EnergyRecord`).
 
 ### Adding an example team (round 71)
 

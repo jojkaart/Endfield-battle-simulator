@@ -20,6 +20,12 @@ export interface FasterCooldowns {
   readonly by: number;
 }
 
+/** What an operator's energy gains are multiplied by: what their panel has, and what each buff adds while it is on. */
+export interface EnergyEfficiency {
+  readonly ofPanel: number;
+  readonly raises: readonly { readonly buff: number; readonly points: number }[];
+}
+
 interface CompiledBuff {
   readonly core: object;
   /** By operator: whether they have it. */
@@ -158,6 +164,17 @@ export class Buffs {
     // A share is of the points buffs give, too.
     const { base, add, multiply } = panel.attrs[attribute] as StatLine;
     return sumOf([...all, productOf([sumOf(shares), { fixed: multiply }, sumOf([{ fixed: base + add }, ...points])])]);
+  }
+
+  energyEfficiency(operator: number): EnergyEfficiency {
+    const { ctx, buffs } = this.team;
+    const raises = buffs.flatMap((owned, buff) => {
+      const points = owned.part.modifiers.filter((x) => x.zone === undefined && x.attr === Attr.UltimateSpGainScalar);
+      if (points.length === 0 || !this.expressions.reaches(owned, operator)) return [];
+      const where = `${this.team.id(owned.operator)} buff ${owned.part.id}`;
+      return points.map(({ value }) => ({ buff, points: this.number(value, this.givers(owned, where), where, "an attribute") ?? 0 }));
+    });
+    return { ofPanel: attrTotal(ctx, this.team.panel(operator), Attr.UltimateSpGainScalar), raises };
   }
 
   /** The buffs that let their owner's combos be ready sooner (model.rs FasterCooldowns). */

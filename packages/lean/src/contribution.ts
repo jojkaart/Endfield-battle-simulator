@@ -12,7 +12,7 @@ import { spAtEnd, type FightRecord, type Landing, type Raise, type Report, type 
 /** One operator's credit from one source in the landings of one hitter. */
 export interface ContributionCredit {
   readonly operator: string;
-  /** Engine sources.ts's keys, `buff:<id>`, `status-effect:<status>`, `stagger`; of the SP share `sp:<key>` and `sp-funded`. */
+  /** Engine sources.ts's keys, `buff:<id>`, `status-effect:<status>`, `stagger`; of a share `sp:` or `energy:` and the key, and `sp-funded` or `energy-funded`. */
   readonly source: string;
   /** Whose landings it is a part of. */
   readonly hitter: string;
@@ -28,6 +28,24 @@ export interface ContributionReport {
   readonly funded: number;
   /** What the SP share moves (docs/design/rules.md "The SP share"): signed, summing to 0. */
   readonly spCredits: readonly ContributionCredit[];
+  /** By operator. */
+  readonly energy: readonly EnergyIncome[];
+  /** The damage of the ultimates' own landings. */
+  readonly energyFunded: number;
+  /** What the energy share moves (docs/design/rules.md "The energy share"): signed, summing to 0. */
+  readonly energyCredits: readonly ContributionCredit[];
+}
+
+/** An operator's ultimate energy over the fight, without what a full gauge didn't take. */
+export interface EnergyIncome {
+  readonly operator: string;
+  readonly start: number;
+  /** Of the natural SP the team's casts spent: the same from anyone's cast. */
+  readonly spentSp: number;
+  /** Of their own hits, talents and the like. */
+  readonly own: number;
+  /** What teammates' buffs on their efficiency added to both. */
+  readonly raised: readonly { readonly operator: string; readonly source: string; readonly energy: number }[];
 }
 
 /** An operator's SP from one source. */
@@ -110,9 +128,8 @@ class Contribution {
   private readonly frames: number;
   private readonly makers = new Makers();
   private readonly credits = new Credits();
-  /** Of the landings that SP paid for, by hitter. */
-  private readonly fundedCredits = new Credits();
-  private readonly funded = new Map<number, number>();
+  private readonly bySp = new PaidFor("sp");
+  private readonly byEnergy = new PaidFor("energy");
 
   constructor({ fight, report, frames }: Contributed) {
     this.fight = fight;
@@ -129,12 +146,18 @@ class Contribution {
     });
     const { operators } = this.fight.names;
     const sp = this.spIncome();
+    const income = spIncomeTotal(sp);
+    const ofSp = sp.skills.map(({ operator, source, sp: given }) => ({ operator, source, part: given / income }));
+    const energy = operators.map((_, operator) => this.energyIncome(operator));
     return {
       total: this.report.statistics.damage,
       credits: this.credits.named(operators),
       sp,
-      funded: sum([...this.funded.values()], (x) => x),
-      spCredits: spShare(sp, this.fundedCredits.named(operators), [...this.funded].map(([hitter, damage]) => [operators[hitter] as string, damage])),
+      funded: this.bySp.damage(),
+      spCredits: this.bySp.passedOn(operators, () => ofSp),
+      energy,
+      energyFunded: this.byEnergy.damage(),
+      energyCredits: this.byEnergy.passedOn(operators, (hitter) => energyGivers(energy[hitter] as EnergyIncome)),
     };
   }
 
@@ -142,18 +165,18 @@ class Contribution {
   private credit(landing: Landing): void {
     const { damage, source } = landing;
     const hitter = this.hitterOf(landing);
-    const isFunded = "hit" in source && this.isPaidWithSp(source.hit);
-    if (isFunded) this.funded.set(hitter, (this.funded.get(hitter) ?? 0) + damage);
+    const base = this.baseOf(landing, hitter);
+    const paidBy = "hit" in source ? this.paidBy(source.hit, base.source) : null;
+    paidBy?.landed(hitter, damage);
     const credit = ({ owners, source: from }: Owned, amount: number) => {
       const all = sum([...owners.values()], (x) => x);
       for (const [operator, share] of owners) {
         const credited = (amount * share) / all;
         this.credits.add(operator, from, hitter, credited);
-        if (isFunded) this.fundedCredits.add(operator, from, hitter, credited);
+        paidBy?.credits.add(operator, from, hitter, credited);
       }
     };
 
-    const base = this.baseOf(landing, hitter);
     const parts = this.partsOf(landing, base.source);
     const log = sum(parts, (x) => x.log);
     // What is above the base, for each 1 of log.
@@ -162,10 +185,12 @@ class Contribution {
     for (const part of parts) credit(part, part.log * perLog);
   }
 
-  /** A hit of a skill that costs SP, but not the replay of landings that have been paid for already. */
-  private isPaidWithSp(hit: number): boolean {
+  /** What paid for a hit: an ultimate's energy, or the SP its skill costs. The replay of other landings is paid for with them. */
+  private paidBy(hit: number, source: string): PaidFor | null {
     const { hits } = this.fight.model as CoreDamage;
-    return hits[hit]?.damage !== "fixed" && spCost(this.fight, this.fight.names.hits[hit]?.skillId as string) > 0;
+    if (hits[hit]?.damage === "fixed") return null;
+    if (source === "ultimate") return this.byEnergy;
+    return spCost(this.fight, this.fight.names.hits[hit]?.skillId as string) > 0 ? this.bySp : null;
   }
 
   private hitterOf({ source }: Landing): number {
@@ -255,6 +280,28 @@ class Contribution {
     const { sp: { start } } = model as { readonly sp: { readonly start: number } };
     const regenerated = spAtEnd(this.report.endState) - start + spent - given;
     return { frames: this.frames, regenerated, attacks: Object.fromEntries(attacks), skills: [...skills.values()], refunds: [...refunds.values()], spent, overflow };
+  }
+
+  /** Where an operator's energy came from. A buff on their efficiency lasts the whole fight, so that it is in every gain. */
+  private energyIncome(operator: number): EnergyIncome {
+    const { model, names } = this.fight;
+    const { ofPanel, raises } = names.energyEfficiency[operator] as (typeof names.energyEfficiency)[number];
+    const { operators } = model as { readonly operators: readonly { readonly energyAtStart: number }[] };
+    const id = names.operators[operator] as string;
+    const efficiency = ofPanel + sum(raises, (x) => x.points);
+    const ofTeammates = raises.map(({ buff, points }) => ({ ...(names.buffs[buff] as (typeof names.buffs)[number]), part: points / efficiency })).filter(({ owner }) => owner !== id);
+    const left = 1 - sum(ofTeammates, (x) => x.part);
+
+    const gains = this.record.energy.filter(({ to }) => to === operator).map(({ from, amount, lost }) => ({ from, taken: amount - lost, isRaised: typeof from === "string" || from.trigger.raised }));
+    const withoutThem = (of: typeof gains) => sum(of, ({ taken, isRaised }) => taken * (isRaised ? left : 1));
+    const raised = sum(gains.filter((x) => x.isRaised), (x) => x.taken);
+    return {
+      operator: id,
+      start: operators[operator]?.energyAtStart as number,
+      spentSp: withoutThem(gains.filter(({ from }) => from === "spentSp")),
+      own: withoutThem(gains.filter(({ from }) => from !== "spentSp")),
+      raised: ofTeammates.map(({ owner, id: buff, part }) => ({ operator: owner, source: `buff:${buff}`, energy: raised * part })),
+    };
   }
 }
 
@@ -358,18 +405,55 @@ function critParts(base: (zone: string) => number, others: readonly Raise[], par
   return [...parts(rates, (x) => x.amount, ofRate), ...parts(damages, (x) => x.amount, ofDamage)];
 }
 
-/**
- * The SP share: each operator's credits on what SP paid for give up the part of the income that skills gave (`sp-funded`),
- * which goes to the skills' operators (`sp:<source>`).
- */
-function spShare(sp: SpIncome, credits: readonly ContributionCredit[], funded: readonly (readonly [hitter: string, damage: number])[]): ContributionCredit[] {
-  const income = spIncomeTotal(sp);
-  const given = sum(sp.skills, (x) => x.sp);
-  if (given === 0) return [];
-  return [
-    ...credits.map(({ operator, hitter, damage }) => ({ operator, source: "sp-funded", hitter, damage: (-damage * given) / income })),
-    ...sp.skills.flatMap(({ operator, source, sp: own }) => funded.map(([hitter, damage]) => ({ operator, source: `sp:${source}`, hitter, damage: (damage * own) / income }))),
-  ];
+/** Who gave a part of what paid for some damage, and by what. */
+interface Giver {
+  readonly operator: string;
+  readonly source: string;
+  readonly part: number;
+}
+
+/** The landings that one thing paid for. */
+class PaidFor {
+  readonly credits = new Credits();
+  private readonly by: "sp" | "energy";
+  private readonly byHitter = new Map<number, number>();
+
+  constructor(by: "sp" | "energy") {
+    this.by = by;
+  }
+
+  landed(hitter: number, damage: number): void {
+    this.byHitter.set(hitter, (this.byHitter.get(hitter) ?? 0) + damage);
+  }
+
+  damage(): number {
+    return sum([...this.byHitter.values()], (x) => x);
+  }
+
+  /**
+   * Whoever has a credit on a landing gives up the part of it that others paid for (`sp-funded`), which goes to those
+   * (`sp:<source>`). One step only: of what a landing's own shares gave, never of what was passed on.
+   */
+  passedOn(operators: readonly string[], giversTo: (hitter: number) => readonly Giver[]): ContributionCredit[] {
+    const { by } = this;
+    return [...this.byHitter].flatMap(([number, all]) => {
+      const givers = giversTo(number);
+      const hitter = operators[number] as string;
+      const given = sum(givers, (x) => x.part);
+      if (given === 0) return [];
+      const up = this.credits.named(operators).filter((x) => x.hitter === hitter);
+      return [
+        ...up.map(({ operator, damage }) => ({ operator, source: `${by}-funded`, hitter, damage: -damage * given })),
+        ...givers.map(({ operator, source, part }) => ({ operator, source: `${by}:${source}`, hitter, damage: all * part })),
+      ];
+    });
+  }
+}
+
+/** Which part of an operator's energy each teammate gave. */
+function energyGivers({ start, spentSp, own, raised }: EnergyIncome): Giver[] {
+  const all = start + spentSp + own + sum(raised, (x) => x.energy);
+  return raised.filter((x) => x.energy > 0).map(({ operator, source, energy }) => ({ operator, source, part: energy / all }));
 }
 
 /** What a skill costs; 0 for what is no skill. */

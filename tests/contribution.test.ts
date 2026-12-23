@@ -318,6 +318,87 @@ describe("the team's SP", () => {
   });
 });
 
+describe("the energy an ultimate was paid with", () => {
+  /** A buff on the whole team's energy efficiency, all fight long. */
+  const quicker = (id: string, value: number) => buffing(id, { attr: Attr.UltimateSpGainScalar, value });
+  /** 200 SP spent give 13 at an efficiency of 1. */
+  const [costly, two]: readonly [Act, Presses] = [{ kind: "battle", sp: 100, hits: [] }, [[0, "a.strike"], [40, "a.strike"], [80, "a.burst"]]];
+  const costing = (energy: number) => ({ strike: costly, burst: { kind: "ultimate", energy } }) as const;
+  const frames = { startEnergy: { [IDS.a]: 0 } };
+
+  it("is by as much a team mate's as their buff has of the whole efficiency, and that part of the ultimate's damage with it", () => {
+    const { energy, energyFunded, energyCredits, credits, spCredits } = reported({ a: { skills: costing(16.25) }, b: quicker("song", 0.25) }, two, frames);
+    // 13 for the SP and a quarter of it on top.
+    expect(energy[0]).toEqual({ operator: IDS.a, start: 0, spentSp: expect.closeTo(13, 6), own: 0, raised: [{ operator: IDS.b, source: "buff:song", energy: expect.closeTo(3.25, 6) }] });
+    expect([energyFunded / UNIT, named(credits), spCredits]).toEqual([expect.closeTo(1, 6), near({ "a ultimate on a": 1 }), []]);
+    expect(named(energyCredits)).toEqual(near({ "a energy-funded on a": -0.2, "b energy:buff:song on a": 0.2 }));
+  });
+
+  it("is nobody else's where it was there at the start, was their own or for the SP anyone spent", () => {
+    const own: Kit = { skills: { ...costing(34.5), strike: { ...costly, hits: [{ scaleValue: 0, energy: 5 }] } }, ...quicker("own", 0.5) };
+    const [toTeam] = quicker("theirs", 0.25).buffs as [KitBuff];
+    const theirs: Kit = { ...quicker("theirs", 0.25), buffs: [{ ...toTeam, target: "self" }] };
+    const { energy, energyCredits } = reported({ a: { ...own, buffs: own.buffs?.map((x) => ({ ...x, target: "self" })) ?? [] }, b: theirs }, two, { startEnergy: { [IDS.a]: 0, [IDS.b]: 0 } });
+    expect([energy[0], energyCredits]).toEqual([{ operator: IDS.a, start: 0, spentSp: expect.closeTo(19.5, 6), own: expect.closeTo(15, 6), raised: [] }, []]);
+    // What the hits gave is not b's.
+    expect(energy[1]?.own).toBe(0);
+    expect(reported({ a: own }, two, frames).energyCredits).toEqual([]);
+    const ofStart = reported({ a: { skills: costing(13) }, b: quicker("song", 1) }, [[0, "a.burst"]], { startEnergy: { [IDS.a]: 13 } });
+    expect([ofStart.energy[0]?.start, ofStart.energyFunded / UNIT, ofStart.energyCredits]).toEqual([13, expect.closeTo(1, 6), []]);
+  });
+
+  it("isn't what a full gauge didn't take", () => {
+    const { energy, energyCredits } = reported({ a: { skills: costing(13) }, b: quicker("song", 1) }, two, { startEnergy: { [IDS.a]: 3 } });
+    // Of the 26 that came 10 fit, half of them the buff's.
+    expect(energy[0]).toMatchObject({ start: 3, spentSp: expect.closeTo(5, 6), raised: [{ energy: expect.closeTo(5, 6) }] });
+    expect(named(energyCredits)).toEqual(near({ "a energy-funded on a": -5 / 13, "b energy:buff:song on a": 5 / 13 }));
+  });
+
+  it("has nothing of a buff in what a talent gives past the efficiency", () => {
+    const gift = when("gift", { event: "fightStart" }, { kind: "energy", value: 5, ignoreEfficiency: true });
+    const { energy } = reported({ a: { skills: costing(40), triggers: [gift] }, b: quicker("song", 1) }, [[0, "a.strike"]], frames);
+    expect(energy[0]).toMatchObject({ spentSp: expect.closeTo(6.5, 6), own: 5, raised: [{ energy: expect.closeTo(6.5, 6) }] });
+  });
+
+  it("is given up by whoever has a part of that damage, by the split alone: what SP moved is in none of it", () => {
+    const b = quicker("song", 0.25);
+    const bonus = raises("bonus", 0, { target: "team", duration: 99, modifiers: [{ zone: "damageBonus", value: 0.5 }] });
+    const sp = when("gift", { event: "fightStart" }, { kind: "sp", value: 30 });
+    const kits: Kits = { a: { skills: { ...costing(16.25), strike: { kind: "battle", sp: 100 } } }, b: { buffs: [...(b.buffs ?? []), bonus], triggers: [...(b.triggers ?? []), when("bonus", { event: "fightStart" }, gives("bonus")), sp] } };
+    const { energyCredits, spCredits, energyFunded, funded } = reported(kits, two, frames);
+    expect(named(energyCredits)).toEqual({ ...near({ "a energy-funded on a": -0.2, "b energy:buff:song on a": 0.3 }), "b energy-funded on a": expect.closeTo(-0.1, 6) as number });
+    expect([energyFunded / UNIT, funded / UNIT, Object.keys(named(spCredits)).length]).toEqual([expect.closeTo(1.5, 6), expect.closeTo(3, 6), 3]);
+  });
+});
+
+describe("what the energy share takes for granted of every kit", () => {
+  const { data } = readFight();
+  const operators = Object.values(data.kits.operators);
+  const kits = [...operators, ...Object.values(data.kits.equipment)];
+
+  it("a buff on the energy efficiency is on all fight, one layer of it: every gain has it", () => {
+    const passing = kits.flatMap((kit) => kit.buffs.filter((x) => x.modifiers.some(({ attr }) => attr === Attr.UltimateSpGainScalar)).filter((buff) => {
+      const giving = kit.triggers.filter((x) => JSON.stringify(x.do).includes(`"buff":"${buff.id}"`));
+      const isPlain = [buff.duration, buff.maxStacks, buff.instances, buff.stackGroup, buff.consumedBy].every((x) => x === undefined);
+      return !isPlain || giving.length !== 1 || giving[0]?.on.event !== "fightStart";
+    }).map(({ id }) => id));
+    // One that comes and goes needs the core to say which gains it was in (GivenEnergy), before anyone is credited for it.
+    expect(passing).toEqual([]);
+  });
+
+  it("a battle skill gives the team energy for the SP it spent, and no more than any other", () => {
+    const parts = operators.flatMap(({ skills }) => skills.flatMap(({ skillId, teamEnergy }) => (teamEnergy ? [[skillId, teamEnergy.reduce((all, { ratio }) => all + ratio, 0)] as const] : [])));
+    // Each of the two that say 2 has two paths, of which a cast takes one.
+    expect(parts.filter(([, all]) => all !== 1).map(([id]) => id)).toEqual(["chr_0007_ikut_normal_skill", "chr_0026_lastrite_normal_skill"]);
+  });
+
+  it("no ultimate costs SP, so that a landing is in one share at most", () => {
+    const ultimates = operators.flatMap(({ skills }) => skills.filter(({ kind }) => kind === "ultimate").map(({ skillId }) => skillId));
+    const costType = { energy: 0 };
+    expect(ultimates.filter((id) => data.skills[id]?.levels.some((level) => level.costType !== costType.energy))).toEqual([]);
+  });
+});
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const example = (team: string, start = "") => readFight(join(ROOT, "examples", `${team}${start}`));
 
@@ -330,10 +411,21 @@ describe("on a real team", () => {
     const played = fight.list(list, null);
     const { contribution, ...run } = fight.play(played, 3, { contribution: true });
     expect(run).toEqual(fight.play(played, 3));
-    const { total, credits, spCredits } = contribution as ContributionReport;
+    const { total, credits, spCredits, energyCredits } = contribution as ContributionReport;
     const sum = (xs: ContributionReport["credits"]) => xs.reduce((all, x) => all + x.damage, 0);
-    expect([total, sum(credits) / total, sum(spCredits) / total]).toEqual([run.total, expect.closeTo(1, 9), expect.closeTo(0, 9)]);
+    expect([total, sum(credits) / total, sum(spCredits) / total, sum(energyCredits) / total]).toEqual([run.total, expect.closeTo(1, 9), expect.closeTo(0, 9), expect.closeTo(0, 9)]);
     for (const [operator, damage] of Object.entries(run.perOperator)) expect(sum(credits.filter((x) => x.hitter === operator)) / Math.max(1, damage)).toBeCloseTo(1, 9);
+  });
+
+  it("has Gilberta's part of Rossi's energy as 7 points of a whole efficiency have it", () => {
+    const { data, scenario, list } = example(join("variants", "si-gilberta-rossi-akekuri"), "-zero");
+    const fight = new RuleFight(data, { ...scenario, durationFrames: 3600 });
+    const { energy, energyCredits, energyFunded } = fight.play(fight.list(list, null), 1, { contribution: true }).contribution as ContributionReport;
+    const [rossi, gilberta] = [operatorId(data, "Rossi"), operatorId(data, "Gilberta")];
+    const { start, spentSp, own, raised } = energy.find((x) => x.operator === rossi) as ContributionReport["energy"][number];
+    // Rossi's own efficiency is 116.02%.
+    expect([start, raised.map((x) => x.operator), (raised[0]?.energy as number) / (spentSp + own)]).toEqual([0, [gilberta], expect.closeTo(0.07 / 1.1602, 4)]);
+    expect([energyFunded > 0, new Set(energyCredits.filter((x) => x.damage > 0).map((x) => x.operator))]).toEqual([true, new Set([gilberta])]);
   });
 
   const endmin = join("variants", "si-mimino-rossi-endmin");

@@ -271,8 +271,9 @@ only where it hides such a mechanism.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled
-  operator's effect; next Si's recorded burst passing on its recorded
-  hits' credit.
+  operator's effect, and (round 107, on the lean core) an ultimate's by
+  the energy a teammate's buff gave. One step only, a recorded burst its
+  recorder's: settled.
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't
   overvalue held pieces, skeletons that aren't greedy; the owner's opener
   and loop with Arcane in WILL; Ink Melt next to the owner's team.
