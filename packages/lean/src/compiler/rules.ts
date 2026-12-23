@@ -1,80 +1,158 @@
-// A rule list for a compiled team, as the core's player follows it (packages/lean/core/src/rules.rs): cues about the
-// fight are the kits' own conditions, a step names a button or the attack input.
+// A rule list for a compiled team and a player, as the core's follows it (packages/lean/core/src/rules.rs): the things
+// there are to notice, cues about the fight as the kits' own conditions; per rule the things it needs; how long the
+// player takes over each kind; and the buttons to press.
 import {
-  POLICY_JITTER,
-  POLICY_REACTION_SECONDS,
   POLICY_WAIT_SECONDS,
+  countShares,
   effectiveRules,
-  ruleDelayKeys,
+  hashText,
+  noticeShares,
+  pressName,
+  readThings,
   stepsOf,
+  type CueClass,
+  type FrameShares,
+  type Need,
+  type PlayerProfile,
   type PolicyCue,
+  type PolicyRule,
   type PolicyStep,
+  type Read,
   type RuleList,
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
-import { inRange } from "./expressions.ts";
 import { Gaps } from "./gaps.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
 const FRAMES_PER_SECOND = 30;
-/** Stands for a cue the core doesn't know: the list is refused. */
-const REFUSED = "staggered";
+/** Ways to meet a rule's cue, each a list of things: more is a cue nobody can read. */
+const MOST_WAYS = 32;
+/** What always holds. */
+const ALWAYS = { fight: { all: [] } };
 
-export function compileRules(names: Names, given: RuleList): object {
-  const list = effectiveRules(given);
+/** By its place among the things, whether it has to be so. */
+interface CoreNeed {
+  readonly thing: number;
+  readonly is: boolean;
+}
+
+export function compileRules(names: Names, given: RuleList, player: PlayerProfile): object {
   // Its sets are in its rules' cues by now.
-  const { opener: first, rules: givenRules, filler, sets: _sets, description: _description, ...rest } = list;
-  const compiler = new RuleCompiler(names);
+  const { opener, rules, filler, sets: _sets, description: _description, ...rest } = effectiveRules(given);
+  const compiler = new RuleCompiler(names, player);
   compiler.gaps.rest(rest, "list", "the rule list");
   compiler.gaps.lackIf(filler === "dive", "the rule list", "filler dive");
-  const opener = first.map((step) => compiler.step(step));
-  const streams = ruleDelayKeys(list);
-  const rules = givenRules.map((rule, number) => ({ ...compiler.rule(`rule ${number + 1}`, rule), stream: streams[number] }));
+  const compiled = compiler.list(opener, rules);
   compiler.gaps.refuse();
-  const player = { reaction: POLICY_REACTION_SECONDS * FRAMES_PER_SECOND, varies: POLICY_JITTER, patience: Math.round(POLICY_WAIT_SECONDS * FRAMES_PER_SECOND) };
-  return { opener, rules, presses: compiler.presses.length, player };
+  return compiled;
 }
 
 class RuleCompiler {
   readonly gaps = new Gaps();
-  /** The presses the cues tell apart: an operator's button, or the attack input. */
-  readonly presses: string[] = [];
   private readonly names: Names;
+  private readonly player: PlayerProfile;
+  /** The presses the list tells apart: an operator's button, or the attack input. */
+  private readonly presses: string[] = [];
+  /** By class of cue, or by the seconds of a wait. */
+  private readonly delays = new Map<CueClass | number, FrameShares>();
   private where = "the opener";
 
-  constructor(names: Names) {
+  constructor(names: Names, player: PlayerProfile) {
     this.names = names;
+    this.player = player;
   }
 
-  rule(where: string, rule: RuleList["rules"][number]): object {
+  list(opener: readonly PolicyStep[], rules: readonly PolicyRule[]): object {
+    const planned = opener.map((step) => this.step(step));
+    const steps = rules.map((rule, i) => this.steps(`rule ${i + 1}`, rule));
+    // Only a player without a profile has a stream of draws for each press.
+    const read = readThings(rules.map((rule) => ({ when: rule.when, first: stepsOf(rule)[0] as PolicyStep, stream: 0 })));
+    const needs = read.rules.map(({ need }, i) => this.waysToMeet(`rule ${i + 1}`, need));
+    const things = read.things.map((thing, i) => {
+      this.where = `rule ${1 + needs.findIndex((ways) => ways.flat().some((need) => need.thing === i))}`;
+      return this.thing(thing, read);
+    });
+    const beginning = (press: string) => read.rules.flatMap((rule, i) => (read.presses[rule.press]?.name === press ? [i] : []));
+    const { ringMiss = 0 } = this.player;
+    return {
+      opener: planned,
+      rules: needs.map((ways, i) => ({ needs: ways, steps: steps[i] })),
+      things,
+      presses: this.presses.map((press) => ({ rules: beginning(press), waits: hashText(`count|${press}`) })),
+      delays: [...this.delays.values()],
+      missedRings: ringMiss === 0 ? null : { share: ringMiss, streams: this.names.skills.map(({ operator, id }) => hashText(`ring|${this.names.operators[operator]}|${id}`)) },
+      patience: Math.round(POLICY_WAIT_SECONDS * FRAMES_PER_SECOND),
+    };
+  }
+
+  private steps(where: string, rule: PolicyRule): object[] {
     this.where = where;
     const { when, do: _do, note: _note, set: _set, ...rest } = rule;
     this.gaps.rest(rest, "rule", where);
-    const cue = this.cue(when, "comboLit");
-    // A combo whose icon is up may be behind an older one: then the player waits.
-    const atPress = readsCombo(when) ? this.cue(when, "comboNext") : null;
-    return { cue, atPress, steps: stepsOf(rule).map((step) => this.step(step)) };
+    this.knowsParts(when);
+    return stepsOf(rule).map((step) => this.step(step));
   }
 
-  step({ operator, cast, shows, ...rest }: PolicyStep): object {
+  /** The engine reads a cue made of cues by the first field it has. */
+  private knowsParts(cue: PolicyCue): void {
+    const [kind, ...more] = Object.keys(cue) as [string, ...string[]];
+    for (const field of more) this.gaps.lack(this.where, `cue ${kind} with ${field}`);
+    if ("all" in cue || "any" in cue) ("all" in cue ? cue.all : cue.any).forEach((part) => this.knowsParts(part));
+    if ("not" in cue) this.knowsParts(cue.not);
+  }
+
+  private step(step: PolicyStep): object {
+    const { operator, cast, shows, ...rest } = step;
     this.gaps.rest(rest, "step", this.where);
-    const press = this.press(operator, cast);
     const number = this.operator(operator);
-    if (cast === "basic") {
-      this.gaps.lackIf(number !== this.names.controlled, this.where, `a basic attack of ${operator}, whom the player doesn't control,`);
-      return { input: "attack", press };
-    }
+    this.gaps.lackIf(cast === "basic" && number !== this.names.controlled, this.where, `a basic attack of ${operator}, whom the player doesn't control,`);
     this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
     // Until the player attacks with whomever they control, and swaps back.
     this.gaps.lackIf(cast === "ultimate" && this.names.takingControl.includes(number), this.where, `an ultimate that takes control, of ${operator},`);
-    const shown = this.names.skills.flatMap((skill, i) => (skill.operator === number && skill.label === shows ? [i] : []));
-    this.gaps.lackIf(shows !== undefined && shown.length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
-    return { input: { button: { operator: number, kind: cast, shows: shows === undefined ? null : shown } }, press };
+    this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
+    return { input: this.input(step), press: this.press(pressName(step)) };
   }
 
-  private press(operator: string, cast: string): number {
-    const press = `${operator}:${cast}`;
-    return this.presses.includes(press) ? this.presses.indexOf(press) : this.presses.push(press) - 1;
+  private input(step: PolicyStep): object | string {
+    if (step.cast === "basic") return "attack";
+    return { button: { operator: this.names.operators.indexOf(step.operator), kind: step.cast, shows: step.shows === undefined ? null : this.showing(step) } };
+  }
+
+  private showing({ operator, shows }: PolicyStep): number[] {
+    return this.names.skills.flatMap((skill, i) => (this.names.operators[skill.operator] === operator && skill.label === shows ? [i] : []));
+  }
+
+  private press(name: string): number {
+    return this.presses.includes(name) ? this.presses.indexOf(name) : this.presses.push(name) - 1;
+  }
+
+  /** Its need as one of some lists: `all` of several `any` is each choice of one from each. */
+  private waysToMeet(where: string, need: Need): readonly (readonly CoreNeed[])[] {
+    if ("of" in need) return [[{ thing: need.of, is: !need.absent }]];
+    if ("any" in need) return need.any.flatMap((part) => this.waysToMeet(where, part));
+    return need.all.reduce<readonly (readonly CoreNeed[])[]>((ways, part) => {
+      const both = this.waysToMeet(where, part).flatMap((more) => ways.map((way) => [...way, ...more]));
+      this.gaps.lackIf(both.length > MOST_WAYS, where, `a cue with more than ${MOST_WAYS} ways to meet it`);
+      return both.slice(0, MOST_WAYS);
+    }, [[]]);
+  }
+
+  private thing({ thing: { sight, cls, count, anew }, rule }: Read["things"][number], { rules, presses }: Read): object {
+    const own = presses[rules[rule ?? 0]?.press ?? 0]?.name as string;
+    const buttonOf = anew ? this.press(own) : null;
+    if ("button" in sight) return { cue: { usable: this.input(sight.button) }, delays: this.delay(cls), buttonOf };
+    if (count) {
+      const { operator: _operator, cast: _cast, atLeast: _atLeast, ...rest } = "since" in sight ? sight.since : {};
+      this.gaps.rest(rest, "cue since", this.where);
+      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, delays: null, buttonOf };
+    }
+    return { cue: this.cue(sight), delays: this.delay(cls), buttonOf };
+  }
+
+  /** Its place among the delays. */
+  private delay(of: CueClass | number): number {
+    if (!this.delays.has(of)) this.delays.set(of, typeof of === "number" ? countShares(this.player, of) : noticeShares(this.player, of));
+    return [...this.delays.keys()].indexOf(of);
   }
 
   private operator(id: string): number {
@@ -83,41 +161,31 @@ class RuleCompiler {
     return number;
   }
 
-  private cue(cue: PolicyCue, combo: "comboLit" | "comboNext"): object | string {
-    const inner = (part: PolicyCue) => this.cue(part, combo);
-    const [kind, ...more] = Object.keys(cue) as [string, ...string[]];
-    for (const field of more) this.gaps.lack(this.where, `cue ${kind} with ${field}`);
-    if ("all" in cue) return { all: cue.all.map(inner) };
-    if ("any" in cue) return { any: cue.any.map(inner) };
-    if ("not" in cue) return { not: inner(cue.not) };
-    if ("combo" in cue) return { [combo]: this.operator(cue.combo) };
+  /** What there is to see, without `all`, `any` or `not`: of a range the engine has made its two thresholds. */
+  private cue(cue: PolicyCue): object {
+    if ("combo" in cue) return { combo: this.operator(cue.combo) };
     if ("comboCooldown" in cue) return { comboCooled: this.operator(cue.comboCooldown) };
-    if ("ultimate" in cue) return { ultimateReady: this.operator(cue.ultimate) };
-    if ("sp" in cue) return this.range("sp", cue.sp, (sp) => ({ sp }));
+    if ("ultimate" in cue) return { usable: { button: { operator: this.operator(cue.ultimate), kind: "ultimate", shows: null } } };
+    if ("sp" in cue) return this.atLeast("sp", cue.sp, (sp) => ({ sp }));
     // The gauge is read to a hundredth of a percent.
     if ("energy" in cue) {
       const { operator, ...range } = cue.energy;
       const number = this.operator(operator);
-      return this.range("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
+      return this.atLeast("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
     }
     if ("infliction" in cue) return this.infliction(cue.infliction);
     if ("status" in cue) return this.reaction(cue.status, 1);
     if ("statusLevel" in cue) {
       const { status, ...range } = cue.statusLevel;
-      return this.range("statusLevel", range, (level) => this.reaction(status, level));
+      return this.atLeast("statusLevel", range, (level) => this.reaction(status, level));
     }
     if ("stacks" in cue) {
       const { operator, stack, ...range } = cue.stacks;
       const number = this.names.stacks.findIndex((x) => x.owner === operator && x.id === stack);
-      return this.range("stacks", range, (atLeast) => ({ fight: { stack: { stack: number, atLeast } } }));
+      return this.atLeast("stacks", range, (atLeast) => ({ fight: { stack: { stack: number, atLeast } } }));
     }
-    if ("stagger" in cue) return this.range("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
-    if ("staggered" in cue) return cue.staggered ? "staggered" : { not: "staggered" };
-    if ("since" in cue) {
-      const { operator, cast, atLeast, ...rest } = cue.since;
-      this.gaps.rest(rest, "cue since", this.where);
-      return { since: { press: this.press(operator, cast), frames: Math.ceil(atLeast * FRAMES_PER_SECOND) } };
-    }
+    if ("stagger" in cue) return this.atLeast("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
+    if ("staggered" in cue) return { fight: cue.staggered ? "staggered" : { not: "staggered" } };
     if ("buff" in cue) {
       const { operator, buff, ...rest } = cue.buff;
       this.gaps.rest(rest, "cue buff", this.where);
@@ -126,8 +194,8 @@ class RuleCompiler {
       this.gaps.lackIf(number < 0, this.where, `buff ${buff} of ${operator}, which nothing gives,`);
       return { fight: { buff: number } };
     }
-    this.gaps.lack(this.where, `cue ${kind}`);
-    return REFUSED;
+    this.gaps.lack(this.where, `cue ${Object.keys(cue)[0]}`);
+    return ALWAYS;
   }
 
   private reaction(status: string, atLeast: number): object {
@@ -136,30 +204,17 @@ class RuleCompiler {
     return { fight: { reaction: { reaction: status, atLeast } } };
   }
 
-  /** At least so much of something, less than so much, or both. */
-  private range(what: string, { atLeast, below, ...rest }: Range, enough: (amount: number) => object): object {
+  /** At least so much of something; there is always nothing of it. */
+  private atLeast(what: string, { atLeast = 0, ...rest }: { readonly atLeast?: number }, enough: (amount: number) => object): object {
     this.gaps.rest(rest, `cue ${what}`, this.where);
-    return inRange({ ...(atLeast === undefined ? {} : { atLeast }), ...(below === undefined ? {} : { below }) }, enough);
+    return atLeast <= 0 ? ALWAYS : enough(atLeast);
   }
 
   /** So many stacks of an element, or of any; without a number, one. */
-  private infliction({ element, ...range }: Extract<PolicyCue, { infliction: unknown }>["infliction"]): object {
+  private infliction({ element, atLeast = 1, ...rest }: Extract<PolicyCue, { infliction: unknown }>["infliction"]): object {
     const named = element === undefined ? undefined : elementNamed(element);
     this.gaps.lackIf(element !== undefined && named === undefined, this.where, `an infliction of ${element}`);
     const elements = named === undefined ? ELEMENTS : [named];
-    const stacks = (atLeast: number) => ({ any: elements.map((x) => ({ fight: { infliction: { element: x, atLeast } } })) });
-    const isBare = range.atLeast === undefined && range.below === undefined;
-    return this.range("infliction", isBare ? { ...range, atLeast: 1 } : range, (amount) => (amount <= 0 ? { all: [] } : stacks(amount)));
+    return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => ({ infliction: { element: x, atLeast: stacks } })) } }));
   }
-}
-
-interface Range {
-  readonly atLeast?: number;
-  readonly below?: number;
-}
-
-function readsCombo(cue: PolicyCue): boolean {
-  if ("all" in cue) return cue.all.some(readsCombo);
-  if ("any" in cue) return cue.any.some(readsCombo);
-  return "not" in cue ? readsCombo(cue.not) : "combo" in cue;
 }

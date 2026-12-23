@@ -142,11 +142,6 @@ pub fn combo_cooled(model: &Model, fight: &Fight, operator: OperatorId) -> bool 
     skill.is_some_and(|skill| fight.cooldowns.over(skill) <= fight.now)
 }
 
-/// Whether an operator's combo icon is up.
-pub fn combo_lit(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    shown(model, fight, operator, SkillKind::Combo).is_some_and(|skill| ready(model, fight, skill))
-}
-
 /// Whether the combo key fires this operator's.
 pub fn combo_next(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
     let Some(skill) = shown(model, fight, operator, SkillKind::Combo) else { return false };
@@ -154,8 +149,16 @@ pub fn combo_next(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
     ready(model, fight, skill) && window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
 }
 
-pub fn ultimate_ready(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    shown(model, fight, operator, SkillKind::Ultimate).is_some_and(|skill| usable(model, fight, skill))
+/// Whether a button is lit up, and shows one of some skills.
+pub fn button_usable(
+    model: &Model,
+    fight: &Fight,
+    operator: OperatorId,
+    button: SkillKind,
+    shows: Option<&[SkillId]>,
+) -> bool {
+    shown(model, fight, operator, button)
+        .is_some_and(|skill| shows.is_none_or(|shows| shows.contains(&skill)) && usable(model, fight, skill))
 }
 
 /// The ring the game closes around some buttons: a press counts for more once it is there.

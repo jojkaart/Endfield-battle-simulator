@@ -8,9 +8,10 @@ pub struct Random {
     state: u32,
 }
 
-/// The streams: the FNV hashes of their names, "crit" and "chance".
+/// The streams: the FNV hashes of their names, "crit", "chance" and "called".
 pub const CRITS: u32 = 0x9654_058d;
 pub const CHANCES: u32 = 0x9292_a6c1;
+pub const CALLS: u32 = 0x54f0_dbc0;
 
 impl Random {
     pub fn new(seed: u32, stream: u32) -> Random {
@@ -47,7 +48,7 @@ pub fn keyed_mixing(parts: [u32; 3]) -> f64 {
     }))
 }
 
-/// A number from 0 up to 1 that depends on these alone: a rule's delays stay the same whatever else the player does.
+/// A number from 0 up to 1 that depends on these alone: the player's delays stay the same whatever else happens.
 pub fn keyed(parts: [u32; 3]) -> f64 {
     let folded = parts.iter().fold(0x9e37_79b9_u32, |hash, part| {
         mixed((hash ^ part).wrapping_mul(0x85eb_ca6b).wrapping_add(0x27d4_eb2f).wrapping_add(STEP))

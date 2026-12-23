@@ -2,7 +2,7 @@
 // doesn't know, a compiled fight the core reads otherwise than it was written, and a stop in the middle of a fight.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { LeanCore, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
 import { FPS, type EnemyData, type FoodData, type GameData, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { inflict, play, when, type Act } from "./helpers/lean-rules.ts";
@@ -12,7 +12,7 @@ import { testTimeout } from "./helpers/timeout.ts";
 builtCore();
 const fight = readFight();
 const { model, names, folded } = compileFight(fight.data, fight.scenario);
-const rules = compileRules(names, fight.list);
+const rules = compileRules(names, fight.list, USUAL_PLAYER);
 const load = (changed: object) => new LeanCore(changed).play([1], { rules });
 const changed = (path: (string | number)[], value: unknown) => withLeaf(model, path, value) as object;
 
@@ -66,7 +66,7 @@ describe("the kit compiler", () => {
       if (data.kits.equipment[id]) tryAll("equipment", data.kits.equipment[id], (changed) => compileFight(withKit("equipment", id, changed), kit.scenario));
     }
     tryAll("scenario", scenario, (changed) => compileFight(data, changed as TimelineScenario));
-    tryAll("list", list, (changed) => compileRules(names, changed as RuleList));
+    tryAll("list", list, (changed) => compileRules(names, changed as RuleList, USUAL_PLAYER));
     const never = [...passed.keys()].filter((place) => !refused.has(place));
     expect(never.filter((place) => !NOT_ITS_OWN.some(([known]) => known.test(place)))).toEqual([]);
     expect(NOT_ITS_OWN.filter(([known]) => !never.some((place) => known.test(place)))).toEqual([]);
@@ -119,7 +119,7 @@ describe("the kit compiler", () => {
   it("refuses what it doesn't know of a rule list, in the list, a rule or a step", () => {
     const [si] = names.operators as [string];
     const other = names.operators.find((_, i) => i !== names.controlled) as string;
-    const list = (when: PolicyCue, step: PolicyStep, more: object = {}) => () => compileRules(names, { opener: [], rules: [{ when, do: step }], ...more });
+    const list = (when: PolicyCue, step: PolicyStep, more: object = {}) => () => compileRules(names, { opener: [], rules: [{ when, do: step }], ...more }, USUAL_PLAYER);
     const press: PolicyStep = { operator: si, cast: "battle" };
     expect(list({ staggered: true }, press)).not.toThrow();
     expect(list({ staggered: true }, press, { filler: "dive" })).toThrow("the rule list: filler dive");
@@ -128,6 +128,9 @@ describe("the kit compiler", () => {
     expect(list({ staggered: true }, { operator: other, cast: "basic" })).toThrow(`rule 1: a basic attack of ${other}, whom the player doesn't control`);
     expect(list({ staggered: true }, { ...press, shows: "Made up" })).toThrow("that shows Made up, no skill of theirs");
     expect(list({ buff: { operator: si, buff: "made_up" } }, press)).toThrow("rule 1: buff made_up of");
+    const either: PolicyCue = { any: [{ staggered: true }, { sp: { atLeast: 100 } }] };
+    expect(list({ all: Array.from({ length: 5 }, () => either) }, press)).not.toThrow();
+    expect(list({ all: Array.from({ length: 6 }, () => either) }, press)).toThrow("rule 1: a cue with more than 32 ways to meet it");
   });
 
   it("takes every kit there is or says what it lacks for it", () => {

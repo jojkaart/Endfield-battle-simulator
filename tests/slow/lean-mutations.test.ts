@@ -4,7 +4,7 @@
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
-import { LeanCore, compileFight, compileRules, type Player } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, compileFight, compileRules, type Player } from "@efsim/lean";
 import { readFight } from "../../scripts/lean.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
@@ -40,7 +40,7 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
   const { model, names } = compileFight(data, scenario);
   // Not the example's own list, which the searches keep changing.
   const list = resolveRuleList(data, scenario.team.map((build) => build.operator), fixedRules("akekuri"));
-  const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list) } }];
+  const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list, USUAL_PLAYER) } }];
   const places = fights.map((fight) => byPlace(leavesOf(fight)));
   const seen = new Set<string>();
   const tried = new Set<string>();

@@ -1,12 +1,9 @@
-//! A rule list as the compiler sends it (packages/lean/src/compiler/rules.ts), and whether a rule's cue is there:
-//! what the player sees on the screen.
+//! A rule list as the compiler sends it (packages/lean/src/compiler/rules.ts): the things there are to notice, which of
+//! them each rule needs, and what it presses.
 
-use crate::conditions::{Moment, met};
-use crate::fight::Fight;
-use crate::gates::{combo_cooled, combo_lit, combo_next, ultimate_ready};
 use crate::ids::{OperatorId, SkillId};
 use crate::kinds::SkillKind;
-use crate::model::{Condition, Model};
+use crate::model::Condition;
 use crate::time::Frame;
 use serde::Deserialize;
 
@@ -15,30 +12,59 @@ use serde::Deserialize;
 pub struct RuleList {
     /// What the player presses first.
     pub opener: Vec<Step>,
-    /// The first whose cue is there and seen is followed.
+    /// The first that may be followed is.
     pub rules: Vec<Rule>,
-    /// How many different presses the cues tell apart.
-    pub presses: usize,
-    pub player: PlayerRules,
+    /// What the rules read and the buttons they press, each once.
+    pub things: Vec<Thing>,
+    /// The presses the list names, each once.
+    pub presses: Vec<Press>,
+    /// By how many frames went by, the share of draws (0 to 1) that take no longer; after the last, all.
+    pub delays: Vec<Vec<f64>>,
+    pub missed_rings: Option<MissedRings>,
+    /// Frames a step is waited for before it is given up.
+    pub patience: Frame,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Rule {
-    /// The player sees this and presses a moment later.
-    pub cue: Cue,
-    /// What has to hold at the press besides: a combo whose icon is up may still be behind an older one.
-    pub at_press: Option<Cue>,
+    /// Everything of one of these.
+    pub needs: Vec<Vec<Need>>,
     pub steps: Vec<Step>,
-    /// Its stream of delays.
-    pub stream: u32,
+}
+
+/// A thing that has to be so, or not.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Need {
+    pub thing: usize,
+    pub is: bool,
+}
+
+/// What the player notices by itself.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Thing {
+    pub cue: Cue,
+    /// From its change to the player's noticing it; None: known at once.
+    pub delays: Option<usize>,
+    /// The press whose button it is: looked at anew after each.
+    pub button_of: Option<usize>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Press {
+    /// The rules that begin with it.
+    pub rules: Vec<usize>,
+    /// The stream of draws, one a press, for what the waits since it seem to take.
+    pub waits: u32,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Step {
     pub input: Input,
-    /// Its number among the presses the cues tell apart.
     pub press: usize,
 }
 
@@ -55,25 +81,21 @@ pub enum Input {
     },
 }
 
-/// How quick the player is.
+/// The player doesn't wait for every ring.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
-pub struct PlayerRules {
-    /// Frames from a cue to its press, on average, and the share of them it varies by.
-    pub reaction: f64,
-    pub varies: f64,
-    /// Frames a step is waited for before it is given up.
-    pub patience: Frame,
+pub struct MissedRings {
+    pub share: f64,
+    /// By skill, its stream of draws, one a cast.
+    pub streams: Vec<u32>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Cue {
-    All(Vec<Cue>),
-    Any(Vec<Cue>),
+    /// The combo key fires this operator's.
+    Combo(OperatorId),
     ComboCooled(OperatorId),
-    ComboLit(OperatorId),
-    ComboNext(OperatorId),
     /// At least this share of the ultimate's gauge is full.
     Energy {
         operator: OperatorId,
@@ -81,37 +103,15 @@ pub enum Cue {
     },
     /// A condition as kits have them.
     Fight(Condition),
-    Not(Box<Cue>),
-    /// So many frames since a press, or it was never pressed.
+    /// A wait since a press that by the player's own count is over, or it was never pressed.
     Since {
         press: usize,
-        frames: Frame,
+        delays: usize,
     },
     /// At least this much.
     Sp(f64),
     /// The Stagger bar is full by at least so many percent.
     StaggerBar(f64),
-    Staggered,
-    UltimateReady(OperatorId),
-}
-
-/// `last`: the frame of each press so far.
-pub fn seen(model: &Model, fight: &Fight, cue: &Cue, last: &[Option<Frame>]) -> bool {
-    match cue {
-        Cue::All(parts) => parts.iter().all(|part| seen(model, fight, part, last)),
-        Cue::Any(parts) => parts.iter().any(|part| seen(model, fight, part, last)),
-        Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
-        Cue::ComboLit(operator) => combo_lit(model, fight, *operator),
-        Cue::ComboNext(operator) => combo_next(model, fight, *operator),
-        Cue::Energy { operator, share } => {
-            fight.energy.enough(*operator, share * model.operators[operator.0].energy_max)
-        }
-        Cue::Fight(condition) => met(fight, Some(condition), Moment::with_count(1)),
-        Cue::Not(part) => !seen(model, fight, part, last),
-        Cue::Since { press, frames } => last[*press].is_none_or(|frame| fight.now - frame >= *frames),
-        Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
-        Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
-        Cue::Staggered => fight.stagger.staggered(fight.now),
-        Cue::UltimateReady(operator) => ultimate_ready(model, fight, *operator),
-    }
+    /// The button is lit up, and shows what the step wants.
+    Usable(Input),
 }

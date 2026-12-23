@@ -9,6 +9,7 @@
 //            wear too, or another one controlled; one seed each
 //   random   fights of a minute nobody wrote, on both: the team with rule lists made at random; the first that differs,
 //            with its seed, team and list
+//   --player logs|casual   match, builds, random, speed: who follows the list (default logs)
 //   --teams  random: teams made at random too, of the operators, weapons and gear sets that play
 //   --kits <name>,…   random --teams: only teams with all of these in them ("Rossi,Long Heritage")
 //   --made-up   random: instead of teams, kits made up at random, and what their hits do to the enemy; the first that
@@ -36,9 +37,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { readRules, readScenario } from "@efsim/cli";
 import { loadGameData } from "@efsim/data";
-import { rulesScenario, type Build, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { PLAYER_PROFILES, rulesScenario, type Build, type GameData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import * as lean from "@efsim/lean";
-import { ComparedFight, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
+import { ComparedFight, USUAL_PLAYER, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
 import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
 import { breakRules } from "./lean-break.ts";
@@ -63,8 +64,8 @@ export function readFight(team = TEAM): Fight {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
-function match({ data, scenario, list }: Fight, seeds: number): boolean {
-  const fight = new ComparedFight(data, scenario, list);
+function match({ data, scenario, list }: Fight, seeds: number, player: PlayerProfile): boolean {
+  const fight = new ComparedFight(data, scenario, list, player);
   const frames = Array.from({ length: Math.floor(scenario.durationFrames / 300) - 1 }, (_, i) => (i + 1) * 300);
   let ok = true;
   for (let seed = 1001; seed < 1001 + seeds; seed++) {
@@ -116,12 +117,12 @@ function inSet(data: GameData, set: string, build: Build): Build["gear"] {
   return build.gear.map((worn, i) => ({ ...worn, id: (i < 3 && pieces.find((x) => x.part === data.gear[worn.id]?.part)?.id) || worn.id }));
 }
 
-function builds({ data, scenario, list }: Fight): boolean {
+function builds({ data, scenario, list }: Fight, player: PlayerProfile): boolean {
   const all = otherBuilds(data, scenario);
   const counts = { equal: 0, refused: 0 };
   for (const build of all) {
     try {
-      const { problems } = new ComparedFight(data, build.scenario, list).compare(1001);
+      const { problems } = new ComparedFight(data, build.scenario, list, player).compare(1001);
       if (problems.length === 0) counts.equal++;
       else say([`${build.name}: DIFFERS`, ...problems.slice(0, 4)].join("\n  "));
     } catch (error) {
@@ -201,9 +202,9 @@ const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b
 const TIMED_SEEDS = Array.from({ length: 16 }, (_, i) => 1001 + i);
 
 /** Plays the timed fights each time it is called; how many landings they had. Its first fight is behind it. */
-function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof lean): () => number {
+function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof lean, player: PlayerProfile): () => number {
   const { model, names } = compileFight(data, scenario);
-  const [core, rules] = [new LeanCore(model), compileRules(names, list)];
+  const [core, rules] = [new LeanCore(model), compileRules(names, list, player)];
   core.play([1000], { rules });
   const landings = ({ hits, statuses }: Statistics) => [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0);
   return () => landings(core.play(TIMED_SEEDS, { rules }).statistics);
@@ -215,12 +216,12 @@ function usALanding(play: () => number): number {
   return (ms * 1000) / landings;
 }
 
-async function speedAgainst(fight: Fight, ref: string): Promise<void> {
+async function speedAgainst(fight: Fight, ref: string, player: PlayerProfile): Promise<void> {
   const commit = execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8" }).trim();
   const copy = atDir(commit.slice(0, 9));
   atCommit(commit, copy);
   const theirs = (await import(join(copy, "packages/lean/src/index.ts"))) as typeof lean;
-  const sides = [timed(fight, theirs), timed(fight, lean)];
+  const sides = [timed(fight, theirs, player), timed(fight, lean, player)];
   // By landing: a changed rule gives the same seeds other fights.
   const pairs = Array.from({ length: 40 }, () => sides.map(usALanding));
   const [then, now] = [0, 1].map((side) => pairs.map((pair) => pair[side] as number)) as [number[], number[]];
@@ -229,13 +230,13 @@ async function speedAgainst(fight: Fight, ref: string): Promise<void> {
   say(`${pairWords(ratio)}; ${verdictWords(ratio)}`);
 }
 
-function speed(fight: Fight): void {
+function speed(fight: Fight, player: PlayerProfile): void {
   const taught = (build: Build, less: number) => ({ ...build, weapon: { ...build.weapon as NonNullable<Build["weapon"]>, skillLevels: [9 - less, 9, 4] } });
   const teams = [0, 1, 2, 3].map((less) => ({ ...fight, scenario: { ...fight.scenario, team: fight.scenario.team.map((build) => taught(build, less)) } }));
   const cores = teams.map((team, i) => {
     let play = () => 0;
     const first = cpuMs(() => {
-      play = timed(team, lean);
+      play = timed(team, lean, player);
     });
     say(`team ${i + 1}: ${first.toFixed(0)} ms from its scenario to the end of its first fight`);
     return play;
@@ -258,6 +259,7 @@ async function main(argv: readonly string[]): Promise<number> {
     lists: { type: "string", default: "60" },
     "made-up": { type: "boolean", default: false },
     paths: { type: "boolean", default: false },
+    player: { type: "string", default: USUAL_PLAYER.name },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "4" },
     sets: { type: "boolean", default: false },
@@ -292,6 +294,7 @@ interface Options {
   readonly lists: string;
   readonly "made-up": boolean;
   readonly paths: boolean;
+  readonly player: string;
   readonly seed: string;
   readonly seeds: string;
   readonly sets: boolean;
@@ -304,18 +307,20 @@ const named = (list: string) => list.split(",").map((name) => name.trim()).filte
 
 async function onTeam(what: string | undefined, values: Options): Promise<number> {
   const fight = readFight(values.team);
+  const player = PLAYER_PROFILES[values.player];
+  if (!player) throw new Error(`no player ${values.player}: ${Object.keys(PLAYER_PROFILES).join(", ")}`);
   switch (what) {
     case "match":
-      return match(fight, Number(values.seeds)) ? 0 : 1;
+      return match(fight, Number(values.seeds), player) ? 0 : 1;
     case "builds":
-      return builds(fight) ? 0 : 1;
+      return builds(fight, player) ? 0 : 1;
     case "random": {
       if (values["made-up"]) {
         // It reads the example fight as it loads, which this module has to be there for.
         const { playMadeUp } = await import("./lean-made-up.ts");
         return playMadeUp(Number(values.seed), Number(values.lists), values.paths ? "paths" : values.applying ? "applying" : "hits", say) ? 0 : 1;
       }
-      const make = values.teams || values.kits ? randomTeams(fight, named(values.kits)) : randomLists(fight);
+      const make = values.teams || values.kits ? randomTeams(fight, named(values.kits), player) : randomLists(fight, player);
       return playRandom(make, Number(values.seed), Number(values.lists), say) ? 0 : 1;
     }
     case "census":
@@ -323,8 +328,8 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       else printCensus(fight, named(values.with));
       return 0;
     case "speed":
-      if (values.against) await speedAgainst(fight, values.against);
-      else speed(fight);
+      if (values.against) await speedAgainst(fight, values.against, player);
+      else speed(fight, player);
       return 0;
     default:
       process.stderr.write("node scripts/lean.ts match | builds | random | census | speed | sizes | break | build | lint (its header has the options)\n");

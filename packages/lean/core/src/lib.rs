@@ -49,6 +49,8 @@ mod play;
 mod gates;
 mod rules;
 
+mod noticing;
+
 mod player;
 
 mod border;

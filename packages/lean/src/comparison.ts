@@ -1,7 +1,7 @@
 // The proof while the core is being built up: the engine and the core play the same fight, by the same presses or each by
 // the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
 // crits must be equal; damage may differ by the order in which sums are added.
-import { FPS, SP, advance, applyNow, createContext, hitAt, hitCount, init, playRules, type GameData, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { FPS, PLAYER_PROFILES, SP, advance, applyNow, createContext, hitAt, hitCount, init, playRules, type GameData, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { LINK, isOnlyOurs } from "./compiler/team.ts";
@@ -28,18 +28,23 @@ interface EngineRun {
 /** Frames between the states looked at before halving. */
 const STRIDE = 10 * FPS;
 
+/** Who follows a list where nobody is named. */
+export const USUAL_PLAYER = PLAYER_PROFILES["logs"] as PlayerProfile;
+
 /** A team's fight compiled for the core, with the rule list both sides play it by. */
 export class ComparedFight {
   readonly compiled: CompiledFight;
   private readonly data: GameData;
   private readonly scenario: TimelineScenario;
   private readonly list: RuleList;
+  private readonly player: PlayerProfile;
   private readonly core: LeanCore;
 
-  constructor(data: GameData, scenario: TimelineScenario, list: RuleList) {
+  constructor(data: GameData, scenario: TimelineScenario, list: RuleList, player = USUAL_PLAYER) {
     this.data = data;
     this.scenario = scenario;
     this.list = list;
+    this.player = player;
     this.compiled = compileFight(data, scenario);
     this.core = new LeanCore(this.compiled.model);
   }
@@ -51,7 +56,7 @@ export class ComparedFight {
     const engine = engineReplay(ctx, run.rotation);
     const also = { landings: true, endState: true };
     const byPresses = compareFight(engine, this.core.play([seed], { presses: pressesOf(names, run.rotation) }, also), names);
-    const own = this.core.play([seed], { rules: compileRules(names, this.list) }, also);
+    const own = this.core.play([seed], { rules: compileRules(names, this.list, this.player) }, also);
     const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
     return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)] };
   }
@@ -94,7 +99,7 @@ export class ComparedFight {
 
   private engineRun(seed: number): EngineRun {
     const scenario = { ...this.scenario, options: { ...this.scenario.options, seed } };
-    const run = playRules(this.data, scenario, this.list, { seed });
+    const run = playRules(this.data, scenario, this.list, { seed, player: this.player });
     return { run, seed, ctx: createContext(this.data, { ...scenario, rotation: [] }) };
   }
 }

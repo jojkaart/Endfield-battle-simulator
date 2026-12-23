@@ -1,6 +1,6 @@
 // Made-up kits (scripts/lean-kits.ts) for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts), played by
 // the lean core and by the engine: both must come to the same landings and state.
-import { playRules, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
+import { FPS, PLAYER_PROFILES, playRules, type CueClass, type CueDelay, type PlayerProfile, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
 import { ComparedFight, compileRules, type Player } from "@efsim/lean";
 import { expect } from "vitest";
 import { IDS, fightOf, playBoth, type Kit, type More, type Name, type Presses } from "../../scripts/lean-kits.ts";
@@ -51,16 +51,25 @@ export interface Rules {
   readonly rules?: readonly PolicyRule[];
 }
 
+/** The frames STEADY takes to notice something. */
+const FRAMES: Record<CueClass, number> = { icon: 10, ultimate: 20, gauge: 30, corner: 60, stagger: 15, status: 25, mental: 50, timer: 10, windup: 10 };
+const delays = Object.entries(FRAMES).map(([cls, frames]): [string, CueDelay] => [cls, { median: frames / FPS, sigma: 0, miss: 0, missMedian: 0, missSigma: 0 }]);
+
+/** A player who always takes as long over a kind of thing, and counts right. */
+export const STEADY: PlayerProfile = { name: "steady", delays: Object.fromEntries(delays) as PlayerProfile["delays"], timerError: 0, maxSeconds: 15 };
+/** One who doesn't. */
+export const CASUAL = PLAYER_PROFILES["casual"] as PlayerProfile;
+
 /** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
-export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}): { readonly presses: string[]; readonly givenUp: number } {
+export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}, player = STEADY): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
   // Operators are the only values of a list that are a name alone.
   const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
   const list = JSON.parse(JSON.stringify({ opener, rules }), named) as RuleList;
-  const fight = new ComparedFight(data, scenario, list);
-  madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list) } });
+  const fight = new ComparedFight(data, scenario, list, player);
+  madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list, player) } });
   expect(fight.compare(1).problems).toEqual([]);
-  const run = playRules(data, scenario, list, { seed: 1 });
+  const run = playRules(data, scenario, list, { seed: 1, player });
   return { presses: run.rotation.map(({ at, skill }) => `${at} ${skill}`), givenUp: run.givenUp.length };
 }
 

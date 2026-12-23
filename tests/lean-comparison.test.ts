@@ -4,7 +4,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import type { RuleList } from "@efsim/engine";
-import { ComparedFight, Unsupported, builtCore, compileFight, compileRules } from "@efsim/lean";
+import { ComparedFight, USUAL_PLAYER, Unsupported, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { readFight } from "../scripts/lean.ts";
 
@@ -30,7 +30,7 @@ const NOT_YET_EQUAL = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane
 const teams = exampleTeams().flatMap((team) => [`examples/${team}`, `examples/${team}-zero`]);
 const compile = (team: string) => {
   const { data, scenario, list } = readFight(team);
-  compileRules(compileFight(data, scenario).names, list);
+  compileRules(compileFight(data, scenario).names, list, USUAL_PLAYER);
 };
 const played = teams.filter((team) => {
   try {

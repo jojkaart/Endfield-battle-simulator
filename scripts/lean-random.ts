@@ -2,8 +2,8 @@
 // (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.
-import { Attr, nextRandom, rulePool, type Build, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { ComparedFight, Unsupported, compileFight, compileRules, type Names } from "@efsim/lean";
+import { Attr, nextRandom, rulePool, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { ComparedFight, USUAL_PLAYER, Unsupported, compileFight, compileRules, type Names } from "@efsim/lean";
 import { everyKit, supported, type Fight } from "./lean.ts";
 
 const FRAMES = 1800;
@@ -28,7 +28,7 @@ const several = <T>(from: readonly T[], most: number, draw: Draw): T[] => Array.
 
 function knows(names: Names, rule: PolicyRule): boolean {
   try {
-    compileRules(names, { opener: [], rules: [rule] });
+    compileRules(names, { opener: [], rules: [rule] }, USUAL_PLAYER);
     return true;
   } catch (error) {
     if (error instanceof Unsupported) return false;
@@ -63,12 +63,12 @@ export interface RandomFight extends Fight {
 }
 
 /** A team's fights by seed, a minute long, each with a list of its own; the same for the same seed. */
-export function randomLists({ data, scenario }: Fight): (seed: number) => RandomFight {
+export function randomLists({ data, scenario }: Fight, player?: PlayerProfile): (seed: number) => RandomFight {
   const short = { ...scenario, durationFrames: FRAMES };
   const make = listsFor(data, short);
   return (seed) => {
     const list = make(drawsFrom(seed));
-    return { data, scenario: short, list, fight: new ComparedFight(data, short, list) };
+    return { data, scenario: short, list, fight: new ComparedFight(data, short, list, player) };
   };
 }
 
@@ -76,7 +76,7 @@ export function randomLists({ data, scenario }: Fight): (seed: number) => Random
  * Fights by seed of one to four operators in weapons and gear sets that play, at any potential, some with a food, one of
  * them controlled, with crits rolled or expected, the enemy and the levels the given team's. Where kits are named, by name, all are in it.
  */
-export function randomTeams(from: Fight, named: readonly string[]): (seed: number) => RandomFight {
+export function randomTeams(from: Fight, named: readonly string[], player?: PlayerProfile): (seed: number) => RandomFight {
   const { data, scenario } = from;
   const playing = everyKit(from).filter((kit) => supported(data, kit.scenario));
   const missing = named.filter((name) => !playing.some((kit) => kit.name === name));
@@ -105,7 +105,7 @@ export function randomTeams(from: Fight, named: readonly string[]): (seed: numbe
       if (!named.every((name) => names.includes(name)) || !supported(data, made)) continue;
       const list = listsFor(data, made)(draw);
       const fed = { ...made, team: team.map((build) => (draw(2) === 0 ? { ...build, food: oneOf(foods, draw) } : build)) };
-      return { data, scenario: fed, list, fight: new ComparedFight(data, fed, list) };
+      return { data, scenario: fed, list, fight: new ComparedFight(data, fed, list, player) };
     }
     throw new Error(`no team of four that plays has all of ${named.join(", ")}`);
   };
