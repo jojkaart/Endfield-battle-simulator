@@ -252,7 +252,11 @@ only where it hides such a mechanism.
   with ultimates matched across the team (roadmap-details.md "Ultimates ready together").
 - **The Typhoeus teams** (docs/teams/): new lists in round 98 under round
   99's icon rule: Kay's 65,700 casual and 86,746 precise, Perlica's 71,306
-  precise. Next their gear, last measured in November and December.
+  precise. Next their gear, last measured in November and December, and the
+  INT list (examples/variants/typhoeus-arcane-int.rules.json): in 10 of 16
+  fights Arcane's battle skill cuts her own ultimate's Amp (round 103), so
+  the INT build may be compared a little too low; no test holds the
+  variants' lists to the example checks.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The
