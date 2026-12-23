@@ -127,10 +127,11 @@ The removals and step 1 together: ×0.929 (0.897–0.961). By instructions a
 rule run is 54 to 98 M over the five example teams, from 90 to 176. The fight
 itself stays ×1.14 dearer than before stage 2: that is what the kits do.
 
-**Sizes**, from 6b07f356 to here: 4813 → 4821 lines, 118 → 112 kinds, 130 →
+**Sizes**, from 6b07f356 to here: 4813 → 4829 lines, 118 → 112 kinds, 130 →
 130 state fields. The removals took 76 lines, step 2 costs 71, round 99's
-event 33, hearing a step's events in one place took 20. The target, below 4800
-with step 2 in, holds but for round 99's 33. The ceilings are these numbers.
+event 33, hearing a step's events in one place took 20, the code review's two
+fixes cost 8. The target, below 4800 with step 2 in, holds but for round 99's
+33. The ceilings are these numbers.
 
 **The checking build** costs 26 s of building beside the other's. Each moment
 of `next_change` left out by itself (`lean.ts break`) is noticed by a test;
@@ -143,6 +144,26 @@ rule test. In 4738 the engine is wrong, and only for a press nobody could
 make: it moves the moment a teammate is free along with a start that lies
 before a jump already taken. 7509 is SP below nothing, where both are without
 meaning. Typhoeus with Perlica and with Si: the known Corrosion entry.
+
+### The code review's findings
+
+1. *A wrong result, taken.* The fix for 7446 covered a way on that begins on
+   the jump's own frame; one that begins inside the skipped frames opened at
+   once, inside the stop. The core now asks when the skill reaches the first
+   frame of it that is played (acting.rs `first_played`). A rule test in the
+   combo form failed before. **Ink Melt**, three players, both starts, 16
+   seeds: no press and no landing moves between the core before and after, so
+   Laevatain's window (33–75, jump 24 → 75) never met a stop on that frame.
+   Against the engine 83 of the 96 fights are equal before and after; the
+   other 13 part in damage only, by at most 0.94% a hit (the Corrosion entry;
+   Ardelia is in the team). `--paths` gives a combo a way into the battle
+   skills too, but with the fix taken out 8500 such fights didn't show it: the
+   rule test holds it, not chance.
+2. *The engine's rule player* overlooks such a window by events: known model
+   error 6, pinned; none of the 96 Ink Melt fights has it.
+3. *A missing zone is named*, all eleven tested. 4. *The mutation test builds
+   its core at its top level.* 5. *The checking build checks overflows.*
+6. *The probe's line* says what it compares with.
 
 **Tried and dropped:** a macro for the by-word structs of kinds.rs (it saved
 lines and broke "no macros of our own"); taking the jump's frame as held along

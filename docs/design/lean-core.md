@@ -222,6 +222,10 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   (timing.ts `exclusiveUntil`). The core is right: the skill had come to it. Seen on a skill whose trigger stops it on
   its first frame, and on one pressed inside a teammate's stop beside a second stop, 13 frames (`--made-up --paths`, seed
   4738). No kit has a skill with both; the second takes a press on a frame on which nobody could press.
+- **A way on whose first frame a jump skipped**, the stop beginning on the jump's frame: the core lets the player go over
+  where the jump lands, once the stop is over; so does the old engine's gate, but its player by events doesn't look there
+  and presses later (docs/open-problems.md "Known model errors" 6). The made-up fights compare with its player on every
+  frame.
 - **SP below nothing** comes only of presses made without the SP for them, which no gate lets through. An ultimate then
   counts as one that spent natural SP, and the old engine gives the energy for that before it empties the gauge, the core
   after (`--made-up --paths`, seed 7509). Neither means anything.
@@ -311,7 +315,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 4821 | 112 | 130 | 300 |
+| 4829 | 112 | 130 | 300 |
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.

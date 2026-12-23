@@ -65,6 +65,12 @@ impl Acting {
         frame
     }
 
+    /// The first frame of the skill from this one on that is played: one skipped, where its jump lands.
+    pub fn first_played(&self, skill_frame: Frame) -> Frame {
+        let landing = self.jumps.iter().flatten().find(|jump| jump.skipped.passes(skill_frame));
+        landing.map_or(skill_frame, |jump| jump.skipped.to)
+    }
+
     /// The frame of the skill that plays now.
     pub fn skill_frame(&self, now: Frame) -> Frame {
         let taken = self.jumps.iter().flatten().filter(|jump| jump.on <= now);

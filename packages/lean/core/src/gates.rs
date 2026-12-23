@@ -68,7 +68,7 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
         let mut ways = running.goes_over.iter().filter(|way| way.skills.contains(&id));
         ways.any(|way| {
             // In a stop `playing` can fall behind a jump taken already.
-            acting.frame_of(way.from) <= fight.now
+            acting.frame_of(acting.first_played(way.from)) <= fight.now
                 && playing <= way.until
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })

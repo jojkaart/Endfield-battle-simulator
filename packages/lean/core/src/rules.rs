@@ -101,6 +101,7 @@ pub struct MissedRings {
     pub streams: Vec<u32>,
 }
 
+/// As for a condition: what time alone can change has its moment in noticing.rs `next_change`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Cue {

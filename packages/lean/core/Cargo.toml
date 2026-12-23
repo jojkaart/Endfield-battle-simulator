@@ -24,6 +24,7 @@ panic = "abort"
 [profile.checked]
 inherits = "release"
 debug-assertions = true
+overflow-checks = true
 lto = false
 codegen-units = 16
 

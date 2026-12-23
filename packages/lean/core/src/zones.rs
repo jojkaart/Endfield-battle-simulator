@@ -1,9 +1,10 @@
 //! What a hit's damage multiplies: each zone starts at what the panel gives and grows by the buffs.
 
 use serde::Deserialize;
+use serde::de::{IntoDeserializer, value};
 use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Zone {
     /// ATK behind the enemy's defence, but for what the attributes multiply it by.
@@ -29,12 +30,16 @@ const ZONES: usize = 11;
 pub struct Zones([f64; ZONES]);
 
 impl TryFrom<BTreeMap<Zone, f64>> for Zones {
-    type Error = &'static str;
+    type Error = String;
 
     fn try_from(named: BTreeMap<Zone, f64>) -> Result<Zones, Self::Error> {
         let mut zones = Zones([0.0; ZONES]);
-        named.iter().for_each(|(&zone, &amount)| zones.set(zone, amount));
-        if named.len() == ZONES { Ok(zones) } else { Err("a zone is missing") }
+        for place in 0..ZONES as u32 {
+            // By its place in the enum, so that no second list of them has to be kept.
+            let zone = Zone::deserialize(place.into_deserializer()).map_err(|error: value::Error| error.to_string())?;
+            zones.set(zone, *named.get(&zone).ok_or_else(|| format!("the zone {zone:?} is missing"))?);
+        }
+        Ok(zones)
     }
 }
 
