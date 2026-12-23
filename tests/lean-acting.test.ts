@@ -436,6 +436,15 @@ describe("the end of a combo's cooldown", () => {
     expect(ends([[0, "a.combo"], [10, "b.burst"]])).toEqual([30]);
   });
 
+  it("comes with it when a teammate cuts the cooldown or takes it away", () => {
+    const byTeammate = (change: object) => {
+      const cuts = when("cuts", onCast("battle"), { kind: "cooldown", who: { slot: 0 }, skills: "combo", ...change } as KitTrigger["do"][number]);
+      const { landed } = play({ a: { skills: { none, combo }, triggers: [lights, ended] }, b: { skills: { none }, triggers: [cuts] } }, [[0, "a.combo"], [10, "b.none"]]);
+      return framesOf(landed, "ended");
+    };
+    expect([byTeammate({ seconds: -0.5 }), byTeammate({ set: 0 })]).toEqual([[15], [10]]);
+  });
+
   it("comes at once where the cooldown is taken away, and not again where there is none", () => {
     expect(ends([[0, "a.combo"], [10, "a.none"], [20, "a.none"], [40, "a.none"]], { set: 0 })).toEqual([10]);
     expect(ends([[0, "a.none"], [10, "a.combo"], [15, "a.none"]], { set: 1 })).toEqual([45]);

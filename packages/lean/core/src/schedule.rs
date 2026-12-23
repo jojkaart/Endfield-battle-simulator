@@ -81,7 +81,7 @@ pub enum Coming {
     Jump(Skip),
     End,
     TeammateAttack(AttackAfter),
-    /// Of its operator's combos. It moves with the cooldown, and no stop holds that.
+    /// Of its operator's combos. It moves with the cooldown (giving.rs `move_combo_cooldown_end`).
     ComboCooldownEnd,
 }
 
@@ -158,24 +158,21 @@ impl Entry {
     }
 
     fn move_to(&mut self, later: impl Fn(Frame) -> Frame) {
+        // No stop holds a cooldown.
+        if self.step == Step::ComboCooldownEnd {
+            return;
+        }
         self.due.frame = later(self.due.frame);
         if let Some(of) = &mut self.due.cast {
             of.leaves = of.leaves.map(later);
         }
     }
 
-    /// Whose time it is on; None: no stop holds it.
-    fn clock(&self, model: &Model, now: Frame) -> Option<Clock> {
-        if self.step == Step::ComboCooldownEnd {
-            return None;
-        }
-        let Coming::Hit(coming) = self.due.what else { return Some(Clock::Own) };
+    /// Whose time it is on.
+    fn clock(&self, model: &Model, now: Frame) -> Clock {
+        let Coming::Hit(coming) = self.due.what else { return Clock::Own };
         let has_left = self.due.cast.is_none_or(|of| of.still_leaves(now).is_none());
-        Some(if has_left { model.hits[coming.hit.0].clock } else { Clock::Own })
-    }
-
-    fn is_held_with(&self, model: &Model, operator: OperatorId, now: Frame) -> bool {
-        self.due.clock == operator && self.clock(model, now) == Some(Clock::Own)
+        if has_left { model.hits[coming.hit.0].clock } else { Clock::Own }
     }
 }
 
@@ -227,7 +224,7 @@ impl Schedule {
 
     /// An operator's clock stands still.
     pub fn hold(&mut self, model: &Model, operator: OperatorId, hold: Hold) {
-        self.hold_entries(hold, |x| x.is_held_with(model, operator, hold.start));
+        self.hold_entries(hold, |x| x.due.clock == operator && x.clock(model, hold.start) == Clock::Own);
     }
 
     /// An operator's clock moves, by `hold` for each cast (None: what belongs to none, an Arts Burst too: it waited for
@@ -239,7 +236,7 @@ impl Schedule {
         (now, last_cast): (Frame, Option<CastId>),
         hold: impl Fn(Option<CastId>) -> Hold,
     ) {
-        for entry in self.entries.iter_mut().filter(|x| x.is_held_with(model, operator, now)) {
+        for entry in self.entries.iter_mut().filter(|x| x.due.clock == operator && x.clock(model, now) == Clock::Own) {
             let of_cast = entry.due.cast.map(|of| of.cast);
             let hold = hold(if entry.step == Step::TeammateAttack { last_cast } else { of_cast });
             entry.move_to(|frame| hold.later(frame));
@@ -249,7 +246,7 @@ impl Schedule {
 
     /// What stands still where no operator's clock does: the enemy's alone, or the world's with it.
     pub fn hold_clocks(&mut self, model: &Model, clocks: &[Clock], hold: Hold) {
-        self.hold_entries(hold, |x| x.clock(model, hold.start).is_some_and(|clock| clocks.contains(&clock)));
+        self.hold_entries(hold, |x| clocks.contains(&x.clock(model, hold.start)));
     }
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {

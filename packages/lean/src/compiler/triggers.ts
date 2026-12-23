@@ -119,7 +119,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
 function checkCooldownEnd({ team, skills, buffs }: Parts, operator: number, where: string): void {
   const [own, ...others] = skills.windows.filter((window) => window.operator === operator);
   team.gaps.lackIf(own?.skills.length === 0 || others.length > 0, where, "the end of a combo's cooldown without its operator's own window alone");
-  team.gaps.lackIf(buffs.fasterCooldowns().some((faster) => faster.skills.some((skill) => own?.skills.includes(skill))), where, "the end of a cooldown that a buff makes faster");
+  team.gaps.lackIf(buffs.fasterCooldowns().some((faster) => faster.skills.some((skill) => own?.skills.includes(skill))), where, "the end of a cooldown that a buff of its operator's makes faster");
 }
 
 /** It hears every change of its stack (listeners.ts) and waits for so many of it. */

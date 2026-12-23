@@ -564,7 +564,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both, which
   the logs haven't decided: with the engine's line changed (docs/tried/2026-12-23-corrosion-held-by-both-stops.diff) the
   hold-outs are better in 4 fights and worse in none, but one development fight loses 141 exact hits while its total comes
-  right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames.
+  right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames. The team of Typhoeus
+  and Perlica differs by it in 14 of 192 fights, up to 1.6% on a hit (round 99). The diff leaves out a Corrosion that no
+  stop has held yet since it was made; with `x.appliedAt > start` as well for a Corrosion, all 14 are equal.
 
 - *A buff that acts on all its operator does while a cast runs* (Aspirant, Glorious Memory) ends in the engine when the
   cast would have been over without the stops that held it since (clock.ts holds the end by the operator's own hit-stops
@@ -679,8 +681,10 @@ part of a frame is ever left over; another number is refused.
 
 The end of a combo's cooldown is the one thing that waits for a cooldown: a trigger that lights the icon then. It is
 something to come in the schedule, for an operator who has such a trigger, and is moved whenever the cooldown is
-(giving.rs `move_combo_cooldown_end`); no stop holds it, as none holds a cooldown. A buff on the speed moves nothing, so
-the two together are refused, and so is a combo with a window of its own.
+(giving.rs `move_combo_cooldown_end`); no stop holds it, as none holds a cooldown. An operator with such a trigger and a
+buff on the speed of the same cooldown is refused: the next frame something happens on is chosen before that buff
+shortens the cooldown (play.rs `pass_time`). No kit has both; Zhuang Fangyi, who has the buff, plays beside Typhoeus.
+Refused too is such a trigger where a combo has a window of its own.
 
 Two things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
 hears being given; and the seconds a skill blocks its operator's ultimate energy.

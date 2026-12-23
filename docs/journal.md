@@ -100,12 +100,15 @@ lost the mark. It carries it now.
 
 **In the lean core too**, without a state field: the end is something to come
 in its schedule, moved whenever the cooldown is (lean-core.md, Set B). The mark
-isn't needed: a pending end says that a cooldown ran. Refused beside a buff on
-the cooldown's speed (Zhuang Fangyi alone has one). Proof: her two teams over 32
-seeds, 100 random teams with her and 3,937 made-up fights are equal
-(`random --made-up --paths` makes such triggers now). Four builds
-differ, each by a Corrosion applied inside a stop, a difference known before
-(lean-core.md "Changes on their way").
+isn't needed: a pending end says that a cooldown ran. Refused for an operator
+who also has a buff on that cooldown's speed (no kit has both). Checked: 100
+random teams with her and 3,937 made-up fights are equal (`random --made-up
+--paths` makes such triggers now), and her two teams over 32 seeds, both starts
+and three players: the Kay team in all 192 fights, the Perlica team in 177 of
+192. Of the 15, a Corrosion applied inside a stop explains 14, the reset of
+Arcane's combo one (`tight`, seed 1011); both were known (lean-core.md "Changes
+on their way"), and with the engine's Corrosion rule changed on a copy the 14
+are equal. Four builds differ, by the first of the two.
 
 **Dropped, the first form** (4473ee38, found wrong in the code review): the
 four triggers opened the window at the Sign, its end set to the ready frame

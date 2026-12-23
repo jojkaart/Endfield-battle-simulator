@@ -142,7 +142,7 @@ describe("the kit compiler", () => {
     expect(waits([lights])).not.toThrow();
     expect(waits([])).toThrow("the end of a combo's cooldown without its operator's own window alone isn't supported");
     expect(waits([when("light", { event: "cast" }, { kind: "openCombo", skills: ["a.again"] })])).toThrow("the end of a combo's cooldown without its operator's own window alone isn't supported");
-    expect(waits([lights], faster)).toThrow("the end of a cooldown that a buff makes faster isn't supported");
+    expect(waits([lights], faster)).toThrow("the end of a cooldown that a buff of its operator's makes faster isn't supported");
   });
 
   it("refuses a food that ends before the fight", () => {
