@@ -257,10 +257,10 @@ describe("lint:changed's tests naming a changed declaration", () => {
 
   it("runs the quickest within the budget and names the rest", () => {
     const times = new Map([["tests/a.test.ts", 4], ["tests/b.test.ts", 20], ["tests/c.test.ts", 40]]);
-    expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/slow/x.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
+    expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
       run: ["tests/a.test.ts", "tests/new.test.ts"],
       left: [
-        { file: "tests/slow/x.test.ts", why: "the logs suite" },
+
         { file: "tests/b.test.ts", why: "~20 s, past the 30 s budget" },
         { file: "tests/c.test.ts", why: "~40 s, past the 30 s budget" },
       ],

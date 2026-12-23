@@ -379,7 +379,7 @@ export function ownTest(test: string, sources: readonly string[]): boolean {
 
 /**
  * The named test files lint:changed runs within `budgetS` of their recorded premerge times (`times`: file → seconds,
- * UNTIMED_S where none), the quickest first; the rest with why: the logs suite's, or past the budget. A changed
+ * UNTIMED_S where none), the quickest first; the rest with why. A changed
  * source's own test file (ownTest over `sources`) runs beside the budget, whatever its time (`own`; round 68,
  * the round-66-tests-reach report point 2: every commit to test-inputs.ts left tests/test-inputs.test.ts, ~17 s, out).
  * Those in `via` (reached through a changed function's callers: round 84) come after the ones naming the change.
@@ -392,8 +392,7 @@ export function budgetedTests(named: readonly string[], times: ReadonlyMap<strin
   const est = (f: string) => times.get(f) ?? UNTIMED_S;
   const isOwn = (f: string) => ownTest(f, sources);
   for (const f of [...named].sort((a, b) => Number(isOwn(b)) - Number(isOwn(a)) || Number(via.has(a)) - Number(via.has(b)) || est(a) - est(b) || a.localeCompare(b))) {
-    if (f.startsWith("tests/slow/")) left.push({ file: f, why: "the logs suite" });
-    else if (isOwn(f)) {
+    if (isOwn(f)) {
       // Beside the budget: the quick named files still fill it.
       own.push(f);
       run.push(f);
@@ -557,12 +556,16 @@ async function main(argv: string[]): Promise<number> {
     if (r.status !== 0) failItems("node scripts/smoke.ts --examples", brokenExamples(r.stdout), (left) => `${left.length || "no"} example(s) named above: npm run -s efsim -- repair examples/<file>`);
   }
   const ran = new Set<string>();
+  // The logs suite's files, which the default config leaves out: named at the end, never run here.
+  const slow = new Set<string>();
   const passesFile = testFilePassesFile();
   const passes = readFilePasses(passesFile);
   // The files whose tests (`names`' alone, "." all) haven't passed at their inputs (round 110, the round-84-c-rules
   // report point 5: every point's commit ran the files naming what the branch changed since main again, one to two
   // minutes each time).
-  const unpassed = (files: readonly string[], names = "."): string[] => {
+  const unpassed = (asked: readonly string[], names = "."): string[] => {
+    const files = asked.filter((f) => !f.startsWith("tests/slow/"));
+    for (const f of asked) if (!files.includes(f)) slow.add(f);
     const todo = inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
     if (names === ".") for (const f of files) if (!todo.includes(f)) ran.add(f);
     if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; left: ${todo.join(" ")}` : ""}\n`);
@@ -615,10 +618,11 @@ async function main(argv: string[]): Promise<number> {
   if (moved.length) {
     const tests = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "tests").split("\n").filter((f) => f.endsWith(".test.ts") && existsSync(join(ROOT, f)));
     const pinning = [...new Set([...pathPinningTests(tests, moved, (t) => readFileSync(join(ROOT, t), "utf8")).values()].flat())].sort();
-    const [slow, todo] = [pinning.filter((t) => t.startsWith("tests/slow/")), unpassed(pinning.filter((t) => !t.startsWith("tests/slow/") && !ran.has(t)))];
-    process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}${slow.length ? `; run before premerge: npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}` : ""}\n`);
-    if (todo.length) runTests("the tests quoting a moved source's path", todo);
+    const todo = unpassed(pinning.filter((t) => !ran.has(t)));
+    process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}\n`);
+    runTests("the tests quoting a moved source's path", todo);
   }
+  if (slow.size) process.stdout.write(`lint:changed: not run here, run before premerge (the logs suite): npx vitest run --config vitest.logs.config.ts ${[...slow].sort().join(" ")}\n`);
 
   // Vitest strips types: a type error passes every test above.
   if (changedCode.some((f) => f.endsWith(".ts"))) {
