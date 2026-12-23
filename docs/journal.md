@@ -4,9 +4,38 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 436 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 437 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 98, step 2: the two Typhoeus teams' lists under round 99's icon rule
+
+**Goal.** The last two of the five example teams, searched once her combo's
+icon also comes up at the cooldown's end with 8 Signs held (round 99).
+
+**Done** (48 seeds from 10001 no choice was made on, both starts, ± paired,
+against the example's list before under the same rules):
+
+- Kay's team, casual 57,660 → 65,700 (+13.9% ± 1.0), precise 83,612 → 86,746
+  (+3.8% ± 0.5); Perlica's team, precise, 63,137 → 71,306 (+12.9% ± 0.6), its
+  complexity 87 → 62. Pages rewritten with the rotation in words; what they
+  keep on gear says it is of November and December.
+- Perlica's two 60 s timelines again from runs of the lists: 5,322,353 full
+  and 5,222,035 from zero.
+- Holding a combo's opener until the combo is ready: the four costliest pairs
+  of each of four lists of these teams, 16 edits, 8 seeds: the best +1.0% ± 1.0,
+  eight lose beyond twice their error. No list holds one.
+
+**Decisions.**
+
+- Kay's team has two lists that differ in two rules. One for both players was
+  the wish: the plain one is 1.3% ± 0.6 behind for the precise player, just
+  outside the noise, and the precise one 2.4% behind for the casual player.
+- Perlica's team gained mostly by leaving parts out that were made for old
+  rules (the Corrosion setup, two paired presses). A search only adds to and
+  changes a list near where it starts: it had not found them out by itself.
+
+**Next.** Akekuri instead of Si controlled in the owner's Si team.
 
 ## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
 
@@ -485,71 +514,3 @@ its cast event's missing lag fits best (+10.5), but only on one half of the
 logs (−3.4 and +13.9): recorded, not built. 4d60 Arcane, at most 17.28 s
 between two casts of an 18 s cooldown, is explained by no stop. In Tower 25,
 8 of 35 presses at 30–40 layers have no trigger since the cooldown's end.
-
-## 2026-12-22: Round 93: the player notices things, not rules
-
-**Goal.** Round 88 found that saying every rule of a list twice is worth
-+14 to +18% to the casual player with the play unchanged: a reaction delay
-was drawn per rule. A `shows` filter had no delay at all. Wanted: numbers
-that depend on what the player does and sees, not on how the list words it.
-
-**The rule** (engine planning/noticing.ts; docs/design/rules.md
-"Noticing"). Each condition a rule reads is a thing, and so is the button it
-presses; a change of it is noticed a delay later, by its cue class. A press is
-called for while one of its rules holds; one draw, taken as that begins, says
-how attentive the player is until the press. The press is made once some rule
-for it holds by what the player has noticed. `tight` keeps its whole-cue mode:
-its numbers are those of before for every list that names each press once.
-
-**How it got there.** The plan went to the lead first. The first version kept
-per press what the player takes each thing for, with a draw per glance. The
-code review (a fresh agent, docs/review.md) broke it twice: any press made
-everything still being noticed known (the basic attack as a last rule: +5.4%
-on Estella's list), and a condition that says nothing new changed the delay.
-Its simpler design replaced the first one: belief follows from when a thing
-last changed and one draw, so nothing is kept that a wording could touch. Its
-second look found two gaps: a range that came and went unnoticed (now its two
-thresholds), and `not combo X` while X's icon waits behind an older one.
-Everything measured before the rewrite was thrown away.
-
-**Results** (docs/design/rules.md "What a wording is worth", "What moved"):
-
-- Eleven rewordings of the Akekuri list are worth +0.0% ± 0.0 to the casual
-  player (8 seeds, both starts); "each rule twice" had been +22%.
-- `tight`: a rule said twice exactly 0, split in two within the noise (12
-  seeds); leaving the SP out of a cue still changes the play (−11.4%): its
-  free presses, open. Unmoved for the lists that name each press once. Of the five that
-  name one twice, Estella's moves +1.1% ± 0.3, the others within the noise.
-- Casual, 32 seeds, both starts: most lists −2 to −6% (likely the look at
-  the buttons), the Typhoeus-Kay list +8.3% ± 1.4, Typhoeus-Perlica +2.7% ± 1.2.
-- Mimino's slot, casual, 48 seeds: Gilberta +17.8% ± 1.3, Perlica +10.5% ±
-  1.1, Pogranichnik +7.1% ± 1.1, Arcane +2.9% ± 1.1: the ranking holds. The
-  precise order doesn't since round 91 (Pogranichnik +15.9%, Perlica +14.8%,
-  Gilberta +11.1% with round 88's lists): the engine's doing, not this
-  round's.
-- CPU of a rule run: ×1.00 (bench, 3 pairs, 95% ×0.94 to ×1.07: undecided).
-
-Not measured, by the lead's decision (every list is searched again on the
-next engine): `tight` as a plain profile under the final rule, and the
-wordings on more teams. The one casual guided search allowed ran on the
-first version of the rule: two rounds, nothing kept.
-
-**Decisions.**
-
-- `tight` as a plain profile (every button costs its look) is measured, not
-  taken: the example lists are tuned to the free presses. The lead's: a round
-  of its own that searches every list again, with `shut`.
-- A wait counted in the head ends when the player's own count does, without
-  the timer class's delay on top.
-- The Robustness line plays the bot on every seed (round 88's friction
-  report, point 8).
-
-**Dead ends.** The slowest class of the rule for its one draw; a new rule
-waiting for its own conditions (a rule split by the enemy's infliction lost
-23%); looking at the SP before asking whether a battle skill can be used, for
-speed (no gain in 7 alternating runs).
-
-**Still open.** A cue the player's own press makes predictable (the owner:
-experienced players anticipate) has its class's delay like any other; the
-roadmap's "Anticipation in the player model". packages/lean plays the 0.3 s
-player only and needs nothing.

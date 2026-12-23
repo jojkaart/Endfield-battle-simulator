@@ -54,13 +54,12 @@ the 2026-12-16 update that added Mimino).
   2026: the hold-outs' kit fights 1.6% off on average, their stage fights
   3.3%; the 5.6% before round 53 counted replay-only shots in the last
   0.15 s before a boss leaves, which the log can't place).
-- **Team numbers are being redone** (2026-12-22): a controlled melee
-  operator's attacks now take as long as in the logs (melee-led teams 8 to
-  18% lower), and a combo trigger during its cooldown is lost, as the logs
-  show (another 6 to 14% with the lists made for the old rule). The Si
-  team, its fourth slot's five candidates, Ink Melt and Estella's team have
-  new lists (2026-12-23); the two Typhoeus teams' are next. The pages under
-  docs/teams/ say what each older number predates.
+- **Team numbers were redone** (2026-12-23) after two rules changed: a
+  controlled melee operator's attacks take as long as in the logs, and a
+  combo trigger during its cooldown is lost. The five example teams and the
+  Si team's five fourth-slot candidates have new lists, compared under the
+  same rules; what the pages under docs/teams/ still hold from before says
+  of which day it is.
 - **A faster core** (`packages/lean`, Rust) is replacing the simulation
   engine step by step, checked against it fight by fight; no command uses
   it yet.

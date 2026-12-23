@@ -1,0 +1,20 @@
+{
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Typhoeus, Arcane, Liino, Kay (the owner's team), for the casual player. Round 98 (2026-12-23), the rules since rounds 97 and 99; DPS over 300 s on 48 seeds from 10001, both starts, no list chosen on them: 65,700, +13.9% ± 1.0 against the example's list before (round 61's) and +2.6% ± 0.7 against the casual list before (round 71's). The precise search's list with every condition left out whose loss didn't show. docs/teams/typhoeus-arcane-liino-kay.md.",
+  "opener": [{"operator": "Liino", "cast": "battle"}],
+  "rules": [
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate", "shows": "Ultimate sequence 2 (Gloompurge Arcana)"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}, {"infliction": {"element": "nature"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Kay"}, {"staggered": true}]}, "do": {"operator": "Kay", "cast": "ultimate"}},
+    {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"status": "electrification"}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"stagger": {"below": 50}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}
