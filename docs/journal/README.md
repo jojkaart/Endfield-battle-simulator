@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Round 98, step 2: the two Typhoeus teams' lists under round 99's icon rule](2026-12-23-08-round-98-step-2-the-two-typhoeus-teams-lists-under-round-99.md)
 - [2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'](2026-12-23-06-round-98-step-2-lists-for-today-s-rules-but-the-typhoeus.md)
 - [2026-12-23: Round 99: Typhoeus's icon comes up at her combo cooldown's end with 8 Signs](2026-12-23-05-round-99-typhoeus-s-signs-are-kept-to-her-combo-cooldown-s.md)
 - [2026-12-23: Round 98, step 1: the precise player looks at buttons too](2026-12-23-02-round-98-step-1-the-precise-player-looks-at-buttons-too.md)

@@ -96,7 +96,7 @@ only where it hides such a mechanism.
   85 gives it edits read from the list's own fights with other decisions
   tried along them (rules.md "Rollouts from the list's own fight": +4–11%
   on three teams whose lists it had called optimal; the examples
-  since round 88; next Ink Melt's and the two Typhoeus teams'); round
+  since round 88, all five again in round 98); round
   83 cut the allocations a landing by about a fifth (×0.89 rules CPU,
   timeline.md "Allocations per landing (round 83)": the HeapNumbers
   left); what is left is work not done: a fork of the current list's run
@@ -238,10 +238,13 @@ only where it hides such a mechanism.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
   lists for both players since round 98 (59,245 casual, 75,764 precise); for Mimino's slot
   Gilberta is first (+21.0% casual, +32.4% precise), then Pogranichnik and Perlica.
-  Next the controlled operator, then `efsim gear-loop` on that team.
+  Next Akekuri instead of Si controlled (round 98's end), Laevatain
+  in Mimino's slot (its row predates round 97), then `efsim gear-loop` on that team.
+- **The Typhoeus teams** (docs/teams/): new lists in round 98 under round
+  99's icon rule: Kay's 65,700 casual and 86,746 precise, Perlica's 71,306
+  precise. Next their gear, last measured in November and December.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
-  Next the two Typhoeus teams' casual searches.
 - **The precise player looks at buttons too** (round 98, rules.md "The
   precise player's free presses"): `tight` is a plain uniform delay. Next
   the port to lean, whose own player still plays the old one.
