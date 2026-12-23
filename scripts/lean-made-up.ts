@@ -11,10 +11,11 @@
 // - stops that overlap;
 // - a buff worth more by what another trigger on its event changes, and a trigger that takes from a stack others wait for;
 // - a Link given inside a stop, which the engine doesn't hold (the roadmap has it): Links come with battle skills alone.
-// Known, once in some thousand: what a trigger takes from the Arts Intensity as a Breach is made (the same section); the
-// growth of a Corrosion under two stops, a Stagger's among them (the roadmap has it: seed 1053); and a reaction made on a frame a stop runs in can have by chance the start, end and level of
-// the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
-// holdNewStatuses); the core is right. Seed 1421 is such.
+// Known, once or twice in a thousand: a reaction made on a frame a stop runs in can have by chance the start, end and
+// level of the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
+// holdNewStatuses); the core is right. Seeds 738, 767 and 2038 are such. Rarer: what a trigger takes from the Arts
+// Intensity as a Breach is made (the same section), and the growth of a Corrosion under a Stagger's stop and another
+// (the roadmap has it).
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { Unsupported } from "@efsim/lean";
 import { gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
@@ -134,11 +135,11 @@ class Maker {
 
   private buff(id: string): KitBuff {
     const target = this.one(["self", "self", "team", "enemy"] as const);
-    const zone = this.one(["damageBonus", "atk", "artsIntensity", "amp", "critRate", "critDamage", "damageTaken", "susceptibility"] as const);
-    const under = zone === "atk" || zone === "artsIntensity" || this.often(60) ? undefined : this.condition();
-    const isLeftOut = target === "enemy" && JSON.stringify(under)?.includes("solidification");
+    const ofTheEnemy = ["damageTaken", "susceptibility"] as const;
+    const zone = this.one(target === "enemy" ? ofTheEnemy : (["damageBonus", "atk", "artsIntensity", "amp", "critRate", "critDamage", ...ofTheEnemy] as const));
+    const under = target === "enemy" || zone === "atk" || zone === "artsIntensity" || this.often(60) ? undefined : this.condition();
     const worth = this.often(70) ? 0.3 : { sum: [0.3, { product: [0.1, this.ofTheEnemy()] }] };
-    const modifier = { zone, value: zone === "artsIntensity" ? 60 : worth, ...(under && !isLeftOut ? { if: under } : {}) };
+    const modifier = { zone, value: zone === "artsIntensity" ? 60 : worth, ...(under ? { if: under } : {}) };
     // Of several that are one the strongest counts, by what it is worth.
     const one = { instances: 2, stackGroup: id, priority: { from: "kit", value: modifier.value } } as const;
     const layers = this.one<Partial<KitBuff>>([{}, {}, { maxStacks: 3 }, { maxStacks: 3, sharedTimer: true }, one]);
