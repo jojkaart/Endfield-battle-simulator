@@ -47,6 +47,10 @@ export class Team {
   readonly stacks: readonly Owned<StackDef>[];
   /** In the order they act: the team's, then the kit's. */
   readonly triggers: readonly Owned<KitTrigger>[];
+  /** By operator, every action of their triggers. */
+  readonly actions: readonly (readonly TriggerAction[])[];
+  private readonly skillsBy: readonly (readonly number[])[];
+  private readonly numbers: { readonly [Kind in "buff" | "skill" | "stack"]: Numbers };
 
   constructor(ctx: TimelineContext, gaps: Gaps) {
     this.ctx = ctx;
@@ -58,10 +62,14 @@ export class Team {
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
     this.takingControl = this.kits.flatMap((kit, operator) => (operator !== this.controlled && kit.skills.some((skill) => skill.takesControl) ? [operator] : []));
+    this.actions = this.kits.map(actionsOf);
     this.skills = this.owned((kit) => kit.skills);
-    this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (isForOne(this.kit(buff.operator), buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
+    this.skillsBy = this.kits.map((_, operator) => this.skills.flatMap((skill, number) => (skill.operator === operator ? [number] : [])));
+    const forOne = this.actions.map(givenToOne);
+    this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (forOne[buff.operator]?.has(buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
     this.stacks = this.owned((kit) => kit.stacks);
-    const actions = this.kits.flatMap(actionsOf);
+    this.numbers = { buff: numbered(this.buffs, ({ id }) => id), skill: numbered(this.skills, ({ skillId }) => skillId), stack: numbered(this.stacks, ({ id }) => id) };
+    const actions = this.actions.flat();
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
     this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
   }
@@ -84,7 +92,7 @@ export class Team {
   }
   /** An operator's own buff, by the name its kit gives it. */
   buff(operator: number, id: string): number {
-    const number = found(this.buffs, operator, (buff) => buff.id === id, `buff ${id}`);
+    const number = this.found("buff", operator, id);
     this.gaps.lackIf(this.buffs[number]?.only !== undefined, `${this.id(operator)} buff ${id}`, "a buff given to one operator, and to all or asked for");
     return number;
   }
@@ -103,14 +111,19 @@ export class Team {
   }
   /** What an operator's kit counts, by its name for it. */
   stack(operator: number, id: string): number {
-    return found(this.stacks, operator, (stack) => stack.id === id, `stack ${id}`);
+    return this.found("stack", operator, id);
   }
   skill(operator: number, id: string): number {
-    return found(this.skills, operator, (skill) => skill.skillId === id, `skill ${id}`);
+    return this.found("skill", operator, id);
+  }
+  private found(kind: keyof Team["numbers"], operator: number, id: string): number {
+    const number = this.numbers[kind].get(`${operator} ${id}`);
+    if (number === undefined) throw new Error(`the kit compiler: operator ${operator} has no ${kind} ${id}`);
+    return number;
   }
   /** An operator's skills, by number. */
   skillsOf(operator: number, which: (skill: KitSkill) => boolean = () => true): number[] {
-    return this.skills.flatMap((x, skill) => (x.operator === operator && which(x.part) ? [skill] : []));
+    return (this.skillsBy[operator] ?? []).filter((skill) => which(this.skills[skill]?.part as KitSkill));
   }
 }
 
@@ -141,21 +154,21 @@ function withEnergyBlocks(kit: OperatorKit): OperatorKit {
 
 /** A Link is a buff of the team's that a battle skill or an ultimate takes. */
 function withLinks(kit: OperatorKit): OperatorKit {
+  if (!kit.triggers.some((trigger) => trigger.do.some((action) => action.kind === "link"))) return kit;
   const asBuff = (action: TriggerAction): TriggerAction => {
     if (action.kind !== "link") return action;
     const { count = 1, seconds = LINK_FRAMES / FPS, ...rest } = action;
     return { ...rest, kind: "buff", buff: LINK, layers: count, duration: seconds };
   };
   const triggers = kit.triggers.map((trigger) => ({ ...trigger, do: trigger.do.map(asBuff) }));
-  if (!actionsOf({ ...kit, triggers }).some((action) => action.kind === "buff" && action.buff === LINK)) return kit;
   return { ...kit, triggers, buffs: [...kit.buffs, { id: LINK, label: LINK, target: "team", link: true, instances: 0, modifiers: [] }] };
 }
 
 const actionsOf = (kit: OperatorKit): TriggerAction[] => kit.triggers.flatMap((trigger) => allActions(trigger.do));
 
-/** Whether a kit gives a buff to whom an event is about alone. */
-function isForOne(kit: OperatorKit, buff: string): boolean {
-  return actionsOf(kit).some((action) => action.kind === "buff" && action.buff === buff && action.to !== undefined);
+/** The buffs these actions give to whom an event is about alone. */
+function givenToOne(actions: readonly TriggerAction[]): ReadonlySet<string> {
+  return new Set(actions.flatMap((action) => (action.kind === "buff" && action.to !== undefined ? [action.buff] : [])));
 }
 
 /** The hits some actions make. */
@@ -163,8 +176,9 @@ export function hitsOf(actions: readonly TriggerAction[]): KitHit[] {
   return actions.flatMap((action) => (action.kind === "hits" ? action.hits : []));
 }
 
-function found<T>(parts: readonly Owned<T>[], operator: number, is: (part: T) => boolean, what: string): number {
-  const at = parts.findIndex((x) => x.operator === operator && is(x.part));
-  if (at < 0) throw new Error(`the kit compiler: operator ${operator} has no ${what}`);
-  return at;
+/** The place of an operator's part by its name: the first, where there are more. */
+type Numbers = ReadonlyMap<string, number>;
+
+function numbered<T>(parts: readonly Owned<T>[], name: (part: T) => string): Numbers {
+  return new Map(parts.map(({ operator, part }, number) => [`${operator} ${name(part)}`, number] as const).reverse());
 }

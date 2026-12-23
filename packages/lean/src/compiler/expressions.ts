@@ -135,9 +135,12 @@ export class Expressions {
   private readonly team: Team;
   /** Per operator, the panel attributes a buff of theirs or a teammate's may change: a value of one isn't the build's alone. */
   private readonly buffed: readonly ReadonlySet<number>[];
+  /** By operator, then skill: a build's context is the same for every value. */
+  private readonly contexts: readonly Map<string, EvalContext>[];
 
   constructor(team: Team) {
     this.team = team;
+    this.contexts = team.builds.map(() => new Map());
     this.buffed = team.kits.map((_, operator) => {
       const theirs = team.buffs.filter((buff) => buff.operator === operator || buff.part.target === "team");
       return new Set(theirs.flatMap(({ part }) => part.modifiers.flatMap((m) => (m.zone === undefined && m.attr !== undefined ? [m.attr] : []))));
@@ -145,10 +148,16 @@ export class Expressions {
   }
 
   /** What a build alone says about its kit: the engine's context without a fight. */
-  context(reader: Reader): EvalContext {
+  private context({ operator, skillId }: Reader): EvalContext {
+    const known = this.contexts[operator]?.get(skillId) ?? this.newContext(operator, skillId);
+    this.contexts[operator]?.set(skillId, known);
+    return known;
+  }
+
+  private newContext(operator: number, skillId: string): EvalContext {
     const { ctx, data, builds } = this.team;
     const { rank, superArmor } = ctx.enemy;
-    return evalContext(data, this.team.build(reader.operator), this.team.panel(reader.operator), reader.skillId, {
+    return evalContext(data, this.team.build(operator), this.team.panel(operator), skillId, {
       team: builds,
       ...(this.team.takingControl.length === 0 ? { controlled: this.team.id(this.team.controlled) } : {}),
       enemyHp: 1,
@@ -159,6 +168,7 @@ export class Expressions {
 
   /** A value the build fixes, or undefined. */
   fixed(value: ValueExpr, reader: Reader): number | undefined {
+    if (typeof value === "number") return value;
     if (this.readsBuffed(value, reader.operator)) {
       if (reader.attribute) return undefined;
       this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");

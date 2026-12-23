@@ -1,8 +1,8 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr, type StatLine } from "@efsim/engine";
+import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitBuffModifier, type KitHit, type OperatorKit, type SkillType, type ValueExpr, type StatLine } from "@efsim/engine";
 import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
-import { NEVER, NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NEVER, NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { CARRIED_LINK, hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
@@ -27,6 +27,16 @@ interface CompiledBuff {
   readonly modifiers: readonly Modifier[];
 }
 
+/** What gives a buff: the skill whose levels its numbers are read with, and the numbers of the event it is given on. */
+type Source = Pick<Reader, "skillId" | "event">;
+
+/** A buff's modifiers of one attribute, not of a zone. */
+interface Raising {
+  readonly buff: number;
+  readonly owned: OwnedBuff;
+  readonly changes: readonly KitBuffModifier[];
+}
+
 export class Buffs {
   readonly list: readonly CompiledBuff[];
   /** By operator: the buff that carries what Links do for a cast. */
@@ -35,12 +45,17 @@ export class Buffs {
   private readonly expressions: Expressions;
   private readonly classes: Classes;
   private readonly gaps: Gaps;
+  /** By operator, what gives each of their buffs. */
+  private readonly sources: readonly ReadonlyMap<string, readonly Source[]>[];
+  private readonly raising: ReadonlyMap<AttrType, readonly Raising[]>;
 
   constructor(team: Team, expressions: Expressions, classes: Classes) {
     this.team = team;
     this.gaps = team.gaps;
     this.expressions = expressions;
     this.classes = classes;
+    this.sources = team.kits.map((kit) => sourcesOf(kit));
+    this.raising = raisingBy(team.buffs);
     this.links = team.builds.map((_, operator) => team.buffs.length + operator);
     this.list = [...team.buffs.map((buff) => this.buff(buff)), ...team.builds.map((_, operator) => this.carriedLink(operator))];
   }
@@ -74,17 +89,7 @@ export class Buffs {
    * with the numbers of the event it is given on.
    */
   private givers({ operator, part }: Owned<KitBuff>, where: string): Reader[] {
-    const { skills, triggers } = this.team.kit(operator);
-    const byHits = (hits: readonly KitHit[]) => hits.some((hit) => hit.buffs?.some((given) => given.buff === part.id));
-    const giver = (skillId: string, event: readonly EventNumber[]): Reader => ({ operator, skillId, where, readsFight: true, event });
-    const givers = skills.filter((skill) => byHits(skill.hits)).map((skill) => giver(skill.skillId, NUMBERS_OF_A_HIT.ofSkill));
-    for (const trigger of triggers) {
-      const actions = allActions(trigger.do);
-      const skillId = triggerSkillId(this.team.id(operator), trigger);
-      if (actions.some((action) => action.kind === "buff" && action.buff === part.id)) givers.push(giver(skillId, numbersOf(trigger.on)));
-      if (byHits(hitsOf(actions))) givers.push(giver(skillId, NUMBERS_OF_A_HIT.ofTrigger));
-    }
-    return givers;
+    return (this.sources[operator]?.get(part.id) ?? []).map((source) => ({ ...source, operator, where, readsFight: true }));
   }
 
   private buff(owned: OwnedBuff): CompiledBuff {
@@ -134,9 +139,9 @@ export class Buffs {
   /** An operator's attribute with their buffs on it, for a hit of this class or where it is about none (null). */
   attribute(operator: number, attribute: AttrType, of: DamageClass | null): Value {
     const { ctx, data } = this.team;
-    const raised = (inPercent: boolean) => this.team.buffs.flatMap((owned, buff) => {
+    const raised = (inPercent: boolean) => (this.raising.get(attribute) ?? []).flatMap(({ buff, owned, changes: all }) => {
       const { part } = owned;
-      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute && (x.percent ?? false) === inPercent);
+      const changes = all.filter((x) => (x.percent ?? false) === inPercent);
       if (changes.length === 0 || !this.expressions.reaches(owned, operator)) return [];
       const where = `${this.team.id(owned.operator)} buff ${part.id}`;
       const readers = this.givers(owned, where);
@@ -273,4 +278,32 @@ export class Buffs {
     const part: KitBuff = { id: CARRIED_LINK, label: "Link", target: "self", instances: 0, modifiers: [] };
     return { ...this.buff({ operator, part }), modifiers: [{ ...ALL_HITS, zone: "multiplicative", amount: 1 }] };
   }
+}
+
+function sourcesOf({ operator, skills, triggers }: OperatorKit): ReadonlyMap<string, readonly Source[]> {
+  const sources = new Map<string, Source[]>();
+  const give = (buffs: readonly string[], source: Source) => {
+    for (const buff of new Set(buffs)) sources.set(buff, [...(sources.get(buff) ?? []), source]);
+  };
+  const byHits = (hits: readonly KitHit[]) => hits.flatMap((hit) => hit.buffs?.map((given) => given.buff) ?? []);
+  for (const { skillId, hits } of skills) give(byHits(hits), { skillId, event: NUMBERS_OF_A_HIT.ofSkill });
+  for (const trigger of triggers) {
+    const actions = allActions(trigger.do);
+    const skillId = triggerSkillId(operator, trigger);
+    give(actions.flatMap((action) => (action.kind === "buff" ? [action.buff] : [])), { skillId, event: numbersOf(trigger.on) });
+    give(byHits(hitsOf(actions)), { skillId, event: NUMBERS_OF_A_HIT.ofTrigger });
+  }
+  return sources;
+}
+
+function raisingBy(buffs: readonly OwnedBuff[]): ReadonlyMap<AttrType, readonly Raising[]> {
+  const raising = new Map<AttrType, Raising[]>();
+  for (const [buff, owned] of buffs.entries()) {
+    const ofAttributes = owned.part.modifiers.filter((x) => x.zone === undefined && x.attr !== undefined);
+    for (const attribute of new Set(ofAttributes.map((x) => x.attr as AttrType))) {
+      const changes = ofAttributes.filter((x) => x.attr === attribute);
+      raising.set(attribute, [...(raising.get(attribute) ?? []), { buff, owned, changes }]);
+    }
+  }
+  return raising;
 }
