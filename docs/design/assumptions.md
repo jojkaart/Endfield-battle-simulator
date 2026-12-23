@@ -782,8 +782,8 @@ docs/open-problems.md "Time gates" item 4).
 
 ## combo-window-cooldown
 
-**Stands: `shut`**, the default since round 97, for every operator but Typhoeus (her Signs are kept to the cooldown's
-end since round 99: below). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
+**Stands: `shut`**, the default since round 97, for every operator (Typhoeus's icon also comes up at the cooldown's end
+itself, if she holds 8 Signs then, since round 99: below). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
 trigger inside the cooldown, which are cooldowns placed too late. Every reading's icons were laid over all 1715 regular combo presses of the
 103 development logs (scripts/probes/timing/cooldown-triggers.ts collects, cooldown-triggers-report.ts prints; `--cases` the
 disputed presses one a line). What each option leaves unexplained:
@@ -851,8 +851,9 @@ The teams' sustained DPS under `shut` (team-ab --variant, 32 seeds, both starts'
 0.8). Three example scenarios stop playing: ink-melt-zero (Si's combo at frame 1287) and both typhoeus-arcane-liino-perlica
 scenarios.
 
-**Typhoeus: a Sign at 8 inside her cooldown is kept to its end** (round 99, kit assumption `typhoeus-combo-kept`, default
-`ready`: openCombo `onCooldown: "ready"` on her four openers alone). Her 70 presses in the 25 development logs with her,
+**Typhoeus: her icon comes up at her cooldown's end if she holds 8 Signs then** (round 99, kit assumption
+`typhoeus-combo-kept`, default `ready`: her trigger cooldown_end on the event `comboCooldownEnded`, 6 s from there). Only
+her combo takes Signs away, so that is a Sign at 8 made since the combo took them. Her 70 presses in the 25 development logs with her,
 nothing fitted (scripts/probes/timing/typhoeus-icon.ts collects, typhoeus-icon-report.ts prints). "Cast event": the press
 at the log's own event, the cooldown's end her previous event plus the cooldown, the event's lag cancelling; "placed": the
 replay's start, 0.6–2.4 s late in fc63, 9090 and 00ae.
@@ -861,22 +862,27 @@ replay's start, 0.6–2.4 s late in fc63, 9090 and 00ae.
 |---|---|---|
 | `shut` | 20 (12, 8) | 19 |
 | kept 6 s from the Sign | 10 (5, 5) | 11 |
-| kept to the cooldown's end, 6 s from there (`ready`) | 1 (1, 0) | 4 |
-| kept to the end, until pressed | 0 | 0 |
-| up at the end if she holds 8, 6 s | 3 (3, 0) | 6 |
+| a Sign at 8 inside kept to the cooldown's end, 6 s from there | 1 (1, 0) | 4 |
+| the same, until pressed | 0 | 0 |
+| **up at the end if she holds 8, 6 s (`ready`)** | 3 (3, 0) | 6 |
 | up whenever she holds 8 | 2 (2, 0) | 3 |
 
 - She holds 8 Signs at 22 cooldown ends and presses after all 22; in 17 with no new Sign first, a median 1.3 s after the
   end where the last Sign came under 6 s before it (10), 3.1 s where it came 6–13 s before (7). An ordinary Sign off
-  cooldown is pressed a median 1.3 s after it (46). The press left over (9c6e 26.17 s) follows an away stretch.
-- **She must still hold the 8.** The combo takes all her Signs 35 frames in, and a Sign made before that brings no icon
-  at the cooldown's end: at three of c77c's ends (92.07, 104.77 and 115.73 s, with 4, 1 and 3 Signs) teammates' newer
-  combos were pressed past where that icon would be. Hence the condition "not while her combo plays".
+  cooldown is pressed a median 1.3 s after it (46). The three left over: 9c6e 26.17 s follows an away stretch, 8bca
+  78.14 s comes 0.07 s before our cooldown's end, and c77c 135.13 s on the frame of the 8th Sign that brings its icon; the
+  replay finds both open.
+- **She must still hold the 8 at the end.** The combo takes all her Signs 35 frames in, and a Sign made at 8 before that
+  brings no icon later: at three of c77c's ends (92.07, 104.77 and 115.73 s, with 4, 1 and 3 Signs) teammates' newer
+  combos were pressed past where that icon would be.
 - **Her icon's place in the shared key's queue is the cooldown's end**, not the Sign's (timing.ts queueFrame): an icon that
   came up between the two goes first.
 - **Not decided:** whether the icon goes after 6 s (the ordinary window, played) or stays until pressed: three presses sit
-  at the limit, 5.8–6.2 s after the end. The window's end is fixed at the Sign: a cooldown cut afterwards (Tower 25's
-  rate) leaves it that much longer.
+  at the limit, 5.8–6.2 s after the end by their cast events (a1aa 5.79, 9090 5.98, fc63 6.15), and the replay, which
+  places them up to 1 s later, finds those shut that it places past 6 s: a placement's error, not the rule's.
+- **Dropped:** a window opened at the Sign with its end set to the ready frame plus 6 s (openCombo `onCooldown`, commit
+  4473ee38). The stops between the Sign and the cooldown's end lengthened the icon by as much (7–11 s in fc63 and 1d91),
+  and a cooldown moved after the Sign left the window's end where it was (18 s after a reset, none after a slower rate).
 - **Why only she** isn't in the data. What listens to combo_trigger_combo isn't exported. Nothing adds a Sign over time:
   arrow_energy's `recover_time` and `auto_enhance_rate` are read by nothing, arrow_recovertimer (which would add Hunting
   Arrows, not Signs) and combo_skill_arrowrecover_speedup are created by no file, and a 24 s timer restarting at each
@@ -890,7 +896,7 @@ replay's start, 0.6–2.4 s late in fc63, 9090 and 00ae.
   Signs, so what the owner saw isn't explained; the logs' 20 presses outweigh it.
 
 `typhoeus-combo-kept` was a kit reading before (rounds 53 to 96, `trigger` its default, gone in round 97);
-docs/tried/2026-12-22-typhoeus-kept-under-shut.diff is the 6 s form.
+docs/tried/2026-12-22-typhoeus-kept-under-shut.diff is that form, 6 s from the Sign (10 presses left without an icon, above).
 
 - `shut`: the engine from batch 3 (T5) to round 47, and since round 97.
 - `trigger`: the default from round 47 to 96, a window kept from inside the cooldown replaced, not merged, by an event
@@ -1019,7 +1025,8 @@ longer sets her ready frame to 0).
 - 90 aren't window errors. In 79 the older combo was pressed within 3 world frames after the newer one, inside the
   newer's slow-down. There the placement backs each start out of its own hits through the other's stop and can't
   order them. In 27 of the 28 such pairs where both presses have a logged cast event, the older's event comes first
-  (13) or in the same ms (14). In 11 more, the log's events put the older first or in the same ms.
+  (13) or in the same ms (14). In 11 more, the log's events put the older first or in the same ms. (Round 99: the same
+  ms is no evidence, data.md "Cast events of one ms": 13 of 14 pairs, and 3 of the 11.)
 - 87 have an older icon from a trigger inside its cooldown (combo-window-cooldown: test 128).
 - 58 others. Among them are Liino's windows from teammates' reactions in her stance, which were never pressed
   (17 rows).

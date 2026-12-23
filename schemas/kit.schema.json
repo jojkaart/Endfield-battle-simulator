@@ -954,6 +954,19 @@
               {
                 "type": "object",
                 "required": [
+                  "event"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "event": {
+                    "const": "comboCooldownEnded"
+                  }
+                },
+                "description": "The owner's own combo comes off cooldown (ran out, cut or reset), once per cooldown, after everything else of that frame; none for a combo ready since the fight's start (Typhoeus's icon at 8 Signs, round 99)."
+              },
+              {
+                "type": "object",
+                "required": [
                   "event",
                   "categories"
                 ],
@@ -1282,10 +1295,7 @@
                       "type": "string",
                       "description": "The window is open only while this own kit buff is active (applied before or right after in the same trigger); extending the buff extends it, its end closes it (a finisher's PauseComboSkillTime: extendBuff)."
                     },
-                    "onCooldown": {
-                      "enum": ["ready"],
-                      "description": "What this action does while every combo its window is for is on cooldown, in place of the engine assumption combo-window-cooldown: the trigger is kept and the window's length counts from the cooldown's end (Typhoeus's Signs, kit assumption typhoeus-combo-kept)."
-                    },
+
                     "if": {
                       "$ref": "#/$defs/predicate",
                       "description": "This action only in this situation (judged for the owner when it runs)."

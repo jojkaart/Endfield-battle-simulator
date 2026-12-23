@@ -427,7 +427,8 @@ When an operator may act again after casting a skill (engine
 - Combos: a combo needs its window (TimelineState.comboWindow, opened by
   its operator's `openCombo` trigger for 6 s; a trigger inside the
   combo's cooldown is lost, engine assumption
-  `combo-window-cooldown`). The game shows an icon per
+  `combo-window-cooldown`; Typhoeus's opens at the cooldown's end if she
+  holds 8 Signs then, a trigger on `comboCooldownEnded`). The game shows an icon per
   available combo and fires them through one shared key (the owner,
   2026-12-05), so the order between operators' open windows is engine
   assumption `combo-queue` (timing.ts iconQueue, windowsAhead): an icon's
@@ -946,6 +947,7 @@ ones, and what it does may add to any step still to come:
 | 9 | afterHits | delayed trigger actions marked `afterHits` |
 | 10 | jump | jumps and ends on casts' timelines, a dive's next part (what's at the jump's own skill frame happens first) |
 | 11 | auto | teammates' own basic attacks (`teammates.ts`), once the frame's casts and hits are in |
+| 12 | cooldownEnd | a combo's cooldown over (`comboCooldownEnded`), for an operator whose kit listens: after the frame's hits |
 
 A status is over at its end frame for every step (situationAt expires
 it), but a Combustion's last tick is due on that frame, in step 2: a
@@ -956,8 +958,8 @@ on the frame a hit's hold starts (a Stagger break, step 8) finds the
 cast's later items moved by the hold and itself not: the skipped part
 ends that much later (casting.ts takeJump `held`; round 89).
 
-Steps 2, 3 and 7 come from their own state (the enemy's statuses, the
-buffs); the rest are scheduled items, compared by one function
+Steps 2, 3, 7 and 12 come from their own state (the enemy's statuses, the
+buffs, the cooldowns); the rest are scheduled items, compared by one function
 (`dueBefore`): frame, step, then for two hits the hits of an operator that has a hit consuming an
 infliction at that frame before other operators' (`consumerOperators`, round 39: fc63's Power Shot
 before Arcane's array at 84.13 s, plain 574 → 685), then for two hits (or two teammates' attacks)

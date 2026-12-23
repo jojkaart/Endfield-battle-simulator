@@ -351,8 +351,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
-        // …or the action's own (openCombo `onCooldown`: Typhoeus's Signs).
-        const onCooldown = a.onCooldown ?? engineReading(ctx.scenario, "combo-window-cooldown");
+        const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
         if (blocked && onCooldown === "shut") {
           for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), event, ...windowBefore(st.comboWindow[key]) });
           break;
@@ -547,7 +546,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           if (ctx.comboRates && s.kind === "combo") readyAt[s.skillId] = rateReady(ctx, st.buffs, who, frame, rateProgress(ctx, st.buffs, who, frame, readyAt[s.skillId] ?? 0) + change);
           else readyAt[s.skillId] = Math.max(frame, (readyAt[s.skillId] ?? 0) + change);
         }
-        st = { ...st, ...readySettings(st, readyAt, who, frame, () => `trigger ${owner}:${t.id}`) };
+        st = { ...st, ...readySettings(ctx, st, readyAt, who, frame, () => `trigger ${owner}:${t.id}`) };
         break;
       }
       case "cast": {

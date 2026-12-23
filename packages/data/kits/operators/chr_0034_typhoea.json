@@ -24,7 +24,7 @@
       "question": "Does a Sign added at 8 while her combo is on cooldown (arrow_energy's combo_trigger_combo) bring her combo's icon when the cooldown ends, or is it lost, as every other operator's trigger (engine assumption combo-window-cooldown `shut`)? What listens to combo_trigger_combo isn't in the data. In-game tests 124 and 127.",
       "default": "ready",
       "readings": {
-        "ready": "the Sign is kept while she keeps her 8 Signs: her window opens when the cooldown ends, 6 s from there, its place in the shared key's queue the cooldown's end (engine timing.ts queueFrame). A Sign made while her combo still plays isn't kept: the combo takes all her Signs (after it, an icon with 1 to 4 Signs at three of c77c's cooldown ends, 92.07, 104.77 and 115.73 s, which newer combos were pressed past). The logs (round 99, scripts/probes/timing/typhoeus-icon-report.ts; 25 development logs, 70 presses): 20 presses have no icon under `shut`, 1 under this; at 8 Signs at the cooldown's end she presses in 22 of 22, in 17 with no new Sign, a median 1.3 s after the end where the last Sign came under 6 s before it, as after an ordinary Sign (1.3 s, 46 presses). Against it: the owner's answers to tests 124 and 127 (docs/design/assumptions.md combo-window-cooldown has their words)",
+        "ready": "her icon comes up when the cooldown ends if she holds 8 Signs then, for the ordinary 6 s (trigger cooldown_end). Only her combo takes Signs away, so that is a Sign at 8 made since the combo took them. Its place in the shared key's queue is the cooldown's end. The logs (round 99, scripts/probes/timing/typhoeus-icon-report.ts; 25 development logs, 70 presses, by the cast events): 20 presses have no icon under `shut`, 3 under this; she presses after all 22 cooldown ends at 8 Signs, in 17 with no new Sign, a median 1.3 s after the end where the last Sign came under 6 s before it, as after an ordinary Sign (1.3 s, 46 presses). Against it: the owner's answers to tests 124 and 127 (docs/design/assumptions.md combo-window-cooldown has their words)",
         "shut": "lost, as every other operator's (rounds 97 and 98): only a Sign added after the cooldown brings the icon"
       }
     }
@@ -40,7 +40,7 @@
         "talent": 0,
         "key": "energy_enterfight"
       },
-      "note": "buff_chr_0034_typhoea_normal_skill_arrow_energy maxStackCnt 8; talent 1: \"up to … 8 Signs\". Fight start: energy_enterfight of talent 1's passive_arrowrecover (1/2/4; 0 while talent 1 isn't learned). A Sign added at 8 opens the combo (combo_trigger_combo), the ordinary window; a Sign at 8 during the combo's cooldown is kept to its end (typhoeus-combo-kept), and once those 6 s are over her 8 Signs alone open none (in-game test 124, the owner 2026-12-05: \"her combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs\"; round 49's max_signs kit buff undone in round 50). Nothing adds a Sign over time: her files' timed parts (arrow_recovertimer, which would give Hunting Arrows, and combo_skill_arrowrecover_speedup) are created nowhere. A shot's Sign, its team energy (ObtainCostAction), its Nature consumption, burst, Stagger and the 5th shot's SP (normal_attack5_atb_recovered) all come from its projectile's hit (floating_attack1_01_projhit / floating_attack5_01_projhit): none for a shot that hits nothing.",
+      "note": "buff_chr_0034_typhoea_normal_skill_arrow_energy maxStackCnt 8; talent 1: \"up to … 8 Signs\". Fight start: energy_enterfight of talent 1's passive_arrowrecover (1/2/4; 0 while talent 1 isn't learned). A Sign added at 8 opens the combo (combo_trigger_combo), the ordinary window; so does the end of the combo's cooldown at 8 Signs (typhoeus-combo-kept); after those 6 s her 8 Signs alone open none (in-game test 124, the owner 2026-12-05: \"her combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs\"; round 49's max_signs kit buff undone in round 50). Nothing adds a Sign over time: her files' timed parts (arrow_recovertimer, which would give Hunting Arrows, and combo_skill_arrowrecover_speedup) are created nowhere. A shot's Sign, its team energy (ObtainCostAction), its Nature consumption, burst, Stagger and the 5th shot's SP (normal_attack5_atb_recovered) all come from its projectile's hit (floating_attack1_01_projhit / floating_attack5_01_projhit): none for a shot that hits nothing.",
       "gameBuff": "buff_chr_0034_typhoea_normal_skill_arrow_energy"
     },
     {
@@ -157,14 +157,10 @@
         },
         {
           "kind": "openCombo",
-          "if": { "all": [{ "stack": "signs", "atLeast": 8 }, { "not": { "currentAction": { "kinds": ["combo"] } } }] },
-          "onCooldown": "ready",
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "ready" }
-        },
-        {
-          "kind": "openCombo",
-          "if": { "stack": "signs", "atLeast": 8 },
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "shut" }
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          }
         }
       ],
       "note": "Talent 1: \"Whenever a Nature Burst is triggered on an enemy, Typhoeus gains 1 Sign\" (passitive_enemy_listennaturalspellbrust on every Nature-burst tag, hers and teammates'; arrow_energy_buffer_1/3 have a 0.2 s adding cooldown). CharGrowthTable: \"COMBO TRIGGER: When Typhoeus reaches max Signs.\": arrow_energy creates combo_trigger_combo whenever a Sign is added at 8. The Sign comes when the burst's buff is added to the enemy (`applied`: the listener's abilityEvent 9 with CheckBuffIdInContextAdvanced on the Nature-burst tag -1322688515, which buff_common_natural_natural_triggered and her Power Shot's buff_common_natural_natural_triggered_typhoea carry), one triggerInterval before its damage: at a teammate's infliction 1 s before the burst's hit, at her Power Shot's arrow 0.35 s before. The logs (2026-11-28): four floating combos pressed after a Power Shot's arrow and before its burst (0eef 6.77, bdf2 11.00, 1d91 8.63, d9e5 11.17 s) and one after Arcane's infliction and before its burst (af7b 68.97 s); on the damage the replay's window opened 9–26 frames after each press."
@@ -199,14 +195,10 @@
         },
         {
           "kind": "openCombo",
-          "if": { "all": [{ "stack": "signs", "atLeast": 8 }, { "not": { "currentAction": { "kinds": ["combo"] } } }] },
-          "onCooldown": "ready",
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "ready" }
-        },
-        {
-          "kind": "openCombo",
-          "if": { "stack": "signs", "atLeast": 8 },
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "shut" }
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          }
         }
       ],
       "note": "Under typhoeus-sign-cooldown `by-source`: her own Nature bursts' Sign, with its own 0.2 s adding cooldown (talent_sign_team the teammates')."
@@ -241,14 +233,10 @@
         },
         {
           "kind": "openCombo",
-          "if": { "all": [{ "stack": "signs", "atLeast": 8 }, { "not": { "currentAction": { "kinds": ["combo"] } } }] },
-          "onCooldown": "ready",
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "ready" }
-        },
-        {
-          "kind": "openCombo",
-          "if": { "stack": "signs", "atLeast": 8 },
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "shut" }
+          "if": {
+            "stack": "signs",
+            "atLeast": 8
+          }
         }
       ],
       "note": "Under typhoeus-sign-cooldown `by-source`: the teammates' Nature bursts' Sign, its 0.2 s adding cooldown apart from her own (talent_sign_own)."
@@ -268,17 +256,28 @@
       },
       "do": [
         {
-          "kind": "openCombo",
-          "if": { "not": { "currentAction": { "kinds": ["combo"] } } },
-          "onCooldown": "ready",
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "ready" }
-        },
-        {
-          "kind": "openCombo",
-          "reading": { "assumption": "typhoeus-combo-kept", "reading": "shut" }
+          "kind": "openCombo"
         }
       ],
       "note": "The other Sign source: a shot's consumption (its Sign is gained before triggers run), so this opens the window exactly when that Sign is added at 8. Her only consumptions are the shots'."
+    },
+    {
+      "id": "cooldown_end",
+      "on": {
+        "event": "comboCooldownEnded"
+      },
+      "by": "self",
+      "reading": { "assumption": "typhoeus-combo-kept", "reading": "ready" },
+      "if": {
+        "stack": "signs",
+        "atLeast": 8
+      },
+      "do": [
+        {
+          "kind": "openCombo"
+        }
+      ],
+      "note": "A Sign at 8 made during her combo's cooldown brings the icon when the cooldown ends (typhoeus-combo-kept, from the logs; the data names no listener of combo_trigger_combo). A cooldown that ends with fewer than 8 Signs brings none; the 8th Sign then does, by the triggers above."
     },
     {
       "id": "hover_start",

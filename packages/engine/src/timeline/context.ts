@@ -12,7 +12,7 @@ import { fightModifiers } from "../stage.ts";
 import type { ArtsElement } from "../reactions.ts";
 import type { CritMode } from "../damage.ts";
 import { FPS } from "../units.ts";
-import type { EnemyAction, TimelineContext, TimelineScenario } from "./state.ts";
+import type { EnemyAction, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 import { DIVE, DODGE, JUMP } from "./rules.ts";
 import { ENGINE_ASSUMPTIONS, readingOf, readingProblem, type NumericReadings } from "../assumptions.ts";
 import { withCurveReading } from "./curves.ts";
@@ -184,6 +184,39 @@ export function createContext(raw: GameData, scenario: TimelineScenario): Timeli
     ...(inputBuffs ? { inputBuffs: true } : {}),
   };
 }
+
+/** What the combo key's queue reads of a context: the kits and their own windows (a log view builds one from the data). */
+export type QueueContext = Pick<TimelineContext, "kits" | "ownWindows">;
+
+/** The combo skills a window key (timing.ts windowKey) is for: the skill of a window of its own, else the operator's combos cast with its window. */
+export function windowSkills(ctx: QueueContext, key: string): readonly string[] {
+  const [operator, own] = key.split(">") as [string, string | undefined];
+  if (own !== undefined) return [own];
+  const mine = ctx.ownWindows.get(operator) ?? new Set();
+  return (ctx.kits.get(operator)?.skills ?? []).filter((s) => s.kind === "combo" && s.comboWindow !== false && !mine.has(s.skillId)).map((s) => s.skillId);
+}
+
+/** The first whole frame one of the combos is off cooldown (they share one icon); `skills`: windowSkills. */
+export function comboReadyFrame(st: Pick<TimelineState, "readyAt">, skills: readonly string[]): number {
+  let ready = Infinity;
+  for (const id of skills) ready = Math.min(ready, Math.ceil(st.readyAt[id] ?? 0));
+  return ready;
+}
+
+/**
+ * The combos whose cooldown's end is an event for their operator (BattleEvent `comboCooldownEnded`): those of its window,
+ * where its kit listens to it under the run's readings; none otherwise, so a team without such a kit is asked nothing.
+ */
+export function cooldownEndCombos(ctx: TimelineContext, operator: string): readonly string[] {
+  let byOperator = cooldownEnds.get(ctx.kits);
+  if (!byOperator) {
+    byOperator = new Map([...ctx.kits].filter(([, k]) => k.triggers.some((t) => t.on.event === "comboCooldownEnded")).map(([op]) => [op, windowSkills(ctx, op)] as const));
+    cooldownEnds.set(ctx.kits, byOperator);
+  }
+  return byOperator.get(operator) ?? NO_COMBOS;
+}
+const cooldownEnds = new WeakMap<TimelineContext["kits"], ReadonlyMap<string, readonly string[]>>();
+const NO_COMBOS: readonly string[] = [];
 
 /** An operator's stat panel at a frame: the fight's start's, until its food buff ends (TimelineContext.foodEnds). */
 export function panelAt(ctx: TimelineContext, operator: string, frame: number): StatPanel {

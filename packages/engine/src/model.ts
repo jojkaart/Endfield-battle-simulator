@@ -1364,7 +1364,7 @@ export interface OperatorKit {
  * combo" whose cooldown says when its icon is up. A combo-kind skill cast without a window (Camille's Hunter Pursuit,
  * from her battle-skill button) has no window and no ready frame of its own to read (round 58, the
  * round-57-combo-windows report point 3: a probe's `kind === "combo"` read her ready frame as 0). A window of the
- * operator's own skills (Rossi's sequences: timing.ts windowSkills) narrows this list further.
+ * operator's own skills (Rossi's sequences: context.ts windowSkills) narrows this list further.
  */
 export function windowCombos(kit: Pick<OperatorKit, "skills"> | undefined): KitSkill[] {
   return (kit?.skills ?? []).filter((s) => s.kind === "combo" && s.comboWindow !== false);

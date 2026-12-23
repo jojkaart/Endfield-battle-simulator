@@ -10,7 +10,7 @@ import { type Predicate, test } from "../expr.ts";
 import { activeAt } from "../buffs.ts";
 import type { Acting, ChainStep, PendingJump, RotationAction, TimelineContext, TimelineState } from "./state.ts";
 import { CHAIN_CACHE_FRAMES, priorityOf, SP } from "./rules.ts";
-import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
+import { comboReadyFrame, kitSkill, panelAt, type QueueContext, skillCosts, timingOf, windowSkills } from "./context.ts";
 import { isStaggered, spAt, spCostAt, spReachedAt } from "./resources.ts";
 import { decideAt, failedPart, predicateWords, situationAt } from "./situation.ts";
 import { advance, nextEventAfter } from "./advance.ts";
@@ -51,28 +51,18 @@ function windowLast(st: TimelineState, key: string): number {
   return Math.min(w.until, Math.max(-Infinity, ...ends));
 }
 
-/** What the combo key's queue reads of a context: the kits and their own windows (a log view builds one from the data). */
-export type QueueContext = Pick<TimelineContext, "kits" | "ownWindows">;
-
-/** The combo skills a window key (windowKey) is for: the skill of a window of its own, else the operator's combos cast with its window. */
-function windowSkills(ctx: QueueContext, key: string): readonly string[] {
-  const [operator, own] = key.split(">") as [string, string | undefined];
-  if (own !== undefined) return [own];
-  const mine = ctx.ownWindows.get(operator) ?? new Set();
-  return (ctx.kits.get(operator)?.skills ?? []).filter((s) => s.kind === "combo" && s.comboWindow !== false && !mine.has(s.skillId)).map((s) => s.skillId);
-}
 
 /**
  * Where a combo window stands in the shared combo key's queue (engine assumption `combo-queue`; the owner, 2026-12-05:
  * "you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
  * available"): the frame its icon became available, its latest opening or refresh (TimelineState.comboWindow `from`)
  * or its combo's cooldown's end, whichever is later (a window a press ran in, combo-window-press `kept`, is available
- * once the combo is ready, as is one opened inside the cooldown: openCombo `onCooldown`, combo-window-cooldown `trigger`). Infinity: no window.
+ * once the combo is ready, as is one opened inside the cooldown under combo-window-cooldown `trigger`). Infinity: no window.
  */
 export function queueFrame(ctx: QueueContext, st: Pick<TimelineState, "comboWindow" | "readyAt">, key: string): number {
   const w = st.comboWindow[key];
   if (!w) return Infinity;
-  const ready = Math.min(...windowSkills(ctx, key).map((id) => Math.ceil(st.readyAt[id] ?? 0)));
+  const ready = comboReadyFrame(st, windowSkills(ctx, key));
   return Math.max(w.from, Number.isFinite(ready) ? ready : 0);
 }
 
@@ -789,10 +779,10 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
       const key = windowKey(ctx, action.operator, action.skill);
       if (!windowOpen(then, action.operator, key, frame)) {
         // Not open yet: wait for whatever is due to open it (a hit already on its way, a delayed trigger action, the enemy's
-        // action, a burst, a status tick, a buff's end or tick: nextEventAfter), each frame judged on the state then.
+        // action, a burst, a status tick, a buff's end or tick, its cooldown's end: nextEventAfter), each frame judged on the state then.
         let s = then;
         let opens: number | null = null;
-        for (let f = nextEventAfter(s, frame); f !== null && f <= ctx.scenario.durationFrames; f = nextEventAfter(s, f)) {
+        for (let f = nextEventAfter(ctx, s, frame); f !== null && f <= ctx.scenario.durationFrames; f = nextEventAfter(ctx, s, f)) {
           s = advance(ctx, s, f);
           if (windowOpen(s, action.operator, key, f)) {
             opens = f;

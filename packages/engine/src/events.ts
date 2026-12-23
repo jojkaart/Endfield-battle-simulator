@@ -109,7 +109,14 @@ export type BattleEvent =
    * `operator` gained `count` Link stacks (buff_common_affixes_combo_trigger) from `from`'s trigger action `link`. Link
    * stacks are the team's, so one action gives one event per team member (abilityEvent 9 on each of them).
    */
-  | { readonly type: "linkGained"; readonly frame: number; readonly operator: string; readonly from: string; readonly count: number };
+  | { readonly type: "linkGained"; readonly frame: number; readonly operator: string; readonly from: string; readonly count: number }
+  /**
+   * `operator`'s combo came off cooldown: once per cooldown, at the frame it is ready from (ran out, cut or reset), after
+   * everything else of that frame (advance.ts `cooldownEnd`). One event however many forms of the combo share the cooldown;
+   * none for a combo ready since the fight's start. Raised only for an operator whose own kit listens (context.ts
+   * cooldownEndCombos).
+   */
+  | { readonly type: "comboCooldownEnded"; readonly frame: number; readonly operator: string };
 
 /**
  * What a buff is, for triggers on buffs of a kind and the `operatorBuff`
@@ -200,6 +207,8 @@ export type TriggerOn =
    * with CheckBuffIdInContext buff_common_affixes_combo_trigger), from anyone's trigger action `link`; `eventCount`: the stacks.
    */
   | { readonly event: "linkGained"; readonly fromSelf?: boolean }
+  /** The owner's own combo comes off cooldown (BattleEvent `comboCooldownEnded`; Typhoeus's icon at 8 Signs). */
+  | { readonly event: "comboCooldownEnded" }
   /** The owner's own stack reaches a count. */
   | { readonly event: "stackAtLeast"; readonly stack: string; readonly atLeast: number };
 
@@ -257,10 +266,8 @@ export type TriggerActionKind =
    * use and need (not while all of them are on cooldown), which the owner's
    * own combo can open (a combo opening its next sequence: Rossi's
    * TriggerComboSkillAction).
-   * `onCooldown: "ready"`: this action's own answer to a trigger inside the cooldown, in place of the engine assumption
-   * combo-window-cooldown: kept, the window's length counted from the cooldown's end (kit assumption typhoeus-combo-kept).
    */
-  | { readonly kind: "openCombo"; readonly skills?: readonly string[]; readonly seconds?: ValueExpr; readonly whileBuff?: string; readonly onCooldown?: "ready" }
+  | { readonly kind: "openCombo"; readonly skills?: readonly string[]; readonly seconds?: ValueExpr; readonly whileBuff?: string }
   /** Apply to the enemy, as the owner. */
   | { readonly kind: "apply"; readonly applies: readonly KitApplication[] }
   | { readonly kind: "gain"; readonly gains: readonly StackGain[] }
@@ -593,6 +600,7 @@ export function onEventTypes(on: TriggerOn): readonly BattleEvent["type"][] {
     case "pickup":
     case "perfectDodge":
     case "linkGained":
+    case "comboCooldownEnded":
       return [on.event];
     default:
       return ["status"];
@@ -659,6 +667,8 @@ export function eventMatches(on: TriggerOn, e: BattleEvent, owner: string, ownSt
       return e.type === "perfectDodge";
     case "linkGained":
       return e.type === "linkGained" && (!on.fromSelf || e.from === owner);
+    case "comboCooldownEnded":
+      return e.type === "comboCooldownEnded" && e.operator === owner;
   }
   if (e.type !== "status" || !has(on.fromKinds, e.fromKind)) return false;
   const s = e.event;

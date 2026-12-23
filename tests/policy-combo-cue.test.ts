@@ -64,9 +64,10 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
   });
 
   it("a combo rule's reaction delay runs from its icon's coming up: it fires as its combo becomes next, no second delay", () => {
-    // A press of Kay's combo on the frame after one where her icon still waited behind Liino's (the frame hook sees
-    // the state after the frame's presses): with the delay drawn when she became next (0.15–0.45 s) none could be.
-    let behindAt = -2;
+    // A press of Kay's combo within three frames of her icon still waiting behind Liino's (the frame hook sees the
+    // state after the frame's presses): with the delay drawn when she became next (0.15–0.45 s, 5 frames at least) none
+    // could be. (Two frames at every seed of 1–8; the frame after alone was one seed's fight, round 99.)
+    let behindAt = -10;
     let atOnce = 0;
     playRules(data, fight(), resolved(noLiino), {
       seed: 1,
@@ -75,7 +76,7 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
           if ((comboIcon(v.ctx, v.st, KAY, v.frame)?.ahead.length ?? 0) > 0) behindAt = v.frame;
         },
         press: (a, frame) => {
-          if (a.operator === KAY && a.skill === `${KAY}_combo_skill` && behindAt === frame - 1) atOnce++;
+          if (a.operator === KAY && a.skill === `${KAY}_combo_skill` && frame - behindAt <= 3) atOnce++;
         },
       },
     });
