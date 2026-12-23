@@ -4,6 +4,7 @@ use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSource
 use crate::kinds::{Attack, Element, Physical, Reaction, SkillKind};
 use crate::model::Model;
 use crate::time::Frame;
+use crate::zones::AtkOfThen;
 use serde::Serialize;
 use std::ops::Range;
 
@@ -20,7 +21,7 @@ pub struct Event {
 pub enum Happened {
     BuffEnded { buff: BuffId, used_up: bool, remains: Remains },
     BuffGiven(BuffId),
-    BuffTick { buff: BuffId, at_its_start: bool, atk_of_last_tick: f64 },
+    BuffTick { buff: BuffId, at_its_start: bool, atk_of_last_tick: AtkOfThen },
     Burst(Element),
     BurstApplied(Element),
     Cast { skill: SkillId, cast: CastId, beside: bool },

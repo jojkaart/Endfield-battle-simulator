@@ -3,7 +3,7 @@
 
 use crate::afflict::{apply, breach};
 use crate::conditions::{Moment, met};
-use crate::damage::{NO_CAST, land_status, zones};
+use crate::damage::{NO_CAST, atk_of_now, land_status, put_atk, zones};
 use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
 use crate::ids::{ClassId, OperatorId};
@@ -123,13 +123,13 @@ pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
         let hits = &model.operators[event.operator.0].status_hits;
         if let Happened::ReactionMade { reaction, .. } = event.what {
             let status = hits.reaction.of(reaction).of(event.count);
-            let before_triggers = afflicted.before_triggers.expect("a reaction without its zones");
+            let before_triggers = afflicted.before_triggers.as_ref().expect("a reaction without its zones");
             // Corrosion's damage is all as before them, the others' has the damage bonus of then.
             let read = if reaction == Reaction::Corrosion {
-                before_triggers
+                before_triggers.clone()
             } else {
                 let mut now = zones_of_reaction(model, fight, status.class, reaction, &afflicted.before);
-                now.set(Zone::DamageBonus, before_triggers.of(Zone::DamageBonus));
+                now.take(Zone::DamageBonus, before_triggers);
                 now
             };
             land_status(model, fight, *status, read, true);
@@ -180,7 +180,7 @@ pub fn land_combustion_tick(model: &Model, fight: &mut Fight) {
     let mut status = *model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level);
     status.strength *= combustion.scale;
     let mut read = zones(model, fight, status.class, NO_CAST);
-    read.set_whole_atk(combustion.atk);
+    put_atk(fight, &mut read, combustion.atk);
     fight.statuses.pass_combustion_tick();
     land_status(model, fight, status, read, false);
     note_combustion_atk(model, fight);
@@ -189,6 +189,6 @@ pub fn land_combustion_tick(model: &Model, fight: &mut Fight) {
 fn note_combustion_atk(model: &Model, fight: &mut Fight) {
     let Some(combustion) = fight.statuses.reaction(Reaction::Combustion, fight.now) else { return };
     let class = model.operators[combustion.by.0].status_hits.combustion_tick.of(combustion.level).class;
-    let atk = zones(model, fight, class, NO_CAST).whole_atk();
+    let atk = atk_of_now(model, fight, class);
     fight.statuses.set_combustion_atk(atk);
 }

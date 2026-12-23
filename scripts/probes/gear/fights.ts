@@ -82,7 +82,7 @@ export class Setup {
     const all: { readonly report: Report; readonly start: number; readonly seed: number }[] = [];
     const perStart = this.starts.map(({ fight, core }, start) => {
       const rules = compileRules(fight.names, list, player ?? null);
-      return core.play(at, { rules }).map((report, i) => {
+      return core.play(at, { rules }, { record: true }).map((report, i) => {
         all.push({ report, start, seed: at[i] as number });
         const run = report.run as Run;
         const from = run.openerEnd ?? 0;
@@ -91,7 +91,7 @@ export class Setup {
     });
     const n = all.length;
     const isUltimate = (skill: number | null, op: number) => skill !== null && names.skills[skill]?.operator === op && /ultimate_skill/.test(names.skills[skill].id);
-    const fill = names.operators.map((_, op) => (SECONDS * (names.energyMax[op] as number)) / mean(all.map(({ report }) => { const e = report.statistics.energy[op]; return (e?.fromSpentSp ?? 0) + (e?.fromKits ?? 0); })));
+    const fill = names.operators.map((_, op) => (SECONDS * (names.energyMax[op] as number)) / mean(all.map(({ report }) => (report.statistics.record?.energy ?? []).reduce((a, given) => a + (given.to === op ? given.amount : 0), 0))));
     const perMinute = names.operators.map((_, op) => all.reduce((a, { report }) => a + (report.run as Run).presses.filter(([, s]) => isUltimate(s, op)).length, 0) / n / (SECONDS / 60));
     let mainUltimate = 0;
     let under = 0;
@@ -104,7 +104,7 @@ export class Setup {
       for (const { report, start, seed } of all.filter((x) => x.seed < first + watch)) {
         const { core } = this.starts[start] as (typeof this.starts)[number];
         const { presses } = report.run as Run;
-        const landings = (core.playOne(seed, { presses }, { landings: true }).statistics.landings ?? []).filter((l) => "hit" in l.source && own[l.source.hit]);
+        const landings = (core.playOne(seed, { presses }, { record: true }).statistics.record?.landings ?? []).filter((l) => "hit" in l.source && own[l.source.hit]);
         const look = [...new Set(landings.map((l) => Math.max(0, l.frame - 1)))].sort((a, b) => a - b);
         const { buffs } = core.playOne(seed, { presses, buffsAt: look });
         for (const l of landings) {

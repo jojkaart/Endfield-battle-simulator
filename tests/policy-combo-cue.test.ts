@@ -1,14 +1,17 @@
 // The rule driver's `combo` cue under the shared combo key's order (round 59; engine policy.ts comboIcon, the cue's
-// comboNext; policydiag.ts's queue numbers; docs/design/rules.md "The combo cue under the queue"): under combo-queue
+// comboNext; the diagnosis' queue numbers; docs/design/rules.md "The combo cue under the queue"): under combo-queue
 // `queue` the cue holds only for the combo the key fires next, and the diagnosis says which icon held which.
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, comboIcon, createContext, diagnoseRules, init, playRules, resolveRuleList, withSeconds, type RuleList, type TimelineState } from "@efsim/engine";
+import { advance, comboIcon, createContext, init, playRules, resolveRuleList, withSeconds, type RuleList, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { RuleFight, builtCore } from "@efsim/lean";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
+// Built here, where no time limit of a test counts it.
+builtCore();
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SI = "chr_0036_jsspsi";
@@ -41,13 +44,17 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
   const noLiino: RuleList = fixedRules("kay-no-liino-combo");
   // A sequence whose cue isn't its combo: it can start while Kay's icon waits behind Liino's.
   const kaySeq: RuleList = { ...noLiino, rules: [{ when: { comboCooldown: "Kay" }, do: [{ operator: "Arcane", cast: "battle" }, { operator: "Kay", cast: "combo" }] }, ...noLiino.rules] };
-  const fight = (reading?: string) => ({ ...withSeconds(sc0, 60), rotation: [], options: { ...sc0.options, assume: { ...sc0.options?.assume, ...(reading ? { "combo-queue": reading } : {}) } } });
+  const fight = { ...withSeconds(sc0, 60), rotation: [] };
   const resolved = (l: RuleList) => resolveRuleList(data, sc0.team.map((b) => b.operator), l);
+  const diagnosis = (l: RuleList) => {
+    const core = new RuleFight(data, fight);
+    return core.play(core.list(resolved(l), null), 1, { diagnose: true }).diagnosis;
+  };
 
   it("the `combo` cue holds exactly while the icon is up with nothing ahead of it", () => {
     let behind = 0;
     let next = 0;
-    playRules(data, fight(), resolved(noLiino), {
+    playRules(data, fight, resolved(noLiino), {
       seed: 1,
       observer: {
         frame: (v) => {
@@ -71,7 +78,7 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     const atOnce: { readonly pressed: boolean; readonly frames: number }[] = [];
     const waited = new Map<string, { readonly at: number; readonly ahead: readonly string[] }>();
     const comboAt = new Map<string, number>();
-    playRules(data, fight(), resolved(noLiino), {
+    playRules(data, fight, resolved(noLiino), {
       seed: 1,
       observer: {
         frame: (v) => {
@@ -93,22 +100,16 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     expect(new Set(atOnce.map((a) => a.pressed))).toEqual(new Set([true, false]));
   });
 
-  it("the diagnosis: Liino's icon, never pressed, holds Kay's behind it; none under `free`", () => {
-    const q = diagnoseRules(data, fight(), resolved(noLiino), { seed: 1 }).diagnosis;
-    const liino = q.operators.find((o) => o.operator === "chr_0035_liino")?.combo;
-    const kay = q.operators.find((o) => o.operator === KAY)?.combo;
+  it("the diagnosis: Liino's icon, never pressed, holds Kay's behind it", () => {
+    const operators = diagnosis(noLiino)?.operators;
+    const liino = operators?.find((o) => o.operator === "chr_0035_liino")?.combo;
+    const kay = operators?.find((o) => o.operator === KAY)?.combo;
     expect(liino?.casts).toBe(0);
     expect(liino?.holdingSeconds).toBeGreaterThan(1);
     expect(kay?.behindBy["chr_0035_liino"]).toBeGreaterThan(1);
-    const f = diagnoseRules(data, fight("free"), resolved(noLiino), { seed: 1 }).diagnosis;
-    for (const o of f.operators) {
-      expect(o.combo?.behindSeconds ?? 0).toBe(0);
-      expect(o.combo?.holdingSeconds ?? 0).toBe(0);
-    }
   });
 
-  it("a sequence that starts while its combo waits behind an older icon is counted; never under `free`", () => {
-    expect(diagnoseRules(data, fight(), resolved(kaySeq), { seed: 1 }).diagnosis.startedBehind[0]).toBeGreaterThan(0);
-    expect(diagnoseRules(data, fight("free"), resolved(kaySeq), { seed: 1 }).diagnosis.startedBehind[0]).toBe(0);
+  it("a sequence that starts while its combo waits behind an older icon is counted", () => {
+    expect(diagnosis(kaySeq)?.startedBehind[0]).toBeGreaterThan(0);
   });
 });

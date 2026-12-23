@@ -2,7 +2,7 @@
 
 use crate::buffs::ActiveBuff;
 use crate::casts::{end_cast, jump, take_control};
-use crate::damage::{NO_CAST, zones};
+use crate::damage::atk_of_now;
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::gates::can_start;
@@ -159,7 +159,7 @@ fn tick_buff(model: &Model, fight: &mut Fight) {
     fight.events.add(buff.owner, 1, what);
     hear_new(model, fight, 0, None);
     if let Some(class) = buff.ticks.as_ref().and_then(|ticks| ticks.atk_of_last_tick) {
-        let atk = zones(model, fight, class, NO_CAST).whole_atk();
+        let atk = atk_of_now(model, fight, class);
         fight.buffs.set_atk_of_last_tick(ticked.buff, ticked.given, atk);
     }
 }

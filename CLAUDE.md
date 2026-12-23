@@ -113,10 +113,13 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   ruleruns.ts `listPlayer`, packages/lean `RuleFight`), or all of them on
   the old engine where it refuses one, as their first line says
   (docs/design/rules.md "Which engine plays it"); the guided search, `gear
-  --rules`, `gear-loop` and `diagnose`'s DPS and marginal values play on it
+  --rules`, `gear-loop` and `diagnose` play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses, the rollouts and the
-  diagnosis' tables are still the old engine's; a search's new number gets
+  naming what it lacks; what a kept list misses, the rollouts and
+  `rules --contribution` are still the old engine's; a table of `diagnose`
+  comes from what the core recorded (packages/lean diagnosis.ts), its test
+  on a fight small enough to count by hand (tests/lean-diagnosis.test.ts);
+  a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
   scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
@@ -546,7 +549,7 @@ on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
 tight|logs|casual|<profile.json>` on `rules`, `gear
---rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
+--rules` and `gear-loop` (`diagnose` has none yet); `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
@@ -1789,7 +1792,7 @@ complex to verify"):
   beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it, and one expected under 10 min goes in
   the side lane too (round 72: `with-lock --workers 3 --expect 3 npm run -s
-  efsim -- diagnose …`; a plain job says so; `--history 72 --what-if` plays the
+  efsim -- gear-loop …`; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside

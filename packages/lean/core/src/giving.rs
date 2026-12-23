@@ -3,13 +3,14 @@
 
 use crate::buffs::ActiveBuff;
 use crate::conditions::{Moment, amount, met};
-use crate::damage::{NO_CAST, zones};
+use crate::damage::atk_of_now;
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::ids::{BuffId, CastId, OperatorId, SkillId};
 use crate::model::{CooldownChange, Giving, Heal, Healed, Model, SpGain, StackGain};
-use crate::statistics::EnergyFrom;
+use crate::statistics::{EnergyFrom, GivenEnergy, GivenSp};
 use crate::time::{Frame, NEVER, rounded};
+use crate::zones::AtkOfThen;
 
 /// Gives a buff; `by` is who the event of it names.
 pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: OperatorId, moment: Moment) {
@@ -42,7 +43,7 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value
         next_tick: times.next_tick,
         value,
         recorded: 0.0,
-        atk_of_last_tick: last_tick_class.map_or(0.0, |class| zones(model, fight, class, NO_CAST).whole_atk()),
+        atk_of_last_tick: last_tick_class.map_or(AtkOfThen::default(), |class| atk_of_now(model, fight, class)),
         kept_by: None,
         ends_with: times.ends_with,
         skipped: 0,
@@ -105,8 +106,8 @@ pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, 
     if sp <= 0.0 {
         return;
     }
-    fight.sp.gain(&model.sp, fight.now, sp, gain.natural);
-    fight.statistics.gave_sp(gain.source, sp);
+    let lost = fight.sp.gain(&model.sp, fight.now, sp, gain.natural);
+    fight.statistics.gave_sp(GivenSp { source: gain.source, amount: sp, lost });
     fight.events.add(by, 1, Happened::Sp(gain.source));
 }
 
@@ -122,8 +123,8 @@ pub fn gain_energy(model: &Model, fight: &mut Fight, operator: OperatorId, amoun
 }
 
 pub fn gain_energy_unblocked(model: &Model, fight: &mut Fight, operator: OperatorId, amount: f64, from: EnergyFrom) {
-    fight.energy.gain(model, operator, amount);
-    fight.statistics.gave_energy(operator, amount, from);
+    let lost = fight.energy.gain(model, operator, amount);
+    fight.statistics.gave_energy(GivenEnergy { to: operator, from, amount, lost });
 }
 
 pub fn change_cooldowns(model: &Model, fight: &mut Fight, change: &CooldownChange, moment: Moment) {

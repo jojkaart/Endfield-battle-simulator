@@ -799,7 +799,7 @@ export interface TimelineState {
   /**
    * Per operator: ultimate energy gained so far (after its efficiency, before the cap: what reached the bar or
    * overflowed it), by source (`sp`: the team's natural SP spent; `hits`: its own hits' energy; `kit:<trigger>`: a kit
-   * trigger's grant). A statistic for the rules' diagnosis (policydiag.ts); nothing in the fight reads it.
+   * trigger's grant). A statistic (`zmdlogs replay --energy`); nothing in the fight reads it.
    */
   readonly energyGained: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /**

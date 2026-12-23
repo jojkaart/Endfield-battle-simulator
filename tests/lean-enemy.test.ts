@@ -231,7 +231,7 @@ describe("Corrosion", () => {
     // The engine counts it as older from the press on ("Changes on their way", docs/design/lean-core.md).
     const strikeAt94 = (...more: [number, string][]) => {
       const { report } = playBoth({ a: { skills: { ...skills, slows, resets } } }, [[0, "a.cryst"], [40, "a.natural"], [73, "a.slows"], ...more, [89, "a.strike"]]);
-      return report.statistics.landings?.at(-1)?.damage;
+      return report.statistics.record?.landings.at(-1)?.damage;
     };
     expect(strikeAt94([88, "a.resets"])).toBeCloseTo(strikeAt94() as number, 6);
   });

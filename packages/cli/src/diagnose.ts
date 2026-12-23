@@ -1,4 +1,4 @@
-// efsim diagnose: what a rule list leaves on the table (engine policydiag.ts) and what each stat gear can change is
+// efsim diagnose: what a rule list leaves on the table (packages/lean diagnosis.ts) and what each stat gear can change is
 // worth to the team (marginal values: the list played again with one gear-line-sized step more of a stat on one
 // operator, on the same reaction-delay seeds: common random numbers), with the inefficiencies in plain words
 // (docs/design/rules.md "Rule-based rotations", diagnosis and marginal values; the owner, 2026-11-16).
@@ -32,7 +32,7 @@ import {
   withEnemyAttacks,
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
-import { defaultWorkers, runRulesJobs, type RulesJob } from "./rulespool.ts";
+import { defaultWorkers, type RulesJob } from "./rulespool.ts";
 import { SearchRuns } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, gainText, underAssume } from "./assume.ts";
@@ -249,19 +249,19 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
   const mSeeds = Math.min(o.marginalSeeds ?? 4, seeds);
   const all = gearProbes(data);
   const probes = Object.fromEntries(all.map((p) => [`probe:${p.key}`, probePiece(p)]));
-  // Every DPS is the lean core's; only what a diagnosis says beside them is still the old engine's own fights.
   const core = new SearchRuns({ ...data, gear: { ...data.gear, ...probes } }, settings);
   const readings = o.assumptions ? alternatives(data, scenario).map((alt) => ({ ...alt, under: underAssume(scenario, alt.assume) })) : [];
   core.refuse([scenario, ...readings.map((alt) => alt.under)], list);
   o.progress?.(`diagnosis: ${seeds} seeds`);
-  const diagnosisOf = async (under: Omit<TimelineScenario, "rotation">) =>
-    averageDiagnoses((await runRulesJobs(data, seedJobs(under, list, settings, seeds, { diagnose: true }), settings.workers)).map((r) => r.diagnosis as PolicyDiagnosis));
-  const distributionOf = (under: Omit<TimelineScenario, "rotation">) => {
-    const played = core.play(under, list, seeds, 1, { record: true });
-    return { dps: played.map((r) => r.sustainedDps), distribution: policyDistribution(played.map((r) => (r.recorded as NonNullable<typeof r.recorded>).moments)) };
+  const playedUnder = (under: Omit<TimelineScenario, "rotation">) => {
+    const played = core.play(under, list, seeds, 1, { record: true, diagnose: true });
+    return {
+      diagnosis: averageDiagnoses(played.map((r) => r.diagnosis as PolicyDiagnosis)),
+      dps: played.map((r) => r.sustainedDps),
+      distribution: policyDistribution(played.map((r) => (r.recorded as NonNullable<typeof r.recorded>).moments)),
+    };
   };
-  const diagnosis = await diagnosisOf(scenario);
-  const { dps, distribution } = distributionOf(scenario);
+  const { diagnosis, dps, distribution } = playedUnder(scenario);
   let marginal: MarginalValue[] = [];
   if (mSeeds > 0) {
     const ops = o.operators ?? team;
@@ -293,8 +293,8 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
   const assumptions: NonNullable<Diagnosed["assumptions"]>[number][] = [];
   for (const alt of readings) {
     o.progress?.(`assumption ${alt.id}=${alt.reading}: ${seeds} seeds`);
-    const played = distributionOf(alt.under);
-    const there = keyed(findings(data, { ...out, diagnosis: await diagnosisOf(alt.under), ...played }));
+    const played = playedUnder(alt.under);
+    const there = keyed(findings(data, { ...out, ...played }));
     assumptions.push({
       label: alt.label,
       dps: mean(played.dps),
@@ -399,14 +399,14 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
   const s = d.distribution;
   const lines = [
     title,
-    `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.settings.crit === "distribution" ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} fights on the lean core in ${d.secondsTaken.toFixed(0)} s; the tables per operator, of buffs and of statuses are of the old engine's own fights on the same seeds.`,
+    `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.settings.crit === "distribution" ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} fights on the lean core in ${d.secondsTaken.toFixed(0)} s.`,
     ...(d.critNote ? [`Note: ${d.critNote}.`] : []),
     "",
     `Sustained DPS: ${n0(s.mean)} (sd ${n0(s.sd)}: reaction delays ${n0(s.sdDelays)}, crits ${n0(s.sdCrits)}; 5–95% ${n0(s.p5)}–${n0(s.p95)})`,
     "",
     "Per operator (averaged over the seeds; energy over the whole fight; held: seconds ready but not cast, by why):",
     table(
-      ["", "share", "ult/min", "held s (react/prio/cond/none)", "energy gained", "spent", "wasted", "end", "efficiency", "sources", "combo/min", "combo lit unused s", "behind an older icon s (whose)", "holding newer icons s", "battle/min"],
+      ["", "share", "ult/min", "held s (react/prio/cond/none)", "energy gained", "spent", "wasted", "end", "efficiency", "sources", "combo/min", "combo lit unused s", "behind an older icon s (whose)", "holding newer icons s", "battle pressed/min"],
       dg.operators.map((o) => [
         name(o.operator),
         pct(o.share),

@@ -4,7 +4,7 @@ import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
 import { NEVER, NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
-import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
+import { CARRIED_LINK, hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
 /** How a kit gives a buff, where it isn't as the buff itself says. */
 interface Given {
@@ -270,7 +270,7 @@ export class Buffs {
 
   /** What Links give a cast: ×(1 + the buff's value) on each of its hits. */
   private carriedLink(operator: number): CompiledBuff {
-    const part: KitBuff = { id: "link", label: "Link", target: "self", instances: 0, modifiers: [] };
+    const part: KitBuff = { id: CARRIED_LINK, label: "Link", target: "self", instances: 0, modifiers: [] };
     return { ...this.buff({ operator, part }), modifiers: [{ ...ALL_HITS, zone: "multiplicative", amount: 1 }] };
   }
 }

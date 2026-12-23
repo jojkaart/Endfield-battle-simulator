@@ -5,6 +5,7 @@ use crate::ids::{BuffId, CastId, SkillId};
 use crate::model::{Buff, Buttons, Model};
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
+use crate::zones::AtkOfThen;
 use serde::Serialize;
 
 /// A buff that was given. It is on until its time is over; a cast that uses it up keeps it for its own hits alone,
@@ -21,7 +22,7 @@ pub struct ActiveBuff {
     /// The damage recorded so far.
     pub recorded: f64,
     /// The ATK its next tick's damage takes.
-    pub atk_of_last_tick: f64,
+    pub atk_of_last_tick: AtkOfThen,
     /// The cast that used it up: only that cast's hits still have it.
     pub kept_by: Option<CastId>,
     /// The cast it ends with.
@@ -231,7 +232,7 @@ impl Buffs {
         *x
     }
 
-    pub fn set_atk_of_last_tick(&mut self, buff: BuffId, given: Frame, atk: f64) {
+    pub fn set_atk_of_last_tick(&mut self, buff: BuffId, given: Frame, atk: AtkOfThen) {
         let same = self.active.iter_mut().filter(|x| x.buff == buff && x.given == given);
         same.for_each(|x| x.atk_of_last_tick = atk);
     }

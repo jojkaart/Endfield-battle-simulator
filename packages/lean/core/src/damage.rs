@@ -7,7 +7,7 @@ use crate::ids::{BuffId, CastId, ClassId, OperatorId};
 use crate::model::{DamageClass, Model, StatusHit};
 use crate::statistics::{Landing, Source};
 use crate::time::Frame;
-use crate::zones::{Zone, Zones};
+use crate::zones::{AtkOfThen, Raise, Zone, Zones};
 
 /// Who asks for the zones: which of the active buffs count.
 #[derive(Clone, Copy)]
@@ -25,7 +25,8 @@ pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None, controlled
 /// A damage class's zones with the buffs that are on now.
 pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zones {
     let class = &model.classes[class.0];
-    let mut zones = class.start;
+    let mut zones = class.start.clone();
+    zones.keeps_raises = fight.statistics.wants_raises();
     add_buffs(model, fight, class, asking, &mut zones);
     fight.statuses.raise(model, class.arts, fight.now, &mut zones);
     zones
@@ -40,7 +41,7 @@ fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, 
         if !outranked(model, fight, index, class.operator) {
             let moment = Moment { controlled: asking.controlled, ..Moment::with_count(1) };
             let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), moment));
-            hold.for_each(|effect| zones.add(effect.zone, effect.amount * active.value));
+            hold.for_each(|x| zones.add(Raise { buff: active.buff, zone: x.zone, amount: x.amount * active.value }));
         }
     }
 }
@@ -74,6 +75,17 @@ fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId) -
     })
 }
 
+/// The ATK of now, for damage that comes later.
+pub fn atk_of_now(model: &Model, fight: &mut Fight, class: ClassId) -> AtkOfThen {
+    let zones = zones(model, fight, class, NO_CAST);
+    AtkOfThen { amount: zones.whole_atk(), noted: fight.statistics.gave_atk(zones.raises) }
+}
+
+/// Puts the ATK of another moment into the zones.
+pub fn put_atk(fight: &Fight, zones: &mut Zones, atk: AtkOfThen) {
+    zones.set_whole_atk(atk.amount, fight.statistics.raises_of_atk(atk.noted));
+}
+
 /// A hit's damage before its crit.
 pub struct Strike {
     pub source: Source,
@@ -83,6 +95,8 @@ pub struct Strike {
     pub crit_damage: f64,
     /// Its crit is rolled; else the damage is the mean of both.
     pub rolls: bool,
+    /// What the buffs did for it, where a report asks.
+    pub raises: Vec<Raise>,
 }
 
 /// Deals it; whether it crit.
@@ -100,6 +114,7 @@ pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
         crit,
         crit_chance: if strike.rolls || strike.crit_damage == 0.0 { 0.0 } else { rate },
         without_crit: strike.damage,
+        raises: strike.raises,
     });
     crit
 }
@@ -107,12 +122,20 @@ pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
 /// Damage read from an event, which nothing raises: no crit, and no buff records it again.
 pub fn land_fixed(fight: &mut Fight, source: Source, damage: f64) {
     let frame = fight.now;
-    let landing = Landing { frame, source, cast: None, damage, crit: false, crit_chance: 0.0, without_crit: damage };
-    fight.statistics.landed(landing);
+    fight.statistics.landed(Landing {
+        frame,
+        source,
+        cast: None,
+        damage,
+        crit: false,
+        crit_chance: 0.0,
+        without_crit: damage,
+        raises: Vec::new(),
+    });
 }
 
-/// What the zones make of a hit of this class, and more against a Staggered enemy.
-pub fn factor(model: &Model, class: ClassId, mut zones: Zones, staggered: bool) -> f64 {
+/// What the zones make of a hit of this class; against a Staggered enemy they grow.
+pub fn factor(model: &Model, class: ClassId, zones: &mut Zones, staggered: bool) -> f64 {
     let class = &model.classes[class.0];
     let intensity = if class.of_status { zones.of(Zone::ArtsIntensity) } else { 1.0 };
     if !staggered {
@@ -123,11 +146,12 @@ pub fn factor(model: &Model, class: ClassId, mut zones: Zones, staggered: bool) 
 }
 
 /// A status's own damage: never raised by what a cast used up.
-pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, zones: Zones, can_crit: bool) {
+pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zones: Zones, can_crit: bool) {
     let staggered = fight.stagger.staggered(fight.now);
-    let damage = factor(model, status.class, zones, staggered) * status.strength;
+    let damage = factor(model, status.class, &mut zones, staggered) * status.strength;
     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
     let crit_rate = zones.of(Zone::CritRate);
     let source = Source::Status(status.class);
-    land(model, fight, Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false });
+    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, raises: zones.raises };
+    land(model, fight, strike);
 }

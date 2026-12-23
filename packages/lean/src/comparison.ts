@@ -1,12 +1,12 @@
 // The proof while the core is being built up: the engine and the core play the same fight, by the same presses or each by
 // the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
 // crits must be equal; damage may differ by the order in which sums are added.
-import { FPS, PLAYER_PROFILES, SP, advance, applyNow, comboReadyFrame, createContext, hitAt, hitCount, init, playRules, type GameData, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { ATK_SNAPSHOT_ZONES, FPS, PLAYER_PROFILES, SP, advance, applyNow, comboReadyFrame, createContext, hitAt, hitCount, init, playRules, type GameData, type LandedHit, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
-import { LINK, isOnlyOurs } from "./compiler/team.ts";
+import { CARRIED_LINK, LINK, isOnlyOurs } from "./compiler/team.ts";
 import { Unsupported } from "./compiler/gaps.ts";
-import { LeanCore, NEVER, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
+import { LeanCore, NEVER, begins, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -61,7 +61,7 @@ export class ComparedFight {
     const { names } = this.compiled;
     const { run, ctx } = this.engineRun(seed);
     const engine = engineReplay(ctx, run.rotation);
-    const also = { landings: true, endState: true };
+    const also = { record: true, looks: true, endState: true };
     const byPresses = compareFight(engine, this.core.playOne(seed, { presses: pressesOf(names, run.rotation) }, also), names);
     const own = this.core.playOne(seed, { rules: compileRules(names, this.list, this.player) }, also);
     const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
@@ -88,10 +88,11 @@ export class ComparedFight {
       if (differs(middle)) other = middle;
       else equal = middle;
     }
+    const { names } = this.compiled;
     const { state, problems } = this.statesAt(engine, other);
     const justBefore = (frame: number) => frame > other - FPS && frame <= other;
     const presses = engine.run.rotation.filter(({ at }) => justBefore(at as number)).map(({ at, skill }) => `pressed at ${at}: ${skill}`);
-    const landings = Array.from({ length: hitCount(state) }, (_, i) => engineLanding(state, i)).filter(({ frame }) => justBefore(frame)).map(({ frame, what }) => `landed at ${frame}: ${what}`);
+    const landings = Array.from({ length: hitCount(state) }, (_, i) => engineLanding(state, i, names)).filter(({ frame }) => justBefore(frame)).map(({ frame, what }) => `landed at ${frame}: ${what}`);
     return [`the states are equal at frame ${equal}`, ...problems, ...presses, ...landings];
   }
 
@@ -99,7 +100,7 @@ export class ComparedFight {
     const { model, names } = this.compiled;
     const rotation = run.rotation.filter(({ at }) => (at as number) <= frame);
     const core = new LeanCore({ ...model, fightFrames: frame }, "checked");
-    const report = core.playOne(seed, { presses: pressesOf(names, rotation) }, { endState: true });
+    const report = core.playOne(seed, { presses: pressesOf(names, rotation) }, { record: true, endState: true });
     const state = engineReplay(ctx, rotation, frame);
     return { state, problems: compareStates(state, report, names) };
   }
@@ -185,14 +186,14 @@ interface Statuses {
   readonly frozen_until: readonly number[];
 }
 
-/** The engine's fight against the core's, which was asked for its landings and its end state. */
+/** The engine's fight against the core's, which was asked for its record, its looks and its end state. */
 export function compareFight(engine: TimelineState, report: Report, names: Names): Comparison {
-  const landings = report.statistics.landings ?? [];
+  const { landings } = report.statistics.record as FightRecord;
   const problems: string[] = [];
   const count = hitCount(engine);
   if (count !== landings.length) problems.push(`${count} landings in the engine, ${landings.length} in the core`);
   let worst = 0;
-  const compared = Array.from({ length: Math.min(count, landings.length) }, (_, i) => engineLanding(engine, i));
+  const compared = Array.from({ length: Math.min(count, landings.length) }, (_, i) => engineLanding(engine, i, names));
   // A fight of the mean (crit mode `expected`) doesn't say on the engine's side how likely a crit was, nor does a hit
   // that is sure to crit.
   const saysChance = compared.some(({ chance }) => chance > 0);
@@ -206,7 +207,7 @@ export function compareFight(engine: TimelineState, report: Report, names: Names
   return { landings: landings.length, worst, problems };
 }
 
-/** The state each side's fight ended in: the core's was asked for. */
+/** The state each side's fight ended in: the core's and its record were asked for. */
 export function compareStates(engine: TimelineState, report: Report, names: Names): string[] {
   const { now } = report.endState as CoreState;
   return differences(engineWords(engine, names), coreWords(report, names)).map((x) => `at frame ${now}, ${x}`);
@@ -234,8 +235,8 @@ export function compareRun(engine: PolicyRun, report: Report, names: Names): str
     sustainedDps: run.openerEnd === null || from === engine.durationFrames ? engine.sustainedDps : ((damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
     openerEnd: from,
     givenUp: run.givenUp.map(({ frame, rule }) => [frame, rule]),
-    ruleOfEach: run.presses.map(([, , rule]) => rule),
-    followed: run.followed,
+    ruleOfEach: run.presses.map(([, , step]) => step?.[0] ?? null),
+    followed: engine.fired.map((_, rule) => run.presses.filter((press) => begins(press, rule)).length),
     byOperator: damageByOperator(report, names),
   };
   return differences(theirs, ours).concat(firstOther(theirs.presses, ours.presses));
@@ -277,23 +278,35 @@ interface ComparedLanding {
   readonly crit: boolean;
   readonly chance: number;
   readonly damage: number;
+  /** The buffs that had a part in it; without Links, which the engine doesn't name as one. */
+  readonly raisedBy: readonly string[];
 }
 
-function engineLanding(state: TimelineState, index: number): ComparedLanding {
+function engineLanding(state: TimelineState, index: number, names: Names): ComparedLanding {
   const hit = hitAt(state, index) as NonNullable<ReturnType<typeof hitAt>>;
   const status = hit.skillId.startsWith("reaction:");
   const what = status ? `${hit.operator} ${hit.skillId.slice("reaction:".length)}` : `${hit.operator} ${hit.skillId} ${hit.hitId} of cast ${hit.cast ?? "none"}`;
-  return { frame: hit.frame, what, crit: hit.crit === true, chance: hit.critSpread?.chance ?? 0, damage: hit.exact };
+  return { frame: hit.frame, what, crit: hit.crit === true, chance: hit.critSpread?.chance ?? 0, damage: hit.exact, raisedBy: eachOnce(raisesOf(hit, names)) };
 }
 
-function coreLanding(names: Names, { frame, source, cast, crit, crit_chance: chance, damage }: Landing): ComparedLanding {
+/** Of a hit that isn't of the ATK the engine names what raises that all the same. */
+function raisesOf(hit: LandedHit, names: Names): string[] {
+  const { withoutAtk = false } = names.hits.find((x) => x.hitId === hit.hitId && x.skillId === hit.skillId && x.operator === hit.operator) ?? {};
+  return hit.modifiers.flatMap(({ kitBuff, zone }) => (kitBuff && !(withoutAtk && ATK_SNAPSHOT_ZONES.has(zone)) ? [`${kitBuff.owner} ${kitBuff.id}`] : []));
+}
+
+function coreLanding(names: Names, { frame, source, cast, crit, crit_chance: chance, damage, raises }: Landing): ComparedLanding {
+  const buffs = raises.map(({ buff }) => names.buffs[buff] as Names["buffs"][number]).filter(({ id }) => id !== CARRIED_LINK);
+  const told = { crit, chance, damage, raisedBy: eachOnce(buffs.map(({ owner, id }) => `${owner} ${id}`)) };
   if ("hit" in source) {
     const { operator, skillId, hitId } = names.hits[source.hit] as Names["hits"][number];
-    return { frame, what: `${operator} ${skillId} ${hitId} of cast ${cast ?? "none"}`, crit, chance, damage };
+    return { frame, what: `${operator} ${skillId} ${hitId} of cast ${cast ?? "none"}`, ...told };
   }
   const { operator, kind } = names.classes[source.status] as Names["classes"][number];
-  return { frame, what: `${names.operators[operator]} ${kind}`, crit, chance, damage };
+  return { frame, what: `${names.operators[operator]} ${kind}`, ...told };
 }
+
+const eachOnce = (names: readonly string[]) => [...new Set(names)].sort();
 
 /** What the two states are compared by, in numbers and words a reader knows. */
 interface State {
@@ -304,9 +317,10 @@ interface State {
   readonly controlled: number;
   readonly cooldowns: readonly number[];
   readonly energy: readonly number[];
-  /** By operator, so far: for the SP the team spent, and from hits. */
   readonly breach: unknown;
-  readonly energyGiven: readonly (readonly number[])[];
+  /** By operator and what gave it, so far: the SP the team spent, a hit, or a trigger; and what full gauges didn't take. */
+  readonly energyGiven: readonly (readonly [from: string, amount: number])[];
+  readonly energyLost: readonly (readonly [operator: string, amount: number])[];
   readonly frozenUntil: number;
   readonly infliction: unknown;
   /** The triggers that can't act again yet, or for a cast. */
@@ -320,6 +334,7 @@ interface State {
   readonly sp: readonly number[];
   /** By operator and the skill or trigger that gave it, so far. */
   readonly spGiven: readonly (readonly [from: string, amount: number])[];
+  readonly spLost: number;
   /** What the kits count. */
   readonly stacks: readonly number[];
   readonly stagger: readonly (number | null)[];
@@ -357,7 +372,8 @@ function engineWords(state: TimelineState, names: Names): State {
     controlled: names.operators.indexOf(state.controlled),
     cooldowns: names.skills.map((skill) => Math.ceil(state.readyAt[skill.id] ?? 0)),
     energy: names.operators.map((operator) => state.energy[operator] ?? 0),
-    energyGiven: names.operators.map((operator) => state.energyGained[operator] ?? {}).map(({ sp = 0, ...kits }) => [sp, Object.values(kits).reduce((sum, more) => sum + more, 0)]),
+    energyGiven: together(Object.entries(state.energyGained).flatMap(([operator, given]) => Object.entries(given).map(([source, amount]) => [`${operator} ${source}`, amount] as const))),
+    energyLost: together(Object.entries(state.energyOverflow)),
     frozenUntil: Math.max(state.enemyFrozenUntil, ...Object.values(state.enemyFrozenBy), state.frame),
     infliction: infliction && infliction.expiresAt > state.frame ? [infliction.element, infliction.stacks, infliction.expiresAt] : null,
     // By "operator:trigger", ":whom" for each operator and "@cast" for each cast; once a fight is only a count.
@@ -373,6 +389,7 @@ function engineWords(state: TimelineState, names: Names): State {
     sp: [state.sp, state.spReturned],
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".
     spGiven: together(Object.entries(state.spGained).flatMap(([operator, given]) => Object.entries(given).map(([source, sp]) => [`${operator} ${/^hit (\S+)|^kit:(.*)/.exec(source)?.slice(1).join("")}`, sp] as const))),
+    spLost: state.spOverflow,
     stacks: names.stacks.map(({ owner, id }) => state.stacks[owner]?.[id] ?? 0),
     stagger: [state.stagger.poise, state.stagger.until ?? null],
     stops: state.slowdowns.map((x) => ({ start: x.start, end: x.start + x.scales.length })).filter((x) => x.end > state.frame).map((x) => `${x.start} to ${x.end}`).sort(),
@@ -418,6 +435,8 @@ function together(amounts: readonly (readonly [from: string, amount: number])[])
 function coreWords({ endState, statistics }: Report, names: Names): State {
   const state = endState as CoreState;
   const { now, statuses } = state;
+  const { sp, energy } = statistics.record as FightRecord;
+  const energySource = (from: FightRecord["energy"][number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger]?.id}`);
   const { infliction, vulnerable, reactions, breach } = statuses;
   const skill = (number: number) => names.skills[number]?.id;
   const { active } = state.buffs;
@@ -436,7 +455,8 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     controlled: state.acts.controlled,
     cooldowns: state.cooldowns.over.map((over, skill) => cooldownOver(names, state, over, skill)),
     energy: state.energy.amounts,
-    energyGiven: statistics.energy.map(({ fromSpentSp, fromKits }) => [fromSpentSp, fromKits]),
+    energyGiven: together(energy.map(({ to, from, amount }) => [`${names.operators[to]} ${energySource(from)}`, amount])),
+    energyLost: together(energy.map(({ to, lost }) => [names.operators[to] as string, lost])),
     frozenUntil: Math.max(...statuses.frozen_until, now),
     infliction: infliction && infliction.ends > now ? [infliction.element, infliction.stacks, infliction.ends] : null,
     limits: state.limits.waiting.flatMap(({ trigger, until, on }) => {
@@ -449,7 +469,8 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
     scheduled: state.schedule.entries.map(({ due }) => due.frame).sort((a, b) => a - b),
     sp: [spNow(state), state.sp.returned],
-    spGiven: together(statistics.sp.map((sp, i) => [`${names.operators[names.spSources[i]?.operator ?? -1]} ${names.spSources[i]?.from}`, sp])),
+    spGiven: together(sp.map(({ source, amount }) => [`${names.operators[names.spSources[source]?.operator ?? -1]} ${names.spSources[source]?.from}`, amount])),
+    spLost: sp.reduce((sum, { lost }) => sum + lost, 0),
     stacks: state.stacks.counts,
     stagger: [state.stagger.bar, state.stagger.staggered_until],
     stops: state.stops.running.map((x) => ({ start: x.start, end: x.start + x.length })).filter((x) => x.end > now).map((x) => `${x.start} to ${x.end}`).sort(),
