@@ -395,7 +395,9 @@ delay: as soon as that ultimate can be cut short and its operator's attack butto
 whatever he notices (the default of the engine's rule runs until round 98 makes it one).
 
 **A frame on which nothing changes** costs each thing's cue once and for each rule a look at its first missing thing. Only
-a rule that holds while its press waits reads tables, one number a thing.
+a rule that holds while its press waits reads tables, one number a thing. The cues are nearly all of it: the example lists
+have 20 to 31 things, and a landing takes 45,375 instructions with them where it took 30,355 (`node
+scripts/probes/speed/lean-instructions.ts`). Not looking at the rules on such a frame would save 4.5% of that.
 
 **The draws** are the engine's, by the same keys: a call by the seed and the frame it begins on, one stream for all
 presses, so two called for together are noticed together; a count by its press and that press's frame; a missed ring by

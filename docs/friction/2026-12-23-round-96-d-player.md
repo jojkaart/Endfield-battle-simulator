@@ -76,7 +76,22 @@ points come first. A suggestion says when it was tried.
 - **Why it helps:** the test then says "a quick draw" instead of a frame that
   the next change of a stream makes wrong.
 
-## 5. `lean.ts speed --against` can't cross a change of what the core is given
+## 5. 50 equal random fights had never met the rule they were run for
+
+- **What happened:** 50 fights of random teams with Laevatain or Yvonne were
+  equal, and I took the port for proven. Not one had the player take anybody
+  back: they started without ultimate energy, and a minute brought none. With
+  full energy the second fight differed.
+- **Cause:** `random` says how many fights are equal, not what happened in
+  them.
+- **Suggestion:** its last line counts what the fights had: presses by kind,
+  changes of control, reactions, Staggers, rules followed. A zero there is
+  seen at once.
+- **Files:** scripts/lean-random.ts
+- **Weight:** 1
+- **Why it helps:** "300 fights equal" is only worth what they contained.
+
+## 6. `lean.ts speed --against` can't cross a change of what the core is given
 
 - **What happened:** the player became an argument of the rule compiler. A
   commit from before it ignores the argument and plays `tight`, this tree the

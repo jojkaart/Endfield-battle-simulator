@@ -1,0 +1,33 @@
+## 2026-12-23: Round 96, agent D: the player who notices things, on the lean core
+
+Goal: the lean core's player follows a rule list as the engine's does since round 93 ([rules.md
+"Noticing"](../design/rules.md#noticing-round-93-2026-12-22)), and since rounds 97 and 98: he takes his operator back
+after a teammate's ultimate, and `tight` is an ordinary player.
+
+**Done.** [lean-core.md "The player"](../design/lean-core.md#the-player), planned and reviewed before the code, and the
+code reviewed once: its eight points are settled but one (`ring()` counts a skill's casts by going through the presses;
+left as it is). What a rule reads and what is a thing is said once, by the engine's `readThings`; delays are tables of
+frames both sides read, so no draw rounds differently. The comparison by rules is back for every example team.
+
+**What the ports found.**
+- *Who is controlled is, for a cast's hits, who was as the cast began* (engine `controlledAtCast`, engine-rules.md S5). The
+  core asked as they landed, and gave no SP and no Stagger for a Final Strike still on its way when Laevatain's ultimate
+  came. `tight` never pressed it then; `logs` and `casual` did.
+- Who is let go on the fight's first frame begins as late as every teammate does at its start.
+- No finisher while a buff makes the attack button another attack: missing in the core for every team, met by none.
+- The random teams started without ultimate energy, so that in their minute nobody's control ever changed. They start with
+  their ultimates ready now, and found the second of these at once.
+
+**What still differs, by the rules and by the same presses alike:** a Corrosion applied inside a stop ([Changes on their
+way](../design/lean-core.md)). Of 216 fights (every example and variant list, both starts, three players, two seeds) 19 have
+it; with the engine's held-back line
+([diff](../tried/2026-12-23-corrosion-held-by-both-stops.diff)) all are equal. In the comparison test it is Ink Melt's
+fight at seed 1001.
+
+**What it costs.** A landing takes 45,375 instructions on the example team where it took 30,355: the player looks at each
+of the 20 to 31 things of a list on every frame, where he had looked at a rule's first missing one. Working out what the
+rules call for only on frames on which something changed saves 4.5% of it and needs one more field of state; measured and
+left out.
+
+**Dead ends.** The first form of the port waited for rounds 97 and 98, which changed the same functions of the engine; the
+[friction report](../friction/2026-12-23-round-96-d-player.md) says how to give such work out.
