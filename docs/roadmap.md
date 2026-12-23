@@ -24,6 +24,10 @@ only where it hides such a mechanism.
   teams, once her combo's icon follows round 99's rule.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
+- **"Who in this slot?" as one command** (by hand in rounds 80, 82, 86, 88 and 98, most of a day each): `efsim slot
+  <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
+  starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
+  under both players. On the lean core.
 - **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
   players press at once because they expect the cue, not because they react faster. A cue the player's own press
   sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a

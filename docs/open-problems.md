@@ -1963,6 +1963,17 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    17 early ones pressed there, 2 of 11 elsewhere).
 13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
    no trigger without it (round 102). Not looked into.
+14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change** (round 77 fixed Rossi's;
+   the others not checked): Wulfgard's battle skill jumps at 31 on Combustion or Electrification, after his Heat hit
+   at 23, which can make a Combustion. Also Ikut 4, Laevatain 30 and 24 (Twilight), Ardelia's ultimate 171, Mi Fu 7.
+   For each: where the data's check sits, and what the logs' casts did. A wrong one is a hit, SP or energy in every
+   simulation. `efsim kit`'s jump line should say that its `if` is judged at the cast's start.
+15. **Rules marked [ASSUMED] that no reading names** (round 110's triage: 34 lines of docs/engine-rules.md, 29 of
+   docs/combat-mechanics.md, less those with a reading or an old tag): nobody doubted them, so `efsim assumptions`
+   doesn't list them and no round checks them. K20, "an own combo doesn't open its own window", was wrong for Kay and
+   hid behind another reading for 50 rounds. Put the tags right, then check the rest against the logs one at a time,
+   those a simulation meets often first: A12 (a reapplied reaction takes the new level), K6 (when a skill's SP
+   arrives), K35 and T16 (the order inside a frame), K21, C4.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
