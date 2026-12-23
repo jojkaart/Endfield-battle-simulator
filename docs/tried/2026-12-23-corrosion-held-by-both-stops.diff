@@ -1,0 +1,28 @@
+corrosion held by both stops (2026-12-23): a Corrosion applied inside a stop is held by a second one that begins before the first is over.
+
+Base: 91965950ea4985ffb910f6bca1eb8d3229142b65
+
+What it does: clock.ts `shiftedStatuses` holds the growth of a Corrosion whose ramp a stop already holds (`rampHeld.until` past
+the new stop's start) too; until then only its end moves, as its `appliedAt` counts from the first stop's end.
+
+Measured: at 91965950, every log. Development (68): plain 85.0 -> 84.7%, mismatch 5.1 -> 5.3%, mean |damage error| 1.3 -> 1.2%;
+3 better, 3 worse, 3 mixed, 1 other. Hold-out (30): plain 74.7 -> 74.8%, 4 better, 0 worse. Several targets (6): plain 85.7 ->
+85.9%, 1 better. Verified: unchanged. 7910 alone: plain 503 -> 362, mismatch 1 -> 91, its total 1.9 -> 0% off.
+
+Why dropped: held back for the engine's next round on what is made inside a stop (docs/roadmap.md). What would make it work:
+knowing why 7910 loses 141 exact hits by a rule the data seems to ask for.
+
+diff --git a/packages/engine/src/timeline/clock.ts b/packages/engine/src/timeline/clock.ts
+index f0fefa95..a2f8f13b 100644
+--- a/packages/engine/src/timeline/clock.ts
++++ b/packages/engine/src/timeline/clock.ts
+@@ -485,7 +485,8 @@ function shiftedStatuses(e: EnemyStatus, start: number, n: number): EnemyStatus
+       // had reached until then (ActiveStatus.rampHeld; moving appliedAt alone set it back by the stop at its start:
+       // btl_upload_4d60e7fe92c2 at 73.65 s, Arcane's hit inside Zhuang Fangyi's ultimate stop read a level-4 Corrosion
+       // 2.6 s younger than the log's).
+-      ...(x.appliedAt <= start && x.expiresAt > start
++      // One a stop already holds has its appliedAt past this stop's start: it is held by both.
++      ...((x.appliedAt <= start || (n > 0 && (x.rampHeld?.until ?? 0) > start)) && x.expiresAt > start
+         ? { appliedAt: x.appliedAt + n, ...(x.status === "corrosion" ? { rampHeld: { until: Math.max(start + n, x.rampHeld && x.rampHeld.until > start ? x.rampHeld.until + n : 0), elapsed: rampElapsed(x, start) } } : {}) }
+         : // Sooner (a reset: resetSlowdowns): one applied inside the slow-down, whose timer and ramp start when it ends
+           // (holdNewStatuses), starts that much sooner too.

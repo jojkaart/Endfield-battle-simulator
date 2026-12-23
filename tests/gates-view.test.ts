@@ -8,6 +8,8 @@ import { cooldownStretches, earliestClass, earliestRows, earliestView, gateRows,
 import { ROOT } from "./logverdicts.ts";
 
 const data = loadGameData();
+/** The reading under which two presses of 1d91's Typhoeus find no window (round 99). */
+const SIGNS_LOST = { "typhoeus-combo-kept": "shut" };
 
 const row = (over: Partial<GateRow>): GateRow => ({ log: "aaaa", operator: "chr_0016_laevat", kind: "basic", skillId: "chr_0016_laevat_attack2", frame: 300, ...over });
 
@@ -128,7 +130,7 @@ describe("time gates", () => {
   it("takes its stretches from the window history, a forced window named so (1d91's Typhoeus)", () => {
     const T = "chr_0034_typhoea";
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1d9198480e75.json"));
-    const { replay } = logBuffReplay(data, fx);
+    const { replay } = logBuffReplay(data, fx, { assume: SIGNS_LOST });
     const log = gateRows(data, "1d91", fx, { windows: true, replay });
     const runs = windowStretches(log).filter((w) => w.operator === T);
     const history = operatorWindows(replay.windowHistory, T);
@@ -170,15 +172,15 @@ describe("time gates: the combo icons up at a press (combo-queue)", () => {
 describe("gates --openers (round 52, the round-50-signs report point 2)", () => {
   it("lists, per shut press, the window history and the openCombo triggers' refusals in the span before it: 1d91's Typhoeus", () => {
     const fx = readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-1d9198480e75.json"));
-    const lines = pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"]);
-    expect(lines).toContain("  1d91 70.20 Typhoeus combo_skill: window shut; in the 6.00 s before (its openCombo triggers talent_sign, talent_sign_own, talent_sign_team, sign_window):");
+    const lines = pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"], { assume: SIGNS_LOST });
+    expect(lines).toContain("  1d91 70.20 Typhoeus combo_skill: window shut; in the 6.00 s before (its openCombo triggers talent_sign, talent_sign_own, talent_sign_team, sign_window, cooldown_end):");
 
     expect(lines.some((l) => l.includes("no candidate"))).toBe(true);
     // Round 54 (the backlog-after-round-52 point 3): the log's side per openCombo trigger, here none on either side.
     expect(lines).toContain("      log: trigger sign_window (inflictionConsumed): none in the log");
     expect(lines.filter((l) => l.startsWith("      log: trigger talent_sign (burst)"))).toEqual(["      log: trigger talent_sign (burst): none in the log", "      log: trigger talent_sign (burst): none in the log"]);
     // Further back: the press before, and the Sign its cooldown kept out.
-    expect(pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"], { seconds: 20 })).toContain("      window: an event at 50.60 kept shut by the cooldown (ready at 69.30; trigger talent_sign_team, event: burstApplied natural by Arcane)");
+    expect(pressOpeners(data, "1d91", fx, ["chr_0034_typhoea"], { seconds: 20, assume: SIGNS_LOST })).toContain("      window: an event at 50.60 kept shut by the cooldown (ready at 69.30; trigger talent_sign_team, event: burstApplied natural by Arcane)");
   });
 });
 

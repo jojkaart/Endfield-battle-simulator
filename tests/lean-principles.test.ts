@@ -5,36 +5,23 @@ import { execFile } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
-import { LeanCore, builtCore, compileFight, compileRules } from "@efsim/lean";
+import { FPS } from "@efsim/engine";
+import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
-import { coreFiles, rustCode, supportedFights } from "./helpers/lean.ts";
+import { CEILINGS, coreFiles, kindsOf, sizesOf, stateFieldsOf } from "../scripts/lean-sizes.ts";
+import { supportedFights } from "./helpers/lean.ts";
 import { madeUpFights } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
+import "./lean-acting.test.ts";
+import "./lean-enemy.test.ts";
 import "./lean-player.test.ts";
+import "./lean-rules-giving.test.ts";
 import "./lean-rules.test.ts";
-
-/** What the core may come to (principle 13): raised only in a commit that says what was tried instead. */
-const CEILINGS = { lines: 4300, linesOfAFile: 300, kinds: 110, stateFields: 130 };
 
 // Built here, where no time limit of a test counts it.
 builtCore();
 const fight = readFight();
-const files = coreFiles().map(({ file, text }) => ({ file, text, code: rustCode(text) }));
-const codeOf = (is: (file: string) => boolean) => files.filter(({ file }) => is(file)).flatMap(({ code }) => code).join("\n");
-const inModel = (file: string) => file.startsWith("model") || file === "kinds.rs" || file === "zones.rs";
-
-/** The variants of the enums in some code, as Enum::Variant. */
-function variantsOf(code: string): { readonly of: string; readonly name: string }[] {
-  const enums = [...code.matchAll(/pub enum (\w+) \{\n([\s\S]*?)\n\}/g)];
-  return enums.flatMap(([, of, body]) => [...(body as string).matchAll(/^ {4}([A-Z]\w*)/gm)].map(([, name]) => ({ of: of as string, name: name as string })));
-}
-
-/** The fields of the structs a fight's state is made of: those serde writes for the comparison. */
-function stateFields(): { readonly of: string; readonly name: string }[] {
-  const structs = files.flatMap(({ text }) => [...text.matchAll(/#\[derive\(([^)]*)\)\](?:\n\s*#\[.*\])*\n(?:pub )?struct (\w+) \{\n([\s\S]*?)\n\}/g)]);
-  const ofState = structs.filter(([, derives, name]) => /Clone/.test(derives as string) && /Serialize/.test(derives as string) && !/Tally|Statistics|Landing/.test(name as string));
-  return ofState.flatMap(([, , of, body]) => [...(body as string).matchAll(/^ {4}(?:pub )?(\w+):/gm)].map(([, name]) => ({ of: of as string, name: name as string })));
-}
+const files = coreFiles();
 
 describe("what the core holds", () => {
   it("names no operator, weapon, gear or enemy", () => {
@@ -46,7 +33,7 @@ describe("what the core holds", () => {
   });
 
   it("uses only the files above it, but for triggers and landings, which set each other off", () => {
-    const order = rustCode(coreFiles().find(({ file }) => file === "lib.rs")?.text as string).map((line) => /mod (\w+);/.exec(line)?.[1] as string);
+    const order = files.find(({ file }) => file === "lib.rs")?.code.map((line) => /mod (\w+);/.exec(line)?.[1]) ?? [];
     const wrong = files.flatMap(({ file, code }) => {
       const own = file.replace(/\.rs$|\/.*$/, "");
       const uses = code.flatMap((line) => [...line.matchAll(/crate::(\w+)/g)].map(([, used]) => used as string));
@@ -60,12 +47,8 @@ describe("what the core holds", () => {
     expect(readers.map(({ file }) => file)).toEqual(["player.rs"]);
   });
 
-  it("keeps under its ceilings", () => {
-    const lines = files.map(({ file, code }) => [file, code.length] as const);
-    expect(lines.filter(([, count]) => count > CEILINGS.linesOfAFile)).toEqual([]);
-    expect(lines.reduce((sum, [, count]) => sum + count, 0)).toBeLessThanOrEqual(CEILINGS.lines);
-    expect(variantsOf(codeOf(inModel)).length).toBeLessThanOrEqual(CEILINGS.kinds);
-    expect(stateFields().length).toBeLessThanOrEqual(CEILINGS.stateFields);
+  it.each(Object.entries(sizesOf(files)))("keeps its %s under their ceiling", (size, is) => {
+    expect(is).toBeLessThanOrEqual(CEILINGS[size as keyof typeof CEILINGS]);
   });
 });
 
@@ -88,11 +71,11 @@ describe("what the kits use of it", () => {
       }
     };
     [...supportedFights(fight), ...madeUpFights].forEach(({ model }) => note(model));
-  }, testTimeout(60_000));
+  }, testTimeout(120_000));
 
   it("has a kit for each kind of condition, value, action and application", () => {
     const written = (name: string) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
-    const unused = variantsOf(codeOf(inModel)).filter(({ name }) => !words.has(written(name)) && !fields.has(written(name)));
+    const unused = kindsOf(files).filter(({ name }) => !words.has(written(name)) && !fields.has(written(name)));
     expect(unused).toEqual([]);
   });
 
@@ -102,24 +85,29 @@ describe("what the kits use of it", () => {
   });
 
   it("reads every field of a fight's state", () => {
-    const code = codeOf(() => true);
+    const code = files.flatMap((file) => file.code).join("\n");
     const isRead = (name: string) => new RegExp(`\\.${name}\\b(?!\\s*(?:=[^=]|[-+*]=|\\())|[{,]\\s*(?:ref )?${name}\\s*[,}]`).test(code);
-    expect(stateFields().filter(({ name }) => !isRead(name))).toEqual([]);
+    expect(stateFieldsOf(files).filter(({ name }) => !isRead(name))).toEqual([]);
   });
 });
 
 describe("playing", () => {
   const { model, names } = compileFight(fight.data, fight.scenario);
-  const rules = compileRules(names, fight.list);
+  const rules = compileRules(names, fight.list, USUAL_PLAYER);
   const seeds = Array.from({ length: 8 }, (_, i) => 1001 + i);
 
-  it("takes no more memory for the second hundred fights than for the first", () => {
-    const core = new LeanCore(model);
-    const play = () => core.play(seeds, { rules });
-    play();
-    const before = core.memoryBytes();
-    for (let i = 0; i < 12; i++) play();
-    expect(core.memoryBytes()).toBe(before);
+  it("takes no more memory for the second thousand fights than for the first", () => {
+    const short = compileFight(fight.data, { ...fight.scenario, durationFrames: 10 * FPS });
+    const core = new LeanCore(short.model);
+    const played = compileRules(short.names, fight.list, USUAL_PLAYER);
+    // Few at a time: the room a long report leaves free would hide what they keep.
+    const some = Array.from({ length: 50 }, (_, i) => i);
+    const memoryAfterThem = () => {
+      for (let i = 0; i < 20; i++) core.play(some, { rules: played });
+      return core.memoryBytes();
+    };
+    const before = memoryAfterThem();
+    expect(memoryAfterThem()).toBe(before);
   });
 
   it("plays the same fight whatever is counted of it", () => {
@@ -141,11 +129,11 @@ describe("playing", () => {
 
   it("plays the same in four processes at once, and waits for none", async () => {
     const plays = `
-      import { LeanCore, compileFight, compileRules } from "@efsim/lean";
+      import { LeanCore, USUAL_PLAYER, compileFight, compileRules } from "@efsim/lean";
       import { readFight } from "./scripts/lean.ts";
       const { data, scenario, list } = readFight();
       const { model, names } = compileFight(data, { ...scenario, durationFrames: 900 });
-      console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list) })));`;
+      console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list, USUAL_PLAYER) })));`;
     const answers = await Promise.all([1, 2, 3, 4].map(() => promisify(execFile)("node", ["--input-type=module", "-e", plays])));
     expect(JSON.parse(answers[0]?.stdout as string)).toMatchObject({ statistics: { damage: expect.any(Number) } });
     expect(new Set(answers.map(({ stdout }) => stdout)).size).toBe(1);
@@ -157,7 +145,7 @@ describe("playing", () => {
     const core = new LeanCore(model);
     const other = compileFight(fight.data, { ...fight.scenario, controlled: fight.scenario.team[2]?.operator as string });
     const alone = core.play([1003], { rules }).runs[0];
-    new LeanCore(other.model).play([1003], { rules: compileRules(other.names, { ...fight.list, rules: [] }) });
+    new LeanCore(other.model).play([1003], { rules: compileRules(other.names, { ...fight.list, rules: [] }, USUAL_PLAYER) });
     expect(core.play(seeds, { rules }).runs[2]).toEqual(alone);
   });
 });

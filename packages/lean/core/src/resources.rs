@@ -1,6 +1,6 @@
-//! The team's SP, each operator's ultimate energy, and the skills' cooldowns.
+//! The team's SP, each operator's ultimate energy and what their kit counts for them, and the skills' cooldowns.
 
-use crate::ids::{OperatorId, SkillId};
+use crate::ids::{OperatorId, SkillId, StackId};
 use crate::model::{Model, SpRules};
 use crate::time::Frame;
 use serde::Serialize;
@@ -89,6 +89,30 @@ impl Energy {
 }
 
 #[derive(Clone, Serialize)]
+pub struct Stacks {
+    /// By stack.
+    counts: Vec<f64>,
+}
+
+impl Stacks {
+    pub fn new(model: &Model) -> Stacks {
+        Stacks { counts: model.stacks.iter().map(|x| x.at_start).collect() }
+    }
+
+    pub fn of(&self, stack: StackId) -> f64 {
+        self.counts[stack.0]
+    }
+
+    /// Adds to one, or takes from it, between none and its limit; whether that changed it.
+    pub fn add(&mut self, model: &Model, stack: StackId, amount: f64) -> bool {
+        let count = &mut self.counts[stack.0];
+        let before = *count;
+        *count = (before + amount).clamp(0.0, model.stacks[stack.0].max);
+        *count != before
+    }
+}
+
+#[derive(Clone, Serialize)]
 pub struct Cooldowns {
     /// By skill, the frame it is over.
     over: Vec<Frame>,
@@ -103,8 +127,28 @@ impl Cooldowns {
         self.over[skill.0]
     }
 
+    /// When the first of some skills is off its cooldown.
+    pub fn first_over(&self, skills: &[SkillId]) -> Frame {
+        skills.iter().map(|&skill| self.over(skill)).min().unwrap_or(0)
+    }
+
     pub fn start(&mut self, skill: SkillId, now: Frame, frames: Frame) {
         self.over[skill.0] = now + frames;
+    }
+
+    /// Between two frames, each takes `by` more off a running one.
+    pub fn run_faster(&mut self, skill: SkillId, by: Frame, now: Frame, to: Frame) {
+        let over = &mut self.over[skill.0];
+        if *over > now {
+            let at_this_speed = now + (*over - now + by) / (1 + by);
+            *over = if at_this_speed <= to { at_this_speed } else { *over - by * (to - now) };
+        }
+    }
+
+    /// Starts one that a cast shares: a longer one goes on.
+    pub fn start_shared(&mut self, skill: SkillId, now: Frame, frames: Frame) {
+        let over = &mut self.over[skill.0];
+        *over = (*over).max(now + frames);
     }
 
     /// A running cooldown gets longer, or shorter by a negative number.

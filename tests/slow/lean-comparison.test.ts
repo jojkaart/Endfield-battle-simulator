@@ -2,6 +2,9 @@
 // (`node scripts/lean.ts match` for more). The team's other builds are lean-builds.test.ts's.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
+import { PLAYER_PROFILES, resolveRuleList, rulesScenario, type PlayerProfile } from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+import { loadGameData } from "@efsim/data";
 import { ComparedFight } from "@efsim/lean";
 import { TEAM, readFight } from "../../scripts/lean.ts";
 
@@ -14,5 +17,22 @@ describe("the lean core against the engine", () => {
     const seeds = Array.from({ length: 8 }, (_, i) => 2001 + i);
     expect(seeds.flatMap((seed) => fight.compare(seed).problems)).toEqual([]);
     expect(fight.compareAt(2001, EVERY_10_SECONDS)).toEqual([]);
+  });
+
+  it.each([["akekuri-laevatain", "Akekuri", "Laevatain"], ["si-laevatain", "Si", "Laevatain"], ["yvonne-fluorite", "Fluorite", "Yvonne"]])("plays %s, whose ultimate takes control, as the engine does", (team, controlled, takes) => {
+    const data = loadGameData();
+    const read = readScenario(`examples/${team}.scenario.json`);
+    const names = read.team.map((build) => build.operator);
+    const list = resolveRuleList(data, names, {
+      opener: [],
+      rules: [
+        ...(["ultimate", "combo"] as const).map((cast) => ({ when: cast === "combo" ? { combo: takes } : { ultimate: takes }, do: { operator: takes, cast } })),
+        { when: { finalStrikes: { atLeast: 2 } }, do: { operator: controlled, cast: "battle" } },
+      ],
+    });
+    const scenario = { ...rulesScenario(data, read), controlled: names.find((id) => data.operators[id]?.name === controlled) as string };
+    const player = PLAYER_PROFILES["casual"] as PlayerProfile;
+    const fight = new ComparedFight(data, scenario, list, player);
+    expect([1, 2, 3].flatMap((seed) => fight.compare(seed).problems)).toEqual([]);
   });
 });

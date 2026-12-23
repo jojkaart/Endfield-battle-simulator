@@ -1,17 +1,19 @@
 //! A fight's state: each subsystem's own, which only its file changes. A copy of it is a branch of the fight.
 
 use crate::acting::Acts;
+use crate::attacks::EnemyAttacks;
 use crate::buffs::Buffs;
 use crate::events::Events;
+use crate::limits::Limits;
 use crate::model::Model;
-use crate::random::Random;
-use crate::resources::{Cooldowns, Energy, Sp};
+use crate::random::{CHANCES, CRITS, Random};
+use crate::resources::{Cooldowns, Energy, Sp, Stacks};
 use crate::schedule::Schedule;
 use crate::stagger::Stagger;
 use crate::statistics::Statistics;
 use crate::statuses::Statuses;
 use crate::stops::Stops;
-use crate::time::Frame;
+use crate::time::{Frame, NEVER};
 use crate::windows::Windows;
 use serde::Serialize;
 
@@ -28,10 +30,15 @@ pub struct Fight {
     pub stagger: Stagger,
     pub sp: Sp,
     pub energy: Energy,
+    pub stacks: Stacks,
     pub cooldowns: Cooldowns,
     pub windows: Windows,
     pub stops: Stops,
-    pub random: Random,
+    pub enemy_attacks: EnemyAttacks,
+    pub limits: Limits,
+    pub crits: Random,
+    /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
+    pub chances: Random,
     #[serde(skip)]
     pub events: Events,
     /// What happened so far; no rule reads it.
@@ -51,18 +58,28 @@ impl Fight {
             stagger: Stagger::new(&model.enemy),
             sp: Sp::new(&model.sp),
             energy: Energy::new(model),
+            stacks: Stacks::new(model),
             cooldowns: Cooldowns::new(model),
             windows: Windows::new(model),
             stops: Stops::new(),
-            random: Random::new(seed),
+            enemy_attacks: EnemyAttacks::new(model, seed),
+            limits: Limits::new(),
+            crits: Random::new(seed, CRITS),
+            chances: Random::new(seed, CHANCES),
             events: Events::default(),
             statistics,
         }
     }
 
-    /// A buff a cast keeps goes once none of the cast's hits is to come.
-    pub fn let_go_of_buffs(&mut self) {
-        let schedule = &self.schedule;
-        self.buffs.let_go(self.now, |cast| schedule.has_hits_of(cast));
+    /// A buff a cast keeps goes the frame after the cast's last hit, one for the whole cast not before that is over.
+    pub fn let_go_of_buffs(&mut self, model: &Model) {
+        let Fight { now, schedule, acts, buffs, .. } = self;
+        buffs.let_go(|buff, cast| {
+            if schedule.has_hits_of(cast) {
+                return NEVER;
+            }
+            let over = acts.end_of(model, cast).filter(|_| model.buffs[buff.0].while_casting);
+            over.unwrap_or(0).max(*now + 1)
+        });
     }
 }

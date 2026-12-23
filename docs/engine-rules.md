@@ -186,6 +186,7 @@ are at 30 FPS.
 - K17. Cooldown cuts by fraction are of the skill's full cooldown, applied only to a running cooldown. [OPEN]
 - K18. Combo window: opened by the kit's trigger (`openCombo`) for 6 s (180 frames), per operator, on the world clock; casting the combo closes it; a new trigger while open restarts the 6 s. [ASSUMED]
 - K19. A trigger while every combo the window is for is on cooldown doesn't open it (what it saw is still recorded). [ASSUMED]
+- K19a. The end of a combo's cooldown is an event of its operator's kit (`comboCooldownEnded`), once for each cooldown and after everything else of its frame; Typhoeus's window opens there while she holds 8 Signs. [SETTLED] for her by the logs (round 99, 22 of 22 cooldown ends)
 - K20. An operator's own combo doesn't open its own window, except a window for named skills (its next sequence). [ASSUMED]
 - K21. A kit with no `openCombo` trigger allows its combo whenever it is off cooldown. [ASSUMED]
 - K22. Action gates: a skill may start after the current action's duration, inside a window (`AllowNextSkillAction`) that lists it, from the current action's exclusive frame, or at once if it outranks it. [DATA]
@@ -205,6 +206,7 @@ are at 30 FPS.
 - K36. Heals are events without amounts; operator HP isn't tracked (low-HP conditions never hold, full-HP ones always do). [ASSUMED]
 - K37. One enemy; every hit lands on it (but K38).
 - K38. A skill hit with `landedCount` (Ardelia's sheep) lands a random number N of its L planned landings (its frames less those the cast's jumps decided at the cast skip: 11 below P3, 14 from P3), N from the observed counts, each equally likely (`fromPotential` from a potential on). `expected` / `distribution` / `never` / `always` crits: all L land, damage and Stagger × E[N] / L (a `multiplicative` modifier); the distribution counts the cast's landings as one random sum. `rolled`: N drawn and N of the L landings chosen uniformly (stream `landed`). Bound battles (`landedCounts` least / most): the first min / max N. Log replays land every planned one (the log shows which). [ASSUMED] counts from 21 logged casts (in-game test 96)
+- K39. A buff can make the attack input another basic attack (`ComboCacheAction`: Yvonne's Final Strike after her talent, her ultimate's last shot). Of two on at once the first given counts. [DATA] each; [ASSUMED] which of two: no source says
 
 ## B. Buffs
 

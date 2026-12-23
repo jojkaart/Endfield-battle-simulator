@@ -260,6 +260,13 @@ the simulation had (41). Of 270 shut windows the check's event opened,
 the simulation had the same event later in 112 and none within 10 s in
 79 (`--windows all --summary`).
 
+**Not looked into (round 99):** 8bca went from −39.8 to −44.2% when
+Typhoeus's icon began to come up at her cooldown's end (kit assumption
+`typhoeus-combo-kept`), the one of six moved fights that got worse; the
+mean over the 97 went −27.4 → −26.3%, hers −31.2 → −25.2%. Two teammates'
+combos of 8bca (58.37 and 59.20 s) are logged past her new icon, which the
+icon queue would hold: a first place to look, not a finding.
+
 **Ranked by cause** (each with the check that shows it):
 
 1. **Per-hit value, not count: the team's buffs and statuses the

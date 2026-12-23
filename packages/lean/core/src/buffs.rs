@@ -1,8 +1,8 @@
 //! The buffs that are on, and the debuffs on the enemy, in the order they were given.
 
-use crate::events::{Events, Happened};
-use crate::ids::{BuffId, CastId};
-use crate::model::Model;
+use crate::events::{Events, Happened, Remains};
+use crate::ids::{BuffId, CastId, SkillId};
+use crate::model::{Buff, Buttons, Model};
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
 use serde::Serialize;
@@ -26,6 +26,16 @@ pub struct ActiveBuff {
     pub kept_by: Option<CastId>,
     /// The cast it ends with.
     pub ends_with: Option<CastId>,
+    /// How much of its own time that cast's jumps skipped, less what its hit-stops kept it on beyond that.
+    pub skipped: Frame,
+}
+
+/// How buffs end before their time, and who is told.
+pub struct Ending<'a> {
+    pub model: &'a Model,
+    pub events: &'a mut Events,
+    pub now: Frame,
+    pub used_up: bool,
 }
 
 impl ActiveBuff {
@@ -33,9 +43,16 @@ impl ActiveBuff {
         self.kept_by.is_none() && self.ends > now
     }
 
-    /// A tick on the very frame a buff ends still happens.
-    fn tick_due(&self) -> bool {
-        self.next_tick != NEVER && self.next_tick <= self.ends
+    /// If it ends now.
+    fn remains(&self, now: Frame) -> Remains {
+        let unused = if self.ends == NEVER { 0 } else { self.ends - now + self.skipped };
+        Remains { recorded: self.recorded, unused }
+    }
+
+    /// Whether it ticks once more before it ends.
+    fn tick_due(&self, model: &Model) -> bool {
+        let at_its_end = || model.buffs[self.buff.0].ticks.as_ref().is_some_and(|ticks| ticks.at_its_end);
+        self.next_tick < self.ends || (self.next_tick == self.ends && self.ends != NEVER && at_its_end())
     }
 }
 
@@ -62,70 +79,86 @@ impl Buffs {
         self.active.iter().any(|x| x.buff == buff && x.is_on(now))
     }
 
-    /// Adds one; beyond the limit the oldest goes, without an event.
-    pub fn add(&mut self, model: &Model, new: ActiveBuff) {
+    /// What a buff makes the attack button of the operator with these buttons: the first given, of several.
+    pub fn attack_button(&self, buttons: &Buttons, now: Frame) -> Option<SkillId> {
+        let made = |on: &ActiveBuff| buttons.changed_attacks.iter().find(|(buff, _)| *buff == on.buff);
+        self.active.iter().filter(|x| x.is_on(now)).find_map(made).map(|&(_, skill)| skill)
+    }
+
+    /// Adds one; beyond the limit the oldest goes, without an event. Of several that are one buff it is the weakest,
+    /// which can be the new one: false then.
+    pub fn add(&mut self, model: &Model, new: ActiveBuff) -> bool {
         let buff = &model.buffs[new.buff.0];
         let is_one = |x: &ActiveBuff| x.buff == new.buff && x.kept_by.is_none();
-        if let Some(limit) = buff.limit {
-            let on = self.active.iter().filter(|x| is_one(x)).count();
-            let mut over = (on + 1).saturating_sub(limit);
-            self.active.retain(|x| {
-                let goes = over > 0 && is_one(x);
-                over -= usize::from(goes);
-                !goes
-            });
-        }
         if buff.shared_timer {
             self.active.iter_mut().filter(|x| is_one(x)).for_each(|x| x.ends = new.ends);
         }
         self.active.push(new);
+        let on = self.active.iter().enumerate().filter(|(_, x)| is_one(x));
+        if buff.limit.is_none_or(|limit| on.clone().count() <= limit) {
+            return true;
+        }
+        let rank = |x: &ActiveBuff| buff.ranked.as_ref().map_or(0.0, |ranked| ranked.of(x.value));
+        let goes = on.min_by(|(_, a), (_, b)| rank(a).total_cmp(&rank(b))).map(|(index, _)| index);
+        let goes = goes.expect("one more than the limit is on");
+        self.active.remove(goes);
+        goes < self.active.len()
     }
 
     /// Ends those that `goes` names: one event for each buff among them, in the order they were given.
-    pub fn end(&mut self, model: &Model, events: &mut Events, used_up: bool, goes: impl Fn(&ActiveBuff) -> bool) {
-        self.tell_ended(model, events, used_up, &goes);
+    pub fn end(&mut self, ending: Ending, goes: impl Fn(&ActiveBuff) -> bool) {
+        self.tell_ended(ending, &goes);
         self.active.retain(|x| !goes(x));
     }
 
-    fn tell_ended(&self, model: &Model, events: &mut Events, used_up: bool, goes: impl Fn(&ActiveBuff) -> bool) {
+    fn tell_ended(&self, Ending { model, events, now, used_up }: Ending, goes: impl Fn(&ActiveBuff) -> bool) {
         for (index, first) in self.active.iter().enumerate().filter(|(_, x)| goes(x)) {
             let same = |x: &&ActiveBuff| x.buff == first.buff && goes(x);
             if self.active[..index].iter().any(|x| same(&x)) {
                 continue;
             }
-            let recorded = self.active[index..].iter().filter(same).map(|x| x.recorded).sum();
-            let what = Happened::BuffEnded { buff: first.buff, used_up, recorded };
+            let rest = self.active[index + 1..].iter().filter(same);
+            let remains = rest.fold(first.remains(now), |all, x| all.and(x.remains(now)));
+            let what = Happened::BuffEnded { buff: first.buff, used_up, remains };
             events.add(model.buffs[first.buff.0].owner, 1, what);
         }
     }
 
-    /// Ends every layer of a buff; the damage they had recorded, or None where none was on.
-    pub fn end_all(&mut self, buff: BuffId, now: Frame) -> Option<f64> {
-        let goes = |x: &ActiveBuff| x.buff == buff && x.is_on(now);
-        let recorded = self.active.iter().filter(|x| goes(x)).map(|x| x.recorded).reduce(|sum, more| sum + more);
-        self.active.retain(|x| !goes(x));
-        recorded
+    /// Ends so many layers of a buff, the oldest first; None: none was on.
+    pub fn end_oldest(&mut self, buff: BuffId, layers: usize, now: Frame) -> Option<Remains> {
+        let mut remains: Option<Remains> = None;
+        let mut left = layers;
+        self.active.retain(|x| {
+            let goes = left > 0 && x.buff == buff && x.is_on(now);
+            if goes {
+                left -= 1;
+                remains = Some(remains.map_or(x.remains(now), |all| all.and(x.remains(now))));
+            }
+            !goes
+        });
+        remains
     }
 
-    pub fn extend(&mut self, buff: BuffId, frames: Frame, now: Frame) {
+    /// Lets each layer that is on last longer by so many frames, or at least so many from now.
+    pub fn extend(&mut self, buff: BuffId, frames: Frame, at_least: bool, now: Frame) {
         let on = self.active.iter_mut().filter(|x| x.buff == buff && x.is_on(now) && x.ends != NEVER);
-        on.for_each(|x| x.ends = (x.ends + frames).max(now + 1));
+        on.for_each(|x| x.ends = if at_least { x.ends.max(now + frames) } else { (x.ends + frames).max(now + 1) });
     }
 
     /// A cast uses up the buffs that `goes` names and keeps them.
-    pub fn use_up(&mut self, model: &Model, events: &mut Events, cast: CastId, goes: impl Fn(&ActiveBuff) -> bool) {
-        self.tell_ended(model, events, true, &goes);
+    pub fn use_up(&mut self, ending: Ending, cast: CastId, goes: impl Fn(&ActiveBuff) -> bool) {
+        self.tell_ended(ending, &goes);
         for x in self.active.iter_mut().filter(|x| goes(x)) {
             x.kept_by = Some(cast);
             x.ends = NEVER;
         }
     }
 
-    /// What a cast kept is over the frame after its last hit.
-    pub fn let_go(&mut self, now: Frame, has_hits: impl Fn(CastId) -> bool) {
+    /// Ends what a cast kept when the cast needs it no longer.
+    pub fn let_go(&mut self, needed_until: impl Fn(BuffId, CastId) -> Frame) {
         for x in &mut self.active {
-            if x.ends == NEVER && x.kept_by.is_some_and(|cast| !has_hits(cast)) {
-                x.ends = now + 1;
+            if let Some(cast) = x.kept_by.filter(|_| x.ends == NEVER) {
+                x.ends = needed_until(x.buff, cast);
             }
         }
     }
@@ -133,21 +166,24 @@ impl Buffs {
     /// A cast skips frames of its skill, and with them that much of the buffs that end with it.
     pub fn skip(&mut self, cast: CastId, until: Frame, length: Frame) {
         let longer = self.active.iter_mut().filter(|x| x.ends_with == Some(cast) && x.ends >= until && x.ends != NEVER);
-        longer.for_each(|x| x.ends -= length);
+        for x in longer {
+            x.ends -= length;
+            x.skipped += length;
+        }
     }
 
     /// A cast stands still, and with it those that end with it.
     pub fn hold_with(&mut self, cast: CastId, hold: Hold) {
-        self.active.iter_mut().filter(|x| x.ends_with == Some(cast)).for_each(|x| hold.delays(&mut x.ends));
+        for x in self.active.iter_mut().filter(|x| x.ends_with == Some(cast)) {
+            let before = x.ends;
+            hold.delays(&mut x.ends);
+            x.skipped -= x.ends - before;
+        }
     }
 
-    /// Every buff's timer stands still, or only those a freeze of the enemy holds.
-    pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
-        for x in &mut self.active {
-            let buff = &model.buffs[x.buff.0];
-            if by_freeze && (!buff.on_enemy || buff.runs_through_freeze) {
-                continue;
-            }
+    /// The timers of these buffs stand still.
+    pub fn hold(&mut self, model: &Model, hold: Hold, holds: impl Fn(&Buff) -> bool) {
+        for x in self.active.iter_mut().filter(|x| holds(&model.buffs[x.buff.0])) {
             hold.delays(&mut x.ends);
             hold.delays(&mut x.next_tick);
         }
@@ -164,23 +200,22 @@ impl Buffs {
     }
 
     /// The next frame one ends or ticks, and which.
-    pub fn next(&self) -> Option<(Frame, Step)> {
-        let due = |x: &ActiveBuff| if x.tick_due() { (x.next_tick, Step::BuffTick) } else { (x.ends, Step::BuffEnd) };
+    pub fn next(&self, model: &Model) -> Option<(Frame, Step)> {
+        let due =
+            |x: &ActiveBuff| if x.tick_due(model) { (x.next_tick, Step::BuffTick) } else { (x.ends, Step::BuffEnd) };
         self.active.iter().map(due).min().filter(|(frame, _)| *frame < NEVER)
     }
 
     /// Ends those whose time is over.
     pub fn run_out(&mut self, model: &Model, events: &mut Events, now: Frame) {
-        let over = |x: &ActiveBuff| x.ends == now && !x.tick_due();
+        let over = |x: &ActiveBuff| x.ends == now && !x.tick_due(model);
         for (index, x) in self.active.iter().enumerate().filter(|(_, x)| over(x) && x.kept_by.is_none()) {
             let buff = &model.buffs[x.buff.0];
-            let later = |(other, y): (usize, &ActiveBuff)| {
-                y.buff == x.buff && y.kept_by.is_none() && (y.ends, other) > (x.ends, index)
-            };
+            let later = |(other, y): (usize, &ActiveBuff)| y.buff == x.buff && (y.ends, other) > (x.ends, index);
             if buff.ends_as_one && self.active.iter().enumerate().any(later) {
                 continue;
             }
-            let what = Happened::BuffEnded { buff: x.buff, used_up: false, recorded: x.recorded };
+            let what = Happened::BuffEnded { buff: x.buff, used_up: false, remains: x.remains(now) };
             events.add(buff.owner, 1, what);
         }
         self.active.retain(|x| !over(x));
@@ -188,7 +223,7 @@ impl Buffs {
 
     /// The buff that ticks now, with its next tick set.
     pub fn tick(&mut self, model: &Model, now: Frame) -> ActiveBuff {
-        let ticks = |x: &&mut ActiveBuff| x.next_tick == now && x.tick_due();
+        let ticks = |x: &&mut ActiveBuff| x.next_tick == now && x.tick_due(model);
         let x = self.active.iter_mut().find(ticks).expect("no buff ticks on this frame");
         let every = model.buffs[x.buff.0].ticks.as_ref().expect("a buff without ticks ticked").every;
         x.next_tick += every;

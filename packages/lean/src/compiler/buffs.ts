@@ -1,17 +1,27 @@
 // Buffs: how long, whom, how many, and what they add to each hit's zones.
-import { FPS, Attr, allActions, attrFeedsZone, attrModifier, test, triggerSkillId, type KitBuff, type KitHit, type SkillType, type ValueExpr } from "@efsim/engine";
-import { isZone, type Classes, type Modifier } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, numbersOf, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr, type StatLine } from "@efsim/engine";
+import { isKnown, raisingAttributes } from "./attributes.ts";
+import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
+import { NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
-import { hitsOf, type Owned, type Team } from "./team.ts";
+import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
-/** Attributes a buff may carry that no simulated number reads: Haste, and the wearer's own defence. */
-const INERT: ReadonlySet<number> = new Set([Attr.KeywordSpeedUpScalar, Attr.WeaknessDmgScalar, Attr.ShelterDmgScalar]);
+/** How a kit gives a buff, where it isn't as the buff itself says. */
+interface Given {
+  readonly layers?: ValueExpr;
+  readonly duration?: ValueExpr;
+  readonly untilFrame?: number;
+}
+
+/** While it is on, each frame takes so many more off the cooldowns of some skills. */
+export interface FasterCooldowns {
+  readonly buff: number;
+  readonly skills: readonly number[];
+  readonly by: number;
+}
 
 interface CompiledBuff {
   readonly core: object;
-  /** It lasts no time, so that giving it does nothing. */
-  readonly neverLasts: boolean;
   /** By operator: whether they have it. */
   readonly reaches: readonly boolean[];
   readonly modifiers: readonly Modifier[];
@@ -32,11 +42,31 @@ export class Buffs {
     this.expressions = expressions;
     this.classes = classes;
     this.links = team.builds.map((_, operator) => team.buffs.length + operator);
-    this.list = [...team.buffs.map((buff) => this.buff(buff)), ...team.builds.map((_, operator) => carriedLink(team, operator))];
+    this.list = [...team.buffs.map((buff) => this.buff(buff)), ...team.builds.map((_, operator) => this.carriedLink(operator))];
   }
 
-  neverLasts(buff: number): boolean {
-    return this.list[buff]?.neverLasts === true;
+  /** A buff as something gives it (model/effects.rs Giving); null: it lasts no time, so that giving it does nothing. */
+  giving(buff: number, { layers, duration, untilFrame, ...rest }: Given, reader: Reader): object | null {
+    const { operator, part } = this.team.buffs[buff] as OwnedBuff;
+    this.gaps.rest(rest, "action buff", reader.where);
+    const lasts = duration ?? part.duration;
+    const seconds = lasts === undefined ? undefined : this.expressions.mustBeFixed(lasts, reader, "a buff's duration");
+    if (seconds === 0) return null;
+    return {
+      buff,
+      layers: this.expressions.value(layers ?? 1, reader),
+      duration: seconds === undefined ? null : Math.round(seconds * FPS),
+      skillFrame: untilFrame ?? (part.endsWithCast ? this.longestSkill(operator) : null),
+    };
+  }
+
+  private longestSkill(operator: number): number {
+    return Math.max(...this.team.kit(operator).skills.map(({ skillId }) => this.team.data.skills[skillId]?.timing?.durationFrames ?? 0));
+  }
+
+  /** The buffs that are a Link for this operator. */
+  linksOf(operator: number): number[] {
+    return this.team.buffs.flatMap((buff, number) => (buff.part.link && this.expressions.reaches(buff, operator) ? [number] : []));
   }
 
   /**
@@ -46,7 +76,7 @@ export class Buffs {
   private givers({ operator, part }: Owned<KitBuff>, where: string): Reader[] {
     const { skills, triggers } = this.team.kit(operator);
     const byHits = (hits: readonly KitHit[]) => hits.some((hit) => hit.buffs?.some((given) => given.buff === part.id));
-    const giver = (skillId: string, event: readonly EventNumber[]): Reader => ({ operator, skillId, where, readsFight: false, event });
+    const giver = (skillId: string, event: readonly EventNumber[]): Reader => ({ operator, skillId, where, readsFight: true, event });
     const givers = skills.filter((skill) => byHits(skill.hits)).map((skill) => giver(skill.skillId, NUMBERS_OF_A_HIT.ofSkill));
     for (const trigger of triggers) {
       const actions = allActions(trigger.do);
@@ -54,48 +84,99 @@ export class Buffs {
       if (actions.some((action) => action.kind === "buff" && action.buff === part.id)) givers.push(giver(skillId, numbersOf(trigger.on)));
       if (byHits(hitsOf(actions))) givers.push(giver(skillId, NUMBERS_OF_A_HIT.ofTrigger));
     }
-    this.gaps.lackIf(givers.length === 0, where, "a buff nothing gives");
     return givers;
   }
 
-  private buff(owned: Owned<KitBuff>): CompiledBuff {
+  private buff(owned: OwnedBuff): CompiledBuff {
     const { operator, part } = owned;
     const where = `${this.team.id(operator)} buff ${part.id}`;
     const readers = this.givers(owned, where);
-    const { id, target, duration, maxStacks, instances, sharedTimer, link, recipients, consumedBy, every, tickOnApply, ...more } = part;
-    const { runsThroughFreeze, endsWithCast, records, stackGroup, priority, categories: _, modifiers, ...rest } = more;
+    const { id, target, duration: _duration, maxStacks, instances, sharedTimer, link, recipients: _recipients, consumedBy, consumedScope, every, tickOnApply, noTickAtEnd, ...more } = part;
+    const { basicAttack: _basicAttack, blocksEnergy, runsThroughFreeze, endsWithCast: _endsWithCast, records, stackGroup, priority, categories: _, modifiers: _modifiers, ...rest } = more;
     this.gaps.rest(rest, "buff", where);
     this.gaps.lackIf(maxStacks !== undefined && instances !== undefined, where, "layers and instances");
-    this.gaps.lackIf(stackGroup !== undefined && consumedBy, where, "a stack group a cast uses up");
+    this.gaps.lackIf((stackGroup ?? instances) !== undefined && consumedBy, where, "a stack group or instances a cast uses up");
     const number = (value: ValueExpr | undefined, what: string) => this.number(value, readers, where, what);
-    const seconds = number(duration, "a duration");
+
     // Instances are layers that end as one; 0: any number of them. No layers: a new one replaces the old.
     const limit = instances === undefined ? (number(maxStacks, "a number of layers") ?? 1) : (number(instances, "a number of instances") ?? 0);
-    const interval = number(every, "a tick interval");
-    this.gaps.lackIf(interval !== undefined && !tickOnApply, where, "a first tick that waits");
+    const interval = Math.round((number(every, "a tick interval") ?? 0) * FPS);
     const { rate, ...ofRecording } = records ?? {};
     this.gaps.rest(ofRecording, "records", where);
-    const { value, read } = this.modifiers(modifiers, readers, where);
-    const reaches = this.reaches(operator, target, recipients, where);
+    const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
+    const { value, read } = this.modifiers(part, reaches, readers, where);
+    // The core takes the weakest away at the limit, and has the strongest raise a hit at its own start, not the next.
+    this.gaps.lackIf(stackGroup !== undefined && instances === undefined && limit > 1 && value !== null, where, "layers in a stack group whose value the fight says");
+    const oneOfSeveral = stackGroup !== undefined && (limit !== 1 || this.inGroup(stackGroup).length > 1);
+    this.gaps.lackIf(oneOfSeveral && tickOnApply && this.hitsOfTicks(operator, id).length > 0, where, "a hit at the start of one of several in a stack group");
+    read.push(...raisingAttributes(this.team, owned, (x, of) => this.number(x, this.givers(of, where), where, "an attribute") ?? 0, where));
     const core = {
       owner: operator,
       reaches,
       onEnemy: target === "enemy",
       own: target === "self",
-      duration: seconds === undefined ? null : Math.round(seconds * FPS),
       limit: instances !== undefined && limit === 0 ? null : Math.max(1, Math.round(limit)),
       endsAsOne: instances !== undefined,
       sharedTimer: sharedTimer === true,
-      ranked: stackGroup === undefined ? null : { group: this.group(stackGroup), priority: this.priority(priority, readers, where) },
+      ranked: stackGroup === undefined || !this.isRead(stackGroup) ? null : { group: this.group(stackGroup), priority: this.priority(priority, value, readers, where) },
       usedUpBy: consumedBy ?? [],
-      ticks: interval === undefined ? null : { every: Math.round(interval * FPS), atkOfLastTick: this.lastTickClass(operator, id, where) },
+      whileCasting: consumedScope === "whileCasting",
+      ticks: interval === 0 ? null : { first: tickOnApply ? 0 : interval, every: interval, atItsEnd: noTickAtEnd !== true, atkOfLastTick: this.lastTickClass(operator, id, where) },
       runsThroughFreeze: runsThroughFreeze === true,
-      endsWithCast: endsWithCast === true,
       link: link === true,
+      blocksEnergy: blocksEnergy === true,
       records: number(rate, "a recording rate") ?? null,
       value,
     };
-    return { core, neverLasts: seconds === 0, reaches, modifiers: read };
+    return { core, reaches, modifiers: read };
+  }
+
+  /** An operator's attribute with their buffs on it, for a hit of this class or where it is about none (null). */
+  attribute(operator: number, attribute: AttrType, of: DamageClass | null): Value {
+    const { ctx, data } = this.team;
+    const raised = (inPercent: boolean) => this.team.buffs.flatMap((owned, buff) => {
+      const { part } = owned;
+      const changes = part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute && (x.percent ?? false) === inPercent);
+      if (changes.length === 0 || !this.expressions.reaches(owned, operator)) return [];
+      const where = `${this.team.id(owned.operator)} buff ${part.id}`;
+      const readers = this.givers(owned, where);
+      this.gaps.lackIf(part.consumedBy ?? part.stackGroup, where, "an attribute for one cast, or in a stack group");
+      return changes.flatMap(({ value, elements, skillType, onlyKinds: kinds, decorations, if: when }) => {
+        if (of ? !concerns({ elements, skillType, kinds, decorations }, of) : (elements ?? skillType ?? kinds ?? decorations ?? when)) return [];
+        const condition = this.expressions.condition(when, { operator, skillId: "", where, readsFight: true, event: [] });
+        const amount = times({ layers: buff }, this.number(value, readers, where, "an attribute") ?? 0);
+        if (condition === "never") return [];
+        return [condition === null ? amount : { if: { condition, then: amount, otherwise: { fixed: 0 } } }];
+      });
+    });
+    const panel = this.team.panel(operator);
+    const inPanel = attrTotal(ctx, panel, attribute);
+    const [points, shares] = [raised(false), raised(true)];
+    this.gaps.lackIf(points.length + shares.length > 0 && data.attributeLimits[attribute]?.max !== undefined, this.team.id(operator), "a buffed attribute with a limit");
+    const all = [{ fixed: clampAttr(data, attribute, inPanel) }, ...points];
+    if (shares.length === 0) return sumOf(all);
+    // A share is of the points buffs give, too.
+    const { base, add, multiply } = panel.attrs[attribute] as StatLine;
+    return sumOf([...all, productOf([sumOf(shares), { fixed: multiply }, sumOf([{ fixed: base + add }, ...points])])]);
+  }
+
+  /** The buffs that let their owner's combos be ready sooner (model.rs FasterCooldowns). */
+  fasterCooldowns(): FasterCooldowns[] {
+    const { team, gaps } = this;
+    const attribute = Attr.ComboSkillCooldownRecoveryScalar;
+    const faster = team.buffs.flatMap((owned, buff) => {
+      const { operator, part } = owned;
+      const where = `${team.id(operator)} buff ${part.id}`;
+      return part.modifiers.filter((x) => x.zone === undefined && x.attr === attribute).map(({ value, if: when }) => {
+        const by = this.number(value, this.givers(owned, where), where, "a cooldown's speed") ?? 0;
+        const isPlain = part.target === "self" && when === undefined && (part.maxStacks ?? part.instances ?? part.consumedBy ?? part.stackGroup) === undefined;
+        gaps.lackIf(!isPlain || by < 0 || !Number.isInteger(by), where, "a cooldown's speed for others, in layers, or that isn't so many times more");
+        return { buff, skills: team.skillsOf(operator, ({ kind }) => kind === "combo"), by };
+      });
+    });
+    gaps.lackIf(new Set(faster.map(({ buff }) => team.buffs[buff]?.operator)).size < faster.length, "the team", "two buffs on a cooldown's speed");
+    team.builds.forEach((_, operator) => gaps.lackIf(attrTotal(team.ctx, team.panel(operator), attribute) !== 1, team.id(operator), "a cooldown's speed in the panel"));
+    return faster;
   }
 
   /** A number of the buff the build fixes, the same whichever skill gives it; undefined: it has none. */
@@ -106,63 +187,73 @@ export class Buffs {
     return [...all][0];
   }
 
-  private reaches(owner: number, target: KitBuff["target"], recipients: KitBuff["recipients"], where: string): boolean[] {
-    return this.team.builds.map((_, operator) => {
-      if (target === "self") return operator === owner;
-      if (target === "enemy" || recipients === undefined) return true;
-      const reader = { operator, skillId: "", where, readsFight: false, event: [] };
-      const known = test(recipients, { ...this.expressions.context(reader), owner: this.team.id(owner) });
-      this.gaps.lackIf(known === undefined, where, "recipients the fight changes");
-      return known === true;
-    });
+  /** Whether one of a group's buffs raises anything: else it doesn't matter which of them counts. */
+  private isRead(group: string): boolean {
+    return this.inGroup(group).some(({ part }) => part.modifiers.some((modifier) => zoneOf(modifier).zone !== undefined));
+  }
+
+  private inGroup(group: string): OwnedBuff[] {
+    return this.team.buffs.filter(({ part }) => part.stackGroup === group);
   }
 
   private group(name: string): number {
     return [...new Set(this.team.buffs.flatMap(({ part }) => part.stackGroup ?? []))].indexOf(name);
   }
 
-  private priority(priority: KitBuff["priority"], readers: readonly Reader[], where: string): number {
-    if (priority === undefined) return 0;
-    const { from: _from, value, skills, otherwise, ...rest } = priority;
+  /** By what it is multiplied by its value (model/effects.rs Ranked). */
+  private priority(priority: KitBuff["priority"], value: Value | null, readers: readonly Reader[], where: string): number {
+    const { from: _from, value: rank, skills, otherwise, ...rest } = priority ?? { value: 0 };
     this.gaps.rest(rest, "priority", where);
     const named = readers.filter((reader) => !skills || skills.includes(reader.skillId));
     this.gaps.lackIf(named.length !== 0 && named.length !== readers.length, where, "a priority that differs by the skill giving the buff");
-    return named.length === 0 ? (otherwise ?? 0) : (this.number(value, named, where, "a priority") ?? 0);
+    if (value === null) return named.length === 0 ? (otherwise ?? 0) : (this.number(rank, named, where, "a priority") ?? 0);
+    const isItsValue = named.length > 0 && JSON.stringify(this.worth(rank, named, where)) === JSON.stringify({ read: value });
+    this.gaps.lackIf(!isItsValue, where, "a priority that isn't the value the fight changes");
+    return 1;
   }
 
   /** The class of the tick damage that takes the ATK of the tick before. */
   private lastTickClass(operator: number, buff: string, where: string): number | null {
-    const own = this.team.kit(operator).triggers.filter(({ on }) => on.event === "buffTick" && "buff" in on && on.buff === buff);
-    const [hit, another] = hitsOf(own.flatMap((trigger) => allActions(trigger.do))).filter((x) => x.atkSnapshot);
+    const [hit, another] = this.hitsOfTicks(operator, buff).filter((x) => x.atkSnapshot);
     this.gaps.lackIf(another, where, "two hits of a tick with the ATK of the tick before");
     return hit ? this.classes.number(classOfHit(operator, hit, false)) : null;
   }
 
-  private modifiers(modifiers: KitBuff["modifiers"], readers: readonly Reader[], where: string): { value: Value | null; read: Modifier[] } {
+  private hitsOfTicks(operator: number, buff: string): KitHit[] {
+    const own = this.team.kit(operator).triggers.filter(({ on }) => on.event === "buffTick" && "buff" in on && on.buff === buff);
+    return hitsOf(own.flatMap((trigger) => allActions(trigger.do)));
+  }
+
+  private modifiers(buff: KitBuff, reaches: readonly boolean[], readers: readonly Reader[], where: string): { value: Value | null; read: Modifier[] } {
     let value: Value | null = null;
     const read: Modifier[] = [];
-    for (const modifier of modifiers) {
-      const { zone: _zone, attr, value: worth, elements, skillType, onlyKinds, decorations, ...rest } = modifier;
+    for (const modifier of buff.modifiers) {
+      const { zone: _zone, attr, value: worth, elements: _elements, skillType, onlyKinds, decorations, if: when, percent, ...rest } = modifier;
       this.gaps.rest(rest, "modifier", where);
       const ofAttribute = modifier.zone === undefined && attr !== undefined ? attrModifier(attr, 0, "") : null;
-      const zone = modifier.zone ?? ofAttribute?.zone;
+      const { zone, elements } = zoneOf(modifier);
       if (zone === undefined || !isZone(zone)) {
-        this.gaps.lackIf(attr === undefined || (!attrFeedsZone(attr) && !INERT.has(attr)), where, `a modifier of ${zone ?? `attribute ${attr}`}`);
+        this.gaps.lackIf(!isKnown(buff, modifier), where, `a modifier of ${zone ?? `attribute ${attr}`}`);
         continue;
       }
+      this.gaps.lackIf(percent, where, "a share of a zone's attribute");
       this.gaps.lackIf(ofAttribute?.staggeredOnly, where, "a modifier against a Staggered enemy");
       const amount = this.worth(worth, readers, where);
       if (typeof amount !== "number") {
         this.gaps.lackIf(value !== null, where, "two values read from the event");
         value = amount.read;
       }
+      // It would have to be read as it was before the hit gained any.
+      this.gaps.lackIf(JSON.stringify(when ?? null).includes('"stack"'), where, "a modifier while a stack is so many");
       read.push({
         zone,
         amount: typeof amount === "number" ? amount : 1,
-        elements: ofAttribute?.element ? [ofAttribute.element] : elements,
+        elements,
         skillType: (skillType ?? ofAttribute?.skillType) as SkillType | undefined,
         kinds: onlyKinds,
         decorations: (decorations ?? ofAttribute?.decorations) as Modifier["decorations"],
+        // Judged for whose hit it is, which has no event.
+        conditions: reaches.map((has, operator) => (has ? this.expressions.condition(when, { operator, skillId: "", where, readsFight: true, event: [] }) : null)),
       });
     }
     this.gaps.lackIf(value !== null && read.some((x) => x.amount !== 1), where, "a value read from the event beside a fixed one");
@@ -176,36 +267,10 @@ export class Buffs {
     const value = values[0] ?? { fixed: 0 };
     return isFixed(value) ? value.fixed : { read: value };
   }
-}
 
-/** The damage class of a kit's hit. */
-export function classOfHit(operator: number, hit: { readonly element: string; readonly damageType: SkillType | "none"; readonly finalStrike?: boolean; readonly dive?: boolean }, finisher: boolean) {
-  const { element, damageType } = hit;
-  const skillType = damageType === "none" ? null : damageType;
-  return { operator, element, kind: damageType, skillType, finalStrike: hit.finalStrike === true, finisher, dive: hit.dive === true };
-}
-
-/** What Links give a cast: ×(1 + the buff's value) on each of its hits. */
-function carriedLink(team: Team, owner: number): CompiledBuff {
-  const reaches = team.builds.map((_, operator) => operator === owner);
-  const core = {
-    owner,
-    reaches,
-    onEnemy: false,
-    own: true,
-    duration: null,
-    limit: null,
-    endsAsOne: false,
-    sharedTimer: false,
-    ranked: null,
-    usedUpBy: [],
-    ticks: null,
-    runsThroughFreeze: false,
-    endsWithCast: false,
-    link: false,
-    records: null,
-    value: null,
-  };
-  const all = { elements: undefined, skillType: undefined, kinds: undefined, decorations: undefined };
-  return { core, neverLasts: false, reaches, modifiers: [{ zone: "multiplicative", amount: 1, ...all }] };
+  /** What Links give a cast: ×(1 + the buff's value) on each of its hits. */
+  private carriedLink(operator: number): CompiledBuff {
+    const part: KitBuff = { id: "link", label: "Link", target: "self", instances: 0, modifiers: [] };
+    return { ...this.buff({ operator, part }), modifiers: [{ ...ALL_HITS, zone: "multiplicative", amount: 1 }] };
+  }
 }
