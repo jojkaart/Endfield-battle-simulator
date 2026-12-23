@@ -145,3 +145,53 @@ prediction sums each piece's marginal value, which overstates several
 steps of the same stat (diminishing returns, a capped crit rate), so the
 column ranks sets against each other better than it measures a set's
 own effect; the played gain is what the ascent uses.
+
+## Ultimates ready together (round 104)
+
+The owner (2026-12-23): people tune the Ultimate Gain Efficiency of a team
+so that its ultimates come ready at about the same time. Tried on the
+owner's team ([its page](../teams/si-mimino-rossi-akekuri.md#what-to-farm)),
+with free efficiency first, then with real pieces:
+
+- **Matching the bars alone gives nothing.** A list that presses each
+  ultimate as it comes ready doesn't use the overlap.
+- **A list that waits loses in gear that isn't matched.** It puts the main
+  damage dealer's ultimate under its teammates' buffs, and costs casts.
+- **Both together pay, where the overlap wasn't there already**: with
+  Gilberta, casually, new gear +5.5%, waiting −0.5%, both +8.0%. Her
+  precise list already covers 88% of the ultimate with Si's Amp: there
+  waiting loses 11%.
+- **No search over pairs of operators' gear is needed**: every combination
+  of a few real loadouts each ended level with one operator at a time
+  (+5.76% ± 0.22 against +5.61% ± 0.02 precise, +8.50% ± 0.43 against
+  +7.51% ± 0.47 casual), once the list waits.
+
+So what the searches lack is a start. The gear ascent (on a list that
+doesn't wait) and the list search (on gear that isn't matched) each see a
+loss at the first step.
+
+**The waiting lists** (packages/cli/src/waitinglists.ts) are made from the
+given list and the kits, no operator named. The main damage dealer is the
+one with the most damage when the list is played. A teammate is a *giver*
+when its ultimate (its hits, its kit's triggers on the cast) gives a team
+buff or an enemy debuff that the main damage dealer's ultimate hits can
+read, by zone, element and kind, at the build's potential. What they can
+read, not what they did in a fight: where the ultimates never overlap, a
+fight shows nothing. For each set of givers there is one list: the
+givers' and the main damage dealer's ultimates in one rule, once all are
+ready and what the list asks for the main damage dealer's holds; every
+other rule stays.
+
+**Which to start from** (gearstarts.ts): each list is played with one
+line of efficiency more on every giver. On the gear as it is the order
+misleads: with Gilberta, casually, the two best there don't include the
+one that wins in the new gear; with the free line the winner was among
+the first two in all four cases tried (two teams, two players; the "new
+gear" had been tuned with a list much like the winner).
+
+**The diagnosis** prints how the ultimates come ready
+(ultimateready.ts): how often each does, and how far on average from the
+main damage dealer's nearest.
+
+Probes: scripts/probes/gear (ultimate-window, team-gear, farm-order,
+piece-order).

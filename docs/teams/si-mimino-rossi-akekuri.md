@@ -19,6 +19,10 @@ simulated casual player: about what the list here before gave (+1.9% ±
 1.2), with 10 rules to remember. A player who reacts to everything in
 0.3 s gets 76,279 from the precise list, 5.2% more than before.
 
+**New gear is worth about 8% more** to a casual player with Gilberta and
+about 7% with Mimino: [five pieces, the same for both
+teams](#what-to-farm).
+
 **Control Si.** [Akekuri is close behind for a casual player beside
 Mimino, clearly behind everywhere else](#who-to-control).
 
@@ -138,6 +142,106 @@ A player with fast reactions changes four things
   not while the enemy burns.
 - Akekuri's ultimate waits for a Stagger bar below 70% or Rossi's combo
   lit; her battle skill is never pressed.
+
+## What to farm
+
+Round 104 (2026-12-23). Five pieces, for both teams and for casual and
+precise play:
+
+| Who | Off | On |
+|---|---|---|
+| Rossi | Type 50 Yinglung Radar T1 | **LYNX Slab** (MI Security stays complete) |
+| Si | all four (the Type 50 Yinglung set goes) | **AIC Fieldwork Plate, Hands, Machete + LYNX Slab** (the AIC Fieldwork set) |
+
+So two LYNX Slabs. Mimino, Gilberta and Akekuri keep what they wear. With
+every piece fully artificed, against today's gear and today's list (512
+seeds from 120001, the mean of a full and an empty start):
+
+| Team | Player | Today | New gear, today's list | New gear, ultimates together |
+|---|---|---|---|---|
+| Gilberta | casual | 69,234 | +5.5% ± 0.3 | **74,748 (+8.0% ± 0.4)** |
+| Gilberta | between the two (`logs`) | 74,115 | +5.2% ± 0.3 | **80,235 (+8.3% ± 0.3)** |
+| Gilberta | precise | 100,202 | **105,165 (+5.0% ± 0.1)** | −11.1% ± 0.2 |
+| Mimino | casual | 58,896 | +6.0% ± 0.3 | **62,920 (+6.8% ± 0.3)** |
+| Mimino | precise | 75,979 | +3.7% ± 0.2 | **80,567 (+6.0% ± 0.2)** |
+
+### In which order (casual)
+
+| # | Do this | With Gilberta, in all | With Mimino, in all |
+|---|---|---|---|
+| 1 | Rossi: LYNX Slab for the Radar T1, once artificed | +2.7% | +4.1% |
+| 2 | Si: AIC Fieldwork Machete **and** LYNX Slab for the two Beacons, together | +2.7% | +4.1% |
+| 3 | Si: AIC Fieldwork Plate for the Soft Armor. **Change the rotation here** | +6.4% ± 0.5 | +4.9% ± 0.4 |
+| 4 | Si: AIC Fieldwork Hands for the Rift Trekker Gloves (completes the set) | +9.2% ± 0.5 | +7.2% ± 0.4 |
+
+(256 seeds from 130001; the table above has twice as many, so its totals
+are the ones to quote.)
+
+- **Rossi's slab is the best single piece**, and step 2 gains nothing by
+  itself. The Machete alone loses 2.5%, so keep it in the bag until the
+  second slab is there. Putting Si's four on in one go is just as good.
+- **Artifice Rossi's slab before swapping.** With Mimino it beats the full
+  Radar even bare (+1.6% casual, +1.2% precise) and gains about 0.9% a
+  level. With Gilberta it is level bare for a casual player (+0.2%), and
+  for a precise one it loses 1.4% bare and 0.5% at level 1, and is ahead
+  from level 2 (+0.5%). Start with its last line, main attribute %: that
+  one carries nearly all of the gain.
+- **Played precisely with Mimino, only change Si's gear with all four
+  pieces there.** On the way the team drops from +3.9% to +0.7%, and the
+  end is +6.0%.
+
+### Ultimates together (the new rotation)
+
+Everything else stays as in [the lists above](#what-to-play).
+
+- **With Gilberta** (casual): hold Gilberta's, Si's and Rossi's ultimates
+  until all three are ready and the enemy has no Cryo on it. Then press
+  Gilberta's, Si's, Rossi's in a row. Akekuri's goes when it's ready
+  ([the list](../../examples/variants/si-gilberta-rossi-akekuri-new-gear.rules.json)).
+- **With Mimino**: Si's ultimate waits for Rossi's, no Cryo on the enemy,
+  then Si's and Rossi's in a row. Mimino's and Akekuri's as before
+  ([casual](../../examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json),
+  [precise](../../examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.json)).
+- **Not in today's gear**: there it is level or worse (Gilberta casual
+  −0.5% ± 0.4, `logs` −1.5% ± 0.3; Mimino casual −0.4% ± 0.3, precise
+  −8.9% ± 0.2).
+- **Not with Gilberta played precisely**: her precise list already gets
+  88% of Rossi's ultimate damage under Si's Amp, so waiting only costs
+  casts (Rossi's ultimate 1.90 → 1.51 a minute). The precise list stays.
+
+### Why these
+
+- **The owner's idea holds here.** Si's ultimate raises the damage of
+  Rossi's, but her bar is the slow one: with Gilberta, casually, 46 s
+  against Rossi's 34 s. In today's gear, waiting puts all of Rossi's
+  ultimate damage under Si's Amp instead of 41%, but Rossi's comes 1.08
+  times a minute instead of 1.43, and that eats the gain. The new gear
+  fills Si's bar in 40 s, so waiting costs less (1.19 a minute) and pays:
+  +2.4% on top of the gear's own +5.5%. Si's Ultimate Gain Efficiency goes
+  from 28% to 46% for it (gear and set). The rest of the gain is damage:
+  the AIC Fieldwork set's 20% DMG and the lines.
+- **The slab** wins by its main attribute %: without that line it would be
+  6 to 10% behind the Radar. With it every seed's fight has the same
+  presses at the same frames; the hits just deal more.
+- **Another set fits Gilberta played casually slightly better**: Si in AIC
+  Fieldwork Gloves, 2 Embers and Redeemer Armor, +8.6% ± 0.4
+  ([scenario](../../examples/variants/si-gilberta-rossi-akekuri-embers.scenario.json)).
+  Played precisely it loses 3.4%. With Mimino it stays behind the one
+  above, by 2% casually and by 4 to 5% precisely (256 seeds from 110001).
+  So it isn't worth farming.
+- **Little or nothing**, tried beside other gear on Si: Gilberta's Eternal
+  Xiranite Light Armor and Hot Work Gauntlets T1 (each alone within the
+  noise, both together about +0.6%), Mimino's Eternal Xiranite Heavy Slab
+  and Type 50 Yinglung Radar (both together about +0.5%).
+- **How it was found.** Each change alone, whole-team combinations and the
+  half-finished states, from the game's T4 pieces, all fully artificed
+  (scripts/probes/gear). Si's set was picked out of six on 256 seeds from
+  110001, as the one near the best in all four cases; the first table's
+  seeds took part in no choice.
+
+The scenarios:
+[Gilberta](../../examples/variants/si-gilberta-rossi-akekuri-new-gear.scenario.json),
+[Mimino](../../examples/variants/si-mimino-rossi-akekuri-new-gear.scenario.json).
 
 ## Numbers
 
