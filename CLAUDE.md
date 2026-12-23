@@ -186,7 +186,9 @@ comparisons) before noise; a log-only reconstruction (placement, twins,
 whiffs, a several-targets assignment, hidden holds, a stage's own rules)
 only where it hides such a mechanism or blocks measuring one. Keep tests up to date and
 passing with every change. Follow the architectural principles in
-[docs/design.md](docs/design.md#architectural-principles). A verdict
+[docs/design.md](docs/design.md#architectural-principles); a log's
+replay or simulation says what of the log it rejected, by default and
+with its share of the damage (principle 7, the owner 2026-12-23). A verdict
 exemption (an `UnquantifiedReason`) cites an example;
 tests/exemption-examples.test.ts re-runs each example (a new reason
 adds its own); a round that
@@ -872,8 +874,10 @@ with an older or newer icon up; GateRow.icons) and `node
 scripts/probes/timing/combo-order.ts [--kept-from <ref>] [--fresh
 [--first]] [--assume …]` (each press with an older icon up classed:
 inside this press's slow-down (the placement's order inside one stop,
-which the log's cast events decide, never a window: round 57, 27 of 28
-pairs put the older press first or together), opened inside its
+which the log's cast events decide where their times differ, never a
+window: 13 of 14 pairs put the older press first; the order inside one
+ms is the export's own sort, docs/design/data.md "Cast events of one
+ms", round 99), opened inside its
 cooldown, or other, each class by the older icon's operator; from
 measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY,
 which adds `pressed`: an older window a press ran in, no icon in
@@ -1404,7 +1408,10 @@ is the data's event even where the game's text reads as a state
 (Typhoeus's max Signs: arrow_energy makes combo_trigger_combo when a
 Sign is added at 8; in-game test 124, the owner 2026-12-05: never at
 full Signs without a new Sign): the event opens the ordinary window,
-never one held while a state lasts; a press no event explains stays
+never one held while a state lasts (at 8 Signs her cooldown's end is
+such an event too, BattleEvent `comboCooldownEnded`, once per cooldown
+and raised only for a kit that listens: round 99, the logs against
+tests 124 and 127); a press no event explains stays
 shut, its cause in open-problems (round 50 undid round 49's
 max_signs). openCombo `whileBuff` is for a window the data itself ends
 with a buff (Wulfgard's seq2_ready), never ended by a `hit` trigger on

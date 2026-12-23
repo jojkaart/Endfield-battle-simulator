@@ -765,7 +765,7 @@ proposed a counterfactual for SP and energy (per operator, the team's
 run on the same seeds with its grants to the others removed); the
 owner dropped it as too heavy (2026-12-20) for the SP share's cheaper
 estimate. The team pages quote the report: [the Si team's](../teams/si-mimino-rossi-akekuri.md#who-contributes-what),
-[the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what-round-75).
+[the Typhoeus, Arcane, Liino, Kay team's](../teams/typhoeus-arcane-liino-kay.md#who-contributes-what).
 
 ### The SP share (round 76)
 

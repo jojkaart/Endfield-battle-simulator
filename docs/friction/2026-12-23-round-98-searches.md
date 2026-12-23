@@ -3,7 +3,7 @@
 Task: make the precise player a plain profile, then new rule lists and team
 pages for the rules since round 97. Result: step 1 merged alone; the owner's Si
 team, five candidates for its fourth slot, Ink Melt and Estella's team have
-new lists; the two Typhoeus teams wait for round 99's combo rule. Branch:
+new lists, the two Typhoeus teams after round 99's combo rule. Branch:
 worktree-agent-a486b85cc9c6620a9, base 28e0776c.
 
 ## 1. What a search finds is not what a person should play, and nothing helps with the step between
