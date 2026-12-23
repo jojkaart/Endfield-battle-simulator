@@ -901,9 +901,8 @@ window: 13 of 14 pairs put the older press first; the order inside one
 ms is the export's own sort, docs/design/data.md "Cast events of one
 ms", round 99), opened inside its
 cooldown, or other, each class by the older icon's operator; from
-measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY,
-which adds `pressed`: an older window a press ran in, no icon in
-`--fresh`'s count), `--fresh` replays every log with the full tally; a
+measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY),
+`--fresh` replays every log with the full tally; a
 combo-window rule is judged on the second class only; measure's Time
 gates line sums the classes per group, "older icon up", and lists the
 development older icons by class and operator that moved),
@@ -943,9 +942,9 @@ ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
 record; it and `gates` name a source-less window's opener by its kit
 trigger, WindowTrace.fired; a combo trigger during the cooldown is
 lost: `combo-window-cooldown`, default `shut`, round 97; a
-press leaves its window open, count 1, `pressed`, which replayrun.ts
-openerAhead counts as shut: `combo-window-press`, default `kept`, round
-49; a window-timing reading's first check: `node
+press uses its window up, and an operator's own combo may light it again:
+docs/design/timeline.md "A press uses its icon up", round
+106; a window-timing reading's first check: `node
 scripts/probes/timing/kept-triggers.ts`, each press after a kept trigger
 that ran out inside the cooldown, against a fresh trigger; round 49
 ruled out `ready`),
@@ -998,8 +997,8 @@ operator, forced; on its WindowEvent too; windowhistory.ts openerWords;
 STATE_KEY leaves it out; printed as "event: …" by `replay --windows`,
 `gates` (per operator "windows by opening event", `--windows-in-cooldown`)
 and `decisions`' OPENER lines);
-a window replayCast opened for a press that found it shut carries
-TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
+a window replayCast opened for a press that found it shut has the
+WindowEvent kind `forced`) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
 scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"

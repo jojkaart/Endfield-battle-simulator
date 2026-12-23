@@ -5,7 +5,7 @@
 // replayedSkill). Each on the log that showed it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { heldStart, logBuffReplay, placeHits } from "@efsim/logs";
+import { heldStart, logBuffReplay, placeHits, windowLines } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -131,5 +131,43 @@ describe("the own-stop rule: the placement's heldStart against the timeline's sl
     expect(moved("e82d")).toEqual(["chr_0036_jsspsi 3529"]);
     expect(moved("fc63")).toEqual(["chr_0013_aglina 39917", "chr_0013_aglina 84241"]);
     expect(moved("1d91")).toEqual(["chr_0032_lizhiyan 62433"]);
+  });
+});
+
+describe("a combo pressed just before its operator's own ultimate (beforeOwnUltimate)", () => {
+  // Its hits come after the ultimate's stop, where their frames would start it inside the ultimate; the log's cast
+  // event says it came first.
+  const starts = (id: string, operator: string, from: number, to: number) =>
+    placeHits(data, fixture(id))
+      .casts.filter((c) => c.operator === operator && (c.kind === "combo" || c.kind === "ultimate") && c.start > from * 1000 && c.start < to * 1000)
+      .map((c) => `${c.kind} ${(c.start / 1000).toFixed(2)}`);
+
+  it.each([
+    ["Wulfgard's grenade, his event 0.7 s before", "8056", "chr_0006_wolfgd", ["combo 111.05", "ultimate 111.77"]],
+    ["Wulfgard's grenade, his event batched at the stop's end", "1a77", "chr_0006_wolfgd", ["combo 9.28", "ultimate 9.68"]],
+    ["Arcane's seal", "db87", "chr_0032_lizhiyan", ["combo 11.29", "ultimate 11.52"]],
+    ["Si's slashes, both events in one ms", "cb92", "chr_0036_jsspsi", ["combo 116.63", "ultimate 117.42"]],
+  ])("%s", (_name, id, operator, expected) => {
+    const at = Number(expected[1]?.split(" ")[1]);
+    expect(starts(id, operator, at - 1, at + 2).sort()).toEqual(expected);
+  });
+
+  it("leaves one the log's event puts after the stop (b6aa: Arcane's at 37.27 s, her event at 37.56 s)", () => {
+    expect(starts("b6aa", "chr_0032_lizhiyan", 34.9, 38).sort()).toEqual(["combo 37.27", "ultimate 35.42"]);
+  });
+
+  it("takes no other cast's event for it (b7b3: the event at 4.58 s is her first combo's)", () => {
+    expect(starts("b7b3", "chr_0032_lizhiyan", 4, 8).sort()).toEqual(["combo 4.45", "combo 6.65", "ultimate 5.58"]);
+  });
+
+  it("leaves one the ultimate lets start (8056: his second, after the ultimate reset the first)", () => {
+    expect(starts("8056", "chr_0006_wolfgd", 4, 9)).toEqual(["combo 4.45", "ultimate 4.85", "combo 8.41"]);
+  });
+
+  it("has Wulfgard's reset between his two combos, and his own Heat light the second's icon (1a77 13.57 s)", () => {
+    const operator = "chr_0006_wolfgd";
+    const { replay } = logBuffReplay(data, fixture("1a77"), undefined, { trace: [`window:${operator}`] });
+    const pressed = windowLines(data, replay, operator, [`${operator}_combo_skill`]).map((line) => line.text).filter((text) => text.includes("pressed at 13.57 s"));
+    expect(pressed).toEqual([expect.stringMatching(/its window open, count 2; opened 64 frames before the press by fire infliction \(event: inflicted fire by self\)/)]);
   });
 });

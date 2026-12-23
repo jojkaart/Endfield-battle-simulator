@@ -40,8 +40,6 @@ export interface IconRow {
   readonly from: number;
   readonly until: number;
   readonly ready: number;
-  readonly pressed?: true;
-  readonly forced?: true;
   readonly by?: string;
   /** Whether its operator could have started the combo the frame before the press (engine startsNow), else the gates. */
   readonly can: boolean;
@@ -191,7 +189,7 @@ export function collectLog(raw: GameData, log: string, fx: LogFixture, assume?: 
         const act = st.acting[operator];
         return {
           key: x.key, at: x.at, from: win?.from ?? -1, until: win?.until ?? -1, ready: readyOf(st, combos), can,
-          ...(win?.pressed ? { pressed: true as const } : {}), ...(win?.forced ? { forced: true as const } : {}), ...(win?.by !== undefined ? { by: win.by } : {}),
+          ...(win?.by !== undefined ? { by: win.by } : {}),
           ...(can || !combos[0] ? {} : { gates: earliestGates(ctx, st, operator, combos[0], "combo", f) }), ...(act ? { acting: act.skill } : {}),
         };
       }),

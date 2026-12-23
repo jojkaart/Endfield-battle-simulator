@@ -12,8 +12,6 @@ pub struct OpenWindow {
     pub until: Frame,
     /// What a kit's "count" reads in the combo it opens.
     pub count: i32,
-    /// A press leaves it open; the next opening doesn't keep its count.
-    pub pressed: bool,
     /// It closes with this buff: one given later doesn't open it again.
     pub while_buff: Option<BuffId>,
     pub by: Happened,
@@ -34,12 +32,10 @@ impl Windows {
         Windows { open: vec![None; model.windows.len()] }
     }
 
-    /// Opens a window, or again: an open one keeps the higher count unless its press is behind it. `ready`: when the
-    /// cooldown of its combo was over; the first opening after that starts a new one.
+    /// Opens a window, or again: an open one keeps the higher count. `ready`: when the cooldown of its combo was over;
+    /// the first opening after that starts a new one.
     pub fn open(&mut self, window: WindowId, new: OpenWindow, ready: Frame) {
-        let now = new.from;
-        let old = self.open[window.0].filter(|old| old.until >= now && !old.pressed);
-        let kept = old.filter(|old| old.from >= ready);
+        let kept = self.open[window.0].filter(|old| old.until >= new.from && old.from >= ready);
         let count = kept.map_or(new.count, |old| old.count.max(new.count));
         self.open[window.0] = Some(OpenWindow { count, ..new });
     }
@@ -54,12 +50,10 @@ impl Windows {
         next_after(now, self.open.iter().flatten().map(|open| open.until + 1))
     }
 
-    /// A combo was pressed: the count its window gives it, and what opened that.
+    /// A combo was pressed, which uses its window up: the count that gives it, and what opened it.
     pub fn press(&mut self, window: WindowId, now: Frame) -> (i32, Option<Happened>) {
-        let Some(open) = &mut self.open[window.0] else { return (1, None) };
-        let by = open.by.repeated(now - open.from <= AT_ONCE);
-        let first_press = !std::mem::replace(&mut open.pressed, true);
-        (std::mem::replace(&mut open.count, 1), first_press.then_some(by))
+        let used = self.open[window.0].take();
+        used.map_or((1, None), |open| (open.count, Some(open.by.repeated(now - open.from <= AT_ONCE))))
     }
 
     /// The world's clock stands still.

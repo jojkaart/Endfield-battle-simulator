@@ -67,7 +67,7 @@ the enemy has an Arts infliction or its Stagger bar is below half. It adds
 about 1% for the precise player (+1.5% ± 0.5 and +0.4% ± 0.6 on two other
 sets of seeds) and costs the casual one more than that, so it stays out.
 
-The 60 s timelines in the scenario files (3,716,957 full, 3,183,872 from
+The 60 s timelines in the scenario files (3,683,900 full, 2,998,299 from
 zero) are written down from runs of the lists, not searched.
 
 ## Who contributes what
