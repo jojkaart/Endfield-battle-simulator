@@ -32,16 +32,10 @@ export interface Reactions {
   readonly counts: (seconds: number, u: number) => number;
 }
 
-/** The uniform draws: for a press that begins to be called for at a frame, the k-th time, by its stream; for a count from a press at a frame. */
+/** The uniform draws: for the presses that begin to be called for at a frame; for a count from a press at a frame. */
 export interface Draws {
-  readonly called: (frame: number, stream: number, k: number) => number;
+  readonly called: (frame: number) => number;
   readonly count: (press: string, at: number) => number;
-}
-
-/** A press's draws: the one taken as it began to be called for (null while no rule calls for it), and how many it took so far. */
-interface Call {
-  readonly draw: number | null;
-  readonly taken: number;
 }
 
 /** What the player has noticed, kept from frame to frame (a fork of a run carries it: policy.ts PolicyFork). */
@@ -52,19 +46,20 @@ export interface Noticed {
   readonly seen: readonly Seen[];
   readonly since: readonly number[];
   readonly ends: readonly number[];
-  readonly calls: readonly Call[];
+  /** By press, the draw taken as it began to be called for; null while no rule calls for it. */
+  readonly draws: readonly (number | null)[];
 }
 
 /** One press (an operator's button), for every rule whose first press it is. */
 interface Press {
   readonly name: string;
-  /** The first rule that names it, and its stream of draws. */
+  /** The first rule that names it. */
   readonly rule: number;
-  readonly stream: number;
   /** What its rules need, and the things they read. */
   readonly needs: Need[];
   readonly things: Set<number>;
-  call: Call;
+  /** Noticed.draws. */
+  draw: number | null;
 }
 
 export const pressName = (s: { readonly operator: string; readonly cast: string }) => `${s.operator}:${s.cast}`;
@@ -88,15 +83,14 @@ export class Noticing {
   private readonly player: Reactions;
   private readonly draws: Draws;
 
-  /** `whole`: a rule's whole cue is one thing, noticed as a button is (the player who takes 0.3 s for every cue). */
-  constructor(rules: readonly { readonly when: PolicyCue; readonly first: PolicyStep; readonly stream: number }[], player: Reactions, draws: Draws, whole = false) {
+  constructor(rules: readonly { readonly when: PolicyCue; readonly first: PolicyStep }[], player: Reactions, draws: Draws) {
     this.player = player;
     this.draws = draws;
-    rules.forEach(({ when, first, stream }, rule) => {
+    rules.forEach(({ when, first }, rule) => {
       const name = pressName(first);
       let press = this.presses.find((p) => p.name === name);
-      if (!press) this.presses.push((press = { name, rule, stream, needs: [], things: new Set(), call: { draw: null, taken: 0 } }));
-      const need: Need = whole ? this.place(press, { sight: when, cls: "icon", anew: true }, false) : { all: [this.needOf(press, when, false), this.place(press, buttonOf(first), false)] };
+      if (!press) this.presses.push((press = { name, rule, needs: [], things: new Set(), draw: null }));
+      const need: Need = { all: [this.needOf(press, when, false), this.place(press, buttonOf(first), false)] };
       press.needs.push(need);
       this.rules.push({ press, need });
     });
@@ -144,14 +138,9 @@ export class Noticing {
     });
     this.acted = false;
     for (const p of this.presses) {
-      const called = p.needs.some((n) => this.holds(n, true));
-      if (called && p.call.draw === null) this.callFor(p, frame);
-      if (!called && p.call.draw !== null) p.call = { draw: null, taken: p.call.taken };
+      if (!p.needs.some((n) => this.holds(n, true))) p.draw = null;
+      else p.draw ??= this.draws.called(frame);
     }
-  }
-
-  private callFor(p: Press, frame: number): void {
-    p.call = { draw: this.draws.called(frame, p.stream, p.call.taken), taken: p.call.taken + 1 };
   }
 
   /**
@@ -167,8 +156,7 @@ export class Noticing {
     const p = planned ? undefined : this.presses.find((x) => x.name === name);
     if (!p) return;
     for (const k of p.things) if (this.things[k]?.thing.anew) this.since[k] = frame + 1;
-    // Still called for by what was last seen: a draw taken even if the next look finds otherwise.
-    if (p.call.draw !== null) this.callFor(p, frame + 1);
+    p.draw = null;
   }
 
   /** Whether a need is met, things being `as` that says; `queued`: whatever its combo's place in the queue (a queued combo isn't its turn either: absent). */
@@ -184,9 +172,9 @@ export class Noticing {
     return this.meets(need, (of) => this.seen[of] as Seen, queued);
   }
 
-  /** Whether it does by what the player takes things for, with a draw. */
+  /** Whether it does by what the player takes things for, with a draw. A button not looked at yet is never taken for usable. */
   private believed(need: Need, draw: number): boolean {
-    return this.meets(need, (of) => (this.noticedAt(of, draw) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" ? "yes" : "no"), true);
+    return this.meets(need, (of) => (this.noticedAt(of, draw) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" && !this.things[of]?.thing.anew ? "yes" : "no"), true);
   }
 
   /** The frame at which a thing's last change is noticed. */
@@ -199,7 +187,8 @@ export class Noticing {
   stateOf(rule: number): "off" | "waiting" | "seen" {
     const { press, need } = this.rules[rule] as (typeof this.rules)[number];
     if (!this.holds(need, false)) return "off";
-    return press.needs.some((n) => this.believed(n, press.call.draw as number)) ? "seen" : "waiting";
+    const { draw } = press;
+    return draw !== null && press.needs.some((n) => this.believed(n, draw)) ? "seen" : "waiting";
   }
 
   /** The next frame at which the player notices something about a press called for, or a count ends; Infinity without one. */
@@ -208,7 +197,7 @@ export class Noticing {
     const mark = (f: number) => {
       if (f > this.frame && f < next) next = f;
     };
-    for (const { call, things } of this.presses) if (call.draw !== null) for (const k of things) mark(this.noticedAt(k, call.draw));
+    for (const { draw, things } of this.presses) if (draw !== null) for (const k of things) mark(this.noticedAt(k, draw));
     this.ends.forEach(mark);
     return next;
   }
@@ -220,14 +209,14 @@ export class Noticing {
   }
 
   take(): Noticed {
-    return { acted: this.acted, seen: [...this.seen], since: [...this.since], ends: [...this.ends], calls: this.presses.map((p) => p.call) };
+    return { acted: this.acted, seen: [...this.seen], since: [...this.since], ends: [...this.ends], draws: this.presses.map((p) => p.draw) };
   }
 
-  goOn({ acted, seen, since, ends, calls }: Noticed): void {
+  goOn({ acted, seen, since, ends, draws }: Noticed): void {
     this.acted = acted;
     this.seen = [...seen];
     this.since = [...since];
     this.ends = [...ends];
-    this.presses.forEach((p, i) => (p.call = calls[i] as Call));
+    this.presses.forEach((p, i) => (p.draw = draws[i] as number | null));
   }
 }

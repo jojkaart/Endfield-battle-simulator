@@ -1,5 +1,6 @@
 // What the lean core's player does with a rule list (packages/lean/core/src/player.rs), one rule of theirs each, on
-// made-up kits (tests/helpers/lean-rules.ts): the engine follows the same list beside it and must press the same.
+// made-up kits (tests/helpers/lean-rules.ts). Until the core's player notices things (since round 98 the engine's always
+// does), the presses expected here are the core's own; the engine's by the same list aren't compared with them.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import type { KitBuff, KitTrigger, PolicyRule } from "@efsim/engine";

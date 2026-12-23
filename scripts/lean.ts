@@ -46,6 +46,8 @@ export function readFight(team = TEAM): Fight {
 }
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
+/** Said after a comparison (packages/lean/src/comparison.ts), until the core's player notices things. */
+const byPresses = () => say("compared by the engine's presses alone: the core's own player isn't checked against the engine's");
 
 function match({ data, scenario, list }: Fight, seeds: number): boolean {
   const fight = new ComparedFight(data, scenario, list);
@@ -59,6 +61,7 @@ function match({ data, scenario, list }: Fight, seeds: number): boolean {
     for (const problem of [...all.slice(0, 5), ...first]) say(`  ${problem}`);
     ok &&= all.length === 0;
   }
+  byPresses();
   return ok;
 }
 
@@ -114,6 +117,7 @@ function builds({ data, scenario, list }: Fight): boolean {
     }
   }
   say(`${counts.equal} builds equal, ${counts.refused} refused, of ${all.length}`);
+  byPresses();
   return counts.equal + counts.refused === all.length;
 }
 

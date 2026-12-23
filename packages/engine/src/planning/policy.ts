@@ -498,10 +498,9 @@ export interface PolicyOptions {
   /** Each delay is drawn uniformly within ± this fraction of it (default 0.5). */
   readonly jitter?: number;
   /**
-   * Seed of the delays' draws (default the scenario's seed, else 1). Common random numbers (policyDelay): a player's
-   * draw depends only on (seed, the frame a press begins to be called for), the uniform delay's on (seed, the press by
-   * the first rule that names it, how often it was called for), so runs that differ a little draw the same delays
-   * wherever those line up.
+   * Seed of the delays' draws (default the scenario's seed, else 1). Common random numbers (policyDelay): a draw
+   * depends only on (seed, the frame a press begins to be called for), so runs that differ a little draw the same
+   * delays wherever those line up.
    */
   readonly seed?: number;
   /** Watches the run frame by frame (the rules' diagnosis: policydiag.ts); never changes it. */
@@ -510,8 +509,8 @@ export interface PolicyOptions {
   readonly waitSeconds?: number;
   /**
    * The player model (policyplayer.ts; docs/design/rules.md "The player model"): each thing noticed after a delay drawn
-   * from its cue class's distribution, waits counted in the head wrong both ways. Absent: the one uniform delay
-   * (`reactionSeconds` ± `jitter`), the `tight` profile every example and test plays.
+   * from its cue class's distribution, waits counted in the head wrong both ways. Absent: `tight`, for every class the
+   * same uniform delay (`reactionSeconds` ± `jitter`), waits counted exactly; every example and test plays it.
    */
   readonly player?: PlayerProfile;
 
@@ -682,7 +681,7 @@ function keyedUniform(...parts: readonly number[]): number {
   return mix32(h);
 }
 
-/** The stream of draws of each rule: its cue and presses, and among identical rules its place among them. The rules of one press share its first rule's (noticing.ts). */
+/** The stream of draws of each rule: its cue and presses, and among identical rules its place among them. Only the lean core's player still draws so (packages/lean): it goes with that. */
 export function ruleDelayKeys(list: RuleList): number[] {
   const seen = new Map<string, number>();
   return list.rules.map((r) => {
@@ -1046,19 +1045,14 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const wait = Math.round((options.waitSeconds ?? POLICY_WAIT_SECONDS) * FPS);
   if (!(reaction >= 0) || !(jitter >= 0 && jitter <= 1) || !(wait > 0)) throw new EngineError("reaction delay ≥ 0, jitter 0–1, wait > 0");
   const seed = options.seed ?? scenario.options.seed ?? 1;
-  const streams = ruleDelayKeys(list);
   const reactions: Reactions = player
     ? playerReactions(player)
-    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => seconds * FPS };
+    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => Math.ceil(seconds * FPS) };
   const called = hashText("called");
   const noticing = new Noticing(
-    list.rules.map((r, i) => ({ when: r.when, first: stepsOf(r)[0] as PolicyStep, stream: streams[i] as number })),
+    list.rules.map((r) => ({ when: r.when, first: stepsOf(r)[0] as PolicyStep })),
     reactions,
-    {
-      called: player ? (frame) => policyDelay(seed, called, frame) : (_frame, stream, k) => policyDelay(seed, stream, k),
-      count: (press, at) => policyDelay(seed, hashText(`count|${press}`), at),
-    },
-    !player,
+    { called: (frame) => policyDelay(seed, called, frame), count: (press, at) => policyDelay(seed, hashText(`count|${press}`), at) },
   );
   const from = options.from;
   const end = Math.min(scenario.durationFrames, options.until ?? Infinity);

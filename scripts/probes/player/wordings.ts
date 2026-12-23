@@ -1,6 +1,6 @@
 // Probe (scripts/probes/README.md): round 93 (2026-12-22, docs/design/rules.md "Noticing"): what a rule list gains by
 // being worded otherwise, the play it stands for unchanged. A player who notices things and not rules makes every
-// wording worth 0. Each list is played as written and in each wording, on common seeds and from both starts (the
+// wording worth 0, but BY_LABEL, which costs a look. Each list is played as written and in each wording, on common seeds and from both starts (the
 // -zero companion where there is one); a row is the wording's paired change of sustained DPS against the list as
 // written ± its standard error, the mean of the starts per seed.
 //
@@ -17,7 +17,7 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { resolveRuleList, rulesScenario, stepsOf, type PolicyCue, type RuleList } from "@efsim/engine";
+import { resolveRuleList, rulesScenario, stepsOf, type GameData, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { readRuleList } from "../../../packages/cli/src/rules.ts";
@@ -41,8 +41,11 @@ function inRanges(cue: PolicyCue): PolicyCue {
   return { any: [{ sp: { atLeast: cue.sp.atLeast, below: cue.sp.atLeast + 1 } }, { sp: { atLeast: cue.sp.atLeast + 1 } }] };
 }
 
+/** The one wording that says more: the player must read which skill the button shows, a look after every change of it. */
+export const BY_LABEL = "a rule for each skill its button shows";
+
 /** Each wording: the list said otherwise (`controlled`: the operator whose basic attacks fill the time between the rules). */
-export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: string) => RuleList>> = {
+export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: string, data: GameData) => RuleList>> = {
   twice: eachRule((r) => [r, r]),
   // Round 88's: the copy says a condition more that always holds.
   "twice, the copy reworded": eachRule((r) => [r, { ...r, when: both(r.when, always) }]),
@@ -61,6 +64,14 @@ export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: stri
   "rules that never fire": (list) => ({ ...list, rules: [...list.rules.map((r) => ({ ...r, when: both(r.when, { sp: { atLeast: 301 } }) })), ...list.rules] }),
   // Each battle skill says a lower SP of its own beside its cost: 99, 98, …
   "a lower SP beside the cost": (list) => ({ ...list, rules: list.rules.map((r, i) => (stepsOf(r)[0]?.cast === "battle" ? { ...r, when: both(r.when, { sp: { atLeast: 99 - i } }) } : r)) }),
+  [BY_LABEL]: (list, _controlled, data) => ({
+    ...list,
+    rules: list.rules.flatMap((r) => {
+      const [first, ...rest] = stepsOf(r) as [PolicyStep, ...PolicyStep[]];
+      const labels = (data.kits.operators[first.operator]?.skills ?? []).filter((s) => s.kind === first.cast && !s.followUpOnly).map((s) => s.label ?? s.skillId);
+      return first.shows !== undefined || labels.length < 2 ? [r] : labels.map((shows) => ({ ...r, do: [{ ...first, shows }, ...rest] }));
+    }),
+  }),
   // The press the driver makes anyway where no rule does.
   "the basic attack as the last rule": (list, controlled) => ({ ...list, rules: [...list.rules, { when: always, do: { operator: controlled, cast: "basic" } }] }),
 };
@@ -106,7 +117,7 @@ async function main() {
       const starts = [file, file.replace(".scenario.json", "-zero.scenario.json")].filter((f) => existsSync(f)).map((f) => rulesScenario(data, readScenario(resolve(f))));
       const written = resolveRuleList(data, (starts[0] as (typeof starts)[number]).team.map((b) => b.operator), readRuleList(resolve(rules)));
       const { controlled, team } = starts[0] as (typeof starts)[number];
-      const lists = [written, ...wordings.map((w) => (WORDINGS[w] as (typeof WORDINGS)[string])(written, controlled ?? (team[0] as (typeof team)[number]).operator))];
+      const lists = [written, ...wordings.map((w) => (WORDINGS[w] as (typeof WORDINGS)[string])(written, controlled ?? (team[0] as (typeof team)[number]).operator, data))];
       const jobs = lists.flatMap((list) => starts.flatMap((s) => seeds.map((seed): RulesJob => ({ scenario: { ...s, options: { ...s.options, seed } }, list, options: { seed, ...(profile ? { player: profile } : {}) } }))));
       const dps = (await runRulesJobs(data, jobs, Number(values.workers))).map((r) => r.sustainedDps);
       const bySeed = lists.map((_, l) => seeds.map((_, k) => mean(starts.map((_, s) => dps[(l * starts.length + s) * seeds.length + k] as number))));

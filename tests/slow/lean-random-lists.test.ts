@@ -1,6 +1,7 @@
 // The lean core's player against the engine's on rule lists nobody wrote: rules made of what the rule search picks from
 // (rulePool), as far as the core knows it. A feature that lets the core read another cue or press another button is in
 // the lists from then on.
+// Since round 98, until the core's player notices things, both play the engine's presses: the core's player isn't checked.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { nextRandom, rulePool, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
