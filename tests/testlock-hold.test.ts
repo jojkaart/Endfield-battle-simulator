@@ -125,7 +125,7 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     const log = (n: number) => readFileSync(join(dir, `logs/sweep-${n}.log`), "utf8");
     expect(log(1)).toMatch(/^one 1$/m);
     expect(log(1)).toMatch(/^with-lock: .* -p 'one ' \+ 1: exit 0 at [0-9a-f]{9}/m);
-    expect(log(2)).toContain("EFSIM-DONE sweep-2 exit 4");
+    expect(log(2)).toMatch(/^EFSIM-DONE sweep-2 exit 4 after \d+ s, \d+ s of CPU$/m);
     expect(log(3)).toMatch(/^3$/m);
     expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(3);
   }, testTimeout(60_000));

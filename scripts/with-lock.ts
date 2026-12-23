@@ -2,9 +2,9 @@
 // suites and premerge ahead of jobs that arrived up to 20 min before them), so it queues behind other worktrees'
 // suites and heavy jobs instead of running beside them: measurements stay comparable, and nobody's tests time out
 // because someone is benchmarking. On stderr: the estimated wait at the start, a short line every 5 min while it
-// waits, then the elapsed time (wait included) and the load average before and after, and a last line
-// `EFSIM-DONE <name> exit <n>` to wait for (`EFSIM-DONE <name> killed` when a signal stopped it; name: --name, default
-// with-lock). On stdout: only the command's own output, so a JSON export redirected to a file stays clean (fight
+// waits, then the wait and the load average before and after, and a last line
+// `EFSIM-DONE <name> exit <n> after <s> s, <s> s of CPU` to wait for (its run alone, its children's CPU included;
+// `EFSIM-DONE <name> killed` when a signal stopped it; name: --name, default with-lock). On stdout: only the command's own output, so a JSON export redirected to a file stays clean (fight
 // totals 2 report point 5: the done line went into the JSONL while the wait read the stderr log). Wait for your own
 // job's name: a script running several jobs prints several such lines.
 //
@@ -124,6 +124,14 @@ import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const load = () => loadavg().map((x) => x.toFixed(1)).join(" ");
+
+/** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
+export function childCpu(): number {
+  const stat = readFileSync("/proc/self/stat", "utf8");
+  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+  // After the ")": state is field 3, so cutime (16) and cstime (17) are at 13 and 14.
+  return (Number(fields[13]) + Number(fields[14])) / 100;
+}
 
 /** Scripts that take the lock themselves (wrapping them adds nothing), and the batch-script warning for the rest. */
 const SELF_LOCKING = new Set(["snapshots.ts", "premerge.ts", "premerge.sh", "measure.ts"]);
@@ -532,13 +540,18 @@ async function main(argv: string[]): Promise<number> {
     const now = copy ? code : codeId();
     if (now !== code) process.stderr.write(`with-lock: the tree changed while this waited: it runs ${now}, queued at ${code}\n`);
     code = now;
+    started = performance.now();
+    cpu = childCpu();
   };
-  const start = performance.now();
+  const queued = performance.now();
+  let started = queued;
+  let cpu = 0;
   const before = load();
   const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env: youngGenerationEnv(process.env), exclusive, onStart, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
+  const cost = `${((performance.now() - started) / 1000).toFixed(0)} s, ${(childCpu() - cpu).toFixed(0)} s of CPU`;
   outputsBack();
-  process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} at ${code} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
-  process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
+  process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} at ${code} after a wait of ${((started - queued) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
+  process.stderr.write(`EFSIM-DONE ${name} exit ${status} after ${cost}\n`);
   return status;
 }
 
