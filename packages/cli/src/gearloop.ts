@@ -55,7 +55,7 @@ export interface GearLoopRound {
   readonly listChanged: boolean;
 }
 
-/** One loadout against the chosen one on the final seeds: tied (within the noise) or worse. */
+/** One loadout against the chosen one on the final seeds: tied (within the noise), or by its gain worse or better. */
 export interface LoopAlternative {
   readonly operator: string;
   readonly gear: readonly string[];
@@ -108,7 +108,6 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   let stop: GearLoopResult["stop"] = "rounds";
   for (let round = 1; round <= (o.rounds ?? 3); round++) {
     o.progress?.(`gear-loop round ${round}: the gear on the current list`);
-
     const gear = await gearOnRules(data, withTeam(team), list, candidates, { seeds: 6, passes: 2, noAfter: true, ...o.gear, ...common, ...alsoWith(team), ...(o.keep ? { keep: o.keep } : {}), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
     runs += gear.runs;
     const gearChanged = teamKey(gear.team) !== teamKey(team);
@@ -209,10 +208,12 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
     const was = r.startTeam.find((x) => x.operator === b.operator);
     const changed = key(was?.gear.map((x) => x.id) ?? []) !== key(b.gear.map((x) => x.id));
     lines.push(`- ${name(b.operator)}: ${describeGear(data, b.gear.map((x) => x.id))}${changed ? ` (was ${describeGear(data, was?.gear.map((x) => x.id) ?? [])})` : " (the scenario's)"}`);
-    for (const a of r.alternatives.filter((x) => x.operator === b.operator)) lines.push(`    ${a.tied ? "tied" : "worse"}: ${describeGear(data, a.gear)}, ${pm(a)} (${a.sources.join("; ")})`);
+    for (const a of r.alternatives.filter((x) => x.operator === b.operator)) lines.push(`    ${a.tied ? "tied" : a.gain > 0 ? "better" : "worse"}: ${describeGear(data, a.gear)}, ${pm(a)} (${a.sources.join("; ")})`);
   }
   const tied = r.alternatives.filter((a) => a.tied);
-  lines.push("", tied.length ? `Not one clear best: ${tied.length} loadout${tied.length === 1 ? "" : "s"} tied with the chosen one (within twice the standard error): the chosen gear and ${tied.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} are the set of best gear.` : "One clear best: every runner-up played is worse beyond the noise (or none was close).");
+  const better = r.alternatives.filter((a) => !a.tied && a.gain > 0);
+  if (better.length) lines.push("", `The chosen gear isn't the best on these seeds: ${better.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} did better beyond the noise (an ascent chooses on fewer seeds; more --seeds, or another round, may take it).`);
+  else lines.push("", tied.length ? `Not one clear best: ${tied.length} loadout${tied.length === 1 ? "" : "s"} tied with the chosen one (within twice the standard error): the chosen gear and ${tied.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} are the set of best gear.` : "One clear best: every runner-up played is worse beyond the noise (or none was close).");
   const lastGear = r.rounds[r.rounds.length - 1]?.gear;
   if (lastGear) lines.push("", "The last round's shortlists:", ...formatShortlists(data, lastGear));
   const diff = ruleListDiff(data, r.startList, r.list);
