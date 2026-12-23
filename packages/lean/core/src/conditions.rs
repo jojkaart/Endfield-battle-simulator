@@ -48,7 +48,7 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Any(parts) => parts.iter().any(|part| holds(fight, part, moment)),
         Condition::AnyBuff(buffs) => buffs.iter().any(|&buff| fight.buffs.has(buff, now)),
         Condition::Breached => fight.statuses.breach(now).is_some(),
-        Condition::Buff(buff) => fight.buffs.has(*buff, now),
+
         Condition::Consumed(stacks) => moment.consumed >= *stacks,
         Condition::Controlled(operator) => moment.controlled(fight) == *operator,
         Condition::ControlledNow(operator) => fight.acts.controlled() == *operator,
@@ -79,7 +79,6 @@ pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
         Value::Fixed(number) => *number,
-
         Value::If { condition, then, otherwise } => {
             worth(if holds(fight, condition, moment) { then } else { otherwise })
         }

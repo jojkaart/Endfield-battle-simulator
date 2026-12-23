@@ -28,10 +28,12 @@ export const NUMBERS_OF_A_HIT: { readonly ofSkill: readonly EventNumber[]; reado
 const FIELDS: Readonly<Record<string, readonly string[]>> = {
   all: [],
   any: [],
+  attr: [],
   buffActive: [],
   buffLayers: ["atLeast", "below"],
   consumed: [],
   consumedAtLeast: [],
+  controlled: [],
   currentAction: [],
   enemyBuff: [],
   enemyControl: [],
@@ -47,6 +49,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   eventCount: [],
   eventOperator: [],
   eventRecorded: [],
+  eventRemaining: [],
   if: ["then", "else"],
   max: [],
   min: [],
@@ -70,7 +73,6 @@ export interface Reader {
   readonly readsFight: boolean;
   /** The numbers its event has (model.rs Value); the core would read any other as 0. */
   readonly event: readonly EventNumber[];
-
   /** An attribute with what buffs give it, where the core may read that; without it one a buff changes is refused. */
   readonly attribute?: (attribute: AttrType) => Value;
 }
@@ -190,7 +192,7 @@ export class Expressions {
 
   private fightCondition(predicate: Predicate, reader: Reader): Condition {
     const { team } = this;
-    if ("buffActive" in predicate) return { buff: team.buff(reader.operator, predicate.buffActive) };
+    if ("buffActive" in predicate) return { anyBuff: [team.buff(reader.operator, predicate.buffActive)] };
     if ("buffLayers" in predicate) {
       const { buffLayers, atLeast, below } = predicate;
       const many = (value: ValueExpr | undefined) => (value === undefined ? undefined : this.mustBeFixed(value, reader, "a number of layers"));
@@ -272,7 +274,6 @@ export class Expressions {
       const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : "eventRemaining" in value ? "unused" : null;
       if (number && reader.event.includes(number)) return number === "unused" ? times(number, 1 / FPS) : number;
       if (reader.readsFight) {
-
         if ("stackCount" in value) return { stack: this.team.stack(reader.operator, value.stackCount) };
         if ("buffLayers" in value) return { layers: this.team.buff(reader.operator, value.buffLayers) };
         if ("enemyInflictionStacks" in value) return { inflictionStacks: value.enemyInflictionStacks };
@@ -282,7 +283,6 @@ export class Expressions {
     this.team.gaps.lack(reader.where, `value ${typeof value === "object" ? Object.keys(value)[0] : value}`);
     return { fixed: 0 };
   }
-
 
   private either({ if: when, then, else: otherwise }: Extract<ValueExpr, { readonly if: Predicate }>, reader: Reader): Value {
     const condition = this.condition(when, reader);

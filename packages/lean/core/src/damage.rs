@@ -37,7 +37,7 @@ fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, 
         if effects.is_empty() || !counts(model, fight, active, class.operator, asking) {
             continue;
         }
-        if !outranked(model, fight, index, class.operator, asking) {
+        if !outranked(model, fight, index, class.operator) {
             let moment = Moment { controlled: asking.controlled, ..Moment::with_count(1) };
             let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), moment));
             hold.for_each(|effect| zones.add(effect.zone, effect.amount * active.value));
@@ -61,16 +61,15 @@ fn runs(model: &Model, fight: &Fight, operator: OperatorId, cast: CastId) -> boo
 }
 
 /// Whether another buff of its group counts instead: the highest priority does, of equals the last given.
-fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId, asking: Asking) -> bool {
+fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId) -> bool {
     let all = fight.buffs.all();
     let Some(ranked) = &model.buffs[all[index].buff.0].ranked else { return false };
     all.iter().enumerate().any(|(other_index, other)| {
         let other_buff = &model.buffs[other.buff.0];
         let same_group = other_buff.ranked.as_ref().filter(|x| x.group == ranked.group);
         same_group.is_some_and(|x| {
-            let counts = other.is_on(fight.now) && asking.not_raised_by != Some((other.buff, other.given));
             let over = (x.of(other.value), other_index) > (ranked.of(all[index].value), index);
-            counts && other_buff.reaches[operator.0] && over
+            other.is_on(fight.now) && other_buff.reaches[operator.0] && over
         })
     })
 }

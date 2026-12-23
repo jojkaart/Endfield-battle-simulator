@@ -206,9 +206,14 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   them, but for Crit DMG; no kit has one to ATK.
 - **A Lift on a hit that itself uses up the Solidification** still sees it. No kit has such a hit.
 - **What a buff is worth** is read as it is given, after what the triggers before it on the same event did, as its layers
-  and every other action's numbers are. The old engine reads it as the event happened. Of the kits only Gilberta's field
-  reads the fight for it (the enemy's Vulnerable), and nothing else on its event changes that. In the data a buff's
-  handler reads as the event comes, as the old engine does: the first kit that shows it changes the core.
+  and every other action's numbers are. The old engine reads it as the event happened, and so does the game where a buff
+  is made in the event's own handler (Grizzled Edge's). Three kits read the fight for it: Gilberta's field (the enemy's
+  Vulnerable), Grizzled Edge (Susceptible or Staggered) and Sundered Prince (who is controlled). No kit has a trigger
+  before them on their event that changes what they read; the first that does changes the core. That would need every
+  trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
+  (`random --made-up --applying`, seeds 72 and 195).
+- **A second touch in a combo window that a stop kept open** repeats what opened the window. The old engine counts 180 raw
+  frames from the event and falls back to the enemy's infliction after them. No data decides it.
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each

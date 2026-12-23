@@ -3,9 +3,9 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { LeanCore, USUAL_PLAYER, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
-import { FPS, type EnemyData, type FoodData, type GameData, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, FPS, type AttrType, type EnemyData, type FoodData, type GameData, type KitApplication, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario, type ValueExpr } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
-import { inflict, play, when, type Act } from "./helpers/lean-rules.ts";
+import { gives, hitOf, inflict, play, raises, strike, when, type Act } from "./helpers/lean-rules.ts";
 import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -25,6 +25,7 @@ const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/^operator\.assumptions/, "the engine has applied them"],
   [/^scenario\.(team|startEnergy|enemyActions)/, "the engine reads builds, energies and the enemy's attacks"],
   [/\.(if|recipients)\b/, "the engine answers what the build decides; the rest has its own test below"],
+
   [/\.followsControlled$/, "the engine knows whom such a hit follows, and says its share"],
   [/\.(amount|base|capScale|chance|cooldown|duration|every|fraction|initial|maxStacks|poise|scaleValue|seconds|sp|value)\b/, "the same of values"],
   [/\.fromPotential$/, "the engine looks up the potential of the build in it"],
@@ -78,6 +79,15 @@ describe("the kit compiler", () => {
     expect(under({ enemyVulnerable: 2, madeUp: 1 })).toThrow("condition enemyVulnerable.madeUp isn't supported");
     expect(under({ all: [{ atLeast: 2, buffLayers: "own", madeUp: 3 }] })).toThrow("condition buffLayers.madeUp isn't supported");
     expect(playing({ hits: [{ scaleValue: { consumed: true, madeUp: 1 } as { consumed: true } }] })).toThrow("value consumed.madeUp isn't supported");
+    const raised = { ...raises("own", 0), modifiers: [{ attr: Attr.Def, value: 9 }] };
+    const strikes: Act = { kind: "battle", hits: [{ base: { attr: Attr.Def, madeUp: 1 } as { attr: AttrType } }] };
+    expect(() => play({ a: { buffs: [raised], skills: { strikes }, triggers: [when("own", { event: "cast" }, gives("own"))] } }, [])).toThrow("value attr.madeUp isn't supported");
+    const left = { ...raises("left", 0), modifiers: [{ zone: "damageBonus", value: { eventRemaining: true, madeUp: 1 } as { eventRemaining: true } }] } as const;
+    const ended = when("left", { event: "buffEnded", buff: "own" }, gives("left"));
+    expect(() => play({ a: { buffs: [raises("own", 1), left], triggers: [when("own", { event: "cast" }, gives("own")), ended] } }, [])).toThrow("value eventRemaining.madeUp isn't supported");
+    const takes: Act = { kind: "ultimate", takesControl: true };
+    const whoever = { controlled: true, madeUp: 1 } as { controlled: true };
+    expect(() => play({ b: { skills: { takes, strike: { kind: "battle", hits: [{ if: whoever }] } } } }, [])).toThrow("condition controlled.madeUp isn't supported");
   });
 
   it("refuses what a rule of the core would be needed for", () => {
@@ -89,6 +99,32 @@ describe("the kit compiler", () => {
     expect(playing({ hits: [{ applies: (["fire", "cryst", "fire"] as const).map((element) => inflict(element)) }] })).toThrow("three inflictions of one hit isn't supported");
     const jumps = [{ at: 10, to: 20 }, { at: 10, to: 30 }].map((jump) => ({ ...jump, conditional: false }));
     expect(playing({ timing: { jumps } })).toThrow("two jumps on one frame without a condition isn't supported");
+  });
+
+  it("refuses a status of a level there isn't, and one whose level the fight says stops the fight by its name", () => {
+    const noLevel = "a status of no level or stacks, or more than 4 isn't supported";
+    const ofLevel = (level: number): KitApplication[] => [inflict("fire", level), { kind: "vulnerable", stacks: level }, { kind: "forcedReaction", status: "combustion", level }];
+    for (const what of [0, 5].flatMap(ofLevel)) expect(playing({ hits: [{ applies: [what] }] })).toThrow(noLevel);
+    const counting = (stacks: number) => (application: (level: ValueExpr) => KitApplication) => () =>
+      play({ a: { skills: { strike: { kind: "battle", hits: [{ applies: [application({ stackCount: "own" })] }] } }, stacks: [{ id: "own", label: "own", max: 9, initial: stacks }] } }, [[0, "a.strike"]]);
+    const inflicts = (stacks: ValueExpr): KitApplication => ({ kind: "infliction", element: "fire", stacks });
+    const forces = (level: ValueExpr): KitApplication => ({ kind: "forcedReaction", status: "combustion", level });
+    expect(counting(0)(inflicts)).toThrow("operator 0 applies a status of 0 stacks or levels on frame 5");
+    expect(counting(5)(forces)).toThrow("operator 0 applies a status of 5 stacks or levels on frame 5");
+    expect(counting(0)(forces)).not.toThrow();
+  });
+
+  it("refuses buffs in a stack group that the core has no rule for", () => {
+    const giving = (more: Partial<KitBuff>) => () => {
+      const own: KitBuff = { ...raises("own", 0, { modifiers: [{ zone: "damageBonus", value: { stackCount: "n" } }] }), stackGroup: "group", priority: { from: "kit", value: { stackCount: "n" } }, ...more };
+      const ticks = when("ticks", { event: "buffTick", buff: "own" }, { kind: "hits", hits: [hitOf("ticks", { frames: [0] })] }, { skill: "a.none" });
+      return play({ a: { skills: { strike, none: { kind: "battle", hits: [] } }, stacks: [{ id: "n", label: "n", max: 3 }], buffs: [own], triggers: [when("own", { event: "cast" }, gives("own")), ticks] } }, []);
+    };
+    expect(giving({ instances: 2 })).not.toThrow();
+    expect(giving({ maxStacks: 2 })).toThrow("layers in a stack group whose value the fight says isn't supported");
+    expect(giving({ instances: 2, consumedBy: ["battle"] })).toThrow("a stack group or instances a cast uses up isn't supported");
+    expect(giving({ instances: 1, every: 1, tickOnApply: true })).not.toThrow();
+    expect(giving({ instances: 2, every: 1, tickOnApply: true })).toThrow("a hit at the start of one of several in a stack group isn't supported");
   });
 
   it("refuses to repeat what opened a combo's window where that can be what it doesn't repeat", () => {

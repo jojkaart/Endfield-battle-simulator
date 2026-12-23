@@ -10,6 +10,8 @@ import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, ty
 builtCore();
 
 const applies = (...what: KitApplication[]): Act => ({ kind: "battle", hits: [{ applies: what }] });
+/** An ultimate that stops everyone else for so many frames. */
+const stops = (frames: number): Act => ({ kind: "ultimate", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0) }] as never } });
 const vulnerable: KitApplication = { kind: "vulnerable" };
 const isVulnerable = { enemyVulnerable: 1 } as const;
 /** What landed, without its damage. */
@@ -287,6 +289,11 @@ describe("a physical status", () => {
     const [first, again] = own({ landed, state }, "a breach physical");
     expect(first).toBe(again);
     expect([state, played({ skills }, "cracks", "breach").state].map(({ statuses }) => statuses.breach?.ends)).toEqual([125 + 360, 45 + 720]);
+  });
+
+  it("lasts longer as a Breach by the stops that hold the enemy", () => {
+    const { state } = played({ skills: { ...skills, stop: stops(20) } }, "cracks", "breach", "stop");
+    expect(state.statuses.breach?.ends).toBe(45 + 720 + 20);
   });
 
   it("breaches with the Arts Intensity a trigger on it gives before the damage", () => {
@@ -577,6 +584,14 @@ describe("what a trigger applies", () => {
     const freeze = when("freeze", { event: "cast", skills: ["a.strike"] }, { kind: "apply", applies: [{ kind: "control", status: "frozen", seconds: 2, freezes: true }] });
     const infliction = (...triggers: Kit["triggers"] & object) => played({ skills: { fire: applies(inflict("fire")), strike }, triggers }, "fire", "strike").state.statuses.infliction;
     expect((infliction(freeze)?.ends ?? 0) - (infliction()?.ends ?? 0)).toBe(60);
+  });
+
+  it("freezes the enemy for longer by a stop that runs meanwhile, and another freeze adds only what is beyond that", () => {
+    const skills = { fire: applies(inflict("fire")), freezes: applies(control(1, { freezes: true })), stop: stops(20) };
+    const ends = (...more: (readonly [number, string])[]) => play({ a: { skills } }, [[0, "a.fire"], ...more], { durationFrames: 90 }).state.statuses.infliction?.ends as number;
+    // Frozen from 15 on until 45, by the stop at 25 until 65; the freeze at 55 is until 85.
+    const all = [[10, "a.freezes"], [25, "a.stop"], [50, "a.freezes"]] as const;
+    expect([1, 2, 3].map((count) => ends(...all.slice(0, count)) - ends())).toEqual([30, 50, 70]);
   });
 });
 

@@ -206,7 +206,7 @@ class RuleCompiler {
       const [number = -1, another] = this.names.buffs.flatMap((x, i) => (x.owner === operator && x.id === buff ? [i] : []));
       this.gaps.lackIf(another !== undefined, this.where, `buff ${buff} of ${operator}, which each operator has their own of,`);
       this.gaps.lackIf(number < 0, this.where, `buff ${buff} of ${operator}, which nothing gives,`);
-      return { fight: { buff: number } };
+      return { fight: { anyBuff: [number] } };
     }
     this.gaps.lack(this.where, `cue ${Object.keys(cue)[0]}`);
     return ALWAYS;

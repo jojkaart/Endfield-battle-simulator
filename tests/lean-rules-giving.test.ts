@@ -331,6 +331,14 @@ it("of several of a buff that are one the weakest goes at their limit, and nothi
   expect(state.stacks.counts).toEqual([0, 2]);
 });
 
+it("each layer of a buff that runs out is told of, and of several that are one the last alone", () => {
+  const told = (of: Partial<KitBuff>) => {
+    const triggers = [when("up", onCast("battle"), gives("up")), when("told", { event: "buffEnded", buff: "up" }, { kind: "gain", gains: [{ stack: "told", amount: 1 }] })];
+    return play({ a: { skills: { strike }, stacks: [{ id: "told", label: "told", max: 5 }], buffs: [raises("up", 0.1, { duration: 2, ...of })], triggers } }, [[0, "a.strike"], [30, "a.strike"]], { durationFrames: 120 }).state.stacks.counts;
+  };
+  expect([told({ maxStacks: 2 }), told({ instances: 2, stackGroup: "one", priority: { from: "kit", value: 0.1 } })]).toEqual([[2], [1]]);
+});
+
 it("a kit asks for fewer layers of a buff than so many", () => {
   const kit = { skills: { strike }, buffs: [raises("up", 0.1, { duration: 9, maxStacks: 9 })], triggers: [when("up", onCast("battle"), gives("up"), { if: { buffLayers: "up", below: 2 } })] };
   expect(play({ a: kit }, [[0, "a.strike"], [30, "a.strike"], [60, "a.strike"]]).landed.map(([, , x]) => x)).toEqual([1.1, 1.2, 1.2]);

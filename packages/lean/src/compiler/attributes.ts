@@ -43,5 +43,5 @@ export function raisingAttributes(team: Team, buff: OwnedBuff, fixed: (value: Va
   const alone: Modifier = { ...ALL_HITS, zone: "attribute", amount: bonus([buff]) - bonus([]) };
   if (buff === first) return [alone];
   const beside = bonus(all) - bonus([first]) - alone.amount;
-  return [alone, { ...alone, amount: beside, conditions: team.builds.map(() => ({ buff: team.buffs.indexOf(first) })) }];
+  return [alone, { ...alone, amount: beside, conditions: team.builds.map(() => ({ anyBuff: [team.buffs.indexOf(first)] })) }];
 }
