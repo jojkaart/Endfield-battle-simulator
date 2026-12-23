@@ -92,7 +92,10 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   } = part;
   team.gaps.rest(rest, "trigger", where);
   team.gaps.lackIf(beforeDamage && !BEFORE_DAMAGE.has(on.event), where, `beforeDamage on ${on.event}`);
-  const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on), ended: on.event === "buffEnded" && "buff" in on ? on.buff : undefined };
+  // A Link comes to the team at once: the core knows only who gave it.
+  const asksWhom = by === "controlled" || part.cooldownPer !== undefined || /"event(Subject|Operator)"/.test(JSON.stringify([condition ?? null, actions]));
+  team.gaps.lackIf(on.event === "linkGained" && asksWhom, where, "whom a Link comes to");
+  const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
   const ofCast = !detached || launch !== undefined;
   return {
     owner: operator,

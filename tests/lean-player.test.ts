@@ -42,6 +42,12 @@ describe("a cue", () => {
     expect(after({ statusLevel: { status: "combustion", below: 2 } }, burns(1), burns(2))).toEqual(["11 b.strike", "31 b.strike"]);
   });
 
+  it("reads a Breach on the enemy", () => {
+    const vulnerable = { applies: [{ kind: "vulnerable", stacks: 1 }] } as const;
+    const breach = { applies: [{ kind: "physicalStatus", status: "breach" }] } as const;
+    expect(after({ status: "breach" }, vulnerable, breach).map((press) => Number.parseInt(press) > 45)).toEqual([true]);
+  });
+
   it("reads whether a combo is off its cooldown, though nothing opened its window", () => {
     const combo: Act = { kind: "combo", cooldown: 1, hits: [] };
     const strikesWhile = (opened: Partial<Kit>, when: PolicyRule["when"], opener: RuleList["opener"]) => {

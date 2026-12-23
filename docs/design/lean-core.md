@@ -210,6 +210,9 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
 - **The ATK of Combustion's next tick** and a buff to ATK that asks for the enemy's infliction or status: Yvonne's asks for
   them, but for Crit DMG; no kit has one to ATK.
 - **A Lift on a hit that itself uses up the Solidification** still sees it. No kit has such a hit.
+- **What a buff is worth** is read as it is given, after what the triggers before it on the same event did, as its layers
+  and every other action's numbers are. The old engine reads it as the event happened. Of the kits only Gilberta's field
+  reads the fight for it (the enemy's Vulnerable), and nothing else on its event changes that.
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left. Arclight and Pogranichnik have two such, but
   one for each potential.
@@ -367,6 +370,59 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 
 What they can't hold: that a rule both engines have is the game's (the logs, from stage 2 on), and the rules only a
 refused kit would meet.
+
+## The player
+
+*A plan, not yet built.* He follows a list as [rules.md "Noticing"](rules.md#noticing-round-93-2026-12-22) says: a change
+is noticed a delay later, a press is called for while one of its rules holds, one draw says how attentive he is
+meanwhile, and a rule is followed once, by what he has noticed, some rule for its press asks for it.
+
+**What the compiler folds** (`compiler/rules.ts`)
+
+- *Things*: each condition the rules read and each button they press, once, with its cue and its table of delays; a range
+  is two things, its thresholds. A thing the player looks at anew after a press (that press's button) names the press.
+  What is one thing, and of which class, is said once, by the engine: the reading half of `Noticing`'s constructor
+  (planning/noticing.ts) becomes a function both call, and the compiler keeps it when the old driver goes.
+- *Rules*: `not` pushed inwards and `any` outwards, so that a rule needs one of some lists of things, each there or away.
+  Two loops in the core instead of a tree. The rule's button is on each of its lists.
+- *Presses*: which rules begin with it; the streams of its draws.
+- *Delays*: per class a table, the share of draws that take no longer than so many frames (15 s at most, 450 numbers; only
+  for classes the list reads). "Noticed" is then one look-up, `draw < shares[frames since the change]`: no logarithm and
+  no search in the core. A wait counted in the head is such a table too, of the frames since the press it counts from.
+  The engine's player reads the same tables (policyplayer.ts makes them), so no draw can round differently on the two
+  sides: with its approximation of the normal quantile there and one of the distribution here, 2 draws in 100,000 would.
+
+**What the player keeps in a fight**, in a file of its own beside `player.rs` (`noticing.rs`): per thing whether it is so
+(or so, but its combo still behind an older icon) and the frame that changed, if there is something left to notice; per
+press the draw it is called for with, and when it was last made with that count's draw; whether his own skill has just
+changed things. It is made with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
+
+**A frame on which nothing changes** costs each thing's cue once (today: each cue once for every rule that has it) and
+for each rule a look at its first missing thing. Only a rule that holds while its press waits reads tables, one number a
+thing. Nothing is kept to save more until `speed` shows that it pays.
+
+**The draws** are the engine's, by the same keys: a call by the seed and the frame it begins on, one stream for all
+presses, so two called for together are noticed together; a count by its press and that press's frame; a missed ring by
+its skill and how often it was cast. `keyed` makes them as it does now.
+
+**`tight`** is no second path. Its rule is one thing, the whole cue, with the uniform delay as its table, looked at anew
+after each press; that is what the compiler sends for it. Two things exist for it alone and go when it becomes a plain
+profile: a press's own stream of draws, by how many it took, and a cue made of cues (`All`, `Not`).
+
+**What goes**: `Rule.cue`, `at_press` and `stream`; `Watch` and `react`; `PlayerRules.reaction` and `varies`; the cues
+`ComboLit` and `UltimateReady`, both a button that can be used, which becomes one cue: `Usable`, with the battle skill's.
+It asks what the first lines of `can_start` ask, so those become a function of gates.rs (set C's file, a commit of its own).
+
+**Left out**: the cues no list has, refused by name as now. Round 97's swapping back needs a cue of a press's own (Final
+Strikes since it), as a button is, and `Attack` already means whoever is controlled.
+
+**Simpler, and why not**: working the delays out in the core (five numbers a class instead of a table) means a bisection
+over two distribution functions for each draw and class (6 µs in the engine), and the rounding above. Each rule
+noticed by itself, as now, is what round 93 took out: a list worded otherwise is played otherwise.
+
+**Proof**: `match` by rules under tight, logs and casual for every example list, both starts; random lists under each; the
+tests of tests/noticing.test.ts that fit a made-up kit in tests/lean-player.test.ts, each seen failing without its rule;
+the mutation test; `speed` before and after. About 90 lines of code more, no kind and no state field of the fight.
 
 ## Settled rules
 
@@ -625,9 +681,8 @@ core never works out when a cooldown will be over, only what is left of it, so n
 buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
 part of a frame is ever left over; another number is refused.
 
-Three things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
-hears being given; the seconds a skill blocks its operator's ultimate energy; and the clock beside a buff whose unused
-time a trigger asks for (`eventRemaining`, Laevatain), which no jump, cut or hit-stop of the skill touches.
+Two things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
+hears being given; and the seconds a skill blocks its operator's ultimate energy.
 
 **Set C, who acts, when, and what a cast's path is.** `triggers.rs`, `casts.rs`, `schedule.rs`, `gates.rs`, `acting.rs`;
 `triggers.ts`, `acting.ts`, `skills.ts`, `listeners.ts`, `rules.ts`.

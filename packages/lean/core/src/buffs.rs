@@ -1,6 +1,6 @@
 //! The buffs that are on, and the debuffs on the enemy, in the order they were given.
 
-use crate::events::{Events, Happened};
+use crate::events::{Events, Happened, Remains};
 use crate::ids::{BuffId, CastId, OperatorId, SkillId};
 use crate::model::{Buff, Model};
 use crate::schedule::Step;
@@ -26,11 +26,27 @@ pub struct ActiveBuff {
     pub kept_by: Option<CastId>,
     /// The cast it ends with.
     pub ends_with: Option<CastId>,
+    /// How much of its own time that cast's jumps skipped, less what its hit-stops kept it on beyond that.
+    pub skipped: Frame,
+}
+
+/// How buffs end before their time, and who is told.
+pub struct Ending<'a> {
+    pub model: &'a Model,
+    pub events: &'a mut Events,
+    pub now: Frame,
+    pub used_up: bool,
 }
 
 impl ActiveBuff {
     pub fn is_on(&self, now: Frame) -> bool {
         self.kept_by.is_none() && self.ends > now
+    }
+
+    /// If it ends now.
+    fn remains(&self, now: Frame) -> Remains {
+        let unused = if self.ends == NEVER { 0 } else { self.ends - now + self.skipped };
+        Remains { recorded: self.recorded, unused }
     }
 
     /// Whether it ticks once more before it ends.
@@ -71,56 +87,58 @@ impl Buffs {
         })
     }
 
-    /// Adds one; beyond the limit the oldest goes, without an event.
-    pub fn add(&mut self, model: &Model, new: ActiveBuff) {
+    /// Adds one; beyond the limit the oldest goes, without an event. Of several that are one buff it is the weakest,
+    /// which can be the new one: false then.
+    pub fn add(&mut self, model: &Model, new: ActiveBuff) -> bool {
         let buff = &model.buffs[new.buff.0];
         let is_one = |x: &ActiveBuff| x.buff == new.buff && x.kept_by.is_none();
-        if let Some(limit) = buff.limit {
-            let on = self.active.iter().filter(|x| is_one(x)).count();
-            let mut over = (on + 1).saturating_sub(limit);
-            self.active.retain(|x| {
-                let goes = over > 0 && is_one(x);
-                over -= usize::from(goes);
-                !goes
-            });
-        }
         if buff.shared_timer {
             self.active.iter_mut().filter(|x| is_one(x)).for_each(|x| x.ends = new.ends);
         }
         self.active.push(new);
+        let on = self.active.iter().enumerate().filter(|(_, x)| is_one(x));
+        if buff.limit.is_none_or(|limit| on.clone().count() <= limit) {
+            return true;
+        }
+        let rank = |x: &ActiveBuff| buff.ranked.as_ref().filter(|_| buff.ends_as_one).map_or(0.0, |r| r.of(x.value));
+        let goes = on.min_by(|(_, a), (_, b)| rank(a).total_cmp(&rank(b))).map(|(index, _)| index);
+        let goes = goes.expect("one more than the limit is on");
+        self.active.remove(goes);
+        goes < self.active.len()
     }
 
     /// Ends those that `goes` names: one event for each buff among them, in the order they were given.
-    pub fn end(&mut self, model: &Model, events: &mut Events, used_up: bool, goes: impl Fn(&ActiveBuff) -> bool) {
-        self.tell_ended(model, events, used_up, &goes);
+    pub fn end(&mut self, ending: Ending, goes: impl Fn(&ActiveBuff) -> bool) {
+        self.tell_ended(ending, &goes);
         self.active.retain(|x| !goes(x));
     }
 
-    fn tell_ended(&self, model: &Model, events: &mut Events, used_up: bool, goes: impl Fn(&ActiveBuff) -> bool) {
+    fn tell_ended(&self, Ending { model, events, now, used_up }: Ending, goes: impl Fn(&ActiveBuff) -> bool) {
         for (index, first) in self.active.iter().enumerate().filter(|(_, x)| goes(x)) {
             let same = |x: &&ActiveBuff| x.buff == first.buff && goes(x);
             if self.active[..index].iter().any(|x| same(&x)) {
                 continue;
             }
-            let recorded = self.active[index..].iter().filter(same).map(|x| x.recorded).sum();
-            let what = Happened::BuffEnded { buff: first.buff, used_up, recorded };
+            let rest = self.active[index + 1..].iter().filter(same);
+            let remains = rest.fold(first.remains(now), |all, x| all.and(x.remains(now)));
+            let what = Happened::BuffEnded { buff: first.buff, used_up, remains };
             events.add(model.buffs[first.buff.0].owner, 1, what);
         }
     }
 
-    /// Ends so many layers of a buff, the oldest first; the damage they had recorded, or None where none was on.
-    pub fn end_oldest(&mut self, buff: BuffId, layers: usize, now: Frame) -> Option<f64> {
-        let mut recorded = None;
+    /// Ends so many layers of a buff, the oldest first; None: none was on.
+    pub fn end_oldest(&mut self, buff: BuffId, layers: usize, now: Frame) -> Option<Remains> {
+        let mut remains: Option<Remains> = None;
         let mut left = layers;
         self.active.retain(|x| {
             let goes = left > 0 && x.buff == buff && x.is_on(now);
             if goes {
                 left -= 1;
-                recorded = Some(recorded.unwrap_or(0.0) + x.recorded);
+                remains = Some(remains.map_or(x.remains(now), |all| all.and(x.remains(now))));
             }
             !goes
         });
-        recorded
+        remains
     }
 
     /// Lets each layer that is on last longer by so many frames, or at least so many from now.
@@ -130,8 +148,8 @@ impl Buffs {
     }
 
     /// A cast uses up the buffs that `goes` names and keeps them.
-    pub fn use_up(&mut self, model: &Model, events: &mut Events, cast: CastId, goes: impl Fn(&ActiveBuff) -> bool) {
-        self.tell_ended(model, events, true, &goes);
+    pub fn use_up(&mut self, ending: Ending, cast: CastId, goes: impl Fn(&ActiveBuff) -> bool) {
+        self.tell_ended(ending, &goes);
         for x in self.active.iter_mut().filter(|x| goes(x)) {
             x.kept_by = Some(cast);
             x.ends = NEVER;
@@ -150,12 +168,19 @@ impl Buffs {
     /// A cast skips frames of its skill, and with them that much of the buffs that end with it.
     pub fn skip(&mut self, cast: CastId, until: Frame, length: Frame) {
         let longer = self.active.iter_mut().filter(|x| x.ends_with == Some(cast) && x.ends >= until && x.ends != NEVER);
-        longer.for_each(|x| x.ends -= length);
+        for x in longer {
+            x.ends -= length;
+            x.skipped += length;
+        }
     }
 
     /// A cast stands still, and with it those that end with it.
     pub fn hold_with(&mut self, cast: CastId, hold: Hold) {
-        self.active.iter_mut().filter(|x| x.ends_with == Some(cast)).for_each(|x| hold.delays(&mut x.ends));
+        for x in self.active.iter_mut().filter(|x| x.ends_with == Some(cast)) {
+            let before = x.ends;
+            hold.delays(&mut x.ends);
+            x.skipped -= x.ends - before;
+        }
     }
 
     /// The timers of these buffs stand still.
@@ -194,7 +219,7 @@ impl Buffs {
             if buff.ends_as_one && self.active.iter().enumerate().any(later) {
                 continue;
             }
-            let what = Happened::BuffEnded { buff: x.buff, used_up: false, recorded: x.recorded };
+            let what = Happened::BuffEnded { buff: x.buff, used_up: false, remains: x.remains(now) };
             events.add(buff.owner, 1, what);
         }
         self.active.retain(|x| !over(x));
