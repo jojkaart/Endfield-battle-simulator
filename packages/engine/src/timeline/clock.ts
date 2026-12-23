@@ -507,7 +507,9 @@ function shiftedStatuses(e: EnemyStatus, start: number, n: number): EnemyStatus 
       // had reached until then (ActiveStatus.rampHeld; moving appliedAt alone set it back by the stop at its start:
       // btl_upload_4d60e7fe92c2 at 73.65 s, Arcane's hit inside Zhuang Fangyi's ultimate stop read a level-4 Corrosion
       // 2.6 s younger than the log's).
-      ...(x.appliedAt <= start && x.expiresAt > start
+      // One applied inside a stop counts from that stop's end (holdNewStatuses), so past the start of another that begins
+      // before then: that one holds it too, its growth and its end being one timer in the data (status-in-stop).
+      ...((x.appliedAt <= start || (n > 0 && x.status === "corrosion")) && x.expiresAt > start
         ? { appliedAt: x.appliedAt + n, ...(x.status === "corrosion" ? { rampHeld: { until: Math.max(start + n, x.rampHeld && x.rampHeld.until > start ? x.rampHeld.until + n : 0), elapsed: rampElapsed(x, start) } } : {}) }
         : // Sooner (a reset: resetSlowdowns): one applied inside the slow-down, whose timer and ramp start when it ends
           // (holdNewStatuses), starts that much sooner too.

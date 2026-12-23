@@ -14,8 +14,7 @@
 // Known, once or twice in a thousand: a reaction made on a frame a stop runs in can have by chance the start, end and
 // level of the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
 // holdNewStatuses); the core is right. Seeds 738, 767 and 2038 are such. Rarer: what a trigger takes from the Arts
-// Intensity as a Breach is made (the same section), and the growth of a Corrosion under a Stagger's stop and another
-// (the roadmap has it).
+// Intensity as a Breach is made (the same section).
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { ComparedFight, Unsupported } from "@efsim/lean";
 import { IDS, fightOf, gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";

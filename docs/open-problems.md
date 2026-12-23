@@ -5091,6 +5091,25 @@ shares of the off error at that code):**
   ultimate at 59.9–60.6 s, where the log lists Eternal Xiranite's team DMG (+0.16, 19 hits fit with it) and the
   Amp's start (above, Liino's windows).
 
+## Corrosion's growth: 2 frames late? (round 101, 2026-12-23)
+
+**Shows:** where nothing holds a Corrosion between its application and a hit (no logged stop, no hidden hold), the log's
+next step is seen about 40–50 ms after the full second, not on it. 78 moments near a step's edge, of 20 Corrosions in
+14 fights: 22 read wrongly by the engine's steps, 10 with every step 2 frames later.
+**For a delay:** steps 1–3 alike (19 → 9 wrong of 64 moments, 19 Corrosions); steps 4–7 3 → 1 of 14, only 5 Corrosions, and
+none at 8 or later, so a steady offset isn't shown past step 3. Zhuang Fangyi's battle skill (8 Corrosions) 13 → 5 wrong
+of 46; Ardelia's combo, forced (11) 8 → 4 of 31, best at 1 frame. Melee readers and projectiles alike.
+**Against it:** the whole log check. On top of the rule for two stops, 73 plain hits fewer over all but the hold-outs
+(14 fights up, 23 down; development 84.7 → 84.6%), hold-outs 74.8 → 74.7%. Combustion's first tick, the same kind of
+timer, comes 997–1021 ms after its application in 4 of the 6 cases nothing holds (438 and 927 ms in the others).
+**Not taken.** Still possible: a real delay of the buff's first tick; or the frames we put the applying hit and the reader
+on (nearly all the readers sit on their own ms, so they can't say). **Not looked at:** the end of an Electrification.
+
+**The ramp bounds' tolerance** (packages/logs rampsteps.ts RAMP_TOL_MS, 70 ms), a question of the log check's own: does
+it place hidden holds wrongly near a step's edge? Seen on 7910, where 141 hits are lost by one hold's place and come
+back with a tolerance of 0. That fight can't be the evidence: the question arose from it. Tried on 7910, 6a02 and 9847
+alone, not over the other logs.
+
 ## The enemy's clock: a combo holds every clock more than its stop list says (2026-11-26)
 
 **Shows:** db87's Combustion ticks in its Stagger (47.39, 49.26, 50.67, 52.17, 53.74 s) run 0.59 s late over 6.4 s

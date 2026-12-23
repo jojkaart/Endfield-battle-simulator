@@ -356,7 +356,9 @@ of Laevatain's attack5 has it (batch-1 "Kit errors found").
   It lasts 15 s. [SETTLED] (4a64's first Corrosion fits 1.000 ± 1 at every
   shred step; `def_decrease` is only a key name, not DEF)
 - A ramp in whole seconds is the engine's reading and fits the logs.
-  Behaviour under slow-downs and freezes: [OPEN] (tests 4 and 37).
+  A stop holds the growth as it holds the end, one timer in the data, also where the Corrosion was made
+  inside another stop (assumption `status-in-stop`); a freeze holds neither (`freeze-ramp`). [OPEN] (tests 4
+  and 37).
 - **Carry-over:** a Corrosion applied while one is running starts from the
   running one's shred (the stronger of that and its own start). It then
   ramps to its own cap. [SETTLED] (the wrapper's GetTargetBuffBBAdvanced;
