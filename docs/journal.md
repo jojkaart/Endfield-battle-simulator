@@ -41,6 +41,10 @@ a fight's damage. There the old report was wrong, by asking for the makers of a 
 - Faults put in one by one showed four lines of the port that did nothing, now gone, and tests that were missing: whose a
   forced reaction is, a buff that reaches its owner alone, another operator's energy.
 - Arcane's Cluster Strike gives energy with and without her efficiency in one trigger, so an energy gain has to say which.
+- **A small lead for speed, not followed here:** damage.rs `outranked` asks, for each buff of a stack group that would raise a
+  landing, whether another of its group counts instead, and walks over all active buffs each time. It is about 5.5% of a rule
+  run's instructions: 23.0 of some 417 million over five fights (lean-instructions.ts, the Akekuri team), in a trial build
+  where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
 
 **Next.** Step 5: what the core still refuses.
 
