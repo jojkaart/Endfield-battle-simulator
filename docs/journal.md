@@ -21,8 +21,8 @@ What changed:
   2 h limit, its wait given up) leaves its place to the same job queued
   again within 30 min. Round 70 did this for a restart only. It covers
   what `measure --repoint` did for a measure alone, so that is deleted.
-- `with-lock --each` stops queueing before the 2 h limit, ends `partial`,
-  and the same call again leaves out what passed at that code.
+- `with-lock --each` stops queueing before the 2 h limit, ends `partial`
+  and names the first line left; `--from <n>` goes on there.
 - An efsim command's wrong options are refused before the queue, by the
   command itself, run as far as its first use of the game data.
 - with-lock ends with the code it ran, its seconds and its CPU seconds. The
@@ -30,6 +30,10 @@ What changed:
   files of a `<scenario>:<rules>` argument.
 
 Decisions:
+- The review found a second call of `--each` skipping 5 of 6 lines whose
+  inputs had changed (a file in a named folder, a list a spec names, an
+  imported module). No check of a line's files sees them all, and a search
+  wrongly skipped is worse than one run twice, so nothing is inferred.
 - Do jobs of seconds need the lock? No, but taking them out doesn't empty
   the queue: without every run under a minute the 72 h replay gives 9%
   less. The waits are runs of 1 to 10 minutes behind each other. What helps
@@ -43,8 +47,8 @@ Decisions:
 - `--at worktree` is not the default: each copy builds the lean core again
   (40 s), and its relative outputs are the copy's.
 
-While worktrees on older scripts are about, their processes drop the places
-that stopped tickets leave: such a job queues from the back, as before.
+The places are in a new folder (`<queue>.places`): a process on older
+scripts empties the old one (`.pruned`) once the machine is up 30 min.
 
 ## 2026-12-23: The diagnosis comes from the lean core
 

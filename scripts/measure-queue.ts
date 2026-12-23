@@ -595,7 +595,7 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
   args.push("--queued", new Date().toISOString());
   if (snap) {
     args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
-    process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: stop this and queue it again, its place is kept; --live reads the tree when the run starts)\n`);
+    process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: stop this and queue it again with the same options, its place is kept; --live reads the tree when the run starts)\n`);
   }
   // --split hunks: a part that can't run alone, said now rather than as a "not measured alone" after the wait.
   const opt = (name: string) => {

@@ -75,14 +75,14 @@
 //                        beside: `with-lock --workers 3 --expect 3 npm run -s efsim -- gear-loop …`. A plain job (no
 //                        --kind, no --workers) whose record is under 10 min stays in the main lane and says so
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
-//        node scripts/with-lock.ts --each <file> [--out-dir <dir>] --name <prefix> [the options above]
+//        node scripts/with-lock.ts --each <file> [--from <n>] [--out-dir <dir>] --name <prefix> [the options above]
 //                        many jobs from one call (round 84, scripts/lock-each.ts): each line of the file is one command
 //                        (no shell in it; blank and `#` lines skipped) and its own ticket `<prefix>-<n>` with these
 //                        options, its output in <dir>/<prefix>-<n>.log (default scratch/each/<prefix>/). The next line
 //                        queues only when the one before has its turn, so others' jobs go between them; `--at`'s code
 //                        is the first line's for all. Ends `EFSIM-DONE <prefix> exit 0|1`, or `partial` (exit 75) when
-//                        a next line no longer fits in 110 min, under the Bash tool's limit: the same call again goes
-//                        on, the lines that passed at this code left out. A signal stops them all
+//                        a next line no longer fits in 110 min, under the Bash tool's limit: it names the first line
+//                        left, and the same call with --from <n> runs from there. A signal stops them all
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates;
 //                                                  a holder past its expected time "overdue by m min", and each ticket
 //                                                  waiting for it says so (its estimate is then a floor: stop and
@@ -115,7 +115,7 @@ import { loadavg } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { copyCode, copyPatches, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
+import { copyCode, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
@@ -319,6 +319,7 @@ export interface WithLockOptions {
   expect: number | undefined;
   /** `--each <file>`: a file of commands in place of one, a ticket each (lock-each.ts), their logs in `--out-dir <dir>`. */
   each: string | undefined;
+  from: number | undefined;
   outDir: string | undefined;
 }
 
@@ -339,7 +340,7 @@ export function optionWords(o: WithLockOptions, at = o.at): string[] {
 
 /** Parses with-lock's options off the front of `argv` (mutated: the command is what is left). */
 export function parseOptions(argv: string[]): WithLockOptions {
-  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined, each: undefined, outDir: undefined };
+  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined, each: undefined, from: undefined, outDir: undefined };
   while (argv[0]?.startsWith("--")) {
     const flag = argv.shift() as string;
     if (flag === "--kind") {
@@ -372,12 +373,15 @@ export function parseOptions(argv: string[]): WithLockOptions {
       if (!f || f.startsWith("--")) throw new Error(`${flag} takes a ${flag === "--each" ? "file of commands, one a line" : "folder"}`);
       if (flag === "--each") o.each = f;
       else o.outDir = f;
+    } else if (flag === "--from") {
+      o.from = Number(argv.shift());
+      if (!Number.isInteger(o.from) || o.from < 1) throw new Error("--from takes the number of a line of --each's file, 1 or more");
     } else if (flag === "--keep") o.keep = true;
     else if (flag === "--") break;
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
   if (o.at === undefined && (o.patches.length || o.sets.length || o.keep)) throw new Error(`with-lock: ${o.patches.length ? "--patch" : o.sets.length ? "--set" : "--keep"} goes with --at <ref>`);
-  if (o.outDir !== undefined && o.each === undefined) throw new Error("with-lock: --out-dir goes with --each <file>");
+  if ((o.outDir !== undefined || o.from !== undefined) && o.each === undefined) throw new Error(`with-lock: ${o.from !== undefined ? "--from" : "--out-dir"} goes with --each <file>`);
   if (o.each !== undefined && argv.length) throw new Error(`with-lock: --each's commands are its file's lines: not with a command (${argv.join(" ")})`);
   return o;
 }
@@ -448,7 +452,7 @@ export function redundantLines(tickets: readonly { readonly worktree: string; re
 export function plainJobHint(history: readonly Past[], label: string, declared?: number): string | null {
   const lane = singleLane(history, label, undefined, declared);
   if (lane.kind !== "short" || lane.expected === undefined) return null;
-  return `with-lock: a plain job expected ~${Math.max(1, Math.round(lane.expected / 60_000))} min (${declared !== undefined ? "--expect" : `${label}'s recorded runs`}) waits in the main lane behind premerges; \`--workers <n>\` (its real threads: \`efsim rules\` without --guided has one, plays in seconds and needs no lock) would queue it as a short job in the side lane`;
+  return `with-lock: a plain job expected ~${Math.max(1, Math.round(lane.expected / 60_000))} min (${declared !== undefined ? "--expect" : `${label}'s recorded runs`}) waits in the main lane behind premerges; \`--workers <n>\` (its real threads: \`efsim rules\` on the lean core, without --guided, has one, plays in seconds and needs no lock) would queue it as a short job in the side lane`;
 }
 
 /**
@@ -492,14 +496,14 @@ async function main(argv: string[]): Promise<number> {
       name,
       options: optionWords(options, ref),
       outDir: resolve(options.outDir ?? join(ROOT, "scratch", "each", name)),
-      code: ref === undefined ? codeId() : copyCode(ref.slice(0, 9), copyPatches(ref, patches, sets)),
+      ...(options.from !== undefined ? { from: options.from } : {}),
       ...(expect !== undefined ? { expected: expect } : {}),
     });
     process.stderr.write(`EFSIM-DONE ${name} ${failed ? "exit 1" : left ? "partial" : "exit 0"}\n`);
     return failed ? 1 : left ? PARTIAL : 0;
   }
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --each <file> [--out-dir <dir>] … | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --each <file> [--from <n>] [--out-dir <dir>] … | --status | --history [hours]\n");
     return 2;
   }
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);

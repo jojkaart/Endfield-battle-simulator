@@ -538,7 +538,7 @@ describe("an efsim command's arguments before it queues", () => {
   it("are refused as the command itself refuses them, a file that isn't there yet left alone", () => {
     expect(problem("rules examples/ink-melt.scenario.json examples/ink-melt.rules.json --by-kind --variant combo-queue=free")).toMatch(/--by-kind plays one list/);
     expect(problem("rules examples/ink-melt.scenario.json examples/ink-melt.rules.json")).toBeNull();
-    expect(problem("rules examples/ink-melt.scenario.json scratch/written-by-the-job-ahead.rules.json")).toBeNull();
+    expect(problem("diagnose scratch/written-by-the-job-ahead.scenario.json examples/ink-melt.rules.json")).toBeNull();
     // Another command is never run early, and a CLI without the check neither.
     expect(optionProblem(["node", "-e", "process.exit(3)", "efsim"], process.cwd())).toBeNull();
     expect(optionProblem(["npm", "run", "-s", "efsim", "--", "rules", "--bogus"], tmpdir())).toBeNull();

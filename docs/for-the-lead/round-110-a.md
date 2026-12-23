@@ -9,8 +9,9 @@ every stopped ticket keeps its place.
   a fix found while a measure waits: `npm run measure -- --repoint`
   points the waiting ticket at the tree now, its place kept; a measure
 =======
-  a fix found while any locked job waits: stop it and queue it again
-  within 30 min, its place is kept (testlock.ts claimPlace); a measure
+  a fix found while a locked job waits: stop it and queue the same job
+  again within 30 min, its place is kept (testlock.ts claimPlace; a measure
+  with other options is another job); a measure
 >>>>>>>
 ```
 
@@ -23,7 +24,8 @@ The same bullet, what needs the lock and what `--each` does at the limit.
   tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
 =======
   replays at once; round 64). `efsim rules` without `--guided`, and
-  `diagnose`, take seconds to a minute of one thread: no lock. Minutes of
+  `diagnose`, take seconds to a minute of one thread: no lock, unless it
+  plays on the old engine (`--contribution`). Minutes of
   CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
 >>>>>>>
 <<<<<<<
@@ -31,8 +33,8 @@ The same bullet, what needs the lock and what `--each` does at the limit.
   turn (lock-each.ts, round 84); `--history [hours]`: what the queue's waits were spent
 =======
   each its own ticket and log, the next queued when the one before has its
-  turn; it ends `partial` before the 2 h limit, and the same call again runs
-  what is left (lock-each.ts); `--history [hours]`: what the queue's waits were spent
+  turn; it ends `partial` before the 2 h limit, and `--from <n>` runs what is
+  left (lock-each.ts); `--history [hours]`: what the queue's waits were spent
 >>>>>>>
 <<<<<<<
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside

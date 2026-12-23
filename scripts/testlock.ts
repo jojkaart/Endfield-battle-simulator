@@ -42,7 +42,7 @@
 // time, and the Bash tool's 2 h limit killed it in a later wait): holdLock takes ONE ticket for a stretch of commands,
 // its flocks held by a holder process until the release; premerge's suites and their timeout re-run run inside it.
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
-// A ticket that ends before its run leaves its place behind (keepPlace: `<queue>.pruned/`): a restart's (round 70, the
+// A ticket that ends before its run leaves its place behind (keepPlace: `<queue>.places/`): a restart's (round 70, the
 // round-68-engine report point 1), one stopped or killed while waiting, one that gave up its wait (round 110, the
 // round-85-rollouts report point 1: a fix found meanwhile cost its place in the queue; `measure --repoint`, the way
 // for a measure alone, went). The first new ticket of the same worktree, kind and label queued within PLACE_KEPT_MS
@@ -175,7 +175,7 @@ export function liveTickets(dir: string): { file: string; ticket: Ticket }[] {
 }
 
 /** The places stopped tickets left: a directory beside the queue's. */
-export const placesDir = (dir: string) => `${dir}.pruned`;
+export const placesDir = (dir: string) => `${dir}.places`;
 /** How long a stopped ticket's place can be taken (ms): a rerun merges main first, then queues. */
 export const PLACE_KEPT_MS = 30 * 60_000;
 

@@ -317,8 +317,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   own ticket and log, the next queued when the one before has its turn
   (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
   27 one-minute searches were 27 calls paced by hand); past 110 min it queues
-  no further line and ends `partial`, and the same call again runs what is
-  left (round 110, the round-88-casual-lists report point 4: the Bash tool's
+  no further line, ends `partial` and names the first line left, where the
+  same call with `--from <n>` goes on (round 110, the round-88-casual-lists report point 4: the Bash tool's
   2 h limit killed chains with a half-hour search running). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
@@ -686,7 +686,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   record is under 10 min says that `--workers <n>` would send it there.
   `efsim rules` without `--guided`, and `diagnose`, play on the lean core
   in the command's own thread since round 103: seconds to a minute, no
-  lock. Declared as 3 workers they held all of the single slots: of the
+  lock (`rules` says so in its first line where it plays on the old
+  engine, as `--contribution` does: that needs it). Declared as 3 workers they held all of the single slots: of the
   first 37 locked rule jobs after it, 10 ran under 2 min and waited 99
   min, and a replay without those ten gives 484 → 407 min of waits for
   everyone (round 110).
@@ -698,7 +699,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   170 (the side lane's turns). A queued job whose code or arguments a
   fix overtook keeps its place: stop it and queue it again within 30 min
   (testlock.ts claimPlace: the first new ticket of the same worktree, kind
-  and label takes a stopped one's arrival; round 110, the
+  and label takes a stopped one's arrival; a measure's label names its
+  options, so with others it queues from the back; round 110, the
   round-85-rollouts report point 1).
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job

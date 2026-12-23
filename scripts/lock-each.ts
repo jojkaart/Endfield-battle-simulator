@@ -8,19 +8,19 @@
 //
 // Round 110 (the round-88-casual-lists report point 4, the round-93-player-delays report point 2, the
 // round-98-searches report point 4: chains killed at the Bash tool's 2 h limit, a running half hour with them): it
-// stops queueing once another line no longer fits its budget and ends "partial"; the same call again leaves out the
-// lines whose log says they passed at this code (passedLine).
+// stops queueing once another line no longer fits its budget, ends "partial" and names the first line left, where
+// `--from <n>` goes on.
 //
 // Usage: a library (scripts/with-lock.ts --each); no command of its own.
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { snapshotCommit } from "./at-commit.ts";
-import { pathWords } from "./copy-outputs.ts";
+import { jobLabel, minutes, singleLane } from "./lockqueue.ts";
 import { commandWords, shellOperator } from "./shell-words.ts";
-import { liveTickets, queueDir, testLockFile } from "./testlock.ts";
+import { liveTickets, lockHistory, queueDir, testLockFile } from "./testlock.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const WITH_LOCK = join(ROOT, "scripts", "with-lock.ts");
@@ -49,23 +49,6 @@ export function pinnedRef(at: string, root = ROOT): string {
   return r.stdout.trim();
 }
 
-/** The code a line's log says it passed at (with-lock's own line for these words); undefined when it didn't pass. */
-export function passedAt(log: string, words: readonly string[]): string | undefined {
-  const start = `with-lock: ${words.join(" ")}: exit 0 at `;
-  return log.split("\n").findLast((l) => l.startsWith(start))?.slice(start.length).split(" ")[0];
-}
-
-/**
- * Whether a line passed before at this code: its log says so, at a commit of the same tree (a snapshot commit of an
- * unchanged tree is another commit) and the same patches or uncommitted changes, and no file it names is newer.
- */
-function passedLine(log: string, words: readonly string[], code: string): boolean {
-  const mtime = (f: string) => statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0;
-  const ran = mtime(log) ? passedAt(readFileSync(log, "utf8"), words) : undefined;
-  if (ran === undefined) return false;
-  const byTree = (c: string) => c.replace(/^[0-9a-f]+/, (commit) => spawnSync("git", ["rev-parse", `${commit}^{tree}`], { cwd: ROOT, encoding: "utf8" }).stdout.trim());
-  return byTree(ran) === byTree(code) && pathWords(words, process.cwd()).every((w) => mtime(resolve(w)) <= mtime(log));
-}
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -79,9 +62,9 @@ export interface EachOptions {
   /** with-lock's own options, the same for every line (no --name). */
   readonly options: readonly string[];
   readonly outDir: string;
-  /** The code the lines run (with-lock's word for it, `exit 0 at <code>`). */
-  readonly code: string;
-  /** A line's expected run (--expect), until a longer one has ended (ms). */
+  /** The first line to run (--from), 1 by default. */
+  readonly from?: number;
+  /** Each line's expected run (--expect, ms), else its label's recorded runs. */
   readonly expected?: number;
   /** EACH_BUDGET_MS by default. */
   readonly budgetMs?: number;
@@ -91,6 +74,8 @@ export interface EachOptions {
 
 /** Runs the lines (the header's pacing) and returns how many failed and how many the budget left; its lines on stderr, each command's output in its log. */
 export async function runEach(o: EachOptions): Promise<{ readonly failed: number; readonly left: number }> {
+  const [from, total, budget, history] = [o.from ?? 1, o.commands.length, o.budgetMs ?? EACH_BUDGET_MS, lockHistory()];
+  if (from > total) throw new Error(`--from ${from}: the file holds ${total} command(s)`);
   const say = (l: string) => process.stderr.write(`with-lock --each ${o.name}: ${l}\n`);
   mkdirSync(o.outDir, { recursive: true });
   const running = new Set<ChildProcess>();
@@ -109,20 +94,23 @@ export async function runEach(o: EachOptions): Promise<{ readonly failed: number
   process.on("SIGTERM", onSignal).on("SIGINT", onSignal);
   const ends: Promise<void>[] = [];
   const started = performance.now();
-  let longest = o.expected ?? 0;
-  const fits = () => performance.now() - started + longest <= (o.budgetMs ?? EACH_BUDGET_MS);
+  let longest = 0;
   let left = 0;
   for (const [i, words] of o.commands.entries()) {
-    if (stopped) break;
+    if (stopped || left) break;
+    if (i + 1 < from) continue;
     const name = `${o.name}-${i + 1}`;
     const log = join(o.outDir, `${name}.log`);
-    if (passedLine(log, words, o.code)) {
-      say(`[${i + 1}/${o.commands.length}] passed before at this code, not run again (${relative(process.cwd(), log)}: remove it to run it)`);
-      continue;
-    }
-    if (left || !fits()) {
-      left++;
-      continue;
+    // Expected as long as its label's runs (with-lock's own estimate), and as this file's longest line so far.
+    const expected = singleLane(history, jobLabel(words), undefined, o.expected).expected ?? 0;
+    const fits = () => performance.now() - started + Math.max(longest, expected) <= budget;
+    const leave = () => {
+      left = total - i;
+      say(`${left > 1 ? `lines ${i + 1}-${total} no longer fit` : `line ${total} no longer fits`} in ${minutes(budget)}${expected ? ` (line ${i + 1} expected ~${minutes(expected)})` : ""}: the same call with \`--from ${i + 1}\` runs them`);
+    };
+    if (!fits()) {
+      leave();
+      break;
     }
     const fd = openSync(log, "w");
     const child = spawn(process.execPath, [WITH_LOCK, "--name", name, ...o.options, ...words], { cwd: process.cwd(), stdio: ["ignore", fd, fd] });
@@ -150,15 +138,16 @@ export async function runEach(o: EachOptions): Promise<{ readonly failed: number
     while (!over && claimed === undefined && !left) {
       if (lock && liveTickets(queueDir(lock)).some((t) => t.ticket.pid === child.pid && t.ticket.claimed !== undefined)) claimed = performance.now();
       else if (lock && !fits()) {
-        left++;
+        leave();
         child.kill("SIGTERM");
       } else await wait(o.pollMs ?? 1000);
     }
   }
-  if (left) say(`${left} line(s) no longer fit in ${Math.round((o.budgetMs ?? EACH_BUDGET_MS) / 60_000)} min: the same call again runs them`);
+
   await Promise.all(ends);
   process.off("SIGTERM", onSignal).off("SIGINT", onSignal);
   if (stopped) await new Promise(() => {});
-  say(`${o.commands.length - failed.length - left} of ${o.commands.length} passed in ${((performance.now() - started) / 60_000).toFixed(1)} min${failed.length ? `; failed: ${failed.join(", ")}` : ""}; logs in ${relative(process.cwd(), o.outDir) || "."}`);
+  const ran = total - (from - 1) - left;
+  say(`${ran - failed.length} of ${ran} passed in ${((performance.now() - started) / 60_000).toFixed(1)} min${failed.length ? `; failed: ${failed.join(", ")}` : ""}; logs in ${relative(process.cwd(), o.outDir) || "."}`);
   return { failed: failed.length, left };
 }
