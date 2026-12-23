@@ -29,7 +29,7 @@
 //   --zero   also from zero energy (the -zero companion, where the list has one)
 //   --quiet  only each list's "all" line and the CPU total, not a line per seed
 //   --check  also the example checks of the same list, start and seeds, the lean core's: their cuts in the digest, their
-//            time and that of the core's own play in the CPU
+//            time and that of the core's own play in the CPU (a base from round 103 on: before it no core had them)
 //   --guide  each run played with the guided search's analysis (engine guideRules): its record in the digest (the same
 //            under both steppings since round 84: a change to how states are copied or reused leaves it), its time in
 //            the CPU
@@ -55,10 +55,11 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { POLICY_REACTION_SECONDS, framesOf, guideRules, playRules, simulate } from "@efsim/engine";
+import { framesOf, guideRules, playRules, rulesScenario, simulate } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
-import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
-// By namespace: this script runs in a base copy too, whose at-commit.ts may predate pinCopy (a named import would fail to link).
+// By namespace: this script runs in a base copy too, whose @efsim/lean may predate RuleFight and at-commit.ts pinCopy (a
+// named import would fail to link).
+import * as lean from "@efsim/lean";
 import * as atc from "../../at-commit.ts";
 import { printHelp } from "../../usage.ts";
 
@@ -194,7 +195,8 @@ function runHere(args: readonly string[]): string {
         playRules(data, fight, list, { seed: Number(values["first-seed"]), stepping });
         warm = true;
       }
-      const core = values.check ? new SearchRuns(data, { seconds: Number(values.seconds), reaction: POLICY_REACTION_SECONDS }) : undefined;
+      const core = values.check ? new lean.RuleFight(data, rulesScenario(data, sc, Number(values.seconds))) : undefined;
+      const onCore = core?.list(list, null);
       const all = createHash("sha256");
       const hashes = { play: createHash("sha256"), check: createHash("sha256"), guide: createHash("sha256") };
       let landings = 0;
@@ -216,7 +218,7 @@ function runHere(args: readonly string[]): string {
         const r = guided?.run ?? plain.r;
         // A base older than PolicyRun.landings: its rotation simulated, untimed, for the count.
         landings += (r as Partial<typeof r>).landings ?? simulate(data, { ...fight, rotation: r.rotation }).hits.length;
-        const checks = core ? timed("check", () => core.play(sc, list, 1, seed, { checked: 1 })[0]?.cuts ?? []).r : undefined;
+        const checks = core && onCore ? timed("check", () => core.cutsOwnUltimate(core.play(onCore, seed))).r : undefined;
         const play = { rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments };
         const digest = createHash("sha256")
           .update(JSON.stringify({ ...play, ...(guided ? { guide: guided.guide } : {}), ...(checks ? { checks } : {}) }))
