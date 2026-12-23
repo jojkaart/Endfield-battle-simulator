@@ -86,7 +86,8 @@ it is built: a test shows it once, no report asks again. "A press cut its operat
 would have been without the press. The core gets two small things for it:
 
 - *A fight by presses that leaves out what couldn't start.* Without the judged press a later one may have no window, no SP
-  or no second stage; played all the same it would bring back round 84's false cuts. The old check leaves them out too.
+  or no second stage; played all the same it would bring back round 84's false cuts. The old check presses such a one as
+  soon as it can start, and so misses some cuts (rules.md "Checks on a run").
 - *The buffs that are on at frames asked for*, with the end each would have. Looked at before a press and 2 s after it, with
   the press and without: gone with it and on without it is a cut, and the end it would have had is what a guard waits for
   (`guardEdits`).
@@ -108,8 +109,8 @@ alone; each says how much in its own plan.
   with workers, cores less one, and the lock. In one measured search the rollouts took 1,961 s of CPU against 385 for all the
   rest (rules.md "Rollouts from the list's own fight"). So until then guided search and gear-loop stay long jobs, unless
   `--rollouts none`. The fallback keeps its workers too.
-- Start-up is then most of a short command (1.0 s for one that plays nothing). Step 1 measures what loading only the asked
-  command's modules saves, and does it if that is a third or more.
+- Start-up is then half of a short command. Loading only the asked command's modules would save 0.09 of the 0.67 s that
+  loading the CLI's code takes, not the third that would have been worth it, so step 1 left it.
 
 ## 5. What a log's account will need
 

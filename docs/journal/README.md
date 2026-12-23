@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Round 103: the first command on the lean core, efsim rules](2026-12-23-11-the-first-command-on-the-lean-core-efsim-rules.md)
 - [2026-12-23: Round 98, step 2: the two Typhoeus teams' lists under round 99's icon rule](2026-12-23-08-round-98-step-2-the-two-typhoeus-teams-lists-under-round-99.md)
 - [2026-12-23: Round 100: the lean core's removing round, and where its speed went](2026-12-23-07-round-100-the-lean-core-s-removing-round-and-where-its-speed.md)
 - [2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'](2026-12-23-06-round-98-step-2-lists-for-today-s-rules-but-the-typhoeus.md)
