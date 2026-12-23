@@ -59,8 +59,9 @@ only where it hides such a mechanism.
   they are run again). The Ink Melt and Estella lists round 91's search found
   (unconfirmed) are starts for the new searches, beside the examples' own.
   After it, for the next engine round (rare, 3 frames; found by the lean core's random teams, not yet read on the
-  logs): a Corrosion applied inside a stop grows too soon when another stop begins before that one is over (clock.ts
-  `shiftedStatuses` holds only one with `appliedAt <= start`; the core holds both); and a Link given while a stop runs
+  logs): any Corrosion that two overlapping stops hold grows too soon, two combos pressed together being enough (clock.ts
+  `shiftedStatuses` asks `appliedAt <= start`, which the first stop has moved; the fix also holds one whose
+  `rampHeld.until` is past the start; the core holds both); and a Link given while a stop runs
   doesn't wait for the rest of it, as every other buff does (actions.ts, `case "link"`: `+ heldFromNow(st, frame)`);
   and clock.ts `holdNewStatuses` doesn't hold a reaction made during a stop that has by chance the start, end and level
   of the one it replaces (some made-up fights in a thousand; no log checked).
