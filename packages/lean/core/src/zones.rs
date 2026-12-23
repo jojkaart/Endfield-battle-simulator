@@ -1,8 +1,9 @@
 //! What a hit's damage multiplies: each zone starts at what the panel gives and grows by the buffs.
 
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Zone {
     /// ATK behind the enemy's defence, but for what the attributes multiply it by.
@@ -22,42 +23,18 @@ pub enum Zone {
 
 const ZONES: usize = 11;
 
+/// They cross the border by name, so that no order has to agree.
 #[derive(Clone, Copy, Deserialize)]
-#[serde(from = "Named")]
+#[serde(try_from = "BTreeMap<Zone, f64>")]
 pub struct Zones([f64; ZONES]);
 
-/// The zones as they cross the border: by name, so that no order has to agree.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "camelCase")]
-struct Named {
-    atk: f64,
-    attribute_bonus: f64,
-    damage_bonus: f64,
-    amp: f64,
-    susceptibility: f64,
-    damage_taken: f64,
-    resistance: f64,
-    crit_rate: f64,
-    crit_damage: f64,
-    arts_intensity: f64,
-    multiplicative: f64,
-}
+impl TryFrom<BTreeMap<Zone, f64>> for Zones {
+    type Error = &'static str;
 
-impl From<Named> for Zones {
-    fn from(named: Named) -> Zones {
+    fn try_from(named: BTreeMap<Zone, f64>) -> Result<Zones, Self::Error> {
         let mut zones = Zones([0.0; ZONES]);
-        zones.set(Zone::Atk, named.atk);
-        zones.set(Zone::AttributeBonus, named.attribute_bonus);
-        zones.set(Zone::DamageBonus, named.damage_bonus);
-        zones.set(Zone::Amp, named.amp);
-        zones.set(Zone::Susceptibility, named.susceptibility);
-        zones.set(Zone::DamageTaken, named.damage_taken);
-        zones.set(Zone::Resistance, named.resistance);
-        zones.set(Zone::CritRate, named.crit_rate);
-        zones.set(Zone::CritDamage, named.crit_damage);
-        zones.set(Zone::ArtsIntensity, named.arts_intensity);
-        zones.set(Zone::Multiplicative, named.multiplicative);
-        zones
+        named.iter().for_each(|(&zone, &amount)| zones.set(zone, amount));
+        if named.len() == ZONES { Ok(zones) } else { Err("a zone is missing") }
     }
 }
 
