@@ -2,7 +2,7 @@
 // made-up kits (tests/helpers/lean-rules.ts): the engine follows the same list beside it and must press the same.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import type { KitBuff, KitTrigger, PolicyRule } from "@efsim/engine";
+import type { KitBuff, KitTrigger, PolicyRule, RuleList } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { IDS, follow, play, type Act, type Kit } from "./helpers/lean-rules.ts";
 
@@ -40,6 +40,21 @@ describe("a cue", () => {
     expect(after({ status: "corrosion" }, burns(1), burns(2))).toEqual([]);
     expect(after({ statusLevel: { status: "combustion", atLeast: 2 } }, burns(1), burns(2))).toEqual(["51 b.strike"]);
     expect(after({ statusLevel: { status: "combustion", below: 2 } }, burns(1), burns(2))).toEqual(["11 b.strike", "31 b.strike"]);
+  });
+
+  it("reads whether a combo is off its cooldown, though nothing opened its window", () => {
+    const combo: Act = { kind: "combo", cooldown: 1, hits: [] };
+    const strikesWhile = (opened: Partial<Kit>, when: PolicyRule["when"], opener: RuleList["opener"]) => {
+      const kits = { a: { skills: { combo }, ...opened }, b: { skills: { strike } } };
+      return follow(kits, { opener, rules: [{ when, do: othersStrike }] }, upTo(45)).presses.map((press) => Number.parseInt(press));
+    };
+    const window = (atStart: boolean): Partial<Kit> => ({ triggers: [{ id: "opens", on: { event: "fightStart" }, by: "self", ...(atStart ? {} : { if: { enemyVulnerable: 1 } }), do: [{ kind: "openCombo" }] }] });
+    const cooled = { comboCooldown: "a" };
+    expect(strikesWhile(window(false), cooled, []).length).toBeGreaterThan(1);
+    // Pressed at once, it is on its cooldown up to frame 30.
+    const [pressed, ...others] = strikesWhile(window(true), cooled, [{ operator: "a", cast: "combo" }]);
+    expect(pressed).toBeLessThan(30);
+    expect(Math.min(...others)).toBeGreaterThan((pressed as number) + 30);
   });
 
   it("reads how full an ultimate's gauge is, and the Stagger bar", () => {

@@ -282,6 +282,12 @@ describe("time standing still", () => {
     expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [29, "a.strike 4"]]);
   });
 
+  it("holds nothing that comes on the first frame of its hit-stop", () => {
+    const hits = [{ at: 5 }, { at: 5, detached: true }, { at: 6 }];
+    const { landed } = play({ a: { skills: { strike: { kind: "battle", hits } }, triggers: [hitStop(5, [0, 0, 0])] } }, [[0, "a.strike"]]);
+    expect(landed.map(([frame]) => frame)).toEqual([5, 5, 9]);
+  });
+
   it("lets nothing start in a hit-stop but an ultimate", () => {
     const skills = { strike, combo: { kind: "combo" }, ultimate: { kind: "ultimate", energy: 0 } } as const;
     const after = (cast: "combo" | "ultimate") => press({ a: { skills, triggers: [hitStop(5, new Array<number>(10).fill(0.1))] } }, [["a", "battle"], ["a", cast]]).at(-1);

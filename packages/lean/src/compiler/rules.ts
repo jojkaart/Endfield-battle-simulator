@@ -91,6 +91,7 @@ class RuleCompiler {
     if ("any" in cue) return { any: cue.any.map(inner) };
     if ("not" in cue) return { not: inner(cue.not) };
     if ("combo" in cue) return { [combo]: this.operator(cue.combo) };
+    if ("comboCooldown" in cue) return { comboCooled: this.operator(cue.comboCooldown) };
     if ("ultimate" in cue) return { ultimateReady: this.operator(cue.ultimate) };
     if ("sp" in cue) return this.range("sp", cue.sp, (sp) => ({ sp }));
     // The gauge is read to a hundredth of a percent.

@@ -213,9 +213,12 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
 - **What a buff is worth** is read as it is given, after what the triggers before it on the same event did, as its layers
   and every other action's numbers are. The old engine reads it as the event happened. Of the kits only Gilberta's field
   reads the fight for it (the enemy's Vulnerable), and nothing else on its event changes that.
-- **Whether a stack is as many as a trigger waits for** is judged with every other condition, before any trigger acts on
-  the change. In the old engine it alone is judged as the trigger's turn comes. No kit has a trigger that takes from a
-  stack another waits for.
+- **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
+  every condition; the old engine judges the second by what the first left. Arclight and Pogranichnik have two such, but
+  one for each potential.
+- **When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one:** the old
+  engine counts the stop, the core doesn't. Typhoeus's fifth arrow has such a stop and no such jump, fourteen skills the
+  jump and no such stop.
 
 And one rule where the old engine has two:
 

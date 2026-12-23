@@ -3,7 +3,7 @@
 
 use crate::conditions::{Moment, met};
 use crate::fight::Fight;
-use crate::gates::{combo_lit, combo_next, ultimate_ready};
+use crate::gates::{combo_cooled, combo_lit, combo_next, ultimate_ready};
 use crate::ids::{OperatorId, SkillId};
 use crate::kinds::SkillKind;
 use crate::model::{Condition, Model};
@@ -71,6 +71,7 @@ pub struct PlayerRules {
 pub enum Cue {
     All(Vec<Cue>),
     Any(Vec<Cue>),
+    ComboCooled(OperatorId),
     ComboLit(OperatorId),
     ComboNext(OperatorId),
     /// At least this share of the ultimate's gauge is full.
@@ -99,6 +100,7 @@ pub fn seen(model: &Model, fight: &Fight, cue: &Cue, last: &[Option<Frame>]) -> 
     match cue {
         Cue::All(parts) => parts.iter().all(|part| seen(model, fight, part, last)),
         Cue::Any(parts) => parts.iter().any(|part| seen(model, fight, part, last)),
+        Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
         Cue::ComboLit(operator) => combo_lit(model, fight, *operator),
         Cue::ComboNext(operator) => combo_next(model, fight, *operator),
         Cue::Energy { operator, share } => {

@@ -12,7 +12,8 @@
 //   --teams  random: teams made at random too, of the operators, weapons and gear sets that play
 //   --kits <name>,…   random --teams: only teams with all of these in them ("Rossi,Long Heritage")
 //   --made-up   random: instead of teams, kits made up at random, and what their hits do to the enemy; the first that
-//            differs is made as small as it can be. --applying: their triggers apply something to the enemy too
+//            differs is made as small as it can be. --applying: their triggers apply something to the enemy too. --paths:
+//            instead of that, jumps, stops, triggers, cooldowns, combo windows and chains
 //   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1)
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
@@ -256,6 +257,7 @@ async function main(argv: readonly string[]): Promise<number> {
     kits: { type: "string", default: "" },
     lists: { type: "string", default: "60" },
     "made-up": { type: "boolean", default: false },
+    paths: { type: "boolean", default: false },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "4" },
     sets: { type: "boolean", default: false },
@@ -289,6 +291,7 @@ interface Options {
   readonly kits: string;
   readonly lists: string;
   readonly "made-up": boolean;
+  readonly paths: boolean;
   readonly seed: string;
   readonly seeds: string;
   readonly sets: boolean;
@@ -310,7 +313,7 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       if (values["made-up"]) {
         // It reads the example fight as it loads, which this module has to be there for.
         const { playMadeUp } = await import("./lean-made-up.ts");
-        return playMadeUp(Number(values.seed), Number(values.lists), values.applying, say) ? 0 : 1;
+        return playMadeUp(Number(values.seed), Number(values.lists), values.paths ? "paths" : values.applying ? "applying" : "hits", say) ? 0 : 1;
       }
       const make = values.teams || values.kits ? randomTeams(fight, named(values.kits)) : randomLists(fight);
       return playRandom(make, Number(values.seed), Number(values.lists), say) ? 0 : 1;

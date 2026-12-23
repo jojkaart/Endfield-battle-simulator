@@ -130,6 +130,12 @@ pub fn shown(model: &Model, fight: &Fight, operator: OperatorId, button: SkillKi
     })
 }
 
+/// Whether an operator's combo is off its cooldown, its icon up or not.
+pub fn combo_cooled(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
+    let skill = shown(model, fight, operator, SkillKind::Combo);
+    skill.is_some_and(|skill| fight.cooldowns.over(skill) <= fight.now)
+}
+
 /// Whether an operator's combo icon is up.
 pub fn combo_lit(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
     shown(model, fight, operator, SkillKind::Combo).is_some_and(|skill| ready(model, fight, skill))

@@ -65,6 +65,7 @@ export const hitStop: Compile<"timeDilation"> = ({ team }, { scales, operator, t
   team.gaps.lackIf(target && !operator, reader.where, "a hit-stop on the enemy alone");
   if (!operator) return null;
   const played = Math.ceil(scales.reduce((all, scale) => all + scale, 0));
-  const held = [...Array.from({ length: played }, (_, own) => heldFrames(scales, own)), heldFrames(scales)];
+  // What comes on its first frame it never holds, one that plays nothing of the skill neither.
+  const held = [...Array.from({ length: Math.max(played, 1) }, (_, own) => heldFrames(scales, own)), heldFrames(scales)];
   return { hitStop: { length: scales.length, held, holdsEnemy: target ? scales.map((_, frozen) => heldFrames(scales.slice(frozen))) : [] } };
 };

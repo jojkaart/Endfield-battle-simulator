@@ -13,6 +13,7 @@ builtCore();
 
 /** The example teams the core has every feature for; one a line, sorted. */
 const PLAYED = [
+  "estella-si-akekuri-arcane",
   "ink-melt",
   "si-mimino-rossi-akekuri",
   "typhoeus-arcane-liino-kay",
@@ -23,7 +24,7 @@ const PLAYED = [
  * Of those, the ones whose fights aren't the engine's yet: Laevatain's Twilight a combo cuts, and the early end of the
  * combos' slow-downs, which waits for the engine's own fix (docs/design/lean-core.md "Changes on their way").
  */
-const NOT_YET_EQUAL = ["ink-melt", "typhoeus-arcane-liino-kay", "typhoeus-arcane-liino-perlica"];
+const NOT_YET_EQUAL = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-kay", "typhoeus-arcane-liino-perlica"];
 
 /** Both starts of each example team. */
 const teams = exampleTeams().flatMap((team) => [`examples/${team}`, `examples/${team}-zero`]);
