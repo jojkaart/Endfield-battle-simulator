@@ -4,9 +4,34 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 445 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 446 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them
+
+**Goal.** Two thirds of a gear loop's CPU are the guided search's rollouts, on the old engine. A plan to play them on the
+lean core, with its cost measured first ([the plan](design/rules.md#rollouts-on-the-lean-core-round-111-planned)).
+
+**What was done.** A prototype of 90 lines in the core (docs/tried/2026-12-23-rollouts-on-the-core.diff) and a probe that
+plays the old engine's rollouts on both (scripts/probes/planning/rollout-cost.ts). On three teams, both starts, a rollout
+costs 1.4 to 1.7 ms for 49 to 71, and all 2,566 gains are the same. A round of rollouts takes under 4 s, a gear loop of 346 s
+about 120.
+
+**Decisions.**
+
+- The fight and the player are copied at the decision. Playing again from the start costs four times as much and saves nothing.
+- A button is tried as a rule whose cue never holds, so the player needs no second way to press.
+- As many rollouts as today. In 41 kept rounds 14 kept one of their edits, 12 of them from a button pressed. With 4 s left to
+  save, fewer isn't worth asking.
+- The analysis (`guideRules`) stays on the old engine this round: it needs what round 107's contribution step will tell.
+
+**Found on the way.** The prototype first left out ten rollouts, one of them +6.2%: Rossi's second combo tried before its ring
+is there. The player waits for the ring and presses on it, as with any rule, so such a try counts. And two draws of the same
+method propose no edit in the same words. So whether the new rollouts are as good can only be told by whole searches, which
+the plan makes the condition for going on.
+
+**Next.** The plan's review, then the code.
 
 ## 2026-12-23: The diagnosis comes from the lean core
 
@@ -567,45 +592,3 @@ meaning. Typhoeus with Perlica and with Si: the known Corrosion entry.
 **Tried and dropped:** a macro for the by-word structs of kinds.rs (it saved
 lines and broke "no macros of our own"); taking the jump's frame as held along
 with the skill (it mended 7446 and parted two others in 3000).
-
-## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
-
-**Goal.** Rule lists made for the rules since round 97, so that teams can be
-compared again, and pages a person can play from.
-
-**Done.** All against the list there before, on the same fresh seeds and the
-same rules, the mean of a full and an empty start:
-
-| Team | precise | casual |
-|---|---|---|
-| Si, Mimino, Rossi, Akekuri (the owner's) | 71,542 → 75,764, +5.9% ± 0.7 | 57,439 → 59,245, +3.1% ± 1.1 |
-| Ink Melt | 54,315 → 59,932, +10.3% ± 0.5 | no list |
-| Estella, Si, Akekuri, Arcane | 49,906 → 50,432, +1.1% ± 0.5 | 40,048 → 40,118, +0.2% ± 0.9 |
-
-- For Mimino's slot Gilberta is first for both players (+21.0% ± 1.2 casual,
-  +32.4% ± 0.6 precise against Mimino), then Pogranichnik (+8.8%, +17.1%) and
-  Perlica (+6.4%, +7.9%); Arcane +3.9% and −1.5%. Lists of their own, one
-  search each per player, every kept edit tried on every candidate
-  (docs/teams/si-mimino-rossi-akekuri.md).
-- Five of the seven short example timelines are made again. Four are the best
-  of some hundred runs of the team's lists: seconds of work, 7 to 95% over the
-  repaired ones. The fifth is a beam search's, +1.8%.
-- The Typhoeus teams wait: round 99 has her combo's icon come up when the
-  cooldown ends at 8 Signs, which changes both rotations.
-
-**Decisions.**
-
-- The owner's team has two lists: the precise one costs the casual player what
-  the casual one gains, and the other way round 11%. Estella's team has one: her
-  short casual list is no worse for the precise player at half the complexity.
-- A plainer list is kept where the harder one gives under 1%: Ink Melt's
-  search found 0.3% more with two rule sets and a gauge.
-- Arcane's better precise list (+2.4% ± 0.3) isn't kept: its combo ends her
-  own ultimate's Amp too often, and the game shows no sign to wait for.
-
-**Dead ends.** An edit for the guided search that holds a combo's opener until
-the combo is ready (a trigger during the cooldown is lost): 22 cases on six
-lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
-Of the edits tried across the five Si teams, taking Si's and Rossi's battle
-skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
-the fourth's ultimate helped only Gilberta's team.

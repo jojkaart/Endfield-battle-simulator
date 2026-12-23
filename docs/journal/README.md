@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them](2026-12-23-21-round-111-a-rollout-on-the-lean-core-costs-2-ms-and-the-plan.md)
 - [2026-12-23: The diagnosis comes from the lean core](2026-12-23-15-the-diagnosis-comes-from-the-lean-core.md)
 - [2026-12-23: Round 106: a combo press uses its icon up, in both engines](2026-12-23-14-round-106-a-combo-press-uses-its-icon-up-in-both-engines.md)
 - [2026-12-23: Round 105: the rule searches play on the lean core](2026-12-23-13-round-105-the-rule-searches-play-on-the-lean-core.md)

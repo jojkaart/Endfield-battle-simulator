@@ -368,3 +368,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   simulation makes a combo whose icon ran out up to 5 frames before its press: two of 97 fights move, the mean doesn't.
 - [2026-12-23-press-uses-icon-up-the-kept-window.diff](2026-12-23-press-uses-icon-up-the-kept-window.diff): round 106's change, in
   reverse what it dropped: a combo window left open by its press for a second one (`kept`), and an own combo that lights no icon.
+- [2026-12-23-rollouts-on-the-core.diff](2026-12-23-rollouts-on-the-core.diff): round 111's prototype, not dropped: the guided
+  search's rollouts as copies of the fight and the player in the lean core, 1.4 to 1.7 ms each for 49 to 71 on the old engine;
+  scripts/probes/planning/rollout-cost.ts runs on it until the planned code is in (docs/design/rules.md).

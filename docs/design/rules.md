@@ -1524,6 +1524,94 @@ team +5.9% and Perlica's +2.0% (20 seeds). So a guided search's "nothing
 clears the bar" isn't an optimum here either, and comparing operators in a slot
 needs every kept edit tried on every candidate's list.
 
+#### Rollouts on the lean core (round 111, planned)
+
+The rollouts are the last large part of a list search on the old engine:
+two thirds of a gear loop's CPU in round 108. Stage 4's second item
+([lean-core.md](lean-core.md#the-migration)); built after a review.
+
+**What one costs**, by a prototype
+([diff](../tried/2026-12-23-rollouts-on-the-core.diff)) beside the old
+engine on the same fights and decisions, both starts
+(`scripts/probes/planning/rollout-cost.ts`; CPU, a busy machine):
+
+| Team, player | Old engine | Core: a copy at the moment | Core: from the fight's start |
+|---|---|---|---|
+| Si, Mimino, Rossi, Akekuri, tight | 71, 59 ms | 1.6, 1.6 ms | 6.5, 6.3 ms |
+| Si, Gilberta, Rossi, Akekuri, casual | 58, 49 ms | 1.4, 1.4 ms | 6.0, 5.7 ms |
+| Typhoeus, Arcane, Liino, Kay, casual | 65, 55 ms | 1.7, 1.7 ms | 7.0, 7.9 ms |
+
+All 2,566 gains are the same within 0.01% of the fight, and so is every
+cue read. A round of a search (the Gilberta team: 6 fights, 2,249
+rollouts, 24 edits read from them) takes 3.7 s, so round 108's loop of
+346 s would take about 120.
+
+**1. In the core** the state is copied, not played again: four times
+cheaper, and one call plays a fight's moments in order. The copy
+(0.02–0.04 ms) is of the fight *and* the player: what he noticed and
+when, the delays running, the rule he is in the middle of, his last
+presses. New is `tries.rs` (about 70 lines): on each frame it is given it
+tells which cues hold, copies both per try, plays on, and tells the damage
+20, 30 and 45 s later. The player's loop learns to stop at a frame, and he
+gets two ways to do something else:
+
+- *hold a rule back* until a frame: one field;
+- *follow a rule now*, whatever its cue: it becomes the rule he is in the
+  middle of. The buttons to try are rules at the list's end whose cue
+  never holds (`{any: []}`), so there is no second way to press, and the
+  fight stays as it was, to the bit. One that can't start on that frame
+  isn't tried; one whose ring is still coming is, and he waits for it.
+
+*Two branches are comparable* because they share a future: a delay is
+drawn by its frame, an enemy attack by its number, and the streams of
+crits and chances are copied. Nothing is drawn anew. A branch in which
+nothing else is done is the fight itself, to the bit (400 moments of ten
+fights, on the build that checks itself too).
+
+**2. In TypeScript** stay the choice of the moments (from an ordinary
+run's presses: each rule's firings, at most 12, and a moment every 6 s)
+and `proposeRules`, unchanged. Deleted: engine planning/rollout.ts; the
+forks in policy.ts and noticing.ts; the worker pool's `rollouts` jobs; the
+probe rollouts.ts, whose findings are above. Then one thing in the guided
+search needs the old engine: `analyse` (engine policyguide.ts
+`guideRules`; with the diagnosis, moved since, 17% of round 108's loop).
+Not this round: it reads what a status and the Stagger raised a landing
+by, which round 107's contribution step brings. The pool goes with it.
+
+**3. Fewer rollouts?** No. The kept logs of rounds 98 to 106 have 41
+different rounds with rollouts, and 14 kept one of their edits (+0.5 to
++5.2%): 12 from a button pressed, 2 from a rule held. They don't say from
+which moments, and there are under 4 s left to save. An edit's wording is
+mostly chance: two draws of the same method share none of their 24 edits,
+the two engines on the same seeds 13 (they pick the moments between
+firings a little differently). So only whole searches can be compared.
+
+**4. Size**, in lines:
+
+| | Added | Deleted |
+|---|---|---|
+| Core: tries.rs, player.rs, border.rs | 90 | |
+| packages/lean/src core.ts, rulefight.ts; cli ruleruns.ts, rolloutedits.ts, guided.ts | 130 | 40 |
+| engine rollout.ts, policy.ts, noticing.ts; cli rulespool.ts | | 380 |
+| Tests | 150 | 90 |
+| Probes | | 622, and rollout-cost.ts's old half |
+
+The core's ceiling rises by those 90 lines. *Tests:* a made-up kit small
+enough to count by hand (a press, a rule held, a button that can't start,
+one with a ring, a moment inside a sequence); on the example teams, a
+branch with nothing else done and the rules nobody follows change nothing.
+The comparison with the old engine (five teams, both starts and players)
+runs before the deletion and is told in the journal.
+
+*Not worth it* if whole searches end worse: `guided-ab.ts --weak` at the
+base and here, the final lists on fresh seeds, worse by over two standard
+errors on the teams' mean; or if the core needs more than 120 lines or a
+second way to press.
+
+*Files of rounds at work:* core.ts, rulefight.ts and the ceilings (107);
+ruleruns.ts `SearchRuns`, one method, and guided.ts, one call (104). None
+of the compiler (109) or the lists (106).
+
 ### What a second rule for one press buys (round 88)
 
 Nothing, since round 93 ("Noticing" below). Until then the player model
