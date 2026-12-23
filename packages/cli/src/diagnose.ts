@@ -11,6 +11,7 @@ import {
   describeRule,
   ELEMENT_DAMAGE_INCREASE,
   framesOf,
+  pairedGain,
   policyDistribution,
   POLICY_REACTION_SECONDS,
   resolveRuleList,
@@ -34,7 +35,7 @@ import { num, pct, table } from "./format.ts";
 import { defaultWorkers, runRulesJobs, type RulesJob } from "./rulespool.ts";
 import { SearchRuns } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
-import { alternatives, underAssume } from "./assume.ts";
+import { alternatives, gainText, underAssume } from "./assume.ts";
 import { playerWords } from "./player.ts";
 
 // --- Probes: one gear stat line of a typical size ---------------------------------------------------------
@@ -144,19 +145,9 @@ export function seedJobs(scenario: Omit<TimelineScenario, "rotation">, list: Rul
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const sampleSd = (xs: readonly number[]) => {
-  if (xs.length < 2) return 0;
-  const m = mean(xs);
-  return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
-};
 
-/** A paired comparison over common seeds: the mean relative change and its standard error (the per-seed differences' sd / √n, over the base mean). */
-export function paired(base: readonly number[], other: readonly number[]): { readonly gain: number; readonly se: number } {
-  const n = Math.min(base.length, other.length);
-  const d = Array.from({ length: n }, (_, i) => (other[i] as number) - (base[i] as number));
-  const b = mean(base.slice(0, n));
-  return { gain: mean(d) / b, se: sampleSd(d) / Math.sqrt(n) / b };
-}
+/** Over common seeds; one alone has no standard error, and settles nothing. */
+export const paired = pairedGain;
 
 export interface MarginalValue {
   readonly operator: string;
@@ -318,12 +309,9 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
 
 const n0 = (x: number) => num(Math.round(x), 0);
 const s1 = (x: number) => x.toFixed(1);
-const signed = (x: number, d = 2) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
 
 /** A marginal value "+0.84% ± 0.05". */
-export function mvText(m: { readonly gain: number; readonly se: number }): string {
-  return `${signed(m.gain)} ± ${(m.se * 100).toFixed(2)}`;
-}
+export const mvText = gainText;
 
 /** Whether a measured change is beyond its noise (two standard errors) and at least 0.1%. */
 export const beyondNoise = (m: { readonly gain: number; readonly se: number }) => Math.abs(m.gain) > 2 * m.se && Math.abs(m.gain) >= 0.001;

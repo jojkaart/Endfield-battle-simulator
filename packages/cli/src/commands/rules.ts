@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
-import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
+import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
@@ -292,7 +292,6 @@ export default command({
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
         ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
         ...(rollouts ? { rollouts } : {}),
-
         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
         ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),
         ...opt("maxSeeds", count(values["max-seeds"], "max-seeds", 2)),
@@ -315,9 +314,12 @@ export default command({
       // lists paired on fresh seeds (compareGuided), --out the best one's (writeGuided, so its own confirmation and
       // checks decide whether it is written there or beside it).
       const searched: { file: string; g: GuidedResult }[] = [];
-      for (const [i, file] of files.entries()) {
+      const lists = files.map((file) => ({ file, list: readRuleList(file) }));
+      // All of them before the first search, whose result a later refusal would lose.
+      for (const { list } of lists) refuseSearch(data(), scenario, list, options);
+      for (const [i, { file, list }] of lists.entries()) {
         if (files.length > 1) process.stderr.write(`search ${i + 1} of ${files.length}: from ${file}\n`);
-        searched.push({ file, g: await guidedSearch(data(), scenario, readRuleList(file), options) });
+        searched.push({ file, g: await guidedSearch(data(), scenario, list, options) });
       }
       const texts = searched.map(({ file, g }) => formatGuided(data(), g, files.length > 1 ? `${title} (from ${file})` : title, file));
       let best = searched[0] as { file: string; g: GuidedResult };

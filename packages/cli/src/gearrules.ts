@@ -5,7 +5,7 @@
 // when its gain is beyond the seeds' spread of the difference (docs/design/rules.md "Rule-based rotations", gear on rules).
 
 import { activeGearSets, attrLabel, computeStats, resolveRuleList, Target, type AttrType, type Build, type GameData, type GearData, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { beyondNoise, diagnose, findings, formatDiagnosis, MARGINAL_NOISY, mvText, paired, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
+import { beyondNoise, diagnose, findings, formatDiagnosis, MARGINAL_NOISY, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
 import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { num, pct, table } from "./format.ts";
@@ -218,10 +218,10 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   const team0 = scenario.team.map((b) => b.operator);
   const list = resolveRuleList(data, team0, rawList);
   const seeds = o.seeds ?? 6;
-  const before = await diagnose(data, scenario, list, { ...o, seeds });
-  const s = before.settings;
-  const core = new SearchRuns(data, s);
+  const { settings } = playSettings(data, scenario, playOptionsOf(o));
+  const core = new SearchRuns(data, settings);
   if (o.also) core.refuse([o.also.scenario], list);
+  const before = await diagnose(data, scenario, list, { ...o, seeds });
   const mv = new Map(before.marginal.map((m) => [`${m.operator}#${m.probe.key}`, m]));
   const mvFor = (op: string) => new Map([...mv].filter(([k]) => k.startsWith(`${op}#`)).map(([k, m]) => [k.slice(op.length + 1), m]));
   const own = new Map(scenario.team.map((b) => [b.operator, key(b.gear.map((g) => g.id))]));
@@ -395,7 +395,7 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   }
   const after = changes.length && !o.noAfter ? await diagnose(data, { ...scenario, team }, list, { ...o, seeds }) : null;
   return {
-    before, after, team, tables, changes, rejected, lacks: [...lacks.values()], start: before.dps, final, confirm, passes, runs: before.runs + core.count + (after?.runs ?? 0), secondsTaken: (performance.now() - t0) / 1000, settings: s, code: before.code, screens, slots,
+    before, after, team, tables, changes, rejected, lacks: [...lacks.values()], start: before.dps, final, confirm, passes, runs: before.runs + core.count + (after?.runs ?? 0), secondsTaken: (performance.now() - t0) / 1000, settings, code: before.code, screens, slots,
     ...(o.also ? { also: o.also.label, confirmAlso } : {}),
     ...(o.assumptions ? { assumptions } : {}),
   };

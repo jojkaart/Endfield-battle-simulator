@@ -19,7 +19,6 @@ import {
   type PlayerProfile,
   type PolicyStep,
   type RuleList,
-
   type TimelineScenario,
 } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
@@ -51,7 +50,6 @@ export interface RuleRun {
   /** From the record: the damage of the first 60 s and of each minute, and the spread by crits of what came after the opener. */
   readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
 }
-
 
 export class RuleFight {
   readonly names: Names;

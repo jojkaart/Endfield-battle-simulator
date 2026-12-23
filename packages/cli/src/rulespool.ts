@@ -46,7 +46,6 @@ export interface RulesResult {
   readonly rollouts?: { readonly samples: readonly DeviationSample[]; readonly rollouts: number };
 }
 
-
 /** One run, here. */
 export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
   const of = (run: PolicyRun): RulesResult => ({

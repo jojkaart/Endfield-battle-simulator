@@ -65,15 +65,13 @@ export function interruptions(team: Team, operator: number, timing: SkillTiming,
 
 /** The skills of each button of an operator, what replaces another first: one with a window of its own, one with a condition. */
 export function buttonsOf(team: Team, expressions: Expressions, operator: number): object {
-  const { ctx } = team;
   const groups = team.data.operators[team.id(operator)]?.skillGroups ?? {};
   const has = (is: (skill: KitSkill) => boolean) => team.skillsOf(operator, (skill) => !skill.followUpOnly && is(skill));
   const partOf = (skill: number) => team.skills[skill]?.part as KitSkill;
   const order = (skill: number) => (hasOwnWindow(team, operator, partOf(skill).skillId) ? 0 : partOf(skill).available ? 1 : 2);
   const buttons = SKILL_BUTTONS.map((button) => [button, has((skill) => skill.kind === button).sort((a, b) => order(a) - order(b))]);
   const named = `${team.id(operator)}_attack1`;
-  const basic = (specification: number) => has((skill) => skill.kind === "basic" && !skill.chainStep && timingOf(ctx, skill.skillId).specification === specification);
-  const firstAttacks = basic(CHAIN_ATTACK).sort((a, b) => Number(partOf(b).skillId === named) - Number(partOf(a).skillId === named));
+  const firstAttacks = attacksOf(team, operator, CHAIN_ATTACK).sort((a, b) => Number(partOf(b).skillId === named) - Number(partOf(a).skillId === named));
   const changedAttacks = team.buffs.flatMap(({ operator: owner, part }, buff) => (owner === operator && part.basicAttack !== undefined ? [[buff, team.skill(operator, part.basicAttack)]] : []));
   const brought = has((skill) => isChainAttack(team, skill) && (groups[skill.skillId] ?? "basic") !== "basic");
   const reader = { operator, skillId: "", where: `${team.id(operator)} attack button`, readsFight: true, event: [] };
@@ -81,7 +79,16 @@ export function buttonsOf(team: Team, expressions: Expressions, operator: number
   // The engine asks such a buff too, by which of several was given first: the same as long as the attack waits for it.
   const waitsFor = (skill: number, buff: number) => JSON.stringify(partOf(skill).available) === JSON.stringify({ buffActive: team.buffs[buff]?.part.id });
   team.gaps.lackIf(changedAttacks.some(([buff = 0, skill = 0]) => brought.includes(skill) && !waitsFor(skill, buff)), reader.where, "a buff that makes it another skill's attack, which doesn't wait for that buff");
-  return { ...Object.fromEntries(buttons), finishers: basic(FINISHER), firstAttacks, enhanced, changedAttacks };
+  return { ...Object.fromEntries(buttons), finishers: finishersOf(team, operator), firstAttacks, enhanced, changedAttacks };
+}
+
+/** The skills the attack button starts, but for a chain's next steps. */
+function attacksOf(team: Team, operator: number, specification: number): number[] {
+  return team.skillsOf(operator, (skill) => !skill.followUpOnly && skill.kind === "basic" && !skill.chainStep && timingOf(team.ctx, skill.skillId).specification === specification);
+}
+
+export function finishersOf(team: Team, operator: number): number[] {
+  return attacksOf(team, operator, FINISHER);
 }
 
 function hasOwnWindow(team: Team, operator: number, skillId: string): boolean {

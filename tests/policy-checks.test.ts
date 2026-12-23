@@ -7,13 +7,13 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { checkProblems, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore, RuleFight } from "@efsim/lean";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
-import { SearchRuns, exampleChecks, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import { SearchRuns, cutsOf, exampleChecks, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore();
@@ -29,6 +29,15 @@ describe("rules runs: what a player of the list would do", () => {
   it.each(EXAMPLE_TEAMS)("%s: no press cuts its operator's own ultimate state", (t) => {
     const { sc, list: l } = example(t);
     expect(exampleChecks(data, sc, example(t, true).sc, l)).toEqual([[], [], []]);
+  });
+  it("plays the given start with seeds 1 and 2 and the second with 3, each looked through", () => {
+    const [{ sc, list }, { sc: zero }] = [example("ink-melt"), example("ink-melt", true)];
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    exampleChecks(data, sc, zero, list);
+    const runs = played.mock.calls.map(([start, , seeds, first, also]) => [[sc, zero].indexOf(start as typeof sc), first, seeds, also?.checked]);
+    played.mockRestore();
+    expect(runs).toEqual([[0, 1, 1, 1], [0, 2, 1, 1], [1, 3, 1, 1]]);
+    expect(() => cutsOf({} as ListRun)).toThrow("weren't made");
   });
   // The variants' lists (round 103), each for the players it is for; a list that passes again says so here.
   it("a variant's list passes them too, but for the known ones", () => {

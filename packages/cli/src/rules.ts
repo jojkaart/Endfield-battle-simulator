@@ -55,7 +55,7 @@ export const verdictWords = (m: { readonly gain: number; readonly se: number }) 
  * A paired change in `--compare`'s words, "+1.20% ± 0.40 (a gain beyond twice its standard error)": scripts/team-ab.ts's
  * paired rows read the same (round 60, the round-59-rule-driver report point 1).
  */
-export const pairedText = (m: { readonly gain: number; readonly se: number }) => `${gainText(m)} (${verdictWords(m)})`;
+export const pairedText = (m: { readonly gain: number; readonly se: number }) => `${gainText(m)} (${Number.isFinite(m.se) ? verdictWords(m) : "one seed settles nothing"})`;
 /** The `--per-seed` line's head: each seed's sustained DPS, which scripts/team-ab.ts pairs across two trees. */
 export const PER_SEED_HEAD = "Per seed (sustained DPS";
 const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
@@ -327,7 +327,7 @@ function formatKinds(rows: readonly KindRow[], seconds: number, seeds: number): 
     `By operator and skill kind (the whole ${seconds} s fight's damage, mean over ${seeds} seed${seeds === 1 ? "" : "s"} ± its standard error; a hit no cast made under what made it: the skill kind, talent, weapon or gear set of its kit trigger, or the status whose damage it is):`,
     table(
       ["operator", "kind", "DPS", "± se", "share"],
-      rows.map((r) => [r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share)]),
+      rows.map((r) => [r.name, r.label, n0(r.mean / seconds), seText(r.se, seconds, seeds), pct(r.share)]),
       ["l", "l", "r", "r", "r"],
     ),
   ];
@@ -503,7 +503,7 @@ function formatContribution(c: ContributionRecord, seconds: number): string[] {
     `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error): each landing's damage split among the operators who made it, its hitter's base and every buff, debuff, status and Stagger by its owner (split), then the SP-funded damage shared by the team's SP income (SP share) (docs/design/rules.md "The contribution report", "The SP share"):`,
     table(
       ["operator", "own DPS", "own share", "split share", "SP share", "credited DPS", "± se", "share", "on own hits", "on teammates' hits"],
-      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), pct(r.split.share), signedPoints(r.spShare.share), n0(r.contribution.mean / seconds), n0(r.contribution.se / seconds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
+      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), pct(r.split.share), signedPoints(r.spShare.share), n0(r.contribution.mean / seconds), seText(r.contribution.se, seconds, c.seeds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
       ["l", "r", "r", "r", "r", "r", "r", "r", "r", "r"],
     ),
     "",
@@ -518,7 +518,7 @@ function formatContribution(c: ContributionRecord, seconds: number): string[] {
     const small = mine.filter((r) => Math.abs(r.share) < CONTRIBUTION_ROW_MIN);
     for (const r of big) {
       const on = r.on.length === 1 && r.on[0]?.operator === r.operator ? "own" : r.on.filter((h) => h.mean !== 0).map((h) => `${h.operator === r.operator ? "own" : h.name} ${pct(r.mean !== 0 ? h.mean / r.mean : 0)}`).join(", ");
-      rows.push([r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share), on]);
+      rows.push([r.name, r.label, n0(r.mean / seconds), seText(r.se, seconds, c.seeds), pct(r.share), on]);
     }
     if (small.length) {
       const d = small.reduce((a, r) => a + r.mean, 0);
@@ -558,7 +558,9 @@ const n0 = (x: number) => num(Math.round(x), 0);
  * per-seed values' sd ÷ √seeds; round 72, the round-71-rossi-combo-ultimate report point 5: the table gave a bare mean,
  * and a page's "± …" had to be computed from --json).
  */
-export const objectiveText = (xs: readonly number[]): string => `${n0(mean(xs))} ± ${n0(xs.length > 1 ? (sd(xs) * Math.sqrt(xs.length / (xs.length - 1))) / Math.sqrt(xs.length) : 0)}`;
+export const objectiveText = (xs: readonly number[]): string => (xs.length > 1 ? `${n0(mean(xs))} ± ${n0((sd(xs) * Math.sqrt(xs.length / (xs.length - 1))) / Math.sqrt(xs.length))}` : n0(mean(xs)));
+/** A table's "± se" of a DPS; nothing where one seed has none. */
+const seText = (se: number, seconds: number, seeds: number): string => (seeds > 1 ? n0(se / seconds) : "");
 const RANK_WORDS: Readonly<Record<number, string>> = { 0: "none", 1: "a combo lighting up", 2: "SP or Typhoeus's arrows / Signs", 3: "the enemy's statuses or an operator's visible state", 4: "an ultimate ready (or how many are)", 5: "counting Final Strikes or reading an ultimate's gauge", 6: "a combo's cooldown", 7: "a timer in the head" };
 
 /** The list in the player's words: opener, numbered rules (with their cue cost), filler. */

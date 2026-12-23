@@ -140,7 +140,13 @@ export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed
 /** The checks every example list passes (docs/design/rules.md "Checks on a run"): each run's cuts. Without a `second` start its run plays the given one; without a player's profile the player who has none does. */
 export function exampleChecks(data: GameData, given: Fight, second: Fight | undefined, list: RuleList, player?: PlayerProfile): (readonly CutUltimate[])[] {
   const runs = new SearchRuns(data, { seconds: EXAMPLE_CHECK_SECONDS, reaction: POLICY_REACTION_SECONDS, player });
-  return EXAMPLE_CHECK_RUNS.flatMap(({ start, seed }) => runs.play((start === 1 && second) || given, list, 1, seed, { checked: 1 })).map((run) => run.cuts ?? []);
+  return EXAMPLE_CHECK_RUNS.flatMap(({ start, seed }) => runs.play((start === 1 && second) || given, list, 1, seed, { checked: 1 })).map(cutsOf);
+}
+
+/** What a run that was looked through cut short. */
+export function cutsOf({ cuts }: ListRun): readonly CutUltimate[] {
+  if (cuts === undefined) throw new Error("the example checks of this run weren't made");
+  return cuts;
 }
 
 /** "played on the lean core", as a report's first line has it. */

@@ -138,6 +138,7 @@ class RuleCompiler {
     const number = this.operator(operator);
     this.gaps.lackIf(isAttack(step) && number !== this.names.controlled, this.where, `a ${cast === "basic" ? "basic attack" : cast} of ${operator}, whom the player doesn't control,`);
     this.gaps.lackIf(cast === "dive", this.where, "a dive press");
+    this.gaps.lackIf(cast === "finisher" && !this.names.finisher, this.where, `a finisher of ${operator}, who has none,`);
     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
     const input = cast === "basic" ? "attack" : cast === "finisher" ? "finisher" : { button: this.button(step) };
     return { input, press: this.press(pressName(step)) };

@@ -164,6 +164,7 @@ describe("the player", () => {
     const again: PolicyRule = { when: { staggered: true }, do: strikes };
     expect(pressed([finish, again])).toEqual(["0 a.breaks", "34 a.finisher", "54 a.breaks", "85 a.breaks", "116 a.breaks"]);
     expect(pressed([again, finish])).toEqual(["0 a.breaks", "34 a.breaks", "54 a.finisher", "74 a.breaks", "105 a.breaks"]);
+    expect(() => follow({ a: { skills: { breaks: strike } }, b }, { opener: [strikes], rules: [finish] }, upTo(130))).toThrow(/rule 1: a finisher of \w+, who has none, isn't supported/);
   });
 
   it("looks at a button anew after each press a rule made, not after the opener's", () => {

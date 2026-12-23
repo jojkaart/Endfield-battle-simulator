@@ -48,7 +48,7 @@ export interface GearLoopRound {
   readonly guided: GuidedResult | null;
   /** The earlier round whose search had the same gear and list (guidedSearch is deterministic): its result, not played again. */
   readonly guidedFrom?: number;
-  /** The list the round ends with (the guided one when confirmed, else the round's start). */
+  /** The list the round ends with (the guided one when confirmed and no worse in the example checks, else the round's start). */
   readonly list: RuleList;
   readonly team: readonly Build[];
   readonly gearChanged: boolean;
@@ -128,7 +128,8 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
         runs += guided.runs;
         searched.set(setup, { round, guided });
       }
-      if (guided.verify?.confirmed) next = resolveRuleList(data, ops, guidedOutList(guided));
+      // As `rules --guided --out` takes one.
+      if (guided.verify?.confirmed && guided.checks?.pass) next = resolveRuleList(data, ops, guidedOutList(guided));
     }
     const listChanged = JSON.stringify(next) !== JSON.stringify(list);
     list = next;
@@ -196,7 +197,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
       const v = rd.guided.verify;
       const kept = rd.guided.rounds.filter((x) => x.kept).map((x) => x.kept?.text ?? "");
       if (rd.guidedFrom !== undefined) lines.push(`  list: the same gear and list as round ${rd.guidedFrom}, so its search's result (not played again):`);
-      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}.`);
+      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}${v?.confirmed && !rd.guided.checks?.pass ? ", but failing the example checks more often than the list before, so not taken" : ""}.`);
     }
   }
   lines.push("", { settled: "Settled: the last round changed neither the gear nor the list.", cycle: "Stopped on a cycle: the last round came back to an earlier round's gear and list.", rounds: "Stopped at the round limit: the last round still changed something (more rounds may move it further)." }[r.stop]);
@@ -212,7 +213,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
   }
   const tied = r.alternatives.filter((a) => a.tied);
   const better = r.alternatives.filter((a) => !a.tied && a.gain > 0);
-  if (better.length) lines.push("", `The chosen gear isn't the best on these seeds: ${better.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} did better beyond the noise (an ascent chooses on fewer seeds; more --seeds, or another round, may take it).`);
+  if (better.length) lines.push("", `The chosen gear isn't the best on these seeds: ${better.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} did better beyond the noise. The ascent chooses on fewer seeds (more --seeds may take it)${r.starts.length > 1 ? ", and leaves a loadout that is worse from the second start" : ""}.`);
   else lines.push("", tied.length ? `Not one clear best: ${tied.length} loadout${tied.length === 1 ? "" : "s"} tied with the chosen one (within twice the standard error): the chosen gear and ${tied.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} are the set of best gear.` : "One clear best: every runner-up played is worse beyond the noise (or none was close).");
   const lastGear = r.rounds[r.rounds.length - 1]?.gear;
   if (lastGear) lines.push("", "The last round's shortlists:", ...formatShortlists(data, lastGear));

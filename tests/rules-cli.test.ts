@@ -10,7 +10,8 @@ import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, PLAYER_PROFILES, resolveRuleList, rulesFight, simulate, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
-import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { paired } from "../packages/cli/src/diagnose.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
@@ -263,7 +264,9 @@ describe("efsim rules with several lists", () => {
     // Round 72 (the round-71-rossi-combo-ultimate report point 5): the objective as a page quotes it, mean ± se.
     expect(text).toMatch(/^1 +a +[\d,]+ \([\d,]+\) +[\d,]+ \([\d,]+\) +[\d,]+ ± [\d,]+ +\d+ +pass$/m);
     expect(objectiveText([10, 12, 14])).toBe("12 ± 1");
-    expect(objectiveText([5])).toBe("5 ± 0");
+    // One seed says nothing of the others.
+    expect(objectiveText([5])).toBe("5");
+    expect(pairedText(paired([100], [102]))).toBe("+2.00% (one seed settles nothing)");
     // --priorities' rows: one list under each combo priority order.
     expect(orders(["a", "b", "c"])).toHaveLength(6);
     const team = owner.team.map((b) => b.operator);
