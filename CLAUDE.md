@@ -112,8 +112,13 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   committed). `efsim rules` plays its report and tables on it (cli
   ruleruns.ts `listPlayer`, packages/lean `RuleFight`), or all of them on
   the old engine where it refuses one, as their first line says
-  (docs/design/rules.md "Which engine plays it"); searches, `diagnose` and
-  `gear-loop` still play on the old engine. `node
+  (docs/design/rules.md "Which engine plays it"); the guided search, `gear
+  --rules`, `gear-loop` and `diagnose`'s DPS and marginal values play on it
+  alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
+  naming what it lacks; what a kept list misses, the rollouts and the
+  diagnosis' tables are still the old engine's; a search's new number gets
+  its place in tests/rule-searches.test.ts, compared with the same lists and
+  seeds played apart from it. `node
   scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
   and lint:changed run rustfmt and clippy on it. A new feature: refused
   by name until the compiler (src/compiler/) and the core both know it,
@@ -1458,7 +1463,7 @@ next (round 59: planning/policy.ts comboIcon, timing.ts windowsAhead's
 answer; under `free` any lit combo), so a list needs no "no other combo
 lit" guard; a sequence whose cue isn't its combo can still start behind
 an older icon: diagnose's "started … times a fight while its combo's
-icon waited" finding names it. checkRuleRun's ultimateBuffs leaves out a
+icon waited" finding names it. The example checks' ultimateBuffs leaves out a
 buff a trigger ends while giving a buff another ultimate of the kit
 needs (Arcane's array into Gloompurge Arcana; Liino's End Stance stays a
 cut), and a buff only damage modifiers read (policydiag.ts
@@ -1468,8 +1473,8 @@ press that needed the one left out is left out alone, round 84), and a
 buff the pressed skill spends by design is none (policydiag.ts
 `spentByPress`, its test lists every kit's: Da Pan's Prep Ingredients,
 Avywenna's Thunderlances EX): the
-example checks are policydiag.ts `exampleChecks`, played at the lists'
-own fight (`rulesScenario`, 300 s; round 72), which
+example checks are ruleruns.ts `exampleChecks`, played on the lean core at
+the lists' own fight (`rulesScenario`, 300 s; round 72), which
 tests/policy-checks.test.ts holds every example list to (the CLI's
 lines name the function, never the test file: round 73). A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
