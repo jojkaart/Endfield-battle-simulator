@@ -73,7 +73,7 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
 /// makes the attack button something else, only that.
 fn fits_the_chain(model: &Model, fight: &Fight, id: SkillId, basic: BasicAttack) -> bool {
     let operator = model.skills[id.0].operator;
-    if let Some(button) = fight.buffs.attack_button(model, operator, fight.now) {
+    if let Some(button) = fight.buffs.attack_button(&model.operators[operator.0].buttons, fight.now) {
         return button == id;
     }
     let now = fight.now;

@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 430 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 431 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 96, agent B: what a kit remembers and gives, in the lean core
+
+Goal: set B of [stage 2's map](design/lean-core.md#stage-2s-map): buffs, stacks, energy, SP and the values a kit's numbers
+are read from, as far as the kits need them, so that they play on the lean core and give the old engine's fight.
+
+**Done.** All rows of the set, and no kit lacks anything of it: modifiers under a condition; stacks; ultimate energy given,
+taken, blocked; buffs on attributes; how a buff is given (its length, its layers, to whom, until when); Links a kit gives;
+costs and cooldowns that buffs change; food. The map says how the less plain parts are built.
+
+**Decisions.**
+- A stack is a number with a limit. As a buff without effects it was tried first, over every kit that has one, and can't
+  say three things that kits do (the map names them).
+- How long a buff lasts and how many layers come at once belong to what gives it, not to the buff.
+- What the compiler can turn into something the core knows, it does: a buff given to one operator alone is as many buffs as
+  there are operators, a Link is a buff of the team's, a skill's block on energy is a buff.
+- A modifier's condition is judged where the hit reads the modifier, in the hottest loop. Counted, it is 0.01% of a run of a
+  team that has one, and the loop itself 0.6% more of a team that has none: judging it at events would save next to nothing.
+
+**Found on the way.**
+- *Of several of a buff that count as one, the weakest goes at their limit.* The core dropped the oldest, and Mi Fu lost her
+  stronger Amaranthine Cleave to two weaker ones. `builds` (205 equal), random teams and made-up fights had not shown it:
+  the made-up kits had no such buff. An example's rotation did
+  (`node scripts/probes/timing/lean-rotations.ts`), and the made-up kits have such buffs now.
+- What a buff had left is read as it ends, not when a trigger hears of it: the slow-down of the skill that ended it had
+  held its clock by then (Ink Melt's team, frame 819; set C found the cause).
+- *The stage had made a landing dearer,* 28,433 → 32,396 instructions on the example team, all of it one line of set A's:
+  each judged press looked through every buff that is on for one that changes the attack button. The operator's buttons
+  name those buffs now: 28,468. `node scripts/probes/speed/lean-instructions.ts` counts this exactly, whatever else the
+  machine does; CPU time waits for the stage's last speed run.
+- The engine's own: a Corrosion applied inside a stop, and a new reaction taken for the one it replaces
+  ([Changes on their way](design/lean-core.md)). With the first mended in a copy, two more of the examples' rotations are
+  equal (Si, Laevatain, Liino, Gilberta; Typhoeus, Arcane, Liino, Perlica).
+
+**What still differs, and what isn't known.**
+- Of 2,038 made-up fights three differ, each as the reaction taken for another one would have it.
+- The examples' lists, two seeds: Typhoeus's teams with Arcane part ways by stops around Arcane's combo (frames 1198 and
+  1893), and so does the rotation of Estella, Si, Akekuri and Arcane from zero (3 frames). It looks like the slow-downs'
+  early end, which the engine gives back too much of. That isn't shown yet.
+- Three examples need the enemy's attacks at frames of their own and weren't compared: Catcher's, Ember's, Purrchena's.
+- Arcane's combo gives more by what she touched in its window. Whether two combos inside one window share that was never
+  played: 80 random fights with her had no such case.
 
 ## 2026-12-22: Round 97: who may act when, as the logs have it
 
@@ -700,77 +742,3 @@ the gates and those answers: 900 random rule lists on both engines without a rea
 was never read and four mistakes in a list went unsaid (now refused by name), the comparison called an infliction that
 had run out a difference, presses out of order turned the clock back (now refused), and a file saved while cargo ran
 could keep a wrong core. The rest is the [preparation of stage 2](design/lean-core.md#stage-2s-map).
-
-## 2026-12-22: Round 89: Rossi's ring and hit-stops, jumps under a hold, the icon behind a buff's window
-
-**Goal.** Four engine leads by what they do to a team comparison: Rossi's
-sequence 2 (perfect 46 of 53 times in the log check, 4 of 43 in the unaided
-simulation), a jump under a running hold, an Arts Burst on a Combustion's
-last frame, three stale lines of the assumptions `simulate` prints.
-
-**Rossi's sequence 2.** Both sides were off. The ring is right (sequence 1's
-frames 52 to 64, the data's 0.5 s and 0.4 s).
-- The check read the perfect hit at frame 29 of its cast. The data stops her
-  0.4 s at frame 27 of that path (a HitStopAction, 10 frames held), so the
-  hit comes 39 frames after the press, and every logged press was placed 10
-  frames late: 60 to 76 frames after sequence 1, past the ring. The
-  simulation pressed there and landed late. The logs alone show it
-  (scripts/probes/rossi/sequence2.ts): 33 of 53 hits come 1.91 to 2.34 s
-  after sequence 1's first afterhit, the ring plus 39 frames being 1.93 to
-  2.30; the presses that missed (7) are all but one before the ring. Sequence
-  1 has its own, 7 frames, while she's controlled (its two hits 203–244 ms
-  apart in one group of casts, 416–460 in another).
-- A `timeDilation` action now reads a skill's HitStopAction
-  (kits.ts hitStopAsDilation), and a hit its own cast's stop holds carries it
-  for the placement (KitHit.ownHeld).
-- A hit-stop no longer holds its operator's buffs: held, Rossi's Wolven
-  Blood outlasted the log's (8f32 plain 448 → 401); run on, that is gone and
-  five Typhoeus logs gain. The target's part holds nothing (802e 442 → 366
-  with it).
-- The rule driver's 0.3 s player pressed 5 to 13 frames after the icon,
-  always before the ring. It now waits for it (KitSkill.pressRing, buttons.ts
-  pressRing), and a player profile misses a share (ringMiss). The example
-  with Rossi gains nothing measurable (−0.18% ± 0.98): the perfect hit has
-  the late one's multiplier, and nobody there consumes the extra Vulnerable
-  stack. Mi Fu does: her unaided error went −52.7 → −35.3%.
-
-**The others.**
-- A jump on the frame a hold starts (a hit there breaks the Stagger bar):
-  takeJump reads the hold from the action's playhead. No example fight in 80
-  met it, no log moved.
-- The burst: the game's Combustion ticks on a buff of its own of 11 s, so
-  nothing at 10 s takes the tenth tick; the logs can't say (one series of
-  303 reaches nine ticks). 2 of 2384 bursts in 80 fights met it.
-- The assumptions a result carries come from the registry's words for the
-  run's own readings.
-
-**Found on the way.** A combo behind Rossi's sequence 2 icon waited for good
-in earliestStart (its window has no end but a buff's), and under Tower 25's
-combo rate the unaided run of 6a02 never came back: it waits for the buff's
-end now.
-
-**Decisions.**
-- Kept though the hold-outs lose 15 plain hits (74.8 → 74.7%; mismatch 10.4%
-  and damage 2.5% the same; 2 better, 3 worse, 1 mixed). What the
-  development logs lose is Corrosion's ramp a step off for some hits (6a02
-  16, 3f78 and 4a64 one), her combo's slow-down 10 frames earlier and the
-  hidden holds placed anew around it; the cause is in the data and in the
-  logs' timing apart from the check.
-- Held back: a perfect start past the ring's end as a late press
-  (docs/tried/2026-12-22-ring-end-late-path.diff).
-
-**Checks.** Development plain 85.1 → 85.0%, 7 better, 5 worse; the times the
-replay had to drop her late path's jump for a logged perfect hit 40 → 18
-(`zmdlogs decisions --all --kind JUMPDROP`), the kit's own ring agreeing in
-the others; the unaided
-runs' mean −25.6 → −25.2% (d572 −40 → −29, 99fb −39 → −23, 2fd9 −56 → −46,
-c7dd −37 → −23%; 802e −26 → −52%: her perfect hit at 34.47 s, half a second
-after the late one's, finds no infliction to consume, so no Lift, no
-Vulnerable for the next battle skill's wolves and no Razor Clawmark under
-her ultimate). The lean core
-agrees with the engine over 32 seeds; its Rust port isn't updated.
-
-**Left.** The large one: every melee basic attack has such a stop on its
-attacker, which the engine leaves out, and the logs' chains are 10–20%
-slower for it (open-problems "Known model errors" 5): a bias between a melee
-and a ranged operator in control, −1.8% on the Si team by a first try.

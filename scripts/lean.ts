@@ -333,7 +333,7 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (printHelp(process.argv.slice(2, 3), import.meta.url)) process.exit(0);
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
   // Whoever reads it may stop early (head).
   process.stdout.on("error", () => process.exit(0));
   void main(process.argv.slice(2)).then((code) => (process.exitCode = code));
