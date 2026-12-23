@@ -1,7 +1,7 @@
 // What a report says of a rule list's fight on the lean core (packages/lean/src/rulefight.ts): the old engine's numbers,
 // and which presses cut their operator's own ultimate short.
 // scans: packages/lean/
-import { beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   EngineError,
   FPS,
@@ -11,26 +11,22 @@ import {
   init,
   onlyModifiersRead,
   playRules,
+  resolveRuleList,
+  rulesScenario,
   ultimateBuffs,
-  type PolicyCue,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
-import { RuleFight, builtCore, type CutUltimate, type RuleRun } from "@efsim/lean";
-import { readFight, type Fight } from "../scripts/lean.ts";
+import { operatorId } from "@efsim/data";
+import { readScenario } from "@efsim/cli";
+import { RuleFight, builtCore, type CutUltimate } from "@efsim/lean";
+import { readFight } from "../scripts/lean.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore("checked");
 builtCore();
 
-/** The list without what waits since an ultimate or for a buff to end, so that some presses cut an ultimate short. */
-function unguarded(list: RuleList): RuleList {
-  const strip = (cue: PolicyCue): PolicyCue[] => {
-    if ("all" in cue) return [{ all: cue.all.flatMap(strip) }];
-    return "since" in cue || ("not" in cue && JSON.stringify(cue).includes('"buff"')) ? [] : [cue];
-  };
-  return { ...list, rules: list.rules.map((rule) => ({ ...rule, when: { all: strip(rule.when) } })) };
-}
 
 describe("a rule list's fight in a report's words", () => {
   const fight = readFight("examples/si-mimino-rossi-akekuri");
@@ -59,29 +55,59 @@ describe("a rule list's fight in a report's words", () => {
 });
 
 describe("cutting one's own ultimate short", () => {
-  let fight: Fight;
-  let core: RuleFight;
-  let run: RuleRun;
-  let cuts: CutUltimate[];
-  beforeAll(() => {
-    fight = readFight("examples/estella-si-akekuri-arcane");
-    core = new RuleFight(fight.data, fight.scenario);
-    run = core.play(core.list(unguarded(fight.list), null), 1);
-    cuts = core.cutsOwnUltimate(run);
+  const fight = readFight("examples/si-mimino-rossi-akekuri");
+  const { data, scenario } = fight;
+  const unguarded = fixedRules("akekuri-unguarded");
+  const AKEKURI = operatorId(data, "Akekuri");
+  const play = (list: RuleList, seed: number, { scenario: own, core: playing } = { scenario, core }) =>
+    playing.play(playing.list(resolveRuleList(data, own.team.map((x) => x.operator), list), null), seed);
+  const core = new RuleFight(data, scenario);
+  const fromZero = readFight("examples/si-mimino-rossi-akekuri-zero");
+  const run = play(unguarded, 1);
+  const cuts = core.cutsOwnUltimate(run);
+  /** The frames are this data's: a kit change may move them, and the test after this one says whether a cut is one. */
+  const cutsOf = (buff: string, xs: readonly CutUltimate[]) => xs.filter((x) => x.buff === buff).map(({ frame, rule, ultimate, ends }) => ({ frame, rule, ultimate, ends }));
+
+  it("names the press, the rule it followed, the ultimate and when the buff would have ended", () => {
+    expect(cutsOf("squad_atk", cuts)).toContainEqual({ frame: 4348, rule: 7, ultimate: 4120, ends: 4452 });
+    expect(cuts.find((x) => x.frame === 4348)).toMatchObject({ operator: AKEKURI, skill: `${AKEKURI}_combo_skill` });
+    expect(core.cutsOwnUltimate(play(fixedRules("akekuri"), 1))).toEqual([]);
   });
 
-  it("finds none in the example's list, and some without its guards", () => {
-    expect(core.cutsOwnUltimate(core.play(core.list(fight.list, null), 1))).toEqual([]);
-    expect(cuts.length).toBeGreaterThan(0);
+  it("names a combo whose operator's battle skill follows, which would have ended the buff as well", () => {
+    const pair = (["combo", "battle"] as const).map((cast) => ({ operator: "Akekuri", cast }));
+    const paired = { ...unguarded, rules: unguarded.rules.map((rule, i) => (i === 7 ? { ...rule, do: pair } : rule)) };
+    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 1)))).toContainEqual({ frame: 6125, rule: 7, ultimate: 5915, ends: 6229 });
   });
 
-  it("names a buff that is gone with the press, and on without it for as long as it says", () => {
-    const { data, scenario } = fight;
+  it("names no press after which nothing would have read the buff, though it ends it", () => {
+    const rossi = operatorId(data, "Rossi");
+    const zero = { scenario: fromZero.scenario, core: new RuleFight(data, fromZero.scenario) };
+    const seen = play(unguarded, 1, zero);
+    const pressed = seen.presses.find(([frame, skill]) => frame === 1347 && skill !== null && zero.core.names.skills[skill]?.id === `${rossi}_normal_skill`);
+    expect(pressed).toBeDefined();
+    expect(cutsOf("ult_crit_damage", zero.core.cutsOwnUltimate(seen))).toEqual([]);
+  });
+
+  it.each([
+    ["Zhuang Fangyi", "examples/zhuangfy-solo", "normal_skill_ult"],
+    ["Avywenna", "examples/avywenna-thunderlances", "normal_skill"],
+  ])("names no press that is there to spend the buff: %s's battle skill", (operator, file, skill) => {
+    const given = readScenario(`${file}.scenario.json`);
+    const full = { ...rulesScenario(data, given, 20), startEnergy: { [operatorId(data, operator)]: "full" as const } };
+    const alone = { scenario: full, core: new RuleFight(data, full) };
+    const casts = (["ultimate", "battle"] as const).map((cast) => ({ when: cast === "ultimate" ? { ultimate: operator } : { sp: { atLeast: 100 } }, do: { operator, cast } }));
+    const seen = play({ opener: [], rules: casts }, 1, alone);
+    expect(seen.presses.map(([, x]) => alone.core.names.skills[x as number]?.id)).toEqual(expect.arrayContaining([`${operatorId(data, operator)}_ultimate_skill`, `${operatorId(data, operator)}_${skill}`]));
+    expect(alone.core.cutsOwnUltimate(seen)).toEqual([]);
+  });
+
+  it("names a buff that is gone 2 s after the press, and without it is on then, to end when it says", () => {
     const seeded: TimelineScenario = { ...scenario, options: { ...scenario.options, seed: 1 }, rotation: [] };
     const rotation = run.presses.flatMap(([at, skill]) => (skill === null ? [] : [{ at, operator: core.names.operators[core.names.skills[skill]?.operator as number] as string, skill: core.names.skills[skill]?.id as string }]));
     const ctx = createContext(data, seeded);
     /** The old engine, which presses what can start on its frame and leaves out the rest. */
-    const isOn = (cut: CutUltimate, presses: typeof rotation, frame: number) => {
+    const endOf = (cut: CutUltimate, presses: typeof rotation, frame: number) => {
       let state = init(ctx);
       for (const press of presses.filter(({ at }) => at <= frame)) {
         try {
@@ -91,19 +117,19 @@ describe("cutting one's own ultimate short", () => {
           if (!(error instanceof EngineError)) throw error;
         }
       }
-      return advance(ctx, state, frame).buffs.some((buff) => buff.id === cut.buff && buff.owner === cut.operator && buff.expiresAt > frame);
+      return advance(ctx, state, frame).buffs.find((buff) => buff.id === cut.buff && buff.owner === cut.operator && buff.expiresAt > frame)?.expiresAt;
     };
     for (const cut of cuts.filter(({ frame }) => frame < 60 * FPS)) {
-      const without = rotation.filter(({ at, skill }) => at !== cut.frame || skill !== cut.skill);
-      const last = Math.min(cut.ends - 1, cut.frame + 2 * FPS);
-      expect([cut.buff, isOn(cut, rotation, cut.frame - 1), isOn(cut, rotation, cut.frame + 2 * FPS), isOn(cut, without, last)]).toEqual([cut.buff, true, false, true]);
-      expect([cut.buff, isOn(cut, without, cut.ends)]).toEqual([cut.buff, false]);
+      const without = rotation.filter(({ at, operator, skill }) => at < cut.frame || operator !== cut.operator || skill.includes("ultimate"));
+      const then = cut.frame + 2 * FPS;
+      expect(endOf(cut, rotation, cut.frame - 1)).toBeDefined();
+      expect([cut.buff, endOf(cut, rotation, then), endOf(cut, without, then)]).toEqual([cut.buff, undefined, cut.ends]);
     }
   });
 
   it("holds for the buffs only damage reads because none of them has a condition of its own", () => {
     // A buff that raises a class of damage raises every hit of it (RuleFight.isRaised); one with a condition wouldn't.
-    const conditional = Object.values(fight.data.kits.operators).flatMap((kit) =>
+    const conditional = Object.values(data.kits.operators).flatMap((kit) =>
       kit.skills.filter(({ kind }) => kind === "ultimate").flatMap(({ skillId }) =>
         [...ultimateBuffs(kit, skillId)]
           .filter((id) => onlyModifiersRead(kit, id) && kit.buffs.find((buff) => buff.id === id)?.modifiers.some((modifier) => "if" in modifier))

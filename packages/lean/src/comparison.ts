@@ -329,8 +329,6 @@ interface State {
   readonly windows: readonly string[];
 }
 
-/** Beyond any fight: the frame of what doesn't come. */
-
 const frameOf = (frame: number | undefined) => (frame === undefined || frame >= NEVER ? "never" : frame);
 
 /** `kept`: a cast used it up and keeps it for its hits; once they have landed the engine may end it too early (lean-core.md, "Changes on their way"). */

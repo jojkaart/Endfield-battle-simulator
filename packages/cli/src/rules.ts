@@ -702,6 +702,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     "",
   ];
   const firstSeed = options.firstSeed ?? 1;
+  const usualSeeds = `${firstSeed}–${firstSeed + seeds - 1}`;
   const start = await evaluate(data, plays, { scenario: fight, list, seeds, firstSeed, reactionSeconds: reaction, player });
   // The controlled-operator effect on SP: each operator controlled with nonstop basic attacks (a few seconds).
   const controlledSp = start.contribution ? controlledAttackSp(data, fight) : undefined;
@@ -712,15 +713,15 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   if (noReference) lines.push(noReference);
   if (options.byKind) lines.push("", ...formatKinds(kindRows(data, start.byKind, start.totals), seconds, seeds));
   if (start.contribution) lines.push("", ...formatContribution(contributionRecord(data, start.contribution, start.perOperator, controlledSp ? { operator: controlled, rates: controlledSp } : undefined), seconds));
-  if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
+  if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${usualSeeds}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
-  // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).
+  // Another list on common seeds: the report's and fresh ones (a list found or judged on seeds 1…k is biased up there).
   const fresh = options.fresh ?? 32;
   const dpsOf = async (l: RuleList, sc: TimelineScenario, n: number, first: number) => (await plays.play([{ scenario: sc, list: l, seeds: n, firstSeed: first, reactionSeconds: reaction, player }])).flatMap((runs) => runs.map((r) => r.sustainedDps));
   let comparison: { usual: { gain: number; se: number }; fresh: { gain: number; se: number } | null } | null = null;
   if (options.compare && other) {
-    options.progress?.(`compare: ${options.compare.file} on seeds 1–${seeds}${fresh ? ` and ${FRESH_SEED}–${FRESH_SEED + fresh - 1}` : ""}`);
-    const usualOther = await dpsOf(other, fight, seeds, 1);
+    options.progress?.(`compare: ${options.compare.file} on seeds ${usualSeeds}${fresh ? ` and ${FRESH_SEED}–${FRESH_SEED + fresh - 1}` : ""}`);
+    const usualOther = await dpsOf(other, fight, seeds, firstSeed);
     const usual0 = paired(start.dps, usualOther);
     const freshA = fresh > 0 ? await dpsOf(list, fight, fresh, FRESH_SEED) : [];
     const freshB = fresh > 0 ? await dpsOf(other, fight, fresh, FRESH_SEED) : [];
@@ -731,10 +732,10 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     const second: string[] = [];
     if (options.also && alsoFight) {
       options.progress?.(`compare: the same on ${options.also.label}`);
-      const ua = await dpsOf(list, alsoFight, seeds, 1);
-      const ub = await dpsOf(other, alsoFight, seeds, 1);
+      const ua = await dpsOf(list, alsoFight, seeds, firstSeed);
+      const ub = await dpsOf(other, alsoFight, seeds, firstSeed);
       usual = paired(startsObjective([start.dps, ua]), startsObjective([usualOther, ub]));
-      second.push(`  by start, seeds 1–${seeds}: ${gainText(usual0)} on the given start, ${gainText(paired(ua, ub))} on ${options.also.label}`);
+      second.push(`  by start, seeds ${usualSeeds}: ${gainText(usual0)} on the given start, ${gainText(paired(ua, ub))} on ${options.also.label}`);
       if (fresh > 0) {
         const fa = await dpsOf(list, alsoFight, fresh, FRESH_SEED);
         const fb = await dpsOf(other, alsoFight, fresh, FRESH_SEED);
@@ -744,7 +745,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     }
     comparison = { usual, fresh: freshGain };
     lines.push("", `Compared with ${options.compare.file} (its sustained DPS against this list's, paired on common seeds${options.also ? `; the objective across starts: the mean of the given start and ${options.also.label} per seed` : ""}):`);
-    lines.push(`  seeds 1–${seeds}: ${pairedText(usual)}`);
+    lines.push(`  seeds ${usualSeeds}: ${pairedText(usual)}`);
     if (freshGain) lines.push(`  fresh seeds ${FRESH_SEED}–${FRESH_SEED + fresh - 1}: ${pairedText(freshGain)}`);
     lines.push(...second);
     lines.push(`  ${describeLearn(start.learn)} → ${describeLearn(learnability(other))}`);
@@ -757,13 +758,13 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     for (const alt of alts) {
       options.progress?.(`assumption ${alt.id}=${alt.reading}`);
       const sc = alt.fight;
-      const dps = await dpsOf(list, sc, seeds, 1);
+      const dps = await dpsOf(list, sc, seeds, firstSeed);
       const delta = paired(start.dps, dps);
-      let line = `  ${alt.label}: sustained DPS ${n0(mean(dps))} (${gainText(delta)} against the reading in use, seeds 1–${seeds})`;
+      let line = `  ${alt.label}: sustained DPS ${n0(mean(dps))} (${gainText(delta)} against the reading in use, seeds ${usualSeeds})`;
       if (other && comparison) {
         const ref = comparison.fresh ?? comparison.usual;
         const n = comparison.fresh ? fresh : seeds;
-        const first = comparison.fresh ? FRESH_SEED : 1;
+        const first = comparison.fresh ? FRESH_SEED : firstSeed;
         const g = paired(await dpsOf(list, sc, n, first), await dpsOf(other, sc, n, first));
         const h = holds(ref, g);
         line += `; the comparison there: ${gainText(g)} (in use: ${gainText(ref)}): ${h}`;

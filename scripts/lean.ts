@@ -63,7 +63,6 @@ export function readFight(team = TEAM): Fight {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
-
 function match({ data, scenario, list }: Fight, seeds: number, player: PlayerProfile | null): boolean {
   const fight = new ComparedFight(data, scenario, list, player);
   const frames = Array.from({ length: Math.floor(scenario.durationFrames / 300) - 1 }, (_, i) => (i + 1) * 300);

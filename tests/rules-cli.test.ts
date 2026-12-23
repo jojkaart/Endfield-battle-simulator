@@ -14,6 +14,7 @@ import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readR
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 // Built here, where no time limit of a test counts it.
@@ -94,6 +95,36 @@ describe("efsim rules --compare and --assumptions", () => {
     expect(text).toMatch(/In short: the comparison (holds|flips|is unclear) under test 109/);
     expect(text.split("\n")[0]).toMatch(/code /);
   });
+
+  // Round 103: the other list had played seeds 1…k whatever the first seed.
+  it("gives a list against itself nothing, whatever the first seed, and names the seeds", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const also = { scenario: readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json")), label: "zero" };
+    const o = { seconds: 20, seeds: 3, firstSeed: 41, workers: 1 };
+    const text = await rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, also, compare: { list: l, file: "itself" } });
+    const nothing = "\\+0\\.00% ± 0\\.00 \\(within the noise\\)";
+    expect(text).toMatch(new RegExp(`^  seeds 41–43: .*${nothing}`, "m"));
+    expect(text).toMatch(/^ {2}by start, seeds 41–43: \+0\.00% ± 0\.00.* on the given start, \+0\.00% ± 0\.00.* on zero$/m);
+    const table = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "itself", list: l }], { ...o, also });
+    expect(table).toMatch(new RegExp(`^  #2 itself: the objective ${nothing}`, "m"));
+  }, testTimeout(60_000));
+
+  it("plays the other readings on the report's own seeds as well", async () => {
+    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const other = { ...l, rules: l.rules.slice(3) };
+    const o = { seconds: 20, seeds: 3, firstSeed: 41, workers: 1 };
+    const text = await rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, compare: { list: other, file: "other" }, assumptions: true });
+    const [reading] = alternatives(data, owner);
+    const there = underAssume(owner, reading?.assume ?? {});
+    const dps = async (list: RuleList) => {
+      const { perSeed } = JSON.parse(await rulesCommand(data, there, list, "owner", { ...o, json: true })) as RulesRecord;
+      return perSeed.reduce((a, x) => a + x, 0) / perSeed.length;
+    };
+    const [a, b] = [await dps(l), await dps(other)];
+    const gain = b / a - 1;
+    expect(text).toContain(`: sustained DPS ${Math.round(a).toLocaleString("en-US")} (`);
+    expect(text).toMatch(new RegExp(`against the reading in use, seeds 41–43\\); the comparison there: \\${gain < 0 ? "-" : "+"}${Math.abs(gain * 100).toFixed(2)}% ±`));
+  }, testTimeout(60_000));
 });
 
 // Round 62 (the round-60-lock-team-ab-rules report point 1): the plain report as a record, which team-ab reads.
@@ -173,6 +204,12 @@ describe("the engine a report plays on", () => {
     const text = await rulesCommand(data, swaps, l, "owner", o);
     expect(engineOf(text)).toBe("played on the lean core");
     expect(text).toMatch(/^Reference: the scenario's own rotation can't be played with this team \(.*a swap to another operator.*\)\.$/m);
+  });
+
+  it("says which press cuts its operator's own ultimate short", async () => {
+    const team = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
+    const text = await rulesCommand(data, team, fixedRules("akekuri-unguarded"), "unguarded", { seconds: 20, seeds: 1, workers: 1 });
+    expect(text).toMatch(/^Example checks \(.*; these 1 runs\): 1 of 1 runs fail: Akekuri's battle \(rule 11\) cut squad_atk, zone_hold/m);
   });
 
   it("is the old one for the contribution report", async () => {
@@ -397,7 +434,6 @@ describe("efsim rules on several teams, under a player", () => {
     expect(text).toMatch(/^Rules lists compared: each case on its own team \(below the table\); 20 s fight; player casual \(/);
     expect(text).toMatch(/\nTeams:\n {2}#1 ink-melt: Laevatain, .*\n {2}#2 estella-si-akekuri-arcane: /);
     expect(text).toMatch(/\n {2}#2 estella-si-akekuri-arcane: [+-]\d/);
-
   }, testTimeout(60_000));
 });
 

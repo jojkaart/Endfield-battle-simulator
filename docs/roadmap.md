@@ -255,8 +255,8 @@ only where it hides such a mechanism.
   precise. Next their gear, last measured in November and December, and the
   INT list (examples/variants/typhoeus-arcane-int.rules.json): in 10 of 16
   fights Arcane's battle skill cuts her own ultimate's Amp (round 103), so
-  the INT build may be compared a little too low; no test holds the
-  variants' lists to the example checks.
+  the INT build may be compared a little too low; the known failure of
+  tests/policy-checks.test.ts.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The

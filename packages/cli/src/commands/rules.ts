@@ -343,7 +343,6 @@ export default command({
       ...opt("reactionSeconds", reaction),
       ...(player ? { player } : {}),
       ...opt("seeds", positive(values.seeds, "seeds", true)),
-
       ...(values.compare ? { compare: { list: readRuleList(values.compare), file: values.compare } } : {}),
       ...(values.compare && also && objective !== "first" ? { also: { scenario: alsoScenario(), label: also } } : {}),
       ...(values.fresh !== undefined ? { fresh: Number(values.fresh) } : {}),

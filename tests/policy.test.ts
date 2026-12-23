@@ -23,7 +23,6 @@ import {
   visibleBuffs,
   visibleStacks,
   resolveRuleList,
-
   simulate,
   type PolicyRule,
   type PolicyRun,
@@ -211,7 +210,6 @@ describe("the rule driver with hovers and dives (Typhoeus)", () => {
     expect(simulate(data, { ...fight60, rotation: r.rotation }).total).toBe(r.total);
   });
 });
-
 
 describe("a press that names what its button shows", () => {
   const sc = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json"));

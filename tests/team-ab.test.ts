@@ -186,6 +186,9 @@ describe("team-ab", () => {
     const results = variantResults(sides, { variant: ["q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (asked.push(args.join(" ")), { ok: true, text: table }));
     const rows = seedsRows(sides, runs, new Set(["a-b"]), "1001", results);
     expect(asked).toEqual(["rules examples/a-b.scenario.json examples/a-b.rules.json --also examples/a-b-zero.scenario.json --variant q=queue --json --seeds 2 --first-seed 1001"]);
+    // A variant that can't play fails its team's table: it is named.
+    const failing = variantResults(sides, { variant: ["q=free", "q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (args.includes("q=queue") ? { ok: false, error: "no reading queue" } : { ok: true, text: table }));
+    expect(failing(runs[0] as (typeof runs)[number], sides[0] as Side)).toEqual({ ok: false, error: "under q=queue: no reading queue" });
     expect(rows.slice(2)).toEqual([
       "| a-b | full | sustained DPS (sd) | 110 (10) | 112 (10) | +1.82% |",
       "| | | paired change ± se (seeds 1001–1002) | 110 | 112 | +1.82% ± 0.00 (a gain beyond twice its standard error) |",

@@ -142,7 +142,8 @@ export class RuleFight {
 
   /**
    * The battle skills and combos that ended something their operator's own ultimate gave, sooner than it would have ended
-   * without the press (engine RuleRunChecks.cutsOwnUltimate): gone 2 s after it, and still on in the same fight without it.
+   * without the press (engine RuleRunChecks.cutsOwnUltimate): gone 2 s after it, and still on in the same fight without it
+   * and their next ones.
    */
   cutsOwnUltimate({ seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
     const judged = this.afterOwnUltimate(presses);
@@ -162,8 +163,10 @@ export class RuleFight {
 
   /** Of buffs that are gone after a press, those that would be on without it. */
   private lostBy({ index, frame, skill, rule, ultimate }: JudgedPress, gone: readonly number[], { seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
-    /** The other presses up to a frame; nobody asks what comes later. */
-    const othersTo = (last: number) => ({ presses: presses.filter(([at], i) => i !== index && at <= last), onlyWhatStarts: true });
+    // Nor with the operator's own next ones: a battle skill right after the combo would have ended the buff as well.
+    const without = presses.filter(([, other], i) => i < index || (i > index && !this.isSameOperatorsSkill(skill, other)));
+    /** Up to a frame; nobody asks what comes later. */
+    const othersTo = (last: number) => ({ presses: without.filter(([at]) => at <= last), onlyWhatStarts: true });
     const horizon = this.horizon(frame);
     const [later = []] = this.core.playOne(seed, { ...othersTo(horizon), buffsAt: [horizon] }).buffs;
     const kit = this.kitOf(skill);
@@ -192,13 +195,12 @@ export class RuleFight {
     return presses.flatMap(([frame, skill, rule], index) => {
       if (skill === null) return [];
       const operator = this.operatorOf(skill);
-      const kind = this.kitOf(skill)?.skills.find((x) => x.skillId === this.skillId(skill))?.kind;
-      if (kind === "ultimate") {
+      if (this.kindOf(skill) === "ultimate") {
         const ids = ultimateBuffs(this.kitOf(skill), this.skillId(skill));
         last.set(operator, { ultimate: frame, given: this.names.buffs.flatMap((x, i) => (x.owner === operator && ids.has(x.id) ? [i] : [])) });
       }
       const own = last.get(operator);
-      return (kind === "battle" || kind === "combo") && own && own.given.length > 0 ? [{ index, frame, skill, rule, ...own }] : [];
+      return this.isBattleOrCombo(skill) && own && own.given.length > 0 ? [{ index, frame, skill, rule, ...own }] : [];
     });
   }
 
@@ -207,6 +209,19 @@ export class RuleFight {
     const { classes, hits } = this.fight.model as { readonly classes: readonly { readonly effects: readonly (readonly unknown[])[] }[]; readonly hits: readonly { readonly class: number }[] };
     const of = "hit" in source ? hits[source.hit]?.class : source.status;
     return (classes[of as number]?.effects[buff]?.length ?? 0) > 0;
+  }
+
+  /** Whether another press is a battle skill or combo of the same operator. */
+  private isSameOperatorsSkill(skill: number, other: number | null): boolean {
+    return other !== null && this.operatorOf(other) === this.operatorOf(skill) && this.isBattleOrCombo(other);
+  }
+
+  private isBattleOrCombo(skill: number): boolean {
+    return ["battle", "combo"].includes(this.kindOf(skill) as string);
+  }
+
+  private kindOf(skill: number): string | undefined {
+    return this.kitOf(skill)?.skills.find((x) => x.skillId === this.skillId(skill))?.kind;
   }
 
   private horizon(frame: number): number {

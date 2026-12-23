@@ -35,8 +35,8 @@ Corrosion that two overlapping stops hold; before it, in 186.
 
 **Seen on the way.** The list of examples/variants/typhoeus-arcane-int fails
 the example checks on both engines: in 10 of 16 fights Arcane's battle skill
-cuts her ultimate's buff `int_amp_ult2`. No test holds the variants' lists to
-those checks.
+or combo cuts her ultimate's buff `int_amp_ult2`. The variants' lists are held
+to those checks now, with this one as the known failure.
 
 **Decisions.**
 
@@ -46,10 +46,19 @@ those checks.
   checks are deleted.
 - The check for a cut ultimate leaves out a later press that can't start on
   its frame. The old one makes it as soon as it can, up to seconds later, and
-  looks only then. On the example teams' lists without their guards (52
-  fights) it names 112 cuts, the core's 128; with that one change the old one
-  names the same 128.
+  looks only then. It leaves out the operator's own next battle skill and
+  combo too, which would have ended the buff as well (the review). On the
+  example teams' lists without their guards (52 fights) the old check names
+  114 cuts, the core's 134.
 - No loading of commands one by one: it would save 0.09 of 0.67 s.
+
+**The code review** found the numbers and the choice of engine right, and the
+cut check hardly tested: five ways to break it passed every test. Each fails
+one now. It also found an old error: `rules --compare --first-seed n` played
+the first list from seed n and the other from 1, since `--first-seed` came
+(1de265e3, 2026-11-16), so a list against itself gained +3.12% ± 2.55; the
+fresh seeds' line and the tables of several lists were right. `--assumptions`
+had the same. No command quoted in the docs has both options.
 
 **Dead ends.** The cut check first replayed whole fights; it needs only the
 presses until the buff's end. A reference rotation that hands control to
@@ -57,7 +66,7 @@ another operator was first read as the player taking control back; it is
 refused now, and the report goes without that line.
 
 **A mistake.** I had written into rules.md that the old check misses "a third
-more" of the cuts, without a count behind it; the count says one in eight.
+more" of the cuts, without a count behind it; the count said one in eight.
 Its correction said that no list with its guards has a cut, from two seeds a
 start; eight a start found those of the INT variant.
 

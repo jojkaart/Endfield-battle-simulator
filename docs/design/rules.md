@@ -454,17 +454,29 @@ On the lean core (round 103) only the cut has to be looked for: the core
 presses what the button shows, and its runs are their presses, by how it
 is built. It plays the run's presses again and looks at the operator's
 buffs the frame before each press and 2 s after it; for a buff that is
-gone, it plays the fight without the press, a later press that can't
-start on its frame left out, and looks again. The old check instead
-presses such a one as soon as it can start, up to seconds later, and
-looks only then: it misses a cut whose buff would have ended meanwhile.
+gone, it plays the fight without the press and looks again. **It finds
+more than the old check**, for two reasons:
+
+- A later press that can't start on its frame is left out. The old check
+  presses it as soon as it can start, up to seconds later, and looks only
+  then: it misses a cut whose buff would have ended meanwhile.
+- The operator's own next battle skills and combos are left out too. Of a
+  combo and a battle skill right after it, either would have ended the
+  buff, so the old check, which takes out only the one it judges, names
+  neither.
+
 The lists of the example teams and their variants with the guards taken
-out, 52 fights: 112 cuts by the old check, 128 by the core's, and some of
-the shared ones with another end; with the later press left out in the old
-check too, the same 128 with the same ends. With their guards, over 208
-fights at the usual delay, only examples/variants/typhoeus-arcane-int has
-any, on both: in 10 of its 16 fights Arcane's battle skill cuts her
-`int_amp_ult2`, in one of them a cut that the old check misses.
+out, 52 fights: 114 cuts by the old check, 134 by the core's. With their
+guards, over 208 fights at the usual delay, only
+examples/variants/typhoeus-arcane-int has any, on both: in 10 of its 16
+fights Arcane's battle skill or combo cuts her `int_amp_ult2`
+(tests/policy-checks.test.ts holds the variants' lists to the check, by
+the core's, with this one as the known failure).
+
+**Until step 2 of [the plan](lean-core-stage3.md) both are in use**: the
+report and the tables go by the core's; the guided search, its guards
+(`guardEdits`), `gear-loop` and the example teams' test by the old one. So
+a report can name a cut in a list that a search has just passed.
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
 guided search confirmed a list whose Rossi combo cut his own Crit DMG

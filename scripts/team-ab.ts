@@ -409,13 +409,24 @@ const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.lengt
 /** A side's rules numbers, or why its run failed. */
 export type SideNumbers = { readonly ok: true; readonly numbers: RulesNumbers } | { readonly ok: false; readonly error: string };
 
-/** Every variant beside the plain run: a table for each team, its cases in the order of the sides, its starts the energies. */
+/**
+ * Every variant beside the plain run: a table for each team, its cases in the order of the sides, its starts the energies.
+ * One that can't play fails the table for all of them, and is named.
+ */
 export function variantResults(sides: readonly Side[], values: Pick<Values, "variant" | "seeds" | "first-seed">, run: (tree: string, args: readonly string[]) => CliResult = cli): (r: Run, side: Side) => SideNumbers {
   const tables = new Map<string, CliResult>();
-  return ({ team, energy }, side) => {
+  const tableOf = (tree: string, team: string, variants: readonly string[]) => {
     const [full, zero] = ["", "-zero"].map((x) => `examples/${team}${x}.scenario.json`) as [string, string];
-    const args = ["rules", full, `examples/${team}.rules.json`, "--also", zero, ...values.variant.flatMap((v) => ["--variant", v]), "--json", "--seeds", values.seeds, "--first-seed", values["first-seed"]];
-    const table = tables.get(team) ?? run(side.tree, args);
+    return run(tree, ["rules", full, `examples/${team}.rules.json`, "--also", zero, ...variants.flatMap((v) => ["--variant", v]), "--json", "--seeds", values.seeds, "--first-seed", values["first-seed"]]);
+  };
+  const named = (tree: string, team: string): CliResult => {
+    const table = tableOf(tree, team, values.variant);
+    if (table.ok) return table;
+    const failing = values.variant.map((v) => [v, tableOf(tree, team, [v])] as const).filter(([, alone]) => !alone.ok);
+    return failing.length > 0 ? { ok: false, error: failing.map(([v, alone]) => `under ${v}: ${alone.ok ? "" : alone.error}`).join("; ") } : table;
+  };
+  return ({ team, energy }, side) => {
+    const table = tables.get(team) ?? named(side.tree, team);
     tables.set(team, table);
     if (!table.ok) return table;
     const cases = table.text.trim().split("\n").slice(1).map((line) => JSON.parse(line) as TableCaseRecord);
