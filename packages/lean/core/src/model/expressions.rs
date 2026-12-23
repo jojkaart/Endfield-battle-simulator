@@ -5,6 +5,7 @@ use crate::kinds::{Element, Reaction};
 use crate::time::Frame;
 use serde::Deserialize;
 
+/// One that time alone can change, without anything happening, has its moment in noticing.rs `next_change`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Condition {
@@ -12,26 +13,18 @@ pub enum Condition {
     Any(Vec<Condition>),
     /// One of these is on: of the kits' debuffs several can be one buff in the game.
     AnyBuff(Vec<BuffId>),
+    AtLeast {
+        value: Box<Value>,
+        number: f64,
+    },
     /// The enemy has a Breach.
     Breached,
-
-    /// The hit used up at least so many infliction stacks.
-    Consumed(i32),
     /// The player controls this operator, in a team whose controlled operator can change; for a hit, as its cast began.
     Controlled(OperatorId),
     /// The same as a hit lands: where its operator stands then.
     ControlledNow(OperatorId),
     /// By who caused the event.
     EventOperator(Vec<Condition>),
-    Infliction {
-        element: Element,
-        at_least: i32,
-    },
-    Layers {
-        buff: BuffId,
-        at_least: usize,
-    },
-    Never,
     Not(Box<Condition>),
     /// The operator's running skill is one of these, before that frame of it.
     Playing {
@@ -42,14 +35,10 @@ pub enum Condition {
         reaction: Reaction,
         at_least: i32,
     },
-    Stack {
-        stack: StackId,
-        at_least: f64,
-    },
     Staggered,
-    Vulnerable(i32),
 }
 
+/// As for a condition: what time alone can change has its moment in noticing.rs `next_change`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Value {

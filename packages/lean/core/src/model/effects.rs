@@ -108,8 +108,7 @@ pub struct Trigger {
     pub on_infliction: bool,
     /// Only what skills of these kinds did.
     pub only_from: Option<Vec<SkillKind>>,
-    /// Only what the operator the player controls did.
-    pub by_controlled: bool,
+
     pub condition: Option<Condition>,
     /// How likely it acts then.
     pub chance: Option<f64>,

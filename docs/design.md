@@ -53,6 +53,16 @@ breaks one needs a recorded reason (in this document or the journal).
    SkillData/BuffData nodes and illegal rotation actions are errors, never
    defaults or silent skips. A supported subset that's explicit beats a
    guess.
+   **A log's replay says what it rejected** (the owner, 2026-12-23: "If
+   something that happened in the logs is rejected, it needs to be
+   mentioned, at least as a summary that indicates how much of that
+   happened"). Whatever the log shows, a press of any kind or a hit, is
+   either played as logged or counted in the result's summary: dropped,
+   played as another skill, played late, or played though the rules say it
+   wasn't possible, with how many and how much damage. The counts add up to
+   the log's presses and hits; one that fits no kind is counted as
+   unexplained, never left out. It holds for every view that replays or
+   simulates a log, on either engine.
 8. **Explicit units in types.** Branded types for ticks, seconds, IDs
    (`CharId`, `SkillId`) and ratios. Percentages are stored as ratios
    (`0.2`, not `20`) and converted only in the data adapters and the UI.

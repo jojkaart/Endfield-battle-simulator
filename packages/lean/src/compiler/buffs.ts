@@ -2,7 +2,7 @@
 import { Attr, FPS, allActions, attrModifier, attrTotal, clampAttr, triggerSkillId, type AttrType, type KitBuff, type KitHit, type SkillType, type ValueExpr, type StatLine } from "@efsim/engine";
 import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NEVER, NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type EventNumber, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
 import { hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
@@ -145,7 +145,7 @@ export class Buffs {
         if (of ? !concerns({ elements, skillType, kinds, decorations }, of) : (elements ?? skillType ?? kinds ?? decorations ?? when)) return [];
         const condition = this.expressions.condition(when, { operator, skillId: "", where, readsFight: true, event: [] });
         const amount = times({ layers: buff }, this.number(value, readers, where, "an attribute") ?? 0);
-        if (condition === "never") return [];
+        if (condition === NEVER) return [];
         return [condition === null ? amount : { if: { condition, then: amount, otherwise: { fixed: 0 } } }];
       });
     });

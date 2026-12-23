@@ -106,7 +106,7 @@ After that milestone, a `dev` branch takes over the role `main` has now.
 - `packages/logs` (`@efsim/logs`): log import and the log check.
 - `packages/lean` (`@efsim/lean`): the lean core simulations are moving to
   (docs/design/lean-core.md: its principles bind every change, "Settled
-  rules" and the maps of its missing features are kept current there):
+  rules", what it refuses and "Kept values" are kept current there):
   the kit compiler and the comparison in TypeScript, the core in Rust
   (`core/`, built to WebAssembly by whoever loads it, src/build.ts; never
   committed). No command plays on it before stage 3. `node
@@ -114,7 +114,12 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   and lint:changed run rustfmt and clippy on it. A new feature: refused
   by name until the compiler (src/compiler/) and the core both know it,
   with a rule's test on a made-up kit (tests/lean-rules.test.ts) and the
-  ceilings of tests/lean-principles.test.ts. An engine rule changed while
+  ceilings of tests/lean-principles.test.ts. What time alone changes for a
+  cue or a button has its moment in noticing.rs `next_change`; the
+  comparison and the made-up kits play on the build that checks it
+  (`builtCore("checked")` at a test's top level). A speed claim:
+  scripts/probes/speed/lean-cost.ts under the lock, a run and a landing
+  (round 100). An engine rule changed while
   both live goes into both in the same round (tests/lean-comparison.test.ts
   fails otherwise).
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
@@ -186,7 +191,9 @@ comparisons) before noise; a log-only reconstruction (placement, twins,
 whiffs, a several-targets assignment, hidden holds, a stage's own rules)
 only where it hides such a mechanism or blocks measuring one. Keep tests up to date and
 passing with every change. Follow the architectural principles in
-[docs/design.md](docs/design.md#architectural-principles). A verdict
+[docs/design.md](docs/design.md#architectural-principles); a log's
+replay or simulation says what of the log it rejected, by default and
+with its share of the damage (principle 7, the owner 2026-12-23). A verdict
 exemption (an `UnquantifiedReason`) cites an example;
 tests/exemption-examples.test.ts re-runs each example (a new reason
 adds its own); a round that

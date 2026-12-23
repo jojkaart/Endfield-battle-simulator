@@ -175,6 +175,25 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
      compiled skill's hitStops has; clock.ts `dilateClocks` holds the
      operator's running cast, not the one that made the stop (they differ
      only in a replay's kept tail).
+6. **The rule player overlooks a way on whose first frame a jump skipped**
+   (round 100, the lean core's code review). By events, the default of
+   `efsim rules`, the driver looks only where something can change
+   (timeline/wake.ts `nextChangeAfter`), and the start of a window of a
+   running skill is one such time, where the skill reaches it. If a jump
+   skipped that frame, the window opens where the jump lands (timing.ts
+   `windowReached`), and wake.ts names the jump's own frame. The two
+   differ when a stop begins on the jump's frame: a combo that jumps
+   4 → 15 with a way into a battle skill from its frame 10, all stopped
+   for 14 frames from frame 4, lets it go at 18; by events it is pressed
+   at 53, when the combo is over; frame by frame (`stepping: "frames"`)
+   at 18. Kits with such a window: Laevatain's battle skill in her
+   ultimate (33–75, its jump 24 → 75), Alesh's combo, Purrchena's looping
+   battle skill. **What it is worth:** nothing seen: Ink Melt, three
+   players, both starts, 16 seeds each, 300 s: the same presses both ways
+   in all 96 fights. **Fix:** wake.ts marks each skipped stretch's end too
+   (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
+   18). It costs the driver a look more at a jump. Pinned:
+   tests/policy-stepping.test.ts "looks where a jump lands".
 
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 

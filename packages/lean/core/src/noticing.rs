@@ -1,14 +1,14 @@
 //! What the player has noticed: a change a delay after it, how long by one draw for everything about a press, taken as a
 //! rule begins to call for that press. Nothing here is part of the fight.
 
-use crate::conditions::{Moment, met};
+use crate::conditions::{Moment, amount, met};
 use crate::fight::Fight;
-use crate::gates::{button_usable, combo_cooled, combo_next};
+use crate::gates::{behind_an_older_icon, combo_cooled, lit};
 use crate::kinds::SkillKind;
 use crate::model::Model;
 use crate::random::{CALLS, keyed};
 use crate::rules::{Cue, Input, Need, Rule, RuleList, Step, Thing};
-use crate::time::Frame;
+use crate::time::{Frame, NEVER, next_after};
 
 pub struct Noticing {
     seed: u32,
@@ -89,11 +89,11 @@ impl Noticing {
     fn see(&self, model: &Model, list: &RuleList, fight: &Fight, cue: &Cue) -> Seen {
         let is_so = match cue {
             Cue::Combo(operator) => {
-                let is_up = button_usable(model, fight, *operator, SkillKind::Combo, None);
-                if is_up && !combo_next(model, fight, *operator) {
+                let icon = lit(model, fight, *operator, SkillKind::Combo);
+                if icon.is_some_and(|skill| behind_an_older_icon(model, fight, skill)) {
                     return Seen::Queued;
                 }
-                is_up
+                icon.is_some()
             }
             Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
             Cue::Energy { operator, amount } => fight.energy.enough(*operator, *amount),
@@ -104,12 +104,48 @@ impl Noticing {
                 .is_none_or(|last| is_over(&list.delays[*delays], fight.now - last.frame, last.draw)),
             Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
             Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
-            Cue::Usable(Input::Attack) => true,
-            Cue::Usable(Input::Button { operator, kind, shows }) => {
-                button_usable(model, fight, *operator, *kind, shows.as_deref())
+            Cue::Usable(button) => {
+                lit(model, fight, button.operator, button.kind).is_some_and(|skill| button.wants(skill))
             }
         };
         if is_so { Seen::Yes } else { Seen::No }
+    }
+
+    /// Whether some cue is no longer as it was at the last look.
+    pub fn sees_news(&self, model: &Model, list: &RuleList, fight: &Fight) -> bool {
+        let mut watched = list.things.iter().zip(&self.things);
+        watched.any(|(thing, watched)| self.see(model, list, fight, &thing.cue) != watched.seen)
+    }
+
+    /// The first frame on which a cue can change although nothing happens and nothing is pressed until then.
+    pub fn next_change(&self, model: &Model, list: &RuleList, fight: &Fight) -> Frame {
+        let now = fight.now;
+        if model.faster_cooldowns.iter().any(|faster| fight.buffs.has(faster.buff, now)) {
+            return now + 1;
+        }
+        let costs = model.skills.iter().map(|skill| amount(fight, &skill.sp_cost, Moment::with_count(1)));
+        let by_themselves = [
+            costs.map(|cost| fight.sp.next_enough(&model.sp, now, cost)).min().unwrap_or(NEVER),
+            fight.cooldowns.next_over(now),
+            fight.windows.next_close(now),
+            fight.statuses.next_end(now),
+            fight.stagger.next_end(now),
+        ];
+        let by_cue = list.things.iter().map(|thing| match &thing.cue {
+            Cue::Since { press, delays } => self.presses[*press].last.map_or(NEVER, |last| {
+                let frames = list.delays[*delays].partition_point(|&share| last.draw >= share);
+                next_after(now, [last.frame + frames as Frame])
+            }),
+            Cue::Sp(amount) => fight.sp.next_enough(&model.sp, now, *amount),
+            Cue::Combo(_)
+            | Cue::ComboCooled(_)
+            | Cue::Energy { .. }
+            | Cue::Fight(_)
+            | Cue::FinalStrikes { .. }
+            | Cue::StaggerBar(_)
+            | Cue::Usable(_) => NEVER,
+        });
+        by_themselves.into_iter().chain(by_cue).min().unwrap_or(NEVER)
     }
 
     /// Whether what a rule needs is there; a queued combo may be pressed for once it is its turn, and isn't there yet.
@@ -148,7 +184,7 @@ impl Noticing {
     /// The player has pressed something. A rule's press takes another look at its button from the next frame on; one of
     /// the opener was planned.
     pub fn pressed(&mut self, list: &RuleList, step: &Step, now: Frame, is_planned: bool) {
-        self.acted |= matches!(step.input, Input::Button { .. });
+        self.acted |= matches!(step.input, Input::Button(_));
         let draw = keyed([self.seed, list.presses[step.press].waits, now as u32]);
         self.presses[step.press].last = Some(Last { frame: now, draw });
         if is_planned {

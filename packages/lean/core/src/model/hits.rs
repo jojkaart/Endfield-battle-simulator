@@ -50,8 +50,6 @@ pub struct Hit {
     pub sp_before_damage: bool,
     pub energy: Option<Value>,
     pub stagger: Option<Value>,
-    /// Its Stagger is only the controlled operator's: a Final Strike's.
-    pub staggers_only_controlled: bool,
     pub heals: Option<Heal>,
 }
 
@@ -120,8 +118,7 @@ pub enum Applied {
     BurstBegins(Element),
     /// The hit's own damage is an Arts Burst's, for triggers too.
     IsBurst(Element),
-    /// One more stack of the infliction that is there.
-    MoreOfInfliction,
+
     /// Forced: a Lift or a Knock Down also of an enemy without Vulnerable.
     Physical {
         status: Physical,

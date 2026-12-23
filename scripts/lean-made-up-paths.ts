@@ -85,10 +85,12 @@ export function pathsFight(draw: Draw): MadeUp {
     const shared = often(30) ? { cooldownGroup: "both", ...maybe(40, () => ({ cooldownGroupSets: false })) } : {};
     const isOther = condition();
     const window = { from: one([4, 9]), to: 30, skills: [`${name}.two`] };
+    // Not a basic attack's alone: a combo goes over into the battle skills on the same frames.
+    const intoBattle = { windows: [{ ...window, skills: [`${name}.x`, `${name}.y`] }] };
     return {
       x: act("battle", [], { ...maybe(40, () => ({ available: { not: isOther } })), ...maybe(30, () => ({ sp: 40 })), cooldown: cooldown(0, 0, 2), ...shared }),
       y: act("battle", [], { available: isOther, cooldown: cooldown(0, 3), ...shared }),
-      z: act("combo", stop(one([0, 0.1, 0.5]), one([6, 20])), { cooldown: cooldown(1, 4), ...maybe(20, () => ({ timing: RESETS })) }),
+      z: act("combo", stop(one([0, 0.1, 0.5]), one([6, 20])), { cooldown: cooldown(1, 4), timing: { ...maybe(20, () => RESETS), ...intoBattle } }),
       u: act("ultimate", stop(0, one([10, 25])), { cooldown: cooldown(0, 3), energy: 30 }),
       one: act("basic", [], { timing: { inputMap: [`${name}.two`], windows: [window] } }),
       two: act("basic", [], { chainStep: true }),

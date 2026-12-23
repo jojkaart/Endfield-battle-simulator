@@ -1,7 +1,7 @@
 // The Rust core in Node: hands a compiled fight over, asks for fights and reads the answer. Everything crosses as one JSON
 // text each way (packages/lean/core/src/border.rs), and nothing crosses while a fight plays.
 import { readFileSync } from "node:fs";
-import { builtCore } from "./build.ts";
+import { builtCore, type Build } from "./build.ts";
 
 /** What the core lets Node call; border.rs says what each does. */
 interface Exports {
@@ -13,8 +13,7 @@ interface Exports {
   readonly play: () => void;
 }
 
-/** Each press's frame and skill. */
-/** Null: the player takes back whom they control. */
+/** Each press's frame and skill; null: the player takes back whom they control. */
 export type Presses = readonly (readonly [frame: number, skill: number | null])[];
 /** Who plays: these presses, whatever a press would wait for, or the player of a compiled rule list. */
 export type Player = { readonly presses: Presses } | { readonly rules: object };
@@ -71,7 +70,13 @@ export interface Report {
   readonly endState: unknown;
 }
 
-let compiled: WebAssembly.Module | undefined;
+const compiled = new Map<Build, WebAssembly.Module>();
+
+function compiledCore(build: Build): WebAssembly.Module {
+  const core = compiled.get(build) ?? new WebAssembly.Module(readFileSync(builtCore(build)));
+  compiled.set(build, core);
+  return core;
+}
 
 /** JSON leaves out what is undefined and writes a number that isn't finite as null; the core would take both for "none". */
 function refuseHoles(field: string, value: unknown): unknown {
@@ -84,9 +89,11 @@ function refuseHoles(field: string, value: unknown): unknown {
 export class LeanCore {
   private exports: Exports | undefined;
   private readonly model: string;
+  private readonly build: Build;
 
-  constructor(model: object) {
+  constructor(model: object, build: Build = "release") {
     this.model = JSON.stringify(model, refuseHoles);
+    this.build = build;
   }
 
   /** Plays a fight with each seed. */
@@ -103,8 +110,7 @@ export class LeanCore {
   /** The core with its fight loaded: one is made for the first call, and after an error. */
   private loaded(): Exports {
     if (this.exports) return this.exports;
-    compiled ??= new WebAssembly.Module(readFileSync(builtCore()));
-    const exports = new WebAssembly.Instance(compiled).exports as unknown as Exports;
+    const exports = new WebAssembly.Instance(compiledCore(this.build)).exports as unknown as Exports;
     call(exports, "load", this.model);
     this.exports = exports;
     return exports;

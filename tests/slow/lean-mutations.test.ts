@@ -4,7 +4,7 @@
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
-import { LeanCore, USUAL_PLAYER, compileFight, compileRules, type Player } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, type Player } from "@efsim/lean";
 import { readFight } from "../../scripts/lean.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
@@ -14,6 +14,9 @@ import "../lean-enemy.test.ts";
 import "../lean-player.test.ts";
 import "../lean-rules-giving.test.ts";
 import "../lean-rules.test.ts";
+
+// Not the build with its checks on: what one of them stops isn't another fight. Built outside the test's time limit.
+builtCore();
 
 /** So often a place is tried in a fight, in values spread over it: in the example's, and in a made-up one or for a listed place. */
 const TRIES = 25;

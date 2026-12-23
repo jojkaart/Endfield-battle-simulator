@@ -23,6 +23,7 @@ import {
   type RuleList,
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
+import { enough } from "./expressions.ts";
 import { Gaps } from "./gaps.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
@@ -115,12 +116,11 @@ class RuleCompiler {
     this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
 
     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
-    return { input: this.input(step), press: this.press(pressName(step)) };
+    return { input: cast === "basic" ? "attack" : { button: this.button(step) }, press: this.press(pressName(step)) };
   }
 
-  private input(step: PolicyStep): object | string {
-    if (step.cast === "basic") return "attack";
-    return { button: { operator: this.names.operators.indexOf(step.operator), kind: step.cast, shows: step.shows === undefined ? null : this.showing(step) } };
+  private button(step: PolicyStep): object {
+    return { operator: this.names.operators.indexOf(step.operator), kind: step.cast, shows: step.shows === undefined ? null : this.showing(step) };
   }
 
   private showing({ operator, shows }: PolicyStep): number[] {
@@ -144,7 +144,8 @@ class RuleCompiler {
 
   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
-    if ("button" in sight) return { cue: { usable: this.input(sight.button) }, delays: this.delay(cls), buttonOf };
+    // The attack button is always lit.
+    if ("button" in sight) return { cue: sight.button.cast === "basic" ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
     if ("finalStrikes" in sight) {
       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
       return { cue, delays: this.delay(cls), buttonOf };
@@ -178,7 +179,7 @@ class RuleCompiler {
   private cue(cue: PolicyCue): object {
     if ("combo" in cue) return { combo: this.operator(cue.combo) };
     if ("comboCooldown" in cue) return { comboCooled: this.operator(cue.comboCooldown) };
-    if ("ultimate" in cue) return { usable: { button: { operator: this.operator(cue.ultimate), kind: "ultimate", shows: null } } };
+    if ("ultimate" in cue) return { usable: { operator: this.operator(cue.ultimate), kind: "ultimate", shows: null } };
     if ("sp" in cue) return this.atLeast("sp", cue.sp, (sp) => ({ sp }));
     // The gauge is read to a hundredth of a percent.
     if ("energy" in cue) {
@@ -196,7 +197,7 @@ class RuleCompiler {
       const { operator, stack, ...range } = cue.stacks;
       const number = this.names.stacks.findIndex((x) => x.owner === operator && x.id === stack);
       this.gaps.lackIf(number < 0, this.where, `stacks ${stack} of ${operator}, which nobody has,`);
-      return this.atLeast("stacks", range, (atLeast) => ({ fight: { stack: { stack: number, atLeast } } }));
+      return this.atLeast("stacks", range, (many) => ({ fight: enough({ stack: number }, many) }));
     }
     if ("stagger" in cue) return this.atLeast("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return { fight: cue.staggered ? "staggered" : { not: "staggered" } };
@@ -219,9 +220,9 @@ class RuleCompiler {
   }
 
   /** At least so much of something; there is always nothing of it. */
-  private atLeast(what: string, { atLeast = 0, ...rest }: { readonly atLeast?: number }, enough: (amount: number) => object): object {
+  private atLeast(what: string, { atLeast = 0, ...rest }: { readonly atLeast?: number }, cue: (amount: number) => object): object {
     this.gaps.rest(rest, `cue ${what}`, this.where);
-    return atLeast <= 0 ? ALWAYS : enough(atLeast);
+    return atLeast <= 0 ? ALWAYS : cue(atLeast);
   }
 
   /** So many stacks of an element, or of any; without a number, one. */
@@ -229,7 +230,7 @@ class RuleCompiler {
     const named = element === undefined ? undefined : elementNamed(element);
     this.gaps.lackIf(element !== undefined && named === undefined, this.where, `an infliction of ${element}`);
     const elements = named === undefined ? ELEMENTS : [named];
-    return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => ({ infliction: { element: x, atLeast: stacks } })) } }));
+    return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => enough({ inflictionStacks: x }, stacks)) } }));
   }
 }
 

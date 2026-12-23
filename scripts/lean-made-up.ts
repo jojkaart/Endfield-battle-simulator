@@ -16,7 +16,7 @@
 // holdNewStatuses); the core is right. Seeds 738, 767 and 2038 are such. Rarer: what a trigger takes from the Arts
 // Intensity as a Breach is made (the same section).
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
-import { ComparedFight, Unsupported } from "@efsim/lean";
+import { ComparedFight, USUAL_PLAYER, Unsupported } from "@efsim/lean";
 import { IDS, fightOf, gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
 import { controlFight } from "./lean-made-up-control.ts";
 import { pathsFight } from "./lean-made-up-paths.ts";
@@ -291,7 +291,7 @@ function problemsOf({ kits, presses, frames, controlImmune, inTurn }: MadeUp): r
     if (!inTurn) return playBoth(kits, presses, more).problems;
     const { data, scenario } = fightOf(kits, more);
     const opener = presses.map(([, skill]) => ({ operator: IDS[skill.slice(0, 1) as Name], cast: buttonOf(kits, skill) }));
-    return new ComparedFight(data, scenario, { opener, rules: [] }).compare(1).problems;
+    return new ComparedFight(data, scenario, { opener, rules: [] }, USUAL_PLAYER, "frames").compare(1).problems;
   } catch (error) {
     if (error instanceof Unsupported) return undefined;
     throw error;

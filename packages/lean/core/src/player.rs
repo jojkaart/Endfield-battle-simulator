@@ -5,11 +5,10 @@ use crate::gates::{Ring, can_start, ring, shown, swaps_back};
 use crate::ids::{OperatorId, SkillId};
 use crate::model::Model;
 use crate::noticing::Noticing;
-use crate::play::{Press, advance, press, start};
+use crate::play::{Press, advance, pass_time, press, start};
 use crate::random::keyed;
 use crate::rules::{Input, MissedRings, RuleList, Step};
 use crate::time::Frame;
-
 use serde::Serialize;
 
 /// The most presses on one frame: more are a circle of skills that take no time.
@@ -49,7 +48,6 @@ struct Player {
     run: Run,
 }
 
-/// What a step's button does now.
 enum ButtonNow {
     Starts(SkillId),
     NotYet,
@@ -68,10 +66,20 @@ enum Next {
 pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
     let mut player = Player::new(list, seed);
     start(model, fight);
+    // Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
+    let mut settled = 0;
     for frame in 0..=model.fight_frames {
-        advance(model, fight, frame);
-        player.noticing.look(model, list, fight);
-        player.press(model, list, fight);
+        if frame < settled {
+            pass_time(model, fight, frame);
+            debug_assert!(!player.noticing.sees_news(model, list, fight), "a cue changed before frame {settled}");
+        } else {
+            let next = advance(model, fight, frame);
+            player.noticing.look(model, list, fight);
+            settled = next.min(player.noticing.next_change(model, list, fight));
+        }
+        if player.press(model, list, fight) {
+            settled = frame;
+        }
         player.count(fight);
     }
     player.run.damage = fight.statistics.damage();
@@ -98,8 +106,10 @@ impl Player {
         }
     }
 
-    fn press(&mut self, model: &Model, list: &RuleList, fight: &mut Fight) {
+    /// Presses what there is to press on this frame; whether that was anything.
+    fn press(&mut self, model: &Model, list: &RuleList, fight: &mut Fight) -> bool {
         let now = fight.now;
+        let before = self.run.presses.len();
         for _ in 0..MOST_PRESSES {
             let what = if swaps_back(model, fight) {
                 None
@@ -115,6 +125,7 @@ impl Player {
             // What it lands at once: the frame's next press comes after it.
             advance(model, fight, now);
         }
+        self.run.presses.len() > before
     }
 
     /// What the player presses next: what is still to come of a rule, else the first rule that is ready, else an
@@ -133,7 +144,7 @@ impl Player {
 
     fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Next {
         while let Some(step) = steps_to_come(list, self.to_come).get(self.to_come.next) {
-            let button = self.button_now(model, list, fight, step);
+            let button = button_now(model, fight, step, self.ring_of(model, list, fight, step));
             let given_up = fight.now - self.to_come.since >= list.patience;
             if matches!(button, ButtonNow::NotYet) && !given_up {
                 return Next::Waits;
@@ -164,7 +175,7 @@ impl Player {
             if awaited == Some(operator) || (ring != Ring::On && !is_noticed()) {
                 continue;
             }
-            let ButtonNow::Starts(skill) = self.button_now(model, list, fight, step) else { continue };
+            let ButtonNow::Starts(skill) = button_now(model, fight, step, ring) else { continue };
             self.noticing.pressed(list, step, fight.now, false);
             self.noticing.followed(step.press);
             self.run.followed[index] += 1;
@@ -174,28 +185,10 @@ impl Player {
         None
     }
 
-    fn button_now(&self, model: &Model, list: &RuleList, fight: &Fight, step: &Step) -> ButtonNow {
-        let starts = match &step.input {
-            Input::Attack => attack(model, fight),
-            Input::Button { operator, kind, shows } => {
-                let Some(skill) = shown(model, fight, *operator, *kind) else { return ButtonNow::NotYet };
-                if shows.as_ref().is_some_and(|shows| !shows.contains(&skill)) {
-                    return ButtonNow::Other;
-                }
-                let waits = self.ring(model, list, fight, skill) == Ring::Coming;
-                Some(skill).filter(|&skill| !waits && can_start(model, fight, skill))
-            }
-        };
-        starts.map_or(ButtonNow::NotYet, ButtonNow::Starts)
-    }
-
+    /// The ring around a step's button, if the player doesn't miss it this time.
     fn ring_of(&self, model: &Model, list: &RuleList, fight: &Fight, step: &Step) -> Ring {
-        let Input::Button { operator, kind, .. } = &step.input else { return Ring::None };
-        shown(model, fight, *operator, *kind).map_or(Ring::None, |skill| self.ring(model, list, fight, skill))
-    }
-
-    /// The ring around a skill's button, if the player doesn't miss it this time.
-    fn ring(&self, model: &Model, list: &RuleList, fight: &Fight, skill: SkillId) -> Ring {
+        let Input::Button(button) = &step.input else { return Ring::None };
+        let Some(skill) = shown(model, fight, button.operator, button.kind) else { return Ring::None };
         let ring = ring(model, fight, skill);
         let is_missed = |MissedRings { share, streams }: &MissedRings| {
             let casts = self.run.presses.iter().filter(|press| press.1 == Some(skill)).count();
@@ -223,8 +216,20 @@ fn steps_to_come(list: &RuleList, to_come: ToCome) -> &[Step] {
 fn operator_of(model: &Model, step: &Step) -> OperatorId {
     match &step.input {
         Input::Attack => model.controlled,
-        Input::Button { operator, .. } => *operator,
+        Input::Button(button) => button.operator,
     }
+}
+
+/// What a step's button does now: it isn't pressed while its ring is on its way.
+fn button_now(model: &Model, fight: &Fight, step: &Step, ring: Ring) -> ButtonNow {
+    let starts = match &step.input {
+        Input::Attack => attack(model, fight),
+        Input::Button(button) => match shown(model, fight, button.operator, button.kind) {
+            Some(skill) if !button.wants(skill) => return ButtonNow::Other,
+            skill => skill.filter(|&skill| ring != Ring::Coming && can_start(model, fight, skill)),
+        },
+    };
+    starts.map_or(ButtonNow::NotYet, ButtonNow::Starts)
 }
 
 /// The attack button, of whomever the player controls: a Staggered enemy's finisher, the next step of the chain, or a

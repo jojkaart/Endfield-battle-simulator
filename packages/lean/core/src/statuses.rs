@@ -4,7 +4,7 @@
 use crate::ids::{MOST_OPERATORS, OperatorId};
 use crate::kinds::{Element, Reaction};
 use crate::model::Model;
-use crate::time::{Frame, Hold, SECOND};
+use crate::time::{Frame, Hold, SECOND, next_after};
 use crate::zones::{Zone, Zones};
 use serde::Serialize;
 use std::mem::take;
@@ -26,13 +26,13 @@ pub struct Vulnerable {
     pub by: OperatorId,
 }
 
-/// A reaction, or a Breach.
-#[derive(Clone, Copy, Serialize)]
+/// A reaction, or a Breach, which has nothing from `scale` on but its effect.
+#[derive(Clone, Copy, Default, Serialize)]
 pub struct RunningStatus {
     pub level: i32,
     pub ends: Frame,
     pub by: OperatorId,
-    /// What its operator makes of its effect: a factor.
+    /// What its operator makes of a reaction's effect: a factor.
     pub scale: f64,
     /// What it does to the enemy: Electrification and Breach add it to the damage taken, Corrosion has taken it from
     /// the resistance.
@@ -71,6 +71,13 @@ pub struct Statuses {
 impl Statuses {
     pub fn infliction(&self, now: Frame) -> Option<Infliction> {
         self.infliction.filter(|x| x.ends > now)
+    }
+
+    /// When the next of them ends.
+    pub fn next_end(&self, now: Frame) -> Frame {
+        let running = self.reactions.iter().chain([&self.breach]).flatten().map(|x| x.ends);
+        let marks = [self.infliction.map(|x| x.ends), self.vulnerable.map(|x| x.ends)];
+        next_after(now, running.chain(marks.into_iter().flatten()))
     }
 
     pub fn set_infliction(&mut self, new: Infliction) {

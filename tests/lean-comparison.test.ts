@@ -9,7 +9,7 @@ import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { readFight } from "../scripts/lean.ts";
 
 // Built here, where no time limit of a test counts it.
-builtCore();
+builtCore("checked");
 
 /** The example teams the core has every feature for; one a line, sorted. */
 const PLAYED = [
