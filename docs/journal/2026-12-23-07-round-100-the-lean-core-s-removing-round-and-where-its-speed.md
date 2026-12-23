@@ -146,8 +146,9 @@ meaning. Typhoeus with Perlica and with Si: the known Corrosion entry.
    Laevatain's window (33–75, jump 24 → 75) never met a stop on that frame.
    Against the engine 83 of the 96 fights are equal before and after; the
    other 13 part in damage only, by at most 0.94% a hit (the Corrosion entry;
-   Ardelia is in the team). `--paths` gives a combo a way into the battle
-   skills too, but with the fix taken out 8500 such fights didn't show it: the
+   Ardelia is in the team: all 96 are equal with its completed diff). A run's
+   instructions stay the same within 0.05%, so the timing stands. `--paths`
+   gives a combo a way into the battle skills too, but with the fix taken out 8500 such fights didn't show it: the
    rule test holds it, not chance.
 2. *The engine's rule player* overlooks such a window by events: known model
    error 6, pinned; none of the 96 Ink Melt fights has it.

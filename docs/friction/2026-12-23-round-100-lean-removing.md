@@ -68,7 +68,28 @@ worktree-agent-a1cc26d2a173fd08d. The most costly points come first.
 - **Files:** scripts/lean-break.ts
 - **Weight:** 1
 
-## 5. A heading of a design doc can't go, because the journal links it
+## 5. The random fights didn't find what a reviewer's small grid found
+
+- **What happened:** my fix of a gate was right for the seed that had shown
+  the error and wrong beside it: a way on that begins inside the skipped
+  frames. 10,509 random fights and every test passed. The reviewer varied the
+  fix's own numbers (where the way begins, where the stop does) over 180 small
+  fights and had it in 12. The random maker gives a combo such a way now, and
+  8500 fights still miss it: three frames have to coincide.
+- **Cause:** a random maker draws each number alone; a timing rule breaks
+  where two are equal or next to each other. And `press` in the rules' tests
+  takes one kit and one number at a time.
+- **Suggestion:** a rule's test on frames is written over a small grid as a
+  matter of course ("To add a feature", step 4): each number of the rule
+  before, at, inside and after the others. A helper that plays a kit over such
+  a grid on both engines and names the first cell that parts:
+  `grid({ from: [4, 10, 15, 17], stop: [3, 4, 5] }, (cell) => kit)`.
+- **Files:** tests/helpers/lean-rules.ts, docs/design/lean-core.md
+- **Weight:** 2
+- **Why it helps:** the engine's own rule player had an error at the same
+  place, found by the same grid.
+
+## 6. A heading of a design doc can't go, because the journal links it
 
 - **What happened:** "Stage 2's map" had served its purpose, but five journal
   entries link its heading, so removing it meant editing five entries of the
