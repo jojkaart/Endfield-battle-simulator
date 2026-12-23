@@ -355,7 +355,8 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   casts, each across several teammates' stops; 6a02 plain 569 → 559, no log better by more than a hit: held back.
 - [2026-12-22-typhoeus-kept-under-shut.diff](2026-12-22-typhoeus-kept-under-shut.diff): round 94: Typhoeus's four window
   triggers name `onCooldown: "trigger"` themselves, so the engine's combo-window-cooldown default can move to `shut` without
-  her; no change under today's default. Held back with that default, for the lead.
+  her; no change under today's default. Held back with that default, for the lead. Superseded in round 99: her icon comes
+  up at the cooldown's end with 8 Signs (docs/design/assumptions.md combo-window-cooldown).
 - [2026-12-23-guided-wait-combo.diff](2026-12-23-guided-wait-combo.diff): round 98: a guided-search edit that lets a
   press wait for a combo whose window its trigger loses to the cooldown (`shut`): of 22 on six lists none gained beyond
   the noise, eight lost by over twice it, up to 18%.

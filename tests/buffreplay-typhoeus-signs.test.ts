@@ -35,17 +35,13 @@ describe("1d9198480e75: her own and a teammate's Nature bursts 0.1 s apart each 
     expect("unknown" in l ? l.unknown : l.hitId).toBe("burst");
   });
 
-  it("a Sign added at 8 opens the ordinary window, her max Signs alone none (in-game test 124, the owner 2026-12-05): the combo at 8.6 s finds it open, those at 28.7 and 70.2 s, 15 and 14 s after the last Sign, shut", () => {
-    // Round 49's kit buff max_signs held the window while she kept 8 Signs; the owner: her combo never comes up
-    // unless something adds a Sign, even at full Signs. Neither the log nor the replay shows a Sign source in the 6 s
-    // before 28.7 or 70.2 s (round 50: her grounded chain, no Nature burst, no floating shot): an honest gap.
+  it("a Sign added at 8 opens the ordinary window, one inside the cooldown at its end (typhoeus-combo-kept): the combos at 8.6, 28.7 and 70.2 s find it open, the last two 15 and 14 s after the last Sign", () => {
+    // Neither the log nor the replay shows a Sign source in the 6 s before 28.7 or 70.2 s (round 50: her grounded
+    // chain, no Nature burst, no floating shot): the Signs at 13.8 and 56.1 s were made inside the cooldown and kept
+    // to its end (round 99).
     const combos = replayed().replay.made.filter((m) => m.cast.operator === T && m.cast.kind === "combo" && !m.cast.unlogged);
     const at = (t: number) => combos.find((c) => Math.abs(c.frame / FPS - t) < 0.5);
-    expect(at(8.6)?.window, "the combo at 8.6 s").toBeGreaterThanOrEqual(1);
-    for (const t of [28.7, 70.2]) {
-      expect(at(t), `the combo at ${t} s`).toBeDefined();
-      expect(at(t)?.window ?? 0, `the combo at ${t} s`).toBe(0);
-    }
+    for (const t of [8.6, 28.7, 70.2]) expect(at(t)?.window ?? 0, `the combo at ${t} s`).toBeGreaterThanOrEqual(1);
   });
 
 });

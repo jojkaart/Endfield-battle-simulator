@@ -8,7 +8,7 @@ import { type ActiveBuff, buffEndedEvent } from "../buffs.ts";
 import { expireStatus, nextTick, tickStatus } from "../status.ts";
 import type { Cast, PendingEnemyAction, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { DIVE, DODGE } from "./rules.ts";
-import { kitSkill, panelAt, timingOf } from "./context.ts";
+import { comboReadyFrame, cooldownEndCombos, kitSkill, panelAt, timingOf } from "./context.ts";
 import { breakHold, holdWorld, notBurst, pauseHold, shiftOperator, slowDown } from "./clock.ts";
 import { gainEnergy, gainSp, interruptPoise, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { breakPhaseStart, enrageCast } from "./stagerules.ts";
@@ -145,11 +145,14 @@ type Due =
   /** `target`: another target's tick (TimelineScenario.landingTargets: timeline/targets.ts), run on it. */
   | { readonly step: "statusTick"; readonly frame: number; readonly target?: number }
   | { readonly step: "buffTick"; readonly frame: number; readonly buff: ActiveBuff }
+  /** An operator's combo comes off cooldown (TimelineState.comboCooling): the event `comboCooldownEnded`. */
+  | { readonly step: "cooldownEnd"; readonly frame: number; readonly operator: string }
   | { readonly step: "scheduled"; readonly frame: number; readonly item: Scheduled };
 
 /**
  * The first thing due by a frame, in the in-frame order (schedule.ts IN_FRAME, dueBefore): of what's scheduled, and of
- * what the state's own times make due (the enemy's status ticks, buffs' ends and periodic ticks); null when nothing is.
+ * what the state's own times make due (the enemy's status ticks, buffs' ends and periodic ticks, a combo's cooldown's
+ * end); null when nothing is.
  */
 function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt?: OrderAt): Due | null {
   let item: Scheduled | null = null;
@@ -167,6 +170,10 @@ function nextDue(ctx: TimelineContext, st: TimelineState, frame: number, orderAt
   if (expiry !== null) due = earlierDue(due, { step: "buffExpiry", frame: expiry });
   const buffTick = nextBuffTick(st.buffs, frame);
   if (buffTick) due = earlierDue(due, { step: "buffTick", frame: buffTick.frame, buff: buffTick.b });
+  for (const operator in st.comboCooling) {
+    const end = comboReadyFrame(st, cooldownEndCombos(ctx, operator));
+    if (end <= frame) due = earlierDue(due, { step: "cooldownEnd", frame: end, operator });
+  }
   return due;
 }
 
@@ -198,9 +205,10 @@ class LazyConsumers {
 
 /**
  * The first frame after `frame` at which anything is due (nextDue's sources: what's scheduled, of every kind; the enemy's
- * status ticks; buffs' ends and periodic ticks), or null: the frames at which a state can change on its own.
+ * status ticks; buffs' ends and periodic ticks; a combo's cooldown's end that is an event), or null: the frames at which a
+ * state can change on its own.
  */
-export function nextEventAfter(st: TimelineState, frame: number): number | null {
+export function nextEventAfter(ctx: TimelineContext, st: TimelineState, frame: number): number | null {
   // No arrow over `next` and `frame` (round 83: its context and closure at every call): each time through laterOf.
   let next: number | null = null;
   for (const x of st.scheduled) next = laterOf(next, frame, x.frame);
@@ -210,6 +218,7 @@ export function nextEventAfter(st: TimelineState, frame: number): number | null 
     next = laterOf(next, frame, b.expiresAt);
     if (tickDueBeforeEnd(b)) next = laterOf(next, frame, b.nextTick);
   }
+  for (const operator in st.comboCooling) next = laterOf(next, frame, comboReadyFrame(st, cooldownEndCombos(ctx, operator)));
   return next;
 }
 
@@ -281,6 +290,11 @@ function advanceFrom(ctx: TimelineContext, state: TimelineState, frame: number):
           const side = attackerSide(st, b.owner, at);
           st = { ...st, buffs: st.buffs.map((x) => (x.id === b.id && x.owner === b.owner && x.appliedAt === b.appliedAt && x.snapshot ? { ...x, snapshot: side } : x)) };
         }
+        break;
+      }
+      case "cooldownEnd": {
+        const { [due.operator]: _over, ...cooling } = st.comboCooling ?? {};
+        st = runTriggers(ctx, { ...st, comboCooling: cooling }, [{ type: "comboCooldownEnded", frame: at, operator: due.operator }], null);
         break;
       }
       case "scheduled":

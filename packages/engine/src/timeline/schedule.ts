@@ -21,6 +21,7 @@ import type { Clock, Scheduled, TimelineContext, TimelineScenario, TimelineState
  *  9. afterHits    delayed trigger actions after their frame's hits (KitTrigger.afterHits)
  * 10. jump         jumps and ends on casts' timelines, a dive's next part: what's at the jump's own skill frame happens first
  * 11. auto         teammates' own basic attacks (teammates.ts): once the frame's own casts' effects are in
+ * 12. cooldownEnd  a combo's cooldown over (TimelineState.comboCooling): its event reads the frame's own hits (round 99)
  *
  * Within a step at one frame: a replay's pinned landings by their logged ms, then at one ms by the log's Stagger bars
  * (loggedOrder); then, where a replay names an order at that frame (TimelineScenario.orderAt: a probe's, never a
@@ -33,7 +34,7 @@ import type { Clock, Scheduled, TimelineContext, TimelineScenario, TimelineState
  * after that hit, before the frame's later hits, a same-skill KitHit at the frame listed after it included);
  * `afterHits` with `delay: 0` runs its actions in step 9, after them (round 34: Typhoeus's 5th-arrow hit-stop).
  */
-export const IN_FRAME = ["stop", "burst", "statusTick", "buffExpiry", "action", "energy", "enemyAction", "buffTick", "hit", "afterHits", "jump", "auto"] as const;
+export const IN_FRAME = ["stop", "burst", "statusTick", "buffExpiry", "action", "energy", "enemyAction", "buffTick", "hit", "afterHits", "jump", "auto", "cooldownEnd"] as const;
 export type Step = (typeof IN_FRAME)[number];
 export const IN_FRAME_RANK = Object.fromEntries(IN_FRAME.map((s, i) => [s, i])) as Readonly<Record<Step, number>>;
 

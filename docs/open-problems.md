@@ -1747,11 +1747,12 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    a window open anyway: a scratch count over measure's kept gateWindows); the leaving-battle reset (passive_arrowrecover's
    abilityEvent 150 / 6: Signs finished, then energy_enterfight's 4 created at once on re-entering, no Sign added at
    8; her four Power Shots after the combo fit 8 Signs and 4 alike). Still possible: a stage event at the new wave
-   (Ardelia's press at the same ms is shut too, the several-targets assignment). **Since round 97 a Sign
-   inside her cooldown is lost, as every operator's trigger is** (combo-window-cooldown `shut`, item 9). Her presses
-   with no new Sign after the cooldown (12 of 16 such cooldowns) are shut in the replay and unexplained:
-   in-game-tests.md "Oddities to think about with the owner" 4. Ruled out: a Sign source the replay lacks at the nine
-   presses rounds 55 and 57 looked at (each has its Sign, inside the cooldown).
+   (Ardelia's press at the same ms is shut too, the several-targets assignment). **Fixed (round 99,
+   docs/journal/2026-12-23-05-round-99-typhoeus-s-signs-are-kept-to-her-combo-cooldown-s.md):** her icon comes up
+   at her cooldown's end if she holds 8 Signs then, for her alone (kit assumption typhoeus-combo-kept `ready`, the event
+   comboCooldownEnded; docs/design/assumptions.md combo-window-cooldown). Ruled out: a Sign that comes by itself over time (nothing creates arrow_recovertimer or
+   combo_skill_arrowrecover_speedup), a grounded Final Strike or the hover's pulses as the opener, a Sign source the replay
+   lacks. **Still possible:** an icon that stays until pressed (three presses at the 6 s limit). Unexplained: why only she, and the owner's tests 124 and 127.
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
    trigger, f2ef389 and b824f9a). A "window" there counts each refresh, so one long unused stretch counts several.
    Liino (`scratch` probe over her logs): her Cosmovoice windows, 0 used of about 35 (her ultimate's own forced
@@ -1832,7 +1833,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      0.1–0.4 s later in log time and 0–2.4 world frames. Each start is backed out of its own hits through the
      other's stop, which can't order them. Where both presses have a logged cast event (28 pairs), the older's comes
      first in 13 and in the same ms in 14; the newer's comes first in 1. In 11 more, the log's events put the older
-     press first or in the same ms (8 in one ms: 00ae 4.33, 458b 231.90, bb80 24.47 s…).
+     press first or in the same ms (8 in one ms: 00ae 4.33, 458b 231.90, bb80 24.47 s…). **Recounted (round 99):** the
+     same ms says nothing (its order is the export's own, docs/design/data.md "Cast events of one ms"), so the
+     "27 of 28" is 13 of the 14 pairs with two different times, and the 11 more are 3. The class stands on those.
    - **87: an older icon from a trigger inside its cooldown.** Such a trigger is lost: decided in round 94, the
      default since round 97 (below).
    - **58 others.** 17 rows are Liino's windows from a teammate's reaction or consumption in her stance, never
@@ -1877,8 +1880,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    possible:** a grace of up to half a second (−2 to 0: no difference). Some cooldowns end late in the replay: 28 presses
    come after a trigger 0.5–2 s before our cooldown's end, 14 of them before that end (corrected in round 95; round 94
    counted 35 and 19 because its report ignored a cooldown's later cuts). **Answered in round 95, below.** Typhoeus's
-   presses without a new Sign after her cooldown (item 5) fit no reading of it: "Oddities to think about with the owner" 4,
-   docs/in-game-tests.md. `shut` is the default since round 97. Under `shut` more older icons are windows a press ran in (25 → 39
+   presses without a new Sign after her cooldown (item 5) come after the cooldown's end at 8 Signs, which brings her icon since round 99. `shut` is the default
+   since round 97. Under `shut` more older icons are windows a press ran in (25 → 39
    development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
    **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
    placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the

@@ -12,7 +12,7 @@
 // icon up against `stack`. Each press with an older icon up is classed by its least explained older icon (gatesview.ts
 // OLDER_WHY, round 57): `pressed`; "inside this press's slow-down" (the older combo pressed within SAME_SLOWDOWN world
 // frames after it: the placement can't order two presses inside one combo's slow-down, and the log's cast events put
-// the older first in 27 of 28 such pairs that have both); "opened inside its cooldown" (its icon's availability past
+// the older first in 13 of 14 such pairs at two different times; one ms says nothing, same-ms-order.ts); "opened inside its cooldown" (its icon's availability past
 // its latest opening: combo-window-cooldown `trigger`); or "other". A windowless combo (Camille's Hunter Pursuit:
 // KitSkill.comboWindow false) is no press here and sets no ready frame. The windows are the replay's window history
 // (BuffReplay.windowHistory; round 52, the round-51-combo-queue report point 3).

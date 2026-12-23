@@ -35,8 +35,8 @@ only where it hides such a mechanism.
   a press leaves its window open;
   round 50 undid Typhoeus's max-Signs window (test 124: only a Sign added brings her
   combo); round 53: Liino's own Cosmovoice bomb opens no window of hers (`by: teammate`),
-  the other unused windows noise; Typhoeus's presses with no new Sign after her cooldown
-  are unexplained (open-problems "Time gates" 5; in-game-tests.md "Oddities" 4);
+  the other unused windows noise; round 99: Typhoeus's icon comes up at her cooldown's
+  end with 8 Signs, for her alone, against the owner's tests 124 and 127 (open-problems "Time gates" 5);
   next Laevatain's combo lock (test 121), 1a77's Melting Flame (round 55: a whiffed tail,
   ReplayCastOptions.whiffFrom, and JUMPDROP by skippedBy fix it but worsen the hold-outs:
   held back, docs/tried/2026-12-06-tail-whiff-cast-bound.diff; next a whiff read from the log).

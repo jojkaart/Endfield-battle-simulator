@@ -12,7 +12,7 @@ import { clampAttr, skillLevel } from "../stats.ts";
 import { FPS } from "../units.ts";
 import { type ReadySet, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { SP } from "./rules.ts";
-import { attrTotal, enemyAttr, maxPoise, panelAt, skillCosts, skillGroup } from "./context.ts";
+import { attrTotal, comboReadyFrame, cooldownEndCombos, enemyAttr, maxPoise, panelAt, skillCosts, skillGroup } from "./context.ts";
 import { engineReading } from "../assumptions.ts";
 import { EngineError } from "../errors.ts";
 
@@ -202,7 +202,7 @@ export function rebaseCooldowns(ctx: TimelineContext, before: TimelineState, aft
     const key = (b: ActiveBuff) => `${b.owner} ${b.id} ${b.appliedAt} ${b.expiresAt}`;
     const [wasKeys, nowKeys] = [new Set(was.map(key)), new Set(now.map(key))];
     const changed = [...now.filter((b) => !wasKeys.has(key(b))), ...was.filter((b) => !nowKeys.has(key(b)))];
-    out = { ...out, ...readySettings(out, readyAt, op, frame, () => `rate ${[...new Set(changed.map((b) => b.id))].join(",")}`) };
+    out = { ...out, ...readySettings(ctx, out, readyAt, op, frame, () => `rate ${[...new Set(changed.map((b) => b.id))].join(",")}`) };
   }
   return out;
 }
@@ -240,16 +240,19 @@ function sameRated(a: readonly ActiveBuff[], b: readonly ActiveBuff[]): boolean 
 
 /**
  * A new readyAt to spread into a state, with a TimelineState.readySets entry per skill whose ready frame differs from
- * `st`'s, set by `operator` at `frame` (`source`: ReadySet.source per skill).
+ * `st`'s, set by `operator` at `frame` (`source`: ReadySet.source per skill). Every change of a ready frame goes through
+ * here, so this is where a combo's cooldown is marked as running for its end's event (TimelineState.comboCooling).
  */
-export function readySettings(st: Pick<TimelineState, "readyAt" | "readySets">, readyAt: TimelineState["readyAt"], operator: string, frame: number, source: (skillId: string) => string): Pick<TimelineState, "readyAt" | "readySets"> {
+export function readySettings(ctx: TimelineContext, st: Pick<TimelineState, "readyAt" | "readySets" | "comboCooling">, readyAt: TimelineState["readyAt"], operator: string, frame: number, source: (skillId: string) => string): Pick<TimelineState, "readyAt" | "readySets" | "comboCooling"> {
   if (readyAt === st.readyAt) return { readyAt };
+  const combos = cooldownEndCombos(ctx, operator);
+  const cooling = combos.length > 0 && !st.comboCooling?.[operator] && comboReadyFrame({ readyAt }, combos) > frame ? { comboCooling: { ...st.comboCooling, [operator]: true as const } } : undefined;
   const sets: ReadySet[] = [];
   for (const [skillId, to] of Object.entries(readyAt)) {
     const from = st.readyAt[skillId];
     if (from !== to) sets.push({ frame, operator, skillId, ...(from !== undefined ? { from } : {}), to, source: source(skillId) });
   }
-  return sets.length ? { readyAt, readySets: [...(st.readySets ?? []), ...sets] } : { readyAt };
+  return { readyAt, ...(sets.length ? { readySets: [...(st.readySets ?? []), ...sets] } : {}), ...cooling };
 }
 
 /** Most ultimate energy an operator can hold: its kit's ultimate cost (the highest, if it has several). */
@@ -368,7 +371,7 @@ export function levelRevivalAnswer(ctx: TimelineContext, st: TimelineState, fram
         const r = readyAt[s.skillId];
         if (r !== undefined && r > frame) readyAt = { ...readyAt, [s.skillId]: frame };
       }
-      out = { ...out, ...readySettings(out, readyAt, op, frame, () => "revival") };
+      out = { ...out, ...readySettings(ctx, out, readyAt, op, frame, () => "revival") };
     }
     const teamWindow = (k: string) => operators.some((op) => k === op || k.startsWith(`${op}>`));
     for (const [k, w] of Object.entries(out.comboWindow)) if (teamWindow(k)) out = withWindowEvent(ctx, out, { frame, key: k, kind: "reset", ...windowBefore(w) });

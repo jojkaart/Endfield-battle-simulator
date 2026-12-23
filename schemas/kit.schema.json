@@ -954,6 +954,19 @@
               {
                 "type": "object",
                 "required": [
+                  "event"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "event": {
+                    "const": "comboCooldownEnded"
+                  }
+                },
+                "description": "The owner's own combo comes off cooldown (ran out, cut or reset), once per cooldown, after everything else of that frame; none for a combo ready since the fight's start (Typhoeus's icon at 8 Signs, round 99)."
+              },
+              {
+                "type": "object",
+                "required": [
                   "event",
                   "categories"
                 ],
