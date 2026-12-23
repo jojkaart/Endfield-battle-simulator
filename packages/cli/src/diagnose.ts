@@ -35,6 +35,7 @@ import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from ".
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, underAssume } from "./assume.ts";
 import { playerWords } from "./player.ts";
+import { ultimatesReadyLine } from "./ultimateready.ts";
 
 // --- Probes: one gear stat line of a typical size ---------------------------------------------------------
 
@@ -436,6 +437,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
       ]),
       ["l", "r", "r", "r", "r", "r", "r", "r", "r", "l", "r", "r", "l", "r", "r"],
     ),
+    ultimatesReadyLine(dg, name),
     `Team SP: at the cap ${s1(dg.sp.atCapSeconds)} s; lost to it ${n0(dg.sp.wastedRegen)} by regeneration, ${n0(dg.sp.wastedGrants)} by grants.`,
     "",
     `What drives ${name(dg.main)} (the most damage; ${s1(dg.mainUltimates)} ultimates): other operators' effects on its hits (uptime on it; share of its damage, and of its ultimate's, they applied to):`,
