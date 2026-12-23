@@ -117,6 +117,15 @@ describe("test-inputs: the folders and the key", () => {
     expect(inputKeys(tree(base, { docs: "d2" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key).toBe(inputKeys(tree(base, { docs: "d1" }), ["tests/one.test.ts"], undefined, ["docs"])[0]?.key);
   });
 
+  // Round 110 (the round-84-b-speed-tools-lock-copies report point 1).
+  it("takes a Markdown file under scripts/ for the input of the tests that read its folder, not of every test", () => {
+    const t = treeAt("HEAD");
+    const md = "scripts/probes/README.md";
+    const edited: Tree = { ...t, blobs: new Map([...t.blobs, [md, "another"]]), folders: new Map([...t.folders].map(([f, id]) => [f, f === "scripts" ? "another" : id])), blobOf: (p) => (p === md ? "another" : t.blobOf(p)) };
+    const files = ["tests/doc-links.test.ts", "tests/damage.test.ts"];
+    expect([...keyReach(t, edited, inputKeys(t, files), inputKeys(edited, files)).byFile.keys()]).toEqual(["tests/doc-links.test.ts"]);
+  });
+
   it("reads the lean core's crate where a file it reaches names it, and nowhere else", () => {
     const base = {
       "packages/lean/src/build.ts": 'export const CRATE = join(ROOT, "packages/lean/core");\n',

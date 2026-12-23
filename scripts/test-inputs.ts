@@ -11,8 +11,8 @@
 //   reaches the whole file. Type-only imports are left out (vitest strips them). Every test file's closure starts with
 //   the suites' setup file (tests/setup-shared-data.ts) and the vitest configs.
 // - Shared inputs (every key): package-lock.json, package.json, tsconfig.json, the data gitlinks (data/: the game data
-//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript (tables, configs,
-//   tests/slow/pending-costs.json), tests/snapshots/ aside.
+//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
+//   configs, tests/slow/pending-costs.json), tests/snapshots/ aside.
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
@@ -667,13 +667,16 @@ export function snapshotListing(text: string): boolean {
   return text.split("\n").some((l) => /\b(?:readdirSync|globSync|readdir)\(/.test(l) && (/\bsnapshots\b/.test(l) || (varUse?.test(l) ?? false)));
 }
 
-/** Every shared input as path:id lines. */
+/**
+ * Every shared input as path:id lines. A Markdown file is none: its reader names it or its folder (round 110, the
+ * round-84-b-speed-tools-lock-copies report point 1: a new row in scripts/probes/README.md ran every test file again).
+ */
 function sharedLines(tree: Tree): string[] {
   const lines: string[] = [];
   for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
   for (const [p, id] of tree.blobs) {
     if (p.startsWith("data/")) lines.push(`${p}:${id}`);
-    else if (/^(packages|tests|scripts)\//.test(p) && !p.endsWith(".ts") && !p.startsWith("tests/snapshots/") && !p.startsWith(`${CRATE}/`)) lines.push(`${p}:${id}`);
+    else if (/^(packages|tests|scripts)\//.test(p) && !/\.(?:ts|md)$/.test(p) && !p.startsWith("tests/snapshots/") && !p.startsWith(`${CRATE}/`)) lines.push(`${p}:${id}`);
   }
   return lines.sort();
 }
@@ -1259,10 +1262,10 @@ export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readon
 }
 
 /**
- * The shared inputs (non-TypeScript files under packages/, tests/, scripts/) the log-check key leaves out: Markdown and
- * the probes, which snapshots.ts codeKey already leaves out as read by no snapshot (NOT_READ).
+ * The shared inputs (sharedLines) the log-check key leaves out: the probes', which snapshots.ts codeKey already leaves
+ * out as read by no snapshot (NOT_READ).
  */
-export const notReadByLogCheck = (path: string) => path.endsWith(".md") || path.startsWith("scripts/probes/");
+export const notReadByLogCheck = (path: string) => path.startsWith("scripts/probes/");
 
 /**
  * Why test files' keys differ between two trees (round 62, the round-60-test-reach report point 1: why premerge ran a
