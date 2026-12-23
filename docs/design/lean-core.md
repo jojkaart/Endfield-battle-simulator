@@ -210,6 +210,12 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
 - **The ATK of Combustion's next tick** and a buff to ATK that asks for the enemy's infliction or status: Yvonne's asks for
   them, but for Crit DMG; no kit has one to ATK.
 - **A Lift on a hit that itself uses up the Solidification** still sees it. No kit has such a hit.
+- **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
+  every condition; the old engine judges the second by what the first left. Arclight and Pogranichnik have two such, but
+  one for each potential.
+- **When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one:** the old
+  engine counts the stop, the core doesn't. Typhoeus's fifth arrow has such a stop and no such jump, fourteen skills the
+  jump and no such stop.
 
 And one rule where the old engine has two:
 
