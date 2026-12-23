@@ -44,41 +44,91 @@
 //
 //   EFSIM_TEST_DIAG=$PWD/scratch/diag-a.jsonl npx vitest run --logHeapUsage --reporter=./scripts/vitest-progress.ts
 //
-// Round 71 (the round-70-measure-records report point 2: a container restart killed premerge's suite after 140 of 358
-// files had passed, and the rerun ran all 358): with EFSIM_PASSED_FILES=<an absolute file>, each file that passed
-// appends `{"file": …, "at": …}` there as it finishes (premerge.ts sets it per suite: a killed run's passes are taken
-// by the next premerge at the same clean tree, premerge.ts partialPasses).
+// Round 110 (a review of the round: premerge, smoke and lint:changed each guessed from vitest's JSON report, which
+// shows neither an unhandled error nor a describe hook's): with EFSIM_RUN_RECORD=<an absolute file>, the run appends
+// what happened there, a line per file as it finishes and one at its end, and those three and merge.ts read it with
+// readRun alone. A killed run leaves the lines of the files it finished (round 71, the round-70-measure-records report
+// point 2: premerge takes their passes, premerge.ts takePartial).
 
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { loadavg } from "node:os";
-import type { Reporter, TestModule, TestRunEndReason, TestSpecification } from "vitest/node";
+import type { Reporter, TestModule, TestRunEndReason, TestSpecification, Vitest } from "vitest/node";
 import { timesFile, type DiagRecord, type TimesRecord } from "./test-times.ts";
 
 /** The first line of an error's message, at most 300 characters. */
 const firstLine = (e: { readonly message?: string } | undefined) => (e?.message ?? "(no message)").split("\n").find((l) => l.trim())?.slice(0, 300) ?? "(no message)";
 
-/** The errors of a file's describes: their hooks' (a beforeAll that throws or times out), which fail no test of their own. */
-const suiteErrors = (module: Pick<TestModule, "children">) => [...module.children.allSuites()].flatMap((s) => s.errors().map((e) => ({ suite: s.fullName, message: e.message })));
-
-/** A failed file's lines under its FAIL line: the file's own errors, its describes' hooks', each failed test's full name and error's first line. */
-export function failureLines(module: Pick<TestModule, "children" | "errors">): string[] {
-  const out: string[] = [];
-  for (const e of module.errors()) out.push(`  ✗ (file): ${firstLine(e)}`);
-  for (const e of suiteErrors(module)) out.push(`  ✗ ${e.suite} (a hook): ${firstLine(e)}`);
-  for (const t of module.children.allTests("failed")) out.push(`  ✗ ${t.fullName}: ${firstLine(t.result().errors?.[0])}`);
-  return out;
+/**
+ * What failed in a file, each error by what it failed and its first line: the file's own (an import, a hook outside any
+ * describe), its describes' hooks' (a beforeAll that throws or times out fails no test of its own), its tests'.
+ */
+function failures(module: Pick<TestModule, "children" | "errors">): { readonly what: string; readonly message: string }[] {
+  const of = (what: string, errors: readonly ({ readonly message?: string } | undefined)[]) => errors.map((e) => ({ what, message: firstLine(e) }));
+  return [
+    ...of("(file)", module.errors()),
+    ...[...module.children.allSuites()].flatMap((s) => of(`${s.fullName} (a hook)`, s.errors())),
+    ...[...module.children.allTests("failed")].flatMap((t) => of(t.fullName, t.result().errors?.length ? (t.result().errors ?? []) : [undefined])),
+  ];
 }
 
-/** A timeout's message (premerge.ts TIMEOUT: the files it re-runs alone). */
+/** A failed file's lines under its FAIL line (failures). */
+export const failureLines = (module: Pick<TestModule, "children" | "errors">): string[] => failures(module).map((f) => `  ✗ ${f.what}: ${f.message}`);
+
+/** A timeout's message. */
 const TIMEOUT = /\b(Test|Hook) timed out in \d+ms/;
 
-/** Whether a failed file's only failures are timeouts (no error of the file's own, every failed test's and hook's error a timeout). */
+/** Whether a failed file's only failures are timeouts. */
 export function timedOutOnly(module: Pick<TestModule, "children" | "errors" | "state">): boolean {
-  if (module.state() !== "failed" || module.errors().length) return false;
-  const hooks = suiteErrors(module);
-  const tests = [...module.children.allTests("failed")].map((t) => t.result().errors ?? []);
-  const timeouts = (errors: readonly { readonly message?: string }[]) => errors.every((e) => TIMEOUT.test(e.message ?? ""));
-  return hooks.length + tests.length > 0 && timeouts(hooks) && tests.every((es) => es.length > 0 && timeouts(es));
+  const failed = module.state() === "failed" ? failures(module) : [];
+  return failed.length > 0 && failed.every((f) => TIMEOUT.test(f.message));
+}
+
+/** A line of a run's record (EFSIM_RUN_RECORD): a finished file's, or the run's last (`ended`); `unhandled`: the errors since the line before. */
+interface RunLine {
+  readonly at: number;
+  readonly file?: string;
+  readonly state?: "passed" | "failed" | "timeout" | "other";
+  readonly failing?: readonly string[];
+  readonly ended?: boolean;
+  readonly unhandled: readonly string[];
+}
+
+/** What happened in a vitest run, by its record (readRun); files by their repository-relative paths. */
+export interface RunRecord {
+  /** The run came to its end: neither killed nor interrupted. */
+  readonly ended: boolean;
+  /** The errors no test caught (a rejection left alone, a killed worker), which fail the run and name no file. */
+  readonly unhandled: readonly string[];
+  /** The files that ran and passed; none where an error was unhandled, since any of them may have thrown it. */
+  readonly passed: readonly string[];
+  readonly failed: readonly string[];
+  /** What failed, `<file> > <the test's full name, "<describe> (a hook)" or "(file)">` each. */
+  readonly failing: readonly string[];
+  /** The files to run again alone: those that timed out, where nothing else went wrong. */
+  readonly timedOut: readonly string[];
+}
+
+/** Reads a run's record, its lines before `since` (ms) left out; a missing file is a run that never ended. */
+export function readRun(path: string, since = 0): RunRecord {
+  const files = new Map<string, RunLine>();
+  const unhandled: string[] = [];
+  let ended = false;
+  for (const text of existsSync(path) ? readFileSync(path, "utf8").split("\n") : []) {
+    let line: RunLine;
+    try {
+      line = JSON.parse(text) as RunLine;
+    } catch {
+      continue; // the end of the file, or a line cut by a kill
+    }
+    if (line.at < since) continue;
+    unhandled.push(...line.unhandled);
+    if (line.file) files.set(line.file, line);
+    else ended = line.ended === true;
+  }
+  const of = (...states: RunLine["state"][]) => [...files].filter(([, l]) => states.includes(l.state)).map(([f]) => f);
+  const failed = of("failed", "timeout");
+  const timedOut = of("timeout");
+  return { ended, unhandled, passed: unhandled.length ? [] : of("passed"), failed, failing: failed.flatMap((f) => files.get(f)?.failing ?? []), timedOut: ended && !unhandled.length && timedOut.length === failed.length ? timedOut : [] };
 }
 
 /**
@@ -199,6 +249,27 @@ export default class ProgressReporter implements Reporter {
   private total = 0;
   private done = 0;
   private readonly start = performance.now();
+  private vitest: Vitest | undefined;
+  private unhandled = 0;
+  private readonly record = process.env["EFSIM_RUN_RECORD"];
+
+  constructor() {
+    // This run's alone: a vitest a test starts (tests/vitest-progress.test.ts) would write its files there too.
+    delete process.env["EFSIM_RUN_RECORD"];
+  }
+
+  onInit(vitest: Vitest): void {
+    this.vitest = vitest;
+  }
+
+  /** Appends a line to the run's record; a record that can't be written reads as a run that never ended. */
+  private note(line: Omit<RunLine, "at" | "unhandled">): void {
+    if (!this.record) return;
+    const errors = this.vitest?.state.getUnhandledErrors() ?? [];
+    const unhandled = errors.slice(this.unhandled).map((e) => firstLine(e as { message?: string }));
+    this.unhandled = errors.length;
+    appendFileSync(this.record, `${JSON.stringify({ at: Date.now(), ...line, unhandled } satisfies RunLine)}\n`);
+  }
 
   onTestRunStart(specifications: readonly TestSpecification[]): void {
     this.total = specifications.length;
@@ -209,18 +280,16 @@ export default class ProgressReporter implements Reporter {
     this.done++;
     const seconds = moduleSeconds(module);
     const state = module.state();
-    const verdict = state === "passed" ? "pass" : state === "failed" ? (timedOutOnly(module) ? "TIMEOUT" : "FAIL") : state;
+    const timedOut = timedOutOnly(module);
+    const verdict = state === "passed" ? "pass" : state === "failed" ? (timedOut ? "TIMEOUT" : "FAIL") : state;
     const elapsed = ((performance.now() - this.start) / 1000).toFixed(0);
     const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})${slowestNote(module)}`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
-    const passedFile = process.env["EFSIM_PASSED_FILES"];
-    if (passedFile && state === "passed") {
-      try {
-        appendFileSync(passedFile, `${JSON.stringify({ file: module.relativeModuleId, at: Date.now() })}\n`);
-      } catch {
-        // only a shortcut for the next premerge
-      }
-    }
+    const file = module.relativeModuleId;
+    const what = failures(module).map((f) => f.what);
+    if (state === "failed") this.note({ file, state: timedOut ? "timeout" : "failed", failing: [...new Set(what.length ? what : ["(file)"])].map((w) => `${file} > ${w}`) });
+    // A test without a result (its worker gone) leaves its file unfinished, whatever its state.
+    else this.note({ file, state: state === "passed" && ![...module.children.allTests()].some((t) => t.result().state === "pending") ? "passed" : "other" });
     const diag = process.env["EFSIM_TEST_DIAG"];
     if (diag) {
       try {
@@ -234,6 +303,7 @@ export default class ProgressReporter implements Reporter {
   onTestRunEnd(modules: readonly TestModule[], unhandledErrors: readonly unknown[], reason: TestRunEndReason): void {
     const label = process.env["EFSIM_TEST_TIMES"];
     if (label && reason !== "interrupted") keepTimes(timesRecord(modules, label, performance.now() - this.start, Date.now()));
+    this.note({ ended: reason !== "interrupted" });
     if (process.env["EFSIM_PROGRESS_DONE"] === "0") return;
     for (const e of unhandledErrors) process.stdout.write(`  ✗ (unhandled): ${firstLine(e as { message?: string })}\n`);
     process.stdout.write(`${vitestDoneLine(modules, reason, unhandledErrors.length, modules.filter(timedOutOnly).map((m) => m.relativeModuleId))}\n`);

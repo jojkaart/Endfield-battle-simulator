@@ -86,7 +86,7 @@
 //                                                                   off there, the main checkout's default
 // - Each file that passes is noted as it finishes (round 71, the round-70-measure-records report point 2: a container
 //   restart killed a final premerge's suite after about 140 of 358 files, and the rerun queued again and ran all 358):
-//   the progress reporter appends it to scratch/premerge-partial/<tree>-<suite>.jsonl (EFSIM_PASSED_FILES). A suite
+//   the suite's record is scratch/premerge-partial/<tree>-<suite>.jsonl (vitest-progress.ts readRun). A suite
 //   that ends (failed, or stopped by the budget) at a tree still clean keeps those files' passes at their keys; a
 //   premerge at the same clean tree within PARTIAL_HOURS of a killed run takes the killed run's passes before it plans,
 //   and its table says "n files reused from the killed run".
@@ -106,14 +106,14 @@ import { recordedMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory, queueEstimate, type LockHold } from "./testlock.ts";
 import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
-import { RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
+import { readRun, RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export interface Step {
   readonly name: string;
   readonly command: readonly string[];
-  /** A vitest run: its JSON report tells timeouts from other failures. The config file, if not the default. */
+  /** A vitest run: its record tells timeouts from other failures. The config file, if not the default. */
   readonly vitest?: { readonly config?: string };
 }
 
@@ -138,27 +138,6 @@ export interface VitestReport {
   }[];
 }
 
-const TIMEOUT = /\b(Test|Hook) timed out in \d+ms/;
-
-/**
- * The files to re-run when every failure in a report is a timeout; null when any failure is something else (or the
- * report shows no failure at all, e.g. vitest itself failed before running).
- */
-export function timeoutOnlyFiles(report: VitestReport): string[] | null {
-  const files = new Set<string>();
-  for (const f of report.testResults) {
-    const failed = f.assertionResults.filter((a) => a.status === "failed");
-    if (f.status !== "failed" && !failed.length) continue;
-    if (!failed.length) {
-      // A file-level failure (an import error, a failing hook outside any test): a timeout only if it says so. A
-      // describe's hook leaves no message in vitest's JSON at all (round 110, the round-97-who-may-act report point 3):
-      // the re-run alone tells one that timed out from one that throws, which fails there again.
-      if (f.message && !TIMEOUT.test(f.message)) return null;
-    } else if (!failed.every((a) => a.failureMessages.length > 0 && a.failureMessages.every((m) => TIMEOUT.test(m)))) return null;
-    files.add(f.name);
-  }
-  return files.size ? [...files] : null;
-}
 
 /** The slowest files and single tests of a report, for spotting tests to split or move to tests/slow/. */
 export function slowest(report: VitestReport, root: string, n = 8): string {
@@ -201,8 +180,8 @@ const load =() => loadavg().map((x) => x.toFixed(1)).join(" ");
  */
 export const GATES: ReadonlySet<string> = new Set(["journal", "typecheck", "lint"]);
 
-/** vitest's reporters for a step: the default one, and a line per finished file when the output isn't a terminal. */
-const reporters = () => ["--reporter=default", ...(process.stdout.isTTY ? [] : ["--reporter=./scripts/vitest-progress.ts"])];
+/** vitest's reporters for a step: the default one, and the one that records the run and prints a line per finished file. */
+const REPORTERS = ["--reporter=default", "--reporter=./scripts/vitest-progress.ts"];
 
 /**
  * A command under the shared test lock (scripts/testlock.ts as a child: a signal to premerge stops it and releases its
@@ -280,7 +259,7 @@ function planStep(step: Step, reuse: boolean): StepPlan {
   const tree = REUSED.has(step.name) ? cleanTree() : undefined;
   const kept = reuse ? findPass(passesFile(), step.name, tree) : undefined;
   if (kept) return { step, done: { step: step.name, ok: true, seconds: 0, note: `passed at this tree (${(tree as string).slice(0, 9)}) already, ${new Date(kept.at).toISOString().slice(0, 16)} in ${kept.worktree}: not run again (--no-reuse runs it)` } };
-  // A killed run's passes at this tree first (round 71: partialPasses), kept at their keys like any file's pass.
+  // A killed run's passes at this tree first (round 71: takePartial), kept at their keys like any file's pass.
   const killed = tree && reuse ? takePartial(tree, step.name) : 0;
   // The files whose inputs passed before (test-inputs.ts), left out; the others run by name.
   // (Worked out under --no-reuse too: its passes are kept for the next run.)
@@ -292,42 +271,24 @@ function planStep(step: Step, reuse: boolean): StepPlan {
   return { step, tree, files, named, ...(killed ? { killed } : {}) };
 }
 
-/** How long a killed run's file passes are taken by the next premerge at the same clean tree (partialPasses). */
-export const PARTIAL_HOURS = 6;
+/** How long a killed run's file passes are taken by the next premerge at the same clean tree (takePartial). */
+const PARTIAL_HOURS = 6;
 
-/** Where a suite's run notes each file that passed (EFSIM_PASSED_FILES, scripts/vitest-progress.ts): per tree and suite. */
-export function partialFile(tree: string, step: string, root = ROOT): string {
+/** Where a suite's run at a clean tree is recorded (vitest-progress.ts readRun): per tree and suite. */
+function partialFile(tree: string, step: string, root = ROOT): string {
   return join(root, "scratch/premerge-partial", `${tree}-${step}.jsonl`);
 }
 
 /**
- * The files a run noted as passed (the progress reporter's lines under EFSIM_PASSED_FILES, scripts/vitest-progress.ts),
- * none when the note is older than PARTIAL_HOURS (`now`, ms) or unreadable.
+ * Keeps the file passes a suite's run recorded at `tree` in the last PARTIAL_HOURS (partialFile, readRun) at each
+ * file's keys at HEAD (fileReuse's keys and narrow keys: the tree is HEAD's, clean), then removes the record; how many
+ * files it kept. A file not among the suite's keyed files is left out.
  */
-export function partialPasses(text: string, now: number, maxAgeMs = PARTIAL_HOURS * 3_600_000): Set<string> {
-  const out = new Set<string>();
-  for (const line of text.split("\n")) {
-    if (!line) continue;
-    try {
-      const p = JSON.parse(line) as { file?: string; at?: number };
-      if (typeof p.file === "string" && typeof p.at === "number" && now - p.at <= maxAgeMs) out.add(p.file);
-    } catch {
-      // a line cut by the kill
-    }
-  }
-  return out;
-}
-
-/**
- * Keeps the file passes a suite's run noted at `tree` (partialFile) at each file's keys at HEAD (fileReuse's keys and
- * narrow keys: the tree is HEAD's, clean), then removes the note; how many files it kept. A file not among the suite's
- * keyed files is left out.
- */
-export function takePartial(tree: string, step: string, root = ROOT, now = Date.now()): number {
+function takePartial(tree: string, step: string, root = ROOT, now = Date.now()): number {
   const file = partialFile(tree, step, root);
   if (!existsSync(file)) return 0;
   try {
-    const passed = partialPasses(readFileSync(file, "utf8"), now);
+    const passed = new Set(readRun(file, now - PARTIAL_HOURS * 3_600_000).passed);
     const keyed = passed.size ? fileReuse(step as SuiteName, root) : undefined;
     const taken = keyed ? keyed.keys.filter((k) => passed.has(k.file)) : [];
     if (taken.length) recordFilePasses(testFilePassesFile(root), filePassRecords(taken, keyed?.narrow ?? new Map(), statSync(file).mtimeMs, basename(root)));
@@ -467,42 +428,39 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   let ok: boolean;
   let partial = false;
   let note = named.length ? `${(files?.all ?? 0) - named.length} of ${files?.all ?? 0} files from earlier passes (same inputs${plan.killed ? `; ${plan.killed} reused from the killed run` : ""}), ${named.length} run` : "";
-  // Each passed file noted as it finishes (the progress reporter, under EFSIM_PASSED_FILES): a killed run's are the next one's.
-  const passedNotes = step.vitest && tree ? partialFile(tree, step.name) : undefined;
-  if (passedNotes) mkdirSync(dirname(passedNotes), { recursive: true });
-  const env = passedNotes ? { env: { ...process.env, EFSIM_PASSED_FILES: passedNotes } } : {};
+  // The run's record: at a clean tree where the next premerge finds a killed run's.
+  const record = tree ? partialFile(tree, step.name) : join(scratch, `${step.name}.jsonl`);
+  mkdirSync(dirname(record), { recursive: true });
+  rmSync(record, { force: true });
+  const env = { ...process.env, EFSIM_RUN_RECORD: record };
   if (!step.vitest) {
     ok = (await run(step.command)) === 0;
   } else {
     const out = join(scratch, `${step.name}.json`);
-    ok = (await run(locked([...step.command, ...reporters(), "--reporter=json", `--outputFile.json=${out}`, ...named]), env)) === 0;
+    ok = (await run(locked([...step.command, ...REPORTERS, "--reporter=json", `--outputFile.json=${out}`, ...named]), { env })) === 0;
     const row: StepRun = { step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now(), commit: headCommit(), ok };
-    const timedOut = !ok && existsSync(out) ? timeoutOnlyFiles(JSON.parse(readFileSync(out, "utf8")) as VitestReport) : null;
-    recordStepRun(timedOut ? { ...row, timeouts: timedOut.length } : row);
+    const names = ok ? [] : readRun(record).timedOut;
+    recordStepRun(names.length ? { ...row, timeouts: names.length } : row);
     if (existsSync(out)) {
       const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
       process.stdout.write(`\npremerge: ${step.name}: ${slowest(report, ROOT)}\n`);
       const over = step.name === "test" ? overLimits(report, ROOT) : "";
       if (over) process.stdout.write(`premerge: ${step.name}: ${over}\n`);
     }
-    if (!ok && existsSync(out)) {
-      const files = timedOut;
-      if (files) {
-        const names = files.map((f) => relative(ROOT, f));
-        const stop = pastBudget(ctx.budget, stepExpectedMs(step.name, true, readStepRuns(stepRunsFile()), lockHistory()), "the timeout re-run", performance.now());
-        if (stop) {
-          partial = true;
-          note = [note, `only timeouts failed (${names.join(", ")}); re-run ${stop}`].filter(Boolean).join("; ");
-          process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); the re-run ${stop.replace(/^not run: /, "isn't run: ")}\n`);
-        } else {
-          process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (the same hold of the test lock)\n`);
-          const rerun = performance.now();
-          // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
-          ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...reporters(), ...RERUN_ARGS, ...names]), { env: { ...process.env, ...(passedNotes ? { EFSIM_PASSED_FILES: passedNotes } : {}), ...RERUN_ENV } })) === 0;
-          recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), ok, rerun: true });
-          const s = ((performance.now() - rerun) / 1000).toFixed(0);
-          note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
-        }
+    if (names.length) {
+      const stop = pastBudget(ctx.budget, stepExpectedMs(step.name, true, readStepRuns(stepRunsFile()), lockHistory()), "the timeout re-run", performance.now());
+      if (stop) {
+        partial = true;
+        note = [note, `only timeouts failed (${names.join(", ")}); re-run ${stop}`].filter(Boolean).join("; ");
+        process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); the re-run ${stop.replace(/^not run: /, "isn't run: ")}\n`);
+      } else {
+        process.stdout.write(`\npremerge: ${step.name}: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (the same hold of the test lock)\n`);
+        const rerun = performance.now();
+        // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
+        ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...REPORTERS, ...RERUN_ARGS, ...names]), { env: { ...env, ...RERUN_ENV } })) === 0;
+        recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), ok, rerun: true });
+        const s = ((performance.now() - rerun) / 1000).toFixed(0);
+        note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
       }
     }
   }
@@ -512,11 +470,11 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   if (ok && tree && cleanTree() === tree) {
     recordPass(passesFile(), { step: step.name, tree, at: Date.now(), worktree: basename(ROOT) });
     if (files) recordFilePasses(testFilePassesFile(), filePassRecords(files.todo, files.narrow, Date.now(), basename(ROOT)));
-  } else if (passedNotes && tree && cleanTree() === tree) {
+  } else if (step.vitest && tree && cleanTree() === tree) {
     // A failed or stopped suite: the files that passed are kept at their keys all the same (round 71).
     takePartial(tree, step.name);
   }
-  if (passedNotes) rmSync(passedNotes, { force: true });
+  rmSync(record, { force: true });
   return { step: step.name, ok, seconds, note, ...(partial ? { partial } : {}) };
 }
 

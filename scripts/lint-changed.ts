@@ -42,12 +42,12 @@ import { LINT_PASS_FILE, passRecord, type LintPassRecord } from "./bash-guard.ts
 import { doneLine } from "./done-line.ts";
 import { FIXTURE_DATA_DIR, fixtureDataOffenders } from "./fixture-data-scan.ts";
 import { kitApplierReport } from "./kit-appliers.ts";
-import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
+import { missingJournal } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
 import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, pathPinningTests, readFilePasses, recordFilePasses, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan, type InputKey } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
-import { RERUN_ARGS, RERUN_ENV, rerunCommand } from "./vitest-progress.ts";
+import { readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, type RunRecord } from "./vitest-progress.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -149,41 +149,36 @@ export function closingLines(failed: readonly FailedStep[]): string[] {
   return [...failed.map((f) => `lint:changed: FAIL: ${f.step}${f.detail ? ` (${f.detail})` : ""}`), doneLine("lint-changed", failed.length ? "fail" : "pass")];
 }
 
-/**
- * One vitest run lint:changed makes (`args`: the files and options), with a JSON report written to `report`, `env`
- * added to its environment (the re-run's RERUN_ENV).
- */
-export type VitestRunner = (args: readonly string[], report: string, env?: Readonly<Record<string, string>>) => { readonly status: number; readonly report?: VitestReport };
+/** One vitest run lint:changed makes (`args`: the files and options), `env` added to its environment (the re-run's RERUN_ENV). */
+export type VitestRunner = (args: readonly string[], env?: Readonly<Record<string, string>>) => { readonly status: number; readonly run: RunRecord };
 
 /** A vitest step's outcome under premerge's timeout rule (vitestWithRerun). */
 export interface VitestOutcome {
   readonly status: number;
+  /** The run's record; after a re-run, the re-run's with the first run's passes. */
+  readonly run: RunRecord;
   /** The files whose only failures were timeouts, which passed on the re-run alone. */
   readonly rerun: readonly string[];
   /** The files that only timed out again on the re-run alone (a hang the change made, or a load past 300 s). */
   readonly again: readonly string[];
-  /** The files that passed, those of a failed run too. */
-  readonly passed: readonly string[];
-  /** What failed, by name (failingItems); empty where the run left no report. */
-  readonly failing: readonly string[];
-}
-
-/** What failed in a run's report, `<file> > <test's full name>` each, a file whose own code or hook failed by that. */
-export function failingItems(report: VitestReport, root = ROOT): string[] {
-  return report.testResults.flatMap((f) => {
-    if (f.status !== "failed") return [];
-    const tests = f.assertionResults.filter((a) => a.status === "failed").map((a) => a.fullName);
-    return (tests.length ? tests : [`(the file or a hook) ${(f.message ?? "").split("\n")[0]}`.trim()]).map((t) => `${isAbsolute(f.name) ? relative(root, f.name) : f.name} > ${t}`);
-  });
 }
 
 /**
- * The failing items (a test, a file's hook, an example) that no `--expect` words name. A failure a later commit mends,
- * said beforehand, leaves the rest of the run's checks on (round 110, the round-91-melee-hit-stops report point 2: six
- * commits went in with `--no-verify` behind six stopped examples, one of them with a new failure nobody saw).
+ * A failed step's items (a test, a describe's hook, a file, an example) split by the `--expect` words: a failure a
+ * later commit mends, said beforehand, leaves the rest of the run's checks on (round 110, the round-91-melee-hit-stops
+ * report point 2: six commits went in with `--no-verify` behind six stopped examples, one of them with a new failure
+ * nobody saw). The step fails (`fails`) for any item no words name, for one that is never expected (`always`: an error
+ * no test caught, a run cut short), and where nothing says what failed.
  */
-export function unexpected(failing: readonly string[], expect: readonly string[]): string[] {
-  return failing.filter((item) => !expect.some((words) => item.includes(words)));
+export function judged(failing: readonly string[], expect: readonly string[], always: readonly string[] = []): { readonly left: readonly string[]; readonly expected: readonly string[]; readonly fails: boolean } {
+  const named = (item: string) => expect.some((words) => item.includes(words));
+  const left = [...always, ...failing.filter((item) => !named(item))];
+  return { left, expected: failing.filter(named), fails: left.length > 0 || !failing.length };
+}
+
+/** What a failed run has beside its failing items: the errors no test caught, and that it never came to its end. */
+export function runErrors(run: Pick<RunRecord, "ended" | "unhandled">): string[] {
+  return [...run.unhandled.map((e) => `(unhandled) ${e}`), ...(run.ended ? [] : ["(the run stopped before its end)"])];
 }
 
 /** The examples `smoke --examples` says stop playing (smoke.ts examplesLines), as failing items. */
@@ -191,11 +186,11 @@ export function brokenExamples(output: string): string[] {
   return [...output.matchAll(/^ {2}(\S+\.scenario\.json: .*)$/gm)].map((m) => `examples/${m[1]}`);
 }
 
-/** A failed step's detail: the first tests that failed, by name, and the command that runs their files alone (`ran`: every file, where no report says which). */
+/** A failed step's detail: the first items that failed, and the command that runs their files alone (`ran`: every file, where an item names none). */
 export function failingDetail(failing: readonly string[], ran: readonly string[]): string {
-  const files = failing.length ? [...new Set(failing.map((i) => i.slice(0, i.indexOf(" > "))))] : ran;
+  const files = failing.length && failing.every((i) => !i.startsWith("(")) ? [...new Set(failing.map((i) => i.slice(0, i.indexOf(" > "))))] : ran;
   const shown = failing.slice(0, 5).join("; ");
-  return `${shown || "vitest left no report"}${failing.length > 5 ? `; … ${failing.length - 5} more` : ""}: npx vitest run ${files.join(" ")}`;
+  return `${shown || "vitest failed and named nothing"}${failing.length > 5 ? `; … ${failing.length - 5} more` : ""}: npx vitest run ${files.join(" ")}`;
 }
 
 /**
@@ -203,26 +198,19 @@ export function failingDetail(failing: readonly string[], ran: readonly string[]
  * round-71-unaided-views report point 2, the round-71-rules-searches report point 3 and the
  * round-71-versions-casts-leadfiles report point 2: a named file that only timed out under load failed lint:changed,
  * and the commit guard then refused the commit, four agents of one round going in with `--no-verify`): a run whose
- * only failures are timeouts (premerge.ts timeoutOnlyFiles) re-runs those files alone with a 300 s timeout (`-t`
+ * only failures are timeouts (vitest-progress.ts readRun) re-runs those files alone with a 300 s timeout (`-t`
  * kept: `filter`), and a pass there is a pass (`rerun`), which writes the pass record the guard reads. A file that
  * times out again alone is a failure (`again`): a change that hangs times out too. The re-run's options and
  * environment are vitest-progress.ts RERUN_ARGS and RERUN_ENV, which lift a test's own timeout too (round 73, the
  * round-72-lint-guard report point 1).
  */
-export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, report: string, root = ROOT, say: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): VitestOutcome {
-  const first = runner([...files, ...filter], report);
-  if (first.status === 0) return { status: 0, rerun: [], again: [], passed: files, failing: [] };
-  const rel = (f: string) => (isAbsolute(f) ? relative(root, f) : f);
-  const passed = (first.report?.testResults ?? []).filter((f) => f.status === "passed").map((f) => rel(f.name));
-  const timedOut = first.report ? timeoutOnlyFiles(first.report) : null;
-  if (!timedOut) return { status: first.status, rerun: [], again: [], passed, failing: first.report ? failingItems(first.report, root) : [] };
-  const names = timedOut.map(rel);
+export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, say: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): VitestOutcome {
+  const first = runner([...files, ...filter]);
+  const names = first.run.timedOut;
+  if (first.status === 0 || !names.length) return { ...first, rerun: [], again: [] };
   say(`lint:changed: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)`);
-  const logs = names.some((f) => f.startsWith("tests/slow/")) ? ["--config", "vitest.logs.config.ts"] : [];
-  const second = runner([...logs, ...RERUN_ARGS, ...names, ...filter], report, RERUN_ENV);
-  if (second.status === 0) return { status: 0, rerun: names, again: [], passed: files, failing: [] };
-  const still = second.report ? timeoutOnlyFiles(second.report) : null;
-  return { status: second.status, rerun: [], again: still ? still.map(rel) : [], passed, failing: second.report ? failingItems(second.report, root) : [] };
+  const second = runner([...RERUN_ARGS, ...names, ...filter], RERUN_ENV);
+  return { status: second.status, run: { ...second.run, passed: [...first.run.passed, ...second.run.passed] }, rerun: second.status === 0 ? names : [], again: second.run.timedOut };
 }
 
 /** The tree on the disk, as a commit of it would be (at-commit.ts snapshotCommit). */
@@ -258,17 +246,16 @@ export function againDetail(again: readonly string[]): string | undefined {
   return again.length ? `${again.join(", ")} timed out again alone with a 300 s timeout: a hang the change made, or a load past it (${rerunCommand(again)})` : undefined;
 }
 
-/** The runner lint:changed uses: `npx vitest run` with the default reporter and a JSON report, its output inherited. */
-function npxVitest(args: readonly string[], report: string, env?: Readonly<Record<string, string>>): { readonly status: number; readonly report?: VitestReport } {
-  rmSync(report, { force: true });
-  const r = spawnSync("npx", ["vitest", "run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...args], { cwd: ROOT, stdio: "inherit", ...(env ? { env: { ...process.env, ...env } } : {}) });
-  let parsed: VitestReport | undefined;
+/** The runner lint:changed uses: `npx vitest run` with its output inherited, the run read from its record. */
+function npxVitest(args: readonly string[], env?: Readonly<Record<string, string>>): ReturnType<VitestRunner> {
+  const dir = mkdtempSync(join(tmpdir(), "efsim-lint-changed-"));
+  const record = join(dir, "run.jsonl");
   try {
-    parsed = existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as VitestReport) : undefined;
-  } catch {
-    parsed = undefined;
+    const r = spawnSync("npx", ["vitest", "run", "--reporter=default", "--reporter=./scripts/vitest-progress.ts", ...args], { cwd: ROOT, stdio: "inherit", env: { ...process.env, ...env, EFSIM_RUN_RECORD: record, EFSIM_PROGRESS_DONE: "0" } });
+    return { status: r.status ?? 1, run: readRun(record) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
-  return { status: r.status ?? 1, ...(parsed ? { report: parsed } : {}) };
 }
 
 /**
@@ -507,11 +494,10 @@ async function main(argv: string[]): Promise<number> {
   const failed: FailedStep[] = [];
   const fail = (step: string, detail?: string) => void failed.push({ step, ...(detail ? { detail } : {}) });
   const expected: string[] = [];
-  // A failed step's items: the expected ones set apart, the step a failure for the others, or where it names none.
-  const failItems = (step: string, failing: readonly string[], detail: (left: readonly string[]) => string) => {
-    const left = unexpected(failing, expect);
-    expected.push(...failing.filter((item) => !left.includes(item)));
-    if (left.length || !failing.length) fail(step, detail(left));
+  const failItems = (step: string, failing: readonly string[], detail: (left: readonly string[]) => string, always?: readonly string[]) => {
+    const j = judged(failing, expect, always);
+    expected.push(...j.expected);
+    if (j.fails) fail(step, detail(j.left));
   };
   const lint = lintMain(base, changedCode);
   if (lint.status !== 0) fail("eslint", lint.detail);
@@ -570,8 +556,6 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(r.stdout);
     if (r.status !== 0) failItems("node scripts/smoke.ts --examples", brokenExamples(r.stdout), (left) => `${left.length || "no"} example(s) named above: npm run -s efsim -- repair examples/<file>`);
   }
-  const reportDir = mkdtempSync(join(tmpdir(), "efsim-lint-changed-"));
-  const report = join(reportDir, "report.json");
   const ran = new Set<string>();
   const passesFile = testFilePassesFile();
   const passes = readFilePasses(passesFile);
@@ -588,12 +572,12 @@ async function main(argv: string[]): Promise<number> {
   const runTests = (what: string, todo: readonly string[], names = ".") => {
     if (!todo.length) return;
     if (names === ".") for (const f of todo) ran.add(f);
-    const got = vitestWithRerun(todo, names === "." ? [] : ["-t", names], npxVitest, report);
+    const got = vitestWithRerun(todo, names === "." ? [] : ["-t", names], npxVitest);
     const line = rerunLine(got.rerun);
     if (line) process.stdout.write(`${line}\n`);
-    const ok = inputKeys(graph.tree, got.passed, graph);
-    recordFilePasses(passesFile, sameInputs(ok, ok.length ? inputKeys(diskTree(), got.passed) : []).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
-    if (got.status !== 0) failItems(what, got.failing, (left) => againDetail(got.again) ?? failingDetail(left, todo));
+    const ok = inputKeys(graph.tree, got.run.passed, graph);
+    recordFilePasses(passesFile, sameInputs(ok, ok.length ? inputKeys(diskTree(), got.run.passed) : []).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
+    if (got.status !== 0) failItems(what, got.run.failing, (left) => againDetail(got.again) ?? failingDetail(left, todo), runErrors(got.run));
   };
   for (const run of registryRuns(checks)) {
     const only = run.names === "." ? "" : ` -t "${run.names}"`;
@@ -635,7 +619,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}${slow.length ? `; run before premerge: npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}` : ""}\n`);
     if (todo.length) runTests("the tests quoting a moved source's path", todo);
   }
-  rmSync(reportDir, { recursive: true, force: true });
+
   // Vitest strips types: a type error passes every test above.
   if (changedCode.some((f) => f.endsWith(".ts"))) {
     process.stdout.write("lint:changed: the typecheck (tsc --incremental: only what the edits since the last one reach)\n");
@@ -643,7 +627,7 @@ async function main(argv: string[]): Promise<number> {
     const detail = typecheck((f) => others.includes(f));
     if (detail) fail("the typecheck", detail);
   }
-  if (expected.length) process.stdout.write(`lint:changed: failing as expected (--expect), and premerge will fail on them: ${expected.length}: ${expected.slice(0, 5).join("; ")}${expected.length > 5 ? "; …" : ""}\n`);
+  if (expected.length) process.stdout.write(`lint:changed: ${expected.length} failing as expected (--expect), and premerge will fail on them:\n${expected.map((item) => `  ${item}`).join("\n")}\n`);
   for (const words of expect) if (!expected.some((item) => item.includes(words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
   if (!failed.length) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });

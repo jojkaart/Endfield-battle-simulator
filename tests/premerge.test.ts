@@ -4,44 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LABELS_CLEAN_SINCE } from "../scripts/test-times.ts";
-import { filePassRecords, findPass, GATES, partialFile, partialPasses, PARTIAL_HOURS, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, stopsForMain, table, timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
-const file = (name: string, results: { status: string; failureMessages?: string[] }[], status = results.some((r) => r.status === "failed") ? "failed" : "passed", message = ""): VitestReport["testResults"][number] => ({
-  name,
-  status,
-  message,
-  assertionResults: results.map((r, i) => ({ status: r.status, fullName: `t${i}`, failureMessages: r.failureMessages ?? [] })),
-});
-
-describe("premerge's timeout re-run", () => {
-  it("re-runs the files whose only failures are timeouts", () => {
-    const report = { testResults: [file("/a.test.ts", [{ status: "passed" }, { status: "failed", failureMessages: ["Error: Test timed out in 60000ms.\nIf this is a long-running test, …"] }]), file("/b.test.ts", [{ status: "passed" }])] };
-    expect(timeoutOnlyFiles(report)).toEqual(["/a.test.ts"]);
-  });
-
-  it("counts a hook timeout as a timeout", () => {
-    expect(timeoutOnlyFiles({ testResults: [file("/a.test.ts", [], "failed", "Error: Hook timed out in 10000ms.")] })).toEqual(["/a.test.ts"]);
-  });
-
-  // Round 110 (the round-97-who-may-act report point 3).
-  it("takes a failed file without a failed test or a message, a describe's hook, for a candidate", () => {
-    const hook = file("/a.test.ts", [{ status: "skipped" }], "failed", "");
-    expect(timeoutOnlyFiles({ testResults: [hook] })).toEqual(["/a.test.ts"]);
-    expect(timeoutOnlyFiles({ testResults: [hook, file("/b.test.ts", [{ status: "failed", failureMessages: ["AssertionError: expected 1 to be 2"] }])] })).toBeNull();
-  });
-
-  it("re-runs nothing when any failure is something else", () => {
-    const report = { testResults: [file("/a.test.ts", [{ status: "failed", failureMessages: ["Error: Test timed out in 60000ms."] }]), file("/b.test.ts", [{ status: "failed", failureMessages: ["AssertionError: expected 1 to be 2"] }])] };
-    expect(timeoutOnlyFiles(report)).toBeNull();
-    expect(timeoutOnlyFiles({ testResults: [file("/a.test.ts", [], "failed", "SyntaxError: no export named x")] })).toBeNull();
-  });
-
-  it("re-runs nothing when nothing failed", () => {
-    expect(timeoutOnlyFiles({ testResults: [file("/a.test.ts", [{ status: "passed" }])] })).toBeNull();
-  });
-});
 
 // Round 60 (the round-59-rule-driver report point 3): a pending log test file's pass is kept at its narrow key too
 // (test-inputs.ts logCheckFileKeys), which an example's moved snapshot leaves as it was.
@@ -57,17 +23,7 @@ describe("premerge's file passes", () => {
   });
 });
 
-// Round 71 (the round-70-measure-records report point 2): a killed run's passed files, as the progress reporter noted
-// them, are the next premerge's at the same clean tree.
-describe("premerge's passes of a killed run", () => {
-  it("reads the noted files newer than PARTIAL_HOURS, a cut last line left out", () => {
-    const now = 10 * 3_600_000;
-    const text = [JSON.stringify({ file: "tests/a.test.ts", at: now - 60_000 }), JSON.stringify({ file: "tests/old.test.ts", at: now - (PARTIAL_HOURS + 1) * 3_600_000 }), JSON.stringify({ file: "tests/b.test.ts", at: now }), '{"file": "tests/c.te'].join("\n");
-    expect([...partialPasses(text, now)].sort()).toEqual(["tests/a.test.ts", "tests/b.test.ts"]);
-    expect(partialPasses("", now).size).toBe(0);
-    expect(partialFile("abc123", "test", "/r")).toBe("/r/scratch/premerge-partial/abc123-test.jsonl");
-  });
-});
+
 
 describe("premerge's slowest list", () => {
   it("names the slowest files and tests", () => {

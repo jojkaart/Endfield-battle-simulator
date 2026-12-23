@@ -3,14 +3,14 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { VitestReport } from "../scripts/premerge.ts";
+
 import { describe, expect, it } from "vitest";
 import { snapshotCommit } from "../scripts/at-commit.ts";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { codeLines, codeText } from "./helpers/code-text.ts";
 import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
-import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
+import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { copyScriptClosure, staticImports } from "./helpers/script-copy.ts";
 
@@ -502,7 +502,7 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
   });
 
   // Round 62 (the round-61-liino report point 4): measure --with-named-tests hands smoke its folder's moved logs.
-  it("reads a measure's moved logs (--moved-from) and names the failing files of a vitest report", () => {
+  it("reads a measure's moved logs (--moved-from)", () => {
     const dir = mkdtempSync(join(tmpdir(), "efsim-moved-"));
     try {
       expect(movedFromLines(dir, "HEAD").lines[0]).toMatch(/no moved\.json there/);
@@ -518,8 +518,7 @@ describe("smoke: the logs a kept measure of its code moved (keptMoves)", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-    const file = (name: string, status: string, tests: readonly string[]) => ({ name, status, assertionResults: tests.map((s) => ({ status: s, failureMessages: [] })) });
-    expect(failedFiles({ testResults: [file("/t/a.test.ts", "passed", ["passed"]), file("/t/b.test.ts", "failed", []), file("/t/c.test.ts", "passed", ["passed", "failed"])] } as unknown as VitestReport)).toEqual(["/t/b.test.ts", "/t/c.test.ts"]);
+
   });
 });
 
