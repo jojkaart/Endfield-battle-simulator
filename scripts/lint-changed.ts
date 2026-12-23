@@ -25,8 +25,10 @@
 // writes scratch/lint-changed.json (bash-guard.ts LINT_PASS_FILE: each checked file's content hash, read before the
 // checks), without which the guard refuses a commit of TypeScript.
 //
-// Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--paths <file|folder/>…]
+// Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--expect <words>]… [--paths <file|folder/>…]
 //          --named-budget: the named tests' seconds, 30 by default, 0 names them only
+//          --expect: a test or an example whose line holds the words may fail (a later commit mends it); a failure of
+//          anything else still fails the run
 //          --paths: only those of the changed files, e.g. a commit's pathspecs, while another change in the tree fails;
 //          a pass adds them to the last record's
 
@@ -173,6 +175,20 @@ export function failingItems(report: VitestReport, root = ROOT): string[] {
     const tests = f.assertionResults.filter((a) => a.status === "failed").map((a) => a.fullName);
     return (tests.length ? tests : [`(the file or a hook) ${(f.message ?? "").split("\n")[0]}`.trim()]).map((t) => `${isAbsolute(f.name) ? relative(root, f.name) : f.name} > ${t}`);
   });
+}
+
+/**
+ * The failing items (a test, a file's hook, an example) that no `--expect` words name. A failure a later commit mends,
+ * said beforehand, leaves the rest of the run's checks on (round 110, the round-91-melee-hit-stops report point 2: six
+ * commits went in with `--no-verify` behind six stopped examples, one of them with a new failure nobody saw).
+ */
+export function unexpected(failing: readonly string[], expect: readonly string[]): string[] {
+  return failing.filter((item) => !expect.some((words) => item.includes(words)));
+}
+
+/** The examples `smoke --examples` says stop playing (smoke.ts examplesLines), as failing items. */
+export function brokenExamples(output: string): string[] {
+  return [...output.matchAll(/^ {2}(\S+\.scenario\.json: .*)$/gm)].map((m) => `examples/${m[1]}`);
 }
 
 /** A failed step's detail: the first tests that failed, by name, and the command that runs their files alone (`ran`: every file, where no report says which). */
@@ -419,16 +435,19 @@ export function budgetWords(b: ReturnType<typeof budgetedTests>, times: Readonly
 }
 
 /**
- * lint:changed's arguments: the base ref (the first other argument, main by default), `--named-budget <s>` and
- * `--paths <file|folder/>…` (every argument after it up to the next option; repository-relative, `./` dropped).
+ * lint:changed's arguments: the base ref (the first other argument, main by default), `--named-budget <s>`,
+ * `--expect <words>` (repeatable) and `--paths <file|folder/>…` (every argument after it up to the next option;
+ * repository-relative, `./` dropped).
  */
-export function lintArgs(argv: readonly string[], root = ROOT): { readonly base: string; readonly budgetS: number; readonly paths?: readonly string[] } {
+export function lintArgs(argv: readonly string[], root = ROOT): { readonly base: string; readonly budgetS: number; readonly expect: readonly string[]; readonly paths?: readonly string[] } {
+  const expect: string[] = [];
   let base: string | undefined;
   let budgetS = NAMED_BUDGET_S;
   let paths: string[] | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === "--named-budget") budgetS = Number(argv[++i]);
+    else if (a === "--expect") expect.push((argv[++i] ?? "").trim());
     else if (a === "--paths") {
       paths = [];
       while (i + 1 < argv.length && !(argv[i + 1] as string).startsWith("--")) {
@@ -439,7 +458,8 @@ export function lintArgs(argv: readonly string[], root = ROOT): { readonly base:
   }
   if (!(budgetS >= 0)) throw new Error("--named-budget takes seconds (0: name the tests only)");
   if (paths && !paths.length) throw new Error("--paths takes the files to check (a folder ending in /: the files under it)");
-  return { base: base ?? "main", budgetS, ...(paths ? { paths } : {}) };
+  if (expect.some((words) => !words || words.startsWith("--"))) throw new Error("--expect takes words of a failing test's or example's line, one --expect each");
+  return { base: base ?? "main", budgetS, expect, ...(paths ? { paths } : {}) };
 }
 
 /** Whether a repository-relative file is one of `--paths`' (a path ending in "/" is a folder). */
@@ -466,7 +486,7 @@ function lastRecord(): Partial<LintPassRecord> | undefined {
 }
 
 async function main(argv: string[]): Promise<number> {
-  const { base, budgetS, paths } = lintArgs(argv);
+  const { base, budgetS, expect, paths } = lintArgs(argv);
   // Round 73 (the round-72-rules-tools report point 1): `--paths` checks those changed files alone.
   const scope = (f: string) => !paths || inPaths(paths, f);
   // Hashed before the checks run: a file edited meanwhile no longer matches its record (round 60, the
@@ -486,6 +506,13 @@ async function main(argv: string[]): Promise<number> {
   const record = passRecord(recordedFiles(changedCode, fromHead.filter(scope), atBase), read);
   const failed: FailedStep[] = [];
   const fail = (step: string, detail?: string) => void failed.push({ step, ...(detail ? { detail } : {}) });
+  const expected: string[] = [];
+  // A failed step's items: the expected ones set apart, the step a failure for the others, or where it names none.
+  const failItems = (step: string, failing: readonly string[], detail: (left: readonly string[]) => string) => {
+    const left = unexpected(failing, expect);
+    expected.push(...failing.filter((item) => !left.includes(item)));
+    if (left.length || !failing.length) fail(step, detail(left));
+  };
   const lint = lintMain(base, changedCode);
   if (lint.status !== 0) fail("eslint", lint.detail);
   const changed = changedAny(base).filter(scope);
@@ -539,8 +566,9 @@ async function main(argv: string[]): Promise<number> {
   const examples = examplesDue(changed);
   if (examples) {
     process.stdout.write(`lint:changed: ${examples} changed: node scripts/smoke.ts --examples (every example played, seconds)\n`);
-    const r = spawnSync(process.execPath, [join(ROOT, "scripts/smoke.ts"), "--examples"], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0) fail("node scripts/smoke.ts --examples", "an example stopped playing: npm run -s efsim -- repair examples/<file>");
+    const r = spawnSync(process.execPath, [join(ROOT, "scripts/smoke.ts"), "--examples"], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], maxBuffer: 64 << 20 });
+    process.stdout.write(r.stdout);
+    if (r.status !== 0) failItems("node scripts/smoke.ts --examples", brokenExamples(r.stdout), (left) => `${left.length || "no"} example(s) named above: npm run -s efsim -- repair examples/<file>`);
   }
   const reportDir = mkdtempSync(join(tmpdir(), "efsim-lint-changed-"));
   const report = join(reportDir, "report.json");
@@ -561,7 +589,7 @@ async function main(argv: string[]): Promise<number> {
     if (line) process.stdout.write(`${line}\n`);
     const ok = keys.filter((k) => got.passed.includes(k.file));
     recordFilePasses(passesFile, sameInputs(ok, ok.length ? inputKeys(diskTree(), got.passed) : []).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
-    if (got.status !== 0) fail(what, againDetail(got.again) ?? failingDetail(got.failing, todo));
+    if (got.status !== 0) failItems(what, got.failing, (left) => againDetail(got.again) ?? failingDetail(left, todo));
   };
   for (const run of registryRuns(checks)) {
     const only = run.names === "." ? "" : ` -t "${run.names}"`;
@@ -611,6 +639,8 @@ async function main(argv: string[]): Promise<number> {
     const detail = typecheck((f) => others.includes(f));
     if (detail) fail("the typecheck", detail);
   }
+  if (expected.length) process.stdout.write(`lint:changed: failing as expected (--expect), and premerge will fail on them: ${expected.length}: ${expected.slice(0, 5).join("; ")}${expected.length > 5 ? "; …" : ""}\n`);
+  for (const words of expect) if (!expected.some((item) => item.includes(words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
   if (!failed.length) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
     writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(paths ? scopedRecord(lastRecord(), record) : record, null, 1)}\n`);

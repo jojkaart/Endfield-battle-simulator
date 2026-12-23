@@ -3,10 +3,11 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, failingItems, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, passedBefore, passKey, planningReach, recordedFiles, registryRuns, rerunLine, sameInputs, scopedRecord, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, failingItems, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, passedBefore, passKey, planningReach, recordedFiles, registryRuns, rerunLine, sameInputs, scopedRecord, typeErrorsIn, unexpected, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
+import { examplesLines } from "../scripts/smoke.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
 import { typeErrors } from "../scripts/typecheck-scratch.ts";
 import { testTimeout, TIMEOUT_ENV } from "./helpers/timeout.ts";
@@ -136,6 +137,19 @@ describe("lint:changed's timeout re-run", () => {
   });
 });
 
+// Round 110 (the round-91-melee-hit-stops report point 2): a new failure among those a later commit mends.
+describe("lint:changed's expected failures (--expect)", () => {
+  it("leaves the failures no words name, and reads the stopped examples from smoke's lines", () => {
+    const failing = ["tests/examples.test.ts > plays estella", "tests/policy-stepping.test.ts > wakes at a stop's end"];
+    expect(unexpected(failing, ["tests/examples.test.ts"])).toEqual(["tests/policy-stepping.test.ts > wakes at a stop's end"]);
+    expect(unexpected(failing, [])).toEqual(failing);
+    expect(unexpected(failing, ["tests/examples.test.ts", "at a stop's end"])).toEqual([]);
+    const play = (file: string, error: string | null) => ({ file, error }) as Parameters<typeof examplesLines>[0][number];
+    const lines = examplesLines([play("a.scenario.json", "step 3 can't start"), play("b.scenario.json", null)], () => ["tests/a.test.ts"]);
+    expect(brokenExamples(lines.join("\n"))).toEqual(["examples/a.scenario.json: step 3 can't start"]);
+  });
+});
+
 // Round 110 (the round-84-c-rules report point 5): every point's commit ran the same slow test files again.
 describe("lint:changed's passes at the same inputs", () => {
   const strict = 'process.env["EFSIM_SNAPSHOTS_STRICT"]';
@@ -167,9 +181,11 @@ describe("lint:changed's passes at the same inputs", () => {
 // commit guard refused an unrelated point's commit; `--paths` checks a commit's files alone.
 describe("lint:changed --paths", () => {
   it("reads the base, the budget and the paths up to the next option", () => {
-    expect(lintArgs([])).toEqual({ base: "main", budgetS: 30 });
-    expect(lintArgs(["HEAD~2", "--named-budget", "0"])).toEqual({ base: "HEAD~2", budgetS: 0 });
-    expect(lintArgs(["--paths", "./scripts/a.ts", "tests/", "--named-budget", "5", "dev"])).toEqual({ base: "dev", budgetS: 5, paths: ["scripts/a.ts", "tests/"] });
+    expect(lintArgs([])).toEqual({ base: "main", budgetS: 30, expect: [] });
+    expect(lintArgs(["HEAD~2", "--named-budget", "0"])).toEqual({ base: "HEAD~2", budgetS: 0, expect: [] });
+    expect(lintArgs(["--paths", "./scripts/a.ts", "tests/", "--named-budget", "5", "dev"])).toEqual({ base: "dev", budgetS: 5, expect: [], paths: ["scripts/a.ts", "tests/"] });
+    expect(lintArgs(["--expect", "a b", "--expect", "c", "dev"])).toEqual({ base: "dev", budgetS: 30, expect: ["a b", "c"] });
+    for (const bad of [["--expect"], ["--expect", " "], ["--expect", "--paths", "a"]]) expect(() => lintArgs(bad)).toThrow(/--expect takes words/);
     expect(lintArgs(["--paths", "/r/scripts/b.ts"], "/r").paths).toEqual(["scripts/b.ts"]);
     expect(() => lintArgs(["--paths", "--named-budget", "5"])).toThrow(/--paths takes the files/);
     expect(inPaths(["scripts/a.ts", "tests/"], "scripts/a.ts") && inPaths(["tests/"], "tests/x/y.test.ts")).toBe(true);
