@@ -74,12 +74,22 @@ pub struct Step {
 pub enum Input {
     /// The attack button of the controlled operator.
     Attack,
-    Button {
-        operator: OperatorId,
-        kind: SkillKind,
-        /// Only while it shows one of these.
-        shows: Option<Vec<SkillId>>,
-    },
+    Button(Button),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Button {
+    pub operator: OperatorId,
+    pub kind: SkillKind,
+    /// Only while it shows one of these.
+    pub shows: Option<Vec<SkillId>>,
+}
+
+impl Button {
+    pub fn wants(&self, skill: SkillId) -> bool {
+        self.shows.as_ref().is_none_or(|shows| shows.contains(&skill))
+    }
 }
 
 /// The player doesn't wait for every ring.
@@ -119,5 +129,5 @@ pub enum Cue {
     /// The Stagger bar is full by at least so many percent.
     StaggerBar(f64),
     /// The button is lit up, and shows what the step wants.
-    Usable(Input),
+    Usable(Button),
 }

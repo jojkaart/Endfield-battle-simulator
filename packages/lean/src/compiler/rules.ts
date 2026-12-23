@@ -116,12 +116,11 @@ class RuleCompiler {
     this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
 
     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
-    return { input: this.input(step), press: this.press(pressName(step)) };
+    return { input: cast === "basic" ? "attack" : { button: this.button(step) }, press: this.press(pressName(step)) };
   }
 
-  private input(step: PolicyStep): object | string {
-    if (step.cast === "basic") return "attack";
-    return { button: { operator: this.names.operators.indexOf(step.operator), kind: step.cast, shows: step.shows === undefined ? null : this.showing(step) } };
+  private button(step: PolicyStep): object {
+    return { operator: this.names.operators.indexOf(step.operator), kind: step.cast, shows: step.shows === undefined ? null : this.showing(step) };
   }
 
   private showing({ operator, shows }: PolicyStep): number[] {
@@ -145,7 +144,8 @@ class RuleCompiler {
 
   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
-    if ("button" in sight) return { cue: { usable: this.input(sight.button) }, delays: this.delay(cls), buttonOf };
+    // The attack button is always lit.
+    if ("button" in sight) return { cue: sight.button.cast === "basic" ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
     if ("finalStrikes" in sight) {
       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
       return { cue, delays: this.delay(cls), buttonOf };
@@ -179,7 +179,7 @@ class RuleCompiler {
   private cue(cue: PolicyCue): object {
     if ("combo" in cue) return { combo: this.operator(cue.combo) };
     if ("comboCooldown" in cue) return { comboCooled: this.operator(cue.comboCooldown) };
-    if ("ultimate" in cue) return { usable: { button: { operator: this.operator(cue.ultimate), kind: "ultimate", shows: null } } };
+    if ("ultimate" in cue) return { usable: { operator: this.operator(cue.ultimate), kind: "ultimate", shows: null } };
     if ("sp" in cue) return this.atLeast("sp", cue.sp, (sp) => ({ sp }));
     // The gauge is read to a hundredth of a percent.
     if ("energy" in cue) {

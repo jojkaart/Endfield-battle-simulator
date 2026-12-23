@@ -3,7 +3,7 @@
 
 use crate::conditions::{Moment, met};
 use crate::fight::Fight;
-use crate::gates::{button_usable, combo_cooled, combo_next};
+use crate::gates::{behind_an_older_icon, combo_cooled, lit};
 use crate::kinds::SkillKind;
 use crate::model::Model;
 use crate::random::{CALLS, keyed};
@@ -89,11 +89,11 @@ impl Noticing {
     fn see(&self, model: &Model, list: &RuleList, fight: &Fight, cue: &Cue) -> Seen {
         let is_so = match cue {
             Cue::Combo(operator) => {
-                let is_up = button_usable(model, fight, *operator, SkillKind::Combo, None);
-                if is_up && !combo_next(model, fight, *operator) {
+                let icon = lit(model, fight, *operator, SkillKind::Combo);
+                if icon.is_some_and(|skill| behind_an_older_icon(model, fight, skill)) {
                     return Seen::Queued;
                 }
-                is_up
+                icon.is_some()
             }
             Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
             Cue::Energy { operator, amount } => fight.energy.enough(*operator, *amount),
@@ -104,9 +104,8 @@ impl Noticing {
                 .is_none_or(|last| is_over(&list.delays[*delays], fight.now - last.frame, last.draw)),
             Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
             Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
-            Cue::Usable(Input::Attack) => true,
-            Cue::Usable(Input::Button { operator, kind, shows }) => {
-                button_usable(model, fight, *operator, *kind, shows.as_deref())
+            Cue::Usable(button) => {
+                lit(model, fight, button.operator, button.kind).is_some_and(|skill| button.wants(skill))
             }
         };
         if is_so { Seen::Yes } else { Seen::No }
@@ -148,7 +147,7 @@ impl Noticing {
     /// The player has pressed something. A rule's press takes another look at its button from the next frame on; one of
     /// the opener was planned.
     pub fn pressed(&mut self, list: &RuleList, step: &Step, now: Frame, is_planned: bool) {
-        self.acted |= matches!(step.input, Input::Button { .. });
+        self.acted |= matches!(step.input, Input::Button(_));
         let draw = keyed([self.seed, list.presses[step.press].waits, now as u32]);
         self.presses[step.press].last = Some(Last { frame: now, draw });
         if is_planned {
