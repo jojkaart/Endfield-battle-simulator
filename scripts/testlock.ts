@@ -30,7 +30,7 @@
 // earlier; `--status` lists the tickets in the order the lanes are expected to start them (runSchedule).
 // Round 33 (the round-35-several-targets report point 3: a probe queued as `short`, expected 2 min, held the side lane
 // 15 min while three measures waited behind it; the history's 601 of 1754 min of waits were short jobs behind short
-// jobs): a short job running past OVERRUN_FACTOR × its expected time (and OVERRUN_MIN_MS) lets the next short job start
+// jobs): a short job running past its expected time (and OVERRUN_MIN_MS) lets the next short job start
 // beside it in a second side-lane slot (its own flock, <lock>.short2, which premerge, test suites and exclusive jobs
 // take too); never more than two short jobs at once. `--status` names the overrun.
 // Round 42 (the round-41-si-record report point 2: three locked jobs of one worktree waited ~55 min each behind one
@@ -77,7 +77,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
-import { LOCK_KINDS, type LockKind, OVERRUN_FACTOR, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
+import { LOCK_KINDS, type LockKind, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEARTBEAT_MS = 60_000;
@@ -406,7 +406,7 @@ export function statusLines(order: readonly Ticket[], history: readonly Past[], 
         t.claimed !== undefined && began === undefined
           ? `claimed ${minutes(now - t.claimed)} ago, not running yet: waiting for the side lane: ${side.map((x) => `${describeTicket(x)}${overdueMs(x, history, now) >= 60_000 ? ` overdue by ${minutes(overdueMs(x, history, now))}` : ""}`).join(", ")}, starts in ~${minutes(start === Infinity ? 0 : start)}`
           : t.claimed !== undefined
-            ? `holding for ${minutes(now - (began as number))} (expected ~${minutes(expectedMs(history, t))})${t.progress ? `, at ${t.progress}` : ""}${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
+            ? `holding for ${minutes(now - (began as number))} (expected ~${minutes(expectedMs(history, t))})${t.progress ? `, at ${t.progress}` : ""}${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; the next short job may start beside it` : ""}`
             : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}${overdueNote(order, t, history, now)}`;
       return `  ${i + 1}. ${describeTicket(t)}, ${lane}, ${state}, pid ${t.pid}`;
     });

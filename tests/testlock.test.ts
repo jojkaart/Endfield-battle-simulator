@@ -70,12 +70,13 @@ describe("the short lane", () => {
     expect(goes([ticket(2, "short", 5 * MIN)], 2)).toBe(true);
   });
 
-  // Round 33 (the round-35-several-targets report point 3): a short job far past its expected time opens a second slot.
+  // Round 33 (the round-35-several-targets report point 3): a short job past its expected time opens a second slot.
   it("lets a short job start beside an overrunning short job (with the time), never beside two", () => {
     const at = (ts: Ticket[], pid: number, now: number) => mayGo(queueOrder(ts), ts.find((t) => t.pid === pid) as Ticket, now);
     const probe = ticket(3, "short", 1 * MIN, 2 * MIN, { expected: 2 * MIN });
     expect(overrunning(probe, 7 * MIN)).toBe(false); // 5 min: under OVERRUN_MIN_MS
     expect(overrunning(probe, 2 * MIN + OVERRUN_MIN_MS + 1)).toBe(true);
+    expect([12, 13].map((min) => overrunning({ ...probe, expected: 10 * MIN }, min * MIN))).toEqual([false, true]);
     const ts = [ticket(1, "job", 0, 1), probe, ticket(2, "short", 5 * MIN)];
     expect(at(ts, 2, 6 * MIN)).toBe(false);
     expect(at(ts, 2, 9 * MIN)).toBe(true);
@@ -92,7 +93,7 @@ describe("the short lane", () => {
     // Beside a premerge never.
     expect(at([ticket(1, "premerge", 0, 1), probe, ticket(2, "short", 5 * MIN)], 2, 60 * MIN)).toBe(false);
     // --status names it.
-    expect(statusLines(queueOrder(ts), [], 9 * MIN).join("\n")).toContain("overrunning");
+    expect(statusLines(queueOrder(ts), [], 9 * MIN).join("\n")).toContain("the next short job may start beside it");
   });
 
   it("keeps short jobs in their order, and the main lane ignores a running short job", () => {

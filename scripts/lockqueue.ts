@@ -95,15 +95,17 @@ export interface TicketAnswers {
  */
 export const weightOf = (t: Pick<Ticket, "workers">): number => Math.min(SINGLE_SLOTS, Math.max(1, Math.floor(t.workers ?? 1)));
 
-/** A short job past this many times its expected run time lets another start beside it (round 33). */
-export const OVERRUN_FACTOR = 3;
-/** …and past this long at least (ms): a two-minute measure that takes six is no overrun worth a second slot. */
+/** A short job past its expected time lets another start beside it, but not before this (ms): a two-minute measure may take six. */
 export const OVERRUN_MIN_MS = 6 * 60_000;
 
-/** Whether a running short job has run past its expected time enough to let another short job start beside it. */
+/**
+ * Whether a running short job has run past its expected time, so nobody knows when it ends and another short job may
+ * start beside it. Replayed on 72 h of the history, that is 1520 min of waits less than at 3 times the expected time,
+ * for 130 min more with two short jobs at once (round 110).
+ */
 export function overrunning(t: Ticket, now: number): boolean {
   if (t.kind !== "short" || t.claimed === undefined) return false;
-  return now - t.claimed > Math.max(OVERRUN_FACTOR * (t.expected ?? DEFAULT_MS.short), OVERRUN_MIN_MS);
+  return now - t.claimed > Math.max(t.expected ?? DEFAULT_MS.short, OVERRUN_MIN_MS);
 }
 
 /**

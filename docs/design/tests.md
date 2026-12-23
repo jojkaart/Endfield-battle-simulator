@@ -646,10 +646,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   never beside a premerge, a test suite, another short job or a
   `--exclusive` job (timing runs: `with-lock --exclusive npm run bench`).
   Round 33 (a probe queued as short held the side lane 15 min, expected
-  2): a short job running past 3× its expected time (and 6 min) lets the
+  2): a short job running past its expected time (and 6 min) lets the
   next short job start beside it in a second slot (`<lock>.short2`, which
   premerge, test suites and exclusive jobs take too; a worktree on older
-  scripts doesn't), never a third; `--status` names the overrun.
+  scripts doesn't), never a third; `--status` names it. Until round 110
+  that took 3× its expected time (the round-83-allocations report point 2:
+  27 min behind a measure expected to take 8): 72 h of the history replayed
+  give 6980 → 5460 min of waits, with two short jobs at once for 200 min
+  instead of 70 (the replay keeps each run's length, whatever runs beside it).
   Round 42 (the round-41-si-record report point 2: three single jobs and
   a measure of one worktree waited 45–60 min behind a `--workers 3` probe
   wrapped as a plain job, 20 min past its estimate, while `--status` said
