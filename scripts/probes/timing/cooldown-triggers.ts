@@ -128,7 +128,7 @@ export function worldClock(replay: Pick<BuffReplay, "appliedStops">, end: number
 export function collectLog(raw: GameData, log: string, fx: LogFixture, assume?: Readonly<Record<string, string>>): LogRow | null {
   const data = fixtureData(raw, fx);
   // Under `trigger`, so that an opening inside the cooldown is in the window's history too.
-  const { replay } = logBuffReplay(data, fx, { assume: { "combo-window-cooldown": "trigger", ...assume } });
+  const { replay } = logBuffReplay(data, fx, { assume: { "combo-window-cooldown": "trigger", "typhoeus-combo-kept": "shut", ...assume } });
   const ctx = replay.context?.();
   if (!ctx) return null;
   const end = Math.max(0, ...replay.made.map((m) => m.frame), ...replay.hits.map((h) => h.frame)) + 1;

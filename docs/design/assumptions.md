@@ -782,8 +782,8 @@ docs/open-problems.md "Time gates" item 4).
 
 ## combo-window-cooldown
 
-**Stands: `shut`**, the default since round 97, for every operator (Typhoeus too: [test 127](../in-game-tests.md#test-127),
-the owner). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
+**Stands: `shut`**, the default since round 97, for every operator but Typhoeus (her Signs are kept to the cooldown's
+end since round 99: below). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
 trigger inside the cooldown, which are cooldowns placed too late. Every reading's icons were laid over all 1715 regular combo presses of the
 103 development logs (scripts/probes/timing/cooldown-triggers.ts collects, cooldown-triggers-report.ts prints; `--cases` the
 disputed presses one a line). What each option leaves unexplained:
@@ -851,12 +851,46 @@ The teams' sustained DPS under `shut` (team-ab --variant, 32 seeds, both starts'
 0.8). Three example scenarios stop playing: ink-melt-zero (Si's combo at frame 1287) and both typhoeus-arcane-liino-perlica
 scenarios.
 
-Typhoeus: 12 of her 16 cooldowns with a Sign at 8 inside and no new trigger before the press or within 1.5 s of the
-end were pressed, a median 1.25 s after the cooldown's end whatever the Sign's time (0.2–8.4 s before it). Test 127 (the
-owner: a Sign during the cooldown doesn't stick) is `shut`, so these want an opener we don't see (in-game-tests.md
-"Oddities to think about with the owner" 4). Her kit's own reading of this (typhoeus-combo-kept, rounds 53 to 96: a Sign
-kept to the cooldown's end, ruled out by test 127) and the action's `onCooldown` it needed are gone since round 97;
-docs/tried/2026-12-22-typhoeus-kept-under-shut.diff has what keeping her apart was worth.
+**Typhoeus: a Sign at 8 inside her cooldown is kept to its end** (round 99, kit assumption `typhoeus-combo-kept`, default
+`ready`: openCombo `onCooldown: "ready"` on her four openers alone). Her 70 presses in the 25 development logs with her,
+nothing fitted (scripts/probes/timing/typhoeus-icon.ts collects, typhoeus-icon-report.ts prints). "Cast event": the press
+at the log's own event, the cooldown's end her previous event plus the cooldown, the event's lag cancelling; "placed": the
+replay's start, 0.6–2.4 s late in fc63, 9090 and 00ae.
+
+| her icon | presses with no icon, cast event (half a, half b) | placed |
+|---|---|---|
+| `shut` | 20 (12, 8) | 19 |
+| kept 6 s from the Sign | 10 (5, 5) | 11 |
+| kept to the cooldown's end, 6 s from there (`ready`) | 1 (1, 0) | 4 |
+| kept to the end, until pressed | 0 | 0 |
+| up at the end if she holds 8, 6 s | 3 (3, 0) | 6 |
+| up whenever she holds 8 | 2 (2, 0) | 3 |
+
+- She holds 8 Signs at 22 cooldown ends and presses after all 22; in 17 with no new Sign first, a median 1.3 s after the
+  end where the last Sign came under 6 s before it (10), 3.1 s where it came 6–13 s before (7). An ordinary Sign off
+  cooldown is pressed a median 1.3 s after it (46). The press left over (9c6e 26.17 s) follows an away stretch.
+- **She must still hold the 8.** The combo takes all her Signs 35 frames in, and a Sign made before that brings no icon
+  at the cooldown's end: at three of c77c's ends (92.07, 104.77 and 115.73 s, with 4, 1 and 3 Signs) teammates' newer
+  combos were pressed past where that icon would be. Hence the condition "not while her combo plays".
+- **Her icon's place in the shared key's queue is the cooldown's end**, not the Sign's (timing.ts queueFrame): an icon that
+  came up between the two goes first.
+- **Not decided:** whether the icon goes after 6 s (the ordinary window, played) or stays until pressed: three presses sit
+  at the limit, 5.8–6.2 s after the end. The window's end is fixed at the Sign: a cooldown cut afterwards (Tower 25's
+  rate) leaves it that much longer.
+- **Why only she** isn't in the data. What listens to combo_trigger_combo isn't exported. Nothing adds a Sign over time:
+  arrow_energy's `recover_time` and `auto_enhance_rate` are read by nothing, arrow_recovertimer (which would add Hunting
+  Arrows, not Signs) and combo_skill_arrowrecover_speedup are created by no file, and a 24 s timer restarting at each
+  combo would have run out before only 2 of the 17 presses. The hover's own combo_trigger_combo pulses
+  (floating_attack4, floating_attack5, floating_end) and a grounded Final Strike explain none that this doesn't.
+- **Against it, the owner.** Test 124 (2026-12-05): "her combo never comes up unless something happens that'd trigger an
+  extra sign, even if she was already at full signs"; test 127 (2026-12-06): a Sign during the cooldown doesn't stick. On
+  2026-12-23: "I haven't tested for that, precisely, but there are cases when I've needed to do something that'd give her
+  signs to trigger her combo. But that's only a one sided result", and those were not her combo left unused: "she's the
+  main DPS, that'd be just bad play". Under this rule such a moment comes only once an icon ran out unpressed or below 8
+  Signs, so what the owner saw isn't explained; the logs' 20 presses outweigh it.
+
+`typhoeus-combo-kept` was a kit reading before (rounds 53 to 96, `trigger` its default, gone in round 97);
+docs/tried/2026-12-22-typhoeus-kept-under-shut.diff is the 6 s form.
 
 - `shut`: the engine from batch 3 (T5) to round 47, and since round 97.
 - `trigger`: the default from round 47 to 96, a window kept from inside the cooldown replaced, not merged, by an event
@@ -1228,6 +1262,8 @@ narrows, if any.
 - `vesperwings-target-loss`: chr_0033_camille.json; tests/buffreplay-camille.test.ts.
 - `vesperwings-move-cast`: chr_0033_camille.json; tests/vesperwings-move.test.ts.
 - `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus-signs.test.ts.
+- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/kit-typhoeus-combo-kept.test.ts; engine `combo-window-cooldown`
+  (evidence there).
 - `liino-combo-cosmovoice`: chr_0035_liino.json; tests/kit-liino-log.test.ts.
 - `liino-soundwave-reach`: chr_0035_liino.json; tests/kit-liino.test.ts.
 - `si-haste-every-end`: chr_0036_jsspsi.json; tests/rules-cli.test.ts.

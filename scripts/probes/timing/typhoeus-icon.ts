@@ -36,7 +36,7 @@ export function collectTyphoeus(raw: GameData, log: string, fx: LogFixture): Typ
   const her = operatorId(raw, "Typhoeus");
   const row = collectLog(raw, log, fx);
   if (!row) return null;
-  const { replay } = logBuffReplay(fixtureData(raw, fx), fx, { assume: { "combo-window-cooldown": "trigger" } });
+  const { replay } = logBuffReplay(fixtureData(raw, fx), fx, { assume: { "combo-window-cooldown": "trigger", "typhoeus-combo-kept": "shut" } });
   const clock = worldClock(replay, row.end + 60 * FPS), w = (f: number): number => Math.round(clock(f) * 10) / 10;
   const signs: { f: number; w: number; n: number }[] = [], pulses: { f: number; w: number; from: string; signs: number; controlled: boolean }[] = [];
   let before: { cast: string; at: number } | undefined;

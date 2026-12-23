@@ -257,8 +257,10 @@ export type TriggerActionKind =
    * use and need (not while all of them are on cooldown), which the owner's
    * own combo can open (a combo opening its next sequence: Rossi's
    * TriggerComboSkillAction).
+   * `onCooldown: "ready"`: this action's own answer to a trigger inside the cooldown, in place of the engine assumption
+   * combo-window-cooldown: kept, the window's length counted from the cooldown's end (kit assumption typhoeus-combo-kept).
    */
-  | { readonly kind: "openCombo"; readonly skills?: readonly string[]; readonly seconds?: ValueExpr; readonly whileBuff?: string }
+  | { readonly kind: "openCombo"; readonly skills?: readonly string[]; readonly seconds?: ValueExpr; readonly whileBuff?: string; readonly onCooldown?: "ready" }
   /** Apply to the enemy, as the owner. */
   | { readonly kind: "apply"; readonly applies: readonly KitApplication[] }
   | { readonly kind: "gain"; readonly gains: readonly StackGain[] }

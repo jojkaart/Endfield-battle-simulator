@@ -919,6 +919,7 @@ function kitChecker(scope: KitScope) {
             if (b.target === "enemy") throw new Error(`${where}: openCombo: the window lasts while one of the owner's own buffs is active, not an enemy debuff (${a.whileBuff})`);
           }
           if (a.seconds !== undefined) checkValue(a.seconds, skillId, `${where} openCombo seconds`);
+          if (a.onCooldown !== undefined && a.onCooldown !== "ready") throw new Error(`${where}: openCombo: onCooldown is "ready" or left out`);
           break;
         case "hits":
           break;
