@@ -19,6 +19,7 @@
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { ComparedFight, Unsupported } from "@efsim/lean";
 import { IDS, fightOf, gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
+import { controlFight } from "./lean-made-up-control.ts";
 import { pathsFight } from "./lean-made-up-paths.ts";
 import { drawsFrom, oneOf, type Draw } from "./lean-random.ts";
 
@@ -31,8 +32,8 @@ export interface MadeUp {
   readonly inTurn: boolean;
 }
 
-/** What the fights are about: `applying`, also with triggers that apply something to the enemy; `paths`, casts' paths. */
-export type About = "hits" | "applying" | "paths";
+/** What the fights are about: `applying`, also with triggers that apply something to the enemy; `paths`, casts' paths; `control`, whom the player controls. */
+export type About = "hits" | "applying" | "paths" | "control";
 
 type Hit = NonNullable<Act["hits"]>[number];
 type Condition = NonNullable<KitHit["if"]>;
@@ -350,7 +351,7 @@ export function playMadeUp(from: number, count: number, about: About, say: (line
   let seed = from;
   for (; seed < from + count && counts.different < MOST_SHOWN; seed++) {
     const draw = drawsFrom(seed);
-    const made = about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
+    const made = about === "control" ? controlFight(draw) : about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
     const problems = problemsOf(made);
     counts[problems === undefined ? "refused" : problems.length === 0 ? "equal" : "different"]++;
     if (!problems?.length) continue;

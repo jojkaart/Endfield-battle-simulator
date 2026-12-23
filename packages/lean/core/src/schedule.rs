@@ -115,10 +115,7 @@ pub enum Read {
 /// What a teammate's next attack by itself comes after.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum AttackAfter {
-    TheStart,
-    /// The player controls another operator from then on.
-    ASwap,
-    /// A pause, or a skill of its own.
+    /// A pause, a skill of its own, or the player's control.
     APause,
     TheStepBefore,
 }

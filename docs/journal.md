@@ -28,6 +28,20 @@ frames both sides read, so no draw rounds differently. The comparison by rules i
 - The random teams started without ultimate energy, so that in their minute nobody's control ever changed. They start with
   their ultimates ready now, and found the second of these at once.
 
+**What the review of the two changes to the fight found**, all of it settled:
+- *A buff that makes the attack button one of the ordinary chain* (Yvonne's first talent) counted as an attack her ultimate
+  brings: no finisher while it was on, and no swap back from her. The core asks one compiled condition now, whether an
+  attack a battle skill or an ultimate brings is available.
+- Of two such buffs the first given counts, as in the engine; the core took the first the kit names. No source says which
+  the game takes (engine-rules.md K39).
+- No random team had met either (200 with Yvonne play alike at the code before): of 100 of them, 24 have the player swap and 54 a finisher, but 5 that buff, none
+  together. `random --made-up --control` makes kits of just that: at the code before, 3 of its first 5 fights differ;
+  now none of 1000.
+- Who is let go is one function, for the fight's start too; two of the four kinds of a teammate's next attack went.
+- A trigger on the controlled operator's cast, in a team where one takes control, is refused by name.
+- Written down as open: a trigger on the controlled operator's Final Strike asks who that is as it lands; and the wait of
+  who is let go runs on in the stop of the ultimate that took control.
+
 **What still differs, by the rules and by the same presses alike:** a Corrosion applied inside a stop ([Changes on their
 way](design/lean-core.md)). Of 216 fights (every example and variant list, both starts, three players, two seeds) 19 have
 it; with the engine's held-back line

@@ -92,6 +92,8 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   } = part;
   team.gaps.rest(rest, "trigger", where);
   team.gaps.lackIf(beforeDamage && !BEFORE_DAMAGE.has(on.event), where, `beforeDamage on ${on.event}`);
+  // The engine asks before it did, the core would after.
+  team.gaps.lackIf(on.event === "cast" && by === "controlled" && team.takingControl.length > 0, where, "the controlled operator's cast where one takes control");
   // A Link comes to the team at once: the core knows only who gave it.
   const asksWhom = by === "controlled" || part.cooldownPer !== undefined || /"event(Subject|Operator)"/.test(JSON.stringify([condition ?? null, actions]));
   team.gaps.lackIf(on.event === "linkGained" && asksWhom, where, "whom a Link comes to");

@@ -23,12 +23,7 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
 
 /// Whether the attack button is one of the attacks a battle skill or an ultimate brings.
 fn attacks_are_enhanced(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    let buttons = &model.operators[operator.0].buttons;
-    let is_available = |id: &SkillId| {
-        let press = model.skills[id.0].press.as_ref().expect("an attack no press casts");
-        met(fight, press.available.as_ref(), Moment::with_count(1))
-    };
-    fight.buffs.attack_button(buttons, fight.now).is_some() || buttons.enhanced_attacks.iter().any(is_available)
+    met(fight, Some(&model.operators[operator.0].buttons.enhanced), Moment::with_count(1))
 }
 
 /// Whether the player takes back whom they control from the one whose ultimate took it: once that ultimate can be cut

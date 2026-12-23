@@ -60,7 +60,8 @@ only where it hides such a mechanism.
   (unconfirmed) are starts for the new searches, beside the examples' own.
   After it, for the next engine round, one rule instead of single cases (round 97's friction report, point 2): whatever
   is made on the world's clock while a stop runs waits out its rest, read on the logs where they can tell. Buffs,
-  reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit and a Link don't, and Arcane's
+  reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit, a Link and the wait before the
+  attacks of an operator the player lets go of (inside the stop of the ultimate that took control) don't, and Arcane's
   reset gives them back time they never waited. Found by the lean core's random teams, rare, a few frames: any Corrosion
   that two overlapping stops hold grows too soon (clock.ts `shiftedStatuses` asks `appliedAt <= start`, which the first
   stop has moved; the fix also holds one whose `rampHeld.until` is past the start: measured and held back,

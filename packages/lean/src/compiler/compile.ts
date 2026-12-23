@@ -90,7 +90,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   // They add their own hits, whose events the listeners are asked for.
   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
   const listeners = compileListeners(team, { applications, buffs, hits });
-  const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes, hits }, operator));
+  const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes, expressions, hits }, operator));
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,
@@ -148,7 +148,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   };
 }
 
-function compileOperator(team: Team, { applications, classes, hits }: { readonly applications: Applications; readonly classes: Classes; readonly hits: Hits }, operator: number): object {
+function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
   const full = maxEnergy(ctx, id);
@@ -162,7 +162,7 @@ function compileOperator(team: Team, { applications, classes, hits }: { readonly
     orderInFrame: ids.indexOf(id),
     openingDelay: teammateStartFrames(ctx, id, true),
     attackDelay: teammateStartFrames(ctx, id),
-    buttons: buttonsOf(team, operator),
+    buttons: buttonsOf(team, expressions, operator),
     comboRank: comboRank(ctx, id),
     statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status)),
     statusEffects: statusEffects(applications.tweaks(operator)),

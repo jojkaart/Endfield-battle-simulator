@@ -13,7 +13,7 @@ use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 
-use crate::time::NEVER;
+use crate::time::{Frame, NEVER};
 use std::iter::repeat_n;
 
 /// Casts a skill now, whatever a press would have to wait for (gates.rs). `by_itself`: a teammate's own attack.
@@ -85,9 +85,23 @@ pub fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
     }
     fight.acts.control(operator);
     fight.schedule.cancel_attacks(operator);
-    let after = if fight.now == 0 { AttackAfter::TheStart } else { AttackAfter::ASwap };
-    let what = Coming::TeammateAttack(after);
-    fight.schedule.add(model, Due { frame: fight.now, clock: left, cast: None, what });
+    let_go(model, fight, left);
+}
+
+/// An operator the player doesn't control, or no longer, attacks by themselves after a while.
+pub fn let_go(model: &Model, fight: &mut Fight, operator: OperatorId) {
+    let own = &model.operators[operator.0];
+    let delay = if fight.now == 0 { own.opening_delay } else { own.attack_delay };
+    let busy = busy_until(model, fight, operator).map_or(0, |end| end + own.attack_delay);
+    let what = Coming::TeammateAttack(AttackAfter::APause);
+    fight.schedule.add(model, Due { frame: busy.max(fight.now + delay), clock: operator, cast: None, what });
+}
+
+/// The end of a skill the player pressed: when any other could cut it short and nothing more is to leave it.
+pub fn busy_until(model: &Model, fight: &Fight, operator: OperatorId) -> Option<Frame> {
+    let acting = fight.acts.running(operator).filter(|acting| !acting.by_itself)?;
+    let awaited = fight.schedule.last_awaited(acting.cast);
+    Some(acting.free_from(model).max(awaited.unwrap_or(0)))
 }
 
 /// The jumps it takes, judged as it starts, as one number: the first of `Skill.jumps` counts 1, the next 2, then 4.

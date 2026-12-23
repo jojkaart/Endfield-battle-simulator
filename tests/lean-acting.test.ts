@@ -231,6 +231,15 @@ describe("a skill's way into another", () => {
     expect([0, 1, -1].map((place) => landed.at(place)?.[1])).toEqual(["b.strike 1", "b.special 1", "b.one 1"]);
   });
 
+  it("is what the first given of several such buffs makes it, whichever the kit names first", () => {
+    const button: Act = { kind: "basic", hits: [] };
+    const buffs = ["one", "two"].map((name) => raises(`is ${name}`, 0.5, { basicAttack: `a.${name}` }));
+    const triggers = [when("one", onCast("battle"), gives("is one")), when("two", onCast("ultimate"), gives("is two"))];
+    const kit: Kit = { skills: { strike, big: { ...none, kind: "ultimate" }, one: button, two: button }, buffs, triggers };
+    expect(steps(kit, ["battle", "ultimate", "basic"]).at(-1)).toBe("25 one");
+    expect(steps(kit, ["ultimate", "battle", "basic"]).at(-1)).toBe("40 two");
+  });
+
   it("puts all that share its cooldown on theirs, unless it takes theirs alone", () => {
     const shares = (cooldown: number, more: Partial<Act> = {}): Act => ({ kind: "battle", hits: [], cooldown, cooldownGroup: "both", ...more });
     const skills = (more: Partial<Act> = {}): Record<string, Act> => ({ one: shares(4, more), two: shares(6, { kind: "ultimate", energy: 0 }) });
@@ -298,6 +307,19 @@ describe("whom the player controls", () => {
     const { landed } = play({ a: { skills: { slow }, buffs: [mine], triggers: [when("mine", onCast("battle"), gives("mine"))] }, b: { skills: { slow, takes } } }, [[0, "a.slow"], [1, "b.slow"], [20, "b.takes"]]);
     // Three times a hit that is twice as strong; its SP and Stagger, which only a.slow gives, are the engine's.
     expect(landed).toEqual([[40, "a.slow 1", 6], [41, "b.slow 1", 1]]);
+  });
+
+  it("is asked by a trigger on a Final Strike as that lands", () => {
+    const strikes: Act = { kind: "basic", hits: [{ at: 40, detached: true, finalStrike: true }], timing: { inputMap: ["none"] } };
+    const heard = hits("more", { event: "hit", finalStrike: true }, { by: "controlled" });
+    const more = (presses: readonly (readonly [number, string])[]) => framesOf(play({ a: { skills: { strikes, none }, triggers: [heard] }, b: { skills: { strikes, takes } } }, presses, { durationFrames: 90 }).landed, "more").length;
+    expect(more([[0, "a.strikes"]])).toBe(1);
+    expect(more([[0, "a.strikes"], [20, "b.takes"]])).toBe(0);
+  });
+
+  it("isn't asked by a trigger on a cast where one can take control: the engine asks before it did, the core would after", () => {
+    const hears = when("more", onCast("ultimate"), gives("mine"), { by: "controlled" });
+    expect(() => play({ a: { skills: { strike }, buffs: [raises("mine", 1)], triggers: [hears] }, b: { skills: { takes } } }, [])).toThrow("the controlled operator's cast where one takes control");
   });
 
   it("decides how much of a projectile that nobody aims reaches the enemy", () => {

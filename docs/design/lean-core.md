@@ -249,7 +249,8 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 - Does it play as the engine does? `match` a team over seeds, `builds` its operators in other weapons and sets, `random`
   a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
-  with a new kit in them; with `--made-up` the kits themselves are made, and what their hits do to the enemy.
+  with a new kit in them; with `--made-up` the kits themselves are made, and what their hits do to the enemy (with
+  `--control`, whom the player controls and what their attack button is).
 - What is missing? `census` by feature, `--with` for what a feature would free, `--sets` against the map below: its rows'
   kits now, what the map has wrong, and which kits wait for which sets.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
@@ -494,6 +495,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | How often a hit lands, where the fight says it (Thunderlances on the field), is read as the cast starts or the trigger acts | casting.ts plannedLandings | data |
 | What of a projectile that nobody aims reaches the enemy goes by who is controlled as it lands: a share of its damage, not a chance | `follower-reach` | logs |
 | For all else a hit asks (a Final Strike's Stagger and SP), and the buffs on it, who is controlled is who was as its cast began; for a trigger's hit, who is now | state.ts `controlledAtCast` | [engine-rules.md](../engine-rules.md) S5 for the Stagger; the rest with it |
+| But a trigger on the controlled operator's Final Strike (combo windows, Laevatain's Melting Flame) asks as it lands | actions.ts runTriggers | **open**: nothing we have says whether the game does |
 | The SP a skill gives comes with its first landing | casting.ts plannedLandings | assumed |
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
@@ -531,7 +533,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 **Changes on their way**
 
 - *What is made inside a stop waits out its rest only if it is a buff, a status or a burst.* An infliction, Vulnerable, a
-  combo's window and a trigger's own hit run on, in both engines; and a reset of the combos' slow-downs gives them back
+  combo's window, a trigger's own hit and the wait of an operator the player lets go of (before they attack by themselves;
+  the stop is that of the ultimate that took control) run on, in both engines; and a reset of the combos' slow-downs gives them back
   time they never waited, as it does what rightly ran on (a buff that ends with a cast, an operator's own inside their
   combo). One rule for all of them, checked on the logs, in the engine's next round; the core follows. Until then a reset
   (Arcane's combo has the only one, on its frame 9) is worked out as the cast starts, in both: as a step of the cast it

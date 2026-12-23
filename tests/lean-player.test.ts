@@ -249,7 +249,9 @@ describe("whom the player controls", () => {
     const presses = ["0 b.big", "50 b.special", "70 b.special", "90 swap", "90 a.attack", "110 a.attack"];
     expect(pressed(lasts)).toEqual(presses);
     // Or a buff makes the attack button one, whatever else there is.
-    expect(pressed(taking(0, [{ ...buff("state", 3), basicAttack: "b.special" }]))).toEqual(presses);
+    expect(pressed(taking(0, [{ ...buff("state", 3), basicAttack: "b.special" }], { available: { buffActive: "state" } }))).toEqual(presses);
+    // Not where it makes it one of the ordinary chain.
+    expect(pressed(taking(0, [{ ...buff("state", 3), basicAttack: "b.special" }], { group: "basic" }))).toEqual(["0 b.big", "50 swap", "50 a.attack", "70 a.attack", "90 a.attack", "110 a.attack"]);
   });
 
   it("isn't yet while that ultimate can't be cut short, though the attacks it brings are still to come", () => {
