@@ -342,8 +342,7 @@ export const isPattern = (path: string): boolean => /\[\*\]|\[\?/.test(path);
 
 /**
  * Every concrete path (`.key`, `["key"]`, `[n]`) a pattern names in the parsed value, in the file's order (round 56, the
- * round-55-typhoeus-team report point 5: test 127's strict reading needed one field on the four openCombo actions
- * reading typhoeus-combo-kept, across three triggers, and kit-edit took one path a call, so a scratch regex did it).
+ * round-55-typhoeus-team report point 5: one field on four actions across three triggers took a scratch regex).
  */
 export function expandPath(parsed: unknown, path: string): string[] {
   const segs = parsePattern(path);

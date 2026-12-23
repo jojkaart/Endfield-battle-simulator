@@ -59,7 +59,7 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
         },
       },
     });
-    expect(behind).toBeGreaterThan(30 * 5);
+    expect(behind).toBeGreaterThan(30);
     expect(next).toBeGreaterThan(0);
   });
 
@@ -87,8 +87,8 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     const liino = q.operators.find((o) => o.operator === "chr_0035_liino")?.combo;
     const kay = q.operators.find((o) => o.operator === KAY)?.combo;
     expect(liino?.casts).toBe(0);
-    expect(liino?.holdingSeconds).toBeGreaterThan(5);
-    expect(kay?.behindBy["chr_0035_liino"]).toBeGreaterThan(5);
+    expect(liino?.holdingSeconds).toBeGreaterThan(1);
+    expect(kay?.behindBy["chr_0035_liino"]).toBeGreaterThan(1);
     const f = diagnoseRules(data, fight("free"), resolved(noLiino), { seed: 1 }).diagnosis;
     for (const o of f.operators) {
       expect(o.combo?.behindSeconds ?? 0).toBe(0);

@@ -63,7 +63,7 @@ describe("rotation search", () => {
       link: [...s.link, f - 10],
       enemyFrozenUntil: s.enemyFrozenUntil > f ? s.enemyFrozenUntil : f - 4,
       stagger: s.stagger.until === null ? { ...s.stagger, finisherUsed: !s.stagger.finisherUsed } : s.stagger,
-      slowdowns: [...s.slowdowns, { start: f - 40, scales: [0, 0, 0], exempt: si0 }],
+      slowdowns: [...s.slowdowns, { start: f - 40, scales: [0, 0, 0], exempt: si0, casts: 0 }],
       comboWindow: { ...s.comboWindow, ...(s.comboWindow[lae] && s.comboWindow[lae].until >= f ? {} : { [lae]: { from: f - 60, until: f - 1, count: 2 } }) },
       chainNext: { ...s.chainNext, ...(s.chainNext[si0] && s.chainNext[si0].until >= f ? {} : { [si0]: { skill: `${si0}_attack2`, from: f - 20, until: f - 1 } }) },
     };

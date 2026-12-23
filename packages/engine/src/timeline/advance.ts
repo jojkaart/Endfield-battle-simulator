@@ -8,7 +8,7 @@ import { type ActiveBuff, buffEndedEvent } from "../buffs.ts";
 import { expireStatus, nextTick, tickStatus } from "../status.ts";
 import type { Cast, PendingEnemyAction, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { DIVE, DODGE } from "./rules.ts";
-import { panelAt, timingOf } from "./context.ts";
+import { kitSkill, panelAt, timingOf } from "./context.ts";
 import { breakHold, holdWorld, notBurst, pauseHold, shiftOperator, slowDown } from "./clock.ts";
 import { gainEnergy, gainSp, interruptPoise, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { breakPhaseStart, enrageCast } from "./stagerules.ts";
@@ -323,6 +323,9 @@ function runScheduled(ctx: TimelineContext, st: TimelineState, x: Scheduled): Ti
       return teammateAttack(ctx, st, x);
     case "hit":
       return landHit(ctx, st, x);
+    case "stop":
+      // Its cast's resets acted as it started.
+      return slowDown(ctx, st, x.operator, { ...timingOf(ctx, x.skill), resets: [], slowdowns: [{ ...x.slowdown, from: 0 }] }, x.frame, kitSkill(ctx, x.operator, x.skill).kind);
     case "jump": {
       // Only while that cast is still the operator's current action.
       if (st.acting[x.operator]?.cast !== x.cast.index) return st;

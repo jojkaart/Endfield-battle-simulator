@@ -52,13 +52,17 @@ the 2026-12-16 update that added Mimino).
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
   split into kit fights (the kits' own error) and stage fights (December
   2026: the hold-outs' kit fights 1.6% off on average, their stage fights
-  3.4%; the 5.6% before round 53 counted replay-only shots in the last
+  3.3%; the 5.6% before round 53 counted replay-only shots in the last
   0.15 s before a boss leaves, which the log can't place).
 - **Team numbers are being redone** (2026-12-22): a controlled melee
   operator's attacks now take as long as in the logs (melee-led teams 8 to
-  18% lower), and combo triggers during a cooldown are about to be
-  dropped, as the logs show. The pages under docs/teams/ say what each of
+  18% lower), and a combo trigger during its cooldown is lost, as the logs
+  show (another 6 to 14% with the lists made for the old rule). The lists
+  are being searched again; the pages under docs/teams/ say what each of
   their numbers predates.
+- **A faster core** (`packages/lean`, Rust) is replacing the simulation
+  engine step by step, checked against it fight by fight; no command uses
+  it yet.
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 
@@ -69,13 +73,13 @@ compared with the engine's.
 
 | Logs | Fights | Hits matched | Mean fight-total error | Fights within ±5% |
 |---|---|---|---|---|
-| Development (debugged against) | 103 | 93.8% | 1.4% | 97 |
+| Development (debugged against) | 103 | 93.9% | 1.4% | 97 |
 | … kit fights | 52 | 96.6% | 1.0% | 51 |
 | … stage fights | 45 | 90.7% | 1.5% | 42 |
-| … several enemies under one id | 6 | 92.9% | 3.8% | 4 |
+| … several enemies under one id | 6 | 92.8% | 3.8% | 4 |
 | Hold-out (only ever measured) | 30 | 86.8% | 2.5% | 26 |
 | … kit fights | 15 | 95.4% | 1.6% | 14 |
-| … stage fights | 15 | 81.2% | 3.4% | 12 |
+| … stage fights | 15 | 81.3% | 3.3% | 12 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
   estimate.

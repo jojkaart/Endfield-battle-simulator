@@ -350,12 +350,12 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   as one eager literal of every field (copyState) at the five hottest state spread sites, in place of the
   spread of the 34-key state; the digests the same, CPU ×0.98–×0.99 within the noise: the state's copies cost about
   2% of a rule run and 1% of a log replay (scripts/probes/speed/spreads.ts), so no state-sharing redesign was kept.
-- [2026-12-22-lean-next-press-after-landing.diff](2026-12-22-lean-next-press-after-landing.diff): round 96, held back
-  for main: the old engine's rule player judges a frame's next press on all that the press before it landed at once, as the
-  lean core does; with it 200 random teams with Typhoeus are equal.
 - [2026-12-22-ring-end-late-path.diff](2026-12-22-ring-end-late-path.diff): round 89 (Rossi): the placement gives a
   sequence 2 whose perfect start lies past the ring's end the late path (logcasts.ts skipNeeds' `until`): 6 of 53
   casts, each across several teammates' stops; 6a02 plain 569 → 559, no log better by more than a hit: held back.
 - [2026-12-22-typhoeus-kept-under-shut.diff](2026-12-22-typhoeus-kept-under-shut.diff): round 94: Typhoeus's four window
   triggers name `onCooldown: "trigger"` themselves, so the engine's combo-window-cooldown default can move to `shut` without
   her; no change under today's default. Held back with that default, for the lead.
+- [2026-12-23-corrosion-held-by-both-stops.diff](2026-12-23-corrosion-held-by-both-stops.diff): round 96, held back for
+  the engine's next round: a Corrosion applied inside a stop stands still through a second one too; hold-outs 4 better,
+  0 worse, but 7910 plain 503 → 362 while its total comes right.

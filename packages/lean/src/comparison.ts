@@ -428,8 +428,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     links: active.filter((x) => names.buffs[x.buff]?.id === LINK && x.ends > now).map((x) => x.ends).sort((a, b) => a - b),
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
-    // The engine works out what a reset changes as its cast starts.
-    scheduled: state.schedule.entries.flatMap(({ due }) => (due.what === "Reset" ? [] : [due.frame])).sort((a, b) => a - b),
+    scheduled: state.schedule.entries.map(({ due }) => due.frame).sort((a, b) => a - b),
     sp: [spNow(state), state.sp.returned],
     spGiven: together(statistics.sp.map((sp, i) => [`${names.operators[names.spSources[i]?.operator ?? -1]} ${names.spSources[i]?.from}`, sp])),
     stacks: state.stacks.counts,

@@ -82,15 +82,7 @@ describe("rules runs: what a player of the list would do", () => {
     expect(onlyModifiersRead(rossi, "ult_crit_damage")).toBe(true);
     // Liino's Cosmovoice is read by conditions and her skills too: judged by its end alone, as before.
     expect(onlyModifiersRead(data.kits.operators.chr_0035_liino, "cosmovoice_amp")).toBe(false);
-    // The list's run on which her combo comes 175 frames after her ultimate, inside the round-70 guard's 7 s.
-    const { sc, list: l } = example("variants/si-mimino-rossi-endmin");
-    const fight = rulesScenario(data, sc);
-    const r = playRules(data, fight, l, { seed: 3 });
-    const kindOf = (skill: string) => rossi?.skills.find((s) => s.skillId === skill)?.kind;
-    const at = (kind: string) => r.rotation.filter((a) => a.operator === "chr_0028_wulfa" && kindOf(a.skill) === kind).map((a) => a.at as number);
-    const ults = at("ultimate");
-    expect(at("combo").some((f) => ults.some((u) => f > u && f - u < 7 * 30))).toBe(true);
-    expect(checkRuleRun(data, fight, r).cutsOwnUltimate).toEqual([]);
+    // Her combo inside the buff's time in a run: the next test.
   });
   // Round 84 (the round-80-slot-swap report point 3): without the press, a later press that needed it (the combo its hit
   // lit, her combo's second stage) can't be replayed. That had counted as a hit that reads the buff: 11 of 32 runs of

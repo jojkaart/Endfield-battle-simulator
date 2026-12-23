@@ -17,8 +17,8 @@ import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, sp
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
-import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
-import { asEvents, delayBursts, draw, landHit, recordStatus, type StatusCrits, withLoggedReactionLevel } from "./landing.ts";
+import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
+import { delayBursts, draw, landHit, landTriggerStatuses, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump, ultimateChannelHold } from "./casting.ts";
 import { ofCast, schedule } from "./schedule.ts";
 import { hitAt, hitCount } from "./hitlog.ts";
@@ -144,6 +144,10 @@ function withRefusal(st: TimelineState, e: BattleEvent, owner: string, t: KitTri
 
 /** At most this many events in one chain of triggers (a loop in kit data is an error, not a hang). */
 const MAX_CHAIN = 500;
+/** At most this many runs of triggers inside each other: what a status an action applies sets off acts inside that action (landing.ts landTriggerStatuses). */
+const MAX_NESTED = 50;
+/** How many are running. */
+let nested = 0;
 
 /** Whether a probe watches the trigger (TimelineScenario.watchTriggers). */
 function isWatched(watching: readonly string[], owner: string, id: string): boolean {
@@ -170,6 +174,17 @@ function endsWithBuff(k: string, w: TimelineState["comboWindow"][string], e: Ext
  * (freezes, Lift stagger) to a later run.
  */
 export function runTriggers(ctx: TimelineContext, state: TimelineState, initial: readonly BattleEvent[], origin: Origin | null, only?: (t: KitTrigger) => boolean, reactOnInitial = true): TimelineState {
+  if (nested >= MAX_NESTED) throw new EngineError(`more than ${MAX_NESTED} runs of triggers inside each other at frame ${initial[0]?.frame}: a trigger loop in the kits?`);
+  nested++;
+  try {
+    return runChain(ctx, state, initial, origin, only, reactOnInitial);
+  } finally {
+    nested--;
+  }
+}
+
+/** runTriggers' own loop. */
+function runChain(ctx: TimelineContext, state: TimelineState, initial: readonly BattleEvent[], origin: Origin | null, only: ((t: KitTrigger) => boolean) | undefined, reactOnInitial: boolean): TimelineState {
   let st = state;
   // The events in the order they run: the initial ones, then what their triggers emit (read from `next`, never shifted).
   // No closure in this function: a closure over its loops' variables makes V8 allocate their contexts at every
@@ -205,7 +220,8 @@ export function runTriggers(ctx: TimelineContext, state: TimelineState, initial:
     // Every trigger on this event judges its condition on the situation at the event, before any of them acts
     // (the game raises the event for all its listeners at once: an equipment set still sees what its owner's trigger consumes).
     // Its match, cooldown and counts read the state as the earlier triggers left it; the events its actions emit go to
-    // the queue's end, after every trigger on this event (docs/design/timeline.md "Which triggers see a trigger's events").
+    // the queue's end, after every trigger on this event, but what a status they apply sets off, which acts inside the
+    // action (docs/design/timeline.md "Which triggers see a trigger's events").
     const atEvent = st;
     for (const b of ctx.scenario.team) {
       const owner = b.operator;
@@ -323,8 +339,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         // An operator's own combo doesn't open its window, except a window of its own skills (its next sequence).
         if (!a.skills && origin && origin.operator === owner && origin.kind === "combo") break;
         // While every combo the window is for is on cooldown (the regular window: those without one of their own, and
-        // cast with one), the engine assumption `combo-window-cooldown` (in-game test 60, decided by the logs in round
-        // 47: the trigger is kept): the window opens from the trigger, or from the cooldown's end, or not at all.
+        // cast with one), the engine assumption `combo-window-cooldown`: the trigger is lost (the logs, round 94), or
+        // the window opens from the trigger, or from the cooldown's end.
         const own = ownWindowSkills(ctx, owner);
         const combos = (ctx.kits.get(owner)?.skills ?? []).filter((s) => s.kind === "combo" && (a.skills ? a.skills.includes(s.skillId) : s.comboWindow !== false && !own.has(s.skillId)));
         // What the trigger saw, and when, whether the window opens or the cooldown keeps it shut (element "window").
@@ -335,8 +351,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         if (seen) for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = { ...st, comboTrigger: { ...st.comboTrigger, [key]: { source: seen, frame } } };
         const ready = combos.length > 0 ? Math.min(...combos.map((s) => st.readyAt[s.skillId] ?? 0)) : 0;
         const blocked = ready > frame;
-        // …or the action's own (TriggerAction openCombo `onCooldown`: a kit reading, round 53's typhoeus-combo-kept).
-        const onCooldown = a.onCooldown ?? engineReading(ctx.scenario, "combo-window-cooldown");
+        const onCooldown = engineReading(ctx.scenario, "combo-window-cooldown");
         if (blocked && onCooldown === "shut") {
           for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) st = withWindowEvent(ctx, st, { frame, key, kind: "shut", by: t.id, ready, ...(seen ? { source: seen } : {}), event, ...windowBefore(st.comboWindow[key]) });
           break;
@@ -373,26 +388,15 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           const resolved = resolveApplication(app, (v) => evaluate(v, ec()), eventSourceOf(e), st.comboTrigger[owner]?.source);
           if (!resolved) continue;
           const side = st;
+          const was = expireStatus(st.enemy, frame);
           // A stage's status rules on what it did (EnemyData.statusRules), its SP on the team: as a hit's (landing.ts).
-          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, expireStatus(st.enemy, frame), resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame)), frame, owner, ai);
+          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, was, resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame)), frame, owner, ai);
           st = staged.st;
           const r = staged.r;
           const fromKind = origin && origin.operator === owner ? origin.kind : "none";
           const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, frame) }, r.events, fromKind);
           for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;
-          if (ctx.beforeDamage && d.now.some((x) => x.kind === "reaction" && x.status === "combustion")) {
-            // A Combustion keeps the attacker side with what the triggers on its application give (retakeCombustionSnapshots):
-            // those acting before damage run first, as for a hit's (landing.ts landHit), then its damage, then the others.
-            const now = asEvents(d.now, fromKind);
-            st = retakeCombustionSnapshots(runTriggers(ctx, d.state, now, origin, (x) => x.beforeDamage === true, false), d.now);
-            const crits: StatusCrits = new Map();
-            st = recordStatus(ctx, st, d.now, r.state, undefined, d.state, crits);
-            st = runTriggers(ctx, st, asEvents(d.now, fromKind, undefined, crits), origin, (x) => !x.beforeDamage);
-            continue;
-          }
-          const crits: StatusCrits = new Map();
-          st = recordStatus(ctx, d.state, d.now, r.state, undefined, undefined, crits);
-          events.push(...asEvents(d.now, fromKind, undefined, crits));
+          st = landTriggerStatuses(ctx, d.state, d.now, was, { operator: owner, frame, fromKind, origin });
         }
         break;
       }

@@ -7,6 +7,7 @@ use crate::model::Model;
 use crate::time::{Frame, Hold, SECOND};
 use crate::zones::{Zone, Zones};
 use serde::Serialize;
+use std::mem::take;
 
 pub const MOST_STACKS: i32 = 4;
 
@@ -38,6 +39,8 @@ pub struct RunningStatus {
     pub effect: f64,
     /// Every second Combustion deals damage, up to the frame it ends on, and Corrosion's effect grows.
     pub next_tick: Frame,
+    /// By how much more the tick after that is later: a hold that begins between the two.
+    pub then_later: Frame,
     /// The ATK Combustion's next tick takes: its operator's as the tick before it landed.
     pub atk: f64,
 }
@@ -45,14 +48,12 @@ pub struct RunningStatus {
 impl RunningStatus {
     /// Lets Corrosion grow up to a frame. What it took over from another may be above its own limit, and stays.
     fn grow(&mut self, model: &Model, until: Frame) {
-        if self.next_tick > until {
-            return;
-        }
-        let ticks = 1 + (until - self.next_tick) / SECOND;
-        self.next_tick += ticks * SECOND;
         let corroded = model.operators[self.by.0].status_effects.corroded.of(self.level);
         let most = self.effect.max(corroded.most * self.scale);
-        self.effect = most.min(self.effect + f64::from(ticks) * corroded.each_second * self.scale);
+        while self.next_tick <= until {
+            self.next_tick += SECOND + take(&mut self.then_later);
+            self.effect = most.min(self.effect + corroded.each_second * self.scale);
+        }
     }
 }
 
@@ -141,13 +142,16 @@ impl Statuses {
     }
 
     /// The enemy's clock stands still; reactions run on through a freeze.
-    pub fn hold(&mut self, model: &Model, hold: Hold, by_freeze: bool) {
+    pub fn hold(&mut self, model: &Model, now: Frame, hold: Hold, by_freeze: bool) {
         self.infliction.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.vulnerable.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.breach.iter_mut().for_each(|x| hold.delays(&mut x.ends));
         self.frozen_until.iter_mut().for_each(|x| hold.delays(x));
         if !by_freeze {
-            self.reactions[Reaction::Corrosion as usize].iter_mut().for_each(|x| x.grow(model, hold.start));
+            if let Some(corrosion) = &mut self.reactions[Reaction::Corrosion as usize] {
+                corrosion.grow(model, now);
+                corrosion.then_later += if corrosion.next_tick <= hold.start { hold.frames } else { 0 };
+            }
             for reaction in self.reactions.iter_mut().flatten() {
                 hold.delays(&mut reaction.ends);
                 hold.delays(&mut reaction.next_tick);

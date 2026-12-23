@@ -140,7 +140,7 @@ describe("split-tests, the command", () => {
 describe("what a split leaves behind", () => {
   it("lists the lines citing the source by name, each with the registry tests naming the citing file", () => {
     const grep = [
-      "docs/design/assumptions.md:12:- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts.",
+      "docs/design/assumptions.md:12:- `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus.test.ts.",
       "docs/design/assumptions.md:13:- `x`: tests/buffreplay-typhoeus-signs.test.ts.",
       "tests/buffreplay-typhoeus.test.ts:4:// itself",
       "tests/buffreplay-typhoeus-volleys.test.ts:2:// split from buffreplay-typhoeus.test.ts",

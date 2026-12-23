@@ -43,9 +43,7 @@ pub struct Skill {
     pub energy_comes: Vec<EnergyComes>,
     pub jumps: Vec<Jump>,
     pub ends: Vec<Frame>,
-    /// The slow-downs of each path. A path is one number, so that a cast finds what it slows without working it out:
-    /// the sum of the jumps it takes, the first of `jumps` counting 1, the next 2, then 4.
-    pub slowdowns: Vec<Vec<Slowdown>>,
+    pub slowdowns: Vec<Slowdown>,
     pub slows_as: SlowdownKind,
     /// On this frame the slow-downs end that a reset ends.
     pub resets: Option<Frame>,
@@ -109,7 +107,7 @@ pub struct Jump {
     pub condition: Option<Condition>,
 }
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Slowdown {
     pub from: Frame,

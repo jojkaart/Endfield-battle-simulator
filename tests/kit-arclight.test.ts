@@ -134,26 +134,25 @@ describe("Arclight's kit", () => {
     expect(run(example, example.rotation.slice(0, 2), 117 + 17).energy[A]).toBeCloseTo(5, 6);
   });
 
-  it("combo: the extra attack's consumption opens the window when the combo is ready, and during its 3 s cooldown from the consumption (in-game test 60 by the logs, round 47; `shut`: ignored)", () => {
+  it("combo: the extra attack's consumption opens the window when the combo is ready, and none during its 3 s cooldown (the logs, round 94)", () => {
     const sc = withArclight({}, { startEnergy: { [A]: "full" } });
     // No combo: the window from the forced Electrification is refreshed by the consumption.
     const ready = run(sc, [ULT, op("normal_skill", AFTER_EXPLOSION)], 400);
     const consumed = ready.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(ready.comboWindow[A]?.from).toBe(consumed);
-    // The example: combo at 117, its cooldown runs past the consumption (frame 188): the window opens there all the same
-    // (engine assumption combo-window-cooldown `trigger`), its 6 s from it; under `shut` none.
+    // The example: combo at 117, its cooldown runs past the consumption (frame 188), which opens none: the window is the
+    // one the combo at 117 ran in (combo-window-press `kept`: open to its end, its count used).
     const s = run(example);
     const at = s.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(at).toBe(188);
     expect(fired(s, "combo_on_consumed")).toBe(1);
-    // The window's timing exactly (windowOf: its record fields aside), its opener's record by field.
-    expect(windowOf(s, A)).toEqual({ from: 188, until: 368, count: 1 });
-    expect(s.comboWindow[A]).toMatchObject({ by: "combo_on_consumed", event: expect.objectContaining({ type: "status", kind: "statusConsumed" }) });
-    const shut = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "shut" } } });
-    // Under `shut` the consumption opens none: the window is the one the combo at 117 ran in (combo-window-press
-    // `kept`, the default since round 49: open to its end, its count used).
-    expect(shut.comboWindow[A]).toMatchObject({ pressed: true, count: 1 });
-    expect(shut.comboWindow[A]?.from).toBeLessThanOrEqual(117);
+    expect(s.comboWindow[A]).toMatchObject({ pressed: true, count: 1 });
+    expect(s.comboWindow[A]?.from).toBeLessThanOrEqual(117);
+    // Under combo-window-cooldown `trigger` it opens there all the same, its 6 s from it. The window's timing exactly
+    // (windowOf: its record fields aside), its opener's record by field.
+    const kept = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "trigger" } } });
+    expect(windowOf(kept, A)).toEqual({ from: 188, until: 368, count: 1 });
+    expect(kept.comboWindow[A]).toMatchObject({ by: "combo_on_consumed", event: expect.objectContaining({ type: "status", kind: "statusConsumed" }) });
   });
 
   it("talent 1: the counter gains on each extra attack; at P5 the second completes it: the team buff (Intellect × pulse_up, 15 s) acts on that hit, the counter resets", () => {

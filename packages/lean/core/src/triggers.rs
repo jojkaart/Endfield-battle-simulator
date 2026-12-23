@@ -214,16 +214,20 @@ fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
     }
 }
 
-/// Lights the combo skills' icons; `behind`: the kind of the operator's own skill that set it off.
+/// Lights the combo skills' icons, but for a cooldown that still runs; `behind`: the kind of the operator's own skill
+/// that set it off.
 fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: SkillKind) {
     if opening.not_by_own_combo && behind == SkillKind::Combo {
         return;
     }
     let from = fight.now;
+    let ready = opening.skills.iter().map(|&skill| fight.cooldowns.over(skill)).min().unwrap_or(0);
+    if ready > from {
+        return;
+    }
     let until = opening.frames.map_or(NEVER, |frames| from + frames);
     let Event { count, what: by, .. } = event;
     let new = OpenWindow { from, until, count, pressed: false, while_buff: opening.while_buff, by };
-    let ready = opening.skills.iter().map(|&skill| fight.cooldowns.over(skill)).min().unwrap_or(0);
     for &window in &opening.windows {
         fight.windows.open(window, new, ready);
     }

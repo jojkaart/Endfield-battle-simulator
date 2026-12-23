@@ -31,13 +31,12 @@ only where it hides such a mechanism.
   much), calibrated from the logs' delays split by what set the cue off (`zmdlogs gates --earliest`, by log).
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
-  combo trigger during the cooldown opens the window from the trigger (test 60
-  closed by the logs), a press leaves its window open (shut presses 92 → 20);
+  combo trigger during the cooldown is lost (the logs, round 94; the default since round 97),
+  a press leaves its window open;
   round 50 undid Typhoeus's max-Signs window (test 124: only a Sign added brings her
   combo); round 53: Liino's own Cosmovoice bomb opens no window of hers (`by: teammate`),
-  the other unused windows noise; Typhoeus's seven presses fit a Sign at 8 kept to her
-  cooldown's end (kit assumption typhoeus-combo-kept: test 127 keeps `trigger`, though nine
-  presses need a Sign from the cooldown: open-problems "Time gates" 5);
+  the other unused windows noise; Typhoeus's presses with no new Sign after her cooldown
+  are unexplained (open-problems "Time gates" 5; in-game-tests.md "Oddities" 4);
   next Laevatain's combo lock (test 121), 1a77's Melting Flame (round 55: a whiffed tail,
   ReplayCastOptions.whiffFrom, and JUMPDROP by skippedBy fix it but worsen the hold-outs:
   held back, docs/tried/2026-12-06-tail-whiff-cast-bound.diff; next a whiff read from the log).
@@ -47,26 +46,27 @@ only where it hides such a mechanism.
   re-tuned under `queue` (Liino's combo pressed, Ink Melt's sequence guarded; each team above its `free`
   numbers, no combo priority beats team order; docs/teams/); of the replay's presses with an older icon
   up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown, 47 others seemed to
-  need it. Round 94: the logs decide for `shut` (such a trigger is lost; the 47 are cooldowns that end late in
-  the engine); decided 2026-12-22: `shut` becomes the default for every operator, Typhoeus too (the owner's
-  test 127), in one round after 93 and 95 that also gives `tight` its buttons' delay, so the lists are
-  searched again once (teams −7–15% as tuned now). Round 95: Tower 25's layers are ×0.96 each (fixed); the other
+  need it: cooldowns that end late in the engine. Round 95: Tower 25's layers are ×0.96 each (fixed); the other
   late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
-  With `shut`, in both engines: clock.ts `stoppedUntil` takes
-  the later of two stops (a shorter one inside a longer one ends the gate early; the review of the lean
-  core's port); and actions.ts "apply" lets the triggers that act before a status's damage run first for every
-  status a trigger applies, not for a Combustion alone (a hit's own statuses do; Da Pan's forced Lift on the
-  logs decides). And in the rule driver (policy.ts `basicAttack`): the attack button is whoever is controlled,
-  and the player swaps back once what a teammate's ultimate gave its caster's own attacks is over (Laevatain,
-  Yvonne; when, from the logs): today no basic attack is pressed for the rest of the fight, so Laevatain's rows
-  in the slot sweeps are artefacts. The Ink Melt and Estella lists round 91's search found
-  (unconfirmed) are starts for it, beside the examples' own.
-  After it, for the next engine round (rare, 3 frames; found by the lean core's random teams, not yet read on the
-  logs): a Corrosion applied inside a stop grows too soon when another stop begins before that one is over (clock.ts
-  `shiftedStatuses` holds only one with `appliedAt <= start`; the core holds both); and a Link given while a stop runs
-  doesn't wait for the rest of it, as every other buff does (actions.ts, `case "link"`: `+ heldFromNow(st, frame)`);
-  and clock.ts `holdNewStatuses` doesn't hold a reaction made during a stop that has by chance the start, end and level
-  of the one it replaces (some made-up fights in a thousand; no log checked).
+  Round 97: `shut` is the default for every operator (the unchanged lists lose 6 to 14%); next, once, `tight` gets its
+  buttons' delay and every list is searched again.
+  With it, in both engines: a hit-stop inside a longer one no longer ends the gate early; a status a trigger applies
+  lands as a hit's does; a slow-down later in a cast starts when it comes, and holds what is there then; Arcane's
+  combo gives time back only to what the slow-down it ends had held; a frame's second press is judged after what the
+  first landed at once. And the rule driver's attack button is whoever is
+  controlled: a teammate Laevatain's or Yvonne's ultimate has the player make her attacks and swap back when they are
+  over (before, no basic attack for the rest of the fight: Laevatain's rows in the slot sweeps are artefacts until
+  they are run again). The Ink Melt and Estella lists round 91's search found
+  (unconfirmed) are starts for the new searches, beside the examples' own.
+  After it, for the next engine round, one rule instead of single cases (round 97's friction report, point 2): whatever
+  is made on the world's clock while a stop runs waits out its rest, read on the logs where they can tell. Buffs,
+  reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit and a Link don't, and Arcane's
+  reset gives them back time they never waited. Found by the lean core's random teams, rare, a few frames: any Corrosion
+  that two overlapping stops hold grows too soon (clock.ts `shiftedStatuses` asks `appliedAt <= start`, which the first
+  stop has moved; the fix also holds one whose `rampHeld.until` is past the start: measured and held back,
+  docs/tried/2026-12-23-corrosion-held-by-both-stops.diff, start at 7910, plain 503 → 362 with 90 more mismatches while
+  its total goes 1.9 → 0% off), and `holdNewStatuses` misses a
+  reaction with by chance the start, end and level of the one it replaces. The core follows that round.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).

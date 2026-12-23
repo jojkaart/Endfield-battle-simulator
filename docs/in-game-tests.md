@@ -3717,8 +3717,7 @@ trigger inside the cooldown gives an icon for 6 s from the trigger, which mostly
 players don't: of her presses after a Sign at 8 that came inside the cooldown, 7 come with no new Sign at all, a
 median 1.3 s after the cooldown's end (1d91 28.57 and 70.29 s, fc63 55.10 and 78.68 s, 8bca, 00ae twice), the others
 a median 1.8 s after a new one; of 17 such cooldown ends, 14 got a press within 6 s. As if her full gauge's trigger
-waits for the cooldown and her icon comes up the moment it ends (kit assumption typhoeus-combo-kept, reading
-`ready`; the engine's default `trigger` keeps the icon dark until a new Sign). Her trigger is the only one a buff of
+waits for the cooldown and her icon comes up the moment it ends. Her trigger is the only one a buff of
 the operator's own makes (arrow_energy's combo_trigger_combo), which may be why it differs. In a simulation it is
 one combo sooner per cooldown whenever her Signs fill during it, which they nearly always do.
 **How:** use her combo, then fill her Signs before the combo's cooldown ends (her battle skill's aerial shots on an
@@ -3740,9 +3739,8 @@ half a second before the cooldown's end leaves no icon: such an icon would have 
 once pressed, by quick and slow players alike, and the presses that seemed to need one come 0.7 s after the trigger, as
 after any ordinary one, half of them before our cooldown's end: those cooldowns were over in the game, ours end late.
 Only the last half second stays open (a short grace, or our cooldowns that much late), which no player could tell by
-hand; a recorded ordinary fight would show it, frame by frame, if the engine ever needs it. The engine still plays
-`trigger` until the default is changed (docs/design/assumptions.md combo-window-cooldown). What follows is the test as
-it stood.
+hand; a recorded ordinary fight would show it, frame by frame, if the engine ever needs it. The engine plays
+it so since round 97 (docs/design/assumptions.md combo-window-cooldown). What follows is the test as it stood.
 
 **Not as written below** (the owner, 2026-12-22): without a training dummy the press inside a 3 s cooldown, on an
 enemy that attacks, is too precise. What would still answer it: noticing in an ordinary fight that a combo icon comes
@@ -4054,7 +4052,7 @@ had at the ultimate's press.
 - 2026-12-06 (the owner): 126 one press of the combo key fires the oldest icon up (first in, first out, "this happens a
   lot"); icons that come up together go by the operators' order in the team, which the game's combo priority setting
   can change. 127 a Sign that fills Typhoeus's gauge during her combo's cooldown doesn't stick: her icon comes up only
-  for a Sign added after the cooldown (her kit's typhoeus-combo-kept: `trigger`, not `ready`).
+  for a Sign added after the cooldown.
 - 2026-12-05 (the owner): 124 Typhoeus's combo comes up only when something adds a Sign, even at full Signs (round
   49's `max_signs` undone in round 50); combos show as on-screen icons, one per available combo, triggered by the
   shared combo key in the order they became available.

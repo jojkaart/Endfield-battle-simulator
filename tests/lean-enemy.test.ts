@@ -214,6 +214,15 @@ describe("Corrosion", () => {
     expect([60, 90, 110].map(during)).toEqual([0.0444, 0.0444, 0.0528]);
   });
 
+  it("grows at its own second where a reset ends a slow-down, and by so much sooner after it", () => {
+    const priority = -593023102;
+    const slows: Act = { kind: "combo", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(40).fill(0.5), priority }] } };
+    const resets: Act = { kind: "combo", hits: [], timing: { resets: [{ at: 9, priority }] } };
+    // Its first second, at 75, comes at 95; the slow-down from 74 ends at 98 instead of 114, so the next one at 117.
+    const at = (frames: number) => taken(frames, { skills: { ...skills, slows, resets } }, [[0, "a.cryst"], [40, "a.natural"], [74, "a.slows"], [89, "a.resets"]]);
+    expect([71, 72].map(at)).toEqual([0.0444, 0.0528]);
+  });
+
   it("lasts longer and takes more by its operator's own", () => {
     const statusTweaks = [{ status: "corrosion", extraSeconds: 5, capScale: 1.5 }] as const;
     expect([taken(560), taken(560, { statusTweaks })]).toEqual([0, 0.18]);
