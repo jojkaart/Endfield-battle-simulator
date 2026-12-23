@@ -81,7 +81,7 @@ export interface GateWindow {
   /**
    * What opened it: the event's element source (an infliction, the infliction a reaction consumed), else the kit
    * trigger whose openCombo did (`trigger <id>`: WindowEvent.by), else `forced` (the log replay's window for a press
-   * that found it shut: TimelineState.comboWindow `forced`), else "?".
+   * that found it shut: WindowEvent.kind `forced`), else "?".
    */
   readonly source: string;
   /** The kit trigger whose openCombo made it, where one did. */

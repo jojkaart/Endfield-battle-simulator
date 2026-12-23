@@ -52,7 +52,7 @@ impl Windows {
 
     /// A combo was pressed, which uses its window up: the count that gives it, and what opened it.
     pub fn press(&mut self, window: WindowId, now: Frame) -> (i32, Option<Happened>) {
-        let used = self.open[window.0].take().filter(|open| open.until >= now);
+        let used = self.open[window.0].take();
         used.map_or((1, None), |open| (open.count, Some(open.by.repeated(now - open.from <= AT_ONCE))))
     }
 

@@ -1945,11 +1945,32 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 11. **Fixed (round 106): a combo pressed just before the operator's own ultimate was placed after it**
    (docs/design/data.md "A combo just before the operator's own ultimate"; ten casts of Wulfgard, Arcane and Si in 7
    development logs). One of them now comes 0.73 s before our cooldown's end (e989 62.06 s, Arcane; her event is at
-   62.06 s too, so this is item 12's kind). **Still possible:** a7a7 49.50 s, his grenade landing 0.6 s before Si's
-   ultimate resets the team's combos. **Unexplained:** b7b3, two seal hits of Arcane's (4.95 and 7.15 s, the second as
-   her ultimate's stop ends) for one combo event. **Still open: does the ultimate's stop hold what its own operator has thrown?** In all ten the
-   combo's hits come after the stop. Both engines let them land inside it (docs/design/timeline.md "Which clock each
-   hold holds", "Own ultimate stop: no"), so a simulation has them up to two seconds early. Not measured.
+   62.06 s too, so this is item 12's kind). The five without a second combo to check them by couldn't have been
+   pressed after the stop, by the world time from its end to the combo's first hit:
+
+   | Combo | World time there was | The hit needs after its press |
+   | --- | --- | --- |
+   | Arcane's seal, af7b, db87, e82d, e989 | 0 ms each | 500 ms |
+   | Si's slashes, cb92 | 230 ms (the log is silent from 116.63 to 122.49 s, her event at its start) | 467 ms |
+
+   That test alone would miss three of Wulfgard's five. **Still possible:** a7a7 49.50 s, his grenade landing 0.6 s
+   before Si's ultimate resets the team's combos. **Unexplained:** b7b3, two seal hits of Arcane's (4.95 and 7.15 s, the
+   second as her ultimate's stop ends) for one combo event.
+
+   **For a round of its own: the ultimate's stop holds what its own operator has thrown, and both engines let it land
+   inside** (docs/design/timeline.md "Which clock each hold holds", "Own ultimate stop: no"), so a simulation has
+   those hits up to two seconds early.
+   - What the logs show (`node scripts/probes/timing/own-throws.ts`): of 121 hits due inside their thrower's own
+     ultimate stop, 119 come after it, and those of one throw as far apart as they would have been (e989's Si: eight
+     over 0.8 s; dbae's Typhoeus: six over 1.7 s). The other two are logged in the stop's first 30 ms. They are Si's
+     combo (12 casts), Typhoeus's (4), Tangtang's battle skill (2), Arcane's combo (2) and one basic attack each of
+     Gilberta, Wulfgard and Typhoeus.
+   - Which kits: twenty have an ultimate that stops the others and something thrown; the probe lists them. The ones to
+     watch are Si's and Typhoeus's combos, Tangtang's and Zhuang Fangyi's battle skills.
+   - What the round needs: the rule in both engines (what a stop holds, by what was thrown before it), the placement,
+     which must then start such a cast earlier and may need `beforeOwnUltimate` no longer, the summons and auras that
+     belong to an operator but aren't thrown (Liino's field, Laevatain's sword), and a throw of the ultimate's own,
+     which the stop can't hold.
 12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
    79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
    0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely

@@ -516,9 +516,9 @@ function comboFrom(timing: SkillTiming, combo: string): number {
  * The placement with each combo that its landing's frame puts inside its operator's own ultimate, where the kit lets none
  * start, moved to before that ultimate: it was pressed first, and what it had thrown landed once the ultimate's stop was
  * over (docs/design/data.md "A combo just before the operator's own ultimate"). Only where the log's cast event of it
- * (no other placed cast's: none starts in the second before) says so too, coming before the ultimate or, batched, at its
- * stop's end. It starts at the event before the ultimate;
- * one batched later leaves the start open, and it is taken just early enough to have thrown by the ultimate's start.
+ * says so too, coming before the ultimate or, batched, at its stop's end; an event within a second of another placed
+ * cast's start is that cast's. The combo starts at the event before the ultimate. One batched later leaves the start
+ * open, and it is taken just early enough to have thrown by the ultimate's start.
  */
 function beforeOwnUltimate(data: GameData, fx: LogFixture, placement: Placement): Placement {
   const frames = castFrames(placement);
@@ -1231,8 +1231,8 @@ function exactSlots(g: Group, key: string): boolean {
  *    eventStopStart, joinable). These stops are the first pass's, which this pass may move: not a fixed point
  *    (settleCheck counts the casts a third pass would move).
  * 3. After the placement settles: rules that compare one cast's stop with another cast's as placed (inTurn: ultimates
- *    pressed together play their stops in turn; beforeOwnUltimate). Inside pass 2 such a rule cascades: it reads a stop pass 2 is about to
- *    move (remaining-leads report point 2: 4360's Gilberta moved against a Liino stop pass 2 then placed elsewhere;
+ *    pressed together play their stops in turn; beforeOwnUltimate). Inside pass 2 such a rule cascades: it reads a stop
+ *    pass 2 is about to move (remaining-leads report point 2: 4360's Gilberta moved against a Liino stop pass 2 then placed elsewhere;
  *    9c6e's Arcane at 4.3 s moved Liino's). A new rule that reads another cast's placed stop goes here, not in placeWith.
  *
  * ultimateOverlaps lists the ultimate stops still overlapping after pass 3 (tests/logcasts-stops.test.ts pins them).

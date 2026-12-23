@@ -43,6 +43,20 @@ stop ends. It now goes before the ultimate where the log's cast event says so
 ultimate"; logcasts.ts `beforeOwnUltimate`). It moves ten casts of three
 operators in 7 of 103 logs. A first version without the event as witness moved
 four more, all wrong, and one that took another cast's event moved b7b3's.
+The presses without an icon go from 110 to 107 in the development logs and
+from 29 to 30 in the hold-outs; that one stands, as the rule stands on what
+the log says of each press and not on the count.
+
+**What an operator has thrown waits for their own ultimate's stop.** That is
+why those combos' hits come after it: 119 of 121 such hits in the logs do, as
+far apart as they would have been. Both engines let them land inside the stop.
+It is a round of its own ([open-problems.md](open-problems.md) "Time gates"
+item 11, scripts/probes/timing/own-throws.ts).
+
+**The code review** found the rule and the placement right and asked for small
+things: the core gave a press on a run-out window no opener where the engine
+gives one, tests for three lines nothing held, and the `forced` mark, which
+nothing read any more.
 
 **Both engines agree** on the example lists, on 120 random lists and 1,200
 made-up fights, but for two fights with made-up triggers that apply something

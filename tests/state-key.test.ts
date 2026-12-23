@@ -40,16 +40,16 @@ describe("timeline/statekey.ts STATE_KEY", () => {
   });
 
   // Round 60 (the round-59-combo-windows report point 4): a window's opener event is a record, as its `by` is.
-  it("leaves a combo window's records out: its trigger, its opener event, its forced mark", () => {
+  it("leaves a combo window's records out: its trigger, its opener event", () => {
     const ctx = createContext(data, scenario);
     const st = advance(ctx, init(ctx), 30);
     const window = { from: 10, until: 200, count: 1 };
     const plain: TimelineState = { ...st, comboWindow: { a: window } };
-    const recorded: TimelineState = { ...st, comboWindow: { a: { ...window, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" }, forced: true } } };
+    const recorded: TimelineState = { ...st, comboWindow: { a: { ...window, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" } } } };
     expect(stateKey(ctx, recorded)).toBe(stateKey(ctx, plain));
     expect(stateKey(ctx, { ...st, comboWindow: { a: { ...window, count: 2 } } })).not.toBe(stateKey(ctx, plain));
     // Round 62 (the round-60-records-paperwork report point 2): the omission is one export, the tests' windowOf too.
-    const all = { ...window, source: { kind: "infliction", element: "cryst" } as const, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" } as const, forced: true as const };
+    const all = { ...window, source: { kind: "infliction", element: "cryst" } as const, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" } as const };
     expect(windowKeyPart(all)).toEqual({ ...window, source: { kind: "infliction", element: "cryst" } });
     expect(Object.keys(all).filter((k) => !(k in windowKeyPart(all))).sort()).toEqual([...WINDOW_RECORD_FIELDS].sort());
     expect(windowOf(recorded, "a")).toEqual(window);

@@ -213,7 +213,6 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   before them on their event that changes what they read; the first that does changes the core. That would need every
   trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
   (`random --made-up --applying`, seeds 72 and 195).
-
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each

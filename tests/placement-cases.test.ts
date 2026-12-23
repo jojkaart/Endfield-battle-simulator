@@ -156,6 +156,14 @@ describe("a combo pressed just before its operator's own ultimate (beforeOwnUlti
     expect(starts("b6aa", "chr_0032_lizhiyan", 34.9, 38).sort()).toEqual(["combo 37.27", "ultimate 35.42"]);
   });
 
+  it("takes no other cast's event for it (b7b3: the event at 4.58 s is her first combo's)", () => {
+    expect(starts("b7b3", "chr_0032_lizhiyan", 4, 8).sort()).toEqual(["combo 4.45", "combo 6.65", "ultimate 5.58"]);
+  });
+
+  it("leaves one the ultimate lets start (8056: his second, after the ultimate reset the first)", () => {
+    expect(starts("8056", "chr_0006_wolfgd", 4, 9)).toEqual(["combo 4.45", "ultimate 4.85", "combo 8.41"]);
+  });
+
   it("has Wulfgard's reset between his two combos, and his own Heat light the second's icon (1a77 13.57 s)", () => {
     const operator = "chr_0006_wolfgd";
     const { replay } = logBuffReplay(data, fixture("1a77"), undefined, { trace: [`window:${operator}`] });

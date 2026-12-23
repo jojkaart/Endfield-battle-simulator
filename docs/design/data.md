@@ -1104,7 +1104,8 @@ detail):
   ultimates in the logs only these four and b7b3's have her combo's hit in
   the ms the stop ends, and e82d lists her combo's Doubles Susceptibility
   from 3.98 s, right after the event at 3.90 s, three seconds before the hit
-  at 7.02 s. A combo whose event comes after the stop stays where
+  at 7.02 s. Neither Arcane's nor Si's left time enough to press after the
+  stop (docs/open-problems.md "Time gates" item 11). A combo whose event comes after the stop stays where
   its hits put it (b6aa), and so does one whose event is an earlier cast's
   (b7b3 has one event and two hits, 4.95 and 7.15 s: the second is
   unexplained).

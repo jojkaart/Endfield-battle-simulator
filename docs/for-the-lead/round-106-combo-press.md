@@ -31,3 +31,17 @@ measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY),
 `--fresh` replays every log with the full tally; a
 >>>>>>>
 ```
+
+The paragraph on `gates`: the mark `forced` in the state is gone; the window
+event's kind says it.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+a window replayCast opened for a press that found it shut carries
+TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
+=======
+a window replayCast opened for a press that found it shut has the
+WindowEvent kind `forced`) and used, judged at print time;
+>>>>>>>
+```

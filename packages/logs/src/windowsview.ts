@@ -221,7 +221,6 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
         i > 0 ? `refreshed (the one from ${at(from)} still open)`
         : e.kind === "forced" ? `opened for a logged press that found it shut (the log replay's, counting 1: replayCast)`
         : e.kind === "ahead" ? `opened ahead for the press, by an opener logged inside the combo's own slow-down (OPENER)`
-
         : "opened";
       const until = e.whileBuff ? `its buff ${e.whileBuff} ends` : at(e.until ?? e.frame);
       out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: ${how} at ${at(e.frame)} (count ${e.count ?? 1}, ${source ?? "no source"}, until ${until})${e.source ? `, by ${sourceWords(e.source)}` : ""}${e.by !== undefined ? `, its trigger ${e.by}` : ""}${eventWords(e)}` });
