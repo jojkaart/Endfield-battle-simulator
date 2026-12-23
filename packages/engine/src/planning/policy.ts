@@ -1047,7 +1047,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   const seed = options.seed ?? scenario.options.seed ?? 1;
   const reactions: Reactions = player
     ? playerReactions(player)
-    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => seconds * FPS };
+    : { notices: (_cls, u) => Math.round(reaction * (1 + jitter * (2 * u - 1))), counts: (seconds) => Math.ceil(seconds * FPS) };
   const called = hashText("called");
   const noticing = new Noticing(
     list.rules.map((r) => ({ when: r.when, first: stepsOf(r)[0] as PolicyStep })),

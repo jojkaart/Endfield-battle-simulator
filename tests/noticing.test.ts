@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { comboIcon, Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { comboIcon, Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyOptions, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing, type TimelineContext, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { WORDINGS } from "../scripts/probes/player/wordings.ts";
 
@@ -254,7 +254,6 @@ describe("a fight played by a list worded otherwise", () => {
     expect(behind).toBeGreaterThan(0);
   });
 
-
   it("Final Strikes count from the last time any rule for the press was followed", () => {
     const third = { when: { finalStrikes: { atLeast: 3 } }, do: { operator: "Rossi", cast: "battle" } } as const;
     const once = played(listed([third]), steady, 3);
@@ -290,17 +289,14 @@ describe("a fight played by a list worded otherwise", () => {
     expect(next).toBeGreaterThan(inserted + gauge);
   });
 
-  it("the look at the button costs its class: Si's battle skill comes that long after her button changes back", () => {
-    const list = listed([{ when: { sp: { atLeast: 0 } }, do: { operator: "Si", cast: "battle", shows: "Battle skill (Artful Intent)" } }]);
-    const first = (who?: PlayerProfile) => played(list, who, 3).find((a) => a.operator === SI && a.skill.endsWith("normal_skill"))?.at;
-    expect(first(steady)).toBeGreaterThanOrEqual(Math.round(30 * casual.delays.gauge.median));
-  });
-
-  it("the 0.3 s player looks at a button too, whatever the rule says of it: its second use comes the delay after it can", () => {
-    const list = listed([{ when: { sp: { atLeast: 0 } }, do: { operator: "Rossi", cast: "battle" } }]);
-    const second = (reactionSeconds: number) => playRules(data, scenario, list, { seed: 3, reactionSeconds, jitter: 0 }).rotation.filter((a) => a.operator === ROSSI)[1]?.at as number;
-    const bot = second(0);
-    expect([second(0.3) - bot, second(0.6) - bot]).toEqual([9, 18]);
+  it("the look at the button costs its class, every player's: a battle skill comes that long after its cost is there", () => {
+    // SP for two at the start, which the opener spends.
+    const press: PolicyStep = { operator: ROSSI, cast: "battle" };
+    const list = { ...listed([{ when: { sp: { atLeast: 0 } }, do: press }]), opener: [press, press] };
+    const first = (options: PolicyOptions) => playRules(data, scenario, list, { seed: 3, ...options }).rotation.filter((a) => a.operator === ROSSI)[2]?.at as number;
+    const bot = first({ reactionSeconds: 0 });
+    expect(first({ reactionSeconds: 0.3, jitter: 0 }) - bot).toBe(9);
+    expect(first({ player: steady }) - bot).toBe(Math.round(30 * casual.delays.gauge.median));
   });
 
   it("a rule's own press of a button named in another rule's sequence is one press: no second one without a look", () => {
