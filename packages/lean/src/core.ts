@@ -13,8 +13,15 @@ interface Exports {
   readonly play: () => void;
 }
 
-/** A press's frame and skill (null: the player takes back whom they control), and the rule it was made for: null for the opener's and an attack in between. */
-export type MadePress = readonly [frame: number, skill: number | null, rule: number | null];
+/**
+ * A press's frame and skill (null: the player takes back whom they control), and the rule it was made for with the place of
+ * its step: null for the opener's and an attack in between.
+ */
+export type MadePress = readonly [frame: number, skill: number | null, step: readonly [rule: number, place: number] | null];
+/** Whether a rule was followed with this press. */
+export function begins([, , step]: MadePress, rule: number): boolean {
+  return step?.[0] === rule && step[1] === 0;
+}
 /** Presses to play; one that was made for a rule is played as any other. */
 export type Presses = readonly (MadePress | readonly [frame: number, skill: number | null])[];
 /**
@@ -28,8 +35,7 @@ export interface Run {
   /** null: the opener never came to its end. */
   readonly openerEnd: number | null;
   readonly damageInOpener: number;
-  /** Each time a rule was followed, and the press it began with, by its place among them. */
-  readonly followed: readonly (readonly [rule: number, press: number])[];
+
   /** Steps that couldn't start for too long, or whose button showed another skill; `rule` null: the opener's. */
   readonly givenUp: readonly { readonly frame: number; readonly rule: number | null; readonly step: number }[];
   readonly presses: readonly MadePress[];
@@ -51,10 +57,8 @@ export interface Look {
   readonly ultimates: readonly number[];
   /** The operators whose icon is lit up, each with the one whose the shared key fires before it. */
   readonly combos: readonly (readonly [operator: number, behind: number | null])[];
-  /** The rules whose needs are there. */
-  readonly calledFor: readonly number[];
-  /** Those whose press the player has noticed a call for. */
-  readonly noticed: readonly number[];
+  /** The rules whose needs are there, and whether the player has noticed a call for their press. */
+  readonly calledFor: readonly (readonly [rule: number, isNoticed: boolean])[];
 }
 
 /** A buff as it is on at a frame (buffs.rs ActiveBuff): what a report asks of it. */

@@ -42,9 +42,8 @@ import { LEVELS, byElement } from "./words.ts";
 /** What the core's numbers stand for, for reports. */
 export interface Names {
   readonly operators: readonly string[];
-  /** By operator, a full gauge of their ultimate, and what is in it at the start. */
+  /** By operator, a full gauge of their ultimate. */
   readonly energyMax: readonly number[];
-  readonly energyAtStart: readonly number[];
   readonly controlled: number;
   /** Whether the controlled operator has a finisher. */
   readonly finisher: boolean;
@@ -139,7 +138,6 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     finalStrikes: team.skills.flatMap(({ operator, part }, i) => (isChainAttack(team, part) && skillSpGain(team.ctx, team.id(operator), part.skillId) > 0 ? [i] : [])),
     operators: team.builds.map((build) => build.operator),
     energyMax: team.builds.map((build) => maxEnergy(team.ctx, build.operator)),
-    energyAtStart: team.builds.map((build) => energyAtStart(team, build.operator)),
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],
@@ -156,20 +154,17 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   };
 }
 
-function energyAtStart({ ctx }: Team, operator: string): number {
-  const full = maxEnergy(ctx, operator);
-  const start = ctx.scenario.startEnergy?.[operator] ?? 0;
-  return start === "full" ? full : Math.min(start, full);
-}
 
 function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
+  const full = maxEnergy(ctx, id);
+  const start = ctx.scenario.startEnergy?.[id] ?? 0;
   const ids = team.builds.map((build) => build.operator).sort();
 
   return {
-    energyAtStart: energyAtStart(team, id),
-    energyMax: maxEnergy(ctx, id),
+    energyAtStart: start === "full" ? full : Math.min(start, full),
+    energyMax: full,
     energyPerSp: times(hits.energyFactor(operator), ENERGY.perNaturalSp),
     orderInFrame: ids.indexOf(id),
     openingDelay: teammateStartFrames(ctx, id, true),

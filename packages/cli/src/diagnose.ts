@@ -400,7 +400,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
     "",
     "Per operator (averaged over the seeds; energy over the whole fight; held: seconds ready but not cast, by why):",
     table(
-      ["", "share", "ult/min", "held s (react/prio/cond/none)", "energy gained", "spent", "wasted", "end", "efficiency", "sources", "combo/min", "combo lit unused s", "behind an older icon s (whose)", "holding newer icons s", "battle/min"],
+      ["", "share", "ult/min", "held s (react/prio/cond/none)", "energy gained", "spent", "wasted", "end", "efficiency", "sources", "combo/min", "combo lit unused s", "behind an older icon s (whose)", "holding newer icons s", "battle pressed/min"],
       dg.operators.map((o) => [
         name(o.operator),
         pct(o.share),

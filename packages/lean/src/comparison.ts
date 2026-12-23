@@ -6,7 +6,7 @@ import { compileFight, type CompiledFight, type Names } from "./compiler/compile
 import { compileRules } from "./compiler/rules.ts";
 import { CARRIED_LINK, LINK, isOnlyOurs } from "./compiler/team.ts";
 import { Unsupported } from "./compiler/gaps.ts";
-import { LeanCore, NEVER, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
+import { LeanCore, NEVER, begins, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -235,8 +235,8 @@ export function compareRun(engine: PolicyRun, report: Report, names: Names): str
     sustainedDps: run.openerEnd === null || from === engine.durationFrames ? engine.sustainedDps : ((damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
     openerEnd: from,
     givenUp: run.givenUp.map(({ frame, rule }) => [frame, rule]),
-    ruleOfEach: run.presses.map(([, , rule]) => rule),
-    followed: engine.fired.map((_, i) => run.followed.filter(([rule]) => rule === i).length),
+    ruleOfEach: run.presses.map(([, , step]) => step?.[0] ?? null),
+    followed: engine.fired.map((_, rule) => run.presses.filter((press) => begins(press, rule)).length),
     byOperator: damageByOperator(report, names),
   };
   return differences(theirs, ours).concat(firstOther(theirs.presses, ours.presses));

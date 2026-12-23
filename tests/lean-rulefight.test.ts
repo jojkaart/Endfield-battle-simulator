@@ -47,7 +47,7 @@ describe("a rule list's fight in a report's words", () => {
     );
     expect(run.recorded).toMatchObject(near({ first60: old.first60, byMinute: old.byMinute, moments: { mean: old.sustainedMoments.mean, min: old.sustainedMoments.min, max: old.sustainedMoments.max } }));
     expect((run.recorded?.moments.var as number) / old.sustainedMoments.var).toBeCloseTo(1, 9);
-    expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , rule]) => rule) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
+    expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , step]) => step?.[0] ?? null) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
   });
 
   it("leaves the record out unless it is asked for", () => {

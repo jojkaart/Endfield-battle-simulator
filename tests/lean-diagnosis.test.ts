@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitTrigger, PolicyDiagnosis } from "@efsim/engine";
-import { RuleFight, builtCore } from "@efsim/lean";
+import { LeanCore, RuleFight, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { fightOf, type More } from "../scripts/lean-kits.ts";
 import { IDS, STEADY, gives, inflict, listOf, onCast, raises, strike, when, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
@@ -53,6 +53,15 @@ describe("an ultimate that is ready and not cast", () => {
     // Called for all along, while its first press can't start.
     const second = [...steps(["a", "battle"]), casts];
     expect(held({ opener: steps(["a", "battle"], ["a", "battle"]), rules: [{ when: always, do: second }] })).toEqual({ ...none, condition: 90 });
+  });
+
+  it("waits for its rule's condition where that is a combo's icon behind an older one", () => {
+    const combo: Act = { kind: "combo", cooldown: 5, hits: [] };
+    const lights = (delay: number): KitTrigger => when("lights", { event: "fightStart" }, { kind: "openCombo", seconds: 3 }, { delay });
+    const both = { a: { skills: { combo }, triggers: [lights(0)] }, b: { skills: { combo, ultimate }, triggers: [lights(5)] } };
+    const rules = [{ when: { all: [{ combo: "b" }, { ultimate: "b" }] }, do: casts }];
+    const { ultimate: told } = ofOperator(diagnosed(both, { rules }, { startEnergy: { [IDS.b]: "full" } }), "b");
+    expect([frames(told?.held.condition), told?.casts]).toEqual([90, 0]);
   });
 
   it("waits for a rule there isn't", () => {
@@ -165,6 +174,23 @@ describe("what raises the main damage dealer's hits", () => {
     const [withUltimate] = diagnosed(kits, { opener: [...steps(["b", "battle"], ["a", "ultimate"]), ...calls.slice(1)] }, start).effects;
     expect([withUltimate?.id, withUltimate?.onMainUltimate]).toEqual(["bonus", near(1)]);
     expect(withUltimate?.onMain).toBeLessThan(1);
+  });
+
+  it("is told by zone and amount, in the unit of what the hit had without it", () => {
+    const modifiers = (["amp", "critRate", "damageTaken", "ignoreResistance", "multiplicative", "atk"] as const).map((zone, i) => ({ zone, value: zone === "ignoreResistance" ? 20 : (i + 1) / 10 }));
+    const { data, scenario } = fightOf({ a: { skills: { strike } }, b: { buffs: [raises("many", 0, { target: "team", modifiers })], triggers: [when("many", { event: "fightStart" }, gives("many"))] } }, { durationFrames: 89 });
+    const { model, names } = compileFight(data, scenario);
+    const [landing] = new LeanCore(model).playOne(1, { rules: compileRules(names, listOf({ opener: steps(["a", "battle"]) }), STEADY) }, { record: true, looks: true }).statistics.record?.landings ?? [];
+    const { classes } = model as { readonly classes: readonly { readonly start: Readonly<Record<string, number>> }[] };
+    expect(landing?.raises.map(({ buff, zone, amount }) => [names.buffs[buff]?.owner, names.buffs[buff]?.id, zone, amount])).toEqual([
+      [IDS.b, "many", "amp", 0.1],
+      [IDS.b, "many", "critRate", 0.2],
+      [IDS.b, "many", "damageTaken", near(0.3)],
+      [IDS.b, "many", "resistance", near(0.2)],
+      [IDS.b, "many", "multiplicative", 0.5],
+      // Nothing else raises the made-up operators' ATK.
+      [IDS.b, "many", "atk", near(0.6 * (classes[0]?.start.atk as number))],
+    ]);
   });
 
   it("raises the cast that used it up, and is over", () => {

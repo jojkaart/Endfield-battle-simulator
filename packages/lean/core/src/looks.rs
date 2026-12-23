@@ -26,10 +26,8 @@ pub struct Look {
     ultimates: Vec<OperatorId>,
     /// Whose icon is lit up, and whose the shared key fires before it.
     combos: Vec<(OperatorId, Option<OperatorId>)>,
-    /// The rules whose needs are there.
-    called_for: Vec<usize>,
-    /// Those whose press the player has noticed a call for.
-    noticed: Vec<usize>,
+    /// The rules whose needs are there, and whether the player has noticed a call for their press.
+    called_for: Vec<(usize, bool)>,
 }
 
 impl Look {
@@ -48,9 +46,7 @@ impl Look {
             let skill = lit(model, fight, operator, SkillKind::Combo)?;
             Some((operator, older_icon(model, fight, skill)))
         };
-        let rules = list.rules.iter().enumerate();
-        let called_for: Vec<usize> = rules.filter(|(_, rule)| noticing.holds(rule, false)).map(|(i, _)| i).collect();
-        let is_noticed = |&rule: &usize| noticing.is_noticed(list, list.rules[rule].steps[0].press, now);
+        let called_for = list.rules.iter().enumerate().filter(|(_, rule)| noticing.holds(rule, false));
         Look {
             buffs,
             infliction: fight.statuses.infliction(now).map(|x| x.element),
@@ -62,8 +58,7 @@ impl Look {
             sp_regenerates: fight.sp.regenerates(now),
             ultimates: operators().filter(|&x| lit(model, fight, x, SkillKind::Ultimate).is_some()).collect(),
             combos: operators().filter_map(combo).collect(),
-            noticed: called_for.iter().copied().filter(is_noticed).collect(),
-            called_for,
+            called_for: called_for.map(|(i, rule)| (i, noticing.is_noticed(list, rule.steps[0].press, now))).collect(),
         }
     }
 }

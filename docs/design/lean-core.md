@@ -320,7 +320,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 4998 | 112 | 130 | 300 |
+| 4991 | 112 | 130 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -666,8 +666,9 @@ refused, by that name: there is no fight to compare.
 
 `statistics.rs` has damage, landings and crits by hit and by status, and on request each landing with what raised it and each
 gain of SP and energy; `looks.rs` what there was to see. `diagnose`'s tables come from these
-([how](lean-core-stage3.md#3-statistics)). What contribution needs to be told besides: who made each stack of a status, and
-who dealt each blow to the Stagger bar.
+([how](lean-core-stage3.md#3-statistics)). What contribution needs to be told besides: what a status (Electrification, Breach,
+Corrosion) raised a landing by, and whether the enemy was Staggered for it; who made each stack of a status; and who dealt
+each blow to the Stagger bar.
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
 and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the

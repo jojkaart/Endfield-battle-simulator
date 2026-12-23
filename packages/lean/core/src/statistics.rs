@@ -84,7 +84,7 @@ impl Record {
     }
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Default, Serialize)]
 pub struct Statistics {
     /// By hit.
     hits: Vec<Tally>,

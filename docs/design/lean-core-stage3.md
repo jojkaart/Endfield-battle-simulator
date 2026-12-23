@@ -70,7 +70,7 @@ enemies or under a changed engine reading until step 5.
 Three things, and TypeScript works out every report from them:
 
 - **Sums, always**, of each fight by itself (a call's seeds were added up, and every ± needs them apart): damage, landings
-  and crits by hit and by status, the opener's end and damage, each time a rule was followed, each press with its rule, each
+  and crits by hit and by status, the opener's end and damage, each press with the step of a rule it was for, each
   press given up. Two additions a landing. The sums of SP and energy by source are gone (round 107): no report read them,
   and the record has each gain.
 - **A record, on request**: lists of what happened, told by the module that knows. The landings: 2,950 of them cost 2 ms, a
@@ -119,6 +119,10 @@ where they read from changes.
 
 1. **What raised each landing**, there since step 3, with two more sources: a raise is of a buff, of a status (Corrosion's
    resistance, Electrification's and Breach's damage taken) or of the Stagger. Today the zones have those three as bare sums.
+   All go through one `add`, and the checked build asserts on every landing that a class's start and the raises make its
+   zones: nothing can be missing from the list, now or for a later kit. The list says whether a hit had the ×1.3 of the
+   Stagger, which mends the tables' "while Staggered" (rules.md: they count the hit that breaks the bar as well). Raises of
+   the crit zones on what can't crit get nothing.
 2. **What happened to the enemy**: the core's own events of statuses (an infliction, a reaction made, forced or used up, a
    burst applied, Vulnerable, a physical status, a Shatter), each with its frame, operator and stacks as it is now, put on
    a list as it is added to the queue. Who made each stack is then counted outside, as contribution.ts counts it from the old
@@ -184,7 +188,7 @@ A buff only damage reads (Rossi's `ult_crit_damage`) is cut only if a later hit 
 needs nothing of step 4: the compiled fight says which damage classes a buff raises, the landing its class, and the look at
 the buffs whether it was on. A test holds that no such buff has a condition, which would need more.
 
-**Ceilings**: step 1 fits under them, by what it deletes. Step 3 took 169 lines and no kind or state field: about 80 the look
+**Ceilings**: step 1 fits under them, by what it deletes. Step 3 took 162 lines and no kind or state field: about 80 the look
 and what takes it, 60 the raises, 30 the gains and what a full bar loses.
 
 ## 4. Many at once

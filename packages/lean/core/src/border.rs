@@ -13,7 +13,7 @@ use crate::statistics::{Record, Statistics};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
-use std::panic;
+use std::{mem, panic};
 
 thread_local! {
     static TEXT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -109,6 +109,5 @@ fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
         Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
         Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed, order.looks)), Vec::new()),
     };
-    let end_state = order.end_state.then(|| fight.clone());
-    Report { statistics: fight.statistics, run, buffs, end_state }
+    Report { statistics: mem::take(&mut fight.statistics), run, buffs, end_state: order.end_state.then_some(fight) }
 }

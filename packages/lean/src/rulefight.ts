@@ -25,7 +25,7 @@ import {
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { diagnosisOf } from "./diagnosis.ts";
-import { LeanCore, NEVER, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
+import { LeanCore, NEVER, begins, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
 
 /** How long after a press its effect on the presser's ultimate is looked for. */
 const CUT_HORIZON = 2 * FPS;
@@ -84,7 +84,7 @@ export class RuleFight {
   play({ list, rules }: PlayedList, seed: number, { record = false, diagnose = false }: AlsoTold = {}): RuleRun {
     const report = this.core.playOne(seed, { rules }, { record: record || diagnose, looks: diagnose, endState: diagnose });
     const { statistics, run } = report;
-    const { openerEnd, damageInOpener, followed, givenUp, presses } = run as Run;
+    const { openerEnd, damageInOpener, givenUp, presses } = run as Run;
     const from = openerEnd ?? 0;
     const perSecond = this.frames > from ? FPS / (this.frames - from) : 0;
     const steps = [list.opener, ...list.rules.map(stepsOf)];
@@ -93,7 +93,7 @@ export class RuleFight {
       total: statistics.damage,
       sustainedDps: (statistics.damage - damageInOpener) * perSecond,
       openerEnd: from,
-      fired: list.rules.map((_, i) => followed.filter(([rule]) => rule === i).length),
+      fired: list.rules.map((_, rule) => presses.filter((press) => begins(press, rule)).length),
       givenUp: givenUp.map(({ frame, rule, step }) => ({ frame, rule, step: steps[rule === null ? 0 : rule + 1]?.[step] as PolicyStep })),
       ...this.sources(statistics),
       presses,
@@ -202,7 +202,7 @@ export class RuleFight {
   /** The battle skills and combos of operators whose last ultimate gives something, with what it gives. */
   private afterOwnUltimate(presses: readonly MadePress[]): JudgedPress[] {
     const last = new Map<string, { readonly ultimate: number; readonly given: readonly number[] }>();
-    return presses.flatMap(([frame, skill, rule], index) => {
+    return presses.flatMap(([frame, skill, step], index) => {
       if (skill === null) return [];
       const operator = this.operatorOf(skill);
       if (this.kindOf(skill) === "ultimate") {
@@ -210,7 +210,7 @@ export class RuleFight {
         last.set(operator, { ultimate: frame, given: this.names.buffs.flatMap((x, i) => (x.owner === operator && ids.has(x.id) ? [i] : [])) });
       }
       const own = last.get(operator);
-      return this.isBattleOrCombo(skill) && own && own.given.length > 0 ? [{ index, frame, skill, rule, ...own }] : [];
+      return this.isBattleOrCombo(skill) && own && own.given.length > 0 ? [{ index, frame, skill, rule: step?.[0] ?? null, ...own }] : [];
     });
   }
 

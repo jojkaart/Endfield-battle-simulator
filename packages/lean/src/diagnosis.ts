@@ -3,7 +3,7 @@
 // each frame.
 import { Attr, FPS, SP, attrTotal, panelAt, stepsOf, type EffectDiagnosis, type EnemyDiagnosis, type OperatorDiagnosis, type PolicyDiagnosis, type PolicyStep, type RuleList } from "@efsim/engine";
 import type { CompiledFight } from "./compiler/compile.ts";
-import type { FightRecord, Landing, Look, Report, Run } from "./core.ts";
+import { begins, type FightRecord, type Landing, type Look, type Report, type Run } from "./core.ts";
 
 /** A fight that was played with its record, its looks and its end state. */
 export interface Recorded {
@@ -95,12 +95,13 @@ class Diagnosis {
   }
 
   private energy(operator: number): OperatorDiagnosis["energy"] {
-    const { ctx, names } = this.fight;
+    const { ctx, model, names } = this.fight;
+    const { operators } = model as { readonly operators: readonly { readonly energyAtStart: number }[] };
     const given = this.record.energy.filter(({ to }) => to === operator);
     const source = (from: (typeof given)[number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger]?.id}`);
     const gained = given.reduce((all, { amount }) => all + amount, 0);
     const wasted = given.reduce((all, { lost }) => all + lost, 0);
-    const start = names.energyAtStart[operator] as number;
+    const start = operators[operator]?.energyAtStart as number;
     const end = this.energyAtEnd[operator] as number;
     return {
       start,
@@ -119,13 +120,12 @@ class Diagnosis {
     const casts = this.casts(operator, "ultimate");
     const isIt = (step: PolicyStep | undefined) => step?.operator === this.id(operator) && step.cast === "ultimate";
     const hasRule = this.rules.some((steps) => steps.some(isIt));
-    /** Whether a rule among these begins with it. */
-    const begins = (rules: readonly number[]) => rules.some((rule) => isIt(this.rules[rule]?.[0]));
-    const why = (look: Look) => {
-      if (!look.ultimates.includes(operator)) return null;
+    const why = ({ ultimates, calledFor }: Look) => {
+      if (!ultimates.includes(operator)) return null;
       if (!hasRule) return "noRule";
-      if (begins(look.noticed)) return "priority";
-      return begins(look.calledFor) ? "reaction" : "condition";
+      const calls = calledFor.filter(([rule]) => isIt(this.rules[rule]?.[0]));
+      if (calls.length === 0) return "condition";
+      return calls.some(([, isNoticed]) => isNoticed) ? "priority" : "reaction";
     };
     const seconds = (reason: string) => this.seconds((look) => why(look) === reason);
     const held = { reaction: seconds("reaction"), priority: seconds("priority"), condition: seconds("condition"), noRule: seconds("noRule") };
@@ -170,9 +170,9 @@ class Diagnosis {
   /** How often a rule was begun while a combo of its steps was lit behind an older icon. */
   private startedBehind(rule: number, steps: readonly PolicyStep[]): number {
     const combos = steps.filter((step) => step.cast === "combo").map((step) => step.operator);
-    const begun = this.run.followed.filter(([followed]) => followed === rule);
-    return begun.filter(([, press]) => {
-      const before = this.run.looks?.findLast(([, presses]) => presses <= press)?.[2] as Look;
+    return this.run.presses.filter((press, i) => {
+      if (!begins(press, rule)) return false;
+      const before = this.run.looks?.findLast(([, presses]) => presses <= i)?.[2] as Look;
       return before.combos.some(([operator, ahead]) => ahead !== null && combos.includes(this.id(operator)));
     }).length;
   }
