@@ -1,6 +1,6 @@
 // Conditions and values of a kit, as the core reads them. What the engine's own `test` and `evaluate` can answer from the
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
-import { FPS, NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr, timingOf, type AttrType } from "@efsim/engine";
+import { FPS, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr, timingOf, type AttrType } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
 import type { OwnedBuff, Team } from "./team.ts";
 
@@ -68,6 +68,9 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   stackCount: [],
   sum: [],
 };
+
+/** The numbers a build alone doesn't have, by the field that names each. */
+const NUMBERS_OF_A_FIGHT: ReadonlySet<string> = new Set(["buffLayers", "consumed", "enemyInflictionStacks", "enemyVulnerableStacks", "eventCount", "eventRecorded", "eventRemaining", "stackCount"]);
 
 /** What an expression is read for. */
 export interface Reader {
@@ -173,12 +176,19 @@ export class Expressions {
       if (reader.attribute) return undefined;
       this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
     }
-    try {
-      return evaluate(value, this.context(reader));
-    } catch (e) {
-      if (e instanceof NeedsSituation) return undefined;
-      throw e;
+    const context = this.context(reader);
+    return this.isOfTheFight(value, context) ? undefined : evaluate(value, context);
+  }
+
+  /** Whether it needs a number only a fight has: `evaluate` would throw. */
+  private isOfTheFight(value: unknown, context: EvalContext): boolean {
+    if (typeof value !== "object" || value === null) return false;
+    if ("if" in value) {
+      const { if: when, then, else: otherwise } = value as Extract<ValueExpr, { readonly if: Predicate }>;
+      const holds = test(when, context);
+      return holds === undefined || this.isOfTheFight(holds ? then : otherwise, context);
     }
+    return Object.entries(value).some(([field, part]) => NUMBERS_OF_A_FIGHT.has(field) || this.isOfTheFight(part, context));
   }
 
   /** The same where the core knows no other: `what` names it in the refusal. */
