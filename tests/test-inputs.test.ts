@@ -5,13 +5,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { snapshotCommit } from "../scripts/at-commit.ts";
+
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { codeLines, codeText } from "./helpers/code-text.ts";
 import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
+import { diskCommit } from "./helpers/disk.ts";
 import { copyScriptClosure, staticImports } from "./helpers/script-copy.ts";
 
 function tree(files: Record<string, string>, folders: Record<string, string> = {}): Tree {
@@ -119,7 +120,7 @@ describe("test-inputs: the folders and the key", () => {
 
   // Round 110 (the round-84-b-speed-tools-lock-copies report point 1).
   it("takes a Markdown file under scripts/ for the input of the tests that read its folder, not of every test", () => {
-    const t = treeAt("HEAD");
+    const t = treeAt(diskCommit());
     const md = "scripts/probes/README.md";
     const edited: Tree = { ...t, blobs: new Map([...t.blobs, [md, "another"]]), folders: new Map([...t.folders].map(([f, id]) => [f, f === "scripts" ? "another" : id])), blobOf: (p) => (p === md ? "another" : t.blobOf(p)) };
     const files = ["tests/doc-links.test.ts", "tests/damage.test.ts"];
@@ -546,6 +547,16 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
     expect(Object.keys(NOT_SCANS).filter((f) => !all.has(f)), "a NOT_SCANS entry that no longer lists a packages/ or scripts/ folder").toEqual([]);
   });
 
+  // A review of round 110: tests/identity.test.ts read HEAD's closure, passed under lint:changed before the commit
+  // that broke it, and premerge took the pass kept at the disk's files for that commit.
+  it("has no test read this checkout's last commit where the files on the disk are meant", () => {
+    const root = join(import.meta.dirname, "..");
+    const tests = readdirSync(join(root, "tests"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".test.ts"));
+    const old = [/\b(?:treeAt|editsAt|kitEditsAt|setsDiff)\(.*"HEAD"\)/, /\("git", \["grep",(?!.*"--untracked")/, /\("git", \["ls-files",(?!.*"--others")/];
+    const found = tests.flatMap((f) => old.flatMap((re) => codeLines(readFileSync(join(root, "tests", f), "utf8"), re).map((l) => `tests/${f}: ${JSON.stringify(l)}`)));
+    expect(found, "lint:changed keeps the pass at the files on the disk: a ref of this checkout is tests/helpers/disk.ts diskCommit(), git grep takes --untracked, git ls-files --cached --others --exclude-standard").toEqual([]);
+  });
+
   it("names the lines of an unregistered scan in a changed test file, as lint:changed prints it", () => {
     const fake = ["import { readdirSync } from \"node:fs\";", "const files = readdirSync(dir);", "const tree = [\"packages/logs\", \"docs\"];", ""].join("\n");
     expect(unregisteredScan("tests/new.test.ts", fake)).toMatch(/^tests\/new\.test\.ts lists a folder \(tests\/new\.test\.ts:2: const files = readdirSync\(dir\);\) and names a packages\/ folder \(tests\/new\.test\.ts:3: .*REGISTRY_CHECKS.*NOT_SCANS/);
@@ -608,54 +619,49 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
 // Round 60 (the round-59-rule-driver report point 3): a change the pending logs' check doesn't read skips snapshots'
 // pending step. The real tree: planning/ is behind @efsim/engine's barrel, which the log check imports name by name.
 //
-// Which tree a test reads (round 73, the round-72-lint-guard report point 2: a new helper-header test read HEAD and
+// The tree is the disk's (round 73, the round-72-lint-guard report point 2: a new helper-header test read HEAD and
 // failed in lint:changed while the headers were only on disk, and the commit guard wants that pass before the commit
-// that would make it pass): a test of a property of the real tree, one a branch may be changing (a header, an import
-// path, a file a closure names), reads `onDisk()`, a snapshot commit's tree: the working tree's text, as
-// lint:changed runs it before the commit. Only a test of test-inputs' own rules on a fixed tree (logReach of an edit
-// made here) reads `head`, treeAt("HEAD").
+// that would make it pass).
 describe("the log check's reach (logReach, --log-reach)", () => {
-  const head = treeAt("HEAD");
-  let disk: Tree | undefined;
-  const onDisk = () => (disk ??= treeAt(snapshotCommit(join(import.meta.dirname, ".."), { quiet: true }).commit));
+  const disk = treeAt(diskCommit());
   const edited = (paths: readonly string[]): Tree => {
-    const blobs = new Map(head.blobs);
+    const blobs = new Map(disk.blobs);
     for (const p of paths) blobs.set(p, `edited-${p}`);
     // An edit of code, not only of the blob: the log check's key reads a .ts file's code (codeIds, round 68).
-    return { ...head, blobs, text: (p) => (paths.includes(p) ? `${head.text(p)}\nexport const EDITED = 1;\n` : head.text(p)), blobOf: (p) => blobs.get(p) ?? head.blobOf(p) };
+    return { ...disk, blobs, text: (p) => (paths.includes(p) ? `${disk.text(p)}\nexport const EDITED = 1;\n` : disk.text(p)), blobOf: (p) => blobs.get(p) ?? disk.blobOf(p) };
   };
 
   it("finds no reach for a change to planning/, the CLI, a probe, a doc or an example; a log module, a kit or a fixture reaches it", () => {
-    expect(logCheckTests(head).length).toBeGreaterThanOrEqual(4);
-    const none = logReach(head, edited(["packages/engine/src/planning/policy.ts", "packages/engine/src/planning/policydiag.ts", "packages/cli/src/diagnose.ts", "scripts/probes/README.md", "scripts/smoke.ts"]));
+    expect(logCheckTests(disk).length).toBeGreaterThanOrEqual(4);
+    const none = logReach(disk, edited(["packages/engine/src/planning/policy.ts", "packages/engine/src/planning/policydiag.ts", "packages/cli/src/diagnose.ts", "scripts/probes/README.md", "scripts/smoke.ts"]));
     expect(none).toMatchObject({ same: true, reasons: [] });
     expect(logReachLines(none, "base", "HEAD")[0]).toMatch(/^log reach: none/);
     // Round 68 (the round-66-friction-tools report point 1): which case applies, a kept run of these inputs or none.
     expect(logReachLines(none, "base", "HEAD", { at: Date.UTC(2026, 11, 8, 10, 30), worktree: "/w/agent-x" })[0]).toMatch(/copies their files from the kept run of 2026-12-08T10:30 in \/w\/agent-x/);
     expect(logReachLines(none, "base", "HEAD", null)[0]).toMatch(new RegExp(`no kept run of these inputs \\(key ${none.key.slice(0, 12)}\\): snapshots:update runs the pending step`));
-    const logs = logReach(head, edited(["packages/logs/src/logcheck.ts", "packages/engine/src/timeline/drivers.ts"]));
+    const logs = logReach(disk, edited(["packages/logs/src/logcheck.ts", "packages/engine/src/timeline/drivers.ts"]));
     expect(logs.same).toBe(false);
     expect(logs.reasons).toEqual(expect.arrayContaining(["closure packages/logs/src/logcheck.ts", "closure packages/engine/src/timeline/drivers.ts"]));
-    const kit = [...head.blobs.keys()].find((p) => p.startsWith("packages/data/kits/operators/")) as string;
-    expect(logReach(head, edited([kit])).reasons).toEqual([`shared ${kit}`]);
-    const fixtures: Tree = { ...head, folders: new Map([...head.folders, ["fixtures", "another-tree"]]) };
-    expect(logReach(head, fixtures).reasons).toEqual(["folder fixtures"]);
+    const kit = [...disk.blobs.keys()].find((p) => p.startsWith("packages/data/kits/operators/")) as string;
+    expect(logReach(disk, edited([kit])).reasons).toEqual([`shared ${kit}`]);
+    const fixtures: Tree = { ...disk, folders: new Map([...disk.folders, ["fixtures", "another-tree"]]) };
+    expect(logReach(disk, fixtures).reasons).toEqual(["folder fixtures"]);
   });
 
   // Round 68 (the round-66-friction-tools report point 2): the log check's key reads a .ts file's code, not its comments.
   it("finds no reach for a comment-only change to a log module; a token's change reaches it", () => {
     const file = "packages/logs/src/logcheck.ts";
-    const text = head.text(file);
+    const text = disk.text(file);
     const rewritten = (to: string): Tree => {
-      const blobs = new Map(head.blobs);
+      const blobs = new Map(disk.blobs);
       blobs.set(file, `rewritten-${to.length}-${to.slice(-40)}`);
-      return { ...head, blobs, text: (p) => (p === file ? to : head.text(p)), blobOf: (p) => blobs.get(p) ?? head.blobOf(p) };
+      return { ...disk, blobs, text: (p) => (p === file ? to : disk.text(p)), blobOf: (p) => blobs.get(p) ?? disk.blobOf(p) };
     };
     const comments = rewritten(`// A new header line.\n${text.replace(/\n/, "\n/** a doc comment */\n")}\n// the end\n`);
-    expect(logReach(head, comments)).toMatchObject({ same: true, reasons: [] });
-    expect(codeIds(head)(file)).toBe(codeIds(comments)(file));
-    expect(codeIds(head)("package.json")).toBe(head.blobs.get("package.json"));
-    const code = logReach(head, rewritten(`${text}\nexport const R68 = 1;\n`));
+    expect(logReach(disk, comments)).toMatchObject({ same: true, reasons: [] });
+    expect(codeIds(disk)(file)).toBe(codeIds(comments)(file));
+    expect(codeIds(disk)("package.json")).toBe(disk.blobs.get("package.json"));
+    const code = logReach(disk, rewritten(`${text}\nexport const R68 = 1;\n`));
     expect(code).toMatchObject({ same: false, reasons: [`closure ${file}`] });
   });
 
@@ -663,19 +669,17 @@ describe("the log check's reach (logReach, --log-reach)", () => {
   // pending logs' check; each tests/ helper there says so in its header (tests/setup-shared-data.ts, which every test
   // loads, left out: an edit there reruns every test anyway).
   it("has every tests/ helper of the pending logs' check say so in its header", () => {
-    // The working tree's text, so lint:changed passes a new helper's header before its commit.
-    const tree = onDisk();
-    const graph = new ImportGraph(tree);
-    const helpers = new Set(logCheckTests(tree).flatMap((t) => [...graph.closure(t)]).filter((f) => f.startsWith("tests/") && !f.endsWith(".test.ts") && f !== "tests/setup-shared-data.ts"));
+    const graph = new ImportGraph(disk);
+    const helpers = new Set(logCheckTests(disk).flatMap((t) => [...graph.closure(t)]).filter((f) => f.startsWith("tests/") && !f.endsWith(".test.ts") && f !== "tests/setup-shared-data.ts"));
     expect(helpers.size).toBeGreaterThan(0);
-    const unmarked = [...helpers].filter((f) => !tree.text(f).slice(0, 400).includes("In the pending logs' check's closure"));
+    const unmarked = [...helpers].filter((f) => !disk.text(f).slice(0, 400).includes("In the pending logs' check's closure"));
     expect(unmarked, "start its header with lint:changed's words: \"In the pending logs' check's closure (test-inputs.ts logCheckKey): a change to this file's code, not a comment, makes snapshots:update replay the pending logs …\"").toEqual([]);
   });
 
   // Round 68 (the backlog-after-round-66 point 1): vitest.shared.ts imports the linking from worktree-links.ts, not
   // setup-worktree.ts, so a change to a script's help (scripts/usage.ts) reruns only the tests that import a script.
   it("reaches no script's help from the files every test loads", () => {
-    const graph = new ImportGraph(onDisk());
+    const graph = new ImportGraph(disk);
     for (const f of ["vitest.shared.ts", "tests/setup-shared-data.ts"]) expect(graph.chain(f, "scripts/usage.ts"), `${f} reaches scripts/usage.ts`).toBeUndefined();
   });
 
@@ -683,14 +687,14 @@ describe("the log check's reach (logReach, --log-reach)", () => {
   // while their closure names no other snapshot file and lists no snapshots folder.
   it("names no other snapshot file in the pending logs' check, and lists no snapshots folder (LOG_CHECK_READS)", () => {
     // The key's own rule (test-inputs.ts snapshotReads, round 62): the files the closures name, or the folder whole.
-    const graph = new ImportGraph(onDisk());
-    const reads = logCheckTests(onDisk()).map((t) => snapshotReads(graph, graph.closure(t)));
+    const graph = new ImportGraph(disk);
+    const reads = logCheckTests(disk).map((t) => snapshotReads(graph, graph.closure(t)));
     expect(reads.filter((r) => r === "folder"), "a file of the pending logs' check lists a snapshots folder or builds a path there: premerge's narrow key (logCheckFileKeys) must read the folder whole").toEqual([]);
     const named = new Set(reads.flatMap((r) => (r === "folder" ? [] : r)));
     expect([...named].filter((s) => !(LOG_CHECK_READS as readonly string[]).includes(s)), "a file of the pending logs' check names another snapshot file: add it to test-inputs.ts LOG_CHECK_READS").toEqual([]);
     expect(named.size).toBeGreaterThan(0);
-    // The narrow key moves with a file it reads, not with examples.json (test-inputs' own rule: the fixed tree).
-    const keys = logCheckFileKeys(head);
+    // The narrow key moves with a file it reads, not with examples.json.
+    const keys = logCheckFileKeys(disk);
     expect([...keys.values()].every((k) => k.startsWith("logcheck:"))).toBe(true);
     const moved = (p: string) => logCheckFileKeys(edited([p]));
     expect([...moved("tests/snapshots/examples.json").values()]).toEqual([...keys.values()]);
