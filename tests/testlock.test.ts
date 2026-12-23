@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
+import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
 import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
-import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, optionProblem, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+
+import { testTimeout } from "./helpers/timeout.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -70,12 +72,13 @@ describe("the short lane", () => {
     expect(goes([ticket(2, "short", 5 * MIN)], 2)).toBe(true);
   });
 
-  // Round 33 (the round-35-several-targets report point 3): a short job far past its expected time opens a second slot.
+  // Round 33 (the round-35-several-targets report point 3): a short job past its expected time opens a second slot.
   it("lets a short job start beside an overrunning short job (with the time), never beside two", () => {
     const at = (ts: Ticket[], pid: number, now: number) => mayGo(queueOrder(ts), ts.find((t) => t.pid === pid) as Ticket, now);
     const probe = ticket(3, "short", 1 * MIN, 2 * MIN, { expected: 2 * MIN });
     expect(overrunning(probe, 7 * MIN)).toBe(false); // 5 min: under OVERRUN_MIN_MS
     expect(overrunning(probe, 2 * MIN + OVERRUN_MIN_MS + 1)).toBe(true);
+    expect([12, 13].map((min) => overrunning({ ...probe, expected: 10 * MIN }, min * MIN))).toEqual([false, true]);
     const ts = [ticket(1, "job", 0, 1), probe, ticket(2, "short", 5 * MIN)];
     expect(at(ts, 2, 6 * MIN)).toBe(false);
     expect(at(ts, 2, 9 * MIN)).toBe(true);
@@ -92,7 +95,7 @@ describe("the short lane", () => {
     // Beside a premerge never.
     expect(at([ticket(1, "premerge", 0, 1), probe, ticket(2, "short", 5 * MIN)], 2, 60 * MIN)).toBe(false);
     // --status names it.
-    expect(statusLines(queueOrder(ts), [], 9 * MIN).join("\n")).toContain("overrunning");
+    expect(statusLines(queueOrder(ts), [], 9 * MIN).join("\n")).toContain("the next short job may start beside it");
   });
 
   it("keeps short jobs in their order, and the main lane ignores a running short job", () => {
@@ -394,55 +397,36 @@ describe("a single-threaded job of several workers", () => {
   });
 });
 
-// Round 42 (the round-41-tangtang report point 1): a waiting ticket re-pointed at another command, its place kept.
-describe("re-pointing a waiting ticket", () => {
-  it("hands the waiter the new command once, and refuses a ticket whose run started", () => {
-    const dir = mkdtempSync(join(tmpdir(), "testlock-repoint-"));
-    try {
-      const file = join(dir, "1-1.json");
-      writeFileSync(file, JSON.stringify(ticket(1, "short", 0)));
-      expect(takeRepoint(file)).toBeNull();
-      repointTicket(file, ["node", "measure.ts", "--snapshot", "new"]);
-      expect(takeRepoint(file)).toEqual(["node", "measure.ts", "--snapshot", "new"]);
-      expect(takeRepoint(file)).toBeNull();
-      writeFileSync(file, JSON.stringify(ticket(1, "short", 0, 5)));
-      expect(() => repointTicket(file, ["x"])).toThrow(/has started/);
-      expect(repointFile(file).endsWith(".json")).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 // Round 70 (the round-68-engine report point 1): a premerge 35 min into the queue lost its place to a restart.
-describe("the place a restart's ticket leaves", () => {
-  it("keeps an earlier boot's ticket's place for the first new ticket of its worktree, kind and label", () => {
+describe("the place a stopped ticket leaves", () => {
+  it("is kept for the first new ticket of its worktree, kind and label", () => {
     const dir = mkdtempSync(join(tmpdir(), "testlock-places-"));
     try {
       const old = (pid: number, kind: LockKind, label: string, arrival: number) => ({ ...ticket(pid, kind, arrival, undefined, { worktree: "wt", label }), boot: "an earlier boot" });
       writeFileSync(join(dir, "1000-1.json"), JSON.stringify(old(1, "premerge", "premerge", 1000)));
       writeFileSync(join(dir, "2000-2.json"), JSON.stringify(old(2, "short", "measure.ts", 2000)));
-      // A ticket of this boot whose process is gone leaves no place.
-      writeFileSync(join(dir, "3000-3.json"), JSON.stringify({ ...ticket(2 ** 22 + 7, "premerge", 3000, undefined, { worktree: "wt", label: "premerge" }), boot: readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() }));
+      // A dead process of this boot: a waiting ticket leaves its place, one that ran none (round 110).
+      const dead = { ...ticket(2 ** 22 + 7, "job", 3000, undefined, { worktree: "wt", label: "efsim rules" }), boot: readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() };
+      writeFileSync(join(dir, "3000-3.json"), JSON.stringify(dead));
+      writeFileSync(join(dir, "4000-4.json"), JSON.stringify({ ...dead, arrival: 4000, claimed: 5000 }));
+      const pruned = Date.now();
       expect(liveTickets(dir)).toEqual([]);
-      const boot = 10_000;
-      const now = boot + 60_000;
-      expect(keptPlaces(dir, now, boot).map((p) => p.place.ticket.pid)).toEqual([1, 2]);
-      expect(keptPlaceLines(keptPlaces(dir, now, boot).map((p) => p.place), now, boot)).toEqual([
-        "Places a restart's tickets left (the first new ticket of the same worktree, kind and label takes its place, for 29 min more):",
-        "  wt: premerge premerge, queued 1 min ago",
-        "  wt: short measure.ts, queued 1 min ago",
-      ]);
+      const now = pruned + 60_000;
+      expect(keptPlaces(dir, now).map((p) => p.place.ticket.arrival)).toEqual([1000, 2000, 3000]);
+      const lines = keptPlaceLines(keptPlaces(dir, now).map((p) => p.place), now);
+      expect(lines).toHaveLength(4);
+      expect(lines[1]).toMatch(/^ {2}wt: premerge premerge, queued \d+ min ago, kept for 29 min more$/);
+      expect(claimPlace(dir, { worktree: "wt", kind: "job", label: "efsim rules" }, now)).toBe(3000);
       // Another worktree's, another kind's or another label's ticket takes nothing; the first claimant takes it once.
-      expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now, boot)).toBeUndefined();
-      expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now, boot)).toBeUndefined();
-      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "smoke.ts" }, now, boot)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "smoke.ts" }, now)).toBeUndefined();
       // A premerge whatever its label (the suites it still runs).
-      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "suites logs" }, now, boot)).toBe(1000);
-      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "premerge" }, now, boot)).toBeUndefined();
-      // Past PLACE_KEPT_MS after the boot the places go.
-      expect(keptPlaces(dir, boot + PLACE_KEPT_MS + 1, boot)).toEqual([]);
-      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "measure.ts" }, now, boot)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "suites logs" }, now)).toBe(1000);
+      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "premerge" }, now)).toBeUndefined();
+      // Past PLACE_KEPT_MS the places go.
+      expect(keptPlaces(dir, now + PLACE_KEPT_MS)).toEqual([]);
+      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "measure.ts" }, now)).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -507,6 +491,8 @@ describe("with-lock --at and the tree note", () => {
       expect(r.warn).toEqual(["edited.ts differs from the copy's commit (abcdef123): the copy runs the commit's version (--at worktree takes this one)"]);
       expect(commandFiles(["node", "new-probe.ts"], "abcdef1234", facts, root, root).refuse).toEqual(["new-probe.ts isn't in the copy's commit (abcdef123): commit it, or --at worktree (the tree as it is now)"]);
       expect(commandFiles(["node", join(root, "same.ts")], "abcdef1234", facts, root, root).refuse[0]).toMatch(/absolute path into this checkout.*relative \(same\.ts\)/);
+      // `efsim rules <scenario>:<rules>` is two files, `<ref>:<path>` none.
+      expect(commandFiles(["same.ts:in.json", "main:scratch-x.ts"], "abcdef1234", facts, root, root)).toEqual({ copy: ["in.json"], refuse: [], warn: [] });
       // A file outside the checkout, a word that isn't a file: nothing to say.
       expect(commandFiles(["node", "/etc/hostname", "rules", "--seeds", "32"], "abcdef1234", facts, root, root)).toEqual({ copy: [], refuse: [], warn: [] });
     } finally {
@@ -544,6 +530,19 @@ describe("with-lock --at and the tree note", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+// Round 110 (the round-102-log-account report point 4): the refusal came after the wait.
+describe("an efsim command's arguments before it queues", () => {
+  const problem = (args: string) => optionProblem(["npm", "run", "-s", "efsim", "--", ...args.split(" ")], join(import.meta.dirname, ".."));
+  it("are refused as the command itself refuses them, a file that isn't there yet left alone", () => {
+    expect(problem("rules examples/ink-melt.scenario.json examples/ink-melt.rules.json --by-kind --variant combo-queue=free")).toMatch(/--by-kind plays one list/);
+    expect(problem("rules examples/ink-melt.scenario.json examples/ink-melt.rules.json")).toBeNull();
+    expect(problem("diagnose scratch/written-by-the-job-ahead.scenario.json examples/ink-melt.rules.json")).toBeNull();
+    // Another command is never run early, and a CLI without the check neither.
+    expect(optionProblem(["node", "-e", "process.exit(3)", "efsim"], process.cwd())).toBeNull();
+    expect(optionProblem(["npm", "run", "-s", "efsim", "--", "rules", "--bogus"], tmpdir())).toBeNull();
+  }, testTimeout(60_000));
 });
 
 // Round 84 (the round-81-c-search-speed report point 4, the round-74-d-si-rossi report point 3): `--out scratch/x.json`

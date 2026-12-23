@@ -2,9 +2,8 @@
 // these were scattered through it): what `npm run measure` decides before it takes a ticket of the test lock, and the
 // ticket itself. queueMeasure is the block the entry runs under a lock (the options' and patches' problems, the refs
 // and the working tree pinned, smoke-first, --logs-moved-by, the peer measures, smallMeasure and keptMeasure (outside
-// the lock), the ticket's kind and estimate (measureTicket), the cost and narrower lines); repointMeasure is
-// `measure --repoint`. measure.ts imports this module only from its entry (a dynamic import): this one imports the
-// run's helpers from measure.ts, never the reverse.
+// the lock), the ticket's kind and estimate (measureTicket), the cost and narrower lines). measure.ts imports this
+// module only from its entry (a dynamic import): this one imports the run's helpers from measure.ts, never the reverse.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,7 +15,7 @@ import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { gatePlan, viewId, viewMovedLogs } from "./measure-gate.ts";
 import type { MeasureJob } from "./measure-worker.ts";
 import { commandMs, measuredCommits, recordedMs, type Past, type Ticket, type TicketAnswers } from "./lockqueue.ts";
-import { liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, repointTicket, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets } from "./testlock.ts";
+import { liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, runLockedAsync, testLockFile, ticketEndsIn, waitForTickets } from "./testlock.ts";
 import { commitAnswerCache, commitBlobs, type AnswerCache } from "./answer-cache.ts";
 import { unaidedJob } from "./measure-jobs/unaided.ts";
 import { entryJobOf, keptReplaySeconds } from "../packages/logs/src/measuredrecords.ts";
@@ -537,64 +536,6 @@ export function crossHunkNames(parts: readonly { readonly label: string; readonl
 }
 
 /**
- * A queued measure's command line re-pointed at a new snapshot of the tree (--repoint, round 42): its `--snapshot` and
- * `--snapshot-head` values replaced, every other word kept (the pinned refs, the copied patches, the queue time); or why
- * it can't be: a measure of `--at`'s commit or `--live` (no snapshot to replace), the snapshot the same (nothing to do),
- * a `--split` whose HEAD moved (its base was pinned from the old HEAD at queue time: queue it again).
- */
-export function repointArgs(argv: readonly string[], snap: { readonly commit: string; readonly head: string }): { readonly argv: string[]; readonly from: string; readonly to: string } | { readonly refuse: string } {
-  const at = (name: string) => argv.indexOf(`--${name}`);
-  if (at("at") >= 0 || at("live") >= 0) return { refuse: "it measures --at's commit or --live: no snapshot of the tree to re-point" };
-  const [s, h] = [at("snapshot"), at("snapshot-head")];
-  if (s < 0 || argv[s + 1] === undefined) return { refuse: "its command has no --snapshot (queued by an older measure.ts?): queue it again" };
-  const [from, to] = [argv[s + 1] as string, snap.commit.slice(0, 12)];
-  if (snap.commit.startsWith(from)) return { refuse: `the tree is as queued (snapshot ${from.slice(0, 9)}): nothing to re-point` };
-  const oldHead = h >= 0 ? argv[h + 1] : undefined;
-  if (argv.includes("--split") && oldHead !== undefined && !snap.head.startsWith(oldHead)) return { refuse: `HEAD moved since it was queued (${oldHead.slice(0, 9)} → ${snap.head.slice(0, 9)}) and --split's base was pinned from the old HEAD: queue it again` };
-  const out = [...argv];
-  out[s + 1] = to;
-  if (h >= 0) out[h + 1] = snap.head.slice(0, 12);
-  return { argv: out, from, to };
-}
-
-/**
- * `npm run measure -- --repoint [<pid>]` (round 42, the round-41-tangtang report point 1): this worktree's waiting
- * measure re-pointed at a new snapshot of the tree, its ticket's place kept (testlock.ts repointTicket); the tree's kit
- * files checked first as at queue time. Waits a few seconds for the waiter to take it, and says whether it did or its
- * run had started first.
- */
-export async function repointMeasure(rest: readonly string[]): Promise<number> {
-  const lock = testLockFile();
-  if (!lock) throw new Error("--repoint: no test lock here (EFSIM_NO_TEST_LOCK, or inside a locked run): no queue to re-point in");
-  const mine = liveTickets(queueDir(lock)).filter((x) => x.ticket.worktree === basename(ROOT) && /\bmeasure\.ts\b/.test(x.ticket.command));
-  const pid = rest[0] !== undefined ? Number(rest[0]) : undefined;
-  if (pid !== undefined && !Number.isInteger(pid)) throw new Error(`--repoint takes a pid (with-lock --status names it), not ${rest[0]}`);
-  const picked = pid === undefined ? mine : mine.filter((x) => x.ticket.pid === pid);
-  const waiting = picked.filter((x) => x.ticket.claimed === undefined);
-  if (!waiting.length) throw new Error(picked.length ? `this worktree's measure${pid ? ` (pid ${pid})` : ""} has started: nothing to re-point (queue it again for the new code)` : `no queued measure of this worktree${pid ? ` with pid ${pid}` : ""} (node scripts/with-lock.ts --status)`);
-  if (waiting.length > 1) throw new Error(`${waiting.length} queued measures in this worktree: name one, --repoint <pid> (${waiting.map((x) => `pid ${x.ticket.pid}: ${measuredCommits(x.ticket.command) ?? x.ticket.command.slice(0, 60)}`).join("; ")})`);
-  const { file, ticket } = waiting[0] as { file: string; ticket: Ticket };
-  if (!ticket.argv) throw new Error(`pid ${ticket.pid} was queued by an older testlock.ts (its ticket has no argv): queue it again`);
-  const problem = await treeKitProblem();
-  if (problem) throw new Error(`--repoint: ${problem}`);
-  const snap = snapshotCommit(ROOT);
-  const r = repointArgs(ticket.argv, snap);
-  if ("refuse" in r) throw new Error(`--repoint: pid ${ticket.pid}: ${r.refuse}`);
-  repointTicket(file, r.argv);
-  for (let i = 0; i < 20; i++) {
-    await new Promise((done) => setTimeout(done, 500));
-    const now = liveTickets(queueDir(lock)).find((x) => x.file === file)?.ticket;
-    if (!now) break;
-    if (now.argv && now.argv.join(" ") === r.argv.join(" ")) {
-      process.stdout.write(`measure: re-pointed: snapshot ${r.from.slice(0, 9)} → ${r.to.slice(0, 9)}, queue place kept (pid ${ticket.pid}${snap.dirty ? "" : `, HEAD ${snap.head.slice(0, 9)}: the tree is clean`})\n`);
-      return 0;
-    }
-    if (now.claimed !== undefined) break;
-  }
-  throw new Error(`--repoint: pid ${ticket.pid} didn't take the new snapshot (its run started first, or it ended): it measures snapshot ${r.from.slice(0, 9)}; queue again for ${r.to.slice(0, 9)}`);
-}
-
-/**
  * The queue's side of a measure run from the command line (the entry's run under a test lock): the options checked, the
  * code and refs pinned at queue time, the checks and estimates said before the wait, then the ticket (runLockedAsync), which
  * runs this script again inside the lock.
@@ -654,7 +595,7 @@ export async function queueMeasure(argv: readonly string[]): Promise<void> {
   args.push("--queued", new Date().toISOString());
   if (snap) {
     args.push("--snapshot", snap.commit.slice(0, 12), "--snapshot-head", snap.head.slice(0, 12));
-    process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: npm run measure -- --repoint re-points this run at the tree, its place kept; --live reads the tree when the run starts)\n`);
+    process.stderr.write(`measure: the code is fixed at queue time (${snap.dirty ? `a snapshot of the working tree, ${snap.commit.slice(0, 9)}` : `HEAD ${snap.head.slice(0, 9)}, the tree is clean`}): keep editing while it waits (a fix found meanwhile: stop this and queue it again with the same options, its place is kept; --live reads the tree when the run starts)\n`);
   }
   // --split hunks: a part that can't run alone, said now rather than as a "not measured alone" after the wait.
   const opt = (name: string) => {

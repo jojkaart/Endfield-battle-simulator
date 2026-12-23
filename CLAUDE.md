@@ -1763,13 +1763,16 @@ complex to verify"):
   over `--all` or several fixtures says its replays' minutes first, and
   the guard refuses one over 2 min in the foreground.
   measure and team-ab fix the code when queued: keep editing meanwhile;
-  a fix found while a measure waits: `npm run measure -- --repoint`
-  points the waiting ticket at the tree now, its place kept; a measure
+  a fix found while a locked job waits: stop it and queue the same job
+  again within 30 min, its place is kept (testlock.ts claimPlace; a measure
+  with other options is another job); a measure
   whose plain entries a live ticket's whole measure of the same commit
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
-  replays at once; round 64). Minutes of CPU (seed
-  tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
+  replays at once; round 64). `efsim rules` without `--guided`, and
+  `diagnose`, take seconds to a minute of one thread: no lock, unless it
+  plays on the old engine (`--contribution`). Minutes of
+  CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs
   the command in an at-commit copy
@@ -1783,7 +1786,8 @@ complex to verify"):
   another file (copy-outputs.ts bringBack, round 84); many short jobs from
   one call: `with-lock --each <file> --name <prefix>`, a command a line,
   each its own ticket and log, the next queued when the one before has its
-  turn (lock-each.ts, round 84); `--history [hours]`: what the queue's waits were spent
+  turn; it ends `partial` before the 2 h limit, and `--from <n>` runs what is
+  left (lock-each.ts); `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
   side by side, and one of one thread expected under 10 min (`--expect
@@ -1794,10 +1798,10 @@ complex to verify"):
   efsim -- gear-loop …`; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
-  that one is past 3× its estimate), one job per wrap, never a batch script, never inside
+  that one is past its estimate), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
-  `--kind short` jobs run beside long ones), an estimated wait and a
-  heartbeat on stderr, `--status` shows it (and what a measure queued
+  `--kind short` jobs run beside long ones), an estimated wait on stderr
+  and at the end the code it ran, its seconds and CPU seconds, `--status` shows it (and what a measure queued
   now waits, and how many tickets this worktree holds: one `--split
   commits` waits once; each measure ticket's commits; a measure with
   `--with-*` jobs queues as a long job, their recorded runs in its
@@ -1812,10 +1816,8 @@ complex to verify"):
   branch, the commits beyond main, the uncommitted paths and each run's
   output tail and EFSIM-DONE line, in one call; `--rerun` prints each
   interrupted run's command line with a new output file, to start again
-  in background mode; a restart's queued ticket leaves its place, which
-  the same job queued again from the worktree within 30 min of the boot
-  takes (testlock.ts claimPlace; `with-lock --status` lists the places,
-  round 70).
+  in background mode, their queue places kept as any stopped ticket's
+  (`with-lock --status` lists them).
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
   CPU seconds and load; `--lock --at <A> "<cmd>" --at <B> "<cmd>"`: two
   commits' code in one exclusive ticket, a git-ignored script it names
