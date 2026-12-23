@@ -57,10 +57,14 @@ import { timesFile, type DiagRecord, type TimesRecord } from "./test-times.ts";
 /** The first line of an error's message, at most 300 characters. */
 const firstLine = (e: { readonly message?: string } | undefined) => (e?.message ?? "(no message)").split("\n").find((l) => l.trim())?.slice(0, 300) ?? "(no message)";
 
-/** A failed file's lines under its FAIL line: each failed test's full name and error's first line, the file's own errors. */
+/** The errors of a file's describes: their hooks' (a beforeAll that throws or times out), which fail no test of their own. */
+const suiteErrors = (module: Pick<TestModule, "children">) => [...module.children.allSuites()].flatMap((s) => s.errors().map((e) => ({ suite: s.fullName, message: e.message })));
+
+/** A failed file's lines under its FAIL line: the file's own errors, its describes' hooks', each failed test's full name and error's first line. */
 export function failureLines(module: Pick<TestModule, "children" | "errors">): string[] {
   const out: string[] = [];
   for (const e of module.errors()) out.push(`  ✗ (file): ${firstLine(e)}`);
+  for (const e of suiteErrors(module)) out.push(`  ✗ ${e.suite} (a hook): ${firstLine(e)}`);
   for (const t of module.children.allTests("failed")) out.push(`  ✗ ${t.fullName}: ${firstLine(t.result().errors?.[0])}`);
   return out;
 }
@@ -68,11 +72,13 @@ export function failureLines(module: Pick<TestModule, "children" | "errors">): s
 /** A timeout's message (premerge.ts TIMEOUT: the files it re-runs alone). */
 const TIMEOUT = /\b(Test|Hook) timed out in \d+ms/;
 
-/** Whether a failed file's only failures are timeouts (no error of the file's own, every failed test's error a timeout). */
+/** Whether a failed file's only failures are timeouts (no error of the file's own, every failed test's and hook's error a timeout). */
 export function timedOutOnly(module: Pick<TestModule, "children" | "errors" | "state">): boolean {
   if (module.state() !== "failed" || module.errors().length) return false;
-  const failed = [...module.children.allTests("failed")];
-  return failed.length > 0 && failed.every((t) => (t.result().errors ?? []).length > 0 && (t.result().errors ?? []).every((e) => TIMEOUT.test(e.message ?? "")));
+  const hooks = suiteErrors(module);
+  const tests = [...module.children.allTests("failed")].map((t) => t.result().errors ?? []);
+  const timeouts = (errors: readonly { readonly message?: string }[]) => errors.every((e) => TIMEOUT.test(e.message ?? ""));
+  return hooks.length + tests.length > 0 && timeouts(hooks) && tests.every((es) => es.length > 0 && timeouts(es));
 }
 
 /**

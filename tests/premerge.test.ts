@@ -25,6 +25,13 @@ describe("premerge's timeout re-run", () => {
     expect(timeoutOnlyFiles({ testResults: [file("/a.test.ts", [], "failed", "Error: Hook timed out in 10000ms.")] })).toEqual(["/a.test.ts"]);
   });
 
+  // Round 110 (the round-97-who-may-act report point 3).
+  it("takes a failed file without a failed test or a message, a describe's hook, for a candidate", () => {
+    const hook = file("/a.test.ts", [{ status: "skipped" }], "failed", "");
+    expect(timeoutOnlyFiles({ testResults: [hook] })).toEqual(["/a.test.ts"]);
+    expect(timeoutOnlyFiles({ testResults: [hook, file("/b.test.ts", [{ status: "failed", failureMessages: ["AssertionError: expected 1 to be 2"] }])] })).toBeNull();
+  });
+
   it("re-runs nothing when any failure is something else", () => {
     const report = { testResults: [file("/a.test.ts", [{ status: "failed", failureMessages: ["Error: Test timed out in 60000ms."] }]), file("/b.test.ts", [{ status: "failed", failureMessages: ["AssertionError: expected 1 to be 2"] }])] };
     expect(timeoutOnlyFiles(report)).toBeNull();

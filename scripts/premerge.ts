@@ -150,8 +150,10 @@ export function timeoutOnlyFiles(report: VitestReport): string[] | null {
     const failed = f.assertionResults.filter((a) => a.status === "failed");
     if (f.status !== "failed" && !failed.length) continue;
     if (!failed.length) {
-      // A file-level failure (an import error, a failing hook outside any test): a timeout only if it says so.
-      if (!TIMEOUT.test(f.message ?? "")) return null;
+      // A file-level failure (an import error, a failing hook outside any test): a timeout only if it says so. A
+      // describe's hook leaves no message in vitest's JSON at all (round 110, the round-97-who-may-act report point 3):
+      // the re-run alone tells one that timed out from one that throws, which fails there again.
+      if (f.message && !TIMEOUT.test(f.message)) return null;
     } else if (!failed.every((a) => a.failureMessages.length > 0 && a.failureMessages.every((m) => TIMEOUT.test(m)))) return null;
     files.add(f.name);
   }

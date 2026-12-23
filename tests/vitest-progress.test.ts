@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { timeoutOnlyFiles, type VitestReport } from "../scripts/premerge.ts";
 import type { DiagRecord } from "../scripts/test-times.ts";
 import { failureLines, slowestNote, timedOutOnly, vitestDoneLine } from "../scripts/vitest-progress.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -17,7 +18,7 @@ const mod = (state: string, tests: { name: string; message?: string }[] = [], er
   ({
     state: () => state,
     errors: () => errors,
-    children: { allTests: (s?: string) => (s === "failed" ? tests : []).map((t) => ({ fullName: t.name, result: () => ({ state: "failed", errors: t.message === undefined ? [] : [{ message: t.message }] }) })) },
+    children: { allSuites: () => [], allTests: (s?: string) => (s === "failed" ? tests : []).map((t) => ({ fullName: t.name, result: () => ({ state: "failed", errors: t.message === undefined ? [] : [{ message: t.message }] }) })) },
   }) as unknown as Mod;
 
 describe("the progress reporter", () => {
@@ -59,6 +60,26 @@ describe("the progress line's slowest test", () => {
 // Round 68 (the round-66-log-views report point 3): a fake diagnostic() said workerId 1 and 2, and vitest 5's
 // workerId is one per file (its slot is concurrencyId): a real vitest child's diagnostics reach the assertions here.
 describe("the reporter in a real vitest run (EFSIM_TEST_DIAG)", () => {
+  // Round 110 (the round-97-who-may-act report point 3): a describe's hook fails no test and leaves the JSON report no
+  // message, so a hook that timed out under load was a plain FAIL without a reason, and premerge's was no timeout.
+  it("names a describe's failed hook and tells one that timed out from one that throws; premerge re-runs both alone", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-progress-"));
+    try {
+      writeFileSync(join(dir, "vitest.config.mjs"), 'export default { test: { include: ["*.test.mjs"], globals: true, hookTimeout: 50 } };\n');
+      writeFileSync(join(dir, "slow.test.mjs"), 'describe("a", () => { beforeAll(() => new Promise((r) => setTimeout(r, 500))); it("t", () => {}); });\n');
+      writeFileSync(join(dir, "throws.test.mjs"), 'describe("b", () => { beforeAll(() => { throw new Error("boom"); }); it("t", () => {}); });\n');
+      const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("VITEST") && !k.startsWith("EFSIM_")));
+      const json = join(dir, "report.json");
+      const r = spawnSync("npx", ["vitest", "run", "--root", dir, "--config", join(dir, "vitest.config.mjs"), "--maxWorkers=2", `--reporter=${join(ROOT, "scripts/vitest-progress.ts")}`, "--reporter=json", `--outputFile.json=${json}`], { cwd: ROOT, encoding: "utf8", env });
+      expect(r.stdout, r.stderr).toMatch(/\] TIMEOUT slow\.test\.mjs .*\n {2}✗ a \(a hook\): Hook timed out in 50ms/);
+      expect(r.stdout).toMatch(/\] FAIL throws\.test\.mjs .*\n {2}✗ b \(a hook\): boom/);
+      expect(r.stdout).toMatch(/^EFSIM-DONE vitest fail 0\/2 \(1 timed out, 1 other failure/m);
+      expect(timeoutOnlyFiles(JSON.parse(readFileSync(json, "utf8")) as VitestReport)?.sort()).toEqual([join(dir, "slow.test.mjs"), join(dir, "throws.test.mjs")]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, testTimeout(60_000));
+
   it("writes a line per file, its slot within the workers, one run, the test counts", () => {
     const dir = mkdtempSync(join(tmpdir(), "efsim-progress-"));
     try {
