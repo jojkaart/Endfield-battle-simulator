@@ -1,303 +1,95 @@
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
-> **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
-> clock at its own hit-stops: this team's list plays −8.4% since (32 paired seeds, both starts), and
-> round 97, since which a combo trigger during its cooldown is lost: −9.3% more, with a list made for the old
-> rule. Round 98 searches the lists again and replaces them.
+**In short** (round 98, 2026-12-23, the engine's rules since round 97): one
+rule list for everybody, [below](#what-to-play), worth 50,432 DPS over
+300 s to a player who reacts to everything in 0.3 s and 40,118 to a
+simulated casual one.
 
-The owner wants this team simulated as well as possible; it is the
-current priority. Example: [examples/estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
-(the owner's builds, 2026-11-14: Estella P5, JET 9/9/5; Si P0, Jade Vessel
-9/9/4; Akekuri P5, Thermite Cutter 9/9/5; Arcane P0, Solemn Phalanx 9/9/4;
-the owner's gear pieces, base versions, weapons at 90 assumed). Artifice is
-assumed full except Arcane's accessories' Intellect lines: the owner tunes
-her to the most Intellect just below Will (2026-11-15), which with these
-pieces is Intellect 472.44 against Will 473.50, WILL mode (the loadout the
-owner copied in game: open-problems "Arcane's Array Arcana on a knife
-edge"). Until 2026-11-15 the example assumed full artifice, which put her
-INT 11 above WILL and played her INT (3,286,029 full energy, 3,008,031
-from zero).
+Files:
+[estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
+(full ultimate energy at the start),
+[-zero](../../examples/estella-si-akekuri-arcane-zero.scenario.json) and
+[the rule list](../../examples/estella-si-akekuri-arcane.rules.json).
+The builds are the owner's of 2026-11-14: Estella P5, JET 9/9/5; Si P0,
+Jade Vessel 9/9/4; Akekuri P5, Thermite Cutter 9/9/5; Arcane P0, Solemn
+Phalanx 9/9/4; the owner's gear pieces, base versions, weapons at 90
+assumed. Artifice is assumed full except Arcane's accessories' Intellect
+lines: the owner tunes her to the most Intellect just below Will
+(2026-11-15), which with these pieces is Intellect 472.44 against Will
+473.50, WILL mode (open-problems "Arcane's Array Arcana on a knife edge").
 Akekuri is in slot 1 (the owner, 2026-11-15): Si's battle skill inflicts
 Heat (the slot-1 operator's element) and Akekuri gets Si's combo cooldown
-cut. Estella is the controlled operator. Until 2026-11-15 the examples put
-Estella in slot 1, so Si's battle skill inflicted Cryo (3,922,576 full
-energy, 3,397,119 from zero, partly from chains the owner's team can't
-play).
+cut. Estella is the controlled operator. The order of the team was measured
+in round 57 (none of the 24 combo priorities beat it) and not since.
 
-**Team order** matters twice: Si's kit reads slot 1 (above;
-tests/team-order.test.ts lists this team among the slot readers), and
-since round 55 combo icons that come up on the same frame fire in team
-slot order (Akekuri, Si, Arcane, Estella) unless the game's combo
-priority setting (the scenario's `comboPriority`) orders them (one press
-of the shared combo key fires the oldest icon up: in-game test
-[126](../in-game-tests.md#test-126)). **Round 57: team order stays.** Of
-the 24 priorities on the rule list (seeds 1–8, both starts) the best put
-Estella ahead of Si (+1.0–1.1% ± 0.9), but on 32 fresh seeds (1001–1032)
-the three best lose: Estella first −0.61% ± 0.41, Akekuri > Estella >
-Arcane > Si −0.72% ± 0.38, Akekuri > Estella > Si > Arcane −0.66% ± 0.41
-(under the objective across starts). The list presses every combo bare
-(Arcane's combo before Estella's battle skill starts with the combo), so
-no rule starts a sequence behind an older icon: the order costs this
-list nothing (round 55: +0.25% / +0.90% under `queue`, within the noise);
-`efsim diagnose` finds each combo lit and unused only 7–11 s of 300.
-The list's numbers at 525a2a9: 63,953 (sd 1,544) at full energy, 61,009
-(sd 1,568) from zero (32 fresh seeds). Round 59's combo cue, which holds
-only for the combo the shared key fires next (docs/design/rules.md "The
-combo cue under the queue"), moves it by −0.17% ± 0.32 (64,039 at full
-energy, 60,708 from zero; paired, the same seeds).
+## What to play
 
-**Re-searched under the new cue (round 61, 2026-12-08): the list stays.**
-`efsim rules --guided` from this list under the objective across starts
-(4 rounds, 6 min on 3 workers) kept one edit on its screening seeds
-(1–32), in round 2: a new first rule, "when Akekuri's and Si's ultimates
-are both ready: Akekuri's ultimate, then Si's" (for Akekuri's team ATK on
-Si's combo), +0.63% ± 0.30; on 32 fresh seeds (1001–1032) it loses
-**−0.48% ± 0.19** (full energy 64,039 → 63,526, −0.80% ± 0.37; from zero
-60,708 → 60,621, −0.14% ± 0.13), so the example keeps its list. Rounds
-1, 3 and 4 kept nothing. This team's list presses every combo bare, so
-the cue changes little for it (above).
+Start with **Si's battle skill**. Then at every moment play the first of
+these that applies and can start; when none does, Estella's basic attacks.
 
-## Results (2026-11-15; lower bounds)
+1. The enemy has 4 Heat stacks and no full-strength Corrosion (level 4):
+   Arcane's battle skill. Her Nature on 4 stacks makes one. This comes up
+   a few times a fight.
+2. Si's ultimate when it's ready, then Estella's, Arcane's (her second
+   part too, when the button lights up) and Akekuri's.
+3. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's (hers
+   not during her own ultimate). **Right after Arcane's combo: Estella's
+   battle skill**, as one movement; that is the only time Estella's is
+   pressed.
+4. Si's battle skill at 115 SP when her button offers it. Leave Initial
+   and Final Stroke alone: Artful Intent runs its 20 s and bursts by
+   itself.
+5. Akekuri's battle skill at 200 SP, not during her ultimate. As long as
+   the enemy has no full-strength Corrosion this comes before everything
+   but the first line: her Heat builds the four stacks.
 
-- Against Rhodagn Lv90, 60 s, full ultimate energy at the start:
-  **3,990,122** (66,502 DPS; Estella 43.3%, Si 42.1%, Arcane 7.9%,
-  Akekuri 6.7%), from `efsim search --no-macros --skeletons` (beams
-  12/24/48: 3.35 / 3.99 / 3.99M; with macros, the CLI's default, 3.44 /
-  3.44 / 3,486,730). Ultimates: all four at 1.1 s, Arcane's second 15.0 s,
-  Arcane 44.5 s, Estella 46.8 s, Si 49.2 s, Arcane's second 56.4 s.
-  Crits: sd 51,683 (1.3%), 5–95% ≈ 3.92–4.09M.
-- From zero ultimate energy (the harder fights;
-  [examples/estella-si-akekuri-arcane-zero.scenario.json](../../examples/estella-si-akekuri-arcane-zero.scenario.json)):
-  **3,263,818** (54,427 DPS; Si 47.6%, Estella 38.0%, Arcane 8.7%, Akekuri
-  5.7%), also with skeletons (beams 2.42 / 2.69 / 3.26M, spread 26.0%;
-  with macros 2.95 / 2.96 / 2,982,948). Ultimates: Arcane 27.7 s, Si and
-  Arcane's second 37.0 s, Estella 53.9 s, Akekuri 55.8 s. Crits: sd 45,268
-  (1.4%), 5–95% ≈ 3.21–3.36M.
-- With this team order macros settle early (spreads 1.2% / 1.1%) below the
-  skeletons' results: they don't win here as they did on Ink Melt.
-- Complete rotations (opener and loop, `efsim search --loop --sync`,
-  docs/design/search.md "Opener and loop", 2026-11-14) in [rotations/](rotations/)
-  are still from the INT build and Estella in slot 1 (full energy: an
-  84.9 s loop at 41,056 DPS after a 1,095.2 s opener; zero: 81.1 s at
-  40,677 DPS after 255.7 s): to be searched again.
-- Arcane's Imprisonment (2026-11-22,
-  [journal](../journal/2026-11-22-01-arcane-s-imprisonment-end-and-her-int-lasers.md)):
-  her explosion 0.5 s earlier (the seal's tick), Si's freeze no longer
-  holds the seal: rules sd 53,162 → 53,103 / 52,826 → 52,717 (full / zero,
-  −0.1% / −0.2%, within the noise), the 60 s timeline 57,900 → 57,926.
+12 rules, complexity 65, nothing to count in the head.
 
-### The list since round 88
+## Numbers
 
-**[The example's list](../../examples/estella-si-akekuri-arcane.rules.json)
-is round 85's** (docs/design/rules.md "Rollouts from the list's own
-fight"), against the list described in the next section, 96 seeds from
-9001 and 10001, both starts:
+Sustained DPS over 300 s, 48 seeds from 10001, ± against the example's
+list until round 98 (round 85's), on the same seeds and the same rules:
 
-| List | Precise player | Casual player |
-|---|---|---|
-| the next section's | 59,486 | 48,240 |
-| **the example** | **62,468 (+5.0% ± 0.2)** | 48,230 (−0.0% ± 0.5) |
-| [-casual](../../examples/variants/estella-si-akekuri-arcane-casual.rules.json) | 59,517 (+0.1% ± 0.2) | **48,866 (+1.3% ± 0.4)** |
+| Player | List | Both starts | Full energy | From zero |
+|---|---|---|---|---|
+| precise | round 85's | 49,906 | 50,915 | 48,897 |
+| **precise** | **the list** | **50,432** (+1.1% ± 0.5) | 51,851 (+1.8% ± 0.8) | 49,012 (+0.2% ± 0.6) |
+| precise | with the condition below | 50,935 (+2.1% ± 0.4) | 51,761 (+1.7% ± 0.6) | 50,108 (+2.5% ± 0.6) |
+| casual | round 85's | 40,048 | 40,560 | 39,537 |
+| **casual** | **the list** | **40,118** (+0.2% ± 0.9) | 41,422 (+2.1% ± 1.4) | 38,815 (−1.8% ± 1.0) |
+| casual | with the condition below | 39,341 (−1.8% ± 1.0) | 39,207 (−3.3% ± 1.5) | 39,474 (−0.2% ± 1.4) |
 
-Since then (round 91's engine, round 93's player; 32 seeds from 1001):
-the example 58,075 precise and 43,209 casual, the -casual list 55,749 and
-43,744 (+1.2% ± 1.2 for the casual player: a tie). Both casual figures
-until then carried a gift: a press named in two rules (Akekuri's battle
-skill in both lists, her combo in the example) was noticed twice as well.
+The list was the casual player's before; round 85's asked for two timers
+in the head and a look at Si's combo's cooldown (complexity 125) and is no
+better any more for either player. The guided search (rollouts every round,
+the precise player) found one more condition: Si's battle skill only while
+the enemy has an Arts infliction or its Stagger bar is below half. It adds
+about 1% for the precise player (+1.5% ± 0.5 and +0.4% ± 0.6 on two other
+sets of seeds) and costs the casual one more than that, so it stays out.
 
-What the example does differently: Akekuri's ultimate only on a Solidified enemy;
-Si's ultimate only while there is Heat on the enemy or Estella's ultimate
-is ready too; Estella's ultimate only while Si's combo is on cooldown;
-Akekuri's combo already 11 s after Akekuri's ultimate while SP is below
-200; Akekuri's battle skill for the Corrosion setup only below 250 SP. It
-asks for two timers in the head and a look at Si's combo's cooldown
-(complexity 125), which a precise player can use and a casual one can't.
+The 60 s timelines in the scenario files (3,716,957 full, 3,183,872 from
+zero) are written down from runs of the lists, not searched.
 
-**Playing it relaxed: the -casual list.** The next section's rules with
-one change: rule 8's 15 s become "when Akekuri's combo lights up and
-Akekuri isn't in the ultimate any more", which you see. Nothing to count,
-complexity 65 against 82, and the best list found for the casual player.
+## Who contributes what
 
-### Rules: what to play (2026-11-16; the Corrosion setup 2026-11-22; the example until round 88)
+`efsim rules --contribution --by-kind` of the list, the precise player,
+8 seeds from 1001, full energy, 51,752 DPS ("credited": the damage an
+operator is responsible for, its buffs on the others' hits included):
 
-A rotation to learn rather than a timeline (docs/design/rules.md "Rule-based
-rotations"; `efsim rules`). Estella controlled, no swaps. Start with **Si's battle
-skill**; then at every moment do the first of these that applies:
+| Operator | Own hits | Credited | Mostly |
+|---|---|---|---|
+| Si | 44.4% | 36.1% | the combo, 23.9% of the team's damage; Jade Vessel's debuff 6.3% |
+| Estella | 38.8% | 22.5% | basic attacks 13.0% |
+| Akekuri | 8.7% | 21.9% | team ATK and SP (3.3%) on her teammates' hits |
+| Arcane | 8.1% | 19.5% | three quarters of it on her teammates' hits |
 
-- **While the enemy hasn't Corrosion at level 4** (the setup set; rule
-  sets: docs/design/rules.md "Rule sets"):
-  - When the enemy has 4 Heat stacks: Arcane's battle skill (her Nature
-    on 4 stacks forms a full-strength Corrosion).
-  - Otherwise, when SP is at least 200: Akekuri's battle skill (her Heat
-    builds the stacks).
-
-1. When Si's ultimate is ready: Si's ultimate.
-2. When Estella's ultimate is ready: Estella's ultimate.
-3. When Arcane's ultimate is ready: Arcane's ultimate (her second part
-   too, when its button lights up).
-4. When Akekuri's ultimate is ready: Akekuri's ultimate.
-5. When Si's combo lights up: Si's combo.
-6. When Estella's combo lights up: Estella's combo.
-7. When Arcane's combo lights up: Arcane's combo, then Estella's battle
-   skill.
-8. When Akekuri's combo lights up and at least 15 s have passed since her
-   ultimate: Akekuri's combo (round 72: earlier, it ends her own
-   ultimate's team ATK and zone; see below).
-9. When Si's battle-skill button shows her battle skill (not Initial
-   Stroke: Artful Intent isn't up) and SP is at least 115: Si's battle
-   skill. Don't press Initial Stroke or Final Stroke: let Artful Intent
-   run its 20 s and burst by itself.
-10. When SP is at least 200: Akekuri's battle skill.
-
-Otherwise Estella's basic attacks. Learnability: 1 opener press, 12 rules
-(13 presses), cue cost 68 (the set's condition counted once), complexity
-82; the hardest cue is rule 8's 15 s since Akekuri's ultimate (rank 7, a
-timer in the head).
-
-**Akekuri's combo after her ultimate (round 72).** The example checks
-(docs/design/rules.md "Checks on a run") now play the lists' 300 s fight,
-and there Akekuri's combo pressed inside her ultimate ended its team ATK
-(squad_atk) and zone (zone_hold) in 7 of 16 runs (seeds 1–8, both
-starts). The 15 s guard round 71 measured fails none: **+0.22% ± 0.48**
-on the objective across starts (32 seeds from 1001, `efsim rules`:
-59,744 ± 224 → 59,875 ± 196; full energy +0.39% ± 0.62, from zero +0.04%
-± 0.61), within the noise. Waiting until she is out of her ultimate
-instead (a visible cue, no timer, complexity 65) is −0.28% ± 0.40 (full
-energy +0.43% ± 0.63, from zero −1.02% ± 0.54), and in one run of the 16
-Si's combo then ended Si's own ultimate_amp.
-
-**The setup and the questions the search decided (2026-11-22; `efsim
-rules --guided` under the objective across starts, docs/design/rules.md
-"The objective across starts"; 68 edits over 3 rounds, 1,320 runs, 15 min).** Kept in
-round 1: the Corrosion setup set above, +1.67% ± 0.61 on seeds 1–32 (the
-mean of the two starts), +1.71% ± 0.30 on 64 fresh seeds (1001–1064).
-The rules check (`checkRuleRun`) then caught the setup's Akekuri press
-ending her own ultimate (the found rule lacked the list's "not in her
-ultimate" guard); with the guard, as in the example and as the setup
-move now proposes it: **+1.06% ± 0.33** on the same 64 fresh seeds
-(full energy +1.31% ± 0.53, 53,243 → 53,941; from zero +0.82% ± 0.41,
-52,745 → 53,176). Where it comes from: Arcane's press at 4 Heat stacks
-alone is +0.94% ± 0.27; moving the spare-SP rule to the top without the
-set is −0.07% ± 0.06 (the same seeds). A level-4 Corrosion lasts about 33 s here (Arcane's talent) and
-comes 0–3 times a fight (up 0–33% of it, seeds 1001–1008): four Heat
-stacks are rare beside Si's and Estella's Cryo. The same set placed after
-the ultimate rules passed too (+1.64%); building with every battle skill
-Akekuri can afford, or with Estella's Cryo, loses 14–21% on the screening
-seeds. Rounds 2–3 kept nothing (moving rules in or out of the set, a
-Combustion or Solidification setup: all lose).
-**Estella's ultimate only while Staggered** (the question left open on
-2026-11-16) is decided: no. At the base commit it measured −0.40% ± 0.74
-at full energy and +1.44% ± 0.60 from zero (32 fresh seeds; the signs of
-2026-11-16 had flipped with the engine changes since), +0.52% ± 0.43
-under the objective, and in the search −3.77% ± 0.94 on the screening
-seeds (the 70% Stagger bar variant −3.19%): not taken.
-
-**Why rule 9 changed (2026-11-16).** The first list pressed Si's battle
-skill at every 100 SP, so it ran on through Initial and Final Stroke and
-ended Artful Intent after 7–9 s, 35 times in 300 s. The owner pointed out
-that ending it early wastes SP. In the simulator the record itself loses
-little when ended early (Artful Intent records 8% of all damage the enemy
-takes while it lasts, and the next one starts recording again soon after),
-but each early end costs 115 SP. Letting it run and putting the spare SP
-into Akekuri's battle skill plays 56,423 (sd 2,039) against 55,462
-(sd 2,929), 10 seeds each (the old delay draws; the table below has
-the numbers with common random numbers): as good or a little better, and calmer.
-Letting it run while wasting the spare SP loses about 20% (44,092); spare
-SP into Estella's battle skill (46,014) costs her combo's trigger, into
-Arcane's (45,486) isn't worth it. Pressing Initial Stroke right away (for
-the Inksoul's haste when it ends) was +4% over leaving it with the old
-driver; with the fixed one, leaving it is +0.35% ± 0.83 on 32 fresh seeds
-(noise) under the data's reading and +2.84% ± 0.62 under in-game test
-109's alternative (`efsim rules … --compare … --assumptions`).
-**Dropped (2026-11-17):** Haste is movement speed only (the game's
-glossary: "Temporarily raises the movement speed of a target"; the logs,
-in-game test 19; the owner has never noticed it in play), so Initial
-Stroke buys nothing. Leaving it out: +1.37% ± 0.58 on 64 fresh seeds at
-full energy, +0.66% ± 0.52 from zero (noise), and one press fewer.
-
-| Simulated player, 0.3 s reaction ± 50%, 32 fresh seeds (1001–1032; the fixed driver, 2026-11-16) | Full energy | From zero |
-|---|---|---|
-| Sustained DPS over 300 s (sd over seeds) | **52,937** (1,539) | **52,850** (1,629) |
-| As a bot (0 s) / at 0.6 s | 57,835 / 55,713 | 56,552 / 55,928 |
-| First 60 s against the 60 s timeline (the examples) | 3,569,656 against 3,990,122 (−10.5%) | 3,042,921 against 3,263,818 (−6.8%) |
-| 300 s total against a fixed 300 s search (beam 6, full energy) | 16,947,851 against 13,994,230 (**+21.1%**) | |
-
-**With the Corrosion setup (2026-11-22; the same seeds 1001–1032, `efsim rules … --first-seed 1001 --seeds 32`):**
-**54,039** (sd 1,835) at full energy, **53,338** (sd 1,233) from zero (the list before: 53,162 / 52,826); as a bot /
-at 0.6 s 57,055 / 53,735 (full energy), 54,530 / 52,691 (from zero); the first 60 s 3,551,167 against the repaired
-60 s timeline's 3,473,974 (+2.2%) at full energy, 2,985,372 against 2,291,651 (+30.3%, a lower-bound timeline) from
-zero. The table above and the paragraphs below are the list before.
-
-**Arcane's and Akekuri's tests from the logs (2026-11-18; in-game tests 4, 7, 30, 31, 51, 57, 62):** the Corrosion
-ramp, her Susceptibility's 10 s, the finisher's Cluster Strike, Akekuri's ×1.30 Link and her P1 timer were already
-the engine's; the two fixes (Solemn Phalanx's INT Arts DMG on the Corrosion its infliction forms, her second
-ultimate's own Amp) need Intellect ≥ Will, and this Arcane plays WILL. The same seeds at 9384cb0: **53,780 /
-52,744** (sd 1,193 / 1,541), within 0.01% of the row above, and the 60 s examples' snapshots didn't move.
-
-**The engine change of 2026-11-18 (in-game test 110 from the logs: a Stagger lasts about 2 s past its data; same seeds):** 53,780 → 53,514 / 52,744 → 52,972 (−0.5% / +0.4%, within the noise; `--assume stagger-recovery=none` gives the earlier reading). The rules check then caught Akekuri's battle skill pressed past her ultimate's interrupt mark (it ends her ultimate state); the SP ≥ 200 rule now waits until she isn't in her ultimate (a visible state): → **52,937 / 52,850** (−1.1% / −0.2%). As a bot / at 0.6 s now 52,665 / 53,447 (full energy).
-
-**Buffs created inside a running stop are held (2026-11-18, engine assumption `buff-in-stop`;
-[journal](../journal/2026-11-18-03-typhoeus-s-and-laevatain-s-in-game-tests-from-the-logs-buffs.md); same
-seeds):** 52,937 → **53,162** (+0.4%) / 52,850 → **52,826** (−0.05%), within the noise; as a bot / at
-0.6 s 55,438 / 52,941 (full energy). The 60 s timelines +0.03% / +0.02%.
-
-**The engine changes of 2026-11-16 (in-game tests 104, 19, 101 from the logs; same seeds 1001–1032):** bosses
-freeze (Rhodagn: Si's freezes hold every debuff) 56,493 → 56,716 / 56,055
-→ 56,141; Haste no longer speeds casts → 55,278 / 55,598 (−2.5% / −1.0%);
-teammates' pause 6.5 s instead of 3.5 s → **52,382 / 52,716** (−5.2% /
-−5.2%; Akekuri, Si and Arcane basic-attack less, as the logs show);
-without Initial Stroke (2026-11-17) → **53,781 / 52,740** (as a bot /
-at 0.6 s 56,335 / 53,824, full energy). The
-other rows are from before; the 60 s timelines were searched with hasted
-casts and no longer play: the full-energy one is repaired (3,472,929,
-2 steps later, 2 dropped), the zero-energy one re-searched at beam 24
-(2,291,586): lower bounds until a full re-search. As a bot / at 0.6 s now
-52,983 / 52,771 (full energy).
-
-The 10-seed numbers of 2026-11-16 before the driver's fixes (seeds 1–10) are superseded by these (design/rules.md "Rule-based rotations": a stale SP check delayed SP-gated presses).
-
-The earlier list (Si's battle skill at every 100 SP, ending Artful Intent
-early) played 55,462 / 56,370 sustained and was better in the first 60 s
-from zero (+4.2% against the timeline): ending Artful Intent early spends
-SP sooner, and the extra battle skills' team energy brings the first
-ultimates sooner. Over a long fight the two are level.
-
-**The guided search (2026-11-16; `efsim rules --guided`, design/rules.md "The
-guided rule search").** Its ideal combos: Si's combo is the biggest
-window (11,393 DPS of 57,102, 2.5 a minute, always on Solidification)
-at 62% of its ideal; it misses Si's own ultimate Amp (on 41% of its
-damage, ×1.36: −2,433 DPS if on all), Stagger (on 38%: −2,107) and
-Akekuri's ultimate ATK. Over the fight the team gets 71% of its windows'
-ideal combos, the best of the three teams. 70 edits over four rounds
-(20 min): one passed, **Estella's ultimate only while the enemy is
-Staggered**: +1.70% ± 0.80 on seeds 1–32, +1.20% ± 0.66 on 32 fresh
-seeds, but from zero energy −0.94% ± 0.47 (32 seeds): the example kept
-the list then (decided on 2026-11-22 by the search under the objective
-across starts: no; above). Holding Si's ultimate for
-her combo or Solidification loses 2–5% (her Amp lasts long enough as
-it is; waiting costs casts); every hold of a combo for a Stagger loses
-7–12%; Si's battle skill with `shows` changes nothing here (+0.10% ±
-0.45: rule 9 already reads Artful Intent).
-
-- **The references:** the 60 s timeline is the upper reference for a
-  60 s window (planned to the frame, every bar spent by 60 s); it isn't
-  sustained DPS. For a long fight, the fixed 300 s search (`efsim search`
-  of the scenario at 300 s, beam 6, no macros, 34 min) is the sustained
-  reference, and the rules beat it by 19–21%: over 300 s the beam is too
-  narrow to plan well, and the rules' simple reactions hold up. The
-  opener-and-loop rotations in [rotations/](rotations/) (40.7–41.9k DPS)
-  are from the INT build with Estella in slot 1: not comparable.
-- **Robustness:** a bot does 2.5% better than a 0.3 s player, and 0.6 s
-  costs no more: the fight is chaotic, so any change of timing moves where
-  the Stagger windows and ultimates fall, ±4% between seeds.
-- **The rule search** (two runs, 150 and 200 lists from the earlier list) found
-  nothing better beyond the seeds' spread: its best lists played 54,880
-  and 56,341 at 10 seeds (reordered ultimate and combo rules, a dive as
-  the opener). Lighter lists on its Pareto front lose: without Si's
-  ultimate rule (complexity 30) 51,137, without Si's and Estella's
-  (complexity 25) 48,039 (5 seeds each).
+SP: 14.6 a second.
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
+
+*Both gear sections are of November 2026, before the rules of rounds 91 to
+97, with the list of that time; not measured since. Read the gains as
+hints, not as today's numbers.*
 
 `efsim diagnose` and `efsim gear --rules` (docs/design/rules.md "Diagnosis,
 marginal values, gear on rules"): the rule list above played over 300 s
@@ -464,77 +256,3 @@ Trekker Gloves' Ultimate Gain):
   most common LYNX Slab variant on every rotation (−2.0% to −2.6%
   where both play); for Estella the logs' loadout beats every site pick
   (2.1–17.7%); Akekuri has no common log loadout.
-
-## Payoffs and chains (2026-11-15)
-
-`efsim payoffs` (docs/design/search.md "Payoffs and chains"), 122 chains. With
-Akekuri in slot 1 every top chain is the owner's basic rotation: a Heat
-battle skill (Si's or Akekuri's), Arcane's combo adding Heat, Estella's
-battle skill (Cryo: Solidification) opening Si's and Estella's combos.
-Best by damage: Si's battle skill → Arcane's combo → Estella's battle skill
-→ Si's and Estella's combos, 358,305 in 2.4 s (874,844 merged with
-ultimates as setups and fillers); from Akekuri's battle skill 311,663 in
-2.5 s. Only in WILL mode: in INT mode Arcane's combo adds no infliction
-and opens only on a Nature reaction or two stacks of another element.
-
-## Where the damage comes from (sonnet, 2026-11-14; the INT build with Estella in slot 1)
-
-Si 59.8%, Estella 25.6%, Arcane 9.5%, Akekuri 5.1%. Si's combo 25.6% and
-her Inksoul burst (Artful Intent's end) 14.9%; Shatter 4.5%, Si's
-Solidification hits 3.0%, Estella's plunging hits 4.3%, Lift 1.8%,
-Arcane's bursts 1.7%. 40% of the damage falls inside one Corrosion window
-(Arcane's, 2.67–17.67 s).
-
-## What would move the total most
-
-| # | Mechanic | Touches | Status | What verifies it |
-|---|---|---|---|---|
-| 1 | Si's Artful Intent, combo stack count | ~40% | logs fit Si +0.8% in ad7f; 14% mean over 21 logs | test 10; Si diagnosis (running) |
-| 2 | Freezes on a boss holding Si's timers | ~15% | since 2026-11-13: a freeze on a boss holds the freezer's own debuffs (Artful Intent ends fit to ~10 ms) | test 104 |
-| 3 | Corrosion's shred under freezes | up to 40% | A28–A35 settled; under freezes open | test 37 |
-| 4 | Solidification's length, Shatter | ~10% | length [OPEN] | test 71 (needs Alesh), test 11 |
-| 5 | Akekuri's Link and the team's SP | cast count | Link not in any log; SP not logged | test 57, test 102 |
-
-## Logs with these operators
-
-Si and Arcane together: 24 non-hold-out logs; ad7f (Arcane, Alesh, Si,
-Estella, Tower 4) fits within ~1% for Arcane and Si. Estella: 6 logs
-(engine low in the recent three: −8 / −12 / −24%, being diagnosed).
-Akekuri: 3 (012a ×0.85–0.89 constant, being diagnosed; 458b fits; 5d1a
-multi-target). No log has Estella with Akekuri; Akekuri's five logs with
-Si fail the level-90 rule (she or Wulfgard at 80).
-
-## Diagnoses (2026-11-14)
-
-- **Si (sonnet, 21 logs):** her Artful Intent burst is exactly rate × the
-  sum of every logged hit in its window (0.13 at P0, 0.20 from P1; within
-  0.5% in ~24 of 38 windows) but the log check can't value it yet (42
-  hits, ~13M): being implemented. Teammates' enemy debuffs counted ×4
-  where the logs show one (Arcane's Solemn Phalanx will_susc / will_burst
-  in 7b54 and 6339, Ardelia's weapon in 4e36, Xaihi's crystal Amp in
-  c3c7): being fixed. Log-wide offsets in 0c14 and 9555 (known).
-- **Arcane (sonnet):** most of her mismatches are multi-target logs (the
-  engine has one enemy); a7a7's INT finisher lasers ×1.65 (INT only, not
-  the owner's WILL build); the weapon-debuff timing above.
-- **Estella, Akekuri (haiku):** her Physical Susceptibility value right
-  (0.15), a later window missed in 4e5e; all 12 logged combos with a
-  Shatter (test 11 unseen); Akekuri's Link and SP not in the logs; 012a
-  ×0.85–0.89 constant (being checked). Estella low in the recent logs:
-  being diagnosed.
-
-## Fixes for this team (2026-11-14)
-
-- Estella: OBJ Razorhorn's ATK on the Shattering hit (a27b, ad7f). The
-  owner's Estella uses JET (wpn_lance_0011): checked on two Avywenna logs
-  (7193, cfa6): values (0.336 at L9) and stacking right, buffs on the
-  wielder only. Estella is Physical: JET's Arts DMG reaches only her battle
-  skill's Cryo projectile (and maybe her Arts reaction hits); the rest is
-  its attribute and ATK% lines. Same rotation, each fully upgraded: Valiant
-  4,887,240 (+3.0%), Razorhorn 4,773,350 (+0.6%), JET 4,747,062 (a fair
-  comparison re-searches the rotation per weapon). Thermite Cutter on
-  Akekuri is worth ~+0.74M against the stand-in sword (team ATK).
-- Akekuri: Thermite Cutter (hers) gains layers only from the wielder's
-  own Link and SP, not a teammate's Link (012a, 82735, d4fb).
-- Si: the log check values her Inksoul burst (34 of 40 fit).
-- The log check no longer adds Ardelia's Susceptibilities twice (hold-out
-  plain 44.4 → 61.5%).
