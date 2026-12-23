@@ -17,7 +17,7 @@ use crate::model::{Action, Choice, ComboOpening, Deed, JumpNow, Model, Per, Trig
 use crate::schedule::{Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::status_damage::apply_each;
-use crate::time::{Frame, NEVER, rounded};
+use crate::time::{NEVER, rounded};
 use crate::windows::OpenWindow;
 use std::ops::Range;
 
@@ -230,26 +230,23 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: S
 }
 
 fn schedule_hits(model: &Model, fight: &mut Fight, hits: &[TriggeredHit], now: bool, event: Event) {
-    let at_once = |frame: Frame| now && frame == 0;
-    let comes = |fight: &Fight, triggered: &TriggeredHit| {
-        met(fight, model.hits[triggered.hit.0].at_cast.as_ref(), Moment::of(&event))
-    };
+    let mut land_now = Vec::new();
     for triggered in hits {
-        if !comes(fight, triggered) {
+        let hit = &model.hits[triggered.hit.0];
+        if !met(fight, hit.at_cast.as_ref(), Moment::of(&event)) {
             continue;
         }
-        let hit = &model.hits[triggered.hit.0];
-        let what = Coming::Hit(coming_hit(model, fight, triggered, event));
-        for &frame in hit.frames.iter().filter(|&&frame| !at_once(frame)) {
-            fight.schedule.add(model, Due { frame: fight.now + frame, clock: hit.operator, cast: None, what });
-        }
-    }
-    for triggered in hits {
         let coming = coming_hit(model, fight, triggered, event);
-        for _ in model.hits[triggered.hit.0].frames.iter().filter(|&&frame| at_once(frame)) {
-            land_hit(model, fight, coming);
+        for &frame in &hit.frames {
+            if now && frame == 0 {
+                land_now.push(coming);
+            } else {
+                let what = Coming::Hit(coming);
+                fight.schedule.add(model, Due { frame: fight.now + frame, clock: hit.operator, cast: None, what });
+            }
         }
     }
+    land_now.into_iter().for_each(|coming| land_hit(model, fight, coming));
 }
 
 fn coming_hit(model: &Model, fight: &Fight, triggered: &TriggeredHit, event: Event) -> ComingHit {

@@ -343,6 +343,19 @@ describe("a cast", () => {
     expect(press({ a: kit }, [["a", "battle"], ["a", "ultimate"]], { durationFrames: 90 })).toEqual(["0 a.skips", "20 a.ultimate"]);
   });
 
+  it("comes to a jump on whose frame it is held only after that, and later by as much", () => {
+    const skips: Act = { kind: "battle", hits: [{ at: 3 }, { at: 12 }, { at: 25 }], timing: { jumps: [{ at: 5, to: 20, conditional: false }] } };
+    const slows: Act = { kind: "combo", hits: [], timing: { slowdowns: [{ from: 3, scales: new Array<number>(10).fill(0) }] } };
+    const { landed } = play({ a: { skills: { skips } }, b: { skills: { slows } } }, [[0, "a.skips"], [2, "b.slows"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[3, "a.skips 1"], [20, "a.skips 3"]]);
+  });
+
+  it("takes as many as three jumps", () => {
+    const jumps = [{ at: 2, to: 10, conditional: false }, { at: 12, to: 20, conditional: false }, { at: 22, to: 30, conditional: false }];
+    const three: Act = { kind: "battle", hits: [{ at: 11 }, { at: 21 }, { at: 31 }], timing: { durationFrames: 60, jumps } };
+    expect(play({ a: { skills: { three } } }, [[0, "a.three"]]).landed.map(([frame]) => frame)).toEqual([3, 5, 7]);
+  });
+
   it("isn't a finisher while the attack button is an attack of the ultimate's", () => {
     const finisher: Act = { kind: "basic", timing: { specification: 8 } };
     const raised: Act = { kind: "basic", group: "ultimate", available: { buffActive: "raised" }, hits: [] };

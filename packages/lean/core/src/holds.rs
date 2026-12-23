@@ -12,21 +12,8 @@ use crate::time::{Frame, Hold, rounded};
 pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, slowdowns: &[Slowdown]) {
     fight.stops.drop_over(fight.now);
     for slowdown in slowdowns {
-        let length = model.curves[slowdown.curve.0].len() as Frame;
-        let start = fight.now + slowdown.from;
-        add_stop(
-            model,
-            fight,
-            Stop {
-                start,
-                length,
-                curve: slowdown.curve,
-                curve_from: 0,
-                caster: Some(caster),
-                kind,
-                until_reset: slowdown.until_reset,
-            },
-        );
+        let stop = Stop::new(model, fight.now + slowdown.from, slowdown.curve, kind);
+        add_stop(model, fight, Stop { caster: Some(caster), until_reset: slowdown.until_reset, ..stop });
     }
 }
 
@@ -51,14 +38,11 @@ pub fn stop_for_break(model: &Model, fight: &mut Fight) {
     if fight.stops.any_ultimate(now) {
         return;
     }
-    let curve = model.enemy.break_curve;
-    let length = model.curves[curve.0].len() as Frame;
-    let stop =
-        Stop { start: now, length, curve, curve_from: 0, caster: None, kind: SlowdownKind::Other, until_reset: false };
+    let stop = Stop::new(model, now, model.enemy.break_curve, SlowdownKind::Other);
     fight.stops.drop_over(now);
     if fight.stops.speed_of(model, None, now) < 1.0 {
-        fight.stops.hold(now, length);
-        let hold = Hold { start: now, frames: length };
+        fight.stops.hold(now, stop.length);
+        let hold = Hold { start: now, frames: stop.length };
         hold_world(model, fight, hold);
         (0..model.operators.len()).for_each(|operator| hold_operator(model, fight, OperatorId(operator), hold));
         fight.stops.add(stop);

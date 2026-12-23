@@ -28,7 +28,7 @@ pub fn attack(model: &Model, fight: &mut Fight, operator: OperatorId, after: Att
     let next = fight.acts.next_steps(operator).next().copied();
     match next {
         Some(next) => attack_later(model, fight, operator, next.from.max(now + 1), AttackAfter::TheStepBefore),
-        None => attack_later(model, fight, operator, now + own.chain_pause, AttackAfter::APause),
+        None => attack_later(model, fight, operator, now + model.chain_pause, AttackAfter::APause),
     }
 }
 

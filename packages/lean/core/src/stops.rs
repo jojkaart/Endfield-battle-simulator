@@ -20,6 +20,12 @@ pub struct Stop {
 }
 
 impl Stop {
+    /// One of a whole curve, that no skill made.
+    pub fn new(model: &Model, start: Frame, curve: CurveId, kind: SlowdownKind) -> Stop {
+        let length = model.curves[curve.0].len() as Frame;
+        Stop { start, length, curve, curve_from: 0, caster: None, kind, until_reset: false }
+    }
+
     fn end(&self) -> Frame {
         self.start + self.length
     }

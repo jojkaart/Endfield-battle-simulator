@@ -25,6 +25,7 @@ const ULTIMATE = 5;
 const COMBO_PRIORITY = -593023102;
 
 /** What the core has room for (acting.rs). */
+/** As many as the core keeps of a cast (acting.rs): the test on three jumps in tests/lean-rules.test.ts holds the two together. */
 const MOST_JUMPS = 3;
 
 

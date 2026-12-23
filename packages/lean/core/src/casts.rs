@@ -32,7 +32,6 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
     let is_open = |step: &ChainStep| met(fight, step.condition.as_ref(), Moment::with_count(1));
     let next = fight.acts.next_after(skill, fight.now, is_open);
     let (count, opener) = skill.window.map_or((1, None), |window| fight.windows.press(window, fight.now));
-
     give_energy_for_sp(model, fight, id, natural, (!beside).then_some(cast));
     schedule_hits(model, fight, id, cast, (count, opener.map_or(Read::Nothing, Read::Opener)));
     for &(stack, used) in &skill.uses {
@@ -118,18 +117,14 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
     };
     let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
     let first = landings.iter().min_by_key(|(_, frame)| frame).filter(|_| skill.sp.is_some());
-    let mut first_to_come = first.copied();
-    for &(hit, frame) in &landings {
-        let brings_sp = first_to_come == Some((hit, frame));
-        if brings_sp {
-            first_to_come = None;
-        }
+    let first_to_come = first.and_then(|first| landings.iter().position(|x| x == first));
+    for (index, &(hit, frame)) in landings.iter().enumerate() {
         let leaves = match model.hits[hit.0].leaves {
             Leaves::AsItLands => Some(fight.now + frame),
             Leaves::At(launch) => Some(fight.now + launch),
             Leaves::Unknown => None,
         };
-        let brings_sp_of = brings_sp.then_some(id);
+        let brings_sp_of = (first_to_come == Some(index)).then_some(id);
         let what = Coming::Hit(ComingHit { hit, cast: Some(cast), count, brings_sp_of, read, not_raised_by: None });
         let cast = Some(OfCast { cast, leaves });
         fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
