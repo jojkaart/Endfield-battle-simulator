@@ -13,9 +13,10 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { atCommit, atDir } from "../../at-commit.ts";
-import type { Presses } from "@efsim/lean";
+import type { Presses, Report } from "@efsim/lean";
 import { TEAM, readFight, type Fight } from "../../lean.ts";
 import { printHelp } from "../../usage.ts";
+import { landingsOf } from "./lean-cost.ts";
 
 const SEEDS = [1001, 1002, 1003, 1004, 1005];
 const DIFFERING = 15;
@@ -69,23 +70,25 @@ function build(tree: string, at: string): string {
 async function pressesOf({ data, scenario, list }: Fight): Promise<Presses> {
   const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = await import("@efsim/lean");
   const { model, names } = compileFight(data, scenario);
-  return new LeanCore(model).play(SEEDS.slice(0, 1), { rules: compileRules(names, list, USUAL_PLAYER) }).runs[0]?.presses as Presses;
+  return new LeanCore(model).playOne(SEEDS[0] as number, { rules: compileRules(names, list, USUAL_PLAYER) }).run?.presses.map(([frame, skill]) => [frame, skill]) as Presses;
 }
 
 /** By these presses, or by the rules. */
 async function count({ data, scenario, list }: Fight, tree: string, at: string, presses: Presses | undefined): Promise<Counted> {
   const program = build(tree, at);
-  const { USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
+  const { USUAL_PLAYER, compileFight, compileRules, orderOf } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
   const { model, names } = compileFight(data, scenario);
   const [modelFile, orderFile] = [join(at, "model.json"), join(at, "order.json")];
   writeFileSync(modelFile, JSON.stringify(model));
   const by = presses ? { presses } : { rules: compileRules(names, list, USUAL_PLAYER) };
   const play = (seeds: readonly number[]) => {
-    writeFileSync(orderFile, JSON.stringify({ seeds, by, landings: false, endState: false }));
+    // Before round 103 a core took the presses alone, and answered with all its fights together.
+    const order = (orderOf as typeof orderOf | undefined)?.(seeds, by, {}) ?? { seeds, by, landings: false, endState: false };
+    writeFileSync(orderFile, JSON.stringify(order));
     const counts = join(at, `callgrind.${seeds.length}`);
     const { stdout, stderr } = run("valgrind", ["--tool=callgrind", `--callgrind-out-file=${counts}`, program, modelFile, orderFile]);
-    const { hits, statuses } = (JSON.parse(stdout) as { statistics: Record<"hits" | "statuses", { landings: number }[]> }).statistics;
-    return { counts, instructions: Number(/Collected : (\d+)/.exec(stderr)?.[1]), landings: [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0) };
+    const reports = [JSON.parse(stdout) as Report | Report[]].flat();
+    return { counts, instructions: Number(/Collected : (\d+)/.exec(stderr)?.[1]), landings: reports.reduce((sum, { statistics }) => sum + landingsOf(statistics), 0) };
   };
   const [first, all] = [play(SEEDS.slice(0, 1)), play(SEEDS)];
   return { landings: all.landings - first.landings, instructions: all.instructions - first.instructions, byFunction: byFunction(all.counts) };

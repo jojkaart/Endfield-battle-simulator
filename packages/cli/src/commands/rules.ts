@@ -1,4 +1,4 @@
-// efsim rules: a rule-based rotation played by a simulated player (and its local or guided search).
+// efsim rules: a rule-based rotation played by a simulated player (and its guided search).
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,7 +17,10 @@ export default command({
                                           schemas/rules.schema.json) played by a simulated player with a
                                           reaction delay over a long fight: sustained DPS after the opener,
                                           its spread over seeds, robustness to the delay, rules fired,
-                                          learnability; the scenario's own rotation as the 60 s reference
+                                          learnability; the scenario's own rotation as the 60 s reference.
+                                          The report and the tables play on the lean core, or, where that can't
+                                          play everything asked for, on the old engine: their first line says
+                                          which, and what the core lacks. The old engine's runs aren't checked
   efsim rules <scenario.json> <rules.json|dir> <rules.json|dir>…   Several lists (a folder: its *.rules.json) on
                                           common seeds (default 32 from 1001: --seeds, --first-seed) and both starts
                                           (--also, default the zero-energy companion; "none"), in one batch: per list
@@ -47,18 +50,11 @@ export default command({
                                           first case; --variant plays each case under readings too
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  The player model (default tight, the one --reaction
                                           delay for every cue; efsim player prints them): the report, --compare,
-                                          several lists or cases, and --guided; not --search
+                                          several lists or cases, and --guided
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
                 [--seeds k]               Delay seeds (default 5)
                 [--first-seed n]          The first of them (default 1; 1001: fresh seeds, for numbers to write down)
-                [--search] [--out file]   Local search over rule lists from this one: the Pareto front of DPS
-                                          against complexity, the best (less --penalty a complexity point,
-                                          default 0.002) saved to --out
-                [--iterations n]          Lists scored (default 150)
-                [--search-seconds s]      Searched fights' length (default 180)
-                [--search-seeds k]        Seeds per list in the search (default 2)
-                [--front n]               Front lists scored again over the whole fight (default 8)
                 [--compare <rules.json>]  Another list against this one: the paired gain ± standard error on seeds
                                           1–k and on fresh seeds 1001… (--fresh n, default 32; 0: none); with a
                                           second start (--also, default the zero-energy companion) the verdict is
@@ -67,7 +63,8 @@ export default command({
                                           si-haste-every-end=every-end, in-game test 109; the kits register them)
                 [--assumptions]           Also under each other reading of the team's kits' open assumptions: the
                                           list's DPS and whether --compare's verdict holds or flips there
-                [--workers n]             Worker threads (default: cores less one; 1: none)
+                [--workers n]             Worker threads of the old engine (default: cores less one; 1: none); the
+                                          lean core plays in the command's own thread
                 [--per-seed]              Also a line of each seed's sustained DPS (an older tree's form; team-ab
                                           reads --json where a tree has it)
                 [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
@@ -84,10 +81,11 @@ export default command({
                                           among the operators who made it (the hitter's base, each buff, debuff,
                                           status and Stagger by its owner; docs/design/rules.md "The contribution
                                           report"), per operator against its own damage and per source, over the
-                                          seeds ± the standard error (in --json's record too)
+                                          seeds ± the standard error (in --json's record too); the whole report
+                                          then plays on the old engine
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
-                                          --out; --search's and --guided's --out write it so too
+                                          --out; --guided's --out writes it so too
                 [--guided] [--out file]   The payoff-guided search instead: each damage window's ideal combo (every
                                           multiplier the team puts on it, on every hit) and what each missing one
                                           costs; edits aimed at the biggest losses (hold the giver for the window's
@@ -97,6 +95,7 @@ export default command({
                                           standard error; achievement before / after; the final list to --out
                 [--rounds n] [--edits n] [--random n]  Rounds at most (default 6), directed edits a round
                                           (default 28), random ones added (default 4)
+                [--penalty p]             What a point of a list's complexity costs its score (default 0.002)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
                                           the best n (default 4) are played on (default 32)
                 [--rollouts stuck|every|none]  Also edits read from the list's own fights with other decisions tried
@@ -141,13 +140,8 @@ export default command({
     reaction: { type: "string" },
     seeds: { type: "string" },
     "first-seed": { type: "string" },
-    search: { type: "boolean", default: false },
     out: { type: "string" },
-    iterations: { type: "string" },
-    "search-seconds": { type: "string" },
-    "search-seeds": { type: "string" },
     penalty: { type: "string" },
-    front: { type: "string" },
     compare: { type: "string" },
     fresh: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -236,7 +230,7 @@ export default command({
       if (values.also !== undefined && values.also !== "none") throw new Error("--also: each <scenario.json>:<rules.json> case's second start is its own -zero companion (or --also none)");
     }
     if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length || derived)) {
-      for (const o of ["search", "compare", "out", "format", "per-seed", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
+      for (const o of ["compare", "out", "format", "per-seed", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = listFiles();
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
@@ -278,7 +272,7 @@ export default command({
       return `Wrote ${values.out} (the list in the examples' form).`;
     }
     if (values.guided) {
-      for (const o of ["search", "compare", "format", "per-seed", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
+      for (const o of ["compare", "format", "per-seed", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
       if (variants.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
@@ -343,18 +337,12 @@ export default command({
       }
       return text;
     }
+    for (const o of ["out", "penalty"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
     return rulesCommand(data(), underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume)), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),
       ...opt("reactionSeconds", reaction),
       ...(player ? { player } : {}),
       ...opt("seeds", positive(values.seeds, "seeds", true)),
-      search: values.search,
-      ...opt("iterations", positive(values.iterations, "iterations", true)),
-      ...opt("searchSeconds", positive(values["search-seconds"], "search-seconds")),
-      ...opt("searchSeeds", positive(values["search-seeds"], "search-seeds", true)),
-      ...opt("penalty", penalty),
-      ...opt("front", positive(values.front, "front", true)),
-      ...(values.out ? { out: values.out } : {}),
       ...(values.compare ? { compare: { list: readRuleList(values.compare), file: values.compare } } : {}),
       ...(values.compare && also && objective !== "first" ? { also: { scenario: alsoScenario(), label: also } } : {}),
       ...(values.fresh !== undefined ? { fresh: Number(values.fresh) } : {}),

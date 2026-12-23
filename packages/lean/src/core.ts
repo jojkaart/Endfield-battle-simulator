@@ -13,23 +13,39 @@ interface Exports {
   readonly play: () => void;
 }
 
-/** Each press's frame and skill; null: the player takes back whom they control. */
-export type Presses = readonly (readonly [frame: number, skill: number | null])[];
-/** Who plays: these presses, whatever a press would wait for, or the player of a compiled rule list. */
-export type Player = { readonly presses: Presses } | { readonly rules: object };
+/** A press's frame and skill (null: the player takes back whom they control), and the rule it was made for: null for the opener's and an attack in between. */
+export type MadePress = readonly [frame: number, skill: number | null, rule: number | null];
+/** Presses to play; one that was made for a rule is played as any other. */
+export type Presses = readonly (MadePress | readonly [frame: number, skill: number | null])[];
+/**
+ * Who plays: the player of a compiled rule list, or these presses, whatever a press would wait for. `onlyWhatStarts`: a
+ * press that wouldn't start is left out instead. `buffsAt`: frames, in order, at whose end to look at the buffs.
+ */
+export type Player = { readonly presses: Presses; readonly onlyWhatStarts?: boolean; readonly buffsAt?: readonly number[] } | { readonly rules: object };
 
 /** How a fight played by rules went (player.rs). */
 export interface Run {
-  readonly damage: number;
-  readonly damageInFirstMinute: number;
   /** null: the opener never came to its end. */
   readonly openerEnd: number | null;
   readonly damageInOpener: number;
   /** By rule, how often it was followed. */
   readonly followed: readonly number[];
-  readonly givenUp: number;
-  readonly presses: Presses;
+  /** Steps that couldn't start for too long, or whose button showed another skill; `rule` null: the opener's. */
+  readonly givenUp: readonly { readonly frame: number; readonly rule: number | null; readonly step: number }[];
+  readonly presses: readonly MadePress[];
 }
+
+/** A buff as it is on at a frame (buffs.rs ActiveBuff): what a report asks of it. */
+export interface BuffOn {
+  readonly buff: number;
+  readonly given: number;
+  readonly ends: number;
+  /** The cast that used it up and keeps it for its own hits alone. */
+  readonly kept_by: number | null;
+}
+
+/** The frame of what doesn't come by itself (time.rs). */
+export const NEVER = 2 ** 30 - 1;
 
 /** What the core counts of a hit, or of a status's damage. */
 export interface Tally {
@@ -48,7 +64,7 @@ export interface Landing {
   readonly without_crit: number;
 }
 
-/** What a call's fights come to together (statistics.rs). */
+/** What a fight comes to (statistics.rs). */
 export interface Statistics {
   /** By hit. */
   readonly hits: readonly Tally[];
@@ -62,12 +78,20 @@ export interface Statistics {
   readonly landings: readonly Landing[] | null;
 }
 
+/** One fight. */
 export interface Report {
   readonly statistics: Statistics;
-  /** By seed, for a rule list. */
-  readonly runs: readonly Run[];
-  /** The last fight's state as its structs are written, where it was asked for; for tests alone. */
+  /** How a rule list was followed; null: it was played by presses. */
+  readonly run: Run | null;
+  /** By presses: the buffs at each frame asked for. */
+  readonly buffs: readonly (readonly BuffOn[])[];
+  /** The fight's state at its end as its structs are written, where it was asked for; for tests alone. */
   readonly endState: unknown;
+}
+
+interface Also {
+  readonly landings?: boolean;
+  readonly endState?: boolean;
 }
 
 const compiled = new Map<Build, WebAssembly.Module>();
@@ -97,9 +121,12 @@ export class LeanCore {
   }
 
   /** Plays a fight with each seed. */
-  play(seeds: readonly number[], by: Player, also: { readonly landings?: boolean; readonly endState?: boolean } = {}): Report {
-    const order = { seeds, by, landings: also.landings ?? false, endState: also.endState ?? false };
-    return JSON.parse(this.ask("play", JSON.stringify(order, refuseHoles))) as Report;
+  play(seeds: readonly number[], by: Player, also: Also = {}): Report[] {
+    return JSON.parse(this.ask("play", JSON.stringify(orderOf(seeds, by, also), refuseHoles))) as Report[];
+  }
+
+  playOne(seed: number, by: Player, also: Also = {}): Report {
+    return this.play([seed], by, also)[0] as Report;
   }
 
   /** What the core's memory has grown to. */
@@ -126,6 +153,14 @@ export class LeanCore {
       throw error;
     }
   }
+}
+
+/** What the core is asked, as it reads it (border.rs Order). */
+export function orderOf(seeds: readonly number[], by: Player, { landings = false, endState = false }: Also): object {
+  if ("rules" in by) return { seeds, by, landings, endState };
+  const { presses, onlyWhatStarts = false, buffsAt = [] } = by;
+  const planned = { presses: presses.map(([frame, skill]) => [frame, skill]), onlyWhatStarts, buffsAt };
+  return { seeds, by: { presses: planned }, landings, endState };
 }
 
 /** Calls the core with a text; its answer. The core's memory moves when it grows, so each look at it is a new one. */

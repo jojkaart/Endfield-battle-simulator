@@ -107,7 +107,7 @@ export interface PlayedByBoth {
   readonly model: object;
   readonly by: Player;
   readonly names: Names;
-  readonly report: ReturnType<LeanCore["play"]>;
+  readonly report: ReturnType<LeanCore["playOne"]>;
   /** Where the engine and the core come to something else. */
   readonly problems: readonly string[];
 }
@@ -118,6 +118,6 @@ export function playBoth(kits: Partial<Record<Name, Kit>>, presses: Presses, mor
   const { model, names } = compileFight(data, scenario);
   const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
   const by = { presses: pressesOf(names, rotation) };
-  const report = new LeanCore(model, "checked").play([1], by, { landings: true, endState: true });
+  const report = new LeanCore(model, "checked").playOne(1, by, { landings: true, endState: true });
   return { model, by, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
 }

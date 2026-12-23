@@ -102,9 +102,9 @@ function addShare(m: Map<string, number>, operator: string, w: number): void {
   if (w !== 0) m.set(operator, (m.get(operator) ?? 0) + w);
 }
 
-/** A status's name from a status landing's skillId (computeReaction: `reaction:<kind>`, hitId `<element>:<level>`). */
-function statusOfReaction(kind: string, hitId: string): string {
-  if (kind === "reaction") return REACTION_OF[hitId.split(":")[0] as ArtsElement] ?? kind;
+/** A status's name from what its landing is of (computeReaction: skillId `reaction:<kind>`, hitId `<element>:<level>`). */
+export function statusOfReaction(kind: string, element: string): string {
+  if (kind === "reaction") return REACTION_OF[element as ArtsElement] ?? kind;
   return kind === "combustionTick" ? "combustion" : kind;
 }
 
@@ -150,8 +150,13 @@ function sourceMap(ctx: TimelineContext, operator: string): Map<string, string> 
 export function hitSource(ctx: TimelineContext, st: TimelineState, h: Pick<LandedHit, "cast" | "operator" | "skillId" | "hitId">): string {
   const c = h.cast === undefined ? undefined : st.casts[h.cast];
   if (c) return sourceMap(ctx, c.operator).get(c.skill) ?? "other";
-  if (h.skillId.startsWith("reaction:")) return `status:${statusOfReaction(h.skillId.slice("reaction:".length), h.hitId)}`;
-  return sourceMap(ctx, h.operator).get(h.skillId) ?? `other:${h.skillId}`;
+  if (h.skillId.startsWith("reaction:")) return `status:${statusOfReaction(h.skillId.slice("reaction:".length), h.hitId.split(":")[0] as string)}`;
+  return skillSource(ctx, h.operator, h.skillId);
+}
+
+/** The same of a landing no cast made, by the skill or trigger it is of. */
+export function skillSource(ctx: TimelineContext, operator: string, skillId: string): string {
+  return sourceMap(ctx, operator).get(skillId) ?? `other:${skillId}`;
 }
 
 /** A source key's words (ContributionCredit.source, PolicyRun.byKind's kinds): its kind, or what it names with its kind. */

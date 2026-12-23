@@ -13,21 +13,28 @@ use serde::Serialize;
 
 /// The most presses on one frame: more are a circle of skills that take no time.
 const MOST_PRESSES: usize = 8;
-const FIRST_MINUTE: Frame = 60 * 30;
 
 /// How a fight played by rules went.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
-    pub damage: f64,
-    pub damage_in_first_minute: f64,
     /// When the last press of the opener started or was given up, and the damage up to then; None: never.
     pub opener_end: Option<Frame>,
     pub damage_in_opener: f64,
     /// By rule, how often it was followed.
     pub followed: Vec<u32>,
-    pub given_up: u32,
-    pub presses: Vec<(Frame, Press)>,
+    pub given_up: Vec<GivenUp>,
+    /// With the rule each was for; None: the opener, or an attack in between.
+    pub presses: Vec<(Frame, Press, Option<usize>)>,
+}
+
+/// A step that couldn't start for too long, or whose button showed another skill.
+#[derive(Serialize)]
+pub struct GivenUp {
+    pub frame: Frame,
+    /// None: the opener's.
+    pub rule: Option<usize>,
+    pub step: usize,
 }
 
 /// What is still to be pressed: the rest of the opener or of a rule.
@@ -35,6 +42,7 @@ pub struct Run {
 struct ToCome {
     /// None: the opener.
     rule: Option<usize>,
+    /// The step.
     next: usize,
     /// Since when its next step is waited for.
     since: Frame,
@@ -80,21 +88,18 @@ pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) 
         if player.press(model, list, fight) {
             settled = frame;
         }
-        player.count(fight);
+        player.count_the_opener(fight);
     }
-    player.run.damage = fight.statistics.damage();
     player.run
 }
 
 impl Player {
     fn new(list: &RuleList, seed: u32) -> Player {
         let run = Run {
-            damage: 0.0,
-            damage_in_first_minute: 0.0,
             opener_end: None,
             damage_in_opener: 0.0,
             followed: vec![0; list.rules.len()],
-            given_up: 0,
+            given_up: Vec::new(),
             presses: Vec::new(),
         };
         Player {
@@ -111,14 +116,14 @@ impl Player {
         let now = fight.now;
         let before = self.run.presses.len();
         for _ in 0..MOST_PRESSES {
-            let what = if swaps_back(model, fight) {
-                None
+            let (what, rule) = if swaps_back(model, fight) {
+                (None, None)
             } else {
-                let Some(skill) = self.next_press(model, list, fight) else { break };
-                Some(skill)
+                let Some((skill, rule)) = self.next_press(model, list, fight) else { break };
+                (Some(skill), rule)
             };
             press(model, fight, what);
-            self.run.presses.push((now, what));
+            self.run.presses.push((now, what, rule));
             if what.is_some_and(|skill| list.final_strikes.contains(&skill)) {
                 self.noticing.count_a_strike();
             }
@@ -128,9 +133,9 @@ impl Player {
         self.run.presses.len() > before
     }
 
-    /// What the player presses next: what is still to come of a rule, else the first rule that is ready, else an
-    /// attack.
-    fn next_press(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<SkillId> {
+    /// What the player presses next, and for which rule: what is still to come of one, else the first that is ready,
+    /// else an attack.
+    fn next_press(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<(SkillId, Option<usize>)> {
         let press = match self.next_to_come(model, list, fight) {
             Next::Press(skill) => Some(skill),
             Next::Waits => None,
@@ -139,24 +144,23 @@ impl Player {
                 self.follow_a_rule(model, list, fight)
             }
         };
-        press.or_else(|| attack(model, fight))
+        let of_a_rule = press.map(|skill| (skill, self.to_come.rule));
+        of_a_rule.or_else(|| attack(model, fight).map(|skill| (skill, None)))
     }
 
     fn next_to_come(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Next {
         while let Some(step) = steps_to_come(list, self.to_come).get(self.to_come.next) {
             let button = button_now(model, fight, step, self.ring_of(model, list, fight, step));
-            let given_up = fight.now - self.to_come.since >= list.patience;
-            if matches!(button, ButtonNow::NotYet) && !given_up {
+            let ToCome { rule, next, since } = self.to_come;
+            if matches!(button, ButtonNow::NotYet) && fight.now - since < list.patience {
                 return Next::Waits;
             }
-            self.to_come.next += 1;
-            self.to_come.since = fight.now;
+            self.to_come = ToCome { rule, next: next + 1, since: fight.now };
             if let ButtonNow::Starts(skill) = button {
-                let is_planned = self.to_come.rule.is_none();
-                self.noticing.pressed(list, step, fight.now, is_planned);
+                self.noticing.pressed(list, step, fight.now, rule.is_none());
                 return Next::Press(skill);
             }
-            self.run.given_up += 1;
+            self.run.given_up.push(GivenUp { frame: fight.now, rule, step: next });
         }
         Next::NothingLeft
     }
@@ -197,14 +201,10 @@ impl Player {
         if ring != Ring::None && list.missed_rings.as_ref().is_some_and(is_missed) { Ring::None } else { ring }
     }
 
-    /// The damage at the end of the opener and of the first minute.
-    fn count(&mut self, fight: &Fight) {
+    fn count_the_opener(&mut self, fight: &Fight) {
         if self.opener_over && self.run.opener_end.is_none() {
             self.run.opener_end = Some(fight.now);
             self.run.damage_in_opener = fight.statistics.damage();
-        }
-        if fight.now <= FIRST_MINUTE {
-            self.run.damage_in_first_minute = fight.statistics.damage();
         }
     }
 }

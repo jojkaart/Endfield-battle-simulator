@@ -30,11 +30,16 @@ import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 const FRAMES_PER_SECOND = 30;
 /** Ways to meet a rule's cue, each a list of things: more is a cue nobody can read. */
 const MOST_WAYS = 32;
-/** What the player without a profile takes to notice something, whatever it is: 9 frames, up to half of it less or more. */
-const REACTION = POLICY_REACTION_SECONDS * FRAMES_PER_SECOND;
-const EVEN_SHARES: FrameShares = Array.from({ length: Math.round(REACTION * (1 + POLICY_JITTER)) + 1 }, (_, frames) => ((frames + 0.5) / REACTION - 1) / (2 * POLICY_JITTER) + 0.5);
 /** What always holds. */
 const ALWAYS = { fight: { all: [] } };
+
+/** What the player without a profile takes to notice something, whatever it is: so long, up to half of it less or more. */
+function evenShares(seconds: number): FrameShares {
+  const middle = seconds * FRAMES_PER_SECOND;
+  // After the last share everything is noticed: at once, without a delay.
+  if (middle === 0) return [];
+  return Array.from({ length: Math.round(middle * (1 + POLICY_JITTER)) + 1 }, (_, frames) => ((frames + 0.5) / middle - 1) / (2 * POLICY_JITTER) + 0.5);
+}
 
 /** By its place among the things, whether it has to be so. */
 interface CoreNeed {
@@ -42,11 +47,11 @@ interface CoreNeed {
   readonly is: boolean;
 }
 
-/** Null: the player without a profile (`tight`), who counts right. */
-export function compileRules(names: Names, given: RuleList, player: PlayerProfile | null): object {
+/** Null: the player without a profile (`tight`), who counts right and takes `reactionSeconds` to notice anything. */
+export function compileRules(names: Names, given: RuleList, player: PlayerProfile | null, reactionSeconds = POLICY_REACTION_SECONDS): object {
   // Its sets are in its rules' cues by now.
   const { opener, rules, filler, sets: _sets, description: _description, ...rest } = effectiveRules(given);
-  const compiler = new RuleCompiler(names, player);
+  const compiler = new RuleCompiler(names, player, evenShares(reactionSeconds));
   compiler.gaps.rest(rest, "list", "the rule list");
   compiler.gaps.lackIf(filler === "dive", "the rule list", "filler dive");
   const compiled = compiler.list(opener, rules);
@@ -58,15 +63,17 @@ class RuleCompiler {
   readonly gaps = new Gaps();
   private readonly names: Names;
   private readonly player: PlayerProfile | null;
+  private readonly evenShares: FrameShares;
   /** The presses the list tells apart: an operator's button, or the attack input. */
   private readonly presses: string[] = [];
   /** By class of cue, or by the seconds of a wait. */
   private readonly delays = new Map<CueClass | number, FrameShares>();
   private where = "the opener";
 
-  constructor(names: Names, player: PlayerProfile | null) {
+  constructor(names: Names, player: PlayerProfile | null, evenShares: FrameShares) {
     this.names = names;
     this.player = player;
+    this.evenShares = evenShares;
   }
 
   list(opener: readonly PolicyStep[], rules: readonly PolicyRule[]): object {
@@ -160,7 +167,7 @@ class RuleCompiler {
 
   /** Its place among the delays. */
   private delay(of: CueClass | number): number {
-    if (!this.delays.has(of)) this.delays.set(of, typeof of === "number" ? this.counts(of) : this.player ? noticeShares(this.player, of) : EVEN_SHARES);
+    if (!this.delays.has(of)) this.delays.set(of, typeof of === "number" ? this.counts(of) : this.player ? noticeShares(this.player, of) : this.evenShares);
     return [...this.delays.keys()].indexOf(of);
   }
 

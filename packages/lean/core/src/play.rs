@@ -1,9 +1,11 @@
 //! Playing a fight: whatever comes next, in its order, up to a frame.
 
+use crate::buffs::ActiveBuff;
 use crate::casts::{end_cast, jump, take_control};
 use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
+use crate::gates::can_start;
 use crate::giving::gain_energy;
 use crate::holds::slow_down;
 use crate::ids::{CastId, OperatorId, SkillId};
@@ -16,6 +18,7 @@ use crate::status_damage::{land_burst, land_combustion_tick};
 use crate::teammates;
 use crate::time::{Frame, NEVER};
 use crate::triggers::{act, cast_skill, hear_new};
+use serde::Deserialize;
 
 /// What comes before anything else of a fight.
 pub fn start(model: &Model, fight: &mut Fight) {
@@ -27,16 +30,41 @@ pub fn start(model: &Model, fight: &mut Fight) {
 /// What the player does: starts a skill, or takes back whom they control (None).
 pub type Press = Option<SkillId>;
 
-/// Plays a fight in which these are pressed, each at its frame, whatever the gates say.
-pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, Press)]) {
+/// Presses known before the fight.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Planned {
+    /// Each at its frame.
+    presses: Vec<(Frame, Press)>,
+    /// Leaves out a press that wouldn't start; else each is made whatever the gates say.
+    only_what_starts: bool,
+    /// Frames, in their order, at whose end to look at the buffs.
+    buffs_at: Vec<Frame>,
+}
+
+/// Plays a fight in which these are pressed; the buffs at the frames asked for.
+pub fn play_presses(model: &Model, fight: &mut Fight, planned: &Planned) -> Vec<Vec<ActiveBuff>> {
+    let mut frames = planned.buffs_at.iter().copied().peekable();
+    let mut buffs = Vec::new();
+    let mut look_before = |fight: &mut Fight, press: Frame| {
+        while let Some(frame) = frames.next_if(|&frame| frame < press) {
+            advance(model, fight, frame);
+            buffs.push(fight.buffs.all().to_vec());
+        }
+    };
     start(model, fight);
-    for &(frame, what) in presses {
+    for &(frame, what) in &planned.presses {
         let in_order = (fight.now..=model.fight_frames).contains(&frame);
         assert!(in_order, "a press at frame {frame} comes after frame {} or the fight's end", fight.now);
+        look_before(fight, frame);
         advance(model, fight, frame);
-        press(model, fight, what);
+        if !planned.only_what_starts || what.is_none_or(|skill| can_start(model, fight, skill)) {
+            press(model, fight, what);
+        }
     }
+    look_before(fight, NEVER);
     advance(model, fight, model.fight_frames);
+    buffs
 }
 
 pub fn press(model: &Model, fight: &mut Fight, what: Press) {

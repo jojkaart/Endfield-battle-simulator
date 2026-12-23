@@ -1,5 +1,5 @@
-//! What a fight comes to, and the fights of a call together. The rules tell it what happened; no rule reads it, so a
-//! fight is the same whatever is counted here.
+//! What a fight comes to. The rules tell it what happened; no rule reads it, so a fight is the same whatever is counted
+//! here.
 
 use crate::ids::{CastId, ClassId, HitId, OperatorId, SpSourceId};
 use crate::model::Model;
@@ -73,25 +73,6 @@ impl Statistics {
             energy: vec![EnergyTally::default(); model.operators.len()],
             damage: 0.0,
             landings: landings.then(Vec::new),
-        }
-    }
-
-    /// Counts another fight's with these.
-    pub fn add(&mut self, other: Statistics) {
-        let tallies = self.hits.iter_mut().chain(&mut self.statuses);
-        for (tally, other) in tallies.zip(other.hits.iter().chain(&other.statuses)) {
-            tally.landings += other.landings;
-            tally.crits += other.crits;
-            tally.damage += other.damage;
-        }
-        self.sp.iter_mut().zip(&other.sp).for_each(|(sp, other)| *sp += other);
-        for (energy, other) in self.energy.iter_mut().zip(&other.energy) {
-            energy.from_spent_sp += other.from_spent_sp;
-            energy.from_kits += other.from_kits;
-        }
-        self.damage += other.damage;
-        if let (Some(landings), Some(others)) = (&mut self.landings, other.landings) {
-            landings.extend(others);
         }
     }
 

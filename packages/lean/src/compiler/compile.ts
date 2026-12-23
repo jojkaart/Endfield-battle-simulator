@@ -29,7 +29,7 @@ import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions, times } from "./expressions.ts";
 import type { FoldedHit, Part } from "./folded.ts";
 import { Gaps } from "./gaps.ts";
-import { Hits, type SpSource } from "./hits.ts";
+import { Hits, type HitName, type SpSource } from "./hits.ts";
 import { rhythms } from "./enemy.ts";
 import { compileListeners } from "./listeners.ts";
 import { buttonsOf, isChainAttack } from "./presses.ts";
@@ -48,8 +48,7 @@ export interface Names {
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
   /** The basic attacks that give SP. */
   readonly finalStrikes: readonly number[];
-  /** `needsLink`: it lands only in a cast that took a Link. */
-  readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly needsLink: boolean }[];
+  readonly hits: readonly HitName[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
   readonly fasterCooldowns: readonly FasterCooldowns[];
   readonly stacks: readonly { readonly owner: string; readonly id: string }[];

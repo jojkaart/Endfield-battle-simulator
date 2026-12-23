@@ -3,7 +3,7 @@
 Part of the [design](../design.md): Rule lists played by a simulated player: the driver, the button model, the diagnosis, gear on rules, the guided search, the objective across starts, rule sets and the assumption switches.
 
 `efsim rules <scenario.json> <rules.json>` (engine `playRules`, policy.ts;
-the search `searchRules`, policysearch.ts; CLI rules.ts; 2026-11-16).
+CLI rules.ts; 2026-11-16).
 **Why** (the owner, who plays daily): a rotation is only useful if a
 person can learn and play it. The search's fixed frame timelines are
 hard: timers in your head are hard, and a loop that's a little different
@@ -405,8 +405,10 @@ icons behind it, and which rules fired while a combo of their later
 presses waited behind an older icon (a sequence whose cue isn't its
 combo can still start there).
 
-**Checks on a run** (`checkRuleRun`, policydiag.ts; the architecture
-review's invariants): every press of a skill button cast what the button
+**Checks on a run** (`checkRuleRun`, policydiag.ts, for the searches and
+`exampleChecks`; for the report and the tables the lean core's
+`RuleFight.cutsOwnUltimate`, packages/lean rulefight.ts, last paragraph
+below; the architecture review's invariants): every press of a skill button cast what the button
 showed then (and `shows`, if given); no press of an operator's battle or
 combo button ended a state its own ultimate gave it (the buffs its hits
 and its cast's triggers give its side, Link stacks aside) sooner than
@@ -447,6 +449,34 @@ all, so a new kit's is read once. tests/policy-checks.test.ts runs every example
 the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
 72) and expects none of the first two, and a constructed End Stance
 list to be caught.
+
+On the lean core (round 103) only the cut has to be looked for: the core
+presses what the button shows, and its runs are their presses, by how it
+is built. It plays the run's presses again and looks at the operator's
+buffs the frame before each press and 2 s after it; for a buff that is
+gone, it plays the fight without the press and looks again. **It finds
+more than the old check**, for two reasons:
+
+- A later press that can't start on its frame is left out. The old check
+  presses it as soon as it can start, up to seconds later, and looks only
+  then: it misses a cut whose buff would have ended meanwhile.
+- The operator's own next battle skills and combos are left out too. Of a
+  combo and a battle skill right after it, either would have ended the
+  buff, so the old check, which takes out only the one it judges, names
+  neither.
+
+The lists of the example teams and their variants with the guards taken
+out, 52 fights: 114 cuts by the old check, 134 by the core's. With their
+guards, over 208 fights at the usual delay, only
+examples/variants/typhoeus-arcane-int has any, on both: in 10 of its 16
+fights Arcane's battle skill or combo cuts her `int_amp_ult2`
+(tests/policy-checks.test.ts holds the variants' lists to the check, by
+the core's, with this one as the known failure).
+
+**Until step 2 of [the plan](lean-core-stage3.md) both are in use**: the
+report and the tables go by the core's; the guided search, its guards
+(`guardEdits`), `gear-loop` and the example teams' test by the old one. So
+a report can name a cut in a list that a search has just passed.
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
 guided search confirmed a list whose Rossi combo cut his own Crit DMG
@@ -505,7 +535,7 @@ difference): Estella's gear swapped for the logs' loadout, 64 with common
 seeds against 4,006 with independent ones (the old shared stream already
 gave 76 here: the gear didn't change the order of draws); two rules
 swapped (Akekuri's combo rule above Si's), 1,097 against 3,174 (the old
-stream: 3,836, its draw order changed). Every list in the rule search is
+stream: 3,836, its draw order changed). Every list in the guided search is
 scored on the same seeds 1…k. Antithetic delays (seeds 2k and 2k + 1
 drawing u and 1 − u) were tried on 2026-11-16 too: on the owner's
 team (its list against the same with its first two rules swapped, seeds
@@ -541,24 +571,28 @@ sustained DPS as a bot (delay 0), at the default delay and at twice it;
 which rules fired how often; presses given up; shares; and the
 scenario's own rotation simulated as the reference.
 
-**The rule search** (`efsim rules … --search`, `searchRules`): local
-search from the given list. Edits: add a rule (mostly the natural ones:
-a lit combo cast, a ready ultimate cast, a lit combo pre-empted by a
-battle skill; else a random cue and press), remove one, swap two
-neighbours, change a cue, add or drop a condition (`all`), negate a cue,
-move a threshold (SP by 50, stacks by 1), add, drop or change a
-pre-empting battle skill, change a rule's first press, change the
-opener, toggle the filler; cues from what the team's UI shows, no
-timers. Each list is played at the default delay over 2 seeds in a 180 s
-fight (`--search-seconds`, `--search-seeds`), scored by mean sustained
-DPS; every list scored is kept. A parent is the best so far (DPS less
-0.2% a complexity point, `--penalty`) 60% of the time, else a list from
-the Pareto front of DPS against complexity; one or two edits a child.
-The report: the front (up to 8 lists, `--front`) scored again over the
-whole fight, each in plain words, and the best of them by the penalised
-score in full; `--out` saves it. 150 lists (the default) take 5–6 min
-per team (three teams at once on four cores); 200 lists at 3 seeds and
-240 s, 16–20 min.
+**Which engine plays it** (round 103; cli ruleruns.ts): the report, `--compare`,
+`--assumptions` and the table of several lists play on
+[the lean core](lean-core.md), in the command's own thread: no workers, no
+lock. Everything they will play is compiled before the first fight. If the
+core refuses any of it, all of it plays on the old engine, so that no two
+numbers beside each other come from two engines; the first line says which
+one plays and what the core lacks, and every `--json` record has it
+(`engine`, `lacks`). The old engine's runs get no example checks ("not
+checked"). `--contribution` plays the whole report there. The reference
+line is the core's too: the old engine only says on which frame each press
+of the rotation starts.
+
+**The random rule search** (`rules --search`) is gone since round 103: the
+guided search (below) finds what it couldn't. What is left of it are the
+few random edits that one tries beside its own (policysearch.ts): add a
+rule (mostly the natural ones: a lit combo cast, a ready ultimate cast, a
+lit combo pre-empted by a battle skill; else a random cue and press),
+remove one, swap two neighbours, change a cue, add or drop a condition
+(`all`), negate a cue, move a threshold (SP by 50, stacks by 1), add, drop
+or change a pre-empting battle skill, change a rule's first press, change
+the opener, toggle the filler; cues from what the team's UI shows, no
+timers.
 
 **Noise.** The fight is chaotic for the driver too: a different
 reaction-delay draw moves where Stagger windows, combo triggers and
@@ -620,7 +654,7 @@ probe had copied the command's run setup): `efsim rules
 `-zero` companion, else it without its `startEnergy`), its list resolved
 for its own team, paired seed by seed against the first case; `--player`
 plays them, like the plain report and `--guided`, under a profile ("The
-player model"; `--search` keeps the one delay).
+player model").
 Since round 71 (the si-mimino-rossi-endmin-team report point 5: "which
 operator to control" and "her basic attack at 9–12" took eight scenario
 files, each with its `-zero` companion, written with jq) two kinds of
@@ -996,7 +1030,7 @@ reports the chosen gear on fresh seeds from there too.
 The owner: "Our rule search needs a similar approach as the one that
 worked for precisely timed workflows: we put together ideal combos and
 seek to change the rules in directions that can get closer to achieving
-the optimal damage output." The random rule search (above) never found
+the optimal damage output." The random rule search it replaced never found
 the edits found by hand the same day (Si's ultimate held for
 Laevatain's Twilight; Si's battle skill only when her button shows it;
 Liino's stance rule with `shows` and a Cosmovoice cue): each is one
@@ -1004,7 +1038,7 @@ structured change aimed at one missed multiplier or one changing button,
 and a random walk over cues and presses rarely makes it.
 `efsim rules <scenario> <rules> --guided` (engine policyguide.ts, CLI
 guided.ts; a flag of `rules` because it takes the same inputs and gives
-a list, as `--search` does):
+a list):
 
 1. **Ideal combos** (`guideRules`, an observer of `playRules` that never
    changes the run, then the run's hits). A **window** is an operator's

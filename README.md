@@ -61,8 +61,8 @@ the 2026-12-16 update that added Mimino).
   same rules; what the pages under docs/teams/ still hold from before says
   of which day it is.
 - **A faster core** (`packages/lean`, Rust) is replacing the simulation
-  engine step by step, checked against it fight by fight; no command uses
-  it yet.
+  engine step by step, checked against it fight by fight. `efsim rules`
+  plays on it: a rule list's report takes 2 s where it took 10.
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 
@@ -225,4 +225,5 @@ node scripts/premerge.ts      # before merging a branch
   the AI agents that do much of the work: [CLAUDE.md](CLAUDE.md).
 - **Tech:** TypeScript. A much faster simulation core in Rust is being
   built and checked against it hit by hit
-  ([docs/design/lean-core.md](docs/design/lean-core.md)); nothing uses it yet.
+  ([docs/design/lean-core.md](docs/design/lean-core.md)); the reports on
+  rule lists already use it.

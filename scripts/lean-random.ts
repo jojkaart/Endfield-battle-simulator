@@ -1,4 +1,4 @@
-// Fights nobody wrote, for the lean core against the engine: rule lists made of what the rule search picks from
+// Fights nobody wrote, for the lean core against the engine: rule lists made of what the random edits pick from
 // (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.

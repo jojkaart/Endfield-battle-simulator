@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 441 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 442 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -55,6 +55,70 @@ Typhoeus and Kay list loses 8.8% as it is).
 can't start; the owner is asked in test 141 whether a button pressed in her
 hover does anything), and a tolerance of 5 frames for a run-out icon (two
 fights moved). Both diffs are in docs/tried.
+
+## 2026-12-23: Round 103: the first command on the lean core, efsim rules
+
+Goal: stage 3 of the lean core's migration. Its plan
+([lean-core-stage3.md](design/lean-core-stage3.md)), reviewed before any
+code, and its first step: `efsim rules`' report and tables play on the core.
+
+**Done.**
+
+- What a report asks of a list's fights comes from the core
+  (packages/lean `RuleFight`): each run's sums, the presses with their rules,
+  the damage by minute and its spread by crits, and which presses cut an
+  ultimate's buff short.
+- `efsim rules` compiles all it will play first (cli ruleruns.ts
+  `listPlayer`). If the core refuses any of it, all of it plays on the old
+  engine, unchecked, and the first line and the `--json` record say so.
+- team-ab puts a variant and the plain run into one table and doesn't compare
+  two sides that played on different engines.
+- `rules --search` is gone: `--guided` finds what it couldn't.
+
+**Numbers.** One list's report takes 1.9 s where it took 10 (0.9 of it is
+loading the code); 32 seeds of it 2.6 s. Every number a report has of a fight
+is the old engine's in all 208 compared (the example teams and their variants,
+both starts, 8 seeds), since round 101 made the two engines agree on a
+Corrosion that two overlapping stops hold; before it, in 186.
+
+**Seen on the way.** The list of examples/variants/typhoeus-arcane-int fails
+the example checks on both engines: in 10 of 16 fights Arcane's battle skill
+or combo cuts her ultimate's buff `int_amp_ult2`. The variants' lists are held
+to those checks now, with this one as the known failure.
+
+**Decisions.**
+
+- One engine for everything in a report, never two numbers from two engines
+  beside each other. The searches will refuse what the core refuses instead of
+  falling back: on the old engine they couldn't check their lists once the old
+  checks are deleted.
+- The check for a cut ultimate leaves out a later press that can't start on
+  its frame. The old one makes it as soon as it can, up to seconds later, and
+  looks only then. It leaves out the operator's own next battle skill and
+  combo too, which would have ended the buff as well (the review). On the
+  example teams' lists without their guards (52 fights) the old check names
+  114 cuts, the core's 134.
+- No loading of commands one by one: it would save 0.09 of 0.67 s.
+
+**The code review** found the numbers and the choice of engine right, and the
+cut check hardly tested: five ways to break it passed every test. Each fails
+one now. It also found an old error: `rules --compare --first-seed n` played
+the first list from seed n and the other from 1, since `--first-seed` came
+(1de265e3, 2026-11-16), so a list against itself gained +3.12% ± 2.55; the
+fresh seeds' line and the tables of several lists were right. `--assumptions`
+had the same. No command quoted in the docs has both options.
+
+**Dead ends.** The cut check first replayed whole fights; it needs only the
+presses until the buff's end. A reference rotation that hands control to
+another operator was first read as the player taking control back; it is
+refused now, and the report goes without that line.
+
+**A mistake.** I had written into rules.md that the old check misses "a third
+more" of the cuts, without a count behind it; the count said one in eight.
+Its correction said that no list with its guards has a cut, from two seeds a
+start; eight a start found those of the INT variant.
+
+**Next.** Step 2 of the plan: whatever only asks for a list's DPS.
 
 ## 2026-12-23: Round 98's end: Si stays controlled, the fourth slot's casual table again
 
@@ -538,32 +602,3 @@ that differ and why. Round 97's engine changes are in the core.
   work). That this is the whole cause is read off the code, not shown. The slow suite is red until then.
 - A landing takes 30,351 instructions on the example team, 29,303 before this merge. Its fights have 3% fewer landings
   since a trigger during the cooldown is lost; a whole run takes the same.
-
-## 2026-12-23: Round 98, step 1: the precise player looks at buttons too
-
-**Goal.** One player model for every profile before the lists are searched
-again and the lean core's player is ported.
-
-**Done.**
-
-1. `tight` lost its own mode (rules.md "The precise player's free presses"):
-   everything it notices, a button included, takes the same 0.3 s ± 50%, by
-   the code every profile runs. `ruleDelayKeys` is left for the lean core's
-   old player and goes with the port. The unchanged example lists lose 3.6%
-   (Estella) to 0.1%, only Estella's beyond the noise.
-2. Its count of a wait ends on a whole frame: 0.55 s had ended at the frame
-   16.5, which only the event stepping visited.
-3. A button not looked at yet is never taken for usable. Until now a rule for
-   each skill a button shows skipped the look after every press: of the two
-   labels, the one not showing any more was "not yet noticed", so taken for
-   usable, and the press for wanted. The review found it: worth +5.6% ± 0.6
-   and +5.3% ± 0.4 to the casual player. No list we have used it; a search
-   would have (its `shows` edits).
-4. The lean core and the engine are compared by the engine's presses alone
-   until the port, and `scripts/lean.ts` says so.
-
-**Checked and in order.** The draw after a press doesn't depend on which frame
-the driver looks at next: after a press that is always the next one. At a
-delay of 0 the Kay list plays otherwise (82,592 → 87,983 from full energy)
-from one press on: Typhoeus's attack brought the SP to 100 in the middle of a
-frame, and the old player pressed Kay's battle skill on that same frame.
