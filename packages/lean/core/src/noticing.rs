@@ -39,7 +39,15 @@ enum Seen {
 struct Awaited {
     /// How slow the player is this time (0 to 1); None: no rule calls for the press.
     draw: Option<f64>,
-    last: Option<Frame>,
+    last: Option<Last>,
+}
+
+/// The last time a press was made.
+#[derive(Clone, Copy)]
+struct Last {
+    frame: Frame,
+    /// How wrong the player counts from it (0 to 1).
+    draw: f64,
 }
 
 impl Noticing {
@@ -86,14 +94,11 @@ impl Noticing {
                 is_up
             }
             Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
-            Cue::Energy { operator, share } => {
-                fight.energy.enough(*operator, share * model.operators[operator.0].energy_max)
-            }
+            Cue::Energy { operator, amount } => fight.energy.enough(*operator, *amount),
             Cue::Fight(condition) => met(fight, Some(condition), Moment::with_count(1)),
-            Cue::Since { press, delays } => self.presses[*press].last.is_none_or(|last| {
-                let draw = keyed([self.seed, list.presses[*press].waits, last as u32]);
-                is_over(&list.delays[*delays], fight.now - last, draw)
-            }),
+            Cue::Since { press, delays } => self.presses[*press]
+                .last
+                .is_none_or(|last| is_over(&list.delays[*delays], fight.now - last.frame, last.draw)),
             Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
             Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
             Cue::Usable(Input::Attack) => true,
@@ -130,7 +135,8 @@ impl Noticing {
     /// the opener was planned.
     pub fn pressed(&mut self, list: &RuleList, step: &Step, now: Frame, is_planned: bool) {
         self.acted |= matches!(step.input, Input::Button { .. });
-        self.presses[step.press].last = Some(now);
+        let draw = keyed([self.seed, list.presses[step.press].waits, now as u32]);
+        self.presses[step.press].last = Some(Last { frame: now, draw });
         if is_planned {
             return;
         }

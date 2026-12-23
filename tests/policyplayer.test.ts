@@ -115,6 +115,9 @@ describe("delays by cue class", () => {
     const wrongBy = (sd: number) => Math.round(8 * (1 + sd * casual.timerError) * 30);
     expect([0, 0.158655, 0.5, 0.841345, 1 - 1e-9].map((u) => counts(8, u))).toEqual([-TIMER_CLIP, -1, 0, 1, TIMER_CLIP].map(wrongBy));
     expect([0, 0.9].map((u) => playerReactions({ ...casual, timerError: 0 }).counts(7, u))).toEqual([210, 210]);
+    // Half a frame is rounded up, at the earliest end too: 4.5 s less twice 35% is 40.5 frames, 0.25 s 7.5.
+    expect([0, 0.02].map((u) => counts(4.5, u))).toEqual([41, 41]);
+    expect([0, 0.9].map((u) => playerReactions({ ...casual, timerError: 0 }).counts(0.25, u))).toEqual([8, 8]);
   });
 });
 

@@ -69,8 +69,8 @@ class RuleCompiler {
     const read = readThings(rules.map((rule) => ({ when: rule.when, first: stepsOf(rule)[0] as PolicyStep, stream: 0 })));
     const needs = read.rules.map(({ need }, i) => this.waysToMeet(`rule ${i + 1}`, need));
     const things = read.things.map((thing, i) => {
-      this.where = `rule ${1 + needs.findIndex((ways) => ways.flat().some((need) => need.thing === i))}`;
-      return this.thing(thing, read);
+      this.where = `rule ${1 + read.rules.findIndex(({ need }) => reads(need, i))}`;
+      return this.thing(thing, read.presses);
     });
     const beginning = (press: string) => read.rules.flatMap((rule, i) => (read.presses[rule.press]?.name === press ? [i] : []));
     const { ringMiss = 0 } = this.player;
@@ -137,9 +137,8 @@ class RuleCompiler {
     }, [[]]);
   }
 
-  private thing({ thing: { sight, cls, count, anew }, rule }: Read["things"][number], { rules, presses }: Read): object {
-    const own = presses[rules[rule ?? 0]?.press ?? 0]?.name as string;
-    const buttonOf = anew ? this.press(own) : null;
+  private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
+    const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
     if ("button" in sight) return { cue: { usable: this.input(sight.button) }, delays: this.delay(cls), buttonOf };
     if (count) {
       const { operator: _operator, cast: _cast, atLeast: _atLeast, ...rest } = "since" in sight ? sight.since : {};
@@ -171,7 +170,7 @@ class RuleCompiler {
     if ("energy" in cue) {
       const { operator, ...range } = cue.energy;
       const number = this.operator(operator);
-      return this.atLeast("energy", range, (percent) => ({ energy: { operator: number, share: (percent - 0.005) / 100 } }));
+      return this.atLeast("energy", range, (percent) => ({ energy: { operator: number, amount: ((percent - 0.005) / 100) * (this.names.energyMax[number] as number) } }));
     }
     if ("infliction" in cue) return this.infliction(cue.infliction);
     if ("status" in cue) return this.reaction(cue.status, 1);
@@ -182,6 +181,7 @@ class RuleCompiler {
     if ("stacks" in cue) {
       const { operator, stack, ...range } = cue.stacks;
       const number = this.names.stacks.findIndex((x) => x.owner === operator && x.id === stack);
+      this.gaps.lackIf(number < 0, this.where, `stacks ${stack} of ${operator}, which nobody has,`);
       return this.atLeast("stacks", range, (atLeast) => ({ fight: { stack: { stack: number, atLeast } } }));
     }
     if ("stagger" in cue) return this.atLeast("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
@@ -217,4 +217,9 @@ class RuleCompiler {
     const elements = named === undefined ? ELEMENTS : [named];
     return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => ({ infliction: { element: x, atLeast: stacks } })) } }));
   }
+}
+
+/** Whether a need reads a thing. */
+function reads(need: Need, thing: number): boolean {
+  return "of" in need ? need.of === thing : ("all" in need ? need.all : need.any).some((part) => reads(part, thing));
 }

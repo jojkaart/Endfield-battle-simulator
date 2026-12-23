@@ -58,8 +58,7 @@ export interface Noticed {
 /** One press (an operator's button), for every rule whose first press it is. */
 interface ReadPress {
   readonly name: string;
-  /** The first rule that names it, and its stream of draws. */
-  readonly rule: number;
+  /** Its stream of draws: its first rule's. */
   readonly stream: number;
   /** What its rules need, and the things they read. */
   readonly needs: Need[];
@@ -72,8 +71,8 @@ interface Press extends ReadPress {
 
 /** What a rule list comes to for whoever notices things: the same for every fight (the lean core's compiler reads a list so too). */
 export interface Read {
-  /** Everything the rules read, each once; with a rule where it is one press's own (a button, a count since the press was last made). */
-  readonly things: readonly { readonly thing: Thing; readonly rule?: number }[];
+  /** Everything the rules read, each once; with a press's place where it is that press's own (its button, a count since it was last made). */
+  readonly things: readonly { readonly thing: Thing; readonly press?: number }[];
   readonly presses: readonly ReadPress[];
   /** By rule its press, by its place in `presses`, and what the rule needs. */
   readonly rules: readonly { readonly press: number; readonly need: Need }[];
@@ -95,15 +94,15 @@ function buttonOf({ operator, cast, shows }: PolicyStep): Thing {
 
 /** `whole`: a rule's whole cue is one thing, noticed as a button is (the player who takes 0.3 s for every cue). */
 export function readThings(rules: readonly ReadRule[], whole = false): Read {
-  const things: { readonly thing: Thing; readonly rule?: number }[] = [];
+  const things: { readonly thing: Thing; readonly press?: number }[] = [];
   const presses: ReadPress[] = [];
   /** A thing's place, one for each different thing. */
-  const place = (press: ReadPress, thing: Thing, absent: boolean): Need => {
+  const place = (by: ReadPress, thing: Thing, absent: boolean): Need => {
     const text = JSON.stringify(thing);
-    const rule = thing.anew || text.includes('"finalStrikes"') ? press.rule : undefined;
-    let of = things.findIndex((x) => x.rule === rule && JSON.stringify(x.thing) === text);
-    if (of < 0) of = things.push({ thing, ...(rule === undefined ? {} : { rule }) }) - 1;
-    press.things.add(of);
+    const press = thing.anew || text.includes('"finalStrikes"') ? presses.indexOf(by) : undefined;
+    let of = things.findIndex((x) => x.press === press && JSON.stringify(x.thing) === text);
+    if (of < 0) of = things.push({ thing, ...(press === undefined ? {} : { press }) }) - 1;
+    by.things.add(of);
     return { of, absent };
   };
   const needOf = (press: ReadPress, cue: PolicyCue, absent: boolean): Need => {
@@ -122,10 +121,10 @@ export function readThings(rules: readonly ReadRule[], whole = false): Read {
     const count = "since" in cue ? { count: { press: pressName(cue.since), seconds: cue.since.atLeast } } : {};
     return place(press, { sight: cue, cls: leafClass(cue), ...count }, absent);
   };
-  const read = rules.map(({ when, first, stream }, rule) => {
+  const read = rules.map(({ when, first, stream }) => {
     const name = pressName(first);
     const known = presses.findIndex((p) => p.name === name);
-    const number = known < 0 ? presses.push({ name, rule, stream, needs: [], things: new Set() }) - 1 : known;
+    const number = known < 0 ? presses.push({ name, stream, needs: [], things: new Set() }) - 1 : known;
     const press = presses[number] as ReadPress;
     const need: Need = whole ? place(press, { sight: when, cls: "icon", anew: true }, false) : { all: [needOf(press, when, false), place(press, buttonOf(first), false)] };
     press.needs.push(need);
@@ -137,7 +136,7 @@ export function readThings(rules: readonly ReadRule[], whole = false): Read {
 export class Noticing {
   readonly things: Read["things"];
   private readonly presses: readonly Press[];
-  private readonly rules: readonly { readonly press: Press; readonly need: Need }[];
+  private readonly rules: Read["rules"];
   private acted = true;
   private seen: Seen[];
   private since: number[];
@@ -153,17 +152,17 @@ export class Noticing {
     const presses = read.presses.map((p): Press => ({ ...p, call: { draw: null, taken: 0 } }));
     this.things = read.things;
     this.presses = presses;
-    this.rules = read.rules.map(({ press, need }) => ({ press: presses[press] as Press, need }));
+    this.rules = read.rules;
     this.seen = read.things.map(() => "no");
     this.since = read.things.map(() => -Infinity);
     this.ends = read.things.map(() => -Infinity);
   }
 
   /** Looks at everything at a frame: `see` says whether a thing is so now (never asked for a count, which is the player's own). */
-  look(frame: number, see: (thing: Thing, rule?: number) => Seen): void {
+  look(frame: number, see: (thing: Thing, press?: number) => Seen): void {
     this.frame = frame;
-    this.things.forEach(({ thing, rule }, k) => {
-      const so = thing.count ? (frame >= (this.ends[k] as number) ? "yes" : "no") : see(thing, rule);
+    this.things.forEach(({ thing, press }, k) => {
+      const so = thing.count ? (frame >= (this.ends[k] as number) ? "yes" : "no") : see(thing, press);
       if ((so === "no") !== (this.seen[k] === "no")) this.since[k] = thing.count || (this.acted && !thing.anew) ? -Infinity : frame;
       this.seen[k] = so;
     });
@@ -224,7 +223,8 @@ export class Noticing {
   stateOf(rule: number): "off" | "waiting" | "seen" {
     const { press, need } = this.rules[rule] as (typeof this.rules)[number];
     if (!this.holds(need, false)) return "off";
-    return press.needs.some((n) => this.believed(n, press.call.draw as number)) ? "seen" : "waiting";
+    const { needs, call } = this.presses[press] as Press;
+    return needs.some((n) => this.believed(n, call.draw as number)) ? "seen" : "waiting";
   }
 
   /** The next frame at which the player notices something about a press called for, or a count ends; Infinity without one. */
@@ -238,10 +238,9 @@ export class Noticing {
     return next;
   }
 
-  /** The rules that start with this rule's press, itself among them. */
-  samePress(rule: number): readonly number[] {
-    const press = this.rules[rule]?.press;
-    return this.rules.flatMap((r, i) => (r.press === press ? [i] : []));
+  /** The place of the press a rule starts with. */
+  pressOf(rule: number): number {
+    return (this.rules[rule] as Read["rules"][number]).press;
   }
 
   take(): Noticed {

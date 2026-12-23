@@ -128,6 +128,7 @@ describe("the kit compiler", () => {
     expect(list({ staggered: true }, { operator: other, cast: "basic" })).toThrow(`rule 1: a basic attack of ${other}, whom the player doesn't control`);
     expect(list({ staggered: true }, { ...press, shows: "Made up" })).toThrow("that shows Made up, no skill of theirs");
     expect(list({ buff: { operator: si, buff: "made_up" } }, press)).toThrow("rule 1: buff made_up of");
+    expect(list({ stacks: { operator: si, stack: "made_up", atLeast: 1 } }, press)).toThrow("rule 1: stacks made_up of");
     const either: PolicyCue = { any: [{ staggered: true }, { sp: { atLeast: 100 } }] };
     expect(list({ all: Array.from({ length: 5 }, () => either) }, press)).not.toThrow();
     expect(list({ all: Array.from({ length: 6 }, () => either) }, press)).toThrow("rule 1: a cue with more than 32 ways to meet it");

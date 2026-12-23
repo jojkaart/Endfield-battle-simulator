@@ -544,7 +544,7 @@ export interface PolicyFork {
   readonly st: TimelineState;
   /** What the player has noticed (noticing.ts). */
   readonly noticed: Noticed;
-  /** Per rule, the Final Strikes since a rule with its press was last followed. */
+  /** By press (noticing.ts `pressOf`), the Final Strikes since a rule for it was last followed; as long as the list. */
   readonly strikesSince: readonly number[];
   readonly lastPress: ReadonlyMap<string, number>;
   /** Presses waiting to start, each with its rule (null: the opener's, or one a rollout put there) and the frame it waits from. */
@@ -1249,9 +1249,9 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // reaction delay after the older icon's press, which the player sees coming).
     const icons: Map<string, ReturnType<typeof comboIcon>> = new Map();
     const all: CueEnv = { ctx, st, frame, strikes: 0, lastPress, icons };
-    noticing.look(frame, ({ sight }: Thing, rule): Seen => {
+    noticing.look(frame, ({ sight }: Thing, press): Seen => {
       if ("button" in sight) return buttonUsable(all, sight.button) ? "yes" : "no";
-      const env = rule === undefined ? all : { ...all, strikes: strikesSince[rule] as number };
+      const env = press === undefined ? all : { ...all, strikes: strikesSince[press] as number };
       if (cueHolds(env, sight)) return "yes";
       return readsComboIcon(sight) && cueHolds({ ...env, iconUp: true }, sight) ? "queued" : "no";
     });
@@ -1290,7 +1290,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
             record(first as PolicyStep, frame);
             by = { step: first as PolicyStep, rule: i, starts: true };
             fired[i] = (fired[i] as number) + 1;
-            for (const j of noticing.samePress(i)) strikesSince[j] = 0;
+            strikesSince[noticing.pressOf(i)] = 0;
             queue = rest.map((step) => ({ step, rule: i, since: frame }));
           }
         }

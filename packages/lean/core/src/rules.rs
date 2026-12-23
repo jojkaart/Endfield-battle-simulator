@@ -96,10 +96,10 @@ pub enum Cue {
     /// The combo key fires this operator's.
     Combo(OperatorId),
     ComboCooled(OperatorId),
-    /// At least this share of the ultimate's gauge is full.
+    /// The ultimate's gauge has at least this much.
     Energy {
         operator: OperatorId,
-        share: f64,
+        amount: f64,
     },
     /// A condition as kits have them.
     Fight(Condition),

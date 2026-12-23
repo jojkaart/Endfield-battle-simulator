@@ -174,21 +174,20 @@ export function leafClass(cue: PolicyCue): CueClass {
  */
 export type FrameShares = readonly number[];
 
-function frameShares(longestSeconds: number, within: (seconds: number) => number): FrameShares {
-  const longest = Math.round(longestSeconds * FPS);
-  return Array.from({ length: longest + 1 }, (_, frames) => (frames === longest ? 1 : within((frames + 0.5) / FPS)));
+function frameShares(shortestSeconds: number, longestSeconds: number, within: (seconds: number) => number): FrameShares {
+  const [shortest, longest] = [shortestSeconds, longestSeconds].map((seconds) => Math.round(seconds * FPS)) as [number, number];
+  return Array.from({ length: longest + 1 }, (_, frames) => (frames === longest ? 1 : frames < shortest ? 0 : within((frames + 0.5) / FPS)));
 }
 
 /** A class's delays, none longer than the profile's maxSeconds. */
 export function noticeShares(profile: PlayerProfile, cls: CueClass): FrameShares {
-  return frameShares(profile.maxSeconds, (seconds) => shareWithin(profile.delays[cls], seconds));
+  return frameShares(0, profile.maxSeconds, (seconds) => shareWithin(profile.delays[cls], seconds));
 }
 
 /** What a wait of some seconds seems to take, counted in the head: wrong both ways, clipped at ±TIMER_CLIP sd. */
-export function countShares(profile: PlayerProfile, seconds: number): FrameShares {
-  const error = profile.timerError;
-  const within = (seems: number) => (error > 0 ? normalCdf((seems / seconds - 1) / error) : 1);
-  return frameShares(seconds * (1 + TIMER_CLIP * error), (seems) => (seems < seconds * (1 - TIMER_CLIP * error) ? 0 : within(seems)));
+export function countShares({ timerError }: PlayerProfile, seconds: number): FrameShares {
+  const wrongBy = (sd: number) => seconds * (1 + timerError * sd);
+  return frameShares(wrongBy(-TIMER_CLIP), wrongBy(TIMER_CLIP), (seems) => normalCdf((seems / seconds - 1) / timerError));
 }
 
 /** The frames a draw comes to. */

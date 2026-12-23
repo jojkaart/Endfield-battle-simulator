@@ -134,6 +134,16 @@ describe("the player", () => {
     expect(after(lit(100, 15), rules, 50)).toEqual([30]);
   });
 
+  it("looks for a button from when it lights up: with its SP or energy there, whoever is busy", () => {
+    // Each press takes 100 of the 200 SP, which come back at 8 a second; the opener's took the first.
+    const first = (skill: Act, hits: Act["hits"], when: PolicyRule["when"]) => after({ skills: { strike: { ...strike, hits: hits ?? [] }, skill } }, [{ when, do: { operator: "a", cast: skill.kind as "ultimate" } }], 200)[0];
+    const big: Act = { kind: "ultimate", energy: 30 };
+    expect(first(big, [{ at: 40, energy: 30 }], always)).toBe(60);
+    expect(first(big, [{ at: 40, energy: 30 }], { ultimate: "a" })).toBe(60);
+    const dear: Kit = { skills: { strike: { ...strike, sp: 100 } } };
+    expect(frames({ a: dear }, { opener: [strikes, strikes], rules: [{ when: always, do: strikes }] }, 500)).toEqual([0, 20, 435]);
+  });
+
   it("is as slow over one press as over another called for on the same frame, and by a new draw after each", () => {
     const rules: PolicyRule[] = [{ when: on, do: othersStrike }, { when: on, do: strikes }];
     const { presses } = follow({ a: lit(3000, 40), b }, { opener: [strikes], rules }, upTo(3000), CASUAL);
@@ -142,6 +152,12 @@ describe("the player", () => {
     const waits = of("b.strike").map((frame, i, all) => frame - (all[i - 1] ?? 40));
     expect(waits.length).toBeGreaterThan(5);
     expect(new Set(waits).size).toBeGreaterThan(waits.length / 2);
+    // A rule that stopped asking before the player was ready leaves nothing behind.
+    const long = Array.from({ length: 20 }, (_, i) => 60 + 15 * i);
+    const once = (...from: number[]) => follow({ a: lit(20, ...from), b }, { opener: [strikes], rules: rules.slice(0, 1) }, upTo(360), CASUAL).presses;
+    expect(once(3)).toEqual(["0 a.strike"]);
+    expect(once(3, ...long)).toEqual(once(...long));
+    expect(once(...long).length).toBeGreaterThan(1);
   });
 
   it("counts a wait since a press in the head, some wrongly, by a new draw for each press", () => {
@@ -202,6 +218,16 @@ it("a combo behind an older icon is noticed there, and pressed as soon as that o
   const later: PolicyRule["when"] = { all: [{ combo: "b" }, { since: { ...strikes, atLeast: 1 } }] };
   const rules: PolicyRule[] = [{ when: { combo: "a" }, do: { operator: "a", cast: "combo" } }, { when: later, do: { operator: "b", cast: "combo" } }];
   expect(follow({ a, b }, { opener: [strikes], rules }, upTo(70)).presses).toEqual(["0 a.strike", "30 b.combo", "31 a.combo"]);
+  // Nothing new either when the older icon goes by itself, five frames before this one would.
+  expect(follow({ a, b }, { opener: [strikes], rules: rules.slice(0, 1) }, upTo(200)).presses).toEqual(["0 a.strike", "181 a.combo"]);
+  // Seen there, it readies the player for its press by another rule: the buff that has just come needn't be noticed.
+  const comes: Kit = { ...a, buffs: [buff("on", 5)], triggers: [...(a.triggers ?? []), { ...lights, id: "comes", do: [{ kind: "buff", buff: "on" }], delay: 35 }] };
+  const queued: PolicyRule[] = [{ when: { combo: "a" }, do: strikes }, { when: { buff: { operator: "a", buff: "on" } }, do: strikes }];
+  expect(follow({ a: comes, b }, { opener: [strikes], rules: queued }, upTo(65)).presses).toEqual(["0 a.strike", "35 a.strike"]);
+  expect(follow({ a: comes, b }, { opener: [strikes], rules: queued.slice(1) }, upTo(65)).presses).toEqual(["0 a.strike", "65 a.strike"]);
+  // Its press is called for from there on, by the draw of that frame: ready when the older icon goes.
+  const calls: PolicyRule[] = [{ when: { all: [{ combo: "a" }, { buff: { operator: "a", buff: "on" } }] }, do: { operator: "a", cast: "combo" } }];
+  expect(follow({ a: comes, b }, { opener: [strikes], rules: calls }, upTo(200), CASUAL).presses).toEqual(["0 a.strike", "181 a.combo"]);
   // Until then it isn't there yet for a rule that needs it away.
   const away: PolicyRule = { when: { not: { combo: "a" } }, do: strikes };
   const away70 = (kits: Parameters<typeof follow>[0]) => follow(kits, { opener: [strikes], rules: [away] }, upTo(70)).presses;
@@ -233,7 +259,15 @@ describe("a ring", () => {
   });
 
   it("holds the rules below off its operator, and off nobody else", () => {
+    const late: Kit = { ...rings, triggers: [lights, onStrike("ring", { kind: "buff", buff: "ring" }, { by: "self", delay: 50 })] };
     const rules: PolicyRule[] = [{ when: { combo: "a" }, do: inTime }, { when: always, do: strikes }, { when: always, do: othersStrike }];
-    expect(follow({ a: rings, b: { skills: { strike } } }, { opener: [strikes], rules }, upTo(60)).presses).toEqual(["0 a.strike", "25 a.combo", "30 b.strike", "45 a.strike"]);
+    expect(follow({ a: late, b: { skills: { strike } } }, { opener: [strikes], rules }, upTo(75)).presses).toEqual(["0 a.strike", "30 b.strike", "50 a.combo", "61 b.strike", "70 a.strike"]);
+  });
+
+  it("needs no noticing: the player watches it come", () => {
+    // It is there after 22 frames; the icon alone would take 60.
+    const soon: Kit = { ...rings, triggers: [lights, onStrike("ring", { kind: "buff", buff: "ring" }, { by: "self", delay: 22 })] };
+    const slow = { ...STEADY, delays: { ...STEADY.delays, icon: STEADY.delays.corner } };
+    expect(follow({ a: soon }, { opener: [strikes], rules: [{ when: { combo: "a" }, do: inTime }] }, upTo(60), slow).presses).toEqual(["0 a.strike", "22 a.combo"]);
   });
 });
