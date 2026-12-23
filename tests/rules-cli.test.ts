@@ -26,11 +26,14 @@ const OWNER = join(ROOT, "examples/estella-si-akekuri-arcane.scenario.json");
 const owner = readScenario(OWNER);
 const SI = "chr_0036_jsspsi";
 
+/** The same fight on the old engine: the core refuses to keep what each landing was computed from. */
+const onTheOld = (scenario: TimelineScenario): TimelineScenario => ({ ...scenario, keepInputs: true });
+
 describe("the plain report", () => {
   it("says the same of what a run skipped on either engine", async () => {
     const [scenario, list] = [readScenario(join(ROOT, "examples/ink-melt.scenario.json")), readRuleList(join(ROOT, "examples/ink-melt.rules.json"))];
-    const report = (contribution: boolean) => rulesCommand(data, scenario, list, "l", { seconds: 30, seeds: 1, workers: 1, contribution });
-    const [core, old] = [await report(false), await report(true)];
+    const report = (played: TimelineScenario) => rulesCommand(data, played, list, "l", { seconds: 30, seeds: 1, workers: 1 });
+    const [core, old] = [await report(scenario), await report(onTheOld(scenario))];
     expect([core, old].map((text) => /played on the (lean core|old engine)/.exec(text)?.[1])).toEqual(["lean core", "old engine"]);
     const skipped = (text: string) => /^Skipped .*$/m.exec(text)?.[0];
     expect(skipped(core)).toMatch(/1 press given up.*first at 6\.0 s: Laevatain's battle skill\).* never fired\.$/);
@@ -164,7 +167,7 @@ describe("efsim rules --json", () => {
     const cr = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution: true })) as RulesRecord;
     expect(cr.contribution?.operators.reduce((a, x) => a + x.contribution.mean, 0)).toBeCloseTo(cr.whole.total, 0);
     expect(cr.contribution?.sources.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 9);
-    expect(cr.contribution?.unsplit).toBe(0);
+
     // Round 76 (the owner: "have the effect size shown in the report"): the SP income, each operator's split and SP
     // share, and the controlled-operator effect, one row per operator, the current one's difference 0.
     for (const x of cr.contribution?.operators ?? []) expect(x.split.mean + x.spShare.mean).toBeCloseTo(x.contribution.mean, 3);
@@ -239,16 +242,17 @@ describe("the engine a report plays on", () => {
     expect(text).toMatch(/^Robustness .*: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
   });
 
-  it("is the old one for the contribution report", async () => {
-    expect(engineOf(await rulesCommand(data, owner, l, "owner", { ...o, contribution: true }))).toBe("played on the old engine: the core lacks the contribution report");
+  it("has no contribution report but on the core, and says why", async () => {
+    const [core, old] = [await rulesCommand(data, owner, l, "owner", { ...o, contribution: true }), await rulesCommand(data, onTheOld(owner), l, "owner", { ...o, contribution: true })];
+    expect([engineOf(core), /^Contribution.*$/m.exec(core)?.[0]]).toEqual(["played on the lean core", expect.stringMatching(/^Contribution \(the whole 20 s/)]);
+    expect(old).toMatch(/^Contribution: not worked out, since the lean core lacks .*keepInputs/m);
   }, testTimeout(60_000));
 
   it("gives both engines' reports the same numbers", async () => {
-    // What a report asks of the old engine is what it asks of the core: only the contribution report's own part differs.
-    const read = async (contribution: boolean) => JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution })) as RulesRecord;
-    const [core, old] = [await read(false), await read(true)];
+    const read = async (played: TimelineScenario) => JSON.parse(await rulesCommand(data, played, l, "owner", { ...o, json: true })) as RulesRecord;
+    const [core, old] = [await read(owner), await read(onTheOld(owner))];
     const near = (x: object) => JSON.parse(JSON.stringify(x), (_key, y: unknown) => (typeof y === "number" ? expect.closeTo(y, 2) : y)) as object;
-    const { engine: _e, lacks: _l, checks: _c, contribution: _r, byKind, ...rest } = old;
+    const { engine: _e, lacks: _l, checks: _c, byKind, ...rest } = old;
     expect(core).toMatchObject(near(rest));
     expect(core.byKind).toEqual(near(byKind));
   }, testTimeout(60_000));

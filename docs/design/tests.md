@@ -133,12 +133,12 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   `node scripts/snapshot-keys.ts <file> --rename <regex> <to>` renames
   keys after a file move without running the tests, printing counts only.
 - **Record fields and exact shapes** (2026-11-16): fields the engine keeps
-  only as records for analyses (an infliction's `by`, a reaction's
-  `inflictionBy`, a landing's `facts`) aren't part of behaviour. Behaviour
+  only as records for analyses (an infliction's `by`, a landing's
+  `facts`) aren't part of behaviour. Behaviour
   tests match the fields they mean with `toMatchObject` (element, stacks,
   expiresAt; kind, level, consumed); one test per record pins its exact
   shape (packages/engine/test/status.test.ts "pins the record-only
-  fields"). Adding a record then touches that one test.
+  field's"). Adding a record then touches that one test.
 - **The pending shards** (tests/slow/logs-pending-*.test.ts) are balanced
   by each log's check time in the last snapshot update
   (tests/slow/pending-costs.json, written by scripts/pending-costs.ts from

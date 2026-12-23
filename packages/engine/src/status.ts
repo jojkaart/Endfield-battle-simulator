@@ -266,11 +266,10 @@ export type StatusEvent =
   /** An infliction landed without a reaction (fresh, or stacking with a burst); `stacks` is the count after it. */
   | { readonly kind: "inflicted"; readonly frame: number; readonly operator: string; readonly element: ArtsElement; readonly stacks: number }
   /**
-   * `inflictionBy`: who applied the infliction stacks it bursts on (Infliction.by, before the new stacks). `inflictedAt`:
-   * for a burst landing its element's delay later (timeline landing.ts delayBursts), the frame of the infliction that set
+   * `inflictedAt`: for a burst landing its element's delay later (timeline landing.ts delayBursts), the frame of the infliction that set
    * it off. Record only (the log check's `zmdlogs bursts` cause): nothing reads it to decide.
    */
-  | { readonly kind: "burst"; readonly frame: number; readonly operator: string; readonly element: ArtsElement; readonly inflictionBy?: readonly string[]; readonly inflictedAt?: number }
+  | { readonly kind: "burst"; readonly frame: number; readonly operator: string; readonly element: ArtsElement; readonly inflictedAt?: number }
   /**
    * An Arts Burst's buff added to the enemy (buff_common_<e>_<e>_triggered, or a forced burst's own, which carry the
    * element's burst tag): at the infliction that sets it off, or a delayed burst hit's landing (KitHit.enemyDelay), one
@@ -289,8 +288,7 @@ export type StatusEvent =
       readonly consumed: ArtsElement | null;
       /** Forced reactions have no initial hit. */
       readonly initialHit: boolean;
-      /** Who applied the consumed infliction's stacks (Infliction.by); absent for a forced reaction. */
-      readonly inflictionBy?: readonly string[];
+
     }
   | { readonly kind: "consumed"; readonly frame: number; readonly operator: string; readonly element: ArtsElement; readonly stacks: number }
   /** A reaction status was removed by a hit before it ran out. */
@@ -543,14 +541,14 @@ export function applyToEnemy(
       const n = Math.min(MAX_INFLICTION_STACKS, cur.stacks + stacks);
       return {
         state: { ...s, infliction: { element: cur.element, stacks: n, expiresAt: frame + INFLICTION_FRAMES, by: by(cur.by ?? [], n) } },
-        events: [{ kind: "inflicted", frame, operator, element: element, stacks: n }, { kind: "burst", frame, operator, element: element, inflictionBy: cur.by ?? [] }],
+        events: [{ kind: "inflicted", frame, operator, element: element, stacks: n }, { kind: "burst", frame, operator, element: element }],
       };
     }
     const status = REACTION_OF[element];
     const level = Math.min(MAX_INFLICTION_STACKS, cur.stacks);
     return {
       state: withStatus({ ...s, infliction: null }, status, level, frame, operator, artsIntensity, snapshot ? { snapshot } : {}, tweaks),
-      events: [{ kind: "reaction", frame, operator, status, element: element, level, consumed: cur.element, initialHit: true, inflictionBy: cur.by ?? [] }],
+      events: [{ kind: "reaction", frame, operator, status, element: element, level, consumed: cur.element, initialHit: true }],
     };
   }
   if (app.kind === "forcedReaction") {
@@ -566,7 +564,7 @@ export function applyToEnemy(
       events: [{ kind: "reaction", frame, operator, status: app.status, element: ELEMENT_OF[app.status], level, consumed: null, initialHit: false }],
     };
   }
-  if (app.kind === "forcedBurst") return { state: s, events: [{ kind: "burst", frame, operator, element: app.element, inflictionBy: [] }] };
+  if (app.kind === "forcedBurst") return { state: s, events: [{ kind: "burst", frame, operator, element: app.element }] };
   if (app.kind === "vulnerable") return addVulnerable(s, app.stacks ?? 1, frame, operator, true);
   if (app.kind === "control") {
     const frames = Math.round((app.durationKey ? skillValue(app.durationKey) : (app.seconds ?? 0)) * FPS);

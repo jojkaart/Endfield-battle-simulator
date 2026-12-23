@@ -671,10 +671,8 @@ refused, by that name: there is no fight to compare.
 ## Stage 3's map: statistics
 
 `statistics.rs` has damage, landings and crits by hit and by status, and on request each landing with what raised it and each
-gain of SP and energy; `looks.rs` what there was to see. `diagnose`'s tables come from these
-([how](lean-core-stage3.md#3-statistics)). What contribution needs to be told besides: what a status (Electrification, Breach,
-Corrosion) raised a landing by, and whether the enemy was Staggered for it; who made each stack of a status; and who dealt
-each blow to the Stagger bar.
+gain of SP and energy, what the enemy suffered and by whom, and each blow to the Stagger bar; `looks.rs` what there was to
+see. `diagnose`'s tables and the contribution report come from these ([how](lean-core-stage3.md#3-statistics)).
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
 and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the
@@ -682,9 +680,6 @@ game's data most; and 1.6 s, of which 0.9 load the code, 0.4 the data, 0.1 compi
 team in the same process costs 1.5 MB and its compiling, so workers and processes are for the machine's threads, not for
 teams.
 
-For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
-the enemy) is exactly what the compiler folds, as one number; the core gives the raises above it. They are a list a
-landing, filled only when asked for, like the landings.
 
 ## The prototype (round 87)
 

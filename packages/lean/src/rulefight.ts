@@ -24,6 +24,7 @@ import {
 } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
+import { contributionOf, type ContributionReport } from "./contribution.ts";
 import { diagnosisOf } from "./diagnosis.ts";
 import { LeanCore, NEVER, begins, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
 
@@ -52,14 +53,17 @@ export interface RuleRun {
   /** From the record: the damage of the first 60 s and of each minute, and the spread by crits of what came after the opener. */
   readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
   readonly diagnosis?: PolicyDiagnosis;
+  readonly contribution?: ContributionReport;
 }
 
 /** What a report asks of a fight besides its numbers. */
 export interface AlsoTold {
   /** What only every single landing tells (RuleRun.recorded). */
   readonly record?: boolean;
-  /** With `record`: what the list leaves on the table (RuleRun.diagnosis). */
+  /** What the list leaves on the table (RuleRun.diagnosis). */
   readonly diagnose?: boolean;
+  /** Who is responsible for the damage (RuleRun.contribution). */
+  readonly contribution?: boolean;
 }
 
 export class RuleFight {
@@ -81,8 +85,9 @@ export class RuleFight {
     return { list, rules: compileRules(this.names, list, player, reactionSeconds) };
   }
 
-  play({ list, rules }: PlayedList, seed: number, { record = false, diagnose = false }: AlsoTold = {}): RuleRun {
-    const report = this.core.playOne(seed, { rules }, { record: record || diagnose, looks: diagnose, endState: diagnose });
+  play({ list, rules }: PlayedList, seed: number, { record = false, diagnose = false, contribution = false }: AlsoTold = {}): RuleRun {
+    const all = diagnose || contribution;
+    const report = this.core.playOne(seed, { rules }, { record: record || all, looks: all, endState: all });
     const { statistics, run } = report;
     const { openerEnd, damageInOpener, givenUp, presses } = run as Run;
     const from = openerEnd ?? 0;
@@ -99,6 +104,7 @@ export class RuleFight {
       presses,
       ...(statistics.record && record ? { recorded: this.recorded(statistics.record.landings, from, perSecond) } : {}),
       ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, report, end: this.frames }) } : {}),
+      ...(contribution ? { contribution: contributionOf({ fight: this.fight, report, frames: this.frames }) } : {}),
     };
   }
 
@@ -249,6 +255,19 @@ export class RuleFight {
   private kitOf(skill: number): OperatorKit | undefined {
     return this.fight.ctx.kits.get(this.operatorOf(skill));
   }
+}
+
+/**
+ * By operator, the SP a second their attacks give the team while they are the controlled one: a fight of nothing but basic
+ * attacks each. Throws Unsupported where the core can't play one of them.
+ */
+export function controlledAttackSp(data: GameData, scenario: Omit<TimelineScenario, "rotation">): Readonly<Record<string, number>> {
+  const rates = scenario.team.map(({ operator }) => {
+    const fight = new RuleFight(data, { ...scenario, controlled: operator });
+    const { contribution } = fight.play(fight.list({ opener: [], rules: [], filler: "basic" }, null), 1, { contribution: true });
+    return [operator, ((contribution?.sp.attacks[operator] ?? 0) * FPS) / scenario.durationFrames] as const;
+  });
+  return Object.fromEntries(rates);
 }
 
 interface JudgedPress {

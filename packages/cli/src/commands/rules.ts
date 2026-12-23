@@ -81,8 +81,8 @@ export default command({
                                           among the operators who made it (the hitter's base, each buff, debuff,
                                           status and Stagger by its owner; docs/design/rules.md "The contribution
                                           report"), per operator against its own damage and per source, over the
-                                          seeds ± the standard error (in --json's record too); the whole report
-                                          then plays on the old engine
+                                          seeds ± the standard error (in --json's record too); not for a team or
+                                          list the lean core can't play
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --guided's --out writes it so too

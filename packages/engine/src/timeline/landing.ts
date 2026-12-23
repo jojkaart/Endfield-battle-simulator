@@ -274,8 +274,7 @@ export function recordStatus(ctx: TimelineContext, st: TimelineState, events: re
     const own = beforeTriggers && e.kind === "reaction" && e.status === "corrosion" && e.initialHit ? beforeTriggers : st;
     const side = beforeTriggers && e.kind === "reaction" && e.status !== "corrosion" && e.initialHit ? reactionHitSide(st, beforeTriggers, e.operator, e.frame) : e.kind === "physical" ? physicalSide : undefined;
     const d = eventDamage(ctx, e, enemy, own, roll, prior, side);
-    // A contribution run's landing keeps its event (LandedHit.status: contribution.ts credits its appliers).
-    if (d) landed.push(target === undefined && !ctx.attribution ? d : { ...d, ...(target !== undefined ? { target } : {}), ...(ctx.attribution ? { status: record } : {}) });
+    if (d) landed.push(target === undefined ? d : { ...d, target });
     if (d?.crit && crits) crits.set(e, d.element);
   }
   return records.length ? addHits({ ...next, reactions: [...next.reactions, ...records] }, landed) : st;

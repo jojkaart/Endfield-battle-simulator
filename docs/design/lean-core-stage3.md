@@ -75,9 +75,9 @@ Three things, and TypeScript works out every report from them:
   and the record has each gain.
 - **A record, on request**: lists of what happened, told by the module that knows. The landings: 2,950 of them cost 2 ms, a
   fifth of a run, with writing and reading them. From these alone come damage by minute and the crits' spread. Each gain of
-  SP and of energy: from what, how much, and what the full bar lost of it. Step 4 adds who made each stack of a status and
-  who dealt each blow.
-- **Looks, on request** (below), and with them on each landing the buffs that raised it, each with its zone and amount.
+  SP and of energy: from what, how much, and what the full bar lost of it. What the enemy suffered: each event of a status,
+  whose and how many stacks, and each blow to the Stagger bar, at its place among the landings.
+- **Looks, on request** (below), and with them on each landing what raised it, each with its zone and amount.
 
 **Looks.** The plan was a list of beginnings and ends: each buff, status, Stagger, icon and rule. Round 107 keeps instead what
 somebody who looks at the fight sees (looks.rs `Look`): the buffs that are on, the enemy's statuses and Stagger, a full SP
@@ -112,25 +112,22 @@ variants, from both starts, for the 0.3 s player and `casual`, two seeds each (1
 
 ### Step 4: what contribution reads
 
-Meant to change no number (rules.md "The contribution report", "The SP share"): the credit's rules stay as they are, and only
-where they read from changes.
+The credit's rules stayed as they were (rules.md "The contribution report", "The SP share"); only where they read from
+changed.
 
 *From the core, on the fight that asks:*
 
 1. **What raised each landing**, there since step 3, with two more sources: a raise is of a buff, of a status (Corrosion's
-   resistance, Electrification's and Breach's damage taken) or of the Stagger. Today the zones have those three as bare sums.
-   All go through one `add`, and the checked build asserts on every landing that a class's start and the raises make its
-   zones: nothing can be missing from the list, now or for a later kit. The list says whether a hit had the ×1.3 of the
-   Stagger, which mends the tables' "while Staggered" (rules.md: they count the hit that breaks the bar as well). Raises of
-   the crit zones on what can't crit get nothing.
-2. **What happened to the enemy**: the core's own events of statuses (an infliction, a reaction made, forced or used up, a
-   burst applied, Vulnerable, a physical status, a Shatter), each with its frame, operator and stacks as it is now, put on
-   a list as it is added to the queue. Who made each stack is then counted outside, as contribution.ts counts it from the old
-   engine's records, and no status in the core has to carry names. An infliction must say how many stacks were there before,
-   as Vulnerable does, or a stack made after the others ran out can't be told from one on top of them. A status's landing
-   says how many events there were before it, so that it finds its own.
-3. **Each blow to the Stagger bar**: whose, how much of it the bar took, whether it broke it.
-4. SP by source, there since step 3.
+   resistance, Electrification's and Breach's damage taken) or of the Stagger. All go through one `add` (zones.rs), and the
+   checked build asserts on every landing that a class's start and the raises make its zones: nothing can be missing from
+   the list, now or for a later kit.
+2. **What the enemy suffered**: the core's own events of statuses (an infliction, a reaction made or forced, a burst
+   applied, Vulnerable, a physical status, a Shatter, an infliction used up), each with its operator and stacks, and each
+   blow to the Stagger bar: whose, how much of it the bar took, whether it broke it. One list, in the order things
+   happened, each with the number of landings before it. Who made each stack is counted outside (contribution.ts `Makers`),
+   and no status in the core has to carry names. An infliction says how many stacks were there before, as Vulnerable does,
+   or a stack made after the others ran out couldn't be told from one on top of them.
+3. SP by source, there since step 3, and what the casts cost.
 
 *From the compiler, beside the fight:* what each zone of a damage class starts at. A landing's base is these starts and its
 strength; what is above it are the raises, in the unit of their zone, so that the shares inside a zone are their amounts
@@ -152,16 +149,18 @@ folded number) is deleted, and a test with a made-up kit (tests/lean-border.test
 permanent buff moves no start and no strength, and its raise names them. The old engine does the same, so no credit changes
 by this.
 
-*Deleted*: of contribution.ts all that reads the old engine's state (`contributionOf`, `splitLanding`, `statusLedger`,
-`staggerLedger`, `spIncomeOf`'s reading, `spFunded`), PolicyOptions.contribution, the workers' `contribution`,
-`TimelineScenario.attribution`, `TimelineState.poiseDealt`, `LandedHit.status`. *Kept there*: the source names (`skillSource`,
-`hitSource`, `sourceLabel`: the old engine's `byKind` and the log views read them) and the pure arithmetic (`critShares`,
-`byWeights`, `spShareCredits`, `isRefundTrigger`), beside the new reader or called by it. `controlledAttackSp` becomes one
-fight an operator, with no rule and only basic attacks, read from the SP list.
+The old engine's report is deleted with what it kept for it alone (`attribution`, `poiseDealt`, `LandedHit.status`,
+`inflictionBy`); what is left there are the names of sources (sources.ts), which its `byKind` has too.
+`controlledAttackSp` is one fight an operator, with no rule and only basic attacks. *What changes for a person:* a team or
+list the core refuses gets no contribution, by the name of what is lacking, and the rest of its report as before.
 
-*What changes for a person:* a team or list the core refuses gets no contribution, by the name of what is lacking, and the
-rest of its report as before from the old engine. *Proof:* as step 3's: the old engine's credits, by operator, source and
-hitter, and its SP income saved before it goes, on the five example teams and the variants, both starts.
+**Step 4 against the old engine**: every credit by operator, source and hitter, the SP income and the controlled operators'
+SP, 11,103 numbers and 104 rates, on the five example teams and the variants, from both starts, for the 0.3 s player and
+`casual`, two seeds each (104 fights). All equal but 11 credits, by at most 0.07% of a fight's damage, where the old report
+was wrong: it asked who had made the last Electrification or Corrosion up to a landing's *frame*. So a landing that came
+before a new one on that frame, and the new one's own damage, which the earlier one raises, went to the makers of the new
+one. By that rule the port gave every number of the old report. The largest: Perlica's part, as a maker of Electrification,
+of her own hits, on the team of Si, Mimino, Rossi and her from empty bars (`casual`, seed 1001): 121,714 before, 130,915 now.
 
 ### Who asks for what
 

@@ -728,24 +728,21 @@ damage?'. Their own personal damage is part of it, but we also need to
 attribute the buffs and debuffs they apply properly so they get credit
 for the damage." `efsim rules <scenario> <rules.json> --contribution`
 (with `--json`, RulesRecord.contribution: cli rules.ts
-`contributionRecord`) plays the seed runs with engine
-PolicyOptions.contribution and prints, over the seeds (mean ± standard
+`contributionRecord`) prints, over the seeds (mean ± standard
 error), per operator its own landings' damage against what it is
 credited with (and how much of that is on its own landings and on
 teammates'), then per operator and source the credits, each with the
-hitters whose landings it is part of. The run is the plain run:
-PolicyOptions.contribution plays it with its records
-(TimelineScenario.attribution: every landing keeps its inputs, a status
-landing its event, LandedHit.status, and the state who dealt the
-Stagger, TimelineState.poiseDealt), which nothing decides by
-(tests/contribution.test.ts checks the total and `byKind` against the
-plain run). Engine timeline/contribution.ts `contributionOf(ctx, state)`
-splits every landing; the credits sum to landedTotal of the landings,
-each hitter's to its own landings'.
+hitters whose landings it is part of. It is worked out by packages/lean
+contribution.ts `contributionOf` from what the lean core records of a
+fight on request: every landing with what raised it, what the enemy
+suffered and by whom, and each gain of SP. The fight is the plain one
+(tests/contribution.test.ts). The credits sum to the fight's damage,
+each hitter's to its own landings'. A team or list the core can't play
+gets the rest of the report, and a line naming what the core lacks.
 
 **The rules of credit.**
 
-1. *What made a landing* (contribution.ts `hitSource`, which `byKind`
+1. *What made a landing* (engine sources.ts `skillSource`, which `byKind`
    files under too: until round 75 every hit no cast made was one
    `triggered` row, the owner's first point: "Triggered hits are all
    related to a skill of some sort"). A cast's landing: its skill kind.
@@ -756,30 +753,30 @@ each hitter's to its own landings'.
    `gear:<set id>` for what the operator wears. A status's damage:
    `status:<burst | combustion | electrification | solidification |
    corrosion | lift | knockdown | crush | breach | shatter>`.
-2. *The base*: the landing recomputed (landingDamage on its inputs) with
-   its neutral modifiers only: the hitter's panel, its hit's own skill
-   bonuses, Link, a finisher's multiplier, the enemy's defence and
-   resistance, stage, enrage and break-phase factors, a random landed
-   count's expectation, a follower's reach, the scenario's modifiers.
+2. *The base*: the landing without what anyone's buffs, the enemy's
+   statuses and the Stagger raised it by: the hitter's panel (what it
+   has against a Staggered enemy included), its hit's own skill bonuses,
+   Link, a finisher's multiplier, the enemy's defence and resistance.
    A hit's base is its hitter's. A status's base goes to whoever made
-   the status, one share per stack: an Arts Burst to the stacks it
-   bursts on (StatusEvent `inflictionBy`) and the hit that set it off;
+   the status, one share per stack (contribution.ts `Makers`): an Arts
+   Burst to the stacks it bursts on and the hit that set it off;
    a reaction to the consumed infliction's stacks and the forming hit,
    and so its Combustion ticks; Crush and Breach to the Vulnerable
-   stacks they consume (the `vulnerable` events in order) and their
-   hit; a Shatter to the Solidification's makers and its hit; Lift and
+   stacks they consume and their hit; a Shatter to the Solidification's makers and its hit; Lift and
    Knock Down to their hit. Why stacks: the game computes a status's
    damage with the triggering operator's stats (its Arts Intensity,
    combat-mechanics §3.7), but whether it happens at all, and its level,
    come from the stacks; one share each makes a burst of two operators'
    stacks half each, and credits a reaction's level to who stacked it.
-3. *The modifiers on top.* A kit buff's or debuff's modifier is its
-   owner's (Modifier.kitBuff: a weapon's or gear set's buff is its
-   wearer's); Stagger's multiplier the operators who dealt the Stagger
+3. *What raised it on top.* What a kit's buff or debuff raises is its
+   owner's (a weapon's or gear set's buff is its wearer's); Stagger's multiplier the operators who dealt the Stagger
    since the last break, by the Stagger each dealt (after the scalars, at
    most what was left of the bar); a status's effect (Corrosion's
    resistance shred, Electrification's and Breach's DMG Taken) its
-   makers as in 2. The damage above the base, D − B, is split by each
+   makers as in 2. A reaction's own damage is still raised by the one of
+   its kind that ran before it, and so is a hit that lands before it on
+   the same frame: their part is that one's makers' (until round 107 the
+   new one's, at most 0.07% of a fight's damage). The damage above the base, D − B, is split by each
    zone's log share (ln of the zone with the credited modifiers over the
    zone without them: the logarithmic mean Divisia split, exact and
    independent of order), each part's credit its log × the logarithmic
@@ -788,7 +785,7 @@ each hitter's to its own landings'.
    the reaction's scale part) by the modifiers' values; the
    multiplicative zone by ln(1 + v) each; the crit zone 1 + rate × crit
    DMG by a two-way Shapley split between the rate and the damage
-   modifiers, then by value; ATK by the ATK each modifier adds alone (an
+   modifiers, then by value, and nothing on damage that can't crit; ATK by the ATK each modifier adds alone (an
    ATK% by its share of the base ATK, an attribute by its points'
    attribute bonus). One credited modifier on a hit gets exactly what the
    hit would lose without it, and its credit scales with its value
@@ -827,22 +824,19 @@ differences in the base rate between operators." And of Mimino's MOVE 1
 (100 SP, 50 back at once): "it's really a discount on her own skill
 rather than producing SP for the team".
 
-**The income** (engine contribution.ts `spIncomeOf`, from
-TimelineState.spGained, each grant by its obtainer and source, before
-the cap): every grant is one of
+**The income** (packages/lean contribution.ts `spIncome`, from the
+core's record of each gain, before the cap): every gain is one of
 
 1. *the common pool*: the passive regeneration (8 SP a second, paused
    after a spend, none at the cap: the SP balance's rest, SP at the end
-   − at the start − a level's SP sets + the casts' costs − the grants +
-   the grants lost at the cap); the attack inputs' SP (a basic-kind
-   skill's hits: basic attacks, Final Strikes, finishers, dives; a
-   perfect dodge), which is the controlled operator's (a teammate's own
-   attacks give none: the Si team's runs, round 76); a grant of no
-   operator's skill (a stage's, a level script's);
+   − at the start + the casts' costs − the grants + the grants lost at
+   the cap); the attack inputs' SP (a basic-kind skill's hits: basic
+   attacks, Final Strikes, finishers), which is the controlled
+   operator's (a teammate's own attacks give none: the Si team's runs,
+   round 76);
 2. *a refund*, netted against its cast's cost, in neither the income nor
    anyone's share: a kit trigger on the `cast` event, `by: self`, every
-   skill it listens to (its `skills`, or the owner's skills of its
-   `kinds`) costing SP (contribution.ts `isRefundTrigger`: Mimino's
+   skill it listens to costing SP (contribution.ts `isRefundTrigger`: Mimino's
    MOVE 1, the Endministrator's potential 1, Liino's potential 1,
    Aurora's, Purrchena's, Last Rite's, Tangtang's whirlpools, a gear
    set's SP on its wearer's battle skill), or the own hit SP (`atb`) of
@@ -859,13 +853,13 @@ the cap): every grant is one of
 The income I is the pool plus the skill SP; K_o is operator o's skill
 SP.
 
-**The SP-funded damage** (contribution.ts `spFunded`): the landings of
+**The SP-funded damage** (contribution.ts `spCost`): the landings of
 casts whose skill costs SP (the battle skills), and a trigger's landings
 that name such a skill (its entities and follow-ups); not the statuses
 they set off (their own sources, rule 2), nor what the SP buys later
 (the ultimate energy a natural SP spend gives, Link).
 
-**The credit** (contribution.ts `spShareCredits`; ContributionReport.
+**The credit** (contribution.ts `spShare`; ContributionReport.
 spCredits, signed, summing to 0): with F the SP-funded damage, operator
 o gets F × K_o / I (`sp:<source>`, by the hitters of the funded
 landings), and every credit on a funded landing gives up the share
@@ -891,10 +885,10 @@ no skill gives SP (Mimino's MOVE 1 50 is a refund), so nothing moves.
 **What the report prints** (`rules --contribution`; RulesRecord.
 contribution.sp, cli rules.ts `SpRecord`): per operator its split share,
 its SP share in percentage points and the credit after it; the income a
-second (regeneration, each operator's attacks, other, each skill-SP
+second (regeneration, each operator's attacks, each skill-SP
 source with its share of the income), the refunds and what was spent net
 of them, the grants lost at the cap, the SP-funded share of the damage;
-and **the controlled-operator effect** (engine planning/policy.ts
+and **the controlled-operator effect** (packages/lean rulefight.ts
 `controlledAttackSp`): each operator controlled with nothing but basic
 attacks for the fight (seed 1, a few seconds), its attacks' SP a
 second, the difference from the current controlled operator's and that

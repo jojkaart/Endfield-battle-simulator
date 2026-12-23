@@ -1,210 +1,362 @@
-// The contribution report (engine timeline/contribution.ts contributionOf; docs/design/rules.md "The contribution
-// report"): every landing's damage credited to the operators who made it. Its credits sum to the landings' total on
-// the example teams' rule runs; a buff's credit is what the hit would have lost without it; a status's damage goes to
-// its inflictions' appliers; a trigger's landing to the talent, weapon or gear set behind it. The SP share (round 76,
-// "The SP share"): a refund of a skill's own cost is netted, a skill-SP granter gets its share of the income of the
-// SP-funded damage, the common pool moves nothing, and the credits still sum to the total.
-// scans: examples/
+// How much of a fight's damage each operator is responsible for (packages/lean/src/contribution.ts; docs/design/rules.md
+// "The contribution report"): small fights of made-up kits, whose every credit can be counted by hand, and the example
+// teams, whose credits must come to the fight's damage.
+// scans: examples/, packages/lean/
 import { join, dirname, resolve } from "node:path";
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { loadGameData } from "@efsim/data";
-import { contributionOf, controlledAttackSp, createContext, hitSource, landedHits, landedTotal, landingDamage, playRules, recomputeHit, replayStates, resolveRuleList, rulesScenario, simulate, spAt, spIncomeTotal, spStart, SP, type Build, type GameData, type KitBuff, type KitTrigger, type OperatorKit, type TimelineScenario } from "@efsim/engine";
+import { Attr, type KitApplication, type KitBuff, type KitTrigger, type TimelineScenario } from "@efsim/engine";
+import { operatorId } from "@efsim/data";
+import { LeanCore, RuleFight, builtCore, compileFight, contributionOf, controlledAttackSp, pressesOf, spIncomeTotal, type ContributionReport } from "@efsim/lean";
 import { readScenario } from "@efsim/cli";
-import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { exampleTeams } from "../packages/cli/src/rules.ts";
+import { fightOf, type More, type Name, type Presses } from "../scripts/lean-kits.ts";
+import { readFight } from "../scripts/lean.ts";
+import { IDS, UNIT, gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type Kit } from "./helpers/lean-rules.ts";
 
-const data = loadGameData();
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+builtCore("checked");
+builtCore();
 
-describe("the contribution report on the example teams' rule runs", () => {
-  // Three teams: physical and Stagger (Si's), arts bursts and reactions (Typhoeus's with Kay), Solidification and Shatter (Estella's).
-  const teams = exampleTeams().filter((t) => ["si-mimino-rossi-akekuri", "typhoeus-arcane-liino-kay", "estella-si-akekuri-arcane"].includes(t));
-  it.each(teams)("%s: the credits sum to the landings' total, the run is the plain run, and every landing's split is recomputed exactly", (t) => {
-    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", `${t}.scenario.json`)), 120);
-    const list = resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", `${t}.rules.json`)));
-    const plain = playRules(data, sc, list, { seed: 3 });
-    const run = playRules(data, sc, list, { seed: 3, contribution: true });
-    // A report, not a change: the same run.
-    expect(run.total).toBe(plain.total);
-    expect(run.byKind).toEqual(plain.byKind);
-    const c = run.contribution;
-    if (!c) throw new Error("no contribution report");
-    expect(c.unsplit).toBe(0);
-    expect(c.total).toBe(run.total);
-    expect(c.credits.reduce((a, x) => a + x.damage, 0)).toBeCloseTo(run.total, 0);
-    // The SP share moves credit and keeps the sum (round 76).
-    expect(c.spCredits.reduce((a, x) => a + x.damage, 0) / run.total).toBeCloseTo(0, 9);
-    // Each hitter's credits sum to its own landings' damage.
-    for (const [op, d] of Object.entries(run.perOperator)) expect(c.credits.filter((x) => x.hitter === op).reduce((a, x) => a + x.damage, 0) / Math.max(1, d)).toBeCloseTo(1, 9);
-    // The split's recomputation of a landing (its inputs, expected crits) is the landing's own damage.
-    const replayed = { ...sc, rotation: run.rotation, attribution: true };
-    const st = replayStates(data, replayed).final;
-    expect(landedTotal(landedHits(st))).toBeCloseTo(run.total, 3);
-    for (const h of landedHits(st)) if (h.inputs && h.inputs.options.critRoll === undefined) expect(landingDamage(data, replayed.target, h.inputs).exact / Math.max(1e-9, h.exact)).toBeCloseTo(h.exact === 0 ? 0 : 1, 9);
-    expect(contributionOf(createContext(data, replayed), st).total).toBeCloseTo(run.total, 3);
+type Kits = Partial<Record<Name, Kit>>;
+/** Whose credit, from what, on whose landings ("b buff:bonus on a"), in hits of 100% ATK. */
+type Credits = Readonly<Record<string, number>>;
+
+function reported(kits: Kits, presses: Presses, more: More = {}): ContributionReport {
+  const { data, scenario } = fightOf(kits, { durationFrames: 120, ...more });
+  const fight = compileFight(data, scenario);
+  const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
+  const report = new LeanCore(fight.model, "checked").playOne(1, { presses: pressesOf(fight.names, rotation) }, { record: true, looks: true, endState: true });
+  return contributionOf({ fight, report, frames: scenario.durationFrames });
+}
+
+function named(credits: ContributionReport["credits"]): Credits {
+  const name = (operator: string) => (operator === IDS.a ? "a" : "b");
+  return Object.fromEntries(credits.map(({ operator, source, hitter, damage }) => [`${name(operator)} ${source} on ${name(hitter)}`, damage / UNIT]));
+}
+
+function credited(kits: Kits, presses: Presses, more?: More): Credits {
+  const { total, credits } = reported(kits, presses, more);
+  expect(credits.reduce((all, { damage }) => all + damage, 0) / total).toBeCloseTo(1, 9);
+  return named(credits);
+}
+
+/** What the credits should be, as near as floating point has them. */
+const near = (credits: Credits): Credits => Object.fromEntries(Object.entries(credits).map(([key, x]) => [key, expect.closeTo(x, 6) as number]));
+/** An operator's buff on the whole team all fight long. */
+const buffing = (id: string, ...modifiers: KitBuff["modifiers"]): Kit => ({ buffs: [raises(id, 0, { target: "team", duration: 99, modifiers })], triggers: [when(id, { event: "fightStart" }, gives(id))] });
+const applies = (...what: KitApplication[]): Act => ({ kind: "battle", hits: [{ scaleValue: 0, applies: what }] });
+const [once, more] = [[[0, "a.strike"]], [[0, "b.first"], [10, "a.then"], [20, "a.strike"]]] as const satisfies readonly Presses[];
+
+describe("a hit that buffs raise", () => {
+  const hits = { skills: { strike } } as const;
+
+  it("is its hitter's, and what a team mate's buff added is theirs: twice as much for twice the buff", () => {
+    const by = (value: number) => credited({ a: hits, b: buffing("bonus", { zone: "damageBonus", value }) }, once);
+    expect(by(0.5)).toEqual(near({ "a battle on a": 1, "b buff:bonus on a": 0.5 }));
+    expect(by(1)).toEqual(near({ "a battle on a": 1, "b buff:bonus on a": 1 }));
   });
 
-  it("a hit no cast made is filed under what made it: the gear set and status rows of the Si team with the Endministrator (her placeholder gear lands hits), never `triggered`", () => {
-    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.scenario.json")), 60);
-    const list = resolveRuleList(data, sc.team.map((b) => b.operator), readRuleList(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.rules.json")));
-    const run = playRules(data, sc, list, { seed: 1 });
-    const kinds = Object.values(run.byKind).flatMap((k) => Object.keys(k));
-    expect(kinds).not.toContain("triggered");
-    expect(kinds.some((k) => k.startsWith("gear:"))).toBe(true);
-    expect(kinds.some((k) => k.startsWith("status:"))).toBe(true);
+  it("shares what buffs of one zone added by their size", () => {
+    const kits = { a: { ...hits, ...buffing("own", { zone: "damageBonus", value: 0.2 }) }, b: buffing("bonus", { zone: "damageBonus", value: 0.3 }) };
+    expect(credited(kits, once)).toEqual(near({ "a battle on a": 1, "a buff:own on a": 0.2, "b buff:bonus on a": 0.3 }));
   });
 
-  it("the Si team's SP with the Endministrator (no skill gives the team any): the common pool and Mimino's MOVE 1 refund move nothing; a basic-attacks-only fight's SP is the controlled operator's", () => {
-    // Round 76, the owner: Mimino's 50 SP back "is really a discount on her own skill rather than producing SP for
-    // the team", and the controlled operator's SP is "credited equally to the whole team".
-    const sc = rulesScenario(data, readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.scenario.json")), 60);
-    const team = sc.team.map((b) => b.operator);
-    const list = resolveRuleList(data, team, readRuleList(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.rules.json")));
-    const c = playRules(data, sc, list, { seed: 1, contribution: true }).contribution;
-    if (!c) throw new Error("no contribution report");
-    const mimino = team.find((op) => op.includes("mimino"));
-    expect(c.sp.skills).toEqual([]);
-    expect(c.sp.refunds.filter((g) => g.operator === mimino).map((g) => g.source)).toEqual(["battle"]);
-    expect(c.sp.refunds.reduce((a, g) => a + g.sp, 0) % 50).toBe(0);
-    expect(Object.keys(c.sp.attacks)).toEqual([sc.controlled ?? team[0]]);
-    expect(c.spCredits).toEqual([]);
-    expect(c.funded).toBeGreaterThan(0);
-    // Each operator controlled with nothing but basic attacks: its own attacks' SP, a positive rate each.
-    const rates = controlledAttackSp(data, { ...sc, durationFrames: 30 * 30 });
-    expect(Object.keys(rates).sort()).toEqual([...team].sort());
-    for (const v of Object.values(rates)) expect(v).toBeGreaterThan(2);
+  it("shares what two zones added together by the logs of what each multiplies", () => {
+    const by = (zone: "amp" | "multiplicative" | "susceptibility" | "damageTaken") => credited({ a: { ...hits, ...buffing("own", { zone: "damageBonus", value: 1 }) }, b: buffing("bonus", { zone, value: 0.5 }) }, once);
+    const expected = near({ "a battle on a": 1, "a buff:own on a": (2 * Math.log(2)) / Math.log(3), "b buff:bonus on a": (2 * Math.log(1.5)) / Math.log(3) });
+    expect([by("amp"), by("multiplicative"), by("susceptibility"), by("damageTaken")]).toEqual([expected, expected, expected, expected]);
   });
 
-  it("the owner's gear variant (the Endministrator team page's contribution table) is that team's scenario but for the gear", () => {
-    // Round 76: examples/variants/si-mimino-rossi-endmin-owner-gear.scenario.json, the owner's gear of 2026-12-20.
-    const example = readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin.scenario.json"));
-    const owner = readScenario(join(ROOT, "examples", "variants", "si-mimino-rossi-endmin-owner-gear.scenario.json"));
-    const builds = (sc: TimelineScenario) => sc.team.map(({ gear: _gear, ...b }) => b);
-    expect(builds(owner)).toEqual(builds(example));
-    expect({ ...owner, team: [], description: "" }).toEqual({ ...example, team: [], description: "" });
-    expect(owner.team.map((b) => b.gear.map((g) => g.id))).not.toEqual(example.team.map((b) => b.gear.map((g) => g.id)));
+  it("shares the ATK between a share of it and an attribute behind it, by what each would add alone", () => {
+    const attr = fightOf({}, {}).data.operators[IDS.a]?.mainAttr as number;
+    const own: Kit = { buffs: [raises("own", 0, { duration: 9, modifiers: [{ attr, value: 100 }] })], triggers: [when("own", { event: "fightStart" }, gives("own"))] };
+    const by = (a: Kit, b: Kit) => credited({ a: { ...hits, ...a }, b }, once);
+    const atk = buffing("bonus", { zone: "atk", value: 0.5 });
+    const [ofPoints, ofAtk] = [by(own, {})["a buff:own on a"], by({}, atk)["b buff:bonus on a"]] as [number, number];
+    expect([ofPoints > 0.01, ofAtk]).toEqual([true, expect.closeTo(0.5, 6)]);
+    const both = (1 + ofPoints) * (1 + ofAtk) - 1;
+    expect(by(own, atk)).toEqual(near({ "a battle on a": 1, "a buff:own on a": (both * ofPoints) / (ofAtk + ofPoints), "b buff:bonus on a": (both * ofAtk) / (ofAtk + ofPoints) }));
+  });
+
+  it("is of its own operator's Links as much as of their numbers", () => {
+    const link: KitBuff = { ...raises("link", 0, { duration: 9 }), link: true, modifiers: [] };
+    const linked = { skills: { strike, linked: { kind: "ultimate" } }, buffs: [link], triggers: [when("link", onCast("battle"), gives("link"))] } as const;
+    const credits = credited({ a: linked }, [[0, "a.strike"], [40, "a.linked"]]);
+    expect(Object.keys(credits)).toEqual(["a battle on a", "a ultimate on a"]);
+    expect(credits["a ultimate on a"]).toBeGreaterThan(1.1);
+  });
+
+  it("isn't raised by Arts Intensity, which a status's damage is", () => {
+    const intensity = buffing("bonus", { zone: "artsIntensity", value: 100 });
+    expect(credited({ a: hits, b: intensity }, once)).toEqual(near({ "a battle on a": 1 }));
+    const bursts = (b: Kit) => credited({ a: { skills: { strike: applies(inflict("fire", 1), inflict("fire", 1)) } }, b }, once);
+    const own = bursts({})["a status:burst on a"] as number;
+    expect(bursts(intensity)).toEqual(near({ "a status:burst on a": own, "b buff:bonus on a": own }));
+  });
+
+  it("is of the talent whose trigger made it", () => {
+    const triggers = [when("extra", { event: "hit", skills: ["a.strike"] }, { kind: "hits", hits: [hitOf("extra", { scaleValue: 0.25 })] })];
+    expect(credited({ a: { ...hits, triggers } }, once)).toEqual(near({ "a battle on a": 1, "a talent:extra on a": 0.25 }));
+  });
+
+  it("is whole its hitter's where nothing raises its damage", () => {
+    const records = raises("records", 1, { duration: 1, records: { rate: 0.5 } });
+    const burst = { ...hitOf("burst", { scaleValue: 0, frames: [0] }), fixedDamage: { eventRecorded: true } } as const;
+    const triggers = [when("start", onCast("battle"), gives("records")), when("burst", { event: "buffEnded", buff: "records" }, { kind: "hits", hits: [burst] })];
+    const kits = { a: { ...hits, buffs: [records], triggers }, b: buffing("bonus", { zone: "amp", value: 1 }) };
+    // The strike does 4, half of which is recorded.
+    expect(credited(kits, once)).toMatchObject(near({ "a battle on a": 1, "a talent:burst on a": 2 }));
   });
 });
 
-describe("the contribution report's rules of credit, on a synthetic team", () => {
-  const laevBuild = JSON.parse(readFileSync(join(ROOT, "examples", "laevatain-forgeborn.json"), "utf8")) as Build;
-  const miminoBuild = JSON.parse(readFileSync(join(ROOT, "examples", "mimino-p5.json"), "utf8")) as Build;
-  const hitter = laevBuild.operator;
-  const buffer = miminoBuild.operator;
-  // No weapon, no gear, no talents: the hitter's only modifiers are its panel's and what the buffer gives.
-  const bare = (b: Build): Build => ({ ...b, weapon: null, gear: [] });
-  const teamBuff = (value: number): KitBuff => ({ id: "test_team_dmg", label: "test team DMG", target: "team", modifiers: [{ zone: "damageBonus", value }] });
-  const onStart = (id: string, d: KitTrigger["do"]): KitTrigger => ({ id, on: { event: "fightStart" }, by: "self", do: d });
-  const withKits = (given: Partial<OperatorKit>): GameData => {
-    const ops = data.kits.operators;
-    return {
-      ...data,
-      kits: {
-        ...data.kits,
-        operators: {
-          ...ops,
-          [hitter]: { ...(ops[hitter] as OperatorKit), triggers: [] },
-          [buffer]: { ...(ops[buffer] as OperatorKit), triggers: [], ...given },
-        },
-      },
+describe("a hit's crits", () => {
+  /** The log of what a rate and its damage multiply by. */
+  const log = (rate: number, damage: number) => Math.log(1 + rate * damage);
+  // The panel has 5% and 50%.
+  const base = Math.exp(log(0.05, 0.5));
+  const kits = (rate: number, damage: number): Kits => ({ a: { skills: { strike }, ...buffing("own", { zone: "critDamage", value: damage }) }, b: buffing("bonus", { zone: "critRate", value: rate }) });
+  const total = (credits: Credits) => Object.values(credits).reduce((a, x) => a + x, 0);
+
+  it("are shared between their rate and their damage: the mean of what each does alone and beside the other", () => {
+    const credits = credited(kits(0.2, 0.5), once);
+    const own = credits["a battle on a"] as number;
+    const [ofRate, ofDamage] = [log(0.25, 0.5) - log(0.05, 0.5) + log(0.25, 1) - log(0.05, 1), log(0.05, 1) - log(0.05, 0.5) + log(0.25, 1) - log(0.25, 0.5)].map((x) => x / 2) as [number, number];
+    const raised = own * (1.25 / base - 1);
+    expect(credits).toEqual(near({ "a battle on a": own, "b buff:bonus on a": (raised * ofRate) / (ofRate + ofDamage), "a buff:own on a": (raised * ofDamage) / (ofRate + ofDamage) }));
+  });
+
+  it("are shared alike where they are rolled", () => {
+    const rolled: More = { options: { crit: "distribution" }, durationFrames: 12 };
+    const hears = when("hears", { event: "hit", crit: true }, gives("own"));
+    const all = kits(2, 0.5);
+    const credits = credited({ a: { ...all.a, triggers: [...(all.a?.triggers ?? []), hears] }, b: all.b as Kit }, once, rolled);
+    expect(total(credits) / (credits["a battle on a"] as number)).toBeCloseTo(2 / base, 9);
+    expect(credits["b buff:bonus on a"]).toBeGreaterThan(credits["a buff:own on a"] as number);
+  });
+
+  it("give no more than a rate of 100% does", () => {
+    expect(total(credited(kits(2, 0), once)) / total(credited(kits(0.95, 0), once))).toBeCloseTo(1, 9);
+    expect(credited(kits(2, 0), once)["b buff:bonus on a"]).toBeCloseTo(credited(kits(0.95, 0), once)["b buff:bonus on a"] as number, 9);
+  });
+
+  it("are nothing for damage that can't crit", () => {
+    const burn = applies({ kind: "forcedReaction", status: "combustion" });
+    expect(Object.keys(credited({ ...kits(0.5, 0.5), a: { skills: { burn }, ...buffing("own", { zone: "critDamage", value: 1 }) } }, [[0, "a.burn"]]))).toEqual(["a status:combustion on a"]);
+  });
+});
+
+describe("a status's damage", () => {
+  const kits = (first: Act, then: Act): Kits => ({ a: { skills: { then, strike } }, b: { skills: { first, again: then } } });
+  /** The parts a status's damage is in, by who has them. */
+  const shares = (credits: Credits, status: string): readonly number[] => {
+    const of = (["a", "b"] as const).map((name) => ["a", "b"].reduce((all, hitter) => all + (credits[`${name} status:${status} on ${hitter}`] ?? 0), 0)) as [number, number];
+    expect(of[0] + of[1]).toBeGreaterThan(0);
+    return of.map((x) => Number((x / (of[0] + of[1])).toFixed(9)));
+  };
+  const thirds = [Number((1 / 3).toFixed(9)), Number((2 / 3).toFixed(9))];
+  const vulnerable = (stacks: number): KitApplication => ({ kind: "vulnerable", stacks });
+
+  it.each<[string, KitApplication, KitApplication, string, readonly number[]]>([
+    ["an Arts Burst, one part for each stack it bursts on and one for who set it off", inflict("fire", 2), inflict("fire"), "burst", thirds],
+    ["the same of a full infliction", inflict("fire", 4), inflict("fire"), "burst", [0.2, 0.8]],
+    ["a reaction", inflict("fire", 2), inflict("cryst"), "solidification", thirds],
+    ["a Combustion's ticks", inflict("cryst", 2), inflict("fire"), "combustion", thirds],
+    ["a reaction made without the infliction there", inflict("cryst", 2), { kind: "forcedReaction", status: "combustion" }, "combustion", [1, 0]],
+    ["a Crush, which uses the Vulnerable up", vulnerable(2), { kind: "physicalStatus", status: "crush" }, "crush", thirds],
+    ["a Breach, too", vulnerable(2), { kind: "physicalStatus", status: "breach" }, "breach", thirds],
+    ["a Knockdown, which only adds to it", vulnerable(2), { kind: "physicalStatus", status: "knockdown" }, "knockdown", [1, 0]],
+    ["a Shatter, of the Solidification", { kind: "forcedReaction", status: "solidification" }, { kind: "physicalStatus", status: "knockdown", forced: true }, "shatter", [0.5, 0.5]],
+  ])("is of those who made it: %s", (_what, first, then, status, expected) => {
+    expect(shares(credited(kits(applies(first), applies(then)), more), status)).toEqual(expected);
+  });
+
+  it("counts the stacks that are left, the oldest being used up first", () => {
+    const skills = { fire: applies(inflict("fire", 1)), takes: applies({ kind: "consumeInfliction", stacks: 1 }), cryst: applies(inflict("cryst")), crack: applies(vulnerable(1)), crush: applies({ kind: "physicalStatus", status: "crush" }) };
+    // b's stack is gone, a's is left.
+    expect(shares(credited({ a: { skills }, b: { skills } }, [[0, "b.fire"], [10, "a.fire"], [20, "a.takes"], [30, "b.cryst"]]), "solidification")).toEqual([0.5, 0.5]);
+    // The first Crush leaves nothing for the second one.
+    expect(shares(credited({ a: { skills }, b: { skills } }, [[0, "b.crack"], [10, "b.crush"], [20, "a.crack"], [30, "a.crush"]]), "crush").map((x) => x > 0)).toEqual([true, true]);
+    const second = credited({ a: { skills }, b: { skills } }, [[0, "b.crack"], [10, "b.crush"], [20, "a.crack"], [30, "a.crush"]]);
+    expect(second["b status:crush on a"]).toBeUndefined();
+  });
+
+  it("counts no stacks whose time was over", () => {
+    const skills = { fire: applies(inflict("fire")), cryst: applies(inflict("cryst")), crack: applies(vulnerable(1)), crush: applies({ kind: "physicalStatus", status: "crush" }) };
+    const late: Presses = [[1300, "a.fire"], [1310, "a.fire"], [1340, "a.cryst"], [1360, "a.crack"], [1370, "a.crush"]];
+    const credits = credited({ a: { skills }, b: { skills } }, [[0, "b.fire"], [10, "b.crack"], ...late], { durationFrames: 1500 });
+    expect(Object.keys(credits).filter((key) => key.startsWith("b"))).toEqual([]);
+    expect(Object.keys(credits)).toEqual(expect.arrayContaining(["burst", "crush", "solidification"].map((status) => `a status:${status} on a`)));
+  });
+
+  it("is an Arts Burst's own maker's where no infliction bursts, or the burst is a hit of its own", () => {
+    const own: Act = { kind: "battle", hits: [{ enemyDelay: 10, detached: true, element: "fire", reaction: { kind: "burst", element: "fire" } }] };
+    const skills = { fire: applies(inflict("fire")), forced: applies({ kind: "forcedBurst", element: "fire" }), own };
+    const of = (...presses: Presses) => credited({ a: { skills }, b: { skills } }, [[0, "b.fire"], ...presses]);
+    const [first, second] = [of([10, "a.fire"]), of([10, "a.fire"], [40, "a.forced"])];
+    expect(second["b status:burst on a"]).toBeCloseTo(first["b status:burst on a"] as number, 9);
+    expect(shares(of([10, "a.own"], [40, "a.fire"]), "burst")).toEqual([0.5, 0.5]);
+  });
+
+  it("goes with each of two bursts still to land", () => {
+    // The first is on b's stack, the second on that and a's own.
+    const twice: Act = { kind: "battle", hits: [{ scaleValue: 0, applies: [inflict("fire")] }, { at: 6, scaleValue: 0, applies: [inflict("fire")] }] };
+    expect(shares(credited(kits(applies(inflict("fire")), twice), more), "burst")).toEqual([(1 / 2 + 2 / 3) / 2, (1 / 2 + 1 / 3) / 2].map((x) => Number(x.toFixed(9))));
+  });
+});
+
+describe("what a status adds to later hits", () => {
+  const arts: Act = { kind: "battle", hits: [{ element: "natural" }] };
+  const added = (first: Act, then: Act, hit: Act) => {
+    const { "a battle on a": own, ...effects } = credited({ a: { skills: { then, strike: hit } }, b: { skills: { first } } }, more);
+    expect(own).toBeCloseTo(1, 6);
+    return Object.fromEntries(Object.entries(effects).filter(([key]) => key.includes("status-effect")));
+  };
+
+  it("is of those who made the Breach", () => {
+    // A Breach of three stacks: 20% more Physical damage.
+    const breach = added(applies({ kind: "vulnerable", stacks: 3 }), applies({ kind: "physicalStatus", status: "breach" }), strike);
+    expect(breach).toEqual(near({ "a status-effect:breach on a": 0.05, "b status-effect:breach on a": 0.15 }));
+  });
+
+  it.each(["electrification", "corrosion"] as const)("is of who forced the %s", (status) => {
+    const effect = added(applies({ kind: "forcedReaction", status }), applies({ kind: "vulnerable" }), arts);
+    expect(Object.keys(effect)).toEqual([`b status-effect:${status} on a`]);
+    expect(Object.values(effect)[0]).toBeGreaterThan(0.01);
+  });
+
+  it("is still of who made the one before, for a hit just before it is made again and for the new one's own damage", () => {
+    const skills = { fire: applies(inflict("fire")), again: { kind: "battle", hits: [{ element: "natural" }, { scaleValue: 0, applies: [inflict("pulse")] }] }, strike: arts } as const;
+    const first = { first: applies({ kind: "forcedReaction", status: "electrification" }) } as const;
+    const effects = (...after: Presses) => {
+      const credits = credited({ a: { skills }, b: { skills: first } }, [[0, "b.first"], [10, "a.fire"], [20, "a.again"], ...after]);
+      expect(credits["a status:electrification on a"]).toBeGreaterThan(0);
+      return ["a", "b"].map((name) => credits[`${name} status-effect:electrification on a`]);
     };
-  };
-  const fight = (rotation: TimelineScenario["rotation"]): TimelineScenario => ({
-    team: [bare(laevBuild), bare(miminoBuild)],
-    controlled: hitter,
-    target: { enemy: "eny_0051_rodin", level: 90 },
-    durationFrames: 60,
-    rotation,
-    options: { crit: "never", teammateAttacks: false },
-    attribution: true,
+    const [none, before] = effects() as [undefined, number];
+    expect([none, before > 0]).toEqual([undefined, true]);
+    const [own, ofBefore] = effects([30, "a.strike"]) as [number, number];
+    expect([own > 0, ofBefore]).toEqual([true, expect.closeTo(before, 9)]);
   });
-  const attack = { operator: hitter, skill: "chr_0016_laevat_attack1" };
-  const creditOf = (d: GameData, value: number) => {
-    const sc = fight([attack]);
-    const ctx = createContext(d, sc);
-    const st = replayStates(d, sc).final;
-    const hits = landedHits(st).filter((h) => h.operator === hitter);
-    expect(hits.length).toBeGreaterThan(0);
-    const c = contributionOf(ctx, st);
-    const credit = c.credits.filter((x) => x.operator === buffer && x.hitter === hitter && x.source === "buff:test_team_dmg").reduce((a, x) => a + x.damage, 0);
-    // What the hits would have dealt without the buff: the credit is exactly what it added.
-    const without = hits.reduce((a, h) => a + recomputeHit(d, sc.target, h, (ms) => ms.filter((m) => m.kitBuff?.id !== "test_team_dmg")).exact, 0);
-    return { credit, added: landedTotal(hits) - without, own: c.credits.filter((x) => x.operator === hitter).reduce((a, x) => a + x.damage, 0), value };
-  };
+});
 
-  it("an operator who only buffs gets exactly what its buff added to the other's hits, and twice the buff twice the credit", () => {
-    const one = creditOf(withKits({ buffs: [...(data.kits.operators[buffer] as OperatorKit).buffs, teamBuff(0.5)], triggers: [onStart("give", [{ kind: "buff", buff: "test_team_dmg" }])] }), 0.5);
-    expect(one.credit).toBeGreaterThan(0);
-    expect(one.credit).toBeCloseTo(one.added, 6);
-    const two = creditOf(withKits({ buffs: [...(data.kits.operators[buffer] as OperatorKit).buffs, teamBuff(1)], triggers: [onStart("give", [{ kind: "buff", buff: "test_team_dmg" }])] }), 1);
-    expect(two.credit / one.credit).toBeCloseTo(2, 9);
-    // The hitter keeps its base: the same with either buff.
-    expect(two.own).toBeCloseTo(one.own, 6);
+describe("the Stagger", () => {
+  const { bar } = play({}, []).state.stagger;
+  const pushes = (share: number): Act => ({ kind: "battle", hits: [{ scaleValue: 0, poise: bar * share }] });
+  const kits = (own: number): Kits => ({ a: { skills: { heavy: pushes(9), strike }, panel: { [Attr.DamageToBrokenUnitIncrease]: own } }, b: { skills: { push: pushes(0.4), heavy: pushes(9) } } });
+  const breaks: Presses = [[0, "b.push"], [10, "a.heavy"], [20, "a.strike"]];
+
+  it("is of those who emptied the bar, by what each took off it", () => {
+    expect(credited(kits(0), breaks)).toEqual(near({ "a battle on a": 1, "a stagger on a": 0.18, "b stagger on a": 0.12 }));
   });
 
-  it("an Arts Burst's damage is shared by the stacks that made it, the hit that set it off and the infliction it bursts on; a trigger's landing is its talent's", () => {
-    // The buffer's trigger lands a Heat infliction at the fight's start; the hitter's attack applies Heat on it: a burst.
-    const infl = { id: "infl", label: "test infliction", scale: [], count: 1, events: [], damageType: "none" as const, element: "fire" as const, applies: [{ kind: "infliction" as const, element: "fire" as const }] };
-    const d0 = withKits({ triggers: [onStart("heat", [{ kind: "hits", hits: [infl] }])] });
-    const d: GameData = { ...d0, kits: { ...d0.kits, operators: { ...d0.kits.operators, [hitter]: { ...(d0.kits.operators[hitter] as OperatorKit), skills: (d0.kits.operators[hitter] as OperatorKit).skills.map((s) => (s.skillId === attack.skill ? { ...s, hits: s.hits.map((h) => ({ ...h, applies: [{ kind: "infliction" as const, element: "fire" as const }] })) } : s)) } } } };
-    const sc = { ...fight([attack]), durationFrames: 120 };
-    const ctx = createContext(d, sc);
-    const st = replayStates(d, sc).final;
-    const bursts = landedHits(st).filter((h) => h.skillId === "reaction:burst");
-    expect(bursts).toHaveLength(1);
-    const burst = bursts[0];
-    if (!burst) throw new Error("no burst");
-    expect(burst.status?.kind === "burst" ? burst.status.inflictionBy : undefined).toEqual([buffer]);
-    const c = contributionOf(ctx, st);
-    const burstCredit = (op: string) => c.credits.filter((x) => x.operator === op && x.source === "status:burst").reduce((a, x) => a + x.damage, 0);
-    // No buff on the burst: its whole damage is its base, one share per stack.
-    expect(burstCredit(buffer)).toBeCloseTo(burst.exact / 2, 6);
-    expect(burstCredit(hitter)).toBeCloseTo(burst.exact / 2, 6);
-    // The trigger's own landing: the buffer's talent (its trigger), as byKind files it.
-    const trig = landedHits(st).find((h) => h.operator === buffer && h.cast === undefined && h.skillId !== "reaction:burst");
-    if (!trig) throw new Error("no trigger landing");
-    expect(hitSource(ctx, st, trig)).toBe("talent:heat");
-    expect(simulate(d, sc).total).toBeCloseTo(landedTotal(landedHits(st)), 6);
+  it("leaves the hitter what their own panel has against a Staggered enemy", () => {
+    expect(credited(kits(0.5), breaks)).toEqual(near({ "a battle on a": 1.5, "a stagger on a": 0.27, "b stagger on a": 0.18 }));
   });
 
-  // The SP share (round 76; docs/design/rules.md "The SP share"): the hitter's battle skill costs SP; the buffer's SP is
-  // a refund of its own cast's cost (netted: no share) or a grant of its own (exactly its share of the income).
-  const battle = { operator: hitter, skill: "chr_0016_laevat_normal_skill" };
-  const spRun = (d: GameData, rotation: TimelineScenario["rotation"]) => {
-    const sc = { ...fight(rotation), durationFrames: 240 };
-    const ctx = createContext(d, sc);
-    const st = replayStates(d, sc).final;
-    return { ctx, st, c: contributionOf(ctx, st) };
-  };
+  it("begins anew once the bar was empty", () => {
+    // The second time b alone empties it.
+    expect(credited(kits(0), [[0, "b.push"], [10, "a.heavy"], [900, "b.heavy"], [910, "a.strike"]], { durationFrames: 1000 })).toEqual(near({ "a battle on a": 1, "b stagger on a": 0.3 }));
+  });
+});
 
-  it("a skill's SP back on its own cast is a refund, netted against the cast's cost: no skill SP, no share", () => {
-    const own = "chr_0039_mimino_normal_skill";
-    const refund: KitTrigger = { id: "test_refund", on: { event: "cast", skills: [own] }, by: "self", skill: own, do: [{ kind: "sp", value: 40 }] };
-    const { c } = spRun(withKits({ triggers: [refund] }), [{ operator: buffer, skill: own }, battle]);
-    expect(c.sp.refunds).toEqual([{ operator: buffer, source: "battle", sp: 40 }]);
-    expect(c.sp.skills).toEqual([]);
-    expect(c.sp.spent).toBe(200);
-    expect(c.spCredits).toEqual([]);
+describe("the team's SP", () => {
+  const costly: Act = { kind: "battle", sp: 100 };
+  const [free, back] = [{ kind: "battle" }, when("back", onCast("battle"), { kind: "sp", value: 40 })] as const satisfies readonly [Act, KitTrigger];
+  // 8 a second for 8 s, but for the half after the cast.
+  const [frames, regenerated] = [{ durationFrames: 240 }, 60];
+  const gives30: Kit = { triggers: [when("gift", { event: "fightStart" }, { kind: "sp", value: 30 })] };
+
+  it("isn't what a cast gives back of its own cost", () => {
+    const { sp, spCredits } = reported({ a: { skills: { strike: costly }, triggers: [back] } }, once, frames);
+    expect([sp.refunds, sp.skills, sp.spent, spCredits]).toEqual([[{ operator: IDS.a, source: "talent:back", sp: 40 }], [], 100, []]);
+    // Nor what the cast's own hit gives.
+    const { sp: ofHit } = reported({ a: { skills: { strike: { ...costly, hits: [{ sp: 40 }] } } } }, once, frames);
+    expect([ofHit.refunds, ofHit.skills]).toEqual([[{ operator: IDS.a, source: "battle", sp: 40 }], []]);
   });
 
-  it("an SP granter gets exactly its share of the income of the SP-funded damage, which its spenders' credits pass on", () => {
-    const { ctx, st, c } = spRun(withKits({ triggers: [onStart("test_sp", [{ kind: "sp", value: 30 }])] }), [battle]);
-    expect(c.sp.skills).toEqual([{ operator: buffer, source: "talent:test_sp", sp: 30 }]);
-    expect(c.sp.refunds).toEqual([]);
-    // The income from the SP balance: the end's SP − the start's + what the casts spent + what the cap took.
-    const income = spAt(st, st.frame) - spStart(ctx) + c.sp.spent + c.sp.overflow;
-    expect(spIncomeTotal(c.sp)).toBeCloseTo(income, 9);
-    expect(c.sp.regenerated).toBeGreaterThan(0);
-    expect(c.sp.regenerated).toBeLessThanOrEqual((SP.perSecond * st.frame) / 30 + 1e-9);
-    // The SP-funded damage: the battle skill's own landings.
-    const funded = landedHits(st).filter((h) => h.cast !== undefined && st.casts[h.cast]?.skill === battle.skill).reduce((a, h) => a + h.exact, 0);
-    expect(funded).toBeGreaterThan(0);
-    expect(c.funded).toBeCloseTo(funded, 6);
-    const credit = (op: string, source: string) => c.spCredits.filter((x) => x.operator === op && x.source === source).reduce((a, x) => a + x.damage, 0);
-    expect(credit(buffer, "sp:talent:test_sp")).toBeCloseTo((funded * 30) / income, 6);
-    expect(credit(hitter, "sp-funded")).toBeCloseTo((-funded * 30) / income, 6);
-    // The credits after the share still sum to the landings' total.
-    expect([...c.credits, ...c.spCredits].reduce((a, x) => a + x.damage, 0)).toBeCloseTo(c.total, 6);
+  it("is what a trigger gives at a cast that costs nothing, or may cost nothing", () => {
+    const { sp } = reported({ a: { skills: { strike: costly, free }, triggers: [back] } }, once, frames);
+    expect([sp.refunds, sp.skills]).toEqual([[], [{ operator: IDS.a, source: "talent:back", sp: 40 }]]);
+    const others = { ...back, by: "anyone" } as const;
+    const { sp: ofOther } = reported({ a: { skills: { strike: costly } }, b: { skills: { strike: costly }, triggers: [others] } }, once, frames);
+    expect([ofOther.refunds, ofOther.skills.map((x) => x.operator)]).toEqual([[], [IDS.b]]);
+  });
+
+  it("is shared where a skill gave it: its part of the income of what the damage of the skills that cost SP comes to", () => {
+    const attack: Act = { kind: "basic", hits: [{ sp: 20 }] };
+    const { sp, funded, spCredits, credits } = reported({ a: { skills: { strike: costly, free, attack } }, b: { ...gives30, skills: { free } } }, [...once, [40, "a.free"], [40, "b.free"], [70, "a.attack"]], frames);
+    expect(sp).toMatchObject({ skills: [{ operator: IDS.b, source: "talent:gift", sp: 30 }], refunds: [], attacks: { [IDS.a]: 20 }, spent: 100, overflow: 0 });
+    expect(sp.regenerated).toBeCloseTo(regenerated, 9);
+    const share = 30 / (30 + 20 + regenerated);
+    // The free ones aren't paid for.
+    expect([named(credits)["a battle on a"], funded / UNIT]).toEqual([expect.closeTo(2, 6), expect.closeTo(1, 6)]);
+    expect(named(spCredits)).toEqual(near({ "a sp-funded on a": -share, "b sp:talent:gift on a": share }));
+  });
+
+  it("is given up by whoever has a part of that damage", () => {
+    const bonus = buffing("bonus", { zone: "damageBonus", value: 0.5 });
+    const b: Kit = { ...bonus, triggers: [...(bonus.triggers ?? []), ...(gives30.triggers ?? [])] };
+    const { sp, spCredits } = reported({ a: { skills: { strike: costly } }, b }, once, frames);
+    const share = 30 / spIncomeTotal(sp);
+    expect(named(spCredits)).toEqual({ ...near({ "a sp-funded on a": -share, "b sp:talent:gift on a": 1.5 * share }), "b sp-funded on a": expect.closeTo(-0.5 * share, 6) as number });
+  });
+
+  it("counts what a full bar lost as income all the same", () => {
+    const fills = when("fills", { event: "fightStart" }, { kind: "sp", value: 125 });
+    const { sp } = reported({ a: { skills: { strike: costly }, triggers: [fills] } }, once, frames);
+    expect([sp.overflow, sp.regenerated, spIncomeTotal(sp)]).toEqual([25, expect.closeTo(regenerated, 9), expect.closeTo(125 + regenerated, 9)]);
+  });
+});
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const example = (team: string, start = "") => readFight(join(ROOT, "examples", `${team}${start}`));
+
+describe("on a real team", () => {
+  // One of physical damage and Stagger, one of Arts Bursts and reactions, one of Solidification and Shatter.
+  it.each(["si-mimino-rossi-akekuri", "typhoeus-arcane-liino-kay", "estella-si-akekuri-arcane"])("comes to its damage and each hitter's, and changes nothing of the fight: %s", (team) => {
+    expect(exampleTeams()).toContain(team);
+    const { data, scenario, list } = example(team);
+    const fight = new RuleFight(data, { ...scenario, durationFrames: 3600 });
+    const played = fight.list(list, null);
+    const { contribution, ...run } = fight.play(played, 3, { contribution: true });
+    expect(run).toEqual(fight.play(played, 3));
+    const { total, credits, spCredits } = contribution as ContributionReport;
+    const sum = (xs: ContributionReport["credits"]) => xs.reduce((all, x) => all + x.damage, 0);
+    expect([total, sum(credits) / total, sum(spCredits) / total]).toEqual([run.total, expect.closeTo(1, 9), expect.closeTo(0, 9)]);
+    for (const [operator, damage] of Object.entries(run.perOperator)) expect(sum(credits.filter((x) => x.hitter === operator)) / Math.max(1, damage)).toBeCloseTo(1, 9);
+  });
+
+  const endmin = join("variants", "si-mimino-rossi-endmin");
+
+  it("names what made each hit no cast made, and has a refund and no skill SP: Si's with the Endministrator", () => {
+    const { data, scenario, list } = example(endmin);
+    const fight = new RuleFight(data, { ...scenario, durationFrames: 1800 });
+    const { byKind, contribution } = fight.play(fight.list(list, null), 1, { contribution: true });
+    // The Endministrator's placeholder gear lands hits.
+    const kinds = Object.values(byKind).flatMap((x) => Object.keys(x));
+    expect(["gear:", "status:"].map((what) => kinds.some((x) => x.startsWith(what)))).toEqual([true, true]);
+    // The owner, of Mimino's 50 SP back: it "is really a discount on her own skill rather than producing SP for the team";
+    // and of the controlled operator's: "credited equally to the whole team".
+    const { sp, spCredits, funded } = contribution as ContributionReport;
+    const mimino = operatorId(data, "Mimino");
+    expect([sp.skills, spCredits, funded > 0]).toEqual([[], [], true]);
+    expect(sp.refunds.filter((x) => x.operator === mimino).map((x) => x.source)).toEqual(["battle"]);
+    expect(sp.refunds.reduce((all, x) => all + x.sp, 0) % 50).toBe(0);
+    expect(Object.keys(sp.attacks)).toEqual([scenario.controlled]);
+  });
+
+  it("knows what each operator's attacks would give as the controlled one", () => {
+    const { data, scenario } = example(endmin);
+    const rates = controlledAttackSp(data, { ...scenario, durationFrames: 900 });
+    expect(Object.keys(rates)).toEqual(scenario.team.map((x) => x.operator));
+    expect(Object.values(rates).every((x) => x > 2 && x < 20)).toBe(true);
+  });
+
+  it("the owner's gear variant (the Endministrator team page's contribution table) is that team's scenario but for the gear", () => {
+    const [plain, owner] = ["", "-owner-gear"].map((which) => readScenario(join(ROOT, "examples", `${endmin}${which}.scenario.json`))) as [TimelineScenario, TimelineScenario];
+    const builds = (of: TimelineScenario) => of.team.map(({ gear: _gear, ...build }) => build);
+    expect(builds(owner)).toEqual(builds(plain));
+    expect({ ...owner, team: [], description: "" }).toEqual({ ...plain, team: [], description: "" });
+    expect(owner.team.map((x) => x.gear.map((piece) => piece.id))).not.toEqual(plain.team.map((x) => x.gear.map((piece) => piece.id)));
   });
 });
