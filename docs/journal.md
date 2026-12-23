@@ -4,9 +4,62 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 437 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 438 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 101: two overlapping stops both hold a Corrosion's growth
+
+**Goal.** The owner: test the two simulators' rules for a Corrosion inside a
+time stop against the logs, then look for a simple change that fits better.
+Where a second stop begins before the first is over, the engine held the
+Corrosion's end and let its growth run on; the lean core held both.
+
+**Done.** The lean core's rule is the engine's too (clock.ts `shiftedStatuses`;
+evidence in [assumptions.md](design/assumptions.md), `status-in-stop`). In
+this order: growth and end are one buff's one timer in the data; the hold-outs
+don't get worse (plain 74.7 → 74.8%, 4 fights better, 1 worse); and, weakly,
+none of the 4 Corrosions on which the rules differ is closer the old way, but
+one alone tells them clearly apart.
+
+**Against it, plainly:** the development logs lose 115 plain hits (85.0 →
+84.7%; 112 with the several-targets fights), 141 of them 7910's alone. There
+the new rule leaves a Corrosion 2–3 frames short of a step as the next takes
+its shred over. The fight can't decide: either rule wins or loses with the
+hidden holds elsewhere in the span the other clocks leave them.
+
+**Corrected by the review.** I had put 7910's loss down to one hidden hold's
+new place, in the message of commit 4efb8369 too. The rules and the hold
+placements crossed say no: the old rule keeps the hits with either placement
+(503, 500), the new one loses them with either (362). The four cases are
+weaker than that message says, and "made inside a stop" is too narrow: two of
+the four were made 3 and 6 frames before any stop. The condition in the code
+is simpler since.
+
+**Tried in all:** the two rules; twelve changes of the second (made in it isn't
+held, in an ultimate's or a break's alone, held only whole or only made whole
+inside, overlaps added up, added per operator, a break's stop added, the latest
+or the first stop wins, a break never holds, only ultimates hold); its growth −2
+to +4 frames late. The changes were worked out from the kept replays' stops,
+not each replayed. Two went through the whole log check: the rule, and the rule
+with 2 frames. The hold-outs were read once per rule, for the old rule, the new
+one and the new one with 2 frames.
+
+**Dropped: the growth 2 frames late.** The clean cases ask for it, the whole
+check goes against it, and nothing says whether it is the buff's delay or our
+frames: an open lead ([open-problems](open-problems.md) "Corrosion's growth:
+2 frames late?", `scripts/probes/corrosion/step-edge.ts`).
+
+**Went past the limit:** the lead had said to stop at the modifications there
+were. After that I tried +4 frames, and the ramp bounds' tolerance on three
+fights, one of them the fight it repairs; a run of it over every log was
+stopped, its hold-out numbers unread. The tolerance is a question of the log
+check's own, in open-problems, not evidence for this rule.
+
+**The neighbours:** an Electrification or a Combustion made inside a stop was
+held by a second one already (its end and ticks move with every stop), so the
+one rule covers all three. A reaction taken for the one it replaces
+(`holdNewStatuses`) is another matter and stays on the roadmap.
 
 ## 2026-12-23: Round 98, step 2: the two Typhoeus teams' lists under round 99's icon rule
 
@@ -194,7 +247,7 @@ tests/slow a change reaches and doesn't run them, and I had read that line as a 
 **What still differs, by the rules and by the same presses alike:** a Corrosion applied inside a stop ([Changes on their
 way](design/lean-core.md)). Of 216 fights (every example and variant list, both starts, three players, two seeds) 19 have
 it; with the engine's held-back line
-([diff](tried/2026-12-23-corrosion-held-by-both-stops.diff)) all are equal. In the comparison test it is Ink Melt's
+(docs/tried's corrosion-held-by-both-stops, adopted in round 101) all are equal. In the comparison test it is Ink Melt's
 fight at seed 1001.
 
 **What it costs.** A landing takes 45,375 instructions on the example team where it took 30,355, and 6.77 µs where it took
@@ -224,7 +277,7 @@ that differ and why. Round 97's engine changes are in the core.
   The lead chose the second until whatever is made inside a stop waits out its rest (the engine's next round).
 - A reset gives time back per operator and cast: not to a cast pressed inside the slow-down, nor to who was spared by it.
 - The engine's line for a Corrosion under two stops is measured and held back
-  ([diff](tried/2026-12-23-corrosion-held-by-both-stops.diff)): hold-outs 4 better, 0 worse, but 7910 loses 141 plain
+  (docs/tried's corrosion-held-by-both-stops, adopted in round 101): hold-outs 4 better, 0 worse, but 7910 loses 141 plain
   hits while its total goes from 1.9% to 0% off.
 - Of the review, not done: dropping an operator's old once-a-cast limits (at most 10 wait at the end of 300 s), and another
   way of finding the rings (no shorter).
@@ -460,57 +513,3 @@ second stop overlaps the first.
 
 **For the removing round:** what a status's own damage sees of its status is written in five cases, and one rule would need
 the logs to allow it. (A hit's `extra` multiplier, the other idea, went into its strength with the review.)
-
-## 2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25
-
-**Goal.** Round 94 found combos pressed before our cooldown's end, by up to
-2 s. Before `shut` becomes the default and every list is searched again: is
-that an error a simulation makes (a clock, a start, a rate, a cut)?
-
-**Result.** In Tower 25, yes: its layers' rate was wrong. Elsewhere no error
-found: after a first press with no teammate's stop around it, 2 of 475 next
-presses come before our end, each with a cause of its own; with a stop around
-it, 11 of 604. By elimination that is the log's first press, which the
-placement puts where its landing came through and a simulation never meets;
-one case (4d60) is unexplained.
-
-**Done.**
-- Round 94's report took only a cooldown's first setting and missed later
-  cuts: the group pressed after a trigger 0.5–2 s before our end is 28
-  presses, not 35, and 14 of them before the end, not 19. `shut`'s case
-  holds.
-- scripts/probes/timing/cooldown-ends.ts: every combo cooldown by what lies
-  around the press that set it, other clocks and rates, the cast event as a
-  second clock. tower25-rate.ts: the forms of Tower 25's rate.
-- Tower 25: each layer multiplies a combo cooldown's length by 0.96
-  (resources.ts comboRate) instead of adding 4 points to its rate. The next
-  press comes before our end 0 times of 194, 7 of 191 before. Casts before
-  their cooldown over all logs: development 30 → 22 of 1123, hold-outs, not
-  used for the form, 27 → 8 of 496. No verdict or total moved, and no example
-  team's fight.
-
-**Decisions.** One layer's ×0.96 is the stage's text, "Combo Skill Cooldown
-Reduction +4%", in Chinese too the term gear has, whose +15% is ×0.85; that
-layers compound is the logs', which reject the sum and 1 − 0.04n and like
-0.96^n best of the forms tried, but on the same six logs, and don't rule out
-1 + 0.05n to 0.06n or 1.035^n to 1.045^n. The data doesn't settle it:
-the multiplying slot stores 0.04 where gear stores 0.85. Round 47 had chosen
-the sum because compounding left the players idle; that idle time is the wait
-for a trigger. No assumption entry: a plain rule with its evidence.
-
-**What got worse, and why.** Under `trigger` more older icons are up
-(development 180 → 196, hold-outs 91 → 114) and two unaided fights lose
-ground (c28e −25.5 → −33.6%, 6271 −11.1 → −13.6%): combos freed from the
-cooldown queue behind icons that only `trigger` keeps. Under `shut` the six
-Tower 25 fights go from −33.2 to −29.5%, the combos dropped by the cooldown
-from 22 to 11.
-
-**Dead ends.** Cooldowns running through ultimates' or combos' stops, a
-shorter cooldown and another start frame all fit the clean cases worse. A cut
-we lack by operator, weapon or gear: none shows.
-
-**Open** (docs/open-problems.md "Time gates" 9). Moving the first press by
-its cast event's missing lag fits best (+10.5), but only on one half of the
-logs (−3.4 and +13.9): recorded, not built. 4d60 Arcane, at most 17.28 s
-between two casts of an 18 s cooldown, is explained by no stop. In Tower 25,
-8 of 35 presses at 30–40 layers have no trigger since the cooldown's end.

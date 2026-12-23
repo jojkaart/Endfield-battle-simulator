@@ -92,22 +92,32 @@ hold placement's agreement over the 85 development logs (dropped bounds and thei
 - `held`: one world clock (2026-11-23, measured against runs with Liino's combo placed from its stop's end:
   development plain 60.0 → 60.1%, hold-out 70.0 → 70.1% (5 better, 0 worse); 9090afbacec9 +9 plain (Perlica's
   Electrification applied inside Liino's combo slow-down, listed to 16 s), fc63a2001251 +4, 3f78ceb15bc3 −2)
-  **A second stop that begins before the first is over** holds a Corrosion made inside the first in its growth as in
-  its end (round 101, 2026-12-23; until then its end alone). The reasons, in this order:
+  **A Corrosion that two overlapping stops hold** stands still through both, its growth as its end (round 101,
+  2026-12-23; until then the second, beginning before the first was over, held its end alone). The reasons, in this
+  order:
   - the data: the growth and the end are one buff's one timer (buff_common_natural_natural_corrupt_do, its growth its
     own triggerInterval of 1 s), so what holds one holds the other;
-  - the logs, thinly: on the stops they record alone, hidden holds left out, the two rules differ on 4 Corrosions of
-    about 100, in 2 fights, and none of the 4 is closer with the old one (how many frames older than the replay's the
-    log's Corrosion is, old → new: 6a02 37.67 s −10…1 → −1…10, 63.77 s −3 → −2…−1, 85.20 s −15…−12 → −6…−3; beff
-    68.83 s −8 → −7); hits on the logged step 286 → 303 of 319;
-  - the hold-outs don't get worse (plain 74.7 → 74.8%, mismatch 10.3%).
+  - the hold-outs don't get worse (plain 74.7 → 74.8%, mismatch 10.3%; 4 fights better, 1 worse);
+  - weakly, four Corrosions of the development logs (of about 100, in 2 fights, the hidden holds left out) on which the
+    rules differ: one tells them apart (6a02 85.20 s, 6 → 1 of 23 hits off the log's step), two by 1–2 frames (6a02
+    63.77 s, beff 68.83 s), and 6a02 37.67 s fits all 53 hits either way. Weakly, because without the hidden holds the
+    log's Corrosion looks younger than the replay's nearly everywhere (open-problems "Corrosion's growth: 2 frames
+    late?"), so any rule that holds longer looks closer; and two of the stops there aren't the log's own times
+    (`break-hold`'s 14 frames, a combo of Rossi's placed back from its hit).
 
-  Against it stands the raw total of the other logs: 112 plain hits fewer (development 85.0 → 84.7%), 141 of them lost
-  in 7910 alone and 29 gained in the rest (7 fights up, 2 down). In 7910 no two logged stops overlap on a Corrosion;
-  one hidden hold's place in the log check (38.30 → 38.13 s) puts the Corrosion of 37.20 s at frame 178 of its growth
-  where it was at 180, the edge of a step, as the next one takes its shred over at 49.37 s, and that one's successors
-  carry it on. Eleven other changes of the rule fitted no better (what a stop holds by who made it, how it overlaps, or
-  its kind), nor did a growth some frames late (open-problems "Corrosion's growth: 2 frames late?").
+  The log check's reading of the ramp (packages/logs rampsteps.ts `rampSteps`) adds every hidden hold since the
+  application back as if it had held the growth, which is so under this rule only.
+
+  Against it stands the raw total of the development logs: 115 plain hits fewer (85.0 → 84.7%; 112 with the
+  several-targets fights), 141 of them lost in 7910 alone, the rest gaining (7 fights up, 2 down). The rule itself loses
+  7910's, not another place of its hidden holds: with either rule's holds the old rule has 503 or 500 plain hits, this
+  one 362. The Corrosion of 37.20 s is then 2 or 3 frames short of a step (177 or 178 of 180) as the next takes its
+  shred over at 49.37 s, and that one's successors carry it on; likely by frames of a hidden hold inside Tangtang's
+  combo stop (37.37–38.23 s), through which the old rule lets the growth run on. The fight can't decide: with the holds
+  elsewhere in the span the other clocks leave them, either rule wins or loses (all at their earliest, this one has 495;
+  from 60% towards their latest on, the old one about 355 too). That the old rule is right would explain those hits as
+  well (all from the round's review). Twelve other changes of the rule fitted no better (what a stop holds by who made it, how it overlaps, or its
+  kind), nor did a growth some frames late.
 
 ## combo-reset
 

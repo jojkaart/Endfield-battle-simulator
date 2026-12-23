@@ -463,7 +463,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | rule | in the engine | settled by |
 |---|---|---|
 | The same element stacks to 4 and bursts; another uses the infliction up for its own reaction, at the level of its stacks | status.ts applyToEnemy | Mechanics 3.1, 3.2 |
-| A reaction made while a stop runs waits for the rest of it, and for another stop that begins before that is over: its growth and its end alike | `status-in-stop` | logs; the second stop: data (one timer), logs thinly |
+| A reaction made while a stop runs waits for the rest of it | `status-in-stop` | logs |
+| Of two stops that overlap both hold a Corrosion's growth, as they do its end | `status-in-stop` | data (one timer); the logs weakly |
 | An infliction and Vulnerable made then don't | clock.ts holdNewStatuses | **no reason found** |
 | Damage the game keeps back some frames runs on the enemy's clock, with what its landing used up; the landing's gains come at once, a trigger hears the hit with the damage | landing.ts landHit | data and logs: Typhoeus's Power Shot |
 | Vulnerable or a physical status ends Solidification with a Shatter, which is whose the first Vulnerable stack was | status.ts addVulnerable | data (the buff's source) and a log: Ember's |

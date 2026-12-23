@@ -20,7 +20,6 @@ const PLAYED = [
   "typhoeus-arcane-liino-perlica",
 ];
 
-
 /** Both starts of each example team. */
 const teams = exampleTeams().flatMap((team) => [`examples/${team}`, `examples/${team}-zero`]);
 const compile = (team: string) => {

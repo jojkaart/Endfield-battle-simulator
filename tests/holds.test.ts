@@ -295,6 +295,17 @@ describe("Corrosion's ramp inside a stop", () => {
     expect(shred(100)).toBeCloseTo(shred(60) as number, 9);
   });
 
+  it("applied just before a stop, stands still through a second one that begins before the first is over", () => {
+    const corrosion = { status: "corrosion", level: 1, appliedAt: 55, expiresAt: 955, operator: "a", artsIntensity: 0 };
+    const st = { frame: 60, link: [], scheduled: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, buffs: [], triggerState: {},
+      enemy: { vulnerable: null, physical: [], controls: [], infliction: null, statuses: [corrosion] } } as unknown as TimelineState;
+    // The first holds the world 30 frames from 60 on, the second 25 more from 80 on.
+    const held = holdWorld({ ...holdWorld(st, 60, 30), frame: 80 }, 80, 25).enemy.statuses[0] as typeof corrosion;
+    expect(held.expiresAt).toBe(1010);
+    // 5 frames old at 60 and still so at 115.
+    expect([60, 90, 114, 115, 140].map((f) => rampElapsed(held, f))).toEqual([5, 5, 5, 5, 30]);
+  });
+
   it("applied inside a stop, stands still through a second one that begins before the first is over", () => {
     // Applied at 60 in a stop that runs to 90: its growth and its end count from 90 (holdNewStatuses).
     const corrosion = { status: "corrosion", level: 1, appliedAt: 90, expiresAt: 990, operator: "a", artsIntensity: 0 };
