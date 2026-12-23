@@ -1,9 +1,10 @@
 // scripts/lint-changed.ts's steps, and the type errors scripts/typecheck-scratch.ts finds.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, lintArgs, logReachLine, moveSources, namesTests, ownTest, passedBefore, passKey, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, sameInputs, scopedRecord, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, passedBefore, passKey, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, sameInputs, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import type { RunRecord } from "../scripts/vitest-progress.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal } from "../scripts/premerge.ts";
@@ -196,9 +197,24 @@ describe("lint:changed --paths", () => {
     expect(inPaths(["scripts/a.ts"], "scripts/a.tsx") || inPaths(["tests/"], "testsx.ts")).toBe(false);
   });
 
-  it("adds a scoped pass to the last record, the newer hash winning", () => {
-    expect(scopedRecord({ files: { "a.ts": "1", "b.ts": "2" } }, { files: { "b.ts": "3", "c.ts": "4" } })).toEqual({ files: { "a.ts": "1", "b.ts": "3", "c.ts": "4" } });
-    expect(scopedRecord(undefined, { files: { "c.ts": "4" } })).toEqual({ files: { "c.ts": "4" } });
+  it("writes the guard's record after a pass alone, a scoped one's files over the last record's", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-lint-record-"));
+    const file = join(dir, "scratch/record.json");
+    const kept = () => (existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { files: unknown }).files : undefined);
+    try {
+      keepRecord([{ step: "eslint" }], { files: { "a.ts": "1" } }, false, file);
+      expect(kept()).toBeUndefined();
+      keepRecord([], { files: { "a.ts": "1", "b.ts": "2" } }, true, file);
+      expect(kept()).toEqual({ "a.ts": "1", "b.ts": "2" });
+      keepRecord([{ step: "eslint" }], { files: { "b.ts": "3" } }, true, file);
+      expect(kept()).toEqual({ "a.ts": "1", "b.ts": "2" });
+      keepRecord([], { files: { "b.ts": "3", "c.ts": "4" } }, true, file);
+      expect(kept()).toEqual({ "a.ts": "1", "b.ts": "3", "c.ts": "4" });
+      keepRecord([], { files: { "c.ts": "4" } }, false, file);
+      expect(kept()).toEqual({ "c.ts": "4" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

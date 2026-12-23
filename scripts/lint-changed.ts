@@ -454,21 +454,21 @@ export function inPaths(paths: readonly string[], file: string): boolean {
 }
 
 /**
- * The pass record a `--paths` run writes (round 73, the round-72-rules-tools report point 1): the last record's files
- * with this run's over them, so a scoped pass doesn't drop the files an earlier pass checked (the guard compares each
- * hash with the file as it stands: an older entry of a file changed since is no pass).
+ * Writes the pass record the guard reads (LINT_PASS_FILE), after a run without a failed step alone. A `--paths` run
+ * (`scoped`; round 73, the round-72-rules-tools report point 1) puts its files over the last record's, so it doesn't
+ * drop the files an earlier pass checked (the guard compares each hash with the file as it stands: an older entry of a
+ * file changed since is no pass).
  */
-export function scopedRecord(previous: Partial<LintPassRecord> | undefined, record: LintPassRecord): LintPassRecord {
-  return { files: { ...(previous?.files ?? {}), ...record.files } };
-}
-
-/** The pass record on disk (LINT_PASS_FILE), or undefined. */
-function lastRecord(): Partial<LintPassRecord> | undefined {
+export function keepRecord(failed: readonly FailedStep[], record: LintPassRecord, scoped: boolean, file = join(ROOT, LINT_PASS_FILE)): void {
+  if (failed.length) return;
+  let last: Partial<LintPassRecord> = {};
   try {
-    return JSON.parse(readFileSync(join(ROOT, LINT_PASS_FILE), "utf8")) as Partial<LintPassRecord>;
+    if (scoped) last = JSON.parse(readFileSync(file, "utf8")) as Partial<LintPassRecord>;
   } catch {
-    return undefined;
+    // none yet
   }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify({ files: { ...last.files, ...record.files } } satisfies LintPassRecord, null, 1)}\n`);
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -633,10 +633,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (expected.length) process.stdout.write(`lint:changed: ${expected.length} failing as expected (--expect), and premerge will fail on them:\n${expected.map((item) => `  ${item}`).join("\n")}\n`);
   for (const words of expect) if (!expected.some((item) => item.includes(words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
-  if (!failed.length) {
-    mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
-    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(paths ? scopedRecord(lastRecord(), record) : record, null, 1)}\n`);
-  }
+  keepRecord(failed, record, paths !== undefined);
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);
   if (note) process.stdout.write(`${note}\n`);
@@ -665,7 +662,8 @@ export function typeErrorsIn(output: string, leftOut: (file: string) => boolean)
 
 /**
  * The project's typecheck (`npx tsc --noEmit`, kept incremental: some seconds after an edit no other file's types see);
- * its errors printed, in a few words, or undefined where there is none. `leftOut`: another change's files under `--paths`.
+ * its errors printed, in a few words, or undefined where there is none. `leftOut`: another change's files under
+ * `--paths`, whose errors are printed as a note: a type of this one's may have broken them.
  */
 function typecheck(leftOut: (file: string) => boolean): string | undefined {
   const r = spawnSync("npx", ["tsc", "--noEmit", "--incremental", "--tsBuildInfoFile", BUILD_INFO], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
@@ -673,7 +671,9 @@ function typecheck(leftOut: (file: string) => boolean): string | undefined {
   const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
   if (!output.trim()) return `tsc ended ${r.status ?? r.signal} without a word`;
   const errors = typeErrorsIn(output, leftOut);
-  process.stdout.write(`${errors.join("\n")}\n`);
+  const others = typeErrorsIn(output, (f) => !leftOut(f));
+  if (others.length) process.stdout.write(`lint:changed: note: ${others.length} type error(s) in changed files --paths leaves out:\n${others.join("\n")}\n`);
+  if (errors.length) process.stdout.write(`${errors.join("\n")}\n`);
   return errors.length ? `${errors.length} type error${errors.length === 1 ? "" : "s"}: ${errors.slice(0, 3).map((e) => e.split("\n")[0]?.slice(0, 160)).join("; ")}` : undefined;
 }
 
