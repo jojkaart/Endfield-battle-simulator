@@ -507,6 +507,8 @@ describe("with-lock --at and the tree note", () => {
       expect(r.warn).toEqual(["edited.ts differs from the copy's commit (abcdef123): the copy runs the commit's version (--at worktree takes this one)"]);
       expect(commandFiles(["node", "new-probe.ts"], "abcdef1234", facts, root, root).refuse).toEqual(["new-probe.ts isn't in the copy's commit (abcdef123): commit it, or --at worktree (the tree as it is now)"]);
       expect(commandFiles(["node", join(root, "same.ts")], "abcdef1234", facts, root, root).refuse[0]).toMatch(/absolute path into this checkout.*relative \(same\.ts\)/);
+      // `efsim rules <scenario>:<rules>` is two files, `<ref>:<path>` none.
+      expect(commandFiles(["same.ts:in.json", "main:scratch-x.ts"], "abcdef1234", facts, root, root)).toEqual({ copy: ["in.json"], refuse: [], warn: [] });
       // A file outside the checkout, a word that isn't a file: nothing to say.
       expect(commandFiles(["node", "/etc/hostname", "rules", "--seeds", "32"], "abcdef1234", facts, root, root)).toEqual({ copy: [], refuse: [], warn: [] });
     } finally {

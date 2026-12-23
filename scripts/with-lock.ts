@@ -114,7 +114,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
-import { bringBack, bringBackLines, copyState } from "./copy-outputs.ts";
+import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -179,7 +179,7 @@ const SCRIPT = /\.(ts|mts|js|mjs|cjs)$/;
 /**
  * The command's files against the copy pinned at `commit` (round 60, the round-59-rule-driver report point 2 and the
  * round-59-cooldowns report point 5: a scratch script, git-ignored, wasn't in the copy, and a probe not yet committed
- * wasn't in `--at HEAD`'s; both would have failed after the queue's wait): each argument (or an option's `=value`)
+ * wasn't in `--at HEAD`'s; both would have failed after the queue's wait): each word (copy-outputs.ts pathWords)
  * naming an existing file of this checkout. A git-ignored one is copied into the copy at queue time (`copy`, as
  * at-commit `--run` does); one the commit hasn't is refused (`refuse`: commit it, or `--at worktree`); one that differs
  * from the commit's is said (`warn`: the copy runs the commit's). A script given by an absolute path into this
@@ -217,9 +217,7 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
     copy.push(rel);
     return true;
   };
-  for (const arg of argv) {
-    const value = arg.startsWith("-") ? (arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "") : arg;
-    if (!value || value.includes("://")) continue;
+  for (const value of pathWords(argv, cwd)) {
     const path = resolve(cwd, value);
     const rel = relative(root, path);
     if (rel.startsWith("..") || isAbsolute(rel) || !rel || seen.has(rel)) continue;
