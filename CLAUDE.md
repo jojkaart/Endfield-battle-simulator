@@ -186,7 +186,9 @@ comparisons) before noise; a log-only reconstruction (placement, twins,
 whiffs, a several-targets assignment, hidden holds, a stage's own rules)
 only where it hides such a mechanism or blocks measuring one. Keep tests up to date and
 passing with every change. Follow the architectural principles in
-[docs/design.md](docs/design.md#architectural-principles). A verdict
+[docs/design.md](docs/design.md#architectural-principles); a log's
+replay or simulation says what of the log it rejected, by default and
+with its share of the damage (principle 7, the owner 2026-12-23). A verdict
 exemption (an `UnquantifiedReason`) cites an example;
 tests/exemption-examples.test.ts re-runs each example (a new reason
 adds its own); a round that
