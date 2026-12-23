@@ -38,7 +38,8 @@ is simpler since.
 
 **In the example teams** next to nothing: Ink Melt and Typhoeus with Perlica
 +0.00% ± 0.00 over 32 seeds and both starts; the other three teams' fights at
-one seed are the same. The lean core and the engine agree in all 192 fights of
+one seed are the same. Of the hand-made timelines one moves, Si, Laevatain,
+Liino and Gilberta's: 2,499,634 → 2,492,527 (−0.28%). The lean core and the engine agree in all 192 fights of
 the Perlica team (32 seeds, both starts, three players) and on Ink Melt's, which
 had parted at seed 1001. Round 99 had 177 of 192 with that team's list of then;
 its one fight parted by Arcane's reset doesn't come up with today's.
