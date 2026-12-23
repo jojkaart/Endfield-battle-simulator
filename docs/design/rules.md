@@ -1808,12 +1808,18 @@ skill's doing.
   new ("SP at least 60" beside "at least 100") took part in the draw and
   so changed the delay.
 
-**What a wording is worth**: nothing. All eleven of `node
+**What a wording is worth**: nothing. Eleven of the twelve of `node
 scripts/probes/player/wordings.ts` play the Akekuri list to the hit as it
 is written (casual, 8 seeds from 13101, both starts, 300 s: +0.0% ± 0.0
 each; tight, that list and Estella's, 2 seeds: +0.0% ± 0.0 each), and
 tests/noticing.test.ts holds that for every player on a list of its own.
-Before, under the casual player (24 seeds from 13101, both starts, on the
+The twelfth, a rule for each skill a button shows, says more: the player
+has to read the button whenever it changes. It gains nothing beyond the noise: on
+the Akekuri list with Si's battle skill at 100 SP whatever the button shows
+−0.5% ± 1.7 (casual) and −0.3% ± 0.2 (tight), with Mimino's so +1.3% ± 1.6
+and −1.7% ± 1.0 (12 seeds from 13101). Until round 98 it skipped the look
+after each press, worth +5.6% ± 0.6 and +5.3% ± 0.4 to the casual player:
+a button not looked at yet was taken for usable. Before round 93, under the casual player (24 seeds from 13101, both starts, on the
 engine before round 91):
 
 | Wording | Mimino's list | Gilberta's | Perlica's |

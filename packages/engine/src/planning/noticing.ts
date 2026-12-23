@@ -172,9 +172,9 @@ export class Noticing {
     return this.meets(need, (of) => this.seen[of] as Seen, queued);
   }
 
-  /** Whether it does by what the player takes things for, with a draw. */
+  /** Whether it does by what the player takes things for, with a draw. A button not looked at yet is never taken for usable. */
   private believed(need: Need, draw: number): boolean {
-    return this.meets(need, (of) => (this.noticedAt(of, draw) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" ? "yes" : "no"), true);
+    return this.meets(need, (of) => (this.noticedAt(of, draw) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" && !this.things[of]?.thing.anew ? "yes" : "no"), true);
   }
 
   /** The frame at which a thing's last change is noticed. */

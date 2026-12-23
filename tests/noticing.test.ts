@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { comboIcon, Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyOptions, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing, type TimelineContext, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { WORDINGS } from "../scripts/probes/player/wordings.ts";
+import { BY_LABEL, WORDINGS } from "../scripts/probes/player/wordings.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -28,7 +28,7 @@ function watching(rules: readonly { readonly when: PolicyCue; readonly first?: P
     player,
     { called, count: (_press, frame) => (frame === 50 ? 1.5 : 0.5) },
   );
-  const name = (sight: Thing["sight"]) => ("button" in sight ? "button" : Object.keys(sight)[0]) as string;
+  const name = (sight: Thing["sight"]) => ("button" in sight ? (sight.button.shows ?? "button") : Object.keys(sight)[0]) as string;
   const at = (frame: number, ...so: string[]): number[] => {
     const see = ({ sight }: Thing): Seen => (so.includes(`${name(sight)} queued`) ? "queued" : so.includes(name(sight)) ? "yes" : "no");
     noticing.look(frame, see);
@@ -191,6 +191,15 @@ describe("one draw from when a press is called for", () => {
     expect(at(62, "sp", "button", "vulnerable")).toEqual([62 + 2 * SLOW.gauge, 62 + 2 * SLOW.gauge, 62]);
   });
 
+  it("a button that shows another skill now is looked at for it: a rule for each of its skills gains nothing", () => {
+    const shows = (label: string) => ({ when: sp, first: { operator: "A", cast: "battle", shows: label } as const });
+    const { at, noticing } = watching([shows("one"), shows("two")]);
+    at(0, "sp", "one");
+    expect(at(60, "sp", "one")).toEqual([60, Infinity]);
+    noticing.pressed(shows("one").first, 60);
+    expect(at(61, "sp", "two")).toEqual([Infinity, 61 + SLOW.gauge]);
+  });
+
   it("two halves of a rule: the press stays called for as the condition between them changes", () => {
     const { at } = watching([{ when: { all: [sp, vulnerable] } }, { when: { all: [sp, { not: vulnerable }] } }]);
     at(0);
@@ -229,8 +238,8 @@ describe("a fight played by a list worded otherwise", () => {
     const list = listed(rules);
     const seeds = [3, 4];
     const written = seeds.map((seed) => played(list, who, seed));
-    it.each(Object.keys(WORDINGS))("%s", (w) => {
-      const said = (WORDINGS[w] as (typeof WORDINGS)[string])(list, SI);
+    it.each(Object.keys(WORDINGS).filter((w) => w !== BY_LABEL))("%s", (w) => {
+      const said = (WORDINGS[w] as (typeof WORDINGS)[string])(list, SI, data);
       expect(seeds.map((seed) => played(said, who, seed))).toEqual(written);
     });
   });
