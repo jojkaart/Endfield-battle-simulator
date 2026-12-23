@@ -373,6 +373,12 @@ describe("an infliction", () => {
     }
   });
 
+  it("tells of its burst as it is applied, before the damage", () => {
+    const begins = when("own", { event: "burst", applied: true }, { kind: "hits", hits: [hitOf("begins", { frames: [0] })] }, { skill: "a.arts" });
+    const after = (element: ArtsElement) => names(played({ skills: { arts: applies(inflict(element)) }, triggers: [begins] }, "arts", "arts").landed).slice(2);
+    for (const element of ["fire", "pulse", "cryst", "natural"] as const) expect(after(element)).toEqual(["45 a.arts begins", `75 a burst ${element}`]);
+  });
+
   it("bursts by force without one there, and leaves another's alone", () => {
     const { landed, state } = played({ skills: { cryst: applies(inflict("cryst")), burst: applies({ kind: "forcedBurst", element: "natural" }) } }, "cryst", "burst");
     expect(names(landed).slice(1)).toEqual(["45 a.burst 1", "75 a burst natural"]);
