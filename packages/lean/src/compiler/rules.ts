@@ -131,6 +131,7 @@ class RuleCompiler {
   }
 
   private reaction(status: string, atLeast: number): object {
+    if (status === "breach" && atLeast === 1) return { fight: "breached" };
     this.gaps.lackIf(!(Object.values(REACTION_OF) as string[]).includes(status), this.where, `cue status ${status}`);
     return { fight: { reaction: { reaction: status, atLeast } } };
   }
