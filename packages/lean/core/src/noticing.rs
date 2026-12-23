@@ -3,7 +3,7 @@
 
 use crate::conditions::{Moment, amount, met};
 use crate::fight::Fight;
-use crate::gates::{behind_an_older_icon, combo_cooled, lit};
+use crate::gates::{combo_cooled, lit, older_icon};
 use crate::kinds::SkillKind;
 use crate::model::Model;
 use crate::random::{CALLS, keyed};
@@ -90,7 +90,7 @@ impl Noticing {
         let is_so = match cue {
             Cue::Combo(operator) => {
                 let icon = lit(model, fight, *operator, SkillKind::Combo);
-                if icon.is_some_and(|skill| behind_an_older_icon(model, fight, skill)) {
+                if icon.is_some_and(|skill| older_icon(model, fight, skill).is_some()) {
                     return Seen::Queued;
                 }
                 icon.is_some()

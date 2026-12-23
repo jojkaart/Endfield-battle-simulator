@@ -503,7 +503,7 @@ export interface PolicyOptions {
    * delays wherever those line up.
    */
   readonly seed?: number;
-  /** Watches the run frame by frame (the rules' diagnosis: policydiag.ts); never changes it. */
+  /** Watches the run frame by frame (the guided search's analysis: policyguide.ts); never changes it. */
   readonly observer?: PolicyObserver;
   /** A press of the opener or of a rule's sequence that can't start within this many seconds is given up (default 6). */
   readonly waitSeconds?: number;
@@ -608,15 +608,11 @@ export interface PolicyFrameView {
   readonly list: RuleList;
   /** Whether a cue holds now (a Final Strikes count as reached: the observer has no rule to count since). */
   readonly cueHolds: (cue: PolicyCue) => boolean;
-  /** Rule i: `off` (something it needs isn't so), `waiting` (all of it is, not yet noticed), `seen` (noticed). */
-  readonly ruleState: (i: number) => "off" | "waiting" | "seen";
-  /** A press of the opener or of a fired rule's sequence is still waiting to start. */
-  readonly queued: boolean;
 }
 
 /**
- * Watches a rule run; never changes it. Each hook is optional: `frame` sees every frame visited (the diagnosis:
- * policydiag.ts), `check` every start check the driver makes and its answer (why a press started where it did, or
+ * Watches a rule run; never changes it. Each hook is optional: `frame` sees every frame visited (the guided search's
+ * analysis: policyguide.ts), `check` every start check the driver makes and its answer (why a press started where it did, or
  * didn't: a disagreement between the shortcut and the reference shows without instrumenting the engine), `press`
  * every press made.
  */
@@ -1235,8 +1231,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       frame: f,
       list,
       cueHolds: (cue) => cueHolds(env, cue),
-      ruleState: (i) => noticing.stateOf(i),
-      queued: queue.length > 0,
     });
   };
 

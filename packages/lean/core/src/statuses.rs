@@ -5,7 +5,7 @@ use crate::ids::{MOST_OPERATORS, OperatorId};
 use crate::kinds::{Element, Reaction};
 use crate::model::Model;
 use crate::time::{Frame, Hold, SECOND, next_after};
-use crate::zones::{Zone, Zones};
+use crate::zones::{AtkOfThen, Zone, Zones};
 use serde::Serialize;
 use std::mem::take;
 
@@ -42,7 +42,7 @@ pub struct RunningStatus {
     /// By how much more the tick after that is later: a hold that begins between the two.
     pub then_later: Frame,
     /// The ATK Combustion's next tick takes: its operator's as the tick before it landed.
-    pub atk: f64,
+    pub atk: AtkOfThen,
 }
 
 impl RunningStatus {
@@ -144,7 +144,7 @@ impl Statuses {
         self.reactions[Reaction::Combustion as usize].iter_mut().for_each(|x| x.next_tick += SECOND);
     }
 
-    pub fn set_combustion_atk(&mut self, atk: f64) {
+    pub fn set_combustion_atk(&mut self, atk: AtkOfThen) {
         self.reactions[Reaction::Combustion as usize].iter_mut().for_each(|x| x.atk = atk);
     }
 

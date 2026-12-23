@@ -51,6 +51,8 @@ mod rules;
 
 mod noticing;
 
+mod looks;
+
 mod player;
 
 mod border;
