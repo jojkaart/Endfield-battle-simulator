@@ -484,8 +484,8 @@ icon queue would hold: a first place to look, not a finding.
      simulated icon ends far earlier, a teammate's dropped press having taken its stop away.
    - *a tie of 1–2 frames with the hover's end:* a1aa 3.87 s (1.6 M). Fixed: the unaided run makes a press up to 3 frames
      past its kit's last frame (unaided.ts `NOISE_FRAMES`) and says so; a1aa −33.3 → −5.2%, no other fight moved.
-   - *the queue behind an icon already pressed:* c77c 60.03 s (1.0 M), Liino's (docs/design/assumptions.md
-     combo-window-press); behind a fresh one, Arcane's: 543f 20.77 and af7b 91.83 s.
+   - *the queue behind an icon already pressed:* c77c 60.03 s (1.0 M), Liino's: fixed in round 106 (docs/design/timeline.md
+     "A press uses its icon up"); behind a fresh one, Arcane's: 543f 20.77 and af7b 91.83 s.
    - *the check's own placing:* dbae 3.83 s (1.2 M, a shot the check invented 7 frames early), 00ae 99.17 s (0.7 M, a
      ground attack inside the hover).
    - *an event the simulation lacks:* af7b 68.97 s (1.1 M), her icon from Arcane's Nature burst.
@@ -1686,11 +1686,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    docs/journal/2026-12-05-14-round-50-typhoeus-s-signs-max-signs-undone-no-sign-source.md):** round 49's
    Typhoeus max Signs holding her combo's window (kit buff max_signs): [test 124](in-game-tests.md#test-124), the
    owner 2026-12-05, her combo comes up only when something adds a Sign, even at full Signs; shut presses back
-   development 12 → 20, hold-outs 9 → 10, several targets 5 → 6, no verdict moved. **Fixed:** a press leaves its window open to
-   its end, its count used (engine assumption combo-window-press `kept`; 23 → 12: 6271's Kay at the Tower 25 rate,
-   Wulfgard twice from one window across a cooldown reset, 8056 29.23 and 30.20 s
-   after Si's ultimate, a7a7 48.14 and 49.92 s, and his four P5 presses; the first form, the count kept, read worse:
-   docs/tried/2026-12-05-combo-window-press-count-kept.diff). **Ruled out:** `ready` for the event triggers (the 6 s
+   development 12 → 20, hold-outs 9 → 10, several targets 5 → 6, no verdict moved. **Undone (round 106):** round 49 left a window open after its press
+   (23 → 12 shut presses: Kay's at the Tower 25 rate, Wulfgard's across a cooldown reset), which hid what items 11 to 13 name. **Ruled out:** `ready` for the event triggers (the 6 s
    count from the cooldown's end): of the presses after a kept trigger whose 6 s ran out inside the cooldown, within
    6 s of its end, every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s past the
    cooldown's end, 0.57 s after that trigger) against 4 before any (scripts/probes/timing/kept-triggers.ts); test 60
@@ -1840,15 +1837,15 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    default, a tie by TimelineScenario.comboPriority, else slot order (docs/journal/2026-12-06-14-round-55-combo-order-oldest-icon-first.md).
    **Ruled out:** newest first (`stack`) and any order (`free`) as the game's rule. Round 51's "a used icon comes back
    without a new trigger" is refuted (round 102: 5 of 185 such windows pressed, 2 of 75 in the hold-outs; its 22 second
-   presses, in Kay's Tower 25 fights and across Wulfgard's reset, have own-combo triggers); round 106 takes it out of both
-   engines (assumptions.md combo-window-press). **So the replay's windows are wrong
+   presses, in Kay's Tower 25 fights and across Wulfgard's reset, have own-combo triggers), and out of both
+   engines since round 106 (docs/design/timeline.md "A press uses its icon up"). **So the replay's windows are wrong
    where the logs press a newer icon with an older one up:** 236 of 603 presses with another operator's icon up, 93 of
    them with that older combo pressed next from the same window, no new trigger between, mostly 0.1–0.6 s later
    (3aa6, 4bfc, 9d9b: Arclight, then Perlica or Zhuang Fangyi, 14 times). **Still possible (which openings are
    wrong):** a trigger inside the cooldown that gives no icon (`combo-window-cooldown` `shut`: 127 older against 74
    newer, but shut presses 108 → 170; test 127 says so for Typhoeus's Signs); a window the replay opens from an
    event the game doesn't count (Arclight's or Liino's, often unused: item 6); an icon kept up longer than the game
-   keeps it (a refresh moving its place, a press leaving it up: `combo-window-press` `kept`); a press the log stamps
+   keeps it (a refresh moving its place); a press the log stamps
    at a later ms than its key (the replay's order inside one logged ms). The tie order (254 presses met only ties) is
    not checked against the logs. A lead for a later round: `node scripts/probes/timing/combo-order.ts` lists the 236.
    **Round 57 (agent A), classed:** combo-order.ts now names each press's least explained older icon. Camille's
@@ -1873,7 +1870,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      `vocalist-only` 228 → 215, other 64 → 49, Liino 18 → 1 (2 move to "opened inside its cooldown"). The rest is a
      scatter: most older icons were pressed 4–50 world frames after the newer press (2ca3, c627, d469, d9e5, fc63),
      a placement order past the slow-down bound, not one opener kind.
-   **Ruled out:** a window kept up past its use (combo-window-press `kept`): no class needs it; a refresh moving the
+   **Ruled out:** a window kept up past its use: no class needs it; a refresh moving the
    place (`--first` reads worse, round 51). **Still possible:** Liino's Cosmovoice windows as no
    icon (round 59: the likely reading, held back for test 129; her Vocalist windows are icons).
    **Round 62: one definition of "an icon up".** combo-order.ts's `--fresh` replay now reads the engine's icon queue
@@ -1882,8 +1879,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    (37 `pressed`, 73, 73, 57). The probe had left out an older window a press had already run in, and it took an
    operator's ready frame as the least of all its combos' (Rossi's 9 "cooldown" presses were the probe's alone).
    The kept rows' counts are the ones to quote; on 4bfc, 79cc and 1d91 the two paths now agree (26 presses, 5 of
-   them `pressed`). **Still possible:** a window a press ran in shows no icon in the game (the 37 `pressed` presses
-   would then be no disagreement; docs/design/assumptions.md combo-window-press).
+   them `pressed`). The 37 `pressed` ones were no disagreement: a used icon is gone (round 102).
    **Round 67 (agent C), the tie order:** icons that come up on one frame go by TimelineScenario.comboPriority, else
    team slot order (timing.ts comboRank), unchecked against the logs so far. In the log check's replay of the 94
    one-target development logs, 307 pairs of two operators' stretches had their latest opening on one frame and both
@@ -1906,12 +1902,10 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    come after a trigger 0.5–2 s before our cooldown's end, 14 of them before that end (corrected in round 95; round 94
    counted 35 and 19 because its report ignored a cooldown's later cuts). **Answered in round 95, below.** Typhoeus's
    presses without a new Sign after her cooldown (item 5) come after the cooldown's end at 8 Signs, which brings her icon since round 99. `shut` is the default
-   since round 97. Under `shut` more older icons are windows a press ran in (25 → 39
-   development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
-   **Round 102:** it doesn't: pressed again in 5 of 185 cases, passed for a fresh icon in 110 of 120. The plan, a press uses
-   its icon up and an operator's own combo may light it, is a draft in docs/design/assumptions.md combo-window-press;
-   against it stood 17 more shut presses in the hold-outs, but there too a used icon is pressed again only in 2 of 75
-   cases, so they are errors of ours that the open window hid.
+   since round 97.
+   **Rounds 102 and 106:** a press uses its icon up, and an operator's own combo may light it (docs/design/timeline.md "A
+   press uses its icon up"). It leaves more presses without an icon (items 11 to 13), 17 more in the hold-outs, where a used
+   icon is pressed again only in 2 of 75 cases, too: errors of ours that the open window hid.
    **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
    placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
    development logs; Wulfgard and Typhoeus left out, Tower 25 apart: item 4). By the press that SET the cooldown:
@@ -1948,7 +1942,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
    In-game: [test 140](in-game-tests.md#test-140). Round 94: the case arises in 1 of 573 logged ultimates (d572 57.00 s, not
    pressed: `runs`), so nothing hangs on it.
-11. **Wulfgard's combo before his ultimate is placed after it** (round 102; hidden so far by combo-window-press `kept`):
+11. **Wulfgard's combo before his ultimate is placed after it** (round 102; hidden until round 106 by a window its press left open):
    1a77 11.03 and 79.97, 8056 6.87 and 112.90 s, each 1.1–2.2 s after his ultimate's placed start. His next combo comes
    1.5–2.5 s later on a 17 s cooldown, so the ultimate (P5: it resets the combo) must lie between the two; for the
    fourth the log's own cast event (111.05 s) is before the ultimate (111.77 s). **The fix, not built:** where two
@@ -1963,6 +1957,13 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    17 early ones pressed there, 2 of 11 elsewhere).
 13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
    no trigger without it (round 102). Not looked into.
+14. **Two Si combos the unaided simulation can't press** (round 106; until then it pressed used icons there, so the two
+   fights got worse: c7dd −24.2 → −35.9%, 6a02 −28.1 → −39.5%). Si's icon needs an infliction used up or a reaction, and
+   the simulation has no Cryst left for either: Arcane's Corrosion before it comes late and takes the new Cryst too.
+   - c7dd 42.93 s: Rossi's combo 3 uses up two Cryst at 40.03 s in the log. The simulation's Corrosion came at 34.83 s
+     and not at 32.47 s, so her combo finds none.
+   - 6a02 38.33 s: Gilberta's ultimate makes a Corrosion at 37.67 s in the log. The simulation's one before it came at
+     29.63 s and not at 28.50 s, so her Nature finds nothing to react with.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

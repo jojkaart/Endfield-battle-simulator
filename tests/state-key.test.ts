@@ -49,8 +49,8 @@ describe("timeline/statekey.ts STATE_KEY", () => {
     expect(stateKey(ctx, recorded)).toBe(stateKey(ctx, plain));
     expect(stateKey(ctx, { ...st, comboWindow: { a: { ...window, count: 2 } } })).not.toBe(stateKey(ctx, plain));
     // Round 62 (the round-60-records-paperwork report point 2): the omission is one export, the tests' windowOf too.
-    const all = { ...window, source: { kind: "infliction", element: "cryst" } as const, pressed: true as const, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" } as const, forced: true as const };
-    expect(windowKeyPart(all)).toEqual({ ...window, source: { kind: "infliction", element: "cryst" }, pressed: true });
+    const all = { ...window, source: { kind: "infliction", element: "cryst" } as const, by: "t", event: { type: "status", kind: "inflicted", what: "heat", operator: "x" } as const, forced: true as const };
+    expect(windowKeyPart(all)).toEqual({ ...window, source: { kind: "infliction", element: "cryst" } });
     expect(Object.keys(all).filter((k) => !(k in windowKeyPart(all))).sort()).toEqual([...WINDOW_RECORD_FIELDS].sort());
     expect(windowOf(recorded, "a")).toEqual(window);
     expect(windowOf(recorded, "b")).toBeUndefined();

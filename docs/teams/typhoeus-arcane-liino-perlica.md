@@ -225,8 +225,9 @@ up), on the same seeds:
 
 What was added: rule 2, and Liino's ultimate waiting for the Stagger bar.
 
-The 60 s timelines in the scenario files (5,322,353 full, 5,222,035 from
-zero) are written down from runs of the lists, not searched.
+The 60 s timelines in the scenario files (4,994,780 full, 4,535,624 from
+zero) are written down from runs of the lists, not searched (`node
+scripts/probes/planning/timeline-from-list.ts`), or repaired from them.
 
 ## Who contributes what
 

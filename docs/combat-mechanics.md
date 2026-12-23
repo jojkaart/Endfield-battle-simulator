@@ -753,18 +753,18 @@ reaction has no initial hit.
   percentage" (of the total, or of what's left): [OPEN] (test 36)
 - **Combo windows** open on the kit's `openCombo` trigger (the CharGrowthTable
   "COMBO TRIGGER" text) for 6 s, per operator. The window is on the world
-  clock. Casting the combo doesn't close it: after a cooldown shorter than
-  what is left of it, or one reset, the combo can be pressed again. [LOGS]
-  (round 49: 6271, 8056, a7a7; engine assumption `combo-window-press`,
-  reading `kept`) [ASSUMED] for the 6 s (`comboSkillPendingInterval`,
+  clock. Casting the combo uses it up: the next press needs a new trigger,
+  even where the combo is ready again before the 6 s are over. [LOGS]
+  (round 102; docs/design/timeline.md "A press uses its icon up")
+  [ASSUMED] for the 6 s (`comboSkillPendingInterval`,
   native settings via the reference simulators)
 - A trigger while every combo the window is for is on cooldown is lost: the
   combo needs a new one after the cooldown. [LOGS] (round 94; engine
   assumption `combo-window-cooldown`)
-- An operator's own combo doesn't open its own window, except a window of
-  its own skills (`openCombo.skills`, its next sequence). The window keeps
-  the largest event count of its openers (Si's finisher reads it). [DATA]
-  for the sequence; the rest [ASSUMED]
+- An operator's own combo opens its window like any other event, where its
+  cooldown lets it [LOGS] (round 102), or a window of its own skills
+  (`openCombo.skills`, its next sequence) [DATA]. The window keeps the
+  largest event count of its openers (Si's finisher reads it). [ASSUMED]
 - A kit without an `openCombo` trigger allows the combo whenever it's off
   cooldown. [ASSUMED] (timelineAssumptions)
 - Windows opened by a reaction: [OPEN] (test 35).

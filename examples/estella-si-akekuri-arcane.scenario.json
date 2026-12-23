@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "The owner's team (2026-11-14): Estella P5 (JET 9/9/5), Si P0 (Jade Vessel 9/9/4), Akekuri P5 (Thermite Cutter 9/9/5), Arcane P0 (Type 42: Solemn Phalanx 9/9/4) with the owner's gear pieces (base versions, weapon level 90 assumed; artifice full except the accessories' Intellect lines, tuned as the owner does to the most Intellect just below Will: Intellect 472.44, Will 473.50, WILL mode). Akekuri in slot 1 (the owner's order: Si's battle skill inflicts Heat, Akekuri gets Si's combo cooldown cut); Estella controlled; vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation (2026-12-23, round 98, the rules since round 97): the best of some hundred 60 s runs of the team's rule lists (reactions of 0 to 0.3 s), written down as a timeline: 3,716,957, against 1,906,792 for the old one repaired. An example, not a result: no search planned it.",
+  "description": "The owner's team (2026-11-14): Estella P5 (JET 9/9/5), Si P0 (Jade Vessel 9/9/4), Akekuri P5 (Thermite Cutter 9/9/5), Arcane P0 (Type 42: Solemn Phalanx 9/9/4) with the owner's gear pieces (base versions, weapon level 90 assumed; artifice full except the accessories' Intellect lines, tuned as the owner does to the most Intellect just below Will: Intellect 472.44, Will 473.50, WILL mode). Akekuri in slot 1 (the owner's order: Si's battle skill inflicts Heat, Akekuri gets Si's combo cooldown cut); Estella controlled; vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation (2026-12-23, round 98, the rules since round 97): the best of some hundred 60 s runs of the team's rule lists (reactions of 0 to 0.3 s), written down as a timeline: 3,683,900, against 1,906,792 for the old one repaired. An example, not a result: no search planned it.",
   "team": [
     {
       "operator": "chr_0019_karin",
@@ -294,7 +294,6 @@
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_ultimate_skill", "at": 41.8667 },
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_combo_skill", "at": 43.4667 },
     { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_normal_skill", "at": 43.4667 },
-    { "operator": "chr_0019_karin", "skill": "chr_0019_karin_combo_skill", "at": 44.0667 },
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_normal_skill", "at": 44.4 },
     { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_combo_skill", "at": 44.8333 },
     { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_combo_skill", "at": 44.8667 },

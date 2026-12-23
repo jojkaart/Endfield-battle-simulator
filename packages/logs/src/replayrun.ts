@@ -1180,7 +1180,8 @@ function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast
   if (!stops.length) return undefined;
   const key = windowKey(ctx, c.operator, skillId);
   const w = st.comboWindow[key];
-  const from = Math.max(Math.min(...stops.map((s) => s.start)), Math.ceil(st.readyAt[skillId] ?? 0), w && w.from <= f ? w.from : f);
+  // With no window open its opener is unknown: it holds the press back no further.
+  const from = Math.max(Math.min(...stops.map((s) => s.start)), Math.ceil(st.readyAt[skillId] ?? 0), w && w.until >= f ? w.from : 0);
   return from < f ? from : undefined;
 }
 
@@ -1202,8 +1203,7 @@ function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast
 function openerAhead(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): { readonly st: TimelineState; readonly opened?: WindowOpener } {
   if (c.kind !== "combo" || c.unlogged) return { st };
   const key = windowKey(ctx, c.operator, c.skillId);
-  // A window an earlier press ran in (combo-window-press `kept`) counts as shut here: its count was used.
-  if (replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null && !st.comboWindow[key]?.pressed) return { st };
+  if (replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null) return { st };
   const own = skillStops(ctx.data, c.skillId, f, { operator: c.operator, skillId: c.skillId, kind: c.kind }).stops.find((s) => s.start === f);
   if (!own) return { st };
   const end = f + own.scales.length;

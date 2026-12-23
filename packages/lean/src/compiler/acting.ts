@@ -26,7 +26,6 @@ export const openCombo: Compile<"openCombo"> = ({ team, expressions, skills: ofT
       skills,
       frames: seconds === undefined && whileBuff ? null : lasts,
       whileBuff: whileBuff ? team.buff(reader.operator, whileBuff) : null,
-      notByOwnCombo: named === undefined,
     },
   };
 };

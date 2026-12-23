@@ -249,9 +249,9 @@ export function withWindowEvent(ctx: { readonly replayed?: boolean; readonly sce
   return ctx.replayed || ctx.scenario?.recordWindows ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
 }
 
-/** A window as a WindowEvent's `before` keeps it (its start, its end now, whether a press ran in it), to spread into one; none: nothing. */
+/** A window as a WindowEvent's `before` keeps it (its start and its end now), to spread into one; none: nothing. */
 export function windowBefore(w: TimelineState["comboWindow"][string] | undefined): Pick<WindowEvent, "before"> {
-  return w ? { before: { from: w.from, until: w.until, ...(w.pressed ? { pressed: true as const } : {}) } } : {};
+  return w ? { before: { from: w.from, until: w.until } } : {};
 }
 
 /**
@@ -701,25 +701,21 @@ export interface WindowOpener {
  * views diffed window states to guess what happened, and a new state field broke the guess). `kind`:
  *   - `opened`: an openCombo opened it, no window open before (none, run out, its buff ended);
  *   - `refreshed`: an openCombo moved an open window's start, its count kept (the largest, combo-window-count);
- *   - `replaced`: an openCombo replaced an open window rather than merge with it: one a press ran in (combo-window-press
- *     `kept`), or one from inside the cooldown that the combo was ready since (combo-window-cooldown `trigger`);
+ *   - `replaced`: an openCombo replaced an open window rather than merge with it: one from before its combo's last
+ *     cooldown ended;
  *   - `shut`: the event an openCombo saw while the combo's cooldown kept the window shut (combo-window-cooldown `shut`);
- *   - `pressed`: a press ran in it and left it open to its end (combo-window-press `kept`);
- *   - `used`: a press took it away (`used`);
+ *   - `used`: a press used it up;
  *   - `forced`: a logged press found it shut, and the log replay opened one counting 1 for it (drivers.ts replayCast);
  *   - `closed`: its buff ended (whileBuff); `reset`: a level's revival cleared it (resources.ts levelRevivalAnswer);
  *   - `ahead`: the log replay took for a press the window an opener logged inside the combo's own slow-down opened
- *     (packages/logs replayrun.ts openerAhead: its `before`, the shut or pressed window it replaced).
+ *     (packages/logs replayrun.ts openerAhead: its `before`, the shut window it replaced).
  */
 export interface WindowEvent {
   readonly frame: number;
   /** The window's key (timing.ts windowKey: the operator, or `operator>skillId` for a window of its own skills). */
   readonly key: string;
-  readonly kind: "opened" | "refreshed" | "replaced" | "shut" | "pressed" | "used" | "forced" | "closed" | "reset" | "ahead";
-  /**
-   * The window after it (opened, refreshed, replaced, pressed, forced, ahead): its end then and count. Later stops move
-   * the end, the press's own cast's among them (a `pressed` event's: the state after its step has it).
-   */
+  readonly kind: "opened" | "refreshed" | "replaced" | "shut" | "used" | "forced" | "closed" | "reset" | "ahead";
+  /** The window after it (opened, refreshed, replaced, forced, ahead): its end then and count. Later stops move the end. */
   readonly until?: number;
   readonly count?: number;
   /** The buff it lasts while (opened, refreshed, replaced: TimelineState.comboWindow `whileBuff`). */
@@ -731,11 +727,11 @@ export interface WindowEvent {
   /** The battle event that ran the openCombo (opened, refreshed, replaced, shut): WindowOpener. */
   readonly event?: WindowOpener;
   /**
-   * The window there was before it, where one was: its start, its end as of this frame (the stops since it opened
-   * included) and whether a press ran in it. A window's last end is the next event's `before`, or the fight's last state's.
+   * The window there was before it, where one was: its start and its end as of this frame (the stops since it opened
+   * included). A window's last end is the next event's `before`, or the fight's last state's.
    */
-  readonly before?: { readonly from: number; readonly until: number; readonly pressed?: true };
-  /** pressed, used, forced: the combo pressed and its cast's index in TimelineState.casts. */
+  readonly before?: { readonly from: number; readonly until: number };
+  /** used, forced: the combo pressed and its cast's index in TimelineState.casts. */
   readonly skillId?: string;
   readonly cast?: number;
   /** shut: the frame the cooldown had the window's combos ready from. */
@@ -847,20 +843,18 @@ export interface TimelineState {
    * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
    * `by`: the id of the kit trigger whose openCombo opened or last refreshed it (actions.ts; absent: the log replay
    * opened it for a press, drivers.ts); a record for the views (round 48, the round-47-combo-windows report point 5:
-   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out. `pressed`: under engine
-   * assumption `combo-window-press` `kept`, a press ran in it: it stays open to its end for another press once the
-   * cooldown ends, its count used (1) and its source dropped, and the next event replaces it (actions.ts).
+   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out.
    * `forced`: the log replay opened it for a logged press that found it shut (drivers.ts replayCast; its WindowEvent
    * kind `forced`), never a game event: a record for the views and probes (round 54, the round-53-combo-windows report
    * point 5: kept-triggers.ts told it from a source-less kit window only by what it lacked), which planning's state key
    * leaves out (a simulation never makes one). `event`: the battle event that ran the openCombo which opened or last
    * refreshed it (WindowOpener; round 60), a record the state key leaves out too.
    */
-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly event?: WindowOpener; readonly pressed?: true; readonly forced?: true }>>;
+  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly event?: WindowOpener; readonly forced?: true }>>;
   /**
    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
-   * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
-   * window closes. Applications with `element: "window"` read it (landing.ts windowSourceAt; the game's native
+   * opened or refreshed the window or the combo's cooldown kept it shut, kept after the window closes.
+   * Applications with `element: "window"` read it (landing.ts windowSourceAt; the game's native
    * EntityBB_consumed_type: Arcane's touch, in-game test 33).
    */
   readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number }>>;

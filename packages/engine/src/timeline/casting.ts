@@ -357,17 +357,10 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     next = { ...next, energy: { ...next.energy, [operator]: Math.max(0, had - costs.energyCost) }, energySpent: { ...next.energySpent, [operator]: (next.energySpent[operator] ?? 0) + Math.min(had, costs.energyCost) } };
   }
   if (skill.energyBlockSeconds) next = { ...next, energyBlockedUntil: { ...next.energyBlockedUntil, [operator]: frame + Math.round(skill.energyBlockSeconds * FPS) } };
-  // The press uses its window up, or (engine assumption combo-window-press `kept`) the window runs on through it for
-  // another press, its count used: the next press in it reads 1, with no source, as one the press found shut.
-  const pressedIn = windowOf !== undefined ? next.comboWindow[windowOf] : undefined;
-  if (!followUp && windowOf !== undefined && pressedIn) {
+  // The press uses its window up: the next one needs a new trigger (docs/design/timeline.md "A press uses its icon up").
+  if (!followUp && windowOf !== undefined && open) {
     const { [windowOf]: _used, ...rest } = next.comboWindow;
-    if (engineReading(ctx.scenario, "combo-window-press") === "used") next = withWindowEvent(ctx, { ...next, comboWindow: rest }, { frame, key: windowOf, kind: "used", skillId, cast: castIndex, ...windowBefore(pressedIn) });
-    else {
-      const { source: _source, consumedSource: _consumed, ...kept } = pressedIn;
-      next = { ...next, comboWindow: { ...rest, [windowOf]: { ...kept, count: 1, pressed: true } } };
-      next = withWindowEvent(ctx, next, { frame, key: windowOf, kind: "pressed", until: kept.until, count: 1, skillId, cast: castIndex, ...windowBefore(pressedIn) });
-    }
+    next = withWindowEvent(ctx, { ...next, comboWindow: rest }, { frame, key: windowOf, kind: "used", skillId, cast: castIndex, ...windowBefore(open) });
   }
   // Link (buff_common_affixes_combo_trigger → skillimbue_atk): stacks a kit gives the team (trigger action `link`: the data's
   // ComboAction, not every combo; batch 4, Lifeng G2 and Camille G2, from the data and five logs); the next battle skill or

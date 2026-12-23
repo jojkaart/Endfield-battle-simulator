@@ -188,7 +188,7 @@ function main(): void {
       process.stderr.write(`tie-order: ${short}\n`);
       const { replay } = logBuffReplay(fixtureData(data, fx), fx, {});
       presses = (replay.windowHistory ?? []).flatMap((s) => {
-        const p = s.presses[0];
+        const p = s.press;
         const opening = p && [s.first, ...s.refreshes].filter((e) => e.frame <= p.frame && e.kind !== "forced" && e.kind !== "ahead").at(-1);
         const controlled = opening ? replay.stateAt(opening.frame)?.controlled : undefined;
         return p && opening ? [{ op: s.key.split(">")[0] as string, open: opening.frame, press: p.frame, order: p.cast ?? -1, kind: openingKind(opening.event, opening.by), by: opening.event?.operator ?? "?", ...(controlled ? { controlled } : {}) }] : [];

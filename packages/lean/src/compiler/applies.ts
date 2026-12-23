@@ -68,7 +68,7 @@ export class Applications {
         rest(others);
         if (elementNamed(element) === undefined) {
           team.gaps.lackIf(stacks, reader.where, `stacks of an infliction of ${element}`);
-          return this.repeat(false, reader, element === "window");
+          return this.repeat(false, reader);
         }
         return { infliction: { element, stacks: this.level(stacks, reader) } };
       }
@@ -114,13 +114,13 @@ export class Applications {
   }
 
   /** What opened the combo's window: of what a trigger can open it on, the core repeats these alone. */
-  private repeat(physical: boolean, { operator, skillId, event, where }: Reader, again = false): object {
+  private repeat(physical: boolean, { operator, skillId, event, where }: Reader): object {
     const { gaps, triggers, ctx } = this.team;
     gaps.lackIf(!event.includes("count"), where, "a repeated event of a trigger's hit");
     gaps.lackIf(ctx.ownWindows.get(this.team.id(operator))?.has(skillId), where, "a repeated event of a window of its own");
     const openers = triggers.filter((x) => x.operator === operator && x.part.do.some(({ kind }) => kind === "openCombo"));
     gaps.lackIf(openers.some(({ part: { on } }) => on.event !== "inflictionApplied" && on.event !== "physicalStatus"), where, "a repeated event that is no infliction or physical status");
-    return { repeat: { physical, again: again ? operator : null } };
+    return { repeat: { physical } };
   }
 
   private physical({ status, forced = false, multiplierKey, ...others }: PhysicalApplication, reader: Reader): object {

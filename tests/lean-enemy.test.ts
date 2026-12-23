@@ -456,16 +456,11 @@ describe("a combo that repeats what opened its window", () => {
     expect(after(75, "crack", "crush").vulnerable).toMatchObject({ stacks: 1 });
   });
 
-  it("repeats it at a second press in the window too where the kit says so, as it opened last", () => {
-    const quick: Act = { kind: "combo", cooldown: 0, hits: [{ applies: [{ kind: "infliction", element: "window" }] }] };
-    const { state } = play({ a: { skills: { ...skills, quick }, triggers: lights } }, [[0, "a.fire"], [40, "a.cryst"], [50, "a.quick"], [90, "a.quick"]], { durationFrames: 110 });
-    expect(state.statuses.reactions.map((x) => x?.level ?? 0)).toEqual([0, 0, 1, 0]);
-  });
-
-  it("repeats nothing at a second press in the window", () => {
+  it("repeats nothing at a press without an icon", () => {
     const quick: Act = { ...repeats, cooldown: 0 };
-    const { state } = play({ a: { skills: { fire: skills.fire, quick }, triggers: lights } }, [[0, "a.fire"], [30, "a.quick"], [70, "a.quick"]], { durationFrames: 90 });
-    expect(state.statuses.infliction?.stacks).toBe(2);
+    const stacks = (triggers: typeof lights) => play({ a: { skills: { fire: skills.fire, quick }, triggers } }, [[0, "a.fire"], [30, "a.quick"], [70, "a.quick"]], { durationFrames: 90 }).state.statuses.infliction?.stacks;
+    // What the first combo repeats lights its operator's icon again, so the second repeats it, too.
+    expect([stacks([]), stacks(lights)]).toEqual([1, 3]);
   });
 });
 

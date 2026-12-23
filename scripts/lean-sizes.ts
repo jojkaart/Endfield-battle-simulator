@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "..");
 
 /** What the core may come to: raised only in a commit that says what was tried instead. */
-export const CEILINGS = { lines: 4829, linesOfAFile: 300, kinds: 112, stateFields: 130 };
+export const CEILINGS = { lines: 4814, linesOfAFile: 300, kinds: 112, stateFields: 129 };
 
 export interface CoreFile {
   readonly file: string;
