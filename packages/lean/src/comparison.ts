@@ -1,12 +1,12 @@
 // The proof while the core is being built up: the engine and the core play the same fight, by the same presses or each by
 // the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
 // crits must be equal; damage may differ by the order in which sums are added.
-import { ATK_SNAPSHOT_ZONES, FPS, PLAYER_PROFILES, SP, advance, applyNow, comboReadyFrame, createContext, hitAt, hitCount, init, playRules, type GameData, type LandedHit, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { ATK_SNAPSHOT_ZONES, FPS, PLAYER_PROFILES, advance, applyNow, comboReadyFrame, createContext, hitAt, hitCount, init, playRules, type GameData, type LandedHit, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { CARRIED_LINK, LINK, isOnlyOurs } from "./compiler/team.ts";
 import { Unsupported } from "./compiler/gaps.ts";
-import { LeanCore, NEVER, begins, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
+import { LeanCore, NEVER, begins, buffsOf, spAtEnd, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -295,8 +295,9 @@ function raisesOf(hit: LandedHit, names: Names): string[] {
   return hit.modifiers.flatMap(({ kitBuff, zone }) => (kitBuff && !(withoutAtk && ATK_SNAPSHOT_ZONES.has(zone)) ? [`${kitBuff.owner} ${kitBuff.id}`] : []));
 }
 
-function coreLanding(names: Names, { frame, source, cast, crit, crit_chance: chance, damage, raises }: Landing): ComparedLanding {
-  const buffs = raises.map(({ buff }) => names.buffs[buff] as Names["buffs"][number]).filter(({ id }) => id !== CARRIED_LINK);
+function coreLanding(names: Names, landing: Landing): ComparedLanding {
+  const { frame, source, cast, crit, crit_chance: chance, damage } = landing;
+  const buffs = buffsOf(landing).map((buff) => names.buffs[buff] as Names["buffs"][number]).filter(({ id }) => id !== CARRIED_LINK);
   const told = { crit, chance, damage, raisedBy: eachOnce(buffs.map(({ owner, id }) => `${owner} ${id}`)) };
   if ("hit" in source) {
     const { operator, skillId, hitId } = names.hits[source.hit] as Names["hits"][number];
@@ -410,11 +411,6 @@ function lacksLink(coming: TimelineState["scheduled"][number], { casts }: Timeli
   return names.hits.some((x) => x.needsLink && x.hitId === coming.hitId && x.skillId === coming.skillId && x.operator === coming.operator);
 }
 
-/** The core counts what regenerated only when something asks for it. */
-function spNow({ now, sp }: CoreState): number {
-  const frames = Math.max(0, now - Math.max(sp.counted_at, sp.paused_until));
-  return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
-}
 
 /** When a cooldown is over as things are. While a buff makes it faster the engine says so, the core as if the buff had gone. */
 function cooldownOver(names: Names, { now, buffs }: CoreState, over: number, skill: number): number {
@@ -468,7 +464,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
     scheduled: state.schedule.entries.map(({ due }) => due.frame).sort((a, b) => a - b),
-    sp: [spNow(state), state.sp.returned],
+    sp: [spAtEnd(state), state.sp.returned],
     spGiven: together(sp.map(({ source, amount }) => [`${names.operators[names.spSources[source]?.operator ?? -1]} ${names.spSources[source]?.from}`, amount])),
     spLost: sp.reduce((sum, { lost }) => sum + lost, 0),
     stacks: state.stacks.counts,

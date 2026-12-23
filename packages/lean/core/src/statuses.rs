@@ -4,8 +4,9 @@
 use crate::ids::{MOST_OPERATORS, OperatorId};
 use crate::kinds::{Element, Reaction};
 use crate::model::Model;
+
 use crate::time::{Frame, Hold, SECOND, next_after};
-use crate::zones::{AtkOfThen, Zone, Zones};
+use crate::zones::{AtkOfThen, Raiser, Zone, Zones};
 use serde::Serialize;
 use std::mem::take;
 
@@ -130,9 +131,19 @@ impl Statuses {
 
     /// What the enemy's statuses change of a hit's zones; `arts`: the hit is of an Arts element.
     pub fn raise(&self, model: &Model, arts: bool, now: Frame, zones: &mut Zones) {
-        let raising = if arts { self.reaction(Reaction::Electrification, now) } else { self.breach(now) };
-        zones.raise(Zone::DamageTaken, raising.map_or(0.0, |x| x.effect));
-        zones.raise(Zone::Resistance, self.corroded(model, now));
+        let (by, raising) = if arts {
+            (Raiser::Electrification, self.reaction(Reaction::Electrification, now))
+        } else {
+            (Raiser::Breach, self.breach(now))
+        };
+        let taken = raising.map_or(0.0, |x| x.effect);
+        if taken > 0.0 {
+            zones.add(by, Zone::DamageTaken, taken);
+        }
+        let corroded = self.corroded(model, now);
+        if corroded > 0.0 {
+            zones.add(Raiser::Corrosion, Zone::Resistance, corroded);
+        }
     }
 
     /// The Combustion whose tick is still to land.

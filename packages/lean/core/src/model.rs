@@ -186,8 +186,8 @@ pub struct EnemyRules {
     /// The bar's height at each node.
     pub stagger_nodes: Vec<f64>,
     pub staggered_frames: Frame,
-    /// The damage factor while Staggered.
-    pub staggered_damage: f64,
+    /// How much more damage it takes while Staggered: 1 is twice as much.
+    pub staggered_more_damage: f64,
     /// The stop when the bar breaks.
     pub break_curve: CurveId,
     /// Frames an infliction and Vulnerable last after the last stack.

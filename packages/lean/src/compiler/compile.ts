@@ -174,7 +174,7 @@ function enemyRules(team: Team, skills: Skills): object {
     staggerBar: bar,
     staggerNodes: ctx.enemy.staggerNodes.map((share) => share * bar),
     staggeredFrames: staggerFrames(ctx),
-    staggeredDamage: 1 + data.constants.staggerDamageTaken,
+    staggeredMoreDamage: data.constants.staggerDamageTaken,
     breakCurve: skills.curve(new Array<number>(breakHoldFrames(ctx.scenario.options.assume)).fill(0)),
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,

@@ -1,6 +1,7 @@
 // The Rust core in Node: hands a compiled fight over, asks for fights and reads the answer. Everything crosses as one JSON
 // text each way (packages/lean/core/src/border.rs), and nothing crosses while a fight plays.
 import { readFileSync } from "node:fs";
+import { FPS, SP } from "@efsim/engine";
 import { builtCore, type Build } from "./build.ts";
 
 /** What the core lets Node call; border.rs says what each does. */
@@ -88,14 +89,34 @@ export interface Landing {
   readonly crit: boolean;
   readonly crit_chance: number;
   readonly without_crit: number;
-  /** What each buff added to a zone of it, where looks were asked for. */
-  readonly raises: readonly { readonly buff: number; readonly zone: string; readonly amount: number }[];
+  /** What was added to its zones, where looks were asked for. */
+  readonly raises: readonly Raise[];
 }
+
+export interface Raise {
+  readonly by: { readonly buff: number } | "breach" | "corrosion" | "electrification" | "stagger";
+  readonly zone: string;
+  readonly amount: number;
+}
+
+/** An event of what the enemy suffers from (events.rs), by its name. */
+export interface StatusEvent {
+  readonly operator: number;
+  readonly count: number;
+  readonly what: string | Readonly<Record<string, unknown>>;
+}
+
+/** What happened to the enemy besides damage: to its statuses, or what a hit took off the Stagger bar. */
+export type Suffered = { readonly status: StatusEvent } | { readonly stagger: { readonly by: number; readonly taken: number; readonly broke: boolean } };
 
 /** Everything that landed or was given; `lost`: what of it the full bar didn't take. */
 export interface FightRecord {
   readonly landings: readonly Landing[];
+  /** Each with the number of landings before it. */
+  readonly suffered: readonly (readonly [landings: number, what: Suffered])[];
   readonly sp: readonly { readonly source: number; readonly amount: number; readonly lost: number }[];
+  /** By all casts. */
+  readonly sp_spent: number;
   readonly energy: readonly { readonly to: number; readonly from: "spentSp" | "hit" | { readonly trigger: number }; readonly amount: number; readonly lost: number }[];
 }
 
@@ -134,6 +155,18 @@ function compiledCore(build: Build): WebAssembly.Module {
   const core = compiled.get(build) ?? new WebAssembly.Module(readFileSync(builtCore(build)));
   compiled.set(build, core);
   return core;
+}
+
+/** The team's SP in a state; the core counts what regenerated only when something asks for it. */
+export function spAtEnd(state: unknown): number {
+  const { now, sp } = state as { readonly now: number; readonly sp: { readonly amount: number; readonly counted_at: number; readonly paused_until: number } };
+  const frames = Math.max(0, now - Math.max(sp.counted_at, sp.paused_until));
+  return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
+}
+
+/** The buffs that raised a landing, as often as each is listed. */
+export function buffsOf({ raises }: Pick<Landing, "raises">): number[] {
+  return raises.flatMap(({ by }) => (typeof by === "object" ? [by.buff] : []));
 }
 
 /** JSON leaves out what is undefined and writes a number that isn't finite as null; the core would take both for "none". */

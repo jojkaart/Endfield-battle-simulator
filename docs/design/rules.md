@@ -963,10 +963,10 @@ of the very fights the DPS is of: [lean-core-stage3.md](lean-core-stage3.md#3-st
   hits (from what raised each hit: the share of its damage, and of its
   ultimate's, each applied to; uptime on it) and the enemy's states
   (Vulnerable, inflictions, statuses, Staggered: uptime, share of its
-  damage and ultimate damage landed under them). A hit that breaks the
-  Stagger bar counts as "while Staggered", here and per operator, though
-  it doesn't have the ×1.3 yet: 1.3–5.6% of that damage on four example
-  teams, a known fault that stage 3's step 4 mends;
+  damage and ultimate damage landed under them). "While Staggered",
+  here and per operator, is what the Stagger raised, so not the hit that
+  breaks the bar (until round 107 it counted: 1.3–5.6% of that damage on
+  four example teams);
 - sustained DPS as a distribution (mean, sd split delays / crits, 5–95%).
 
 **Marginal values**: per operator, the team's sustained DPS with one
