@@ -40,7 +40,8 @@ own test file (tests/<base>.test.ts) beside that budget, the rest named
 (`--named-budget <s>`, 0 names them only); a test file that passed at
 the same inputs, here or in premerge, isn't run again, nor by premerge
 after a pass here (round 110); files that only timed out re-run alone
-with a 300 s timeout, as in premerge; a failure a later commit mends:
+with a 300 s timeout, as in premerge; a tests/slow/ file is named, never
+run; a failure a later commit mends:
 `-- --expect "<words of its line>"`, never `--no-verify`, which hides
 the next one too (round 110); a changed file whose code an
 added file took runs the tests quoting its path, moveSources; a line at
@@ -61,8 +62,8 @@ when BuffReplay or tests/helpers/replay.ts changed, and
 >>>>>>>
 ```
 
-"Worktrees and sub-agents", the commit recipe: the guard judges every commit of a call, a message file by its text alone,
-and an amend by what is staged.
+"Worktrees and sub-agents", the commit recipe: the guard judges each commit it can read in a call, a message file by its
+text alone, and an amend by what is staged.
 
 ```
 @@@ CLAUDE.md
