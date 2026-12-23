@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 436 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 437 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -151,6 +151,78 @@ lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
 Of the edits tried across the five Si teams, taking Si's and Rossi's battle
 skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
 the fourth's ultimate helped only Gilberta's team.
+
+## 2026-12-23: Round 99: Typhoeus's icon comes up at her combo cooldown's end with 8 Signs
+
+**Goal:** decide from the logs when Typhoeus's combo icon comes up. Round 97
+made every trigger inside a cooldown a lost one, and 20 of her 70 logged
+combo presses had no icon after it.
+
+**The answer:** she presses after all 22 cooldown ends at 8 Signs, 17 of
+them with no new Sign. So her icon comes up when the cooldown ends if she
+holds 8 Signs then, for the ordinary 6 s. 3 presses are left without one:
+one follows an away stretch, two sit on the edge by a frame or two. The
+table, both clocks and both halves of the logs, is in
+[assumptions.md](design/assumptions.md) combo-window-cooldown; the probes
+are scripts/probes/timing/typhoeus-icon.ts and typhoeus-icon-report.ts.
+
+**Against it, the owner's** tests 124 and 127. They said on 2026-12-23 that
+the timing was never tested and that what they saw is "only a one sided
+result". The conflict is written at both tests, not explained. Nor is it
+known why only she has this: her files name nothing that listens to
+combo_trigger_combo, and nothing adds a Sign over time.
+
+**The mechanism** (its plan, as the reviewer and the lead asked for it):
+
+1. A cooldown's end becomes an event, `comboCooldownEnded`, carrying its
+   operator. Only an operator whose own kit listens gets one.
+2. resources.ts `readySettings`, which every change of a ready frame goes
+   through, marks the operator's combo as cooling
+   (TimelineState.comboCooling).
+3. advance.ts reads the end from the live ready frames, so a cut, a rate or
+   a reset moves it, and runs it last in its frame (step `cooldownEnd`).
+4. Raising it takes the mark off: one event per cooldown, one for the two
+   forms of her combo, none for a combo ready since the fight's start.
+5. Her trigger cooldown_end opens the ordinary window if she holds 8 Signs.
+
+**Measured** (f93e0dc6 against 84dd44a4): no log's verdicts moved. Combo
+presses that find the window shut: development 57 → 45, hold-outs 15 → 12;
+her own 17 → 4, three of them placed late and one after an away stretch.
+Against it: presses past an older icon 140 → 145, five clear cases of her
+icon passed over (assumptions.md lists them). The unaided simulation's mean
+−27.4 → −26.3% (Typhoeus −31.2 → −25.2%); 8bca alone is worse, not looked
+into (open-problems, the unaided simulation). The example lists as they are:
+the Kay team +4.31% ± 0.56, the Perlica team −1.55% ± 0.77 (its list was
+searched under the old rule; round 98 searches both). Every list passes its
+300 s checks.
+
+**Found by the second review:** a press made before the log
+(replayrun.ts `withCastBeforeLog`) moves the ready frames back by itself and
+lost the mark. It carries it now.
+
+**In the lean core too**, without a state field: the end is something to come
+in its schedule, moved whenever the cooldown is (lean-core.md, Set B). The mark
+isn't needed: a pending end says that a cooldown ran. Refused for an operator
+who also has a buff on that cooldown's speed (no kit has both). Checked: 100
+random teams with her and 3,937 made-up fights are equal (`random --made-up
+--paths` makes such triggers now), and her two teams over 32 seeds, both starts
+and three players: the Kay team in all 192 fights, the Perlica team in 177 of
+192. Of the 15, a Corrosion applied inside a stop explains 14, the reset of
+Arcane's combo one (`tight`, seed 1011); both were known (lean-core.md "Changes
+on their way"), and with the engine's Corrosion rule changed on a copy the 14
+are equal. Four builds differ, by the first of the two.
+
+**Dropped, the first form** (4473ee38, found wrong in the code review): the
+four triggers opened the window at the Sign, its end set to the ready frame
+plus 6 s. Every stop before the cooldown's end lengthened the icon (7–11 s
+in fc63 and 1d91), a cooldown moved later left the end where it was, and
+its guard against Signs the combo takes away missed the case it was written
+for (c77c 112.53 s). A window that starts later must be opened later.
+
+**Also found:** cast events sharing one ms are in the export's own order,
+never the presses' ([data.md](design/data.md) "Cast events of one ms").
+Round 57's "27 of 28 pairs put the older press first" is 13 of 14 on the
+pairs that can tell.
 
 ## 2026-12-23: Round 96, agent D: the player who notices things, on the lean core
 
@@ -515,71 +587,3 @@ its cast event's missing lag fits best (+10.5), but only on one half of the
 logs (−3.4 and +13.9): recorded, not built. 4d60 Arcane, at most 17.28 s
 between two casts of an 18 s cooldown, is explained by no stop. In Tower 25,
 8 of 35 presses at 30–40 layers have no trigger since the cooldown's end.
-
-## 2026-12-22: Round 93: the player notices things, not rules
-
-**Goal.** Round 88 found that saying every rule of a list twice is worth
-+14 to +18% to the casual player with the play unchanged: a reaction delay
-was drawn per rule. A `shows` filter had no delay at all. Wanted: numbers
-that depend on what the player does and sees, not on how the list words it.
-
-**The rule** (engine planning/noticing.ts; docs/design/rules.md
-"Noticing"). Each condition a rule reads is a thing, and so is the button it
-presses; a change of it is noticed a delay later, by its cue class. A press is
-called for while one of its rules holds; one draw, taken as that begins, says
-how attentive the player is until the press. The press is made once some rule
-for it holds by what the player has noticed. `tight` keeps its whole-cue mode:
-its numbers are those of before for every list that names each press once.
-
-**How it got there.** The plan went to the lead first. The first version kept
-per press what the player takes each thing for, with a draw per glance. The
-code review (a fresh agent, docs/review.md) broke it twice: any press made
-everything still being noticed known (the basic attack as a last rule: +5.4%
-on Estella's list), and a condition that says nothing new changed the delay.
-Its simpler design replaced the first one: belief follows from when a thing
-last changed and one draw, so nothing is kept that a wording could touch. Its
-second look found two gaps: a range that came and went unnoticed (now its two
-thresholds), and `not combo X` while X's icon waits behind an older one.
-Everything measured before the rewrite was thrown away.
-
-**Results** (docs/design/rules.md "What a wording is worth", "What moved"):
-
-- Eleven rewordings of the Akekuri list are worth +0.0% ± 0.0 to the casual
-  player (8 seeds, both starts); "each rule twice" had been +22%.
-- `tight`: a rule said twice exactly 0, split in two within the noise (12
-  seeds); leaving the SP out of a cue still changes the play (−11.4%): its
-  free presses, open. Unmoved for the lists that name each press once. Of the five that
-  name one twice, Estella's moves +1.1% ± 0.3, the others within the noise.
-- Casual, 32 seeds, both starts: most lists −2 to −6% (likely the look at
-  the buttons), the Typhoeus-Kay list +8.3% ± 1.4, Typhoeus-Perlica +2.7% ± 1.2.
-- Mimino's slot, casual, 48 seeds: Gilberta +17.8% ± 1.3, Perlica +10.5% ±
-  1.1, Pogranichnik +7.1% ± 1.1, Arcane +2.9% ± 1.1: the ranking holds. The
-  precise order doesn't since round 91 (Pogranichnik +15.9%, Perlica +14.8%,
-  Gilberta +11.1% with round 88's lists): the engine's doing, not this
-  round's.
-- CPU of a rule run: ×1.00 (bench, 3 pairs, 95% ×0.94 to ×1.07: undecided).
-
-Not measured, by the lead's decision (every list is searched again on the
-next engine): `tight` as a plain profile under the final rule, and the
-wordings on more teams. The one casual guided search allowed ran on the
-first version of the rule: two rounds, nothing kept.
-
-**Decisions.**
-
-- `tight` as a plain profile (every button costs its look) is measured, not
-  taken: the example lists are tuned to the free presses. The lead's: a round
-  of its own that searches every list again, with `shut`.
-- A wait counted in the head ends when the player's own count does, without
-  the timer class's delay on top.
-- The Robustness line plays the bot on every seed (round 88's friction
-  report, point 8).
-
-**Dead ends.** The slowest class of the rule for its one draw; a new rule
-waiting for its own conditions (a rule split by the enemy's infliction lost
-23%); looking at the SP before asking whether a battle skill can be used, for
-speed (no gain in 7 alternating runs).
-
-**Still open.** A cue the player's own press makes predictable (the owner:
-experienced players anticipate) has its class's delay like any other; the
-roadmap's "Anticipation in the player model". packages/lean plays the 0.3 s
-player only and needs nothing.

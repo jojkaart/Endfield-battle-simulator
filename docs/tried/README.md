@@ -355,7 +355,8 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   casts, each across several teammates' stops; 6a02 plain 569 → 559, no log better by more than a hit: held back.
 - [2026-12-22-typhoeus-kept-under-shut.diff](2026-12-22-typhoeus-kept-under-shut.diff): round 94: Typhoeus's four window
   triggers name `onCooldown: "trigger"` themselves, so the engine's combo-window-cooldown default can move to `shut` without
-  her; no change under today's default. Held back with that default, for the lead.
+  her; no change under today's default. Held back with that default, for the lead. Superseded in round 99: her icon comes
+  up at the cooldown's end with 8 Signs (docs/design/assumptions.md combo-window-cooldown).
 - [2026-12-23-corrosion-held-by-both-stops.diff](2026-12-23-corrosion-held-by-both-stops.diff): round 96, held back for
   the engine's next round: a Corrosion applied inside a stop stands still through a second one too; hold-outs 4 better,
   0 worse, but 7910 plain 503 → 362 while its total comes right.

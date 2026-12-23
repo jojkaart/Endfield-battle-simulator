@@ -68,7 +68,9 @@ describe("unaidedRun", () => {
   // 1d91 with Liino watched (unaidedRun `watch` changes nothing else), one run for the two tests below.
   const LIINO = "chr_0035_liino";
   let liinoRun: UnaidedRun | undefined;
-  const liino1d91 = () => (liinoRun ??= unaidedRun(data, "1d91", devFixture("1d91"), { replay: logBuffReplay(data, devFixture("1d91")), watch: LIINO }));
+  // The reading under which some of her combos are held (round 99).
+  const assume = { "typhoeus-combo-kept": "shut" };
+  const liino1d91 = () => (liinoRun ??= unaidedRun(data, "1d91", devFixture("1d91"), { assume, replay: logBuffReplay(data, devFixture("1d91"), { assume }), watch: LIINO }));
 
   it("makes the replay's pre-fight press as the check does, its SP not spent (1d91: Liino's Vocalist Stance)", () => {
     // Her combo at 8.63 s: Ardelia's forced Corrosion at 7.73 s opens it only in her stance, entered at −0.57 s.

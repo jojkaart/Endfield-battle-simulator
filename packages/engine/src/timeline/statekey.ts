@@ -214,6 +214,8 @@ const STATE_KEY: KeyRules<TimelineState> = {
   },
   // Read as `> frame` or max(frame, ⌈it⌉) (timing.ts startFrom, drivers.ts startsNow; resources.ts, actions.ts skip ended ones).
   readyAt: (r, env) => entries(r, (f) => Math.ceil(f) > env.frame),
+  // A cooldown over with its event still to come (a reset at the state's own frame) isn't one over and done with.
+  comboCooling: (c) => (Object.keys(c).length ? c : undefined),
   scheduled: scheduledKey,
   // Read only as `> frame` (casting.ts Link use, actions.ts link gain).
   link: (l, env) => l.filter((f) => f > env.frame),

@@ -22,7 +22,8 @@ const PLAYED = [
 
 /**
  * Of those, the one whose fight isn't the engine's, by the same presses: a Corrosion applied inside a stop
- * (docs/design/lean-core.md, "Changes on their way").
+ * (docs/design/lean-core.md, "Changes on their way"). The team of Typhoeus and Perlica has it too, in some 7% of its
+ * fights, but not in the one played here (seed 1001).
  */
 const NOT_YET_EQUAL = "examples/ink-melt";
 

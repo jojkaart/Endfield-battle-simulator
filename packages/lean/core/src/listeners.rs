@@ -12,6 +12,8 @@ pub struct Listeners {
     pub hit: Vec<[Vec<TriggerId>; 2]>,
     /// By skill, then whether it was cast beside another.
     pub cast: Vec<[Vec<TriggerId>; 2]>,
+    /// By the operator whose combo it is.
+    pub combo_cooldown_ended: Vec<Vec<TriggerId>>,
     pub fight_start: Vec<TriggerId>,
     pub enemy_charge: Vec<TriggerId>,
     /// By the operator attacked.

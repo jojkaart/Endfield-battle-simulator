@@ -427,7 +427,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     acting: beside ? (_opts.teammate && s.acting[operator] ? { ...s.acting, [operator]: { ...s.acting[operator], auto: true as const } } : s.acting) : { ...s.acting, [operator]: { skill: skillId, frame, cast: castIndex, ...(openWindows.length ? { windows: openWindows } : {}), ...(_opts.teammate ? { auto: true as const } : {}) } },
     ...(full.timing.specification === 8 ? { stagger: { ...s.stagger, finisherUsed: true } } : {}),
     chainNext: beside ? next.chainNext : chainAfter(ctx, next, operator, skill, frame, openWindows),
-    ...readySettings(next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, Math.min(frame, _opts.cooldownFrom ?? frame), s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
+    ...readySettings(ctx, next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, Math.min(frame, _opts.cooldownFrom ?? frame), s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
     ...(skill.takesControl ? { controlled: operator } : {}),
     // A skill that takes control leaves the operator it replaces attacking on its own (teammates.ts controlChange).
     scheduled: ((all) => (skill.takesControl && s.controlled !== operator ? controlChange(ctx, all, s.controlled, operator, frame) : all))([...next.scheduled, ...landed.pending, ...laterStops, ...(beside ? [] : planned)]),

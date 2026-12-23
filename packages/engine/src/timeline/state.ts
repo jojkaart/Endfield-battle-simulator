@@ -901,6 +901,12 @@ export interface TimelineState {
   /** Per skill ID: frame from which it's off cooldown (a combo cooldown run at a recovery rate may end within a frame: ready from the next whole one). */
   readonly readyAt: Readonly<Record<string, number>>;
   /**
+   * The operators whose combo's cooldown started and hasn't had its `comboCooldownEnded` event yet: set where a ready frame
+   * is (resources.ts readySettings), taken off as the event is raised (advance.ts), so each cooldown has one, wherever a
+   * cut, a rate or a reset moves its end. Only operators whose kit listens (context.ts cooldownEndCombos); absent: none yet.
+   */
+  readonly comboCooling?: Readonly<Record<string, true>>;
+  /**
    * Everything due later, in the order it was scheduled (Scheduled: hits on their way, delayed trigger actions, team
    * energy, jumps on casts' timelines, Arts Bursts, the enemy's actions); advance runs them in the order of
    * docs/design/timeline.md "Order within a frame".

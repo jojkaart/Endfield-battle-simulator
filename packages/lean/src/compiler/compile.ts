@@ -57,8 +57,8 @@ export interface Names {
   readonly spSources: readonly SpSource[];
   /** A status's damage goes by its class. */
   readonly classes: readonly DamageClass[];
-  /** By combo window, its operator, and the skill where it is that skill's alone. */
-  readonly windows: readonly { readonly operator: number; readonly skill?: number | undefined }[];
+  /** By combo window, its operator and the ids of its skills, and the skill where it is that skill's alone. */
+  readonly windows: readonly { readonly operator: number; readonly skills: readonly string[]; readonly skill?: number | undefined }[];
 }
 
 export interface CompiledFight {
@@ -144,7 +144,11 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     triggers: team.triggers.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id })),
     spSources: parts.hits.spSources,
     classes: parts.classes.list,
-    windows: parts.skills.windows.map(({ operator, skills }, i) => ({ operator, skill: i < team.builds.length ? undefined : skills[0] })),
+    windows: parts.skills.windows.map(({ operator, skills }, i) => ({
+      operator,
+      skills: skills.map((skill) => team.skills[skill]?.part.skillId as string),
+      skill: i < team.builds.length ? undefined : skills[0],
+    })),
   };
 }
 

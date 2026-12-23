@@ -8,7 +8,7 @@ import { type BattleEvent, eventMatches, onEventTypes } from "@efsim/engine";
 const data = loadGameData();
 
 /** Every BattleEvent type (events.ts BattleEvent's union). */
-const TYPES: readonly BattleEvent["type"][] = ["attacked", "buffApplied", "buffEnded", "buffTick", "cast", "enemyCharge", "fightStart", "heal", "hit", "linkGained", "perfectDodge", "pickup", "sp", "stacks", "staggerNode", "staggered", "status", "targetDeath"];
+const TYPES: readonly BattleEvent["type"][] = ["attacked", "buffApplied", "buffEnded", "buffTick", "cast", "comboCooldownEnded", "enemyCharge", "fightStart", "heal", "hit", "linkGained", "perfectDodge", "pickup", "sp", "stacks", "staggerNode", "staggered", "status", "targetDeath"];
 
 /** An event of a type with no field a matcher could accept beyond its type (a matcher reads the type first). */
 const bare = (type: BattleEvent["type"]) => ({ type, frame: 0, operator: "nobody" }) as unknown as BattleEvent;

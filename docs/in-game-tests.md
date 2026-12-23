@@ -129,6 +129,10 @@ goes under the entry, and a solved one moves to "Results".
    run on through it (c779, a27b). **Open:** c779 and 4e5e show no long
    gap; a simulation to the kill should play the pause.
 4. **Typhoeus's combo soon after its cooldown, with no new Sign** (round 94; tests [124](#test-124), [127](#test-127)).
+   **Settled as far as the logs go (round 99):** her icon comes up when the cooldown ends if she holds 8 Signs then, for her
+   alone (docs/design/assumptions.md combo-window-cooldown): 20 of her 70 logged presses had no icon before, 3 now. What stays
+   odd: no other operator's trigger is kept, the data doesn't say why, and it goes against what the owner saw. The cases
+   where they needed a Sign to get her combo: had an icon run out just before, or was she below 8 Signs? What follows is as it stood.
    Her icon should need a Sign added after the cooldown (the owner's answers). In the logs, when she was at 8 Signs before
    the cooldown ended and we see no new Sign after it, she uses her combo anyway in 12 of 16 cases, a median 1.25 s after
    the cooldown's end, however long before it the last Sign came (0.2–8.4 s). No other operator does this. Ruled out: a
@@ -3663,7 +3667,15 @@ below, so they can't tell a full start from a gain the replay misses (other stag
 **Predictions (the engine):** two of three segments (200).
 **Reply, e.g.:** `123: three segments at the start` / `two`.
 
-### <a id="test-124"></a>124. Typhoeus at max Signs: does her combo stay available? (answered by the owner 2026-12-05: no, only a Sign added brings it; don't ask)
+### <a id="test-124"></a>124. Typhoeus at max Signs: does her combo stay available? (answered by the owner 2026-12-05: no, only a Sign added brings it; the logs disagree in part, round 99; don't ask)
+
+**Against the logs (round 99):** she presses her combo after all 22 cooldown ends at 8 Signs, in 17 with no new Sign, so the
+engine now brings her icon when the cooldown ends if she holds 8 Signs then (docs/design/assumptions.md
+combo-window-cooldown). After its 6 s her 8 Signs alone still bring none, as the answer says. The owner on the answer,
+2026-12-23: "I haven't tested for that, precisely, but there are cases when I've needed to do something that'd give her signs to
+trigger her combo. But that's only a one sided result. The part you're asking me to verify is the precise timing, which is
+hard to test." And those weren't her combo left unused: "she's the main DPS, that'd be just bad play." The conflict stands
+unexplained.
 
 **Answered (the owner, 2026-12-05):** "Typhoeus is the DPS for the main team I currently play, so I can say that her
 combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs."
@@ -3714,7 +3726,11 @@ up, trigger A again; then one press.)
 say A's (its icon newest again).
 **Reply, e.g.:** `126: A first` / `126: B first; after A's re-trigger, A`.
 
-### <a id="test-127"></a>127. Typhoeus: a Sign that fills her gauge during the combo's cooldown, does her icon come up when the cooldown ends? (answered by the owner 2026-12-06: no, a Sign during the cooldown doesn't stick; a new Sign after the cooldown brings the icon; don't ask)
+### <a id="test-127"></a>127. Typhoeus: a Sign that fills her gauge during the combo's cooldown, does her icon come up when the cooldown ends? (answered by the owner 2026-12-06: no, a Sign during the cooldown doesn't stick; the logs say it does, and the engine follows them since round 99; don't ask)
+
+**Against the logs (round 99):** of 70 logged presses 20 have no icon if such a Sign is lost, 3 if her icon comes up at the
+cooldown's end with 8 Signs. The owner, 2026-12-23: never timed precisely, "only a one sided result" ([test 124](#test-124) has the words).
+The engine contradicts this answer openly: docs/design/assumptions.md combo-window-cooldown.
 
 **Why:** [test 124](#test-124) settled that her combo icon comes up only when something adds a Sign. What the
 logs can't tell apart is a Sign added while the combo is still on cooldown (her 19 s). For every other operator a

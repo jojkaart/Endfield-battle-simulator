@@ -154,7 +154,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::Cast(skill) => {
             cast(model, fight, *skill, false);
         }
-        Deed::ChangeCooldowns(change) => change_cooldowns(fight, change, *moment),
+        Deed::ChangeCooldowns(change) => change_cooldowns(model, fight, change, *moment),
         Deed::Choose(choices) => {
             if let Some(choice) = choose(fight, choices, *moment) {
                 act_all(model, fight, &choice.actions, cause, moment);
@@ -220,7 +220,7 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: S
         return;
     }
     let from = fight.now;
-    let ready = opening.skills.iter().map(|&skill| fight.cooldowns.over(skill)).min().unwrap_or(0);
+    let ready = fight.cooldowns.first_over(&opening.skills);
     if ready > from {
         return;
     }

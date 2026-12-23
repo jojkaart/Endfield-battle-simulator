@@ -64,22 +64,33 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
   });
 
   it("a combo rule's reaction delay runs from its icon's coming up: it fires as its combo becomes next, no second delay", () => {
-    // A press of Kay's combo on the frame after one where her icon still waited behind Liino's (the frame hook sees
-    // the state after the frame's presses): with the delay drawn when she became next (0.15–0.45 s) none could be.
-    let behindAt = -2;
-    let atOnce = 0;
+    // A press of Kay's or Typhoeus's combo at once after her icon still waited (the frame hook sees the state after the frame's
+    // presses, the cues the one before them): 1 frame after where the icon ahead ran out, 2 where it was pressed (gone
+    // from the hook's state on its own frame, from the cue's on the next). With the delay drawn when she became next
+    // (0.15–0.45 s, 5 frames at least) neither could be.
+    const atOnce: { readonly pressed: boolean; readonly frames: number }[] = [];
+    const waited = new Map<string, { readonly at: number; readonly ahead: readonly string[] }>();
+    const comboAt = new Map<string, number>();
     playRules(data, fight(), resolved(noLiino), {
       seed: 1,
       observer: {
         frame: (v) => {
-          if ((comboIcon(v.ctx, v.st, KAY, v.frame)?.ahead.length ?? 0) > 0) behindAt = v.frame;
+          for (const op of [KAY, "chr_0034_typhoea"]) {
+            const icon = comboIcon(v.ctx, v.st, op, v.frame);
+            if (icon?.ahead.length) waited.set(op, { at: v.frame, ahead: icon.ahead });
+          }
         },
         press: (a, frame) => {
-          if (a.operator === KAY && a.skill === `${KAY}_combo_skill` && behindAt === frame - 1) atOnce++;
+          // Typhoeus's has two forms (combo_skillfloating).
+          if (!a.skill.startsWith(`${a.operator}_combo_skill`)) return;
+          comboAt.set(a.operator, frame);
+          const w = waited.get(a.operator);
+          if (w && frame - w.at < 5) atOnce.push({ pressed: w.ahead.some((o) => comboAt.get(o) === w.at + 1), frames: frame - w.at });
         },
       },
     });
-    expect(atOnce).toBeGreaterThan(0);
+    for (const a of atOnce) expect(a.frames).toBe(a.pressed ? 2 : 1);
+    expect(new Set(atOnce.map((a) => a.pressed))).toEqual(new Set([true, false]));
   });
 
   it("the diagnosis: Liino's icon, never pressed, holds Kay's behind it; none under `free`", () => {

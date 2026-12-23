@@ -127,6 +127,11 @@ impl Cooldowns {
         self.over[skill.0]
     }
 
+    /// When the first of some skills is off its cooldown.
+    pub fn first_over(&self, skills: &[SkillId]) -> Frame {
+        skills.iter().map(|&skill| self.over(skill)).min().unwrap_or(0)
+    }
+
     pub fn start(&mut self, skill: SkillId, now: Frame, frames: Frame) {
         self.over[skill.0] = now + frames;
     }

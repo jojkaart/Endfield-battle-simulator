@@ -26,8 +26,7 @@ describe("kits made at random", () => {
     { about: "hits", fights: 400, different: [] },
     // "What a buff is worth" is read as it is given, after what the triggers before it on the same event did.
     { about: "applying", fights: 300, different: [72, 195] },
-    // "When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one".
-    { about: "paths", fights: 300, different: [81] },
+    { about: "paths", fights: 300, different: [] },
     { about: "control", fights: 300, different: [] },
   ] as const)("do in $fights fights ($about) what they do in the engine", ({ about, fights, different }) => {
     const lines: string[] = [];

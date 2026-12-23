@@ -91,7 +91,8 @@ describe("a replay's window history (3f78, Arcane)", () => {
 // 70.20 s.
 describe("a forced window's own mark (1d91, Typhoeus)", () => {
   const TYPH = "chr_0034_typhoea";
-  const { replay } = logBuffReplay(data, fixture("pending/zmdlogs-1d9198480e75.json"), { trace: [`window:${TYPH}`] });
+  // The reading under which two of her presses find no window (round 99).
+  const { replay } = logBuffReplay(data, fixture("pending/zmdlogs-1d9198480e75.json"), { trace: [`window:${TYPH}`], assume: { "typhoeus-combo-kept": "shut" } });
   it("marks the state's and the trace's window at each forced opening, and no window a kit trigger opened", () => {
     const forced = operatorWindows(replay.windowHistory, TYPH).filter((w) => w.first.kind === "forced").map((w) => w.first.frame);
     expect(forced).toEqual([861, 2106]);

@@ -134,6 +134,17 @@ describe("the kit compiler", () => {
     expect(openedOn({ event: "burst" })).toThrow("a repeated event that is no infliction or physical status isn't supported");
   });
 
+  it("refuses the end of a combo's cooldown where the core couldn't tell it", () => {
+    const again: Act = { kind: "combo", cooldown: 1 };
+    const [ended, lights] = [when("ended", { event: "comboCooldownEnded" }, gives("own")), when("light", { event: "cast" }, { kind: "openCombo" })];
+    const faster = raises("own", 0, { modifiers: [{ attr: Attr.ComboSkillCooldownRecoveryScalar, value: 1 }] });
+    const waits = (triggers: readonly KitTrigger[], own: KitBuff = raises("own", 0.5)) => () => play({ a: { skills: { again }, buffs: [own], triggers: [ended, ...triggers] } }, []);
+    expect(waits([lights])).not.toThrow();
+    expect(waits([])).toThrow("the end of a combo's cooldown without its operator's own window alone isn't supported");
+    expect(waits([when("light", { event: "cast" }, { kind: "openCombo", skills: ["a.again"] })])).toThrow("the end of a combo's cooldown without its operator's own window alone isn't supported");
+    expect(waits([lights], faster)).toThrow("the end of a cooldown that a buff of its operator's makes faster isn't supported");
+  });
+
   it("refuses a food that ends before the fight", () => {
     const { data, scenario } = fight;
     const [eaten] = Object.values(data.foods ?? {}) as [FoodData];

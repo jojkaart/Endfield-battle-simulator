@@ -219,7 +219,7 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   potential); the first that does changes the core.
 - **When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one:** the old
   engine counts the stop, the core doesn't, and is right: the next step's window goes by the frame the skill is at. One
-  made-up fight in 2000 (`--made-up --paths --seed 81`). Typhoeus's fifth arrow has such a stop and no such jump,
+  made-up fight in 2000 (seed 81 of `--made-up --paths` before round 99 changed what those are made of). Typhoeus's fifth arrow has such a stop and no such jump,
   fourteen skills the jump and no such stop.
 
 ## The migration
@@ -497,6 +497,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
 | A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
 | A trigger during the cooldown is lost | `combo-window-cooldown` | logs (round 94) |
+| The end of a combo's cooldown is an event of its operator's, once for each cooldown, last in its frame; a ready combo has none | advance.ts, schedule.ts IN_FRAME | logs: Typhoeus's icon after 22 of 22 (round 99) |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
@@ -545,6 +546,10 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
   holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
 
+- *Not looked into:* seeds 4738, 7446 and 7509 of `random --made-up --paths`, all that differ of the first 7,509: a jumping
+  teammate free 13 frames later in the engine under an ultimate's stop; a chain of jumping basic attacks pressed otherwise;
+  a little ultimate energy the core gives and the engine doesn't.
+
 - *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it
   began, and the control changes after that, in both engines: Laevatain's and Yvonne's own ultimates have nothing that asks
   yet (no Stagger of a Final Strike, no SP only the controlled operator gets).
@@ -554,7 +559,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both, which
   the logs haven't decided: with the engine's line changed (docs/tried/2026-12-23-corrosion-held-by-both-stops.diff) the
   hold-outs are better in 4 fights and worse in none, but one development fight loses 141 exact hits while its total comes
-  right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames.
+  right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames. The team of Typhoeus
+  and Perlica differs by it in 14 of 192 fights, up to 1.6% on a hit (round 99). The diff leaves out a Corrosion that no
+  stop has held yet since it was made; with `x.appliedAt > start` as well for a Corrosion, all 14 are equal.
 
 - *A buff that acts on all its operator does while a cast runs* (Aspirant, Glorious Memory) ends in the engine when the
   cast would have been over without the stops that held it since (clock.ts holds the end by the operator's own hit-stops
@@ -666,6 +673,13 @@ A buff on the speed of a cooldown takes so many more frames off it for each fram
 core never works out when a cooldown will be over, only what is left of it, so nothing has to be put right when such a
 buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
 part of a frame is ever left over; another number is refused.
+
+The end of a combo's cooldown is the one thing that waits for a cooldown: a trigger that lights the icon then. It is
+something to come in the schedule, for an operator who has such a trigger, and is moved whenever the cooldown is
+(giving.rs `move_combo_cooldown_end`); no stop holds it, as none holds a cooldown. An operator with such a trigger and a
+buff on the speed of the same cooldown is refused: the next frame something happens on is chosen before that buff
+shortens the cooldown (play.rs `pass_time`). No kit has both; Zhuang Fangyi, who has the buff, plays beside Typhoeus.
+Refused too is such a trigger where a combo has a window of its own.
 
 Two things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
 hears being given; and the seconds a skill blocks its operator's ultimate energy.

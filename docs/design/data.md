@@ -1163,6 +1163,13 @@ in the logs):
   Alesh, Endministrator, Arclight's battle skill): the casts are in the
   hits only. "The casts of X" is `efsim zmdlogs instances <fixture>`
   (`loggedSkillInstances`), never `fx.casts`.
+- **Cast events of one ms are in no order of presses.** Two operators' events
+  sharing a ms always come in the same order, whichever pressed first: 89
+  pairs of combos and 20 of other skills over the development logs, not one
+  the other way round (Kay before Arcane 22 times, Arcane before Si 12),
+  whether the first one's icon was the older (17) or the newer (20). It is
+  the export's own sort, kept by the import (scripts/probes/timing/same-ms-order.ts,
+  round 99). Only events at different times say who acted first.
 - **Cast events that aren't presses** (the batch-6-mimino report point 4:
   each kind was handled where it was found). `efsim zmdlogs casts
   <fixture> --fates` prints each event's fate and its rule

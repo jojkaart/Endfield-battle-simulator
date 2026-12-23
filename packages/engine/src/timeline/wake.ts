@@ -4,7 +4,7 @@
 import { FPS } from "../units.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
 import type { StatPanel } from "../stats.ts";
-import { panelAt, skillCosts, timingOf } from "./context.ts";
+import { comboReadyFrame, cooldownEndCombos, panelAt, skillCosts, timingOf } from "./context.ts";
 import { spAt, spCostExtraAt, spCostWith, spMax, spReachedAt, spRegenRate } from "./resources.ts";
 import { actionFrame } from "./timing.ts";
 import { nextEventAfter } from "./advance.ts";
@@ -14,7 +14,7 @@ import { buttonSkills, SKILL_BUTTONS } from "./buttons.ts";
 /**
  * The first frame after `frame` (the state's own, after its presses) from which anything a cue or startsNow's gates
  * read may differ, at most `until`. The state changes only as something scheduled comes due (hits, actions, the
- * enemy's, teammates' own attacks, buffs' ticks and ends: nextEventAfter; one still due at `frame` runs at the next);
+ * enemy's, teammates' own attacks, buffs' ticks and ends, a combo's cooldown's end: nextEventAfter; one still due at `frame` runs at the next);
  * between those, what is read changes with time alone, at times the state holds: buffs' starts and ends, the enemy's
  * states' ends, Stagger's end, cooldowns, combo and chain windows, the current actions' frames (end, exclusive frame,
  * hit-stop's end, marks, windows, channels), a detached hit's launch, the SP pause, and SP reaching one of `spLevels` or a team
@@ -29,8 +29,10 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
     w = marked(w, frame, Math.max(frame + 1, x.frame));
     w = marked(w, frame, castBound(x));
   }
+  // A combo's cooldown a press at `frame` reset: its end's event is still due there, as a scheduled item would be.
+  for (const op in st.comboCooling) w = marked(w, frame, Math.max(frame + 1, comboReadyFrame(st, cooldownEndCombos(ctx, op))));
   if (w === frame + 1) return w;
-  w = marked(w, frame, nextEventAfter(st, frame));
+  w = marked(w, frame, nextEventAfter(ctx, st, frame));
   // The scenario's next clock hold (TimelineScenario.clockHolds): the state's timers move there.
   for (const h of ctx.scenario.clockHolds ?? []) {
     if (h.frame <= frame) continue;
