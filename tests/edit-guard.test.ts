@@ -4,7 +4,7 @@
 // a doc) and scripts/bash-guard.ts (the hook that refuses the forms).
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chained, cleanMessage, commitMessageFile, commitPathspecs, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
@@ -296,7 +296,7 @@ describe("scripts/bash-guard.ts", () => {
     expect(commitMessageFile("git log -F x")).toBeUndefined();
     expect(commitMessageFile("git commit -m title -- a")).toBeUndefined();
     const head = "Totals: share per line\n\nbody\n\nCo-Authored-By: x\n";
-    const recent = (message: string, more: readonly Partial<RecentCommit>[] = []): RecentCommit[] => [{ hash: "aaa1111", message, time: 1000, merge: false }, ...more.map((c, i) => ({ hash: `bbb${i}`, message: "Older\n", time: 900 - i, merge: false, ...c }))];
+    const recent = (message: string, more: readonly Partial<RecentCommit>[] = []): RecentCommit[] => [{ hash: "aaa1111", message, merge: false }, ...more.map((c, i) => ({ hash: `bbb${i}`, message: "Older\n", merge: false, ...c }))];
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", recent(head))).toMatch(/still holds the last commit's message \(git log -1, aaa1111\)/);
     // Round 64 (the round-63-estella-akekuri report point 6): the Write tool needs a Read first; or a new file.
     // Round 71 (the round-70-measure-records report point 7): a new file first, which the Write tool takes unread.
@@ -307,14 +307,11 @@ describe("scripts/bash-guard.ts", () => {
     expect(staleMessage("scratch/msg.txt", "Another change\n", recent(head))).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", "  \n", recent(head))).toBeUndefined();
     // Round 70 (the round-68-tests-reach report point 3, the round-68-unaided report point 4): the same message after
-    // git's cleanup (trailing blanks, doubled blank lines, # lines), an earlier commit's subject, a file older than HEAD.
+    // git's cleanup (trailing blanks, doubled blank lines, # lines), an earlier commit's subject.
     expect(cleanMessage("Subject  \r\n\n\n\nbody \n# a comment\n")).toBe("Subject\n\nbody");
     expect(staleMessage("scratch/msg.txt", "Totals: share per line   \n\n\n\nbody\n\nCo-Authored-By: x\n", recent(head))).toMatch(/still holds the last commit's message/);
     expect(staleMessage("scratch/msg.txt", "For the lead: lines\n\nother body\n", recent(head, [{}, { message: "For the lead: lines\n\nbody\n" }]))).toMatch(/still holds bbb1's subject \("For the lead: lines"\), one of the branch's last 10 commits/);
     expect(staleMessage("scratch/msg.txt", "Merge main into x\n", recent(head, [{ message: "Merge main into x\n", merge: true }]))).toBeUndefined();
-    expect(staleMessage("scratch/msg.txt", "New change\n", recent(head), { mtimeS: 999.5 })).toMatch(/was last written before the last commit \(aaa1111, 1970-01-01T00:16:40Z\)/);
-    expect(staleMessage("scratch/msg.txt", "New change\n", recent(head), { mtimeS: 1000.4 })).toBeUndefined();
-    expect(staleMessage("scratch/msg.txt", "New change\n", [{ hash: "m", message: "Merge\n", time: 1000, merge: true }], { mtimeS: 10 })).toBeUndefined();
     expect(staleMessage("scratch/msg.txt", head, recent(head), { amend: true })).toBeUndefined();
   });
 
@@ -329,9 +326,18 @@ describe("scripts/bash-guard.ts", () => {
     git("commit", "-q", "-a", "-m", "Second");
     const got = recentCommits(dir);
     expect(got.map((c) => [cleanMessage(c.message), c.merge])).toEqual([["Second", false], ["First\n\nbody one", false]]);
-    expect(got[0]?.time).toBeGreaterThan(0);
-    writeFileSync(join(dir, "msg.txt"), "First\n");
     expect(staleMessage("msg.txt", "First\n", got)).toMatch(/still holds .*'s subject \("First"\)/);
+    // Round 110 (the round-84-a-lint-guard-records report point 3): the guard refused a new message written before the
+    // previous commit; one that still holds an earlier commit's is refused at whatever time.
+    const guard = join(import.meta.dirname, "..", "scripts", "bash-guard.ts");
+    const check = (text: string) => {
+      writeFileSync(join(dir, "msg.txt"), text);
+      utimesSync(join(dir, "msg.txt"), 1000, 1000);
+      return spawnSync(process.execPath, [guard, "--check", "git commit -F msg.txt -- a.txt"], { cwd: dir, encoding: "utf8" }).stdout;
+    };
+    expect(check("Third\n")).toBe("ok\n");
+    expect(check("First\n\nbody one\n")).toMatch(/^refused: .*'s subject \("First"\)/);
+    expect(check("Second\n")).toMatch(/^refused: .*still holds the last commit's message/);
   });
 
   // Round 60 (the round-58-lock-and-test-tools report points 1 and 2).

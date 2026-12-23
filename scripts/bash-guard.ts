@@ -24,8 +24,8 @@
 // point 1: the file-based commit form committed a change under the previous commit's message, the next one written
 // only in the agent's head). One `git log` per commit. Round 70 (the round-68-tests-reach report point 3, the
 // round-68-unaided report point 4): compared after git's own cleanup of a message, and also refused while the file's
-// subject is one of the branch's last ten commits' or the file is older than HEAD (a Write refused in the same batch
-// left it as it was); `--amend` passes. Round 60 (the round-58-lock-and-test-tools report points 1
+// subject is one of the branch's last ten commits' (a Write refused in the same batch left it as it was); `--amend`
+// passes. Round 60 (the round-58-lock-and-test-tools report points 1
 // and 2): a lone `git commit … -- <paths>` naming a path neither the index nor HEAD has is refused with the `git add`
 // it needs (git's own refusal came after the message file had been rewritten for the next commit), and one whose
 // TypeScript files no passing `npm run lint:changed` checked as they stand (its record, scratch/lint-changed.json:
@@ -65,7 +65,7 @@
 
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -495,9 +495,7 @@ export interface RecentCommit {
   readonly hash: string;
   /** Its whole message. */
   readonly message: string;
-  /** Committer time, seconds since the epoch. */
-  readonly time: number;
-  /** Whether it has more than one parent (a merge's message is git's, and a file written before it isn't stale). */
+  /** Whether it has more than one parent (a merge's message is git's). */
   readonly merge: boolean;
 }
 
@@ -506,14 +504,14 @@ export const RECENT_SUBJECTS = 10;
 
 /**
  * Why a commit's message file is refused, or undefined: its text is the last commit's message (after git's cleanup,
- * cleanMessage), its subject is the subject of one of the branch's last commits (`recent`, HEAD first, up to
- * RECENT_SUBJECTS), or the file was last written (`mtimeS`, seconds) before HEAD was committed, HEAD not a merge
- * (round 70, the round-68-tests-reach report point 3 and the round-68-unaided report point 4: a Write refused in the
- * same batch left the file as it was, and three commits went in under an earlier commit's message). `--amend` (amend)
- * is exempt: its message may well be the one it replaces. `fresh`: the new message file the advice names (freshMessageFile),
- * `<file>-2` by default.
+ * cleanMessage), or its subject is the subject of one of the branch's last commits (`recent`, HEAD first, up to
+ * RECENT_SUBJECTS; round 70, the round-68-tests-reach report point 3 and the round-68-unaided report point 4: a Write
+ * refused in the same batch left the file as it was, and three commits went in under an earlier commit's message). Not
+ * by the file's time: a message written before the previous commit went in, several commits' at once, is a new one
+ * (round 110, the round-84-a-lint-guard-records report point 3). `--amend` (amend) is exempt: its message may well be
+ * the one it replaces. `fresh`: the new message file the advice names (freshMessageFile), `<file>-2` by default.
  */
-export function staleMessage(file: string, text: string, recent: readonly RecentCommit[], opts: { readonly mtimeS?: number; readonly amend?: boolean; readonly fresh?: string } = {}): string | undefined {
+export function staleMessage(file: string, text: string, recent: readonly RecentCommit[], opts: { readonly amend?: boolean; readonly fresh?: string } = {}): string | undefined {
   if (opts.amend) return undefined;
   const msg = cleanMessage(text);
   if (!msg) return undefined;
@@ -527,33 +525,31 @@ export function staleMessage(file: string, text: string, recent: readonly Recent
   const subject = (msg.split("\n")[0] as string).trim();
   const same = recent.slice(0, RECENT_SUBJECTS).find((c) => !c.merge && cleanMessage(c.message).split("\n")[0]?.trim() === subject);
   if (same) return `git commit -F ${file}: ${file} still holds ${same.hash}'s subject ("${subject.slice(0, 80)}"), one of the branch's last ${RECENT_SUBJECTS} commits: ${fix}`;
-  if (head && !head.merge && opts.mtimeS !== undefined && Math.floor(opts.mtimeS) < head.time)
-    return `git commit -F ${file}: ${file} was last written before the last commit (${head.hash}, ${new Date(head.time * 1000).toISOString().slice(0, 19)}Z), so it holds an earlier commit's message: ${fix}`;
   return undefined;
 }
 
 /** The branch's last commits for staleMessage, from one `git log` in `cwd` (none: an empty list). */
 export function recentCommits(cwd: string, n = RECENT_SUBJECTS): RecentCommit[] {
-  const r = spawnSync("git", ["log", `-${n}`, "--first-parent", "--format=%h%x1f%ct%x1f%p%x1f%B%x1e"], { cwd, encoding: "utf8" });
+  const r = spawnSync("git", ["log", `-${n}`, "--first-parent", "--format=%h%x1f%p%x1f%B%x1e"], { cwd, encoding: "utf8" });
   if (r.status !== 0) return [];
   return r.stdout
     .split("\x1e")
     .map((x) => x.replace(/^\n/, ""))
     .filter((x) => x.includes("\x1f"))
     .map((x) => {
-      const [hash, time, parents, ...rest] = x.split("\x1f");
-      return { hash: hash as string, time: Number(time), merge: (parents ?? "").trim().split(/\s+/).length > 1, message: rest.join("\x1f") };
+      const [hash, parents, ...rest] = x.split("\x1f");
+      return { hash: hash as string, merge: (parents ?? "").trim().split(/\s+/).length > 1, message: rest.join("\x1f") };
     });
 }
 
-/** The stale-message refusal of a command run in `cwd`: reads the message file, its time and the branch's last commits there (none: undefined). */
+/** The stale-message refusal of a command run in `cwd`: reads the message file and the branch's last commits there (none: undefined). */
 function staleCommit(command: string, cwd: string): string | undefined {
   const file = commitMessageFile(command);
   if (file === undefined || file === "-") return undefined;
   const path = isAbsolute(file) ? file : join(cwd, file);
   if (!existsSync(path)) return undefined;
   const amend = /(?:^|\s)--amend(?=\s|$)/.test(command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''"));
-  return staleMessage(file, readFileSync(path, "utf8"), recentCommits(cwd), { mtimeS: statSync(path).mtimeMs / 1000, amend, fresh: freshMessageFile(file, (f) => existsSync(isAbsolute(f) ? f : join(cwd, f))) });
+  return staleMessage(file, readFileSync(path, "utf8"), recentCommits(cwd), { amend, fresh: freshMessageFile(file, (f) => existsSync(isAbsolute(f) ? f : join(cwd, f))) });
 }
 
 /**
