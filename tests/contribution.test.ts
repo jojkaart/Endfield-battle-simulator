@@ -293,6 +293,16 @@ describe("the team's SP", () => {
     expect(named(spCredits)).toEqual(near({ "a sp-funded on a": -share, "b sp:talent:gift on a": share }));
   });
 
+  it("isn't shared of what a skill recorded and replays: those hits have paid for it", () => {
+    const records = raises("records", 0, { duration: 1, records: { rate: 0.5 } });
+    const burst = { ...hitOf("burst", { scaleValue: 0, frames: [0] }), fixedDamage: { eventRecorded: true } } as const;
+    const triggers = [when("start", onCast("battle"), gives("records")), when("burst", { event: "buffEnded", buff: "records" }, { kind: "hits", hits: [burst] }, { skill: "a.strike" })];
+    const { sp, credits, funded, spCredits } = reported({ a: { skills: { strike: costly }, buffs: [records], triggers }, b: gives30 }, once, frames);
+    const share = 30 / spIncomeTotal(sp);
+    expect(named(credits)).toEqual(near({ "a battle on a": 1.5 }));
+    expect([funded / UNIT, named(spCredits)]).toEqual([expect.closeTo(1, 6), near({ "a sp-funded on a": -share, "b sp:talent:gift on a": share })]);
+  });
+
   it("is given up by whoever has a part of that damage", () => {
     const bonus = buffing("bonus", { zone: "damageBonus", value: 0.5 });
     const b: Kit = { ...bonus, triggers: [...(bonus.triggers ?? []), ...(gives30.triggers ?? [])] };

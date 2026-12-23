@@ -24,7 +24,7 @@ export interface ContributionReport {
   readonly total: number;
   readonly credits: readonly ContributionCredit[];
   readonly sp: SpIncome;
-  /** The damage of the SP-costing skills' own landings. */
+  /** The damage of the SP-costing skills' own landings, what they only replay aside. */
   readonly funded: number;
   /** What the SP share moves (docs/design/rules.md "The SP share"): signed, summing to 0. */
   readonly spCredits: readonly ContributionCredit[];
@@ -81,7 +81,15 @@ interface CoreClass {
 
 interface CoreHit {
   readonly class: number;
+  /** "fixed": what a buff recorded of other landings. */
+  readonly damage: unknown;
   readonly rolls: boolean;
+}
+
+/** Damage of the model, by the places its landings name. */
+interface CoreDamage {
+  readonly classes: readonly CoreClass[];
+  readonly hits: readonly CoreHit[];
 }
 
 /** Whose a raise is, and what it is called. */
@@ -134,7 +142,7 @@ class Contribution {
   private credit(landing: Landing): void {
     const { damage, source } = landing;
     const hitter = this.hitterOf(landing);
-    const isFunded = "hit" in source && spCost(this.fight, this.fight.names.hits[source.hit]?.skillId as string) > 0;
+    const isFunded = "hit" in source && this.isPaidWithSp(source.hit);
     if (isFunded) this.funded.set(hitter, (this.funded.get(hitter) ?? 0) + damage);
     const credit = ({ owners, source: from }: Owned, amount: number) => {
       const all = sum([...owners.values()], (x) => x);
@@ -152,6 +160,12 @@ class Contribution {
     const perLog = Math.abs(log) < 1e-12 ? damage : (-damage * Math.expm1(-log)) / log;
     credit(base, damage * Math.exp(-log));
     for (const part of parts) credit(part, part.log * perLog);
+  }
+
+  /** A hit of a skill that costs SP, but not the replay of landings that have been paid for already. */
+  private isPaidWithSp(hit: number): boolean {
+    const { hits } = this.fight.model as CoreDamage;
+    return hits[hit]?.damage !== "fixed" && spCost(this.fight, this.fight.names.hits[hit]?.skillId as string) > 0;
   }
 
   private hitterOf({ source }: Landing): number {
@@ -174,7 +188,7 @@ class Contribution {
 
   /** What every raise that isn't the base's multiplies the landing by. */
   private partsOf({ source, raises, crit_chance: chance }: Landing, made: string): Part[] {
-    const { classes, hits } = this.fight.model as { readonly classes: readonly CoreClass[]; readonly hits: readonly CoreHit[] };
+    const { classes, hits } = this.fight.model as CoreDamage;
     const hit = "hit" in source ? hits[source.hit] : undefined;
 
     const { start, ofStatus } = classes[hit?.class ?? (source as { readonly status: number }).status] as CoreClass;

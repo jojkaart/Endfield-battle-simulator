@@ -795,10 +795,11 @@ gets the rest of the report, and a line naming what the core lacks.
 4. *A rolled crit* (the crits a crit trigger reads, under `efsim rules`'
    crit mode) is split in the proportions of its expected value.
 5. *Fixed DMG* (a recording buff's burst: Si's Artful Intent) has no
-   zones: its whole value is its base, the recorder's. Its value is the
-   team's recorded damage, which the teammates' buffs raised; the report
-   doesn't pass that on (a refinement: credit the burst as the recorded
-   landings were credited).
+   zones: its whole value is its base, the recorder's, though what it
+   recorded is the team's damage. Settled (the owner, 2026-12-23): "Si's
+   Artful intent makes most sense to attribute to Si and only Si because
+   that damage only exists when she uses her battle skill. It's
+   essentially a multiplier on every else's damage."
 
 **Not credited**: the ultimate energy a teammate gives (not asked for:
 the owner asked for SP alone, round 76), Link stacks, a combo window
@@ -857,7 +858,17 @@ SP.
 casts whose skill costs SP (the battle skills), and a trigger's landings
 that name such a skill (its entities and follow-ups); not the statuses
 they set off (their own sources, rule 2), nor what the SP buys later
-(the ultimate energy a natural SP spend gives, Link).
+(the ultimate energy a natural SP spend gives, Link). Nor what a skill
+recorded of other landings and replays (rule 5), though its other hits
+are: the recorded landings that SP paid for have been through the share
+already, and it would count the same SP twice. The owner (2026-12-23):
+"I don't think Akekuri should get SP share contribution from artful
+intent's burst, only from the base damage the skill does when it hits
+originally. The burst is Si amplifying everyone else's damage, so it's
+contribution belongs to Si alone. Akekuri already gets her SP share from
+the direct damage of the same skills that the burst amplifies." And of
+any other skill that records and replays: "should get the same
+treatment"; Si's is the only one so far.
 
 **The credit** (contribution.ts `spShare`; ContributionReport.
 spCredits, signed, summing to 0): with F the SP-funded damage, operator
