@@ -602,8 +602,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 
 ## How the less plain things are said
 
-What a hit's strength is comes in two numbers: one read before the hit does anything, and one as it deals its damage, for what
-is known only then, the infliction stacks it used up and a base that buffs raise (Catcher's DEF).
+A hit's strength is two numbers: one read before the hit does anything, and one as it deals its damage, for what is known
+only then, the infliction stacks it used up and a base that buffs raise (Catcher's DEF).
 
 A control and the stop it puts on the enemy are two things. Whether the control is on is a buff on the enemy that the
 compiler makes for a control some kit asks for, but not one given as a kit gives its own: a given buff waits for the rest of
@@ -622,8 +622,8 @@ gives; the compiler works out both cases (attributes.ts).
 
 A buff on the speed of a cooldown takes so many more frames off it for each frame that passes (play.rs `pass_time`): the
 core never works out when a cooldown will be over, only what is left of it, so nothing has to be put right when such a
-buff comes or goes; the player looks at every frame meanwhile. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
-part of a frame is ever left over; another number is refused.
+buff comes or goes; the player looks at every frame meanwhile. What it multiplies the speed by is a whole number in the
+one kit that has it (Zhuang Fangyi), so no part of a frame is ever left over; another number is refused.
 
 The end of a combo's cooldown is the one thing that waits for a cooldown: a trigger that lights the icon then. It is
 something to come in the schedule, for an operator who has such a trigger, and is moved whenever the cooldown is
@@ -641,11 +641,12 @@ some amounts have the sign the fight gives them.
 
 **What is refused**: dives, dodges and the cues no list has, until the first list that needs them. A dive comes with the
 first list for Tangtang, whose ultimate a dive ends with a bigger bang than going without: only her teams plausibly need one
-(the owner, 2026-12-23). That is stage 3 or later; until then a list with a dive falls back to the old engine by name. Against 306 of the 451
-enemies the example team plays. What some stages' enemies have of their own is refused by its field's name:
-`openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of their own,
-before a report plays stage fights. An enemy without a Stagger bar (14) or without attributes at the fight's level (20)
-stays refused, by that name: there is no fight to compare.
+(the owner, 2026-12-23). That is stage 3 or later; until then a list with a dive falls back to the old engine by name.
+
+Against 306 of the 451 enemies the example team plays. What some stages' enemies have of their own is refused by its
+field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of
+their own, before a report plays stage fights. An enemy without a Stagger bar (14) or without attributes at the fight's level
+(20) stays refused, by that name: there is no fight to compare.
 
 ## Stage 3's map: statistics
 
