@@ -223,7 +223,7 @@ fn attack(model: &Model, fight: &Fight) -> Option<SkillId> {
     let buttons = &model.operators[model.controlled.0].buttons;
     let steps = fight.acts.next_steps(model.controlled).map(|step| step.skill);
     let finishers = buttons.finishers.iter().copied();
-    let brought = fight.buffs.attack_button(model, model.controlled, fight.now);
+    let brought = fight.buffs.attack_button(buttons, fight.now);
     let first = buttons.first_attacks.iter().copied();
     finishers.chain(steps).chain(brought).chain(first).find(|&skill| can_start(model, fight, skill))
 }

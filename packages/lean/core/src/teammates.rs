@@ -22,13 +22,13 @@ pub fn attack(model: &Model, fight: &mut Fight, operator: OperatorId, after: Att
     if let Some(next) = next.filter(|next| next.from > now) {
         return attack_later(model, fight, operator, next.from, after);
     }
-    let first = || fight.buffs.attack_button(model, operator, fight.now).or(own.buttons.first_attacks.first().copied());
+    let first = || fight.buffs.attack_button(&own.buttons, fight.now).or(own.buttons.first_attacks.first().copied());
     let Some(skill) = next.map(|next| next.skill).or_else(first) else { return };
     cast_skill(model, fight, skill, true);
     let next = fight.acts.next_steps(operator).next().copied();
     match next {
         Some(next) => attack_later(model, fight, operator, next.from.max(now + 1), AttackAfter::TheStepBefore),
-        None => attack_later(model, fight, operator, now + own.chain_pause, AttackAfter::APause),
+        None => attack_later(model, fight, operator, now + model.chain_pause, AttackAfter::APause),
     }
 }
 

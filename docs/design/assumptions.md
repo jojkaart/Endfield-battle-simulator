@@ -782,19 +782,11 @@ docs/open-problems.md "Time gates" item 4).
 
 ## combo-window-cooldown
 
-Round 47 (open-problems "Time gates" item 5; in-game test 60's question, decided by the logs): of the development
-logs' combo presses the replay found their window shut at (92 of 1202 after the Kay, Ardelia and Camille fixes),
-most come a fraction of a second after an event the cooldown kept shut, 0.1–1.5 s before the combo was ready: Arcane
-13 of 16 (3f78 19.17 s: the press at the kept event's own frame), Kay's Tower 25 fights (6271 69.16 s after Arcane's
-Cryst burst at 64.87 s, ready at 66.27 s), Typhoeus's max Signs reached during her 19 s cooldown (c77c, aff7, d7fb,
-8bca, fc63). Measured as variants beside 9b2cef2 (every log), the window kept from inside the cooldown replaced, not
-merged, by an event after the combo is ready (9c0b's and f4d7's Si: merged, her finisher read the count of an event
-inside the cooldown, 31 and 18 hits worse).
-
-**Round 94: the logs decide against `trigger`; `shut` proposed as the default (the lead's decision).** Every reading's
-icons were laid over all 1715 regular combo presses of the 103 development logs (scripts/probes/timing/cooldown-triggers.ts
-collects, cooldown-triggers-report.ts prints; `--cases` the disputed presses one a line). What each option leaves
-unexplained:
+**Stands: `shut`**, the default since round 97, for every operator (Typhoeus too: [test 127](../in-game-tests.md#test-127),
+the owner). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
+trigger inside the cooldown, which are cooldowns placed too late. Every reading's icons were laid over all 1715 regular combo presses of the
+103 development logs (scripts/probes/timing/cooldown-triggers.ts collects, cooldown-triggers-report.ts prints; `--cases` the
+disputed presses one a line). What each option leaves unexplained:
 
 | option | presses with no icon | presses past an older icon from inside its cooldown | that icon pressed first | past an icon whose owner was in her ultimate |
 |---|---|---|---|---|
@@ -860,63 +852,18 @@ The teams' sustained DPS under `shut` (team-ab --variant, 32 seeds, both starts'
 scenarios.
 
 Typhoeus: 12 of her 16 cooldowns with a Sign at 8 inside and no new trigger before the press or within 1.5 s of the
-end were pressed, a median 1.25 s after the cooldown's end whatever the Sign's time (0.2–8.4 s before it). Test 127 (the owner: a Sign during the
-cooldown doesn't stick) is `shut`, so these want an opener we don't see. Whether her kit keeps `trigger` meanwhile is a
-separate switch: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff gives her typhoeus-combo-kept `trigger` its own `onCooldown`, so
-that the engine's default can move without her.
+end were pressed, a median 1.25 s after the cooldown's end whatever the Sign's time (0.2–8.4 s before it). Test 127 (the
+owner: a Sign during the cooldown doesn't stick) is `shut`, so these want an opener we don't see (in-game-tests.md
+"Oddities to think about with the owner" 4). Her kit's own reading of this (typhoeus-combo-kept, rounds 53 to 96: a Sign
+kept to the cooldown's end, ruled out by test 127) and the action's `onCooldown` it needed are gone since round 97;
+docs/tried/2026-12-22-typhoeus-kept-under-shut.diff has what keeping her apart was worth.
 
-- `shut`: the engine's reading from batch 3 (T5) to round 47: development 92 of 1202 presses shut, hold-outs 60 of
-  566.
-  Round 57, with the oldest icon first ([test 126](../in-game-tests.md#test-126)): of the development logs'
-  235 presses with an older icon up (scripts/probes/timing/combo-order.ts; 236 before Camille's Hunter Pursuit
-  stopped setting her ready frame to 0), 87 have an older icon whose window came from a trigger inside its combo's
-  cooldown, a median 2.1 s before its end. These presses are spread over 19 operators and 37 fights, and that older
-  combo was never pressed from that window, or only after a fresh trigger. Under first-in-first-out the icon wasn't
-  up, which is `shut`. `shut` measured as a variant beside fccd520 (every log): the development plain is unchanged at
-  87.4% (2ffa 370 → 369), hold-outs plain 76.1% unchanged, mean |damage error| 2.5 → 2.4%, one hold-out better,
-  abfd mixed (plain 417 → 414, damage 3.1 → 0.9%). Shut presses went from 20 to 67 of 1202 in the development logs,
-  10 → 26 of 566 in the hold-outs, and 43 → 51 in the earlier pending logs. The press-order line of `zmdlogs gates
-  --all` went from 231 to 167 presses with an older icon up. The teams' sustained DPS under `shut` (`node
-  scripts/team-ab.ts --variant combo-window-cooldown=shut`, 32 seeds, at fccd520): Estella −11.6% full / −9.9%
-  zero, Ink Melt −6.3 / −1.6%, Typhoeus-Kay −6.4 / −4.0%, Typhoeus-Perlica −4.6 / −5.6%. The presses `shut` closes follow a trigger inside the
-  cooldown's last seconds (Typhoeus's nine among them), so the logs don't decide: the default stays `trigger` and
-  [test 128](../in-game-tests.md#test-128) asks the game.
-- `trigger`: development shut presses 92 → 31 of 1202, hold-outs 60 → 23 of 566; plain unchanged (development 87.1%,
-  hold-outs 76.0%, 2ffa +1); one hold-out worse by its totals only and abfd mixed (plain 414 → 417, mismatch 1 → 0,
-  its totals' error 1.3 → 3.5%: Yvonne's 64.57 s bomb and Si's 66.90 s finisher now plain, their counted damage
-  +43464, an offset undone).
-- `ready`: development 92 → 23, hold-outs 60 → 19 (1d91's Typhoeus: max Signs at 56.10 s, 13 s before her combo is
-  ready, pressed 1.0 s after it, only this reading opens it); plain unchanged, two hold-outs worse by their totals
-  (mean |damage error| 3.5 → 3.6%), abfd as `trigger`. **Ruled out by the logs (round 49,
-  scripts/probes/timing/kept-triggers.ts):** of the presses after a kept trigger whose 6 s ended inside the cooldown,
-  within 6 s of the cooldown's end, every operator but Typhoeus has 36 pressed after a fresh trigger (a median 2.90 s
-  past the cooldown's end, the press a median 0.57 s after that trigger) against 4 before any fresh trigger: under
-  `ready` the button was lit for seconds before those 36 presses. Typhoeus's 7 have no fresh Sign before them either:
-  round 49 read them as her max Signs holding the window (a kit buff max_signs), which in-game test 124 ruled out (the
-  owner, 2026-12-05: her combo never comes up unless something adds a Sign, even at full Signs; undone in round 50).
-  Round 50 found no Sign source in the log or the replay in the 6 s before six shut presses of hers (1d91 28.57 and
-  70.29 s, af7c 50.30 s, fc63 35.24, 55.10 and 78.68 s; open-problems "Time gates" item 5); `ready` would open five of
-  those six (each 0.1–4.8 s after her cooldown's end, a Sign at 8 inside it), but
-  no other operator's presses fit it.
-  Round 53: the probe had counted the window a shut press opens (replayCast's forced window: no source, no trigger)
-  as a fresh trigger. Corrected, Typhoeus has 7 presses after a kept Sign with no fresh Sign before them (a median
-  1.27 s past her cooldown's end) against 5 after one; every other operator 4 against 36 (a median 0.57 s after the
-  fresh trigger), so `ready` stays ruled out for the event triggers. Her reading is her kit's assumption
-  **typhoeus-combo-kept** (chr_0034_typhoea.json; the kit action openCombo `onCooldown` names the reading one window
-  opener takes in place of this one): `trigger` (default) as here; `ready`, a Sign at 8 inside the cooldown opens her
-  window at its end. Measured beside c518d28 (every log): her shut presses 10 → 3 (development 20 → 13 of 1202,
-  hold-outs 10 → 9 of 566), no verdict, total or bias moved. The data has no mechanism for it (her openCombo is the
-  only one gated on a stack threshold, her combo_trigger_combo the only combo-trigger buff without a
-  TriggerComboSkillAction): in-game test 127 decides. This reading for every operator, measured again beside b8b1162:
-  20 → 11 and 10 → 6, one hold-out worse by its totals (the stage fights' mean |damage error| 5.6 → 5.7%).
-  Test 127 (the owner, 2026-12-06): a Sign that fills her gauge during the cooldown doesn't stick; only a Sign added
-  after the cooldown brings the icon. That rules out `ready`. Its stricter form, `onCooldown: "shut"` (round 55),
-  moved no verdict and her shut presses went 9 → 18: nine logged presses need the Sign from the cooldown
-  (docs/tried/2026-12-06-typhoeus-combo-shut.diff). `trigger` stays until an opener after the cooldown explains them.
-  Round 57: test 127 doesn't separate `trigger` from `shut`. Its Signs filled early in the cooldown, and under
-  `trigger` their window (6 s from the Sign) is gone by the cooldown's end, as the test's own prediction for the
-  engine said. The nine presses each come inside the window of a Sign from the cooldown's last 0.2–7.3 s
-  (open-problems "Time gates" item 5).
+- `shut`: the engine from batch 3 (T5) to round 47, and since round 97.
+- `trigger`: the default from round 47 to 96, a window kept from inside the cooldown replaced, not merged, by an event
+  after it (9c0b's and f4d7's Si: merged, her finisher read the count of an event inside the cooldown, 31 and 18 hits worse).
+- `ready`: ruled out three times (rounds 47, 49 and 94: of the presses after a trigger whose 6 s ended inside the cooldown,
+  every operator but Typhoeus has 36 a median 0.57 s after a fresh trigger and 4 before one, though under `ready` the
+  button had been lit for seconds: scripts/probes/timing/kept-triggers.ts).
 
 ## combo-window-press
 
@@ -1271,8 +1218,7 @@ for the typical actions (planning/policy.ts withEnemyAttacks adds them, in rules
 A kit assumption (a kit file's `assumptions` entry: one operator's open reading, `--assume` like the engine's) keeps
 its question and each reading's evidence in the kit file itself, the reading's text carrying its measures, logs and
 dates (`efsim assumptions <id>` prints them); its heading never goes among the engine's above, where every `## <id>`
-must name an engine assumption (round 54, the round-53-combo-windows report point 4: typhoeus-combo-kept's evidence
-went under combo-window-cooldown, the engine reading it narrows). assumptionNotes reads nothing from this level-1
+must name an engine assumption (round 54, the round-53-combo-windows report point 4). assumptionNotes reads nothing from this level-1
 heading on. The index, which tests/engine-assumptions.test.ts holds to the kits (a new kit assumption adds its line
 here): the id, its kit file (packages/data/kits/operators/), the test that reads it, and the engine reading it
 narrows, if any.
@@ -1282,8 +1228,6 @@ narrows, if any.
 - `vesperwings-target-loss`: chr_0033_camille.json; tests/buffreplay-camille.test.ts.
 - `vesperwings-move-cast`: chr_0033_camille.json; tests/vesperwings-move.test.ts.
 - `typhoeus-sign-cooldown`: chr_0034_typhoea.json; tests/buffreplay-typhoeus-signs.test.ts.
-- `typhoeus-combo-kept`: chr_0034_typhoea.json; tests/buffreplay-typhoeus-signs.test.ts; narrows combo-window-cooldown
-  (its measures under that heading's readings, above).
 - `liino-combo-cosmovoice`: chr_0035_liino.json; tests/kit-liino-log.test.ts.
 - `liino-soundwave-reach`: chr_0035_liino.json; tests/kit-liino.test.ts.
 - `si-haste-every-end`: chr_0036_jsspsi.json; tests/rules-cli.test.ts.

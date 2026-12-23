@@ -6,7 +6,7 @@ use crate::conditions::{Moment, amount, met};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
-use crate::holds::slow_down;
+use crate::holds::{end_slowdowns, slow_down};
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
 use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
@@ -32,7 +32,6 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
     let is_open = |step: &ChainStep| met(fight, step.condition.as_ref(), Moment::with_count(1));
     let next = fight.acts.next_after(skill, fight.now, is_open);
     let (count, opener) = skill.window.map_or((1, None), |window| fight.windows.press(window, fight.now));
-
     give_energy_for_sp(model, fight, id, natural, (!beside).then_some(cast));
     schedule_hits(model, fight, id, cast, (count, opener.map_or(Read::Nothing, Read::Opener)));
     for &(stack, used) in &skill.uses {
@@ -51,11 +50,30 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
     for &(shared, frames) in &skill.cooldowns {
         fight.cooldowns.start_shared(shared, fight.now, frames);
     }
-    slow_down(model, fight, operator, skill.slows_as, &skill.slowdowns[path]);
+    slow_the_others(model, fight, id, cast);
     if skill.takes_control {
         take_control(model, fight, operator);
     }
     cast
+}
+
+/// The slow-downs the cast ends, and its own: one on its first frame holds at once, a later one is the cast's as its hits
+/// are.
+fn slow_the_others(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
+    let skill = &model.skills[id.0];
+    if let Some(frame) = skill.resets {
+        end_slowdowns(model, fight, fight.now + frame);
+    }
+    for &slowdown in &skill.slowdowns {
+        if slowdown.from == 0 {
+            slow_down(model, fight, skill.operator, skill.slows_as, slowdown);
+        } else {
+            let frame = fight.now + slowdown.from;
+            let cast = Some(OfCast { cast, leaves: Some(frame) });
+            let what = Coming::SlowDown { slowdown, kind: skill.slows_as };
+            fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
+        }
+    }
 }
 
 /// The player controls this operator from now on; who was controlled attacks by themselves again after their delay.
@@ -71,7 +89,7 @@ fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
     fight.schedule.add(model, Due { frame, clock: left, cast: None, what });
 }
 
-/// The number of the path it takes (model.rs `Skill.slowdowns`): its jumps are judged as it starts.
+/// The jumps it takes, judged as it starts, as one number: the first of `Skill.jumps` counts 1, the next 2, then 4.
 fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
     let jumps = model.skills[id.0].jumps.iter().enumerate();
     let taken = jumps.filter(|(_, jump)| met(fight, jump.condition.as_ref(), Moment::with_count(1)));
@@ -118,31 +136,26 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
     };
     let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
     let first = landings.iter().min_by_key(|(_, frame)| frame).filter(|_| skill.sp.is_some());
-    let mut first_to_come = first.copied();
-    for &(hit, frame) in &landings {
-        let brings_sp = first_to_come == Some((hit, frame));
-        if brings_sp {
-            first_to_come = None;
-        }
+    let first_to_come = first.and_then(|first| landings.iter().position(|x| x == first));
+    for (index, &(hit, frame)) in landings.iter().enumerate() {
         let leaves = match model.hits[hit.0].leaves {
             Leaves::AsItLands => Some(fight.now + frame),
             Leaves::At(launch) => Some(fight.now + launch),
             Leaves::Unknown => None,
         };
-        let brings_sp_of = brings_sp.then_some(id);
+        let brings_sp_of = (first_to_come == Some(index)).then_some(id);
         let what = Coming::Hit(ComingHit { hit, cast: Some(cast), count, brings_sp_of, read, not_raised_by: None });
         let cast = Some(OfCast { cast, leaves });
         fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
     }
 }
 
-/// The jumps the cast takes, its reset of the slow-downs, and its end.
+/// The jumps the cast takes, and its end.
 fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, path: usize) {
     let skill = &model.skills[id.0];
     let jumps = skill.jumps.iter().enumerate().filter(|(index, _)| path & (1 << index) != 0);
     let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
-    let resets = skill.resets.iter().map(|&frame| (frame, Coming::Reset));
-    for (frame, what) in jumps.chain(resets).chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
+    for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
         let frame = fight.now + frame;
         let cast = Some(OfCast { cast, leaves: Some(frame) });
         fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });

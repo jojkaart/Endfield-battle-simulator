@@ -21,8 +21,8 @@ const PLAYED = [
 ];
 
 /**
- * Of those, the ones whose fights aren't the engine's yet: Laevatain's Twilight a combo cuts, and the early end of the
- * combos' slow-downs, which waits for the engine's own fix (docs/design/lean-core.md "Changes on their way").
+ * Of those, the ones whose fights aren't the engine's yet: Laevatain's Twilight a combo cuts, and what the player
+ * does by the rules.
  */
 const NOT_YET_EQUAL = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-kay", "typhoeus-arcane-liino-perlica"];
 

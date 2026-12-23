@@ -5,7 +5,7 @@ use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::giving::gain_energy;
-use crate::holds::end_slowdowns;
+use crate::holds::slow_down;
 use crate::ids::{CastId, OperatorId, SkillId};
 use crate::kinds::Attack;
 use crate::landing::land_hit;
@@ -51,7 +51,8 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
             Step::BuffEnd => end_buffs(model, fight),
             Step::BuffTick => tick_buff(model, fight),
             Step::EnemyAttack => attack_the_team(model, fight),
-            Step::Burst
+            Step::SlowDown
+            | Step::Burst
             | Step::Action
             | Step::Energy
             | Step::Hit
@@ -82,6 +83,7 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
     let cast = due.cast.map(|of| of.cast);
     let of_a_cast = |cast: Option<CastId>| cast.expect("a skill's path without its cast");
     match due.what {
+        Coming::SlowDown { slowdown, kind } => slow_down(model, fight, due.clock, kind, slowdown),
         Coming::Burst { element, kind } => land_burst(model, fight, due.clock, element, kind),
         Coming::Actions { trigger, event, by, .. } => {
             let start = fight.events.end();
@@ -95,7 +97,6 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
             jump(model, fight, due.clock, of_a_cast(cast), skipped);
             hear_new(model, fight, start, None);
         }
-        Coming::Reset => end_slowdowns(model, fight),
         Coming::End => {
             let start = fight.events.end();
             end_cast(model, fight, due.clock, of_a_cast(cast));

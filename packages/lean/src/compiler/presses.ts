@@ -78,7 +78,8 @@ export function buttonsOf(team: Team, operator: number): object {
   const named = `${team.id(operator)}_attack1`;
   const basic = (specification: number) => has((skill) => skill.kind === "basic" && !skill.chainStep && timingOf(ctx, skill.skillId).specification === specification);
   const firstAttacks = basic(CHAIN_ATTACK).sort((a, b) => Number(partOf(b).skillId === named) - Number(partOf(a).skillId === named));
-  return { ...Object.fromEntries(buttons), finishers: basic(FINISHER), firstAttacks };
+  const changedAttacks = team.buffs.flatMap(({ operator: owner, part }, buff) => (owner === operator && part.basicAttack !== undefined ? [[buff, team.skill(operator, part.basicAttack)]] : []));
+  return { ...Object.fromEntries(buttons), finishers: basic(FINISHER), firstAttacks, changedAttacks };
 }
 
 function hasOwnWindow(team: Team, operator: number, skillId: string): boolean {

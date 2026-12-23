@@ -1,6 +1,6 @@
 //! The slow-downs that run: a skill's stop holds the world and everyone but its caster.
 
-use crate::ids::{CurveId, OperatorId};
+use crate::ids::{CastId, CurveId, MOST_OPERATORS, OperatorId};
 use crate::model::{Model, SlowdownKind};
 use crate::time::{Frame, rounded};
 use serde::Serialize;
@@ -17,10 +17,26 @@ pub struct Stop {
     #[serde(skip)]
     pub kind: SlowdownKind,
     pub until_reset: bool,
+    /// How many casts there were as it began: it never held one that came later, pressed inside it.
+    pub casts: usize,
+    /// Whom it doesn't hold: its caster, and who had their own combo running as another's began.
+    pub spared: [bool; MOST_OPERATORS],
 }
 
 impl Stop {
-    fn end(&self) -> Frame {
+    /// One of a whole curve, that no skill made, after so many casts.
+    pub fn new(model: &Model, start: Frame, curve: CurveId, kind: SlowdownKind, casts: usize) -> Stop {
+        let length = model.curves[curve.0].len() as Frame;
+        let spared = [false; MOST_OPERATORS];
+        Stop { start, length, curve, curve_from: 0, caster: None, kind, until_reset: false, casts, spared }
+    }
+
+    /// Whether what belongs to an operator's cast (None: to no cast, or to the world) waited as it began.
+    fn held(&self, operator: Option<OperatorId>, cast: Option<CastId>) -> bool {
+        operator.is_none_or(|x| !self.spared[x.0]) && cast.is_none_or(|x| x.0 < self.casts)
+    }
+
+    pub fn end(&self) -> Frame {
         self.start + self.length
     }
 
@@ -28,7 +44,7 @@ impl Stop {
         frame >= self.start && frame < self.end()
     }
 
-    fn scale(&self, model: &Model, frame: Frame) -> f64 {
+    pub fn scale(&self, model: &Model, frame: Frame) -> f64 {
         model.curves[self.curve.0][(self.curve_from + frame - self.start) as usize]
     }
 }
@@ -36,11 +52,13 @@ impl Stop {
 #[derive(Clone, Serialize)]
 pub struct Stops {
     running: Vec<Stop>,
+    /// The frame of the last reset.
+    pub reset: Frame,
 }
 
 impl Stops {
     pub fn new() -> Stops {
-        Stops { running: Vec::with_capacity(32) }
+        Stops { running: Vec::with_capacity(32), reset: 0 }
     }
 
     pub fn add(&mut self, stop: Stop) {
@@ -82,34 +100,49 @@ impl Stops {
     pub fn delay_over(&self, model: &Model, operator: OperatorId, now: Frame, delay: Frame) -> Frame {
         let counts = |stop: &Stop| stop.caster != Some(operator) || stop.kind == SlowdownKind::Ultimate;
         let end = self.running.iter().filter(|stop| counts(stop)).map(Stop::end).max().unwrap_or(now);
-        let mut left = f64::from(delay);
+        let delay = f64::from(delay);
+        let mut run = 0.0;
         let mut frame = now;
-        while left > 0.0 && frame < end {
-            left -= self.speed(model, frame, counts);
+        while run < delay && frame < end {
+            run += self.speed(model, frame, counts);
             frame += 1;
         }
-        frame + rounded(left).max(0)
+        frame + rounded(delay - run).max(0)
     }
 
-    /// Combos pressed together each run on their own caster's clock.
+    /// Whom a new stop doesn't hold: combos pressed together each run on their own caster's clock.
     pub fn spares(&self, stop: &Stop, operator: OperatorId) -> bool {
         let combo = SlowdownKind::Combo;
         stop.caster == Some(operator) || stop.kind == combo && self.in_own(operator, combo, stop.start)
     }
 
-    /// What the running stops are still to take from a clock from now on. An own ultimate's keeps the others' off.
-    pub fn still_to_take(&self, model: &Model, operator: Option<OperatorId>, now: Frame) -> f64 {
+    /// What the running stops are still to take from now on from a cast's share of an operator's clock (None: what
+    /// belongs to no cast), or from the world's: each what it slows beyond those before it. An own ultimate's keeps the
+    /// others' off.
+    pub fn still_to_take(&self, model: &Model, operator: Option<OperatorId>, cast: Option<CastId>, now: Frame) -> f64 {
         let end = self.running.iter().map(Stop::end).max().unwrap_or(now);
         let is_held = |&frame: &Frame| operator.is_none_or(|x| !self.in_own(x, SlowdownKind::Ultimate, frame));
-        let holds = |stop: &Stop| operator.is_none_or(|x| !self.spares(stop, x));
-        (now..end).filter(is_held).map(|frame| 1.0 - self.speed(model, frame, holds)).sum()
+        let mut taken = 0.0;
+        for frame in (now..end).filter(is_held) {
+            let mut speed: f64 = 1.0;
+            let counts = |stop: &&Stop| stop.runs(frame) && (operator.is_none() || stop.caster != operator);
+            for stop in self.running.iter().filter(counts) {
+                let slower = speed.min(stop.scale(model, frame));
+                if stop.held(operator, cast) {
+                    taken += speed - slower;
+                }
+                speed = slower;
+            }
+        }
+        taken
     }
 
     /// The running slow-downs end that a reset ends.
-    pub fn reset(&mut self, now: Frame) {
-        for stop in self.running.iter_mut().filter(|stop| stop.until_reset && stop.runs(now)) {
-            stop.length = now - stop.start;
+    pub fn end_at_reset(&mut self, reset: Frame) {
+        for stop in self.running.iter_mut().filter(|stop| stop.until_reset && stop.runs(reset)) {
+            stop.length = reset - stop.start;
         }
+        self.reset = reset;
     }
 
     pub fn any_ultimate(&self, now: Frame) -> bool {

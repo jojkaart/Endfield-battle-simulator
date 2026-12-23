@@ -9,10 +9,10 @@ import { type EvalContext, evaluate } from "../expr.ts";
 import { activeAt, type ActiveBuff, buffEndedEvents, reaches } from "../buffs.ts";
 import { FPS } from "../units.ts";
 import { FINISHER_SP_SOURCE_TYPE } from "../constants.ts";
-import { type Acting, type Cast, type Origin, type PendingEnergy, type PendingHit, type PendingJump, type Scheduled, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
+import { type Acting, type Cast, type Origin, type PendingEnergy, type PendingHit, type PendingJump, type PendingStop, type Scheduled, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { DIVE, ENERGY, JUMP, linkValue, SP } from "./rules.ts";
 import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
-import { pathSlowdowns, slowDown } from "./clock.ts";
+import { slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, readySettings, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
 import { besideAt, chainAfter, playheadOf, windowKey } from "./timing.ts";
@@ -132,16 +132,6 @@ function castJumps(timing: SkillTiming, skill: KitSkill, ec: () => EvalContext, 
     ...taken.map((j) => ({ ...of, frame: frame + j.at, from: j.at, to: j.to })),
     ...timing.ends.map((e) => ({ ...of, frame: frame + e, from: e, to: e, end: true as const })),
   ];
-}
-
-/**
- * A cast's slow-downs along the path its jumps decided at the cast take: one
- * in a skipped segment or after the action's own end never starts, and one
- * after a jump starts that much sooner (skill frames). Event-driven jumps
- * (a trigger's `jump`) can't be foreseen here.
- */
-function plannedSlowdowns(timing: SkillTiming, planned: readonly PendingJump[]): SkillTiming["slowdowns"] {
-  return pathSlowdowns(timing, planned.filter((x) => !x.end));
 }
 
 /**
@@ -422,6 +412,8 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   // Hits with a random landed count: which of their planned landings land (or each at the expected count).
   const landed = landedCounts(ctx, next, skill, pending, beside ? [] : planned, operator, castIndex);
   next = landed.state;
+  // Its slow-downs that come later: one its jumps skip or its end cuts never starts.
+  const laterStops = full.timing.slowdowns.filter((d) => d.from > 0).map((slowdown): PendingStop => ({ kind: "stop", frame: frame + slowdown.from, clock, cast: castRef, operator, skill: skillId, slowdown }));
   // Its conditional windows open at this cast (KitSkill.windows), judged as its jumps are.
   const openWindows = full.timing.windows.flatMap((w, i) => (w.conditional && skill.windows?.some((k) => k.from === w.from && (k.skills === undefined || sameSkills(k.skills, w.skills)) && (!k.if || decide(k.if, jumpEc()))) ? [i] : []));
   // The SP at the cast (the state may be at an earlier frame: a cast inside an advance), regenerated to it and capped.
@@ -438,7 +430,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     ...readySettings(next, castCooldowns(ctx, next.readyAt, operator, skill, costs.cooldownFrames, Math.min(frame, _opts.cooldownFrom ?? frame), s.buffs), operator, frame, (id) => `${id === skillId ? "cast" : "group"} ${skillId}`),
     ...(skill.takesControl ? { controlled: operator } : {}),
     // A skill that takes control leaves the operator it replaces attacking on its own (teammates.ts controlChange).
-    scheduled: ((all) => (skill.takesControl && s.controlled !== operator ? controlChange(ctx, all, s.controlled, operator, frame) : all))([...next.scheduled, ...landed.pending, ...(beside ? [] : planned)]),
+    scheduled: ((all) => (skill.takesControl && s.controlled !== operator ? controlChange(ctx, all, s.controlled, operator, frame) : all))([...next.scheduled, ...landed.pending, ...laterStops, ...(beside ? [] : planned)]),
     stacks,
     casts: [...s.casts, { frame, operator, skill: skillId, spAfter: spAtCast - costs.spCost, energyAfter: next.energy[operator] ?? 0, ...(linkUsed > 0 ? { link: linkUsed } : {}), ...(_opts.teammate ? { teammate: true as const } : {}) }],
   };
@@ -453,7 +445,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   // A cast with no hits to come (and the one it ended) leaves nothing for the buffs it used up to wait for.
   // Her open combo windows wait out her ultimate's channel (combo-window-ultimate `held`; 0 frames under `runs`).
   const settled = holdWindows(settleCastBuffs(spent, frame), operator, frame, beside ? 0 : ultimateChannelHold(ctx, spent, operator, frame));
-  return { state: slowDown(ctx, settled, operator, { ...costs.timing, slowdowns: plannedSlowdowns(costs.timing, planned) }, frame, costs.kind), events: [...endsNowEvents, castEvent, ...endedEvents, ...linkEnded], origin: { operator, kind: costs.kind } };
+  return { state: slowDown(ctx, settled, operator, { ...costs.timing, slowdowns: costs.timing.slowdowns.filter((d) => d.from === 0) }, frame, costs.kind), events: [...endsNowEvents, castEvent, ...endedEvents, ...linkEnded], origin: { operator, kind: costs.kind } };
 }
 
 /**

@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
+import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, enhancedBasic, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type Build, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
 import { Noticing, pressName, type Noticed, type Reactions, type Seen, type Thing } from "./noticing.ts";
 import { playerReactions, type PlayerProfile } from "./policyplayer.ts";
 
@@ -73,7 +73,7 @@ export type PolicyCue =
    * 100 when full, whether or not the ultimate can be cast): reading a partial gauge takes practice. 2026-11-22.
    */
   | { readonly energy: { readonly operator: string; readonly atLeast?: number; readonly below?: number } }
-  /** Rank 5: the controlled operator's Final Strikes since this rule last fired (or since the fight started). */
+  /** Rank 5: the player's Final Strikes (the controlled operator's) since this rule last fired (or since the fight started). */
   | { readonly finalStrikes: { readonly atLeast: number } }
   /** Rank 6: the operator's combo is off cooldown (lit or not). */
   | { readonly comboCooldown: string }
@@ -1028,6 +1028,9 @@ function cueClocks(cues: readonly PolicyCue[]): { readonly sp: readonly number[]
  * 3. Else the controlled operator's basic attack (a finisher when the enemy is Staggered; the input's own mapping, e.g.
  *    Typhoeus's aerial attacks while she hovers), as soon as it can start.
  *
+ * The attack button is whoever is controlled (TimelineState.controlled): a teammate's ultimate that takes control
+ * (KitSkill.takesControl) has the player press its caster's attacks, and Final Strikes, until it's over (swapBack).
+ *
  * A press of a button casts the skill the button shows then (buttonSkill), or nothing. Several presses may start at one
  * frame. Everything goes through `apply`, so the recorded rotation (absolute frames) replays with `simulate` to the same
  * hits. The driver visits only the frames where something can change (stepping `events`, the default; module comment
@@ -1080,10 +1083,11 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     if (everyFrame) return f === pressed.frame ? pressed : advance(ctx, pressed, f);
     return f === st.frame ? st : advance(ctx, st, f);
   };
-  const controlled = st.controlled;
+  // The operator the list is played with; st.controlled is whom the player controls now.
+  const own = ctx.scenario.controlled ?? (ctx.scenario.team[0] as Build).operator;
   // Every press a list names is checked up front (an operator without that button fails loudly, not when first read).
-  for (const s of [...list.opener, ...list.rules.flatMap(stepsOf)]) checkStep(ctx, s, controlled);
-  const strikeSkills = finalStrikes(ctx, controlled);
+  for (const s of [...list.opener, ...list.rules.flatMap(stepsOf)]) checkStep(ctx, s, own);
+  const strikeSkills = new Map(scenario.team.map((b) => [b.operator, finalStrikes(ctx, b.operator)]));
   const clocks = cueClocks(noticing.things.flatMap(({ thing }) => ("button" in thing.sight ? [] : [thing.sight])));
   // The team's buttons with a ring-timed skill ("<operator>:<button>").
   const ringButtons = new Set(scenario.team.flatMap((b) => (["battle", "combo", "ultimate"] as const).filter((k) => buttonSkills(ctx, b.operator, k).some((s) => s.pressRing !== undefined)).map((k) => `${b.operator}:${k}`)));
@@ -1112,13 +1116,14 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   };
   const press = (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null, starts = false) => {
     observer?.press?.(action, frame, step, rule, { ctx, st, starts });
+    const strikes = action.operator === st.controlled && strikeSkills.get(action.operator)?.has(action.skill);
     // A press follows canPress on this state: the event stepping's startsNow said it starts now (applyNow skips
     // earliestStart, which would say the same); the frames stepping's canStartAt judged it on `pressed` advanced.
     st = everyFrame ? apply(ctx, pressed, { ...action, at: frame }) : applyNow(ctx, st, { ...action, at: frame });
     pressed = st;
     rotation.push({ ...action, at: frame });
     presses.push({ step, rule });
-    if (action.operator === controlled && strikeSkills.has(action.skill)) for (let i = 0; i < strikesSince.length; i++) strikesSince[i] = (strikesSince[i] as number) + 1;
+    if (strikes) for (let i = 0; i < strikesSince.length; i++) strikesSince[i] = (strikesSince[i] as number) + 1;
   };
 
   /** The press of a step that can start now, null, or "skip" (its button shows another skill than `shows`). */
@@ -1126,14 +1131,14 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // A dive (a jump) only once the current skill is past its exclusive frames, as the search dives: the timeline lets a
     // jump cut anything, which the game doesn't check.
     if (s.cast === "dive") {
-      if (exclusiveUntil(ctx, st, s.operator) > st.frame) return null;
+      if (st.controlled !== s.operator || exclusiveUntil(ctx, st, s.operator) > st.frame) return null;
       const a = { operator: s.operator, skill: diveOf(ctx.data, s.operator) as string };
       return canPress(a) ? a : null;
     }
     if (s.cast === "basic") return basicAttack(st.frame);
     if (s.cast === "finisher") {
       if (!isStaggered(st, st.frame) || st.stagger.finisherUsed) return null;
-      for (const skill of finishers(ctx, s.operator)) if (canPress({ operator: s.operator, skill })) return { operator: s.operator, skill };
+      for (const skill of finishers(ctx, st.controlled)) if (canPress({ operator: st.controlled, skill })) return { operator: st.controlled, skill };
       return null;
     }
     // The skill the button shows now; with `shows`, only that one (the player doesn't press a button that changed).
@@ -1170,17 +1175,30 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // move past the state's frame (startFrom's limit), and the same presses (tests/policy-stepping.test.ts).
   const isFinisher = (skill: string) => ctx.data.skills[skill]?.timing?.specification === 8;
   const basicAttack = (frame: number): RotationAction | null => {
-    if (st.controlled !== controlled) return null;
-    const options = nextBasics(ctx.data, st, controlled);
+    const options = nextBasics(ctx.data, st, st.controlled);
     // A finisher first (the input on a Staggered enemy), then the chain's step, then the chain's heads (nextBasics' order).
     options.sort((x, y) => Number(isFinisher(y)) - Number(isFinisher(x)));
     for (const skill of options) {
       // A finisher only on a Staggered enemy whose finisher is unused (judged directly: the Stagger starts with a hit).
       if (isFinisher(skill) && (!isStaggered(st, frame) || st.stagger.finisherUsed)) continue;
-      const a = { operator: controlled, skill };
+      const a = { operator: st.controlled, skill };
       if (canPress(a)) return a;
     }
     return null;
+  };
+  /**
+   * The swap back to the list's operator, as soon as what the ultimate that took control gave its caster's own attacks
+   * is over (enhancedBasic: Laevatain's Twilight, Yvonne's ultimate state). The logs have one such case: abfd's player
+   * makes Yvonne's attacks to the state's end, then swaps to Si after one plain attack of hers; in the other logs with
+   * such an ultimate its caster was the one controlled all along (scripts/probes/player/take-control.ts).
+   */
+  const swapBack = (): RotationAction | null => {
+    if (st.controlled === own || enhancedBasic(ctx, st, st.controlled, st.frame) !== undefined) return null;
+    // Yvonne's state begins two seconds into her ultimate: not before that one is through.
+    const acting = st.acting[st.controlled]?.skill;
+    if (acting !== undefined && kitSkill(ctx, st.controlled, acting).takesControl && exclusiveUntil(ctx, st, st.controlled) > st.frame) return null;
+    const a = { operator: own, skill: "swap" };
+    return canPress(a) ? a : null;
   };
   const record = (s: PolicyStep, frame: number) => {
     lastPress.set(pressName(s), frame);
@@ -1258,7 +1276,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     // A press changes what the cues read: they are read again at the next frame (as the frame-by-frame driver does).
     let pressedNow = false;
     for (let n = 0; n < 8; n++) {
-      let action: RotationAction | null = null;
+      let action = swapBack();
       let by: { step: PolicyStep | null; rule: number | null; starts?: true } = { step: null, rule: null };
       // The queue's head: pressed when it can start, given up after waiting too long; the next one waits from then.
       while (queue.length > 0 && action === null) {
@@ -1296,7 +1314,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
         }
       }
       if (action === null) {
-        const fill = list.filler === "dive" ? startable({ operator: controlled, cast: "dive" }) : basicAttack(frame);
+        const fill = list.filler === "dive" && st.controlled === own ? startable({ operator: own, cast: "dive" }) : basicAttack(frame);
         action = fill === "skip" ? null : fill;
       }
       if (!action) break;

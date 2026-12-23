@@ -6,7 +6,7 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { framesOf, playRules, resolveRuleList } from "@efsim/engine";
+import { framesOf, playRules, resolveRuleList, simulate, type GameData, type KitTrigger, type OperatorKit } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
@@ -30,6 +30,24 @@ describe("event stepping", () => {
       expect(a.sustainedDps).toBe(b.sustainedDps);
       expect(a.fired).toEqual(b.fired);
     }
+  });
+});
+
+describe("a frame's next press", () => {
+  it("sees what the press before it lands at once: by events, frame by frame and in simulate's replay", () => {
+    const sc = readScenario(join(ROOT, "examples/si-laevatain-liino-gilberta.scenario.json"));
+    // Made up: Gilberta's battle skill gives 100 SP with what lands on its frame 0. The team starts with SP for two.
+    const GILBERTA = "chr_0013_aglina";
+    const kit = data.kits.operators[GILBERTA] as OperatorKit;
+    const sp: KitTrigger = { id: "sp", on: { event: "cast", kinds: ["battle"] }, by: "self", delay: 0, afterHits: true, do: [{ kind: "sp", value: 100 }] };
+    const d: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [GILBERTA]: { ...kit, triggers: [...kit.triggers, sp] } } } };
+    const fight = { ...sc, durationFrames: framesOf(5), rotation: [] };
+    const battle = (operator: string) => ({ operator, cast: "battle" as const });
+    const list = resolveRuleList(d, sc.team.map((b) => b.operator), { opener: [{ operator: "Si", cast: "basic" }, battle("Liino"), battle("Gilberta"), battle("Laevatain")], rules: [] });
+    const run = playRules(d, fight, list, { seed: 1 });
+    expect(run.rotation.filter((a) => a.skill.endsWith("_normal_skill")).map((a) => a.at)).toEqual([0, 0, 0]);
+    expect(playRules(d, fight, list, { seed: 1, stepping: "frames" }).rotation).toEqual(run.rotation);
+    expect(simulate(d, { ...fight, rotation: run.rotation }).total).toBeCloseTo(run.total, 3);
   });
 });
 

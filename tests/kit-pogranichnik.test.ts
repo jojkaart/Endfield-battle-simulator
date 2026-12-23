@@ -304,6 +304,16 @@ describe("Pogranichnik's talents", () => {
     expect(max({ potential: 2 })).toBe(3);
   });
 
+  // multi-target/zmdlogs-10df8c76ccda.json, the one log with Da Pan's ultimate beside Pogranichnik's: at 93.867 s its
+  // forced Lift gives Da Pan the Morale (listed since that ms) and deals 6244, 7.227 times the 864 of the hits after it;
+  // at 36.935 s, without any Morale, 5206 against 778, 6.692 times: ×1.08, the Morale's Arts Intensity +8. At 170.289 s,
+  // the Morale there before, 9206 against 1274, 7.226 times.
+  it("a trigger's status reads what the triggers on it give before damage: Da Pan's forced Lift with the Morale it sets off", () => {
+    const s = run(scenario(), [o("ultimate_skill"), d("ultimate_skill", 100)], 400); // the banner stands from 77
+    const lift = landedHits(s).find((h) => h.operator === D && h.frame === castAt(s, "ultimate_skill", 0, D));
+    expect(from(lift, MORALE_TEAM)).toEqual([0.08, 8].map((x) => expect.closeTo(x, 6)));
+  });
+
   it("P1's returned SP needs two enemies hit (CheckEntityNum ≥ 2): not written, the fight has one", () => {
     expect(value({}, "normal_skill", "has_potential1")).toBe(1);
     expect(JSON.stringify(data.kits.operators[O])).not.toMatch(/atb_return/);

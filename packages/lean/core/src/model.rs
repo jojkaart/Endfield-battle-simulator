@@ -25,6 +25,8 @@ pub struct Model {
     pub fight_frames: Frame,
     /// Whom the player controls at the start.
     pub controlled: OperatorId,
+    /// Frames between two chains of a teammate's own attacks.
+    pub chain_pause: Frame,
     pub operators: Vec<Operator>,
     pub skills: Vec<Skill>,
     pub hits: Vec<Hit>,
@@ -56,8 +58,6 @@ pub struct Operator {
     /// Frames before a teammate attacks by itself: at the fight's start, and after a skill of its own.
     pub opening_delay: Frame,
     pub attack_delay: Frame,
-    /// Frames between two of its chains.
-    pub chain_pause: Frame,
     pub buttons: Buttons,
     /// Whose combo the shared key fires first, of two whose icons came up together.
     pub combo_rank: usize,
@@ -75,6 +75,8 @@ pub struct Buttons {
     /// The attack button, besides the next step of the chain: for a Staggered enemy, and to start a chain.
     pub finishers: Vec<SkillId>,
     pub first_attacks: Vec<SkillId>,
+    /// What it is while such a buff is on, wherever the chain is.
+    pub changed_attacks: Vec<(BuffId, SkillId)>,
 }
 
 /// The damage of the statuses an operator causes.

@@ -5,7 +5,7 @@
 // on the enemy but debuffs: that is what lean-made-up.ts's own fights are about.
 //
 // Refused, one in some forty: a trigger that waits for SP where nothing in the fight gives any, a skill of more than three
-// jumps. Until the engine judges a frame's next press after what the one before it landed, those fights differ.
+// jumps.
 import type { KitBuff, KitHit, KitTrigger, ValueExpr } from "@efsim/engine";
 import { gives, hitOf, raises, when, type Act, type Kit, type Name } from "./lean-kits.ts";
 import type { MadeUp } from "./lean-made-up.ts";
@@ -17,6 +17,10 @@ type Action = KitTrigger["do"][number];
 const BUFFS = ["b0", "b1", "b2"] as const;
 const STACK = "stack";
 const PRESSES = 16;
+/** The game's number for the combos' slow-downs. */
+const COMBOS = -593023102;
+/** As the one skill that resets them has it: its own slow-down lasts until then. */
+const RESETS = { slowdowns: [{ from: 0, scales: new Array<number>(18).fill(0.01), priority: COMBOS }], resets: [{ at: 9, priority: COMBOS }] };
 const SKILLS = ["x", "y", "z", "u", "one"] as const;
 
 /** Whom such an event is about is always who has the trigger. */
@@ -68,7 +72,7 @@ export function pathsFight(draw: Draw): MadeUp {
   const act = (kind: Act["kind"], stop: readonly number[], more: Partial<Act> = {}): Act => {
     const { timing: jumps, ...way } = often(40) ? path(kind) : {};
     const exclusiveFrames = one([8, 15, 25]);
-    const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop }] : [];
+    const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}) }] : [];
     const timing = { exclusiveFrames, durationFrames: exclusiveFrames + one([0, 10, 30]), slowdowns, ...maybe(10, () => ({ ends: [one([10, 20])] })), ...jumps, ...more.timing };
     return { hits: [hit(), hit()].slice(draw(2)), ...way, ...more, kind, timing };
   };
@@ -84,7 +88,7 @@ export function pathsFight(draw: Draw): MadeUp {
     return {
       x: act("battle", [], { ...maybe(40, () => ({ available: { not: isOther } })), ...maybe(30, () => ({ sp: 40 })), cooldown: cooldown(0, 0, 2), ...shared }),
       y: act("battle", [], { available: isOther, cooldown: cooldown(0, 3), ...shared }),
-      z: act("combo", stop(one([0, 0.1, 0.5]), one([6, 20])), { cooldown: cooldown(1, 4) }),
+      z: act("combo", stop(one([0, 0.1, 0.5]), one([6, 20])), { cooldown: cooldown(1, 4), ...maybe(20, () => ({ timing: RESETS })) }),
       u: act("ultimate", stop(0, one([10, 25])), { cooldown: cooldown(0, 3), energy: 30 }),
       one: act("basic", [], { timing: { inputMap: [`${name}.two`], windows: [window] } }),
       two: act("basic", [], { chainStep: true }),
@@ -105,8 +109,8 @@ export function pathsFight(draw: Draw): MadeUp {
       { event: "staggered" },
     ]);
   /**
-   * Nothing moves a skill on the frame it starts on: it may jump there. And no trigger on a stack takes from it: the
-   * engine judges the next one on it by what is left, the core all of them before any acts, as other conditions.
+   * No trigger on a stack takes from it: the engine judges the next one on it by what is left, the core all of them before
+   * any acts, as other conditions.
    */
   const action = (name: Name, id: string, heard: KitTrigger["on"]["event"]): Action =>
     one<() => Action>([
@@ -116,13 +120,13 @@ export function pathsFight(draw: Draw): MadeUp {
       () => ({ kind: "openCombo", ...maybe(50, () => ({ seconds: one([1, 4]) })) }),
       () => ({ kind: "openCombo" }),
       () => ({ kind: "endAction" }),
-      () => heard === "cast" ? gives(BUFFS[0]) : ({ kind: "jump", skill: `${name}.${one(SKILLS)}`, from: 0, until: one([6, 20]), to: one([20, 28]) }),
+      () => ({ kind: "jump", skill: `${name}.${one(SKILLS)}`, from: 0, until: one([6, 20]), to: one([20, 28]) }),
       () => ({ kind: "cooldown", who: "self", skills: one(["battle", "combo"] as const), seconds: one([-1, 1]) }),
       () => ({ kind: "extendBuff", buff: one(BUFFS), seconds: one([-0.2, 0.5]) }),
       () => ({ kind: "endBuff", buff: one(BUFFS) }),
       () => ({ kind: "sp", value: 5 }),
       () => ({ kind: "hits", hits: [hitOf(id, { frames: one([[0], [4], [3, 9]]), damageType: "none" })], ...maybe(20, () => ({ world: true })) }),
-      () => heard === "cast" ? gives(BUFFS[0]) : ({ kind: "timeDilation", skill: `${name}.x`, frame: 5, scales: stop(one([0, 0.5]), one([3, 8])), operator: true, target: often(50) }),
+      () => ({ kind: "timeDilation", skill: `${name}.x`, frame: 5, scales: stop(one([0, 0.5]), one([3, 8])), operator: true, target: often(50) }),
     ])();
   const trigger = (name: Name, id: string): KitTrigger => {
     const heard = on();
@@ -157,5 +161,8 @@ export function pathsFight(draw: Draw): MadeUp {
     const operator = one(["a", "a", "b"] as const);
     return [at, `${operator}.${one(operator === "a" ? SKILLS : SKILLS.slice(0, 4))}`] as const;
   });
-  return { kits, presses, frames: inTurn ? 900 : at + 90, controlImmune: false, inTurn };
+  // No fight has a second reset before the first has come: the combo that has one is on its cooldown.
+  const isTooSoon = (frame: number, i: number) => presses.slice(0, i).some(([before, skill]) => skill.endsWith(".z") && frame < before + 9);
+  const possible = presses.filter(([frame, skill], i) => !skill.endsWith(".z") || !isTooSoon(frame, i));
+  return { kits, presses: possible, frames: inTurn ? 900 : at + 90, controlImmune: false, inTurn };
 }

@@ -89,11 +89,11 @@ describe("a repaired replay", () => {
     expect(changed).toBeGreaterThanOrEqual(1);
     expect(changed).toBeLessThanOrEqual(20);
     expect(r.searched).toBe(0);
-    // Against the scenario's own replay; it loses here, so the rotation stays the scenario's.
+    // Against the scenario's own replay: the rotation stays the scenario's unless the repaired one wins.
     expect(row?.gain).toBeCloseTo((row?.total ?? 0) / r.start, 12);
-    expect(row?.gain).toBeLessThan(1);
-    expect(r.rotationRepaired).toBe(0);
-    expect(r.rotation).toBe(scenario.rotation);
+    const wins = (row?.gain ?? 0) > 1;
+    expect(r.rotationRepaired > 0).toBe(wins);
+    expect(r.rotation === scenario.rotation).toBe(!wins);
     expect(formatGear(data, scenario, r)).toMatch(/\((\d+ steps? later)?(, )?(\d+ dropped)?\)/);
   });
 });

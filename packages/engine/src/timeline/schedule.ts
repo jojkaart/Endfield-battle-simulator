@@ -9,6 +9,7 @@ import type { Clock, Scheduled, TimelineContext, TimelineScenario, TimelineState
  * enemy's status ticks and buffs' ends and periodic ticks come from their own state (status.ts, buffs); the rest is
  * scheduled (Scheduled, by its kind; a delayed action marked afterHits is the step after hits).
  *
+ *  0. stop         casts' slow-downs that come later than their start: they hold what is due after this frame
  *  1. burst        Arts Bursts landing (BattleConstants.burstDelayFrames after their infliction)
  *  2. statusTick   ticks of a status already on the enemy (Combustion, Corrosion…)
  *  3. buffExpiry   buffs running out (all that end at the frame at once)
@@ -32,7 +33,7 @@ import type { Clock, Scheduled, TimelineContext, TimelineScenario, TimelineState
  * after that hit, before the frame's later hits, a same-skill KitHit at the frame listed after it included);
  * `afterHits` with `delay: 0` runs its actions in step 9, after them (round 34: Typhoeus's 5th-arrow hit-stop).
  */
-export const IN_FRAME = ["burst", "statusTick", "buffExpiry", "action", "energy", "enemyAction", "buffTick", "hit", "afterHits", "jump", "auto"] as const;
+export const IN_FRAME = ["stop", "burst", "statusTick", "buffExpiry", "action", "energy", "enemyAction", "buffTick", "hit", "afterHits", "jump", "auto"] as const;
 export type Step = (typeof IN_FRAME)[number];
 export const IN_FRAME_RANK = Object.fromEntries(IN_FRAME.map((s, i) => [s, i])) as Readonly<Record<Step, number>>;
 

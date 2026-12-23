@@ -43,8 +43,8 @@ fn is_open(fight: &Fight, window: WindowId) -> bool {
 }
 
 /// Whether the operator's running skill lets this one start: near its end, for a skill of a higher priority, or on
-/// frames at which it can go over into this one; never on frames that hold off every skill, nor in a hit-stop, which
-/// only an ultimate cuts short.
+/// frames at which it can go over into this one; never on frames that hold it off, nor in a hit-stop, which only an
+/// ultimate cuts short.
 fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(acting) = fight.acts.running(skill.operator).filter(|acting| !acting.by_itself) else { return true };
@@ -73,7 +73,7 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
 /// makes the attack button something else, only that.
 fn fits_the_chain(model: &Model, fight: &Fight, id: SkillId, basic: BasicAttack) -> bool {
     let operator = model.skills[id.0].operator;
-    if let Some(button) = fight.buffs.attack_button(model, operator, fight.now) {
+    if let Some(button) = fight.buffs.attack_button(&model.operators[operator.0].buttons, fight.now) {
         return button == id;
     }
     let now = fight.now;

@@ -891,7 +891,7 @@ the simulation had the same event later in 112 and none within 10 s in
      dropped); of Si's 9 drops, 3 are behind an icon the check too had up
      before her press, opened inside its cooldown (c28e 49.23 and 100.80
      s behind Arcane, c83c 82.33 s behind Laevatain: combo-window-cooldown
-     `trigger`, [test 128](in-game-tests.md#test-128)), 6 behind icons
+     `trigger`, the default until round 97, [test 128](in-game-tests.md#test-128)), 6 behind icons
      only the simulation lit (a8fc 28.93 and 45.40, 1b17 80.97, 458b
      151.53, a7a7 21.60, e989 6.93 s); Rossi's 8f32 35.07 s is the first
      kind, 9a80 23.40 and d572 74.30 s the second.
@@ -1653,7 +1653,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    (KitSkill.comboWindow false, no window to find: gatesview.ts, 6636362); Kay's Nature application that forms a
    reaction opens her window (2495 19.10 s: `reactions`, 76e166d); Ardelia's window is judged after her Final Strike's
    triggers (79cc 5.19 s: Laevatain's absorb of the Heat Infliction, 9b2cef2); a trigger during the combo's cooldown
-   opens the window (engine assumption combo-window-cooldown `trigger`, 9766495: Arcane 13 of her 16 presses came at
+   opens the window (engine assumption combo-window-cooldown `trigger`, until round 97, 9766495: Arcane 13 of her 16 presses came at
    or just after an event the cooldown kept shut, Kay's Tower 25 fights and Typhoeus's max Signs too; in-game test 60
    decided). Hold-outs 76 → 23 of 566 over the last three. **Round 49
    (docs/journal/2026-12-05-09-round-49-combo-gates-max-signs-and-presses-that-keep-their.md):** development
@@ -1716,17 +1716,10 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    seven: a Sign the export can't show (a burst whose buff is applied and removed before its damage would give one
    with no logged hit); `ready` for her alone (five of the six grounded presses 0.1–4.8 s after her cooldown's end,
    a Sign at 8 inside it; no other operator fits it). **Round 53
-   (docs/journal/2026-12-06-06-round-53-combo-windows-liino-s-own-bomb-and-typhoeus-s-kept.md):** the kept-triggers
-   probe counted the forced window a shut press opens (replayCast: no source, no trigger) as a fresh trigger; fixed,
-   Typhoeus has 7 presses after a kept Sign with no fresh one before them (a median 1.27 s after her cooldown's end)
-   against 5 after a fresh one, every other operator 4 against 36: the 7 fit `ready` and no other operator's do.
-   Her openCombo is the only one gated on a stack threshold (the 8th Sign), and her combo_trigger_combo the only
-   combo-trigger buff without a TriggerComboSkillAction: how the game turns a Sign at 8 inside the cooldown into a
-   window at its end is not in the data. Kept as her kit's assumption typhoeus-combo-kept (default `trigger`,
-   `ready`: a Sign at 8 inside the cooldown opens the window at its end, openCombo `onCooldown`), decided by
-   [test 127](in-game-tests.md#test-127). Under `ready`: her shut presses 10 → 3 over the development logs (1d91
-   28.70 and 70.20, 9090 60.63, af7c 49.70, fc63 35.97, 57.47 and 80.30 s open; 00ae 54.97 s and 9c6e 26.13 and
-   53.47 s stay), measure: development 20 → 13 of 1202, hold-outs 10 → 9 of 566, no verdict, total or bias moved.
+   (docs/journal/2026-12-06-06-round-53-combo-windows-liino-s-own-bomb-and-typhoeus-s-kept.md):** Typhoeus has 7
+   presses after a Sign inside the cooldown with no fresh one before them (a median 1.27 s after its end) against 5
+   after a fresh one, every other operator 4 against 36. How the game would keep such a Sign to the cooldown's end is
+   not in the data, and [test 127](in-game-tests.md#test-127) (the owner) says it doesn't.
    Ruled out: `ready` for every operator again (combo-window-cooldown `ready`, 20 → 11 and 10 → 6, one hold-out
    stage fight worse by its totals, 5.6 → 5.7%; the probe's 36 against 4 stand). 9c6e 26.13 s: Ardelia's 25.77 s
    press in the same fight is shut too, as all her three there (the several-targets assignment, above): one cause,
@@ -1754,26 +1747,11 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    a window open anyway: a scratch count over measure's kept gateWindows); the leaving-battle reset (passive_arrowrecover's
    abilityEvent 150 / 6: Signs finished, then energy_enterfight's 4 created at once on re-entering, no Sign added at
    8; her four Power Shots after the combo fit 8 Signs and 4 alike). Still possible: a stage event at the new wave
-   (Ardelia's press at the same ms is shut too, the several-targets assignment). **Test 127 (the owner: a Sign that
-   fills her gauge during the cooldown doesn't stick; only one after the cooldown brings the icon):** `onCooldown:
-   "shut"` on her window triggers moved no verdict and doubled her shut presses, 9 → 18
-   (docs/tried/2026-12-06-typhoeus-combo-shut.diff). Nine logged presses need the Sign from the cooldown that
-   `trigger` keeps: 00ae 75.23 and 94.23, 8bca 77.53, 9090 33.17, aff7 37.90, c77c 47.63 and 60.03, d7fb 22.97,
-   fc63 99.03 s. Still possible: an opener after the cooldown the replay misses at those presses (a Sign its count
-   lacks); typhoeus-combo-kept stays `trigger` until one is found.
-   **Round 57 (agent A): no Sign source is missing, and test 127 doesn't separate `trigger` from `shut`.** The
-   test's How fills her Signs early in her 19 s cooldown. It predicted "only after a new Sign" for the engine's
-   `trigger`, because the window runs 6 s from the Sign (held by stops) and is gone by the cooldown's end. So the
-   owner's answer rules out `ready` and leaves both `trigger` and `shut`. Each of the nine presses lies inside the
-   window of a Sign at 8 from the last 0.2–7.3 s of her cooldown. They come a median 0.9 s after the cooldown's end
-   (−0.8 to +1.7 s; 00ae 94.23 s on its very frame), so her icon was up when the cooldown ended. A scratch count over
-   windowHistory on her 29 development logs found 12 windows whose only openings were Signs from the cooldown and
-   that ran past its end. 9 were pressed and 3 not: 1d91 and af7c ran out 0.2 and 0.9 s after the cooldown's end,
-   and 9090's from 50.40 s ran 5.3 s past it unused. Her 12 shut presses under `trigger` follow a Sign more than 6 s before the
-   cooldown's end (1d91 28.70 and 70.20, fc63 35.97, 57.47 and 80.30, 9090 60.63, af7c 49.70 s and others), which
-   only `ready` would open, and test 127 rules `ready` out. Those stay open: a Sign the replay lacks. Ruled out: a
-   missing opener at the nine (each has its Sign). Kept: typhoeus-combo-kept `trigger`. [Test 128](in-game-tests.md#test-128)
-   decides `trigger` against `shut` with a Sign at 8 in the cooldown's last 2–3 s, for her and for everyone (item 9).
+   (Ardelia's press at the same ms is shut too, the several-targets assignment). **Since round 97 a Sign
+   inside her cooldown is lost, as every operator's trigger is** (combo-window-cooldown `shut`, item 9). Her presses
+   with no new Sign after the cooldown (12 of 16 such cooldowns) are shut in the replay and unexplained:
+   in-game-tests.md "Oddities to think about with the owner" 4. Ruled out: a Sign source the replay lacks at the nine
+   presses rounds 55 and 57 looked at (each has its Sign, inside the cooldown).
 6. **Windows opened and never used** (round 47: split by opener, `zmdlogs gates` names a source-less window's kit
    trigger, f2ef389 and b824f9a). A "window" there counts each refresh, so one long unused stretch counts several.
    Liino (`scratch` probe over her logs): her Cosmovoice windows, 0 used of about 35 (her ultimate's own forced
@@ -1855,28 +1833,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      other's stop, which can't order them. Where both presses have a logged cast event (28 pairs), the older's comes
      first in 13 and in the same ms in 14; the newer's comes first in 1. In 11 more, the log's events put the older
      press first or in the same ms (8 in one ms: 00ae 4.33, 458b 231.90, bb80 24.47 s…).
-   - **87: an older icon from a trigger inside its cooldown** (combo-window-cooldown `trigger`). The trigger came a
-     median 2.1 s before the cooldown's end (quartiles 1.1 and 4.0 s). That combo was never pressed from that window,
-     or only after a fresh trigger. 19 operators, 37 fights (Arcane 18, Si 12, Laevatain 11, Rossi 10…): a mechanism.
-     Under first-in-first-out the icon wasn't up, which is `shut`. Measured as a variant: no development verdict
-     moved but 2ffa's one hit (plain 87.4% unchanged), hold-outs plain 76.1% unchanged, mean |damage error|
-     2.5 → 2.4%. But shut presses went from 20 to 67 of 1202 in the development logs and 10 → 26 of 566 in the
-     hold-outs. **Round 58 (agent B), every development log:** the 47 are the development group's net; over the
-     100 development logs `shut` turns 56 presses shut (`node scripts/probes/timing/shut-presses.ts --from 38b780b
-     --list`: the kept gates rows, plain against `shut`, by GateRow.key: 39 → 95 shut combo rows, none opened;
-     47 development, 8 earlier, 1 targets). 55 of them are a
-     stretch of `zmdlogs gates --all --windows-in-cooldown` (GateWindow.ready; the 56th, Wulfgard's 8056 29.80 s,
-     follows his 28.83 s press): the last opening before the press came a median 0.93 s before the replay's ready
-     frame (quartiles 0.37, 1.47 s; 0.03–7.27 s, the longest Typhoeus's 00ae two, item 5), and 18 of the 55 were
-     pressed before that frame (Zhuang Fangyi 4bfc 98.23 s 5.2 s before, Rossi 207f 31.40 s 2.1 s): there the
-     replay's cooldown ends after the logged press, a cooldown error whatever the window reading. The view's whole
-     count is larger: 628 stretches opened only inside the cooldown, 92 pressed (41 before the ready frame), 536
-     never pressed, their last opening a median 7.1 s before the ready frame. The 36 pressed ones `shut` doesn't
-     close found the window open in the variant's own replay (an event after the ready frame, or its own
-     cooldowns); not split further. For the simulation the reading weighs heavily: the teams' sustained DPS
-     under `shut` is 1.6–11.6% lower (Estella −11.6% full, Ink Melt −1.6% zero; team-ab --variant, 32 seeds). The
-     logs disagree, 87 presses against 47, so the reading stays `trigger` and [test 128](in-game-tests.md#test-128)
-     asks the game.
+   - **87: an older icon from a trigger inside its cooldown.** Such a trigger is lost: decided in round 94, the
+     default since round 97 (below).
    - **58 others.** 17 rows are Liino's windows from a teammate's reaction or consumption in her stance, never
      pressed (item 6: her players leave them; under first-in-first-out an unused icon would block the queue, so
      these windows may be ones the game doesn't show). Also Gilberta 4, Xaihi's crystal_used_up 4, Perlica 5 pressed
@@ -1888,19 +1846,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      scatter: most older icons were pressed 4–50 world frames after the newer press (2ca3, c627, d469, d9e5, fc63),
      a placement order past the slow-down bound, not one opener kind.
    **Ruled out:** a window kept up past its use (combo-window-press `kept`): no class needs it; a refresh moving the
-   place (`--first` reads worse, round 51). **Still possible:** `shut` with the replay's cooldowns ending late by
-   about a second where the 47 presses are (round 58: a median 0.93 s, 18 of 55 pressed before the replay's ready
-   frame); Liino's Cosmovoice windows as no icon (round 59: the likely reading, held back for test 129; her Vocalist
-   windows are icons).
-   **Round 59 (agent A, item 4's cooldown fixes): `shut` still closes 41 of the 47** (the development group, measure
-   at 89ecf01: shut presses plain 20, `shut` 61 of 1202, against 67 at 1ce3b19; hold-outs 26 → 22 of 566). Over the
-   100 development logs 56 → 48 turned shut (`node scripts/probes/timing/shut-presses.ts --from 89ecf0151
-   --list`), 47 in a cooldown stretch, the last opening a median 0.73 s before the replay's ready frame (quartiles
-   0.30, 1.43 s). Only 14 of the 47 are pressed before the ready frame (18 at the base), 8 of them within 0.4 s (the
-   press's grain), the other six item 4's open cases (207f's Rossi 2.10 s, 4360's Avywenna and 4d60's Arcane 1.03 s,
-   3f78's Arcane 0.83 s, 8bca's Typhoeus 0.80 s, c4f3's Estella 0.63 s). The other 33 come after the replay's ready
-   frame (a median 0.5 s), their window opened only inside the cooldown: no cooldown error explains them, so the
-   87-against-41 disagreement is a window question and [test 128](in-game-tests.md#test-128) still decides it.
+   place (`--first` reads worse, round 51). **Still possible:** Liino's Cosmovoice windows as no
+   icon (round 59: the likely reading, held back for test 129; her Vocalist windows are icons).
    **Round 62: one definition of "an icon up".** combo-order.ts's `--fresh` replay now reads the engine's icon queue
    (timing.ts iconQueue through gatesview.ts pressIcons), as measure's kept gate rows do. Round 60's two counts at
    18b8eb0 differed by the definitions alone: `--fresh` 230 (80 slow-down, 85 cooldown, 65 other), the kept rows 240
@@ -1931,8 +1878,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    come after a trigger 0.5–2 s before our cooldown's end, 14 of them before that end (corrected in round 95; round 94
    counted 35 and 19 because its report ignored a cooldown's later cuts). **Answered in round 95, below.** Typhoeus's
    presses without a new Sign after her cooldown (item 5) fit no reading of it: "Oddities to think about with the owner" 4,
-   docs/in-game-tests.md; under `shut` her kit can keep `trigger` alone
-   (tried: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff). Under `shut` more older icons are windows a press ran in (25 → 39
+   docs/in-game-tests.md. `shut` is the default since round 97. Under `shut` more older icons are windows a press ran in (25 → 39
    development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
    **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
    placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
@@ -7498,7 +7444,10 @@ keeps a listed buff to its listing's end.
     rule). The lists already cut so (withResets). `replay --stops` over the development and verified logs since: no
     length difference left; one-sided only a skill's own slow-down at its jump's frame beside the frame-0 one (Rossi's
     combo_3 judged late, Pogranichnik's combo, Purrchena's shielded combo: "covered", the same holds), 3f78's Rossi cast
-    at 50.13 s (not in the lists), and Liino's ultimate at −2 s in two multi-target logs (7b4e, dd08). Measured: development 5 better (7910 plain 324 → 339, 1d91 336 → 341, c83c
+    at 50.13 s (not in the lists), and Liino's ultimate at −2 s in two multi-target logs (7b4e, dd08). **Open (round 97):**
+    her touch comes later after her cast event inside a teammate's combo, median 12.9 frames over 37 combos, than
+    elsewhere, 6.9 over 203 (the earliest 5% at 3.8 both; scripts/probes/timing/reset-touch.ts): the slow-down holds the
+    event or the touch some more than the model has it. Measured: development 5 better (7910 plain 324 → 339, 1d91 336 → 341, c83c
     563 → 569, 489c, db87), 3 worse (8915 −6 plain: the hidden holds placed again move a unit to 90–95 s, where it holds
     a Corrosion the log doesn't list, ×1.015; fc63 +2 mismatch at 107.97–108.33 s, where her Susceptibility now covers
     two hits the log reads without it, among five replay-only Typhoeus combo landings; 6339 damage 35.7 → 37.5%,

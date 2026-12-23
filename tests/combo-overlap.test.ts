@@ -12,7 +12,7 @@ const SI = data.skills["chr_0036_jsspsi_combo_skill"]?.timing as SkillTiming;
 const ctxWith = (assume: Record<string, string>) => ({ scenario: { options: { assume }, team: [{ operator: "si" }, { operator: "arc" }, { operator: "x" }] } }) as unknown as TimelineContext;
 const state = (): TimelineState =>
   ({
-    frame: 0, link: [], scheduled: [], slowdowns: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, chainNext: {}, readyAt: {}, triggerState: {},
+    frame: 0, link: [], casts: [], scheduled: [], slowdowns: [], enemyFrozenUntil: 0, enemyFrozenBy: {}, energyBlockedUntil: {}, comboWindow: {}, stagger: { until: null }, chainNext: {}, readyAt: {}, triggerState: {},
     acting: { arc: { skill: "a", frame: 1 }, si: { skill: "chr_0036_jsspsi_combo_skill", frame: 0 } },
     buffs: [],
     enemy: { vulnerable: null, physical: [], controls: [], infliction: null, statuses: [] },

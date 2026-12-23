@@ -35,7 +35,7 @@
       "on": { "event": "reaction", "statuses": ["electrification"] },
       "by": "anyone",
       "do": [{ "kind": "openCombo" }],
-      "note": "COMBO TRIGGER: \"When an enemy suffers Electrification\" (anyone's, forced ones included: her ultimate's too). A trigger during the combo's 3 s cooldown opens nothing (batch-3 T5, engine-wide interim; in-game test 60)."
+      "note": "COMBO TRIGGER: \"When an enemy suffers Electrification\" (anyone's, forced ones included: her ultimate's too). A trigger during the combo's 3 s cooldown opens nothing (engine assumption combo-window-cooldown)."
     },
     {
       "id": "combo_on_consumed",

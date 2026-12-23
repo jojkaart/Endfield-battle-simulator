@@ -4,7 +4,7 @@ use crate::acting::Skip;
 use crate::events::{Event, Happened, Origin};
 use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
 use crate::kinds::{Clock, Element, SkillKind};
-use crate::model::Model;
+use crate::model::{Model, Slowdown, SlowdownKind};
 use crate::time::{Frame, Hold};
 use serde::Serialize;
 use std::cmp::Reverse;
@@ -12,6 +12,7 @@ use std::cmp::Reverse;
 /// The order of what falls on one frame. The logs settle it (docs/design/lean-core.md, "Settled rules").
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum Step {
+    SlowDown,
     Burst,
     CombustionTick,
     BuffEnd,
@@ -51,6 +52,13 @@ impl OfCast {
 
 #[derive(Clone, Copy, Serialize)]
 pub enum Coming {
+    /// Of a cast, later than its start: only then it's known that the cast comes to it, and what it holds.
+    SlowDown {
+        #[serde(skip)]
+        slowdown: Slowdown,
+        #[serde(skip)]
+        kind: SlowdownKind,
+    },
     /// `kind`: of the skill whose infliction made it.
     Burst {
         element: Element,
@@ -70,8 +78,6 @@ pub enum Coming {
     Hit(ComingHit),
     /// The cast goes on at another of its frames.
     Jump(Skip),
-    /// The slow-downs end that its skill resets.
-    Reset,
     End,
     TeammateAttack(AttackAfter),
 }
@@ -116,12 +122,13 @@ pub enum AttackAfter {
 impl Coming {
     fn step(&self) -> Step {
         match self {
+            Coming::SlowDown { .. } => Step::SlowDown,
             Coming::Burst { .. } => Step::Burst,
             Coming::Actions { after_hits: false, .. } => Step::Action,
             Coming::Actions { after_hits: true, .. } => Step::ActionAfterHits,
             Coming::Energy { .. } => Step::Energy,
             Coming::Hit(_) => Step::Hit,
-            Coming::Jump(_) | Coming::Reset | Coming::End => Step::SkillPath,
+            Coming::Jump(_) | Coming::End => Step::SkillPath,
             Coming::TeammateAttack(_) => Step::TeammateAttack,
         }
     }
@@ -143,6 +150,13 @@ impl Entry {
 
     fn of_cast(&self, cast: CastId) -> Option<OfCast> {
         self.due.cast.filter(|of| of.cast == cast)
+    }
+
+    fn move_to(&mut self, later: impl Fn(Frame) -> Frame) {
+        self.due.frame = later(self.due.frame);
+        if let Some(of) = &mut self.due.cast {
+            of.leaves = of.leaves.map(later);
+        }
     }
 
     /// Whose time it is on.
@@ -204,6 +218,23 @@ impl Schedule {
         self.hold_entries(hold, |x| x.due.clock == operator && x.clock(model, hold.start) == Clock::Own);
     }
 
+    /// An operator's clock moves, by `hold` for each cast (None: what belongs to none, an Arts Burst too: it waited for
+    /// the stops it was made in). A teammate's next attack goes with their last cast.
+    pub fn hold_by_cast(
+        &mut self,
+        model: &Model,
+        operator: OperatorId,
+        (now, last_cast): (Frame, Option<CastId>),
+        hold: impl Fn(Option<CastId>) -> Hold,
+    ) {
+        for entry in self.entries.iter_mut().filter(|x| x.due.clock == operator && x.clock(model, now) == Clock::Own) {
+            let of_cast = entry.due.cast.map(|of| of.cast);
+            let hold = hold(if entry.step == Step::TeammateAttack { last_cast } else { of_cast });
+            entry.move_to(|frame| hold.later(frame));
+        }
+        self.sort();
+    }
+
     /// What stands still where no operator's clock does: the enemy's alone, or the world's with it.
     pub fn hold_clocks(&mut self, model: &Model, clocks: &[Clock], hold: Hold) {
         self.hold_entries(hold, |x| clocks.contains(&x.clock(model, hold.start)));
@@ -227,10 +258,7 @@ impl Schedule {
 
     fn move_entries(&mut self, later: impl Fn(Frame) -> Frame, moves: impl Fn(&Entry) -> bool) {
         for entry in self.entries.iter_mut().filter(|x| moves(x)) {
-            entry.due.frame = later(entry.due.frame);
-            if let Some(of) = &mut entry.due.cast {
-                of.leaves = of.leaves.map(&later);
-            }
+            entry.move_to(&later);
         }
         self.sort();
     }

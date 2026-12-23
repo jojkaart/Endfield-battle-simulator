@@ -100,10 +100,11 @@ describe("rotation search", () => {
     // longer after her own ultimate's stop: 1,258,965.998 (+12.6%). 2026-12-05 (round 47), a combo trigger during the
     // cooldown opens the window (engine assumption combo-window-cooldown `trigger`): 1,278,921.123 (+1.6%), 531 → 523
     // states; the default ranking's rotation is unchanged. 2026-12-22 (round 91), her own hit-stops hold her: both
-    // rankings find 1,066,156.274 (−17% and −12%; without the stops both old totals, to the bit).
+    // rankings find 1,066,156.274 (−17% and −12%; without the stops both old totals, to the bit). 2026-12-22 (round 97),
+    // such a trigger is lost (combo-window-cooldown `shut`): the same total, fewer states.
     const unvalued = searchRotation(data, open, { beamWidth: 8, valueWeight: 0 });
     expect(unvalued.result.total).toBeCloseTo(1066156.274, 3);
-    expect(unvalued.expanded).toBe(516);
+    expect(unvalued.expanded).toBe(512);
     expect(found.result.total).toBeCloseTo(1066156.274, 3); // 2026-11-18 (buff-in-stop): 1,113,946.019 → 1,218,069.057
     expect(found.expanded).toBe(510);
   });

@@ -110,6 +110,7 @@ const SCHEDULED_KEY: { readonly [K in Scheduled["kind"]]: KeyRules<Extract<Sched
   action: { ...HEADER_KEY, owner: true, trigger: true, event: eventKey, origin: true, awaited: true, afterHits: true },
   energy: { ...HEADER_KEY, operator: true, amount: true, if: true },
   jump: { ...HEADER_KEY, operator: true, from: true, to: true, end: true, then: true, landing: true },
+  stop: { ...HEADER_KEY, operator: true, skill: true, slowdown: true },
   burst: { ...HEADER_KEY, event: true, fromKind: true, fromCast: (i, env) => env.rel(i), target: "a replayed fight's target (TimelineScenario.landingTargets), which no search sets" },
   enemyAction: { ...HEADER_KEY, act: true, target: true, element: true, poise: true, typical: true },
   auto: { ...HEADER_KEY, operator: true, step: true },
@@ -226,7 +227,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   // Read by every later damage against an enemy in a break phase (stagerules.ts breakPhaseModifiers): its starts and ends.
   breakPhase: true,
   // Read only from their start to their end (clock.ts slowDown, which drops the ended ones).
-  slowdowns: (d, env) => d.filter((x) => x.start + x.scales.length > env.frame),
+  slowdowns: (d, env) => d.filter((x) => x.start + x.scales.length > env.frame).map((x) => ({ ...x, casts: env.rel(x.casts) })),
   // Read only before their frame (clock.ts slowDown, which drops the past ones).
   resets: (r, env) => r.filter((x) => x.frame > env.frame),
   // Who applied the infliction's stacks (Infliction.by) is a record nothing in the fight reads.

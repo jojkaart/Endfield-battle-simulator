@@ -757,11 +757,9 @@ reaction has no initial hit.
   (round 49: 6271, 8056, a7a7; engine assumption `combo-window-press`,
   reading `kept`) [ASSUMED] for the 6 s (`comboSkillPendingInterval`,
   native settings via the reference simulators)
-- A trigger while every combo the window is for is on cooldown opens it
-  all the same, from the trigger (the press still waits for the cooldown);
-  an event after the combo is ready replaces such a window rather than
-  merging with it. [LOGS] (round 47, test 60; engine assumption
-  `combo-window-cooldown`: or from the cooldown's end, or not at all)
+- A trigger while every combo the window is for is on cooldown is lost: the
+  combo needs a new one after the cooldown. [LOGS] (round 94; engine
+  assumption `combo-window-cooldown`)
 - An operator's own combo doesn't open its own window, except a window of
   its own skills (`openCombo.skills`, its next sequence). The window keeps
   the largest event count of its openers (Si's finisher reads it). [DATA]

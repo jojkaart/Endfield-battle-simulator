@@ -180,10 +180,10 @@ impl Acts {
         *free = Some(JumpTaken { on: now, skipped });
     }
 
-    /// The running skill has a hit-stop.
+    /// The running skill has a hit-stop; one it is in already may last longer.
     pub fn stop(&mut self, operator: OperatorId, until: Frame) {
         if let Some(acting) = &mut self.operators[operator.0].running {
-            acting.stopped_until = until;
+            acting.stopped_until = acting.stopped_until.max(until);
         }
     }
 
