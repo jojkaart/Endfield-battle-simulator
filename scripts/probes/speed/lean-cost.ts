@@ -1,0 +1,86 @@
+// What a fight of the lean core costs at several commits or in copies of it: CPU of a rule run and of the same fight by its
+// presses alone (no player), as ms a run and µs a landing. A cost of each frame shows in the first number, whatever the
+// fights' landings; a commit whose rules give fewer landings looks dearer in the second. All cores load in one process and
+// play the same seeds in turn, so that a busy machine slows them alike.
+//
+// Usage: node scripts/probes/speed/lean-cost.ts [--team <scenario>] [--rounds n] [<ref or folder>…]
+//   <ref or folder>   a commit, or the folder of a copy (node scripts/at-commit.ts <ref> --patch <diff> prints it); this
+//            tree comes last; each is compared with the one before it
+//   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
+//   --rounds how often each plays its eight seeds (default 30)
+// Under the lock: node scripts/with-lock.ts --kind single --expect 3 node scripts/probes/speed/lean-cost.ts …
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import type { Presses, Statistics } from "@efsim/lean";
+import { atCommit, atDir } from "../../at-commit.ts";
+import { pairedRatio } from "../../bench-noise.ts";
+import { TEAM, readFight, type Fight } from "../../lean.ts";
+import { printHelp } from "../../usage.ts";
+
+type Lean = typeof import("@efsim/lean");
+const SEEDS = Array.from({ length: 8 }, (_, i) => 1001 + i);
+
+export const landingsOf = ({ hits, statuses }: Statistics) => [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0);
+
+/** The folder of a commit's copy, or the folder itself. */
+export function treeOf(name: string): string {
+  if (existsSync(join(name, "packages/lean"))) return resolve(name);
+  const tree = atDir(name.slice(0, 9));
+  atCommit(name, tree);
+  return tree;
+}
+
+interface Played {
+  readonly ms: number;
+  readonly landings: number;
+}
+
+/** One way to play the seeds: CPU and landings of a call. */
+type Play = () => Played;
+
+function cpu(play: () => number): Played {
+  const before = process.cpuUsage();
+  const landings = play();
+  const { user, system } = process.cpuUsage(before);
+  return { ms: (user + system) / 1000, landings };
+}
+
+/** By the rules, and by the presses this tree's player made of them: the same for every core. */
+async function waysToPlay({ data, scenario, list }: Fight, tree: string, presses: readonly Presses[]): Promise<Play[]> {
+  const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as Lean;
+  const { model, names } = compileFight(data, scenario);
+  const [core, rules] = [new LeanCore(model), compileRules(names, list, USUAL_PLAYER)];
+  const byRules = () => cpu(() => landingsOf(core.play(SEEDS, { rules }).statistics));
+  const byPresses = () => cpu(() => SEEDS.reduce((sum, seed, i) => sum + landingsOf(core.play([seed], { presses: presses[i] as Presses }).statistics), 0));
+  return [byRules, byPresses];
+}
+
+async function main(): Promise<void> {
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { team: { type: "string", default: TEAM }, rounds: { type: "string", default: "30" } } });
+  const fight = readFight(values.team);
+  const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = await import("@efsim/lean");
+  const { model, names } = compileFight(fight.data, fight.scenario);
+  const presses = new LeanCore(model).play(SEEDS, { rules: compileRules(names, fight.list, USUAL_PLAYER) }).runs.map((run) => run.presses);
+  const named = [...positionals, "this tree"];
+  const ways = await Promise.all(named.map((name) => waysToPlay(fight, name === "this tree" ? resolve(".") : treeOf(name), presses)));
+  const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1] as number;
+  for (const [way, what] of ["a rule run", "its presses alone"].entries()) {
+    ways.forEach((plays) => plays[way]?.());
+    const rounds = Array.from({ length: Number(values.rounds) }, () => ways.map((plays) => (plays[way] as Play)()));
+    process.stdout.write(`${what} (CPU, median of ${values.rounds}, ${SEEDS.length} fights each):\n`);
+    named.forEach((name, side) => {
+      const ms = (of: number) => rounds.map((round) => (round[of] as Played).ms / SEEDS.length);
+      const { landings } = rounds[0]?.[side] as Played;
+      const against = side === 0 ? undefined : pairedRatio(ms(side - 1), ms(side));
+      const than = against ? `  ×${against.mean.toFixed(3)} (${(against.interval ?? []).map((x) => x.toFixed(3)).join(" to ")})` : "";
+      process.stdout.write(`  ${middle(ms(side)).toFixed(2).padStart(6)} ms a run, ${((middle(ms(side)) * 1000 * SEEDS.length) / landings).toFixed(2)} µs a landing of ${(landings / SEEDS.length).toFixed(0)}  ${name}${than}\n`);
+    });
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
+  await main();
+}

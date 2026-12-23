@@ -3,14 +3,17 @@
 // Each core is built for this machine, not as WebAssembly, and plays the rule runs of five seeds under valgrind; the
 // first seed's are taken off, and with them what loading costs. The functions' counts are of all five.
 //
-// Usage: node scripts/probes/speed/lean-instructions.ts [--team <scenario>] [<ref>…]   (without a ref: this tree alone)
+// Usage: node scripts/probes/speed/lean-instructions.ts [--team <scenario>] [--presses] [<ref>…]   (without a ref: this
+//            tree alone)
 //   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
+//   --presses   the fight without its player: every core plays what this tree's pressed with the first seed
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { atCommit, atDir } from "../../at-commit.ts";
+import type { Presses } from "@efsim/lean";
 import { TEAM, readFight, type Fight } from "../../lean.ts";
 import { printHelp } from "../../usage.ts";
 
@@ -63,14 +66,22 @@ function build(tree: string, at: string): string {
   return join(at, "target/release/lean-core");
 }
 
-async function count({ data, scenario, list }: Fight, tree: string, at: string): Promise<Counted> {
+async function pressesOf({ data, scenario, list }: Fight): Promise<Presses> {
+  const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = await import("@efsim/lean");
+  const { model, names } = compileFight(data, scenario);
+  return new LeanCore(model).play(SEEDS.slice(0, 1), { rules: compileRules(names, list, USUAL_PLAYER) }).runs[0]?.presses as Presses;
+}
+
+/** By these presses, or by the rules. */
+async function count({ data, scenario, list }: Fight, tree: string, at: string, presses: Presses | undefined): Promise<Counted> {
   const program = build(tree, at);
   const { USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
   const { model, names } = compileFight(data, scenario);
   const [modelFile, orderFile] = [join(at, "model.json"), join(at, "order.json")];
   writeFileSync(modelFile, JSON.stringify(model));
+  const by = presses ? { presses } : { rules: compileRules(names, list, USUAL_PLAYER) };
   const play = (seeds: readonly number[]) => {
-    writeFileSync(orderFile, JSON.stringify({ seeds, by: { rules: compileRules(names, list, USUAL_PLAYER) }, landings: false, endState: false }));
+    writeFileSync(orderFile, JSON.stringify({ seeds, by, landings: false, endState: false }));
     const counts = join(at, `callgrind.${seeds.length}`);
     const { stdout, stderr } = run("valgrind", ["--tool=callgrind", `--callgrind-out-file=${counts}`, program, modelFile, orderFile]);
     const { hits, statuses } = (JSON.parse(stdout) as { statistics: Record<"hits" | "statuses", { landings: number }[]> }).statistics;
@@ -100,15 +111,17 @@ function tellDifference(then: Counted, now: Counted): void {
 }
 
 async function main(): Promise<void> {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { team: { type: "string", default: TEAM } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { team: { type: "string", default: TEAM }, presses: { type: "boolean", default: false } } });
   const fight = readFight(values.team);
+  const presses = values.presses ? await pressesOf(fight) : undefined;
   let before: Counted | undefined;
   for (const ref of [...positionals, undefined]) {
     const commit = ref && run("git", ["rev-parse", "--verify", `${ref}^{commit}`]).stdout.trim();
     const tree = commit ? atDir(commit.slice(0, 9)) : resolve(".");
     if (commit) atCommit(commit, tree);
-    const counted = await count(fight, tree, resolve("scratch/lean-instructions", commit ?? "tree"));
-    process.stdout.write(`${ref ?? "this tree"}: ${(counted.instructions / counted.landings).toFixed(0)} instructions a landing, over ${counted.landings} landings\n`);
+    const counted = await count(fight, tree, resolve("scratch/lean-instructions", commit ?? "tree"), presses);
+    const [aLanding, aFight] = [counted.instructions / counted.landings, counted.instructions / (SEEDS.length - 1) / 1e6];
+    process.stdout.write(`${ref ?? "this tree"}: ${aLanding.toFixed(0)} instructions a landing, over ${counted.landings} landings; ${aFight.toFixed(1)} M a fight\n`);
     if (before) tellDifference(before, counted);
     before = counted;
   }

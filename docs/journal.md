@@ -4,9 +4,74 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 435 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 436 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 100: the lean core's removing round, and where its speed went
+
+Goal: the round that only removes, at stage 2's end (principle 15), and the
+other ×1.28 of a landing's cost since `f5541ac2`, which nobody had explained.
+
+### Plan (part 1: measured, nothing changed yet)
+
+**Where the time went: into the frames, not the fight's rules.** Of a rule
+run, stage 2 made the fight itself (its presses alone, no player) ×1.12 (95%
+1.01–1.24) dearer; the same run with its player costs ×1.41, all of the rest
+in what the player asks on each of 9000 frames. The quoted ×1.57 is per
+landing, and round 97's lost combo triggers left 2763 landings a fight where
+there were 3014: ×1.09 of it is a smaller divisor. By instructions the fight
+is ×1.20 (24.0 → 28.9 M), nearly all in set A's `ad4c6e36` (a cast's Links,
+the zones, the listeners' filter), none of it one thing. The fight's state
+grew from 352 to 608 bytes (its five statuses 120 → 328: a reaction was 12
+bytes, now 48 with its next tick and what it noted of the attacker), an active
+buff 56 → 64, a scheduled entry 96 → 112; all in the first cache level still,
+and copied only where a press is tried. No allocation came back. Dispatch
+doesn't show: the match arms cost what they do.
+
+**Speed steps**, each a patched copy measured over five example teams
+(instructions of a rule run, exact) and on the Si team (CPU, few rounds):
+
+| Step | Lines | Instructions a run | CPU |
+| --- | --- | --- | --- |
+| 1. The basic attack's button asks what is cheap and mostly says no first | 0 | −7 to −21% | ×0.94 |
+| 2. The player looks only when something can have changed | ~+45 | with 1: −41 to −49% | with 1: ×0.72 |
+| Rejected: each button asked once a look, on top of 1 | +25 | −10%; on top of 2, 3% | – |
+| Rejected: the same for the press itself, on top of 2 | – | at most 7–14% | – |
+
+With 1 and 2 a rule run costs 11.0 ms where `f5541ac2` took 10.9. Step 2: on
+three frames of four nothing happens (no step of `advance`, no press), and
+what a cue sees there can only change by a time the state knows: a cooldown,
+window, status or Stagger ending, SP reaching a cost, a `since` running out.
+Each of those owners says its next one, beside the `hold` it has already; the
+player skips to the earliest. Compiling each cue to what it depends on is the
+same knowledge written per cue instead of per owner: more code, and a new cue
+could forget one. It is a kept value (principle 8), so it gets a line in that
+table and a checking build: a cargo profile with debug assertions looks on
+the quiet frames too and stops where the look finds something new, run over
+every example team, both players and random lists in tests/slow. Known traps:
+faster cooldowns (Zhuang Fangyi) end sooner than they say, so no frame is
+quiet while they run; a condition on what is being played is refused in a
+button's `available`.
+
+**What goes.** Five conditions that ask for so much of something (a stack, a
+buff's layers, an infliction, Vulnerable, stacks used up) are one: a value is
+at least so much; the values are all there already. A condition that never
+holds is "any of none". Two flags are conditions the kits' own language has:
+a trigger on what the controlled operator did, and Stagger only of the
+controlled operator's hit. The attack button as a cue (always lit: a
+constant). A button's light worked out twice for the combo key and the ring.
+The long literals of a status and a buff written out twice. The made-up kits
+in the test that every kind has a kit: real builds do it (Arcane with Will
+gear, a follower beside a teammate who takes control, an enemy immune to
+control). **Looked at and staying:** the blocked ultimate energy as a factor
+of its amount (the amount is fixed at the cast, the block judged as it comes:
+other numbers), clearing energy as a negative gain (the report would count
+it), and about twenty kinds and flags with one kit each, one short arm apiece,
+that I found no ordinary kind for.
+**For the engine round, since a number moves:** set A's one rule for what a
+status's own damage sees, what Corrosion keeps of the attacker, SP before
+damage as a second order of events, Combustion's ATK noted in several places.
 
 ## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
 
@@ -481,56 +546,3 @@ speed (no gain in 7 alternating runs).
 experienced players anticipate) has its class's delay like any other; the
 roadmap's "Anticipation in the player model". packages/lean plays the 0.3 s
 player only and needs nothing.
-
-## 2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown
-
-**Goal.** Engine assumption combo-window-cooldown moves simulated teams more
-than any other open reading: is a trigger inside the cooldown kept
-(`trigger`, the default since round 47) or lost (`shut`)? 87 logged presses
-said lost, 47 said kept, and the in-game test can't be done by hand. Find
-what tells the two apart, from the logs alone.
-
-**Done.**
-- scripts/probes/timing/cooldown-triggers.ts replays each development log
-  once and keeps every window opening, ready frame, cast and combo press;
-  cooldown-triggers-report.ts lays each option's icons over all 1715 presses
-  (offline `shut` turns 50 presses shut, the real replay 50).
-- Sixteen options: kept, lost, counted from the cooldown's end, kept in the
-  last n seconds, kept while the condition still holds, queued from the
-  trigger, shorter cooldowns. Fitted on half the logs, judged on the other;
-  the hold-outs only through measure's sums.
-- `shut` measured over every log, the unaided simulation and the teams.
-
-**Result.** Lost. The difference between the two groups is the time before
-the cooldown's end, and the pressed ones follow the trigger: a median 0.72 s
-after it, as after any ordinary trigger (0.77 s), and 0.00 s after our
-cooldown's end, 19 of 35 before it. In the game those cooldowns were over;
-ours end late. Of the 78 icons only `trigger` puts ahead of a pressed one,
-none was ever pressed. Against `shut` the log-likelihood on the unfitted
-half is −248 for `trigger`, −473 for `ready`, −60 for "still true", −12 for
-the last second, −2 for the last half second (not decided, and it hardly
-matters). The owner's rule that an icon blocks everyone while its operator
-is in her ultimate: 8 presses against it under `trigger`, 2 under `shut`.
-On the hold-outs `shut` explains 33 presses past an older icon for 12 more
-shut ones; no verdict of theirs moves.
-
-**The price.** Teams −7 to −15% with lists tuned under `trigger` (Estella
-−10.3%, Ink Melt −9.7%, Si-Mimino −13.7%, Typhoeus-Kay −14.6%,
-Typhoeus-Perlica −7.4%); three example scenarios stop playing; the unaided
-simulation −25.2 → −27.1%, because it plays logged presses behind
-cooldowns that end late.
-
-**Decisions.** No new reading: the right one exists. The default is left for
-the lead, since the examples, the lists and packages/lean's accepted default
-move with it. Tests 60 and 128 are closed by the logs. Test 140 (a window
-under its operator's ultimate) is "later": it arises in 1 of 573 ultimates.
-
-**Dead ends.** The game data has no field for it (the trigger actions carry
-no cooldown condition, the rest is native code). A state still true at the
-end splits neither group: 35 of the 78 passed, 35 of the 51 pressed.
-
-**Open.** Why some cooldowns end up to 2 s late in the engine (open-problems
-"Time gates" 9); Typhoeus, who uses her combo after its cooldown with no
-new Sign in 12 of 16 cases, now an oddity for the owner's ideas
-(docs/tried/2026-12-22-typhoeus-kept-under-shut.diff keeps her apart until
-then).
