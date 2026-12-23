@@ -39,6 +39,13 @@ import { byHitOf, hitKey, PAST_END_FRAMES, type UnaidedByHit } from "./unaidedby
 import { accountLines, accountsLine, type ReplayAccount } from "./account.ts";
 import { unaidedAccount, type UnaidedOutcome } from "./accountfill.ts";
 
+/**
+ * A press its kit no longer allows at its logged frame but did up to this many frames before it is made then: the logs'
+ * timing noise (UnaidedPress.tied). Round 102: a1aa's Typhoeus shot at 3.87 s comes a frame after her idle hover's end on
+ * the simulation's clock, and refusing it cost the hover, its combo and the next hover's five Power Shots.
+ */
+const NOISE_FRAMES = 3;
+
 /** An icon the queue held a press behind (UnaidedPress.ahead): its operator, its skill where the window is a skill's own, and what the check has of it. */
 export interface UnaidedIcon {
   readonly operator: string;
@@ -81,6 +88,8 @@ export interface UnaidedPress {
   readonly as?: string;
   /** With `topUp`: the ultimate energy or SP its operator or the team lacked, topped up at its logged frame (else it was dropped). */
   readonly short?: number;
+  /** Its kit no longer allowed it at its frame but did this many frames (at most NOISE_FRAMES) before, where it was made. */
+  readonly tied?: number;
 
   /**
    * A combo a window or the icon queue held or dropped: what opened the log check's replay's window for it (its stretch
@@ -372,6 +381,7 @@ interface Judged {
   readonly fillers?: number;
   readonly as?: string;
   readonly short?: number;
+  readonly tied?: number;
   readonly unavailable?: string;
   /** Gate `queue`: the icons' window keys (windowsAhead). */
   readonly ahead?: readonly string[];
@@ -630,6 +640,13 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
     const failed = unavailableBy(ctx, at, p.operator, p.skillId, at.frame) ?? kitSkill(ctx, p.operator, p.skillId).available;
     unavailable = failed ? predicateWords(failed) : undefined;
   }
+  if ("error" in r && / isn't available at frame /.test(r.error)) {
+    // A state that ended up to NOISE_FRAMES before it: made on the last frame that allows it.
+    for (let f = base - 1; f >= Math.max(pre.frame, base - NOISE_FRAMES); f--) {
+      const early = earliestStart(ctx, pre, { ...action, at: f });
+      if (!("error" in early) && early.frame <= base) return { p, pre, start: early.frame, own: 0, tied: base - early.frame };
+    }
+  }
   if ("error" in r && / isn't available at frame /.test(r.error) && until > base) {
     // A skill its kit makes unavailable then (a state the simulation reached late: Arcane's Gloompurge Arcana a
     // Cluster Strike later, round 69): it waits for the state up to the operator's next press, as for energy and a
@@ -831,7 +848,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     }) : undefined;
     // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
     const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(best.tied !== undefined ? { tied: best.tied } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     outcome.push({ made: p.index, ...(forcedWindows.has(p) ? { forced: true } : {}) });
     if (opener?.cls === "check-event" && why.gate === "window" && opener.stretch) checkOpened.set(presses.length - 1, opener.stretch.opened);
     if (watchKeys && p.operator === opts.watch && opener) {
@@ -915,6 +932,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       return "unknown" in l ? null : { key: hitKey(l.operator, l.skillId, l.hitId), frame: l.frame, damage: 0 };
     }),
     simulated: landed.map((l) => ({ key: hitKey(l.operator, l.skillId, l.hitId), frame: l.frame, damage: landedTotal([l]) })),
+    past: past.map((l) => ({ key: hitKey(l.operator, l.skillId, l.hitId), frame: l.frame, damage: 0 })),
     end,
     ...(replay.placement ? { placement: replay.placement } : {}),
   });

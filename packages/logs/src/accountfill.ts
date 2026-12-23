@@ -168,9 +168,10 @@ export interface UnaidedLanding {
  * The unaided simulation of a fight, accounted: `pressed`, each press it judged; `notPressed`, by the index in
  * BuffReplay.made the made casts that are no press of the player's, with why; `landing`, the check's landing of each
  * logged hit (null: it has none), and `simulated` its own. A logged hit landed when a landing of the simulation of the
- * same key is paired with it, the nearest first, each landing for one hit.
+ * same key is paired with it, the nearest first, each landing for one hit; `past`, what it lands just after the log's end,
+ * names the hits left (round 102: a fight's last burst, a few frames later than logged).
  */
-export function unaidedAccount(data: GameData, log: string, fx: LogFixture, replay: BuffReplay, x: { readonly pressed: readonly UnaidedOutcome[]; readonly notPressed: ReadonlyMap<number, string>; readonly landing: readonly (UnaidedLanding | null)[]; readonly simulated: readonly UnaidedLanding[]; readonly end: number; readonly placement?: Placement }): ReplayAccount {
+export function unaidedAccount(data: GameData, log: string, fx: LogFixture, replay: BuffReplay, x: { readonly pressed: readonly UnaidedOutcome[]; readonly notPressed: ReadonlyMap<number, string>; readonly landing: readonly (UnaidedLanding | null)[]; readonly simulated: readonly UnaidedLanding[]; readonly past: readonly UnaidedLanding[]; readonly end: number; readonly placement?: Placement }): ReplayAccount {
   data = fixtureData(data, fx);
   const logged = loggedPresses(data, fx, x.placement);
   const notPresses: Record<string, number> = { ...logged.notPresses };
@@ -190,11 +191,15 @@ export function unaidedAccount(data: GameData, log: string, fx: LogFixture, repl
     return [u ? { ...base, skill: shortSkill(u.press.skillId), name: skillName(data, p.operator, u.press.skillId), ...unaidedFate(data, u, x.end) } : { ...base, fate: null }];
   });
   const landed = pairLandings(x.landing, x.simulated);
-  const hits = fx.hits.map((h, i): AccountHit => ({ t: h.t, operator: h.operator, what: shortSkill(h.event), damage: valueOf(h), landed: landed.has(i), ...(x.landing[i] === null ? { reason: "the log check doesn't land either" } : {}) }));
+  const past = pairLandings(x.landing.map((l, i) => (landed.has(i) ? null : l)), x.past);
+  const hits = fx.hits.map((h, i): AccountHit => ({ t: h.t, operator: h.operator, what: shortSkill(h.event), damage: valueOf(h), landed: landed.has(i), ...(x.landing[i] === null ? { reason: "the log check doesn't land either" } : past.has(i) ? { reason: PAST_END } : {}) }));
   const used = new Set(landed.values());
   const extra = x.simulated.filter((_, j) => !used.has(j));
   return buildAccount({ log, side: "unaided", presses, hits, notPresses, extra: { n: extra.length, damage: extra.reduce((a, l) => a + l.damage, 0) } });
 }
+
+/** Why the unaided simulation doesn't land a hit it lands after the log's last one: the log ends there, the simulation's fight doesn't. */
+export const PAST_END = "landing just past the log's end";
 
 /** An unaided press's fate and why. */
 function unaidedFate(data: GameData, { press: p, forced }: UnaidedOutcome, end: number): { readonly fate: AccountFate; readonly reasons?: readonly AccountReason[] } {
@@ -206,6 +211,7 @@ function unaidedFate(data: GameData, { press: p, forced }: UnaidedOutcome, end: 
     ...(forced ? [{ reason: "with an icon only an enemy's attack lights, which no log shows" }] : []),
   ];
   if (rules.length) return { fate: "against the rules", reasons: rules };
+  if (p.tied !== undefined) return { fate: "late", reasons: [{ reason: "just after its kit's last frame for it", amount: p.tied / FPS, unit: "s" }] };
   if (p.start > p.logged && p.start - p.logged <= NOISE_FRAMES) return { fate: "as logged", reasons: [{ reason: TIMING_NOISE, amount: (p.start - p.logged) / FPS, unit: "s" }] };
   // Held by its own gate, or only behind a press before it that was.
   if (p.start > p.logged) return { fate: "late", reasons: [{ reason: p.own > 0 ? GATE_WORDS[p.gate ?? "other"] : "behind an earlier press held", amount: (p.start - p.logged) / FPS, unit: "s" }] };

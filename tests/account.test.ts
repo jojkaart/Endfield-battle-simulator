@@ -93,7 +93,7 @@ describe("an account of a made-up log", () => {
   });
 });
 
-// 1d91 almost all played, fc63 with skipped and impossible presses, a1aa with aerial shots its unaided run plays on the ground.
+// 1d91 almost all played, fc63 with skipped and impossible presses, a1aa with a press made on its kit's last frame for it.
 describe.each(["1d91", "fc63", "a1aa"])("the account of a real log (%s)", (id) => {
   const fx = devFixture(id);
   const replay = logBuffReplay(data, fx);
@@ -126,6 +126,24 @@ describe.each(["1d91", "fc63", "a1aa"])("the account of a real log (%s)", (id) =
     expect(unaidedFightLines(data, run).slice(1, 1 + unaided.length).map((l) => l.trim())).toEqual(unaided);
     expect(unaidedOperatorLines(data, [run])).toContain(accountsLine([run.account]));
   });
+});
+
+it("the unaided run makes a press a few frames after its kit's last frame for it there, and the account calls it late", () => {
+  // Typhoeus's second aerial shot, a frame or two after her idle hover's end on the simulation's clock (round 102): refused,
+  // it cost her the hover, its combo and the next hover's five shots.
+  const run = unaidedRun(data, "a1aa", devFixture("a1aa"));
+  const tied = run.presses.filter((p) => p.tied !== undefined);
+  expect(tied.map((p) => p.skillId)).toEqual(["chr_0034_typhoea_floating_attack2"]);
+  for (const p of tied) {
+    expect(p.tied).toBeGreaterThan(0);
+    expect(p.tied).toBeLessThanOrEqual(3);
+    expect(p.start).toBe(p.logged - (p.tied as number));
+  }
+  expect(run.presses.filter((p) => p.operator === "chr_0034_typhoea" && p.start === null)).toEqual([]);
+  // Her last burst lands a few frames after the log's last hit.
+  expect(run.account?.hits.lines.flatMap((l) => l.reasons).find((r) => r.reason === "landing just past the log's end")?.damage).toBeGreaterThan(0);
+  const line = run.account?.presses.lines.find((l) => l.fate === "late");
+  expect(line?.reasons.find((r) => r.reason === "just after its kit's last frame for it")?.n).toBe(1);
 });
 
 it("a press the replay loses without a word is unexplained", () => {
