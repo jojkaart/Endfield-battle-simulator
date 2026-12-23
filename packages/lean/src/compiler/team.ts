@@ -50,7 +50,7 @@ export class Team {
   /** By operator, every action of their triggers. */
   readonly actions: readonly (readonly TriggerAction[])[];
   private readonly skillsBy: readonly (readonly number[])[];
-  private readonly numbers: { readonly [Kind in "buff" | "skill" | "stack"]: Numbers };
+
 
   constructor(ctx: TimelineContext, gaps: Gaps) {
     this.ctx = ctx;
@@ -68,7 +68,7 @@ export class Team {
     const forOne = this.actions.map(givenToOne);
     this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (forOne[buff.operator]?.has(buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
     this.stacks = this.owned((kit) => kit.stacks);
-    this.numbers = { buff: numbered(this.buffs, ({ id }) => id), skill: numbered(this.skills, ({ skillId }) => skillId), stack: numbered(this.stacks, ({ id }) => id) };
+
     const actions = this.actions.flat();
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
     this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
@@ -92,7 +92,7 @@ export class Team {
   }
   /** An operator's own buff, by the name its kit gives it. */
   buff(operator: number, id: string): number {
-    const number = this.found("buff", operator, id);
+    const number = found(this.buffs, operator, (buff) => buff.id === id, `buff ${id}`);
     this.gaps.lackIf(this.buffs[number]?.only !== undefined, `${this.id(operator)} buff ${id}`, "a buff given to one operator, and to all or asked for");
     return number;
   }
@@ -111,15 +111,10 @@ export class Team {
   }
   /** What an operator's kit counts, by its name for it. */
   stack(operator: number, id: string): number {
-    return this.found("stack", operator, id);
+    return found(this.stacks, operator, (stack) => stack.id === id, `stack ${id}`);
   }
   skill(operator: number, id: string): number {
-    return this.found("skill", operator, id);
-  }
-  private found(kind: keyof Team["numbers"], operator: number, id: string): number {
-    const number = this.numbers[kind].get(`${operator} ${id}`);
-    if (number === undefined) throw new Error(`the kit compiler: operator ${operator} has no ${kind} ${id}`);
-    return number;
+    return found(this.skills, operator, (skill) => skill.skillId === id, `skill ${id}`);
   }
   /** An operator's skills, by number. */
   skillsOf(operator: number, which: (skill: KitSkill) => boolean = () => true): number[] {
@@ -186,9 +181,8 @@ export function hitsOf(actions: readonly TriggerAction[]): KitHit[] {
   return actions.flatMap((action) => (action.kind === "hits" ? action.hits : []));
 }
 
-/** The place of an operator's part by its name: the first, where there are more. */
-type Numbers = ReadonlyMap<string, number>;
-
-function numbered<T>(parts: readonly Owned<T>[], name: (part: T) => string): Numbers {
-  return new Map(parts.map(({ operator, part }, number) => [`${operator} ${name(part)}`, number] as const).reverse());
+function found<T>(parts: readonly Owned<T>[], operator: number, is: (part: T) => boolean, what: string): number {
+  const at = parts.findIndex((x) => x.operator === operator && is(x.part));
+  if (at < 0) throw new Error(`the kit compiler: operator ${operator} has no ${what}`);
+  return at;
 }

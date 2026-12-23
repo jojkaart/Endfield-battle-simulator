@@ -22,27 +22,20 @@ export class Hearing {
   readonly team: Team;
   /** The types of the events so far, of a status event its kind. */
   readonly heard = new Set<string>();
-  /** By their event's type, then a name some of them are about: those, and with them the ones that name nothing. */
+  /** By their event's type, then the name they are about. */
   private readonly about = new Map<BattleEvent["type"], Map<string, Waiting[]>>();
 
   constructor(team: Team) {
     this.team = team;
-    const waiting = team.triggers.map(({ operator, part }, number): Waiting => {
+    for (const [number, { operator, part }] of team.triggers.entries()) {
       // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
       // (triggers.rs hear_one).
       const on = { ...part.on, fromKinds: undefined } as TriggerOn;
-      return { number, owner: team.id(operator), on, by: part.by, names: namesOf(on) };
-    });
-    for (const { on, names } of waiting) {
+      const trigger = { number, owner: team.id(operator), on, by: part.by };
       for (const type of onEventTypes(on)) {
-        const ofType = this.about.get(type) ?? new Map<string, Waiting[]>([[ANY, []]]);
+        const ofType = this.about.get(type) ?? new Map<string, Waiting[]>();
         this.about.set(type, ofType);
-        for (const name of names) ofType.set(name, []);
-      }
-    }
-    for (const trigger of waiting) {
-      for (const type of onEventTypes(trigger.on)) {
-        for (const [name, theirs] of this.about.get(type) ?? []) if (trigger.names.includes(ANY) || trigger.names.includes(name)) theirs.push(trigger);
+        for (const name of new Set(namesOf(on))) ofType.set(name, [...(ofType.get(name) ?? []), trigger]);
       }
     }
   }
@@ -52,22 +45,21 @@ export class Hearing {
     const name = nameOf(event);
     this.heard.add(event.type === "status" ? name : event.type);
     const ofType = this.about.get(event.type);
-    const concerned = ofType?.get(name) ?? ofType?.get(ANY) ?? [];
-    return concerned.filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on)).map(({ number }) => number);
+    const concerned = [...(ofType?.get(ANY) ?? []), ...(ofType?.get(name) ?? [])];
+    const hearing = concerned.filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on));
+    return hearing.map(({ number }) => number).sort((a, b) => a - b);
   }
 }
 
-/** A trigger with what its kit says it is about. */
 interface Waiting {
   readonly number: number;
   readonly owner: string;
   readonly on: TriggerOn;
   readonly by: KitTrigger["by"];
-  readonly names: readonly string[];
 }
 
-/** The name of a trigger that names nothing, and of an event that is about nothing with a name. */
-const ANY = "any";
+/** Where the triggers are that name nothing, and what an event is about that has no name: no trigger names it. */
+const [ANY, NOTHING] = ["any", "nothing"];
 /** The kinds of status event a trigger's event can be, where they aren't its own name. */
 const STATUS_KINDS: { readonly [event: string]: readonly StatusEvent["kind"][] } = {
   inflictionApplied: ["inflicted", "reaction"],
@@ -87,8 +79,8 @@ function namesOf(on: TriggerOn): readonly string[] {
 function nameOf(event: BattleEvent): string {
   if (event.type === "status") return event.event.kind;
   if (event.type === "hit" || event.type === "cast") return event.skillId;
-  if (event.type === "stacks") return event.changed?.[0] ?? ANY;
-  return event.type === "buffApplied" || event.type === "buffEnded" || event.type === "buffTick" ? event.buff : ANY;
+  if (event.type === "stacks") return event.changed?.[0] ?? NOTHING;
+  return event.type === "buffApplied" || event.type === "buffEnded" || event.type === "buffTick" ? event.buff : NOTHING;
 }
 
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
