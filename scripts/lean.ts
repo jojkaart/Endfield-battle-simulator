@@ -19,6 +19,8 @@
 //   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1)
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
+//   models   --against <ref>: whether that commit's compiler makes the same of every team, byte by byte: the examples, the
+//            census' teams, `builds`' ones, and --lists n random teams, kits with one thing changed and made-up kits
 //   sizes    the core's lines, kinds and state fields, each against its ceiling
 //   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
 //            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there),
@@ -28,7 +30,8 @@
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
 //            team costs before its first fight
 //   --against <ref>   speed: a landing in one team's rule runs with that commit's compiler and core and with this tree's, in turn,
-//            and whether the difference is more than the noise (a copy of it in scratch/at/, its core built once)
+//            and whether the difference is more than the noise (a copy of it in scratch/at/, its core built once); before
+//            that the same of compiling the team
 //   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -215,17 +218,30 @@ function usALanding(play: () => number): number {
   return (ms * 1000) / landings;
 }
 
-async function speedAgainst(fight: Fight, ref: string, player: PlayerProfile | null): Promise<void> {
+/** The package as it is at a commit. */
+async function leanAt(ref: string): Promise<typeof lean> {
   const commit = execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8" }).trim();
   const copy = atDir(commit.slice(0, 9));
   atCommit(commit, copy);
-  const theirs = (await import(join(copy, "packages/lean/src/index.ts"))) as typeof lean;
-  const sides = [timed(fight, theirs, player), timed(fight, lean, player)];
+  return (await import(join(copy, "packages/lean/src/index.ts"))) as typeof lean;
+}
+
+async function speedAgainst(fight: Fight, ref: string, player: PlayerProfile | null): Promise<void> {
+  const theirs = await leanAt(ref);
+  const compiling = ({ compileFight }: typeof lean) => () => cpuMs(() => TIMED_SEEDS.forEach(() => compileFight(fight.data, fight.scenario))) / TIMED_SEEDS.length;
+  inTurn("compiling the team", "ms", ref, [compiling(theirs), compiling(lean)]);
+  const sides = [timed(fight, theirs, player), timed(fight, lean, player)] as const;
   // By landing: a changed rule gives the same seeds other fights.
-  const pairs = Array.from({ length: 40 }, () => sides.map(usALanding));
-  const [then, now] = [0, 1].map((side) => pairs.map((pair) => pair[side] as number)) as [number[], number[]];
-  const ratio = pairedRatio(then, now);
-  say(`a landing (CPU, median of ${pairs.length} times ${TIMED_SEEDS.length} rule runs, in turn): ${middle(then).toFixed(2)} µs at ${ref}, ${middle(now).toFixed(2)} µs here`);
+  inTurn("a landing", "µs", ref, [() => usALanding(sides[0]), () => usALanding(sides[1])]);
+}
+
+/** What two sides cost, taken in turn, and whether they differ by more than the noise. */
+function inTurn(what: string, unit: string, ref: string, [then, now]: readonly [() => number, () => number]): void {
+  // The first few of each while the code is still being compiled itself.
+  const pairs = Array.from({ length: 45 }, () => [then(), now()] as const).slice(5);
+  const [theirs, ours] = [pairs.map(([x]) => x), pairs.map(([, x]) => x)];
+  const ratio = pairedRatio(theirs, ours);
+  say(`${what} (CPU, median of ${pairs.length} times ${TIMED_SEEDS.length}, in turn): ${middle(theirs).toFixed(2)} ${unit} at ${ref}, ${middle(ours).toFixed(2)} ${unit} here`);
   say(`${pairWords(ratio)}; ${verdictWords(ratio)}`);
 }
 
@@ -326,12 +342,18 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
     case "census":
       printCensus(fight, named(values.with));
       return 0;
+    case "models": {
+      if (!values.against) throw new Error("models --against <ref>: against which commit's compiler?");
+      // It reads the example fight as it loads, as lean-made-up.ts does.
+      const { sameModels } = await import("./lean-models.ts");
+      return sameModels(fight, [await leanAt(values.against), lean], Number(values.lists), say) ? 0 : 1;
+    }
     case "speed":
       if (values.against) await speedAgainst(fight, values.against, player);
       else speed(fight, player);
       return 0;
     default:
-      process.stderr.write("node scripts/lean.ts match | builds | random | census | speed | sizes | break | build | lint (its header has the options)\n");
+      process.stderr.write("node scripts/lean.ts match | builds | random | census | models | speed | sizes | break | build | lint (its header has the options)\n");
       return 1;
   }
 }
