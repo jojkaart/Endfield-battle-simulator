@@ -27,7 +27,7 @@ import type { Applications } from "./applies.ts";
 import type { Buffs } from "./buffs.ts";
 import { classOfHit, type Classes, type DamageClass, type OwnNumbers } from "./classes.ts";
 import { NEVER, NUMBERS_OF_A_HIT, isFixed, productOf, times, type Condition, type Expressions, type Reader, type Value } from "./expressions.ts";
-import { amountOf, part, type FoldedHit, type Part } from "./folded.ts";
+
 import { healOf } from "./giving.ts";
 import { levelCoefficient } from "./statuses.ts";
 import type { Team } from "./team.ts";
@@ -83,7 +83,7 @@ export interface Jump {
 export class Hits {
   readonly list: object[] = [];
   readonly names: HitName[] = [];
-  readonly folded: FoldedHit[] = [];
+
   /** What triggers hear of each when it lands. */
   readonly events: ((crit: boolean) => BattleEvent)[] = [];
   readonly spSources: SpSource[] = [];
@@ -197,16 +197,16 @@ export class Hits {
       ...(crit ? { crit } : {}),
       ...(reaction ? { reaction: true } : {}),
     });
-    const { always: whereItLands, before, atDamage } = this.strength(hit, reader, finisher);
+    const { always, before, atDamage } = this.strength(hit, reader, finisher);
     team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
     const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
     const share = byChance?.scale ?? 1;
-    const always = byChance ? { product: [whereItLands, part("the share of its landings that reach the enemy", share)] } : whereItLands;
+
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
     const burst = burstOf === undefined ? [] : [...(half === "damage" ? [] : [{ burstBegins: burstOf }]), ...(half === null || half === "damage" ? [{ isBurst: burstOf }] : [])];
-    const multiplier = { strength: times(before, amountOf(always)) };
+    const multiplier = { strength: times(before, always * share) };
     this.list.push({
       operator,
       kind,
@@ -237,7 +237,7 @@ export class Hits {
       stagger: poise === undefined ? null : productOf([expressions.value(poiseControlledOnly ? { if: { controlled: true }, then: poise } : poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
-    this.folded.push({ strength: always });
+
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, withoutAtk: hit.base !== undefined, ...(byChance && { byChance }) }) - 1;
@@ -316,36 +316,36 @@ export class Hits {
   }
 
   /** The hit's multiplier: what is always so, and what the fight reads before the hit does anything or as it deals its damage. */
-  private strength(hit: KitHit, reader: Reader, finisher: boolean): { always: Part; before: Value; atDamage: Value } {
+  private strength(hit: KitHit, reader: Reader, finisher: boolean): { always: number; before: Value; atDamage: Value } {
     const { team, expressions } = this;
     const [before, atDamage]: [Value[], Value[]] = [[], []];
     const value = (of: ValueExpr) => (readsConsumed(of) ? expressions.value(of, { ...reader, readsFight: false }) : expressions.value(of, reader));
-    const parts = (hit.scale ?? []).map((key) => part(`${reader.skillId} ${key}`, this.number(key, reader)));
+    const always = (hit.scale ?? []).map((key) => this.number(key, reader));
     const { reaction, status } = hit;
-    if (reaction) parts.push(part(`the ${reaction.kind}'s`, reactionBase(reaction.kind, reaction.level ?? 1)));
+    if (reaction) always.push(reactionBase(reaction.kind, reaction.level ?? 1));
     const kind = reaction?.kind ?? status;
-    if (kind) parts.push(part("the level coefficient", levelCoefficient(team, reader.operator, kind)));
-    for (const { zone, key } of hit.bonuses ?? []) if (zone === "multiplicative") parts.push(part("the hit's own", 1 + this.number(key, reader)));
+    if (kind) always.push(levelCoefficient(team, reader.operator, kind));
+    for (const { zone, key } of hit.bonuses ?? []) if (zone === "multiplicative") always.push(1 + this.number(key, reader));
     if (hit.scaleValue !== undefined) (readsConsumed(hit.scaleValue) ? atDamage : before).push(value(hit.scaleValue));
     if (hit.base !== undefined) {
       const attribute = (of: AttrType) => this.buffs.attribute(reader.operator, of, null);
       const base = expressions.value(hit.base, { ...reader, readsFight: false, attribute });
-      if (isFixed(base)) parts.push(part("the hit's own base", base.fixed));
+      if (isFixed(base)) always.push(base.fixed);
       else atDamage.push(base);
     }
-    if (hit.factor !== undefined) parts.push(part("the hit's factor", hit.factor));
-    if (finisher) parts.push(part("the finisher's", 1 + finisherModifier(team.data, team.ctx.enemy.id).value));
+    if (hit.factor !== undefined) always.push(hit.factor);
+    if (finisher) always.push(1 + finisherModifier(team.data, team.ctx.enemy.id).value);
     const reaching = this.shareThatReaches(hit, reader.operator);
-    if (isFixed(reaching) && reaching.fixed !== 1) parts.push(part("the share that reaches the enemy", reaching.fixed));
+    if (isFixed(reaching) && reaching.fixed !== 1) always.push(reaching.fixed);
     else before.push(reaching);
     for (const { value: factor, if: condition, ...rest } of hit.extraScale ?? []) {
       team.gaps.rest(rest, "extraScale", reader.where);
       const more: ValueExpr = condition === undefined ? factor : { if: condition, then: factor, else: 1 };
       const compiled = value(more);
-      if (isFixed(compiled)) parts.push(part("an extra multiplier", compiled.fixed));
+      if (isFixed(compiled)) always.push(compiled.fixed);
       else (readsConsumed(more) ? atDamage : before).push(compiled);
     }
-    return { always: { product: parts }, before: productOf(before), atDamage: productOf(atDamage) };
+    return { always: always.reduce((all, factor) => all * factor, 1), before: productOf(before), atDamage: productOf(atDamage) };
   }
 
   /** How many of a hit's landings reach the enemy in the mean, of those the cast plans: its projectiles fly at random. */

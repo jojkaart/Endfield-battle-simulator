@@ -39,7 +39,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
    multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
    resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
-   branch looks for these by name.)* How a folded number came about stays known: the auxiliary data of principle 7.
+   branch looks for these by name.)* What a teammate gives is never folded in, for the whole fight or not: it is a buff the
+   core has, so that a raise can name them (principle 7).
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -61,8 +62,9 @@ The project's own principles ([design.md](../design.md#architectural-principles)
      presses, for uptimes ([looks](lean-core-stage3.md#3-statistics)); and
      with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
      (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
-     outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
-     compiled fight as auxiliary data (each part, its size, whose, from what): the report reads it, the core never gets it.
+     outside the core, and no ordinary fight pays for it. What the compiler folds into one number is all the hitter's own
+     (their build, the hit, the enemy), the base of their damage, so no credit needs its parts *(test: a made-up teammate's
+     permanent buff)*.
    A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
@@ -267,7 +269,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 | part | what |
 |---|---|
-| `src/compiler/` | the kit compiler: a team → the compiled fight and its auxiliary data (`folded.ts`); refuses by name (`gaps.ts`) |
+| `src/compiler/` | the kit compiler: a team → the compiled fight; refuses by name (`gaps.ts`) |
 | `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
 | `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
 | `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept in node_modules/.cache/efsim/lean, never committed |
@@ -379,7 +381,7 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
-| tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
+| tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; that nothing a teammate gives is in an operator's own numbers |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
 
@@ -677,8 +679,8 @@ team in the same process costs 1.5 MB and its compiling, so workers and processe
 teams.
 
 For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
-the enemy) is exactly what the compiler folds, so `folded.ts` gives those parts and the core only the ones above. It is a
-list a landing, filled only when asked for, like the landings.
+the enemy) is exactly what the compiler folds, as one number; the core gives the raises above it. They are a list a
+landing, filled only when asked for, like the landings.
 
 ## The prototype (round 87)
 
