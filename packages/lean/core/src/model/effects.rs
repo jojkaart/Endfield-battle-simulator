@@ -67,6 +67,13 @@ pub struct Ranked {
     pub priority: f64,
 }
 
+impl Ranked {
+    /// The priority of one with this value.
+    pub fn of(&self, value: f64) -> f64 {
+        self.priority * value
+    }
+}
+
 /// A buff something gives, and for how long.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]

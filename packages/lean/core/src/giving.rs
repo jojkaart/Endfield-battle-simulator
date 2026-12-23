@@ -17,10 +17,11 @@ pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: Operator
     let layers = rounded(amount(fight, &giving.layers, moment));
     // Of several layers none sees those given with it.
     let worth = worth(model, fight, giving.buff, moment);
+    let mut is_given = false;
     for _ in 0..layers {
-        give_layer(model, fight, giving.buff, &times, worth);
+        is_given |= give_layer(model, fight, giving.buff, &times, worth);
     }
-    if layers > 0 {
+    if is_given {
         fight.events.add(by, 1, Happened::BuffGiven(giving.buff));
     }
 }
@@ -30,7 +31,8 @@ fn worth(model: &Model, fight: &Fight, id: BuffId, moment: Moment) -> f64 {
     model.buffs[id.0].value.as_ref().map_or(1.0, |value| amount(fight, value, moment))
 }
 
-fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value: f64) {
+/// Whether it stays.
+fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value: f64) -> bool {
     let buff = &model.buffs[id.0];
     let last_tick_class = buff.ticks.as_ref().and_then(|ticks| ticks.atk_of_last_tick);
     let new = ActiveBuff {
@@ -45,7 +47,7 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value
         ends_with: times.ends_with,
         skipped: 0,
     };
-    fight.buffs.add(model, new);
+    fight.buffs.add(model, new)
 }
 
 /// Puts a control on the enemy. Its time runs from the hit, also through a stop that a buff a kit gives would wait for.

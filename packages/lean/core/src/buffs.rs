@@ -87,23 +87,24 @@ impl Buffs {
         })
     }
 
-    /// Adds one; beyond the limit the oldest goes, without an event.
-    pub fn add(&mut self, model: &Model, new: ActiveBuff) {
+    /// Adds one; beyond the limit the oldest goes, without an event. Of several that are one buff it is the weakest,
+    /// which can be the new one: false then.
+    pub fn add(&mut self, model: &Model, new: ActiveBuff) -> bool {
         let buff = &model.buffs[new.buff.0];
         let is_one = |x: &ActiveBuff| x.buff == new.buff && x.kept_by.is_none();
-        if let Some(limit) = buff.limit {
-            let on = self.active.iter().filter(|x| is_one(x)).count();
-            let mut over = (on + 1).saturating_sub(limit);
-            self.active.retain(|x| {
-                let goes = over > 0 && is_one(x);
-                over -= usize::from(goes);
-                !goes
-            });
-        }
         if buff.shared_timer {
             self.active.iter_mut().filter(|x| is_one(x)).for_each(|x| x.ends = new.ends);
         }
         self.active.push(new);
+        let on = self.active.iter().enumerate().filter(|(_, x)| is_one(x));
+        if buff.limit.is_none_or(|limit| on.clone().count() <= limit) {
+            return true;
+        }
+        let rank = |x: &ActiveBuff| buff.ranked.as_ref().filter(|_| buff.ends_as_one).map_or(0.0, |r| r.of(x.value));
+        let goes = on.min_by(|(_, a), (_, b)| rank(a).total_cmp(&rank(b))).map(|(index, _)| index);
+        let goes = goes.expect("one more than the limit is on");
+        self.active.remove(goes);
+        goes < self.active.len()
     }
 
     /// Ends those that `goes` names: one event for each buff among them, in the order they were given.

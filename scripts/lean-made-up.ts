@@ -11,9 +11,10 @@
 // - stops that overlap;
 // - a buff worth more by what another trigger on its event changes, and a trigger that takes from a stack others wait for;
 // - a Link given inside a stop, which the engine doesn't hold (the roadmap has it): Links come with battle skills alone.
-// Known, once in some thousand: a reaction made on a frame a stop runs in can have by chance the start, end and level of
+// Known, once in some thousand: what a trigger takes from the Arts Intensity as a Breach is made (the same section); the
+// growth of a Corrosion under two stops, a Stagger's among them (the roadmap has it: seed 1053); and a reaction made on a frame a stop runs in can have by chance the start, end and level of
 // the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
-// holdNewStatuses); the core is right. Seeds 1539, 1637 and 1805 are such.
+// holdNewStatuses); the core is right. Seed 1421 is such.
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { Unsupported } from "@efsim/lean";
 import { gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
@@ -69,8 +70,11 @@ class Maker {
     const buffs = BUFFS.map((id) => this.buff(id));
     // One that never acts gives each buff, so that none is refused as one nothing gives.
     const never = BUFFS.map((id) => when(`never ${id}`, { event: "fightStart" }, gives(id), { if: { enemyVulnerable: 4 } }));
-    const links = when("links", onCast("battle"), { kind: "link", count: this.one([1, 2]), seconds: this.one([1, 20]) }, { cooldown: 3 });
-    const triggers = [...BUFFS.map((id) => this.trigger(id)), ...BUFFS.map((_, i) => this.giving(`gives ${i}`)), ...(this.often(50) ? [links] : []), ...never];
+    const links = [
+      when("links", onCast("battle"), { kind: "link", count: this.one([1, 2]), seconds: this.one([1, 20]) }, { cooldown: 3 }),
+      when("linked", { event: "linkGained" }, gives(this.one(BUFFS))),
+    ];
+    const triggers = [...BUFFS.map((id) => this.trigger(id)), ...BUFFS.map((_, i) => this.giving(`gives ${i}`)), ...(this.often(50) ? links : []), ...never];
     const slowed = (scale: number, frames: number) => ({ slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(scale) }] });
     const kit = (): Kit => ({
       skills: {
@@ -135,12 +139,14 @@ class Maker {
     const isLeftOut = target === "enemy" && JSON.stringify(under)?.includes("solidification");
     const worth = this.often(70) ? 0.3 : { sum: [0.3, { product: [0.1, this.ofTheEnemy()] }] };
     const modifier = { zone, value: zone === "artsIntensity" ? 60 : worth, ...(under && !isLeftOut ? { if: under } : {}) };
-    const layers = this.one<Partial<KitBuff>>([{}, {}, { maxStacks: 3 }, { maxStacks: 3, sharedTimer: true }, { instances: 2, priority: { from: "kit", value: 1 } }]);
+    // Of several that are one the strongest counts, by what it is worth.
+    const one = { instances: 2, stackGroup: id, priority: { from: "kit", value: modifier.value } } as const;
+    const layers = this.one<Partial<KitBuff>>([{}, {}, { maxStacks: 3 }, { maxStacks: 3, sharedTimer: true }, one]);
     return raises(id, 0, {
       duration: this.one([0.5, 1, 3]),
       target,
       ...layers,
-      modifiers: [target !== "enemy" && this.often(30) ? this.attribute(target, layers) : modifier],
+      modifiers: [target !== "enemy" && layers !== one && this.often(30) ? this.attribute(target, layers) : modifier],
       ...(this.often(20) ? { every: this.one([0.3, 1]), ...(this.often(50) ? { tickOnApply: true } : {}), ...(this.often(50) ? { noTickAtEnd: true } : {}) } : {}),
       ...(this.often(10) ? { blocksEnergy: true } : {}),
       ...(target === "self" && this.often(15) ? { endsWithCast: true } : {}),
@@ -165,7 +171,6 @@ class Maker {
       { event: "buffEnded", buff },
       { event: "buffTick", buff },
       { event: "stackAtLeast", stack: STACK, atLeast: this.one([1, 2, 3]) },
-      { event: "linkGained" },
       { event: "heal" },
     ]);
     const more: Partial<KitTrigger> = { ...(this.often(25) ? { if: this.condition({ stack: STACK, atLeast: 2 }) } : {}), ...(this.often(15) ? { delay: 4 } : {}) };
@@ -176,7 +181,7 @@ class Maker {
     const buff = this.one(BUFFS);
     return this.one<KitTrigger["do"][number]>([
       { ...gives(buff), layers: this.value(1) },
-      { ...gives(buff), duration: this.value(1) },
+      { ...gives(buff), duration: this.one([0.4, 2]) },
       { ...gives(FOR_ONE), to: "eventSubject" },
       { kind: "endBuff", buff, ...(this.often(50) ? { layers: 1 } : {}) },
       { kind: "extendBuff", buff, seconds: this.value(this.one([1, -0.5])), ...(this.often(30) ? { atLeast: true } : {}) },

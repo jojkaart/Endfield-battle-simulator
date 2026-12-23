@@ -37,7 +37,7 @@ export interface SpSource {
   readonly operator: number;
   readonly kind: SkillType | "none";
   readonly natural: boolean;
-  /** The skill or trigger that gives it. */
+  /** The skill that gives it, or the trigger, where it is no hit of one. */
   readonly from: string;
   /** The game's own number for it, where the data has one. */
   readonly sourceType: number | undefined;
@@ -217,7 +217,7 @@ export class Hits {
       gains: [...this.stackGains(gains ?? [], reader), ...this.usedAsItLands(requires, reader)],
       buffs: this.given((buffs ?? []).filter((x) => x.beforeDamage), reader),
       buffsAfter: this.given((buffs ?? []).filter((x) => !x.beforeDamage), reader),
-      sp: sp === undefined ? null : this.spGain(sp, reader, kind, spKind),
+      sp: sp === undefined ? null : this.spGain(sp, { ...reader, from: reader.skillId }, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : productOf([expressions.value(energy, reader), this.energyFactor(operator)]),
       stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass), { fixed: share }]),

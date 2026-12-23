@@ -320,6 +320,17 @@ describe("a buff's value", () => {
   });
 });
 
+it("of several of a buff that are one the weakest goes at their limit, and nothing hears of one weaker than those on", () => {
+  const value = { product: [0.1, { stackCount: "worth" }] };
+  const up = raises("up", 0, { duration: 9, instances: 2, modifiers: [{ zone: "damageBonus", value }], stackGroup: "ranked", priority: { from: "kit", value } });
+  const gains = (stack: string, amount: number) => ({ kind: "gain", gains: [{ stack, amount }] }) as const;
+  const triggers = [when("up", onCast("battle"), gives("up")), when("less", onCast("battle"), gains("worth", -2)), when("told", { event: "buffApplied", buff: "up" }, gains("told", 1))];
+  const stacks = [{ id: "worth", label: "worth", max: 5, initial: 5 }, { id: "told", label: "told", max: 5 }];
+  const { landed, state } = play({ a: { skills: { strike }, stacks, buffs: [up], triggers } }, [[0, "a.strike"], [30, "a.strike"], [60, "a.strike"]]);
+  expect(landed.map(([, , damage]) => damage)).toEqual([1.5, 1.5, 1.5]);
+  expect(state.stacks.counts).toEqual([0, 2]);
+});
+
 it("a kit asks for fewer layers of a buff than so many", () => {
   const kit = { skills: { strike }, buffs: [raises("up", 0.1, { duration: 9, maxStacks: 9 })], triggers: [when("up", onCast("battle"), gives("up"), { if: { buffLayers: "up", below: 2 } })] };
   expect(play({ a: kit }, [[0, "a.strike"], [30, "a.strike"], [60, "a.strike"]]).landed.map(([, , x]) => x)).toEqual([1.1, 1.2, 1.2]);
