@@ -220,7 +220,7 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   potential); the first that does changes the core.
 - **When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one:** the old
   engine counts the stop, the core doesn't, and is right: the next step's window goes by the frame the skill is at. One
-  made-up fight in 2000 (`--made-up --paths --seed 81`). Typhoeus's fifth arrow has such a stop and no such jump,
+  made-up fight in 2000 (seed 81 of `--made-up --paths` before round 99 changed what those are made of). Typhoeus's fifth arrow has such a stop and no such jump,
   fourteen skills the jump and no such stop.
 
 ## The migration
@@ -550,6 +550,10 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
   Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
   holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
+
+- *Not looked into:* seeds 4738, 7446 and 7509 of `random --made-up --paths`, all that differ of the first 7,509: a jumping
+  teammate free 13 frames later in the engine under an ultimate's stop; a chain of jumping basic attacks pressed otherwise;
+  a little ultimate energy the core gives and the engine doesn't.
 
 - *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it
   began, and the control changes after that, in both engines: Laevatain's and Yvonne's own ultimates have nothing that asks
