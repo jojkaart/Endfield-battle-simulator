@@ -20,33 +20,53 @@ import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.
 /** The triggers by what their kits say they are about, so that an event asks only those it can concern. */
 export class Hearing {
   readonly team: Team;
-  readonly heard: BattleEvent[] = [];
-  private readonly about = new Map<string, { readonly number: number; readonly owner: string; readonly on: TriggerOn; readonly by: KitTrigger["by"] }[]>();
+  /** The types of the events so far, of a status event its kind. */
+  readonly heard = new Set<string>();
+  /** By their event's type, then a name some of them are about: those, and with them the ones that name nothing. */
+  private readonly about = new Map<BattleEvent["type"], Map<string, Waiting[]>>();
 
   constructor(team: Team) {
     this.team = team;
-    for (const [number, { operator, part }] of team.triggers.entries()) {
+    const waiting = team.triggers.map(({ operator, part }, number): Waiting => {
       // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
       // (triggers.rs hear_one).
       const on = { ...part.on, fromKinds: undefined } as TriggerOn;
-      for (const type of onEventTypes(on))
-        for (const name of new Set(namesOf(on))) {
-          const place = `${type} ${name}`;
-          this.about.set(place, [...(this.about.get(place) ?? []), { number, owner: team.id(operator), on, by: part.by }]);
-        }
+      return { number, owner: team.id(operator), on, by: part.by, names: namesOf(on) };
+    });
+    for (const { on, names } of waiting) {
+      for (const type of onEventTypes(on)) {
+        const ofType = this.about.get(type) ?? new Map<string, Waiting[]>([[ANY, []]]);
+        this.about.set(type, ofType);
+        for (const name of names) ofType.set(name, []);
+      }
+    }
+    for (const trigger of waiting) {
+      for (const type of onEventTypes(trigger.on)) {
+        for (const [name, theirs] of this.about.get(type) ?? []) if (trigger.names.includes(ANY) || trigger.names.includes(name)) theirs.push(trigger);
+      }
     }
   }
 
   /** The numbers of the triggers that hear an event, in the team's order. */
   hear(event: BattleEvent, stacks: Readonly<Record<string, number>> = {}): number[] {
-    this.heard.push(event);
     const name = nameOf(event);
-    const concerned = [ANY, ...(name === ANY ? [] : [name])].flatMap((x) => this.about.get(`${event.type} ${x}`) ?? []);
-    const heard = concerned.filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on));
-    return heard.map(({ number }) => number).sort((a, b) => a - b);
+    this.heard.add(event.type === "status" ? name : event.type);
+    const ofType = this.about.get(event.type);
+    const concerned = ofType?.get(name) ?? ofType?.get(ANY) ?? [];
+    return concerned.filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on)).map(({ number }) => number);
   }
 }
 
+/** A trigger with what its kit says it is about. */
+interface Waiting {
+  readonly number: number;
+  readonly owner: string;
+  readonly on: TriggerOn;
+  readonly by: KitTrigger["by"];
+  readonly names: readonly string[];
+}
+
+/** The name of a trigger that names nothing, and of an event that is about nothing with a name. */
 const ANY = "any";
 /** The kinds of status event a trigger's event can be, where they aren't its own name. */
 const STATUS_KINDS: { readonly [event: string]: readonly StatusEvent["kind"][] } = {
@@ -100,16 +120,13 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
 }
 
 /** A trigger on an event that isn't among those above would never act. */
-function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
-  const types = new Set<string>(asked.map((event) => event.type));
-  const statuses = asked.filter((event) => event.type === "status");
+function checkTriggers(team: Team, heard: ReadonlySet<string>): void {
   // Only the controls the team applies were asked for: a trigger on another never acts either.
-  const isAsked = (kind: TriggerOn["event"]) =>
-    kind === "control" || kind === "stackAtLeast" || types.has(kind) || statuses.some((event) => eventMatches({ event: kind } as TriggerOn, event, "", {}));
+  const isAsked = (on: TriggerOn) => on.event === "control" || on.event === "stackAtLeast" || heard.has(on.event) || namesOf(on).some((name) => heard.has(name));
   for (const { operator, part } of team.triggers) {
     const where = `${team.id(operator)} trigger ${part.id}`;
     const { on } = part;
-    team.gaps.lackIf(!isAsked(on.event), where, `event ${on.event}`);
+    team.gaps.lackIf(!isAsked(on), where, `event ${on.event}`);
     team.gaps.lackIf(on.event === "physicalStatus" && on.forced !== undefined, where, "event physicalStatus.forced");
   }
 }
