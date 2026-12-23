@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Round 98, step 1: the precise player looks at buttons too](2026-12-23-02-round-98-step-1-the-precise-player-looks-at-buttons-too.md)
 - [2026-12-22: Round 97: who may act when, as the logs have it](2026-12-22-12-round-97-who-may-act-when-as-the-logs-have-it.md)
 - [2026-12-22: Round 95: combo cooldowns end when the game's do, but in Tower 25](2026-12-22-10-round-95-combo-cooldowns-end-when-the-game-s-do-but-in-tower.md)
 - [2026-12-22: Round 93: the player notices things, not rules](2026-12-22-09-round-93-the-player-notices-things-not-rules.md)
