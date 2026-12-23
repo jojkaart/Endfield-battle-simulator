@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type ValueExpr } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
+import { playBoth } from "../scripts/lean-kits.ts";
 import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore();
@@ -216,13 +217,23 @@ describe("Corrosion", () => {
     expect([60, 90, 110].map(during)).toEqual([0.0444, 0.0444, 0.0528]);
   });
 
+  const priority = -593023102;
+  const slows: Act = { kind: "combo", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(40).fill(0.5), priority }] } };
+  const resets: Act = { kind: "combo", hits: [], timing: { resets: [{ at: 9, priority }] } };
+
   it("grows at its own second where a reset ends a slow-down, and by so much sooner after it", () => {
-    const priority = -593023102;
-    const slows: Act = { kind: "combo", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(40).fill(0.5), priority }] } };
-    const resets: Act = { kind: "combo", hits: [], timing: { resets: [{ at: 9, priority }] } };
     // Its first second, at 75, comes at 95; the slow-down from 74 ends at 98 instead of 114, so the next one at 117.
     const at = (frames: number) => taken(frames, { skills: { ...skills, slows, resets } }, [[0, "a.cryst"], [40, "a.natural"], [74, "a.slows"], [89, "a.resets"]]);
     expect([71, 72].map(at)).toEqual([0.0444, 0.0528]);
+  });
+
+  it("has not grown before that second, though the cast says beforehand that the reset comes", () => {
+    // The engine counts it as older from the press on ("Changes on their way", docs/design/lean-core.md).
+    const strikeAt94 = (...more: [number, string][]) => {
+      const { report } = playBoth({ a: { skills: { ...skills, slows, resets } } }, [[0, "a.cryst"], [40, "a.natural"], [73, "a.slows"], ...more, [89, "a.strike"]]);
+      return report.statistics.landings?.at(-1)?.damage;
+    };
+    expect(strikeAt94([88, "a.resets"])).toBeCloseTo(strikeAt94() as number, 6);
   });
 
   it("lasts longer and takes more by its operator's own", () => {
