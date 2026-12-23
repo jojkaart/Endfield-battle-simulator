@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up](2026-12-23-12-round-102-a-replay-says-what-it-skipped-and-a-combo-s-press.md)
 - [2026-12-23: Round 103: the first command on the lean core, efsim rules](2026-12-23-11-the-first-command-on-the-lean-core-efsim-rules.md)
 - [2026-12-23: Round 98's end: Si stays controlled, the fourth slot's casual table again](2026-12-23-10-round-98-s-end-si-stays-controlled-the-fourth-slot-s-casual.md)
 - [2026-12-23: Round 101: two overlapping stops both hold a Corrosion's growth](2026-12-23-09-round-101-which-stop-holds-a-corrosion-made-inside-another.md)

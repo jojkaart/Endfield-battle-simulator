@@ -35,6 +35,8 @@ import { stageNote, type KillKind, type TotalsComparison, type TotalsCrit, type 
 import { countedOneSided, kindsAggregate, whiffsFightView, type KindShare } from "./onesided.ts";
 import { batchDecision, batchDisagreements, deathDecisions, decisionText, landingsOf, lostDecision, replayDecisions } from "./decisionsview.ts";
 import { lostFacts } from "./lostfacts.ts";
+import { withAccount } from "./account.ts";
+import { checkAccount } from "./accountfill.ts";
 import { secondsText as s, shortSkill } from "./labels.ts";
 import { triggerStartLines } from "./triggerstarts.ts";
 import { spLines, topUpLines } from "./spview.ts";
@@ -705,7 +707,7 @@ export function replayView(data: GameData, fx: LogFixture, f: ReplayViewFilter =
   // Where the control comes from (round 30, the round-31 Tangtang report point 4): the log's evidence or the fallback.
   const control = controlSourceText(controlSpans(data, fx, placement ?? placeHits(data, fx)), fx);
   const head = `${fx.id}: the replay (buffreplay.ts); times in s. ${replay.brokenAt !== null ? `It stopped at ${s(msOf(replay.brokenAt))} s. ` : ""}${control}${flagged}${beforeCooldown}${lostText}${cutting}LAND its landings ([pinned]: at the logged frame its cast pinned it to, which no stop or hold moves; the others where the kit's frames and the stops put them; [twin: …]: its logged hit the placement took for another target's landing of its slot, and the rule), NOLAND logged hits without one (and the step that dropped the pinned landing), EVENT the log's cast events and what the replay made of each, SKIP the logged casts it didn't make and why, FAILED / MISSED casts it couldn't make / made without the log, INFER hitless presses and casts it made from the listing, MADE casts made as another skill than placed, PATH chance jumps the listing decided, JUMPDROP / BOTHPATHS a kit jump its landings contradicted / kept with landings in its skipped part, BATCH a batched ms landed in another order than the log's Stagger bars, TAILCUT casts it ended early (TAILKEPT: a cast with an unlogged tail a guard of the cut kept whole, and which guard), LINK the team's Link stacks gained in a cast's step and those a cast took (MADE also: two casts of one operator at one frame), OPENER a combo's window opened inside its own slow-down that its press took, COOLDOWN a cast made before the replay's own cooldown had it ready, LOST a logged crit or reaction level no landing took, DEATH each target's death the replay made (its record: a logged kill, a kit's move logged after one; the target that dies where the statuses are per target)${f.trace?.length ? ", TRACE each change of a traced kit buff's expiry (or an enemy status's, a kit trigger's firings and ready frame, a kit stack's value) and the step that made it, LANE the log's runs of a traced status" : ""}${f.windows?.length ? ", WINDOW an operator's combo windows (what opened or refreshed each and when, an event the cooldown kept out, each end, its combos' ready frames, each press with the window it found)" : ""}${f.stops ? ", STOP the slow-downs the timeline applied against the log tools' stop list" : ""}${replay.spTopUps.length ? ", TOPUP a logged cast the replay's own SP couldn't pay (raised to its cost)" : ""}${f.sp ? ", SP each grant's operator and source (TimelineState.spGained) and each cast's spend, the team's SP after" : ""}${f.energy ? ", ENERGY each ultimate energy grant's operator and source (TimelineState.energyGained) with the bar after, each grant a block dropped (energyBlocked) and the block, each spend (an ultimate's, short where the bar lacked its cost; a kit action emptying the bar)" : ""}`;
-  return [head, render(lines), ...pairs, ...(f.targets ? ["", ...targetPassLines(data, targetPasses ?? [])] : [])].join("\n");
+  return withAccount(data, [head, render(lines), ...pairs, ...(f.targets ? ["", ...targetPassLines(data, targetPasses ?? [])] : [])].join("\n"), checkAccount(data, fx.id, fx, replay, placement));
 }
 
 const isStaggered = (h: Pick<LogHit, "effects">) => h.effects.some((e) => /poise_break/.test(e.buff));
@@ -1499,11 +1501,12 @@ export function totalsView(data: GameData, fx: LogFixture, f: { readonly operato
   const byHit = engineHits(data, fx, replay);
   const verdicts = checkLog(data, fx, { replay, engineHits: byHit });
   const t = engineReport(data, fx, replay, byHit, verdicts).totals;
-  if (f.whiffs) return whiffsFightView(data, fx.id, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top);
-  if (f.parts) return totalsParts(data, fx, t, new Map(verdicts.map((v) => [v.hit, verdictCount(v)])), f);
-  if (f.byEvent) return totalsByEvent(data, fx, t, f);
-  if (f.byCrit) return totalsByCrit(data, fx, t, (h) => byHit.get(h)?.totalsCrit ?? "known", f);
-  if (f.kinds) return totalsOneSided(data, fx, t, f);
+  const noted = (text: string) => withAccount(data, text, checkAccount(data, fx.id, fx, replay.replay, replay.placement));
+  if (f.whiffs) return noted(whiffsFightView(data, fx.id, t.oneSided.filter((x) => !f.operators?.length || f.operators.includes(x.operator)), t.logged.damage, f.top));
+  if (f.parts) return noted(totalsParts(data, fx, t, new Map(verdicts.map((v) => [v.hit, verdictCount(v)])), f));
+  if (f.byEvent) return noted(totalsByEvent(data, fx, t, f));
+  if (f.byCrit) return noted(totalsByCrit(data, fx, t, (h) => byHit.get(h)?.totalsCrit ?? "known", f));
+  if (f.kinds) return noted(totalsOneSided(data, fx, t, f));
   const top = f.top ?? 10;
   const pct = (sim: number, log: number) => (log === 0 ? "n/a" : `${sim / log - 1 > 0 ? "+" : ""}${(100 * (sim / log - 1)).toFixed(1)}%`);
   const n = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -1512,6 +1515,7 @@ export function totalsView(data: GameData, fx: LogFixture, f: { readonly operato
   const out = [
     `${fx.id}: the simulated total's parts (enginecheck.ts fightTotals; damage simulated vs logged). matched: the landings standing for logged hits, predicted vs their logged values; replay only: landings no logged hit stands for (counted to the log's last hit); log only: logged hits the total has no landing for; shifts: recorded bursts' teammate shares taken as logged.`,
     `  team: ${n(t.simulated.damage)} vs ${n(t.logged.damage)} (${pct(t.simulated.damage, t.logged.damage)}); logged total ${t.kill.maxHp ? `×${(t.logged.damage / t.kill.maxHp).toFixed(4)} the data's Max HP (${n(t.kill.maxHp)})` : "- (no Max HP in the data)"}, kill: ${KILL_TEXT[t.kill.kind]}`,
+
     ...(t.away.windows.length ? [`  enemy away (engine assumption enemy-away; no logged hit for 6 s or more): ${t.away.windows.map((w) => `${s(w.from)}–${s(w.to)} s`).join(", ")}; ${t.away.leftOut} replay-only landing(s) there not counted`] : []),
     ...t.leftOut.map((x) => `  left out by their damage alone, their effects kept (enginecheck.ts totalsLeaveOuts): ${x.reason}, ${x.landings} replay-only landing(s), ${n(x.damage)} (${pct(t.logged.damage + x.damage, t.logged.damage)} of the logged total)`),
   ];
@@ -1532,7 +1536,7 @@ export function totalsView(data: GameData, fx: LogFixture, f: { readonly operato
     for (const h of [...logOnly].sort((a, b) => b.value - a.value).slice(0, top)) out.push(`      log only    ${s(h.t)} s  ${shortSkill(h.event)}  ${n(h.value)}`);
     if (logOnly.length > top) out.push(`      … and ${logOnly.length - top} more logged hit(s) without a counted landing`);
   }
-  return out.join("\n");
+  return noted(out.join("\n"));
 }
 
 /**

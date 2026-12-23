@@ -27,6 +27,8 @@ import { hitOfRecord, listedEntryWords, sameListingLines } from "./listingview.t
 import { breakHitLines, breakHits, type BreakHit } from "./breakhits.ts";
 import { boundaryRows, boundaryView } from "./boundaryview.ts";
 import { hitRuns, runClasses, runsView } from "./runsview.ts";
+import { accountLines } from "./account.ts";
+import { checkAccount } from "./accountfill.ts";
 
 /**
  * The logs the buff timing report reads: those named (paths, or ids under fixtures/pending/), else every development
@@ -55,14 +57,18 @@ export function timingReport(data: () => GameData, named: readonly string[], opt
 }
 
 /** `efsim zmdlogs check`: the log check's report (the engine's replay, or the log's buff listing, or a simulation). */
-export function checkReport(data: GameData, fx: LogFixture, opts: { readonly logBuffs: boolean; readonly simulate: boolean; readonly assume?: Readonly<Record<string, string>> }): string {
+export function checkReport(data: GameData, fx: LogFixture, opts: { readonly logBuffs: boolean; readonly simulate: boolean; readonly account?: boolean; readonly assume?: Readonly<Record<string, string>> }): string {
   data = fixtureData(data, fx);
   const under = opts.assume && Object.keys(opts.assume).length ? { assume: opts.assume } : {};
-  if (opts.simulate) return formatSimulatedLog(data, fx, simulateLog(data, fx, undefined, logBuffReplay(data, fx, undefined, under)));
-  const replay = opts.logBuffs ? null : logBuffReplay(data, fx, undefined, under);
+  const replay = opts.logBuffs && !opts.simulate ? null : logBuffReplay(data, fx, undefined, under);
+  // A stopped replay the report's own line names, with what the data lacks of the enemy.
+  const account = replay && checkAccount(data, shortId(fx.id), fx, replay.replay, replay.placement);
+  const { stopped, ...rest } = account ?? {};
+  const notes = account ? accountLines(data, opts.simulate && stopped ? account : (rest as typeof account), { full: opts.account ?? false }) : ["The logged casts weren't replayed (--log-buffs): no account of what of the log a replay rejects."];
+  if (opts.simulate && replay) return formatSimulatedLog(data, fx, simulateLog(data, fx, undefined, replay), notes);
   const byHit = replay ? engineHits(data, fx, replay) : undefined;
   const verdicts = checkLog(data, fx, replay ? { replay, ...(byHit ? { engineHits: byHit } : {}) } : { buffs: "log" });
-  return formatLogCheck(data, fx, verdicts, replay ?? undefined, replay && byHit ? engineReport(data, fx, replay, byHit, verdicts) : undefined);
+  return formatLogCheck(data, fx, verdicts, replay ?? undefined, replay && byHit ? engineReport(data, fx, replay, byHit, verdicts) : undefined, notes);
 }
 
 /** Which logs a records command reads: the named (paths or ids), those in a --fixtures-from file, or with `all` every verified and pending development log. */

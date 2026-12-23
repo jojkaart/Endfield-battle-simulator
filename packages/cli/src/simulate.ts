@@ -299,6 +299,26 @@ export function scenarioDoc(scenario: TimelineScenario, rotation: readonly Rotat
   };
 }
 
+/**
+ * A fixed rotation's steps the simulation started later than their `at` (the earliest legal frame came after it), and
+ * how many it started only past the fight's end: what `efsim simulate` says under its total (round 102, the owner: a
+ * run says what it played otherwise than asked). A step's cast: the operator's next cast of the skill.
+ */
+export function lateSteps(scenario: Pick<TimelineScenario, "rotation" | "durationFrames">, r: Pick<TimelineResult, "casts">): { readonly late: readonly { readonly operator: string; readonly skill: string; readonly frame: number; readonly late: number }[]; readonly pastEnd: number } {
+  const casts = r.casts.filter((c) => !c.teammate);
+  const late: { operator: string; skill: string; frame: number; late: number }[] = [];
+  let [from, pastEnd] = [0, 0];
+  for (const a of scenario.rotation) {
+    const i = casts.findIndex((c, k) => k >= from && c.operator === a.operator && c.skill === a.skill);
+    const cast = casts[i];
+    if (!cast) continue;
+    from = i + 1;
+    if (cast.frame > scenario.durationFrames) pastEnd++;
+    if (a.at !== undefined && cast.frame > a.at) late.push({ operator: a.operator, skill: a.skill, frame: cast.frame, late: cast.frame - a.at });
+  }
+  return { late, pastEnd };
+}
+
 /** A rotation's skills (every action but basic attacks) with their times, and the basic attacks between them counted. */
 function formatActions(data: GameData, actions: readonly RotationAction[]): string[] {
   const out: string[] = [];
@@ -388,11 +408,14 @@ export function loopCommand(data: GameData, scenario: TimelineScenario, options:
 
 export function formatResult(data: GameData, scenario: TimelineScenario, r: TimelineResult, verbose: boolean): string {
   const name = (op: string) => data.operators[op]?.name ?? op;
+  const { late, pastEnd } = lateSteps(scenario, r);
+  const worst = [...late].sort((a, b) => b.late - a.late)[0];
   const out = [
     `Total ${num(Math.round(r.total), 0)} damage in ${(r.lastHitFrame / FPS).toFixed(2)} s (last hit) → ${num(Math.round(r.dps), 0)} DPS` +
       ` vs ${data.enemies[scenario.target.enemy]?.name ?? scenario.target.enemy} Lv${scenario.target.level}, crit: ${scenario.options.crit}` +
       (scenario.options.crit === "rolled" ? ` (seed ${scenario.options.seed ?? 1}: ${r.hits.filter((h) => h.crit).length} of ${r.hits.filter((h) => h.crit !== undefined).length} hits crit)` : "") +
       (scenario.options.dodge ? `, perfect dodges ${r.casts.filter((c) => c.skill === "dodge").length} (chance ${scenario.options.dodge.chance})` : ""),
+    `Steps: all ${scenario.rotation.length} played (one that can't start refuses the whole run); ${worst ? `${late.length} started later than its \`at\` (the most ${(worst.late / FPS).toFixed(2)} s: ${name(worst.operator)} ${worst.skill.replace(/^chr_\d+_[a-z]+_/, "")} at ${(worst.frame / FPS).toFixed(2)} s)` : "none started later than its `at`"}${pastEnd ? `; ${pastEnd} only after the fight's end` : ""}.`,
     "",
     table(
       ["operator", "damage", "share"],

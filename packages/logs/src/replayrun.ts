@@ -1225,8 +1225,8 @@ export function makeCast(ctx: TimelineContext, st0: TimelineState, c: ReplayedCa
   const windowCount = c.kind === "combo" ? replayWindowCount(ctx, st, c.operator, c.skillId, f) : null;
   const pre = st;
   const tick = c.unlogged ? null : loggedTick(ctx, st, c, f);
-  if (tick) return { st: tick, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs): the buff's tick moved to the event" };
-  if (!c.unlogged && endedWithTick(ctx, st0, c, f)) return { st, skillId: null, pre, windowCount, why: "a tick of a kit buff (KitBuff.ticksLoggedAs) that ended on this very frame: its last tick" };
+  if (tick) return { st: tick, skillId: null, pre, windowCount, tick: true as const, why: "a tick of a kit buff (KitBuff.ticksLoggedAs): the buff's tick moved to the event" };
+  if (!c.unlogged && endedWithTick(ctx, st0, c, f)) return { st, skillId: null, pre, windowCount, tick: true as const, why: "a tick of a kit buff (KitBuff.ticksLoggedAs) that ended on this very frame: its last tick" };
   if (c.expires) return { st: expiredAt(st, c, f), skillId: null, pre, windowCount, why: "not a cast: the log's end of its buff (ReplayedCast.expires)" };
   let chosen: { readonly skill: string | null; readonly why?: string; readonly rule?: MadeRule } = c.unlogged ? { skill: unloggedStep(ctx, st, c.operator, f), why: "no basic-attack step the kit allows then (a cast that hits nothing)" } : replayedSkill(ctx, st, c, f);
   // A hitless press the log's listing shows (engine assumption hitless-presses `inferred`).
@@ -1585,7 +1585,7 @@ export function replayOnce(input: ReplayInput, pass: ReplayPass): ReplayRun {
         landings.after(before, st, s, r.skillId, () => ("why" in r ? r.why : undefined));
         if (r.skillId === null) {
           // Its words when read (makeCast's may be made then).
-          if (!c.unlogged) skipped.push({ cast: c, frame: f, get why() { return ("why" in r ? r.why : undefined) ?? "not made"; } });
+          if (!c.unlogged) skipped.push({ cast: c, frame: f, ...("tick" in r ? { tick: true as const } : {}), get why() { return ("why" in r ? r.why : undefined) ?? "not made"; } });
           continue;
         }
         const skillId = r.skillId;
@@ -1661,6 +1661,8 @@ export interface SkippedCast {
   readonly cast: ReplayedCast;
   readonly frame: number;
   readonly why: string;
+  /** A kit buff's tick, not a press (KitBuff.ticksLoggedAs): nothing of the log is left out by it (accountfill.ts; round 102). */
+  readonly tick?: true;
 }
 
 /**

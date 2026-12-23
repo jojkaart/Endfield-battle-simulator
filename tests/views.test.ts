@@ -41,7 +41,8 @@ describe("the placement and replay views", () => {
     expect(text).toMatch(/LAND .* \[pinned\] = logged /);
     const op = fx.team[0]?.operator as string;
     const only = replayView(data, fx, { operators: [op] });
-    expect(only.split("\n").slice(1).every((l) => l.includes(data.operators[op]?.name ?? op) || /STAGGER/.test(l))).toBe(true);
+    // The lines with a time (the account above them is the whole fight's: tests/account.test.ts).
+    expect(only.split("\n").filter((l) => /^ *\d+\.\d\d {2}/.test(l)).every((l) => l.includes(data.operators[op]?.name ?? op) || /STAGGER/.test(l))).toBe(true);
   });
 
   it("says what the replay made of each of the log's cast events (EVENT lines)", () => {

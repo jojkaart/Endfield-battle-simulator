@@ -558,6 +558,17 @@ function learnLine(l: Learnability): string {
   return `opener ${l.openerSteps} press${l.openerSteps === 1 ? "" : "es"}, ${l.rules} rules (${l.ruleSteps} presses), cue cost ${l.cueCost} (hardest: rank ${l.hardestRank}, ${RANK_WORDS[l.hardestRank]}), complexity ${l.complexity}`;
 }
 
+/** What a rule run left out, always said (round 102, the owner): the presses given up (seed 1) and the rules that never fired. */
+export function skippedLine(data: GameData, run: Pick<Evaluation["run"], "givenUp" | "fired">): string {
+  const g = run.givenUp[0];
+  const never = run.fired.flatMap((n, i) => (n === 0 ? [i + 1] : []));
+  const parts = [
+    ...(g ? [`${run.givenUp.length} press${run.givenUp.length === 1 ? "" : "es"} given up, as ${run.givenUp.length === 1 ? "it" : "they"} couldn't start within the wait (first at ${(g.frame / FPS).toFixed(1)} s: ${describeStep(data, g.step)})`] : []),
+    ...(never.length ? [`rule${never.length === 1 ? "" : "s"} ${never.join(", ")} never fired`] : []),
+  ];
+  return `Skipped (seed 1): ${parts.length ? parts.join("; ") : "nothing; every press started within its wait and every rule fired"}.`;
+}
+
 function formatEvaluation(data: GameData, e: Evaluation, reaction: number, reference: { total: number; seconds: number } | null, player?: PlayerProfile): string[] {
   const seeds = e.dps.length;
   const lines: string[] = [];
@@ -571,8 +582,7 @@ function formatEvaluation(data: GameData, e: Evaluation, reaction: number, refer
   lines.push(`Per minute (seed 1): ${e.run.byMinute.map((x) => n0(x)).join(" / ")}`);
   const r = e.robust;
   lines.push(`Robustness (sustained DPS): delay 0 (a bot) ${n0(r.bot)}; ${player ? `player ${player.name}` : `${reaction} s`} ${n0(r.normal)} (${signedPct(r.normal / r.bot - 1)}); ${reaction * 2} s ${n0(r.slow)} (${signedPct(r.slow / r.bot - 1)})`);
-  const g = e.run.givenUp[0];
-  if (g) lines.push(`Given up (seed 1): ${e.run.givenUp.length} press${e.run.givenUp.length === 1 ? "" : "es"} that couldn't start within the wait (first at ${(g.frame / FPS).toFixed(1)} s: ${describeStep(data, g.step)})`);
+  lines.push(skippedLine(data, e.run));
   const shares = Object.entries(e.run.perOperator).sort((a, b) => b[1] - a[1]).map(([op, d]) => `${data.operators[op]?.name ?? op} ${pct(d / e.run.total)}`);
   lines.push(`Shares (seed 1): ${shares.join(", ")}`);
   lines.push(`${CHECKS_HEAD}${CHECKED}; these ${seeds} runs): ${e.checks ? checksText(e.checks) : "not checked on the old engine"}`);

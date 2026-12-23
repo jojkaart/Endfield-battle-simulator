@@ -464,39 +464,37 @@ icon queue would hold: a first place to look, not a finding.
    presses with an older icon up, 13 of the 36 floating ones (over a
    third, 3 of her 34 ground ones, 241 of 1640 over every operator): the queue
    question for the controlled operator's own combo is in-game test 131.
-   **Round 74 (agent C): her deficit is her Power Shots, through her
-   combos' Signs, not her locks.** At 63499072 she is −30.3% over 22
-   fights (the check's bias −0.1%). By skill and hit
-   (now `zmdlogs unaided --by-hit --operator Typhoeus`): the check 84.80 M against
-   58.11 M; her Power Shots' Nature bursts 372 against 283 and 21.7 M of
-   the 26.7 M gap, her finisher's arrow 11 against 3 (2.42 M), while her
-   plain shots go 31 → 71: a dropped combo converts no Signs into Hunting
-   Arrows, and her next hovers shoot with none (1d91, `zmdlogs unaided
-   1d91 --stack chr_0034_typhoea:arrows`: three hovers at 0 arrows where
-   the check has 4). The matched hits are a further −11.4% a hit (the
-   census: Staggered 2.91 M, beff's Corrosion level 4 1.48 M, Ardelia's
-   susceptibility, Vulnerable, Xaihi's and the barrage's, about 0.5 M
-   each: point 1's cascade). Two bounds, the unaided view only: her combo
-   window forced at each logged combo of hers −30.3 → −24.5%
-   (docs/tried/2026-12-20-unaided-typhoeus-forced-combo-windows.diff:
-   1d91 −49.8 → −4.8%, af7c −25.3 → −0.3%, 00ae −31.5 → −13.0%), and
-   combo-queue `free` −30.3 → −25.0% (c77c, 543f, 1d91, 0eef, bb80; test
-   131), over mostly other fights; no cast lock of hers at all −30.3 →
-   −30.8% (point 5). Her 18 dropped combos: 8 at the check's own forced
-   windows (00ae 54.97 s, 1d91 28.7 and 70.2 s, 9090 60.63 s, af7c 49.7
-   s, fc63 35.97, 57.47 and 80.3 s: no Sign event on either side), 8 at a
-   check event (4 with her hover already ended: dbae 8.93 s, 543f 20.77
-   s, a1aa 6.23 s, c77c 112 s; 2 behind the queue, 1d91 50.3 s and af7b
-   91.83 s), one by her cooldown (c77c 60.03 s), one by an older window
-   ahead (8bca 59.33 s). **Ruled out:** the idle hover's length: it ends
-   57 frames after her last shot (floating_loop → floating_end), and every
-   logged gap between floating presses longer than 42 frames (26) has a
-   teammate's ultimate or combo between; the 15 runs of presses the
-   simulation's ended hover refused start at a 1–2-frame tie with the
-   check's own landing (a1aa 116 against 115, af7b 2122 against 2120):
-   drift from earlier presses, no rule. **Still possible:** the Sign that
-   opens the check's 8 forced windows (test 127 ruled out `ready`);
-   the queue (test 131).
+   **Round 102 (replacing round 74's account): where her 22.3 M of 86.1 M go** (22 one-target development fights;
+   `node scripts/probes/unaided/typhoeus-loss.ts --out <file>`, then `--from <file> --list`):
+
+   | lost | presses | what | most of it |
+   |---|---|---|---|
+   | 7.4 M | 339 | aerial shots made, but weaker (Stagger, Corrosion's level, teammates' debuffs) | beff 2.6, bb80 1.0, 1cd1 0.9 |
+   | 5.9 M | 33 | aerial shots not made: her hover was over | 9090 1.3, dbae 1.2, af7b 1.2, c77c 1.1, 00ae 0.7 |
+   | 4.1 M | 24 | aerial shots with no Hunting Arrow | fc63 2.6, 00ae 1.3 |
+   | 2.7 M | 10 | the last burst, landing just past the log's end (the unaided run's own artefact; the summary says so) | ten fights, 0.2–0.5 each |
+   | 2.0 M | 7 | finishers dropped: the enemy not Staggered (point 1) | beff 1.0, fc63 0.5, 9090 0.4 |
+   | 0.5 M | 13 | dropped combos' own hits | |
+
+   The shots lost to a finished hover or missing arrows go back to a few first causes, most of them a dropped combo of
+   hers (it resets the hover and turns Signs into arrows):
+   - *her icon had run out:* fc63 35.97 (2.6 M), 00ae 54.97 (1.3 M), 9090 60.63 s (1.3 M). Not the icon's length: over
+     1570 combo presses on a fresh icon the ends show no edge past its 6 s (scripts/probes/timing/icon-life.ts), and by
+     the log's cast event 00ae's press is inside it, 9090's 3 frames and fc63's 15 frames late. In 00ae and 9090 the
+     simulated icon ends far earlier, a teammate's dropped press having taken its stop away.
+   - *a tie of 1–2 frames with the hover's end:* a1aa 3.87 s (1.6 M). Fixed: the unaided run makes a press up to 3 frames
+     past its kit's last frame (unaided.ts `NOISE_FRAMES`) and says so; a1aa −33.3 → −5.2%, no other fight moved.
+   - *the queue behind an icon already pressed:* c77c 60.03 s (1.0 M), Liino's (docs/design/assumptions.md
+     combo-window-press); behind a fresh one, Arcane's: 543f 20.77 and af7b 91.83 s.
+   - *the check's own placing:* dbae 3.83 s (1.2 M, a shot the check invented 7 frames early), 00ae 99.17 s (0.7 M, a
+     ground attack inside the hover).
+   - *an event the simulation lacks:* af7b 68.97 s (1.1 M), her icon from Arcane's Nature burst.
+
+   **Ruled out:** the hover's length (it ends 57 frames after her last shot; every longer gap between shots has a stop
+   inside); her cast locks (−30.3 → −30.8% without any); an icon longer than 6 s; a 5-frame tolerance for a run-out icon
+   (docs/tried/2026-12-23-unaided-icon-run-out-tolerance.diff); the log's hitless skill presses played as casts
+   (docs/tried/2026-12-23-hitless-presses-played.diff: 240 of 312 can't start; in-game test 141). **Still possible:** the
+   order of icons that come up together (tests 131, 134).
 3. **Combo windows: an event the check has, not a trigger the kits
    lack.** Of 1669 combo presses, 786 were held or dropped by a shut
    window or the queue. The 193 round 65 counted as "neither side opens
@@ -1909,6 +1907,10 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    presses without a new Sign after her cooldown (item 5) come after the cooldown's end at 8 Signs, which brings her icon since round 99. `shut` is the default
    since round 97. Under `shut` more older icons are windows a press ran in (25 → 39
    development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
+   **Round 102:** it doesn't: pressed again in 5 of 185 cases, passed for a fresh icon in 110 of 120. The plan, a press uses
+   its icon up and an operator's own combo may light it, is a draft in docs/design/assumptions.md combo-window-press;
+   against it stood 17 more shut presses in the hold-outs, but there too a used icon is pressed again only in 2 of 75
+   cases, so they are errors of ours that the open window hid.
    **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
    placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
    development logs; Wulfgard and Typhoeus left out, Tower 25 apart: item 4). By the press that SET the cooldown:
@@ -1945,6 +1947,21 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
    In-game: [test 140](in-game-tests.md#test-140). Round 94: the case arises in 1 of 573 logged ultimates (d572 57.00 s, not
    pressed: `runs`), so nothing hangs on it.
+11. **Wulfgard's combo before his ultimate is placed after it** (round 102; hidden so far by combo-window-press `kept`):
+   1a77 11.03 and 79.97, 8056 6.87 and 112.90 s, each 1.1–2.2 s after his ultimate's placed start. His next combo comes
+   1.5–2.5 s later on a 17 s cooldown, so the ultimate (P5: it resets the combo) must lie between the two; for the
+   fourth the log's own cast event (111.05 s) is before the ultimate (111.77 s). **The fix, not built:** where two
+   presses of a combo are closer than its cooldown and a reset of it is placed just before the first, the first goes
+   before the reset. Then his own grenade's Heat, landing after the reset, lights the second's icon. Perhaps the same:
+   a7a7 49.50 s, his grenade landing 0.6 s before Si's ultimate resets the team's combos.
+12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
+   79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
+   0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely
+   the same edge. **Ruled out:** one shift for every cooldown (of the triggers in the last 0.1 s before our end only 8 of 19 were
+   pressed). **Still possible:** the press that set the cooldown placed late beside another's combo or ultimate (8 of
+   17 early ones pressed there, 2 of 11 elsewhere).
+13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
+   no trigger without it (round 102). Not looked into.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

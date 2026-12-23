@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 441 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 442 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up
+
+**Goal:** (1) a short summary, always printed, of what a log's replay or
+simulation skipped or played though it wasn't possible (principle 7); (2)
+why Typhoeus loses aerial shots when logged fights are played as
+simulations.
+
+**1. The account.** Every played log now accounts for all its presses and
+hits: played as logged, late, not played, played as another attack, or
+played against the simulator's rules, each with its reasons and its share
+of the damage (packages/logs account.ts, accountfill.ts). It must add up to
+the log's own counts, and a press or hit without a reason is "unexplained".
+Over the 103 development logs both the check's and the unaided run's add
+up, with nothing unexplained.
+
+**2. Typhoeus's loss** is 22.3 M of 86.1 M over 22 fights. The table by
+kind and cause is in [open-problems.md](open-problems.md), "The unaided
+simulation of the logs"; `scripts/probes/unaided/typhoeus-loss.ts` prints
+it. What came of its causes:
+
+- *A press tied with her hover's end* by 1–2 frames was dropped. The
+  unaided run now makes a press up to 3 frames after its kit's last frame,
+  and the account calls it late. One fight of 97 moved: a1aa −33.3 → −5.2%.
+- *Icons that had run out:* the icon's 6 s are right. Of 1570 presses on a
+  fresh icon there is no edge past its end, only our own placing's blur of
+  up to 5 frames (`scripts/probes/timing/icon-life.ts`).
+- *An already pressed icon holding the queue:* this led to the plan below.
+
+**A plan, no code yet:** a press uses its icon up, and an operator's own
+combo may light it again ([assumptions.md](design/assumptions.md),
+combo-window-press). A used window is pressed again in 5 of 185 cases. What
+round 49 kept it open for were other triggers: Kay's own burst, which the
+engine refused on an assumption nobody had checked, Wulfgard's own grenade
+after his ultimate's reset, and cooldowns that end late in the replay.
+Against it stood the hold-outs: 17 more presses find no icon there, where
+the development logs' rate gives 4. One count, its criterion committed
+first, asked whether used icons come back there: 2 of 75, the same rate. So
+the plan stands, and the 17 are errors of the replay that the open window
+hid. What it hid in the development logs is in open-problems "Time gates"
+11 to 13. The rule is a round of its own, its plan reviewed first: both
+engines change, and the example lists are searched again (the precise
+Typhoeus and Kay list loses 8.8% as it is).
+
+**Dead ends:** playing the log's hitless skill presses as casts (240 of 312
+can't start; the owner is asked in test 141 whether a button pressed in her
+hover does anything), and a tolerance of 5 frames for a run-out icon (two
+fights moved). Both diffs are in docs/tried.
 
 ## 2026-12-23: Round 103: the first command on the lean core, efsim rules
 
@@ -554,32 +602,3 @@ that differ and why. Round 97's engine changes are in the core.
   work). That this is the whole cause is read off the code, not shown. The slow suite is red until then.
 - A landing takes 30,351 instructions on the example team, 29,303 before this merge. Its fights have 3% fewer landings
   since a trigger during the cooldown is lost; a whole run takes the same.
-
-## 2026-12-23: Round 98, step 1: the precise player looks at buttons too
-
-**Goal.** One player model for every profile before the lists are searched
-again and the lean core's player is ported.
-
-**Done.**
-
-1. `tight` lost its own mode (rules.md "The precise player's free presses"):
-   everything it notices, a button included, takes the same 0.3 s ± 50%, by
-   the code every profile runs. `ruleDelayKeys` is left for the lean core's
-   old player and goes with the port. The unchanged example lists lose 3.6%
-   (Estella) to 0.1%, only Estella's beyond the noise.
-2. Its count of a wait ends on a whole frame: 0.55 s had ended at the frame
-   16.5, which only the event stepping visited.
-3. A button not looked at yet is never taken for usable. Until now a rule for
-   each skill a button shows skipped the look after every press: of the two
-   labels, the one not showing any more was "not yet noticed", so taken for
-   usable, and the press for wanted. The review found it: worth +5.6% ± 0.6
-   and +5.3% ± 0.4 to the casual player. No list we have used it; a search
-   would have (its `shows` edits).
-4. The lean core and the engine are compared by the engine's presses alone
-   until the port, and `scripts/lean.ts` says so.
-
-**Checked and in order.** The draw after a press doesn't depend on which frame
-the driver looks at next: after a press that is always the next one. At a
-delay of 0 the Kay list plays otherwise (82,592 → 87,983 from full energy)
-from one press on: Typhoeus's attack brought the SP to 100 in the middle of a
-frame, and the old player pressed Kay's battle skill on that same frame.
