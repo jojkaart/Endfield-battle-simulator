@@ -288,7 +288,9 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `casts` | a cast and its path, which only notes its events, so that a trigger can cast |
 | `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
 | `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
-| `gates`, `rules`, `player`, `border` | what a press waits for; the cues; the player; what Node calls |
+| `gates` | what a press waits for |
+| `rules`, `noticing`, `player` | a rule list; what the player has noticed; what he presses |
+| `border` | what Node calls |
 
 A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` is the frame. Where a new kind of thing
 comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, in its place by the
@@ -373,19 +375,20 @@ refused kit would meet.
 
 ## The player
 
-*A plan, not yet built.* He follows a list as [rules.md "Noticing"](rules.md#noticing-round-93-2026-12-22) says: a change
-is noticed a delay later, a press is called for while one of its rules holds, one draw says how attentive he is
-meanwhile, and a rule is followed once, by what he has noticed, some rule for its press asks for it.
+He follows a list as [rules.md "Noticing"](rules.md#noticing-round-93-2026-12-22) says: a change is noticed a delay
+later, a press is called for while one of its rules holds, one draw says how attentive he is meanwhile, and a rule is
+followed once, by what he has noticed, some rule for its press asks for it: the first in the list that holds.
 
 **What the compiler folds** (`compiler/rules.ts`)
 
 - *Things*: each condition the rules read and each button they press, once, with its cue and its table of delays; a range
   is two things, its thresholds. A thing the player looks at anew after a press (that press's button) names the press.
-  What is one thing, and of which class, is said once, by the engine: the reading half of `Noticing`'s constructor
-  (planning/noticing.ts) becomes a function both call, and the compiler keeps it when the old driver goes.
-- *Rules*: `not` pushed inwards and `any` outwards, so that a rule needs one of some lists of things, each there or away.
-  Two loops in the core instead of a tree. The rule's button is on each of its lists.
-- *Presses*: which rules begin with it; the streams of its draws.
+  What is one thing, and of which class, is said once, by the engine: planning/noticing.ts `readThings`, which both
+  call and the compiler keeps when the old driver goes.
+- *Rules*: `not` pushed inwards and `any` outwards, so that a rule needs everything of one of some lists of things, each
+  there or away. Two loops in the core instead of a tree. The rule's button is on each of its lists. A cue with more than
+  32 such lists is refused by name; the example lists' rules have at most two, and at most six things.
+- *Presses*: which rules begin with it; the stream of its counts' draws.
 - *Delays*: per class a table, the share of draws that take no longer than so many frames (15 s at most, 450 numbers; only
   for classes the list reads). "Noticed" is then one look-up, `draw < shares[frames since the change]`: no logarithm and
   no search in the core. A wait counted in the head is such a table too, of the frames since the press it counts from.
@@ -394,35 +397,19 @@ meanwhile, and a rule is followed once, by what he has noticed, some rule for it
 
 **What the player keeps in a fight**, in a file of its own beside `player.rs` (`noticing.rs`): per thing whether it is so
 (or so, but its combo still behind an older icon) and the frame that changed, if there is something left to notice; per
-press the draw it is called for with, and when it was last made with that count's draw; whether his own skill has just
-changed things. It is made with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
+press the draw it is called for with, and when it was last made; whether his own skill has just changed things. It is made
+with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
 
-**A frame on which nothing changes** costs each thing's cue once (today: each cue once for every rule that has it) and
-for each rule a look at its first missing thing. Only a rule that holds while its press waits reads tables, one number a
-thing. Nothing is kept to save more until `speed` shows that it pays.
+**A frame on which nothing changes** costs each thing's cue once and for each rule a look at its first missing thing. Only
+a rule that holds while its press waits reads tables, one number a thing.
 
 **The draws** are the engine's, by the same keys: a call by the seed and the frame it begins on, one stream for all
 presses, so two called for together are noticed together; a count by its press and that press's frame; a missed ring by
-its skill and how often it was cast. `keyed` makes them as it does now.
-
-**`tight`** is no second path. Its rule is one thing, the whole cue, with the uniform delay as its table, looked at anew
-after each press; that is what the compiler sends for it. Two things exist for it alone and go when it becomes a plain
-profile: a press's own stream of draws, by how many it took, and a cue made of cues (`All`, `Not`).
-
-**What goes**: `Rule.cue`, `at_press` and `stream`; `Watch` and `react`; `PlayerRules.reaction` and `varies`; the cues
-`ComboLit` and `UltimateReady`, both a button that can be used, which becomes one cue: `Usable`, with the battle skill's.
-It asks what the first lines of `can_start` ask, so those become a function of gates.rs (set C's file, a commit of its own).
-
-**Left out**: the cues no list has, refused by name as now. Round 97's swapping back needs a cue of a press's own (Final
-Strikes since it), as a button is, and `Attack` already means whoever is controlled.
+its skill and how often it was cast.
 
 **Simpler, and why not**: working the delays out in the core (five numbers a class instead of a table) means a bisection
 over two distribution functions for each draw and class (6 µs in the engine), and the rounding above. Each rule
-noticed by itself, as now, is what round 93 took out: a list worded otherwise is played otherwise.
-
-**Proof**: `match` by rules under tight, logs and casual for every example list, both starts; random lists under each; the
-tests of tests/noticing.test.ts that fit a made-up kit in tests/lean-player.test.ts, each seen failing without its rule;
-the mutation test; `speed` before and after. About 90 lines of code more, no kind and no state field of the fight.
+noticed by itself, as before round 93, plays a list worded otherwise otherwise.
 
 ## Settled rules
 
