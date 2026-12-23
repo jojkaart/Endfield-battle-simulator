@@ -111,8 +111,9 @@ only where it hides such a mechanism.
   principles that keep it small; [design/lean-core.md](design/lean-core.md)
   has them and the five stages. Stages 1 (round 90) and 2 (round 96) are
   done: all 145 kits, the player who notices things, equal to the engine by
-  the rules in 197 of 216 example fights, the rest the Corrosion made inside
-  a stop. Its removing round (100) took a rule run's cost back to what it was
+  the rules in 197 of 216 example fights, the rest the Corrosion two
+  overlapping stops hold, which the engine plays the core's way since round
+  101. Its removing round (100) took a rule run's cost back to what it was
   before stage 2. Next stage 3, the first commands that play on it.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69

@@ -5112,15 +5112,17 @@ shares of the off error at that code):**
 
 ## Corrosion's growth: 2 frames late? (round 101, 2026-12-23)
 
-**Shows:** where nothing holds a Corrosion between its application and a hit (no logged stop, no hidden hold), the log's
-next step is seen about 40–50 ms after the full second, not on it. 78 moments near a step's edge, of 20 Corrosions in
-14 fights: 22 read wrongly by the engine's steps, 10 with every step 2 frames later.
-**For a delay:** steps 1–3 alike (19 → 9 wrong of 64 moments, 19 Corrosions); steps 4–7 3 → 1 of 14, only 5 Corrosions, and
-none at 8 or later, so a steady offset isn't shown past step 3. Arcane's battle skill (8 Corrosions) 13 → 5 wrong
-of 46; Ardelia's combo, forced (11) 8 → 4 of 31, best at 1 frame. Melee readers and projectiles alike.
+**Shows:** where nothing holds a Corrosion between its application and a hit (no stop; hidden holds left out), the
+log's next step comes some 40–50 ms after the full second, not on it: 78 moments near a step's edge, of 20 Corrosions
+in 14 fights, 20 on the wrong side of it as the engine steps, 11 with every step 2 frames later (1 frame 17, 3 frames
+15; `node scripts/probes/corrosion/step-edge.ts`).
+**For a delay:** steps 1–3 go 17 → 10 wrong of 64 moments (19 Corrosions); steps 4–7 3 → 1 of 14, only 5 Corrosions,
+and none at 8 or later, so a steady offset isn't shown past step 3. Arcane's battle skill (8 Corrosions) 11 → 5 of 46;
+Ardelia's combo, forced (11), 8 → 5 of 31.
 **Against it:** the whole log check. On top of the rule for two stops, 73 plain hits fewer over all but the hold-outs,
-the several-targets fights among them (14 fights up, 23 down; development 84.7 → 84.6%), hold-outs 74.8 → 74.7%. Combustion's first tick, the same kind of
-timer, comes 997–1021 ms after its application in 4 of the 6 cases nothing holds (438 and 927 ms in the others).
+the several-targets fights among them (14 fights up, 23 down; development 84.7 → 84.6%), hold-outs 74.8 → 74.7%.
+Combustion's first tick, the same kind of timer, comes 997–1021 ms after its application in 4 of the 6 cases nothing
+holds (438 and 927 ms in the others).
 **Not taken.** Still possible: a real delay of the buff's first tick; or the frames we put the applying hit and the reader
 on (nearly all the readers sit on their own ms, so they can't say). **Not looked at:** the end of an Electrification.
 

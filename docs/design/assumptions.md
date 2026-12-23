@@ -109,7 +109,7 @@ hold placement's agreement over the 85 development logs (dropped bounds and thei
   application back as if it had held the growth, which is so under this rule only.
 
   Against it stands the raw total of the development logs: 115 plain hits fewer (85.0 → 84.7%; 112 with the
-  several-targets fights), 141 of them lost in 7910 alone, the rest gaining (7 fights up, 2 down). The rule itself loses
+  several-targets fights), 141 of them 7910's alone, the rest gaining (7 fights up, 2 down). The rule itself loses
   7910's, not another place of its hidden holds: with either rule's holds the old rule has 503 or 500 plain hits, this
   one 362. The Corrosion of 37.20 s is then 2 or 3 frames short of a step (177 or 178 of 180) as the next takes its
   shred over at 49.37 s, and that one's successors carry it on; likely by frames of a hidden hold inside Tangtang's
