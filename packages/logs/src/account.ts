@@ -12,7 +12,7 @@ import { operatorLabel, secondsText } from "./labels.ts";
 
 /**
  * What became of a logged press or hit:
- * - `as logged`: played on its frame as what it was, nothing against it;
+ * - `as logged`: played on its frame as what it was, nothing against it (a reason: only TIMING_NOISE);
  * - `late`: played after its logged frame;
  * - `other skill`: the press was made, but as another skill than the logged one;
  * - `against the rules`: played though the simulator thinks it wasn't possible then;
@@ -32,12 +32,16 @@ export interface AccountReason {
   readonly unit?: "s" | "energy" | "SP";
 }
 
-/** A logged press as the filler gives it: its time (ms), whose, its kind and skill (short id), its own hits (indices into the account's hits). */
+/** The reason of a press no further off than the logs' own timing noise (accountfill.ts NOISE_FRAMES): it counts as played as logged, and the first line says how many there are. */
+export const TIMING_NOISE = "timing noise";
+
+/** A logged press as the filler gives it: its time (ms), whose, its kind and skill (short id), the skill's name for a player, its own hits (indices into the account's hits). */
 export interface AccountPress {
   readonly t: number;
   readonly operator: string;
   readonly kind: string;
   readonly skill: string;
+  readonly name: string;
   readonly hits: readonly number[];
   /** Null: nothing says what became of it. */
   readonly fate: AccountFate | null;
@@ -58,7 +62,9 @@ export interface AccountHit {
 export interface AccountItem {
   readonly t: number;
   readonly operator: string;
+  /** In a player's words; `id`: a press's skill (short id). */
   readonly what: string;
+  readonly id?: string;
 }
 
 /** One reason's share of a fate's line. A press with two reasons counts under both, so these needn't add up to the line. */
@@ -69,7 +75,7 @@ export interface AccountReasonLine {
   readonly damage: number;
   readonly amount?: number;
   readonly unit?: AccountReason["unit"];
-  /** The first ACCOUNT_ITEMS in time (of hits: the largest). */
+  /** ACCOUNT_ITEMS of them: those with the largest amount first, else the first in time (of hits: the largest). */
   readonly items: readonly AccountItem[];
 }
 
@@ -77,6 +83,8 @@ export interface AccountLine {
   readonly fate: AccountFate;
   readonly n: number;
   readonly damage: number;
+  /** How many of the presses have no hit of their own: no damage to lose, but what they give (SP, a hover, a buff) can change what follows. */
+  readonly hitless?: number;
   /** The first of them, ms. */
   readonly from: number;
   readonly reasons: readonly AccountReasonLine[];
@@ -101,7 +109,7 @@ export interface ReplayAccount {
 /** How many items a reason's line names. */
 export const ACCOUNT_ITEMS = 3;
 
-const PRESS_WORDS: Readonly<Record<string, string>> = { basic: "basic attack", battle: "battle skill", combo: "combo", ultimate: "ultimate" };
+const PRESS_WORDS: Readonly<Record<string, string>> = { battle: "battle skill", combo: "combo", ultimate: "ultimate" };
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** One of a line's entries: the item, its damage and its reasons. */
@@ -109,6 +117,7 @@ interface Entry extends AccountItem {
   readonly damage: number;
   readonly fate: AccountFate;
   readonly reasons: readonly AccountReason[];
+  readonly hitless?: boolean;
 }
 
 function linesOf(entries: readonly Entry[], largest: boolean): AccountLine[] {
@@ -120,17 +129,19 @@ function linesOf(entries: readonly Entry[], largest: boolean): AccountLine[] {
       const of = xs.flatMap((e) => e.reasons.filter((r) => r.reason === reason && r.amount !== undefined));
       const unit = of[0]?.unit;
       const amounts = of.map((r) => r.amount as number);
-      const named = largest ? [...xs].sort((a, b) => b.damage - a.damage || a.t - b.t).slice(0, ACCOUNT_ITEMS) : xs;
+      const amountOf = (e: Entry) => e.reasons.find((r) => r.reason === reason)?.amount ?? 0;
+      const named = [...xs].sort((a, b) => (largest ? b.damage - a.damage : amountOf(b) - amountOf(a)) || a.t - b.t).slice(0, ACCOUNT_ITEMS);
       return {
         reason,
         n: xs.length,
         damage: sum(xs.map((e) => e.damage)),
         ...(amounts.length ? { amount: unit === "s" ? Math.max(...amounts) : sum(amounts) } : {}),
         ...(unit !== undefined ? { unit } : {}),
-        items: [...named].sort((a, b) => a.t - b.t).slice(0, ACCOUNT_ITEMS).map(({ t, operator, what }) => ({ t, operator, what })),
+        items: named.map(({ t, operator, what, id }) => ({ t, operator, what, ...(id !== undefined ? { id } : {}) })),
       };
     });
-    return [{ fate, n: mine.length, damage: sum(mine.map((e) => e.damage)), from: Math.min(...mine.map((e) => e.t)), reasons: reasons.sort((a, b) => b.damage - a.damage || b.n - a.n || a.reason.localeCompare(b.reason)) }];
+    const hitless = mine.filter((e) => e.hitless).length;
+    return [{ fate, n: mine.length, damage: sum(mine.map((e) => e.damage)), ...(hitless ? { hitless } : {}), from: Math.min(...mine.map((e) => e.t)), reasons: reasons.sort((a, b) => b.damage - a.damage || b.n - a.n || a.reason.localeCompare(b.reason)) }];
   });
 }
 
@@ -152,14 +163,16 @@ export function buildAccount(x: Pick<ReplayAccount, "log" | "side" | "notPresses
     const from = press && (press.fate ?? "unexplained");
     const item = { t: h.t, operator: h.operator, what: h.what, damage: h.damage };
     if (h.landed === null) return { ...item, fate: "unexplained", reasons: h.reason !== undefined ? [{ reason: h.reason }] : [] };
-    if (!h.landed) return { ...item, fate: "dropped", reasons: [{ reason: h.reason ?? (from ? LOST_HIT_WORDS[from] : "of no press (a trigger, a status, a teammate's own attack)") }] };
+    if (!h.landed) return { ...item, fate: "dropped", reasons: [{ reason: h.reason ?? (from ? LOST_HIT_WORDS[from] : "from triggers, statuses or teammates' own attacks") }] };
     // Landed though its press wasn't played: another landing stands for it.
     return { ...item, fate: from && from !== "dropped" ? from : "as logged", reasons: [] };
   });
   const presses = x.presses.map((p): Entry => ({
     t: p.t,
     operator: p.operator,
-    what: p.fate === "other skill" ? p.skill : (PRESS_WORDS[p.kind] ?? p.skill),
+    what: p.fate === "other skill" ? p.name : (PRESS_WORDS[p.kind] ?? p.name),
+    id: p.skill,
+    ...(p.hits.length ? {} : { hitless: true }),
     damage: sum(p.hits.map((i) => x.hits[i]?.damage ?? 0)),
     fate: p.fate ?? "unexplained",
     reasons: p.reasons ?? [],
@@ -206,30 +219,40 @@ const FATE_WORDS: Readonly<Record<Exclude<AccountFate, "as logged">, string>> = 
   unexplained: "Unexplained",
 };
 
-/** How many reasons a line gives unless asked for all. */
-const REASONS = 4;
+/** How many reasons and examples a line gives unless asked for all (a line of about 200 characters). */
+const REASONS = 2;
+const EXAMPLES = 2;
 
 /**
  * The account in lines: first how many presses were played as logged and how much of the damage landed (alone, where
- * that is all of it), then the hits that didn't land, and a line per other fate of the presses with its reasons and the
- * first few, the largest share of the log's damage first (a press's share: its own hits', landed or not). `full`:
- * every reason, the hits named, and what in the log is no press.
+ * that is all of it), then the hits that didn't land, and a line per other fate of the presses with its reasons and two
+ * examples: the unexplained and the dropped presses, then the largest share of the log's damage first (a press's share:
+ * its own hits', landed or not). `full`: every reason, more examples with their skill ids, the hits named, and what in
+ * the log is no press.
  */
 export function accountLines(data: Pick<GameData, "operators">, a: ReplayAccount, opts: { readonly full?: boolean } = {}): string[] {
   const all = a.hits.damage;
-  const at = (x: AccountItem) => `${operatorLabel(data, x.operator)} ${x.what} ${secondsText(x.t)} s`;
-  const named = (r: AccountReasonLine) => ` (${r.items.map(at).join(", ")}${r.n > r.items.length ? ", …" : ""})`;
-  const list = (l: AccountLine, words: (r: AccountReasonLine) => string) => {
+  const at = (x: AccountItem) => `${operatorLabel(data, x.operator)} ${x.what}${opts.full && x.id !== undefined ? ` [${x.id}]` : ""} ${secondsText(x.t)} s`;
+  const named = (r: AccountReasonLine, most = ACCOUNT_ITEMS) => ` (${r.items.slice(0, most).map(at).join(", ")}${r.n > Math.min(most, r.items.length) ? ", …" : ""})`;
+  const list = (l: AccountLine, words: (r: AccountReasonLine, i: number) => string) => {
     const shown = opts.full || l.reasons.length <= REASONS + 1 ? l.reasons : l.reasons.slice(0, REASONS);
     const rest = l.reasons.slice(shown.length);
     return [...shown.map(words), ...(rest.length ? [`${sum(rest.map((r) => r.n))} for ${rest.length} other reasons`] : [])].join("; ");
   };
   const amount = (r: AccountReasonLine) => (r.amount === undefined ? "" : r.unit === "s" ? `, by ${r.n > 1 ? "at most " : ""}${r.amount.toFixed(2)} s` : `, by ${Math.round(r.amount)}${r.n > 1 ? " in all" : ""}`);
-  const lines: { readonly damage: number; readonly text: string }[] = [];
+  // The two examples of a line: both of its one reason, else one each of the first two.
+  const examples = (l: AccountLine, r: AccountReasonLine, i: number) => (opts.full ? named(r) : l.reasons.length === 1 ? named(r, EXAMPLES) : i < EXAMPLES ? named(r, 1) : "");
+  const share = (l: AccountLine) => {
+    const none = l.hitless ?? 0;
+    const words = "no hits of their own, but they can change what follows";
+    if (none === l.n) return none === 1 ? "no hits of its own, but it can change what follows" : words;
+    return `${pctOf(l.damage, all)} of the damage${none ? ` (${none} with ${words})` : ""}`;
+  };
+  const lines: { readonly first: number; readonly damage: number; readonly text: string }[] = [];
   for (const l of a.presses.lines) {
     if (l.fate === "as logged") continue;
-    const reasons = l.reasons.length ? `: ${list(l, (r) => `${r.n} ${r.reason}${amount(r)}${named(r)}`)}` : "";
-    lines.push({ damage: l.damage, text: `${FATE_WORDS[l.fate]}: ${plural(l.n, "press", "presses")} from ${secondsText(l.from)} s, ${pctOf(l.damage, all)} of the damage${reasons}` });
+    const reasons = l.reasons.length ? `: ${list(l, (r, i) => `${r.n} ${r.reason}${amount(r)}${examples(l, r, i)}`)}` : "";
+    lines.push({ first: l.fate === "unexplained" ? 2 : l.fate === "dropped" ? 1 : 0, damage: l.damage, text: `${FATE_WORDS[l.fate]}: ${plural(l.n, "press", "presses")} from ${secondsText(l.from)} s, ${share(l)}${reasons}` });
   }
   const lost = lineOf(a.hits.lines, "dropped");
   const unknown = lineOf(a.hits.lines, "unexplained");
@@ -239,12 +262,14 @@ export function accountLines(data: Pick<GameData, "operators">, a: ReplayAccount
   ];
   const stopped = a.stopped ? [`The replay stopped at ${secondsText(a.stopped.t)} s and played nothing after it: ${a.stopped.why}`] : [];
   const extra = a.extra?.n ? `; beside it ${plural(a.extra.n, "landing")} the log doesn't have, ${pctOf(a.extra.damage, all)}` : "";
+  const noise = lineOf(a.presses.lines, "as logged").reasons.find((r) => r.reason === TIMING_NOISE)?.n ?? 0;
+  const near = noise ? ` (${noise} of them up to 0.1 s off what the rules allow: timing noise)` : "";
   const head =
-    lines.length || hits.length
-      ? `${lineOf(a.presses.lines, "as logged").n} of the log's ${plural(a.presses.n, "press", "presses")} played as logged, ${pctOf(all - lost.damage - unknown.damage, all)} of its damage landed${extra}.`
+    lines.length || hits.length || noise
+      ? `${lineOf(a.presses.lines, "as logged").n} of the log's ${plural(a.presses.n, "press", "presses")} played as logged${near}, ${pctOf(all - lost.damage - unknown.damage, all)} of its damage landed${extra}.`
       : `All of the log's ${plural(a.presses.n, "press", "presses")} and ${plural(a.hits.n, "hit")} played as logged${extra}.`;
   const no = Object.entries(a.notPresses).sort((x, y) => y[1] - x[1]);
-  return [...stopped, head, ...hits.map((x) => `${x}.`), ...lines.sort((x, y) => y.damage - x.damage).map((l) => `${l.text}.`), ...(opts.full ? [`In the log but no press: ${no.length ? no.map(([k, n]) => `${n} ${k}`).join(", ") : "nothing"}.`] : [])];
+  return [...stopped, head, ...hits.map((x) => `${x}.`), ...lines.sort((x, y) => y.first - x.first || y.damage - x.damage).map((l) => `${l.text}.`), ...(opts.full ? [`In the log but no press: ${no.length ? no.map(([k, n]) => `${n} ${k}`).join(", ") : "nothing"}.`] : [])];
 }
 
 /** A view's text with a fight's account under its first line. */

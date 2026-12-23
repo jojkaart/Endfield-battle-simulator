@@ -4,7 +4,7 @@
 // that prints a replay's result prints it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { accountLines, accountProblems, accountsLine, buildAccount, checkAccount, checkReport, gateRows, gateSummary, logBuffReplay, loggedPresses, pairLandings, replayReport, totalsView, unaidedFightLines, unaidedOperatorLines, unaidedRun, type AccountHit, type AccountPress, type LogFixture } from "@efsim/logs";
+import { accountLines, accountProblems, accountsLine, buildAccount, checkAccount, checkReport, gateRows, gateSummary, logBuffReplay, loggedPresses, pairLandings, replayReport, TIMING_NOISE, totalsView, unaidedFightLines, unaidedOperatorLines, unaidedRun, type AccountHit, type AccountPress, type LogFixture } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -16,7 +16,7 @@ function countsOf(fx: LogFixture, placement: ReturnType<typeof logBuffReplay>["p
   return { casts: l.presses.length + Object.values(l.notPresses).reduce((a, b) => a + b, 0), hits: fx.hits.length, damage: fx.hits.reduce((a, h) => a + (h.uncapped ?? h.value), 0) };
 }
 
-const press = (t: number, hits: readonly number[], fate: AccountPress["fate"], reasons: AccountPress["reasons"] = []): AccountPress => ({ t, operator: ARCANE, kind: "basic", skill: "attack1", hits, fate, reasons });
+const press = (t: number, hits: readonly number[], fate: AccountPress["fate"], reasons: AccountPress["reasons"] = []): AccountPress => ({ t, operator: ARCANE, kind: "basic", skill: "attack1", name: "basic attack 1", hits, fate, reasons });
 const hit = (t: number, damage: number, landed: boolean | null): AccountHit => ({ t, operator: ARCANE, what: "attack1", damage, landed });
 
 describe("an account of a made-up log", () => {
@@ -48,17 +48,35 @@ describe("an account of a made-up log", () => {
     ]);
   });
 
-  it("reads: what landed, what didn't, then the other fates, the largest share first", () => {
+  it("reads: what landed, what didn't, what is unexplained or not played, then the other fates, the largest share first", () => {
     expect(accountLines(data, a)).toEqual([
       "1 of the log's 6 presses played as logged, 62.5% of its damage landed; beside it 1 landing the log doesn't have, 1.0%.",
       "Not landed: 2 hits, 35.0% of the damage: 1 of presses not played 30.0%; 1 of presses played as another attack 5.0%.",
-      "Not played: 1 press from 3.00 s, 30.0% of the damage: 1 short of SP (Arcane basic attack 3.00 s).",
-      "Played late: 1 press from 2.00 s, 20.0% of the damage: 1 still on cooldown, by 0.50 s (Arcane basic attack 2.00 s).",
-      "Played though the simulator thinks it wasn't possible: 1 press from 5.00 s, 15.0% of the damage: 1 still on cooldown, by 1.00 s (Arcane basic attack 5.00 s); 1 without a combo icon (Arcane basic attack 5.00 s).",
-      "Played as another attack than logged: 1 press from 4.00 s, 5.0% of the damage: 1 as attack2 (Arcane attack1 4.00 s).",
       "Unexplained: 1 press from 6.00 s, 2.5% of the damage.",
+      "Not played: 1 press from 3.00 s, 30.0% of the damage: 1 short of SP (Arcane basic attack 1 3.00 s).",
+      "Played late: 1 press from 2.00 s, 20.0% of the damage: 1 still on cooldown, by 0.50 s (Arcane basic attack 1 2.00 s).",
+      "Played though the simulator thinks it wasn't possible: 1 press from 5.00 s, 15.0% of the damage: 1 still on cooldown, by 1.00 s (Arcane basic attack 1 5.00 s); 1 without a combo icon (Arcane basic attack 1 5.00 s).",
+      "Played as another attack than logged: 1 press from 4.00 s, 5.0% of the damage: 1 as attack2 (Arcane basic attack 1 4.00 s).",
     ]);
     expect(accountLines(data, a, { full: true }).at(-1)).toBe("In the log but no press: 2 tick of a kit's buff.");
+  });
+
+  it("says of a dropped press without hits that it can change what follows, never 0% of the damage", () => {
+    const busy = (t: number, amount: number) => press(t, [], "late", [{ reason: "with the operator still busy", amount, unit: "s" }]);
+    const b = buildAccount({
+      log: "cccc",
+      side: "check",
+      presses: [press(1000, [0], "as logged", [{ reason: TIMING_NOISE, amount: 0.1, unit: "s" }]), press(2000, [], "dropped", [{ reason: "short of SP" }]), press(2500, [1], "dropped", [{ reason: "short of SP" }]), press(2600, [], "dropped", [{ reason: "short of SP" }]), busy(3000, 0.2), busy(4000, 0.9), busy(5000, 0.5)],
+      hits: [hit(1000, 100, true), hit(2500, 100, false)],
+      notPresses: {},
+    });
+    expect(accountLines(data, b)).toEqual([
+      "1 of the log's 7 presses played as logged (1 of them up to 0.1 s off what the rules allow: timing noise), 50.0% of its damage landed.",
+      "Not landed: 1 hit, 50.0% of the damage: 1 of presses not played 50.0%.",
+      "Not played: 3 presses from 2.00 s, 50.0% of the damage (2 with no hits of their own, but they can change what follows): 3 short of SP (Arcane basic attack 1 2.00 s, Arcane basic attack 1 2.50 s, …).",
+      // The two examples: those with the most of it.
+      "Played late: 3 presses from 3.00 s, no hits of their own, but they can change what follows: 3 with the operator still busy, by at most 0.90 s (Arcane basic attack 1 4.00 s, Arcane basic attack 1 5.00 s, …).",
+    ]);
   });
 
   it("is one line where nothing was rejected", () => {

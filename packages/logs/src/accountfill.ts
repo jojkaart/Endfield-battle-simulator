@@ -10,7 +10,7 @@
 
 import { FPS, parseReactionEvent, type GameData } from "@efsim/engine";
 import type { AccountFate, AccountHit, AccountPress, AccountReason, ReplayAccount } from "./account.ts";
-import { buildAccount } from "./account.ts";
+import { buildAccount, TIMING_NOISE } from "./account.ts";
 import type { BuffReplay } from "./buffreplay.ts";
 import { ENERGY_LACK_MARGIN, energyLack, laterUltimate } from "./buffreplay.ts";
 import { frameOf, loggedCastFates, replayedCasts, type ReplayedCast } from "./castassembly.ts";
@@ -47,9 +47,24 @@ export function loggedPresses(data: GameData, fx: LogFixture, placement: Placeme
   return { presses: presses.sort((a, b) => a.t - b.t), notPresses };
 }
 
+/**
+ * How far a press may be off what the operator's previous cast allows and still be the logs' own timing noise: 0.1 s.
+ * Over the 103 development logs' basic attacks (gate rows, round 102) the early ones halve with every frame to the
+ * 4th (1372 at one frame early, 746, 352, 189) and then go on level (148, 107, 71, 78, 71, …): the first are a landing's
+ * placing and rounding, the rest something else.
+ */
+const NOISE_FRAMES = 3;
+
+/** A skill's name for a player: its kit label without what stands in brackets, "aerial basic attack 2". */
+function skillName(data: GameData, operator: string, skillId: string): string {
+  const label = data.kits.operators[operator]?.skills.find((s) => s.skillId === skillId)?.label;
+  if (label === undefined) return shortSkill(skillId);
+  return label.replace(/ \([^)]*\)$/, "").replace(/^(Aerial|Basic|Battle|Combo|Dive|Enhanced|Finisher|Heavy|Hover|Plunging|Ultimate)/, (w) => w.toLowerCase());
+}
+
 /** Why the replay skipped a press, short enough for a line to count by (SkippedCast.why names frames and hits: `zmdlogs decisions --kind SKIP`). */
 function skipWords(why: string): string {
-  if (why.startsWith("a press the log shows nothing of")) return "with no hit in the log and nothing it lists showing the press";
+  if (why.startsWith("a press the log shows nothing of")) return "of which the log shows no effect";
   if (why.startsWith("a press whose hits had no one to land on")) return "with no hit in the log, no enemy there and the skill not ready";
   if (why.startsWith("a press logged as")) return "while its kit held another variant, of which the log shows no hit";
   return why.split(/ \(|: |; /)[0] ?? why;
@@ -98,7 +113,7 @@ export function checkAccount(data: GameData, log: string, fx: LogFixture, replay
     if (r.cooldown && r.cooldown.slack < EARLY_FRAMES) add(r, { reason: "still on cooldown", amount: -r.cooldown.slack / FPS, unit: "s" });
     if (r.window === false) add(r, { reason: "without a combo icon" });
     if (r.icons?.older.length) add(r, { reason: "past an older combo icon" });
-    if (r.lock && r.lock.slack < EARLY_FRAMES) add(r, { reason: "with the operator still busy", amount: -r.lock.slack / FPS, unit: "s" });
+    if (r.lock && r.lock.slack < EARLY_FRAMES) add(r, { reason: r.lock.slack < -NOISE_FRAMES ? "with the operator still busy" : TIMING_NOISE, amount: -r.lock.slack / FPS, unit: "s" });
   }
   if (replay.spTopUps.reduce((a, x) => a + x.sp, 0) > 0.5) for (const x of replay.spTopUps) add(x, { reason: "short of SP", amount: x.sp, unit: "SP" });
   for (const u of replay.ultimates ?? []) if (laterUltimate(u) && energyLack(u) > ENERGY_LACK_MARGIN) add(u, { reason: "short of energy", amount: energyLack(u), unit: "energy" });
@@ -112,7 +127,7 @@ export function checkAccount(data: GameData, log: string, fx: LogFixture, replay
   let ticks = 0;
   const out = presses.flatMap((p, i): AccountPress[] => {
     const o = fates[i];
-    const base = { t: p.t, operator: p.operator, kind: p.kind, skill: shortSkill(p.skillId), hits: p.hits };
+    const base = { t: p.t, operator: p.operator, kind: p.kind, skill: shortSkill(p.skillId), name: skillName(data, p.operator, p.skillId), hits: p.hits };
     if (o && "tick" in o) {
       ticks++;
       return [];
@@ -124,9 +139,10 @@ export function checkAccount(data: GameData, log: string, fx: LogFixture, replay
     const late = m.frame - frameOf(m.cast.start);
     // Made as another skill of a logged key they share (Typhoeus's aerial shots, one key for four) it is the logged
     // press all the same where a landing stands for a hit of it.
-    if (m.skillId !== p.skillId && !p.hits.some((h) => hits[h]?.landed)) return [{ ...base, fate: "other skill", reasons: [{ reason: `as ${shortSkill(m.skillId)}` }] }];
-    if (rules) return [{ ...base, fate: "against the rules", reasons: rules }];
-    return [late > 1 ? { ...base, fate: "late", reasons: [{ reason: "late", amount: late / FPS, unit: "s" }] } : { ...base, fate: "as logged" }];
+    if (m.skillId !== p.skillId && !p.hits.some((h) => hits[h]?.landed)) return [{ ...base, fate: "other skill", reasons: [{ reason: `as ${skillName(data, p.operator, m.skillId)}` }] }];
+    const broken = (rules ?? []).filter((r) => r.reason !== TIMING_NOISE);
+    if (broken.length) return [{ ...base, fate: "against the rules", reasons: broken }];
+    return [late > NOISE_FRAMES ? { ...base, fate: "late", reasons: [{ reason: "late", amount: late / FPS, unit: "s" }] } : { ...base, fate: "as logged", reasons: rules ?? [] }];
   });
   return buildAccount({ log, side: "check", presses: out, hits, notPresses: ticks ? { [TICK]: ticks, ...notPresses } : notPresses, ...(stop ? { stopped: { t: stop.cast.start, why: stop.error } } : {}) });
 }
@@ -163,7 +179,7 @@ export function unaidedAccount(data: GameData, log: string, fx: LogFixture, repl
   const fates = outcomes(logged.presses, replay);
   const presses = logged.presses.flatMap((p, i): AccountPress[] => {
     const o = fates[i];
-    const base = { t: p.t, operator: p.operator, kind: p.kind, skill: shortSkill(p.skillId), hits: p.hits };
+    const base = { t: p.t, operator: p.operator, kind: p.kind, skill: shortSkill(p.skillId), name: skillName(data, p.operator, p.skillId), hits: p.hits };
     if (!o) return [{ ...base, fate: null }];
     if ("tick" in o) return no(TICK), [];
     if ("dropped" in o) return [{ ...base, fate: "dropped", reasons: [{ reason: "the log check doesn't play either" }] }];
@@ -171,7 +187,7 @@ export function unaidedAccount(data: GameData, log: string, fx: LogFixture, repl
     if (why !== undefined) return no(why), [];
     const u = pressed.get(o.made);
     // The skill the log check made it as (one logged key stands for several of Typhoeus's aerial shots).
-    return [u ? { ...base, skill: shortSkill(u.press.skillId), ...unaidedFate(u, x.end) } : { ...base, fate: null }];
+    return [u ? { ...base, skill: shortSkill(u.press.skillId), name: skillName(data, p.operator, u.press.skillId), ...unaidedFate(data, u, x.end) } : { ...base, fate: null }];
   });
   const landed = pairLandings(x.landing, x.simulated);
   const hits = fx.hits.map((h, i): AccountHit => ({ t: h.t, operator: h.operator, what: shortSkill(h.event), damage: valueOf(h), landed: landed.has(i), ...(x.landing[i] === null ? { reason: "the log check doesn't land either" } : {}) }));
@@ -181,15 +197,16 @@ export function unaidedAccount(data: GameData, log: string, fx: LogFixture, repl
 }
 
 /** An unaided press's fate and why. */
-function unaidedFate({ press: p, forced }: UnaidedOutcome, end: number): { readonly fate: AccountFate; readonly reasons?: readonly AccountReason[] } {
+function unaidedFate(data: GameData, { press: p, forced }: UnaidedOutcome, end: number): { readonly fate: AccountFate; readonly reasons?: readonly AccountReason[] } {
   if (p.start === null) return { fate: "dropped", reasons: [{ reason: GATE_WORDS[p.gate ?? "other"] }] };
   if (p.start > end) return { fate: "dropped", reasons: [{ reason: "held past the log's end" }] };
-  if (p.as !== undefined) return { fate: "other skill", reasons: [{ reason: `as ${shortSkill(p.as)}` }] };
+  if (p.as !== undefined) return { fate: "other skill", reasons: [{ reason: `as ${skillName(data, p.operator, p.as)}` }] };
   const rules: AccountReason[] = [
     ...(p.short !== undefined ? [{ reason: GATE_WORDS[p.gate ?? "other"], amount: p.short, unit: p.gate === "sp" ? ("SP" as const) : ("energy" as const) }] : []),
     ...(forced ? [{ reason: "with an icon only an enemy's attack lights, which no log shows" }] : []),
   ];
   if (rules.length) return { fate: "against the rules", reasons: rules };
+  if (p.start > p.logged && p.start - p.logged <= NOISE_FRAMES) return { fate: "as logged", reasons: [{ reason: TIMING_NOISE, amount: (p.start - p.logged) / FPS, unit: "s" }] };
   // Held by its own gate, or only behind a press before it that was.
   if (p.start > p.logged) return { fate: "late", reasons: [{ reason: p.own > 0 ? GATE_WORDS[p.gate ?? "other"] : "behind an earlier press held", amount: (p.start - p.logged) / FPS, unit: "s" }] };
   return { fate: "as logged" };
