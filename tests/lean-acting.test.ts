@@ -5,7 +5,7 @@ import type { Element, KitTrigger, SkillType } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { gives, hitOf, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
-builtCore();
+builtCore("checked");
 
 const none: Act = { kind: "battle", hits: [] };
 const standsStill = (frames: number): Act => ({ kind: "ultimate", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0) }] } });

@@ -1,14 +1,14 @@
 //! What the player has noticed: a change a delay after it, how long by one draw for everything about a press, taken as a
 //! rule begins to call for that press. Nothing here is part of the fight.
 
-use crate::conditions::{Moment, met};
+use crate::conditions::{Moment, amount, met};
 use crate::fight::Fight;
 use crate::gates::{behind_an_older_icon, combo_cooled, lit};
 use crate::kinds::SkillKind;
 use crate::model::Model;
 use crate::random::{CALLS, keyed};
 use crate::rules::{Cue, Input, Need, Rule, RuleList, Step, Thing};
-use crate::time::Frame;
+use crate::time::{Frame, NEVER, next_after};
 
 pub struct Noticing {
     seed: u32,
@@ -109,6 +109,43 @@ impl Noticing {
             }
         };
         if is_so { Seen::Yes } else { Seen::No }
+    }
+
+    /// Whether some cue is no longer as it was at the last look.
+    pub fn sees_news(&self, model: &Model, list: &RuleList, fight: &Fight) -> bool {
+        let mut watched = list.things.iter().zip(&self.things);
+        watched.any(|(thing, watched)| self.see(model, list, fight, &thing.cue) != watched.seen)
+    }
+
+    /// The first frame on which a cue can change although nothing happens and nothing is pressed until then.
+    pub fn next_change(&self, model: &Model, list: &RuleList, fight: &Fight) -> Frame {
+        let now = fight.now;
+        if model.faster_cooldowns.iter().any(|faster| fight.buffs.has(faster.buff, now)) {
+            return now + 1;
+        }
+        let costs = model.skills.iter().map(|skill| amount(fight, &skill.sp_cost, Moment::with_count(1)));
+        let by_themselves = [
+            costs.map(|cost| fight.sp.next_enough(&model.sp, now, cost)).min().unwrap_or(NEVER),
+            fight.cooldowns.next_over(now),
+            fight.windows.next_close(now),
+            fight.statuses.next_end(now),
+            fight.stagger.next_end(now),
+        ];
+        let by_cue = list.things.iter().map(|thing| match &thing.cue {
+            Cue::Since { press, delays } => self.presses[*press].last.map_or(NEVER, |last| {
+                let frames = list.delays[*delays].partition_point(|&share| last.draw >= share);
+                next_after(now, [last.frame + frames as Frame])
+            }),
+            Cue::Sp(amount) => fight.sp.next_enough(&model.sp, now, *amount),
+            Cue::Combo(_)
+            | Cue::ComboCooled(_)
+            | Cue::Energy { .. }
+            | Cue::Fight(_)
+            | Cue::FinalStrikes { .. }
+            | Cue::StaggerBar(_)
+            | Cue::Usable(_) => NEVER,
+        });
+        by_themselves.into_iter().chain(by_cue).min().unwrap_or(NEVER)
     }
 
     /// Whether what a rule needs is there; a queued combo may be pressed for once it is its turn, and isn't there yet.

@@ -6,7 +6,7 @@ import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
-builtCore();
+builtCore("checked");
 
 describe("damage", () => {
   it("adds up what one zone gets and multiplies the zones", () => {

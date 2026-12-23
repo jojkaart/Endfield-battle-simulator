@@ -3,7 +3,7 @@
 use crate::events::Happened;
 use crate::ids::{BuffId, WindowId};
 use crate::model::Model;
-use crate::time::{Frame, Hold};
+use crate::time::{Frame, Hold, next_after};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Serialize)]
@@ -47,6 +47,11 @@ impl Windows {
     /// The last opening of a window; gates.rs says whether it is still open.
     pub fn opened(&self, window: WindowId) -> Option<&OpenWindow> {
         self.open[window.0].as_ref()
+    }
+
+    /// When the next one closes.
+    pub fn next_close(&self, now: Frame) -> Frame {
+        next_after(now, self.open.iter().flatten().map(|open| open.until + 1))
     }
 
     /// A combo was pressed: the count its window gives it, and what opened that.

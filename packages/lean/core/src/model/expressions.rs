@@ -5,6 +5,7 @@ use crate::kinds::{Element, Reaction};
 use crate::time::Frame;
 use serde::Deserialize;
 
+/// One that time alone can change, without anything happening, has its moment in noticing.rs `next_change`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Condition {
@@ -37,6 +38,7 @@ pub enum Condition {
     Staggered,
 }
 
+/// As for a condition: what time alone can change has its moment in noticing.rs `next_change`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Value {

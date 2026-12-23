@@ -1,7 +1,7 @@
 //! The enemy's Stagger bar.
 
 use crate::model::EnemyRules;
-use crate::time::{Frame, Hold};
+use crate::time::{Frame, Hold, next_after};
 use serde::Serialize;
 
 #[derive(Clone, Serialize)]
@@ -27,6 +27,10 @@ impl Stagger {
 
     pub fn staggered(&self, now: Frame) -> bool {
         self.staggered_until.is_some_and(|end| end > now)
+    }
+
+    pub fn next_end(&self, now: Frame) -> Frame {
+        next_after(now, self.staggered_until)
     }
 
     /// How full the game shows the bar, in percent: exact at whole ones, which rule lists name. It stays full after a

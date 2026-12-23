@@ -14,7 +14,7 @@ use crate::schedule::{Coming, Due, Step};
 use crate::statistics::EnergyFrom;
 use crate::status_damage::{land_burst, land_combustion_tick};
 use crate::teammates;
-use crate::time::Frame;
+use crate::time::{Frame, NEVER};
 use crate::triggers::{act, cast_skill, hear_new};
 
 /// What comes before anything else of a fight.
@@ -48,15 +48,18 @@ pub fn press(model: &Model, fight: &mut Fight, what: Press) {
     }
 }
 
-/// Plays on, up to and with everything of a frame.
-pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
+/// Plays on, up to and with everything of a frame; when the next thing comes.
+pub fn advance(model: &Model, fight: &mut Fight, to: Frame) -> Frame {
     loop {
         let first = fight.schedule.next(model);
         let scheduled = first.map(|(_, frame, step)| (frame, step));
         let combustion = fight.statuses.burning().map(|burning| (burning.next_tick, Step::CombustionTick));
         let next =
             [scheduled, combustion, fight.buffs.next(model), fight.enemy_attacks.next()].into_iter().flatten().min();
-        let Some((frame, step)) = next.filter(|&(frame, _)| frame <= to) else { break };
+        let Some((frame, step)) = next.filter(|&(frame, _)| frame <= to) else {
+            pass_time(model, fight, to);
+            return next.map_or(NEVER, |(frame, _)| frame);
+        };
         pass_time(model, fight, frame);
         match step {
             Step::CombustionTick => land_combustion_tick(model, fight),
@@ -79,11 +82,10 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
         }
         fight.let_go_of_buffs(model);
     }
-    pass_time(model, fight, to);
 }
 
 /// Nothing happens between now and that frame: whatever buff is on now is on until then.
-fn pass_time(model: &Model, fight: &mut Fight, to: Frame) {
+pub fn pass_time(model: &Model, fight: &mut Fight, to: Frame) {
     for FasterCooldowns { buff, skills, by } in &model.faster_cooldowns {
         if fight.buffs.all().iter().any(|x| x.buff == *buff) {
             skills.iter().for_each(|&skill| fight.cooldowns.run_faster(skill, *by, fight.now, to));

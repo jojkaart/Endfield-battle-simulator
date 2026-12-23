@@ -7,7 +7,7 @@ import { playRandom, randomTeams } from "../scripts/lean-random.ts";
 import { readFight } from "../scripts/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
-builtCore();
+builtCore("checked");
 
 describe("break", () => {
   const text = "let a = 1;\nlet b = 1;\nstop(b);\n";

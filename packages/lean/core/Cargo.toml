@@ -19,6 +19,14 @@ lto = true
 codegen-units = 1
 panic = "abort"
 
+# Plays the same fights and stops where one of the core's own checks fails: whatever compares it with the engine plays on
+# this one (docs/design/lean-core.md, "Kept values").
+[profile.checked]
+inherits = "release"
+debug-assertions = true
+lto = false
+codegen-units = 16
+
 [lints.rust]
 unsafe_code = "deny"
 

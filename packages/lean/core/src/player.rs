@@ -5,7 +5,7 @@ use crate::gates::{Ring, can_start, ring, shown, swaps_back};
 use crate::ids::{OperatorId, SkillId};
 use crate::model::Model;
 use crate::noticing::Noticing;
-use crate::play::{Press, advance, press, start};
+use crate::play::{Press, advance, pass_time, press, start};
 use crate::random::keyed;
 use crate::rules::{Input, MissedRings, RuleList, Step};
 use crate::time::Frame;
@@ -66,10 +66,20 @@ enum Next {
 pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
     let mut player = Player::new(list, seed);
     start(model, fight);
+    // Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
+    let mut settled = 0;
     for frame in 0..=model.fight_frames {
-        advance(model, fight, frame);
-        player.noticing.look(model, list, fight);
-        player.press(model, list, fight);
+        if frame < settled {
+            pass_time(model, fight, frame);
+            debug_assert!(!player.noticing.sees_news(model, list, fight), "a cue changed before frame {settled}");
+        } else {
+            let next = advance(model, fight, frame);
+            player.noticing.look(model, list, fight);
+            settled = next.min(player.noticing.next_change(model, list, fight));
+        }
+        if player.press(model, list, fight) {
+            settled = frame;
+        }
         player.count(fight);
     }
     player.run.damage = fight.statistics.damage();
@@ -96,8 +106,10 @@ impl Player {
         }
     }
 
-    fn press(&mut self, model: &Model, list: &RuleList, fight: &mut Fight) {
+    /// Presses what there is to press on this frame; whether that was anything.
+    fn press(&mut self, model: &Model, list: &RuleList, fight: &mut Fight) -> bool {
         let now = fight.now;
+        let before = self.run.presses.len();
         for _ in 0..MOST_PRESSES {
             let what = if swaps_back(model, fight) {
                 None
@@ -113,6 +125,7 @@ impl Player {
             // What it lands at once: the frame's next press comes after it.
             advance(model, fight, now);
         }
+        self.run.presses.len() > before
     }
 
     /// What the player presses next: what is still to come of a rule, else the first rule that is ready, else an

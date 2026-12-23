@@ -47,7 +47,7 @@ export class ComparedFight {
     this.list = list;
     this.player = player;
     this.compiled = compileFight(data, scenario);
-    this.core = new LeanCore(this.compiled.model);
+    this.core = new LeanCore(this.compiled.model, "checked");
   }
 
   /** The engine's run by the rules against the core's: by the engine's presses, and by the list itself. */
@@ -92,7 +92,7 @@ export class ComparedFight {
   private statesAt({ run, ctx, seed }: EngineRun, frame: number): { readonly state: TimelineState; readonly problems: string[] } {
     const { model, names } = this.compiled;
     const rotation = run.rotation.filter(({ at }) => (at as number) <= frame);
-    const core = new LeanCore({ ...model, fightFrames: frame });
+    const core = new LeanCore({ ...model, fightFrames: frame }, "checked");
     const report = core.play([seed], { presses: pressesOf(names, rotation) }, { endState: true });
     const state = engineReplay(ctx, rotation, frame);
     return { state, problems: compareStates(state, report, names) };

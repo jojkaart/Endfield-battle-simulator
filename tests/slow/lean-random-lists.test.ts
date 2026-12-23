@@ -10,7 +10,7 @@ import { readFight } from "../../scripts/lean.ts";
 
 const LISTS = 60;
 
-builtCore();
+builtCore("checked");
 const make = randomLists(readFight());
 
 describe("a rule list made at random", () => {

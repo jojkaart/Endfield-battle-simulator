@@ -13,6 +13,8 @@ const TOP_PRIORITY = 99;
 /** What a press of a skill needs besides its costs; null: no press casts it. */
 export function pressOf(team: Team, expressions: Expressions, { operator, part }: Owned<KitSkill>, reader: Reader): object | null {
   if (part.followUpOnly || (part.kind === "basic" && operator !== team.controlled && !team.takingControl.includes(operator))) return null;
+  // The player looks at a button only when something happened or a time the state knows is over (noticing.rs).
+  team.gaps.lackIf(JSON.stringify(part.available ?? null).includes('"currentAction"'), reader.where, "a button that asks how far a skill has played");
   return {
     available: expressions.condition(part.available, reader),
     shownByWindow: hasOwnWindow(team, operator, part.skillId),
