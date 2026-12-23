@@ -5,7 +5,7 @@
 //
 // Usage: node scripts/probes/speed/lean-cost.ts [--team <scenario>] [--rounds n] [<ref or folder>…]
 //   <ref or folder>   a commit, or the folder of a copy (node scripts/at-commit.ts <ref> --patch <diff> prints it); this
-//            tree comes last; each is compared with the one before it
+//            tree comes last; each is compared with all before it, a run and a landing, each with its 95% interval
 //   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
 //   --rounds how often each plays its eight seeds (default 30)
 // Under the lock: node scripts/with-lock.ts --kind single --expect 3 node scripts/probes/speed/lean-cost.ts …
@@ -72,10 +72,13 @@ async function main(): Promise<void> {
     process.stdout.write(`${what} (CPU, median of ${values.rounds}, ${SEEDS.length} fights each):\n`);
     named.forEach((name, side) => {
       const ms = (of: number) => rounds.map((round) => (round[of] as Played).ms / SEEDS.length);
-      const { landings } = rounds[0]?.[side] as Played;
-      const against = side === 0 ? undefined : pairedRatio(ms(side - 1), ms(side));
-      const than = against ? `  ×${against.mean.toFixed(3)} (${(against.interval ?? []).map((x) => x.toFixed(3)).join(" to ")})` : "";
-      process.stdout.write(`  ${middle(ms(side)).toFixed(2).padStart(6)} ms a run, ${((middle(ms(side)) * 1000 * SEEDS.length) / landings).toFixed(2)} µs a landing of ${(landings / SEEDS.length).toFixed(0)}  ${name}${than}\n`);
+      const landings = (of: number) => (rounds[0]?.[of] as Played).landings / SEEDS.length;
+      process.stdout.write(`  ${middle(ms(side)).toFixed(2).padStart(6)} ms a run, ${((middle(ms(side)) * 1000) / landings(side)).toFixed(2)} µs a landing of ${landings(side).toFixed(0)}  ${name}\n`);
+      named.slice(0, side).forEach((before, of) => {
+        const { mean, interval = [] } = pairedRatio(ms(of), ms(side));
+        const ratio = (by: number) => `×${(mean * by).toFixed(3)} (${interval.map((x) => (x * by).toFixed(3)).join(" to ")})`;
+        process.stdout.write(`         ${ratio(1)} a run, ${ratio(landings(of) / landings(side))} a landing against ${before}\n`);
+      });
     });
   }
 }

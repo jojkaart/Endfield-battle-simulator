@@ -110,6 +110,44 @@ damage as a second order of events, Combustion's ATK noted in several places.
    infliction for each element, where that one is on; Repeat's second press
    stays a field.
 
+### Done
+
+**The speed is back.** Three cores in turn under the lock, 30 rounds of 8
+seeds, Si's team, `node scripts/probes/speed/lean-cost.ts` (95% intervals):
+
+| | a rule run | a landing | presses alone |
+| --- | --- | --- | --- |
+| f5541ac2 | 9.47 ms | 3.14 µs | 3.80 ms |
+| 6b07f356 | 14.44 ms | 5.23 µs | 4.29 ms |
+| this round | 9.52 ms | 3.44 µs | 4.29 ms |
+| against 6b07f356 | ×0.649 (0.605–0.696) | the same | ×1.014 (0.981–1.048) |
+| against f5541ac2 | ×0.973 (0.911–1.040) | ×1.062 (0.994–1.134) | ×1.136 (1.092–1.181) |
+
+The removals and step 1 together: ×0.929 (0.897–0.961). By instructions a
+rule run is 54 to 98 M over the five example teams, from 90 to 176. The fight
+itself stays ×1.14 dearer than before stage 2: that is what the kits do.
+
+**Sizes**, from 6b07f356 to here: 4813 → 4821 lines, 118 → 112 kinds, 130 →
+130 state fields. The removals took 76 lines, step 2 costs 71, round 99's
+event 33, hearing a step's events in one place took 20. The target, below 4800
+with step 2 in, holds but for round 99's 33. The ceilings are these numbers.
+
+**The checking build** costs 26 s of building beside the other's. Each moment
+of `next_change` left out by itself (`lean.ts break`) is noticed by a test;
+the sped-up cooldown by its rule test alone, as the review foretold.
+
+**The three made-up fights nobody had looked into** (`random --made-up
+--paths`): in seed 7446 the core was wrong, a stop on the frame of a jump let
+the next basic attack start inside the stop, 11 frames early; fixed, with a
+rule test. In 4738 the engine is wrong, and only for a press nobody could
+make: it moves the moment a teammate is free along with a start that lies
+before a jump already taken. 7509 is SP below nothing, where both are without
+meaning. Typhoeus with Perlica and with Si: the known Corrosion entry.
+
+**Tried and dropped:** a macro for the by-word structs of kinds.rs (it saved
+lines and broke "no macros of our own"); taking the jump's frame as held along
+with the skill (it mended 7446 and parted two others in 3000).
+
 ## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
 
 **Goal.** Rule lists made for the rules since round 97, so that teams can be
@@ -281,7 +319,7 @@ left out.
 
 ## 2026-12-23: Round 96, agent C: who acts, when, and a cast's path on the lean core
 
-Goal: set C of [stage 2's map](design/lean-core.md#stage-2s-map): triggers and what they do to skills, cooldowns, combo
+Goal: set C of [stage 2's map](design/lean-core.md): triggers and what they do to skills, cooldowns, combo
 windows, chains, jumps, stops, the enemy's attacks, who is controlled; so that the kits play on the lean core and give the
 engine's fight.
 
@@ -349,7 +387,7 @@ frame, and the old player pressed Kay's battle skill on that same frame.
 
 ## 2026-12-23: Round 96, agent B: what a kit remembers and gives, in the lean core
 
-Goal: set B of [stage 2's map](design/lean-core.md#stage-2s-map): buffs, stacks, energy, SP and the values a kit's numbers
+Goal: set B of [stage 2's map](design/lean-core.md): buffs, stacks, energy, SP and the values a kit's numbers
 are read from, as far as the kits need them, so that they play on the lean core and give the old engine's fight.
 
 **Done.** All rows of the set, and no kit lacks anything of it: modifiers under a condition; stacks; ultimate energy given,
@@ -496,7 +534,7 @@ rows of the slot sweeps included.
 
 ## 2026-12-22: Round 96, agent A: what a hit does to the enemy, in the lean core
 
-Goal: set A of [stage 2's map](design/lean-core.md#stage-2s-map): what a hit does to the enemy, as far as the kits need
+Goal: set A of [stage 2's map](design/lean-core.md): what a hit does to the enemy, as far as the kits need
 it, so that they play on the lean core and give the old engine's fight.
 
 **Done.** All rows of the set: hits under a condition and branches; Electrification, Corrosion and what a kit makes of
