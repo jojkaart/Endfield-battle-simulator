@@ -50,6 +50,8 @@ export interface HitName {
   readonly hitId: string;
   /** It lands only in a cast that took a Link. */
   readonly needsLink: boolean;
+  /** Its strength is of something else than the ATK. */
+  readonly withoutAtk: boolean;
   /** Of the landings a cast plans, how many reach the enemy by chance: the counts seen, and what each landing's damage is multiplied by for their mean. */
   readonly byChance?: { readonly of: number; readonly counts: readonly number[]; readonly scale: number };
 }
@@ -238,7 +240,7 @@ export class Hits {
     this.folded.push({ strength: always });
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
-    return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, ...(byChance && { byChance }) }) - 1;
+    return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, withoutAtk: hit.base !== undefined, ...(byChance && { byChance }) }) - 1;
   }
 
   /** When a hit lands, and what the fight says of it as the cast starts: whether at all (all its landings or none), and how often on each frame. */

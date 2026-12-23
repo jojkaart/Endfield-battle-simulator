@@ -5,13 +5,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { activeGearSets, diagnoseRules, playRules, policyDelay, policyDistribution, resolveRuleList, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { activeGearSets, playRules, policyDelay, policyDistribution, resolveRuleList, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { RuleFight, builtCore } from "@efsim/lean";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { gearOnRules, swapProposals } from "../packages/cli/src/gearrules.ts";
 import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
 
+// Built here, where no time limit of a test counts it.
+builtCore();
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const owner = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane.scenario.json"));
@@ -42,10 +45,13 @@ describe("common random numbers for the reaction delays", () => {
 
 describe("the diagnosis of a rules run", () => {
   const sc = fight(40);
-  const { run, diagnosis } = diagnoseRules(data, sc, ownerList, { seed: 2 });
+  const core = new RuleFight(data, sc);
+  const diagnosed = (list: RuleList) => core.play(core.list(list, null), 2, { diagnose: true });
+  const { diagnosis, ...run } = diagnosed(ownerList);
+  if (!diagnosis) throw new Error("no diagnosis");
 
   it("watches without changing the run", () => {
-    expect(run.sustainedDps).toBe(playRules(data, sc, ownerList, { seed: 2 }).sustainedDps);
+    expect(run).toEqual(core.play(core.list(ownerList, null), 2));
   });
 
   it("balances each operator's energy: start + gained = spent + wasted + held at the end", () => {
@@ -68,7 +74,7 @@ describe("the diagnosis of a rules run", () => {
     }
     // Without Akekuri's ultimate rule her ultimate (full at the start) is never cast: ready the whole fight, for lack of a rule.
     const without = { ...ownerList, rules: ownerList.rules.filter((r) => !(Array.isArray(r.do) ? r.do : [r.do]).some((s) => s.operator === AKEKURI && s.cast === "ultimate")) };
-    const d = diagnoseRules(data, sc, without, { seed: 2 }).diagnosis.operators.find((o) => o.operator === AKEKURI);
+    const d = diagnosed(without).diagnosis?.operators.find((o) => o.operator === AKEKURI);
     expect(d?.ultimate?.casts).toBe(0);
     expect(d?.ultimate?.held.noRule).toBeCloseTo(40, 0);
   });
@@ -84,8 +90,9 @@ describe("the diagnosis of a rules run", () => {
     expect(dist.sd).toBeCloseTo(Math.sqrt(25 + 26), 9);
     expect(dist.p5).toBeLessThan(dist.mean);
     expect(dist.p95).toBeGreaterThan(dist.mean);
-    expect(run.sustainedMoments.mean).toBeCloseTo(run.sustainedDps, 6);
-    expect(run.sustainedMoments.var).toBeGreaterThan(0);
+    const { sustainedMoments, sustainedDps } = playRules(data, sc, ownerList, { seed: 2 });
+    expect(sustainedMoments.mean).toBeCloseTo(sustainedDps, 6);
+    expect(sustainedMoments.var).toBeGreaterThan(0);
   });
 });
 

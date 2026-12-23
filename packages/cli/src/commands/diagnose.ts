@@ -10,7 +10,8 @@ import { opt, teamOperators, wholeAtLeast } from "./shared.ts";
 export default command({
   name: "diagnose",
   usage: `  efsim diagnose <scenario.json> <rules.json>  What a rule list leaves on the table, averaged over reaction-delay
-                                          seeds (common random numbers): per operator ultimate energy gained
+                                          seeds (common random numbers), on the lean core (a list or team it can't play
+                                          is refused, by what it lacks): per operator ultimate energy gained
                                           (by source), spent, wasted at the cap, time ready but not cast (and
                                           why), combos lit but unused, team SP at the cap, what drives the main
                                           damage dealer (other operators' effects and enemy states on its hits),
@@ -21,9 +22,6 @@ export default command({
                 [--seeds k]               Seeds of the diagnosis (default 5)
                 [--marginal-seeds k]      Seeds of each marginal value (default 4; 0: none)
                 [--operator <op>]         Only this operator's marginal values (repeatable)
-                [--workers n]             Worker threads of the old engine, whose fights the tables are of (default:
-                                          cores less one; 1: none). The DPS and what each stat is worth are the lean
-                                          core's: a list or team it can't play is refused, by what it lacks
                 [--json]                  Everything as JSON
                 [--assume <id>=<reading>] [--assumptions]  As for rules: the diagnosis under each other reading
 `,
@@ -33,7 +31,6 @@ export default command({
     seeds: { type: "string" },
     "marginal-seeds": { type: "string" },
     operator: { type: "string", multiple: true, default: [] },
-    workers: { type: "string" },
     json: { type: "boolean", default: false },
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
@@ -54,7 +51,6 @@ export default command({
       ...opt("reaction", reaction),
       ...opt("seeds", count(values.seeds, "seeds", 1)),
       ...opt("marginalSeeds", count(values["marginal-seeds"], "marginal-seeds", 0)),
-      ...opt("workers", count(values.workers, "workers", 1)),
       ...(ops.length ? { operators: ops } : {}),
       assumptions: values.assumptions,
       progress: (line) => process.stderr.write(line + "\n"),

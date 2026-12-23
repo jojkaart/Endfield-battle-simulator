@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "..");
 
 /** What the core may come to: raised only in a commit that says what was tried instead. */
-export const CEILINGS = { lines: 4829, linesOfAFile: 300, kinds: 112, stateFields: 130 };
+export const CEILINGS = { lines: 4977, linesOfAFile: 300, kinds: 112, stateFields: 129 };
 
 export interface CoreFile {
   readonly file: string;
@@ -37,10 +37,10 @@ export function kindsOf(files: readonly CoreFile[]): Named[] {
   return enums.flatMap(([, of, body]) => [...(body as string).matchAll(/^ {4}([A-Z]\w*)/gm)].map(([, name]) => ({ of: of as string, name: name as string })));
 }
 
-/** The fields of the structs a fight's state is made of: those serde writes for the comparison. */
+/** The fields of the structs a fight's state is made of: those serde writes for the comparison, but for what a report alone asks for. */
 export function stateFieldsOf(files: readonly CoreFile[]): Named[] {
-  const structs = files.flatMap(({ text }) => [...text.matchAll(/#\[derive\(([^)]*)\)\](?:\n\s*#\[.*\])*\n(?:pub )?struct (\w+) \{\n([\s\S]*?)\n\}/g)]);
-  const ofState = structs.filter(([, derives, name]) => /Clone/.test(derives as string) && /Serialize/.test(derives as string) && !/Tally|Statistics|Landing/.test(name as string));
+  const structs = files.filter(({ file }) => !["statistics.rs", "zones.rs"].includes(file)).flatMap(({ text }) => [...text.matchAll(/#\[derive\(([^)]*)\)\](?:\n\s*#\[.*\])*\n(?:pub )?struct (\w+) \{\n([\s\S]*?)\n\}/g)]);
+  const ofState = structs.filter(([, derives]) => /Clone/.test(derives as string) && /Serialize/.test(derives as string));
   return ofState.flatMap(([, , of, body]) => [...(body as string).matchAll(/^ {4}(?:pub )?(\w+):/gm)].map(([, name]) => ({ of: of as string, name: name as string })));
 }
 

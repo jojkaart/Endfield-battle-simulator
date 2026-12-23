@@ -53,11 +53,12 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    statistics itself (the owner, 2026-12-22): one module, told by the rules what happened (a hit landed, SP or energy came
    or went, a buff began or ended, a press was made, waited or was given up), which adds it up. No rule ever reads it, so
    it can't change a fight, and the rules' own state holds nothing for it. *(Test: the same fight with and without it.)*
-   - *In every run, the sums:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; the
-     presses, with the rule each was for, and those given up. In fixed places, each fight by itself.
-   - *On request, the record*, since it costs more (round 103 moved uptimes, Stagger and damage over time here: only a report
-     on one list shows them, and searches play a hundred fights for each it asks for): the full list of hits and events, for
-     damage over time, uptimes, a timeline or a question about one moment, and
+   - *In every run, the sums:* damage and hits by operator, skill kind and hit; the presses, with the rule each was for, and
+     those given up. In fixed places, each fight by itself.
+   - *On request, the record*, since it costs more (round 103 moved uptimes, Stagger and damage over time here, round 107 SP
+     and energy by source: only a report on one list shows them, and searches play a hundred fights for each it asks for):
+     the full list of hits and gains, for damage over time or a question about one moment; what there was to see between two
+     presses, for uptimes ([looks](lean-core-stage3.md#3-statistics)); and
      with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
      (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
      outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
@@ -213,8 +214,6 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   before them on their event that changes what they read; the first that does changes the core. That would need every
   trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
   (`random --made-up --applying`, seeds 72 and 195).
-- **A second touch in a combo window that a stop kept open** repeats what opened the window. The old engine counts 180 raw
-  frames from the event and falls back to the enemy's infliction after them. No data decides it.
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
@@ -287,6 +286,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `casts` | a cast and its path, which only notes its events, so that a trigger can cast |
 | `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
 | `gates` | what a press waits for |
+| `looks` | what there is to see of a fight, for a report that asks |
 | `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `rules`, `noticing`, `player` | a rule list; what the player has noticed; what he presses |
 | `border` | what Node calls |
@@ -318,7 +318,11 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 4829 | 112 | 130 | 300 |
+| 4977 | 112 | 129 | 300 |
+
+The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
+reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
+every rule that makes one ([why](lean-core-stage3.md#3-statistics)).
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -510,7 +514,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
-| A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
+| A press uses its combo's icon up, and its operator's own combo may light it again | casting.ts, [timeline.md](timeline.md) "A press uses its icon up" | logs (rounds 102, 106) |
+| An open window keeps the highest count | `combo-window-count` | logs |
 | A trigger during the cooldown is lost | `combo-window-cooldown` | logs (round 94) |
 | The end of a combo's cooldown is an event of its operator's, once for each cooldown, last in its frame; a ready combo has none | advance.ts, schedule.ts IN_FRAME | logs: Typhoeus's icon after 22 of 22 (round 99) |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
@@ -658,18 +663,11 @@ refused, by that name: there is no fight to compare.
 
 ## Stage 3's map: statistics
 
-`statistics.rs` has damage, landings and crits by hit and by status, SP by source, energy by operator, and the damage over
-time as far as a rule list's report needs it: up to the end of the opener and by minute. What the rest needs to be told, by
-whom:
-
-| statistic | told by |
-|---|---|
-| uptime of buffs, debuffs, statuses | `buffs`, `statuses`: given, ended, held for so long |
-| Stagger dealt, breaks, damage inside them | `stagger`: each blow with its operator, the break, its end |
-| presses by skill, given up, waited for how long | `player`: the cue's frame, the press's, the gate that held it |
-| SP and energy wasted | `resources`: what a full bar lost |
-
-| contribution, on request | per landing its buffs that counted, with zone and value (`damage::zones` walks them one by one already), whether the enemy was Staggered; who made each stack of a status; who dealt each blow; SP by operator and source |
+`statistics.rs` has damage, landings and crits by hit and by status, and on request each landing with what raised it and each
+gain of SP and energy; `looks.rs` what there was to see. `diagnose`'s tables come from these
+([how](lean-core-stage3.md#3-statistics)). What contribution needs to be told besides: what a status (Electrification, Breach,
+Corrosion) raised a landing by, and whether the enemy was Staggered for it; who made each stack of a status; and who dealt
+each blow to the Stagger bar.
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
 and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the

@@ -34,7 +34,7 @@
 //          --alloc          also the allocations (what feeds GC, memory): the command run again under the sampling heap profiler (slower; its
 //                           .heapprofile files beside the CPU ones, in <time>/tree-alloc), MB per allocating function,
 //                           and with --base both trees side by side (the base's kept as its CPU profiles are). A rules
-//                           command (rules, diagnose, gear --rules, gear-loop) runs that second time with --workers 1
+//                           command (rules, gear --rules, gear-loop) runs that second time with --workers 1
 //                           unless it names a number: its pool's threads end with the process, their heap profile
 //                           unwritten, and the table was the main thread's module loading (round 84, the
 //                           round-78-c-per-landing-core report point 2). A run whose heap profiles cover fewer threads
@@ -331,7 +331,7 @@ export const heapProfileFiles = (path: string): string[] => profileFiles(path, "
 export const readHeapProfile = (file: string): HeapProfile => JSON.parse(readFileSync(file, "utf8")) as HeapProfile;
 
 /** The efsim commands that play rules on the worker pool (packages/cli rulespool.ts commandPool) and take --workers. */
-export const POOL_COMMANDS: readonly string[] = ["rules", "diagnose", "gear", "gear-loop"];
+export const POOL_COMMANDS: readonly string[] = ["rules", "gear", "gear-loop"];
 
 /**
  * The words --alloc runs: a pool command's with `--workers 1` where they name no number. The pool's threads are

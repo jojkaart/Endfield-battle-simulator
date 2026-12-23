@@ -3,6 +3,7 @@
 use crate::fight::Fight;
 use crate::gates::{Ring, can_start, ring, shown, swaps_back};
 use crate::ids::{OperatorId, SkillId};
+use crate::looks::Look;
 use crate::model::Model;
 use crate::noticing::Noticing;
 use crate::play::{Press, advance, pass_time, press, start};
@@ -14,6 +15,9 @@ use serde::Serialize;
 /// The most presses on one frame: more are a circle of skills that take no time.
 const MOST_PRESSES: usize = 8;
 
+/// A rule and which of its steps.
+type RuleStep = (usize, usize);
+
 /// How a fight played by rules went.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,11 +25,11 @@ pub struct Run {
     /// When the last press of the opener started or was given up, and the damage up to then; None: never.
     pub opener_end: Option<Frame>,
     pub damage_in_opener: f64,
-    /// By rule, how often it was followed.
-    pub followed: Vec<u32>,
     pub given_up: Vec<GivenUp>,
-    /// With the rule each was for; None: the opener, or an attack in between.
-    pub presses: Vec<(Frame, Press, Option<usize>)>,
+    /// With the step each was for, a rule's first where it was followed; None: the opener's, or an attack in between.
+    pub presses: Vec<(Frame, Press, Option<RuleStep>)>,
+    /// Where the caller asked for them: what there was to see from a frame and a number of presses on, until the next.
+    pub looks: Option<Vec<(Frame, usize, Look)>>,
 }
 
 /// A step that couldn't start for too long, or whose button showed another skill.
@@ -71,8 +75,8 @@ enum Next {
 }
 
 /// Plays a fight by a rule list.
-pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
-    let mut player = Player::new(list, seed);
+pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32, looks: bool) -> Run {
+    let mut player = Player::new(list, seed, looks);
     start(model, fight);
     // Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
     let mut settled = 0;
@@ -94,13 +98,14 @@ pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) 
 }
 
 impl Player {
-    fn new(list: &RuleList, seed: u32) -> Player {
+    fn new(list: &RuleList, seed: u32, looks: bool) -> Player {
         let run = Run {
             opener_end: None,
             damage_in_opener: 0.0,
-            followed: vec![0; list.rules.len()],
+
             given_up: Vec::new(),
             presses: Vec::new(),
+            looks: looks.then(Vec::new),
         };
         Player {
             seed,
@@ -116,14 +121,15 @@ impl Player {
         let now = fight.now;
         let before = self.run.presses.len();
         for _ in 0..MOST_PRESSES {
-            let (what, rule) = if swaps_back(model, fight) {
+            self.look(model, list, fight);
+            let (what, step) = if swaps_back(model, fight) {
                 (None, None)
             } else {
-                let Some((skill, rule)) = self.next_press(model, list, fight) else { break };
-                (Some(skill), rule)
+                let Some((skill, step)) = self.next_press(model, list, fight) else { break };
+                (Some(skill), step)
             };
             press(model, fight, what);
-            self.run.presses.push((now, what, rule));
+            self.run.presses.push((now, what, step));
             if what.is_some_and(|skill| list.final_strikes.contains(&skill)) {
                 self.noticing.count_a_strike();
             }
@@ -133,9 +139,18 @@ impl Player {
         self.run.presses.len() > before
     }
 
-    /// What the player presses next, and for which rule: what is still to come of one, else the first that is ready,
-    /// else an attack.
-    fn next_press(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<(SkillId, Option<usize>)> {
+    /// Notes what there is to see before each press and after a frame's last one, if it has changed.
+    fn look(&mut self, model: &Model, list: &RuleList, fight: &Fight) {
+        let Some(looks) = &mut self.run.looks else { return };
+        let look = Look::at(model, list, fight, &self.noticing);
+        if looks.last().is_none_or(|(.., last)| *last != look) {
+            looks.push((fight.now, self.run.presses.len(), look));
+        }
+    }
+
+    /// What the player presses next, and for which rule's step: what is still to come of one, else the first that is
+    /// ready, else an attack.
+    fn next_press(&mut self, model: &Model, list: &RuleList, fight: &Fight) -> Option<(SkillId, Option<RuleStep>)> {
         let press = match self.next_to_come(model, list, fight) {
             Next::Press(skill) => Some(skill),
             Next::Waits => None,
@@ -144,7 +159,7 @@ impl Player {
                 self.follow_a_rule(model, list, fight)
             }
         };
-        let of_a_rule = press.map(|skill| (skill, self.to_come.rule));
+        let of_a_rule = press.map(|skill| (skill, self.to_come.rule.map(|rule| (rule, self.to_come.next - 1))));
         of_a_rule.or_else(|| attack(model, fight).map(|skill| (skill, None)))
     }
 
@@ -182,7 +197,7 @@ impl Player {
             let ButtonNow::Starts(skill) = button_now(model, fight, step, ring) else { continue };
             self.noticing.pressed(list, step, fight.now, false);
             self.noticing.followed(step.press);
-            self.run.followed[index] += 1;
+
             self.to_come = ToCome { rule: Some(index), next: 1, since: fight.now };
             return Some(skill);
         }

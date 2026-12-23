@@ -45,8 +45,7 @@ describe("a burst's application (burstApplied)", () => {
     // 8f32 82.90 s said this and a start inside its own slow-down until its opener there opened the window
     // (opener-ahead.test.ts); no development log's line has the slow-down's words since.
     const fx = readLogFixture(new URL("../fixtures/pending/zmdlogs-3f78ceb15bc3.json", import.meta.url).pathname);
-    // Under combo-window-press `used`: under `kept` (round 49) the words name the window the last press ran in first.
-    const why = logBuffReplay(data, fx, { assume: { "combo-window-press": "used" } }).replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0032_lizhiyan").map((x) => x.why);
+    const why = logBuffReplay(data, fx).replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === "chr_0032_lizhiyan").map((x) => x.why);
     expect(why).toContainEqual(expect.stringMatching(/its combo window, shut until then: last cast at frame \d+; a trigger at frame \d+ \(natural infliction\) the cooldown kept shut \(ready at frame \d+\)/));
   });
 

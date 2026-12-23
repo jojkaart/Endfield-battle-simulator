@@ -56,8 +56,8 @@ function windowLast(st: TimelineState, key: string): number {
  * Where a combo window stands in the shared combo key's queue (engine assumption `combo-queue`; the owner, 2026-12-05:
  * "you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
  * available"): the frame its icon became available, its latest opening or refresh (TimelineState.comboWindow `from`)
- * or its combo's cooldown's end, whichever is later (a window a press ran in, combo-window-press `kept`, is available
- * once the combo is ready, as is one opened inside the cooldown under combo-window-cooldown `trigger`). Infinity: no window.
+ * or its combo's cooldown's end, whichever is later (a window opened inside the cooldown under combo-window-cooldown
+ * `trigger`). Infinity: no window.
  */
 export function queueFrame(ctx: QueueContext, st: Pick<TimelineState, "comboWindow" | "readyAt">, key: string): number {
   const w = st.comboWindow[key];

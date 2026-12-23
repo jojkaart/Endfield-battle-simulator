@@ -56,13 +56,13 @@ describe("Liino's combo window in Cosmovoice (kit assumption liino-combo-cosmovo
     expect(liinoEvents({ "liino-combo-cosmovoice": "opens" })).toEqual([
       [8.9, "opened", "combo_on_reaction"],
       [17.03, "refreshed", "combo_on_reaction"],
-      [21.37, "pressed", ""],
+      [21.37, "used", ""],
     ]);
   });
   it("vocalist-only: nothing opens in Cosmovoice; the 21.37 s press takes the window from 8.90 s", () => {
     expect(liinoEvents({ "liino-combo-cosmovoice": "vocalist-only" })).toEqual([
       [8.9, "opened", "combo_on_reaction"],
-      [21.37, "pressed", ""],
+      [21.37, "used", ""],
     ]);
   });
 });

@@ -1,7 +1,7 @@
 //! A landing: what a hit does, phase by phase. The logs settle the order (docs/design/lean-core.md, "Settled rules").
 
 use crate::conditions::{Moment, amount, met};
-use crate::damage::{Asking, Strike, factor, land, land_fixed, zones};
+use crate::damage::{Asking, Strike, factor, land, land_fixed, put_atk, zones};
 use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
 use crate::giving::{gain_energy, gain_sp, gain_stacks, give_buff, heal};
@@ -129,16 +129,17 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
     let asking = Asking { cast: coming.cast, not_raised_by: coming.not_raised_by, controlled: coming.controlled };
     let mut read = zones(model, fight, hit.class, asking);
     if let Read::Atk(atk) = coming.read {
-        read.set_whole_atk(atk);
+        put_atk(fight, &mut read, atk);
     }
     let staggered = hit.finisher || fight.stagger.staggered(fight.now);
     let strike = Strike {
         source,
         cast: coming.cast,
-        damage: factor(model, hit.class, read, staggered) * strength,
+        damage: factor(model, hit.class, &mut read, staggered) * strength,
         crit_rate: read.of(Zone::CritRate),
         crit_damage: read.of(Zone::CritDamage),
         rolls: hit.rolls,
+        raises: read.raises,
     };
     land(model, fight, strike)
 }
@@ -151,7 +152,7 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
     }
     if let Some(energy) = &hit.energy {
         let gain = amount(fight, energy, moment);
-        gain_energy(model, fight, hit.operator, gain, EnergyFrom::AKit);
+        gain_energy(model, fight, hit.operator, gain, EnergyFrom::Hit);
     }
     if let Some(given) = &hit.heals {
         heal(fight, given, hit.operator, hit.operator);

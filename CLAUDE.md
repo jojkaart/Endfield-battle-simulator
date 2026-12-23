@@ -113,10 +113,13 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   ruleruns.ts `listPlayer`, packages/lean `RuleFight`), or all of them on
   the old engine where it refuses one, as their first line says
   (docs/design/rules.md "Which engine plays it"); the guided search, `gear
-  --rules`, `gear-loop` and `diagnose`'s DPS and marginal values play on it
+  --rules`, `gear-loop` and `diagnose` play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses, the rollouts and the
-  diagnosis' tables are still the old engine's; a search's new number gets
+  naming what it lacks; what a kept list misses, the rollouts and
+  `rules --contribution` are still the old engine's; a table of `diagnose`
+  comes from what the core recorded (packages/lean diagnosis.ts), its test
+  on a fight small enough to count by hand (tests/lean-diagnosis.test.ts);
+  a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
   scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
@@ -546,7 +549,7 @@ on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
 tight|logs|casual|<profile.json>` on `rules`, `gear
---rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
+--rules` and `gear-loop` (`diagnose` has none yet); `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
@@ -898,9 +901,8 @@ window: 13 of 14 pairs put the older press first; the order inside one
 ms is the export's own sort, docs/design/data.md "Cast events of one
 ms", round 99), opened inside its
 cooldown, or other, each class by the older icon's operator; from
-measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY,
-which adds `pressed`: an older window a press ran in, no icon in
-`--fresh`'s count), `--fresh` replays every log with the full tally; a
+measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY),
+`--fresh` replays every log with the full tally; a
 combo-window rule is judged on the second class only; measure's Time
 gates line sums the classes per group, "older icon up", and lists the
 development older icons by class and operator that moved),
@@ -940,9 +942,9 @@ ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
 record; it and `gates` name a source-less window's opener by its kit
 trigger, WindowTrace.fired; a combo trigger during the cooldown is
 lost: `combo-window-cooldown`, default `shut`, round 97; a
-press leaves its window open, count 1, `pressed`, which replayrun.ts
-openerAhead counts as shut: `combo-window-press`, default `kept`, round
-49; a window-timing reading's first check: `node
+press uses its window up, and an operator's own combo may light it again:
+docs/design/timeline.md "A press uses its icon up", round
+106; a window-timing reading's first check: `node
 scripts/probes/timing/kept-triggers.ts`, each press after a kept trigger
 that ran out inside the cooldown, against a fresh trigger; round 49
 ruled out `ready`),
@@ -995,8 +997,8 @@ operator, forced; on its WindowEvent too; windowhistory.ts openerWords;
 STATE_KEY leaves it out; printed as "event: …" by `replay --windows`,
 `gates` (per operator "windows by opening event", `--windows-in-cooldown`)
 and `decisions`' OPENER lines);
-a window replayCast opened for a press that found it shut carries
-TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
+a window replayCast opened for a press that found it shut has the
+WindowEvent kind `forced`) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
 scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"
@@ -1789,7 +1791,7 @@ complex to verify"):
   beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it, and one expected under 10 min goes in
   the side lane too (round 72: `with-lock --workers 3 --expect 3 npm run -s
-  efsim -- diagnose …`; a plain job says so; `--history 72 --what-if` plays the
+  efsim -- gear-loop …`; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside

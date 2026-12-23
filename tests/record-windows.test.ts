@@ -20,7 +20,7 @@ describe("TimelineScenario.recordWindows", () => {
     expect(plain.windowEvents).toBeUndefined();
     const kinds = new Set((recorded.windowEvents ?? []).map((e) => e.kind));
     expect(kinds.has("opened")).toBe(true);
-    expect(kinds.has("pressed")).toBe(true);
+    expect(kinds.has("used")).toBe(true);
   });
 
   it("changes nothing else: the same casts and landings", () => {

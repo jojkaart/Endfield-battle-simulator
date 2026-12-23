@@ -118,6 +118,6 @@ export function playBoth(kits: Partial<Record<Name, Kit>>, presses: Presses, mor
   const { model, names } = compileFight(data, scenario);
   const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
   const by = { presses: pressesOf(names, rotation) };
-  const report = new LeanCore(model, "checked").playOne(1, by, { landings: true, endState: true });
+  const report = new LeanCore(model, "checked").playOne(1, by, { record: true, looks: true, endState: true });
   return { model, by, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
 }

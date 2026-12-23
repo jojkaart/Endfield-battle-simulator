@@ -13,8 +13,15 @@ interface Exports {
   readonly play: () => void;
 }
 
-/** A press's frame and skill (null: the player takes back whom they control), and the rule it was made for: null for the opener's and an attack in between. */
-export type MadePress = readonly [frame: number, skill: number | null, rule: number | null];
+/**
+ * A press's frame and skill (null: the player takes back whom they control), and the rule it was made for with the place of
+ * its step: null for the opener's and an attack in between.
+ */
+export type MadePress = readonly [frame: number, skill: number | null, step: readonly [rule: number, place: number] | null];
+/** Whether a rule was followed with this press. */
+export function begins([, , step]: MadePress, rule: number): boolean {
+  return step?.[0] === rule && step[1] === 0;
+}
 /** Presses to play; one that was made for a rule is played as any other. */
 export type Presses = readonly (MadePress | readonly [frame: number, skill: number | null])[];
 /**
@@ -28,11 +35,30 @@ export interface Run {
   /** null: the opener never came to its end. */
   readonly openerEnd: number | null;
   readonly damageInOpener: number;
-  /** By rule, how often it was followed. */
-  readonly followed: readonly number[];
+
   /** Steps that couldn't start for too long, or whose button showed another skill; `rule` null: the opener's. */
   readonly givenUp: readonly { readonly frame: number; readonly rule: number | null; readonly step: number }[];
   readonly presses: readonly MadePress[];
+  /** Where they were asked for: what there was to see from a frame and a number of presses on, until the next. */
+  readonly looks: readonly (readonly [frame: number, presses: number, look: Look])[] | null;
+}
+
+/** What there is to see of a fight between two presses (looks.rs). */
+export interface Look {
+  readonly buffs: readonly number[];
+  readonly infliction: string | null;
+  readonly vulnerable: boolean;
+  readonly reactions: readonly string[];
+  readonly breached: boolean;
+  readonly staggered: boolean;
+  readonly spFull: boolean;
+  readonly spRegenerates: boolean;
+  /** The operators whose is lit up. */
+  readonly ultimates: readonly number[];
+  /** The operators whose icon is lit up, each with the one whose the shared key fires before it. */
+  readonly combos: readonly (readonly [operator: number, behind: number | null])[];
+  /** The rules whose needs are there, and whether the player has noticed a call for their press. */
+  readonly calledFor: readonly (readonly [rule: number, isNoticed: boolean])[];
 }
 
 /** A buff as it is on at a frame (buffs.rs ActiveBuff): what a report asks of it. */
@@ -62,6 +88,15 @@ export interface Landing {
   readonly crit: boolean;
   readonly crit_chance: number;
   readonly without_crit: number;
+  /** What each buff added to a zone of it, where looks were asked for. */
+  readonly raises: readonly { readonly buff: number; readonly zone: string; readonly amount: number }[];
+}
+
+/** Everything that landed or was given; `lost`: what of it the full bar didn't take. */
+export interface FightRecord {
+  readonly landings: readonly Landing[];
+  readonly sp: readonly { readonly source: number; readonly amount: number; readonly lost: number }[];
+  readonly energy: readonly { readonly to: number; readonly from: "spentSp" | "hit" | { readonly trigger: number }; readonly amount: number; readonly lost: number }[];
 }
 
 /** What a fight comes to (statistics.rs). */
@@ -70,12 +105,9 @@ export interface Statistics {
   readonly hits: readonly Tally[];
   /** By damage class. */
   readonly statuses: readonly Tally[];
-  /** By source. */
-  readonly sp: readonly number[];
-  /** By operator. */
-  readonly energy: readonly { readonly fromSpentSp: number; readonly fromKits: number }[];
   readonly damage: number;
-  readonly landings: readonly Landing[] | null;
+  /** Where it was asked for. */
+  readonly record: FightRecord | null;
 }
 
 /** One fight. */
@@ -85,12 +117,14 @@ export interface Report {
   readonly run: Run | null;
   /** By presses: the buffs at each frame asked for. */
   readonly buffs: readonly (readonly BuffOn[])[];
-  /** The fight's state at its end as its structs are written, where it was asked for; for tests alone. */
+  /** The fight's state at its end as its structs are written, where it was asked for. */
   readonly endState: unknown;
 }
 
 interface Also {
-  readonly landings?: boolean;
+  readonly record?: boolean;
+  /** By rules, what there was to see at any time; and in the record, what the buffs did for each landing. */
+  readonly looks?: boolean;
   readonly endState?: boolean;
 }
 
@@ -156,11 +190,11 @@ export class LeanCore {
 }
 
 /** What the core is asked, as it reads it (border.rs Order). */
-export function orderOf(seeds: readonly number[], by: Player, { landings = false, endState = false }: Also): object {
-  if ("rules" in by) return { seeds, by, landings, endState };
+export function orderOf(seeds: readonly number[], by: Player, { record = false, looks = false, endState = false }: Also): object {
+  if ("rules" in by) return { seeds, by, record, looks, endState };
   const { presses, onlyWhatStarts = false, buffsAt = [] } = by;
   const planned = { presses: presses.map(([frame, skill]) => [frame, skill]), onlyWhatStarts, buffsAt };
-  return { seeds, by: { presses: planned }, landings, endState };
+  return { seeds, by: { presses: planned }, record, looks, endState };
 }
 
 /** Calls the core with a text; its answer. The core's memory moves when it grows, so each look at it is a new one. */

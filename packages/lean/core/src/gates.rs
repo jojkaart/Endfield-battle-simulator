@@ -19,7 +19,7 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
         && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
-        && !behind_an_older_icon(model, fight, id)
+        && older_icon(model, fight, id).is_none()
 }
 
 /// Whether the attack button is one of the attacks a battle skill or an ultimate brings.
@@ -110,18 +110,19 @@ fn own_hits_left(fight: &Fight, operator: OperatorId) -> bool {
     awaited.is_none_or(|frame| frame <= fight.now)
 }
 
-/// One key fires every combo, the icon that has been up longest first: whether another operator's comes before.
-pub fn behind_an_older_icon(model: &Model, fight: &Fight, id: SkillId) -> bool {
-    let Some(window) = model.skills[id.0].window else { return false };
+/// One key fires every combo, the icon that has been up longest first: whose it fires before this one, if there is.
+pub fn older_icon(model: &Model, fight: &Fight, id: SkillId) -> Option<OperatorId> {
+    let window = model.skills[id.0].window?;
     let place = |window: WindowId| {
         let owner = model.windows[window.0].operator;
         (up_since(model, fight, window), model.operators[owner.0].combo_rank)
     };
-    let own = model.windows[window.0].operator;
-    (0..model.windows.len()).map(WindowId).any(|other| {
-        let up = model.windows[other.0].operator != own && is_open(fight, other);
+    let owner = |window: WindowId| model.windows[window.0].operator;
+    let others = (0..model.windows.len()).map(WindowId).filter(|&other| {
+        let up = owner(other) != owner(window) && is_open(fight, other);
         up && up_since(model, fight, other) <= fight.now && place(other) < place(window)
-    })
+    });
+    others.min_by_key(|&other| place(other)).map(owner)
 }
 
 /// When an open window's icon came up: once a combo it is for is off cooldown.

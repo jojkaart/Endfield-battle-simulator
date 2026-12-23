@@ -140,14 +140,12 @@ describe("Arclight's kit", () => {
     const ready = run(sc, [ULT, op("normal_skill", AFTER_EXPLOSION)], 400);
     const consumed = ready.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(ready.comboWindow[A]?.from).toBe(consumed);
-    // The example: combo at 117, its cooldown runs past the consumption (frame 188), which opens none: the window is the
-    // one the combo at 117 ran in (combo-window-press `kept`: open to its end, its count used).
+    // The example: combo at 117, its cooldown runs past the consumption (frame 188), which opens none.
     const s = run(example);
     const at = s.reactions.find((r) => r.kind === "statusConsumed")?.frame ?? NaN;
     expect(at).toBe(188);
     expect(fired(s, "combo_on_consumed")).toBe(1);
-    expect(s.comboWindow[A]).toMatchObject({ pressed: true, count: 1 });
-    expect(s.comboWindow[A]?.from).toBeLessThanOrEqual(117);
+    expect(s.comboWindow[A]).toBeUndefined();
     // Under combo-window-cooldown `trigger` it opens there all the same, its 6 s from it. The window's timing exactly
     // (windowOf: its record fields aside), its opener's record by field.
     const kept = run({ ...example, options: { ...example.options, assume: { ...example.options.assume, "combo-window-cooldown": "trigger" } } });

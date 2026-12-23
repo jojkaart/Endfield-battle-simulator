@@ -15,7 +15,6 @@ const READINGS: Readonly<Record<string, string>> = {
   "combo-queue": "queue",
   "combo-window-cooldown": "shut",
   "combo-window-count": "highest",
-  "combo-window-press": "kept",
   "combo-window-ultimate": "runs",
   "combustion-snapshot": "last-tick",
   "combustion-snapshot-zones": "atk",

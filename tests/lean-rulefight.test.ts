@@ -40,14 +40,14 @@ describe("a rule list's fight in a report's words", () => {
   ])("has the old engine's numbers for %s", (_words, reactionSeconds) => {
     const { data, scenario, list } = fight;
     const old = playRules(data, { ...scenario, options: { ...scenario.options, seed: 2 } }, list, { seed: 2, ...(reactionSeconds !== undefined && { reactionSeconds }) });
-    const run = core.play(core.list(list, null, reactionSeconds), 2, true);
+    const run = core.play(core.list(list, null, reactionSeconds), 2, { record: true });
     const near = (numbers: object) => JSON.parse(JSON.stringify(numbers), (_key, x: unknown) => (typeof x === "number" ? expect.closeTo(x, 3) : x)) as object;
     expect({ total: run.total, dps: run.sustainedDps, openerEnd: run.openerEnd, perOperator: run.perOperator, byKind: run.byKind }).toEqual(
       near({ total: old.total, dps: old.sustainedDps, openerEnd: old.openerEnd, perOperator: old.perOperator, byKind: old.byKind }),
     );
     expect(run.recorded).toMatchObject(near({ first60: old.first60, byMinute: old.byMinute, moments: { mean: old.sustainedMoments.mean, min: old.sustainedMoments.min, max: old.sustainedMoments.max } }));
     expect((run.recorded?.moments.var as number) / old.sustainedMoments.var).toBeCloseTo(1, 9);
-    expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , rule]) => rule) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
+    expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , step]) => step?.[0] ?? null) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
   });
 
   it("leaves the record out unless it is asked for", () => {
@@ -70,15 +70,16 @@ describe("cutting one's own ultimate short", () => {
   const cutsOf = (buff: string, xs: readonly CutUltimate[]) => xs.filter((x) => x.buff === buff).map(({ frame, rule, ultimate, ends }) => ({ frame, rule, ultimate, ends }));
 
   it("names the press, the rule it followed, the ultimate and when the buff would have ended", () => {
-    expect(cutsOf("squad_atk", cuts)).toContainEqual({ frame: 4348, rule: 7, ultimate: 4120, ends: 4452 });
-    expect(cuts.find((x) => x.frame === 4348)).toMatchObject({ operator: AKEKURI, skill: `${AKEKURI}_combo_skill` });
+    expect(cutsOf("squad_atk", cuts)).toContainEqual({ frame: 1400, rule: 10, ultimate: 1115, ends: 1493 });
+    expect(cuts.find((x) => x.frame === 1400)).toMatchObject({ operator: AKEKURI, skill: `${AKEKURI}_normal_skill` });
     expect(core.cutsOwnUltimate(play(fixedRules("akekuri"), 1))).toEqual([]);
   });
 
   it("names a combo whose operator's battle skill follows, which would have ended the buff as well", () => {
     const pair = (["combo", "battle"] as const).map((cast) => ({ operator: "Akekuri", cast }));
-    const paired = { ...unguarded, rules: unguarded.rules.map((rule, i) => (i === 7 ? { ...rule, do: pair } : rule)) };
-    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 1)))).toContainEqual({ frame: 6125, rule: 7, ultimate: 5915, ends: 6229 });
+    const during = { buff: { operator: "Akekuri", buff: "zone_hold" } };
+    const paired = { ...unguarded, rules: unguarded.rules.map((rule, i) => (i === 7 ? { when: { all: [rule.when, during] }, do: pair } : rule)) };
+    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 2)))).toContainEqual({ frame: 5928, rule: 7, ultimate: 5758, ends: 6032 });
   });
 
   it("names no press after which nothing would have read the buff, though it ends it", () => {

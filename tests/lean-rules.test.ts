@@ -442,6 +442,31 @@ describe("combos", () => {
     expect(again(2)).toEqual(["0 a.strike", "5 a.combo", "25 a.strike"]);
   });
 
+  const resets = when("resets", onCast("battle"), { kind: "cooldown", who: "self", skills: "combo", set: 0 }, { by: "teammate" });
+  const ownLight = (seconds: number) => when("light", onCast("battle"), { kind: "openCombo", seconds });
+  const twice = [["a", "battle"], ["a", "combo"], ["b", "battle"], ["a", "combo"]] as const;
+
+  it("uses an icon up with its press: a cooldown that ends sooner brings none back", () => {
+    const again = (light: KitTrigger) => press({ a: { skills: { strike, combo }, triggers: [resets, light] }, b: { skills: { strike } } }, twice);
+    expect(again(ownLight(6))).toEqual(["0 a.strike", "5 a.combo", "5 b.strike"]);
+    expect(again(lights(6))).toEqual(["0 a.strike", "5 a.combo", "5 b.strike", "25 a.combo"]);
+  });
+
+  it("lights an operator's icon for what their own combo does, too", () => {
+    const long: Act = { ...combo, hits: [{ at: 40 }], timing: { durationFrames: 60, exclusiveFrames: 50 } };
+    const own = when("own", { event: "hit", kinds: ["combo"] }, { kind: "openCombo" });
+    expect(press({ a: { skills: { strike, combo: long }, triggers: [resets, ownLight(0.5), own] }, b: { skills: { strike } } }, twice)).toEqual(["0 a.strike", "5 a.combo", "5 b.strike", "55 a.combo"]);
+  });
+
+  it("uses what lights the icon on the press's frame with it, if it comes before the press", () => {
+    const starts = when("starts", { event: "fightStart" }, { kind: "openCombo" });
+    const three = (cooldown: number, order: readonly ("a" | "b")[]) =>
+      press({ a: { skills: { combo: { ...combo, cooldown } }, triggers: [starts, lights()] }, b: { skills: { strike } } }, order.map((name) => [name, name === "a" ? "combo" : "battle"] as const));
+    expect(three(0, ["b", "a", "a"])).toEqual(["0 b.strike", "0 a.combo"]);
+    expect(three(0, ["a", "b", "a"])).toEqual(["0 a.combo", "0 b.strike", "20 a.combo"]);
+    expect(three(1, ["a", "b", "a"])).toEqual(["0 a.combo", "0 b.strike"]);
+  });
+
   it("keeps the highest count of a window's openings, but for those before its combo's last cooldown", () => {
     const fire: Act = { kind: "battle", hits: [{ applies: [inflict("fire", 2)] }] };
     const shared: Act = { ...combo, cooldown: 2, cooldownGroup: "both", hits: [{}] };

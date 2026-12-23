@@ -46,8 +46,8 @@ interface KeyEnv {
   readonly amounts?: boolean;
 }
 
-/** A combo window's record fields: for the views, never read by the fight (by: the opening trigger, event: the battle event behind it, forced: opened for a press that found it shut). */
-export const WINDOW_RECORD_FIELDS = ["by", "event", "forced"] as const;
+/** A combo window's record fields: for the views, never read by the fight (by: the opening trigger, event: the battle event behind it). */
+export const WINDOW_RECORD_FIELDS = ["by", "event"] as const;
 
 /**
  * A combo window's entry without its record fields (WINDOW_RECORD_FIELDS): the part STATE_KEY's comboWindow rule keys,
@@ -55,7 +55,7 @@ export const WINDOW_RECORD_FIELDS = ["by", "event", "forced"] as const;
  * point 2: an exact `toEqual` on a window broke when `event` was added, found only by smoke).
  */
 export function windowKeyPart<W extends TimelineState["comboWindow"][string]>(w: W): Omit<W, (typeof WINDOW_RECORD_FIELDS)[number]> {
-  const { by: _by, event: _event, forced: _forced, ...x } = w;
+  const { by: _by, event: _event, ...x } = w;
   return x;
 }
 
@@ -176,7 +176,7 @@ const STATE_KEY: KeyRules<TimelineState> = {
   // Read as "> frame" (resources.ts gainEnergy) and set anew (casting.ts).
   energyBlockedUntil: (e, env) => entries(e, (f) => f > env.frame),
   energyOverflow: "a statistic (energy lost to a full bar): nothing in the fight reads it",
-  energyGained: "a statistic (energy gained by source, for the rules' diagnosis): nothing in the fight reads it",
+  energyGained: "a statistic (energy gained by source, for the log's energy view): nothing in the fight reads it",
   energyBlocked: "a statistic (energy a blocked gain would have given, for the log replay's views): nothing in the fight reads it",
   energySpent: "a statistic (energy taken from the bar): nothing in the fight reads it",
   spOverflow: "a statistic (SP granted past the cap): nothing in the fight reads it",
@@ -185,8 +185,8 @@ const STATE_KEY: KeyRules<TimelineState> = {
   readySets: "a statistic (what set each ready frame, for the log replay's views): nothing in the fight reads it",
   rolls: "a statistic (a replayed fight's chance draws, for the log replay's views; absent in a simulation): nothing in the fight reads it",
   // Read through windowOpen (`until < frame`: closed) or with `until >= frame`, but a follow-up combo's count (endedWindowsRead).
-  // Its `by` (the opening trigger's id), `event` (the battle event behind it, WindowOpener) and `forced` are records
-  // for the views: nothing in the fight reads them.
+  // Its `by` (the opening trigger's id) and `event` (the battle event behind it, WindowOpener) are records for the
+  // views: nothing in the fight reads them.
   comboWindow: (w, env) => Object.fromEntries(Object.entries(entries(w, (x, k) => x.until >= env.frame || env.scenario.endedWindowsRead.has(k))).map(([k, x]) => [k, windowKeyPart(x)])),
   // Read by any later `element: "window"` application, however long ago it was set.
   comboTrigger: true,
