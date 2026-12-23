@@ -53,10 +53,11 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    statistics itself (the owner, 2026-12-22): one module, told by the rules what happened (a hit landed, SP or energy came
    or went, a buff began or ended, a press was made, waited or was given up), which adds it up. No rule ever reads it, so
    it can't change a fight, and the rules' own state holds nothing for it. *(Test: the same fight with and without it.)*
-   - *In every run:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; buff and
-     debuff uptime; Stagger dealt, breaks and the damage inside them; presses by skill, given up and wasted; damage over
-     time. Sums in fixed places, added up over a run's seeds.
-   - *On request, since it costs more:* the full list of hits and events, for a timeline or a question about one moment, and
+   - *In every run, the sums:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; the
+     presses, with the rule each was for, and those given up. In fixed places, each fight by itself.
+   - *On request, the record*, since it costs more (round 103 moved uptimes, Stagger and damage over time here: only a report
+     on one list shows them, and searches play a hundred fights for each it asks for): the full list of hits and events, for
+     damage over time, uptimes, a timeline or a question about one moment, and
      with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
      (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
      outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
@@ -69,7 +70,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 **How it stays right**
 
 9. **Refuse, never approximate.** A kit feature the compiler doesn't know stops the run before the fight, naming the kit
-   and the field. A team that can't be played falls back to the old engine and the report says so.
+   and the field. `efsim rules`' report and table then play on the old engine and say so in their first line; everything
+   else refuses.
 10. **Simplify first, then port.** Porting reads every rule of the old engine closely, which is the chance to ask what it is
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
@@ -238,7 +240,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 |---|---|---|
 | 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; a report on a refused team falls back by name, a search refuses it | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
@@ -645,12 +647,12 @@ some amounts have the sign the fight gives them.
 
 **What is refused**: dives, dodges and the cues no list has, until the first list that needs them. A dive comes with the
 first list for Tangtang, whose ultimate a dive ends with a bigger bang than going without: only her teams plausibly need one
-(the owner, 2026-12-23). That is stage 3 or later; until then a list with a dive falls back to the old engine by name.
+(the owner, 2026-12-23). That is stage 3 or later; until then a report on a list with a dive falls back to the old engine by name.
 
-Against 306 of the 451 enemies the example team plays. What some stages' enemies have of their own is refused by its
-field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of
-their own, before a report plays stage fights. An enemy without a Stagger bar (14) or without attributes at the fight's level
-(20) stays refused, by that name: there is no fight to compare.
+Against 409 of the 451 enemies an example team plays at level 90. What some stages' enemies have of their own is refused by
+its field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round
+of their own, stage 3's last step. An enemy without a Stagger bar (14) or without attributes at the fight's level (20) stays
+refused, by that name: there is no fight to compare.
 
 ## Stage 3's map: statistics
 
