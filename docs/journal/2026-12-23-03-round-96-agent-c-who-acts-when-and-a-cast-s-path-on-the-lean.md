@@ -1,6 +1,6 @@
 ## 2026-12-23: Round 96, agent C: who acts, when, and a cast's path on the lean core
 
-Goal: set C of [stage 2's map](../design/lean-core.md#stage-2s-map): triggers and what they do to skills, cooldowns, combo
+Goal: set C of [stage 2's map](../design/lean-core.md): triggers and what they do to skills, cooldowns, combo
 windows, chains, jumps, stops, the enemy's attacks, who is controlled; so that the kits play on the lean core and give the
 engine's fight.
 

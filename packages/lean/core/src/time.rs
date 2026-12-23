@@ -8,6 +8,11 @@ pub const SECOND: Frame = 30;
 /// Later than any frame a fight reaches, with room to add to it.
 pub const NEVER: Frame = i32::MAX / 2;
 
+/// The first of some moments still to come; NEVER if none is.
+pub fn next_after(now: Frame, moments: impl IntoIterator<Item = Frame>) -> Frame {
+    moments.into_iter().filter(|&moment| moment > now).min().unwrap_or(NEVER)
+}
+
 /// The nearest whole number of frames, half a frame upwards.
 pub fn rounded(frames: f64) -> Frame {
     (frames + 0.5).floor() as Frame

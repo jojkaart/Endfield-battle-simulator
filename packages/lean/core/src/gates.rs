@@ -7,18 +7,19 @@ use crate::kinds::SkillKind;
 use crate::model::{BasicAttack, Deed, Model};
 use crate::time::Frame;
 
-/// Whether a press of the skill starts it on this frame.
+/// Whether a press of the skill starts it on this frame. The attack button asks on every frame, so what is quick to
+/// ask and mostly says no comes first.
 pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(press) = &skill.press else { return false };
-    usable(model, fight, id)
+    lets_go(model, fight, id)
+        && usable(model, fight, id)
         && (!skill.finisher
             || fight.stagger.can_be_finished(fight.now) && !attacks_are_enhanced(model, fight, skill.operator))
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
-        && lets_go(model, fight, id)
         && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
-        && skill.window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
+        && !behind_an_older_icon(model, fight, id)
 }
 
 /// Whether the attack button is one of the attacks a battle skill or an ultimate brings.
@@ -39,15 +40,10 @@ pub fn swaps_back(model: &Model, fight: &Fight) -> bool {
 /// operator is busy isn't on the button.
 fn usable(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
-    ready(model, fight, id)
+    fight.cooldowns.over(id) <= fight.now
+        && skill.window.is_none_or(|window| is_open(fight, window))
         && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
         && fight.energy.enough(skill.operator, skill.energy_cost)
-}
-
-/// Off its cooldown, and for a combo its window open.
-fn ready(model: &Model, fight: &Fight, id: SkillId) -> bool {
-    let window = model.skills[id.0].window;
-    fight.cooldowns.over(id) <= fight.now && window.is_none_or(|window| is_open(fight, window))
 }
 
 fn is_open(fight: &Fight, window: WindowId) -> bool {
@@ -71,7 +67,8 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let goes_over = || {
         let mut ways = running.goes_over.iter().filter(|way| way.skills.contains(&id));
         ways.any(|way| {
-            way.from <= playing
+            // In a stop `playing` can fall behind a jump taken already.
+            acting.frame_of(acting.first_played(way.from)) <= fight.now
                 && playing <= way.until
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })
@@ -114,7 +111,8 @@ fn own_hits_left(fight: &Fight, operator: OperatorId) -> bool {
 }
 
 /// One key fires every combo, the icon that has been up longest first: whether another operator's comes before.
-fn behind_an_older_icon(model: &Model, fight: &Fight, window: WindowId) -> bool {
+pub fn behind_an_older_icon(model: &Model, fight: &Fight, id: SkillId) -> bool {
+    let Some(window) = model.skills[id.0].window else { return false };
     let place = |window: WindowId| {
         let owner = model.windows[window.0].operator;
         (up_since(model, fight, window), model.operators[owner.0].combo_rank)
@@ -156,23 +154,9 @@ pub fn combo_cooled(model: &Model, fight: &Fight, operator: OperatorId) -> bool 
     skill.is_some_and(|skill| fight.cooldowns.over(skill) <= fight.now)
 }
 
-/// Whether the combo key fires this operator's.
-pub fn combo_next(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    let Some(skill) = shown(model, fight, operator, SkillKind::Combo) else { return false };
-    let window = model.skills[skill.0].window;
-    ready(model, fight, skill) && window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
-}
-
-/// Whether a button is lit up, and shows one of some skills.
-pub fn button_usable(
-    model: &Model,
-    fight: &Fight,
-    operator: OperatorId,
-    button: SkillKind,
-    shows: Option<&[SkillId]>,
-) -> bool {
-    shown(model, fight, operator, button)
-        .is_some_and(|skill| shows.is_none_or(|shows| shows.contains(&skill)) && usable(model, fight, skill))
+/// The skill an operator's button shows, if it is lit up.
+pub fn lit(model: &Model, fight: &Fight, operator: OperatorId, button: SkillKind) -> Option<SkillId> {
+    shown(model, fight, operator, button).filter(|&skill| usable(model, fight, skill))
 }
 
 /// The ring the game closes around some buttons: a press counts for more once it is there.

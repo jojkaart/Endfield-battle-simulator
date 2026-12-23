@@ -83,4 +83,4 @@ statistics stay inside `Fight`, since taking them out adds a parameter to some 2
 the gates and those answers: 900 random rule lists on both engines without a real difference. Fixed: a list's `filler`
 was never read and four mistakes in a list went unsaid (now refused by name), the comparison called an infliction that
 had run out a difference, presses out of order turned the clock back (now refused), and a file saved while cargo ran
-could keep a wrong core. The rest is the [preparation of stage 2](../design/lean-core.md#stage-2s-map).
+could keep a wrong core. The rest is the [preparation of stage 2](../design/lean-core.md).

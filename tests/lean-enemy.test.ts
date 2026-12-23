@@ -7,7 +7,7 @@ import { builtCore } from "@efsim/lean";
 import { playBoth } from "../scripts/lean-kits.ts";
 import { gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
-builtCore();
+builtCore("checked");
 
 const applies = (...what: KitApplication[]): Act => ({ kind: "battle", hits: [{ applies: what }] });
 /** An ultimate that stops everyone else for so many frames. */

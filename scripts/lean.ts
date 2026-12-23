@@ -19,8 +19,6 @@
 //   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1)
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
-//   --sets   census: each feature row of stage 2's map (docs/design/lean-core.md) with the kits that lack it now, numbers
-//            and features the map has wrong, and which kits play once which sets are in
 //   sizes    the core's lines, kinds and state fields, each against its ceiling
 //   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
 //            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there),
@@ -45,7 +43,7 @@ import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
 import { breakRules } from "./lean-break.ts";
 import { playRandom, randomLists, randomTeams } from "./lean-random.ts";
-import { setLines, sizeLines } from "./lean-sizes.ts";
+import { sizeLines } from "./lean-sizes.ts";
 import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
@@ -265,7 +263,6 @@ async function main(argv: readonly string[]): Promise<number> {
     player: { type: "string", default: USUAL_PLAYER.name },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "4" },
-    sets: { type: "boolean", default: false },
     team: { type: "string", default: TEAM },
     teams: { type: "boolean", default: false },
     with: { type: "string", default: "" },
@@ -301,7 +298,6 @@ interface Options {
   readonly player: string;
   readonly seed: string;
   readonly seeds: string;
-  readonly sets: boolean;
   readonly team: string;
   readonly teams: boolean;
   readonly with: string;
@@ -329,8 +325,7 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       return playRandom(make, Number(values.seed), Number(values.lists), say) ? 0 : 1;
     }
     case "census":
-      if (values.sets) setLines(census(fight)).forEach(say);
-      else printCensus(fight, named(values.with));
+      printCensus(fight, named(values.with));
       return 0;
     case "speed":
       if (values.against) await speedAgainst(fight, values.against, player);

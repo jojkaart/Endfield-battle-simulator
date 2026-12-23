@@ -9,6 +9,7 @@ import { loadGameData } from "@efsim/data";
 import { framesOf, playRules, resolveRuleList, simulate, type GameData, type KitTrigger, type OperatorKit } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { fightOf, type Act } from "../scripts/lean-kits.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
@@ -28,6 +29,17 @@ describe("event stepping", () => {
     const at = (stepping: "events" | "frames") => playRules(data, fight, list, { seed: 3, stepping }).rotation.map((a) => a.at);
     expect(at("events")).toContain(17);
     expect(at("events")).toEqual(at("frames"));
+  });
+
+  // The known model error "The rule player overlooks a way on whose first frame a jump skipped": by events 53, once fixed 18.
+  it("looks where a jump lands, but for a window whose first frame it skipped as a stop began", () => {
+    const one: Act = { kind: "combo", hits: [], timing: { durationFrames: 60, exclusiveFrames: 50, jumps: [{ at: 4, to: 15, conditional: false }], windows: [{ from: 10, to: 30, skills: ["a.next"] }] } };
+    const breaks: Act = { kind: "battle", hits: [{ at: 4, poise: 100_000 }] };
+    const made = fightOf({ a: { skills: { one, next: { kind: "battle", hits: [] } } }, b: { skills: { breaks } } }, {});
+    const [a, b] = made.scenario.team.map((x) => x.operator) as [string, string];
+    const list = { opener: [{ operator: b, cast: "battle" }, { operator: a, cast: "combo" }, { operator: a, cast: "battle" }], rules: [] } as const;
+    const at = (stepping: "events" | "frames") => playRules(made.data, made.scenario, list, { seed: 1, stepping }).rotation[2]?.at;
+    expect([at("frames"), at("events")]).toEqual([18, 53]);
   });
 
   it.each(EXAMPLE_TEAMS)("%s: the same run as stepping frame by frame (several seeds, full energy and from zero)", (t) => {

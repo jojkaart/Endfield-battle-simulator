@@ -1,6 +1,6 @@
 ## 2026-12-22: Round 92: the lean core made ready for three agents at once
 
-Goal: the preparation of [stage 2's map](../design/lean-core.md#stage-2s-map), so that three agents can add the features
+Goal: the preparation of [stage 2's map](../design/lean-core.md), so that three agents can add the features
 the kits still lack side by side, without waiting for each other or meeting in the same function.
 
 **Seams.** What a trigger does and what a kit's action compiles to are a list, a line a kind, each a call into its

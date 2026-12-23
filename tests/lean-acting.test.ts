@@ -5,7 +5,7 @@ import type { Element, KitTrigger, SkillType } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { gives, hitOf, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
-builtCore();
+builtCore("checked");
 
 const none: Act = { kind: "battle", hits: [] };
 const standsStill = (frames: number): Act => ({ kind: "ultimate", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0) }] } });
@@ -190,6 +190,22 @@ describe("a skill's way into another", () => {
     // Frame 50 comes on frame 40, and with it skipped, 80 on 50.
     const skips = (to: number) => steps({ skills: { long: long({ jumps: [{ at: 15, to, conditional: false }] }), next } }, ["combo", "battle"]);
     expect([skips(25), skips(55)]).toEqual([["0 long", "40 next"], ["0 long", "40 next"]]);
+  });
+
+  // The Stagger on frame 4 stops everybody for 14 frames, and on the same frame the skill jumps to its frame 15.
+  const breaks: Act = { ...strike, hits: [{ at: 4, poise: 100_000 }] };
+  const jumps = (kind: Act["kind"], from: number): Act => ({ kind, hits: [], timing: { inputMap: ["a.next"], durationFrames: 60, exclusiveFrames: 50, jumps: [{ at: 4, to: 15, conditional: false }], windows: [{ from, to: 30, skills: ["a.next"] }] } });
+
+  it("isn't open yet while a stop holds the skill, though the skill has jumped past it on the stop's first frame", () => {
+    const next: Act = { kind: "basic", hits: [], chainStep: true };
+    expect(press({ a: { skills: { one: jumps("basic", 4), next } }, b: { skills: { breaks } } }, [["b", "battle"], ["a", "basic"], ["a", "basic"]]).slice(0, 3)).toEqual(["0 b.breaks", "0 a.one", "18 a.next"]);
+  });
+
+  it("opens where the jump lands if the jump skips its first frame, whether a stop holds the skill or not", () => {
+    const next: Act = { kind: "battle", hits: [] };
+    const third = (from: number, first: Act) => press({ a: { skills: { one: jumps("combo", from), next } }, b: { skills: { first } } }, [["b", "battle"], ["a", "combo"], ["a", "battle"]], {}, "frames")[2];
+    expect([4, 10, 15, 17].map((from) => third(from, breaks))).toEqual(["18 a.next", "18 a.next", "18 a.next", "20 a.next"]);
+    expect([4, 10, 15, 17].map((from) => third(from, none))).toEqual(["4 a.next", "4 a.next", "4 a.next", "6 a.next"]);
   });
 
   /** A chain of two, whose first goes over into the second only under a condition, and into it from frame 25 on anyway. */

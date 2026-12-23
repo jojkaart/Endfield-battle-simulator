@@ -1,6 +1,6 @@
 ## 2026-12-23: Round 96, agent B: what a kit remembers and gives, in the lean core
 
-Goal: set B of [stage 2's map](../design/lean-core.md#stage-2s-map): buffs, stacks, energy, SP and the values a kit's numbers
+Goal: set B of [stage 2's map](../design/lean-core.md): buffs, stacks, energy, SP and the values a kit's numbers
 are read from, as far as the kits need them, so that they play on the lean core and give the old engine's fight.
 
 **Done.** All rows of the set, and no kit lacks anything of it: modifiers under a condition; stacks; ultimate energy given,
