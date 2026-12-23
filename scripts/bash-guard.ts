@@ -79,7 +79,7 @@ const SAFE = "Write the text with the Write tool into scratch/ and run that file
 
 /** An inline interpreter script's flag: python -c, node -e / --eval / -p, perl / ruby -e, sh / bash -c. */
 const INLINE = /(?:^|[\s;&|(])(?:python3?|node|perl|ruby|(?:ba|z)?sh)(?:\s+-[A-Za-z]+)*\s+(?:-c|-e|--eval|-p)(?=\s)/;
-/** A heredoc (<<WORD, <<-WORD, <<'WORD', <<"WORD"), not a here-string (<<<). */
+/** A heredoc (<<WORD, <<-WORD, <<'WORD', <<"WORD"), not a here-string (<<<); refusal asks for a line after it too. */
 const HEREDOC = /(?:^|[^<])<<-?\s*(?:'[^']+'|"[^"]+"|\\?[A-Za-z_][\w.-]*)/;
 
 /** Whether the command has a backtick the shell would run: outside single quotes and not escaped. */
@@ -107,7 +107,9 @@ export function sedInsertion(command: string): boolean {
 /** Why the command is refused, or undefined. */
 export function refusal(command: string): string | undefined {
   // Text inside single quotes can hold "<<" harmlessly only as data; a heredoc there is rare enough to refuse too.
-  if (HEREDOC.test(command)) return `a heredoc (CLAUDE.md forbids it: the guard judges the whole text, and a shell expands $ and backticks in an unquoted one). ${SAFE}`;
+  // Its body starts on the next line: a command without one shifts bits (round 110, the round-87-lean-core report point 7).
+  const heredoc = HEREDOC.exec(command);
+  if (heredoc && command.includes("\n", heredoc.index)) return `a heredoc (CLAUDE.md forbids it: the guard judges the whole text, and a shell expands $ and backticks in an unquoted one). ${SAFE}`;
   if (INLINE.test(command)) {
     if (command.includes("\n")) return `an inline script over several lines (python3 -c / node -e / bash -c with a newline: CLAUDE.md forbids it). ${SAFE}`;
     if (command.includes("`")) return `an inline script with a backtick (in double quotes the shell runs it as a command and puts its output in the text: how docs/open-problems.md got "the  assumption ()"). ${SAFE}`;

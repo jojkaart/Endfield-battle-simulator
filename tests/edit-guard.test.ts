@@ -180,6 +180,9 @@ describe("a shell substitution's damage in a doc", () => {
 describe("scripts/bash-guard.ts", () => {
   it("refuses a heredoc and an inline script over lines or with a backtick", () => {
     expect(refusal("cat > scratch/x.py <<'EOF'\nprint(1)\nEOF")).toMatch(/a heredoc/);
+    for (const c of ["cat <<EOF\nx\nEOF", "cat <<-EOF > a\n\tx\n\tEOF", 'python3 - <<"X" && ls\nprint(1)\nX', "grep -n '1 << x' a.rs\ncat << EOF > b\ny\nEOF"]) expect(refusal(c), c).toMatch(/a heredoc/);
+    // Round 110 (the round-87-lean-core report point 7): a shift in one line of bit-mask code.
+    for (const c of ["sed -i 's/(1 << opOf.get(x))/(1 << op)/' a.rs", "grep -n '<<' 'a.rs'", "rg 'mask << bit' packages/lean/core/src"]) expect(refusal(c), c).toBeUndefined();
     expect(refusal("python3 -I -c \"import sys\nprint(1)\"")).toMatch(/several lines/);
     expect(refusal(`python3 -c "s = s.replace('${B}x${B}', 'y')"`)).toMatch(/backtick/);
     expect(refusal("node -e \"a\nb\"")).toMatch(/several lines/);
