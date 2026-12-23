@@ -6,6 +6,7 @@ import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
 import { ultimatesReadyLine } from "../packages/cli/src/ultimateready.ts";
 import { newPieces, slotPieces } from "../scripts/probes/gear/farm-order.ts";
+import { bestOrder, swapsBetween } from "../scripts/probes/gear/piece-order.ts";
 import { loadouts, undominated, type PricedPiece } from "../scripts/probes/gear/team-gear.ts";
 import { targetOf } from "../scripts/probes/gear/ultimate-window.ts";
 
@@ -72,5 +73,27 @@ describe("the gear probes' choices", () => {
 
   it("read a want's words", () => {
     expect([targetOf("=", 30), targetOf("+1", 30), targetOf("x1.5", 30), targetOf("40", 30)]).toEqual([{ lines: 0 }, { lines: 1 }, { fill: 45 }, { fill: 40 }]);
+  });
+});
+
+describe("the order of single pieces", () => {
+  const part = (piece: string) => ["body", "hand", "kit"].findIndex((p) => piece.startsWith(p));
+
+  it("puts each new piece against an old one of its part, twice where a piece is worn twice", () => {
+    const from = [["body a", "hand a", "kit a", "kit a"], ["body b", "hand b", "kit b", "kit c"]];
+    const to = [["body x", "hand a", "kit x", "kit y"], ["body b", "hand b", "kit c", "kit x"]];
+    expect(swapsBetween(from, to, part)).toEqual([
+      { operator: 0, off: "body a", on: "body x" },
+      { operator: 0, off: "kit a", on: "kit x" },
+      { operator: 0, off: "kit a", on: "kit y" },
+      { operator: 1, off: "kit b", on: "kit x" },
+    ]);
+  });
+
+  it("takes the order worth the most on the way, not the best first piece", () => {
+    // Change 0 is the best first one, but 1 and 2 pay only together, and then far more.
+    const worth = [0, 3, 0, 2, 2, 4, 10, 11];
+    expect(bestOrder(3, (state) => worth[state] as number)).toEqual([2, 1, 0]);
+    expect(bestOrder(2, (state) => [0, 3, 1, 4][state] as number)).toEqual([0, 1]);
   });
 });
