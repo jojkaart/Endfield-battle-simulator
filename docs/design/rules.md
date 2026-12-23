@@ -405,16 +405,16 @@ icons behind it, and which rules fired while a combo of their later
 presses waited behind an older icon (a sequence whose cue isn't its
 combo can still start there).
 
-**Checks on a run** (`checkRuleRun`, policydiag.ts, for the searches and
-`exampleChecks`; for the report and the tables the lean core's
-`RuleFight.cutsOwnUltimate`, packages/lean rulefight.ts, last paragraph
-below; the architecture review's invariants): every press of a skill button cast what the button
-showed then (and `shows`, if given); no press of an operator's battle or
+**Checks on a run** (the "example checks": `RuleFight.cutsOwnUltimate`,
+packages/lean rulefight.ts; its answers are policydiag.ts `CutUltimate`):
+no press of an operator's battle or
 combo button ended a state its own ultimate gave it (the buffs its hits
 and its cast's triggers give its side, Link stacks aside) sooner than
 without that press, compared over the next 2 s (Liino's End Stance in
-Cosmovoice: the class of the bug found on the damage graph); `simulate`
-replays the rotation to the same hits. A buff the kit ends into the
+Cosmovoice: the class of the bug found on the damage graph). Two more
+invariants of the architecture review had to be checked on the old
+engine's runs and hold on the lean core by how it is built: it presses
+what the button shows, and its runs are their presses. A buff the kit ends into the
 ultimate's own follow-up isn't its state for this check (round 59,
 `ultimateBuffs`: a trigger that ends it and gives a buff another ultimate
 of the kit needs in its `available`): Arcane's second Cluster Strike ends
@@ -445,38 +445,30 @@ SP cost's that the skill needs, or that a trigger of its cast or hit
 pays for (Da Pan's Prep Ingredients, Zhuang Fangyi's free battle skill,
 Mi Fu's Trail and Mangle, Camille's Hunter Pursuit); a test lists them
 all, so a new kit's is read once. tests/policy-checks.test.ts runs every example list
-(`exampleChecks`, `EXAMPLE_CHECK_RUNS`: 2 seeds full energy, 1 from zero,
+(ruleruns.ts `exampleChecks`: 2 seeds full energy, 1 from zero,
 the lists' own fight, `rulesScenario`'s 300 s and crit mode, since round
-72) and expects none of the first two, and a constructed End Stance
+72) and expects no cut, and a constructed End Stance
 list to be caught.
 
-On the lean core (round 103) only the cut has to be looked for: the core
-presses what the button shows, and its runs are their presses, by how it
-is built. It plays the run's presses again and looks at the operator's
+The run's presses are played again, with a look at the operator's
 buffs the frame before each press and 2 s after it; for a buff that is
-gone, it plays the fight without the press and looks again. **It finds
-more than the old check**, for two reasons:
+gone, the fight is played without the press for another look. Two kinds of
+presses are left out with it:
 
-- A later press that can't start on its frame is left out. The old check
-  presses it as soon as it can start, up to seconds later, and looks only
-  then: it misses a cut whose buff would have ended meanwhile.
-- The operator's own next battle skills and combos are left out too. Of a
+- A later press that can't start on its frame. Pressed as soon as it can,
+  up to seconds later, it would move the look past the buff's own end.
+- The operator's own next battle skills and combos. Of a
   combo and a battle skill right after it, either would have ended the
-  buff, so the old check, which takes out only the one it judges, names
-  neither.
+  buff, so with one of them left in neither would be named.
 
-The lists of the example teams and their variants with the guards taken
-out, 52 fights: 114 cuts by the old check, 134 by the core's. With their
+The old engine's check did neither and is gone since round 105: of the
+lists of the example teams and their variants with the guards taken
+out, 52 fights, it named 114 cuts, the core's names 134. With their
 guards, over 208 fights at the usual delay, only
 examples/variants/typhoeus-arcane-int has any, on both: in 10 of its 16
 fights Arcane's battle skill or combo cuts her `int_amp_ult2`
-(tests/policy-checks.test.ts holds the variants' lists to the check, by
-the core's, with this one as the known failure).
-
-**Until step 2 of [the plan](lean-core-stage3.md) both are in use**: the
-report and the tables go by the core's; the guided search, its guards
-(`guardEdits`), `gear-loop` and the example teams' test by the old one. So
-a report can name a cut in a list that a search has just passed.
+(tests/policy-checks.test.ts holds the variants' lists to the check,
+with this one as the known failure).
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
 guided search confirmed a list whose Rossi combo cut his own Crit DMG
@@ -488,7 +480,8 @@ ultimate's frame and when the buff would have ended (`ends`);
 Akekuri's own ultimate (4 runs)"); `guardEdits` makes such a rule wait
 `since` that operator's ultimate for as long as the cut buffs would have
 lasted, and two seconds more. `efsim rules` prints the verdict on its
-seed runs (an "Example checks" line, RulesRecord `checks`), and with
+first `REPORT_CHECKED` (10) seeds' runs (an "Example checks" line,
+RulesRecord `checks`; they can take several times the run), and with
 several lists a `checks` column from each list's first
 `TABLE_CHECK_SEEDS` (3) seeds of each start. The guided search keeps a
 candidate only when its screening runs fail the checks no more often
@@ -503,8 +496,7 @@ her guard, 4 seeds: 3 of 4 runs failing → 0 with her combo only 13 s
 after her ultimate, +1.41% ± 1.30); the report says so, and names what
 the final list still fails. `--out` is written only when the list it
 writes fails `exampleChecks` and the verify runs no more often than the
-input list (else `<out>.unconfirmed`, as a lost confirmation). The
-checks cost about 1.5 runs' time a run.
+input list (else `<out>.unconfirmed`, as a lost confirmation).
 
 Until round 72 the test played 120 s, shorter than a rules run: on 300 s
 runs the Estella example's Akekuri combo (rule 10) cut her own
@@ -564,8 +556,11 @@ the rolled-crit runs. On the three teams the crits' sd is 350–380 DPS,
 the delays' 550–2,900: the delays dominate.
 
 **The report**: sustained DPS after the opener over a long fight (300 s
-default, `--duration`), mean and spread over 5 reaction-delay seeds with
-expected crits, and the distribution over delays and crits; the whole fight's total, damage per minute, the first 60 s
+default, `--duration`), its mean with its standard error over 48
+reaction-delay seeds (`REPORT_SEEDS`; 5 where the old engine plays), and
+the distribution over delays and crits; beside it the same from the other
+start, where the scenario has a companion, and the mean of both, which is
+what the team pages quote (everything else is from the given start); the whole fight's total, damage per minute, the first 60 s
 (comparable with a 60 s timeline under the same start); **robustness**:
 sustained DPS as a bot (delay 0), at the default delay and at twice it;
 which rules fired how often; presses given up; shares; and the
@@ -582,6 +577,16 @@ one plays and what the core lacks, and every `--json` record has it
 checked"). `--contribution` plays the whole report there. The reference
 line is the core's too: the old engine only says on which frame each press
 of the rotation starts.
+
+The searches play on the core as well (round 105): the guided search,
+`gear --rules`, `gear-loop` and `diagnose`'s DPS and marginal values. They
+have nothing to fall back on. A team or an input list the core can't play
+is refused before the first fight, naming what it lacks; an edit or a
+loadout it can't play is left out, and the report says which and why
+("Not tried, …"). The old engine, on its workers, still plays what the
+core has no answer to: the fights a guided search looks through for what
+the kept list misses (`guideRules`) and its rollouts, and the fights of a
+diagnosis' tables. No number a search compares comes from those.
 
 **The random rule search** (`rules --search`) is gone since round 103: the
 guided search (below) finds what it couldn't. What is left of it are the
@@ -899,7 +904,7 @@ its zero-energy companion `<team>-zero.scenario.json` (the same but its
 `startEnergy`) and `<team>.rules.json`; with all three it is one of
 cli rules.ts `exampleTeams`, which scripts/team-ab.ts's default teams
 (and its short seeds ticket, `SHORT_SEED_TEAMS`), the example checks
-(policydiag.ts `exampleChecks`, "Checks on a run") and the event stepping's reference
+(ruleruns.ts `exampleChecks`, "Checks on a run") and the event stepping's reference
 (tests/policy-stepping.test.ts) read, so no list needs an edit (round
 71, the si-mimino-rossi-endmin-team report point 2: five hand-kept
 lists, one found only by a premerge). What is left by hand:
@@ -1188,11 +1193,10 @@ miss of all, gains nothing).
 
 Round 81's speed work, agent C: the lead's suspicion 4, whole fights
 played more than once (the example checks' counterfactual re-plays, and
-every search candidate played in full on every seed).
-`scripts/probes/speed/search-census.ts` reports every batch of runs a
-search plays (rulespool.ts `observeBatches`: what it is for, its runs,
-those with checkRuleRun, its CPU over every thread) and each round's
-candidates per seed (GuidedOptions.census). The census, on the Si team
+every search candidate played in full on every seed). A census of every batch of
+runs a search plays and of each round's candidates per seed (its probe
+went in round 105, when the searches' fights moved to the lean core), on
+the Si team
 (`examples/variants/si-mimino-rossi-endmin*`, then the example; 3 workers; `--guided` with the tight
 player, gear-loop with its casual one), each kind's share of the CPU:
 
@@ -1212,8 +1216,7 @@ player, gear-loop with its casual one), each kind's share of the CPU:
   60 of 408 (2.4% of the loop): over the round's 10% bar on the search.
   After 2 seeds the drops are about as many (25, 24, 17), the bar
   noisier.
-- **The checks** (checkRuleRun: 0.89 of a plain run, in-process on 4
-  seeds) are played only for the candidates that passed (3.8%), the
+- **The checks** (then 0.89 of a plain run) are played only for the candidates that passed (3.8%), the
   verify runs and the example checks: the kept list's own checks, kept
   whole.
 - **A fork's bound.** A candidate's run is the current list's until its

@@ -28,15 +28,15 @@
 //   --all    every examples/<name>.rules.json with its <name>.scenario.json, in name order
 //   --zero   also from zero energy (the -zero companion, where the list has one)
 //   --quiet  only each list's "all" line and the CPU total, not a line per seed
-//   --check  also engine checkRuleRun on each run: its verdicts in the digest, its time in the CPU (round 78: the
-//            example checks cost more than the play, and no digest held their verdicts)
+//   --check  also the example checks of the same list, start and seeds, the lean core's: their cuts in the digest, their
+//            time and that of the core's own play in the CPU
 //   --guide  each run played with the guided search's analysis (engine guideRules): its record in the digest (the same
 //            under both steppings since round 84: a change to how states are copied or reused leaves it), its time in
 //            the CPU
 //
 // The CPU by phase (round 84, the round-78-b-rule-run-speed report point 4: a speed lead into one phase wrote its own
 // timer each round): with --check or --guide each list's line and the total's say how much of the CPU was `play` (a
-// plain playRules), `check` (checkRuleRun) and `guide` (guideRules' run less a plain one's: a plain play beside it, not
+// plain playRules), `check` (the example checks) and `guide` (guideRules' run less a plain one's: a plain play beside it, not
 // in the total). --base ends with each phase's seconds on both sides. The first list's first fight is played once
 // untimed before all of it, so no phase holds the compiler's warm-up (it had put the guide's own cost below zero).
 //
@@ -55,8 +55,9 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { checkRuleRun, framesOf, guideRules, playRules, simulate } from "@efsim/engine";
+import { POLICY_REACTION_SECONDS, framesOf, guideRules, playRules, simulate } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
+import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
 // By namespace: this script runs in a base copy too, whose at-commit.ts may predate pinCopy (a named import would fail to link).
 import * as atc from "../../at-commit.ts";
 import { printHelp } from "../../usage.ts";
@@ -193,6 +194,7 @@ function runHere(args: readonly string[]): string {
         playRules(data, fight, list, { seed: Number(values["first-seed"]), stepping });
         warm = true;
       }
+      const core = values.check ? new SearchRuns(data, { seconds: Number(values.seconds), reaction: POLICY_REACTION_SECONDS }) : undefined;
       const all = createHash("sha256");
       const hashes = { play: createHash("sha256"), check: createHash("sha256"), guide: createHash("sha256") };
       let landings = 0;
@@ -208,13 +210,13 @@ function runHere(args: readonly string[]): string {
       };
       for (let i = 0; i < Number(values.seeds); i++) {
         const seed = Number(values["first-seed"]) + i;
-        // --guide: the run with the guided search's analysis (guideRules: the same run, watched); --check: checkRuleRun on it.
+        // --guide: the run with the guided search's analysis (guideRules: the same run, watched); --check: the core's run of it.
         const plain = timed("play", () => playRules(data, fight, list, { seed, stepping }));
         const guided = values.guide ? timed("guide", () => guideRules(data, fight, list, { seed, stepping }), plain.seconds).r : undefined;
         const r = guided?.run ?? plain.r;
         // A base older than PolicyRun.landings: its rotation simulated, untimed, for the count.
         landings += (r as Partial<typeof r>).landings ?? simulate(data, { ...fight, rotation: r.rotation }).hits.length;
-        const checks = values.check ? timed("check", () => checkRuleRun(data, fight, r)).r : undefined;
+        const checks = core ? timed("check", () => core.play(sc, list, 1, seed, { checked: 1 })[0]?.cuts ?? []).r : undefined;
         const play = { rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments };
         const digest = createHash("sha256")
           .update(JSON.stringify({ ...play, ...(guided ? { guide: guided.guide } : {}), ...(checks ? { checks } : {}) }))
@@ -224,7 +226,7 @@ function runHere(args: readonly string[]): string {
         if (checks) hashes.check.update(JSON.stringify(checks));
         if (guided) hashes.guide.update(JSON.stringify(guided.guide));
         all.update(digest);
-        const failed = checks ? `, checks ${checks.wrongSkill.length} wrong skill, ${checks.cutsOwnUltimate.length} cuts, ${checks.replays ? "replays" : "DOESN'T REPLAY"}` : "";
+        const failed = checks ? `, ${checks.length} cuts` : "";
         if (!values.quiet) write(`${t}${zero ? " zero" : ""} seed ${seed}: total ${r.total.toFixed(3)}, ${r.rotation.length} presses${failed}, ${digest}\n`);
       }
       const name = `${t}${zero ? " zero" : ""}`;

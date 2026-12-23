@@ -14,9 +14,13 @@
 // two (startsObjective): the team's sustained DPS when half its fights start with full bars and half from zero. The
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 //
+// Every DPS and every check is the lean core's (ruleruns.ts SearchRuns), which refuses a team or an input list it can't
+// play; an edit it can't play is left out and said so (GuidedResult.lacks). The old engine only looks at the current list's
+// fights: what they miss (guideRules) and what other decisions along them would have brought (rolloutedits.ts).
+//
 // The example checks (round 71, the si-mimino-rossi-endmin-team report point 1: a confirmed list cut Rossi's own
 // ultimate buff, which the example checks refused only after every number had been measured on it): a
-// candidate is kept only when its runs on the screening seeds fail checkRuleRun (engine policydiag.ts) no more often
+// candidate is kept only when its runs on the screening seeds fail them (engine policydiag.ts CutUltimate) no more often
 // than the current list's; one that fails more is tried with a guard on each rule whose presses cut their operator's
 // own ultimate state (guardEdits: the rule read only so many seconds after that ultimate), judged as an edit. --out
 // is written only when the list it writes fails exampleChecks (every example list's runs) no more than the input list, and the
@@ -51,12 +55,10 @@ import {
   splitEdit,
   EngineError,
   checkProblems,
-  checksPass,
-  exampleChecks,
-  EXAMPLE_CHECK_SECONDS,
   guardEdits,
+  type CutUltimate,
   type PolicyCue,
-  type RuleRunChecks,
+  type PolicyStep,
   type EditJudgement,
   type GameData,
   type GuideRun,
@@ -69,7 +71,8 @@ import {
 import { num, pct, table } from "./format.ts";
 import { playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
-import { commandPool, observedHere, type RulesJob, type RulesPool, type RulesResult } from "./rulespool.ts";
+import { commandPool, type RulesPool } from "./rulespool.ts";
+import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, exampleChecks, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { rolloutEdits } from "./rolloutedits.ts";
 import { playerWords } from "./player.ts";
@@ -145,22 +148,6 @@ export interface GuidedOptions extends PlayOptions {
   /** The final list against the start, on the fresh seeds, under each other reading of the team's kits' open assumptions (assume.ts). */
   readonly assumptions?: boolean;
   readonly progress?: (line: string) => void;
-  /** Each round's candidates as played, for the speed probe's census (scripts/probes/speed/search-census.ts). */
-  readonly census?: (r: GuidedRoundCensus) => void;
-}
-
-/**
- * One round's candidates for the census (GuidedOptions.census): the current list's objective per seed (as many as it
- * has been played on), and each candidate's, its screened seeds first, with what the round made of it.
- */
-export interface GuidedRoundCensus {
-  readonly round: number;
-  readonly screenSeeds: number;
-  readonly confirmSeeds: number;
-  readonly starts: number;
-  readonly base: readonly number[];
-  readonly list: RuleList;
-  readonly candidates: readonly { readonly kind: string; readonly list: RuleList; readonly obj: readonly number[]; readonly extended: boolean; readonly passed: boolean; readonly kept: boolean }[];
 }
 
 /** A gain and its standard error. */
@@ -170,7 +157,10 @@ interface Gain {
 }
 
 /** A list's runs on each start scored (the given one first), seeds 1…n on each. */
-type Played = readonly (readonly RulesResult[])[];
+type Played = readonly (readonly ListRun[])[];
+
+/** The old engine's analysis of a list's fights: per start (as Played), a record a seed. */
+type Guides = readonly (readonly GuideRun[])[];
 
 interface Tried {
   readonly text: string;
@@ -200,8 +190,8 @@ export interface GuidedRound {
   /** Candidates that passed too but weren't chosen (the penalised score preferred another). */
   readonly alternatives: readonly Tried[];
   /**
-   * Candidates that passed but failed the example checks on more of the screening seeds' runs than the current list
-   * (checkRuleRun), each with its problems in words (checkProblems) and how many guarded versions were tried.
+   * Candidates that passed but failed the example checks on more of the screening seeds' runs than the current list,
+   * each with its problems in words (checkProblems) and how many guarded versions were tried.
    */
   readonly refused: readonly { readonly text: string; readonly problems: readonly CheckProblem[]; readonly guards: number }[];
 }
@@ -229,7 +219,7 @@ export interface GuidedResult {
   readonly unfired: readonly { readonly index: number; readonly same: boolean }[];
   readonly rounds: readonly GuidedRound[];
   /**
-   * The example checks (checkRuleRun) on the screening seeds' runs of every start: the runs the input list fails and
+   * The example checks on the screening seeds' runs of every start: the runs the input list fails and
    * the final list, and the final list's problems. What the guards of round 0 answer.
    */
   readonly screenChecks: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] };
@@ -246,7 +236,7 @@ export interface GuidedResult {
   readonly verify: { readonly seeds: number; readonly first: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly confirmed: boolean } | null;
   /**
    * The example checks of the list --out writes against the input list's (null when nothing was kept): `example` the
-   * test's runs (exampleChecks), `verify` checkRuleRun on the verify runs (null without them), each list's failing runs
+   * test's runs (exampleChecks), `verify` the verify runs (null without them), each list's failing runs
    * and the final list's problems; `pass` when the final list fails neither more often than the input list. --out is
    * written only when it passes (else <out>.unconfirmed).
    */
@@ -257,7 +247,11 @@ export interface GuidedResult {
   } | null;
   /** The check under each other reading of the team's kits' open assumptions (GuidedOptions.assumptions). */
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
+  /** What the lean core lacks for some of the cues and presses edits are made of, and how many edits were left out for it. */
+  readonly lacks: { readonly features: readonly string[]; readonly edits: number };
+  /** Fights on the lean core, and those the old engine played for its analysis. */
   readonly runs: number;
+  readonly analysed: number;
   readonly secondsTaken: number;
   /** The code the run used (provenance.ts codeProvenance). */
   readonly code: string;
@@ -292,7 +286,7 @@ export function objectiveOf(p: Played, n = Infinity): number[] {
 
 /** Each start's paired gain of `b` over `a` (the first n seeds). */
 function perStartGains(a: Played, b: Played, n = Infinity): Gain[] {
-  return a.map((rs, s) => pairedGain(rs.slice(0, n).map((r) => r.sustainedDps), (b[s] as readonly RulesResult[]).slice(0, n).map((r) => r.sustainedDps)));
+  return a.map((rs, s) => pairedGain(rs.slice(0, n).map((r) => r.sustainedDps), (b[s] as readonly ListRun[]).slice(0, n).map((r) => r.sustainedDps)));
 }
 
 /**
@@ -300,10 +294,9 @@ function perStartGains(a: Played, b: Played, n = Infinity): Gain[] {
  * more of the fight each holds from one start than the other (the guide's cue shares), the top three, and "two or
  * more ultimates ready" (a full-energy start's opening) always.
  */
-function startCues(p: Played): PolicyCue[] {
-  const share = (rs: readonly RulesResult[]) => summariseGuide(rs.map((r) => r.guide as GuideRun)).cueShare;
-  const a = share(p[0] as readonly RulesResult[]);
-  const b = share(p[1] as readonly RulesResult[]);
+function startCues([first = [], second = []]: Guides): PolicyCue[] {
+  const a = summariseGuide(first).cueShare;
+  const b = summariseGuide(second).cueShare;
   const diffs = a.map((x, i) => ({ cue: x.cue, d: x.share - (b[i]?.share ?? 0) })).filter((x) => Math.abs(x.d) >= 0.01 && !("sp" in x.cue) && !("combo" in x.cue));
   diffs.sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
   const out: PolicyCue[] = [{ ultimates: { atLeast: 2 } }];
@@ -331,21 +324,26 @@ function guidedStarts(scenario: Omit<TimelineScenario, "rotation">, o: GuidedOpt
   ];
 }
 
-type ListChecks = { readonly fails: number; readonly checks: readonly RuleRunChecks[] };
+/** A list's example checks: each run's cuts, and the runs that have any. */
+type ListChecks = { readonly fails: number; readonly cuts: readonly (readonly CutUltimate[])[] };
+const checksIn = (runs: readonly ListRun[]): ListChecks => {
+  const cuts = runs.map((run) => run.cuts as readonly CutUltimate[]);
+  return { fails: cuts.filter((x) => x.length > 0).length, cuts };
+};
 
 /**
  * The guards (guardEdits) that take an input list's own cuts away, one at a time: of the current list's guarded
  * versions the one with the fewest cuts (the shorter wait on a tie) that fails no more runs, until none has fewer.
  * `checksOf`: a list's checks on the screening runs.
  */
-export async function repairInput(list: RuleList, checks: ListChecks, checksOf: (l: RuleList) => Promise<ListChecks>): Promise<{ readonly list: RuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits> }> {
-  const cuts = (c: ListChecks) => c.checks.reduce((n, x) => n + x.cutsOwnUltimate.length, 0);
+export function repairInput(list: RuleList, checks: ListChecks, checksOf: (l: RuleList) => ListChecks): { readonly list: RuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits> } {
+  const cuts = (c: ListChecks) => c.cuts.flat().length;
   const guards: ReturnType<typeof guardEdits> = [];
   let at = { list, checks };
   while (at.checks.fails > 0) {
     let best: { g: ReturnType<typeof guardEdits>[number]; checks: ListChecks } | null = null;
-    for (const g of guardEdits(at.list, at.checks.checks)) {
-      const c = await checksOf(g.list);
+    for (const g of guardEdits(at.list, at.checks.cuts)) {
+      const c = checksOf(g.list);
       if (c.fails <= at.checks.fails && cuts(c) < cuts(best?.checks ?? at.checks)) best = { g, checks: c };
     }
     if (!best) break;
@@ -373,71 +371,56 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
   const starts = guidedStarts(scenario, o, objective);
   const veto = objective === "first" ? o.also : undefined;
+  const core = new SearchRuns(data, settings);
+  // Refused before the first fight, not after a search: what the core lacks for the list on any start or under a reading.
+  const readings = o.assumptions ? alternatives(data, scenario) : [];
+  core.refuse([...starts, ...(veto ? [veto] : []), ...readings.flatMap((alt) => starts.map((st) => ({ scenario: underAssume(st.scenario, alt.assume) })))].map((st) => st.scenario), resolveRuleList(data, team, rawList));
   // The command's pool, kept for its other batches (rulespool.ts commandPool).
   const pool: RulesPool = commandPool(data, settings.workers);
+  let analysed = 0;
   const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
-  let runs = 0;
-  /** Lists on every start, seeds first…first + n − 1, one batch: per list, per start (`check`: with checkRuleRun on each run). */
-  const playMany = async (what: string, lists: readonly RuleList[], n: readonly number[] | number, first: readonly number[] | number = 1, guide = true, check = false): Promise<RulesResult[][][]> => {
-    const ns = typeof n === "number" ? lists.map(() => n) : n;
-    const fs = typeof first === "number" ? lists.map(() => first) : first;
-    const jobs = lists.flatMap((l, i) => starts.flatMap((st) => seedJobs(st.scenario, l, settings, ns[i] as number, { ...(guide ? { guide: true } : {}), ...(check ? { check: true } : {}) }, fs[i] as number)));
-    const r = jobs.length ? await pool.run(jobs, undefined, what) : [];
-    runs += r.length;
-    let at = 0;
-    return lists.map((_, i) =>
-      starts.map(() => {
-        const k = ns[i] as number;
-        const x = r.slice(at, at + k);
-        at += k;
-        return x;
-      }),
-    );
-  };
-  const play = async (what: string, list: RuleList, n: number, first = 1, guide = true): Promise<RulesResult[][]> => (await playMany(what, [list], n, first, guide))[0] as RulesResult[][];
-  /**
-   * The runs with their guide records (RulesResult.guide), each run that lacks one played again with it (round 78: a
-   * guided run costs half a run more than a plain one, and only the current list's are read, by guidesOf and
-   * startCues, so a candidate is played without them and the one kept gets them here). The same runs: guideRules
-   * only watches the run (checked: each sustained DPS the same).
-   */
-  const withGuides = async (list: RuleList, p: Played): Promise<Played> => {
-    const missing = p.flatMap((rs, s) => rs.flatMap((r, i) => (r.guide === undefined ? [{ s, i }] : [])));
-    if (missing.length === 0) return p;
-    const res = await pool.run(missing.map(({ s, i }) => seedJobs((starts[s] as GuidedStart).scenario, list, settings, 1, { guide: true }, i + 1)[0] as RulesJob), undefined, "guides");
-    runs += res.length;
-    const out = p.map((rs) => [...rs]);
-    missing.forEach(({ s, i }, k) => {
-      const r = res[k] as RulesResult;
-      if (r.sustainedDps !== (p[s]?.[i] as RulesResult).sustainedDps) throw new Error(`guided search: a run played again with its guide record differs (start ${s + 1}, seed ${i + 1})`);
-      (out[s] as RulesResult[])[i] = r;
-    });
-    return out;
+  /** A list on every start, seeds first…first + n − 1; `checked`: with the example checks. */
+  const play = (list: RuleList, n: number, first = 1, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
+  /** What the current list's fights on the confirm seeds miss. They are the old engine's own, so no number a list is judged by is read from them. */
+  const analyse = async (list: RuleList): Promise<Guides> => {
+    const res = await pool.run(starts.flatMap((st) => seedJobs(st.scenario, list, settings, C, { guide: true })));
+    analysed += res.length;
+    return starts.map((_, s) => res.slice(s * C, (s + 1) * C).map((r) => r.guide as GuideRun));
   };
   /** A list's example checks on the screening seeds' runs (every start), kept per list. */
-  const checked = new Map<string, { fails: number; checks: RuleRunChecks[] }>();
-  const checksOf = async (list: RuleList): Promise<{ fails: number; checks: RuleRunChecks[] }> => {
+  const checked = new Map<string, ListChecks>();
+  const checksOf = (list: RuleList): ListChecks => {
     const k = JSON.stringify(list);
-    const have = checked.get(k);
-    if (have) return have;
-    const checks = ((await playMany("checks", [list], S, 1, false, true))[0] as RulesResult[][]).flat().map((r) => r.checks as RuleRunChecks);
-    const c = { fails: checks.filter((x) => !checksPass(x)).length, checks };
+    const c = checked.get(k) ?? checksIn(play(list, S, 1, true).flat());
     checked.set(k, c);
     return c;
   };
-  const guidesOf = (p: Played, n = Infinity) => p.flatMap((rs) => rs.slice(0, n).map((r) => r.guide as GuideRun));
   const meanPerStart = (p: Played, n = Infinity) => p.map((rs) => mean(rs.slice(0, n).map((r) => r.sustainedDps)));
+  const lacking = new Set<string>();
+  let leftOut = 0;
+  /** Whether the core can play a list on every start; what it lacks is kept for the report. */
+  const playable = (list: RuleList): boolean => {
+    const gaps = starts.flatMap((st) => core.lacks(st.scenario, list));
+    gaps.forEach((gap) => lacking.add(gap));
+    return gaps.length === 0;
+  };
   const randomRng = stream(1);
-  const randomPool = rulePool(data, team, controlled);
+  const wholePool = rulePool(data, team, controlled);
+  const [anyStep] = wholePool.steps as readonly [PolicyStep];
+  const knownCue = (when: PolicyCue) => playable({ opener: [], rules: [{ when, do: anyStep }] });
+  const randomPool = { ...wholePool, cues: wholePool.cues.filter(knownCue), setCues: wholePool.setCues.filter(knownCue), steps: wholePool.steps.filter((step) => playable({ opener: [step], rules: [] })) };
   let cur = resolveRuleList(data, team, rawList);
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
-  let curRuns: Played = await play("start", cur, C);
-  const start = { list: cur, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur) };
-  // A round's runs from the start's time per run (round 60, the round-57-teams report point 2: a search queued under
-  // the lock had to be stopped and queued again with fewer rounds, its wait plus its run past the Bash tool's 2 h).
-  const perRun = (performance.now() - t0) / 1000 / Math.max(1, runs);
+  const t1 = performance.now();
+  let curRuns: Played = play(cur, C);
+  const t2 = performance.now();
+  let guides = await analyse(cur);
+  const start = { list: cur, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), summary: summariseGuide(guides.flat()), learn: learnability(cur) };
+  // What a round takes, from the start's times (round 60, the round-57-teams report point 2: a search queued under the
+  // lock had to be stopped and queued again with fewer rounds, its wait plus its run past the Bash tool's 2 h).
   const roundRuns = ((o.candidates ?? 28) + (o.random ?? 4) + 3) * S * starts.length + (o.extend ?? 4) * Math.max(0, C - S) * starts.length;
-  o.progress?.(`estimate: ${perRun.toFixed(2)} s a run here, so a round of about ${roundRuns} runs about ${guidedMinutes(roundRuns * perRun)}; ${o.rounds ?? 6} rounds at most about ${guidedMinutes((o.rounds ?? 6) * roundRuns * perRun)} (a widened round and close calls take more; --rounds n caps it)`);
+  const [playing, analysing] = [((t2 - t1) / 1000 / (C * starts.length)) * roundRuns, (performance.now() - t2) / 1000];
+  o.progress?.(`estimate: a round of about ${roundRuns} fights ${guidedMinutes(playing)}, the analysis of the list it keeps ${guidedMinutes(analysing)}; ${o.rounds ?? 6} rounds at most about ${guidedMinutes((o.rounds ?? 6) * (playing + analysing))} (a widened round, its rollouts and close calls take more; --rounds n caps it)`);
   const tried = new Set<string>([JSON.stringify(cur)]);
   const rounds: GuidedRound[] = [];
   let widen = false;
@@ -448,8 +431,8 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   // one that kept a disagreeing edit, that edit (the split of it is then an edit of the new list too).
   let split: { readonly base: RuleList; readonly t: Tried }[] = [];
   /** A guarded list's runs on the confirm seeds as an edit of the current list. */
-  const guardTry = async (list: RuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Promise<Tried> => {
-    const runs = await play("guards", list, C, 1, false);
+  const guardTry = (list: RuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Tried => {
+    const runs = play(list, C);
     return {
       text,
       kind,
@@ -464,26 +447,27 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   };
   const guardWords = (g: ReturnType<typeof guardEdits>[number]) => `rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`;
   // Round 0: an input list that fails the example checks, guarded until no guard takes a cut away (module comment).
-  const inputChecks = await checksOf(cur);
+  const inputChecks = checksOf(cur);
   if (inputChecks.fails > 0) {
-    o.progress?.(`checks: the input list fails the example checks on ${inputChecks.fails} of ${inputChecks.checks.length} runs: its rules' guards (${elapsed()})`);
-    const repair = await repairInput(cur, inputChecks, checksOf);
+    o.progress?.(`checks: the input list fails the example checks on ${inputChecks.fails} of ${inputChecks.cuts.length} runs: its rules' guards (${elapsed()})`);
+    const repair = repairInput(cur, inputChecks, checksOf);
     if (repair.guards.length) {
       const curDps = objectiveOf(curRuns);
-      const kept = await guardTry(repair.list, `Guards: ${repair.guards.map(guardWords).join("; ")}`, "guard", curDps);
+      const kept = guardTry(repair.list, `Guards: ${repair.guards.map(guardWords).join("; ")}`, "guard", curDps);
       tried.add(JSON.stringify(kept.list));
       const { runs: _r, ...said } = kept;
       rounds.push({ round: 0, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
       cur = kept.list;
-      curRuns = await withGuides(cur, kept.runs as Played);
-      o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${inputChecks.checks.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
+      curRuns = kept.runs as Played;
+      guides = await analyse(cur);
+      o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${inputChecks.cuts.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
       if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
     }
   }
   const disagrees = (t: Tried) => t.perStart !== undefined && t.perStart.length > 1 && t.perStart.some((g) => g.gain > g.se) && t.perStart.some((g) => g.gain < -g.se);
   for (let round = 1; round <= (o.rounds ?? 6); round++) {
     let curDps = objectiveOf(curRuns);
-    const summary = summariseGuide(guidesOf(curRuns, C));
+    const summary = summariseGuide(guides.flat());
     const raw = guidedEdits(data, cur, summary, {
       tried,
       targets: widen ? 14 : 6,
@@ -494,7 +478,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     });
     const cands: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[] = [];
     if (split.length && objective === "mean" && o.also) {
-      const cues = startCues(curRuns);
+      const cues = startCues(guides);
       for (const { base, t } of split.slice(0, 2))
         for (const c of cues) {
           const l = splitEdit(base, t.list, c, describeCue(data, c));
@@ -504,8 +488,8 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     split = [];
     const rolloutsWhen = o.rollouts ?? "stuck";
     if (rolloutsWhen === "every" || (rolloutsWhen === "stuck" && widen)) {
-      const e = await rolloutEdits(data, starts, cur, settings, (jobs) => pool.run(jobs, undefined, "rollouts"));
-      runs += e.fights;
+      const e = await rolloutEdits(data, starts, cur, settings, (jobs) => pool.run(jobs));
+      analysed += e.fights;
       o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
       raw.push(...e.proposals.map((p) => ({ list: p.list, kind: "rollout" as const, text: p.text })));
     }
@@ -520,52 +504,29 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       const k = JSON.stringify(list);
       if (tried.has(k)) continue;
       tried.add(k);
-      cands.push({ text: c.text, kind: c.kind, list });
+      if (playable(list)) cands.push({ text: c.text, kind: c.kind, list });
+      else leftOut++;
     }
     if (cands.length === 0) break;
     o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""}${widen ? " (widened)" : ""} (${elapsed()})`);
-    /** The candidates on seeds first…first + n − 1; a candidate the team can't play left out (its run fails). */
-    const playOrDrop = async <T extends { list: RuleList }>(cs: readonly T[], n: number, first: number): Promise<{ cs: T[]; res: RulesResult[][][] }> => {
-      try {
-        return { cs: [...cs], res: await playMany("screen", cs.map((c) => c.list), n, first, false) };
-      } catch (e) {
-        // A candidate the team can't play fails its run: each judged alone, those that fail dropped.
-        if (!(e instanceof Error)) throw e;
-        const ok: T[] = [];
-        const res: RulesResult[][][] = [];
-        for (const c of cs) {
-          try {
-            res.push(await play("screen", c.list, n, first, false));
-            ok.push(c);
-          } catch {
-            // dropped
-          }
-        }
-        return { cs: ok, res };
-      }
+    /** More seeds of a list, after those it has. */
+    const playOn = (list: RuleList, have: Played, to: number): Played => {
+      const from = (have[0] as readonly ListRun[]).length;
+      const more = play(list, to - from, from + 1);
+      return have.map((rs, s) => [...rs, ...(more[s] as ListRun[])]);
     };
     // The screen in two stages (GuidedOptions.screenFirst): every candidate on the first seeds, then only those not
     // below the bar there (DROP_Z) on the rest. A dropped one's gain is negative, so neither the merges (a gain over
     // 0.2%) nor the confirm seeds (the best positive gains) would have taken it on its first seeds' numbers; on the
-    // full screen it could have (a false drop), which the census (scripts/probes/speed/search-census.ts) counts.
-    const screen = async (cs0: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Promise<Tried[]> => {
-      const first = await playOrDrop(cs0, F, 1);
-      const gainOf = (p: Played) => pairedGain(curDps.slice(0, S), objectiveOf(p));
-      const go = first.cs.flatMap((c, i) => (F < S && !dropped(gainOf(first.res[i] as Played)) ? [{ ...c, at: i }] : []));
-      const rest = go.length ? await playOrDrop(go, S - F, F + 1) : { cs: [], res: [] };
-      const runs = first.res.map((p) => p as Played);
-      rest.cs.forEach((c, j) => {
-        runs[c.at] = (runs[c.at] as Played).map((rs, s) => [...rs, ...((rest.res[j] as RulesResult[][])[s] as RulesResult[])]);
+    // full screen it could have (a false drop: round 81's census found none).
+    const screen = (cs: readonly { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Tried[] =>
+      cs.map((c) => {
+        const gainOf = (p: Played) => pairedGain(curDps.slice(0, S), objectiveOf(p));
+        const first = play(c.list, F);
+        const runs = F < S && !dropped(gainOf(first)) ? playOn(c.list, first, S) : first;
+        return { ...c, learn: learnability(c.list), screen: gainOf(runs), screened: (runs[0] as readonly ListRun[]).length, runs };
       });
-      // A candidate whose later seeds failed to play is left out, as the one-stage screen left it out.
-      const failed = new Set(go.filter((g) => !rest.cs.includes(g)).map((g) => g.at));
-      return first.cs.flatMap((c, i) => {
-        if (failed.has(i)) return [];
-        const p = runs[i] as Played;
-        return [{ text: c.text, kind: c.kind, list: c.list, learn: learnability(c.list), screen: gainOf(p), screened: (p[0] as readonly RulesResult[]).length, runs: p }];
-      });
-    };
-    const triedRound: Tried[] = await screen(cands);
+    const triedRound: Tried[] = screen(cands);
     // Two edits that each gained on the screening seeds and change different rules, together.
     const good = [...triedRound].filter((t) => t.screen.gain > 0.002).sort((a, b) => b.screen.gain - a.screen.gain).slice(0, 4);
     const merges: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[] = [];
@@ -578,44 +539,36 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
         const k = JSON.stringify(m);
         if (tried.has(k)) continue;
         tried.add(k);
-        merges.push({ text: `Both: ${a.text}; and ${b.text}`, kind: "merge", list: m });
+        if (playable(m)) merges.push({ text: `Both: ${a.text}; and ${b.text}`, kind: "merge", list: m });
       }
-    if (merges.length) triedRound.push(...(await screen(merges.slice(0, 3))));
-    // The best few by screened gain are played on the confirm seeds (one batch).
+    triedRound.push(...screen(merges.slice(0, 3)));
+    // The best few by screened gain are played on the confirm seeds.
     const top = [...triedRound].filter((t) => t.screen.gain > 0).sort((a, b) => b.screen.gain - a.screen.gain).slice(0, o.extend ?? 4);
-    const extendTo = async (what: string, ts: readonly Tried[], to: number) => {
-      const have = ts.map((t) => ((t.runs as Played)[0] as readonly RulesResult[]).length);
-      const res = await playMany(what, ts.map((t) => t.list), have.map((h) => to - h), have.map((h) => h + 1), false);
-      ts.forEach((t, i) => {
-        const all: Played = (t.runs as Played).map((rs, s) => [...rs, ...((res[i] as RulesResult[][])[s] as RulesResult[])]);
+    const extendTo = (ts: readonly Tried[], to: number) => {
+      ts.forEach((t) => {
+        const all = playOn(t.list, t.runs as Played, to);
         const idx = triedRound.indexOf(t);
         triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), S), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
       });
     };
     // One stage (round 81: staged like the screen, after twice the screen seeds, no candidate sent on was below the bar
     // in the censuses, 0 of 13: docs/tried/2026-12-21-guided-confirm-first.diff).
-    if (top.length && C > S) await extendTo("confirm", top, C);
+    if (top.length && C > S) extendTo(top, C);
     if (veto && top.length) {
-      alsoBase ??= (await pool.run(seedJobs(veto.scenario, cur, settings, C), undefined, "veto")).map((r) => r.sustainedDps);
-      const res = await pool.run(top.flatMap((t) => seedJobs(veto.scenario, t.list, settings, C)), undefined, "veto");
-      runs += res.length;
-      top.forEach((t0, i) => {
-        const t = triedRound.find((x) => x.list === t0.list) as Tried;
-        const a = res.slice(i * C, (i + 1) * C).map((r) => r.sustainedDps);
-        triedRound[triedRound.indexOf(t)] = { ...t, also: pairedGain(alsoBase as number[], a), alsoRuns: a };
-      });
+      alsoBase ??= core.dps(veto.scenario, cur, C);
+      for (const { list } of top) {
+        const t = triedRound.find((x) => x.list === list) as Tried;
+        const a = core.dps(veto.scenario, list, C);
+        triedRound[triedRound.indexOf(t)] = { ...t, also: pairedGain(alsoBase, a), alsoRuns: a };
+      }
     }
     // Close calls (over 1.2 standard errors but not 2) get the max seeds, the base too.
     const close = triedRound.filter((t) => t.judged && !t.judged.pass && t.judged.gain > 1.2 * t.judged.se && t.judged.gain >= 0.002);
     if (close.length && M > C) {
       o.progress?.(`round ${round}: ${close.length} close call${close.length === 1 ? "" : "s"}: ${M} seeds (${elapsed()})`);
-      const have = (curRuns[0] as readonly RulesResult[]).length;
-      if (have < M) {
-        const more = await play("close calls", cur, M - have, have + 1);
-        curRuns = curRuns.map((rs, s) => [...rs, ...(more[s] as RulesResult[])]);
-        curDps = objectiveOf(curRuns);
-      }
-      await extendTo("close calls", close, M);
+      if ((curRuns[0] as readonly ListRun[]).length < M) curRuns = playOn(cur, curRuns, M);
+      curDps = objectiveOf(curRuns);
+      extendTo(close, M);
     }
     const passed = triedRound.filter((t) => t.judged?.pass && (!veto || (t.also !== undefined && t.also.gain > -t.also.se)));
     const score = (t: Tried) => (t.judged as EditJudgement).gain - penalty * (t.learn.complexity - learnability(cur).complexity);
@@ -623,32 +576,31 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     // that fails more is tried with each guard (guardEdits) on the confirm seeds, a guarded version kept as an edit.
     let kept: Tried | null = null;
     const refused: GuidedRound["refused"][number][] = [];
-    const baseFails = passed.length ? (await checksOf(cur)).fails : 0;
+    const baseFails = passed.length ? checksOf(cur).fails : 0;
     for (const t of [...passed].sort((a, b) => score(b) - score(a))) {
-      const c = await checksOf(t.list);
+      const c = checksOf(t.list);
       if (c.fails <= baseFails) {
         kept = t;
         break;
       }
-      const guards = veto ? [] : guardEdits(t.list, c.checks).filter((g) => !tried.has(JSON.stringify(g.list)));
-      refused.push({ text: t.text, problems: checkProblems(data, c.checks.filter((x) => !checksPass(x))), guards: guards.length });
-      o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.checks.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
+      const guards = veto ? [] : guardEdits(t.list, c.cuts).filter((g) => !tried.has(JSON.stringify(g.list)));
+      refused.push({ text: t.text, problems: checkProblems(data, c.cuts), guards: guards.length });
+      o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.cuts.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
       for (const g of guards) {
         tried.add(JSON.stringify(g.list));
-        const gt = await guardTry(g.list, `${t.text}; guarded: ${guardWords(g)}`, t.kind, curDps);
+        const gt = guardTry(g.list, `${t.text}; guarded: ${guardWords(g)}`, t.kind, curDps);
         triedRound.push(gt);
         if (!(gt.judged as EditJudgement).pass) continue;
-        const gc = await checksOf(g.list);
+        const gc = checksOf(g.list);
         if (gc.fails <= baseFails) {
           kept = gt;
           break;
         }
-        refused.push({ text: gt.text, problems: checkProblems(data, gc.checks.filter((x) => !checksPass(x))), guards: 0 });
+        refused.push({ text: gt.text, problems: checkProblems(data, gc.cuts), guards: 0 });
       }
       if (kept) break;
     }
     rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
-    o.census?.({ round, screenSeeds: S, confirmSeeds: C, starts: starts.length, base: curDps, list: cur, candidates: triedRound.map((t) => ({ kind: t.kind, list: t.list, obj: objectiveOf(t.runs as Played), extended: t.judged !== undefined, passed: passed.includes(t), kept: t === kept })) });
     if (!kept) {
       split = triedRound.filter(disagrees).sort((a, b) => b.screen.gain - a.screen.gain).map((t) => ({ base: cur, t }));
       o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})${split.length ? `; ${split.length} edit${split.length === 1 ? "" : "s"} split by the start next` : ""}`);
@@ -661,35 +613,35 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     o.progress?.(`round ${round}: kept "${kept.text}" ${signed((kept.judged as EditJudgement).gain)} ± ${((kept.judged as EditJudgement).se * 100).toFixed(2)}${kept.perStart ? ` (${kept.perStart.map(pm).join(" / ")} by start)` : ""} (${elapsed()})`);
     if (disagrees(kept)) split = [{ base: cur, t: kept }];
     cur = kept.list;
-    curRuns = await withGuides(cur, kept.runs as Played);
+    curRuns = kept.runs as Played;
+    guides = await analyse(cur);
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
     // A long run's partial result: the list kept so far, saved as it goes beside --out (round 62: --out itself takes only
     // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
     if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
-  const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guidesOf(curRuns)), learn: learnability(cur), fired };
+  const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guides.flat()), learn: learnability(cur), fired };
   // Each rule that fired on no seed: the list without it on the same seeds and starts, the same run on every one?
   const unfired: { index: number; same: boolean }[] = [];
   const never = fired.flatMap((f, i) => (f === 0 ? [i] : []));
   if (never.length) {
     o.progress?.(`final: ${never.length} rule${never.length === 1 ? "" : "s"} never fired: each left out on ${C} seeds (${elapsed()})`);
-    const without = never.map((i) => ({ ...cur, rules: cur.rules.filter((_, j) => j !== i) }));
-    const res = await playMany("unfired", without, C, 1, false);
-    never.forEach((i, k) => {
-      const p = res[k] as RulesResult[][];
-      unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.sustainedDps === ((curRuns[s] as readonly RulesResult[])[n] as RulesResult).sustainedDps)) });
-    });
+    for (const i of never) {
+      const p = play({ ...cur, rules: cur.rules.filter((_, j) => j !== i) }, C);
+      unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.sustainedDps === ((curRuns[s] as readonly ListRun[])[n] as ListRun).sustainedDps)) });
+    }
   }
-  const finalChecks = await checksOf(cur);
+  const finalChecks = checksOf(cur);
   let check: GuidedResult["check"] = null;
   const K = o.checkSeeds ?? C;
   if (K > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`check: start and final on ${K} fresh seeds (${elapsed()})`);
-    const [a, b] = (await playMany("check", [start.list, cur], K, 1001, false)) as [RulesResult[][], RulesResult[][]];
+    const [a, b] = [play(start.list, K, 1001), play(cur, K, 1001)];
     const pa = objectiveOf(a);
     const pb = objectiveOf(b);
-    const perStart = perStartGains(a, b).map((g, s) => ({ ...g, start: mean((a[s] as RulesResult[]).map((r) => r.sustainedDps)), final: mean((b[s] as RulesResult[]).map((r) => r.sustainedDps)) }));
+    const [from, to] = [meanPerStart(a), meanPerStart(b)];
+    const perStart = perStartGains(a, b).map((g, s) => ({ ...g, start: from[s] as number, final: to[s] as number }));
     check = { seeds: K, ...pairedGain(pa, pb), start: mean(pa), final: mean(pb), perStart };
   }
   let verify: GuidedResult["verify"] = null;
@@ -700,29 +652,25 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   let verifyChecks: NonNullable<GuidedResult["checks"]>["verify"] = null;
   if (V > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
-    const [a, b] = (await playMany("verify", [start.list, outList], V, VERIFY_SEED, false, true)) as [RulesResult[][], RulesResult[][]];
+    const [a, b] = [play(start.list, V, VERIFY_SEED, true), play(outList, V, VERIFY_SEED, true)];
     const g = pairedGain(objectiveOf(a), objectiveOf(b));
     verify = { seeds: V, first: VERIFY_SEED, ...g, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(g) === "gain" };
-    const failing = (p: RulesResult[][]) => p.flat().map((r) => r.checks as RuleRunChecks).filter((x) => !checksPass(x));
-    verifyChecks = { runs: a.flat().length, input: failing(a).length, final: failing(b).length, problems: checkProblems(data, failing(b)) };
+    const [input, final] = [checksIn(a.flat()), checksIn(b.flat())];
+    verifyChecks = { runs: a.flat().length, input: input.fails, final: final.fails, problems: checkProblems(data, final.cuts) };
   }
   if (rounds.some((r) => r.kept)) {
     o.progress?.(`checks: the example checks' runs (exampleChecks) of the input list and the list --out writes (${elapsed()})`);
-    const ex = (l: RuleList) => observedHere("example checks", 3, 3, () => exampleChecks(data, scenario, o.also?.scenario, l)).map((r) => r.checks).filter((x) => !checksPass(x));
-    const exIn = ex(start.list);
-    const exOut = ex(outList);
-    const example = { runs: 3, input: exIn.length, final: exOut.length, problems: checkProblems(data, exOut) };
+    const cutsOf = (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0);
+    const [input, final] = [cutsOf(start.list), cutsOf(outList)];
+    const example = { runs: EXAMPLE_CHECK_RUNS.length, input: input.length, final: final.length, problems: checkProblems(data, final) };
     checks = { example, verify: verifyChecks, pass: example.final <= example.input && (verifyChecks === null || verifyChecks.final <= verifyChecks.input) };
   }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
-  if (o.assumptions && check) {
-    for (const alt of alternatives(data, scenario)) {
+  if (check) {
+    for (const alt of readings) {
       o.progress?.(`assumption ${alt.id}=${alt.reading}: start and final on ${K} fresh seeds (${elapsed()})`);
-      const jobs = (l: RuleList) => starts.flatMap((st) => seedJobs(underAssume(st.scenario, alt.assume), l, settings, K, {}, 1001));
-      const r = await pool.run([...jobs(start.list), ...jobs(cur)], undefined, "assumptions");
-      runs += r.length;
-      const half = (xs: RulesResult[]) => starts.map((_, s) => xs.slice(s * K, (s + 1) * K));
-      const g = pairedGain(objectiveOf(half(r.slice(0, K * starts.length))), objectiveOf(half(r.slice(K * starts.length))));
+      const under = (l: RuleList) => objectiveOf(starts.map((st) => core.play(underAssume(st.scenario, alt.assume), l, K, 1001)));
+      const g = pairedGain(under(start.list), under(cur));
       assumptions.push({ label: alt.label, ...g, holds: holds(check, g) });
     }
   }
@@ -731,18 +679,19 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     screenSeeds: S,
     confirmSeeds: C,
     screenFirst: F,
-
     objective,
     starts: starts.map((s) => s.label),
     start,
     final,
     unfired,
     rounds,
-    screenChecks: { runs: inputChecks.checks.length, input: inputChecks.fails, final: finalChecks.fails, problems: checkProblems(data, finalChecks.checks.filter((x) => !checksPass(x))) },
+    screenChecks: { runs: inputChecks.cuts.length, input: inputChecks.fails, final: finalChecks.fails, problems: checkProblems(data, finalChecks.cuts) },
     check,
     verify,
     checks,
-    runs,
+    lacks: { features: [...lacking].sort(), edits: leftOut },
+    runs: core.count,
+    analysed,
     secondsTaken: (performance.now() - t0) / 1000,
     code: codeProvenance(),
     ...(o.also ? { also: o.also.label } : {}),
@@ -809,7 +758,8 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s on ${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}.`,
+    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights on the lean core and ${r.analysed} on the old engine to see what the kept lists miss (${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}), in ${r.secondsTaken.toFixed(0)} s.`,
+    ...(r.lacks.features.length > 0 ? [`Not tried, for the lean core lacks it: ${r.lacks.features.join("; ")}${r.lacks.edits > 0 ? ` (${r.lacks.edits} aimed edit${r.lacks.edits === 1 ? "" : "s"} left out)` : ""}.`] : []),
     r.objective === "mean"
       ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
       : r.also
@@ -893,7 +843,7 @@ export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
   const part = (what: string, x: { runs: number; input: number; final: number; problems: readonly CheckProblem[] }) =>
     `  ${what}: the list --out writes fails ${x.final} of ${x.runs} runs, the input list ${x.input}${x.problems.length ? `: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}` : ""}`;
   return [
-    `Example checks (engine policydiag.ts checkRuleRun, which every example list passes on exampleChecks' runs): ${c.pass ? "the list --out writes fails them no more often than the input list" : "the list --out writes fails them more often than the input list, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`,
+    `Example checks (docs/design/rules.md "Checks on a run", which every example list passes on exampleChecks' runs): ${c.pass ? "the list --out writes fails them no more often than the input list" : "the list --out writes fails them more often than the input list, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`,
     part(`the example lists' runs (exampleChecks: ${EXAMPLE_CHECK_SECONDS} s, seeds 1 and 2 on the given start, 3 on the second)`, c.example),
     ...(c.verify ? [part("the verify runs", c.verify)] : []),
   ];
@@ -1027,15 +977,14 @@ export interface GuidedComparison {
  * input list where it kept nothing) played on every start of the searches (guidedStarts, the same options) on `seeds`
  * seeds from COMPARE_SEED, which no search played, paired against the best by the objective.
  */
-export async function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList }[], o: GuidedOptions & { readonly seeds?: number } = {}): Promise<GuidedComparison> {
+export function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "rotation">, lists: readonly { readonly file: string; readonly list: RuleList }[], o: GuidedOptions & { readonly seeds?: number } = {}): GuidedComparison {
   const objective: GuidedObjective = o.also ? (o.objective ?? "mean") : "first";
   const starts = guidedStarts(scenario, o, objective);
-  const { settings } = playSettings(data, scenario, playOptionsOf(o));
+  const core = new SearchRuns(data, playSettings(data, scenario, playOptionsOf(o)).settings);
   const K = o.seeds ?? VERIFY_SEEDS;
   o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${COMPARE_SEED} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
   const team = scenario.team.map((b) => b.operator);
-  const r = await commandPool(data, settings.workers).run(lists.flatMap((l) => starts.flatMap((st) => seedJobs(st.scenario, resolveRuleList(data, team, l.list), settings, K, {}, COMPARE_SEED))));
-  const played: Played[] = lists.map((_, i) => starts.map((_, s) => r.slice((i * starts.length + s) * K, (i * starts.length + s + 1) * K)));
+  const played = lists.map((l): Played => starts.map((st) => core.play(st.scenario, resolveRuleList(data, team, l.list), K, COMPARE_SEED)));
   const obj = played.map((p) => objectiveOf(p));
   const means = obj.map(mean);
   const best = means.indexOf(Math.max(...means));

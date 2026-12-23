@@ -79,7 +79,7 @@ class RuleCompiler {
   list(opener: readonly PolicyStep[], rules: readonly PolicyRule[]): object {
     const planned = opener.map((step) => this.step(step));
     const steps = rules.map((rule, i) => this.steps(`rule ${i + 1}`, rule));
-    const read = readThings(rules.map((rule) => ({ when: rule.when, first: stepsOf(rule)[0] as PolicyStep })));
+    const read = readThings(rules.map((rule) => ({ when: this.byEachUltimate(rule.when), first: stepsOf(rule)[0] as PolicyStep })));
     const needs = read.rules.map(({ need }, i) => this.waysToMeet(`rule ${i + 1}`, need));
     const things = read.things.map((thing, i) => {
       this.where = `rule ${1 + read.rules.findIndex(({ need }) => reads(need, i))}`;
@@ -113,6 +113,22 @@ class RuleCompiler {
     for (const field of more) this.gaps.lack(this.where, `cue ${kind} with ${field}`);
     if ("all" in cue || "any" in cue) ("all" in cue ? cue.all : cue.any).forEach((part) => this.knowsParts(part));
     if ("not" in cue) this.knowsParts(cue.not);
+  }
+
+  /** A cue with how many ultimates are ready said by which: the player looks at one after the other. */
+  private byEachUltimate(cue: PolicyCue, absent = false): PolicyCue {
+    if ("not" in cue) return this.byEachUltimate(cue.not, !absent);
+    if ("all" in cue || "any" in cue) {
+      const parts = ("all" in cue ? cue.all : cue.any).map((part) => this.byEachUltimate(part, absent));
+      return "all" in cue !== absent ? { all: parts } : { any: parts };
+    }
+    if (!("ultimates" in cue)) return absent ? { not: cue } : cue;
+    const { atLeast = 0, below = Infinity } = cue.ultimates;
+    const ready = this.names.operators.map((ultimate): PolicyCue => ({ ultimate }));
+    const enoughReady = (many: number) => anySoMany(many, ready);
+    // Fewer than two of four: three that aren't.
+    const fewer = (many: number) => anySoMany(ready.length + 1 - many, ready.map((not): PolicyCue => ({ not })));
+    return absent ? { any: [fewer(atLeast), enoughReady(below)] } : { all: [enoughReady(atLeast), fewer(below)] };
   }
 
   private step(step: PolicyStep): object {
@@ -206,6 +222,7 @@ class RuleCompiler {
       this.gaps.lackIf(number < 0, this.where, `stacks ${stack} of ${operator}, which nobody has,`);
       return this.atLeast("stacks", range, (many) => ({ fight: enough({ stack: number }, many) }));
     }
+    if ("vulnerable" in cue) return this.atLeast("vulnerable", cue.vulnerable, (stacks) => ({ fight: enough("vulnerableStacks", stacks) }));
     if ("stagger" in cue) return this.atLeast("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return { fight: cue.staggered ? "staggered" : { not: "staggered" } };
     if ("buff" in cue) {
@@ -239,6 +256,13 @@ class RuleCompiler {
     const elements = named === undefined ? ELEMENTS : [named];
     return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => enough({ inflictionStacks: x }, stacks)) } }));
   }
+}
+
+/** So many of some cues, whichever. */
+function anySoMany(many: number, cues: readonly PolicyCue[]): PolicyCue {
+  const choices = (left: number, from: readonly PolicyCue[]): readonly (readonly PolicyCue[])[] =>
+    left <= 0 ? [[]] : from.flatMap((cue, i) => choices(left - 1, from.slice(i + 1)).map((others) => [cue, ...others]));
+  return { any: choices(many, cues).map((all) => ({ all })) };
 }
 
 /** Whether a need reads a thing. */

@@ -144,7 +144,7 @@ export function guideCues(data: GameData, team: readonly string[]): PolicyCue[] 
   }
   cues.push({ staggered: true });
   for (const n of [50, 70, 85]) cues.push({ stagger: { atLeast: n } });
-  for (const status of ["solidification", "corrosion", "combustion", "electrification", "breach", "lift", "knockdown", "crush"]) cues.push({ status });
+  for (const status of ["solidification", "corrosion", "combustion", "electrification", "breach"]) cues.push({ status });
   for (const element of ["heat", "electric", "cryo", "nature"]) cues.push({ infliction: { element } });
   cues.push({ vulnerable: { atLeast: 1 } }, { sp: { atLeast: 100 } }, { sp: { atLeast: 200 } });
   // What tells the fight's starts apart (2026-11-22): ultimates piling up, how full each gauge is; and the reactions' full strength.

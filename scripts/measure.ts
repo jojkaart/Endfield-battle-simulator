@@ -1397,7 +1397,7 @@ export function extraJobsOf(argv: readonly string[], out?: string, failedOut?: s
   if (variants.length) jobs.push({ name: "team-ab", argv: [process.execPath, join(dirname(fileURLToPath(import.meta.url)), "team-ab.ts"), ...variants.flatMap((v) => ["--variant", v]), ...(code !== undefined ? ["--now", code] : [])] });
   // --with-identity, --with-rule-runs (round 58, the round-57-speed report point 1): a speed change's proof in this ticket.
   // rule-runs with --check and --guide (round 84, the round-78-b-rule-run-speed report point 1): the plays' digests read
-  // neither checkRuleRun nor guideRules, identity neither too, so a change to either had passed the whole proof.
+  // neither the example checks nor guideRules, identity neither too, so a change to either had passed the whole proof.
   const scripts = dirname(fileURLToPath(import.meta.url));
   const identity = values["with-identity"];
   if (identity !== undefined) jobs.push({ name: "identity", argv: [process.execPath, join(scripts, "identity.ts"), "--base", identity, ...(code !== undefined ? ["--tree", code] : [])] });
