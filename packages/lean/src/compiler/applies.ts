@@ -1,7 +1,7 @@
 // What a hit or a trigger applies to the enemy (packages/lean/core/src/afflict.rs).
 import { FPS, MAX_INFLICTION_STACKS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
-import { NEVER, isFixed, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NEVER, enough, isFixed, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { tweaksOf, type Tweaks } from "./statuses.ts";
 import type { Team } from "./team.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
@@ -48,11 +48,17 @@ export class Applications {
   list(applications: readonly Application[], reader: Reader): object[] {
     return applications.flatMap((application) => {
       const condition = this.expressions.condition(application.if, reader);
-      return condition === NEVER ? [] : [{ condition, what: this.applied(application, reader) }];
+      if (condition === NEVER) return [];
+      if (application.kind !== "infliction" || application.element !== "enemy") return [{ condition, what: this.applied(application, reader) }];
+      // One more stack of the infliction that is there: of an element where that is on.
+      return ELEMENTS.map((element) => {
+        const isOn = enough({ inflictionStacks: element }, 1);
+        return { condition: condition === null ? isOn : { all: [condition, isOn] }, what: this.applied({ ...application, element }, reader) };
+      });
     });
   }
 
-  private applied(application: Application, reader: Reader): object | "moreOfInfliction" {
+  private applied(application: Application, reader: Reader): object {
     const { team, expressions } = this;
     const { if: _if, afterDamage: _after, ...named } = application;
     const rest = (others: object) => team.gaps.rest(others, named.kind, reader.where);
@@ -62,7 +68,7 @@ export class Applications {
         rest(others);
         if (elementNamed(element) === undefined) {
           team.gaps.lackIf(stacks, reader.where, `stacks of an infliction of ${element}`);
-          return element === "enemy" ? "moreOfInfliction" : this.repeat(false, reader, element === "window");
+          return this.repeat(false, reader, element === "window");
         }
         return { infliction: { element, stacks: this.level(stacks, reader) } };
       }

@@ -36,11 +36,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
         }
         Applied::BurstBegins(element) => fight.events.add(by.operator, 1, Happened::BurstApplied(*element)),
         Applied::IsBurst(element) => fight.events.add(by.operator, 1, Happened::Burst(*element)),
-        Applied::MoreOfInfliction => {
-            if let Some(there) = fight.statuses.infliction(fight.now) {
-                inflict(model, fight, there.element, 1, by);
-            }
-        }
+
         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
         Applied::Repeat { physical, again } => {

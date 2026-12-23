@@ -118,8 +118,7 @@ pub enum Applied {
     BurstBegins(Element),
     /// The hit's own damage is an Arts Burst's, for triggers too.
     IsBurst(Element),
-    /// One more stack of the infliction that is there.
-    MoreOfInfliction,
+
     /// Forced: a Lift or a Knock Down also of an enemy without Vulnerable.
     Physical {
         status: Physical,
