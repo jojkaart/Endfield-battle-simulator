@@ -12,7 +12,7 @@ and variant, both starts, 8 common seeds each (208 fights of 300 s), all of them
 
 ## 1. The steps
 
-Each merges alone. Steps 1 and 2 are this round's; if 2 doesn't fit, 1 stands by itself.
+Each merges alone. Step 1 is done (round 103), and step 2 (round 105; what came of it: rules.md "The search on the lean core").
 
 1. **`efsim rules`, the report and the table of lists**, with `--json`, `--by-kind`, `--per-seed`, variants, players and the
    example checks, and scripts/team-ab.ts, which reads them. *Deletes* the older random search, `rules --search`

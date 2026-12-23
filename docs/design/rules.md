@@ -935,7 +935,7 @@ line that could have been damage).
 **`efsim diagnose <scenario> <rules.json>`** (CLI diagnose.ts; engine
 policydiag.ts `diagnoseRules`, a frame-by-frame observer of `playRules`
 that never changes the run). A separate command rather than a section of
-`efsim rules`: it plays ~300 runs for the marginal values (workers), and
+`efsim rules`: it plays ~300 runs for the marginal values, and
 `efsim gear --rules` reuses it whole. Over 5 seeds (`--seeds`), averaged:
 
 - per operator: damage share; ultimate energy gained (after efficiency,
@@ -1022,8 +1022,8 @@ example changed) and +5.9% for Arcane in INT mode (on the old list; rules agains
 60-list rule search on the owner's new gear found no better list. Runs go to worker
 threads (rulespool.ts; each loads the game data once). Since 2026-11-16 a
 command has one pool (`commandPool`: started on first use, kept for all
-its batches; idle threads don't hold the process), `efsim rules` uses it
-too (`--workers`), and each long command's output starts with the commit
+its batches; idle threads don't hold the process), only for what still
+plays on the old engine ("Which engine plays it"), and each long command's output starts with the commit
 it ran on and whether the code had uncommitted changes (`codeProvenance`).
 `gear --rules` takes a change only if it isn't worse on the team's
 zero-energy start (`examples/<team>-zero.scenario.json`, by default when
@@ -1188,6 +1188,29 @@ a player would think of, and the dead ends are measured (holding a
 window's own trigger for a multiplier loses 7–57% on every team; holding
 Liino's ultimate for Typhoeus's hover, the obvious move for the biggest
 miss of all, gains nothing).
+
+#### The search on the lean core (round 105)
+
+The same searches before (the old engine, 73477f9e) and after
+(`scripts/probes/planning/guided-ab.ts`, its preset, 3 workers): the five
+example lists and the five weakened ones end with **the same final list**,
+all ten, and so with the same DPS on 48 fresh seeds. The random edits'
+pool lost Lift, Knock Down, Crush (over at once, nothing a player could
+see) and the dive, which none of the ten kept.
+
+| Search | CPU before | after | wall before | after |
+|---|---|---|---|---|
+| Ink Melt, weakened (2 rounds, both kept an edit: no rollouts) | 186 s | 35 s | 170 s | 38 s |
+| Typhoeus–Kay, the example (round 2 after 3,498 rollouts) | 476 s | 246 s | 372 s | 97 s |
+| all ten | 2,969 s | 1,239 s | | |
+
+The wall times are of a shared machine, whose load wasn't the same on the
+two sides. What is left is mostly the old engine's: the analysis of the
+start list (4 to 34 s passed before a search's first candidates) and the
+rollouts, 79 of the 97 s above. `gear-loop`'s two rounds on the Si team
+with the Endministrator, 1,780 s of CPU in round 81 (4,086 runs), take
+617 s (4,456 runs, the rollouts that a search has had since then and one
+build of the core among them).
 
 #### The search's staged seeds (round 81)
 

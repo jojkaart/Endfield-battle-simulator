@@ -13,7 +13,9 @@ play on the core too, and refuse what it lacks.
   --rules`, `gear-loop` and `diagnose`'s DPS and marginal values play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
   naming what it lacks; what a kept list misses, the rollouts and the
-  diagnosis' tables are still the old engine's. `node
+  diagnosis' tables are still the old engine's; a search's new number gets
+  its place in tests/rule-searches.test.ts, compared with the same lists and
+  seeds played apart from it. `node
 >>>>>>>
 ```
 
