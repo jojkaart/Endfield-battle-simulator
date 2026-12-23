@@ -18,13 +18,13 @@ import { printHelp } from "../../usage.ts";
 
 /** What the loop does after a progress line. */
 const PHASES: readonly (readonly [RegExp, string])[] = [
-  [/diagnosis: /, "gear: diagnosis (old engine)"],
+  [/diagnosis: /, "gear: diagnosis"],
   [/marginal values|noisy steps/, "gear: marginal values"],
   [/screening/, "gear: set screen"],
   [/pass \d|may still be|fresh seeds|→|✗/, "gear: ascent"],
   [/round \d+: \d+ candidates/, "list: candidates"],
   [/close call/, "list: candidates"],
-  [/start: |estimate|nothing clears|kept /, "list: analysis (old engine)"],
+  [/start: |estimate|nothing clears|kept /, "list: analysis"],
   [/verify|checks:|final: /, "list: confirmation"],
   [/final setup|runner-up/, "end: final comparisons"],
 ];
@@ -46,7 +46,7 @@ async function main([file, zero, rules, playerName]: readonly [string, string, s
   };
   const progress = (line: string) => {
     // The rollouts are told once they are over: what came before them was theirs.
-    if (/rollouts at/.test(line)) phase = "list: rollouts (old engine)";
+    if (/rollouts at/.test(line)) phase = "list: rollouts";
     mark(PHASES.find(([is]) => is.test(line))?.[1] ?? phase);
     process.stderr.write(`${(performance.now() / 1000).toFixed(0).padStart(5)} s ${line}\n`);
   };
