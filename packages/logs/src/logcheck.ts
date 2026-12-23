@@ -1412,7 +1412,8 @@ export function formatEngineReport(data: GameData, r: EngineReport): string[] {
   return out;
 }
 
-export function formatLogCheck(data: GameData, fx: LogFixture, verdicts: readonly HitVerdict[], replay?: LogBuffReplay, report?: EngineReport): string {
+/** The log check's report; `notes`: lines under its head, after a stop's (reports.ts checkReport: account.ts accountLines). */
+export function formatLogCheck(data: GameData, fx: LogFixture, verdicts: readonly HitVerdict[], replay?: LogBuffReplay, report?: EngineReport, notes: readonly string[] = []): string {
   data = fixtureData(data, fx);
   const problems = verificationProblems(data, fx, verdicts);
   const facts = replay ? unknownFacts(data, fx, replay.replay.assume) : new Map<string, readonly string[]>();
@@ -1423,6 +1424,7 @@ export function formatLogCheck(data: GameData, fx: LogFixture, verdicts: readonl
   const out: string[] = [
     `${fx.id}: ${fx.provenance.url}`,
     ...(stop ? [`The replay stopped: ${stop.error.replace(/^the replay stops at (\d+) ms/, (_, ms: string) => `at ${(Number(ms) / 1000).toFixed(2)} s`)}. Every hit after it is read without the replay (no kit buff, no landing): fix this first.${missing.length ? ` The enemy ${fx.enemy.id} lacks in the data: ${missing.join("; ")} (efsim gamedata enemy ${fx.enemy.id}).` : ""}`] : []),
+    ...notes,
     problems.length === 0
       ? "Verified: no mismatch or unvalued hit, and every operator with a kit has a plain or assumed match."
       : `Not verified (docs/design/data.md, "What a log check verifies"): ${problems.length} reason(s), e.g.\n${problems.slice(0, 5).map((p) => `  ${p}`).join("\n")}`,
@@ -1680,9 +1682,9 @@ export function hitPlace(data: GameData, fx: LogFixture, placement: Placement, r
 }
 
 /** The simulation's report: per operator, the logged hits it lands, how many within ±1, and the median ratio of logged to simulated damage. */
-export function formatSimulatedLog(data: GameData, fx: LogFixture, hits: readonly SimulatedHit[]): string {
+export function formatSimulatedLog(data: GameData, fx: LogFixture, hits: readonly SimulatedHit[], notes: readonly string[] = []): string {
   data = fixtureData(data, fx);
-  const out = [`${fx.id}: the logged casts simulated (crits, the enemy's HP and effects no kit models from the log; the rest the engine's)`];
+  const out = [`${fx.id}: the logged casts simulated (crits, the enemy's HP and effects no kit models from the log; the rest the engine's)`, ...notes];
   for (const b of fx.team) {
     const mine = hits.filter((x) => x.hit.operator === b.operator);
     const landed = mine.filter((x): x is SimulatedHit & { simulated: number } => typeof x.simulated === "number");

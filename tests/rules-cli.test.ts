@@ -27,6 +27,16 @@ const owner = readScenario(OWNER);
 const SI = "chr_0036_jsspsi";
 
 describe("the plain report", () => {
+  it("says the same of what a run skipped on either engine", async () => {
+    const [scenario, list] = [readScenario(join(ROOT, "examples/ink-melt.scenario.json")), readRuleList(join(ROOT, "examples/ink-melt.rules.json"))];
+    const report = (contribution: boolean) => rulesCommand(data, scenario, list, "l", { seconds: 30, seeds: 1, workers: 1, contribution });
+    const [core, old] = [await report(false), await report(true)];
+    expect([core, old].map((text) => /played on the (lean core|old engine)/.exec(text)?.[1])).toEqual(["lean core", "old engine"]);
+    const skipped = (text: string) => /^Skipped .*$/m.exec(text)?.[0];
+    expect(skipped(core)).toMatch(/1 press given up.*first at 6\.0 s: Laevatain's battle skill\).* never fired\.$/);
+    expect(skipped(core)).toBe(skipped(old));
+  });
+
   it("its robustness line plays the bot and the slow player as the other runs: on the same seeds, with the same rolled crits", async () => {
     // Rossi's crit triggers make the fight's crits rolled: at expected crits none of them would fire.
     const scenario = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));

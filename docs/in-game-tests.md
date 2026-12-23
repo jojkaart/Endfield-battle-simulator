@@ -167,6 +167,7 @@ inserts conflict on the whole table).
 |---|---|---|---|
 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
 | [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
+| [141](#test-141) the battle-skill button while Typhoeus hovers | Typhoeus (the owner's team) | 12 logged presses in the air made no hit, and the log records no SP | `141: greyed out, nothing happens` |
 | [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
@@ -4051,6 +4052,22 @@ ultimate (under a second) for comparison.
 before her slashes end; one lit just before comes back for about 3 s. `held`: both come back lit, with the time they
 had at the ultimate's press.
 **Reply, e.g.:** `140: lit 3 s before, gone after the ultimate` / `140: both still lit after the slashes`.
+
+### <a id="test-141"></a>141. Typhoeus in the air: what does the battle-skill button do while she hovers? (ready, if you have Typhoeus; the owner's main team; ordinary play answers it)
+
+**Investigated:** round 102. The development logs have 12 presses of her battle skill with no hit of it, all while she
+hovers (0eef 11.04, 543f 17.94, 8bca 17.09, 9c6e 80.19, a1aa 4.53, 9.68 and 35.63, c77c 82.30, 104.88 and 114.53, e30b
+36.99, fc63 94.69 s). What they are not: a second take-off (no volley hits; her aerial attacks go on in order, no new
+first shot), a landing (in 10 of the 12 the next hit of hers is another aerial shot, 0.1–0.55 s later in eight), or
+more time in the air (hovers with such a press have as many shots as the others, nine with a combo between). The next
+shot comes a little late: 0.85, 0.86 and 0.92 s after the one before where nothing else is near, against a median 0.65 s
+of 230 gaps without a press. Whether it costs 100 SP the logs can't say: with the cost, the replay's SP falls short in six
+(by up to 100 in 543f) and is enough in six. The hover's own button isn't in the game data (her floating mode is switched on
+by a SwitchModeAction whose skill map isn't exported). Played for every hitless press, the log check gets worse
+(docs/tried/2026-12-23-hitless-presses-played.diff). The simulator doesn't let her press it.
+**How:** next time she hovers with a full bar of SP, look at the battle-skill button, then press it once.
+**Look for:** is it greyed out? Does the SP bar lose a segment? Does she shoot, dive, or do nothing?
+**Reply, e.g.:** `141: greyed out, nothing happens` / `141: she fires two arrows and it costs a segment`.
 
 ## Results
 
