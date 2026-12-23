@@ -111,6 +111,49 @@ variants, from both starts, for the 0.3 s player and `casual`, two seeds each (1
 - *Battle skills a minute* are the presses now. The old table counted the battle skills a trigger casts by itself as well:
   Liino had 3.2 a minute where 1.0 are pressed.
 
+### Step 4: what contribution reads
+
+Meant to change no number (rules.md "The contribution report", "The SP share"): the credit's rules stay as they are, and only
+where they read from changes.
+
+*From the core, on the fight that asks:*
+
+1. **What raised each landing**, there since step 3, with two more sources: a raise is of a buff, of a status (Corrosion's
+   resistance, Electrification's and Breach's damage taken) or of the Stagger. Today the zones have those three as bare sums.
+2. **What happened to the enemy**: the core's own events of statuses (an infliction, a reaction made, forced or used up, a
+   burst applied, Vulnerable, a physical status, a Shatter), each with its frame, operator and stacks as it is now, put on
+   a list as it is added to the queue. Who made each stack is then counted outside, as contribution.ts counts it from the old
+   engine's records, and no status in the core has to carry names. An infliction must say how many stacks were there before,
+   as Vulnerable does, or a stack made after the others ran out can't be told from one on top of them. A status's landing
+   says how many events there were before it, so that it finds its own.
+3. **Each blow to the Stagger bar**: whose, how much of it the bar took, whether it broke it.
+4. SP by source, there since step 3.
+
+*From the compiler, beside the fight:* what each zone of a damage class starts at. A landing's base is these starts and its
+strength; what is above it are the raises, in the unit of their zone, so that the shares inside a zone are their amounts
+(ATK and the attributes' bonus as each would add alone, crit rate and crit damage by the two-way split). The model has the
+starts already. The *parts* of a start and of a strength (`folded.ts`: the operator's base ATK, the weapon's, the enemy's
+defence) are read by nothing, and contribution won't read them either: its base is one row, by skill kind. So step 4 either
+finds a report that shows them or deletes them. To decide with the lead.
+
+*Deleted*: of contribution.ts all that reads the old engine's state (`contributionOf`, `splitLanding`, `statusLedger`,
+`staggerLedger`, `spIncomeOf`'s reading, `spFunded`), PolicyOptions.contribution, the workers' `contribution`,
+`TimelineScenario.attribution`, `TimelineState.poiseDealt`, `LandedHit.status`. *Kept there*: the source names (`skillSource`,
+`hitSource`, `sourceLabel`: the old engine's `byKind` and the log views read them) and the pure arithmetic (`critShares`,
+`byWeights`, `spShareCredits`, `isRefundTrigger`), beside the new reader or called by it. `controlledAttackSp` becomes one
+fight an operator, with no rule and only basic attacks, read from the SP list.
+
+*What changes for a person:* a team or list the core refuses gets no contribution, by the name of what is lacking, and the
+rest of its report as before from the old engine. *Proof:* as step 3's: the old engine's credits, by operator, source and
+hitter, and its SP income saved before it goes, on the five example teams and the variants, both starts.
+
+### Who asks for what
+
+`diagnose` asks for the record and the looks, on its own seeds, as will the guided search's analysis once it plays on the
+core (stage 4), and `rules --contribution` the raises. `efsim rules` asks for the landings alone (damage by minute, the
+crits' spread). Whatever only wants a DPS asks for none of it: the searches' candidates, `gear --rules`, `gear-loop`, the
+marginal values.
+
 A report asks for the record on its own seeds; no search does. So lean-core.md's principle 7, which promised uptimes and
 breaks in every run, now says "sums always, a record on request" (the owner: contribution "does not need to be part of every
 fight").

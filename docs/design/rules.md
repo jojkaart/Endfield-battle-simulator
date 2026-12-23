@@ -588,6 +588,12 @@ core has no answer to: the fights a guided search looks through for what
 the kept list misses (`guideRules`) and its rollouts. No number a search
 compares comes from those.
 
+Only `diagnose` has the core write down what a fight looked like (what
+was on, lit and called for, and what raised each hit): that takes 52 ms a
+fight instead of 11. The guided search's analysis will, once it plays
+there. Nothing that only wants a DPS does: the searches' candidates,
+`gear --rules`, `gear-loop`, the marginal values.
+
 **The random rule search** (`rules --search`) is gone since round 103: the
 guided search (below) finds what it couldn't. What is left of it are the
 few random edits that one tries beside its own (policysearch.ts): add a
