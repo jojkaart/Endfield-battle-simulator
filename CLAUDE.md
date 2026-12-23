@@ -197,7 +197,10 @@ only where it hides such a mechanism or blocks measuring one. Keep tests up to d
 passing with every change. Follow the architectural principles in
 [docs/design.md](docs/design.md#architectural-principles); a log's
 replay or simulation says what of the log it rejected, by default and
-with its share of the damage (principle 7, the owner 2026-12-23). A verdict
+with its share of the damage (principle 7, the owner 2026-12-23:
+packages/logs account.ts `buildAccount`, filled by accountfill.ts; a press
+or hit without a reason prints as "unexplained", so a new way to drop one
+gets its reason there; round 102). A verdict
 exemption (an `UnquantifiedReason`) cites an example;
 tests/exemption-examples.test.ts re-runs each example (a new reason
 adds its own); a round that
