@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 445 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 446 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -32,7 +32,8 @@ the search does it, [gear.md](design/gear.md#ultimates-ready-together-round-104)
 - `efsim diagnose` prints how far apart the ultimates come ready.
 
 **The proof**, from today's gear and list against the farm set with its
-list, 512 fresh seeds: Gilberta casual +1.2% ± 0.3 (−1.6% from the given
+list, 512 fresh seeds, played before round 106's icon rule and before the
+review's fixes: Gilberta casual +1.2% ± 0.3 (−1.6% from the given
 start, +4.2% from zero energy), Mimino precise +5.1% ± 0.1. Split by the
 lead: on the same list the loop's gear is ahead by 1.2% ± 0.6 and 0.6% ±
 0.1, so the farm advice stays; with Mimino it is the list the loop found,
@@ -46,7 +47,7 @@ the main damage dealer's). The Kay team's loop was stopped unfinished.
 
 **Decisions:** no search over whole-team gear: one operator at a time
 gets there once the list waits. Waiting starts are off by default: three
-loops took 47 min.
+loops took 47 min, before the review's cuts.
 
 **The code review** found that the race stopped at the first loadout
 beyond its noise, so where the fresh seeds refused it the others never got
@@ -56,7 +57,12 @@ selection passed every test; race and screen are a module of their own
 now (gearrace.ts), tested on made-up numbers, and each of the seven fails
 a test. The loop also settles without repeating its last ascent, screens
 in two stages and plays runner-ups on 32 seeds, and the command prints
-all its loops' runs and time, not the kept one's alone.
+all its loops' runs and time, not the kept one's alone. One plain loop on
+the fixed code and round 106's rule (Gilberta, casual, no waiting starts):
+10,908 runs in 8 min; its end is +1.8% ± 0.6 over the last plain loop's
+gear and level with the farm set with its list (+0.5% ± 0.7, 128 seeds).
+Its list search made Si's ultimate wait for Rossi's by itself; the last
+plain loop had kept the list.
 
 **Dead ends:** screening the waiting lists in today's gear (they lose
 there, and the order misleads: one line of efficiency more on each giver
@@ -622,45 +628,3 @@ meaning. Typhoeus with Perlica and with Si: the known Corrosion entry.
 **Tried and dropped:** a macro for the by-word structs of kinds.rs (it saved
 lines and broke "no macros of our own"); taking the jump's frame as held along
 with the skill (it mended 7446 and parted two others in 3000).
-
-## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
-
-**Goal.** Rule lists made for the rules since round 97, so that teams can be
-compared again, and pages a person can play from.
-
-**Done.** All against the list there before, on the same fresh seeds and the
-same rules, the mean of a full and an empty start:
-
-| Team | precise | casual |
-|---|---|---|
-| Si, Mimino, Rossi, Akekuri (the owner's) | 71,542 → 75,764, +5.9% ± 0.7 | 57,439 → 59,245, +3.1% ± 1.1 |
-| Ink Melt | 54,315 → 59,932, +10.3% ± 0.5 | no list |
-| Estella, Si, Akekuri, Arcane | 49,906 → 50,432, +1.1% ± 0.5 | 40,048 → 40,118, +0.2% ± 0.9 |
-
-- For Mimino's slot Gilberta is first for both players (+21.0% ± 1.2 casual,
-  +32.4% ± 0.6 precise against Mimino), then Pogranichnik (+8.8%, +17.1%) and
-  Perlica (+6.4%, +7.9%); Arcane +3.9% and −1.5%. Lists of their own, one
-  search each per player, every kept edit tried on every candidate
-  (docs/teams/si-mimino-rossi-akekuri.md).
-- Five of the seven short example timelines are made again. Four are the best
-  of some hundred runs of the team's lists: seconds of work, 7 to 95% over the
-  repaired ones. The fifth is a beam search's, +1.8%.
-- The Typhoeus teams wait: round 99 has her combo's icon come up when the
-  cooldown ends at 8 Signs, which changes both rotations.
-
-**Decisions.**
-
-- The owner's team has two lists: the precise one costs the casual player what
-  the casual one gains, and the other way round 11%. Estella's team has one: her
-  short casual list is no worse for the precise player at half the complexity.
-- A plainer list is kept where the harder one gives under 1%: Ink Melt's
-  search found 0.3% more with two rule sets and a gauge.
-- Arcane's better precise list (+2.4% ± 0.3) isn't kept: its combo ends her
-  own ultimate's Amp too often, and the game shows no sign to wait for.
-
-**Dead ends.** An edit for the guided search that holds a combo's opener until
-the combo is ready (a trigger during the cooldown is lost): 22 cases on six
-lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
-Of the edits tried across the five Si teams, taking Si's and Rossi's battle
-skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
-the fourth's ultimate helped only Gilberta's team.

@@ -148,18 +148,16 @@ change of the ultimates' timing has an error of about 2%, so no gain
 under 4% was ever taken; and of so many loadouts some look good by luck:
 Si's +8.9% ± 2.9 on the first seeds was +1.8% ± 0.6 on fresh ones.
 
-Cost since then (2 workers, a machine others used too): the whole loop
-took 6,048 runs and 3 min on Ink Melt (the code before: 2,008 runs, 3
-min), and on the Si teams the kept loops took 15,866 and 18,588 runs, 17
-to 18 min each (the code before wasn't timed there). Where the fights go,
-the loop from the given list with Gilberta (casual, two rounds; counted
-from its log, the list search's about 1,000 apart, against the same
-loadouts under the counts before): the set screen 5,150 (before about
-260), the seeds for those that may still be the best 3,300 (330), the
-ends 2,300 (580), the confirmations 580 (none), the rest the same: about
-13,700 against 3,500; with Mimino, precise, about 10,000 against 3,000. With
-`--waiting-starts 2` (below) that is three loops, 47 min, so it is off by
-default.
+Cost since then (2 workers, a machine others used too): the loop from the
+given list with Gilberta, casual, takes 10,908 runs in 8 min (two rounds,
+the list search included). Before the review's cuts (the screen's two
+stages, no repeat ascent, runner-ups on 32 seeds) the gear's part alone
+was about 13,700, and about 3,500 under the seeds from before round 104.
+Its end, on 128 seeds from 170001 (after round 106's icon rule), is +1.78%
+± 0.56 over the end of the last loop before those cuts, with today's
+list, and level with the farm set with its list (+0.48% ± 0.68); it is
++7.5% ± 0.6 over the start. With `--waiting-starts 2` (below) three loops
+took 47 min before the cuts, so it is off by default.
 
 Cost before: each round was a gear ascent (about 1,000–1,500 runs) and a guided
 search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
@@ -234,7 +232,8 @@ gear" had been tuned with a list much like the winner).
 
 **Does the loop find it by itself?** `efsim gear-loop --waiting-starts 2`
 from today's gear and list, its end against the set the probes had found
-with its list, 512 seeds from 160001: Gilberta casual +1.2% ± 0.3 (−1.6%
+with its list, 512 seeds from 160001, before round 106's icon rule and
+the review's fixes: Gilberta casual +1.2% ± 0.3 (−1.6%
 from the given start, +4.2% from zero energy), Mimino precise +5.1% ±
 0.1. In both the end kept came from a waiting list, +3.4% ± 0.5 and
 +5.5% ± 0.2 over the end of the loop from the given list. An earlier

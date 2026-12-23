@@ -22,7 +22,8 @@ the search does it, [gear.md](../design/gear.md#ultimates-ready-together-round-1
 - `efsim diagnose` prints how far apart the ultimates come ready.
 
 **The proof**, from today's gear and list against the farm set with its
-list, 512 fresh seeds: Gilberta casual +1.2% ± 0.3 (−1.6% from the given
+list, 512 fresh seeds, played before round 106's icon rule and before the
+review's fixes: Gilberta casual +1.2% ± 0.3 (−1.6% from the given
 start, +4.2% from zero energy), Mimino precise +5.1% ± 0.1. Split by the
 lead: on the same list the loop's gear is ahead by 1.2% ± 0.6 and 0.6% ±
 0.1, so the farm advice stays; with Mimino it is the list the loop found,
@@ -36,7 +37,7 @@ the main damage dealer's). The Kay team's loop was stopped unfinished.
 
 **Decisions:** no search over whole-team gear: one operator at a time
 gets there once the list waits. Waiting starts are off by default: three
-loops took 47 min.
+loops took 47 min, before the review's cuts.
 
 **The code review** found that the race stopped at the first loadout
 beyond its noise, so where the fresh seeds refused it the others never got
@@ -46,7 +47,12 @@ selection passed every test; race and screen are a module of their own
 now (gearrace.ts), tested on made-up numbers, and each of the seven fails
 a test. The loop also settles without repeating its last ascent, screens
 in two stages and plays runner-ups on 32 seeds, and the command prints
-all its loops' runs and time, not the kept one's alone.
+all its loops' runs and time, not the kept one's alone. One plain loop on
+the fixed code and round 106's rule (Gilberta, casual, no waiting starts):
+10,908 runs in 8 min; its end is +1.8% ± 0.6 over the last plain loop's
+gear and level with the farm set with its list (+0.5% ± 0.7, 128 seeds).
+Its list search made Si's ultimate wait for Rossi's by itself; the last
+plain loop had kept the list.
 
 **Dead ends:** screening the waiting lists in today's gear (they lose
 there, and the order misleads: one line of efficiency more on each giver
