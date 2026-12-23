@@ -506,6 +506,51 @@ function delayedStarts(data: GameData, placement: Placement): Placement {
   return { ...placement, casts: placement.casts.map((c) => moved.get(c) ?? c), hits: new Map([...placement.hits].map(([h, p]) => [h, moved.has(p.cast) ? { ...p, cast: moved.get(p.cast) as LoggedCast } : p])) };
 }
 
+/** The first frame a skill lets a combo start (its windows for it, else its uncuttable frames' end). */
+function comboFrom(timing: SkillTiming, combo: string): number {
+  const from = timing.windows.filter((w) => !w.conditional && w.skills.includes(combo)).map((w) => w.from);
+  return from.length > 0 ? Math.min(...from) : timing.exclusiveFrames;
+}
+
+/**
+ * The placement with each combo that its landing's frame puts inside its operator's own ultimate, where the kit lets none
+ * start, moved to before that ultimate: it was pressed first, and what it had thrown landed once the ultimate's stop was
+ * over (docs/design/data.md "A combo just before the operator's own ultimate"). Only where the log's cast event of it
+ * (no other placed cast's: none starts in the second before) says so too, coming before the ultimate or, batched, at its
+ * stop's end. It starts at the event before the ultimate;
+ * one batched later leaves the start open, and it is taken just early enough to have thrown by the ultimate's start.
+ */
+function beforeOwnUltimate(data: GameData, fx: LogFixture, placement: Placement): Placement {
+  const frames = castFrames(placement);
+  const stops = castTimeStops(data, placement.casts, frames);
+  const moved = new Map<LoggedCast, LoggedCast>();
+  for (const c of placement.casts.filter((x) => x.kind === "combo")) {
+    const ultimate = placement.casts.filter((x) => x.kind === "ultimate" && x.operator === c.operator && x.start < c.start).reduce<LoggedCast | null>((a, x) => (a && a.start > x.start ? a : x), null);
+    const timing = ultimate ? data.skills[ultimate.skillId]?.timing : undefined;
+    const stop = fullStopFrames(timing);
+    if (!ultimate || !timing || stop === null) continue;
+    const [first] = [...placement.hits].filter(([, p]) => p.cast === c && p.frame !== undefined && p.sameAs === undefined).sort(([a], [b]) => a.t - b.t);
+    if (!first || !first[1].hits.every((h) => h.detached)) continue;
+    const others = stops.filter((s) => s.operator !== c.operator);
+    const inside = worldMs(ultimate.start, c.start, others) < msOf(comboFrom(timing, c.skillId) - 1);
+    const over = ultimate.start + msOf(stop);
+    const another = (t: number): boolean => placement.casts.some((x) => x !== c && x.operator === c.operator && x.skillId === c.skillId && x.start <= t && t - x.start < 1000);
+    const skills = data.kits.operators[c.operator]?.skills ?? [];
+    const events = (fx.casts ?? []).filter((e) => e.operator === c.operator && kitSkillOfEvent(skills, e.skill)?.skillId === c.skillId && e.t > ultimate.start - HELD_EVENT_MS && e.t <= first[0].t && !another(e.t));
+    const pressedAt = Math.max(...events.map((e) => e.t));
+    if (!inside || events.length === 0 || pressedAt > over + STOP_EDGE_MS || first[0].t < over - STOP_EDGE_MS) continue;
+    const start = pressedAt < ultimate.start ? pressedAt : ultimate.start - msOf(first[1].frame as number);
+    moved.set(c, { ...c, start: Math.round(start), pressedAt });
+  }
+  if (moved.size === 0) return placement;
+  const casts = placement.casts.filter((c) => !moved.has(c));
+  for (const c of moved.values()) {
+    const next = casts.findIndex((x) => x.operator === c.operator && x.start > c.start);
+    casts.splice(next, 0, c);
+  }
+  return { ...placement, casts, hits: new Map([...placement.hits].map(([h, p]) => [h, moved.has(p.cast) ? { ...p, cast: moved.get(p.cast) as LoggedCast } : p])) };
+}
+
 /**
  * A new cast's start (castStart), or its event's with the landings the stop's end batched (beforeStopStart,
  * LoggedCast.beforeStop). `breaks`: the holds at the log's Stagger breaks the cast ran through (engine assumption
@@ -1186,7 +1231,7 @@ function exactSlots(g: Group, key: string): boolean {
  *    eventStopStart, joinable). These stops are the first pass's, which this pass may move: not a fixed point
  *    (settleCheck counts the casts a third pass would move).
  * 3. After the placement settles: rules that compare one cast's stop with another cast's as placed (inTurn: ultimates
- *    pressed together play their stops in turn). Inside pass 2 such a rule cascades: it reads a stop pass 2 is about to
+ *    pressed together play their stops in turn; beforeOwnUltimate). Inside pass 2 such a rule cascades: it reads a stop pass 2 is about to
  *    move (remaining-leads report point 2: 4360's Gilberta moved against a Liino stop pass 2 then placed elsewhere;
  *    9c6e's Arcane at 4.3 s moved Liino's). A new rule that reads another cast's placed stop goes here, not in placeWith.
  *
@@ -1217,7 +1262,7 @@ export function placementPasses(data: GameData, fx: LogFixture, assume?: Reading
   // press, not the cast, so its reset is no time to cut at (1cd1657bc305: Arcane's combo event at 34.70 s, cast at
   // 35.70 s; cutting Typhoeus's combo at the event's frame 9 moved his basics there, plain 182 → 177: round 7's measure).
   const second = placeWith(data, fx, passStops(data, fx, firstPlacement), assume, options.explainTwins);
-  const placed = delayedStarts(data, inTurn(data, fx, second));
+  const placed = beforeOwnUltimate(data, fx, delayedStarts(data, inTurn(data, fx, second)));
   return { first: firstPlacement, second, placed: { ...placed, merge: ultimateMerge(data, placed.casts) } };
 }
 
@@ -1261,7 +1306,7 @@ export function passStopParts(data: GameData, fx: LogFixture, before: Placement)
  */
 export function settleCheck(data: GameData, fx: LogFixture, placement: Placement = placeHits(data, fx), assume?: Readings): { readonly operator: string; readonly skillId: string; readonly now: number | null; readonly third: number | null }[] {
   data = fixtureData(data, fx);
-  const third = delayedStarts(data, inTurn(data, fx, placeWith(data, fx, passStops(data, fx, placement), assume)));
+  const third = beforeOwnUltimate(data, fx, delayedStarts(data, inTurn(data, fx, placeWith(data, fx, passStops(data, fx, placement), assume))));
   // One pairing (castpairs.ts, round 13's backlog point 1): the casts that stay first, then the moved ones by nearest.
   const pairs = pairCasts(placement.casts, third.casts);
   const out: { operator: string; skillId: string; now: number | null; third: number | null }[] = [

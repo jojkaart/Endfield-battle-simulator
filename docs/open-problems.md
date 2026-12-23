@@ -1942,13 +1942,14 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
    In-game: [test 140](in-game-tests.md#test-140). Round 94: the case arises in 1 of 573 logged ultimates (d572 57.00 s, not
    pressed: `runs`), so nothing hangs on it.
-11. **Wulfgard's combo before his ultimate is placed after it** (round 102; hidden until round 106 by a window its press left open):
-   1a77 11.03 and 79.97, 8056 6.87 and 112.90 s, each 1.1–2.2 s after his ultimate's placed start. His next combo comes
-   1.5–2.5 s later on a 17 s cooldown, so the ultimate (P5: it resets the combo) must lie between the two; for the
-   fourth the log's own cast event (111.05 s) is before the ultimate (111.77 s). **The fix, not built:** where two
-   presses of a combo are closer than its cooldown and a reset of it is placed just before the first, the first goes
-   before the reset. Then his own grenade's Heat, landing after the reset, lights the second's icon. Perhaps the same:
-   a7a7 49.50 s, his grenade landing 0.6 s before Si's ultimate resets the team's combos.
+11. **Fixed (round 106): a combo pressed just before the operator's own ultimate was placed after it**
+   (docs/design/data.md "A combo just before the operator's own ultimate"; ten casts of Wulfgard, Arcane and Si in 7
+   development logs). One of them now comes 0.73 s before our cooldown's end (e989 62.06 s, Arcane; her event is at
+   62.06 s too, so this is item 12's kind). **Still possible:** a7a7 49.50 s, his grenade landing 0.6 s before Si's
+   ultimate resets the team's combos. **Unexplained:** b7b3, two seal hits of Arcane's (4.95 and 7.15 s, the second as
+   her ultimate's stop ends) for one combo event. **Still open: does the ultimate's stop hold what its own operator has thrown?** In all ten the
+   combo's hits come after the stop. Both engines let them land inside it (docs/design/timeline.md "Which clock each
+   hold holds", "Own ultimate stop: no"), so a simulation has them up to two seconds early. Not measured.
 12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
    79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
    0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely
@@ -3536,16 +3537,7 @@ the others' stops between; `zmdlogs replay <fixture> --windows <operator>`, `zmd
   and dropped (docs/tried/2026-11-28-cooling-series.diff: 9a80 −12 plain, Si's next combo's slashes joined, her
   cooldown cut by her own Patronage, which the placement doesn't run; the two ticks landed nowhere). **Still
   possible:** the ticks past the 18th are the second target's (a twin on several targets).
-- **Wulfgard P5, a combo inside his own ultimate (4: 1a77 13.57 and 81.63 s, 8056 8.40 and 114.77 s):** after each of
-  his ultimates the replay places a combo 26–41 frames before the ultimate's frame 75 lets one start (an INSIDE line),
-  then a second 1.5–2.5 s later. In the five other P5 logs (c779, c83c, a7a7, 4e36, 8915) his combo comes before the
-  ultimate and the next 10.8–13.7 s after it (the reset at frames 0–14, as the kit has it). **Reading (not built):** the
-  combo was pressed before or right as the ultimate started (8056 111.05 s: its event 0.72 s before the 111.77 s
-  ultimate), its cooldown from the press, which the ultimate's reset then clears; the ultimate's ComboCacheAction
-  (frames 0–89) held the press, and the combo played inside the ultimate. 1a77 and 8056's other three events are at the
-  ultimate's stop's end (a press inside the stop, logged there), which leaves the press's time open. The Ink Melt
-  example's Wulfgard is P0 (no reset), and the replay makes the casts either way (COOLDOWN is a record); round 63
-  found no other case (8056 49.58 s: the same held press, no second combo).
+- **Wulfgard P5, a combo inside his own ultimate (1a77, 8056): fixed** (round 106, "Time gates" item 11).
 - **Zhuang Fangyi's plain combo after her Empyrean (4bfc 98.23 s): fixed**, a one-way cooldown group
   (KitSkill.cooldownGroupSets false on combo_skill_ult;
   docs/journal/2026-12-07-11-round-59-agent-a-cooldowns-that-end-late.md, "Time gates" item 4).

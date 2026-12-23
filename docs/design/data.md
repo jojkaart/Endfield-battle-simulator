@@ -1084,11 +1084,30 @@ detail):
   `beforeStopStart`, `eventStopStart`, `joinable`), which pass 2 itself may
   move, so it isn't a fixed point (`settleCheck`); pass 3, after the
   placement settles, the rules that compare one cast's stop with another's
-  as placed (`inTurn`). A new rule that reads another cast's placed stop
+  as placed (`inTurn`, `beforeOwnUltimate`). A new rule that reads another cast's placed stop
   goes in pass 3: inside pass 2 it cascades (4360, 9c6e). What the passes
   leave: `efsim zmdlogs placement <fixture…|--all>` (OVERLAP: ultimate
   stops still overlapping, pinned in tests/logcasts-stops.test.ts; SETTLE:
   casts a third pass would move).
+- **A combo just before the operator's own ultimate** (round 106;
+  logcasts.ts `beforeOwnUltimate`). The hits of such a combo come after the
+  ultimate's stop, so their frames alone would start it inside the
+  ultimate, where the kit lets no combo start. The log's cast event says
+  what happened: it comes before the ultimate, or in the ms its stop ends.
+  The combo then starts at the event before the ultimate. One logged as the
+  stop ends leaves its start open; it is taken just early enough to have
+  thrown before the ultimate. The development logs have ten: Wulfgard's five
+  (1a77, 8056), Arcane's four (af7b, db87, e82d, e989) and Si's one (cb92).
+  Wulfgard's show that it is right. His ultimate resets his combo, and each
+  of the four pairs of combos around one now has the reset between them,
+  with the second's icon lit by the first one's Heat. Of Arcane's 75
+  ultimates in the logs only these four and b7b3's have her combo's hit in
+  the ms the stop ends, and e82d lists her combo's Doubles Susceptibility
+  from 3.98 s, right after the event at 3.90 s, three seconds before the hit
+  at 7.02 s. A combo whose event comes after the stop stays where
+  its hits put it (b6aa), and so does one whose event is an earlier cast's
+  (b7b3 has one event and two hits, 4.95 and 7.15 s: the second is
+  unexplained).
 - **One key, several groups** (round 5, Liino's beats): when a logged key
   is a hit of several groups (a skill, a trigger on a cast, a trigger on a
   buff's ticks), the placement (logcasts.ts `placeWith`) first drops a

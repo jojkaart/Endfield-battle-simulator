@@ -35,6 +35,15 @@ in the development logs, 12 → 29 in the hold-outs. The older icons up at a
 press fall from 204 to 136, in the hold-outs from 87 to 41. The unaided
 simulation of the logs comes closer, −26.1 → −25.4% on the mean fight.
 
+**A combo just before the operator's own ultimate.** The new rule showed four
+presses of Wulfgard's without an icon. The placement had put the combo before
+each inside his own ultimate, because its hit comes only when the ultimate's
+stop ends. It now goes before the ultimate where the log's cast event says so
+([data.md](design/data.md) "A combo just before the operator's own
+ultimate"; logcasts.ts `beforeOwnUltimate`). It moves ten casts of three
+operators in 7 of 103 logs. A first version without the event as witness moved
+four more, all wrong, and one that took another cast's event moved b7b3's.
+
 **Both engines agree** on the example lists, on 120 random lists and 1,200
 made-up fights, but for two fights with made-up triggers that apply something
 to the enemy, which differ at the base as well.
