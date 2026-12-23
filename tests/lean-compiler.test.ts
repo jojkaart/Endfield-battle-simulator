@@ -1,8 +1,38 @@
 // The parts of the lean core's kit compiler a whole compiled fight wouldn't show to be wrong.
 // scans: none
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { causeMatches, eventMatches, type TriggerOn } from "@efsim/engine";
+
 import { Classes, type DamageClass } from "../packages/lean/src/compiler/classes.ts";
+import { Hearing } from "../packages/lean/src/compiler/listeners.ts";
 import type { Team } from "../packages/lean/src/compiler/team.ts";
+import { readFight, supported } from "../scripts/lean.ts";
+import { examples, madeUpKits } from "../scripts/lean-models.ts";
+
+describe("the triggers that hear an event", () => {
+  it("are those the engine's matcher finds when each of them is asked", () => {
+    const { data } = readFight();
+    let events = 0;
+    const hear = Hearing.prototype.hear;
+    const spy = vi.spyOn(Hearing.prototype, "hear").mockImplementation(function (this: Hearing, event, stacks) {
+      events++;
+      const found = hear.call(this, event, stacks);
+      const every = this.team.triggers.flatMap(({ operator, part }, number) => {
+        const on = { ...part.on, fromKinds: undefined } as TriggerOn;
+        const owner = this.team.id(operator);
+        return eventMatches(on, event, owner, stacks ?? {}) && causeMatches(part.by, event, owner, on) ? [number] : [];
+      });
+      if (found.join() !== every.join()) expect.fail(`${JSON.stringify(event)}: ${found.join()} hear it, not ${every.join()}`);
+      return found;
+    });
+    try {
+      for (const team of [...examples(data), ...madeUpKits(20)]) supported(team.data, team.scenario);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(events).toBeGreaterThan(50_000);
+  });
+});
 
 describe("damage classes", () => {
   const plain: DamageClass = {

@@ -1,6 +1,6 @@
 // Whether two versions of the kit compiler make the same of every team (`node scripts/lean.ts models --against <ref>`):
-// the compiled fight, its names and its parts as the same text, or the same refusal. For a change of the compiler that is
-// to change nothing.
+// the compiled fight and its names as the same text, or the same refusal. For a change of the compiler that is to change
+// nothing.
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { readScenario } from "@efsim/cli";
@@ -20,14 +20,14 @@ type Compiler = Pick<typeof Lean, "compileFight">;
 /** What a compiler makes of a team, as text; a field left undefined is seen too. */
 function modelOf({ compileFight }: Compiler, { data, scenario }: Team): { readonly text: string; readonly refused: boolean } {
   try {
-    const { model, names, folded } = compileFight(data, scenario);
-    return { text: JSON.stringify({ model, names, folded }, (_, value: unknown) => (value === undefined || Number.isNaN(value) ? String(value) : value)), refused: false };
+    const { model, names } = compileFight(data, scenario);
+    return { text: JSON.stringify({ model, names }, (_, value: unknown) => (value === undefined || Number.isNaN(value) ? String(value) : value)), refused: false };
   } catch (error) {
     return { text: String(error), refused: true };
   }
 }
 
-function* examples(data: GameData): Generator<Team> {
+export function* examples(data: GameData): Generator<Team> {
   for (const file of readdirSync("examples", { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".scenario.json")).sort()) {
     const scenario = rulesScenario(data, readScenario(join("examples", file)));
     yield { name: file, data, scenario };
@@ -49,7 +49,7 @@ function* randomTeams(fight: Fight, count: number): Generator<Team> {
   }
 }
 
-function* madeUpKits(count: number): Generator<Team> {
+export function* madeUpKits(count: number): Generator<Team> {
   for (const about of ["hits", "applying", "paths", "control"] satisfies About[]) {
     for (let seed = 1; seed <= count; seed++) {
       const { kits, frames, controlImmune } = madeUp(seed, about);

@@ -8,6 +8,7 @@ import {
   onEventTypes,
   type BattleEvent,
   type BuffCategory,
+  type KitTrigger,
   type StatusEvent,
   type TriggerOn,
 } from "@efsim/engine";
@@ -16,25 +17,63 @@ import { FINISHER, type Hits } from "./hits.ts";
 import { LINK, type Team } from "./team.ts";
 import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.ts";
 
+/** The triggers by what their kits say they are about, so that an event asks only those it can concern. */
+export class Hearing {
+  readonly team: Team;
+  readonly heard: BattleEvent[] = [];
+  private readonly about = new Map<string, { readonly number: number; readonly owner: string; readonly on: TriggerOn; readonly by: KitTrigger["by"] }[]>();
+
+  constructor(team: Team) {
+    this.team = team;
+    for (const [number, { operator, part }] of team.triggers.entries()) {
+      // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
+      // (triggers.rs hear_one).
+      const on = { ...part.on, fromKinds: undefined } as TriggerOn;
+      for (const type of onEventTypes(on))
+        for (const name of new Set(namesOf(on))) {
+          const place = `${type} ${name}`;
+          this.about.set(place, [...(this.about.get(place) ?? []), { number, owner: team.id(operator), on, by: part.by }]);
+        }
+    }
+  }
+
+  /** The numbers of the triggers that hear an event, in the team's order. */
+  hear(event: BattleEvent, stacks: Readonly<Record<string, number>> = {}): number[] {
+    this.heard.push(event);
+    const name = nameOf(event);
+    const concerned = [ANY, ...(name === ANY ? [] : [name])].flatMap((x) => this.about.get(`${event.type} ${x}`) ?? []);
+    const heard = concerned.filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on));
+    return heard.map(({ number }) => number).sort((a, b) => a - b);
+  }
+}
+
+const ANY = "any";
+/** The kinds of status event a trigger's event can be, where they aren't its own name. */
+const STATUS_KINDS: { readonly [event: string]: readonly StatusEvent["kind"][] } = {
+  inflictionApplied: ["inflicted", "reaction"],
+  inflictionConsumed: ["consumed", "reaction"],
+  burst: ["burst", "burstApplied"],
+  physicalStatus: ["physical"],
+};
+
+/** The skills, buff, stack or kinds of status a trigger is about, of which `nameOf` gives an event's. */
+function namesOf(on: TriggerOn): readonly string[] {
+  if (on.event === "hit" || on.event === "cast") return on.skills ?? [ANY];
+  if (on.event === "stackAtLeast") return [on.stack];
+  if ("buff" in on) return [on.buff];
+  return onEventTypes(on).includes("status") ? (STATUS_KINDS[on.event] ?? [on.event]) : [ANY];
+}
+
+function nameOf(event: BattleEvent): string {
+  if (event.type === "status") return event.event.kind;
+  if (event.type === "hit" || event.type === "cast") return event.skillId;
+  if (event.type === "stacks") return event.changed?.[0] ?? ANY;
+  return event.type === "buffApplied" || event.type === "buffEnded" || event.type === "buffTick" ? event.buff : ANY;
+}
+
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
-  const asked: BattleEvent[] = [];
-  const waiting = team.triggers.map(({ operator, part }, number) => {
-    // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
-    // (triggers.rs hear_one).
-    const on = { ...part.on, fromKinds: undefined } as TriggerOn;
-    return { number, owner: team.id(operator), on, by: part.by, types: onEventTypes(on) };
-  });
-  const byType = new Map<BattleEvent["type"], typeof waiting>();
-  const waitingFor = (type: BattleEvent["type"]) => {
-    const known = byType.get(type) ?? waiting.filter(({ types }) => types.includes(type));
-    byType.set(type, known);
-    return known;
-  };
-  const hear = (event: BattleEvent, stacks: Readonly<Record<string, number>> = {}): number[] => {
-    asked.push(event);
-    const heard = waitingFor(event.type).filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on));
-    return heard.map(({ number }) => number);
-  };
+  const hearing = new Hearing(team);
+  const hear = (event: BattleEvent, stacks?: Readonly<Record<string, number>>) => hearing.hear(event, stacks);
   const byOperator = (event: (operator: string) => BattleEvent) => team.builds.map((build) => hear(event(build.operator)));
   const ofStatus = (event: (operator: string) => StatusEvent) =>
     byOperator((operator) => ({ type: "status", frame: 0, operator, event: event(operator), fromKind: "none" }));
@@ -56,19 +95,17 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
     staggerNode: byOperator((operator) => ({ type: "staggerNode", frame: 0, operator, node: 0 })),
     staggered: byOperator((operator) => ({ type: "staggered", frame: 0, operator })),
   };
-  checkTriggers(team, asked);
+  checkTriggers(team, hearing.heard);
   return listeners;
 }
 
 /** A trigger on an event that isn't among those above would never act. */
 function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
+  const types = new Set<string>(asked.map((event) => event.type));
+  const statuses = asked.filter((event) => event.type === "status");
   // Only the controls the team applies were asked for: a trigger on another never acts either.
-  const known = new Set<TriggerOn["event"]>(["control", "stackAtLeast"]);
-  const isAsked = (kind: TriggerOn["event"]) => {
-    const anyOfItsKind = { event: kind } as TriggerOn;
-    if (!known.has(kind) && asked.some((event) => event.type === kind || eventMatches(anyOfItsKind, event, "", {}))) known.add(kind);
-    return known.has(kind);
-  };
+  const isAsked = (kind: TriggerOn["event"]) =>
+    kind === "control" || kind === "stackAtLeast" || types.has(kind) || statuses.some((event) => eventMatches({ event: kind } as TriggerOn, event, "", {}));
   for (const { operator, part } of team.triggers) {
     const where = `${team.id(operator)} trigger ${part.id}`;
     const { on } = part;
@@ -89,9 +126,9 @@ function castAndBuffs(team: Team, compiled: Buffs, hear: (event: BattleEvent) =>
     const reach = buffReach(part);
     const given: BattleEvent = { type: "buffApplied", ...named, categories: Object.keys(reach) as BuffCategory[], reach, recipients, fromKind: "none" };
     // Links are the team's: everyone gains them.
-    const gained = team.builds.map((build): BattleEvent => ({ type: "linkGained", frame: 0, operator: build.operator, from: team.id(operator), count: 1 }));
+    const gained = () => team.builds.flatMap((build) => hear({ type: "linkGained", frame: 0, operator: build.operator, from: team.id(operator), count: 1 }));
     return {
-      given: part.id === LINK ? gained.flatMap((event) => hear(event)) : hear(given),
+      given: part.id === LINK ? gained() : hear(given),
       ended: [hear({ type: "buffEnded", ...named, remaining: 0 }), hear({ type: "buffEnded", ...named, remaining: 0, consumed: true })],
       tick: hear({ type: "buffTick", ...named }),
     };
