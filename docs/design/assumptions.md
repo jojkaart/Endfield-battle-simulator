@@ -989,7 +989,7 @@ development logs unless said.
 | `kept` (now) | 98 | 204 | 67 | −26.0% (26.2%) |
 | kept, but not in the queue | 98 | 133 | 0 | −25.2% (25.4%) |
 | `used` alone | 116 | 131 | 0 | −25.5% (25.6%) |
-| own combo alone | 98 | not counted | not counted | not run |
+| own combo alone | 98 (worked out from the three logs it touches) | not counted | not counted | not run |
 | `used` and own combo | 112 | 134 | 0 | −25.4% (25.5%) |
 | the same, with heldPress mended | **110** | 136 | 0 | −25.4% (25.6%) |
 
@@ -1036,7 +1036,7 @@ combo; own combo alone changes nothing in any of them unless said):
 | Typhoeus, Arcane, Liino, Kay | −8.8% ± 0.8 | −1.4% ± 1.0 (`used` alone −1.3%) |
 | Typhoeus, Arcane, Liino, Perlica | −2.4% ± 0.7 | −1.0% ± 1.0 |
 
-All of it is `used`. The precise lists lose the combos they pressed again from a used window, which the logged players
+All of it is `used`. Probably the precise lists lose combos they pressed again from a used window (not checked), which logged players
 hardly ever do; a new search would win some back.
 
 *What changes:* actions.ts openCombo (the ban), casting.ts (`kept` stays a reading), the default here, replayrun.ts heldPress;
