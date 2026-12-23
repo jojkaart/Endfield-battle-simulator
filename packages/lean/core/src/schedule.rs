@@ -24,6 +24,7 @@ pub enum Step {
     ActionAfterHits,
     SkillPath,
     TeammateAttack,
+    ComboCooldownEnd,
 }
 
 /// Something to come, on its operator's clock: what holds that clock moves it.
@@ -80,6 +81,8 @@ pub enum Coming {
     Jump(Skip),
     End,
     TeammateAttack(AttackAfter),
+    /// Of its operator's combos. It moves with the cooldown, and no stop holds that.
+    ComboCooldownEnd,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -131,6 +134,7 @@ impl Coming {
             Coming::Hit(_) => Step::Hit,
             Coming::Jump(_) | Coming::End => Step::SkillPath,
             Coming::TeammateAttack(_) => Step::TeammateAttack,
+            Coming::ComboCooldownEnd => Step::ComboCooldownEnd,
         }
     }
 }
@@ -160,11 +164,18 @@ impl Entry {
         }
     }
 
-    /// Whose time it is on.
-    fn clock(&self, model: &Model, now: Frame) -> Clock {
-        let Coming::Hit(coming) = self.due.what else { return Clock::Own };
+    /// Whose time it is on; None: no stop holds it.
+    fn clock(&self, model: &Model, now: Frame) -> Option<Clock> {
+        if self.step == Step::ComboCooldownEnd {
+            return None;
+        }
+        let Coming::Hit(coming) = self.due.what else { return Some(Clock::Own) };
         let has_left = self.due.cast.is_none_or(|of| of.still_leaves(now).is_none());
-        if has_left { model.hits[coming.hit.0].clock } else { Clock::Own }
+        Some(if has_left { model.hits[coming.hit.0].clock } else { Clock::Own })
+    }
+
+    fn is_held_with(&self, model: &Model, operator: OperatorId, now: Frame) -> bool {
+        self.due.clock == operator && self.clock(model, now) == Some(Clock::Own)
     }
 }
 
@@ -216,7 +227,7 @@ impl Schedule {
 
     /// An operator's clock stands still.
     pub fn hold(&mut self, model: &Model, operator: OperatorId, hold: Hold) {
-        self.hold_entries(hold, |x| x.due.clock == operator && x.clock(model, hold.start) == Clock::Own);
+        self.hold_entries(hold, |x| x.is_held_with(model, operator, hold.start));
     }
 
     /// An operator's clock moves, by `hold` for each cast (None: what belongs to none, an Arts Burst too: it waited for
@@ -228,7 +239,7 @@ impl Schedule {
         (now, last_cast): (Frame, Option<CastId>),
         hold: impl Fn(Option<CastId>) -> Hold,
     ) {
-        for entry in self.entries.iter_mut().filter(|x| x.due.clock == operator && x.clock(model, now) == Clock::Own) {
+        for entry in self.entries.iter_mut().filter(|x| x.is_held_with(model, operator, now)) {
             let of_cast = entry.due.cast.map(|of| of.cast);
             let hold = hold(if entry.step == Step::TeammateAttack { last_cast } else { of_cast });
             entry.move_to(|frame| hold.later(frame));
@@ -238,7 +249,7 @@ impl Schedule {
 
     /// What stands still where no operator's clock does: the enemy's alone, or the world's with it.
     pub fn hold_clocks(&mut self, model: &Model, clocks: &[Clock], hold: Hold) {
-        self.hold_entries(hold, |x| clocks.contains(&x.clock(model, hold.start)));
+        self.hold_entries(hold, |x| x.clock(model, hold.start).is_some_and(|clock| clocks.contains(&clock)));
     }
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {
@@ -268,6 +279,16 @@ impl Schedule {
     pub fn cancel(&mut self, cast: CastId, now: Frame) {
         let stays = |x: &Entry, of: OfCast| of.still_leaves(now).is_none() && x.step != Step::SkillPath;
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
+    }
+
+    /// The end of an operator's combo cooldown is on this frame now. One that was still to come comes in any case, if
+    /// only at once; one that is long past comes no more.
+    pub fn move_combo_cooldown_end(&mut self, model: &Model, operator: OperatorId, frame: Frame, now: Frame) {
+        let is = |x: &Entry| x.step == Step::ComboCooldownEnd && x.due.clock == operator;
+        if frame > now || self.entries.iter().any(is) {
+            self.entries.retain(|x| !is(x));
+            self.add(model, Due { frame, clock: operator, cast: None, what: Coming::ComboCooldownEnd });
+        }
     }
 
     /// An operator no longer attacks by themselves.

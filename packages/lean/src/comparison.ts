@@ -1,7 +1,7 @@
 // The proof while the core is being built up: the engine and the core play the same fight, by the same presses or each by
 // the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
 // crits must be equal; damage may differ by the order in which sums are added.
-import { FPS, PLAYER_PROFILES, SP, advance, applyNow, createContext, hitAt, hitCount, init, playRules, type GameData, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { FPS, PLAYER_PROFILES, SP, advance, applyNow, comboReadyFrame, createContext, hitAt, hitCount, init, playRules, type GameData, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { LINK, isOnlyOurs } from "./compiler/team.ts";
@@ -356,8 +356,11 @@ function engineWords(state: TimelineState, names: Names): State {
     links: state.link.filter((ends) => ends > state.frame).sort((a, b) => a - b),
     nextAttacks: names.operators.map(step),
     reactions: statuses.map((x) => `${x.status} ${x.level} to ${x.expiresAt}, next tick ${frameOf(x.nextTickAt)}`).sort(),
-    // The enemy's attacks show in what they set off; of a branch the core schedules one.
-    scheduled: state.scheduled.flatMap((x) => (x.kind === "enemyAction" || isInPlace(x, state.scheduled) || lacksLink(x, state, names) ? [] : [x.frame])).sort((a, b) => a - b),
+    // The enemy's attacks show in what they set off; of a branch the core schedules one. A cooldown's end that a trigger waits for is a mark in the engine.
+    scheduled: [
+      ...state.scheduled.flatMap((x) => (x.kind === "enemyAction" || isInPlace(x, state.scheduled) || lacksLink(x, state, names) ? [] : [x.frame])),
+      ...Object.keys(state.comboCooling ?? {}).map((operator) => comboReadyFrame(state, names.windows[names.operators.indexOf(operator)]?.skills ?? [])),
+    ].sort((a, b) => a - b),
     sp: [state.sp, state.spReturned],
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".
     spGiven: together(Object.entries(state.spGained).flatMap(([operator, given]) => Object.entries(given).map(([source, sp]) => [`${operator} ${/^hit (\S+)|^kit:(.*)/.exec(source)?.slice(1).join("")}`, sp] as const))),

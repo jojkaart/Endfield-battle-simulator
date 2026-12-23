@@ -5,7 +5,7 @@ use crate::buffs::{ActiveBuff, Ending};
 use crate::conditions::{Moment, amount, met};
 use crate::events::Happened;
 use crate::fight::Fight;
-use crate::giving::gain_energy;
+use crate::giving::{gain_energy, move_combo_cooldown_end};
 use crate::holds::{end_slowdowns, slow_down};
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
@@ -50,6 +50,7 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
     }
     for &(shared, frames) in &skill.cooldowns {
         fight.cooldowns.start_shared(shared, fight.now, frames);
+        move_combo_cooldown_end(model, fight, shared);
     }
     slow_the_others(model, fight, id, cast);
     if skill.takes_control {

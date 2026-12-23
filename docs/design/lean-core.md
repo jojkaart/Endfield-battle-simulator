@@ -502,6 +502,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
 | A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
 | A trigger during the cooldown is lost | `combo-window-cooldown` | logs (round 94) |
+| The end of a combo's cooldown is an event of its operator's, once for each cooldown, last in its frame; a ready combo has none | advance.ts, schedule.ts IN_FRAME | logs: Typhoeus's icon after 22 of 22 (round 99) |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
@@ -671,6 +672,11 @@ A buff on the speed of a cooldown takes so many more frames off it for each fram
 core never works out when a cooldown will be over, only what is left of it, so nothing has to be put right when such a
 buff comes or goes. What it multiplies the speed by is a whole number in the one kit that has it (Zhuang Fangyi), so no
 part of a frame is ever left over; another number is refused.
+
+The end of a combo's cooldown is the one thing that waits for a cooldown: a trigger that lights the icon then. It is
+something to come in the schedule, for an operator who has such a trigger, and is moved whenever the cooldown is
+(giving.rs `move_combo_cooldown_end`); no stop holds it, as none holds a cooldown. A buff on the speed moves nothing, so
+the two together are refused, and so is a combo with a window of its own.
 
 Two things of the old engine are buffs here that the compiler makes (team.ts): a Link, which a trigger on a Link gained
 hears being given; and the seconds a skill blocks its operator's ultimate energy.
