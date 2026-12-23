@@ -12,7 +12,7 @@ use crate::kinds::SkillKind;
 use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
-use crate::time::Frame;
+
 use crate::time::NEVER;
 use std::iter::repeat_n;
 
@@ -77,15 +77,7 @@ fn slow_the_others(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) 
     }
 }
 
-/// The end of a skill the player pressed: when any other could cut it short and nothing more is to leave it.
-pub fn busy_until(model: &Model, fight: &Fight, operator: OperatorId) -> Option<Frame> {
-    let acting = fight.acts.running(operator).filter(|acting| !acting.by_itself)?;
-    let awaited = fight.schedule.last_awaited(acting.cast);
-    Some(acting.free_from(model).max(awaited.unwrap_or(0)))
-}
-
-/// The player controls this operator from now on; who was controlled attacks by themselves again, their delay after what
-/// they are doing.
+/// The player controls this operator from now on; who was controlled attacks by themselves again.
 pub fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
     let left = fight.acts.controlled();
     if left == operator {
@@ -93,10 +85,9 @@ pub fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
     }
     fight.acts.control(operator);
     fight.schedule.cancel_attacks(operator);
-    let free = busy_until(model, fight, left).map_or(fight.now, |end| end.max(fight.now));
-    let frame = free + model.operators[left.0].attack_delay;
-    let what = Coming::TeammateAttack(AttackAfter::APause);
-    fight.schedule.add(model, Due { frame, clock: left, cast: None, what });
+    let after = if fight.now == 0 { AttackAfter::TheStart } else { AttackAfter::ASwap };
+    let what = Coming::TeammateAttack(after);
+    fight.schedule.add(model, Due { frame: fight.now, clock: left, cast: None, what });
 }
 
 /// The jumps it takes, judged as it starts, as one number: the first of `Skill.jumps` counts 1, the next 2, then 4.

@@ -74,7 +74,7 @@ export function randomLists({ data, scenario }: Fight, player?: PlayerProfile | 
 
 /**
  * Fights by seed of one to four operators in weapons and gear sets that play, at any potential, some with a food, one of
- * them controlled, with crits rolled or expected, the enemy and the levels the given team's. Where kits are named, by name, all are in it.
+ * them controlled, all with their ultimates ready (a minute would bring few of them), with crits rolled or expected, the enemy and the levels the given team's. Where kits are named, by name, all are in it.
  */
 export function randomTeams(from: Fight, named: readonly string[], player?: PlayerProfile | null): (seed: number) => RandomFight {
   const { data, scenario } = from;
@@ -101,7 +101,8 @@ export function randomTeams(from: Fight, named: readonly string[], player?: Play
     for (let i = 0; i < TRIES; i++) {
       const { names, team } = teamOf(draw);
       const crit = draw(2) === 0 ? "rolled" : "expected";
-      const made = { ...scenario, team, controlled: oneOf(team, draw).operator, options: { ...scenario.options, crit }, durationFrames: FRAMES } as const;
+      const startEnergy = Object.fromEntries(team.map(({ operator }) => [operator, "full" as const]));
+      const made = { ...scenario, team, startEnergy, controlled: oneOf(team, draw).operator, options: { ...scenario.options, crit }, durationFrames: FRAMES } as const;
       if (!named.every((name) => names.includes(name)) || !supported(data, made)) continue;
       const list = listsFor(data, made)(draw);
       const fed = { ...made, team: team.map((build) => (draw(2) === 0 ? { ...build, food: oneOf(foods, draw) } : build)) };

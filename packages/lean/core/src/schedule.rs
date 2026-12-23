@@ -116,6 +116,8 @@ pub enum Read {
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum AttackAfter {
     TheStart,
+    /// The player controls another operator from then on.
+    ASwap,
     /// A pause, or a skill of its own.
     APause,
     TheStepBefore,

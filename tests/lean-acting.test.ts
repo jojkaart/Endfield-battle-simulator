@@ -268,6 +268,13 @@ describe("whom the player controls", () => {
     expect(ofB.at(-1)).toBeLessThan(260);
   });
 
+  it("lets go of the one before, who attacks later when it was the fight's first frame, or once their own skill is over", () => {
+    const first = (presses: readonly (readonly [number, string])[]) => framesOf(play({ a: { skills: { attack, none: { ...none, timing: { durationFrames: 40, exclusiveFrames: 30 } } } }, b: { skills: { takes } } }, presses, { durationFrames: 400 }).landed, "1")[0];
+    expect(first([[0, "b.takes"]])).toBe(230);
+    expect(first([[1, "b.takes"]])).toBe(111);
+    expect(first([[0, "a.none"], [1, "b.takes"]])).toBe(140);
+  });
+
   it("is asked by conditions, triggers and heals as they come, and by a Final Strike's Stagger", () => {
     expect(acts(hits("more", onBattleHit, { if: { controlled: true } }))).toEqual([5]);
     expect(acts(hits("more", onBattleHit, { by: "controlled" }))).toEqual([5, 125]);

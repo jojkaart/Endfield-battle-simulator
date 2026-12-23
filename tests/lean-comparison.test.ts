@@ -20,7 +20,10 @@ const PLAYED = [
   "typhoeus-arcane-liino-perlica",
 ];
 
-/** Of those, the one whose fight isn't the engine's yet, by the same presses: Laevatain's Twilight a combo cuts. */
+/**
+ * Of those, the one whose fight isn't the engine's, by the same presses: a Corrosion applied inside a stop
+ * (docs/design/lean-core.md, "Changes on their way").
+ */
 const NOT_YET_EQUAL = "examples/ink-melt";
 
 /** Both starts of each example team. */
