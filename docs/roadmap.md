@@ -61,11 +61,8 @@ only where it hides such a mechanism.
   is made on the world's clock while a stop runs waits out its rest, read on the logs where they can tell. Buffs,
   reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit, a Link and the wait before the
   attacks of an operator the player lets go of (inside the stop of the ultimate that took control) don't, and Arcane's
-  reset gives them back time they never waited. Found by the lean core's random teams, rare, a few frames: any Corrosion
-  that two overlapping stops hold grows too soon (clock.ts `shiftedStatuses` asks `appliedAt <= start`, which the first
-  stop has moved; the fix also holds one whose `rampHeld.until` is past the start: measured and held back,
-  docs/tried/2026-12-23-corrosion-held-by-both-stops.diff, start at 7910, plain 503 → 362 with 90 more mismatches while
-  its total goes 1.9 → 0% off), and `holdNewStatuses` misses a
+  reset gives them back time they never waited. (A Corrosion that two overlapping stops hold is done: round 101,
+  assumption `status-in-stop`.) Found by the lean core's random teams, rare, a few frames: `holdNewStatuses` misses a
   reaction with by chance the start, end and level of the one it replaces. The core follows that round. In it too, found
   the same way: a buff kept for a whole cast (Aspirant's, Glorious Memory's: `whileCasting.until`) isn't held with the
   cast by a teammate's stop. And a teammate whose skill jumped past its exclusive frame before a stop held it is free
@@ -114,8 +111,9 @@ only where it hides such a mechanism.
   principles that keep it small; [design/lean-core.md](design/lean-core.md)
   has them and the five stages. Stages 1 (round 90) and 2 (round 96) are
   done: all 145 kits, the player who notices things, equal to the engine by
-  the rules in 197 of 216 example fights, the rest the Corrosion made inside
-  a stop. Its removing round (100) took a rule run's cost back to what it was
+  the rules in 197 of 216 example fights, the rest the Corrosion two
+  overlapping stops hold, which the engine plays the core's way since round
+  101. Its removing round (100) took a rule run's cost back to what it was
   before stage 2. Next stage 3, the first commands that play on it.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69

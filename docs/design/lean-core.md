@@ -465,6 +465,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 |---|---|---|
 | The same element stacks to 4 and bursts; another uses the infliction up for its own reaction, at the level of its stacks | status.ts applyToEnemy | Mechanics 3.1, 3.2 |
 | A reaction made while a stop runs waits for the rest of it | `status-in-stop` | logs |
+| Of two stops that overlap both hold a Corrosion's growth, as they do its end | `status-in-stop` | data (one timer); the logs weakly |
 | An infliction and Vulnerable made then don't | clock.ts holdNewStatuses | **no reason found** |
 | Damage the game keeps back some frames runs on the enemy's clock, with what its landing used up; the landing's gains come at once, a trigger hears the hit with the damage | landing.ts landHit | data and logs: Typhoeus's Power Shot |
 | Vulnerable or a physical status ends Solidification with a Shatter, which is whose the first Vulnerable stack was | status.ts addVulnerable | data (the buff's source) and a log: Ember's |
@@ -556,15 +557,6 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 - *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it
   began, and the control changes after that, in both engines: Laevatain's and Yvonne's own ultimates have nothing that asks
   yet (no Stagger of a Final Strike, no SP only the controlled operator gets).
-
-- *A Corrosion applied inside a stop grows on where another stop begins before that one is over*, in the engine alone:
-  the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a
-  Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both, which
-  the logs haven't decided: with the engine's line changed (docs/tried/2026-12-23-corrosion-held-by-both-stops.diff) the
-  hold-outs are better in 4 fights and worse in none, but one development fight loses 141 exact hits while its total comes
-  right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames. The team of Typhoeus
-  and Perlica differs by it in 14 of 192 fights, up to 1.6% on a hit (round 99). The diff leaves out a Corrosion that no
-  stop has held yet since it was made; with `x.appliedAt > start` as well for a Corrosion, all 14 are equal.
 
 - *A buff that acts on all its operator does while a cast runs* (Aspirant, Glorious Memory) ends in the engine when the
   cast would have been over without the stops that held it since (clock.ts holds the end by the operator's own hit-stops

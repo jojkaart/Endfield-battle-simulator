@@ -5110,6 +5110,33 @@ shares of the off error at that code):**
   ultimate at 59.9–60.6 s, where the log lists Eternal Xiranite's team DMG (+0.16, 19 hits fit with it) and the
   Amp's start (above, Liino's windows).
 
+## Corrosion's growth: 2 frames late? (round 101, 2026-12-23)
+
+**Shows:** where nothing holds a Corrosion between its application and a hit (no stop; hidden holds left out), the
+log's next step comes some 40–50 ms after the full second, not on it: 78 moments near a step's edge, of 20 Corrosions
+in 14 fights, 20 on the wrong side of it as the engine steps, 11 with every step 2 frames later (1 frame 17, 3 frames
+15; `node scripts/probes/corrosion/step-edge.ts`).
+**For a delay:** steps 1–3 go 17 → 10 wrong of 64 moments (19 Corrosions); steps 4–7 3 → 1 of 14, only 5 Corrosions,
+and none at 8 or later, so a steady offset isn't shown past step 3. Arcane's battle skill (8 Corrosions) 11 → 5 of 46;
+Ardelia's combo, forced (11), 8 → 5 of 31.
+**Against it:** the whole log check. On top of the rule for two stops, 73 plain hits fewer over all but the hold-outs,
+the several-targets fights among them (14 fights up, 23 down; development 84.7 → 84.6%), hold-outs 74.8 → 74.7%.
+Combustion's first tick, the same kind of timer, comes 997–1021 ms after its application in 4 of the 6 cases nothing
+holds (438 and 927 ms in the others).
+**Not taken.** Still possible: a real delay of the buff's first tick; or the frames we put the applying hit and the reader
+on (nearly all the readers sit on their own ms, so they can't say). **Not looked at:** the end of an Electrification.
+
+**The log's Corrosions look younger than ours, beside that:** without the hidden holds, of 84 Corrosions held only by
+stops that began after they were made the log's is younger than the replay's in 63, by 7 frames in the median of those,
+and older in 8; of the 9 no stop held, 8 fit at 0 (the review of round 101 counted 61 of 82, the same 7). Either
+something holds or delays them that isn't modelled, or the hidden holds are exactly that. The 2 frames are at most a
+part of it. No more was done on it in that round.
+
+**The ramp bounds' tolerance** (packages/logs rampsteps.ts RAMP_TOL_MS, 70 ms), a question of the log check's own: does
+it place hidden holds wrongly near a step's edge? Seen on 7910, whose 141 lost hits (assumption `status-in-stop`) come
+back with a tolerance of 0. That fight can't be the evidence: the question arose from it. Tried on 7910, 6a02 and 9847
+alone, not over the other logs.
+
 ## The enemy's clock: a combo holds every clock more than its stop list says (2026-11-26)
 
 **Shows:** db87's Combustion ticks in its Stagger (47.39, 49.26, 50.67, 52.17, 53.74 s) run 0.59 s late over 6.4 s

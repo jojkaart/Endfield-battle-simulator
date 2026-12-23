@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-23: Round 98's end: Si stays controlled, the fourth slot's casual table again](2026-12-23-10-round-98-s-end-si-stays-controlled-the-fourth-slot-s-casual.md)
+- [2026-12-23: Round 101: two overlapping stops both hold a Corrosion's growth](2026-12-23-09-round-101-which-stop-holds-a-corrosion-made-inside-another.md)
 - [2026-12-23: Round 98, step 2: the two Typhoeus teams' lists under round 99's icon rule](2026-12-23-08-round-98-step-2-the-two-typhoeus-teams-lists-under-round-99.md)
 - [2026-12-23: Round 100: the lean core's removing round, and where its speed went](2026-12-23-07-round-100-the-lean-core-s-removing-round-and-where-its-speed.md)
 - [2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'](2026-12-23-06-round-98-step-2-lists-for-today-s-rules-but-the-typhoeus.md)
