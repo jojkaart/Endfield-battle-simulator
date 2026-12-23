@@ -304,6 +304,9 @@ export interface PinnedCopy {
   readonly lines: readonly string[];
 }
 
+/** A copy's patches: the given ones, then its `sets` as one more (set-constants.ts setsPatchFile, made at that commit). */
+export const copyPatches = (commit: string, given: readonly string[], sets: readonly string[], root = ROOT): string[] => (sets.length ? [...given, setsPatchFile(commit, sets, given, undefined, root)] : [...given]);
+
 /** A pinned copy's directory: its own per job (`<tag>-<copyCode>-<pid>[-<n>]`), so removing it after the job never pulls a copy from under another job (smoke's, verify-at's, another ticket's). */
 export function pinnedDir(tag: string, short: string, patches: readonly string[], pid: number, n = 0, root = ROOT): string {
   return join(root, "scratch", "at", `${tag}-${copyCode(short, patches)}-${pid}${n ? `-${n}` : ""}`);
@@ -331,7 +334,7 @@ export function pinCopy(ref: string, given: readonly string[], tag: string, n = 
       if (dirty) lines.push(`${ref === "HEAD" ? "HEAD" : `${ref} is HEAD`} (${commit.slice(0, 9)}): the copy leaves out the tree's ${dirty} uncommitted path(s): --at worktree takes them`);
     }
   }
-  const patches = sets.length ? [...given, setsPatchFile(commit, sets, given, undefined, root)] : [...given];
+  const patches = copyPatches(commit, given, sets, root);
   const dir = pinnedDir(tag, commit.slice(0, 9), patches, process.pid, n, root);
   atCommit(commit, dir, patches);
   const what = [...given, ...sets.map((s) => `--set ${s}`)];
@@ -365,7 +368,7 @@ function main(argv: string[]): number {
   const given = argv.flatMap((a, i) => (a === "--patch" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
   const sets = argv.flatMap((a, i) => (a === "--set" && (sepAt < 0 || i < sepAt) && argv[i + 1] !== undefined ? [argv[i + 1] as string] : []));
   // --set: the constants' patch at the commit, after the given diffs (set-constants.ts setsPatchFile).
-  const patches = sets.length ? [...given, setsPatchFile(git(["rev-parse", "--verify", `${ref}^{commit}`]), sets, given)] : given;
+  const patches = copyPatches(git(["rev-parse", "--verify", `${ref}^{commit}`]), given, sets);
   const short = git(["rev-parse", "--short=9", "--verify", `${ref}^{commit}`]);
   const dir = resolve(opt("--dir") ?? atDir(short, patches));
   const commit = atCommit(ref, dir, patches);

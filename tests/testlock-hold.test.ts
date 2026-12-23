@@ -10,8 +10,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, type StepPlan, STEPS } from "../scripts/premerge.ts";
 import { PARTIAL } from "../scripts/done-line.ts";
-import { eachCommands } from "../scripts/lock-each.ts";
+import { eachCommands, passedAt, runEach } from "../scripts/lock-each.ts";
 import { expectedMs, type Past } from "../scripts/lockqueue.ts";
+import { codeId } from "../scripts/runstate.ts";
 import { holdLock, queueDir } from "../scripts/testlock.ts";
 import { optionWords, parseOptions } from "../scripts/with-lock.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -118,7 +119,8 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
   it("with-lock --each runs a file's commands, a ticket and a log each, and ends with one done line", () => {
     const file = join(dir, "sweep.txt");
     writeFileSync(file, `# a sweep\n${process.execPath} -p "'one ' + 1"\n\n${process.execPath} -e "process.exit(4)"\n${process.execPath} -p 3\n`);
-    const r = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/with-lock.ts"), "--name", "sweep", "--kind", "single", "--each", file, "--out-dir", join(dir, "logs")], { encoding: "utf8", env: process.env, timeout: 60_000 });
+    const args = [join(import.meta.dirname, "../scripts/with-lock.ts"), "--name", "sweep", "--kind", "single", "--each", file, "--out-dir", join(dir, "logs")];
+    const r = spawnSync(process.execPath, args, { encoding: "utf8", env: process.env, timeout: 60_000 });
     expect(r.status).toBe(1);
     expect(r.stderr.trim().split("\n").at(-1)).toBe("EFSIM-DONE sweep exit 1");
     expect(r.stderr).toMatch(/2 of 3 passed in [\d.]+ min; failed: sweep-2; logs in/);
@@ -128,6 +130,28 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect(log(2)).toMatch(/^EFSIM-DONE sweep-2 exit 4 after \d+ s, \d+ s of CPU$/m);
     expect(log(3)).toMatch(/^3$/m);
     expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(3);
+    // Again: only the line that failed (round 110).
+    const again = spawnSync(process.execPath, args, { encoding: "utf8", env: process.env, timeout: 60_000 });
+    expect(again.stderr.match(/passed before at this code/g)).toHaveLength(2);
+    expect(again.stderr).toMatch(/\[2\/3\] queued/);
+    expect(passedAt(log(1), [process.execPath, "-p", "'one ' + 1"])).toMatch(/^[0-9a-f]{9}/);
+    expect(passedAt(log(2), [process.execPath, "-e", "process.exit(4)"])).toBeUndefined();
+  }, testTimeout(60_000));
+
+  // Round 110 (the round-88-casual-lists report point 4): the 2 h limit killed the chain, a running search with it.
+  it("with-lock --each stops queueing when a line no longer fits its budget, lets the running one end, and goes on when called again", async () => {
+    const other = await holdLock(["other"], { kind: "premerge", who: "other", say: () => {} });
+    if (!other || "gaveUp" in other) throw new Error("no first hold");
+    delete process.env.EFSIM_TEST_LOCK_HELD;
+    const commands = [1, 2].map((n) => [process.execPath, "-p", `${n}`]);
+    const each = { commands, name: "chain", options: [], outDir: join(dir, "logs"), code: codeId(), pollMs: 100 };
+    // Its first line waits behind the holder until nothing fits: taken back, no place left in the queue.
+    expect(await runEach({ ...each, budgetMs: 1500 })).toEqual({ failed: 0, left: 2 });
+    expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(1);
+    await other.release();
+    expect(await runEach(each)).toEqual({ failed: 0, left: 0 });
+    // Lines expected longer than the budget left: none queued.
+    expect(await runEach({ ...each, name: "long", expected: 5000, budgetMs: 4000 })).toEqual({ failed: 0, left: 2 });
   }, testTimeout(60_000));
 
   it("with-lock --each refuses a line that needs a shell, and gives each line the options but the name", () => {

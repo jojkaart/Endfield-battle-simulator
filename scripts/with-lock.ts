@@ -80,7 +80,9 @@
 //                        (no shell in it; blank and `#` lines skipped) and its own ticket `<prefix>-<n>` with these
 //                        options, its output in <dir>/<prefix>-<n>.log (default scratch/each/<prefix>/). The next line
 //                        queues only when the one before has its turn, so others' jobs go between them; `--at`'s code
-//                        is the first line's for all. Ends `EFSIM-DONE <prefix> exit 0|1`; a signal stops them all
+//                        is the first line's for all. Ends `EFSIM-DONE <prefix> exit 0|1`, or `partial` (exit 75) when
+//                        a next line no longer fits in 110 min, under the Bash tool's limit: the same call again goes
+//                        on, the lines that passed at this code left out. A signal stops them all
 //        node scripts/with-lock.ts --status        the queue now: who holds the lock, who waits, for how long, estimates;
 //                                                  a holder past its expected time "overdue by m min", and each ticket
 //                                                  waiting for it says so (its estimate is then a floor: stop and
@@ -113,10 +115,11 @@ import { loadavg } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { copyCode, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
+import { copyCode, copyPatches, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
+import { PARTIAL } from "./done-line.ts";
 import { codeId } from "./runstate.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
@@ -469,9 +472,17 @@ async function main(argv: string[]): Promise<number> {
   const { kind, workers, batch, exclusive, name, at, patches, sets, keep, expect } = options;
   if (options.each !== undefined) {
     const commands = eachCommands(readFileSync(options.each, "utf8"));
-    const failed = await runEach({ commands, name, options: optionWords(options, at === undefined ? undefined : pinnedRef(at)), outDir: resolve(options.outDir ?? join(ROOT, "scratch", "each", name)) });
-    process.stderr.write(`EFSIM-DONE ${name} exit ${failed ? 1 : 0}\n`);
-    return failed ? 1 : 0;
+    const ref = at === undefined ? undefined : pinnedRef(at);
+    const { failed, left } = await runEach({
+      commands,
+      name,
+      options: optionWords(options, ref),
+      outDir: resolve(options.outDir ?? join(ROOT, "scratch", "each", name)),
+      code: ref === undefined ? codeId() : copyCode(ref.slice(0, 9), copyPatches(ref, patches, sets)),
+      ...(expect !== undefined ? { expected: expect } : {}),
+    });
+    process.stderr.write(`EFSIM-DONE ${name} ${failed ? "exit 1" : left ? "partial" : "exit 0"}\n`);
+    return failed ? 1 : left ? PARTIAL : 0;
   }
   if (!argv.length) {
     process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --each <file> [--out-dir <dir>] … | --status | --history [hours]\n");

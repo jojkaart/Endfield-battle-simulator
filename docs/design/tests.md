@@ -316,7 +316,10 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `with-lock --each <file> --name <prefix>`: a command a line, each its
   own ticket and log, the next queued when the one before has its turn
   (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
-  27 one-minute searches were 27 calls paced by hand). A plain with-lock command says at queue time, when a wait
+  27 one-minute searches were 27 calls paced by hand); past 110 min it queues
+  no further line and ends `partial`, and the same call again runs what is
+  left (round 110, the round-88-casual-lists report point 4: the Bash tool's
+  2 h limit killed chains with a half-hour search running). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
   two commits' code in one exclusive ticket (its copies made before it
