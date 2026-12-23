@@ -405,6 +405,13 @@ have 20 to 31 things, and a landing of a rule run takes 45,375 instructions with
 scripts/probes/speed/lean-instructions.ts`), ×1.23 of the time (`lean.ts speed`, 40 pairs, 1.20 to 1.26). Not looking at
 the rules on such a frame would save 4.5% of the instructions.
 
+*A lead for the speed work after stage 2:* about a third of a rule run's instructions are the player asking which skill a button
+shows and whether it can be used, 20 buttons a frame (gates.rs `button_usable`), on every frame, also where nothing they
+read can have changed. That is a buff, a window, a stack or a gauge, which only something that happens changes, or a time
+known beforehand (a cooldown's or a window's end, the frame SP suffices). A list in which such a thing says the next frame
+to look at it, and an event that all are to be looked at, would skip most looks; it is a kept value like the kept sums
+(principle 8), with the same three things to add. The draws cost next to nothing.
+
 **The draws** are the engine's, by the same keys: a call by the seed and the frame it begins on, one stream for all
 presses, so two called for together are noticed together; a count by its press and that press's frame; a missed ring by
 its skill and how often it was cast.
