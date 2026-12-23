@@ -1068,6 +1068,10 @@ a list, as `--search` does):
      200 SP on a battle skill;
    - *move up* the giver's rule; and four of the random search's moves as
      a complement.
+   Tried and dropped (round 98): a combo's opener held until that combo is
+   off cooldown, where the cooldown loses its trigger (`shut`). Of 22 such
+   edits on six lists none gained beyond the noise, eight lost by over twice
+   it, up to 18% (docs/tried/2026-12-23-guided-wait-combo.diff).
    The giver of a window's own operator counts only for its ultimate on a
    window its ultimate doesn't start (Si's Amp on her combos).
 4. **Judged by play** (`judgeEdit`): every candidate on seeds 1–6
