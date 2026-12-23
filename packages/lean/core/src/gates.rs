@@ -11,16 +11,22 @@ use crate::time::Frame;
 pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(press) = &skill.press else { return false };
-    let operator = skill.operator;
-    ready(model, fight, id)
-        && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
-        && fight.energy.enough(operator, skill.energy_cost)
+    usable(model, fight, id)
         && (!skill.finisher || fight.stagger.can_be_finished(fight.now))
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
         && lets_go(model, fight, id)
-        && (own_hits_left(fight, operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
+        && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
         && skill.window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
+}
+
+/// What lights a skill's button up: off its cooldown, a combo's window open, its SP and energy there. Whether its
+/// operator is busy isn't on the button.
+fn usable(model: &Model, fight: &Fight, id: SkillId) -> bool {
+    let skill = &model.skills[id.0];
+    ready(model, fight, id)
+        && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
+        && fight.energy.enough(skill.operator, skill.energy_cost)
 }
 
 /// Off its cooldown, and for a combo its window open.
@@ -149,9 +155,7 @@ pub fn combo_next(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
 }
 
 pub fn ultimate_ready(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    let enough = |skill: SkillId| fight.energy.enough(operator, model.skills[skill.0].energy_cost);
-    let skill = shown(model, fight, operator, SkillKind::Ultimate);
-    skill.is_some_and(|skill| ready(model, fight, skill) && enough(skill))
+    shown(model, fight, operator, SkillKind::Ultimate).is_some_and(|skill| usable(model, fight, skill))
 }
 
 /// The ring the game closes around some buttons: a press counts for more once it is there.
