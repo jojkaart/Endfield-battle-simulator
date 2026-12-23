@@ -443,6 +443,8 @@ function packageEntries(tree: Tree): Map<string, string> {
 /** The import graph of a tree, name by name through re-exports. */
 export class ImportGraph {
   private readonly mods = new Map<string, ModuleInfo>();
+  /** What the tree's files gave, by file (the tree never changes): their imports by both readings, the folders and the snapshot files they name. */
+  private readonly kept = { named: new Map<string, readonly string[]>(), barrels: new Map<string, readonly string[]>(), folders: new Map<string, ReadonlySet<string>>(), snapshots: new Map<string, ReadonlySet<string> | "folder">() };
   private readonly entries: Map<string, string>;
   readonly tree: Tree;
   constructor(tree: Tree) {
@@ -503,7 +505,13 @@ export class ImportGraph {
     return found;
   }
   /** The files a file needs at run time, one step (names followed to their declaring files). */
-  deps(file: string, named = true): string[] {
+  deps(file: string, named = true): readonly string[] {
+    const kept = this.kept[named ? "named" : "barrels"];
+    let deps = kept.get(file);
+    if (!deps) kept.set(file, (deps = this.readDeps(file, named)));
+    return deps;
+  }
+  private readDeps(file: string, named: boolean): string[] {
     const m = this.info(file);
     const out = new Set<string>();
     for (const n of m.needs) {
@@ -559,19 +567,32 @@ export class ImportGraph {
   folders(files: Iterable<string>): string[] {
     const named = new Set<string>();
     for (const f of files) {
-      for (const lit of this.info(f).literals) {
-        if (/\.ts$/.test(lit) && (this.resolve(f, lit) ?? this.resolve(f, `@root/${lit}`))) continue;
-        for (const folder of FOLDERS) {
-          const last = folder.split("/").pop() as string;
-          if (lit.startsWith(`${folder}/`)) {
-            // One file named whole ("docs/accuracy.md"): that file, not its folder.
-            const rest = lit.slice(folder.length + 1);
-            named.add(!rest.includes("$") && /\.\w+$/.test(rest) ? lit : folder);
-          } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
-        }
-      }
+      let own = this.kept.folders.get(f);
+      if (!own) this.kept.folders.set(f, (own = this.foldersOf(f)));
+      for (const d of own) named.add(d);
     }
     return [...named].sort();
+  }
+  private foldersOf(f: string): Set<string> {
+    const named = new Set<string>();
+    for (const lit of this.info(f).literals) {
+      if (/\.ts$/.test(lit) && (this.resolve(f, lit) ?? this.resolve(f, `@root/${lit}`))) continue;
+      for (const folder of FOLDERS) {
+        const last = folder.split("/").pop() as string;
+        if (lit.startsWith(`${folder}/`)) {
+          // One file named whole ("docs/accuracy.md"): that file, not its folder.
+          const rest = lit.slice(folder.length + 1);
+          named.add(!rest.includes("$") && /\.\w+$/.test(rest) ? lit : folder);
+        } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
+      }
+    }
+    return named;
+  }
+  /** What one file reads of tests/snapshots (snapshotReadsOf), kept as its imports are. */
+  snapshotReads(f: string): ReadonlySet<string> | "folder" {
+    let own = this.kept.snapshots.get(f);
+    if (!own) this.kept.snapshots.set(f, (own = snapshotReadsOf(this, f)));
+    return own;
   }
 }
 
@@ -610,23 +631,32 @@ const SNAPSHOT_MODULE = "tests/snapshot.ts";
  * LOG_CHECK_READS) reads this rule.
  */
 export function snapshotReads(graph: ImportGraph, closure: Iterable<string>): readonly string[] | "folder" {
-  const files = [...graph.tree.blobs.keys()].filter((p) => p.startsWith(`${SNAPSHOT_DIR}/`));
-  const names = files.map((p) => p.slice(SNAPSHOT_DIR.length + 1));
   const named = new Set<string>();
   for (const f of closure) {
-    const text = graph.tree.text(f);
-    if (snapshotListing(text)) return "folder";
-    if (graph.info(f).templates.some((t) => /(?:^|\/)snapshots\/.*\$\{\}/.test(t))) return "folder";
-    if (f !== SNAPSHOT_MODULE && /\b(?:new\s+Snapshot(?:<[^()]*>)?|snapshotPath|writeSnapshotFile|readStored(?:<[^()]*>)?)\(\s*(?!["'`])/.test(text)) return "folder";
-    for (const lit of graph.info(f).literals) {
-      names.forEach((s, i) => {
-        const piece = lit.endsWith(".json") && lit.length > ".json".length && (s.endsWith(`-${lit}`) || s.endsWith(`/${lit}`));
-        const prefix = lit.includes("snapshots/") && files[i]?.startsWith(lit.replace(/^.*?(tests\/)?snapshots\//, `${SNAPSHOT_DIR}/`)) && !lit.endsWith("/");
-        if (lit === s || lit.endsWith(`/${s}`) || piece || prefix) named.add(files[i] as string);
-      });
-    }
+    const own = graph.snapshotReads(f);
+    if (own === "folder") return "folder";
+    for (const s of own) named.add(s);
   }
   return named.size ? [...named].sort() : "folder";
+}
+
+/** One closure file's part of snapshotReads: the snapshot files its literals name (none: empty), or the folder whole. */
+function snapshotReadsOf(graph: ImportGraph, f: string): ReadonlySet<string> | "folder" {
+  const named = new Set<string>();
+  const text = graph.tree.text(f);
+  if (snapshotListing(text)) return "folder";
+  if (graph.info(f).templates.some((t) => /(?:^|\/)snapshots\/.*\$\{\}/.test(t))) return "folder";
+  if (f !== SNAPSHOT_MODULE && /\b(?:new\s+Snapshot(?:<[^()]*>)?|snapshotPath|writeSnapshotFile|readStored(?:<[^()]*>)?)\(\s*(?!["'`])/.test(text)) return "folder";
+  const files = [...graph.tree.blobs.keys()].filter((p) => p.startsWith(`${SNAPSHOT_DIR}/`));
+  for (const lit of graph.info(f).literals) {
+    for (const file of files) {
+      const s = file.slice(SNAPSHOT_DIR.length + 1);
+      const piece = lit.endsWith(".json") && lit.length > ".json".length && (s.endsWith(`-${lit}`) || s.endsWith(`/${lit}`));
+      const prefix = lit.includes("snapshots/") && file.startsWith(lit.replace(/^.*?(tests\/)?snapshots\//, `${SNAPSHOT_DIR}/`)) && !lit.endsWith("/");
+      if (lit === s || lit.endsWith(`/${s}`) || piece || prefix) named.add(file);
+    }
+  }
+  return named;
 }
 
 /**
