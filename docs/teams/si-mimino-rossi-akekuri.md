@@ -1,8 +1,9 @@
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 > **The numbers on this page are too high** (2026-12-22). They predate round 91, which holds a melee operator's
-> clock at its own hit-stops: this team's list plays −8.2% since (32 paired seeds, both starts). The coming
-> round that drops combo triggers during a cooldown (round 94) searches the lists again and replaces them.
+> clock at its own hit-stops: this team's list plays −8.2% since (32 paired seeds, both starts), and
+> round 97, since which a combo trigger during its cooldown is lost: −10.7% more, with a list made for the old
+> rule. Round 98 searches the lists again and replaces them.
 > Only [the comparison for Mimino's slot](#is-mimino-the-best-for-her-slot-round-88) is newer: it stands on
 > round 91's engine and round 93's casual player.
 

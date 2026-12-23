@@ -58,13 +58,13 @@ only where it hides such a mechanism.
   over (before, no basic attack for the rest of the fight: Laevatain's rows in the slot sweeps are artefacts until
   they are run again). The Ink Melt and Estella lists round 91's search found
   (unconfirmed) are starts for the new searches, beside the examples' own.
-  After it, for the next engine round (rare, 3 frames; found by the lean core's random teams, not yet read on the
-  logs): any Corrosion that two overlapping stops hold grows too soon, two combos pressed together being enough (clock.ts
-  `shiftedStatuses` asks `appliedAt <= start`, which the first stop has moved; the fix also holds one whose
-  `rampHeld.until` is past the start; the core holds both); and a Link given while a stop runs
-  doesn't wait for the rest of it, as every other buff does (actions.ts, `case "link"`: `+ heldFromNow(st, frame)`);
-  and clock.ts `holdNewStatuses` doesn't hold a reaction made during a stop that has by chance the start, end and level
-  of the one it replaces (some made-up fights in a thousand; no log checked).
+  After it, for the next engine round, one rule instead of single cases (round 97's friction report, point 2): whatever
+  is made on the world's clock while a stop runs waits out its rest, read on the logs where they can tell. Buffs,
+  reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit and a Link don't, and Arcane's
+  reset gives them back time they never waited. Found by the lean core's random teams, rare, a few frames: any Corrosion
+  that two overlapping stops hold grows too soon (clock.ts `shiftedStatuses` asks `appliedAt <= start`, which the first
+  stop has moved; the fix also holds one whose `rampHeld.until` is past the start), and `holdNewStatuses` misses a
+  reaction with by chance the start, end and level of the one it replaces. The core follows that round.
   Round 67: no kit trigger is missing behind the unaided simulation's shut combos (round 65's 193 a
   miscount); its pre-fight press, enemy-attack windows and queue order fixed (a fight −35.0 → −23.1%);
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
