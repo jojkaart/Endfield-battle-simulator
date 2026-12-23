@@ -351,7 +351,7 @@ export class Hits {
     const share = (controlled: number): Value => ({ fixed: followerShare(team.ctx, hit, team.id(operator), team.id(controlled)) });
     return team.takingControl.reduce((otherwise: Value, taking) => {
       const then = share(taking);
-      return JSON.stringify(then) === JSON.stringify(otherwise) ? otherwise : { if: { condition: { controlled: taking }, then, otherwise } };
+      return JSON.stringify(then) === JSON.stringify(otherwise) ? otherwise : { if: { condition: { controlledNow: taking }, then, otherwise } };
     }, share(team.controlled));
   }
 

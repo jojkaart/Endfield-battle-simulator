@@ -229,6 +229,45 @@ describe("a rule", () => {
   });
 });
 
+describe("whom the player controls", () => {
+  const basic = (more: Partial<Act> = {}): Act => ({ kind: "basic", group: "basic", ...more });
+  const special = basic({ group: "ultimate" });
+  const state = { id: "state", on: { event: "cast", kinds: ["ultimate"] }, by: "self", do: [{ kind: "buff", buff: "state" }] } as const;
+  /** b's ultimate takes control and brings attacks of its own, on for 2 s from some frames on. */
+  const taking = (delay: number, buffs: readonly KitBuff[], own: Partial<Act> = {}): Kit => ({
+    skills: { big: { kind: "ultimate", energy: 0, takesControl: true, timing: { durationFrames: 50, exclusiveFrames: 50 } }, attack: basic({ available: { not: { buffActive: "state" } } }), special: { ...special, ...own } },
+    buffs,
+    triggers: [{ ...state, delay }],
+  });
+  const lasts: Kit = taking(0, [buff("state", 3)], { available: { buffActive: "state" } });
+  const ultimate = { operator: "b", cast: "ultimate" } as const;
+  const a: Kit = { skills: { attack: basic(), strike } };
+
+  const pressed = (b: Kit) => follow({ a, b }, { opener: [ultimate] }, upTo(125)).presses;
+
+  it("is the own operator again as soon as the attacks an ultimate brought are over; until then those are pressed", () => {
+    const presses = ["0 b.big", "50 b.special", "70 b.special", "90 swap", "90 a.attack", "110 a.attack"];
+    expect(pressed(lasts)).toEqual(presses);
+    // Or a buff makes the attack button one, whatever else there is.
+    expect(pressed(taking(0, [{ ...buff("state", 3), basicAttack: "b.special" }]))).toEqual(presses);
+  });
+
+  it("isn't yet while that ultimate can't be cut short, though the attacks it brings are still to come", () => {
+    expect(pressed(taking(40, [buff("state", 2)], { available: { buffActive: "state" } }))).toEqual(["0 b.big", "50 b.special", "70 b.special", "90 b.special", "100 swap", "100 a.attack", "120 a.attack"]);
+  });
+
+  it("makes the Final Strikes a rule counts, whoever it is, since a rule for the same press was followed", () => {
+    const theirs: Kit = { ...lasts, skills: { ...lasts.skills, special: { ...special, available: { buffActive: "state" }, values: { atb: 10 } } } };
+    const mine: Kit = { skills: { attack: basic({ values: { atb: 10 } }), strike, combo }, triggers: [{ ...lights, on: { event: "fightStart" } }] };
+    const rules: PolicyRule[] = [{ when: { finalStrikes: { atLeast: 2 } }, do: strikes }, { when: { finalStrikes: { atLeast: 3 } }, do: { operator: "a", cast: "combo" } }];
+    const { presses } = follow({ a: mine, b: theirs }, { opener: [ultimate], rules }, upTo(240));
+    const of = (...names: string[]) => presses.filter((press) => names.includes(press.split(".")[1] as string));
+    expect(of("special", "attack")).toEqual(["50 b.special", "70 b.special", "90 a.attack", "110 a.attack", "161 a.attack", "181 a.attack", "201 a.attack", "221 a.attack"]);
+    // Each 50 frames after the look that finds the last attack it needs.
+    expect(of("strike", "combo")).toEqual(["121 a.strike", "141 a.combo", "232 a.strike"]);
+  });
+});
+
 it("a combo behind an older icon is noticed there, and pressed as soon as that one is", () => {
   const a: Kit = { skills: { strike, combo }, triggers: [{ ...lights, on: { event: "hit", kinds: ["battle"] } }] };
   const b: Kit = { skills: { combo }, triggers: [lights] };

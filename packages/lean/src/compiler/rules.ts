@@ -85,6 +85,7 @@ class RuleCompiler {
       things,
       presses: this.presses.map((press) => ({ rules: beginning(press), waits: hashText(`count|${press}`) })),
       delays: [...this.delays.values()],
+      finalStrikes: this.names.finalStrikes,
       missedRings: ringMiss === 0 ? null : { share: ringMiss, streams: this.names.skills.map(({ operator, id }) => hashText(`ring|${this.names.operators[operator]}|${id}`)) },
       patience: Math.round(POLICY_WAIT_SECONDS * FRAMES_PER_SECOND),
     };
@@ -112,8 +113,7 @@ class RuleCompiler {
     const number = this.operator(operator);
     this.gaps.lackIf(cast === "basic" && number !== this.names.controlled, this.where, `a basic attack of ${operator}, whom the player doesn't control,`);
     this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
-    // Until the player attacks with whomever they control, and swaps back.
-    this.gaps.lackIf(cast === "ultimate" && this.names.takingControl.includes(number), this.where, `an ultimate that takes control, of ${operator},`);
+
     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
     return { input: this.input(step), press: this.press(pressName(step)) };
   }
@@ -145,6 +145,10 @@ class RuleCompiler {
   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
     if ("button" in sight) return { cue: { usable: this.input(sight.button) }, delays: this.delay(cls), buttonOf };
+    if ("finalStrikes" in sight) {
+      const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
+      return { cue, delays: this.delay(cls), buttonOf };
+    }
     if (count) {
       const { operator: _operator, cast: _cast, atLeast: _atLeast, ...rest } = "since" in sight ? sight.since : {};
       this.gaps.rest(rest, "cue since", this.where);

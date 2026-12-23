@@ -12,12 +12,32 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(press) = &skill.press else { return false };
     usable(model, fight, id)
-        && (!skill.finisher || fight.stagger.can_be_finished(fight.now))
+        && (!skill.finisher
+            || fight.stagger.can_be_finished(fight.now) && !attacks_are_enhanced(model, fight, skill.operator))
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
         && lets_go(model, fight, id)
         && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
         && skill.window.is_none_or(|window| !behind_an_older_icon(model, fight, window))
+}
+
+/// Whether the attack button is one of the attacks a battle skill or an ultimate brings.
+fn attacks_are_enhanced(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
+    let buttons = &model.operators[operator.0].buttons;
+    let is_available = |id: &SkillId| {
+        let press = model.skills[id.0].press.as_ref().expect("an attack no press casts");
+        met(fight, press.available.as_ref(), Moment::with_count(1))
+    };
+    fight.buffs.attack_button(buttons, fight.now).is_some() || buttons.enhanced_attacks.iter().any(is_available)
+}
+
+/// Whether the player takes back whom they control from the one whose ultimate took it: once that ultimate can be cut
+/// short and what it brought of attacks is over.
+pub fn swaps_back(model: &Model, fight: &Fight) -> bool {
+    let controlled = fight.acts.controlled();
+    let running = fight.acts.running(controlled);
+    let is_taking = running.is_some_and(|x| model.skills[x.skill.0].takes_control && x.free_from(model) > fight.now);
+    controlled != model.controlled && !is_taking && !attacks_are_enhanced(model, fight, controlled)
 }
 
 /// What lights a skill's button up: off its cooldown, a combo's window open, its SP and energy there. Whether its

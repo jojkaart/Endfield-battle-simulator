@@ -87,6 +87,8 @@ pub struct ComingHit {
     pub hit: HitId,
     /// None: a trigger's.
     pub cast: Option<CastId>,
+    /// Whom the player controlled as that cast began.
+    pub controlled: Option<OperatorId>,
     /// What a kit's "count" reads: the combo window's.
     pub count: i32,
     /// The first of its cast to land: it brings the SP the skill gives.

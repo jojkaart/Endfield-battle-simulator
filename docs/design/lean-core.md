@@ -382,8 +382,17 @@ followed once, by what he has noticed, some rule for its press asks for it: the 
 
 **What the player keeps in a fight**, in a file of its own beside `player.rs` (`noticing.rs`): per thing whether it is so
 (or so, but its combo still behind an older icon) and the frame that changed, if there is something left to notice; per
-press the draw it is called for with, and when it was last made; whether his own skill has just changed things. It is made
+press the draw it is called for with, when it was last made and the Final Strikes since one of its rules was followed;
+whether his own skill has just changed things. It is made
 with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
+
+**Whom he controls** is the fight's to know (acting.rs). The attack button is theirs, and a Final Strike counts whoever's it
+is. When a teammate's ultimate took control he takes his own operator back before he looks at anything else, without a
+delay: as soon as that ultimate can be cut short and its operator's attack button is an ordinary attack again (gates.rs
+`swaps_back`; the engine's policy.ts `swapBack`).
+
+**`tight`** is no profile but the player with no profile given: nine frames, half as many or more by the draw, for
+whatever he notices (the default of the engine's rule runs until round 98 makes it one).
 
 **A frame on which nothing changes** costs each thing's cue once and for each rule a look at its first missing thing. Only
 a rule that holds while its press waits reads tables, one number a thing.
@@ -469,6 +478,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | What hasn't left a cast goes when it is cut | schedule.ts cancelCast | data, Mechanics 7.1 |
 | How often a hit lands, where the fight says it (Thunderlances on the field), is read as the cast starts or the trigger acts | casting.ts plannedLandings | data |
 | What of a projectile that nobody aims reaches the enemy goes by who is controlled as it lands: a share of its damage, not a chance | `follower-reach` | logs |
+| For all else a hit asks (a Final Strike's Stagger and SP), and the buffs on it, who is controlled is who was as its cast began; for a trigger's hit, who is now | state.ts `controlledAtCast` | [engine-rules.md](../engine-rules.md) S5 for the Stagger; the rest with it |
 | The SP a skill gives comes with its first landing | casting.ts plannedLandings | assumed |
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
@@ -520,12 +530,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
   holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
 
-- *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the player's attack button is whoever is controlled; they
-  swap back once what the ultimate gives its operator's own attacks is over, and the Final Strike cue goes with it. The
-  engine's player does so since round 97 (policy.ts `swapBack`); until the core's does, such a rule is refused (rules.ts,
-  "an ultimate that takes control"). The core has who is controlled as state (acting.rs `controlled`),
-  and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
-  ultimate would be a teammate's.
+- *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it
+  began, and the control changes after that, in both engines: Laevatain's and Yvonne's own ultimates have nothing that asks
+  yet (no Stagger of a Final Strike, no SP only the controlled operator gets).
 
 - *A Corrosion applied inside a stop grows on where another stop begins before that one is over*, in the engine alone:
   the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a

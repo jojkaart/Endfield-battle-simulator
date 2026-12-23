@@ -1,6 +1,6 @@
 //! Playing a fight: whatever comes next, in its order, up to a frame.
 
-use crate::casts::{end_cast, jump};
+use crate::casts::{end_cast, jump, take_control};
 use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
@@ -24,16 +24,28 @@ pub fn start(model: &Model, fight: &mut Fight) {
     hear_new(model, fight, 0, None);
 }
 
-/// Plays a fight in which these skills are pressed, each at its frame, whatever the gates say.
-pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, SkillId)]) {
+/// What the player does: starts a skill, or takes back whom they control (None).
+pub type Press = Option<SkillId>;
+
+/// Plays a fight in which these are pressed, each at its frame, whatever the gates say.
+pub fn play_presses(model: &Model, fight: &mut Fight, presses: &[(Frame, Press)]) {
     start(model, fight);
-    for &(frame, skill) in presses {
+    for &(frame, what) in presses {
         let in_order = (fight.now..=model.fight_frames).contains(&frame);
         assert!(in_order, "a press at frame {frame} comes after frame {} or the fight's end", fight.now);
         advance(model, fight, frame);
-        cast_skill(model, fight, skill, false);
+        press(model, fight, what);
     }
     advance(model, fight, model.fight_frames);
+}
+
+pub fn press(model: &Model, fight: &mut Fight, what: Press) {
+    match what {
+        Some(skill) => {
+            cast_skill(model, fight, skill, false);
+        }
+        None => take_control(model, fight, model.controlled),
+    }
 }
 
 /// Plays on, up to and with everything of a frame.

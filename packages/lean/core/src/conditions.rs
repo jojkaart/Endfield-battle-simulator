@@ -17,16 +17,22 @@ pub struct Moment {
     pub remains: Remains,
     /// What opened the window of the combo it is a hit of.
     pub opener: Option<Happened>,
+    /// Whom the player controlled as its cast began; None: it is of no cast.
+    pub controlled: Option<OperatorId>,
 }
 
 impl Moment {
     pub fn with_count(count: i32) -> Moment {
-        Moment { operator: None, count, consumed: 0, remains: Remains::default(), opener: None }
+        Moment { operator: None, count, consumed: 0, remains: Remains::default(), opener: None, controlled: None }
     }
 
     pub fn of(event: &Event) -> Moment {
         let remains = if let Happened::BuffEnded { remains, .. } = event.what { remains } else { Remains::default() };
         Moment { operator: Some(event.operator), remains, ..Moment::with_count(event.count) }
+    }
+
+    pub fn controlled(&self, fight: &Fight) -> OperatorId {
+        self.controlled.unwrap_or(fight.acts.controlled())
     }
 }
 
@@ -44,7 +50,8 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
         Condition::Breached => fight.statuses.breach(now).is_some(),
         Condition::Buff(buff) => fight.buffs.has(*buff, now),
         Condition::Consumed(stacks) => moment.consumed >= *stacks,
-        Condition::Controlled(operator) => fight.acts.controlled() == *operator,
+        Condition::Controlled(operator) => moment.controlled(fight) == *operator,
+        Condition::ControlledNow(operator) => fight.acts.controlled() == *operator,
         Condition::EventOperator(by) => moment.operator.is_some_and(|x| holds(fight, &by[x.0], moment)),
         Condition::Infliction { element, at_least } => {
             let infliction = fight.statuses.infliction(now);

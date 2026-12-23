@@ -16,9 +16,11 @@ pub struct Asking {
     pub cast: Option<CastId>,
     /// A tick at a buff's very start isn't raised by that buff, given at this frame.
     pub not_raised_by: Option<(BuffId, Frame)>,
+    /// Whom the player controlled as that cast began.
+    pub controlled: Option<OperatorId>,
 }
 
-pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None };
+pub const NO_CAST: Asking = Asking { cast: None, not_raised_by: None, controlled: None };
 
 /// A damage class's zones with the buffs that are on now.
 pub fn zones(model: &Model, fight: &Fight, class: ClassId, asking: Asking) -> Zones {
@@ -36,8 +38,8 @@ fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, 
             continue;
         }
         if !outranked(model, fight, index, class.operator, asking) {
-            let of_no_event = Moment::with_count(1);
-            let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), of_no_event));
+            let moment = Moment { controlled: asking.controlled, ..Moment::with_count(1) };
+            let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), moment));
             hold.for_each(|effect| zones.add(effect.zone, effect.amount * active.value));
         }
     }

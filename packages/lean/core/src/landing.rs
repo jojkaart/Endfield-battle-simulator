@@ -18,14 +18,14 @@ use std::ops::Range;
 
 /// The skill's SP comes even where no hit lands.
 pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
-    let moment = Moment::with_count(coming.count);
+    let moment = Moment { controlled: coming.controlled, ..Moment::with_count(coming.count) };
     let start = fight.events.end();
     if let Some(gain) = coming.brings_sp_of.and_then(|skill| model.skills[skill.0].sp.as_ref()) {
         gain_sp(model, fight, gain, model.hits[coming.hit.0].operator, moment);
     }
     let sp_of_cast = fight.events.since(start);
     if let Some(hit) = that_lands(model, fight, coming.hit, moment) {
-        land_one(model, fight, ComingHit { hit, ..coming }, sp_of_cast);
+        land_one(model, fight, ComingHit { hit, ..coming }, moment, sp_of_cast);
     }
     fight.events.forget_from(start);
 }
@@ -37,12 +37,12 @@ fn that_lands(model: &Model, fight: &Fight, hit: HitId, moment: Moment) -> Optio
     in_place.find(|id| met(fight, model.hits[id.0].condition.as_ref(), moment))
 }
 
-fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, sp_of_cast: Range<usize>) {
+fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, moment: Moment, sp_of_cast: Range<usize>) {
     let hit = &model.hits[coming.hit.0];
     let by = Origin { operator: hit.operator, kind: hit.kind, cast: coming.cast };
     let opener = if let Read::Opener(what) = coming.read { Some(what) } else { None };
     let consumed = if let Read::Consumed(stacks) = coming.read { stacks } else { 0 };
-    let mut moment = Moment { opener, consumed, ..Moment::with_count(coming.count) };
+    let mut moment = Moment { opener, consumed, ..moment };
     let strength = strength(fight, hit, moment);
 
     let afflicted = afflict(model, fight, &hit.applies, by, &mut moment);
@@ -126,7 +126,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
         HitDamage::OnlyStagger => return false,
         HitDamage::Strength(_) => {}
     }
-    let asking = Asking { cast: coming.cast, not_raised_by: coming.not_raised_by };
+    let asking = Asking { cast: coming.cast, not_raised_by: coming.not_raised_by, controlled: coming.controlled };
     let mut read = zones(model, fight, hit.class, asking);
     if let Read::Atk(atk) = coming.read {
         read.set_whole_atk(atk);
@@ -162,7 +162,7 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
 fn deal_stagger(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> Range<usize> {
     let start = fight.events.end();
     let Some(stagger) = &hit.stagger else { return start..start };
-    if hit.staggers_only_controlled && fight.acts.controlled() != hit.operator {
+    if hit.staggers_only_controlled && moment.controlled(fight) != hit.operator {
         return start..start;
     }
     let stagger = amount(fight, stagger, moment);

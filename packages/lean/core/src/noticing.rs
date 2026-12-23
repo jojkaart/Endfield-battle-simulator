@@ -40,6 +40,8 @@ struct Awaited {
     /// How slow the player is this time (0 to 1); None: no rule calls for the press.
     draw: Option<f64>,
     last: Option<Last>,
+    /// The Final Strikes since a rule for it was followed.
+    strikes: u32,
 }
 
 /// The last time a press was made.
@@ -55,7 +57,7 @@ impl Noticing {
         Noticing {
             seed,
             things: vec![Watched { seen: Seen::No, changed: None }; list.things.len()],
-            presses: vec![Awaited { draw: None, last: None }; list.presses.len()],
+            presses: vec![Awaited { draw: None, last: None, strikes: 0 }; list.presses.len()],
             acted: true,
         }
     }
@@ -96,6 +98,7 @@ impl Noticing {
             Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
             Cue::Energy { operator, amount } => fight.energy.enough(*operator, *amount),
             Cue::Fight(condition) => met(fight, Some(condition), Moment::with_count(1)),
+            Cue::FinalStrikes { press, at_least } => self.presses[*press].strikes >= *at_least,
             Cue::Since { press, delays } => self.presses[*press]
                 .last
                 .is_none_or(|last| is_over(&list.delays[*delays], fight.now - last.frame, last.draw)),
@@ -131,6 +134,15 @@ impl Noticing {
         };
         let mut rules = list.presses[press].rules.iter().map(|&rule| &list.rules[rule]);
         rules.any(|rule| meets(rule, |need| is_met(need, taken_for(need), true)))
+    }
+
+    /// A rule for this press is followed.
+    pub fn followed(&mut self, press: usize) {
+        self.presses[press].strikes = 0;
+    }
+
+    pub fn count_a_strike(&mut self) {
+        self.presses.iter_mut().for_each(|press| press.strikes += 1);
     }
 
     /// The player has pressed something. A rule's press takes another look at its button from the next frame on; one of

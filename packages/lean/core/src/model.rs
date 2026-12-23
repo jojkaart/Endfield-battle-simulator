@@ -75,6 +75,8 @@ pub struct Buttons {
     /// The attack button, besides the next step of the chain: for a Staggered enemy, and to start a chain.
     pub finishers: Vec<SkillId>,
     pub first_attacks: Vec<SkillId>,
+    /// What it is instead while one of these is available, brought by a battle skill or an ultimate.
+    pub enhanced_attacks: Vec<SkillId>,
     /// What it is while such a buff is on, wherever the chain is.
     pub changed_attacks: Vec<(BuffId, SkillId)>,
 }

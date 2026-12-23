@@ -278,11 +278,22 @@ describe("whom the player controls", () => {
     expect(bar([[0, "a.staggers"], [30, "b.takes"], [60, "a.staggers"]])).toEqual(bar([[0, "a.staggers"], [30, "b.takes"]]));
   });
 
+  it("counts for a cast's hits as it began, whoever is controlled when they land", () => {
+    const ofWhom = { if: { controlled: true }, then: 2, else: 1 } as const;
+    const slow: Act = { kind: "battle", hits: [{ at: 40, detached: true, poise: 10, poiseControlledOnly: true, sp: ofWhom, extraScale: [{ if: { controlled: true }, value: 3 }] }] };
+    const mine = raises("mine", 1, { modifiers: [{ zone: "damageBonus", value: 1, if: { controlled: true } }] });
+    const { landed } = play({ a: { skills: { slow }, buffs: [mine], triggers: [when("mine", onCast("battle"), gives("mine"))] }, b: { skills: { slow, takes } } }, [[0, "a.slow"], [1, "b.slow"], [20, "b.takes"]]);
+    // Three times a hit that is twice as strong; its SP and Stagger, which only a.slow gives, are the engine's.
+    expect(landed).toEqual([[40, "a.slow 1", 6], [41, "b.slow 1", 1]]);
+  });
+
   it("decides how much of a projectile that nobody aims reaches the enemy", () => {
     const follows: Act = { kind: "battle", hits: [{ followsControlled: { melee: 0.5, ranged: 0.5, far: 0.5, close: 0.9 } }] };
     const damages = (presses: readonly (readonly [number, string])[]) => play({ b: { skills: { follows, takes } } }, presses).landed.map(([, , damage]) => damage);
     expect(damages([[0, "b.follows"], [30, "b.takes"], [60, "b.follows"]])).toEqual([0.5, 1]);
     expect(play({ b: { skills: { follows } } }, [[0, "b.follows"]]).landed).toEqual([[5, "b.follows 1", 0.5]]);
+    // As it lands, not as it was cast.
+    expect(play({ a: { skills: { follows } }, b: { skills: { takes } } }, [[0, "a.follows"], [3, "b.takes"]]).landed).toEqual([[5, "a.follows 1", 0.5]]);
   });
 });
 

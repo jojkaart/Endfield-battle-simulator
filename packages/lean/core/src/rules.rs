@@ -20,6 +20,7 @@ pub struct RuleList {
     pub presses: Vec<Press>,
     /// By how many frames went by, the share of draws (0 to 1) that take no longer; after the last, all.
     pub delays: Vec<Vec<f64>>,
+    pub final_strikes: Vec<SkillId>,
     pub missed_rings: Option<MissedRings>,
     /// Frames a step is waited for before it is given up.
     pub patience: Frame,
@@ -110,6 +111,11 @@ pub enum Cue {
     },
     /// At least this much.
     Sp(f64),
+    /// So many Final Strikes since a rule for the press was followed.
+    FinalStrikes {
+        press: usize,
+        at_least: u32,
+    },
     /// The Stagger bar is full by at least so many percent.
     StaggerBar(f64),
     /// The button is lit up, and shows what the step wants.

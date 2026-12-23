@@ -114,6 +114,7 @@ export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAc
 
 export function pressesOf(names: Names, rotation: readonly RotationAction[]): Presses {
   return rotation.map(({ at, skill }) => {
+    if (skill === "swap") return [at as number, null];
     const number = names.skills.findIndex((x) => x.id === skill);
     if (number < 0) throw new Error(`the core's team has no skill ${skill}`);
     return [at as number, number];
@@ -216,7 +217,7 @@ export function compareRun(engine: PolicyRun, report: Report, names: Names): str
     byOperator: names.operators.map((operator) => engine.perOperator[operator] ?? 0),
   };
   const ours = {
-    presses: run.presses.map(([frame, skill]) => `${frame} ${names.skills[skill]?.id}`),
+    presses: run.presses.map(([frame, skill]) => `${frame} ${skill === null ? "swap" : names.skills[skill]?.id}`),
     damage: run.damage,
     damageInFirstMinute: run.damageInFirstMinute,
     // The engine leaves out what lands on the first frame where the opener never ends.

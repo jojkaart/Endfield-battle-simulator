@@ -12,6 +12,7 @@ use crate::kinds::SkillKind;
 use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
+use crate::time::Frame;
 use crate::time::NEVER;
 use std::iter::repeat_n;
 
@@ -76,15 +77,24 @@ fn slow_the_others(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) 
     }
 }
 
-/// The player controls this operator from now on; who was controlled attacks by themselves again after their delay.
-fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
+/// The end of a skill the player pressed: when any other could cut it short and nothing more is to leave it.
+pub fn busy_until(model: &Model, fight: &Fight, operator: OperatorId) -> Option<Frame> {
+    let acting = fight.acts.running(operator).filter(|acting| !acting.by_itself)?;
+    let awaited = fight.schedule.last_awaited(acting.cast);
+    Some(acting.free_from(model).max(awaited.unwrap_or(0)))
+}
+
+/// The player controls this operator from now on; who was controlled attacks by themselves again, their delay after what
+/// they are doing.
+pub fn take_control(model: &Model, fight: &mut Fight, operator: OperatorId) {
     let left = fight.acts.controlled();
     if left == operator {
         return;
     }
     fight.acts.control(operator);
     fight.schedule.cancel_attacks(operator);
-    let frame = fight.now + model.operators[left.0].attack_delay;
+    let free = busy_until(model, fight, left).map_or(fight.now, |end| end.max(fight.now));
+    let frame = free + model.operators[left.0].attack_delay;
     let what = Coming::TeammateAttack(AttackAfter::APause);
     fight.schedule.add(model, Due { frame, clock: left, cast: None, what });
 }
@@ -136,6 +146,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
     };
     let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
     let first = landings.iter().min_by_key(|(_, frame)| frame).filter(|_| skill.sp.is_some());
+    let controlled = Some(fight.acts.controlled());
     let first_to_come = first.and_then(|first| landings.iter().position(|x| x == first));
     for (index, &(hit, frame)) in landings.iter().enumerate() {
         let leaves = match model.hits[hit.0].leaves {
@@ -144,7 +155,15 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
             Leaves::Unknown => None,
         };
         let brings_sp_of = (first_to_come == Some(index)).then_some(id);
-        let what = Coming::Hit(ComingHit { hit, cast: Some(cast), count, brings_sp_of, read, not_raised_by: None });
+        let what = Coming::Hit(ComingHit {
+            hit,
+            cast: Some(cast),
+            controlled,
+            count,
+            brings_sp_of,
+            read,
+            not_raised_by: None,
+        });
         let cast = Some(OfCast { cast, leaves });
         fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
     }

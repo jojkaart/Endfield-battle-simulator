@@ -18,8 +18,10 @@ pub enum Condition {
     Buff(BuffId),
     /// The hit used up at least so many infliction stacks.
     Consumed(i32),
-    /// The player controls this operator, in a team whose controlled operator can change.
+    /// The player controls this operator, in a team whose controlled operator can change; for a hit, as its cast began.
     Controlled(OperatorId),
+    /// The same as a hit lands: where its operator stands then.
+    ControlledNow(OperatorId),
     /// By who caused the event.
     EventOperator(Vec<Condition>),
     Infliction {

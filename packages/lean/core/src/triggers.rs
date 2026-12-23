@@ -256,7 +256,15 @@ fn schedule_hits(model: &Model, fight: &mut Fight, hits: &[TriggeredHit], now: b
 fn coming_hit(model: &Model, fight: &Fight, triggered: &TriggeredHit, event: Event) -> ComingHit {
     let damage = triggered.damage.as_ref().map(|damage| Read::Damage(amount(fight, damage, Moment::of(&event))));
     let read = damage.unwrap_or(Read::Nothing);
-    let hit = ComingHit { hit: triggered.hit, cast: None, count: 1, brings_sp_of: None, read, not_raised_by: None };
+    let hit = ComingHit {
+        hit: triggered.hit,
+        cast: None,
+        controlled: None,
+        count: 1,
+        brings_sp_of: None,
+        read,
+        not_raised_by: None,
+    };
     let Happened::BuffTick { buff, at_its_start, atk_of_last_tick } = event.what else { return hit };
     let not_raised_by = at_its_start.then_some((buff, fight.now));
     let read = if model.hits[triggered.hit.0].atk_of_last_tick { Read::Atk(atk_of_last_tick) } else { read };

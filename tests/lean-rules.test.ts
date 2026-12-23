@@ -379,6 +379,9 @@ describe("a cast", () => {
     const triggers: KitTrigger[] = [{ id: "raise", on: { event: "cast", skills: ["a.breaks"] }, by: "self", do: [{ kind: "buff", buff: "raised" }] }];
     const attacks = press({ a: { skills: { finisher, raised, breaks }, buffs, triggers } }, [["a", "battle"], ["a", "basic"], ["a", "basic"], ["a", "basic"]], { durationFrames: 100 });
     expect(attacks.map((x) => x.split(".")[1])).toEqual(["breaks", "raised", "raised", "finisher"]);
+    const { available: _available, ...button } = raised;
+    const changed = press({ a: { skills: { finisher, raised: button, breaks }, buffs: [{ ...(buffs[0] as KitBuff), basicAttack: "a.raised" }], triggers } }, [["a", "battle"], ["a", "basic"], ["a", "basic"], ["a", "basic"]], { durationFrames: 100 });
+    expect(changed.slice(0, 4)).toEqual(attacks);
   });
 
   it("lets the next one start near its end, or at once for a skill of a higher priority", () => {

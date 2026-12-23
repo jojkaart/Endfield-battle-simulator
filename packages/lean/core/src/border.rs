@@ -4,9 +4,8 @@
 #![allow(unsafe_code)]
 
 use crate::fight::Fight;
-use crate::ids::SkillId;
 use crate::model::Model;
-use crate::play::play_presses;
+use crate::play::{Press, play_presses};
 use crate::player::{Run, play_rules};
 use crate::rules::RuleList;
 use crate::statistics::Statistics;
@@ -37,8 +36,8 @@ struct Order {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 enum Player {
-    /// These skills, each at its frame, whatever a press would wait for.
-    Presses(Vec<(Frame, SkillId)>),
+    /// These, each at its frame, whatever a press would wait for.
+    Presses(Vec<(Frame, Press)>),
     Rules(RuleList),
 }
 

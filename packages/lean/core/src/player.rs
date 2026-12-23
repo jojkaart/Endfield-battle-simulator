@@ -1,15 +1,15 @@
 //! The player: follows a rule once what it needs is noticed, finishes what a rule started, and attacks in between.
 
 use crate::fight::Fight;
-use crate::gates::{Ring, can_start, ring, shown};
+use crate::gates::{Ring, can_start, ring, shown, swaps_back};
 use crate::ids::{OperatorId, SkillId};
 use crate::model::Model;
 use crate::noticing::Noticing;
-use crate::play::{advance, start};
+use crate::play::{Press, advance, press, start};
 use crate::random::keyed;
 use crate::rules::{Input, MissedRings, RuleList, Step};
 use crate::time::Frame;
-use crate::triggers::cast_skill;
+
 use serde::Serialize;
 
 /// The most presses on one frame: more are a circle of skills that take no time.
@@ -28,7 +28,7 @@ pub struct Run {
     /// By rule, how often it was followed.
     pub followed: Vec<u32>,
     pub given_up: u32,
-    pub presses: Vec<(Frame, SkillId)>,
+    pub presses: Vec<(Frame, Press)>,
 }
 
 /// What is still to be pressed: the rest of the opener or of a rule.
@@ -101,9 +101,17 @@ impl Player {
     fn press(&mut self, model: &Model, list: &RuleList, fight: &mut Fight) {
         let now = fight.now;
         for _ in 0..MOST_PRESSES {
-            let Some(skill) = self.next_press(model, list, fight) else { break };
-            cast_skill(model, fight, skill, false);
-            self.run.presses.push((now, skill));
+            let what = if swaps_back(model, fight) {
+                None
+            } else {
+                let Some(skill) = self.next_press(model, list, fight) else { break };
+                Some(skill)
+            };
+            press(model, fight, what);
+            self.run.presses.push((now, what));
+            if what.is_some_and(|skill| list.final_strikes.contains(&skill)) {
+                self.noticing.count_a_strike();
+            }
             // What it lands at once: the frame's next press comes after it.
             advance(model, fight, now);
         }
@@ -158,6 +166,7 @@ impl Player {
             }
             let ButtonNow::Starts(skill) = self.button_now(model, list, fight, step) else { continue };
             self.noticing.pressed(list, step, fight.now, false);
+            self.noticing.followed(step.press);
             self.run.followed[index] += 1;
             self.to_come = ToCome { rule: Some(index), next: 1, since: fight.now };
             return Some(skill);
@@ -189,7 +198,7 @@ impl Player {
     fn ring(&self, model: &Model, list: &RuleList, fight: &Fight, skill: SkillId) -> Ring {
         let ring = ring(model, fight, skill);
         let is_missed = |MissedRings { share, streams }: &MissedRings| {
-            let casts = self.run.presses.iter().filter(|press| press.1 == skill).count();
+            let casts = self.run.presses.iter().filter(|press| press.1 == Some(skill)).count();
             keyed([self.seed, streams[skill.0], casts as u32]) < *share
         };
         if ring != Ring::None && list.missed_rings.as_ref().is_some_and(is_missed) { Ring::None } else { ring }
@@ -218,10 +227,12 @@ fn operator_of(model: &Model, step: &Step) -> OperatorId {
     }
 }
 
-/// The attack button: a Staggered enemy's finisher, the next step of the chain, or a new one.
+/// The attack button, of whomever the player controls: a Staggered enemy's finisher, the next step of the chain, or a
+/// new one.
 fn attack(model: &Model, fight: &Fight) -> Option<SkillId> {
-    let buttons = &model.operators[model.controlled.0].buttons;
-    let steps = fight.acts.next_steps(model.controlled).map(|step| step.skill);
+    let controlled = fight.acts.controlled();
+    let buttons = &model.operators[controlled.0].buttons;
+    let steps = fight.acts.next_steps(controlled).map(|step| step.skill);
     let finishers = buttons.finishers.iter().copied();
     let brought = fight.buffs.attack_button(buttons, fight.now);
     let first = buttons.first_attacks.iter().copied();

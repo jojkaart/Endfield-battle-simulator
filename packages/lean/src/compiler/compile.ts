@@ -13,6 +13,7 @@ import {
   linkValue,
   maxEnergy,
   maxPoise,
+  skillSpGain,
   staggerFrames,
   teammatePauseFrames,
   teammateStartFrames,
@@ -31,7 +32,7 @@ import { Gaps } from "./gaps.ts";
 import { Hits, type SpSource } from "./hits.ts";
 import { rhythms } from "./enemy.ts";
 import { compileListeners } from "./listeners.ts";
-import { buttonsOf } from "./presses.ts";
+import { buttonsOf, isChainAttack } from "./presses.ts";
 import { Skills } from "./skills.ts";
 import { statusEffects, statusHits } from "./statuses.ts";
 import { Team, type Owned } from "./team.ts";
@@ -44,8 +45,9 @@ export interface Names {
   /** By operator, a full gauge of their ultimate. */
   readonly energyMax: readonly number[];
   readonly controlled: number;
-  readonly takingControl: readonly number[];
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
+  /** The basic attacks that give SP. */
+  readonly finalStrikes: readonly number[];
   /** `needsLink`: it lands only in a cast that took a Link. */
   readonly hits: readonly { readonly operator: string; readonly skillId: string; readonly hitId: string; readonly needsLink: boolean }[];
   readonly buffs: readonly { readonly owner: string; readonly id: string }[];
@@ -131,7 +133,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   const carried = team.builds.map((build) => ({ owner: build.operator, id: "link" }));
   return {
     controlled: team.controlled,
-    takingControl: team.takingControl,
+    finalStrikes: team.skills.flatMap(({ operator, part }, i) => (isChainAttack(team, part) && skillSpGain(team.ctx, team.id(operator), part.skillId) > 0 ? [i] : [])),
     operators: team.builds.map((build) => build.operator),
     energyMax: team.builds.map((build) => maxEnergy(team.ctx, build.operator)),
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
