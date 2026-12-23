@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { cueDelaySeconds, cueSigns, describeCue, normalCdf, normalQuantile, perceivedSeconds, playerReactions, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
+import { CUE_CLASSES, cueDelaySeconds, cueSigns, describeCue, normalCdf, normalQuantile, playerReactions, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, TIMER_CLIP, withSeconds, type PlayerProfile, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { hardCueLines, listClasses, readPlayer } from "../packages/cli/src/player.ts";
 import { describeRuleList } from "../packages/cli/src/rules.ts";
@@ -97,17 +97,24 @@ describe("delays by cue class", () => {
       }
   });
 
+  it("the driver's delays are these in whole frames, from tables", () => {
+    const draws = Array.from({ length: 997 }, (_, i) => (i + 0.5) / 997);
+    for (const p of Object.values(PLAYER_PROFILES)) {
+      const { notices } = playerReactions(p);
+      for (const cls of CUE_CLASSES) expect(draws.map((u) => notices(cls, u))).toEqual(draws.map((u) => Math.round(cueDelaySeconds(p, cls, u) * 30)));
+    }
+  });
+
   it("the classes each rule reads, and the hard ones a report flags", () => {
     expect(listClasses(LIST).map((r) => r.leaves.join(" "))).toEqual(["ultimate", "icon timer", "gauge", "gauge", "corner", "status icon"]);
     expect(hardCueLines(LIST)).toEqual(["rule 5 reads a corner bar (a combo's cooldown or a partial gauge: mostly not watched)", "rule 2 reads a timer kept in the head (misjudged both ways)"]);
   });
 
   it("a timer starts at its earliest perceived end and is read both ways around its seconds", () => {
-    expect(perceivedSeconds(casual, 7, 0.5)).toBeCloseTo(7, 9);
-    expect(perceivedSeconds(casual, 7, 0.1)).toBeLessThan(7);
-    expect(perceivedSeconds(casual, 7, 0.9)).toBeGreaterThan(7);
-    expect(perceivedSeconds(casual, 7, 1e-12)).toBeCloseTo(7 * (1 - TIMER_CLIP * casual.timerError), 9);
-    expect(playerReactions({ ...casual, timerError: 0 }).counts(7, 0.9)).toBe(210);
+    const { counts } = playerReactions(casual);
+    const wrongBy = (sd: number) => Math.round(8 * (1 + sd * casual.timerError) * 30);
+    expect([0, 0.158655, 0.5, 0.841345, 1 - 1e-9].map((u) => counts(8, u))).toEqual([-TIMER_CLIP, -1, 0, 1, TIMER_CLIP].map(wrongBy));
+    expect([0, 0.9].map((u) => playerReactions({ ...casual, timerError: 0 }).counts(7, u))).toEqual([210, 210]);
   });
 });
 

@@ -118,6 +118,12 @@ export function normalCdf(z: number): number {
 
 const lognormalCdf = (x: number, median: number, sigma: number) => (sigma > 0 ? normalCdf(Math.log(x / median) / sigma) : x >= median ? 1 : 0);
 
+/** The share of a class's delays (uncapped) that are no longer than some seconds. */
+function shareWithin({ median, sigma, miss, missMedian, missSigma }: CueDelay, seconds: number): number {
+  const body = lognormalCdf(seconds, median, sigma);
+  return miss > 0 ? (1 - miss) * body + miss * lognormalCdf(seconds, missMedian, missSigma) : body;
+}
+
 /**
  * A class's delay for a uniform draw u (0–1), in seconds: the quantile of the mixture (1 − miss) × body lognormal +
  * miss × miss lognormal (by bisection on its distribution function; the body's own quantile without misses), capped
@@ -126,13 +132,12 @@ const lognormalCdf = (x: number, median: number, sigma: number) => (sigma > 0 ? 
 export function cueDelaySeconds(profile: PlayerProfile, cls: CueClass, u: number): number {
   const d = profile.delays[cls];
   if (d.miss <= 0) return Math.min(profile.maxSeconds, d.median * Math.exp(d.sigma * normalQuantile(u)));
-  const cdf = (x: number) => (1 - d.miss) * lognormalCdf(x, d.median, d.sigma) + d.miss * lognormalCdf(x, d.missMedian, d.missSigma);
-  if (cdf(profile.maxSeconds) <= u) return profile.maxSeconds;
+  if (shareWithin(d, profile.maxSeconds) <= u) return profile.maxSeconds;
   let lo = Math.log(1e-4);
   let hi = Math.log(profile.maxSeconds);
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (cdf(Math.exp(mid)) < u) lo = mid;
+    if (shareWithin(d, Math.exp(mid)) < u) lo = mid;
     else hi = mid;
   }
   return Math.exp((lo + hi) / 2);
@@ -162,24 +167,50 @@ export function leafClass(cue: PolicyCue): CueClass {
   return c;
 }
 
-/** A timer's perceived seconds for a uniform draw u (both ways, clipped at ±TIMER_CLIP sd). */
-export function perceivedSeconds(profile: PlayerProfile, seconds: number, u: number): number {
-  const z = Math.max(-TIMER_CLIP, Math.min(TIMER_CLIP, normalQuantile(u)));
-  return Math.max(0, seconds * (1 + profile.timerError * z));
+/**
+ * How long something takes, rounded to frames, as a table: by a number of frames the share of the uniform draws (0–1)
+ * for which it takes no longer; its last is 1. A draw's delay is the first number of frames whose share is above it.
+ * The lean core reads the same tables (packages/lean), so that no draw rounds to another frame there.
+ */
+export type FrameShares = readonly number[];
+
+function frameShares(longestSeconds: number, within: (seconds: number) => number): FrameShares {
+  const longest = Math.round(longestSeconds * FPS);
+  return Array.from({ length: longest + 1 }, (_, frames) => (frames === longest ? 1 : within((frames + 0.5) / FPS)));
 }
 
-/** A profile as the driver asks it (noticing.ts): each class's delay (asked again at every look: kept by draw), and waits counted in the head wrong both ways. */
+/** A class's delays, none longer than the profile's maxSeconds. */
+export function noticeShares(profile: PlayerProfile, cls: CueClass): FrameShares {
+  return frameShares(profile.maxSeconds, (seconds) => shareWithin(profile.delays[cls], seconds));
+}
+
+/** What a wait of some seconds seems to take, counted in the head: wrong both ways, clipped at ±TIMER_CLIP sd. */
+export function countShares(profile: PlayerProfile, seconds: number): FrameShares {
+  const error = profile.timerError;
+  const within = (seems: number) => (error > 0 ? normalCdf((seems / seconds - 1) / error) : 1);
+  return frameShares(seconds * (1 + TIMER_CLIP * error), (seems) => (seems < seconds * (1 - TIMER_CLIP * error) ? 0 : within(seems)));
+}
+
+/** The frames a draw comes to. */
+export function drawnFrames(shares: FrameShares, u: number): number {
+  let [lo, hi] = [0, shares.length - 1];
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (u < (shares[mid] as number)) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+/** A profile as the driver asks it (noticing.ts), its tables made as they are first asked for. */
 export function playerReactions(profile: PlayerProfile): Reactions {
-  const kept = new Map<CueClass, Map<number, number>>(CUE_CLASSES.map((c) => [c, new Map()]));
-  return {
-    notices: (cls, u) => {
-      const delays = kept.get(cls) as Map<number, number>;
-      let frames = delays.get(u);
-      if (frames === undefined) delays.set(u, (frames = Math.round(cueDelaySeconds(profile, cls, u) * FPS)));
-      return frames;
-    },
-    counts: (seconds, u) => Math.round(perceivedSeconds(profile, seconds, u) * FPS),
+  const kept = new Map<CueClass | number, FrameShares>();
+  const table = (of: CueClass | number): FrameShares => {
+    const shares = kept.get(of) ?? (typeof of === "number" ? countShares(profile, of) : noticeShares(profile, of));
+    kept.set(of, shares);
+    return shares;
   };
+  return { notices: (cls, u) => drawnFrames(table(cls), u), counts: (seconds, u) => drawnFrames(table(seconds), u) };
 }
 
 const cue = (median: number, sigma: number, miss = 0, missMedian = 0, missSigma = 0): CueDelay => ({ median, sigma, miss, missMedian, missSigma });
