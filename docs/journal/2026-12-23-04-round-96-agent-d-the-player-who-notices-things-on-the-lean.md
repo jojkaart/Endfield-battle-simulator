@@ -41,7 +41,7 @@ tests/slow a change reaches and doesn't run them, and I had read that line as a 
 **What still differs, by the rules and by the same presses alike:** a Corrosion applied inside a stop ([Changes on their
 way](../design/lean-core.md)). Of 216 fights (every example and variant list, both starts, three players, two seeds) 19 have
 it; with the engine's held-back line
-([diff](../tried/2026-12-23-corrosion-held-by-both-stops.diff)) all are equal. In the comparison test it is Ink Melt's
+(docs/tried's corrosion-held-by-both-stops, adopted in round 101) all are equal. In the comparison test it is Ink Melt's
 fight at seed 1001.
 
 **What it costs.** A landing takes 45,375 instructions on the example team where it took 30,355, and 6.77 µs where it took

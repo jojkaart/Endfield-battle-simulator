@@ -16,7 +16,7 @@ that differ and why. Round 97's engine changes are in the core.
   The lead chose the second until whatever is made inside a stop waits out its rest (the engine's next round).
 - A reset gives time back per operator and cast: not to a cast pressed inside the slow-down, nor to who was spared by it.
 - The engine's line for a Corrosion under two stops is measured and held back
-  ([diff](../tried/2026-12-23-corrosion-held-by-both-stops.diff)): hold-outs 4 better, 0 worse, but 7910 loses 141 plain
+  (docs/tried's corrosion-held-by-both-stops, adopted in round 101): hold-outs 4 better, 0 worse, but 7910 loses 141 plain
   hits while its total goes from 1.9% to 0% off.
 - Of the review, not done: dropping an operator's old once-a-cast limits (at most 10 wait at the end of 300 s), and another
   way of finding the rings (no shorter).

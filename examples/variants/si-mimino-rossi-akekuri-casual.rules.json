@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Mimino, Rossi, Akekuri for a person (the casual player; docs/teams/si-mimino-rossi-akekuri.md \"What to play\"). Round 98: Si's battle skill whenever her button offers it, Mimino's MOVE 1 only right after Si's combo, no gauge to watch. A guided search from it kept nothing. Against round 88's list, casual, 48 seeds from 10001, both starts: 57,439 -> 59,245, +3.14% ± 1.09; for the precise player it is 6.02% ± 0.87 worse than that list. The example checks pass.",
+  "description": "Si, Mimino, Rossi, Akekuri for a person (the casual player; docs/teams/si-mimino-rossi-akekuri.md \"What to play\"). Round 98: Si's battle skill whenever her button offers it, Mimino's MOVE 1 only right after Si's combo, Akekuri's battle skill never, no gauge to watch. Against round 88's list, casual, 48 seeds from 18001, both starts: 57,622 -> 58,717, +1.90% ± 1.20; for the precise player it is 6.02% ± 0.83 worse than that list. The example checks pass.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
@@ -12,7 +12,6 @@
     {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}]},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
     {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }
