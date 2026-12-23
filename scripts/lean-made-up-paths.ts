@@ -3,6 +3,9 @@
 // triggers that wait, end or move their operator's skill, cooldown groups, combo windows and chains. Every other fight
 // presses at given frames, whatever a press would wait for; in the others each press comes as soon as it can. Nothing is
 // on the enemy but debuffs: that is what lean-made-up.ts's own fights are about.
+//
+// Refused, one in some forty: a trigger that waits for SP where nothing in the fight gives any, a skill of more than three
+// jumps. Until the engine judges a frame's next press after what the one before it landed, those fights differ.
 import type { KitBuff, KitHit, KitTrigger, ValueExpr } from "@efsim/engine";
 import { gives, hitOf, raises, when, type Act, type Kit, type Name } from "./lean-kits.ts";
 import type { MadeUp } from "./lean-made-up.ts";
