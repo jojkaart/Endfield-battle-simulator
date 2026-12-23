@@ -1,6 +1,7 @@
 // Fights of kits made up at random, for the lean core against the engine (`node scripts/lean.ts random --made-up`): what a
 // hit does to the enemy, with buffs under conditions, stacks and triggers on it. Real kits seldom meet in the ways these
-// do. One that differs is made as small as it can be, which is then nearly the test to write.
+// do. One that differs is made as small as it can be, which is then nearly the test to write. What skills and triggers do
+// to when things happen has fights of its own (lean-made-up-paths.ts).
 //
 // Left out, as the two differ there or may (docs/design/lean-core.md, "Meant differences"):
 // - triggers that apply something to the enemy; `--applying` puts them in;
@@ -12,16 +13,22 @@
 // the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
 // holdNewStatuses); the core is right. Seeds 1539, 1637 and 1805 are such.
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
-import { Unsupported } from "@efsim/lean";
-import { gives, inflict, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
+import { ComparedFight, Unsupported } from "@efsim/lean";
+import { IDS, fightOf, gives, inflict, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
+import { pathsFight } from "./lean-made-up-paths.ts";
 import { drawsFrom, oneOf, type Draw } from "./lean-random.ts";
 
-interface MadeUp {
+export interface MadeUp {
   readonly kits: Readonly<Record<Name, Kit>>;
   readonly presses: Presses;
   readonly frames: number;
   readonly controlImmune: boolean;
+  /** Each press comes as soon as it can after the one before, whatever its frame here; its button decides the skill. */
+  readonly inTurn: boolean;
 }
+
+/** What the fights are about: `applying`, also with triggers that apply something to the enemy; `paths`, casts' paths. */
+export type About = "hits" | "applying" | "paths";
 
 type Hit = NonNullable<Act["hits"]>[number];
 type Condition = NonNullable<KitHit["if"]>;
@@ -56,7 +63,7 @@ class Maker {
       if (skill === "z" || skill === "u") at += STOP;
       return press;
     });
-    return { kits, presses, frames: at + 60, controlImmune: this.often(30) };
+    return { kits, presses, frames: at + 60, controlImmune: this.often(30), inTurn: false };
   }
 
   /** Two operators with buffs and triggers alike and skills of their own. */
@@ -202,13 +209,21 @@ class Maker {
 }
 
 /** Where the engines differ; undefined: the compiler refuses the kits. */
-function problemsOf({ kits, presses, frames, controlImmune }: MadeUp): readonly string[] | undefined {
+function problemsOf({ kits, presses, frames, controlImmune, inTurn }: MadeUp): readonly string[] | undefined {
+  const more = { durationFrames: frames, target: { controlImmune } };
   try {
-    return playBoth(kits, presses, { durationFrames: frames, target: { controlImmune } }).problems;
+    if (!inTurn) return playBoth(kits, presses, more).problems;
+    const { data, scenario } = fightOf(kits, more);
+    const opener = presses.map(([, skill]) => ({ operator: IDS[skill.slice(0, 1) as Name], cast: buttonOf(kits, skill) }));
+    return new ComparedFight(data, scenario, { opener, rules: [] }).compare(1).problems;
   } catch (error) {
     if (error instanceof Unsupported) return undefined;
     throw error;
   }
+}
+
+function buttonOf(kits: MadeUp["kits"], skill: string): Act["kind"] {
+  return kits[skill.slice(0, 1) as Name].skills?.[skill.slice(2)]?.kind ?? "battle";
 }
 
 /** The same without one press, or without one of the parts a kit's skills, buffs and triggers can do without. */
@@ -224,7 +239,7 @@ function without<T extends object>(of: T, [key, ...rest]: readonly string[]): T 
 }
 
 /** Members nothing works without. */
-const NEEDED = /^(id|label|kind|on|do|target|event|zone|value|status|element|stack|buff|scales|from|max)$/;
+const NEEDED = /^(id|label|kind|on|by|do|target|event|zone|value|status|element|stack|buff|scales|from|max|skill)$/;
 
 function partsOf(of: object, path: readonly string[]): string[][] {
   const keys = Object.keys(of).reverse().filter((key) => !NEEDED.test(key));
@@ -254,19 +269,21 @@ function differs(made: MadeUp): boolean {
 const MOST_SHOWN = 3;
 
 /** Plays so many of them; the first that differ, each as small as it can be. */
-export function playMadeUp(from: number, count: number, applying: boolean, say: (line: string) => void): boolean {
+export function playMadeUp(from: number, count: number, about: About, say: (line: string) => void): boolean {
   const counts = { equal: 0, refused: 0, different: 0 };
   let seed = from;
   for (; seed < from + count && counts.different < MOST_SHOWN; seed++) {
-    const made = new Maker(drawsFrom(seed), applying).fight();
+    const draw = drawsFrom(seed);
+    const made = about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
     const problems = problemsOf(made);
     counts[problems === undefined ? "refused" : problems.length === 0 ? "equal" : "different"]++;
     if (!problems?.length) continue;
-    const { kits, presses, frames, controlImmune } = smallest(made);
+    const small = smallest(made);
+    const { kits, presses, controlImmune, inTurn } = small;
     say(`seed ${seed} DIFFERS (alone: --seed ${seed} --lists 1); as small as it can be:`);
-    say(`  presses ${JSON.stringify(presses)}${controlImmune ? ", the enemy immune to controls" : ""}`);
+    say(`  presses ${JSON.stringify(presses)}${inTurn ? ", each as soon as it can" : ""}${controlImmune ? ", the enemy immune to controls" : ""}`);
     for (const [name, kit] of Object.entries(kits)) for (const [part, what] of Object.entries(kit)) if (Object.keys(what as object).length > 0) say(`  ${name} ${part}: ${JSON.stringify(what)}`);
-    for (const problem of (problemsOf({ kits, presses, frames, controlImmune }) ?? []).slice(0, 3)) say(`  ${problem}`);
+    for (const problem of (problemsOf(small) ?? []).slice(0, 3)) say(`  ${problem}`);
   }
   say(`fights of made-up kits: ${counts.equal} equal, ${counts.different} different, ${counts.refused} refused, seeds ${from} to ${seed - 1}`);
   return counts.different === 0;

@@ -213,7 +213,8 @@ export function compareRun(engine: PolicyRun, report: Report, names: Names): str
     presses: run.presses.map(([frame, skill]) => `${frame} ${names.skills[skill]?.id}`),
     damage: run.damage,
     damageInFirstMinute: run.damageInFirstMinute,
-    sustainedDps: ((run.damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
+    // The engine leaves out what lands on the first frame where the opener never ends.
+    sustainedDps: run.openerEnd === null || from === engine.durationFrames ? engine.sustainedDps : ((run.damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
     openerEnd: from,
     givenUp: run.givenUp,
     followed: run.followed,

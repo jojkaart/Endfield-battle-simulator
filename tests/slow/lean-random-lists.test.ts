@@ -23,7 +23,7 @@ describe("a rule list made at random", () => {
 describe("kits made at random", () => {
   it("do to the enemy what they do in the engine", () => {
     const lines: string[] = [];
-    playMadeUp(1, MADE_UP, false, (line) => lines.push(line));
+    playMadeUp(1, MADE_UP, "hits", (line) => lines.push(line));
     expect(lines).toEqual([`fights of made-up kits: ${MADE_UP} equal, 0 different, 0 refused, seeds 1 to ${MADE_UP}`]);
   });
 });
