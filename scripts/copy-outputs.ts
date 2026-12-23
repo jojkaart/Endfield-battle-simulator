@@ -39,11 +39,21 @@ function filesUnder(dir: string, rel: string): string[] {
   });
 }
 
-/** The relative paths a command's words name (an option's `=value` too), inside the copy. */
-export function namedPaths(argv: readonly string[], dir: string): string[] {
+/** A command's words that may be paths, read from `cwd`: an option's `=value`, both files of `efsim rules`' `<scenario>:<rules>`. */
+export function pathWords(argv: readonly string[], cwd: string): string[] {
   return argv.flatMap((arg) => {
     const value = arg.startsWith("-") ? (arg.includes("=") ? arg.slice(arg.indexOf("=") + 1) : "") : arg;
-    if (!value || value.includes("://") || isAbsolute(value)) return [];
+    if (!value || value.includes("://")) return [];
+    const [first = "", ...rest] = value.split(":");
+    // `<ref>:<path>` stays one word: a ref is no file.
+    return rest.length && stamp(resolve(cwd, first)) !== undefined ? [first, ...rest] : [value];
+  });
+}
+
+/** The relative paths a command's words name, inside the copy. */
+export function namedPaths(argv: readonly string[], dir: string): string[] {
+  return pathWords(argv, dir).flatMap((value) => {
+    if (isAbsolute(value)) return [];
     const rel = relative(dir, resolve(dir, value));
     return rel && !rel.startsWith("..") ? [rel] : [];
   });
