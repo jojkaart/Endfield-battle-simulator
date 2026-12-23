@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Arcane, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 60,447 (57,940 the list before): the shape of Mimino's casual list with her own cues; a guided search from the list before kept nothing.",
+  "description": "Si, Arcane, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 18001, both starts: 59,407 (Mimino's 58,717): the shape of Mimino's casual list with her own cues; a guided search from the list before kept nothing.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},

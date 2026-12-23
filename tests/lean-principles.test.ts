@@ -5,18 +5,13 @@ import { execFile } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
-import { FPS } from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+import { FPS, rulesScenario, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { CEILINGS, coreFiles, kindsOf, sizesOf, stateFieldsOf } from "../scripts/lean-sizes.ts";
 import { supportedFights } from "./helpers/lean.ts";
-import { madeUpFights } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
-import "./lean-acting.test.ts";
-import "./lean-enemy.test.ts";
-import "./lean-player.test.ts";
-import "./lean-rules-giving.test.ts";
-import "./lean-rules.test.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -52,8 +47,6 @@ describe("what the core holds", () => {
   });
 });
 
-// While stage 2 lasts the rules' own made-up kits count as well (their tests, imported above, play first): most features
-// wait for another set's before a kit of the game plays. The stage's last round takes them out again.
 describe("what the kits use of it", () => {
   /** By name of a field: the answers it had, and whether it held something larger. */
   const fields = new Map<string, { readonly answers: Set<unknown>; holds: boolean }>();
@@ -70,7 +63,12 @@ describe("what the kits use of it", () => {
         note(x);
       }
     };
-    [...supportedFights(fight), ...madeUpFights].forEach(({ model }) => note(model));
+    // What no kit shows alone: Liino's hits follow whom the player controls, whom Laevatain's ultimate changes; Arcane
+    // reads another attribute in Will gear; and no control stops the boss Si.
+    const [pair, arcane] = ["liino-laevatain", "arcane-will-solo"].map((name) => rulesScenario(fight.data, readScenario(`examples/${name}.scenario.json`)));
+    const { team, target, ...rest } = pair as TimelineScenario;
+    const together = { ...rest, team: [...team, ...(arcane as TimelineScenario).team], controlled: "chr_0035_liino", target: { ...target, enemy: "eny_0134_jsspsi" } };
+    [...supportedFights(fight), compileFight(fight.data, together)].forEach(({ model }) => note(model));
   }, testTimeout(120_000));
 
   it("has a kit for each kind of condition, value, action and application", () => {

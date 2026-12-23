@@ -2,7 +2,7 @@
 // change folded in (ATK with the enemy's defence, resistance), and each buff's part is what it adds to them.
 import { isDeepStrictEqual } from "node:util";
 import { Attr, attrModifier, attrName, attrTotal, type AttrType, type KitBuffModifier, type KitHit, type SkillType, type Zone } from "@efsim/engine";
-import type { Condition } from "./expressions.ts";
+import { NEVER, type Condition } from "./expressions.ts";
 import { amountOf, part, type Part } from "./folded.ts";
 import type { Team } from "./team.ts";
 
@@ -129,7 +129,7 @@ export class Classes {
       const effect = ({ zone, amount, conditions }: Modifier) => {
         const { name, per } = zones.find((x) => x.zone === zone) as (typeof zones)[number];
         const condition = conditions[of.operator] ?? null;
-        return condition === "never" || per === 0 ? [] : [{ zone: name, amount: amount * per, condition }];
+        return condition === NEVER || per === 0 ? [] : [{ zone: name, amount: amount * per, condition }];
       };
       this.starts.push(Object.fromEntries(zones.map((x) => [x.name, x.start])));
       return {

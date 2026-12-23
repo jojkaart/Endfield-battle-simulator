@@ -69,7 +69,6 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
         let trigger = &model.triggers[id.0];
         let acts_in = event.what.phase(trigger.before_damage, trigger.on_infliction);
         let hears = phase.is_none_or(|phase| phase == acts_in)
-            && (!trigger.by_controlled || event.operator == fight.acts.controlled())
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
         hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
     };

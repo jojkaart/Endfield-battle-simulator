@@ -239,6 +239,26 @@ Stroke's Inksoul (its visibility, delayed effects that land) are
 counted; enemy-status miscounts that press early; the Typhoeus–Perlica,
 Estella and Ink Melt teams under `casual`.
 
+**Ultimates ready together (the owner, 2026-12-23):** "one thing people
+often do when optimizing gear for teams is to finetune the ultimate
+efficiency bonuses so all team members get their ultimates ready at
+roughly the same time." The gear search can't find that: its ascent
+changes one operator's gear at a time, so a step that pays only once a
+teammate's changes too is dropped. To build, before the next gear loop:
+a team candidate, one loadout per operator picked together so that each
+one's Ultimate Gain Efficiency brings its ultimate at a shared interval
+(from the diagnosis' energy per second and cost; a few intervals, the
+main damage dealer's own among them, and "every second one" for a slow
+one), played like any other candidate, then the list searched again,
+since matched ultimates may want another order; and a diagnosis line:
+each ultimate's interval and how far apart they come ready. Where the Si
+team stands (`efsim diagnose` on the casual list, reaction 0.3 s, 5
+seeds): ultimates a minute Rossi 1.76, Si 1.40, Mimino 1.36, Akekuri
+1.28 at efficiency 116, 128, 212 and 176%; Si's Amp covers 55% of
+Rossi's ultimate damage; one efficiency line more is worth +7.28% ± 1.58
+on Rossi and is lost in the noise on the other three (±2% at 16 seeds:
+it shifts the whole fight, so it needs more seeds than other stats).
+
 **Gear (2026-11-15, `efsim gear` done for all three teams):** the
 search is chaotic: a small build change sends the beam to other
 rotations (the owner's team with Estella's +0.7% loadout: −15% / −9% by

@@ -40,9 +40,12 @@ export function play(kits: Partial<Record<Name, Kit>>, presses: Presses, more: M
   return { landed, state: report.endState as EndState };
 }
 
-/** Both engines press each step as soon as it can start; the frames it did, which they must agree on. */
-export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonly [Name, PolicyStep["cast"]])[], more: More = {}): string[] {
-  return follow(kits, { opener: steps.map(([operator, cast]) => ({ operator, cast })) }, more).presses;
+/**
+ * Both engines press each step as soon as it can start; the frames it did, which they must agree on. `frames`: the old
+ * engine's player looks on every frame (ComparedFight).
+ */
+export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonly [Name, PolicyStep["cast"]])[], more: More = {}, stepping: "events" | "frames" = "events"): string[] {
+  return follow(kits, { opener: steps.map(([operator, cast]) => ({ operator, cast })) }, more, STEADY, stepping).presses;
 }
 
 /** A rule list for made-up kits: its operators are "a" and "b", a skill's label is its id. */
@@ -61,15 +64,15 @@ export const STEADY: PlayerProfile = { name: "steady", delays: Object.fromEntrie
 export const CASUAL = PLAYER_PROFILES["casual"] as PlayerProfile;
 
 /** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
-export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}, player: PlayerProfile | null = STEADY): { readonly presses: string[]; readonly givenUp: number } {
+export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}, player: PlayerProfile | null = STEADY, stepping: "events" | "frames" = "events"): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
   // Operators are the only values of a list that are a name alone.
   const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
   const list = JSON.parse(JSON.stringify({ opener, rules }), named) as RuleList;
-  const fight = new ComparedFight(data, scenario, list, player);
+  const fight = new ComparedFight(data, scenario, list, player, stepping);
   madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list, player) } });
   expect(fight.compare(1).problems).toEqual([]);
-  const run = playRules(data, scenario, list, { seed: 1, ...(player && { player }) });
+  const run = playRules(data, scenario, list, { seed: 1, stepping, ...(player && { player }) });
   return { presses: run.rotation.map(({ at, skill }) => `${at} ${skill}`), givenUp: run.givenUp.length };
 }
 

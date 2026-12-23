@@ -5,9 +5,16 @@ import { zoneOf } from "./classes.ts";
 import type { OwnedBuff, Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
-export type Condition = object | "never" | "breached" | "staggered" | null;
+export type Condition = object | "breached" | "staggered" | null;
+/** One that never holds: whoever finds it leaves out what waits for it. */
+export const NEVER: Condition = { any: [] };
 /** A value the core works out (model.rs Value). */
 export type Value = { readonly fixed: number } | object | EventNumber | "vulnerableStacks";
+
+/** Something is at least so much. */
+export function enough(value: Value, number: number): object {
+  return { atLeast: { value, number } };
+}
 
 /** The event's count, the infliction stacks the hit used up, the damage the ended buff recorded, the frames it had left. */
 export type EventNumber = "count" | "consumed" | "recorded" | "unused";
@@ -104,9 +111,9 @@ function apart(parts: readonly Value[]): [readonly number[], readonly Value[]] {
   return [parts.filter(isFixed).map((part) => part.fixed), parts.filter((part) => !isFixed(part))];
 }
 
-/** At least so much of something, less than so much, or both. */
-export function inRange({ atLeast, below }: { readonly atLeast?: number | undefined; readonly below?: number | undefined }, enough: (amount: number) => object): object {
-  const parts = [...(atLeast === undefined ? [] : [enough(atLeast)]), ...(below === undefined ? [] : [{ not: enough(below) }])];
+/** Something is at least so much, less than so much, or both. */
+function inRange({ atLeast, below }: { readonly atLeast?: number | undefined; readonly below?: number | undefined }, value: Value): object {
+  const parts = [...(atLeast === undefined ? [] : [enough(value, atLeast)]), ...(below === undefined ? [] : [{ not: enough(value, below) }])];
   return parts.length === 1 ? (parts[0] as object) : { all: parts };
 }
 
@@ -180,12 +187,12 @@ export class Expressions {
   condition(predicate: Predicate | undefined, reader: Reader): Condition {
     if (predicate === undefined) return null;
     const known = test(predicate, this.context(reader));
-    if (known !== undefined) return known ? null : "never";
+    if (known !== undefined) return known ? null : NEVER;
     this.checkFields(predicate, reader, "condition");
     if ("all" in predicate) return { all: predicate.all.map((part) => this.condition(part, reader)).filter((part) => part !== null) };
     if ("any" in predicate) return { any: predicate.any.map((part) => this.condition(part, reader)) };
     if ("not" in predicate) return { not: this.condition(predicate.not, reader) };
-    if ("consumedAtLeast" in predicate && reader.event.includes("consumed")) return { consumed: predicate.consumedAtLeast };
+    if ("consumedAtLeast" in predicate && reader.event.includes("consumed")) return enough("consumed", predicate.consumedAtLeast);
     if (!reader.readsFight) return this.lackCondition(predicate, reader, " read as the event happens");
     return this.fightCondition(predicate, reader);
   }
@@ -196,11 +203,11 @@ export class Expressions {
     if ("buffLayers" in predicate) {
       const { buffLayers, atLeast, below } = predicate;
       const many = (value: ValueExpr | undefined) => (value === undefined ? undefined : this.mustBeFixed(value, reader, "a number of layers"));
-      return inRange({ atLeast: many(atLeast), below: many(below) }, (layers) => ({ layers: { buff: team.buff(reader.operator, buffLayers), atLeast: layers } }));
+      return inRange({ atLeast: many(atLeast), below: many(below) }, { layers: team.buff(reader.operator, buffLayers) });
     }
     if ("controlled" in predicate) return { controlled: reader.operator };
     if ("currentAction" in predicate) return this.playing(predicate.currentAction, reader);
-    if ("stack" in predicate) return inRange(predicate, (atLeast) => ({ stack: { stack: team.stack(reader.operator, predicate.stack), atLeast } }));
+    if ("stack" in predicate) return inRange(predicate, { stack: team.stack(reader.operator, predicate.stack) });
     if ("enemyBuff" in predicate) return this.anyDebuff((buff) => buff.gameBuff === predicate.enemyBuff);
     if ("enemyModifier" in predicate) return this.anyDebuff(hasModifier(predicate.enemyModifier));
     if ("eventOperator" in predicate) {
@@ -214,11 +221,11 @@ export class Expressions {
     if ("enemyStatus" in predicate) return { reaction: { reaction: predicate.enemyStatus, atLeast: 1 } };
     if ("enemyPhysical" in predicate && predicate.enemyPhysical === "breach") return "breached";
     // Only where the tables name no rank of it: the engine takes it as not met.
-    if ("enemyRank" in predicate) return "never";
+    if ("enemyRank" in predicate) return NEVER;
     if ("enemyStaggered" in predicate) return "staggered";
     if ("enemyControl" in predicate) return { anyBuff: [team.buffOfControl(predicate.enemyControl) as number] };
-    if ("enemyVulnerable" in predicate) return { vulnerable: predicate.enemyVulnerable };
-    if ("enemyInfliction" in predicate) return { infliction: { element: predicate.enemyInfliction, atLeast: predicate.minStacks ?? 1 } };
+    if ("enemyVulnerable" in predicate) return enough("vulnerableStacks", predicate.enemyVulnerable);
+    if ("enemyInfliction" in predicate) return enough({ inflictionStacks: predicate.enemyInfliction }, predicate.minStacks ?? 1);
     return this.lackCondition(predicate, reader);
   }
 
@@ -257,7 +264,7 @@ export class Expressions {
 
   private lackCondition(predicate: Predicate, reader: Reader, when = ""): Condition {
     this.team.gaps.lack(reader.where, `condition ${Object.keys(predicate)[0]}${when}`);
-    return "never";
+    return NEVER;
   }
 
   value(value: ValueExpr, reader: Reader): Value {
@@ -287,7 +294,7 @@ export class Expressions {
   private either({ if: when, then, else: otherwise }: Extract<ValueExpr, { readonly if: Predicate }>, reader: Reader): Value {
     const condition = this.condition(when, reader);
     if (condition === null) return this.value(then, reader);
-    if (condition === "never") return this.value(otherwise ?? 0, reader);
+    if (condition === NEVER) return this.value(otherwise ?? 0, reader);
     return { if: { condition, then: this.value(then, reader), otherwise: this.value(otherwise ?? 0, reader) } };
   }
 }

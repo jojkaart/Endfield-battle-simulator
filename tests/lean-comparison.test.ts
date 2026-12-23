@@ -9,7 +9,7 @@ import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { readFight } from "../scripts/lean.ts";
 
 // Built here, where no time limit of a test counts it.
-builtCore();
+builtCore("checked");
 
 /** The example teams the core has every feature for; one a line, sorted. */
 const PLAYED = [
@@ -19,13 +19,6 @@ const PLAYED = [
   "typhoeus-arcane-liino-kay",
   "typhoeus-arcane-liino-perlica",
 ];
-
-/**
- * Of those, the one whose fight isn't the engine's, by the same presses: a Corrosion applied inside a stop
- * (docs/design/lean-core.md, "Changes on their way"). The team of Typhoeus and Perlica has it too, in some 7% of its
- * fights, but not in the one played here (seed 1001).
- */
-const NOT_YET_EQUAL = "examples/ink-melt";
 
 /** Both starts of each example team. */
 const teams = exampleTeams().flatMap((team) => [`examples/${team}`, `examples/${team}-zero`]);
@@ -69,7 +62,7 @@ describe("the lean core against the engine", () => {
     ]);
   });
 
-  it.each(played.filter((team) => team !== NOT_YET_EQUAL))("plays %s as the engine does, by its presses and by its rules", (team) => {
+  it.each(played)("plays %s as the engine does, by its presses and by its rules", (team) => {
     const { data, scenario, list } = readFight(team);
     const fight = new ComparedFight(data, scenario, list);
     const { landings, worst, problems } = fight.compare(1001);

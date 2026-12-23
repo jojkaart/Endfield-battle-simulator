@@ -38,16 +38,21 @@ export class ComparedFight {
   private readonly scenario: TimelineScenario;
   private readonly list: RuleList;
   private readonly player: PlayerProfile | null;
+  private readonly stepping: "events" | "frames";
   private readonly core: LeanCore;
 
-  /** Null: the player without a profile (`tight`). */
-  constructor(data: GameData, scenario: TimelineScenario, list: RuleList, player: PlayerProfile | null = USUAL_PLAYER) {
+  /**
+   * Null: the player without a profile (`tight`). `frames`: the engine's player looks on every frame, for a kit whose ways
+   * on he otherwise overlooks (docs/open-problems.md, "Known model errors").
+   */
+  constructor(data: GameData, scenario: TimelineScenario, list: RuleList, player: PlayerProfile | null = USUAL_PLAYER, stepping: "events" | "frames" = "events") {
     this.data = data;
     this.scenario = scenario;
     this.list = list;
     this.player = player;
+    this.stepping = stepping;
     this.compiled = compileFight(data, scenario);
-    this.core = new LeanCore(this.compiled.model);
+    this.core = new LeanCore(this.compiled.model, "checked");
   }
 
   /** The engine's run by the rules against the core's: by the engine's presses, and by the list itself. */
@@ -92,7 +97,7 @@ export class ComparedFight {
   private statesAt({ run, ctx, seed }: EngineRun, frame: number): { readonly state: TimelineState; readonly problems: string[] } {
     const { model, names } = this.compiled;
     const rotation = run.rotation.filter(({ at }) => (at as number) <= frame);
-    const core = new LeanCore({ ...model, fightFrames: frame });
+    const core = new LeanCore({ ...model, fightFrames: frame }, "checked");
     const report = core.play([seed], { presses: pressesOf(names, rotation) }, { endState: true });
     const state = engineReplay(ctx, rotation, frame);
     return { state, problems: compareStates(state, report, names) };
@@ -100,7 +105,7 @@ export class ComparedFight {
 
   private engineRun(seed: number): EngineRun {
     const scenario = { ...this.scenario, options: { ...this.scenario.options, seed } };
-    const run = playRules(this.data, scenario, this.list, { seed, ...(this.player && { player: this.player }) });
+    const run = playRules(this.data, scenario, this.list, { seed, stepping: this.stepping, ...(this.player && { player: this.player }) });
     return { run, seed, ctx: createContext(this.data, { ...scenario, rotation: [] }) };
   }
 }

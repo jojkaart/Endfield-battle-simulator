@@ -100,3 +100,16 @@ worktree-agent-a486b85cc9c6620a9, base 28e0776c.
   test's.
 - **Files:** tests/repair.test.ts
 - **Why it helps:** the examples' next search.
+
+## 7. A table of many lists makes a winner out of luck
+
+- **What happened:** nine cases on 48 unused seeds; one that wasn't the
+  question stood out at +3.2% ± 1.0 and was nearly the owner's list for that
+  number. On 48 other seeds it was +0.3% ± 1.0.
+- **Cause:** the table's verdict ("a gain beyond twice its standard error") is
+  each row's own; with eight rows a lucky one is likely, and nothing says so.
+- **Suggestion:** with more than three cases, `efsim rules` prints one line
+  under the table: how many rows were compared, and the command that plays the
+  best one against the first on the next unused seeds.
+- **Files:** packages/cli/src/commands/rules.ts
+- **Why it helps:** lists are chosen from such tables every round.

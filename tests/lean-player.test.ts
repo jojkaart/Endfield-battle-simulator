@@ -4,11 +4,11 @@
 // skill's button, 15 for the Stagger bar, 25 for what is on the enemy and 60 for the small bars in the corner.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import type { KitBuff, KitTrigger, PolicyRule, RuleList } from "@efsim/engine";
+import { Attr, type KitBuff, type KitTrigger, type PolicyRule, type RuleList } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import { CASUAL, IDS, STEADY, follow, play, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
-builtCore();
+builtCore("checked");
 
 const strike: Act = { kind: "battle" };
 const combo: Act = { kind: "combo", cooldown: 5 };
@@ -60,7 +60,12 @@ describe("a cue", () => {
     const cooled = { comboCooldown: "a" };
     expect(strikesWhile(window(false), cooled, [])).toEqual([30, 61, 92]);
     // Pressed at once, it is on its cooldown up to frame 30.
-    expect(strikesWhile(window(true), cooled, [{ operator: "a", cast: "combo" }])).toEqual([0, 90]);
+    const pressed = [{ operator: "a", cast: "combo" }] as const;
+    expect(strikesWhile(window(true), cooled, pressed)).toEqual([0, 90]);
+    // A buff brings its end sooner, and nothing else happens on that frame.
+    const twiceAsFast: KitBuff = { ...buff("fast", 2), modifiers: [{ attr: Attr.ComboSkillCooldownRecoveryScalar, value: 1 }] };
+    const speeds: KitTrigger = { id: "speeds", on: { event: "cast", kinds: ["combo"] }, by: "self", do: [{ kind: "buff", buff: "fast" }] };
+    expect(strikesWhile({ buffs: [twiceAsFast], triggers: [...(window(true).triggers ?? []), speeds] }, cooled, pressed)).toEqual([0, 75]);
   });
 
   it("reads how full an ultimate's gauge is, and the Stagger bar", () => {
@@ -108,6 +113,14 @@ describe("the player", () => {
     expect(after(lit(10, 5), [{ when: on, do: othersStrike }])).toEqual([]);
     expect(after(lit(10, 5, 17, 28, 39), [{ when: on, do: othersStrike }], 50)).toEqual([]);
     expect(after(lit(40, 5), [{ when: on, do: othersStrike }], 50)).toEqual([35]);
+  });
+
+  it("notices what only runs out: an infliction, a Stagger", () => {
+    /** When b strikes again after what a hit of a's on frame 5 did is over. */
+    const again = (hit: NonNullable<Act["hits"]>[number], is: PolicyRule["when"]) => after({ skills: { strike: { ...strike, hits: [hit] } } }, [{ when: { not: is }, do: othersStrike }], 900).find((frame) => frame > 150);
+    // The infliction ends on frame 605, the Stagger on 369.
+    expect(again({ applies: [{ kind: "infliction", element: "fire" }] }, { infliction: {} })).toBe(605 + 25);
+    expect(again({ poise: 100_000 }, { staggered: true })).toBe(369 + 25);
   });
 
   it("knows at once what the own skill changes as it starts, but not what a basic attack does", () => {
