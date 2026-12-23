@@ -6,9 +6,9 @@ and variant, both starts, 8 common seeds each (208 fights of 300 s), all of them
 | one 300 s run | old engine | core |
 |---|---|---|
 | playing a rule list | 260 to 590 ms | 8 to 19 ms |
-| the example checks on it | 140 to 990 ms | about 10 ms expected (step 1) |
+| the example checks on it | 140 to 990 ms | 3 to 130 ms (step 1) |
 | compiling a team first | in the run | 20 to 85 ms |
-| `efsim rules`, one list (15 runs, 5 of them checked; a loaded machine) | 10 s, 19 s of CPU | about 1.5 s expected, 1 of it start-up |
+| `efsim rules`, one list (15 runs, 5 of them checked; a loaded machine) | 10 s, 19 s of CPU | 1.9 s, 0.9 of it start-up (step 1) |
 
 ## 1. The steps
 

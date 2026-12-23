@@ -7,14 +7,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, kitAssumptions, PLAYER_PROFILES, resolveRuleList, rulesFight, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { advance, apply, createContext, init, kitAssumptions, PLAYER_PROFILES, resolveRuleList, rulesFight, simulate, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { builtCore } from "@efsim/lean";
 import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
+// Built here, where no time limit of a test counts it.
+builtCore();
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OWNER = join(ROOT, "examples/estella-si-akekuri-arcane.scenario.json");
@@ -132,11 +135,51 @@ describe("efsim rules --json", () => {
     expect(contribution).toMatch(/^SP income \(SP a second, mean over the seeds\): \d+\.?\d*\. The common pool /m);
     expect(contribution).toMatch(/^Controlled operator \(each controlled with nonstop basic attacks, seed 1; .*\(controlled\)/m);
     const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
-    expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*; these 2 runs\): pass \(2 runs\)$/m);
+    expect(text).toMatch(/^Example checks \(no press cuts its operator's own ultimate short; .*; these 2 runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);
     expect(readRules(json)).toEqual(readRules(text));
     expect(readRules(json).perSeed).toHaveLength(2);
     await expect(rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).rejects.toThrow(/--json is the plain report's record/);
+  }, testTimeout(60_000));
+});
+
+// Round 103 (docs/design/lean-core-stage3.md "Which engine plays").
+describe("the engine a report plays on", () => {
+  const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+  const o = { seconds: 20, seeds: 2, workers: 1 };
+  const engineOf = (text: string) => /; (played on the .*?); code at /.exec(text.split("\n")[0] as string)?.[1];
+
+  it("is the lean core, for the rotation it is measured against too, and the first line and the record say so", async () => {
+    const text = await rulesCommand(data, owner, l, "owner", o);
+    expect(engineOf(text)).toBe("played on the lean core");
+    const r = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true })) as RulesRecord;
+    expect([r.engine, r.lacks]).toEqual(["lean core", []]);
+    // The old engine's rotation, landing for landing (tests/lean-comparison.test.ts compares the fights of rules).
+    expect(r.reference?.total).toBeCloseTo(simulate(data, owner).total, 3);
+  });
+
+  it("is the old one for everything where the core can't play a part of it, unchecked, and names what it lacks", async () => {
+    const dodges = { ...owner, options: { ...owner.options, dodge: { chance: 0.5 } } };
+    const text = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "dodging", list: l, scenario: dodges }], o);
+    expect(engineOf(text)).toMatch(/^played on the old engine: the core lacks .*dodge/);
+    expect(text.match(/ not checked$/gm)).toHaveLength(2);
+    expect(text).toMatch(/^Example checks \(.*: not checked on the old engine\.$|not checked on the old engine\.$/m);
+    const r = JSON.parse(await rulesCommand(data, dodges, l, "owner", { ...o, json: true })) as RulesRecord;
+    expect([r.engine, r.checks, r.lacks.length > 0]).toEqual(["old engine", null, true]);
+  }, testTimeout(60_000));
+
+  it("is the old one for the contribution report", async () => {
+    expect(engineOf(await rulesCommand(data, owner, l, "owner", { ...o, contribution: true }))).toBe("played on the old engine: the core lacks the contribution report");
+  }, testTimeout(60_000));
+
+  it("gives both engines' reports the same numbers", async () => {
+    // What a report asks of the old engine is what it asks of the core: only the contribution report's own part differs.
+    const read = async (contribution: boolean) => JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution })) as RulesRecord;
+    const [core, old] = [await read(false), await read(true)];
+    const near = (x: object) => JSON.parse(JSON.stringify(x), (_key, y: unknown) => (typeof y === "number" ? expect.closeTo(y, 2) : y)) as object;
+    const { engine: _e, lacks: _l, checks: _c, contribution: _r, byKind, ...rest } = old;
+    expect(core).toMatchObject(near(rest));
+    expect(core.byKind).toEqual(near(byKind));
   }, testTimeout(60_000));
 });
 
@@ -147,12 +190,12 @@ describe("efsim rules with several lists", () => {
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const other = { ...l, rules: l.rules.slice(0, -1) };
     const text = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "a again", list: l }, { label: "b", list: other }], { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" } });
-    expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; code /);
+    expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; played on the lean core; code /);
     expect(text).toMatch(/^ {2}#2 a again: the objective \+0\.00% ± 0\.00 \(within the noise\); \+0\.00% ± 0\.00 \(within the noise\) on start 1; \+0\.00% ± 0\.00 \(within the noise\) on start 2$/m);
     expect(text).toMatch(/^ {2}#3 b: the objective [+-]\d+\.\d\d% ± \d+\.\d\d \(/m);
     // Round 71: each list's example checks, on its first seeds of each start (TABLE_CHECK_SEEDS).
     expect(text).toMatch(/^1 +a +.* pass$/m);
-    expect(text).toMatch(/^Example checks \(engine checkRuleRun, .*\): seeds 1001–1002 of each start; every list passes\.$/m);
+    expect(text).toMatch(/^Example checks \(no press cuts .*\): seeds 1001–1002 of each start; every list passes\.$/m);
     // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
     const plain = await rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 });
     const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
@@ -174,7 +217,7 @@ describe("efsim rules with several lists", () => {
     expect(json.map((x) => x.kind)).toEqual(["rules-table", "rules-case", "rules-case", "rules-case", "rules-case"]);
     const [c1, c2, c3, c4] = json.slice(1) as [TableCaseRecord, TableCaseRecord, TableCaseRecord, TableCaseRecord];
     expect([c1.paired, c2.variant, c3.scenario, c4.list, c1.perSeed.length, c1.perSeed[0]?.length]).toEqual([undefined, "si-haste-every-end=every-end", "same", "a", 2, 2]);
-    expect([c1.checks.runs, c1.checks.failing]).toEqual([4, 0]);
+    expect([c1.checks?.runs, c1.checks?.failing, c1.engine]).toEqual([4, 0, "lean core"]);
     // The given scenario as its own variant (its second start rebuilt from it with the companion's start energy): the same runs.
     expect(c3.perSeed).toEqual(c1.perSeed);
     expect(c3.paired?.objective).toEqual({ gain: 0, se: 0, verdict: "noise" });
@@ -347,7 +390,7 @@ describe("efsim rules on several teams, under a player", () => {
     expect(text).toMatch(/^Rules lists compared: each case on its own team \(below the table\); 20 s fight; player casual \(/);
     expect(text).toMatch(/\nTeams:\n {2}#1 ink-melt: Laevatain, .*\n {2}#2 estella-si-akekuri-arcane: /);
     expect(text).toMatch(/\n {2}#2 estella-si-akekuri-arcane: [+-]\d/);
-    await expect(rulesCommand(data, owner, first.list, "x", { ...o, search: true })).rejects.toThrow(/--search plays every list at the one reaction delay/);
+
   }, testTimeout(60_000));
 });
 

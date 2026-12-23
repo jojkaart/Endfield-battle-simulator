@@ -270,6 +270,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
 | `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
 | `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept in node_modules/.cache/efsim/lean, never committed |
+| `src/rulefight.ts` | a team's fights by rule lists, as a report asks for them: compiled once, each run's numbers with names in place of the core's, and the check for a cut ultimate |
 | `src/comparison.ts` | the same fight on both engines, every difference in words |
 
 **The core's files**, each using only those above it (the groups of `lib.rs`; a test holds the order):
@@ -355,7 +356,11 @@ Only numbers of one table compare: another hour's load moves them all. A cost of
 the fights' landings, so a landing's alone misleads where the rules gave fewer of them.
 
 One core serves any number of teams at one team's speed. It has no warm-up; what a new team costs is its compiling, 50 to
-150 ms from scenario to the end of its first fight. The statistics cost a rule run less than the measurement can tell, so
+150 ms from scenario to the end of its first fight. `efsim rules` with one list (15 runs, 5 of them checked) takes 1.9 s
+where it took 10, and 32 seeds (96 runs) 2.6 s; 0.9 of both is loading the code, before anything is played. Loading only the
+modules of the command that was asked for would save 0.1 of that, so nothing does (round 103).
+
+The statistics cost a rule run less than the measurement can tell, so
 there is no switch for them. Over half of a rule run is still the player, who decides on every frame what he presses: the
 attack button is asked on each (gates.rs `can_start` asks first what mostly says no).
 
@@ -366,7 +371,8 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds, teams and processes don't touch each other |
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
-| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
+| tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
+| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
@@ -656,8 +662,9 @@ refused, by that name: there is no fight to compare.
 
 ## Stage 3's map: statistics
 
-`statistics.rs` has damage, landings and crits by hit and by status, SP by source, energy by operator, and the whole
-damage over time as far as the player's report needs it. What the rest needs to be told, by whom:
+`statistics.rs` has damage, landings and crits by hit and by status, SP by source, energy by operator, and the damage over
+time as far as a rule list's report needs it: up to the end of the opener and by minute. What the rest needs to be told, by
+whom:
 
 | statistic | told by |
 |---|---|
@@ -665,7 +672,7 @@ damage over time as far as the player's report needs it. What the rest needs to 
 | Stagger dealt, breaks, damage inside them | `stagger`: each blow with its operator, the break, its end |
 | presses by skill, given up, waited for how long | `player`: the cue's frame, the press's, the gate that held it |
 | SP and energy wasted | `resources`: what a full bar lost |
-| the spread of a fight's damage by crits (the report's least, most and variance) | `damage::land`: each landing's chance and both damages are there; sums of them |
+
 | contribution, on request | per landing its buffs that counted, with zone and value (`damage::zones` walks them one by one already), whether the enemy was Staggered; who made each stack of a status; who dealt each blow; SP by operator and source |
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs

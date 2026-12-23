@@ -5,6 +5,7 @@ import { FPS, PLAYER_PROFILES, SP, advance, applyNow, comboReadyFrame, createCon
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { LINK, isOnlyOurs } from "./compiler/team.ts";
+import { Unsupported } from "./compiler/gaps.ts";
 import { LeanCore, NEVER, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
@@ -121,7 +122,7 @@ export function pressesOf(names: Names, rotation: readonly RotationAction[]): Pr
   return rotation.map(({ at, skill }) => {
     if (skill === "swap") return [at as number, null];
     const number = names.skills.findIndex((x) => x.id === skill);
-    if (number < 0) throw new Error(`the core's team has no skill ${skill}`);
+    if (number < 0) throw new Unsupported([{ feature: `a press of ${skill}`, where: "the rotation" }]);
     return [at as number, number];
   });
 }

@@ -116,7 +116,7 @@ export interface GuidedOptions extends PlayOptions {
    * what no loss names (Rossi's ultimate waiting for their own combo: +8.7%, where the losses' edits kept nothing).
    */
   readonly rollouts?: "stuck" | "every" | "none";
-  /** DPS less this a complexity point when choosing among kept candidates (default the rule search's, 0.2%). */
+  /** DPS less this a complexity point when choosing among kept candidates (default RULE_SEARCH_PENALTY, 0.2%). */
   readonly penalty?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
   readonly checkSeeds?: number;

@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, SHORT_SEED_TEAMS, type Side, takesRulesJson, TEAMS, teamOperators, ticketPlan } from "../scripts/team-ab.ts";
+import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, SHORT_SEED_TEAMS, type Side, type SideNumbers, takesRulesJson, TEAMS, teamOperators, ticketPlan, variantResults } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -16,9 +16,12 @@ Shares (seed 1001): Si 44.9%, Estella 40.1%
 Reference: the scenario's own rotation on the timeline (60 s): 3,473,974 (57,900 DPS over its 60 s); the rules' first 60 s: 3,710,228 (+6.80%)
 `;
 
+/** A side's rules run, read. */
+const numbers = (text: string): SideNumbers => ({ ok: true, numbers: readRules(text) });
+
 describe("team-ab", () => {
   it("reads a rules run's numbers", () => {
-    expect(parseRules(sample)).toEqual({ sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: null });
+    expect(parseRules(sample)).toEqual({ sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: null, engine: "old engine" });
     expect(parseRules(`${sample}Per seed (sustained DPS, seeds 1001–1002): 61117 62558\n`).perSeed).toEqual([61117, 62558]);
     expect(parseRules("nothing").sustained).toBeNull();
   });
@@ -36,6 +39,9 @@ describe("team-ab", () => {
   it("compares two checkouts' outputs without their provenance", () => {
     expect(normalized(sample)).toBe(normalized(sample.replace("code at 70dc452 with uncommitted changes", "code at c83c9e5")));
     expect(normalized(sample)).not.toBe(normalized(sample.replace("61,837", "61,838")));
+    // Round 103: nor is the engine that played it.
+    const played = (by: string) => normalized(sample.replace("; code at", `; played on the ${by}; code at`));
+    expect([played("lean core"), played("old engine: the core lacks a dodge (the options), a cue (rule 2)")]).toEqual([normalized(sample), normalized(sample)]);
     // Round 54 (the round-53-combo-windows report point 3): a rules header's readings are no difference of the fight.
     const header = sample.split("\n")[0] as string;
     expect(normalized(sample)).toBe(normalized(sample.replace(header, `${header}; assuming typhoeus-sign-cooldown=shared, combo-queue=queue`)));
@@ -136,14 +142,14 @@ describe("team-ab", () => {
   it("tables every side, its change against the first, and a side whose rules run fails", () => {
     const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "c-d", energy: "zero" as const, scenario: "s", rules: "r" }];
     const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => ({ ok: true, text: s.tree === "/b" ? sample : sample.replace("61,837 (sd 720", "62,455 (sd 700") }));
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? sample : sample.replace("61,837 (sd 720", "62,455 (sd 700")));
     expect(rows[0]).toBe("| Team | Energy | | Base (x) | Now | Change |");
     expect(rows[1]).toBe("|---|---|---|---|---|---|");
     expect(rows[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 62,455 (700) | +1.00% |");
     expect(rows[3]).toBe("| | | as a bot / at 0.6 s | 62,841 / 61,208 | 62,841 / 61,208 | +0.00% / +0.00% |");
     expect(rows.at(-1)).toBe("| c-d | zero | unchanged (its own fight is the same: the team page's numbers) | | | |");
     const three: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }, { label: "q=free", tree: "/t", assume: ["--assume", "q=free"] }];
-    const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : { ok: true, text: sample }));
+    const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : numbers(sample)));
     expect(v[0]).toBe("| Team | Energy | | plain | q=queue | vs plain | q=free | vs plain |");
     expect(v[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
   });
@@ -155,13 +161,38 @@ describe("team-ab", () => {
     const seeds = (xs: number[]) => `${sample}Per seed (sustained DPS, seeds 1001–1004): ${xs.join(" ")}\n`;
     const base = { full: [100, 110, 90, 100], zero: [80, 90, 70, 80] };
     const now = { full: [102, 112, 92, 102], zero: [80, 91, 69, 80] };
-    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => ({ ok: true, text: seeds((s.tree === "/b" ? base : now)[r.energy]) }));
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(seeds((s.tree === "/b" ? base : now)[r.energy])));
     expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 100 | 102 | +2.00% ± 0.00 (a gain beyond twice its standard error) |");
     expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 80 | 80 | +0.00% ± 0.51 (within the noise) |");
     expect(rows.at(-1)).toBe("| a-b | across starts | the objective (mean of both starts per seed) | 90 | 91 | +1.11% ± 0.23 (a gain beyond twice its standard error) |");
     // A side without its seeds (an older base): no paired rows.
-    const old = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => ({ ok: true, text: s.tree === "/b" ? sample : seeds(now[r.energy]) }));
+    const old = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(s.tree === "/b" ? sample : seeds(now[r.energy])));
     expect(old.some((l) => l.includes("paired"))).toBe(false);
+  });
+
+  // Round 103 (docs/design/lean-core-stage3.md "Which engine plays"): two engines are never paired.
+  it("doesn't compare two sides that played on different engines", () => {
+    const run = { team: "a-b", energy: "full" as const, scenario: "s", rules: "r" };
+    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
+    const rows = seedsRows(two, [run], new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? sample : sample.replace("; code at", "; played on the lean core; code at")));
+    expect(rows.slice(2)).toEqual(["| a-b | full | not compared: Base (x) played on the old engine, Now played on the lean core | | | |"]);
+  });
+
+  it("plays a team under every variant in one table, which has one engine", () => {
+    const sides: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }];
+    const runs = (["full", "zero"] as const).map((energy) => ({ team: "a-b", energy, scenario: "s", rules: "r" }));
+    const asked: string[] = [];
+    const table = [{ kind: "rules-table" }, { perSeed: [[100, 120], [80, 80]], engine: "old engine" }, { perSeed: [[102, 122.4], [80, 80]], engine: "old engine" }].map((x) => JSON.stringify(x)).join("\n");
+    const results = variantResults(sides, { variant: ["q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (asked.push(args.join(" ")), { ok: true, text: table }));
+    const rows = seedsRows(sides, runs, new Set(["a-b"]), "1001", results);
+    expect(asked).toEqual(["rules examples/a-b.scenario.json examples/a-b.rules.json --also examples/a-b-zero.scenario.json --variant q=queue --json --seeds 2 --first-seed 1001"]);
+    expect(rows.slice(2)).toEqual([
+      "| a-b | full | sustained DPS (sd) | 110 (10) | 112 (10) | +1.82% |",
+      "| | | paired change ± se (seeds 1001–1002) | 110 | 112 | +1.82% ± 0.00 (a gain beyond twice its standard error) |",
+      "| a-b | zero | sustained DPS (sd) | 80 (0) | 80 (0) | +0.00% |",
+      "| | | paired change ± se (seeds 1001–1002) | 80 | 80 | +0.00% ± 0.00 (within the noise) |",
+      "| a-b | across starts | the objective (mean of both starts per seed) | 95 | 96 | +1.05% ± 0.00 (a gain beyond twice its standard error) |",
+    ]);
   });
 
   it("smoke runs files that exist", () => {

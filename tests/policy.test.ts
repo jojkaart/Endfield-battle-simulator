@@ -1,6 +1,6 @@
 // Rule-based rotations (engine policy.ts, policysearch.ts; docs/design/rules.md "Rule-based rotations"): the driver's
 // semantics (opener, priority, reaction delay, pairs, cue reading), its rotation replaying with `simulate`, the
-// learnability numbers, the rule search, and the example rule lists against their teams.
+// learnability numbers, and the example rule lists against their teams.
 import { readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,7 @@ import {
   visibleBuffs,
   visibleStacks,
   resolveRuleList,
-  searchRules,
+
   simulate,
   type PolicyRule,
   type PolicyRun,
@@ -212,19 +212,6 @@ describe("the rule driver with hovers and dives (Typhoeus)", () => {
   });
 });
 
-describe("the rule search", () => {
-  it("scores edits of the start, keeps a Pareto front, and is deterministic", () => {
-    const start = list({ opener: [], rules: [{ when: { combo: "Si" }, do: { operator: "Si", cast: "combo" } }, { when: { sp: { atLeast: 100 } }, do: { operator: "Si", cast: "battle" } }] });
-    const sc = fight(15);
-    const a = searchRules(data, sc, start, { iterations: 4, seeds: 1, seed: 5 });
-    expect(a.evaluated).toBeLessThanOrEqual(4);
-    expect(a.best.score).toBeGreaterThanOrEqual(a.start.score);
-    expect(a.pareto.length).toBeGreaterThan(0);
-    for (const x of a.pareto) expect(a.pareto.some((y) => y !== x && y.dps >= x.dps && y.learn.complexity <= x.learn.complexity && (y.dps > x.dps || y.learn.complexity < x.learn.complexity))).toBe(false);
-    const b = searchRules(data, sc, start, { iterations: 4, seeds: 1, seed: 5 });
-    expect(b.pareto.map((x) => JSON.stringify(x.list))).toEqual(a.pareto.map((x) => JSON.stringify(x.list)));
-  });
-});
 
 describe("a press that names what its button shows", () => {
   const sc = readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json"));
