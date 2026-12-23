@@ -366,3 +366,5 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-23-hitless-presses-played.diff](2026-12-23-hitless-presses-played.diff): round 102: a logged battle skill, combo or
   ultimate with no hit is played unless the log contradicts it: 240 of 312 can't start, and of the rest two logs got better,
   three worse, the hold-outs 0 against 2; the SP the replay lacks at logged casts 65 → 166 (development).
+- [2026-12-23-unaided-icon-run-out-tolerance.diff](2026-12-23-unaided-icon-run-out-tolerance.diff): round 102: the unaided
+  simulation makes a combo whose icon ran out up to 5 frames before its press: two of 97 fights move, the mean doesn't.

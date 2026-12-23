@@ -4,7 +4,8 @@
 // at the press's own cast event; what opened it, and the stops, break holds, hidden holds and pauses inside its life.
 // Every press's other icons too (timing.ts iconQueue the frame before it), each fresh or of a window a press already ran
 // in (engine assumption combo-window-press `kept`): the shared key's queue at the press.
-// Run: node scripts/probes/timing/icon-life.ts --out <absolute file.jsonl> [ids…]   collects (a replay per log: under the lock)
+// Run: node scripts/probes/timing/icon-life.ts --out <absolute file.jsonl> [--assume <id>=<reading>[,…]] [ids…]
+//      collects (a replay per log: under the lock)
 //      node scripts/probes/timing/icon-life.ts --from <file.jsonl> [--life] [--queue] [--kept] [--list]
 //   --life  the signed histogram, by what fell inside the icon's life and by what opened it; --list each press past 0
 //   --queue the presses with a fresh icon and a pressed window's icon both up: which was pressed, by pair; --list each
@@ -48,11 +49,11 @@ export interface LifeRow {
   readonly icons: readonly PressIcon[];
 }
 
-function collect(out: string, ids: readonly string[]): void {
+function collect(out: string, ids: readonly string[], assume: Readonly<Record<string, string>>): void {
   writeFileSync(out, "");
   const data = loadGameData();
   for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
-    const { replay } = logBuffReplay(data, fx);
+    const { replay } = logBuffReplay(data, fx, { assume });
     const ctx = replay.context?.() ?? queueContextOf(data, fx.team.map((b) => b.operator));
     const history = replay.windowHistory ?? [];
     const events = (fx.casts ?? []).filter((c) => /combo/.test(c.skill)).map((c) => ({ operator: c.operator, frame: (c.t * FPS) / 1000 }));
@@ -115,7 +116,8 @@ function main(): void {
   const args = process.argv.slice(2);
   const at = (o: string) => (args.includes(o) ? args[args.indexOf(o) + 1] : undefined);
   const out = at("--out");
-  if (out) collect(resolve(out), args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--out"));
+  const assume = Object.fromEntries((at("--assume") ?? "").split(",").filter(Boolean).map((x) => x.split("=") as [string, string]));
+  if (out) collect(resolve(out), args.filter((a, i) => !a.startsWith("--") && !["--out", "--assume"].includes(args[i - 1] ?? "")), assume);
   const from = at("--from");
   if (!from) return;
   const data = loadGameData();
@@ -127,7 +129,9 @@ function main(): void {
   for (const [label, rows] of apart.size ? [["the other logs", all.filter((r) => !apart.has(r.log))], ["the logs set apart", all.filter((r) => apart.has(r.log))]] as const : [["every log", all]] as const) {
     print(`${label}: ${new Set(rows.map((r) => r.log)).size} logs, ${rows.length} combo presses`);
     if (args.includes("--life")) {
-      const fresh = rows.filter((r) => r.opened && !r.opened.used && r.signed !== undefined);
+      // The hidden holds, which hold the window too, aren't among the applied stops the collected number leaves out.
+      const ofRow = (r: LifeRow): LifeRow => ({ ...r, signed: r.afterEnd ?? Math.round(((r.signed as number) - (r.held?.hidden ?? 0)) * 10) / 10, ...(r.atEvent !== undefined ? { atEvent: Math.round((r.atEvent - (r.held?.hidden ?? 0)) * 10) / 10 } : {}) });
+      const fresh = rows.filter((r) => r.opened && !r.opened.used && r.signed !== undefined).map(ofRow);
       const line = (what: string, xs: readonly LifeRow[]) => {
         const near = xs.filter((r) => Math.abs(r.signed as number) <= 60);
         print(`  ${what.padEnd(46)} n ${String(xs.length).padStart(4)} | ${signedBins(near.map((r) => r.signed as number), 5).map((b) => String(b.n).padStart(3)).join("")} | past 60: ${xs.filter((r) => (r.signed as number) > 60).length}`);
