@@ -114,7 +114,10 @@ only where it hides such a mechanism.
   the rules in 197 of 216 example fights, the rest the Corrosion two
   overlapping stops hold, which the engine plays the core's way since round
   101. Its removing round (100) took a rule run's cost back to what it was
-  before stage 2. Next stage 3, the first commands that play on it.
+  before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
+  `efsim rules` plays on it (round 103). Next its step 2, whatever only
+  asks for a list's DPS: guided search's candidates, gear on rules,
+  `gear-loop`, `diagnose`'s marginal gains.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
@@ -252,8 +255,8 @@ only where it hides such a mechanism.
   precise. Next their gear, last measured in November and December, and the
   INT list (examples/variants/typhoeus-arcane-int.rules.json): in 10 of 16
   fights Arcane's battle skill cuts her own ultimate's Amp (round 103), so
-  the INT build may be compared a little too low; no test holds the
-  variants' lists to the example checks.
+  the INT build may be compared a little too low; the known failure of
+  tests/policy-checks.test.ts.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The

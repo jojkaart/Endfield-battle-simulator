@@ -5,7 +5,8 @@ import { FPS, PLAYER_PROFILES, SP, advance, applyNow, comboReadyFrame, createCon
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { LINK, isOnlyOurs } from "./compiler/team.ts";
-import { LeanCore, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
+import { Unsupported } from "./compiler/gaps.ts";
+import { LeanCore, NEVER, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -61,8 +62,8 @@ export class ComparedFight {
     const { run, ctx } = this.engineRun(seed);
     const engine = engineReplay(ctx, run.rotation);
     const also = { landings: true, endState: true };
-    const byPresses = compareFight(engine, this.core.play([seed], { presses: pressesOf(names, run.rotation) }, also), names);
-    const own = this.core.play([seed], { rules: compileRules(names, this.list, this.player) }, also);
+    const byPresses = compareFight(engine, this.core.playOne(seed, { presses: pressesOf(names, run.rotation) }, also), names);
+    const own = this.core.playOne(seed, { rules: compileRules(names, this.list, this.player) }, also);
     const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
     return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)] };
   }
@@ -98,7 +99,7 @@ export class ComparedFight {
     const { model, names } = this.compiled;
     const rotation = run.rotation.filter(({ at }) => (at as number) <= frame);
     const core = new LeanCore({ ...model, fightFrames: frame }, "checked");
-    const report = core.play([seed], { presses: pressesOf(names, rotation) }, { endState: true });
+    const report = core.playOne(seed, { presses: pressesOf(names, rotation) }, { endState: true });
     const state = engineReplay(ctx, rotation, frame);
     return { state, problems: compareStates(state, report, names) };
   }
@@ -118,10 +119,14 @@ export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAc
 }
 
 export function pressesOf(names: Names, rotation: readonly RotationAction[]): Presses {
-  return rotation.map(({ at, skill }) => {
-    if (skill === "swap") return [at as number, null];
+  return rotation.map(({ at, skill, operator }) => {
+    if (skill === "swap") {
+      // The player only ever takes control back for the one he controls.
+      if (operator !== names.operators[names.controlled]) throw new Unsupported([{ feature: "a swap to another operator", where: "the rotation" }]);
+      return [at as number, null];
+    }
     const number = names.skills.findIndex((x) => x.id === skill);
-    if (number < 0) throw new Error(`the core's team has no skill ${skill}`);
+    if (number < 0) throw new Unsupported([{ feature: `a press of ${skill}`, where: "the rotation" }]);
     return [at as number, number];
   });
 }
@@ -209,26 +214,27 @@ export function compareStates(engine: TimelineState, report: Report, names: Name
 
 /** What the engine says of a fight it played by a rule list against what the core says of its own. */
 export function compareRun(engine: PolicyRun, report: Report, names: Names): string[] {
-  const run = report.runs[0] as Run;
+  const run = report.run as Run;
+  const { damage } = report.statistics;
   const from = run.openerEnd ?? 0;
   const theirs = {
     presses: engine.rotation.map((press) => `${press.at} ${press.skill}`),
     damage: engine.total,
-    damageInFirstMinute: engine.first60,
     sustainedDps: engine.sustainedDps,
     openerEnd: engine.openerEnd,
-    givenUp: engine.givenUp.length,
+    givenUp: engine.givenUp.map(({ frame, rule }) => [frame, rule]),
+    ruleOfEach: engine.presses.map(({ rule }) => rule),
     followed: engine.fired,
     byOperator: names.operators.map((operator) => engine.perOperator[operator] ?? 0),
   };
   const ours = {
     presses: run.presses.map(([frame, skill]) => `${frame} ${skill === null ? "swap" : names.skills[skill]?.id}`),
-    damage: run.damage,
-    damageInFirstMinute: run.damageInFirstMinute,
+    damage,
     // The engine leaves out what lands on the first frame where the opener never ends.
-    sustainedDps: run.openerEnd === null || from === engine.durationFrames ? engine.sustainedDps : ((run.damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
+    sustainedDps: run.openerEnd === null || from === engine.durationFrames ? engine.sustainedDps : ((damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
     openerEnd: from,
-    givenUp: run.givenUp,
+    givenUp: run.givenUp.map(({ frame, rule }) => [frame, rule]),
+    ruleOfEach: run.presses.map(([, , rule]) => rule),
     followed: run.followed,
     byOperator: damageByOperator(report, names),
   };
@@ -323,8 +329,6 @@ interface State {
   readonly windows: readonly string[];
 }
 
-/** Beyond any fight: the frame of what doesn't come. */
-const NEVER = 1e9;
 const frameOf = (frame: number | undefined) => (frame === undefined || frame >= NEVER ? "never" : frame);
 
 /** `kept`: a cast used it up and keeps it for its hits; once they have landed the engine may end it too early (lean-core.md, "Changes on their way"). */

@@ -7,3 +7,4 @@ export { amountOf, type FoldedHit, type Part } from "./compiler/folded.ts";
 export { Unsupported, type Gap } from "./compiler/gaps.ts";
 export { compileRules } from "./compiler/rules.ts";
 export * from "./core.ts";
+export { RuleFight, type CutUltimate, type PlayedList, type RuleRun } from "./rulefight.ts";

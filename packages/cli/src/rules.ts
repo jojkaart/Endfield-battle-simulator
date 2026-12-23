@@ -1,18 +1,16 @@
 // efsim rules: play a rule-based rotation (engine policy.ts) over a long fight and report its sustained DPS, spread,
-// robustness to the reaction delay, which rules fired and how learnable it is; --search improves it (policysearch.ts).
+// robustness to the reaction delay, which rules fired and how learnable it is.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import {
   EngineError,
   FPS,
-  withSeconds,
   POLICY_CUE_RANKS,
   POLICY_JITTER,
   POLICY_REACTION_SECONDS,
-  RULE_SEARCH_PENALTY,
   checkProblems,
   checksPass,
   controlledAttackSp,
@@ -28,8 +26,6 @@ import {
   resolveRuleList,
   rulesFight,
   sourceLabel,
-  searchRules,
-  simulate,
   spIncomeTotal,
   startsObjective,
   type ContributionReport,
@@ -39,15 +35,15 @@ import {
   type PolicyCue,
   type PolicyRun,
   type RuleList,
-  type RuleRunChecks,
-  type RuleScore,
   type SustainedDistribution,
   type TimelineScenario,
 } from "@efsim/engine";
+import { Unsupported } from "@efsim/lean";
 import { num, pct, signedPct, table } from "./format.ts";
 import { alternatives, gainText, holds, underAssume, verdict, zeroCompanion } from "./assume.ts";
 import { paired } from "./diagnose.ts";
-import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
+import { listPlayer, playedOn, type Asked, type Engine, type ListPlayer, type ListRun } from "./ruleruns.ts";
+import { defaultWorkers } from "./rulespool.ts";
 import { codeProvenance } from "./provenance.ts";
 import { playerWords } from "./player.ts";
 
@@ -136,18 +132,10 @@ export interface RulesOptions {
   /** Fight length in seconds (default 300). */
   readonly seconds?: number;
   readonly reactionSeconds?: number;
-  /** The player profile (`--player`, player.ts readPlayer; absent: `tight`, the one `reactionSeconds` delay). Not the `--search`'s. */
+  /** The player profile (`--player`, player.ts readPlayer; absent: `tight`, the one `reactionSeconds` delay). */
   readonly player?: PlayerProfile;
   /** Reaction-delay seeds (1…k; default 5). */
   readonly seeds?: number;
-  readonly search?: boolean;
-  readonly iterations?: number;
-  readonly searchSeconds?: number;
-  readonly searchSeeds?: number;
-  readonly penalty?: number;
-  /** Lists of the search's Pareto front scored again over the whole fight (default 8). */
-  readonly front?: number;
-  readonly out?: string;
   /** Another list to compare with: the paired gain ± standard error on the usual seeds and on fresh ones. */
   readonly compare?: { readonly list: RuleList; readonly file: string };
   /** The first reaction-delay seed of the report (default 1; 1001: fresh seeds, never the ones a list was judged on). */
@@ -164,13 +152,13 @@ export interface RulesOptions {
   readonly assumptions?: boolean;
   /** A line of each seed's sustained DPS (PER_SEED_HEAD), for a paired comparison across trees (scripts/team-ab.ts). */
   readonly perSeed?: boolean;
-  /** The report as one JSON line, a RulesRecord, in place of the text (the plain report only: no search or comparison). */
+  /** The report as one JSON line, a RulesRecord, in place of the text (the plain report only: no comparison). */
   readonly json?: boolean;
   /** Also the damage per operator and skill kind over the seeds (kindRows; RulesRecord.byKind has it always). */
   readonly byKind?: boolean;
   /** Also the contribution report over the seeds (contributionRecord; in RulesRecord.contribution with --json). */
   readonly contribution?: boolean;
-  /** Worker threads (default: cores less one; 1: none). */
+  /** Worker threads of the old engine (default: cores less one; 1: none); the lean core plays in the command's own. */
   readonly workers?: number;
   readonly progress?: (line: string) => void;
 }
@@ -185,7 +173,7 @@ interface EvalRun {
   readonly perOperator: Readonly<Record<string, number>>;
   readonly total: number;
   readonly byMinute: readonly number[];
-  readonly givenUp: PolicyRun["givenUp"];
+  readonly givenUp: ListRun["givenUp"];
   readonly openerEnd: number;
   readonly durationFrames: number;
 }
@@ -210,8 +198,8 @@ interface Evaluation {
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   readonly first60: readonly number[];
   readonly totals: readonly number[];
-  /** checkRuleRun on each seed's run at the default delay (evaluate's `check`; null: not checked). */
-  readonly checks: readonly RuleRunChecks[] | null;
+  /** The example checks on each seed's run at the default delay; null: not checked, on the old engine. */
+  readonly checks: ChecksRecord | null;
   /** Each seed's damage per operator and skill kind over the whole fight (PolicyRun.byKind). */
   readonly byKind: readonly PolicyRun["byKind"][];
   /** Each seed's contribution report (evaluate's `contribution`; null: not asked). */
@@ -226,70 +214,55 @@ const sd = (xs: readonly number[]) => {
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length);
 };
 
-/**
- * The list's runs on seeds first…first + n − 1 at the delay (the battle's crit mode as `efsim rules` plays it); `check`:
- * the first that many with checkRuleRun (RulesJob.check); `player`: under that profile, not the one delay.
- */
-function seedRuns(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, first = 1, o: { readonly player?: PlayerProfile | undefined; readonly detailFirst?: boolean; readonly check?: number; readonly contribution?: boolean } = {}): RulesJob[] {
-  const crit = distributionCritMode(data, scenario);
-  return Array.from({ length: seeds }, (_, i) => ({
-    scenario: { ...scenario, options: { ...scenario.options, crit, seed: first + i } },
-    list,
-    options: { reactionSeconds: reaction, seed: first + i, ...(o.player ? { player: o.player } : {}), ...(o.contribution ? { contribution: true } : {}) },
-    ...(o.detailFirst && i === 0 ? { detail: true } : {}),
-    ...(i < (o.check ?? 0) ? { check: true } : {}),
-  }));
-}
-
-/** The example checks' verdict on some runs (checkRuleRun): failing runs of how many, and the problems in words (checkProblems). */
+/** The example checks' verdict on some runs (engine RuleRunChecks): failing runs of how many, and the problems in words (checkProblems). */
 export interface ChecksRecord {
   readonly runs: number;
   readonly failing: number;
   readonly problems: readonly { readonly text: string; readonly runs: number }[];
 }
-const checksRecord = (data: GameData, cs: readonly RuleRunChecks[]): ChecksRecord => {
-  const failing = cs.filter((c) => !checksPass(c));
-  return { runs: cs.length, failing: failing.length, problems: checkProblems(data, failing) };
+/** Null: runs of the old engine, which aren't checked. */
+const checksRecord = (data: GameData, runs: readonly ListRun[]): ChecksRecord | null => {
+  const checks = runs.flatMap((run) => run.checks ?? []);
+  if (checks.length < runs.length) return null;
+  const failing = checks.filter((c) => !checksPass(c));
+  return { runs: checks.length, failing: failing.length, problems: checkProblems(data, failing) };
 };
 /** A ChecksRecord in words: "pass (5 runs)", or the failing runs and each problem. */
 export const checksText = (c: ChecksRecord): string =>
   c.failing === 0 ? `pass (${c.runs} run${c.runs === 1 ? "" : "s"})` : `${c.failing} of ${c.runs} runs fail: ${c.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}`;
 /**
  * The plain report's checks line's head (scripts/team-ab.ts normalized leaves it out: it describes the list, not the
- * fight). The line names engine policydiag.ts checkRuleRun and exampleChecks, never the test file that holds the
- * example lists to them (round 73, the round-72-rules-tools report point 2: a printed test path kept the file from a
- * split).
+ * fight). The line names engine policydiag.ts exampleChecks, never the test file that holds the example lists to them
+ * (round 73, the round-72-rules-tools report point 2: a printed test path kept the file from a split).
  */
 export const CHECKS_HEAD = "Example checks (";
+const CHECKED = "no press cuts its operator's own ultimate short; every example list passes them on exampleChecks' runs";
 
-async function evaluate(data: GameData, scenario: TimelineScenario, list: RuleList, reaction: number, seeds: number, workers: number, firstSeed = 1, o: { readonly check?: boolean; readonly contribution?: boolean; readonly player?: PlayerProfile | undefined } = {}): Promise<Evaluation> {
-  const { check = false, contribution = false } = o;
-  const crit = distributionCritMode(data, scenario);
-  const triggers = crit === "distribution" ? critTriggers(data, scenario) : [];
-  const jobs: RulesJob[] = [
-    ...seedRuns(data, scenario, list, reaction, seeds, firstSeed, { player: o.player, detailFirst: true, check: check ? seeds : 0, contribution }),
-    // The slow player and the bot on the same seeds and crit mode (the bot too: a kit's rolls and the enemy's attacks differ by seed).
-    ...seedRuns(data, scenario, list, reaction * 2, seeds, firstSeed),
-    ...seedRuns(data, scenario, list, 0, seeds, firstSeed),
-  ];
-  const res = await runRulesJobs(data, jobs, workers);
-  const runs = res.slice(0, seeds);
-  const first = runs[0] as RulesResult;
+/** The runs a report of a list is made of: as asked, by a player twice as slow and by a bot. */
+async function evaluate(data: GameData, plays: ListPlayer, asked: Asked): Promise<Evaluation> {
+  const { scenario, list, seeds, firstSeed, reactionSeconds } = asked;
+  const triggers = distributionCritMode(data, scenario) === "distribution" ? critTriggers(data, scenario) : [];
+  // The slow player and the bot on the same seeds and crit mode (the bot too: a kit's rolls and the enemy's attacks differ by seed).
+  const usual = { scenario, list, seeds, firstSeed };
+  const [runs = [], slow = [], bot = []] = await plays.play([{ ...asked, record: true, checked: seeds }, { ...usual, reactionSeconds: reactionSeconds * 2 }, { ...usual, reactionSeconds: 0 }]);
+  const recorded = runs.map((r) => r.recorded as NonNullable<ListRun["recorded"]>);
+  const first = runs[0] as ListRun;
   const dps = runs.map((r) => r.sustainedDps);
+  const contribution = runs.flatMap((r) => r.contribution ?? []);
   return {
     list,
     learn: learnability(list),
     firstSeed,
-    run: { fired: first.fired, perOperator: first.perOperator, total: first.total, ...(first.detail as NonNullable<RulesResult["detail"]>) },
+    run: { ...first, byMinute: recorded[0]?.byMinute ?? [], durationFrames: scenario.durationFrames },
     dps,
-    distribution: policyDistribution(runs.map((r) => r.moments)),
+    distribution: policyDistribution(recorded.map((r) => r.moments)),
     ...(triggers.length ? { critNote: `crit-triggered effects (${triggers.join(", ")}): the crits they read are rolled, seeded with the delay's seed` } : {}),
-    robust: { bot: mean(res.slice(2 * seeds).map((r) => r.sustainedDps)), normal: mean(dps), slow: mean(res.slice(seeds, 2 * seeds).map((r) => r.sustainedDps)) },
-    first60: runs.map((r) => r.first60),
+    robust: { bot: mean(bot.map((r) => r.sustainedDps)), normal: mean(dps), slow: mean(slow.map((r) => r.sustainedDps)) },
+    first60: recorded.map((r) => r.first60),
     totals: runs.map((r) => r.total),
-    checks: check ? runs.map((r) => r.checks as RuleRunChecks) : null,
+    checks: checksRecord(data, runs),
     byKind: runs.map((r) => r.byKind),
-    contribution: contribution ? runs.map((r) => r.contribution as ContributionReport) : null,
+    contribution: contribution.length > 0 ? contribution : null,
     perOperator: runs.map((r) => r.perOperator),
   };
 }
@@ -602,7 +575,7 @@ function formatEvaluation(data: GameData, e: Evaluation, reaction: number, refer
   if (g) lines.push(`Given up (seed 1): ${e.run.givenUp.length} press${e.run.givenUp.length === 1 ? "" : "es"} that couldn't start within the wait (first at ${(g.frame / FPS).toFixed(1)} s: ${describeStep(data, g.step)})`);
   const shares = Object.entries(e.run.perOperator).sort((a, b) => b[1] - a[1]).map(([op, d]) => `${data.operators[op]?.name ?? op} ${pct(d / e.run.total)}`);
   lines.push(`Shares (seed 1): ${shares.join(", ")}`);
-  if (e.checks) lines.push(`${CHECKS_HEAD}engine checkRuleRun, which every example list passes on exampleChecks' runs; these ${e.checks.length} runs): ${checksText(checksRecord(data, e.checks))}`);
+  lines.push(`${CHECKS_HEAD}${CHECKED}; these ${seeds} runs): ${e.checks ? checksText(e.checks) : "not checked on the old engine"}`);
   if (reference) {
     const f60 = mean(e.first60);
     lines.push(`Reference: the scenario's own rotation on the timeline (${reference.seconds} s): ${n0(reference.total)} (${n0(reference.total / reference.seconds)} DPS over its ${reference.seconds} s); the rules' first 60 s: ${n0(f60)} (${signedPct(f60 / reference.total - 1)}${reference.seconds === 60 ? "" : ", different lengths"})`);
@@ -628,6 +601,9 @@ export interface RulesRecord {
   /** The player profile's name, when not `tight`. */
   readonly player?: string;
   readonly firstSeed: number;
+  /** Which engine played every fight of it, and what the core lacked. Records of two engines aren't compared. */
+  readonly engine: Engine;
+  readonly lacks: readonly string[];
   /** The readings the run plays under (the scenario's `--assume`). */
   readonly assume: Readonly<Record<string, string>>;
   readonly code: string;
@@ -652,13 +628,13 @@ export interface RulesRecord {
   readonly reference: { readonly total: number; readonly seconds: number } | null;
   readonly first60: number;
   readonly learnability: Learnability;
-  /** checkRuleRun on each seed's run (round 71, the si-mimino-rossi-endmin-team report point 1). */
+  /** The example checks on each seed's run (round 71, the si-mimino-rossi-endmin-team report point 1); null on the old engine. */
   readonly checks: ChecksRecord | null;
   /** With --contribution: the contribution report over the seeds (round 75). */
   readonly contribution?: ContributionRecord;
 }
 
-function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; player?: PlayerProfile | undefined; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null; controlledSp?: Readonly<Record<string, number>> }): RulesRecord {
+function rulesRecord(data: GameData, e: Evaluation, o: { plays: ListPlayer; file: string; team: readonly string[]; controlled: string; seconds: number; reaction: number; player?: PlayerProfile | undefined; assume: Readonly<Record<string, string>>; reference: { total: number; seconds: number } | null; controlledSp?: Readonly<Record<string, number>> }): RulesRecord {
   const d = e.distribution;
   return {
     kind: RULES_RECORD_KIND,
@@ -669,6 +645,8 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     reaction: o.reaction,
     ...(o.player ? { player: o.player.name } : {}),
     firstSeed: e.firstSeed,
+    engine: o.plays.engine,
+    lacks: o.plays.lacks,
     assume: o.assume,
     code: codeProvenance(),
     perSeed: e.dps,
@@ -685,62 +663,65 @@ function rulesRecord(data: GameData, e: Evaluation, o: { file: string; team: rea
     reference: o.reference,
     first60: mean(e.first60),
     learnability: e.learn,
-    checks: e.checks ? checksRecord(data, e.checks) : null,
+    checks: e.checks,
     ...(e.contribution ? { contribution: contributionRecord(data, e.contribution, e.perOperator, o.controlledSp ? { operator: o.controlled, rates: o.controlledSp } : undefined) } : {}),
   };
 }
 
-/** `efsim rules <scenario> <rules.json>`: the list's report; with `compare`, the paired gain of another list; with `assumptions`, whether it holds under the kits' other readings; with `search`, the rule search's Pareto front and best list too. */
+/** `efsim rules <scenario> <rules.json>`: the list's report; with `compare`, the paired gain of another list; with `assumptions`, whether it holds under the kits' other readings. */
 export async function rulesCommand(data: GameData, scenario: TimelineScenario, rawList: RuleList, file: string, options: RulesOptions = {}): Promise<string> {
   const seconds = options.seconds ?? RULES_SECONDS;
   const reaction = options.reactionSeconds ?? POLICY_REACTION_SECONDS;
   const seeds = options.seeds ?? 5;
   const workers = options.workers ?? defaultWorkers();
   const player = options.player;
-  if (player && options.search) throw new Error("rules --search plays every list at the one reaction delay: --player goes with the report, --compare, several lists or --guided");
-  if (options.json && (options.search || options.compare || options.assumptions)) throw new Error("rules --json is the plain report's record: not with --search, --compare or --assumptions");
+  if (options.json && (options.compare || options.assumptions)) throw new Error("rules --json is the plain report's record: not with --compare or --assumptions");
   const team = scenario.team.map((b) => b.operator);
   const list = resolveRuleList(data, team, rawList);
+  const other = options.compare ? resolveRuleList(data, team, options.compare.list) : null;
   const fight: TimelineScenario = rulesFight(scenario, seconds);
+  const alsoFight = options.compare && options.also ? rulesFight(options.also.scenario, seconds) : null;
+  const alts = options.assumptions ? alternatives(data, fight).map((alt) => ({ ...alt, fight: underAssume(fight, alt.assume) })) : [];
+  const lists = other ? [list, other] : [list];
+  const plays = listPlayer(data, [fight, ...(alsoFight ? [alsoFight] : []), ...alts.map((alt) => alt.fight)].map((x) => ({ scenario: x, lists })), { player, contribution: options.contribution === true, workers });
   // The scenario's own rotation as the reference, when it can be played (other gear may not play a timeline made for the old: Si without her Ultimate Gain gloves).
   let reference: { total: number; seconds: number } | null = null;
   let noReference = "";
   if (scenario.rotation.length > 0) {
     try {
-      reference = { total: simulate(data, scenario).total, seconds: scenario.durationFrames / FPS };
+      reference = { total: plays.rotationDamage(scenario), seconds: scenario.durationFrames / FPS };
     } catch (e) {
-      if (!(e instanceof EngineError)) throw e;
-      noReference = `Reference: the scenario's own rotation can't be played with this team (${e.message}).`;
+      if (!(e instanceof EngineError || e instanceof Unsupported)) throw e;
+      noReference = `Reference: the scenario's own rotation can't be played with this team (${e.message.replace(/\s*\n\s*/g, " ")}).`;
     }
   }
   const controlled = scenario.controlled ?? (team[0] as string);
   const assumed = Object.entries(scenario.options.assume ?? {});
   const lines = [
-    `Rules ${file}: ${team.map((op) => data.operators[op]?.name ?? op).join(", ")}; ${data.operators[controlled]?.name ?? controlled} controlled; ${seconds} s fight; ${playWords(player, reaction)}; cue ranks ${JSON.stringify(POLICY_CUE_RANKS)}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+    `Rules ${file}: ${team.map((op) => data.operators[op]?.name ?? op).join(", ")}; ${data.operators[controlled]?.name ?? controlled} controlled; ${seconds} s fight; ${playWords(player, reaction)}; cue ranks ${JSON.stringify(POLICY_CUE_RANKS)}; ${playedOn(plays)}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
     "",
   ];
   const firstSeed = options.firstSeed ?? 1;
-  const start = await evaluate(data, fight, list, reaction, seeds, workers, firstSeed, { check: true, contribution: options.contribution === true, player });
+  const usualSeeds = `${firstSeed}–${firstSeed + seeds - 1}`;
+  const start = await evaluate(data, plays, { scenario: fight, list, seeds, firstSeed, reactionSeconds: reaction, player });
   // The controlled-operator effect on SP: each operator controlled with nonstop basic attacks (a few seconds).
   const controlledSp = start.contribution ? controlledAttackSp(data, fight) : undefined;
   if (options.json) {
-    return JSON.stringify(rulesRecord(data, start, { file, team, controlled, seconds, reaction, player, assume: Object.fromEntries(assumed), reference, ...(controlledSp ? { controlledSp } : {}) }));
+    return JSON.stringify(rulesRecord(data, start, { plays, file, team, controlled, seconds, reaction, player, assume: Object.fromEntries(assumed), reference, ...(controlledSp ? { controlledSp } : {}) }));
   }
   lines.push(...formatEvaluation(data, start, reaction, reference, player));
   if (noReference) lines.push(noReference);
   if (options.byKind) lines.push("", ...formatKinds(kindRows(data, start.byKind, start.totals), seconds, seeds));
   if (start.contribution) lines.push("", ...formatContribution(contributionRecord(data, start.contribution, start.perOperator, controlledSp ? { operator: controlled, rates: controlledSp } : undefined), seconds));
-  if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${firstSeed}–${firstSeed + seeds - 1}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
+  if (options.perSeed) lines.push(`${PER_SEED_HEAD}, seeds ${usualSeeds}): ${start.dps.map((x) => Math.round(x)).join(" ")}`);
 
-  // Another list on common seeds: the usual ones and fresh ones (a list found or judged on seeds 1…k is biased up there).
+  // Another list on common seeds: the report's and fresh ones (a list found or judged on seeds 1…k is biased up there).
   const fresh = options.fresh ?? 32;
-  const dpsOf = async (l: RuleList, sc: TimelineScenario, n: number, first: number) => (await runRulesJobs(data, seedRuns(data, sc, l, reaction, n, first, { player }), workers)).map((r) => r.sustainedDps);
+  const dpsOf = async (l: RuleList, sc: TimelineScenario, n: number, first: number) => (await plays.play([{ scenario: sc, list: l, seeds: n, firstSeed: first, reactionSeconds: reaction, player }])).flatMap((runs) => runs.map((r) => r.sustainedDps));
   let comparison: { usual: { gain: number; se: number }; fresh: { gain: number; se: number } | null } | null = null;
-  let other: RuleList | null = null;
-  if (options.compare) {
-    other = resolveRuleList(data, team, options.compare.list);
-    options.progress?.(`compare: ${options.compare.file} on seeds 1–${seeds}${fresh ? ` and ${FRESH_SEED}–${FRESH_SEED + fresh - 1}` : ""}`);
-    const usualOther = await dpsOf(other, fight, seeds, 1);
+  if (options.compare && other) {
+    options.progress?.(`compare: ${options.compare.file} on seeds ${usualSeeds}${fresh ? ` and ${FRESH_SEED}–${FRESH_SEED + fresh - 1}` : ""}`);
+    const usualOther = await dpsOf(other, fight, seeds, firstSeed);
     const usual0 = paired(start.dps, usualOther);
     const freshA = fresh > 0 ? await dpsOf(list, fight, fresh, FRESH_SEED) : [];
     const freshB = fresh > 0 ? await dpsOf(other, fight, fresh, FRESH_SEED) : [];
@@ -749,13 +730,12 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     let usual = usual0;
     let freshGain = fresh0;
     const second: string[] = [];
-    if (options.also) {
-      const alsoFight: TimelineScenario = rulesFight(options.also.scenario, seconds);
+    if (options.also && alsoFight) {
       options.progress?.(`compare: the same on ${options.also.label}`);
-      const ua = await dpsOf(list, alsoFight, seeds, 1);
-      const ub = await dpsOf(other, alsoFight, seeds, 1);
+      const ua = await dpsOf(list, alsoFight, seeds, firstSeed);
+      const ub = await dpsOf(other, alsoFight, seeds, firstSeed);
       usual = paired(startsObjective([start.dps, ua]), startsObjective([usualOther, ub]));
-      second.push(`  by start, seeds 1–${seeds}: ${gainText(usual0)} on the given start, ${gainText(paired(ua, ub))} on ${options.also.label}`);
+      second.push(`  by start, seeds ${usualSeeds}: ${gainText(usual0)} on the given start, ${gainText(paired(ua, ub))} on ${options.also.label}`);
       if (fresh > 0) {
         const fa = await dpsOf(list, alsoFight, fresh, FRESH_SEED);
         const fb = await dpsOf(other, alsoFight, fresh, FRESH_SEED);
@@ -765,7 +745,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     }
     comparison = { usual, fresh: freshGain };
     lines.push("", `Compared with ${options.compare.file} (its sustained DPS against this list's, paired on common seeds${options.also ? `; the objective across starts: the mean of the given start and ${options.also.label} per seed` : ""}):`);
-    lines.push(`  seeds 1–${seeds}: ${pairedText(usual)}`);
+    lines.push(`  seeds ${usualSeeds}: ${pairedText(usual)}`);
     if (freshGain) lines.push(`  fresh seeds ${FRESH_SEED}–${FRESH_SEED + fresh - 1}: ${pairedText(freshGain)}`);
     lines.push(...second);
     lines.push(`  ${describeLearn(start.learn)} → ${describeLearn(learnability(other))}`);
@@ -773,19 +753,18 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
 
   // Under the kits' other readings: this list's DPS against the default reading, and the comparison's verdict.
   if (options.assumptions) {
-    const alts = alternatives(data, fight);
     lines.push("", alts.length ? "Under the kits' open assumptions (each other reading of an in-game test the team's kits register):" : "Under the kits' open assumptions: the team's kits register none.");
     const summary: string[] = [];
     for (const alt of alts) {
       options.progress?.(`assumption ${alt.id}=${alt.reading}`);
-      const sc = underAssume(fight, alt.assume);
-      const dps = await dpsOf(list, sc, seeds, 1);
+      const sc = alt.fight;
+      const dps = await dpsOf(list, sc, seeds, firstSeed);
       const delta = paired(start.dps, dps);
-      let line = `  ${alt.label}: sustained DPS ${n0(mean(dps))} (${gainText(delta)} against the reading in use, seeds 1–${seeds})`;
+      let line = `  ${alt.label}: sustained DPS ${n0(mean(dps))} (${gainText(delta)} against the reading in use, seeds ${usualSeeds})`;
       if (other && comparison) {
         const ref = comparison.fresh ?? comparison.usual;
         const n = comparison.fresh ? fresh : seeds;
-        const first = comparison.fresh ? FRESH_SEED : 1;
+        const first = comparison.fresh ? FRESH_SEED : firstSeed;
         const g = paired(await dpsOf(list, sc, n, first), await dpsOf(other, sc, n, first));
         const h = holds(ref, g);
         line += `; the comparison there: ${gainText(g)} (in use: ${gainText(ref)}): ${h}`;
@@ -794,46 +773,6 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
       lines.push(line);
     }
     if (summary.length) lines.push(`  In short: the comparison ${summary.join("; ")}.`);
-  }
-  if (!options.search) return lines.join("\n");
-
-  const searchSeconds = options.searchSeconds ?? 180;
-  const t0 = performance.now();
-  const result = searchRules(data, withSeconds(fight, searchSeconds), list, {
-    reactionSeconds: reaction,
-    ...(options.iterations !== undefined ? { iterations: options.iterations } : {}),
-    ...(options.searchSeeds !== undefined ? { seeds: options.searchSeeds } : {}),
-    ...(options.penalty !== undefined ? { penalty: options.penalty } : {}),
-    progress: (done, best) => {
-      if (done % 10 === 0) options.progress?.(`  ${done} lists, best ${n0(best.dps)} DPS at complexity ${best.learn.complexity} (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
-    },
-  });
-  const searchTime = (performance.now() - t0) / 1000;
-  // The front, scored again over the whole fight; the best by DPS less the penalty there.
-  const frontSize = options.front ?? 8;
-  const penalty = options.penalty ?? RULE_SEARCH_PENALTY;
-  const front = thin(result.pareto, frontSize);
-  const full: { s: RuleScore; e: Evaluation }[] = [];
-  for (const s of front) full.push({ s, e: await evaluate(data, fight, s.list, reaction, seeds, workers) });
-  const fullScore = (x: (typeof full)[number]) => mean(x.e.dps) * (1 - penalty * x.e.learn.complexity);
-  const best = full.reduce((a, b) => (fullScore(b) > fullScore(a) ? b : a));
-  lines.push("", `Rule search: ${result.evaluated} lists scored in ${searchTime.toFixed(0)} s (${searchSeconds} s fights, ${options.searchSeeds ?? 2} seeds); start ${n0(result.start.dps)} → best ${n0(result.best.dps)} DPS (complexity ${result.start.learn.complexity} → ${result.best.learn.complexity}).`);
-  lines.push(`Pareto front (DPS against complexity; ${front.length} of ${result.pareto.length} lists, scored again over ${seconds} s with ${seeds} seeds):`);
-  lines.push(
-    table(
-      ["#", "Complexity", "Rules", "Cue cost", "Hardest", `DPS (${searchSeconds} s)`, `DPS (${seconds} s)`, "Bot", `${reaction * 2} s`],
-      full.map(({ s, e }, i) => [String(i + 1), String(e.learn.complexity), String(e.learn.rules), String(e.learn.cueCost), String(e.learn.hardestRank), n0(s.dps), n0(mean(e.dps)), n0(e.robust.bot), n0(e.robust.slow)]),
-      ["r", "r", "r", "r", "r", "r", "r", "r", "r"],
-    ),
-  );
-  full.forEach(({ e }, i) => {
-    lines.push("", `#${i + 1}:`, ...describeRuleList(data, e.list, e.run.fired));
-  });
-  lines.push("", `Best (DPS less ${penalty * 100}% a complexity point, over ${seconds} s): #${full.indexOf(best) + 1}`, ...formatEvaluation(data, best.e, reaction, reference));
-  if (options.out) {
-    const found = `Found by efsim rules --search from ${file} (${result.evaluated} lists): ${n0(mean(best.e.dps))} sustained DPS over ${seconds} s at a ${reaction} s reaction delay; complexity ${best.e.learn.complexity}.`;
-    writeFileSync(options.out, ruleListText(data, best.e.list, [rawList.description, found].filter(Boolean).join(" ")));
-    lines.push("", `Wrote ${options.out} (the best list).`);
   }
   return lines.join("\n");
 }
@@ -1018,8 +957,10 @@ export interface TableCaseRecord {
   readonly team?: readonly string[];
   readonly comboPriority?: readonly string[];
   readonly complexity: number;
-  /** The example checks on its first TABLE_CHECK_SEEDS seeds of each start (checkRuleRun). */
-  readonly checks: ChecksRecord;
+  /** The engine every case of the table played on (RulesRecord.engine). */
+  readonly engine: Engine;
+  /** The example checks on its first TABLE_CHECK_SEEDS seeds of each start; null on the old engine. */
+  readonly checks: ChecksRecord | null;
   /** Per start (the given one first), each seed's sustained DPS, seeds firstSeed…. */
   readonly perSeed: readonly (readonly number[])[];
   readonly means: readonly number[];
@@ -1051,7 +992,7 @@ export interface TableOptions {
   readonly progress?: (line: string) => void;
 }
 
-/** Seeds of each start a row of `efsim rules` with several lists is checked on (checkRuleRun: about 1.5 runs each). */
+/** Seeds of each start a row of `efsim rules` with several lists is checked on. */
 export const TABLE_CHECK_SEEDS = 3;
 
 /** Every order of a team (`--priorities`: n! combo priority orders). */
@@ -1088,17 +1029,19 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
   // The example checks on each row's first TABLE_CHECK_SEEDS seeds of each start (round 71, the
   // si-mimino-rossi-endmin-team report point 1): a column, and a line per failing row.
   const checkSeeds = Math.min(seeds, TABLE_CHECK_SEEDS);
-  const jobs = resolved.flatMap((r) => starts.flatMap((st, s) => seedRuns(data, rulesFight(rowStart(r, s, st), seconds), r.list, reaction, seeds, first, { player: options.player, check: checkSeeds })));
-  options.progress?.(`rules: ${rows.length} ${rows.some((r) => r.parts) ? "cases" : "lists"} × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${jobs.length} runs on ${workers} worker${workers === 1 ? "" : "s"}`);
-  const res = await runRulesJobs(data, jobs, workers);
-  // Per row, per start: each seed's sustained DPS.
-  const dps = resolved.map((_, i) => starts.map((_s, s) => res.slice((i * starts.length + s) * seeds, (i * starts.length + s + 1) * seeds).map((x) => x.sustainedDps)));
+  const asked = resolved.flatMap((r) => starts.map((st, s): Asked => ({ scenario: rulesFight(rowStart(r, s, st), seconds), list: r.list, seeds, firstSeed: first, reactionSeconds: reaction, player: options.player, checked: checkSeeds })));
+  const plays = listPlayer(data, asked.map(({ scenario: x, list }) => ({ scenario: x, lists: [list] })), { player: options.player, workers });
+  options.progress?.(`rules: ${rows.length} ${rows.some((r) => r.parts) ? "cases" : "lists"} × ${starts.length} start${starts.length === 1 ? "" : "s"} × ${seeds} seeds = ${asked.length * seeds} runs, ${playedOn(plays)}`);
+  const all = await plays.play(asked);
+  // Per row, per start, its runs by seed.
+  const runs = resolved.map((_, i) => all.slice(i * starts.length, (i + 1) * starts.length));
+  const dps = runs.map((per) => per.map((xs) => xs.map((x) => x.sustainedDps)));
   const objective = dps.map((per) => startsObjective(per));
-  const checks = resolved.map((_, i) => checksRecord(data, starts.flatMap((_s, s) => res.slice((i * starts.length + s) * seeds, (i * starts.length + s) * seeds + checkSeeds).map((x) => x.checks as RuleRunChecks))));
+  const checks = runs.map((per) => checksRecord(data, per.flatMap((xs) => xs.slice(0, checkSeeds))));
   const assumed = Object.entries(scenario.options.assume ?? {});
   if (options.json) {
     const rec = (m: { gain: number; se: number }): PairedRecord => ({ gain: m.gain, se: m.se, verdict: verdict(m) });
-    const head = { kind: "rules-table", team, seconds, reaction, ...(options.player ? { player: options.player.name } : {}), firstSeed: first, seeds, starts: starts.map((s) => s.label), assume: Object.fromEntries(assumed), code: codeProvenance() };
+    const head = { kind: "rules-table", team, seconds, reaction, ...(options.player ? { player: options.player.name } : {}), firstSeed: first, seeds, starts: starts.map((s) => s.label), engine: plays.engine, lacks: plays.lacks, assume: Object.fromEntries(assumed), code: codeProvenance() };
     const cases = resolved.map((r, i): TableCaseRecord => {
       const per = dps[i] ?? [];
       return {
@@ -1111,7 +1054,8 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
         ...(teams ? { team: teamOf(r) } : {}),
         ...(r.comboPriority ? { comboPriority: r.comboPriority } : {}),
         complexity: learnability(r.list).complexity,
-        checks: checks[i] as ChecksRecord,
+        engine: plays.engine,
+        checks: checks[i] ?? null,
         perSeed: per,
         means: per.map(mean),
         ...(starts.length > 1 ? { objective: objective[i] ?? [] } : {}),
@@ -1121,16 +1065,16 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
     return [head, ...cases].map((x) => JSON.stringify(x)).join("\n");
   }
   const lines = [
-    `Rules lists compared: ${teams ? "each case on its own team (below the table)" : team.map(name).join(", ")}; ${seconds} s fight; ${playWords(options.player, reaction)}; seeds ${first}–${first + seeds - 1} common to every list${starts.length > 1 ? `; ${starts.map((s, i) => `start ${i + 1}: ${s.label}`).join(", ")}; the objective: their mean per seed` : ""}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
+    `Rules lists compared: ${teams ? "each case on its own team (below the table)" : team.map(name).join(", ")}; ${seconds} s fight; ${playWords(options.player, reaction)}; seeds ${first}–${first + seeds - 1} common to every list${starts.length > 1 ? `; ${starts.map((s, i) => `start ${i + 1}: ${s.label}`).join(", ")}; the objective: their mean per seed` : ""}; ${playedOn(plays)}; ${codeProvenance()}${assumed.length ? `; assuming ${assumed.map(([k, v]) => `${k}=${v}`).join(", ")}` : ""}`,
     "",
     table(
       ["#", "list", ...starts.map((_s, i) => `${starts.length > 1 ? `${startName(i)}: ` : ""}mean (sd)`), "objective ± se", "complexity", "checks"],
-      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), objectiveText(starts.length > 1 ? (objective[i] ?? []) : (dps[i]?.[0] ?? [])), String(learnability(r.list).complexity), checks[i]?.failing ? `fail ${checks[i]?.failing}/${checks[i]?.runs}` : "pass"]),
+      resolved.map((r, i) => [String(i + 1), r.label, ...starts.map((_s, s) => `${n0(mean(dps[i]?.[s] ?? []))} (${n0(sd(dps[i]?.[s] ?? []))})`), objectiveText(starts.length > 1 ? (objective[i] ?? []) : (dps[i]?.[0] ?? [])), String(learnability(r.list).complexity), !checks[i] ? "not checked" : checks[i]?.failing ? `fail ${checks[i]?.failing}/${checks[i]?.runs}` : "pass"]),
       ["r", "l", ...starts.map(() => "r" as const), "r", "r", "l"],
     ),
     "",
     ...(teams ? ["Teams:", ...resolved.map((r, i) => `  #${i + 1} ${r.label}: ${teamOf(r).map(name).join(", ")}${r.parts?.scenario ? ` (${r.parts.scenario})` : ""}`), ""] : []),
-    `${CHECKS_HEAD}engine checkRuleRun, which every example list passes on exampleChecks' runs): seeds ${first}–${first + checkSeeds - 1} of each start; ${checks.some((c) => c.failing) ? "failing:" : "every list passes."}`,
+    `${CHECKS_HEAD}${CHECKED}): seeds ${first}–${first + checkSeeds - 1} of each start; ${checks.some((c) => !c) ? "not checked on the old engine." : checks.some((c) => c?.failing) ? "failing:" : "every list passes."}`,
     ...resolved.flatMap((r, i) => (checks[i]?.failing ? [`  #${i + 1} ${r.label}: ${checksText(checks[i] as ChecksRecord)}`] : [])),
     "",
     `Paired against #1 (${resolved[0]?.label}), on the same seeds:`,
@@ -1143,8 +1087,3 @@ export async function rulesTable(data: GameData, scenario: TimelineScenario, row
   return lines.join("\n");
 }
 
-/** At most n lists of a front (by complexity), spread over it, always with its last (the highest DPS). */
-function thin(front: readonly RuleScore[], n: number): RuleScore[] {
-  if (front.length <= n) return [...front];
-  return Array.from({ length: n }, (_, i) => front[Math.round((i * (front.length - 1)) / (n - 1))] as RuleScore);
-}

@@ -568,7 +568,7 @@ export interface GuidedEditOptions {
   readonly targets?: number;
   /** At most this many candidates (default 28). */
   readonly max?: number;
-  /** Random edits (the rule search's moves) added as a complement (default 4). */
+  /** Random edits (policysearch.ts editRuleList) added as a complement (default 4). */
   readonly random?: number;
   readonly rng?: () => number;
   /** A random edit of a list (policysearch editRuleList with the team's pool). */
@@ -592,7 +592,7 @@ export interface GuidedEditOptions {
  * - `shows`: a press of a button that changes (Si's, Liino's) only when it shows its first skill;
  * - `spare-sp`: with SP at the cap, a last rule spends 200 SP on a battle skill;
  * - `move-up`: the giver's rule one place up;
- * - `random`: the rule search's random moves, as a complement.
+ * - `random`: policysearch.ts editRuleList's, as a complement.
  */
 export function guidedEdits(data: GameData, list: RuleList, s: GuideSummary, options: GuidedEditOptions = {}): GuidedCandidate[] {
   const name = (op: string) => data.operators[op]?.name ?? op;
@@ -732,7 +732,7 @@ export function guidedEdits(data: GameData, list: RuleList, s: GuideSummary, opt
       const k = JSON.stringify(l2);
       if (keys.has(k)) continue;
       keys.add(k);
-      guided.push({ list: l2, kind: "random", text: "A random edit (the rule search's moves)" });
+      guided.push({ list: l2, kind: "random", text: "A random edit" });
       made++;
     }
   }

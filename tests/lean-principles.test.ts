@@ -111,12 +111,11 @@ describe("playing", () => {
   it("plays the same fight whatever is counted of it", () => {
     const core = new LeanCore(model);
     const [plain, all] = [core.play(seeds, { rules }), core.play(seeds, { rules }, { landings: true, endState: true })];
-    expect(all.runs).toEqual(plain.runs);
-    expect({ ...all.statistics, landings: null }).toEqual(plain.statistics);
+    expect(all.map(({ run, statistics }) => ({ run, statistics: { ...statistics, landings: null } }))).toEqual(plain.map(({ run, statistics }) => ({ run, statistics })));
   });
 
   it("counts every landing in its hit's and in the whole damage", () => {
-    const { statistics } = new LeanCore(model).play(seeds, { rules }, { landings: true });
+    const { statistics } = new LeanCore(model).playOne(1001, { rules }, { landings: true });
     const landings = statistics.landings ?? [];
     const tallies = [...statistics.hits, ...statistics.statuses];
     const sum = (list: readonly { readonly damage: number }[]) => list.reduce((all, x) => all + x.damage, 0);
@@ -133,7 +132,7 @@ describe("playing", () => {
       const { model, names } = compileFight(data, { ...scenario, durationFrames: 900 });
       console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list, USUAL_PLAYER) })));`;
     const answers = await Promise.all([1, 2, 3, 4].map(() => promisify(execFile)("node", ["--input-type=module", "-e", plays])));
-    expect(JSON.parse(answers[0]?.stdout as string)).toMatchObject({ statistics: { damage: expect.any(Number) } });
+    expect(JSON.parse(answers[0]?.stdout as string)).toMatchObject([{ statistics: { damage: expect.any(Number) } }]);
     expect(new Set(answers.map(({ stdout }) => stdout)).size).toBe(1);
     const code = readdirSync("packages/lean/src", { recursive: true, encoding: "utf8" }).filter((file) => file.endsWith(".ts"));
     expect(code.filter((file) => /\w*lock(ed|file)?\(|(test|view)lock|"wx"/i.test(readFileSync(`packages/lean/src/${file}`, "utf8")))).toEqual([]);
@@ -142,8 +141,8 @@ describe("playing", () => {
   it("plays a seed the same beside other seeds and after other teams", () => {
     const core = new LeanCore(model);
     const other = compileFight(fight.data, { ...fight.scenario, controlled: fight.scenario.team[2]?.operator as string });
-    const alone = core.play([1003], { rules }).runs[0];
+    const alone = core.playOne(1003, { rules });
     new LeanCore(other.model).play([1003], { rules: compileRules(other.names, { ...fight.list, rules: [] }, USUAL_PLAYER) });
-    expect(core.play(seeds, { rules }).runs[2]).toEqual(alone);
+    expect(core.play(seeds, { rules })[2]).toEqual(alone);
   });
 });

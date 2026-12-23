@@ -3,13 +3,13 @@
 //! with an error, the text is what was wrong. The core's only unsafe code is here.
 #![allow(unsafe_code)]
 
+use crate::buffs::ActiveBuff;
 use crate::fight::Fight;
 use crate::model::Model;
-use crate::play::{Press, play_presses};
+use crate::play::{Planned, play_presses};
 use crate::player::{Run, play_rules};
 use crate::rules::RuleList;
 use crate::statistics::Statistics;
-use crate::time::Frame;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -29,24 +29,26 @@ struct Order {
     by: Player,
     /// Every landing.
     landings: bool,
-    /// The last fight's state at its end.
+    /// The fight's state at its end.
     end_state: bool,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 enum Player {
-    /// These, each at its frame, whatever a press would wait for.
-    Presses(Vec<(Frame, Press)>),
+    Presses(Planned),
     Rules(RuleList),
 }
 
+/// One fight, played with one of the seeds.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Report {
     statistics: Statistics,
-    /// By seed, for a rule list.
-    runs: Vec<Run>,
+    /// How a rule list was followed.
+    run: Option<Run>,
+    /// By presses: the buffs at the frames asked for.
+    buffs: Vec<Vec<ActiveBuff>>,
     end_state: Option<Fight>,
 }
 
@@ -87,29 +89,23 @@ extern "C" fn load() {
     MODEL.set(Some(asked()));
 }
 
-/// Plays fights of the loaded model; the answer is their report.
+/// Plays fights of the loaded model; the answer is a report of each.
 #[unsafe(no_mangle)]
 extern "C" fn play() {
     let order: Order = asked();
     MODEL.with_borrow(|model| {
         let model = model.as_ref().expect("no compiled fight is loaded");
-        let report = play_all(model, &order);
-        TEXT.set(serde_json::to_vec(&report).expect("a report can't be written"));
+        let reports: Vec<Report> = order.seeds.iter().map(|&seed| play_one(model, &order, seed)).collect();
+        TEXT.set(serde_json::to_vec(&reports).expect("a report can't be written"));
     });
 }
 
-fn play_all(model: &Model, order: &Order) -> Report {
-    let mut statistics = Statistics::new(model, order.landings);
-    let mut end_state = None;
-    let mut runs = Vec::new();
-    for &seed in &order.seeds {
-        let mut fight = Fight::new(model, seed, Statistics::new(model, order.landings));
-        match &order.by {
-            Player::Presses(presses) => play_presses(model, &mut fight, presses),
-            Player::Rules(list) => runs.push(play_rules(model, list, &mut fight, seed)),
-        }
-        end_state = order.end_state.then(|| fight.clone());
-        statistics.add(fight.statistics);
-    }
-    Report { statistics, runs, end_state }
+fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
+    let mut fight = Fight::new(model, seed, Statistics::new(model, order.landings));
+    let (run, buffs) = match &order.by {
+        Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
+        Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed)), Vec::new()),
+    };
+    let end_state = order.end_state.then(|| fight.clone());
+    Report { statistics: fight.statistics, run, buffs, end_state }
 }

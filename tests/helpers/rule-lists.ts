@@ -18,6 +18,8 @@ export const FIXED_RULES = {
   "kay-no-liino-combo": "examples/typhoeus-arcane-liino-kay",
   /** The Akekuri team's list of round 88: every cue the lean core has but `since`. */
   akekuri: "examples/si-mimino-rossi-akekuri",
+  /** The Akekuri team's list of round 98 without its guards: presses cut their operator's own ultimate short. */
+  "akekuri-unguarded": "examples/si-mimino-rossi-akekuri",
 } as const;
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "rules");

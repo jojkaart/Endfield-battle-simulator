@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import type { Presses, Statistics } from "@efsim/lean";
+import type { Presses, Report, Run, Statistics } from "@efsim/lean";
 import { atCommit, atDir } from "../../at-commit.ts";
 import { pairedRatio } from "../../bench-noise.ts";
 import { TEAM, readFight, type Fight } from "../../lean.ts";
@@ -52,8 +52,10 @@ async function waysToPlay({ data, scenario, list }: Fight, tree: string, presses
   const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as Lean;
   const { model, names } = compileFight(data, scenario);
   const [core, rules] = [new LeanCore(model), compileRules(names, list, USUAL_PLAYER)];
-  const byRules = () => cpu(() => landingsOf(core.play(SEEDS, { rules }).statistics));
-  const byPresses = () => cpu(() => SEEDS.reduce((sum, seed, i) => sum + landingsOf(core.play([seed], { presses: presses[i] as Presses }).statistics), 0));
+  // Before round 103 a core answered with all its fights together.
+  const landings = (reports: Report | readonly Report[]) => [reports].flat().reduce((sum, { statistics }) => sum + landingsOf(statistics), 0);
+  const byRules = () => cpu(() => landings(core.play(SEEDS, { rules })));
+  const byPresses = () => cpu(() => SEEDS.reduce((sum, seed, i) => sum + landings(core.play([seed], { presses: presses[i] as Presses })), 0));
   return [byRules, byPresses];
 }
 
@@ -62,7 +64,7 @@ async function main(): Promise<void> {
   const fight = readFight(values.team);
   const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = await import("@efsim/lean");
   const { model, names } = compileFight(fight.data, fight.scenario);
-  const presses = new LeanCore(model).play(SEEDS, { rules: compileRules(names, fight.list, USUAL_PLAYER) }).runs.map((run) => run.presses);
+  const presses = new LeanCore(model).play(SEEDS, { rules: compileRules(names, fight.list, USUAL_PLAYER) }).map(({ run }) => (run as Run).presses.map(([frame, skill]) => [frame, skill] as const));
   const named = [...positionals, "this tree"];
   const ways = await Promise.all(named.map((name) => waysToPlay(fight, name === "this tree" ? resolve(".") : treeOf(name), presses)));
   const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1] as number;

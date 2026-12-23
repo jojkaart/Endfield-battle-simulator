@@ -4,14 +4,18 @@
 // The checks play the lists' own 300 s fight (round 72), which pins docs/open-problems.md:
 // known model error "The Estella example list fails the example checks at 300 s".
 // scans: examples/
+import { existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkProblems, checkRuleRun, exampleChecks, guardEdits, onlyModifiersRead, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs } from "@efsim/engine";
+import { checkProblems, checkRuleRun, EXAMPLE_CHECK_RUNS, exampleChecks, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { builtCore, RuleFight } from "@efsim/lean";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { testTimeout } from "./helpers/timeout.ts";
 
+builtCore();
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const EXAMPLE_TEAMS = exampleTeams();
@@ -33,6 +37,24 @@ describe("rules runs: what a player of the list would do", () => {
       expect(pressesMatch).toBe(true);
     }
   });
+  // The variants' lists (round 103), by the core's check, each for the players it is for; a list that passes again says so here.
+  it("a variant's list passes them too, but for the known ones", () => {
+    const dir = join(ROOT, "examples/variants");
+    const failing = readdirSync(dir).filter((file) => file.endsWith(".rules.json")).flatMap((file) => {
+      const [, team, kind] = /^(.*?)(-casual|-precise)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
+      const scenarios = existsSync(join(dir, `${team}.scenario.json`)) ? dir : join(ROOT, "examples");
+      const fights = ["", "-zero"].map((start) => new RuleFight(data, rulesScenario(data, readScenario(join(scenarios, `${team}${start}.scenario.json`)))));
+      const list = resolveRuleList(data, fights[0]?.names.operators as string[], readRuleList(join(dir, file)));
+      return [null, ...(kind === "-precise" ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
+        EXAMPLE_CHECK_RUNS.some(({ start, seed }) => {
+          const fight = fights[start] as RuleFight;
+          return fight.cutsOwnUltimate(fight.play(fight.list(list, player), seed)).length > 0;
+        }) ? [`${file} (${player ? "casual" : "tight"})`] : [],
+      );
+    });
+    // docs/roadmap.md "The Typhoeus teams": Arcane's battle skill and combo cut her own ultimate's Amp.
+    expect(failing).toEqual(["typhoeus-arcane-int.rules.json (tight)"]);
+  }, testTimeout(60_000));
   it("catches the End Stance class: Liino's battle button pressed in Cosmovoice ends her ultimate's stance", () => {
     const { sc } = example("typhoeus-arcane-liino-perlica");
     const l = resolveRuleList(data, sc.team.map((b) => b.operator), {

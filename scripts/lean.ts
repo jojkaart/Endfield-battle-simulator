@@ -63,7 +63,6 @@ export function readFight(team = TEAM): Fight {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
-
 function match({ data, scenario, list }: Fight, seeds: number, player: PlayerProfile | null): boolean {
   const fight = new ComparedFight(data, scenario, list, player);
   const frames = Array.from({ length: Math.floor(scenario.durationFrames / 300) - 1 }, (_, i) => (i + 1) * 300);
@@ -207,7 +206,7 @@ function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compil
   const [core, rules] = [new LeanCore(model), compileRules(names, list, player)];
   core.play([1000], { rules });
   const landings = ({ hits, statuses }: Statistics) => [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0);
-  return () => landings(core.play(TIMED_SEEDS, { rules }).statistics);
+  return () => core.play(TIMED_SEEDS, { rules }).reduce((sum, { statistics }) => sum + landings(statistics), 0);
 }
 
 function usALanding(play: () => number): number {

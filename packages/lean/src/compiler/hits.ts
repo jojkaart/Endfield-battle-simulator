@@ -43,6 +43,17 @@ export interface SpSource {
   readonly sourceType: number | undefined;
 }
 
+/** Which hit it is. */
+export interface HitName {
+  readonly operator: string;
+  readonly skillId: string;
+  readonly hitId: string;
+  /** It lands only in a cast that took a Link. */
+  readonly needsLink: boolean;
+  /** Of the landings a cast plans, how many reach the enemy by chance: the counts seen, and what each landing's damage is multiplied by for their mean. */
+  readonly byChance?: { readonly of: number; readonly counts: readonly number[]; readonly scale: number };
+}
+
 /** A skill or trigger whose numbers are read. */
 export interface Giver extends Reader {
   /** Its id. */
@@ -69,7 +80,7 @@ export interface Jump {
 
 export class Hits {
   readonly list: object[] = [];
-  readonly names: { operator: string; skillId: string; hitId: string; needsLink: boolean }[] = [];
+  readonly names: HitName[] = [];
   readonly folded: FoldedHit[] = [];
   /** What triggers hear of each when it lands. */
   readonly events: ((crit: boolean) => BattleEvent)[] = [];
@@ -186,8 +197,9 @@ export class Hits {
     });
     const { always: whereItLands, before, atDamage } = this.strength(hit, reader, finisher);
     team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
-    const share = landedCount === undefined ? 1 : this.shareThatLands(landedCount, landings.frames, jumps, reader);
-    const always = landedCount === undefined ? whereItLands : { product: [whereItLands, part("the share of its landings that reach the enemy", share)] };
+    const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
+    const share = byChance?.scale ?? 1;
+    const always = byChance ? { product: [whereItLands, part("the share of its landings that reach the enemy", share)] } : whereItLands;
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
@@ -226,7 +238,7 @@ export class Hits {
     this.folded.push({ strength: always });
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
-    return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when }) - 1;
+    return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, ...(byChance && { byChance }) }) - 1;
   }
 
   /** When a hit lands, and what the fight says of it as the cast starts: whether at all (all its landings or none), and how often on each frame. */
@@ -335,13 +347,14 @@ export class Hits {
   }
 
   /** How many of a hit's landings reach the enemy in the mean, of those the cast plans: its projectiles fly at random. */
-  private shareThatLands(landed: LandedCount, frames: readonly number[], jumps: readonly Jump[], { operator, where }: Reader): number {
+  private landingsByChance(landed: LandedCount, frames: readonly number[], jumps: readonly Jump[], { operator, where }: Reader): NonNullable<HitName["byChance"]> {
     const { counts: _counts, fromPotential: _fromPotential, ...rest } = landed;
     this.team.gaps.rest(rest, "hit.landedCount", where);
     this.team.gaps.lackIf(jumps.some(({ condition }) => condition !== null && condition !== NEVER), where, "a number of landings by chance, of a skill whose jumps the fight decides");
     const isSkipped = (frame: number) => jumps.some(({ at, to, condition }) => condition === null && at < frame && frame < to);
     const counts = landedCountsAt(landed, (this.team.builds[operator] as Build).potential);
-    return counts.reduce((sum, count) => sum + count, 0) / counts.length / frames.filter((frame) => !isSkipped(frame)).length;
+    const of = frames.filter((frame) => !isSkipped(frame)).length;
+    return { of, counts, scale: counts.reduce((sum, count) => sum + count, 0) / counts.length / of };
   }
 
   /** How much of a projectile that nobody aims reaches the enemy: whom the player controls says where its operator stands. */

@@ -31,7 +31,7 @@ function compareRotation(data: GameData, example: TimelineScenario): { problems:
     });
   const bare = { ...scenario, rotation: [] };
   const { model, names } = compileFight(data, bare);
-  const report = new LeanCore(model).play([1], { presses: pressesOf(names, rotation) }, { landings: true, endState: true });
+  const report = new LeanCore(model).playOne(1, { presses: pressesOf(names, rotation) }, { landings: true, endState: true });
   return { problems: compareFight(engineReplay(createContext(data, bare), rotation), report, names).problems, presses: rotation.length };
 }
 

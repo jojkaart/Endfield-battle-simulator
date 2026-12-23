@@ -1,0 +1,258 @@
+// A team's fight played by rule lists, and what a report says of one: worked out here from what the core counted and,
+// where a report asks for it, from the record of every landing.
+import {
+  FPS,
+  NO_DAMAGE,
+  hitsMoments,
+  onlyModifiersRead,
+  scaleMoments,
+  skillSource,
+  spentByPress,
+  statusOfReaction,
+  stepsOf,
+  ultimateBuffs,
+  type DamageMoments,
+  type GameData,
+  type MomentsHit,
+  type OperatorKit,
+  type PlayerProfile,
+  type PolicyStep,
+  type RuleList,
+  type RuleRunChecks,
+  type TimelineScenario,
+} from "@efsim/engine";
+import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
+import { compileRules } from "./compiler/rules.ts";
+import { LeanCore, NEVER, type BuffOn, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
+
+/** How long after a press its effect on the presser's ultimate is looked for. */
+const CUT_HORIZON = 2 * FPS;
+const MINUTE = 60 * FPS;
+
+/** A rule list ready for the core, by a player. */
+export interface PlayedList {
+  readonly list: RuleList;
+  readonly rules: object;
+}
+
+/** How a fight by a rule list went, in the old engine's words (engine PolicyRun). */
+export interface RuleRun {
+  readonly seed: number;
+  readonly total: number;
+  readonly sustainedDps: number;
+  /** 0 where the opener never came to its end. */
+  readonly openerEnd: number;
+  readonly fired: readonly number[];
+  readonly givenUp: readonly { readonly frame: number; readonly step: PolicyStep; readonly rule: number | null }[];
+  readonly perOperator: Readonly<Record<string, number>>;
+  readonly byKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  readonly presses: readonly MadePress[];
+  /** From the record: the damage of the first 60 s and of each minute, and the spread by crits of what came after the opener. */
+  readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
+}
+
+export type CutUltimate = RuleRunChecks["cutsOwnUltimate"][number];
+
+export class RuleFight {
+  readonly names: Names;
+  private readonly fight: CompiledFight;
+  private readonly frames: number;
+  private readonly core: LeanCore;
+
+  /** Throws Unsupported where the core can't play the team's fight. */
+  constructor(data: GameData, scenario: Omit<TimelineScenario, "rotation">) {
+    this.fight = compileFight(data, { ...scenario, rotation: [] });
+    this.names = this.fight.names;
+    this.frames = scenario.durationFrames;
+    this.core = new LeanCore(this.fight.model);
+  }
+
+  /** Null: the player without a profile, who takes `reactionSeconds` to notice anything. Throws Unsupported as well. */
+  list(list: RuleList, player: PlayerProfile | null, reactionSeconds?: number): PlayedList {
+    return { list, rules: compileRules(this.names, list, player, reactionSeconds) };
+  }
+
+  /** `record`: with what only every single landing tells. */
+  play({ list, rules }: PlayedList, seed: number, record = false): RuleRun {
+    const { statistics, run } = this.core.playOne(seed, { rules }, { landings: record });
+    const { openerEnd, damageInOpener, followed, givenUp, presses } = run as Run;
+    const from = openerEnd ?? 0;
+    const perSecond = this.frames > from ? FPS / (this.frames - from) : 0;
+    const steps = [list.opener, ...list.rules.map(stepsOf)];
+    return {
+      seed,
+      total: statistics.damage,
+      sustainedDps: (statistics.damage - damageInOpener) * perSecond,
+      openerEnd: from,
+      fired: followed,
+      givenUp: givenUp.map(({ frame, rule, step }) => ({ frame, rule, step: steps[rule === null ? 0 : rule + 1]?.[step] as PolicyStep })),
+      ...this.sources(statistics),
+      presses,
+      ...(statistics.landings ? { recorded: this.recorded(statistics.landings, from, perSecond) } : {}),
+    };
+  }
+
+  /** Whose damage it was, and by which kind of skill, trigger or status. */
+  private sources({ hits, statuses }: Report["statistics"]): Pick<RuleRun, "perOperator" | "byKind"> {
+    const { ctx } = this.fight;
+    const perOperator: Record<string, number> = Object.fromEntries(this.names.operators.map((operator) => [operator, 0]));
+    const byKind: Record<string, Record<string, number>> = Object.fromEntries(this.names.operators.map((operator) => [operator, {}]));
+    const add = ({ landings, damage }: Tally, operator: string, source: () => string) => {
+      if (landings === 0) return;
+      const kinds = byKind[operator] as Record<string, number>;
+      const kind = source();
+      perOperator[operator] = (perOperator[operator] as number) + damage;
+      kinds[kind] = (kinds[kind] ?? 0) + damage;
+    };
+    hits.forEach((tally, i) => {
+      const { operator, skillId } = this.names.hits[i] as Names["hits"][number];
+      add(tally, operator, () => skillSource(ctx, operator, skillId));
+    });
+    statuses.forEach((tally, i) => {
+      const { operator, kind, element } = this.names.classes[i] as Names["classes"][number];
+      add(tally, this.names.operators[operator] as string, () => `status:${statusOfReaction(kind, element)}`);
+    });
+    return { perOperator, byKind };
+  }
+
+  private recorded(landings: readonly Landing[], from: number, perSecond: number): NonNullable<RuleRun["recorded"]> {
+    const byMinute = new Array<number>(Math.max(1, Math.ceil(this.frames / MINUTE))).fill(0);
+    let first60 = 0;
+    for (const { frame, damage } of landings) {
+      const minute = Math.min(byMinute.length - 1, Math.floor(frame / MINUTE));
+      byMinute[minute] = (byMinute[minute] as number) + damage;
+      if (frame <= MINUTE) first60 += damage;
+    }
+    const after = landings.filter(({ frame }) => frame > from).map((landing) => this.spread(landing));
+    return { first60, byMinute, moments: perSecond > 0 ? scaleMoments(hitsMoments(after), perSecond) : NO_DAMAGE };
+  }
+
+  /** What a landing's damage could have been, for engine moments.ts. */
+  private spread({ source, cast, damage, crit_chance: chance, without_crit: low }: Landing): MomentsHit {
+    const { operator, skillId, hitId, byChance } = "hit" in source ? (this.names.hits[source.hit] as Names["hits"][number]) : { operator: "", skillId: "", hitId: "", byChance: undefined };
+    return {
+      operator,
+      skillId,
+      hitId,
+      exact: damage,
+      ...(chance > 0 && { critSpread: { chance, low, high: low + (damage - low) / chance } }),
+      ...(byChance && cast !== null && { landed: { ...byChance, cast } }),
+    };
+  }
+
+  /**
+   * The battle skills and combos that ended something their operator's own ultimate gave, sooner than it would have ended
+   * without the press (engine RuleRunChecks.cutsOwnUltimate): gone 2 s after it, and still on in the same fight without it
+   * and their next ones.
+   */
+  cutsOwnUltimate({ seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
+    const judged = this.afterOwnUltimate(presses);
+    const frames = [...new Set(judged.flatMap(({ frame }) => [frame - 1, this.horizon(frame)]))].sort((a, b) => a - b);
+    const { buffs } = this.core.playOne(seed, { presses, buffsAt: frames });
+    const buffsAt = (frame: number) => buffs[frames.indexOf(frame)] as readonly BuffOn[];
+    return judged.flatMap((press) => {
+      const { frame, skill, ultimate, given } = press;
+      const kit = this.kitOf(skill);
+      const later = buffsAt(this.horizon(frame));
+      const isOver = (buff: number) => !later.some((x) => x.buff === buff && isOn(x, this.horizon(frame)));
+      const had = buffsAt(frame - 1).filter((x) => given.includes(x.buff) && x.given >= ultimate && isOn(x, frame));
+      const gone = [...new Set(had.map((x) => x.buff))].filter((buff) => isOver(buff) && !spentByPress(kit, this.skillId(skill), this.names.buffs[buff]?.id as string));
+      return gone.length === 0 ? [] : this.lostBy(press, gone, { seed, presses });
+    });
+  }
+
+  /** Of buffs that are gone after a press, those that would be on without it. */
+  private lostBy({ index, frame, skill, rule, ultimate }: JudgedPress, gone: readonly number[], { seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
+    // Nor with the operator's own next ones: a battle skill right after the combo would have ended the buff as well.
+    const without = presses.filter(([, other], i) => i < index || (i > index && !this.isSameOperatorsSkill(skill, other)));
+    /** Up to a frame; nobody asks what comes later. */
+    const othersTo = (last: number) => ({ presses: without.filter(([at]) => at <= last), onlyWhatStarts: true });
+    const horizon = this.horizon(frame);
+    const [later = []] = this.core.playOne(seed, { ...othersTo(horizon), buffsAt: [horizon] }).buffs;
+    const kit = this.kitOf(skill);
+    return gone.flatMap((buff) => {
+      const kept = later.filter((x) => x.buff === buff && isOn(x, horizon));
+      if (kept.length === 0) return [];
+      const ends = Math.max(...kept.map((x) => x.ends));
+      const id = this.names.buffs[buff]?.id as string;
+      // What only raises damage is lost only where a hit after the press has it.
+      const raises = () => {
+        const others = othersTo(ends);
+        const { landings } = this.core.playOne(seed, others, { landings: true }).statistics;
+        const raised = (landings ?? []).filter((x) => x.frame > frame && x.frame <= ends && this.isRaised(x, buff));
+        const frames = [...new Set(raised.map((x) => x.frame))];
+        const before = this.core.playOne(seed, { ...others, buffsAt: frames.map((x) => x - 1) }).buffs;
+        return frames.some((at, i) => before[i]?.some((x) => x.buff === buff && isOn(x, at)));
+      };
+      if (onlyModifiersRead(kit, id) && !raises()) return [];
+      return [{ frame, operator: this.operatorOf(skill), skill: this.skillId(skill), buff: id, rule, ultimate, ends: ends >= NEVER ? Infinity : ends }];
+    });
+  }
+
+  /** The battle skills and combos of operators whose last ultimate gives something, with what it gives. */
+  private afterOwnUltimate(presses: readonly MadePress[]): JudgedPress[] {
+    const last = new Map<string, { readonly ultimate: number; readonly given: readonly number[] }>();
+    return presses.flatMap(([frame, skill, rule], index) => {
+      if (skill === null) return [];
+      const operator = this.operatorOf(skill);
+      if (this.kindOf(skill) === "ultimate") {
+        const ids = ultimateBuffs(this.kitOf(skill), this.skillId(skill));
+        last.set(operator, { ultimate: frame, given: this.names.buffs.flatMap((x, i) => (x.owner === operator && ids.has(x.id) ? [i] : [])) });
+      }
+      const own = last.get(operator);
+      return this.isBattleOrCombo(skill) && own && own.given.length > 0 ? [{ index, frame, skill, rule, ...own }] : [];
+    });
+  }
+
+  /** Whether a buff raises damage of a landing's class; no such buff of an ultimate has a condition (tests/lean-rulefight.test.ts). */
+  private isRaised({ source }: Landing, buff: number): boolean {
+    const { classes, hits } = this.fight.model as { readonly classes: readonly { readonly effects: readonly (readonly unknown[])[] }[]; readonly hits: readonly { readonly class: number }[] };
+    const of = "hit" in source ? hits[source.hit]?.class : source.status;
+    return (classes[of as number]?.effects[buff]?.length ?? 0) > 0;
+  }
+
+  /** Whether another press is a battle skill or combo of the same operator. */
+  private isSameOperatorsSkill(skill: number, other: number | null): boolean {
+    return other !== null && this.operatorOf(other) === this.operatorOf(skill) && this.isBattleOrCombo(other);
+  }
+
+  private isBattleOrCombo(skill: number): boolean {
+    return ["battle", "combo"].includes(this.kindOf(skill) as string);
+  }
+
+  private kindOf(skill: number): string | undefined {
+    return this.kitOf(skill)?.skills.find((x) => x.skillId === this.skillId(skill))?.kind;
+  }
+
+  private horizon(frame: number): number {
+    return Math.min(this.frames, frame + CUT_HORIZON);
+  }
+
+  private skillId(skill: number): string {
+    return this.names.skills[skill]?.id as string;
+  }
+
+  private operatorOf(skill: number): string {
+    return this.names.operators[this.names.skills[skill]?.operator as number] as string;
+  }
+
+  private kitOf(skill: number): OperatorKit | undefined {
+    return this.fight.ctx.kits.get(this.operatorOf(skill));
+  }
+}
+
+interface JudgedPress {
+  /** Its place among the presses. */
+  readonly index: number;
+  readonly frame: number;
+  readonly skill: number;
+  readonly rule: number | null;
+  /** Its operator's last ultimate before, and the buffs that gives. */
+  readonly ultimate: number;
+  readonly given: readonly number[];
+}
+
+/** Neither over nor used up. */
+function isOn(buff: BuffOn, frame: number): boolean {
+  return buff.kept_by === null && buff.ends > frame;
+}

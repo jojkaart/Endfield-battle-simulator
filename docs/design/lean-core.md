@@ -53,10 +53,11 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    statistics itself (the owner, 2026-12-22): one module, told by the rules what happened (a hit landed, SP or energy came
    or went, a buff began or ended, a press was made, waited or was given up), which adds it up. No rule ever reads it, so
    it can't change a fight, and the rules' own state holds nothing for it. *(Test: the same fight with and without it.)*
-   - *In every run:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; buff and
-     debuff uptime; Stagger dealt, breaks and the damage inside them; presses by skill, given up and wasted; damage over
-     time. Sums in fixed places, added up over a run's seeds.
-   - *On request, since it costs more:* the full list of hits and events, for a timeline or a question about one moment, and
+   - *In every run, the sums:* damage and hits by operator, skill kind and hit; SP and energy by operator and source; the
+     presses, with the rule each was for, and those given up. In fixed places, each fight by itself.
+   - *On request, the record*, since it costs more (round 103 moved uptimes, Stagger and damage over time here: only a report
+     on one list shows them, and searches play a hundred fights for each it asks for): the full list of hits and events, for
+     damage over time, uptimes, a timeline or a question about one moment, and
      with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
      (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
      outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
@@ -69,7 +70,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 **How it stays right**
 
 9. **Refuse, never approximate.** A kit feature the compiler doesn't know stops the run before the fight, naming the kit
-   and the field. A team that can't be played falls back to the old engine and the report says so.
+   and the field. `efsim rules`' report and table then play on the old engine and say so in their first line; everything
+   else refuses.
 10. **Simplify first, then port.** Porting reads every rule of the old engine closely, which is the chance to ask what it is
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
@@ -238,7 +240,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 |---|---|---|
 | 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it, a refused team falling back by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; a report on a refused team falls back by name, a search refuses it | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
@@ -268,6 +270,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
 | `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
 | `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept in node_modules/.cache/efsim/lean, never committed |
+| `src/rulefight.ts` | a team's fights by rule lists, as a report asks for them: compiled once, each run's numbers with names in place of the core's, and the check for a cut ultimate |
 | `src/comparison.ts` | the same fight on both engines, every difference in words |
 
 **The core's files**, each using only those above it (the groups of `lib.rs`; a test holds the order):
@@ -283,8 +286,8 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `afflict`, `giving` | statuses; buffs, SP, energy and cooldowns |
 | `casts` | a cast and its path, which only notes its events, so that a trigger can cast |
 | `status_damage`, `landing`, `triggers` | what applying statuses does, whoever applies them, and their damage; a hit's phases; who acts on an event, each deed a call into its subsystem's file. Landings and triggers set each other off: the one circle |
-| `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `gates` | what a press waits for |
+| `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `rules`, `noticing`, `player` | a rule list; what the player has noticed; what he presses |
 | `border` | what Node calls |
 
@@ -353,7 +356,11 @@ Only numbers of one table compare: another hour's load moves them all. A cost of
 the fights' landings, so a landing's alone misleads where the rules gave fewer of them.
 
 One core serves any number of teams at one team's speed. It has no warm-up; what a new team costs is its compiling, 50 to
-150 ms from scenario to the end of its first fight. The statistics cost a rule run less than the measurement can tell, so
+150 ms from scenario to the end of its first fight. `efsim rules` with one list (15 runs, 5 of them checked) takes 1.9 s
+where it took 10, and 32 seeds (96 runs) 2.6 s; 0.9 of both is loading the code, before anything is played. Loading only the
+modules of the command that was asked for would save 0.1 of that, so nothing does (round 103).
+
+The statistics cost a rule run less than the measurement can tell, so
 there is no switch for them. Over half of a rule run is still the player, who decides on every frame what he presses: the
 attack button is asked on each (gates.rs `can_start` asks first what mostly says no).
 
@@ -364,7 +371,8 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds, teams and processes don't touch each other |
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
-| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the rule search picks from, as far as the core knows it, followed by both |
+| tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
+| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
@@ -637,17 +645,18 @@ some amounts have the sign the fight gives them.
 
 **What is refused**: dives, dodges and the cues no list has, until the first list that needs them. A dive comes with the
 first list for Tangtang, whose ultimate a dive ends with a bigger bang than going without: only her teams plausibly need one
-(the owner, 2026-12-23). That is stage 3 or later; until then a list with a dive falls back to the old engine by name.
+(the owner, 2026-12-23). That is stage 3 or later; until then a report on a list with a dive falls back to the old engine by name.
 
-Against 306 of the 451 enemies the example team plays. What some stages' enemies have of their own is refused by its
-field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round of
-their own, before a report plays stage fights. An enemy without a Stagger bar (14) or without attributes at the fight's level
-(20) stays refused, by that name: there is no fight to compare.
+Against 409 of the 451 enemies an example team plays at level 90. What some stages' enemies have of their own is refused by
+its field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round
+of their own, stage 3's last step. An enemy without a Stagger bar (14) or without attributes at the fight's level (20) stays
+refused, by that name: there is no fight to compare.
 
 ## Stage 3's map: statistics
 
-`statistics.rs` has damage, landings and crits by hit and by status, SP by source, energy by operator, and the whole
-damage over time as far as the player's report needs it. What the rest needs to be told, by whom:
+`statistics.rs` has damage, landings and crits by hit and by status, SP by source, energy by operator, and the damage over
+time as far as a rule list's report needs it: up to the end of the opener and by minute. What the rest needs to be told, by
+whom:
 
 | statistic | told by |
 |---|---|
@@ -655,7 +664,7 @@ damage over time as far as the player's report needs it. What the rest needs to 
 | Stagger dealt, breaks, damage inside them | `stagger`: each blow with its operator, the break, its end |
 | presses by skill, given up, waited for how long | `player`: the cue's frame, the press's, the gate that held it |
 | SP and energy wasted | `resources`: what a full bar lost |
-| the spread of a fight's damage by crits (the report's least, most and variance) | `damage::land`: each landing's chance and both damages are there; sums of them |
+
 | contribution, on request | per landing its buffs that counted, with zone and value (`damage::zones` walks them one by one already), whether the enemy was Staggered; who made each stack of a status; who dealt each blow; SP by operator and source |
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs

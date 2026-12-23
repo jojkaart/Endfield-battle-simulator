@@ -1,70 +1,12 @@
-// A local search over rule lists (docs/design/rules.md "Rule-based rotations", the rule search): from a hand-written list,
-// small edits (add, remove or reorder a rule, change a cue or a threshold, add or drop a condition, toggle a battle
-// skill that pre-empts a combo, change the opener or the filler), each scored by the sustained DPS the driver plays
-// at the default reaction delay over a few seeds. Every list scored is kept; the result is the Pareto front of DPS
-// against learnability (Learnability.complexity), for the owner to choose from, and the best by DPS less a small
-// penalty per complexity point. A search heuristic, never part of a battle's result.
+// Small random edits of a rule list, the few the guided search tries beside its aimed ones (docs/design/rules.md "The
+// guided rule search"): add, remove or reorder a rule, change a cue or a threshold, add or drop a condition, toggle a
+// battle skill that pre-empts a combo, change the opener or the filler. A search heuristic, never part of a battle's result.
 
-import { EngineError, readsEnemyAttacks, type GameData, type TimelineScenario } from "../core.ts";
-import { learnability, playRules, visibleBuffs, visibleStacks, resolveRuleList, stepsOf, type Learnability, type PolicyCue, type PolicyOptions, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
+import { readsEnemyAttacks, type GameData } from "../core.ts";
+import { visibleBuffs, visibleStacks, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
 
-export interface RuleSearchOptions {
-  /** Lists scored at most (default 150). */
-  readonly iterations?: number;
-  /** Reaction-delay seeds each list is played with (1…k; default 2). */
-  readonly seeds?: number;
-  readonly reactionSeconds?: number;
-  /** The searched fight's length (default the scenario's). */
-  readonly durationFrames?: number;
-  /** Seed of the edits' draws (default 1). */
-  readonly seed?: number;
-  /** The best list's score: DPS × (1 − penalty × complexity) (default 0.002: 0.2% a point). */
-  readonly penalty?: number;
-  /** Rules a list may have at most (default 12). */
-  readonly maxRules?: number;
-  /** Called after each list scored. */
-  readonly progress?: (done: number, best: RuleScore) => void;
-}
-
+/** What a point of a list's complexity costs its score: DPS × (1 − penalty × complexity). */
 export const RULE_SEARCH_PENALTY = 0.002;
-
-export interface RuleScore {
-  readonly list: RuleList;
-  /** Mean sustained DPS over the seeds (PolicyRun.sustainedDps). */
-  readonly dps: number;
-  readonly learn: Learnability;
-  /** dps × (1 − penalty × complexity). */
-  readonly score: number;
-}
-
-export interface RuleSearchResult {
-  readonly start: RuleScore;
-  /** The best by `score`. */
-  readonly best: RuleScore;
-  /** Lists no other beats on both DPS and complexity, by complexity. */
-  readonly pareto: readonly RuleScore[];
-  readonly evaluated: number;
-}
-
-/** The lists among `all` that no other has at least the DPS of with no more complexity (one beating it on one), by complexity. */
-export function paretoFront(all: readonly RuleScore[]): RuleScore[] {
-  const front = all.filter((x) => !all.some((y) => y !== x && y.dps >= x.dps && y.learn.complexity <= x.learn.complexity && (y.dps > x.dps || y.learn.complexity < x.learn.complexity)));
-  // One per (complexity, DPS): equal lists scored the same keep the first.
-  const seen = new Set<string>();
-  return front.filter((x) => !seen.has(`${x.learn.complexity}:${x.dps}`) && (seen.add(`${x.learn.complexity}:${x.dps}`), true)).sort((a, b) => a.learn.complexity - b.learn.complexity);
-}
-
-/** A small seeded generator (mulberry32) for the edits. */
-function stream(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** The cues and presses edits draw from, for a team (each operator's buttons; cues the UI shows; no timers). */
 export interface Pool {
@@ -286,64 +228,4 @@ export function editSets(rng: () => number, pool: Pool, list: RuleList): RuleLis
   sets = sets.filter((y) => used.has(y.name));
   const { sets: _old, ...rest } = list;
   return { ...rest, rules, ...(sets.length ? { sets } : {}) };
-}
-
-/** Local search over rule lists from `start` (docs/design/rules.md "Rule-based rotations"). */
-export function searchRules(data: GameData, scenario: Omit<TimelineScenario, "rotation">, start: RuleList, options: RuleSearchOptions = {}): RuleSearchResult {
-  const team = scenario.team.map((b) => b.operator);
-  const controlled = scenario.controlled ?? (team[0] as string);
-  const pool = rulePool(data, team, controlled);
-  const seeds = options.seeds ?? 2;
-  const penalty = options.penalty ?? RULE_SEARCH_PENALTY;
-  const maxRules = options.maxRules ?? 12;
-  const iterations = options.iterations ?? 150;
-  const rng = stream(options.seed ?? 1);
-  const fight = { ...scenario, durationFrames: options.durationFrames ?? scenario.durationFrames };
-  const play: PolicyOptions = { ...(options.reactionSeconds !== undefined ? { reactionSeconds: options.reactionSeconds } : {}) };
-  const archive = new Map<string, RuleScore | null>();
-  const score = (raw: RuleList): RuleScore | null => {
-    let list: RuleList;
-    try {
-      list = resolveRuleList(data, team, raw);
-    } catch (e) {
-      if (e instanceof EngineError) return null;
-      throw e;
-    }
-    const key = JSON.stringify(list);
-    if (archive.has(key)) return archive.get(key) ?? null;
-    let s: RuleScore | null = null;
-    try {
-      let sum = 0;
-      for (let i = 1; i <= seeds; i++) sum += playRules(data, fight, list, { ...play, seed: i }).sustainedDps;
-      const learn = learnability(list);
-      const dps = sum / seeds;
-      s = { list, dps, learn, score: dps * (1 - penalty * learn.complexity) };
-    } catch (e) {
-      // A list the team can't play (a press it has no button for) is no candidate.
-      if (!(e instanceof EngineError)) throw e;
-    }
-    archive.set(key, s);
-    return s;
-  };
-  const first = score(start);
-  if (!first) throw new EngineError("the starting rule list can't be played by this team");
-  let best = first;
-  let evaluated = 1;
-  options.progress?.(evaluated, best);
-  for (let attempt = 0; evaluated < iterations && attempt < iterations * 20; attempt++) {
-    const scored = [...archive.values()].filter((x): x is RuleScore => x !== null);
-    const front = paretoFront(scored);
-    // From the best mostly, else from anywhere on the front.
-    const parent = rng() < 0.6 ? best : pick(rng, front);
-    let child = editRuleList(rng, pool, parent.list, maxRules);
-    if (rng() < 0.3) child = editRuleList(rng, pool, child, maxRules);
-    const before = archive.size;
-    const s = score(child);
-    if (archive.size === before) continue;
-    evaluated++;
-    if (s && s.score > best.score) best = s;
-    options.progress?.(evaluated, best);
-  }
-  const scored = [...archive.values()].filter((x): x is RuleScore => x !== null);
-  return { start: first, best, pareto: paretoFront(scored), evaluated };
 }
