@@ -354,6 +354,7 @@ less than the measurement can tell (×0.98 with them), so there is no switch for
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
+
 What they can't hold: that a rule both engines have is the game's (the logs, from stage 2 on), and the rules only a
 refused kit would meet.
 

@@ -63,7 +63,7 @@ export interface RandomFight extends Fight {
 }
 
 /** A team's fights by seed, a minute long, each with a list of its own; the same for the same seed. */
-export function randomLists({ data, scenario }: Fight, player?: PlayerProfile): (seed: number) => RandomFight {
+export function randomLists({ data, scenario }: Fight, player?: PlayerProfile | null): (seed: number) => RandomFight {
   const short = { ...scenario, durationFrames: FRAMES };
   const make = listsFor(data, short);
   return (seed) => {
@@ -76,7 +76,7 @@ export function randomLists({ data, scenario }: Fight, player?: PlayerProfile): 
  * Fights by seed of one to four operators in weapons and gear sets that play, at any potential, some with a food, one of
  * them controlled, with crits rolled or expected, the enemy and the levels the given team's. Where kits are named, by name, all are in it.
  */
-export function randomTeams(from: Fight, named: readonly string[], player?: PlayerProfile): (seed: number) => RandomFight {
+export function randomTeams(from: Fight, named: readonly string[], player?: PlayerProfile | null): (seed: number) => RandomFight {
   const { data, scenario } = from;
   const playing = everyKit(from).filter((kit) => supported(data, kit.scenario));
   const missing = named.filter((name) => !playing.some((kit) => kit.name === name));

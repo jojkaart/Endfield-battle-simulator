@@ -7,10 +7,10 @@
 // also misjudged both ways: the player's "7 s" is 7 s × (1 + timerError × z), z standard normal (clipped at
 // ±TIMER_CLIP), drawn per wait.
 //
-// Without a profile (PolicyOptions.player absent) the driver keeps its one uniform delay (0.3 s ± 50% by default):
-// the profile named `tight` in the CLI, every example's and test's numbers. The delays come from uniform draws (policy.ts
-// policyDelay: common random numbers) through each class's quantile function, which is monotone in the draw, so two runs
-// that differ a little still draw delays that line up.
+// Without a profile (PolicyOptions.player absent) every class has the same uniform delay (0.3 s ± 50% by default) and a
+// wait is counted exactly: the player named `tight` in the CLI, every example's and test's numbers. The delays come from
+// uniform draws (policy.ts policyDelay: common random numbers) through each class's quantile function, which is monotone
+// in the draw, so two runs that differ a little still draw delays that line up.
 
 import { EngineError, FPS } from "../core.ts";
 import type { Reactions } from "./noticing.ts";
@@ -217,7 +217,7 @@ const cue = (median: number, sigma: number, miss = 0, missMedian = 0, missSigma 
 /**
  * The named profiles (docs/design/rules.md "The player model" has their evidence): `logs`, the development logs'
  * players (scripts/probes/player/reaction-delays.ts), and `casual`, slower on top of them by the owner's own account of
- * what they watch (2026-12-19). `tight`, the driver's uniform delay, is no profile (PolicyOptions.player absent).
+ * what they watch (2026-12-19). `tight` has no numbers here: PolicyOptions.player absent.
  */
 export const PLAYER_PROFILES: Readonly<Record<string, PlayerProfile>> = {
   // The development logs' players (scripts/probes/player/reaction-delays.ts over 103 logs, 3781 presses; the fit and

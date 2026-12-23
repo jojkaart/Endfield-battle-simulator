@@ -9,7 +9,7 @@
 //            wear too, or another one controlled; one seed each
 //   random   fights of a minute nobody wrote, on both: the team with rule lists made at random; the first that differs,
 //            with its seed, team and list
-//   --player logs|casual   match, builds, random, speed: who follows the list (default logs)
+//   --player tight|logs|casual   match, builds, random, speed: who follows the list (default logs)
 //   --teams  random: teams made at random too, of the operators, weapons and gear sets that play
 //   --kits <name>,…   random --teams: only teams with all of these in them ("Rossi,Long Heritage")
 //   --made-up   random: instead of teams, kits made up at random, and what their hits do to the enemy; the first that
@@ -64,7 +64,8 @@ export function readFight(team = TEAM): Fight {
 
 const say = (line: string) => process.stdout.write(`${line}\n`);
 
-function match({ data, scenario, list }: Fight, seeds: number, player: PlayerProfile): boolean {
+
+function match({ data, scenario, list }: Fight, seeds: number, player: PlayerProfile | null): boolean {
   const fight = new ComparedFight(data, scenario, list, player);
   const frames = Array.from({ length: Math.floor(scenario.durationFrames / 300) - 1 }, (_, i) => (i + 1) * 300);
   let ok = true;
@@ -117,7 +118,7 @@ function inSet(data: GameData, set: string, build: Build): Build["gear"] {
   return build.gear.map((worn, i) => ({ ...worn, id: (i < 3 && pieces.find((x) => x.part === data.gear[worn.id]?.part)?.id) || worn.id }));
 }
 
-function builds({ data, scenario, list }: Fight, player: PlayerProfile): boolean {
+function builds({ data, scenario, list }: Fight, player: PlayerProfile | null): boolean {
   const all = otherBuilds(data, scenario);
   const counts = { equal: 0, refused: 0 };
   for (const build of all) {
@@ -202,7 +203,7 @@ const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b
 const TIMED_SEEDS = Array.from({ length: 16 }, (_, i) => 1001 + i);
 
 /** Plays the timed fights each time it is called; how many landings they had. Its first fight is behind it. */
-function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof lean, player: PlayerProfile): () => number {
+function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof lean, player: PlayerProfile | null): () => number {
   const { model, names } = compileFight(data, scenario);
   const [core, rules] = [new LeanCore(model), compileRules(names, list, player)];
   core.play([1000], { rules });
@@ -216,7 +217,7 @@ function usALanding(play: () => number): number {
   return (ms * 1000) / landings;
 }
 
-async function speedAgainst(fight: Fight, ref: string, player: PlayerProfile): Promise<void> {
+async function speedAgainst(fight: Fight, ref: string, player: PlayerProfile | null): Promise<void> {
   const commit = execFileSync("git", ["rev-parse", "--verify", `${ref}^{commit}`], { encoding: "utf8" }).trim();
   const copy = atDir(commit.slice(0, 9));
   atCommit(commit, copy);
@@ -230,7 +231,7 @@ async function speedAgainst(fight: Fight, ref: string, player: PlayerProfile): P
   say(`${pairWords(ratio)}; ${verdictWords(ratio)}`);
 }
 
-function speed(fight: Fight, player: PlayerProfile): void {
+function speed(fight: Fight, player: PlayerProfile | null): void {
   const taught = (build: Build, less: number) => ({ ...build, weapon: { ...build.weapon as NonNullable<Build["weapon"]>, skillLevels: [9 - less, 9, 4] } });
   const teams = [0, 1, 2, 3].map((less) => ({ ...fight, scenario: { ...fight.scenario, team: fight.scenario.team.map((build) => taught(build, less)) } }));
   const cores = teams.map((team, i) => {
@@ -307,8 +308,8 @@ const named = (list: string) => list.split(",").map((name) => name.trim()).filte
 
 async function onTeam(what: string | undefined, values: Options): Promise<number> {
   const fight = readFight(values.team);
-  const player = PLAYER_PROFILES[values.player];
-  if (!player) throw new Error(`no player ${values.player}: ${Object.keys(PLAYER_PROFILES).join(", ")}`);
+  const player = values.player === "tight" ? null : PLAYER_PROFILES[values.player];
+  if (player === undefined) throw new Error(`no player ${values.player}: tight, ${Object.keys(PLAYER_PROFILES).join(", ")}`);
   switch (what) {
     case "match":
       return match(fight, Number(values.seeds), player) ? 0 : 1;

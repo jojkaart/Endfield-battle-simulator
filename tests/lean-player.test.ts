@@ -160,6 +160,23 @@ describe("the player", () => {
     expect(once(...long).length).toBeGreaterThan(1);
   });
 
+  it("never takes a button not looked at yet for lit, by whichever skill a rule for it wants to see", () => {
+    const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 } };
+    const a: Kit = { skills: { quick, other: { ...quick, available: { buffActive: "on" } } }, buffs: [buff("on", 5)], triggers: [{ ...lights, id: "on", on: { event: "cast", kinds: ["ultimate"] }, do: [{ kind: "buff", buff: "on" }] }] };
+    const rules: PolicyRule[] = ["a.other", "a.quick"].map((shows) => ({ when: always, do: { ...strikes, shows } }));
+    expect(frames({ a }, { rules }, 95)).toEqual([30, 61, 92]);
+  });
+
+  it("is quick over everything and counts right where nobody has measured them (`tight`)", () => {
+    const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 } };
+    const pressed = follow({ a: { skills: { quick } } }, { rules: [{ when: always, do: strikes }] }, upTo(3000), null).presses.map((press) => Number.parseInt(press));
+    const waits = pressed.slice(1).map((frame, i) => frame - (pressed[i] as number) - 1);
+    // 9 frames, up to half of it less or more.
+    expect(new Set(waits)).toEqual(new Set([5, 6, 7, 8, 9, 10, 11, 12, 13]));
+    // 2.24 s are 67.2 frames, and the wait isn't over before.
+    expect(follow({ a: { skills: { strike } } }, { opener: [strikes], rules: [{ when: { since: { ...strikes, atLeast: 2.24 } }, do: strikes }] }, upTo(100), null).presses).toEqual(["0 a.strike", "68 a.strike"]);
+  });
+
   it("counts a wait since a press in the head, some wrongly, by a new draw for each press", () => {
     const waitsOf = (timerError: number) => {
       const pressed = frames({ a: { skills: { strike } } }, { opener: [strikes], rules: [{ when: { since: { ...strikes, atLeast: 4 } }, do: strikes }] }, 2000, { ...STEADY, timerError });

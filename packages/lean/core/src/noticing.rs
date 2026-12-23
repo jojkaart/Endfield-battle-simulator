@@ -7,7 +7,7 @@ use crate::gates::{button_usable, combo_cooled, combo_next};
 use crate::kinds::SkillKind;
 use crate::model::Model;
 use crate::random::{CALLS, keyed};
-use crate::rules::{Cue, Input, Need, Rule, RuleList, Step};
+use crate::rules::{Cue, Input, Need, Rule, RuleList, Step, Thing};
 use crate::time::Frame;
 
 pub struct Noticing {
@@ -116,15 +116,17 @@ impl Noticing {
 
     /// Whether by what the player has noticed some rule for a press asks for it; one of them holds.
     pub fn is_noticed(&self, list: &RuleList, press: usize, now: Frame) -> bool {
-        let draw = self.presses[press].draw.expect("no rule calls for the press");
+        let Some(draw) = self.presses[press].draw else { return false };
         let taken_for = |need: &Need| {
             let Watched { seen, changed } = self.things[need.thing];
-            let delays = list.things[need.thing].delays.map(|delays| &list.delays[delays]);
+            let Thing { delays, button_of, .. } = &list.things[need.thing];
+            let delays = delays.map(|delays| &list.delays[delays]);
             let is_known = changed.zip(delays).is_none_or(|(changed, delays)| is_over(delays, now - changed, draw));
             match (is_known, seen) {
                 (true, seen) => seen,
-                (false, Seen::No) => Seen::Yes,
-                (false, Seen::Queued | Seen::Yes) => Seen::No,
+                // A button not looked at yet is never taken for lit.
+                (false, Seen::No) if button_of.is_none() => Seen::Yes,
+                (false, _) => Seen::No,
             }
         };
         let mut rules = list.presses[press].rules.iter().map(|&rule| &list.rules[rule]);
@@ -145,7 +147,7 @@ impl Noticing {
                 watched.changed = Some(now + 1);
             }
         }
-        self.presses[step.press].draw = self.presses[step.press].draw.map(|_| self.draw(now + 1));
+        self.presses[step.press].draw = None;
     }
 }
 

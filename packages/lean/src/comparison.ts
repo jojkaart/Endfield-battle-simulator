@@ -37,10 +37,11 @@ export class ComparedFight {
   private readonly data: GameData;
   private readonly scenario: TimelineScenario;
   private readonly list: RuleList;
-  private readonly player: PlayerProfile;
+  private readonly player: PlayerProfile | null;
   private readonly core: LeanCore;
 
-  constructor(data: GameData, scenario: TimelineScenario, list: RuleList, player = USUAL_PLAYER) {
+  /** Null: the player without a profile (`tight`). */
+  constructor(data: GameData, scenario: TimelineScenario, list: RuleList, player: PlayerProfile | null = USUAL_PLAYER) {
     this.data = data;
     this.scenario = scenario;
     this.list = list;
@@ -49,7 +50,7 @@ export class ComparedFight {
     this.core = new LeanCore(this.compiled.model);
   }
 
-  /** The engine's run by the rules against the core's: by the engine's presses, and by the rules themselves. */
+  /** The engine's run by the rules against the core's: by the engine's presses, and by the list itself. */
   compare(seed: number): Comparison {
     const { names } = this.compiled;
     const { run, ctx } = this.engineRun(seed);
@@ -99,7 +100,7 @@ export class ComparedFight {
 
   private engineRun(seed: number): EngineRun {
     const scenario = { ...this.scenario, options: { ...this.scenario.options, seed } };
-    const run = playRules(this.data, scenario, this.list, { seed, player: this.player });
+    const run = playRules(this.data, scenario, this.list, { seed, ...(this.player && { player: this.player }) });
     return { run, seed, ctx: createContext(this.data, { ...scenario, rotation: [] }) };
   }
 }

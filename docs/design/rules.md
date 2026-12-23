@@ -493,13 +493,10 @@ its parts, and each rule set's condition once (when a rule uses the set);
 one number the search trades DPS against. The report gives each rule's
 cost and the hardest rank used.
 
-**Common random numbers** (2026-11-16; per press since round 93): the
-0.3 s player's draw for a press's k-th call ("Noticing" below; the one
-after a press of it counts) is a function of (seed, the press, k) only
-(`policyDelay`), the press known by the cue and presses of the first rule
-that names it (`ruleDelayKeys`), not by its index or the order other
-presses drew in; a profile's draw is one of (seed, the call's frame), so
-editing a rule re-deals none.
+**Common random numbers** (2026-11-16): a delay's uniform draw is a
+function of (seed, the frame its press begins to be called for) only
+(`policyDelay`; "Noticing" below), not of the rule's index or the order
+other presses drew in, so editing a rule re-deals none.
 So two runs of a list with a little different gear, or two lists that
 differ in one rule, see the same delays wherever their calls line up, and a
 difference measured on common seeds is mostly the change's. Measured on
@@ -1723,11 +1720,11 @@ which `efsim rules`' list prints too, as a "seen as" line under the rule
 (round 72, the round-71-rossi-combo-ultimate report point 4: a team page
 takes the player's wording from there, not from the kit file).
 
-- **`tight`** is no profile: the old uniform delay (`--reaction`, default
-  0.3 s ± 50%), every cue alike. It stays every command's default, so the
-  examples, the tests and team-ab keep their numbers; a report names the
-  profile only when one is set (`gear --rules`, `diagnose`'s header and
-  `gear-loop` always).
+- **`tight`** has no classes: everything is noticed after the same uniform
+  delay (`--reaction`, default 0.3 s ± 50%), buttons included, and a wait is
+  counted exactly. It is every command's default, so the examples, the tests
+  and team-ab play it; a report names the profile only when another is set
+  (`gear --rules`, `diagnose`'s header and `gear-loop` always).
 - **`logs`**: the development logs' players, calibrated below.
 - **`casual`**: slower on top of `logs`, from the owner's own account of
   what they watch (below). A profile file may extend either
@@ -1795,11 +1792,6 @@ change the next time, though the player never saw it go; and what changes
 by itself on the frame after the player's own skill passes for that
 skill's doing.
 
-`tight` is simpler: a rule's whole cue is one thing, noticed 0.3 s ± 50%
-after it comes true and after each press, its button free, each press
-with draws of its own ("The precise player's free presses" below says
-what that leaves out).
-
 *Considered and dropped*:
 
 - One draw per press occasion with the rule's slowest class for its delay.
@@ -1816,12 +1808,19 @@ what that leaves out).
   new ("SP at least 60" beside "at least 100") took part in the draw and
   so changed the delay.
 
-**What a wording is worth**: nothing, for a player with a profile. All
-eleven of `node scripts/probes/player/wordings.ts` play the Akekuri list to
-the hit as it is written (casual, 8 seeds from 13101, both starts, 300 s:
-+0.0% ± 0.0 each), and tests/noticing.test.ts holds that for `casual` and
-`logs` on a list of its own. Before, under the same player (24 seeds from
-13101, both starts, on the engine before round 91):
+**What a wording is worth**: nothing. Eleven of the twelve of `node
+scripts/probes/player/wordings.ts` play the Akekuri list to the hit as it
+is written (casual, 8 seeds from 13101, both starts, 300 s: +0.0% ± 0.0
+each; tight, that list and Estella's, 2 seeds: +0.0% ± 0.0 each), and
+tests/noticing.test.ts holds that for every player on a list of its own.
+The twelfth, a rule for each skill a button shows, says more: the player
+has to read the button whenever it changes. It gains nothing beyond the noise: on
+the Akekuri list with Si's battle skill at 100 SP whatever the button shows
+−0.5% ± 1.7 (casual) and −0.3% ± 0.2 (tight), with Mimino's so +1.3% ± 1.6
+and −1.7% ± 1.0 (12 seeds from 13101). Until round 98 it skipped the look
+after each press, worth +5.6% ± 0.6 and +5.3% ± 0.4 to the casual player:
+a button not looked at yet was taken for usable. Before round 93, under the casual player (24 seeds from 13101, both starts, on the
+engine before round 91):
 
 | Wording | Mimino's list | Gilberta's | Perlica's |
 |---|---|---|---|
@@ -1831,13 +1830,6 @@ the hit as it is written (casual, 8 seeds from 13101, both starts, 300 s:
 | split by the enemy's infliction | −15.1% ± 1.6 | −7.9% ± 1.8 | −14.1% ± 1.1 |
 | split by a half full Stagger bar | −0.5% ± 1.9 | +0.0% ± 1.7 | −1.8% ± 1.4 |
 | "at least 0 SP" for "at least 100" | +5.3% ± 1.4 | +1.4% ± 1.1 | +1.7% ± 1.2 |
-
-Under `tight` (12 seeds from 13101, both starts, the engine since round
-91) a rule said twice is worth exactly 0, twice with the copy from 101 SP
-+0.5% ± 0.8, split by the infliction +0.6% ± 1.5, by the Stagger bar +0.8%
-± 1.2. "At least 0 SP" for "at least 100" still changes the play (−11.4% ±
-1.3): the press then waits for no look at all ("The precise player's free
-presses" below).
 
 Lists compared under `casual` or `logs` before 2026-12-22 were played by the
 old player; they are redone with the next search (`shut`).
@@ -1883,41 +1875,26 @@ decides, by its own class. Before, the slowest class of the whole rule
 did, which no log had measured, so nothing needs to be read again
 from the logs.
 
-#### The precise player's free presses (open)
+#### The precise player's free presses (gone, round 98)
 
-Under `tight` a rule that doesn't say its SP (Si's battle skill while
-Artful Intent isn't up) or whose `shows` comes true (Mimino's MOVE 1) is
-pressed on the frame it becomes possible: the button costs no look. Taking
-`tight` as a plain profile, 0.3 s ± 50% for every class and every button,
-needs no other mode of the driver (Noticing's `whole` goes), but the lists
-are tuned to the free presses. Measured with this round's first version of
-the rule on the engine before round 91 (32 seeds from 1001, both starts, at
-eb5e1300 with policy.ts's `!player` for `whole` set to `false`):
+Until round 98 `tight` had a mode of its own: a rule's whole cue was one
+thing, and a button cost no look, so a rule that didn't say its SP (Si's
+battle skill while Artful Intent isn't up) or whose `shows` came true
+(Mimino's MOVE 1) was pressed on the frame it became possible. The free
+presses were worth a different amount to each list, so a precise ranking
+was partly one of how far each search had used them. What the change cost
+the example lists, unchanged (32 seeds from 1001, 300 s, against 28e0776c):
 
-| List | plain profile against `tight` |
-|---|---|
-| si-mimino-rossi-arcane, si-mimino-rossi-perlica | −15.6% ± 1.2 each |
-| si-gilberta-rossi-akekuri-precise, si-gilberta-rossi-akekuri | −8.4% ± 0.7, −4.6% ± 0.9 |
-| si-mimino-rossi-akekuri | −7.8% ± 0.8 |
-| typhoeus-arcane-liino-perlica, typhoeus-arcane-liino-kay | −4.9% ± 0.8, −2.2% ± 0.9 |
-| ink-melt, estella-si-akekuri-arcane | −3.5% ± 0.6, −3.1% ± 0.4 |
-| estella-si-akekuri-arcane-casual, typhoeus-arcane-int, si-mimino-rossi-endmin | level |
+| List | full energy | from zero | both starts |
+|---|---|---|---|
+| estella-si-akekuri-arcane | 54,178 → 51,112 (−5.7% ± 0.6) | 49,964 → 49,317 (−1.3% ± 0.7) | −3.6% ± 0.4 |
+| si-mimino-rossi-akekuri | 74,042 → 73,455 (−0.8% ± 1.1) | 71,906 → 70,951 (−1.3% ± 0.8) | −1.1% ± 0.7 |
+| typhoeus-arcane-liino-kay | 82,485 → 82,292 (−0.2% ± 0.9) | 80,344 → 78,926 (−1.8% ± 1.0) | −1.0% ± 0.7 |
+| typhoeus-arcane-liino-perlica | 65,832 → 66,650 (+1.2% ± 1.3) | 62,810 → 61,476 (−2.1% ± 1.2) | −0.4% ± 0.9 |
+| ink-melt | 56,610 → 57,147 (+1.0% ± 1.3) | 50,615 → 49,930 (−1.4% ± 1.2) | −0.1% ± 0.8 |
 
-The numbers for the rule as it is now come with the next search of the
-lists.
-
-Why: on the Akekuri list it is all the look at the buttons: with buttons
-noticed at once as they come up, the plain profile gives +0.5% ± 0.5
-against `tight`. At a delay of 0 s the two give the same DPS. The
-other lists weren't split so; that they lose for the same reason is
-likely, not shown.
-
-What it means for comparing teams: the free presses are worth a different
-amount to each list, so a precise ranking is partly a ranking of how far
-each search exploited them. The casual and `logs` profiles don't have them.
-Next: the example lists searched again under the plain profile, together
-with `combo-window-cooldown` `shut` (round 94), then the port to lean,
-which plays today's `tight`.
+Before round 97 the Akekuri list lost −7.8% by the same change; why it is
+less now wasn't looked into.
 
 Reports flag the hard classes a list reads (corner, timer: `efsim player`,
 gear-loop's report), since dodging isn't modelled and the owner's cost of

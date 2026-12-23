@@ -61,7 +61,7 @@ export const STEADY: PlayerProfile = { name: "steady", delays: Object.fromEntrie
 export const CASUAL = PLAYER_PROFILES["casual"] as PlayerProfile;
 
 /** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
-export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}, player = STEADY): { readonly presses: string[]; readonly givenUp: number } {
+export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}, player: PlayerProfile | null = STEADY): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
   // Operators are the only values of a list that are a name alone.
   const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
@@ -69,7 +69,7 @@ export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = 
   const fight = new ComparedFight(data, scenario, list, player);
   madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list, player) } });
   expect(fight.compare(1).problems).toEqual([]);
-  const run = playRules(data, scenario, list, { seed: 1, player });
+  const run = playRules(data, scenario, list, { seed: 1, ...(player && { player }) });
   return { presses: run.rotation.map(({ at, skill }) => `${at} ${skill}`), givenUp: run.givenUp.length };
 }
 

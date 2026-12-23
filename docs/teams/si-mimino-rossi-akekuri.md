@@ -178,12 +178,12 @@ cooldown still opens the window, which is to change):
 | Arcane (P0) | +2.9% ± 1.1 (61,948) | +1.7% ± 1.1 (63,459) | −1.3% ± 0.7 (80,635) | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [precise](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
 | **Mimino** | 0 (60,175) | 0 (62,393) | 0 (81,712) | [both](../../examples/si-mimino-rossi-akekuri.rules.json) |
 
-- **Trust the casual column for a person's play.** The precise player
-  presses some buttons for free: a rule that doesn't say its SP, or that
-  waits for what the button shows, costs no reaction (docs/design/rules.md
-  "The precise player's free presses"). Each search found its own such
-  presses, so the precise column partly ranks how far each search got with
-  them.
+- **Trust the casual column for a person's play.** The precise player of
+  these numbers pressed some buttons for free: a rule that doesn't say its
+  SP, or that waits for what the button shows, cost no reaction
+  (docs/design/rules.md "The precise player's free presses"; gone in round
+  98). Each search found its own such presses, so the precise column partly
+  ranks how far each search got with them.
 - **The casual ranking holds** with the player who notices things, not
   rules (round 93): Gilberta first, then Perlica and Pogranichnik, Arcane
   and Mimino last. Gilberta is 6.7% ± 0.9 over Perlica. Perlica and

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { activeGearSets, diagnoseRules, playRules, policyDelay, policyDistribution, resolveRuleList, ruleDelayKeys, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { activeGearSets, diagnoseRules, playRules, policyDelay, policyDistribution, resolveRuleList, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -22,17 +22,10 @@ const fight = (seconds: number, over: Partial<TimelineScenario> = {}): TimelineS
 const ownerList = resolveRuleList(data, team, readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json")));
 
 describe("common random numbers for the reaction delays", () => {
-  it("a delay depends only on (seed, rule, onset): a rule keeps its key whatever rules are around it", () => {
+  it("a delay depends only on (seed, stream, place in it)", () => {
     expect(policyDelay(3, 12345, 7)).toBe(policyDelay(3, 12345, 7));
     expect(policyDelay(3, 12345, 7)).not.toBe(policyDelay(3, 12345, 8));
     expect(policyDelay(3, 12345, 7)).not.toBe(policyDelay(4, 12345, 7));
-    const extra = { when: { staggered: true }, do: { operator: "Si", cast: "battle" as const } };
-    const keys = ruleDelayKeys(ownerList);
-    const withExtra = ruleDelayKeys({ ...ownerList, rules: [extra, ...ownerList.rules] });
-    expect(withExtra.slice(1)).toEqual(keys);
-    // Identical rules get distinct keys (their place among the identical ones).
-    const twice = ruleDelayKeys({ opener: [], rules: [extra, extra] });
-    expect(twice[0]).not.toBe(twice[1]);
   });
 
   it("a rule that draws delays but never fires changes nothing for the others (the old shared stream would)", () => {

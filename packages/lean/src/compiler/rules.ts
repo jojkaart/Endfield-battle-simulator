@@ -2,6 +2,8 @@
 // there are to notice, cues about the fight as the kits' own conditions; per rule the things it needs; how long the
 // player takes over each kind; and the buttons to press.
 import {
+  POLICY_JITTER,
+  POLICY_REACTION_SECONDS,
   POLICY_WAIT_SECONDS,
   countShares,
   effectiveRules,
@@ -27,6 +29,9 @@ import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 const FRAMES_PER_SECOND = 30;
 /** Ways to meet a rule's cue, each a list of things: more is a cue nobody can read. */
 const MOST_WAYS = 32;
+/** What the player without a profile takes to notice something, whatever it is: 9 frames, up to half of it less or more. */
+const REACTION = POLICY_REACTION_SECONDS * FRAMES_PER_SECOND;
+const EVEN_SHARES: FrameShares = Array.from({ length: Math.round(REACTION * (1 + POLICY_JITTER)) + 1 }, (_, frames) => ((frames + 0.5) / REACTION - 1) / (2 * POLICY_JITTER) + 0.5);
 /** What always holds. */
 const ALWAYS = { fight: { all: [] } };
 
@@ -36,7 +41,8 @@ interface CoreNeed {
   readonly is: boolean;
 }
 
-export function compileRules(names: Names, given: RuleList, player: PlayerProfile): object {
+/** Null: the player without a profile (`tight`), who counts right. */
+export function compileRules(names: Names, given: RuleList, player: PlayerProfile | null): object {
   // Its sets are in its rules' cues by now.
   const { opener, rules, filler, sets: _sets, description: _description, ...rest } = effectiveRules(given);
   const compiler = new RuleCompiler(names, player);
@@ -50,14 +56,14 @@ export function compileRules(names: Names, given: RuleList, player: PlayerProfil
 class RuleCompiler {
   readonly gaps = new Gaps();
   private readonly names: Names;
-  private readonly player: PlayerProfile;
+  private readonly player: PlayerProfile | null;
   /** The presses the list tells apart: an operator's button, or the attack input. */
   private readonly presses: string[] = [];
   /** By class of cue, or by the seconds of a wait. */
   private readonly delays = new Map<CueClass | number, FrameShares>();
   private where = "the opener";
 
-  constructor(names: Names, player: PlayerProfile) {
+  constructor(names: Names, player: PlayerProfile | null) {
     this.names = names;
     this.player = player;
   }
@@ -65,15 +71,14 @@ class RuleCompiler {
   list(opener: readonly PolicyStep[], rules: readonly PolicyRule[]): object {
     const planned = opener.map((step) => this.step(step));
     const steps = rules.map((rule, i) => this.steps(`rule ${i + 1}`, rule));
-    // Only a player without a profile has a stream of draws for each press.
-    const read = readThings(rules.map((rule) => ({ when: rule.when, first: stepsOf(rule)[0] as PolicyStep, stream: 0 })));
+    const read = readThings(rules.map((rule) => ({ when: rule.when, first: stepsOf(rule)[0] as PolicyStep })));
     const needs = read.rules.map(({ need }, i) => this.waysToMeet(`rule ${i + 1}`, need));
     const things = read.things.map((thing, i) => {
       this.where = `rule ${1 + read.rules.findIndex(({ need }) => reads(need, i))}`;
       return this.thing(thing, read.presses);
     });
     const beginning = (press: string) => read.rules.flatMap((rule, i) => (read.presses[rule.press]?.name === press ? [i] : []));
-    const { ringMiss = 0 } = this.player;
+    const ringMiss = this.player?.ringMiss ?? 0;
     return {
       opener: planned,
       rules: needs.map((ways, i) => ({ needs: ways, steps: steps[i] })),
@@ -150,8 +155,13 @@ class RuleCompiler {
 
   /** Its place among the delays. */
   private delay(of: CueClass | number): number {
-    if (!this.delays.has(of)) this.delays.set(of, typeof of === "number" ? countShares(this.player, of) : noticeShares(this.player, of));
+    if (!this.delays.has(of)) this.delays.set(of, typeof of === "number" ? this.counts(of) : this.player ? noticeShares(this.player, of) : EVEN_SHARES);
     return [...this.delays.keys()].indexOf(of);
+  }
+
+  private counts(seconds: number): FrameShares {
+    if (this.player) return countShares(this.player, seconds);
+    return new Array(Math.ceil(seconds * FRAMES_PER_SECOND)).fill(0);
   }
 
   private operator(id: string): number {

@@ -65,12 +65,12 @@ function build(tree: string, at: string): string {
 
 async function count({ data, scenario, list }: Fight, tree: string, at: string): Promise<Counted> {
   const program = build(tree, at);
-  const { compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
+  const { USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
   const { model, names } = compileFight(data, scenario);
   const [modelFile, orderFile] = [join(at, "model.json"), join(at, "order.json")];
   writeFileSync(modelFile, JSON.stringify(model));
   const play = (seeds: readonly number[]) => {
-    writeFileSync(orderFile, JSON.stringify({ seeds, by: { rules: compileRules(names, list) }, landings: false, endState: false }));
+    writeFileSync(orderFile, JSON.stringify({ seeds, by: { rules: compileRules(names, list, USUAL_PLAYER) }, landings: false, endState: false }));
     const counts = join(at, `callgrind.${seeds.length}`);
     const { stdout, stderr } = run("valgrind", ["--tool=callgrind", `--callgrind-out-file=${counts}`, program, modelFile, orderFile]);
     const { hits, statuses } = (JSON.parse(stdout) as { statistics: Record<"hits" | "statuses", { landings: number }[]> }).statistics;

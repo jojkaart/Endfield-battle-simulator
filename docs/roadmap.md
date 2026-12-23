@@ -246,11 +246,9 @@ only where it hides such a mechanism.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
   Next the casual searches again (the two Typhoeus teams' first).
-- **The precise player presses some buttons for free** (round 93, rules.md
-  "The precise player's free presses"): a rule that doesn't say its SP, or
-  whose `shows` comes true, has no delay under `tight`, and the lists are
-  tuned to it (0 to −16% without). Next `tight` as a plain profile: the
-  example lists searched again under it, then the port to lean.
+- **The precise player looks at buttons too** (round 98, rules.md "The
+  precise player's free presses"): `tight` is a plain uniform delay. Next
+  the port to lean, whose own player still plays the old one.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled

@@ -20,6 +20,16 @@ const example = (t: string, zero = false) => {
 };
 
 describe("event stepping", () => {
+  it("a wait of no whole number of frames ends on the next one", () => {
+    const { sc } = example("si-mimino-rossi-akekuri");
+    const fight = { ...sc, durationFrames: framesOf(5), rotation: [] };
+    const battle = (operator: string) => ({ operator, cast: "battle" as const });
+    const list = resolveRuleList(data, sc.team.map((b) => b.operator), { opener: [battle("Si")], rules: [{ when: { since: { ...battle("Si"), atLeast: 0.55 } }, do: battle("Rossi") }] });
+    const at = (stepping: "events" | "frames") => playRules(data, fight, list, { seed: 3, stepping }).rotation.map((a) => a.at);
+    expect(at("events")).toContain(17);
+    expect(at("events")).toEqual(at("frames"));
+  });
+
   it.each(EXAMPLE_TEAMS)("%s: the same run as stepping frame by frame (several seeds, full energy and from zero)", (t) => {
     for (const [zero, seed] of [[false, 1], [false, 2], [false, 3], [true, 4]] as const) {
       const { sc, list: l } = example(t, zero);
