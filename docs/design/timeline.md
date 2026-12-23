@@ -82,6 +82,9 @@ evaluate(state) → partial Result        // damage so far, resources, timings
 - **Recorded rotations** are a driver that feeds the action list into
   `apply` at each decision point. `simulate(bundle, scenario)` is that
   driver, run to the end.
+- `apply` ends with what the action lands on its own frame done: another
+  press on that frame is judged after it, by every driver alike (round 97;
+  before, on the SP and the hit-stops from before it).
 - **Search** is a driver too: at each decision point it asks a policy or
   evaluator for candidate actions, `fork`s the state per candidate, and
   explores the tree (beam search, Monte Carlo tree search, or similar;

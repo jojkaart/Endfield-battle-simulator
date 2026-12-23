@@ -48,11 +48,12 @@ only where it hides such a mechanism.
   up (open-problems "Time gates" 9), 87 follow a trigger inside the older combo's cooldown, 47 others seemed to
   need it: cooldowns that end late in the engine. Round 95: Tower 25's layers are ×0.96 each (fixed); the other
   late ones are, by elimination, the log's placement (open), no error found on the 475 clean cooldowns.
-  Round 97: `shut` is the default for every operator (the unchanged lists lose 7–15%); next, once, `tight` gets its
+  Round 97: `shut` is the default for every operator (the unchanged lists lose 6 to 14%); next, once, `tight` gets its
   buttons' delay and every list is searched again.
   With it, in both engines: a hit-stop inside a longer one no longer ends the gate early; a status a trigger applies
   lands as a hit's does; a slow-down later in a cast starts when it comes, and holds what is there then; Arcane's
-  combo gives time back only to what the slow-down it ends had held. And the rule driver's attack button is whoever is
+  combo gives time back only to what the slow-down it ends had held; a frame's second press is judged after what the
+  first landed at once. And the rule driver's attack button is whoever is
   controlled: a teammate Laevatain's or Yvonne's ultimate has the player make her attacks and swap back when they are
   over (before, no basic attack for the rest of the fight: Laevatain's rows in the slot sweeps are artefacts until
   they are run again). The Ink Melt and Estella lists round 91's search found

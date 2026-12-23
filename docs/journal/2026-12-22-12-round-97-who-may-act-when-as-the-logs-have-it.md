@@ -17,7 +17,8 @@ not in this entry).
    (landing.ts `landTriggerStatuses`): the triggers before its damage act
    first for each of them. Combustion had been apart because the first log
    that asked was one, not because another said no; no log moves, so the
-   one rule stands on being one.
+   one rule stands on being one. All of it acts inside the trigger's action,
+   before its next one, so a loop there is counted apart from the queue's.
 4. *A slow-down later than its cast's start is the cast's own*
    (state.ts `PendingStop`): scheduled with the cast as its hits are. It had
    been applied at the press, so whatever came between (the enemy's next
@@ -39,6 +40,24 @@ not in this entry).
    a teammate Laevatain's or Yvonne's ultimate has the player make its
    attacks, count its Final Strikes and swap back the frame they are over.
    Before, no basic attack for the rest of the fight.
+7. *A frame's next press is judged after what the press before it landed at
+   once* (drivers.ts `applyAt`), its SP, a hit-stop and what a kit wants
+   too. In `apply`, not in the rule player alone: there `simulate`'s replay
+   of the same run and the frame-by-frame stepping pressed a frame later.
+   Only the two Typhoeus lists play differently; two of their packed example
+   rotations stopped playing and were repaired with reordering.
+
+**The review** (a fresh agent, after point 6) found two errors no test had:
+a teammate's next press judged before a slow-down still to come was up to 5
+frames early (point 4's new kind of scheduled item was missing where a
+running action may still move, timing.ts `mayMove`), and a trigger on an
+infliction that applies one ran out of stack instead of naming the loop.
+Both have a test that failed first. It also asked whether point 5 is right
+for what was made inside a slow-down and belongs to no cast: right for
+buffs, statuses and bursts, which its rest had held as they were made; not
+for combo windows, inflictions and triggers' own hits, which it hadn't. No
+one condition covers the three (they don't say when they were made), so it
+is written down, not changed.
 
 **When players swap back** hardly shows: of 27 such ultimates against one
 target, 25 are their player's main operator's, who stays controlled. The
@@ -48,14 +67,26 @@ the other has every attack of the state, one plain attack, then Si
 at once then, the simplest that fits.
 
 **The unaided simulation** moves away from the logs under `shut`: mean
-−26.2 → −27.4%, held combos 434 → 399, dropped 323 → 394. A trigger the
+−26.2 → −27.4%, held combos 434 → 401, dropped 323 → 393. A trigger the
 simulation makes a little too early now loses the whole window instead of
 opening it late: its own timing errors cost more, which is no evidence
 against the rule (round 94's presses decide that), but the next thing to
 look at there.
 
+**The logs, all points together:** hold-outs 2 better, 28 unchanged
+(mismatch 10.4 → 10.3%); development 2 better, 3 worse by 1 or 2 hits, 1
+mixed and closer per hit; earlier pending 1 better. 42 development combo
+presses find their window shut now (21 → 57 of 1263), which is the price of
+`shut` the logs were weighed with in round 94.
+
+**The unchanged lists** (`team-ab`, 32 seeds, 300 s, both starts; with round
+93 merged, which alone moved Estella's by +1%), sustained DPS: Estella
+−9.3% ± 0.5, Ink Melt −7.5% ± 0.7, Si-Mimino-Rossi-Akekuri −10.7% ± 0.6,
+Typhoeus-Kay −14.3% ± 0.4, Typhoeus-Perlica −6.1% ± 1.0. They were tuned to
+windows that no longer open, so this is no comparison between the teams.
+
 **Not explained:** 4d60's Arcane, an 18 s combo twice within 17.28 s: no
 teammate's combo runs at that press, so it isn't point 5.
 
-**Next:** the review, `team-ab` of the unchanged lists, then every list
-searched again (phase 2), Laevatain's rows of the slot sweeps included.
+**Next:** every list searched again on these rules (round 98), Laevatain's
+rows of the slot sweeps included.
