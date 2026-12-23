@@ -103,10 +103,11 @@ Nearly nothing: 186 of the 208 fights are equal but for rounding. The mean chang
 | Si, Arcane, Rossi, Akekuri | −0.00% | −0.00% | 0.03% |
 | the nine others | 0 | 0 | 0 |
 
-20 of the 22 fights that differ have one cause: a Corrosion inside two overlapping stops grows too early in the old engine
-(lean-core.md "Changes on their way"). With docs/tried/2026-12-23-corrosion-held-by-both-stops.diff on it they are equal; if
-round 101 settles that, the difference goes before the default changes. The other two are not named yet: probably the case
-that diff leaves out; step 1 finds out. Under the `casual` player Ink Melt's team differs by at most 0.001%.
+All 22 fights that differ have one cause: a Corrosion inside two overlapping stops grows on in the old engine and is held in
+the core (lean-core.md "Changes on their way"; the logs haven't decided it). With
+docs/tried/2026-12-23-corrosion-held-by-both-stops.diff on the old engine 20 of them are equal, and the other two as well once
+it also holds a Corrosion made inside the first stop. If round 101 settles that, the difference is gone before the default
+changes. Under the `casual` player Ink Melt's team differs by at most 0.001%.
 
 One list's fights differ by some 4% from seed to seed, so no comparison in the docs turns on this. The tables are made again
 once, in step 5, with round 98's lists.
