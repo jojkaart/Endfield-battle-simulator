@@ -192,6 +192,14 @@ describe("a skill's way into another", () => {
     expect([skips(25), skips(55)]).toEqual([["0 long", "40 next"], ["0 long", "40 next"]]);
   });
 
+  it("isn't open yet while a stop holds the skill, though the skill has jumped past it on the stop's first frame", () => {
+    const breaks: Act = { ...strike, hits: [{ at: 4, poise: 100_000 }] };
+    const one: Act = { kind: "basic", hits: [], timing: { inputMap: ["a.next"], durationFrames: 60, exclusiveFrames: 50, jumps: [{ at: 4, to: 15, conditional: false }], windows: [{ from: 4, to: 30, skills: ["a.next"] }] } };
+    const next: Act = { kind: "basic", hits: [], chainStep: true };
+    // The Stagger stops everybody for 14 frames.
+    expect(press({ a: { skills: { one, next } }, b: { skills: { breaks } } }, [["b", "battle"], ["a", "basic"], ["a", "basic"]]).slice(0, 3)).toEqual(["0 b.breaks", "0 a.one", "18 a.next"]);
+  });
+
   /** A chain of two, whose first goes over into the second only under a condition, and into it from frame 25 on anyway. */
   const windows = (conditional: boolean) => [{ from: 3, to: 10, skills: ["a.two"], ...(conditional ? { conditional: true as const } : {}) }, { from: 25, to: 40, skills: ["a.two"] }];
   const chain = (window: Partial<Act>): Record<string, Act> => ({

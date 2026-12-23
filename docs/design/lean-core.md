@@ -217,10 +217,14 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
   potential); the first that does changes the core.
-- **When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one:** the old
-  engine counts the stop, the core doesn't, and is right: the next step's window goes by the frame the skill is at. One
-  made-up fight in 2000 (seed 81 of `--made-up --paths` before round 99 changed what those are made of). Typhoeus's fifth arrow has such a stop and no such jump,
-  fourteen skills the jump and no such stop.
+- **When a teammate is free whose skill jumped past the frame that frees them, and is held only after that:** the core
+  takes the frame of the jump. The old engine takes none before the skill's start, which the hold has moved past the jump
+  (timing.ts `exclusiveUntil`). The core is right: the skill had come to it. Seen on a skill whose trigger stops it on
+  its first frame, and on one pressed inside a teammate's stop beside a second stop, 13 frames (`--made-up --paths`, seed
+  4738). No kit has a skill with both; the second takes a press on a frame on which nobody could press.
+- **SP below nothing** comes only of presses made without the SP for them, which no gate lets through. An ultimate then
+  counts as one that spent natural SP, and the old engine gives the energy for that before it empties the gauge, the core
+  after (`--made-up --paths`, seed 7509). Neither means anything.
 
 ## The migration
 
@@ -546,9 +550,6 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
   holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
 
-- *Not looked into:* seeds 4738, 7446 and 7509 of `random --made-up --paths`, all that differ of the first 7,509: a jumping
-  teammate free 13 frames later in the engine under an ultimate's stop; a chain of jumping basic attacks pressed otherwise;
-  a little ultimate energy the core gives and the engine doesn't.
 
 - *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it
   began, and the control changes after that, in both engines: Laevatain's and Yvonne's own ultimates have nothing that asks
