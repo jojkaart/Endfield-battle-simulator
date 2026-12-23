@@ -523,7 +523,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   would give time back to what was made in between, and her teams came apart (30 of 36 fights). Once whatever is made
   inside a stop waits, it becomes a step of the cast in both, so that a cast cut, held or moved before that frame has no
   reset or a later one. The rule's test then: a.shot (a hit at 30) at frame 0, b's combo with a stop of 40 frames at 5, a's
-  resetting combo at 10, a's ultimate that cuts it at 15: the shot lands at 70, not at 44.
+  resetting combo at 10, a's ultimate that cuts it at 15: the shot lands at 70, not at 44. One thing differs until then:
+  from the press on the engine counts a Corrosion as older by what the reset will give back, so its growth can come up to
+  9 frames early (clock.ts `shiftedStatuses` moves `appliedAt`); in the core it grows when its second is over.
 
 - *A reaction made during a stop isn't always held by it.* The engine takes a new one for the one it replaces when it has
   by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
