@@ -4,8 +4,8 @@
 // and a candidates file's loadouts (gear.ts gearCandidates). Coordinate ascent across operators, a change taken only
 // when its gain is beyond the seeds' spread of the difference (docs/design/rules.md "Rule-based rotations", gear on rules).
 
-import { activeGearSets, attrLabel, computeStats, resolveRuleList, Target, type AttrType, type Build, type GameData, type GearData, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { beyondNoise, diagnose, findings, formatDiagnosis, MARGINAL_NOISY, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
+import { activeGearSets, Attr, attrLabel, computeStats, resolveRuleList, Target, type AttrType, type Build, type GameData, type GearData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { beyondNoise, diagnose, findings, formatDiagnosis, gearProbes, MARGINAL_NOISY, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
 import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { num, pct, table } from "./format.ts";
@@ -78,35 +78,53 @@ export function swapProposals(data: GameData, build: Build, mv: ReadonlyMap<stri
   return out.sort((a, b) => b.predicted - a.predicted).slice(0, top);
 }
 
-/** Each set's best loadout by the lines' worth: three or four of its pieces (accessories may repeat), the rest the best piece of any set. */
+/** A piece or a build as setProposals weighs it: its Ultimate Gain Efficiency in gear lines, and its lines' worth with and without it. */
+interface Weighed {
+  readonly gear: readonly string[];
+  readonly lines: number;
+  readonly worth: number;
+  readonly other: number;
+}
+
+/** Those no other matches in efficiency and beats, or equals, in everything else; the most efficiency first. */
+function undominated(xs: readonly Weighed[]): Weighed[] {
+  const out: Weighed[] = [];
+  for (const x of [...xs].sort((a, b) => b.lines - a.lines || b.other - a.other)) if (out.every((y) => y.other < x.other)) out.push(x);
+  return out;
+}
+
+/**
+ * Each set's builds: three or four of its pieces, the rest of any set. The best by the lines' worth, and beside it
+ * those that trade efficiency for other lines, or the other way round, at least one gear line of it apart. The marginal
+ * values count every line of efficiency alike, but it pays only until the ultimates come when they are wanted
+ * (docs/design/gear.md "Ultimates ready together"): how much of it a build should have, only its fights say.
+ */
 export function setProposals(data: GameData, operator: string, mv: ReadonlyMap<string, MarginalValue>): Proposal[] {
-  const parts = t4ByPart(data);
-  const worth = (g: GearData) => pieceWorth(data, operator, g, mv);
-  const best = (list: readonly GearData[]) => [...list].sort((a, b) => worth(b) - worth(a))[0];
+  const line = gearProbes(data).find((p) => p.attr === Attr.UltimateSpGainScalar)?.value ?? Infinity;
+  const weigh = (g: GearData): Weighed => {
+    const gains = g.lines.filter((l) => l.line > 0 && l.attr === Attr.UltimateSpGainScalar);
+    const worth = pieceWorth(data, operator, g, mv);
+    return { gear: [g.id], lines: gains.reduce((a, l) => a + (l.values.at(-1) as number), 0) / line, worth, other: worth - pieceWorth(data, operator, { ...g, lines: gains }, mv) };
+  };
+  const pieces = [...t4ByPart(data)].map(([part, of]) => ({ part, of: of.map((g) => ({ set: g.setId, ...weigh(g) })) }));
   const out: Proposal[] = [];
   for (const set of Object.values(data.gearSets)) {
-    const of = (part: number) => (parts.get(part) ?? []).filter((g) => g.setId === set.id);
-    const body = best(of(0));
-    const hand = best(of(1));
-    const acc = best(of(2));
-    const any = { body: best(parts.get(0) ?? []), hand: best(parts.get(1) ?? []), acc: best(parts.get(2) ?? []) };
-    if (!acc) continue;
-    // Which slot goes outside the set (none: all four in it).
-    const options: (GearData | undefined)[][] = [
-      [body, hand, acc, acc],
-      [any.body, hand, acc, acc],
-      [body, any.hand, acc, acc],
-      [body, hand, acc, any.acc],
-    ];
-    let pick: { gear: string[]; w: number } | null = null;
-    for (const o of options) {
-      if (o.some((g) => !g)) continue;
-      const gs = o as GearData[];
-      if (gs.filter((g) => g.setId === set.id).length < set.piecesRequired) continue;
-      const w = gs.reduce((a, g) => a + worth(g), 0);
-      if (!pick || w > pick.w) pick = { gear: gs.map((g) => g.id), w };
-    }
-    if (pick) out.push({ gear: pick.gear, predicted: pick.w, why: `${set.name} set: its best pieces by the marginal values` });
+    if (set.piecesRequired > 3) continue;
+    const inSet = (part: number) => undominated((pieces.find((p) => p.part === part)?.of ?? []).filter((p) => p.set === set.id));
+    const any = (part: number) => undominated(pieces.find((p) => p.part === part)?.of ?? []);
+    const slots = [0, 1, 2, 2];
+    // Which slot may go outside the set; a build of four of its pieces is among each slot's.
+    const builds = slots.flatMap((_, free) =>
+      slots.reduce<Weighed[]>(
+        (made, part, slot) => made.flatMap((b) => (slot === free ? [...any(part), ...inSet(part)] : inSet(part)).map((p) => ({ gear: [...b.gear, ...p.gear], lines: b.lines + p.lines, worth: b.worth + p.worth, other: b.other + p.other }))),
+        [{ gear: [], lines: 0, worth: 0, other: 0 }],
+      ),
+    );
+    if (builds.length === 0) continue;
+    const best = builds.reduce((a, b) => (b.worth > a.worth ? b : a));
+    const kept = [best];
+    for (const b of undominated(builds).sort((a, b) => b.worth - a.worth)) if (kept.every((k) => Math.abs(k.lines - b.lines) >= 1)) kept.push(b);
+    for (const b of kept) out.push({ gear: b.gear, predicted: b.worth, why: `${set.name} set: its best pieces by the marginal values${b === best ? "" : `, with ${Math.abs(b.lines - best.lines).toFixed(1)} lines ${b.lines > best.lines ? "more" : "less"} of Ultimate Gain Efficiency`}` });
   }
   return out;
 }
