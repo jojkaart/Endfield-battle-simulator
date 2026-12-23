@@ -1,7 +1,7 @@
 // What a hit or a trigger applies to the enemy (packages/lean/core/src/afflict.rs).
-import { FPS, MAX_INFLICTION_STACKS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus } from "@efsim/engine";
+import { FPS, MAX_INFLICTION_STACKS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
-import type { Expressions, Reader } from "./expressions.ts";
+import { isFixed, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { tweaksOf, type Tweaks } from "./statuses.ts";
 import type { Team } from "./team.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
@@ -55,7 +55,6 @@ export class Applications {
   private applied(application: Application, reader: Reader): object | "moreOfInfliction" {
     const { team, expressions } = this;
     const { if: _if, afterDamage: _after, ...named } = application;
-
     const rest = (others: object) => team.gaps.rest(others, named.kind, reader.where);
     switch (named.kind) {
       case "infliction": {
@@ -65,7 +64,7 @@ export class Applications {
           team.gaps.lackIf(stacks, reader.where, `stacks of an infliction of ${element}`);
           return element === "enemy" ? "moreOfInfliction" : this.repeat(false, reader, element === "window");
         }
-        return { infliction: { element, stacks: expressions.value(stacks ?? 1, reader) } };
+        return { infliction: { element, stacks: this.level(stacks, reader) } };
       }
       case "consumeInfliction": {
         const { kind: _kind, elements, stacks, ...others } = named;
@@ -89,6 +88,7 @@ export class Applications {
       case "vulnerable": {
         const { kind: _kind, stacks, ...others } = named;
         rest(others);
+        team.gaps.lackIf(!isLevel(stacks ?? 1), reader.where, NO_LEVEL);
         return { vulnerable: stacks ?? 1 };
       }
       case "physicalStatus": {
@@ -137,7 +137,14 @@ export class Applications {
     const own = durationKey ? Math.round(this.skillsOwn(durationKey, reader) * FPS) : undefined;
     const lasts = STATUS_FRAMES[status].map((frames) => (own ?? frames) + longer);
     const scale = scaleKey ? this.skillsOwn(scaleKey, reader) : 1;
-    return { reaction: { reaction: status, level: level === undefined ? { fixed: 1 } : expressions.value(level, reader), frames: lasts, scale } };
+    return { reaction: { reaction: status, level: this.level(level, reader), frames: lasts, scale } };
+  }
+
+  /** How many stacks, or of which level: one the fight says is looked at as it does (afflict.rs known_level). */
+  private level(level: ValueExpr = 1, reader: Reader): Value {
+    const value = this.expressions.value(level, reader);
+    this.team.gaps.lackIf(isFixed(value) && !isLevel(value.fixed), reader.where, NO_LEVEL);
+    return value;
   }
 
   /** A number of the skill that applies it. */
@@ -150,6 +157,9 @@ export class Applications {
     return known >= 0 ? known : this.controls.push(status) - 1;
   }
 }
+
+const NO_LEVEL = `a status of no level or stacks, or more than ${MAX_INFLICTION_STACKS}`;
+const isLevel = (level: number) => Number.isInteger(level) && level >= 1 && level <= MAX_INFLICTION_STACKS;
 
 /** What the core knows after a hit's damage: nothing that deals some of its own. */
 const AFTER_DAMAGE: ReadonlySet<Application["kind"]> = new Set(["consumeInfliction", "consumeStatus", "forcedReaction"]);

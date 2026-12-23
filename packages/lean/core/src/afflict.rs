@@ -31,7 +31,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
             fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes });
         }
         Applied::Infliction { element, stacks } => {
-            let stacks = amount(fight, stacks, moment) as i32;
+            let stacks = known_level(fight, amount(fight, stacks, moment), by.operator);
             inflict(model, fight, *element, stacks, by);
         }
         Applied::BurstBegins(element) => fight.events.add(by.operator, 1, Happened::BurstApplied(*element)),
@@ -54,6 +54,14 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
         }
     }
     0
+}
+
+/// A number of stacks or a level that the fight says; no rule says what another than these would do.
+fn known_level(fight: &Fight, level: f64, by: OperatorId) -> i32 {
+    let known = (1..=MOST_STACKS).find(|&known| f64::from(known) == level);
+    known.unwrap_or_else(|| {
+        panic!("operator {} applies a status of {level} stacks or levels on frame {}", by.0, fight.now)
+    })
 }
 
 /// What opened a combo's window, once more: a physical status, or an infliction.
@@ -140,10 +148,11 @@ fn intensity_effect(model: &Model, fight: &Fight, class: ClassId) -> f64 {
 }
 
 fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by: OperatorId, moment: Moment) {
-    let level = amount(fight, &forced.level, moment) as i32;
-    if level == 0 {
+    let level = amount(fight, &forced.level, moment);
+    if level == 0.0 {
         return;
     }
+    let level = known_level(fight, level, by);
     let reaction = forced.reaction;
     start_reaction(model, fight, New { reaction, level, frames: *forced.frames.of(level), scale: forced.scale }, by);
     fight.events.add(by, level, Happened::ReactionForced(reaction));
