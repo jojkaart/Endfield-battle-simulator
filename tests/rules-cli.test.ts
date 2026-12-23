@@ -168,6 +168,13 @@ describe("the engine a report plays on", () => {
     expect([r.engine, r.checks, r.lacks.length > 0]).toEqual(["old engine", null, true]);
   }, testTimeout(60_000));
 
+  it("has no reference where only the old one could play the rotation, and stays the core", async () => {
+    const swaps = { ...owner, rotation: [{ operator: owner.team[1]?.operator as string, skill: "swap" }] };
+    const text = await rulesCommand(data, swaps, l, "owner", o);
+    expect(engineOf(text)).toBe("played on the lean core");
+    expect(text).toMatch(/^Reference: the scenario's own rotation can't be played with this team \(.*a swap to another operator.*\)\.$/m);
+  });
+
   it("is the old one for the contribution report", async () => {
     expect(engineOf(await rulesCommand(data, owner, l, "owner", { ...o, contribution: true }))).toBe("played on the old engine: the core lacks the contribution report");
   }, testTimeout(60_000));

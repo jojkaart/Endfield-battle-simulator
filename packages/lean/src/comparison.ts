@@ -119,8 +119,12 @@ export function engineReplay(ctx: TimelineContext, rotation: readonly RotationAc
 }
 
 export function pressesOf(names: Names, rotation: readonly RotationAction[]): Presses {
-  return rotation.map(({ at, skill }) => {
-    if (skill === "swap") return [at as number, null];
+  return rotation.map(({ at, skill, operator }) => {
+    if (skill === "swap") {
+      // The player only ever takes control back for the one he controls.
+      if (operator !== names.operators[names.controlled]) throw new Unsupported([{ feature: "a swap to another operator", where: "the rotation" }]);
+      return [at as number, null];
+    }
     const number = names.skills.findIndex((x) => x.id === skill);
     if (number < 0) throw new Unsupported([{ feature: `a press of ${skill}`, where: "the rotation" }]);
     return [at as number, number];
