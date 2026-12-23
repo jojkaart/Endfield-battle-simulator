@@ -40,7 +40,7 @@ describe("a rule list's fight in a report's words", () => {
   ])("has the old engine's numbers for %s", (_words, reactionSeconds) => {
     const { data, scenario, list } = fight;
     const old = playRules(data, { ...scenario, options: { ...scenario.options, seed: 2 } }, list, { seed: 2, ...(reactionSeconds !== undefined && { reactionSeconds }) });
-    const run = core.play(core.list(list, null, reactionSeconds), 2, true);
+    const run = core.play(core.list(list, null, reactionSeconds), 2, { record: true });
     const near = (numbers: object) => JSON.parse(JSON.stringify(numbers), (_key, x: unknown) => (typeof x === "number" ? expect.closeTo(x, 3) : x)) as object;
     expect({ total: run.total, dps: run.sustainedDps, openerEnd: run.openerEnd, perOperator: run.perOperator, byKind: run.byKind }).toEqual(
       near({ total: old.total, dps: old.sustainedDps, openerEnd: old.openerEnd, perOperator: old.perOperator, byKind: old.byKind }),

@@ -12,7 +12,8 @@ and variant, both starts, 8 common seeds each (208 fights of 300 s), all of them
 
 ## 1. The steps
 
-Each merges alone. Step 1 is done (round 103), and step 2 (round 105; what came of it: rules.md "The search on the lean core").
+Each merges alone. Done: step 1 (round 103), step 2 (round 105; what came of it: rules.md "The search on the lean core") and
+step 3 (round 107; section 3, "Looks").
 
 1. **`efsim rules`, the report and the table of lists**, with `--json`, `--by-kind`, `--per-seed`, variants, players and the
    example checks, and scripts/team-ab.ts, which reads them. *Deletes* the older random search, `rules --search`
@@ -66,16 +67,49 @@ enemies or under a changed engine reading until step 5.
 
 ## 3. Statistics
 
-Two things, and TypeScript works out every report from them:
+Three things, and TypeScript works out every report from them:
 
-- **Sums, always**, of each fight by itself (today a call's seeds are added up, and every ± needs them apart): damage,
-  landings and crits by hit and by status, SP by source, energy by operator, the opener's end and damage, rules followed,
-  each press with its rule, each press given up. As today, two additions a landing.
-- **A record, on request**: lists of what happened, told by the module that knows. It has the landings already: 2,950 of
-  them cost 2 ms, a fifth of a run, with writing and reading them. From these alone come damage by minute and the crits'
-  spread. Step 3 adds when each buff, status and Stagger began and ended, what a full bar lost, when each icon was lit and
-  each rule held; step 4 the buffs that counted for a landing with zone and value, who made each stack of a status, and who
-  dealt each blow. The auxiliary data (`folded.ts`) goes from the compiler to the contribution function and never to the core.
+- **Sums, always**, of each fight by itself (a call's seeds were added up, and every ± needs them apart): damage, landings
+  and crits by hit and by status, the opener's end and damage, each time a rule was followed, each press with its rule, each
+  press given up. Two additions a landing. The sums of SP and energy by source are gone (round 107): no report read them,
+  and the record has each gain.
+- **A record, on request**: lists of what happened, told by the module that knows. The landings: 2,950 of them cost 2 ms, a
+  fifth of a run, with writing and reading them. From these alone come damage by minute and the crits' spread. Each gain of
+  SP and of energy: from what, how much, and what the full bar lost of it. Step 4 adds who made each stack of a status and
+  who dealt each blow. The auxiliary data (`folded.ts`) goes from the compiler to the contribution function and never to the
+  core.
+- **Looks, on request** (below), and with them on each landing the buffs that raised it, each with its zone and amount.
+
+**Looks.** The plan was a list of beginnings and ends: each buff, status, Stagger, icon and rule. Round 107 keeps instead what
+somebody who looks at the fight sees (looks.rs `Look`): the buffs that are on, the enemy's statuses and Stagger, a full SP
+bar, whose ultimate and whose combo icon is lit and behind whose, which rules are called for and which of these the player has
+noticed. The player takes a look before each press and after a frame's last one, and keeps it if it isn't the one before.
+Why: beginnings and ends would be told from many places, each of which can forget one (a buff ends by its time, by
+a use, by a trigger, by the end of a cast, by a better one of its group), and every rule changed later would have to tell
+them too. A look is one function that asks what the rules themselves ask, and no rule knows of it. The tables count frames
+or ask for one moment, and a look answers both without putting anything together again. It costs only the fight that asks: with
+its looks, its raises and the tables worked out, 300 s take 52 ms instead of 11, of which the record alone is 3.
+
+*What a look can't see* is what begins and ends between two looks of one frame: a buff given and used up inside one press, an
+infliction that becomes a reaction on the frame it lands. No table of today needs it: the uptimes are of whole frames, as
+they were, and what raised a hit is told by the landing itself, not by what is on (a buff used up as the cast begins raises
+that cast's hits, and its uptime can be 0). A question about such a moment is one for the record.
+
+*What raised a landing* is what went into its zones, wherever they are from: a reaction has the DMG bonus of the moment before
+the triggers on it, a tick the ATK of an earlier one, and each brings its raises along (zones.rs `take`, `set_whole_atk`).
+`node scripts/lean.ts match` and every made-up fight of the tests compare the buffs of each landing with the engine's.
+The list is kept in `Zones` behind a flag. A second walk over the buffs for the report alone would be a second place that
+says which buffs count, and cost every fight 2% more instructions, since the compiler then no longer folds the walk into its
+callers; a type for each of the two would have doubled nearly the whole fight.
+
+**Step 3 against the old engine**: every number of `diagnose`'s tables, 23,574 of them, on the five example teams and the
+variants, from both starts, for the 0.3 s player and `casual`, two seeds each (104 fights). All equal but for three things:
+
+- *Lift, Knock Down and Crush* have no row among the enemy's states: they are over at once (section 2).
+- *Behind whose icon* a combo waited, where two older icons had come up on one frame: the old table named the one that comes
+  first in the engine's list of windows, this one the one the shared key fires next. How long it waited was the same.
+- *Battle skills a minute* are the presses now. The old table counted the battle skills a trigger casts by itself as well:
+  Liino had 3.2 a minute where 1.0 are pressed.
 
 A report asks for the record on its own seeds; no search does. So lean-core.md's principle 7, which promised uptimes and
 breaks in every run, now says "sums always, a record on request" (the owner: contribution "does not need to be part of every
@@ -96,8 +130,8 @@ A buff only damage reads (Rossi's `ult_crit_damage`) is cut only if a later hit 
 needs nothing of step 4: the compiled fight says which damage classes a buff raises, the landing its class, and the look at
 the buffs whether it was on. A test holds that no such buff has a condition, which would need more.
 
-**Ceilings**: step 1 fits under them, by what it deletes. Steps 3 and 4 will need more lines and state in `statistics.rs`
-alone; each says how much in its own plan.
+**Ceilings**: step 1 fits under them, by what it deletes. Step 3 took 169 lines and no kind or state field: about 80 the look
+and what takes it, 60 the raises, 30 the gains and what a full bar loses.
 
 ## 4. Many at once
 

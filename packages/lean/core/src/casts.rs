@@ -13,6 +13,7 @@ use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER};
+use crate::zones::AtkOfThen;
 use std::iter::repeat_n;
 
 /// Casts a skill now, whatever a press would have to wait for (gates.rs). `by_itself`: a teammate's own attack.
@@ -222,7 +223,7 @@ fn use_up_links(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
         next_tick: NEVER,
         value: *bonus.of(links.min(MOST_LINKS) as i32),
         recorded: 0.0,
-        atk_of_last_tick: 0.0,
+        atk_of_last_tick: AtkOfThen::default(),
         kept_by: Some(cast),
         ends_with: None,
         skipped: 0,

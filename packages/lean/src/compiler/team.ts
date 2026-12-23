@@ -117,6 +117,8 @@ export class Team {
 const ENERGY_BLOCK = "'s energy block";
 /** The Links an operator's triggers give the team. */
 export const LINK = "Link";
+/** What the Links a cast took do for it, as a buff of its operator's. */
+export const CARRIED_LINK = "link";
 
 const CONTROL = " on the enemy";
 /** The engine has it, but not as a buff. */

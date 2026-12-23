@@ -9,7 +9,7 @@ use crate::model::Model;
 use crate::play::{Planned, play_presses};
 use crate::player::{Run, play_rules};
 use crate::rules::RuleList;
-use crate::statistics::Statistics;
+use crate::statistics::{Record, Statistics};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -27,8 +27,10 @@ struct Order {
     /// One fight with each.
     seeds: Vec<u32>,
     by: Player,
-    /// Every landing.
-    landings: bool,
+    /// Everything that landed or was given.
+    record: bool,
+    /// By rules, what there was to see at any time; and in the record, what the buffs did for each landing.
+    looks: bool,
     /// The fight's state at its end.
     end_state: bool,
 }
@@ -101,10 +103,11 @@ extern "C" fn play() {
 }
 
 fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
-    let mut fight = Fight::new(model, seed, Statistics::new(model, order.landings));
+    let record = order.record.then(|| Record::new(order.looks));
+    let mut fight = Fight::new(model, seed, Statistics::new(model, record));
     let (run, buffs) = match &order.by {
         Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
-        Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed)), Vec::new()),
+        Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed, order.looks)), Vec::new()),
     };
     let end_state = order.end_state.then(|| fight.clone());
     Report { statistics: fight.statistics, run, buffs, end_state }

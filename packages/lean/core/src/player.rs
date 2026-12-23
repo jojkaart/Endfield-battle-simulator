@@ -3,6 +3,7 @@
 use crate::fight::Fight;
 use crate::gates::{Ring, can_start, ring, shown, swaps_back};
 use crate::ids::{OperatorId, SkillId};
+use crate::looks::Look;
 use crate::model::Model;
 use crate::noticing::Noticing;
 use crate::play::{Press, advance, pass_time, press, start};
@@ -21,11 +22,13 @@ pub struct Run {
     /// When the last press of the opener started or was given up, and the damage up to then; None: never.
     pub opener_end: Option<Frame>,
     pub damage_in_opener: f64,
-    /// By rule, how often it was followed.
-    pub followed: Vec<u32>,
+    /// Each time a rule was followed, and the press it began with, by its place among them.
+    pub followed: Vec<(usize, usize)>,
     pub given_up: Vec<GivenUp>,
     /// With the rule each was for; None: the opener, or an attack in between.
     pub presses: Vec<(Frame, Press, Option<usize>)>,
+    /// Where the caller asked for them: what there was to see from a frame and a number of presses on, until the next.
+    pub looks: Option<Vec<(Frame, usize, Look)>>,
 }
 
 /// A step that couldn't start for too long, or whose button showed another skill.
@@ -71,8 +74,8 @@ enum Next {
 }
 
 /// Plays a fight by a rule list.
-pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) -> Run {
-    let mut player = Player::new(list, seed);
+pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32, looks: bool) -> Run {
+    let mut player = Player::new(list, seed, looks);
     start(model, fight);
     // Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
     let mut settled = 0;
@@ -94,13 +97,14 @@ pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32) 
 }
 
 impl Player {
-    fn new(list: &RuleList, seed: u32) -> Player {
+    fn new(list: &RuleList, seed: u32, looks: bool) -> Player {
         let run = Run {
             opener_end: None,
             damage_in_opener: 0.0,
-            followed: vec![0; list.rules.len()],
+            followed: Vec::new(),
             given_up: Vec::new(),
             presses: Vec::new(),
+            looks: looks.then(Vec::new),
         };
         Player {
             seed,
@@ -116,6 +120,7 @@ impl Player {
         let now = fight.now;
         let before = self.run.presses.len();
         for _ in 0..MOST_PRESSES {
+            self.look(model, list, fight);
             let (what, rule) = if swaps_back(model, fight) {
                 (None, None)
             } else {
@@ -131,6 +136,15 @@ impl Player {
             advance(model, fight, now);
         }
         self.run.presses.len() > before
+    }
+
+    /// Notes what there is to see before each press and after a frame's last one, if it has changed.
+    fn look(&mut self, model: &Model, list: &RuleList, fight: &Fight) {
+        let Some(looks) = &mut self.run.looks else { return };
+        let look = Look::at(model, list, fight, &self.noticing);
+        if looks.last().is_none_or(|(.., last)| *last != look) {
+            looks.push((fight.now, self.run.presses.len(), look));
+        }
     }
 
     /// What the player presses next, and for which rule: what is still to come of one, else the first that is ready,
@@ -182,7 +196,7 @@ impl Player {
             let ButtonNow::Starts(skill) = button_now(model, fight, step, ring) else { continue };
             self.noticing.pressed(list, step, fight.now, false);
             self.noticing.followed(step.press);
-            self.run.followed[index] += 1;
+            self.run.followed.push((index, self.run.presses.len()));
             self.to_come = ToCome { rule: Some(index), next: 1, since: fight.now };
             return Some(skill);
         }

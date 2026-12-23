@@ -6,6 +6,7 @@ use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
 use crate::kinds::{Clock, Element, SkillKind};
 use crate::model::{Model, Slowdown, SlowdownKind};
 use crate::time::{Frame, Hold};
+use crate::zones::AtkOfThen;
 use serde::Serialize;
 use std::cmp::Reverse;
 
@@ -108,7 +109,7 @@ pub enum Read {
     /// The whole damage of a fixed hit.
     Damage(f64),
     /// The ATK of the tick before.
-    Atk(f64),
+    Atk(AtkOfThen),
     /// The infliction stacks the landing used up whose damage this is.
     Consumed(i32),
     /// What opened the combo's window.

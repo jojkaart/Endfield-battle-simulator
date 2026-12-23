@@ -1,18 +1,16 @@
 // Rule-list runs on the old engine, for what the lean core has no answer to yet (docs/design/lean-core-stage3.md): the
-// diagnosis, the guided search's analysis and rollouts, and a report on a list or team the core lacks something for. Many
-// runs go to worker threads, each loading the game data once.
+// guided search's analysis and rollouts, and a report on a list or team the core lacks something for. Many runs go to
+// worker threads, each loading the game data once.
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
-import { diagnoseRules, guideRules, playRules, sampleDeviations, type DeviationSample, type PolicyCue, type SampleOptions, type ContributionReport, type DamageMoments, type GameData, type GuideRun, type PolicyDiagnosis, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { guideRules, playRules, sampleDeviations, type DeviationSample, type PolicyCue, type SampleOptions, type ContributionReport, type DamageMoments, type GameData, type GuideRun, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
   readonly list: RuleList;
   readonly options: Omit<PolicyOptions, "observer">;
-
-  readonly diagnose?: boolean;
   /** The guided search's analysis of the run (engine policyguide.ts guideRules). */
   readonly guide?: boolean;
   /** The run's details for a report (RulesResult.detail). */
@@ -35,7 +33,6 @@ export interface RulesResult {
   /** Per operator and skill kind (PolicyRun.byKind). */
   readonly byKind: PolicyRun["byKind"];
   readonly fired: readonly number[];
-  readonly diagnosis?: PolicyDiagnosis;
   readonly guide?: GuideRun;
   /** The run's details for a report (RulesJob.detail). */
   readonly detail?: Pick<PolicyRun, "byMinute" | "givenUp" | "openerEnd" | "durationFrames">;
@@ -59,10 +56,6 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
     ...(run.contribution ? { contribution: run.contribution } : {}),
   });
-  if (job.diagnose) {
-    const { run, diagnosis } = diagnoseRules(data, job.scenario, job.list, job.options);
-    return { ...of(run), diagnosis };
-  }
   if (job.guide) {
     const { run, guide } = guideRules(data, job.scenario, job.list, job.options);
     return { ...of(run), guide };

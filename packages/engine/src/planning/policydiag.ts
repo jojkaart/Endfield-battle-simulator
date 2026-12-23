@@ -1,13 +1,10 @@
 // What a rule list leaves on the table (docs/design/rules.md "Rule-based rotations", diagnosis; the owner, 2026-11-16: find
-// inefficiencies in how a team plays, then gear that fixes them). A rules run watched frame by frame (playRules'
-// observer: it never changes the run) and its final state read: per operator ultimate energy gained (by source),
-// spent, wasted at the cap and held at the end; time with the ultimate ready but not cast, and why; combos lit but
-// unused; team SP at the cap; the uptime of what drives the main damage dealer (other operators' buffs on its hits,
-// the enemy's statuses) and how much of its damage, and of its ultimate's, they cover; damage shares. Plus the
-// distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
+// inefficiencies in how a team plays, then gear that fixes them): what a diagnosis says of a fight, which the lean core's
+// record is made into (packages/lean/src/diagnosis.ts), several of them averaged, and the distribution of sustained DPS
+// over reaction-delay seeds and crits (policyDistribution).
 
-import { attrTotal, isStaggered, kitSkill, maxEnergy, panelAt, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits } from "../core.ts";
-import { comboIcon, playRules, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
+import { Attr, EngineError, allActions, Z_95, FPS, type GameData, type OperatorKit, type DamageMoments, type Predicate } from "../core.ts";
+import type { PolicyCue, RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
 export interface UltimateHeld {
@@ -41,7 +38,7 @@ export interface OperatorDiagnosis {
    * operator's waiting behind it (`holdingSeconds`: an icon the list doesn't press holds every newer one).
    */
   readonly combo: { readonly casts: number; readonly perMinute: number; readonly litSeconds: number; readonly behindSeconds: number; readonly behindBy: Readonly<Record<string, number>>; readonly holdingSeconds: number } | null;
-  /** Battle skills cast, per minute. */
+  /** Battle skills pressed, per minute. */
   readonly battlePerMinute: number;
   /** Its damage by element, by kind of skill (basic, battle, combo, ultimate; `other`: statuses, reactions) and dealt while the enemy was Staggered. */
   readonly byElement: Readonly<Record<string, number>>;
@@ -62,7 +59,7 @@ export interface EffectDiagnosis {
   readonly onMainUltimate: number;
 }
 
-/** An enemy state (Vulnerable, an infliction, a status, Staggered). */
+/** An enemy state (Vulnerable, an infliction, a reaction, Breach, Staggered). */
 export interface EnemyDiagnosis {
   readonly label: string;
   readonly uptime: number;
@@ -89,204 +86,6 @@ export interface PolicyDiagnosis {
    * older icon first (round 57's Ink Melt stall; the `combo` cue reads the queue since round 59).
    */
   readonly startedBehind: readonly number[];
-}
-
-const ELEMENT_NAMES: Readonly<Record<string, string>> = { fire: "Heat", pulse: "Electric", cryst: "Cryo", natural: "Nature" };
-const cap = (s: string) => `${s[0]?.toUpperCase() ?? ""}${s.slice(1)}`;
-
-/** The enemy states a frame shows (labels). */
-function enemyStates(st: TimelineState, frame: number): string[] {
-  const out: string[] = [];
-  const e = st.enemy;
-  if (e.vulnerable && e.vulnerable.expiresAt > frame && e.vulnerable.stacks > 0) out.push("Vulnerable");
-  if (e.infliction && e.infliction.expiresAt > frame && e.infliction.stacks > 0) out.push(`${ELEMENT_NAMES[e.infliction.element] ?? e.infliction.element} infliction`);
-  for (const s of e.statuses) if (s.expiresAt > frame) out.push(cap(s.status));
-  for (const s of e.physical) if (s.expiresAt > frame) out.push(cap(s.status));
-  if (isStaggered(st, frame)) out.push("Staggered");
-  return out;
-}
-
-/**
- * Plays the list once (playRules with these options) and diagnoses it. The run is the same as without the diagnosis.
- */
-export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "rotation">, list: RuleList, options: PolicyOptions = {}): { readonly run: PolicyRun; readonly diagnosis: PolicyDiagnosis } {
-  const team = scenario.team.map((b) => b.operator);
-  const end = scenario.durationFrames;
-  const frames = end + 1;
-  const ultRules = new Map(team.map((op) => [op, list.rules.flatMap((r, i) => (stepsOf(r).some((s) => s.operator === op && s.cast === "ultimate") ? [{ i, first: stepsOf(r)[0]?.operator === op && stepsOf(r)[0]?.cast === "ultimate" }] : []))]));
-  const held = new Map(team.map((op) => [op, { reaction: 0, priority: 0, condition: 0, noRule: 0 }]));
-  const lit = new Map(team.map((op) => [op, 0]));
-  const behind = new Map(team.map((op) => [op, 0]));
-  const behindBy = new Map(team.map((op) => [op, new Map<string, number>()]));
-  const holding = new Map(team.map((op) => [op, 0]));
-  const startedBehind = list.rules.map(() => 0);
-  const laterCombos = list.rules.map((r) => stepsOf(r).slice(1).filter((s) => s.cast === "combo").map((s) => s.operator));
-  const ownerOf = (key: string) => key.split(">")[0] as string;
-  const has = (op: string, kind: string) => (data.kits.operators[op]?.skills ?? []).some((s) => s.kind === kind && !s.followUpOnly);
-  let atCap = 0;
-  let wastedRegen = 0;
-  // Per frame: buffs active (owner:id → frames, with whom they reach) and enemy states (label → frames).
-  const buffFrames = new Map<string, { frames: Uint8Array; reached: Set<string> }>();
-  const enemyFrames = new Map<string, Uint8Array>();
-  let last: PolicyFrameView | null = null;
-  const comboOps = team.filter((op) => has(op, "combo"));
-  const frame = (v: PolicyFrameView) => {
-    last = v;
-    const f = v.frame;
-    // The combo icons up now and the queue ahead of each (comboIcon; nothing ahead under combo-queue `free`).
-    const icons = comboOps.map((op) => ({ op, icon: comboIcon(v.ctx, v.st, op, f) }));
-    for (const { op, icon } of icons) {
-      if (!icon) continue;
-      lit.set(op, (lit.get(op) as number) + 1);
-      const head = icon.ahead[0];
-      if (head !== undefined) {
-        behind.set(op, (behind.get(op) as number) + 1);
-        const by = behindBy.get(op) as Map<string, number>;
-        by.set(ownerOf(head), (by.get(ownerOf(head)) ?? 0) + 1);
-      } else if (icons.some((x) => x.op !== op && x.icon?.ahead.some((k) => ownerOf(k) === op))) holding.set(op, (holding.get(op) as number) + 1);
-    }
-    for (const op of team) {
-      if (has(op, "ultimate") && v.cueHolds({ ultimate: op })) {
-        const h = held.get(op) as { reaction: number; priority: number; condition: number; noRule: number };
-        const rules = ultRules.get(op) ?? [];
-        const states = rules.map((r) => (r.first ? v.ruleState(r.i) : "off"));
-        if (rules.length === 0) h.noRule++;
-        else if (states.includes("seen")) h.priority++;
-        else if (states.includes("waiting")) h.reaction++;
-        else h.condition++;
-      }
-    }
-    if (spAt(v.st, f) >= SP.max - 1e-9) {
-      atCap++;
-      if (f >= v.st.spPausedUntil) wastedRegen += SP.perSecond / FPS;
-    }
-    for (const b of v.st.buffs) {
-      if (b.cast !== undefined || (b.modifiers.length === 0 && !b.attrs?.length) || !activeAt(b, f)) continue;
-      const key = `${b.owner}:${b.id}`;
-      let e = buffFrames.get(key);
-      if (!e) buffFrames.set(key, (e = { frames: new Uint8Array(frames), reached: new Set() }));
-      e.frames[f] = 1;
-      for (const op of team) if (reaches(b, op)) e.reached.add(op);
-    }
-    for (const label of enemyStates(v.st, f)) {
-      let e = enemyFrames.get(label);
-      if (!e) enemyFrames.set(label, (e = new Uint8Array(frames)));
-      e[f] = 1;
-    }
-  };
-  // A rule's first press made while a combo of its later presses waits behind an older icon.
-  const press = (_a: RotationAction, at: number, _step: unknown, rule: number | null, pv: PolicyPressView) => {
-    if (rule === null || !pv.starts) return;
-    if ((laterCombos[rule] ?? []).some((op) => (comboIcon(pv.ctx, pv.st, op, at)?.ahead.length ?? 0) > 0)) startedBehind[rule] = (startedBehind[rule] as number) + 1;
-  };
-  const run = playRules(data, scenario, list, { ...options, observer: { frame, press } });
-  const view = last as PolicyFrameView | null;
-  if (!view) throw new EngineError("the run watched no frame");
-  const { ctx, st } = view;
-  const seconds = end / FPS;
-  const minutes = seconds / 60;
-  const kindOf = (op: string, skill: string) => {
-    try {
-      return kitSkill(ctx, op, skill).kind;
-    } catch {
-      return undefined;
-    }
-  };
-  const casts = (op: string, kind: string) => st.casts.filter((c) => c.operator === op && !c.teammate && kindOf(op, c.skill) === kind).length;
-  const totalDamage = Object.values(run.perOperator).reduce((a, b) => a + b, 0);
-  const staggered = enemyFrames.get("Staggered");
-  const split = new Map(team.map((op) => [op, { byElement: {} as Record<string, number>, byKind: {} as Record<string, number>, whileStaggered: 0 }]));
-  for (const h of landedHits(st)) {
-    const e = split.get(h.operator);
-    if (!e) continue;
-    e.byElement[h.element] = (e.byElement[h.element] ?? 0) + h.exact;
-    const kind = kindOf(h.operator, h.skillId) ?? "other";
-    e.byKind[kind] = (e.byKind[kind] ?? 0) + h.exact;
-    if (staggered?.[Math.min(end, Math.max(0, h.frame))]) e.whileStaggered += h.exact;
-  }
-  const operators: OperatorDiagnosis[] = team.map((op) => {
-    const bySource = st.energyGained[op] ?? {};
-    const gained = Object.values(bySource).reduce((a, b) => a + b, 0);
-    const startEnergy = (() => {
-      const v = scenario.startEnergy?.[op] ?? 0;
-      return v === "full" ? maxEnergy(ctx, op) : Math.min(v, maxEnergy(ctx, op));
-    })();
-    const h = held.get(op) as UltimateHeld;
-    const ultCasts = casts(op, "ultimate");
-    const comboCasts = casts(op, "combo");
-    return {
-      operator: op,
-      damage: run.perOperator[op] ?? 0,
-      share: totalDamage > 0 ? (run.perOperator[op] ?? 0) / totalDamage : 0,
-      energy: {
-        start: startEnergy,
-        gained,
-        bySource,
-        spent: st.energySpent[op] ?? 0,
-        wasted: st.energyOverflow[op] ?? 0,
-        end: st.energy[op] ?? 0,
-        efficiency: attrTotal(ctx, panelAt(ctx, op, 0), Attr.UltimateSpGainScalar),
-        cost: maxEnergy(ctx, op),
-      },
-      ultimate: has(op, "ultimate")
-        ? { casts: ultCasts, perMinute: ultCasts / minutes, heldSeconds: (h.reaction + h.priority + h.condition + h.noRule) / FPS, held: { reaction: h.reaction / FPS, priority: h.priority / FPS, condition: h.condition / FPS, noRule: h.noRule / FPS } }
-        : null,
-      combo: has(op, "combo")
-        ? {
-            casts: comboCasts,
-            perMinute: comboCasts / minutes,
-            litSeconds: (lit.get(op) as number) / FPS,
-            behindSeconds: (behind.get(op) as number) / FPS,
-            behindBy: Object.fromEntries([...(behindBy.get(op) as Map<string, number>)].map(([k, n]) => [k, n / FPS])),
-            holdingSeconds: (holding.get(op) as number) / FPS,
-          }
-        : null,
-      battlePerMinute: casts(op, "battle") / minutes,
-      ...(split.get(op) as { byElement: Record<string, number>; byKind: Record<string, number>; whileStaggered: number }),
-    };
-  });
-  const main = [...operators].sort((a, b) => b.damage - a.damage)[0]?.operator as string;
-  const mainHits = landedHits(st).filter((h) => h.operator === main);
-  const mainTotal = mainHits.reduce((a, h) => a + h.exact, 0);
-  const isUlt = (skill: string) => kindOf(main, skill) === "ultimate";
-  const mainUltTotal = mainHits.filter((h) => isUlt(h.skillId)).reduce((a, h) => a + h.exact, 0);
-  const on = new Map<string, { all: number; ult: number }>();
-  for (const h of mainHits) {
-    const keys = new Set(h.modifiers.filter((m) => m.kitBuff && m.kitBuff.owner !== main).map((m) => `${m.kitBuff?.owner}:${m.kitBuff?.id}`));
-    for (const k of keys) {
-      const e = on.get(k) ?? { all: 0, ult: 0 };
-      e.all += h.exact;
-      if (isUlt(h.skillId)) e.ult += h.exact;
-      on.set(k, e);
-    }
-  }
-  const frac = (x: number, of: number) => (of > 0 ? x / of : 0);
-  const count = (a: Uint8Array) => a.reduce((s, x) => s + x, 0);
-  const effects: EffectDiagnosis[] = [...on].map(([key, e]) => {
-    const [owner, id] = key.split(":") as [string, string];
-    const fr = buffFrames.get(key);
-    return {
-      owner,
-      id,
-      label: ctx.kits.get(owner)?.buffs.find((b) => b.id === id)?.label ?? id,
-      uptime: fr && fr.reached.has(main) ? count(fr.frames) / frames : 0,
-      onMain: frac(e.all, mainTotal),
-      onMainUltimate: frac(e.ult, mainUltTotal),
-    };
-  }).sort((a, b) => b.onMain - a.onMain);
-  const enemy: EnemyDiagnosis[] = [...enemyFrames].map(([label, fr]) => {
-    let all = 0;
-    let ult = 0;
-    for (const h of mainHits) if (fr[Math.min(end, Math.max(0, h.frame))]) {
-      all += h.exact;
-      if (isUlt(h.skillId)) ult += h.exact;
-    }
-    return { label, uptime: count(fr) / frames, onMain: frac(all, mainTotal), onMainUltimate: frac(ult, mainUltTotal) };
-  }).sort((a, b) => b.onMain - a.onMain);
-  return {
-    run,
-    diagnosis: { seconds, operators, sp: { atCapSeconds: atCap / FPS, wastedRegen, wastedGrants: st.spOverflow }, main, effects, enemy, mainUltimates: casts(main, "ultimate"), startedBehind },
-  };
 }
 
 const avg = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);

@@ -49,7 +49,12 @@ impl Sp {
         self.counted_at = now;
     }
 
-    pub fn gain(&mut self, rules: &SpRules, now: Frame, gain: f64, natural: bool) {
+    pub fn regenerates(&self, now: Frame) -> bool {
+        self.paused_until <= now
+    }
+
+    /// What the full bar doesn't take is returned.
+    pub fn gain(&mut self, rules: &SpRules, now: Frame, gain: f64, natural: bool) -> f64 {
         self.regenerate(rules, now);
         let before = self.amount;
         self.amount = (before + gain).min(rules.max);
@@ -57,6 +62,7 @@ impl Sp {
             self.returned += self.amount - before;
         }
         self.returned = self.returned.min(self.amount);
+        before + gain - self.amount
     }
 
     /// Pays for a skill; how much of it was natural SP.
@@ -83,9 +89,12 @@ impl Energy {
         Energy { amounts: model.operators.iter().map(|x| x.energy_at_start).collect() }
     }
 
-    pub fn gain(&mut self, model: &Model, operator: OperatorId, gain: f64) {
+    /// What the full gauge doesn't take is returned.
+    pub fn gain(&mut self, model: &Model, operator: OperatorId, gain: f64) -> f64 {
         let amount = &mut self.amounts[operator.0];
-        *amount = (*amount + gain).min(model.operators[operator.0].energy_max);
+        let all = *amount + gain;
+        *amount = all.min(model.operators[operator.0].energy_max);
+        all - *amount
     }
 
     pub fn enough(&self, operator: OperatorId, cost: f64) -> bool {

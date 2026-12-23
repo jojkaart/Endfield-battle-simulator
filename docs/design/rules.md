@@ -579,14 +579,14 @@ line is the core's too: the old engine only says on which frame each press
 of the rotation starts.
 
 The searches play on the core as well (round 105): the guided search,
-`gear --rules`, `gear-loop` and `diagnose`'s DPS and marginal values. They
+`gear --rules`, `gear-loop` and `diagnose`, its tables too since round 107. They
 have nothing to fall back on. A team or an input list the core can't play
 is refused before the first fight, naming what it lacks; an edit or a
 loadout it can't play is left out, and the report says which and why
 ("Not tried, …"): so far only a dive, which matters to Tangtang alone. The old engine, on its workers, still plays what the
 core has no answer to: the fights a guided search looks through for what
-the kept list misses (`guideRules`) and its rollouts, and the fights of a
-diagnosis' tables. No number a search compares comes from those.
+the kept list misses (`guideRules`) and its rollouts. No number a search
+compares comes from those.
 
 **The random rule search** (`rules --search`) is gone since round 103: the
 guided search (below) finds what it couldn't. What is left of it are the
@@ -932,30 +932,29 @@ that fixes them (too much Ultimate Gain Efficiency on a main damage
 dealer whose ultimate comes faster than the supports' it needs is a gear
 line that could have been damage).
 
-**`efsim diagnose <scenario> <rules.json>`** (CLI diagnose.ts; engine
-policydiag.ts `diagnoseRules`, a frame-by-frame observer of `playRules`
-that never changes the run). A separate command rather than a section of
+**`efsim diagnose <scenario> <rules.json>`** (CLI diagnose.ts; the tables
+worked out by packages/lean diagnosis.ts from what the lean core records
+of the very fights the DPS is of: [lean-core-stage3.md](lean-core-stage3.md#3-statistics)
+"Looks"). A separate command rather than a section of
 `efsim rules`: it plays ~300 runs for the marginal values, and
 `efsim gear --rules` reuses it whole. Over 5 seeds (`--seeds`), averaged:
 
 - per operator: damage share; ultimate energy gained (after efficiency,
   before the cap; by source: SP spent, own hits, each kit trigger),
   spent, wasted at the cap and held at the end (start + gained = spent +
-  wasted + end; engine statistics `energyGained`, `energySpent`,
-  `energyOverflow`, read by nothing in the fight; `energyBlocked`, the
-  grants an ultimate's block or a `blocksEnergy` buff kept out, by source,
-  round 44, read by `zmdlogs replay --energy`); ultimates per minute
+  wasted + end); ultimates per minute
   and seconds ready but not cast, by why: within a rule's reaction delay,
   behind other presses (the rule's cue was seen: another rule came first,
   a skill still acting, a sequence playing), held by the rule's condition
   (the list presses it, but that rule's cue didn't hold), or no rule for
   it; combos per minute and seconds lit but unused, and under the combo
   queue the seconds each icon waited behind an older one (by whose) and
-  held newer ones behind it (round 59); battle skills per minute; damage by element, kind and while Staggered;
+  held newer ones behind it (round 59); battle skills pressed per minute;
+  damage by element, kind and while Staggered;
 - team SP: seconds at the cap, SP lost to it by regeneration and by
-  grants (`spOverflow`);
+  grants;
 - the main damage dealer (most damage): other operators' buffs on its
-  hits (from each hit's modifiers: the share of its damage, and of its
+  hits (from what raised each hit: the share of its damage, and of its
   ultimate's, each applied to; uptime on it) and the enemy's states
   (Vulnerable, inflictions, statuses, Staggered: uptime, share of its
   damage and ultimate damage landed under them);

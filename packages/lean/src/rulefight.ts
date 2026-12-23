@@ -17,13 +17,15 @@ import {
   type MomentsHit,
   type OperatorKit,
   type PlayerProfile,
+  type PolicyDiagnosis,
   type PolicyStep,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
-import { LeanCore, NEVER, type BuffOn, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
+import { diagnosisOf } from "./diagnosis.ts";
+import { LeanCore, NEVER, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
 
 /** How long after a press its effect on the presser's ultimate is looked for. */
 const CUT_HORIZON = 2 * FPS;
@@ -49,6 +51,15 @@ export interface RuleRun {
   readonly presses: readonly MadePress[];
   /** From the record: the damage of the first 60 s and of each minute, and the spread by crits of what came after the opener. */
   readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
+  readonly diagnosis?: PolicyDiagnosis;
+}
+
+/** What a report asks of a fight besides its numbers. */
+export interface AlsoTold {
+  /** What only every single landing tells (RuleRun.recorded). */
+  readonly record?: boolean;
+  /** With `record`: what the list leaves on the table (RuleRun.diagnosis). */
+  readonly diagnose?: boolean;
 }
 
 export class RuleFight {
@@ -70,9 +81,9 @@ export class RuleFight {
     return { list, rules: compileRules(this.names, list, player, reactionSeconds) };
   }
 
-  /** `record`: with what only every single landing tells. */
-  play({ list, rules }: PlayedList, seed: number, record = false): RuleRun {
-    const { statistics, run } = this.core.playOne(seed, { rules }, { landings: record });
+  play({ list, rules }: PlayedList, seed: number, { record = false, diagnose = false }: AlsoTold = {}): RuleRun {
+    const report = this.core.playOne(seed, { rules }, { record: record || diagnose, looks: diagnose, endState: diagnose });
+    const { statistics, run } = report;
     const { openerEnd, damageInOpener, followed, givenUp, presses } = run as Run;
     const from = openerEnd ?? 0;
     const perSecond = this.frames > from ? FPS / (this.frames - from) : 0;
@@ -82,11 +93,12 @@ export class RuleFight {
       total: statistics.damage,
       sustainedDps: (statistics.damage - damageInOpener) * perSecond,
       openerEnd: from,
-      fired: followed,
+      fired: list.rules.map((_, i) => followed.filter(([rule]) => rule === i).length),
       givenUp: givenUp.map(({ frame, rule, step }) => ({ frame, rule, step: steps[rule === null ? 0 : rule + 1]?.[step] as PolicyStep })),
       ...this.sources(statistics),
       presses,
-      ...(statistics.landings ? { recorded: this.recorded(statistics.landings, from, perSecond) } : {}),
+      ...(statistics.record && record ? { recorded: this.recorded(statistics.record.landings, from, perSecond) } : {}),
+      ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, report, end: this.frames }) } : {}),
     };
   }
 
@@ -176,8 +188,8 @@ export class RuleFight {
       // What only raises damage is lost only where a hit after the press has it.
       const raises = () => {
         const others = othersTo(ends);
-        const { landings } = this.core.playOne(seed, others, { landings: true }).statistics;
-        const raised = (landings ?? []).filter((x) => x.frame > frame && x.frame <= ends && this.isRaised(x, buff));
+        const { landings } = this.core.playOne(seed, others, { record: true }).statistics.record as FightRecord;
+        const raised = landings.filter((x) => x.frame > frame && x.frame <= ends && this.isRaised(x, buff));
         const frames = [...new Set(raised.map((x) => x.frame))];
         const before = this.core.playOne(seed, { ...others, buffsAt: frames.map((x) => x - 1) }).buffs;
         return frames.some((at, i) => before[i]?.some((x) => x.buff === buff && isOn(x, at)));

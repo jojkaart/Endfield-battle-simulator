@@ -285,7 +285,7 @@ describe("presses known before the fight", () => {
   it("are made whatever a press waits for, or left out where they couldn't start", () => {
     // The second one comes before the first landed, and cuts it off if it is made.
     const presses = [[0, first], [1, first], [1, second], [50, first]] as const;
-    const landed = (onlyWhatStarts: boolean) => core.playOne(1, { presses, onlyWhatStarts }, { landings: true }).statistics.landings?.map(({ frame }) => frame);
+    const landed = (onlyWhatStarts: boolean) => core.playOne(1, { presses, onlyWhatStarts }, { record: true }).statistics.record?.landings.map(({ frame }) => frame);
     expect([landed(false), landed(true)]).toEqual([[6, 6, 55], [5, 6, 55]]);
   });
 

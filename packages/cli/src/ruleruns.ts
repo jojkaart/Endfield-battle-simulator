@@ -32,6 +32,8 @@ export interface Asked {
   readonly player?: PlayerProfile | undefined;
   /** With the damage by minute and its spread by crits (ListRun.recorded). */
   readonly record?: boolean;
+  /** With what the list leaves on the table (ListRun.diagnosis), where the core plays. */
+  readonly diagnose?: boolean;
   /** How many of the first runs are looked through for ListRun.cuts, where the core plays. */
   readonly checked?: number;
 }
@@ -113,7 +115,7 @@ export class SearchRuns {
   }
 
   /** Seeds first, first + 1, … */
-  play(scenario: Fight, list: RuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "checked"> = {}): ListRun[] {
+  play(scenario: Fight, list: RuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "diagnose" | "checked"> = {}): ListRun[] {
     const { reaction, player } = this.settings;
     this.count += seeds;
     return this.core.runs({ scenario: this.fightFrom(scenario), list, seeds, firstSeed: first, reactionSeconds: reaction, player, ...also });
@@ -192,11 +194,11 @@ class CorePlayer {
     }
   }
 
-  runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record, checked = 0 }: Asked): ListRun[] {
+  runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, checked = 0 }: Asked): ListRun[] {
     const fight = this.fightOf(scenario);
     const played = fight.list(list, player ?? null, reactionSeconds);
     return Array.from({ length: seeds }, (_, i): ListRun => {
-      const run = fight.play(played, firstSeed + i, record);
+      const run = fight.play(played, firstSeed + i, { record, diagnose });
       return i < checked ? { ...run, cuts: fight.cutsOwnUltimate(run) } : run;
     });
   }
