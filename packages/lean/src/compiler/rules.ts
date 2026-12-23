@@ -23,6 +23,7 @@ import {
   type RuleList,
 } from "@efsim/engine";
 import type { Names } from "./compile.ts";
+import { enough } from "./expressions.ts";
 import { Gaps } from "./gaps.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
 
@@ -196,7 +197,7 @@ class RuleCompiler {
       const { operator, stack, ...range } = cue.stacks;
       const number = this.names.stacks.findIndex((x) => x.owner === operator && x.id === stack);
       this.gaps.lackIf(number < 0, this.where, `stacks ${stack} of ${operator}, which nobody has,`);
-      return this.atLeast("stacks", range, (atLeast) => ({ fight: { stack: { stack: number, atLeast } } }));
+      return this.atLeast("stacks", range, (many) => ({ fight: enough({ stack: number }, many) }));
     }
     if ("stagger" in cue) return this.atLeast("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return { fight: cue.staggered ? "staggered" : { not: "staggered" } };
@@ -219,9 +220,9 @@ class RuleCompiler {
   }
 
   /** At least so much of something; there is always nothing of it. */
-  private atLeast(what: string, { atLeast = 0, ...rest }: { readonly atLeast?: number }, enough: (amount: number) => object): object {
+  private atLeast(what: string, { atLeast = 0, ...rest }: { readonly atLeast?: number }, cue: (amount: number) => object): object {
     this.gaps.rest(rest, `cue ${what}`, this.where);
-    return atLeast <= 0 ? ALWAYS : enough(atLeast);
+    return atLeast <= 0 ? ALWAYS : cue(atLeast);
   }
 
   /** So many stacks of an element, or of any; without a number, one. */
@@ -229,7 +230,7 @@ class RuleCompiler {
     const named = element === undefined ? undefined : elementNamed(element);
     this.gaps.lackIf(element !== undefined && named === undefined, this.where, `an infliction of ${element}`);
     const elements = named === undefined ? ELEMENTS : [named];
-    return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => ({ infliction: { element: x, atLeast: stacks } })) } }));
+    return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => enough({ inflictionStacks: x }, stacks)) } }));
   }
 }
 

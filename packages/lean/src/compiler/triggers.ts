@@ -3,7 +3,7 @@ import { FPS, triggerSkillId, type KitTrigger, type Predicate, type TriggerActio
 import type { Action, ActionOf, Compile, Parts } from "./actions.ts";
 import { cancelHits, followUp, hitStop, judgeJump, jumpNow, openCombo, triggerHits } from "./acting.ts";
 import { apply } from "./applies.ts";
-import { numbersOf } from "./expressions.ts";
+import { NEVER, numbersOf } from "./expressions.ts";
 import { changeCooldowns, endBuff, endControl, extendBuff, gainStacks, giveBuff, giveEnergy, giveHeal, giveSp } from "./giving.ts";
 import type { Giver } from "./hits.ts";
 import type { Owned } from "./team.ts";
@@ -133,7 +133,7 @@ function compileAction(parts: Parts, action: TriggerAction, reader: Giver): obje
   const { if: when, off, ...rest } = action;
   if (off) return [];
   const condition = parts.expressions.condition(when, reader);
-  if (condition === "never") return [];
+  if (condition === NEVER) return [];
   const compile = DEEDS[action.kind] as ((parts: Parts, action: Action, reader: Giver) => object | string | null) | undefined;
   parts.team.gaps.lackIf(!compile, reader.where, `action ${action.kind}`);
   const what = compile?.(parts, rest, reader) ?? null;

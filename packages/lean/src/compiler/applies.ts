@@ -1,7 +1,7 @@
 // What a hit or a trigger applies to the enemy (packages/lean/core/src/afflict.rs).
 import { FPS, MAX_INFLICTION_STACKS, STATUS_FRAMES, skillValue, type KitHit, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import type { Compile } from "./actions.ts";
-import { isFixed, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NEVER, isFixed, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { tweaksOf, type Tweaks } from "./statuses.ts";
 import type { Team } from "./team.ts";
 import { ELEMENTS, REACTION_OF, elementNamed } from "./words.ts";
@@ -48,7 +48,7 @@ export class Applications {
   list(applications: readonly Application[], reader: Reader): object[] {
     return applications.flatMap((application) => {
       const condition = this.expressions.condition(application.if, reader);
-      return condition === "never" ? [] : [{ condition, what: this.applied(application, reader) }];
+      return condition === NEVER ? [] : [{ condition, what: this.applied(application, reader) }];
     });
   }
 
