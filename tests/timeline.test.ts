@@ -385,6 +385,15 @@ describe("timeline: kit triggers", () => {
     expect(() => run(d, [skill("normal_skill")])).toThrow(EngineError);
   });
 
+  it("so is one whose events act inside its action: an infliction applied on an infliction applied", () => {
+    const cryo: KitTrigger["do"][number] = { kind: "apply", applies: [{ kind: "infliction", element: "cryst" }] };
+    const d = withTriggers([
+      { id: "a", on: { event: "cast", kinds: ["battle"] }, by: "self", do: [cryo] },
+      { id: "loop", on: { event: "inflictionApplied", elements: ["cryst"] }, by: "self", do: [cryo] },
+    ]);
+    expect(() => run(d, [skill("normal_skill")])).toThrow(EngineError);
+  });
+
   it("a trigger lands hits as its owner, at frames from the event, with values from its skill", () => {
     const echo: KitHit = { id: "echo", label: "echo", scale: ["atk_scale"], count: 2, frames: [10, 40], events: [], damageType: "none", element: "fire", applies: [{ kind: "infliction", element: "fire" }] };
     const d = withTriggers([{ id: "echo", on: { event: "cast", kinds: ["battle"] }, by: "self", skill: L + "normal_skill", do: [{ kind: "hits", hits: [echo] }] }]);
@@ -903,7 +912,7 @@ describe("timeline: an ultimate's time stop", () => {
     const { s } = runTo([gil, { operator: op, skill: L + "ultimate_skill", at: 10 }], 10);
     expect(s.readyAt["chr_0013_aglina_normal_skill"]).toBe(before.readyAt["chr_0013_aglina_normal_skill"]);
     expect(s.spPausedUntil).toBe(Math.max(before.spPausedUntil, 10));
-    expect(s.slowdowns).toEqual([{ start: 10, scales: Array.from({ length: 61 }, () => 0), exempt: op, ultimate: true, priority: -1742631616 }]);
+    expect(s.slowdowns).toEqual([{ start: 10, scales: Array.from({ length: 61 }, () => 0), exempt: op, ultimate: true, priority: -1742631616, casts: 2 }]);
   });
 
   it("SP regenerates through time stops (the logs: web review row 2), also one that starts later than its cast, or is cast inside an advance", () => {
@@ -1012,7 +1021,7 @@ describe("timeline: stagger and finishers", () => {
     // Inside an ultimate's time stop: no hold (4d60 56.29 s, 9a80 34.94 s); under `16f-all` one all the same.
     const inStop = (assume: Record<string, string>) => {
       const ctx = createContext(d, { ...scenario([]), options: { crit: "never", assume } });
-      const st: TimelineState = { ...init(ctx), slowdowns: [{ start: 0, scales: new Array<number>(60).fill(0), exempt: "chr_0013_aglina", ultimate: true }] };
+      const st: TimelineState = { ...init(ctx), slowdowns: [{ start: 0, scales: new Array<number>(60).fill(0), exempt: "chr_0013_aglina", ultimate: true, casts: 0 }] };
       return breakHold(ctx, st, 10) === st;
     };
     expect(inStop({})).toBe(true);
@@ -1034,7 +1043,7 @@ describe("timeline: stagger and finishers", () => {
 
   it("a break inside a combo's slow-down: the lowest scale, the hold on top, or none (engine assumption break-hold-combo)", () => {
     // A teammate's combo slow-down at 0.01 over frames 0–19 holds the operator; the break at frame 10 holds 14 frames.
-    const combo = { start: 0, scales: new Array<number>(20).fill(0.01), exempt: "someone" };
+    const combo = { start: 0, scales: new Array<number>(20).fill(0.01), exempt: "someone", casts: 0 };
     const held = (assume: Record<string, string>) => {
       const ctx = createContext(d, { ...scenario([]), options: { crit: "never", assume } });
       const st: TimelineState = { ...init(ctx), slowdowns: [combo] };
@@ -1049,7 +1058,7 @@ describe("timeline: stagger and finishers", () => {
     expect(held({}).slowdowns).toEqual([
       { ...combo, scales: new Array<number>(10).fill(0.01) },
       { ...combo, start: 24, scales: new Array<number>(10).fill(0.01) },
-      { start: 10, scales: new Array<number>(14).fill(0), exempt: "stagger-break" },
+      { start: 10, scales: new Array<number>(14).fill(0), exempt: "stagger-break", casts: 0 },
     ]);
     // `none`: no hold.
     const ctx = createContext(d, { ...scenario([]), options: { crit: "never", assume: { "break-hold-combo": "none" } } });
@@ -1814,9 +1823,9 @@ describe("batch 2 group 2: triggers on one event, hits now, enemy buffs by game 
   });
 
   // Round 32 (round 31's own report point 2's companion, the round-31-friction report point 3): the events a trigger's
-  // actions emit wait at the queue's end, so they reach triggers after every trigger on the current event has acted;
-  // a trigger's `if` sees the state at the event, an action's `if` the state its trigger's earlier actions left
-  // (docs/design/timeline.md "Which triggers see a trigger's events").
+  // actions emit wait at the queue's end (a status it applies aside: the next test), so they reach triggers after every
+  // trigger on the current event has acted; a trigger's `if` sees the state at the event, an action's `if` the state its
+  // trigger's earlier actions left (docs/design/timeline.md "Which triggers see a trigger's events").
   it("a trigger's emitted events reach triggers after every trigger on its event has acted", () => {
     const stacks = [{ id: "m", label: "m", max: 99 }, { id: "k", label: "k", max: 99 }];
     const triggers: KitTrigger[] = [
@@ -1828,6 +1837,17 @@ describe("batch 2 group 2: triggers on one event, hits now, enemy buffs by game 
     const s = run(withKit({ stacks, triggers: [...kit.triggers, ...triggers] }), [a1]).stacks[op];
     // b's `if` read n at the event (0), though a had raised it; a's second action read n as its first left it (1).
     expect([s?.n, s?.k, s?.m]).toEqual([11, 1, 2]);
+  });
+
+  it("what a status a trigger applies sets off acts at once, before the trigger's next action", () => {
+    const stacks = [{ id: "m", label: "m", max: 99 }];
+    const gain = (stack: string): KitTrigger["do"][number] => ({ kind: "gain", gains: [{ stack, amount: 1 }] });
+    const triggers: KitTrigger[] = [
+      { id: "a", on: { event: "cast", skills: [L + "attack1"] }, by: "self", do: [{ kind: "apply", applies: [{ kind: "infliction", element: "cryst" }] }, gain("n")] },
+      { id: "b", on: { event: "inflictionApplied", elements: ["cryst"] }, by: "self", if: { stack: "n", below: 1 }, do: [gain("m")] },
+    ];
+    const s = run(withKit({ stacks, triggers: [...kit.triggers, ...triggers] }), [a1]).stacks[op];
+    expect([s?.n, s?.m]).toEqual([1, 1]);
   });
 
   it("a hits action with `now` lands its frame-0 hits before the trigger's next action", () => {
@@ -2118,15 +2138,14 @@ describe("jumps in a skill's timeline", () => {
   it("a cast's slow-downs follow its path: one in frames its jump skips never starts", () => {
     const ns = data.skills[L + "normal_skill"];
     const withSlow = (from: number): GameData => ({ ...data, skills: { ...data.skills, [L + "normal_skill"]: { ...ns, timing: { ...ns?.timing, slowdowns: [{ from, scales: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }] } } } as GameData["skills"] });
-    const slowed = (g: GameData) => {
-      const ctx = createContext(g, scenario([]));
-      return apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }).slowdowns.length;
+    const starts = (from: number) => {
+      const ctx = createContext(withSlow(from), scenario([]));
+      return advance(ctx, apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }), 45).slowdowns.map((s) => s.start);
     };
     // The plain path jumps 37 → 215: a slow-down at 100 is skipped, one at 10 isn't, and one at 220 starts at 220 − 178.
-    expect(slowed(withSlow(100))).toBe(0);
-    expect(slowed(withSlow(10))).toBe(1);
-    const ctx = createContext(withSlow(220), scenario([]));
-    expect(apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }).slowdowns[0]?.start).toBe(220 - 178);
+    expect(starts(100)).toEqual([]);
+    expect(starts(10)).toEqual([10]);
+    expect(starts(220)).toEqual([220 - 178]);
   });
 
   it("an end on the skill's own timeline ends the action there", () => {

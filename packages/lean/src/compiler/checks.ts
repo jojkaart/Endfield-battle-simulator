@@ -13,7 +13,7 @@ const READINGS: Readonly<Record<string, string>> = {
   "combo-operator-hold": "none",
   "combo-overlap": "own",
   "combo-queue": "queue",
-  "combo-window-cooldown": "trigger",
+  "combo-window-cooldown": "shut",
   "combo-window-count": "highest",
   "combo-window-press": "kept",
   "combo-window-ultimate": "runs",

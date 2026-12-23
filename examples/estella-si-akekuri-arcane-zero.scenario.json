@@ -336,24 +336,9 @@
       "at": 15.633333333333333
     },
     {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 16
-    },
-    {
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_plunging_attack_end",
       "at": 17.4
-    },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_combo_skill",
-      "at": 18.633333333333333
-    },
-    {
-      "operator": "chr_0032_lizhiyan",
-      "skill": "chr_0032_lizhiyan_combo_skill",
-      "at": 18.633333333333333
     },
     {
       "operator": "chr_0021_whiten",
@@ -376,20 +361,17 @@
       "at": 22.433333333333334
     },
     {
-      "operator": "chr_0032_lizhiyan",
-      "skill": "chr_0032_lizhiyan_ultimate_skill",
-      "at": 22.433333333333334
-    },
-    {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill",
       "at": 24.133333333333333
     },
+    { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_combo_skill", "at": 24.1333 },
     {
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_plunging_attack_end",
       "at": 25.9
     },
+    { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_ultimate_skill", "at": 25.9 },
     {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_1",
@@ -404,11 +386,6 @@
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_2",
       "at": 27.133333333333333
-    },
-    {
-      "operator": "chr_0019_karin",
-      "skill": "chr_0019_karin_combo_skill",
-      "at": 27.566666666666666
     },
     {
       "operator": "chr_0021_whiten",
@@ -426,31 +403,19 @@
       "at": 29.966666666666665
     },
     {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 31
-    },
-    {
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_attack4",
       "at": 31.633333333333333
     },
+    { "operator": "chr_0019_karin", "skill": "chr_0019_karin_combo_skill", "at": 32.2667 },
     {
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_normal_skill",
       "at": 32.333333333333336
     },
-    {
-      "operator": "chr_0032_lizhiyan",
-      "skill": "chr_0032_lizhiyan_ultimate_skill2",
-      "at": 32.333333333333336
-    },
+    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_combo_skill", "at": 34.7667 },
+    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_combo_skill", "at": 35.4667 },
     { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_ultimate_skill", "at": 35.3667 },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_ultimate_skill",
-      "at": 34.7
-    },
     {
       "operator": "chr_0019_karin",
       "skill": "chr_0019_karin_combo_skill",
@@ -460,16 +425,6 @@
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_plunging_attack_end",
       "at": 37.4
-    },
-    {
-      "operator": "chr_0032_lizhiyan",
-      "skill": "chr_0032_lizhiyan_combo_skill",
-      "at": 37.4
-    },
-    {
-      "operator": "chr_0019_karin",
-      "skill": "chr_0019_karin_combo_skill",
-      "at": 37.56666666666667
     },
     {
       "operator": "chr_0021_whiten",
@@ -486,6 +441,7 @@
       "skill": "chr_0019_karin_normal_skill",
       "at": 39.43333333333333
     },
+    { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_combo_skill", "at": 42.5667 },
     {
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_attack3",
@@ -496,11 +452,8 @@
       "skill": "chr_0021_whiten_attack4",
       "at": 41.266666666666666
     },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_power_attack",
-      "at": 41.96666666666667
-    },
+    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_attack1", "at": 41.9667 },
+    { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_ultimate_skill2", "at": 46.6 },
     {
       "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_plunging_attack_end",
@@ -512,39 +465,21 @@
       "at": 45.233333333333334
     },
     {
-      "operator": "chr_0019_karin",
-      "skill": "chr_0019_karin_combo_skill",
-      "at": 45.233333333333334
-    },
-    {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill",
       "at": 45.233333333333334
-    },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_normal_skill",
-      "at": 46.86666666666667
     },
     {
       "operator": "chr_0036_jsspsi",
       "skill": "chr_0036_jsspsi_normal_skill_1",
       "at": 46.86666666666667
     },
-    {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 46.86666666666667
-    },
+    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_ultimate_skill", "at": 54.4 },
+    { "operator": "chr_0019_karin", "skill": "chr_0019_karin_combo_skill", "at": 54.4 },
     {
       "operator": "chr_0019_karin",
       "skill": "chr_0019_karin_ultimate_skill",
       "at": 46.86666666666667
-    },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_combo_skill",
-      "at": 49.4
     },
     {
       "operator": "chr_0021_whiten",
@@ -558,44 +493,9 @@
     },
     {
       "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_normal_skill",
-      "at": 52.1
-    },
-    {
-      "operator": "chr_0021_whiten",
       "skill": "chr_0021_whiten_attack1",
       "at": 53.6
     },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_attack2",
-      "at": 54.1
-    },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_attack3",
-      "at": 54.8
-    },
-    {
-      "operator": "chr_0032_lizhiyan",
-      "skill": "chr_0032_lizhiyan_combo_skill",
-      "at": 55.4
-    },
-    {
-      "operator": "chr_0032_lizhiyan",
-      "skill": "chr_0032_lizhiyan_ultimate_skill",
-      "at": 55.4
-    },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_attack4",
-      "at": 57.5
-    },
-    {
-      "operator": "chr_0021_whiten",
-      "skill": "chr_0021_whiten_normal_skill",
-      "at": 58.2
-    },
-    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_plunging_attack_end", "at": 59.7 }
+    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_power_attack", "at": 54.1 }
   ]
 }

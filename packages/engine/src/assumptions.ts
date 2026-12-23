@@ -332,10 +332,10 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     id: "combo-window-cooldown",
     test: "60",
     question: "Does a combo trigger that comes while every combo its window is for is on cooldown open the window (timeline/actions.ts openCombo): not at all, from the trigger, or from the cooldown's end?",
-    default: "trigger",
+    default: "shut",
     readings: {
-      shut: "not at all: the combo stays dark until a new trigger after the cooldown (the engine until round 47)",
-      trigger: "the window opens at the trigger, its usual length from there; the press waits for the cooldown (round 47)",
+      shut: "not at all: the combo stays dark until a new trigger after the cooldown (the logs, round 94)",
+      trigger: "the window opens at the trigger, its usual length from there; the press waits for the cooldown (the default from round 47 to 96)",
       ready: "the trigger is kept and the window opens when the cooldown ends, its usual length from there",
     },
   },

@@ -314,11 +314,6 @@
       "at": 17.033333333333335
     },
     {
-      "operator": "chr_0036_jsspsi",
-      "skill": "chr_0036_jsspsi_combo_skill",
-      "at": 17.133333333333333
-    },
-    {
       "operator": "chr_0016_laevat",
       "skill": "chr_0016_laevat_ult_attack1",
       "at": 18.933333333333334

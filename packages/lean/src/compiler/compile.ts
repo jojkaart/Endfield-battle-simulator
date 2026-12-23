@@ -91,6 +91,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   const model = {
     fightFrames: scenario.durationFrames,
     controlled: team.controlled,
+    chainPause: teammatePauseFrames(ctx),
     operators,
     skills: skills.list,
     hits: hits.list,
@@ -156,7 +157,6 @@ function compileOperator(team: Team, { applications, classes, hits }: { readonly
     orderInFrame: ids.indexOf(id),
     openingDelay: teammateStartFrames(ctx, id, true),
     attackDelay: teammateStartFrames(ctx, id),
-    chainPause: teammatePauseFrames(ctx),
     buttons: buttonsOf(team, operator),
     comboRank: comboRank(ctx, id),
     statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status)),

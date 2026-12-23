@@ -328,11 +328,13 @@ describe("a slow-down", () => {
     return { kind, hits: [], timing: { slowdowns: [slowdown], ...more } };
   };
   const resets = slows("combo", 40, { resets: [{ at: 9, priority }] });
+  /** Over before that. */
+  const brief = slows("combo", 6);
   /** On its way from frame 1 on. */
   const shot: Act = { kind: "battle", hits: [{ at: 30, launch: 1 }] };
   const lands = (presses: readonly (readonly [number, string])[]) => {
     const always = raises("short", 0.5, { target: "team", duration: 29 / 30 });
-    const a: Kit = { skills: { shot, resets }, buffs: [always], triggers: [when("short", onCast("battle"), gives("short"))] };
+    const a: Kit = { skills: { shot, resets, brief }, buffs: [always], triggers: [when("short", onCast("battle"), gives("short"))] };
     const { landed } = play({ a, b: { skills: { shot, combo: slows("combo", 40), stop: slows("ultimate", 40) } } }, presses);
     return Object.fromEntries(landed.filter(([frame]) => frame < 100).map(([frame, what]) => [what.replace(/ 1$/, ""), frame]));
   };
@@ -342,9 +344,30 @@ describe("a slow-down", () => {
     expect(lands([[0, "b.shot"], [10, "a.resets"]])).toEqual({ "b.shot": 39 });
     // Of the 40 frames from 5 on, 14 are over by its frame 9.
     expect(lands([[0, "a.shot"], [5, "b.combo"], [10, "a.resets"]])).toEqual({ "a.shot": 44 });
-    // One that starts before that frame ends there too; an ultimate's stop goes on.
-    expect(lands([[0, "b.shot"], [10, "a.resets"], [15, "b.combo"]])).toEqual({ "b.shot": 39 });
+    // An ultimate's stop goes on.
     expect(lands([[0, "a.shot"], [5, "b.stop"], [10, "a.resets"]])).toEqual({ "a.shot": 70 });
+  });
+
+  it("ends there too where it begins before the reset comes", () => {
+    // A buff of 29 frames from frame 0 on is over at 38: the 9 of the slow-down that resets, and none of the 40 from 15 on.
+    const a: Kit = { skills: { strike, resets }, buffs: [raises("short", 0.5, { target: "team", duration: 29 / 30 })], triggers: [when("short", onCast("battle"), gives("short"), { maxCount: 1 })] };
+    const { landed } = play({ a, b: { skills: { strike, combo: slows("combo", 40) } } }, [[0, "a.strike"], [10, "a.resets"], [15, "b.combo"], [35, "b.strike"]]);
+    expect(landed.map(([frame, what, damage]) => [frame, what, damage]).filter(([, what]) => what === "b.strike 1")).toEqual([[40, "b.strike 1", 1]]);
+  });
+
+  it("gives its time back only to what it held: not to a skill pressed inside it, nor to who had their own combo running", () => {
+    expect(lands([[0, "b.combo"], [2, "a.shot"], [10, "a.resets"]])).toEqual({ "a.shot": 32 });
+    // a's own combo spared them b's.
+    expect(lands([[0, "a.shot"], [2, "a.brief"], [5, "b.combo"], [10, "a.resets"]])).toEqual({ "a.shot": 30 });
+  });
+
+  it("gives a teammate's next attack no time back when it began to wait inside it", () => {
+    const next = (resets: Act) => {
+      const b: Kit = { skills: { strike, one: { kind: "basic", hits: [{}], timing: { inputMap: ["none"] } } } };
+      const { landed } = play({ a: { skills: { combo: slows("combo", 40), resets } }, b }, [[0, "a.combo"], [5, "b.strike"], [10, "a.resets"]], { durationFrames: 600 });
+      return landed.find(([, what]) => what === "b.one 1")?.[0];
+    };
+    expect(next(resets)).toBe(next(slows("combo", 9)));
   });
 });
 

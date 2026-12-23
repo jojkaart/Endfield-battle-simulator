@@ -900,10 +900,11 @@ the same owner took at the same frame says `taken by owner:trigger`,
 TimelineState.triggerFirings, watched triggers only), `gates
 --windows-in-cooldown [--kept-from <ref>]` (each combo window stretch
 opened only inside its combo's cooldown, from the kept gate windows,
-GateWindow.ready / pressed, gatesview.ts cooldownStretches: a window
-question over every log without a replay; `node
+GateWindow.ready / pressed, gatesview.ts cooldownStretches: only
+`--assume combo-window-cooldown=trigger` has any; `node
 scripts/probes/timing/shut-presses.ts --from <ref> [--assume <id>=<r>]
-[--list]`: the presses a reading turns shut, joined by GateRow.key,
+[--list]`: the presses shut now and not under a reading (the old
+`trigger` by default), joined by GateRow.key,
 gatesview.ts gateRowKey, made in the view; world time between two
 replay frames: replayclock.ts `worldFramesBetween(replay, a, b)`
 (BuffReplay.appliedStops), never one state's `slowdowns`, a working
@@ -914,8 +915,8 @@ or refreshed each and by what, an event its cooldown kept out, each
 press with the window it found, the logged press and the hits at its
 ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
 record; it and `gates` name a source-less window's opener by its kit
-trigger, WindowTrace.fired; a combo trigger during the cooldown opens
-the window: `combo-window-cooldown`, default `trigger`, round 47; a
+trigger, WindowTrace.fired; a combo trigger during the cooldown is
+lost: `combo-window-cooldown`, default `shut`, round 97; a
 press leaves its window open, count 1, `pressed`, which replayrun.ts
 openerAhead counts as shut: `combo-window-press`, default `kept`, round
 49; a window-timing reading's first check: `node
@@ -1423,11 +1424,9 @@ fight orders nothing (windowsAhead returns none when ctx.replayed: the
 log check's earliestStart calls reached it, round 55's c77c); of the
 logs' 235 presses with an older icon up, 90 are the placement's order
 inside one slow-down and 87 an icon opened inside its cooldown
-(open-problems "Time gates" 9); combo-window-cooldown is the reading
-with the largest team cost measured (round 57: `shut` −2 to −12%
-sustained DPS, shut presses 20 → 67); the logs decide it for `shut`
-(round 94: scripts/probes/timing/cooldown-triggers-report.ts; the
-default still `trigger` until the examples' lists move with it). A kit
+(open-problems "Time gates" 9), which is lost since round 97
+(combo-window-cooldown `shut`, decided by the logs in round 94:
+scripts/probes/timing/cooldown-triggers-report.ts). A kit
 test whose hand-made rotation presses a combo with an older icon up pins
 `combo-queue: free`, saying why. A rules list presses every combo its
 team can light: under `queue` an unpressed icon blocks every newer one
@@ -1454,11 +1453,7 @@ tests/policy-checks.test.ts holds every example list to (the CLI's
 lines name the function, never the test file: round 73). A kit stack a game buff shows names it as
 `StackDef.gameBuff` (compiled against BuffData; `efsim kit`'s Stacks
 section and the events view read it, never the note); a kit file's raw
-JSON is @efsim/data `rawKitFile(id)`. A window opener whose game behaviour
-inside the cooldown differs from the engine's combo-window-cooldown
-reading takes openCombo `onCooldown` under a kit assumption of its own
-(TriggerAction.reading), never a branch on the operator in the engine
-(round 53: Typhoeus's typhoeus-combo-kept, in-game test 127); a new kit
+JSON is @efsim/data `rawKitFile(id)`. A new kit
 assumption adds its line to docs/design/assumptions.md's `# Kit
 assumptions` section (its last; assumptionNotes stops there)
 (tests/engine-assumptions.test.ts). A kit

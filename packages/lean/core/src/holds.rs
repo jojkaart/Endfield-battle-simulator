@@ -5,42 +5,35 @@ use crate::fight::Fight;
 use crate::ids::OperatorId;
 use crate::kinds::Clock;
 use crate::model::{HitStop, Model, Slowdown, SlowdownKind};
-use crate::stops::Stop;
+use crate::stops::{Stop, Stops};
 use crate::time::{Frame, Hold, rounded};
 
-/// A cast slows everyone but its caster.
-pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, slowdowns: &[Slowdown]) {
+/// A cast slows everyone but its caster, a combo's at most until a reset still to come.
+pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, slowdown: Slowdown) {
     fight.stops.drop_over(fight.now);
-    for slowdown in slowdowns {
-        let length = model.curves[slowdown.curve.0].len() as Frame;
-        let start = fight.now + slowdown.from;
-        add_stop(
-            model,
-            fight,
-            Stop {
-                start,
-                length,
-                curve: slowdown.curve,
-                curve_from: 0,
-                caster: Some(caster),
-                kind,
-                until_reset: slowdown.until_reset,
-            },
-        );
+    let mut stop = Stop::new(model, fight.now, slowdown.curve, kind, fight.casts);
+    if slowdown.until_reset && fight.stops.reset > fight.now {
+        stop.length = stop.length.min(fight.stops.reset - fight.now);
     }
+    add_stop(model, fight, Stop { caster: Some(caster), until_reset: slowdown.until_reset, ..stop });
 }
 
 /// A skill resets the slow-downs of the combos: the game keeps one of them at a time, and a reset is one that slows
-/// nothing. What they would still have held comes that much sooner.
-pub fn end_slowdowns(model: &Model, fight: &mut Fight) {
-    let start = fight.now;
+/// nothing. The cast that brings it says beforehand that it comes at `start`. What they held comes sooner by what they
+/// would still have taken; whoever they spared, and a skill pressed inside them, gets nothing back.
+pub fn end_slowdowns(model: &Model, fight: &mut Fight, start: Frame) {
     let before = fight.stops.clone();
-    fight.stops.reset(start);
+    fight.stops.end_at_reset(start);
     let after = fight.stops.clone();
-    let back = |clock| rounded(before.still_to_take(model, clock, start) - after.still_to_take(model, clock, start));
-    hold_world(model, fight, Hold { start, frames: -back(None) });
+    let back = |clock, cast| {
+        let still = |stops: &Stops| stops.still_to_take(model, clock, cast, start);
+        Hold { start, frames: -rounded(still(&before) - still(&after)) }
+    };
+    hold_world(model, fight, back(None, None));
     for operator in (0..model.operators.len()).map(OperatorId) {
-        hold_operator(model, fight, operator, Hold { start, frames: -back(Some(operator)) });
+        let last_cast = fight.acts.last_cast(operator);
+        fight.schedule.hold_by_cast(model, operator, (start, last_cast), |cast| back(Some(operator), cast));
+        fight.acts.hold(operator, back(Some(operator), last_cast));
     }
 }
 
@@ -51,14 +44,11 @@ pub fn stop_for_break(model: &Model, fight: &mut Fight) {
     if fight.stops.any_ultimate(now) {
         return;
     }
-    let curve = model.enemy.break_curve;
-    let length = model.curves[curve.0].len() as Frame;
-    let stop =
-        Stop { start: now, length, curve, curve_from: 0, caster: None, kind: SlowdownKind::Other, until_reset: false };
+    let stop = Stop::new(model, now, model.enemy.break_curve, SlowdownKind::Other, fight.casts);
     fight.stops.drop_over(now);
     if fight.stops.speed_of(model, None, now) < 1.0 {
-        fight.stops.hold(now, length);
-        let hold = Hold { start: now, frames: length };
+        fight.stops.hold(now, stop.length);
+        let hold = Hold { start: now, frames: stop.length };
         hold_world(model, fight, hold);
         (0..model.operators.len()).for_each(|operator| hold_operator(model, fight, OperatorId(operator), hold));
         fight.stops.add(stop);
@@ -67,11 +57,12 @@ pub fn stop_for_break(model: &Model, fight: &mut Fight) {
     }
 }
 
-fn add_stop(model: &Model, fight: &mut Fight, stop: Stop) {
+fn add_stop(model: &Model, fight: &mut Fight, mut stop: Stop) {
     let world = Hold { start: stop.start, ..held_by(model, fight, &stop, None) };
     hold_world(model, fight, world);
     for operator in (0..model.operators.len()).map(OperatorId) {
-        if !fight.stops.spares(&stop, operator) {
+        stop.spared[operator.0] = fight.stops.spares(&stop, operator);
+        if !stop.spared[operator.0] {
             let hold = held_by(model, fight, &stop, Some(operator));
             hold_operator(model, fight, operator, hold);
         }
@@ -90,12 +81,11 @@ fn add_stop(model: &Model, fight: &mut Fight, stop: Stop) {
 fn held_by(model: &Model, fight: &Fight, stop: &Stop, operator: Option<OperatorId>) -> Hold {
     let mut first = None;
     let mut lost = 0.0;
-    for (index, scale) in model.curves[stop.curve.0].iter().enumerate() {
-        let frame = stop.start + index as Frame;
+    for frame in stop.start..stop.end() {
         if operator.is_some_and(|x| fight.stops.in_own(x, SlowdownKind::Ultimate, frame)) {
             continue;
         }
-        let more = fight.stops.speed_of(model, operator, frame) - scale;
+        let more = fight.stops.speed_of(model, operator, frame) - stop.scale(model, frame);
         if more > 0.0 {
             first.get_or_insert(frame);
             lost += more;
@@ -106,7 +96,7 @@ fn held_by(model: &Model, fight: &Fight, stop: &Stop, operator: Option<OperatorI
 
 /// The world stands still, and with it the enemy, every buff's time, the combo windows and some triggers' cooldowns.
 fn hold_world(model: &Model, fight: &mut Fight, hold: Hold) {
-    fight.statuses.hold(model, hold, false);
+    fight.statuses.hold(model, fight.now, hold, false);
     fight.stagger.hold(hold);
     fight.enemy_attacks.hold(hold);
     fight.buffs.hold(model, hold, |_| true);
@@ -150,7 +140,7 @@ fn slow_own_skill(fight: &mut Fight, operator: OperatorId, stop: &HitStop) {
 /// The enemy stands still. The Arts reactions run on: the game keeps them as statuses of their own, whose time and ticks
 /// the logs show unheld.
 fn hold_enemy(model: &Model, fight: &mut Fight, hold: Hold) {
-    fight.statuses.hold(model, hold, true);
+    fight.statuses.hold(model, fight.now, hold, true);
     fight.stagger.hold(hold);
     fight.enemy_attacks.hold(hold);
     fight.schedule.hold_clocks(model, &[Clock::Enemy], hold);

@@ -8,11 +8,11 @@ import { computeHit, computeReaction, decide, finisherModifier, type DamageOptio
 import { ATK_SNAPSHOT_ZONES, combustionTickZones, type Modifier } from "../effects.ts";
 import { EngineError } from "../errors.ts";
 import { type EventSource, type GameData, type KitHit, type KitSkill, landedCountsAt, resolveApplication } from "../model.ts";
-import { type BattleEvent, causeMatches, eventMatches, type KitTrigger, triggerActionAt } from "../events.ts";
+import { type BattleEvent, causeMatches, eventMatches, triggerActionAt } from "../events.ts";
 import { type EvalContext, evaluate } from "../expr.ts";
 import { activeAt, resolveValue } from "../buffs.ts";
 import { applyToEnemy, type EnemyStatus, expireStatus, type HitApplication, MAX_INFLICTION_STACKS, NO_STATUS, ownHitEnemy, type StatusEvent, withDueTicks } from "../status.ts";
-import type { LandedHit, LandingFacts, LandingInputs, PendingBurst, PendingHit, ReactionRecord, TargetLanding, TimelineContext, TimelineState } from "./state.ts";
+import type { LandedHit, LandingFacts, LandingInputs, Origin, PendingBurst, PendingHit, ReactionRecord, TargetLanding, TimelineContext, TimelineState } from "./state.ts";
 import { enemyAwayAt, kitSkill, pairedCritKey, panelAt } from "./context.ts";
 import { dealPoise, gainEnergy, gainSp, isStaggered, spGrantOf } from "./resources.ts";
 import { artsIntensity, attackerSide, buffSituation, damageOptions, healEvents, retakeCombustionSnapshots, situationAt, statusTweaks } from "./situation.ts";
@@ -121,7 +121,7 @@ const dealsDamage = (e: StatusEvent): boolean => eventReaction(e) !== null;
 
 /** A physical status whose own damage comes before its applying hit's (engine assumption status-hit-order): Lift, Knockdown, Crush. */
 const ownDamageFirst = (e: StatusEvent): boolean => e.kind === "physical" && e.status !== "breach";
-/** A hit's status events that are its Shatter: the shatter and the Solidification it removes. */
+/** The status events that are a Shatter: the shatter and the Solidification it removes. */
 const shatterEvent = (e: StatusEvent): boolean => e.kind === "shatter" || (e.kind === "statusConsumed" && e.status === "solidification");
 
 /**
@@ -564,6 +564,97 @@ function landOnOthers(scope: LandingScope, state: TimelineState, consumed: numbe
   return { st, landings, events };
 }
 
+/** Who applied some statuses, and when: a hit or a trigger. */
+interface Applier {
+  readonly operator: string;
+  readonly frame: number;
+  readonly fromKind: SkillType | "none";
+  readonly cast?: number;
+  readonly origin: Origin | null;
+}
+
+/** The state as the damage of statuses just applied still reads some of it (beforeStatusDamage). */
+interface BeforeTriggers {
+  /** With only what the triggers on the infliction itself gave. */
+  readonly onInfliction: TimelineState;
+  /** With what those on every event but the Shatter's gave; undefined where no Lift, Knock Down or Crush Shatters. */
+  readonly shatter?: TimelineState;
+}
+
+/**
+ * The triggers that act before the damage of statuses just applied, by a hit or by a trigger: a buff they give already
+ * counts for it. Those on the infliction itself (inflictionApplied: the game's abilityEvent 126, sent before it resolves
+ * the infliction into a reaction) run first, so a reaction's own hit sees what they give; those on the reaction or status
+ * come after it (recordStatus). pending/zmdlogs-a7a7a40c97ed.json at 3859 ms and pending/zmdlogs-891566c224f8.json at
+ * 6787 and 31010 ms: Arcane's Corrosion hit has Solemn Phalanx's INT Arts DMG, which her battle skill's infliction
+ * creates, and not Hot Work's Nature DMG, which the Corrosion creates (test 51). `burst`: a hit computed as a burst.
+ */
+function beforeStatusDamage(ctx: TimelineContext, state: TimelineState, statuses: readonly StatusEvent[], burst: readonly StatusEvent[], by: Applier): { readonly st: TimelineState; readonly before: BeforeTriggers } {
+  if ((!statuses.length && !burst.length) || !ctx.beforeDamage) return { st: state, before: { onInfliction: state } };
+  const own = asEvents([...statuses, ...burst], by.fromKind, by.cast);
+  const run = (st: TimelineState, events: readonly BattleEvent[], onInfliction: boolean) =>
+    runTriggers(ctx, st, events, by.origin, (t) => t.beforeDamage === true && (t.on.event === "inflictionApplied") === onInfliction, false);
+  const onInfliction = run(state, own, true);
+  let st = onInfliction;
+  let shatter: TimelineState | undefined;
+  if (shatters(statuses)) {
+    // The Shatter's own triggers come after the Lift's damage (landFirst): those on the other events first.
+    const ofShatter = (e: BattleEvent) => e.type === "status" && shatterEvent(e.event);
+    st = shatter = run(st, own.filter((e) => !ofShatter(e)), false);
+    st = run(st, own.filter(ofShatter), false);
+  } else st = run(st, own, false);
+  // A Breach has its applier's Arts Intensity after those triggers: what they stand for comes before the data's
+  // FractureAction (Pogranichnik's battle skill: the SP of the Vulnerable stacks consumed, then the Breach;
+  // the SP fills his Living Banner's bank, whose Fervent Morale layer adds Arts Intensity +8: c4f307cd039a's 34.04 s
+  // Breach reads ×1.008 without the layer that SP made, as do the hits under it).
+  if (statuses.some((e) => e.kind === "physical" && e.status === "breach")) {
+    const ai = artsIntensity(ctx, st, by.operator, by.frame);
+    const physical = st.enemy.physical.map((x) => (x.status === "breach" && x.operator === by.operator && x.appliedAt === by.frame && x.artsIntensity < ai ? { ...x, artsIntensity: ai } : x));
+    if (physical.some((x, i) => x !== st.enemy.physical[i])) st = { ...st, enemy: { ...st.enemy, physical } };
+  }
+  return { st, before: { onInfliction, ...(shatter ? { shatter } : {}) } };
+}
+
+/**
+ * Whether a forced Lift (Knock Down, Crush) Shatters a Solidified enemy: the status's own damage comes first (the data's
+ * AirborneAction before the Shatter), so it sees the Solidification and not what the Shatter's triggers give.
+ * a27bc3527682 at 14630 / 44993 / 63630 ms and ad7f5ee2c91c at 12173 / 38169 ms: Estella's combo Lifts read with OBJ
+ * Razorhorn's DMG vs Solidified (+0.224 / +0.176) and without the ATK its Shatter's consumption makes (+0.336 / +0.264),
+ * 5 of 5 exactly; the Shatter and the combo's own hit read the ATK.
+ */
+const shatters = (statuses: readonly StatusEvent[]): boolean => statuses.some(shatterEvent) && statuses.some(ownDamageFirst);
+
+/**
+ * The damage of the Lift, Knock Down or Crush among some applied statuses, and what that sets off (`was`: the enemy
+ * before them); `rest`: the other statuses.
+ */
+function landFirst(ctx: TimelineContext, state: TimelineState, statuses: readonly StatusEvent[], before: BeforeTriggers, was: EnemyStatus | undefined, by: Applier): { readonly st: TimelineState; readonly rest: readonly StatusEvent[] } {
+  if (!statuses.some(ownDamageFirst)) return { st: state, rest: statuses };
+  const firsts = statuses.filter(ownDamageFirst);
+  const crits: StatusCrits = new Map();
+  const solidified = shatters(statuses) ? (was?.statuses ?? []).filter((x) => x.status === "solidification" && x.expiresAt > by.frame) : [];
+  const enemy = solidified.length ? { ...state.enemy, statuses: [...state.enemy.statuses.filter((x) => x.status !== "solidification"), ...solidified] } : state.enemy;
+  const side = before.shatter ? attackerSide(before.shatter, by.operator, by.frame) : undefined;
+  const st = recordStatus(ctx, state, firsts, enemy, was, before.onInfliction, crits, side);
+  return { st: afterStatusDamage(ctx, st, firsts, crits, by), rest: statuses.filter((e) => !firsts.includes(e)) };
+}
+
+/** The triggers that act after the damage of applied statuses. */
+const afterStatusDamage = (ctx: TimelineContext, st: TimelineState, statuses: readonly StatusEvent[], crits: StatusCrits, by: Applier): TimelineState =>
+  runTriggers(ctx, st, asEvents(statuses, by.fromKind, by.cast, crits), by.origin, ctx.beforeDamage ? (t) => !t.beforeDamage : undefined);
+
+/**
+ * What a trigger's application did, as a hit's: the triggers that act before the statuses' damage, their damage, the
+ * others (`was`: the enemy before it). A Combustion keeps the attacker side with what the first gave.
+ */
+export function landTriggerStatuses(ctx: TimelineContext, state: TimelineState, statuses: readonly StatusEvent[], was: EnemyStatus, by: Applier): TimelineState {
+  if (!statuses.length) return state;
+  const { st: triggered, before } = beforeStatusDamage(ctx, state, statuses, [], by);
+  const { st, rest } = landFirst(ctx, retakeCombustionSnapshots(triggered, statuses), statuses, before, was, by);
+  const crits: StatusCrits = new Map();
+  return afterStatusDamage(ctx, recordStatus(ctx, st, rest, st.enemy, was, before.onInfliction, crits), rest, crits, by);
+}
+
 /**
  * Lands one pending hit: its own effects, its damage, then the triggers its events start. A delayed hit
  * (KitHit.enemyDelay) lands twice: its effects at its frame, which schedules its damage (PendingHit.deferred).
@@ -648,41 +739,9 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const burst: StatusEvent[] = reaction?.kind === "burst" && !away
     ? [...(late ? [] : [{ kind: "burstApplied", frame: hit.frame, operator: hit.operator, element: reaction.element } as const]), ...(withDamage ? [{ kind: "burst", frame: hit.frame, operator: hit.operator, element: reaction.element } as const] : [])]
     : [];
-  // Triggers that act before the hit's damage on its own status events (a buff they apply already counts for it).
-  // Those on the infliction itself (inflictionApplied: the game's abilityEvent 126, sent before it resolves the
-  // infliction into a reaction) run first, so a reaction's own hit sees what they give; those on the reaction or status
-  // come after it (beforeTriggers, recordStatus). pending/zmdlogs-a7a7a40c97ed.json at 3859 ms and
-  // pending/zmdlogs-891566c224f8.json at 6787 and 31010 ms: Arcane's Corrosion hit has Solemn Phalanx's INT Arts DMG,
-  // which her battle skill's infliction creates, and not Hot Work's Nature DMG, which the Corrosion creates (test 51).
-  let beforeTriggers = st;
-  // A forced Lift (Knock Down, Crush) on a Solidified enemy Shatters it, and the status's own damage comes first (the
-  // data's AirborneAction before the Shatter; status-hit-order `first`, below): it sees the Solidification and not what
-  // the Shatter's triggers give. a27bc3527682 at 14630 / 44993 / 63630 ms and ad7f5ee2c91c at 12173 / 38169 ms:
-  // Estella's combo Lifts read with OBJ Razorhorn's DMG vs Solidified (+0.224 / +0.176) and without the ATK its
-  // Shatter's consumption makes (+0.336 / +0.264), 5 of 5 exactly; the Shatter and the combo's own hit read the ATK.
-  const shattering = statusEvents.some(shatterEvent) && statusEvents.some(ownDamageFirst);
-  let beforeShatter: TimelineState | undefined;
-  if ((statusEvents.length || burst.length) && ctx.beforeDamage) {
-    const own = asEvents([...statusEvents, ...burst], kind, castIndex);
-    const onInfliction = (t: KitTrigger) => t.on.event === "inflictionApplied";
-    st = runTriggers(ctx, st, own, { operator: hit.operator, kind }, (t) => t.beforeDamage === true && onInfliction(t), false);
-    beforeTriggers = st;
-    if (shattering) {
-      // The Shatter's own triggers come after the Lift's damage (below): those on the other events first.
-      st = runTriggers(ctx, st, own.filter((e) => e.type !== "status" || !shatterEvent(e.event)), { operator: hit.operator, kind }, (t) => t.beforeDamage === true && !onInfliction(t), false);
-      beforeShatter = st;
-      st = runTriggers(ctx, st, own.filter((e) => e.type === "status" && shatterEvent(e.event)), { operator: hit.operator, kind }, (t) => t.beforeDamage === true && !onInfliction(t), false);
-    } else st = runTriggers(ctx, st, own, { operator: hit.operator, kind }, (t) => t.beforeDamage === true && !onInfliction(t), false);
-    // A Breach the hit applied has its applier's Arts Intensity after those triggers: what they stand for comes before
-    // the data's FractureAction (Pogranichnik's battle skill: the SP of the Vulnerable stacks consumed, then the Breach;
-    // the SP fills his Living Banner's bank, whose Fervent Morale layer adds Arts Intensity +8: c4f307cd039a's 34.04 s
-    // Breach reads ×1.008 without the layer that SP made, as do the hits under it).
-    if (statusEvents.some((e) => e.kind === "physical" && e.status === "breach")) {
-      const ai = artsIntensity(ctx, st, hit.operator, hit.frame);
-      const physical = st.enemy.physical.map((x) => (x.status === "breach" && x.operator === hit.operator && x.appliedAt === hit.frame && x.artsIntensity < ai ? { ...x, artsIntensity: ai } : x));
-      if (physical.some((x, i) => x !== st.enemy.physical[i])) st = { ...st, enemy: { ...st.enemy, physical } };
-    }
-  }
+  const by: Applier = { operator: hit.operator, frame: hit.frame, fromKind: kind, ...(castIndex !== undefined ? { cast: castIndex } : {}), origin: { operator: hit.operator, kind } };
+  const { st: triggered, before: beforeTriggers } = beforeStatusDamage(ctx, st, statusEvents, burst, by);
+  st = triggered;
   let stacksChanged: string[] = [];
   if (kitHit.gains?.length && !late) {
     const was = st.stacks[hit.operator] ?? {};
@@ -710,16 +769,9 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   // where such a status crit below the Wolven Blood max (Rossi's 2fd9 14.56 and 42.14 s, d572 5.50 and 77.69 s, 4e5e
   // 12.22 s…; Chen's a9d7 12.04, 40.46, 61.52 s, c4f3 65.57 s) have the applying hit read the layer that crit made
   // (scripts/probes/same-ms/batches.ts); the Endministrator's crystal shatter on it before the hit too (her kit's K1).
-  const statusFirst = statusEvents.some(ownDamageFirst) && engineReading(ctx.scenario, "status-hit-order") === "first" ? statusEvents.filter(ownDamageFirst) : [];
-  if (statusFirst.length) {
-    const firstCrits: StatusCrits = new Map();
-    const solidified = shattering ? (before.enemy?.statuses ?? []).filter((x) => x.status === "solidification" && x.expiresAt > hit.frame) : [];
-    const firstEnemy = solidified.length ? { ...st.enemy, statuses: [...st.enemy.statuses.filter((x) => x.status !== "solidification"), ...solidified] } : st.enemy;
-    const firstSide = shattering && beforeShatter ? attackerSide(beforeShatter, hit.operator, hit.frame) : undefined;
-    st = recordStatus(ctx, st, statusFirst, firstEnemy, before.enemy, beforeTriggers, firstCrits, firstSide);
-    st = runTriggers(ctx, st, asEvents(statusFirst, kind, castIndex, firstCrits), { operator: hit.operator, kind }, ctx.beforeDamage ? (t) => !t.beforeDamage : undefined);
-  }
-  const afterEvents = statusFirst.length ? statusEvents.filter((e) => !statusFirst.includes(e)) : statusEvents;
+  const landedFirst = engineReading(ctx.scenario, "status-hit-order") === "first" ? landFirst(ctx, st, statusEvents, beforeTriggers, before.enemy, by) : { st, rest: statusEvents };
+  st = landedFirst.st;
+  const afterEvents = landedFirst.rest;
   // A finisher (skillSpecification 8) is multiplied by the enemy's finisher multiplier (attribute 27).
   const finisher = !hit.trigger && ctx.data.skills[hit.skillId]?.timing?.specification === 8;
   const critMode = ctx.scenario.options.crit;
@@ -805,7 +857,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     st = gainEnergy(ctx, st, hit.operator, amount, hit.frame, { source: "hits" });
   }
   const crits: StatusCrits = new Map();
-  st = recordStatus(ctx, st, afterEvents, enemyAtDamage, before.enemy, beforeTriggers, crits);
+  st = recordStatus(ctx, st, afterEvents, enemyAtDamage, before.enemy, beforeTriggers.onInfliction, crits);
   if (lateEvents.length) st = recordStatus(ctx, st, lateEvents, st.enemy, undefined, beforeLateTriggers, crits);
   const onOthers = landOnOthers(scope, st, consumed, others, othersBefore, crits);
   st = onOthers.st;

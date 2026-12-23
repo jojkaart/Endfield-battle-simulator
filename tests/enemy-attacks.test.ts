@@ -12,16 +12,18 @@ import {
   createContext,
   earliestStart,
   init,
-
   playRules,
   resolveRuleList,
   rulesFight,
+  startsBy,
   typicalActionsOf,
   typicalAttacks,
   withSeconds,
   type RuleList,
   type TimelineScenario,
+  type TimelineState,
 } from "@efsim/engine";
+import { castSkill } from "../packages/engine/src/timeline/casting.ts";
 import { readScenario } from "@efsim/cli";
 import { seedJobs } from "../packages/cli/src/diagnose.ts";
 
@@ -90,6 +92,52 @@ describe("the schedule (typicalAttacks)", () => {
       ["attack", true],
       ["charge", true],
     ]);
+  });
+});
+
+describe("a slow-down that starts later than its cast (state.ts PendingStop)", () => {
+  // Camille's finisher holds the world from its frame 46: what comes up between the cast and the stop waits for it too.
+  const CAMILLE = "chr_0033_camille";
+  const FROM = 46;
+  const sc = fight(readScenario(join(ROOT, "examples/camille-gilberta.scenario.json")));
+  const ctx = createContext(data, sc);
+  const attacks = typicalActionsOf(ctx).attack.map((a) => a.frame);
+  // An attack 20 frames into the finisher, the next one after the stop.
+  const k = attacks.findIndex((f, i) => f > 60 && (attacks[i + 1] ?? 0) > f + 60);
+  const [first, second] = [attacks[k] as number, attacks[k + 1] as number];
+  const cast = (st: TimelineState, skill: string, at: number) => castSkill(ctx, advance(ctx, st, at), CAMILLE, `${CAMILLE}_${skill}`, at, false).state;
+  const next = (st: TimelineState) => st.scheduled.filter((x) => x.kind === "enemyAction" && x.act === "attack").map((x) => x.frame);
+  const windowed = (st: TimelineState, until: number): TimelineState => ({ ...st, comboWindow: { x: { from: st.frame, until, count: 1 } } });
+  const held = Math.round((data.skills[`${CAMILLE}_power_attack`]?.timing?.slowdowns[0]?.scales ?? []).reduce((n, v) => n + 1 - v, 0));
+
+  it("holds the attack and the combo window that came up after the cast", () => {
+    expect(data.skills[`${CAMILLE}_power_attack`]?.timing?.slowdowns.map((d) => d.from)).toEqual([FROM]);
+    expect(held).toBeGreaterThan(0);
+    const between = windowed(advance(ctx, cast(init(ctx), "power_attack", first - 20), first + 1), first + 100);
+    expect(next(between)).toEqual([second]);
+    const after = advance(ctx, between, first - 20 + FROM);
+    expect(next(after)).toEqual([second + held]);
+    expect(after.comboWindow["x"]?.until).toBe(first + 100 + held);
+  });
+
+  it("never starts where the cast ends before it", () => {
+    const cut = cast(cast(init(ctx), "power_attack", first - 20), "attack1", first + 1);
+    const after = advance(ctx, windowed(cut, first + 100), first - 20 + FROM);
+    expect(next(after)).toEqual([second]);
+    expect(after.comboWindow["x"]?.until).toBe(first + 100);
+  });
+
+  it("moves a teammate's next press as it will: judged across the stop or from its frame, the same start", () => {
+    const GILBERTA = "chr_0013_aglina";
+    const at = first - 20;
+    const finisher = cast(init(ctx), "power_attack", at);
+    const st = castSkill(ctx, advance(ctx, finisher, at + 10), GILBERTA, `${GILBERTA}_normal_skill`, at + 10, false).state;
+    const next = { operator: GILBERTA, skill: `${GILBERTA}_normal_skill` };
+    const start = earliestStart(ctx, advance(ctx, st, at + FROM), next);
+    const frame = "frame" in start ? start.frame : NaN;
+    expect(frame).toBeGreaterThan(at + FROM);
+    expect(earliestStart(ctx, st, next)).toEqual({ frame });
+    expect([startsBy(ctx, st, next, frame - 1), startsBy(ctx, st, next, frame)]).toEqual([false, true]);
   });
 });
 

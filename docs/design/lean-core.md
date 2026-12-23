@@ -185,17 +185,12 @@ A round that must break one of these writes down which, why, and what would let 
 
 ### Meant differences from the old engine
 
-Things of the old engine that were left out as they have no meaning in the game; the second press alone shows in our fights:
+Things of the old engine that were left out as they have no meaning in the game; none shows in our fights:
 
 - **SP is a plain sum.** The old engine rounds it to fifteenths so that sums of small gains come out even; here a cost
   missed by less than a billionth is paid.
 - **A jump judged late** is skipped only when the cast has come past it, not also when one of its hits has landed.
 - **A buff used up keeps its place** among those given; the old engine moves it to the end with a new start.
-- **A second press on one frame is judged on all that the first one gave at once.** The old engine asks for ultimate energy
-  and combo windows after that, for SP and what a kit wants before it, so the press comes a frame later (packages/engine/src/timeline/timing.ts
-  `gatesFrom`: `spAt(state, frame)` beside `advance(ctx, state, frame)`), or inside a hit-stop that just began. Seen in
-  random teams with Typhoeus, whose fifth arrow lands on the frame it is cast. The line for the old engine, with which 200
-  such teams are equal: docs/tried/2026-12-22-lean-next-press-after-landing.diff.
 - **A food lasts the whole fight**, as every one in the data lasts as long as the fights we play. The old engine's is over
   on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
   refused.
@@ -213,32 +208,20 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
 - **What a buff is worth** is read as it is given, after what the triggers before it on the same event did, as its layers
   and every other action's numbers are. The old engine reads it as the event happened, and so does the game where a buff
   is made in the event's own handler (Grizzled Edge's). Three kits read the fight for it: Gilberta's field (the enemy's
-  Vulnerable), Grizzled Edge (Susceptible or Staggered) and Sundered Prince (who is controlled). No kit has a
-  trigger before them on their event that changes what they read, so no real fight differs; made-up ones do
-  (`random --made-up --applying`, seeds 72 and 195). Reading it at the event would need every trigger's worth kept from
-  the moment its condition is judged, also over a trigger's delay.
+  Vulnerable), Grizzled Edge (Susceptible or Staggered) and Sundered Prince (who is controlled). No kit has a trigger
+  before them on their event that changes what they read; the first that does changes the core. That would need every
+  trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
+  (`random --made-up --applying`, seeds 72 and 195).
 - **A second touch in a combo window that a stop kept open** repeats what opened the window. The old engine counts 180 raw
   frames from the event and falls back to the enemy's infliction after them. No data decides it.
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
-  every condition; the old engine judges the second by what the first left. Arclight and Pogranichnik have two such, but
-  one for each potential.
+  every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
+  there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
+  potential); the first that does changes the core.
 - **When a teammate is free whose skill jumps on its first frame and is stopped by a trigger on the same one:** the old
-  engine counts the stop, the core doesn't. Typhoeus's fifth arrow has such a stop and no such jump, fourteen skills the
-  jump and no such stop.
-
-And one rule where the old engine has two:
-
-- **What a trigger applies acts as what a hit applies**, status by status: the triggers that act before damage, the
-  status's damage, the other triggers. The old engine does so for a Combustion alone (packages/engine/src/timeline/actions.ts,
-  `case "apply"`); every other status's damage comes first, and all its triggers wait until the trigger's later actions
-  are done. Combustion was changed by itself because a log asked for it: "A Combustion's ticks keep the applier's
-  attacker side; the engine took it as the status was made, before the beforeDamage triggers on its reaction ran, so Hot
-  Work's Heat DMG, Scorching Fangs and Rational Farewell's ATK (all created by the Combustion) were missing" (commit
-  e8054696, Wulfgard's ultimate). Nothing says why the others should differ. The old engine gets the one rule in a
-  timing round, measured on the logs, where Da Pan's forced Lift can decide it. Until then a fight differs where a trigger
-  applies a physical status, Vulnerable or a reaction other than Combustion and another waits for it with
-  `beforeDamage`, or an action after it asks for what those give: of today's kits Da Pan's ultimate alone, with
-  Æthertech on, or beside Pogranichnik or the Endministrator. The suite's fights have none of these teams.
+  engine counts the stop, the core doesn't, and is right: the next step's window goes by the frame the skill is at. One
+  made-up fight in 2000 (`--made-up --paths --seed 81`). Typhoeus's fifth arrow has such a stop and no such jump,
+  fourteen skills the jump and no such stop.
 
 ## The migration
 
@@ -484,8 +467,9 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 |---|---|---|
 | Of several stops the slowest counts; a new one holds only for what the others don't | clock.ts slowDown | data |
 | A cast slows everyone but its caster; the world has every buff, status and window | clock.ts slowDown | data, logs |
+| A slow-down later than its cast's start is the cast's own, as a hit: a jump or the cast's end can take it, and it holds what is there when it starts | casting.ts castSkill | the game's timeline: an action a cast doesn't come to isn't run |
 | Inside their own ultimate an operator isn't held; from its end on they are | clock.ts slowDown | logs, Mechanics 6.2 |
-| A skill can end the combos' slow-downs that run (Arcane's combo): whom they held goes on from there; one whose own combo ran since before wasn't held and gets nothing back | clock.ts resetSlowdowns | data; the engine's error in it below |
+| A skill can end the combos' slow-downs that run (Arcane's combo): whom they held goes on from there; one whose own combo ran since before wasn't held and gets nothing back | clock.ts resetSlowdowns | data; what of it is on its way, below |
 | A field's hits are on the world's clock from their launch, a trigger's from the start, so their operator's own stops hold them too | schedule.ts shiftClock | data (a buff the cast gives deals them) and logs: Zhuang Fangyi's Thunder Strikes |
 | Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
@@ -507,7 +491,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
 | A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
-| A trigger during the cooldown opens the window at once, its icon comes up when the cooldown is over | `combo-window-cooldown` `trigger` | **to change**: the logs say such a trigger is lost (round 94); "Changes on their way" below |
+| A trigger during the cooldown is lost | `combo-window-cooldown` | logs (round 94) |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
 | A jump on a frame its operator is held on skips what comes later by that much more | casting.ts takeJump | round 89, a test |
 
@@ -534,53 +518,41 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
+| But what a status it applies sets off acts at once, before the trigger's next action | landing.ts landTriggerStatuses | as a hit's own statuses do; no log decides it (round 97) |
 
 **Changes on their way**
 
-- *A combo trigger during the cooldown is lost* (`combo-window-cooldown` `shut`, decided in round 94, the default to move in
-  a round of its own). In that round's commit: triggers.rs `open_combo` returns when `ready`, which it has already, is
-  after `fight.now`; `Windows::open` loses its `ready > now ||`, which can't be so any more; checks.ts names `shut`; a
-  test in tests/lean-rules.test.ts. Tried with those lines: two seeds and 32 other builds equal to the engine under
-  `shut`. gates.rs `up_since` stays: a window kept through a press still waits for the cooldown. If a kit is to differ
-  (Typhoeus: docs/tried/2026-12-22-typhoeus-kept-under-shut.diff), that is a field of her opening, refused by name
-  until set C has her.
-
-- *A slow-down's early end gives back time nobody lost.* The engine moves everything of an operator forward by what was left
-  of the combos' slow-downs, also what was pressed inside them, which they never held: Arcane's own combo inside a
-  teammate's comes up to 26 frames early. The core does the same, so that fights compare; the fix, in both: only what was
-  under way when the slow-down began. It also gives an operator back a stop that spared them, which the core doesn't:
-  `resetSlowdowns` leaves out a stop's caster alone, not whom `combo-overlap` spared. The case, with stops of 40 frames: B's
-  combo at frame 2, C's at 6, Arcane's at 10, which resets at 19. A hit of B's due at 30, held by nothing, lands at 20 in
-  the engine, and B's combo counts as begun at frame -25.
+- *What is made inside a stop waits out its rest only if it is a buff, a status or a burst.* An infliction, Vulnerable, a
+  combo's window and a trigger's own hit run on, in both engines; and a reset of the combos' slow-downs gives them back
+  time they never waited, as it does what rightly ran on (a buff that ends with a cast, an operator's own inside their
+  combo). One rule for all of them, checked on the logs, in the engine's next round; the core follows. Until then a reset
+  (Arcane's combo has the only one, on its frame 9) is worked out as the cast starts, in both: as a step of the cast it
+  would give time back to what was made in between, and her teams came apart (30 of 36 fights). Once whatever is made
+  inside a stop waits, it becomes a step of the cast in both, so that a cast cut, held or moved before that frame has no
+  reset or a later one. The rule's test then: a.shot (a hit at 30) at frame 0, b's combo with a stop of 40 frames at 5, a's
+  resetting combo at 10, a's ultimate that cuts it at 15: the shot lands at 70, not at 44.
 
 - *A reaction made during a stop isn't always held by it.* The engine takes a new one for the one it replaces when it has
   by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
   Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
   holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
 
-- *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the engine's player, who never swaps back, makes no
-  basic attack any more: Si, Laevatain, Liino and Gilberta (examples/si-laevatain-liino-gilberta), Si controlled, 300 s,
-  seed 1, make 382 without a rule and 1 with the one rule `{"when": {"ultimate": "Laevatain"}, "do": {"operator":
-  "Laevatain", "cast": "ultimate"}}`. Decided: the attack button is whoever is controlled, and the player swaps back once
-  what the ultimate gives its operator's own attacks is over; the Final Strike cue goes with it. Until then such a rule is
-  refused (rules.ts, "an ultimate that takes control"). The core has who is controlled as state (acting.rs `controlled`),
+- *A teammate's ultimate takes control* (Laevatain's, Yvonne's), and the player's attack button is whoever is controlled; they
+  swap back once what the ultimate gives its operator's own attacks is over, and the Final Strike cue goes with it. The
+  engine's player does so since round 97 (policy.ts `swapBack`); until the core's does, such a rule is refused (rules.ts,
+  "an ultimate that takes control"). The core has who is controlled as state (acting.rs `controlled`),
   and asks it as a hit lands: the engine takes for a cast's hits who was controlled at the cast, so that Laevatain's own
   ultimate would be a teammate's.
 
-- *The enemy's next attack misses a stop that a running cast makes later*, in the engine alone: it is scheduled as the
-  attack before it acts, after the cast's stops held what was there (advance.ts `enemyAction`). The core holds them all,
-  as the enemy's clock stands still in every stop. Round 97 mends the engine; until then `node scripts/lean.ts random
-  --teams --kits "Camille" --seed 7 --lists 1` differs by those 5 frames, and about one random fight in 20 with her.
-
-- *A Corrosion applied inside a stop grows too soon where another stop begins before that one is over*, in the engine
-  alone: the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a
-  Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both. In
-  `node scripts/lean.ts random --teams --kits "Camille" --seed 94 --lists 1` a Corrosion and a Stagger break come with
-  the hit that opens a combo: its third second counts 3 frames early.
+- *A Corrosion applied inside a stop grows on where another stop begins before that one is over*, in the engine alone:
+  the second makes it last longer and does not hold its growth (clock.ts `shiftedStatuses` holds that of a
+  Corrosion applied before the stop, and one applied inside a stop counts from the stop's end). The core holds both, which
+  the logs haven't decided: with the engine's line changed (docs/tried/2026-12-23-corrosion-held-by-both-stops.diff) the
+  hold-outs are better in 4 fights and worse in none, but one development fight loses 141 exact hits while its total comes
+  right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames.
 
 - *A Link given while a stop runs* doesn't wait for the rest of the stop in the engine alone (actions.ts, `case "link"`);
-  every buff a trigger gives does, and here a Link is one. `node scripts/lean.ts random --teams --kits "Laevatain" --seed 14
-  --lists 1`: 2 frames, which no cast has met yet.
+  every buff a trigger gives does, and here a Link is one. Seen by 2 frames, which no cast has met yet.
 
 **Those without a reason: remove from the engine first?** (principle 10; nothing removed in this round)
 
@@ -603,8 +575,6 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an
   empty one: a rule like "below 85%" is held up for so long after each Stagger. What decides it: a log's bar
   (`zmdlogs stagger`) in an entry between a Stagger's end and the next blow. If it reads zero there, the cue is wrong.
-- *A shorter hit-stop inside a longer one* ends it for what the operator may press (`stopped_until` is overwritten), in
-  both engines; the later of the two ends is surely right, and goes into both with main's next round on timing.
 - *After a jump taken inside a hit-stop* what follows keeps the hold of its place before the jump (Laevatain's battle
   skill in her ultimate), in both.
 - *A burst that starts inside a running slow-down* differs from the engine by a frame in about 1% of random fights, where

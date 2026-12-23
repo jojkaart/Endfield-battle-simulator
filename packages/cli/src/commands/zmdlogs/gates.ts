@@ -49,9 +49,10 @@ export default subcommand({
                                           least explained older icon's class (pressed, slow-down, cooldown,
                                           other: gatesview.ts OLDER_WHY), as combo-order.ts --by skill counts them
                 [--windows-in-cooldown]  The combo window stretches whose every opening up to its press came
-                                          inside the combo's cooldown (each opening's ready frame, GateWindow.ready):
-                                          how many were pressed (the presses combo-window-cooldown \`shut\` would
-                                          find shut), how many before the ready frame, how far before it the last
+                                          inside the combo's cooldown (each opening's ready frame, GateWindow.ready;
+                                          with --assume combo-window-cooldown=trigger: the default opens none):
+                                          how many were pressed (the presses combo-window-cooldown \`shut\`
+                                          finds shut), how many before the ready frame, how far before it the last
                                           opening came and how far after it the press; per operator, each stretch
                                           listed with --operator (kept answers: seconds after a measure)
                 [--earliest [--list n]]  Per logged battle skill, combo, ultimate and finisher press, the earliest

@@ -5,7 +5,6 @@ import {
   allActions,
   cutAtResets,
   needsWindow,
-  pathSlowdowns,
   skillCosts,
   skillSpGain,
   timingOf,
@@ -25,6 +24,7 @@ const ULTIMATE = 5;
 const COMBO_PRIORITY = -593023102;
 
 /** What the core has room for (acting.rs). */
+/** As many as the core keeps of a cast (acting.rs): the test on three jumps in tests/lean-rules.test.ts holds the two together. */
 const MOST_JUMPS = 3;
 
 
@@ -89,7 +89,7 @@ export class Skills {
       energyComes: beside === true ? [] : this.energyComes(teamEnergy ?? [], reader.where),
       jumps,
       ends: timing.ends,
-      slowdowns: this.slowdowns(timing, jumps),
+      slowdowns: this.slowdowns(timing),
       resets: resets[0]?.at ?? null,
       slowsAs: timing.specification === ULTIMATE ? "ultimate" : kind === "combo" ? "combo" : "other",
       chain: this.chain(owned, timing, ways, reader.where),
@@ -162,14 +162,11 @@ export class Skills {
     return jumps.findIndex((jump) => jump.at === at && jump.condition !== null);
   }
 
-  /** The slow-downs of each path, by its number (model.rs Skill.slowdowns). */
-  private slowdowns(timing: SkillTiming, jumps: readonly Jump[]): object[][] {
-    return Array.from({ length: 1 << jumps.length }, (_, path) => {
-      const taken = jumps.filter((_jump, i) => path & (1 << i)).map(({ at, to }) => ({ from: at, to }));
-      const uncut = pathSlowdowns(timing, taken).map((slowdown) => ({ ...slowdown, start: slowdown.from }));
-      const resets = (timing.resets ?? []).map(({ at, priority }) => ({ frame: at, priority }));
-      return cutAtResets(uncut, resets).map(({ from, scales, priority }) => ({ from, curve: this.curve(scales), untilReset: priority === COMBO_PRIORITY }));
-    });
+  /** The slow-downs of a cast that comes to all of them, its own reset taken off. */
+  private slowdowns(timing: SkillTiming): object[] {
+    const uncut = timing.slowdowns.map((slowdown) => ({ ...slowdown, start: slowdown.from }));
+    const resets = (timing.resets ?? []).map(({ at, priority }) => ({ frame: at, priority }));
+    return cutAtResets(uncut, resets).map(({ from, scales, priority }) => ({ from, curve: this.curve(scales), untilReset: priority === COMBO_PRIORITY }));
   }
 
   /** The number of a slow-down's curve (a hit-stop has none: acting.ts). */
