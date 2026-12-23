@@ -32,6 +32,12 @@ frames both sides read, so no draw rounds differently. The comparison by rules i
 - Written down as open: a trigger on the controlled operator's Final Strike asks who that is as it lands; and the wait of
   who is let go runs on in the stop of the ultimate that took control.
 
+**An engine error found on the way:** a buff that acts on all its operator does while a cast runs isn't held with the cast
+by a teammate's stop, so it ends too early ([Changes on their way](../design/lean-core.md)). It parted two builds in the
+state at one look, not in a landing, since the new player's presses put that look between the two ends.
+tests/slow/lean-builds.test.ts had failed for it from the player's port on, unseen: `lint:changed` names the tests of
+tests/slow a change reaches and doesn't run them, and I had read that line as a pass.
+
 **What still differs, by the rules and by the same presses alike:** a Corrosion applied inside a stop ([Changes on their
 way](../design/lean-core.md)). Of 216 fights (every example and variant list, both starts, three players, two seeds) 19 have
 it; with the engine's held-back line

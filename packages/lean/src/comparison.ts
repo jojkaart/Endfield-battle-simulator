@@ -322,10 +322,10 @@ interface State {
 const NEVER = 1e9;
 const frameOf = (frame: number | undefined) => (frame === undefined || frame >= NEVER ? "never" : frame);
 
-/** `kept`: a cast used it up and keeps it for its hits, as long as they take. */
-function buffWords(name: string, buff: { readonly given: number; readonly ends: number; readonly nextTick: number | undefined; readonly recorded: number; readonly kept: boolean }): string {
-  if (buff.kept) return `${name} kept by a cast`;
-  return `${name} from ${buff.given} to ${frameOf(buff.ends)}, next tick ${frameOf(buff.nextTick)}, recorded ${buff.recorded.toPrecision(8)}`;
+/** `kept`: a cast used it up and keeps it for its hits; once they have landed the engine may end it too early (lean-core.md, "Changes on their way"). */
+function buffWords(name: string, buff: { readonly given: number; readonly ends: number; readonly nextTick: number | undefined; readonly recorded: number; readonly kept: boolean }): string[] {
+  if (buff.kept) return buff.ends >= NEVER ? [`${name} kept by a cast`] : [];
+  return [`${name} from ${buff.given} to ${frameOf(buff.ends)}, next tick ${frameOf(buff.nextTick)}, recorded ${buff.recorded.toPrecision(8)}`];
 }
 
 function engineWords(state: TimelineState, names: Names): State {
@@ -343,7 +343,7 @@ function engineWords(state: TimelineState, names: Names): State {
   return {
     acting: names.operators.map((operator) => state.acting[operator]).map((x) => (x ? `${x.skill} of cast ${x.cast} from ${x.frame}` : "nothing")),
     breach: breach ? [breach.level, breach.expiresAt] : null,
-    buffs: state.buffs.map((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
+    buffs: state.buffs.flatMap((x) => buffWords(`${x.owner} ${x.id}`, { given: x.appliedAt, ends: x.expiresAt, nextTick: x.nextTick, recorded: x.records?.total ?? 0, kept: x.cast !== undefined })).sort(),
     casts: state.casts.length,
     controlled: names.operators.indexOf(state.controlled),
     cooldowns: names.skills.map((skill) => Math.ceil(state.readyAt[skill.id] ?? 0)),

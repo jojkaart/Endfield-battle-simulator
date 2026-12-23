@@ -91,7 +91,21 @@ points come first. A suggestion says when it was tried.
 - **Weight:** 1
 - **Why it helps:** "300 fights equal" is only worth what they contained.
 
-## 6. `lean.ts speed --against` can't cross a change of what the core is given
+## 6. `lint:changed` names tests it doesn't run
+
+- **What happened:** its line "packages/lean/ changed: … tests/slow/lean-builds.test.ts
+  …" ends in `EFSIM-DONE lint-changed pass`, but the four tests/slow files in
+  it never ran. I told the lead they had passed; one had been failing since the first
+  merge after the port.
+- **Cause:** the source-scan list goes to the default vitest configuration,
+  which leaves tests/slow out without a word.
+- **Suggestion:** say "not run (tests/slow): <files>, <command>" for them, or
+  run them within the budget as it does named tests.
+- **Files:** scripts/lint-changed.ts, scripts/registry-checks.ts
+- **Weight:** 1
+- **Why it helps:** a pass line that lists a file is read as that file's pass.
+
+## 7. `lean.ts speed --against` can't cross a change of what the core is given
 
 - **What happened:** the player became an argument of the rule compiler. A
   commit from before it ignores the argument and plays `tight`, this tree the

@@ -561,6 +561,11 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   hold-outs are better in 4 fights and worse in none, but one development fight loses 141 exact hits while its total comes
   right. Seen where a Corrosion and a Stagger break come with the hit that opens a combo, by 3 frames.
 
+- *A buff that acts on all its operator does while a cast runs* (Aspirant, Glorious Memory) ends in the engine when the
+  cast would have been over without the stops that held it since (clock.ts holds the end by the operator's own hit-stops
+  alone); in the core when it is over. The cast's own hits have it as long as they take in both. One hit parts, on a
+  made-up kit: a cast of 40 frames pressed at 21 and held 30 by a teammate's ultimate, another hit of its operator at 70.
+
 - *A Link given while a stop runs* doesn't wait for the rest of the stop in the engine alone (actions.ts, `case "link"`);
   every buff a trigger gives does, and here a Link is one. Seen by 2 frames, which no cast has met yet.
 
