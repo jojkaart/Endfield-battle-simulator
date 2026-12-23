@@ -575,26 +575,30 @@ async function main(argv: string[]): Promise<number> {
   const ran = new Set<string>();
   const passesFile = testFilePassesFile();
   const passes = readFilePasses(passesFile);
-  // Runs the files (`names`' tests of them, "." all) that haven't passed at their inputs, and keeps their passes there
-  // (round 110, the round-84-c-rules report point 5: every point's commit ran the files naming what the branch changed
-  // since main again, one to two minutes each time); premerge takes them and gives its own.
-  const runTests = (what: string, files: readonly string[], names = ".") => {
-    const keys = inputKeys(graph.tree, files, graph);
-    const todo = keys.filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
-    if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; running ${todo.join(" ")}` : ""}\n`);
-    if (names === ".") for (const f of files) ran.add(f);
+  // The files whose tests (`names`' alone, "." all) haven't passed at their inputs (round 110, the round-84-c-rules
+  // report point 5: every point's commit ran the files naming what the branch changed since main again, one to two
+  // minutes each time).
+  const unpassed = (files: readonly string[], names = "."): string[] => {
+    const todo = inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
+    if (names === ".") for (const f of files) if (!todo.includes(f)) ran.add(f);
+    if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; left: ${todo.join(" ")}` : ""}\n`);
+    return todo;
+  };
+  // Runs them and keeps their passes at those inputs; premerge takes them and gives its own.
+  const runTests = (what: string, todo: readonly string[], names = ".") => {
     if (!todo.length) return;
+    if (names === ".") for (const f of todo) ran.add(f);
     const got = vitestWithRerun(todo, names === "." ? [] : ["-t", names], npxVitest, report);
     const line = rerunLine(got.rerun);
     if (line) process.stdout.write(`${line}\n`);
-    const ok = keys.filter((k) => got.passed.includes(k.file));
+    const ok = inputKeys(graph.tree, got.passed, graph);
     recordFilePasses(passesFile, sameInputs(ok, ok.length ? inputKeys(diskTree(), got.passed) : []).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
     if (got.status !== 0) failItems(what, got.failing, (left) => againDetail(got.again) ?? failingDetail(left, todo));
   };
   for (const run of registryRuns(checks)) {
     const only = run.names === "." ? "" : ` -t "${run.names}"`;
     process.stdout.write(`lint:changed: ${run.files.join(", ")} changed: ${run.tests.join(" ")}${only}\n`);
-    runTests(only ? `${run.tests.join(" ")}${only}` : "the registry checks", run.tests, run.names);
+    runTests(only ? `${run.tests.join(" ")}${only}` : "the registry checks", unpassed(run.tests, run.names), run.names);
   }
   // Round 64 (the round-62-measure-reach report point 1: tests/identity.test.ts pinned a changed script's labels and
   // failed only at premerge, six commits on): the test files naming a declaration the changed scripts and packages
@@ -608,15 +612,15 @@ async function main(argv: string[]): Promise<number> {
     // Round 84 (the round-73-a-lint-guard report point 1): the tests reaching a changed function through its callers.
     const via = viaCallers.filter((t) => !wholeRun.has(t));
     const direct = named.filter((t) => !wholeRun.has(t));
-    const todo = [...direct, ...via];
-    if (todo.length) {
+    if (direct.length || via.length) {
       const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));
-      const { run, left, own } = budgetedTests(todo, times, budgetS, sources, new Set(via));
       const what = [
         ...(direct.length ? [`${direct.length} test file(s) name a declaration the changed scripts and packages changed since ${mergeBase.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)`] : []),
         ...(via.length ? [`${via.length} name a changed function's caller alone (${callerWords(callers)})`] : []),
       ];
-      process.stdout.write(`lint:changed: ${what.join(", ")}: ${budgetWords({ run, left, own }, times, budgetS)}\n`);
+      process.stdout.write(`lint:changed: ${what.join(", ")}\n`);
+      const { run, left, own } = budgetedTests(unpassed([...direct, ...via]), times, budgetS, sources, new Set(via));
+      if (run.length || left.length) process.stdout.write(`lint:changed: ${budgetWords({ run, left, own }, times, budgetS)}\n`);
       if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
       if (run.length) runTests("the tests naming a changed declaration", run);
     }
@@ -627,7 +631,7 @@ async function main(argv: string[]): Promise<number> {
   if (moved.length) {
     const tests = git("ls-files", "--cached", "--others", "--exclude-standard", "--", "tests").split("\n").filter((f) => f.endsWith(".test.ts") && existsSync(join(ROOT, f)));
     const pinning = [...new Set([...pathPinningTests(tests, moved, (t) => readFileSync(join(ROOT, t), "utf8")).values()].flat())].sort();
-    const [slow, todo] = [pinning.filter((t) => t.startsWith("tests/slow/")), pinning.filter((t) => !t.startsWith("tests/slow/") && !ran.has(t))];
+    const [slow, todo] = [pinning.filter((t) => t.startsWith("tests/slow/")), unpassed(pinning.filter((t) => !t.startsWith("tests/slow/") && !ran.has(t)))];
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}${slow.length ? `; run before premerge: npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}` : ""}\n`);
     if (todo.length) runTests("the tests quoting a moved source's path", todo);
   }
