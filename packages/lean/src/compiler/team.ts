@@ -149,7 +149,6 @@ function withLinks(kit: OperatorKit): OperatorKit {
   return { ...kit, triggers, buffs: [...kit.buffs, { id: LINK, label: LINK, target: "team", link: true, instances: 0, modifiers: [] }] };
 }
 
-
 const actionsOf = (kit: OperatorKit): TriggerAction[] => kit.triggers.flatMap((trigger) => allActions(trigger.do));
 
 /** Whether a kit gives a buff to whom an event is about alone. */

@@ -97,7 +97,7 @@ impl Buffs {
         if buff.limit.is_none_or(|limit| on.clone().count() <= limit) {
             return true;
         }
-        let rank = |x: &ActiveBuff| buff.ranked.as_ref().filter(|_| buff.ends_as_one).map_or(0.0, |r| r.of(x.value));
+        let rank = |x: &ActiveBuff| buff.ranked.as_ref().map_or(0.0, |ranked| ranked.of(x.value));
         let goes = on.min_by(|(_, a), (_, b)| rank(a).total_cmp(&rank(b))).map(|(index, _)| index);
         let goes = goes.expect("one more than the limit is on");
         self.active.remove(goes);
@@ -210,9 +210,7 @@ impl Buffs {
         let over = |x: &ActiveBuff| x.ends == now && !x.tick_due(model);
         for (index, x) in self.active.iter().enumerate().filter(|(_, x)| over(x) && x.kept_by.is_none()) {
             let buff = &model.buffs[x.buff.0];
-            let later = |(other, y): (usize, &ActiveBuff)| {
-                y.buff == x.buff && y.kept_by.is_none() && (y.ends, other) > (x.ends, index)
-            };
+            let later = |(other, y): (usize, &ActiveBuff)| y.buff == x.buff && (y.ends, other) > (x.ends, index);
             if buff.ends_as_one && self.active.iter().enumerate().any(later) {
                 continue;
             }

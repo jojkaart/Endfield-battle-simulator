@@ -37,5 +37,13 @@ costs and cooldowns that buffs change; food. The map says how the less plain par
   1893), and so does the rotation of Estella, Si, Akekuri and Arcane from zero (3 frames). It looks like the slow-downs'
   early end, which the engine gives back too much of. That isn't shown yet.
 - Three examples need the enemy's attacks at frames of their own and weren't compared: Catcher's, Ember's, Purrchena's.
-- Arcane's combo gives more by what she touched in its window. Whether two combos inside one window share that was never
-  played: 80 random fights with her had no such case.
+- Random teams' fights differ in about one of twenty since main's new player of the rule lists is in the engine: the core
+  still has the one before. With the engine's old player files put back in a copy, 160 of 160 are equal.
+
+**The review** (at f5678021) found no kit that plays wrong: 18 fights with Arcane's two touches in one window, which this
+round had never played, are equal. Mended after it: a status of no stacks or more than 4 is refused, or stops the fight
+with a name; unknown fields beside three more conditions and values are refused; what no kit needed is gone from the core
+and refused by the compiler.
+- *Dead end:* one of those refusals was at first any stack group whose buff ticks as it is given, and refused Liino, whose
+  ticks only heal. The border test then called an exemption unneeded, because her kit was no longer among those it
+  tries. A refusal is checked with `lean.ts census` before anything else is believed.

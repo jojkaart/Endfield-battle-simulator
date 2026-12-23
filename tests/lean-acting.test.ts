@@ -169,6 +169,12 @@ describe("what a trigger does to its own operator's skills", () => {
     expect(often).toBeGreaterThan(seldom);
     expect(seldom).toBeGreaterThan(0);
   });
+
+  it("does none of several things that all weigh nothing", () => {
+    const more = { kind: "hits", hits: [hitOf("more", { frames: [0] })] } as const;
+    const choose = when("choose", onCast("battle"), { kind: "choose", options: [{ weight: 0, do: [more] }] }, { skill: "a.none" });
+    expect(play({ a: { skills: { none, strike }, triggers: [choose] } }, [[0, "a.strike"]]).landed).toEqual([[5, "a.strike 1", 1]]);
+  });
 });
 
 describe("a skill's way into another", () => {
