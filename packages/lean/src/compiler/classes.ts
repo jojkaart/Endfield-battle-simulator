@@ -154,6 +154,7 @@ export class Classes {
         per[zone] = ofZone.per;
       }
       const effects = given.map((all) => {
+        if (all.length === 0) return all;
         const theirs = all.filter(({ modifier }) => per[modifier.zone] !== 0 && concerns(modifier, of));
         return theirs.map(({ modifier: { zone, amount }, condition }) => ({ zone: NAMES[zone], amount: amount * (per[zone] as number), condition }));
       });

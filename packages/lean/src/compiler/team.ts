@@ -139,8 +139,18 @@ export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CONT
 
 /** A control the kit asks for is a buff on the enemy, whoever puts it there. */
 function withControls(kit: OperatorKit): OperatorKit {
-  const asked = [...new Set([...JSON.stringify(kit).matchAll(/"enemyControl":"(\w+)"/g)].map(([, status]) => status + CONTROL))];
+  const asked = [...controlsIn(kit)].map((status) => status + CONTROL);
   return { ...kit, buffs: [...kit.buffs, ...asked.map((id): KitBuff => ({ id, label: id, target: "enemy", duration: 0, modifiers: [] }))] };
+}
+
+/** Whatever part of a kit asks for one: it has conditions everywhere. */
+function controlsIn(part: object, found = new Set<string>()): ReadonlySet<string> {
+  for (const field in part) {
+    const value = (part as Record<string, unknown>)[field];
+    if (field === "enemyControl") found.add(value as string);
+    else if (typeof value === "object" && value !== null) controlsIn(value, found);
+  }
+  return found;
 }
 
 /** A skill that blocks its caster's ultimate energy for some seconds gives them a buff that does. */

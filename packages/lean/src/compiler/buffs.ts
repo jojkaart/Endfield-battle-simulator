@@ -268,7 +268,7 @@ export class Buffs {
   /** A modifier's number, or the value the fight reads for it. */
   private worth(worth: ValueExpr, readers: readonly Reader[], where: string): number | { readonly read: Value } {
     const values = readers.map((reader) => this.expressions.value(worth, reader));
-    this.gaps.lackIf(new Set(values.map((value) => JSON.stringify(value))).size > 1, where, "a value that differs by the skill giving the buff");
+    this.gaps.lackIf(values.length > 1 && new Set(values.map((value) => JSON.stringify(value))).size > 1, where, "a value that differs by the skill giving the buff");
     const value = values[0] ?? { fixed: 0 };
     return isFixed(value) ? value.fixed : { read: value };
   }
