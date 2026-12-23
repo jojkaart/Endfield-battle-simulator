@@ -6,7 +6,9 @@ import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTic
 import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
-import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, optionProblem, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
+
+import { testTimeout } from "./helpers/timeout.ts";
 
 const MIN = 60_000;
 const ticket = (pid: number, kind: LockKind, arrival: number, claimed?: number, more: Partial<Ticket> = {}): Ticket => ({ pid, boot: "b", kind, worktree: `w${pid}`, command: "x", arrival, ...(claimed !== undefined ? { claimed } : {}), ...more });
@@ -528,6 +530,19 @@ describe("with-lock --at and the tree note", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+// Round 110 (the round-102-log-account report point 4): the refusal came after the wait.
+describe("an efsim command's arguments before it queues", () => {
+  const problem = (args: string) => optionProblem(["npm", "run", "-s", "efsim", "--", ...args.split(" ")], join(import.meta.dirname, ".."));
+  it("are refused as the command itself refuses them, a file that isn't there yet left alone", () => {
+    expect(problem("rules examples/ink-melt.scenario.json examples/ink-melt.rules.json --by-kind --variant combo-queue=free")).toMatch(/--by-kind plays one list/);
+    expect(problem("rules examples/ink-melt.scenario.json examples/ink-melt.rules.json")).toBeNull();
+    expect(problem("rules examples/ink-melt.scenario.json scratch/written-by-the-job-ahead.rules.json")).toBeNull();
+    // Another command is never run early, and a CLI without the check neither.
+    expect(optionProblem(["node", "-e", "process.exit(3)", "efsim"], process.cwd())).toBeNull();
+    expect(optionProblem(["npm", "run", "-s", "efsim", "--", "rules", "--bogus"], tmpdir())).toBeNull();
+  }, testTimeout(60_000));
 });
 
 // Round 84 (the round-81-c-search-speed report point 4, the round-74-d-si-rossi report point 3): `--out scratch/x.json`

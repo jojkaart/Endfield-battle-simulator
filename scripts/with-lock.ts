@@ -2,7 +2,7 @@
 // suites and premerge ahead of jobs that arrived up to 20 min before them), so it queues behind other worktrees'
 // suites and heavy jobs instead of running beside them: measurements stay comparable, and nobody's tests time out
 // because someone is benchmarking. On stderr: the estimated wait at the start, a short line every 5 min while it
-// waits, then the wait and the load average before and after, and a last line
+// waits (an efsim command's arguments are checked first: optionProblem), then the wait and the load average before and after, and a last line
 // `EFSIM-DONE <name> exit <n> after <s> s, <s> s of CPU` to wait for (its run alone, its children's CPU included;
 // `EFSIM-DONE <name> killed` when a signal stopped it; name: --name, default with-lock). On stdout: only the command's own output, so a JSON export redirected to a file stays clean (fight
 // totals 2 report point 5: the done line went into the JSONL while the wait read the stderr log). Wait for your own
@@ -451,6 +451,20 @@ export function plainJobHint(history: readonly Past[], label: string, declared?:
   return `with-lock: a plain job expected ~${Math.max(1, Math.round(lane.expected / 60_000))} min (${declared !== undefined ? "--expect" : `${label}'s recorded runs`}) waits in the main lane behind premerges; \`--workers <n>\` (its threads: 3 for efsim rules, gear --rules and search's default workers) would queue it as a short job in the side lane`;
 }
 
+/**
+ * Why an efsim command would refuse its arguments, before it queues (round 110, the round-102-log-account report point
+ * 4: `--by-kind --variant` was refused after the wait): the command itself, in the folder it will run in, as far as its
+ * first use of the game data (EFSIM_CHECK_ONLY, packages/cli/src/cli.ts). Null for another command, a copy whose CLI
+ * lacks that, or a file not there yet, which a job ahead may write.
+ */
+export function optionProblem(argv: readonly string[], cwd: string): string | null {
+  const program = argv.find((w) => !w.startsWith("-") && !["node", "npm", "npx", "run"].includes(basename(w))) ?? "";
+  const cli = join(cwd, "packages/cli/src/cli.ts");
+  if (!(program === "efsim" || program.endsWith("packages/cli/src/main.ts")) || !existsSync(cli) || !readFileSync(cli, "utf8").includes("EFSIM_CHECK_ONLY")) return null;
+  const r = spawnSync(argv[0] as string, argv.slice(1), { cwd, env: { ...process.env, EFSIM_CHECK_ONLY: "1", EFSIM_TEST_LOCK_HELD: "1" }, encoding: "utf8", timeout: 60_000 });
+  return r.status && !r.stderr.includes("ENOENT") ? r.stderr.trim() : null;
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === "--status") {
     process.stdout.write(queueStatus() + "\n");
@@ -544,6 +558,11 @@ async function main(argv: string[]): Promise<number> {
   } else {
     const note = treeNote(argv, queueEstimate(lockKind, jobLabel(argv))?.waitMs);
     if (note) process.stderr.write(note + "\n");
+  }
+  const problem = optionProblem(argv, copy?.dir ?? process.cwd());
+  if (problem) {
+    process.stderr.write(`${problem}\nwith-lock: refused at queue time: the command doesn't take its arguments\nEFSIM-DONE ${name} exit 2\n`);
+    return 2;
   }
   // The code it runs, said at the end: many jobs queued at once may each have started on another tree.
   let code = copy ? copyCode(copy.commit.slice(0, 9), copy.patches) : codeId();
