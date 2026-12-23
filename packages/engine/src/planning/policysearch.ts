@@ -39,7 +39,7 @@ export function rulePool(data: GameData, team: readonly string[], controlled: st
   cues.push({ sp: { below: 100 } });
   for (const element of ["heat", "electric", "cryo", "nature"]) cues.push({ infliction: { element } });
   cues.push({ infliction: {} }, { not: { infliction: {} } });
-  for (const status of ["solidification", "corrosion", "combustion", "electrification", "lift", "knockdown", "crush", "breach"]) cues.push({ status });
+  for (const status of ["solidification", "corrosion", "combustion", "electrification", "breach"]) cues.push({ status });
   cues.push({ vulnerable: { atLeast: 1 } }, { staggered: true }, { staggered: false }, { finalStrikes: { atLeast: 1 } }, { finalStrikes: { atLeast: 2 } });
   for (const n of [50, 70, 85]) cues.push({ stagger: { atLeast: n } });
   cues.push({ stagger: { below: 50 } });

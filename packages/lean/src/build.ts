@@ -51,6 +51,7 @@ export function builtCore(build: Build = "release"): string {
   const now = state();
   const kept = join(KEPT, `${now}-${build}.wasm`);
   if (existsSync(kept)) return kept;
+  process.stderr.write("building the lean core (once for the files packages/lean/core has now; some 40 s in a fresh checkout)\n");
   const run = cargo("build", "--profile", build, "--locked", "--target", TARGET);
   if (run.status !== 0) {
     const missing = `if the target ${TARGET} is missing: rustup target add ${TARGET}, in packages/lean/core`;

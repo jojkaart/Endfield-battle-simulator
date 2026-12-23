@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
-import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
+import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
@@ -53,7 +53,7 @@ export default command({
                                           several lists or cases, and --guided
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
-                [--seeds k]               Delay seeds (default 5)
+                [--seeds k]               Delay seeds (default 48; 5 where the old engine plays)
                 [--first-seed n]          The first of them (default 1; 1001: fresh seeds, for numbers to write down)
                 [--compare <rules.json>]  Another list against this one: the paired gain ± standard error on seeds
                                           1–k and on fresh seeds 1001… (--fresh n, default 32; 0: none); with a
@@ -115,12 +115,14 @@ export default command({
                                           and --out (the rounds' kept lists in <out>.partial, then the final one) as
                                           above
                 [--check-seeds k] [--workers n]  The final list against the start on k fresh seeds (default the
-                                          confirm seeds; 0: none); worker threads (default: cores less one)
+                                          confirm seeds; 0: none); worker threads for the old engine's part, what the
+                                          kept lists' fights miss (default: cores less one). The fights themselves are
+                                          the lean core's: a list or team it can't play is refused, by what it lacks
                 [--verify-seeds k]        The list --out writes against the input list on k seeds from 2001, which
                                           neither the search nor the check plays (default 48; 0: none): --out is
                                           written only when the gain clears twice its standard error, else the list
                                           goes to <out>.unconfirmed and --out stays as it was
-                                          The example checks (engine checkRuleRun on exampleChecks' runs): a
+                                          The example checks (no press cuts its operator's own ultimate short): a
                                           candidate failing them on more runs than the current list is refused (each
                                           rule whose presses cut its operator's own ultimate state tried with a
                                           "since" guard), an input list failing them gets such guards before the
@@ -290,7 +292,6 @@ export default command({
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
         ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
         ...(rollouts ? { rollouts } : {}),
-
         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
         ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),
         ...opt("maxSeeds", count(values["max-seeds"], "max-seeds", 2)),
@@ -313,15 +314,18 @@ export default command({
       // lists paired on fresh seeds (compareGuided), --out the best one's (writeGuided, so its own confirmation and
       // checks decide whether it is written there or beside it).
       const searched: { file: string; g: GuidedResult }[] = [];
-      for (const [i, file] of files.entries()) {
+      const lists = files.map((file) => ({ file, list: readRuleList(file) }));
+      // All of them before the first search, whose result a later refusal would lose.
+      for (const { list } of lists) refuseSearch(data(), scenario, list, options);
+      for (const [i, { file, list }] of lists.entries()) {
         if (files.length > 1) process.stderr.write(`search ${i + 1} of ${files.length}: from ${file}\n`);
-        searched.push({ file, g: await guidedSearch(data(), scenario, readRuleList(file), options) });
+        searched.push({ file, g: await guidedSearch(data(), scenario, list, options) });
       }
       const texts = searched.map(({ file, g }) => formatGuided(data(), g, files.length > 1 ? `${title} (from ${file})` : title, file));
       let best = searched[0] as { file: string; g: GuidedResult };
       if (searched.length > 1) {
         const v = count(values["verify-seeds"], "verify-seeds", 0);
-        const c = await compareGuided(data(), scenario, searched.map(({ file, g }) => ({ file, list: g.rounds.some((r) => r.kept) ? guidedOutList(g) : g.start.list })), { ...options, ...(v ? { seeds: v } : {}) });
+        const c = compareGuided(data(), scenario, searched.map(({ file, g }) => ({ file, list: g.rounds.some((r) => r.kept) ? guidedOutList(g) : g.start.list })), { ...options, ...(v ? { seeds: v } : {}) });
         best = searched[c.best] as typeof best;
         texts.push(formatComparison(c).join("\n"));
       }
@@ -331,7 +335,7 @@ export default command({
         const wrote = writeGuided(data(), g, values.out, best.file);
         const why = [
           ...(g.verify && !g.verify.confirmed ? [`the final list's gain didn't clear twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
-          ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (engine checkRuleRun; the Example checks lines above)"] : []),
+          ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (the Example checks lines above)"] : []),
         ];
         text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}${g.checks ? ", the example checks no worse than the input list's" : ""}).` : `\n\nDid not write ${values.out}: ${why.join("; and ")}; it is in ${wrote} (${values.out} as it was).`;
       }
@@ -344,7 +348,7 @@ export default command({
       ...(player ? { player } : {}),
       ...opt("seeds", positive(values.seeds, "seeds", true)),
       ...(values.compare ? { compare: { list: readRuleList(values.compare), file: values.compare } } : {}),
-      ...(values.compare && also && objective !== "first" ? { also: { scenario: alsoScenario(), label: also } } : {}),
+      ...(also && objective !== "first" ? { also: { scenario: alsoScenario(), label: also } } : {}),
       ...(values.fresh !== undefined ? { fresh: Number(values.fresh) } : {}),
       ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
       ...opt("workers", positive(values.workers, "workers", true)),

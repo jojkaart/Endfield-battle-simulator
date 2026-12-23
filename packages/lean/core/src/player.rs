@@ -215,7 +215,7 @@ fn steps_to_come(list: &RuleList, to_come: ToCome) -> &[Step] {
 
 fn operator_of(model: &Model, step: &Step) -> OperatorId {
     match &step.input {
-        Input::Attack => model.controlled,
+        Input::Attack | Input::Finisher => model.controlled,
         Input::Button(button) => button.operator,
     }
 }
@@ -224,6 +224,7 @@ fn operator_of(model: &Model, step: &Step) -> OperatorId {
 fn button_now(model: &Model, fight: &Fight, step: &Step, ring: Ring) -> ButtonNow {
     let starts = match &step.input {
         Input::Attack => attack(model, fight),
+        Input::Finisher => attack(model, fight).filter(|&skill| model.skills[skill.0].finisher),
         Input::Button(button) => match shown(model, fight, button.operator, button.kind) {
             Some(skill) if !button.wants(skill) => return ButtonNow::Other,
             skill => skill.filter(|&skill| ring != Ring::Coming && can_start(model, fight, skill)),

@@ -61,8 +61,9 @@ the 2026-12-16 update that added Mimino).
   same rules; what the pages under docs/teams/ still hold from before says
   of which day it is.
 - **A faster core** (`packages/lean`, Rust) is replacing the simulation
-  engine step by step, checked against it fight by fight. `efsim rules`
-  plays on it: a rule list's report takes 2 s where it took 10.
+  engine step by step, checked against it fight by fight. Reports on rule
+  lists, the search for better ones and gear for them play on it: ten
+  searches ended with the same lists as before, for 0.42 of the CPU time.
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 
@@ -167,7 +168,7 @@ npm run efsim -- simulate examples/typhoeus-arcane-liino-kay.scenario.json --ver
 npm run efsim -- search examples/laevatain-solo.scenario.json             # beam search for a rotation
 npm run efsim -- rules examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json
 npm run efsim -- gear examples/typhoeus-arcane-liino-kay.scenario.json    # gear from logged loadouts
-npm run efsim -- gear-loop examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json --out scratch/kay.rules.json   # gear and rules in turn, a casual player (about 20 min)
+npm run efsim -- gear-loop examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json --out scratch/kay.rules.json   # gear and rules in turn, a casual player (minutes)
 npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # a logged fight against the engine
 npm run efsim -- --help                                                   # every command and option
 ```
@@ -225,5 +226,5 @@ node scripts/premerge.ts      # before merging a branch
   the AI agents that do much of the work: [CLAUDE.md](CLAUDE.md).
 - **Tech:** TypeScript. A much faster simulation core in Rust is being
   built and checked against it hit by hit
-  ([docs/design/lean-core.md](docs/design/lean-core.md)); the reports on
-  rule lists already use it.
+  ([docs/design/lean-core.md](docs/design/lean-core.md)); what plays rule
+  lists already uses it.

@@ -51,6 +51,28 @@ describe("a cue", () => {
     expect(after({ status: "breach" }, vulnerable, breach)).toEqual(["70 b.strike"]);
   });
 
+  it("reads how many stacks of Vulnerable the enemy has", () => {
+    const vulnerable = { applies: [{ kind: "vulnerable", stacks: 1 }] } as const;
+    expect(after({ vulnerable: { atLeast: 1 } }, vulnerable)).toEqual(["30 b.strike", "61 b.strike", "92 b.strike"]);
+    expect(after({ vulnerable: { atLeast: 2 } }, vulnerable)).toEqual(["70 b.strike"]);
+    expect(after({ vulnerable: { atLeast: 1, below: 2 } }, vulnerable)).toEqual(["30 b.strike"]);
+  });
+
+  it("reads how many ultimates are ready", () => {
+    // b's from the start, and a's from frame 45 on.
+    const ultimate: Act = { kind: "ultimate", energy: 40 };
+    const fills: Act = { kind: "battle", hits: [{ at: 45, energy: 50 }], timing: { durationFrames: 90, exclusiveFrames: 90 } };
+    const kits = { a: { skills: { fills, ultimate } }, b: { skills: { strike, ultimate } } };
+    const strikesWhile = (when: PolicyRule["when"]) =>
+      follow(kits, { opener: [strikes], rules: [{ when, do: othersStrike }] }, { ...upTo(100), startEnergy: { [IDS.b]: "full" } }).presses.slice(1).map((press) => Number.parseInt(press));
+    expect(strikesWhile({ ultimates: { atLeast: 1 } })).toEqual([30, 61, 92]);
+    expect(strikesWhile({ ultimates: { atLeast: 2 } })).toEqual([65, 96]);
+    expect(strikesWhile({ ultimates: { below: 2 } })).toEqual([30]);
+    expect(strikesWhile({ not: { ultimates: { atLeast: 1, below: 2 } } })).toEqual([65, 96]);
+    expect(strikesWhile({ any: [{ ultimates: { below: 1 } }, { ultimates: { atLeast: 3 } }] })).toEqual([]);
+    expect(strikesWhile({ ultimates: { atLeast: 0 } })).toEqual([30, 61, 92]);
+  });
+
   it("reads whether a combo is off its cooldown, though nothing opened its window", () => {
     const combo: Act = { kind: "combo", cooldown: 1, hits: [] };
     const strikesWhile = (opened: Partial<Kit>, when: PolicyRule["when"], opener: RuleList["opener"]) => {
@@ -133,6 +155,16 @@ describe("the player", () => {
     // b's button takes until frame 30 itself.
     expect(at("battle")).toEqual(["30 b.strike"]);
     expect(at("basic")).toEqual(["31 b.strike"]);
+  });
+
+  it("makes a rule's finisher of the attack button only while it is one: once a Stagger, before the rules below", () => {
+    const a: Kit = { skills: { breaks: { ...strike, hits: [{ poise: 1000 }] }, finisher: { kind: "basic", timing: { specification: 8 } }, attack: { kind: "basic", group: "basic" } } };
+    const pressed = (rules: PolicyRule[]) => follow({ a, b }, { opener: [strikes], rules }, upTo(130)).presses.filter((press) => !press.endsWith("a.attack"));
+    const finish: PolicyRule = { when: { staggered: true }, do: { operator: "a", cast: "finisher" } };
+    const again: PolicyRule = { when: { staggered: true }, do: strikes };
+    expect(pressed([finish, again])).toEqual(["0 a.breaks", "34 a.finisher", "54 a.breaks", "85 a.breaks", "116 a.breaks"]);
+    expect(pressed([again, finish])).toEqual(["0 a.breaks", "34 a.breaks", "54 a.finisher", "74 a.breaks", "105 a.breaks"]);
+    expect(() => follow({ a: { skills: { breaks: strike } }, b }, { opener: [strikes], rules: [finish] }, upTo(130))).toThrow(/rule 1: a finisher of \w+, who has none, isn't supported/);
   });
 
   it("looks at a button anew after each press a rule made, not after the opener's", () => {

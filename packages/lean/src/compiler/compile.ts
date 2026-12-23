@@ -32,7 +32,7 @@ import { Gaps } from "./gaps.ts";
 import { Hits, type HitName, type SpSource } from "./hits.ts";
 import { rhythms } from "./enemy.ts";
 import { compileListeners } from "./listeners.ts";
-import { buttonsOf, isChainAttack } from "./presses.ts";
+import { buttonsOf, finishersOf, isChainAttack } from "./presses.ts";
 import { Skills } from "./skills.ts";
 import { statusEffects, statusHits } from "./statuses.ts";
 import { Team, type Owned } from "./team.ts";
@@ -45,6 +45,8 @@ export interface Names {
   /** By operator, a full gauge of their ultimate. */
   readonly energyMax: readonly number[];
   readonly controlled: number;
+  /** Whether the controlled operator has a finisher. */
+  readonly finisher: boolean;
   readonly skills: readonly { readonly operator: number; readonly id: string; readonly label: string }[];
   /** The basic attacks that give SP. */
   readonly finalStrikes: readonly number[];
@@ -132,6 +134,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   const carried = team.builds.map((build) => ({ owner: build.operator, id: "link" }));
   return {
     controlled: team.controlled,
+    finisher: finishersOf(team, team.controlled).length > 0,
     finalStrikes: team.skills.flatMap(({ operator, part }, i) => (isChainAttack(team, part) && skillSpGain(team.ctx, team.id(operator), part.skillId) > 0 ? [i] : [])),
     operators: team.builds.map((build) => build.operator),
     energyMax: team.builds.map((build) => maxEnergy(team.ctx, build.operator)),

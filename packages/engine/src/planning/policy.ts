@@ -470,7 +470,7 @@ export const TYPICAL_ENEMY_ACTIONS: readonly EnemyActionSpec[] = [
  * light"; EnemyActionSpec.typical, engine assumption enemy-attacks): TYPICAL_ENEMY_ACTIONS added, unless the scenario
  * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. rulesFight
  * adds them, and so does the CLI's seedJobs (the guided search's, the gear loop's and the diagnosis' runs, which skip
- * rulesFight). playRules plays the scenario it is given, so a run's checks (checkRuleRun) replay the same fight.
+ * rulesFight). playRules plays the scenario it is given.
  */
 export function withEnemyAttacks<S extends Pick<TimelineScenario, "enemyActions">>(scenario: S): S {
   const own = scenario.enemyActions ?? [];

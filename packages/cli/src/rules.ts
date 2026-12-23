@@ -12,7 +12,7 @@ import {
   POLICY_JITTER,
   POLICY_REACTION_SECONDS,
   checkProblems,
-  checksPass,
+
   controlledAttackSp,
   critTriggers,
   cueCost,
@@ -55,7 +55,7 @@ export const verdictWords = (m: { readonly gain: number; readonly se: number }) 
  * A paired change in `--compare`'s words, "+1.20% ± 0.40 (a gain beyond twice its standard error)": scripts/team-ab.ts's
  * paired rows read the same (round 60, the round-59-rule-driver report point 1).
  */
-export const pairedText = (m: { readonly gain: number; readonly se: number }) => `${gainText(m)} (${verdictWords(m)})`;
+export const pairedText = (m: { readonly gain: number; readonly se: number }) => `${gainText(m)} (${Number.isFinite(m.se) ? verdictWords(m) : "one seed settles nothing"})`;
 /** The `--per-seed` line's head: each seed's sustained DPS, which scripts/team-ab.ts pairs across two trees. */
 export const PER_SEED_HEAD = "Per seed (sustained DPS";
 const describeLearn = (l: Learnability) => `complexity ${l.complexity}`;
@@ -134,7 +134,7 @@ export interface RulesOptions {
   readonly reactionSeconds?: number;
   /** The player profile (`--player`, player.ts readPlayer; absent: `tight`, the one `reactionSeconds` delay). */
   readonly player?: PlayerProfile;
-  /** Reaction-delay seeds (1…k; default 5). */
+  /** Reaction-delay seeds (1…k; default REPORT_SEEDS of the engine that plays). */
   readonly seeds?: number;
   /** Another list to compare with: the paired gain ± standard error on the usual seeds and on fresh ones. */
   readonly compare?: { readonly list: RuleList; readonly file: string };
@@ -143,9 +143,9 @@ export interface RulesOptions {
   /** Fresh seeds (1001…) of the comparison (default 32; 0: none). */
   readonly fresh?: number;
   /**
-   * A second start of the fight (the team's zero-energy companion): the comparison is also played there, and its
-   * verdict is the objective across starts (the mean of the two starts' sustained DPS per seed: docs/design/rules.md
-   * "The objective across starts"), with each start's own gain beside it.
+   * A second start of the fight (the team's zero-energy companion): the list's sustained DPS there and the mean of the two
+   * starts too, and a comparison's verdict is the objective across starts (the mean of the two starts' sustained DPS per
+   * seed: docs/design/rules.md "The objective across starts"), with each start's own gain beside it.
    */
   readonly also?: { readonly scenario: TimelineScenario; readonly label: string };
   /** Whether the result holds under each other reading of the team's kits' open assumptions (assume.ts). */
@@ -162,6 +162,11 @@ export interface RulesOptions {
   readonly workers?: number;
   readonly progress?: (line: string) => void;
 }
+
+/** A report's seeds by default: what plays in two or three seconds on the core, and as few as said something on the old engine. */
+export const REPORT_SEEDS: Readonly<Record<Engine, number>> = { "lean core": 48, "old engine": 5 };
+/** Of a report's runs, how many get the example checks: on some teams they take several times the run itself. */
+const REPORT_CHECKED = 10;
 
 export const RULES_SECONDS = 300;
 /** Fresh seeds of a comparison: 1001… (never the seeds a list was found or judged on). */
@@ -198,7 +203,7 @@ interface Evaluation {
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
   readonly first60: readonly number[];
   readonly totals: readonly number[];
-  /** The example checks on each seed's run at the default delay; null: not checked, on the old engine. */
+  /** The example checks on the first REPORT_CHECKED seeds' runs at the default delay; null: not checked, on the old engine. */
   readonly checks: ChecksRecord | null;
   /** Each seed's damage per operator and skill kind over the whole fight (PolicyRun.byKind). */
   readonly byKind: readonly PolicyRun["byKind"][];
@@ -206,6 +211,9 @@ interface Evaluation {
   readonly contribution: readonly ContributionReport[] | null;
   /** Each seed's damage per operator (PolicyRun.perOperator). */
   readonly perOperator: readonly PolicyRun["perOperator"][];
+  /** What the bars hold at the start of these runs, and the same seeds from the fight's second start (RulesOptions.also). */
+  readonly from: string;
+  readonly second: { readonly from: string; readonly dps: readonly number[] } | null;
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -214,7 +222,7 @@ const sd = (xs: readonly number[]) => {
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / xs.length);
 };
 
-/** The example checks' verdict on some runs (engine RuleRunChecks): failing runs of how many, and the problems in words (checkProblems). */
+/** The example checks' verdict on some runs (engine CutUltimate): failing runs of how many, and the problems in words (checkProblems). */
 export interface ChecksRecord {
   readonly runs: number;
   readonly failing: number;
@@ -222,29 +230,40 @@ export interface ChecksRecord {
 }
 /** Null: runs of the old engine, which aren't checked. */
 const checksRecord = (data: GameData, runs: readonly ListRun[]): ChecksRecord | null => {
-  const checks = runs.flatMap((run) => run.checks ?? []);
-  if (checks.length < runs.length) return null;
-  const failing = checks.filter((c) => !checksPass(c));
-  return { runs: checks.length, failing: failing.length, problems: checkProblems(data, failing) };
+  if (runs.some((run) => run.cuts === undefined)) return null;
+  const failing = runs.flatMap(({ cuts = [] }) => (cuts.length > 0 ? [cuts] : []));
+  return { runs: runs.length, failing: failing.length, problems: checkProblems(data, failing) };
 };
 /** A ChecksRecord in words: "pass (5 runs)", or the failing runs and each problem. */
 export const checksText = (c: ChecksRecord): string =>
   c.failing === 0 ? `pass (${c.runs} run${c.runs === 1 ? "" : "s"})` : `${c.failing} of ${c.runs} runs fail: ${c.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}`;
 /**
  * The plain report's checks line's head (scripts/team-ab.ts normalized leaves it out: it describes the list, not the
- * fight). The line names engine policydiag.ts exampleChecks, never the test file that holds the example lists to them
+ * fight). The line names ruleruns.ts exampleChecks, never the test file that holds the example lists to them
  * (round 73, the round-72-rules-tools report point 2: a printed test path kept the file from a split).
  */
 export const CHECKS_HEAD = "Example checks (";
 const CHECKED = "no press cuts its operator's own ultimate short; every example list passes them on exampleChecks' runs";
 
-/** The runs a report of a list is made of: as asked, by a player twice as slow and by a bot. */
-async function evaluate(data: GameData, plays: ListPlayer, asked: Asked): Promise<Evaluation> {
+/** What a fight's ultimate bars hold at its start, in words. */
+function startWords({ team, startEnergy = {} }: Pick<TimelineScenario, "team" | "startEnergy">): string {
+  const bars = team.map((b) => startEnergy[b.operator] ?? 0);
+  if (bars.every((x) => x === "full")) return "from full ultimate bars";
+  return bars.every((x) => x === 0) ? "from empty ultimate bars" : "from the scenario's own ultimate bars";
+}
+
+/** The runs a report of a list is made of: as asked, by a player twice as slow, by a bot, and from the fight's `second` start. */
+async function evaluate(data: GameData, plays: ListPlayer, asked: Asked, second: TimelineScenario | null): Promise<Evaluation> {
   const { scenario, list, seeds, firstSeed, reactionSeconds } = asked;
   const triggers = distributionCritMode(data, scenario) === "distribution" ? critTriggers(data, scenario) : [];
   // The slow player and the bot on the same seeds and crit mode (the bot too: a kit's rolls and the enemy's attacks differ by seed).
   const usual = { scenario, list, seeds, firstSeed };
-  const [runs = [], slow = [], bot = []] = await plays.play([{ ...asked, record: true, checked: seeds }, { ...usual, reactionSeconds: reactionSeconds * 2 }, { ...usual, reactionSeconds: 0 }]);
+  const [runs = [], slow = [], bot = [], there = []] = await plays.play([
+    { ...asked, record: true, checked: REPORT_CHECKED },
+    { ...usual, reactionSeconds: reactionSeconds * 2 },
+    { ...usual, reactionSeconds: 0 },
+    ...(second ? [{ ...asked, scenario: second }] : []),
+  ]);
   const recorded = runs.map((r) => r.recorded as NonNullable<ListRun["recorded"]>);
   const first = runs[0] as ListRun;
   const dps = runs.map((r) => r.sustainedDps);
@@ -260,10 +279,12 @@ async function evaluate(data: GameData, plays: ListPlayer, asked: Asked): Promis
     robust: { bot: mean(bot.map((r) => r.sustainedDps)), normal: mean(dps), slow: mean(slow.map((r) => r.sustainedDps)) },
     first60: recorded.map((r) => r.first60),
     totals: runs.map((r) => r.total),
-    checks: checksRecord(data, runs),
+    checks: checksRecord(data, runs.slice(0, REPORT_CHECKED)),
     byKind: runs.map((r) => r.byKind),
     contribution: contribution.length > 0 ? contribution : null,
     perOperator: runs.map((r) => r.perOperator),
+    from: startWords(scenario),
+    second: second && { from: startWords(second), dps: there.map((r) => r.sustainedDps) },
   };
 }
 
@@ -306,7 +327,7 @@ function formatKinds(rows: readonly KindRow[], seconds: number, seeds: number): 
     `By operator and skill kind (the whole ${seconds} s fight's damage, mean over ${seeds} seed${seeds === 1 ? "" : "s"} ± its standard error; a hit no cast made under what made it: the skill kind, talent, weapon or gear set of its kit trigger, or the status whose damage it is):`,
     table(
       ["operator", "kind", "DPS", "± se", "share"],
-      rows.map((r) => [r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share)]),
+      rows.map((r) => [r.name, r.label, n0(r.mean / seconds), seText(r.se, seconds, seeds), pct(r.share)]),
       ["l", "l", "r", "r", "r"],
     ),
   ];
@@ -482,7 +503,7 @@ function formatContribution(c: ContributionRecord, seconds: number): string[] {
     `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error): each landing's damage split among the operators who made it, its hitter's base and every buff, debuff, status and Stagger by its owner (split), then the SP-funded damage shared by the team's SP income (SP share) (docs/design/rules.md "The contribution report", "The SP share"):`,
     table(
       ["operator", "own DPS", "own share", "split share", "SP share", "credited DPS", "± se", "share", "on own hits", "on teammates' hits"],
-      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), pct(r.split.share), signedPoints(r.spShare.share), n0(r.contribution.mean / seconds), n0(r.contribution.se / seconds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
+      c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), pct(r.split.share), signedPoints(r.spShare.share), n0(r.contribution.mean / seconds), seText(r.contribution.se, seconds, c.seeds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
       ["l", "r", "r", "r", "r", "r", "r", "r", "r", "r"],
     ),
     "",
@@ -497,7 +518,7 @@ function formatContribution(c: ContributionRecord, seconds: number): string[] {
     const small = mine.filter((r) => Math.abs(r.share) < CONTRIBUTION_ROW_MIN);
     for (const r of big) {
       const on = r.on.length === 1 && r.on[0]?.operator === r.operator ? "own" : r.on.filter((h) => h.mean !== 0).map((h) => `${h.operator === r.operator ? "own" : h.name} ${pct(r.mean !== 0 ? h.mean / r.mean : 0)}`).join(", ");
-      rows.push([r.name, r.label, n0(r.mean / seconds), n0(r.se / seconds), pct(r.share), on]);
+      rows.push([r.name, r.label, n0(r.mean / seconds), seText(r.se, seconds, c.seeds), pct(r.share), on]);
     }
     if (small.length) {
       const d = small.reduce((a, r) => a + r.mean, 0);
@@ -537,7 +558,9 @@ const n0 = (x: number) => num(Math.round(x), 0);
  * per-seed values' sd ÷ √seeds; round 72, the round-71-rossi-combo-ultimate report point 5: the table gave a bare mean,
  * and a page's "± …" had to be computed from --json).
  */
-export const objectiveText = (xs: readonly number[]): string => `${n0(mean(xs))} ± ${n0(xs.length > 1 ? (sd(xs) * Math.sqrt(xs.length / (xs.length - 1))) / Math.sqrt(xs.length) : 0)}`;
+export const objectiveText = (xs: readonly number[]): string => (xs.length > 1 ? `${n0(mean(xs))} ± ${n0((sd(xs) * Math.sqrt(xs.length / (xs.length - 1))) / Math.sqrt(xs.length))}` : n0(mean(xs)));
+/** A table's "± se" of a DPS; nothing where one seed has none. */
+const seText = (se: number, seconds: number, seeds: number): string => (seeds > 1 ? n0(se / seconds) : "");
 const RANK_WORDS: Readonly<Record<number, string>> = { 0: "none", 1: "a combo lighting up", 2: "SP or Typhoeus's arrows / Signs", 3: "the enemy's statuses or an operator's visible state", 4: "an ultimate ready (or how many are)", 5: "counting Final Strikes or reading an ultimate's gauge", 6: "a combo's cooldown", 7: "a timer in the head" };
 
 /** The list in the player's words: opener, numbered rules (with their cue cost), filler. */
@@ -575,17 +598,20 @@ function formatEvaluation(data: GameData, e: Evaluation, reaction: number, refer
   lines.push(`Learnability: ${learnLine(e.learn)}`);
   lines.push(...describeRuleList(data, e.list, e.run.fired));
   lines.push("");
-  lines.push(`Sustained DPS after the opener (expected crits, ${seeds} seed${seeds === 1 ? "" : "s"} of the reaction delay${e.firstSeed === 1 ? "" : `, ${e.firstSeed}–${e.firstSeed + seeds - 1}`}): ${n0(mean(e.dps))} (sd ${n0(sd(e.dps))}, ${n0(Math.min(...e.dps))}–${n0(Math.max(...e.dps))})`);
+  lines.push(`Sustained DPS after the opener (expected crits, ${seeds} seed${seeds === 1 ? "" : "s"} of the reaction delay${e.firstSeed === 1 ? "" : `, ${e.firstSeed}–${e.firstSeed + seeds - 1}`}) ${e.from}: ${objectiveText(e.dps)} (sd ${n0(sd(e.dps))}, ${n0(Math.min(...e.dps))}–${n0(Math.max(...e.dps))})`);
+  if (e.second) lines.push(`  ${e.second.from}: ${objectiveText(e.second.dps)}; the mean of both starts, as the team pages have it: ${objectiveText(startsObjective([e.dps, e.second.dps]))}; everything below is ${e.from}`);
   const d = e.distribution;
   lines.push(`  as a distribution over the delays and crits: sd ${n0(d.sd)} (reaction delays ${n0(d.sdDelays)}, crits ${n0(d.sdCrits)}), 5–95% ${n0(d.p5)}–${n0(d.p95)}${e.critNote ? ` (${e.critNote})` : ""}`);
   lines.push(`Whole fight (${e.run.durationFrames / FPS} s): ${n0(mean(e.totals))} (${n0(mean(e.totals) / (e.run.durationFrames / FPS))} DPS); opener over at ${(e.run.openerEnd / FPS).toFixed(1)} s`);
   lines.push(`Per minute (seed 1): ${e.run.byMinute.map((x) => n0(x)).join(" / ")}`);
   const r = e.robust;
-  lines.push(`Robustness (sustained DPS): delay 0 (a bot) ${n0(r.bot)}; ${player ? `player ${player.name}` : `${reaction} s`} ${n0(r.normal)} (${signedPct(r.normal / r.bot - 1)}); ${reaction * 2} s ${n0(r.slow)} (${signedPct(r.slow / r.bot - 1)})`);
+  // The bot and the slow one have no profile: they take the same time to notice anything.
+  const slow = player ? `${reaction * 2} s for every cue, without the profile:` : `${reaction * 2} s`;
+  lines.push(`Robustness (sustained DPS): delay 0 (a bot) ${n0(r.bot)}; ${player ? `player ${player.name}` : `${reaction} s`} ${n0(r.normal)} (${signedPct(r.normal / r.bot - 1)}); ${slow} ${n0(r.slow)} (${signedPct(r.slow / r.bot - 1)})`);
   lines.push(skippedLine(data, e.run));
   const shares = Object.entries(e.run.perOperator).sort((a, b) => b[1] - a[1]).map(([op, d]) => `${data.operators[op]?.name ?? op} ${pct(d / e.run.total)}`);
   lines.push(`Shares (seed 1): ${shares.join(", ")}`);
-  lines.push(`${CHECKS_HEAD}${CHECKED}; these ${seeds} runs): ${e.checks ? checksText(e.checks) : "not checked on the old engine"}`);
+  lines.push(`${CHECKS_HEAD}${CHECKED}; the first of these runs): ${e.checks ? checksText(e.checks) : "not checked on the old engine"}`);
   if (reference) {
     const f60 = mean(e.first60);
     lines.push(`Reference: the scenario's own rotation on the timeline (${reference.seconds} s): ${n0(reference.total)} (${n0(reference.total / reference.seconds)} DPS over its ${reference.seconds} s); the rules' first 60 s: ${n0(f60)} (${signedPct(f60 / reference.total - 1)}${reference.seconds === 60 ? "" : ", different lengths"})`);
@@ -620,6 +646,8 @@ export interface RulesRecord {
   /** Each seed's sustained DPS after the opener at the default delay (expected crits), seeds firstSeed…. */
   readonly perSeed: readonly number[];
   readonly sustained: { readonly mean: number; readonly sd: number; readonly min: number; readonly max: number };
+  /** Each seed's sustained DPS from the fight's second start (null: none). */
+  readonly secondStart: readonly number[] | null;
   readonly distribution: Pick<SustainedDistribution, "sd" | "sdDelays" | "sdCrits" | "p5" | "p95">;
   /** Mean sustained DPS at delay 0 (a bot), the default delay and twice it. */
   readonly robust: { readonly bot: number; readonly normal: number; readonly slow: number };
@@ -638,7 +666,7 @@ export interface RulesRecord {
   readonly reference: { readonly total: number; readonly seconds: number } | null;
   readonly first60: number;
   readonly learnability: Learnability;
-  /** The example checks on each seed's run (round 71, the si-mimino-rossi-endmin-team report point 1); null on the old engine. */
+  /** The example checks on the first seeds' runs (round 71, the si-mimino-rossi-endmin-team report point 1); null on the old engine. */
   readonly checks: ChecksRecord | null;
   /** With --contribution: the contribution report over the seeds (round 75). */
   readonly contribution?: ContributionRecord;
@@ -661,6 +689,7 @@ function rulesRecord(data: GameData, e: Evaluation, o: { plays: ListPlayer; file
     code: codeProvenance(),
     perSeed: e.dps,
     sustained: { mean: mean(e.dps), sd: sd(e.dps), min: Math.min(...e.dps), max: Math.max(...e.dps) },
+    secondStart: e.second?.dps ?? null,
     distribution: { sd: d.sd, sdDelays: d.sdDelays, sdCrits: d.sdCrits, p5: d.p5, p95: d.p95 },
     robust: e.robust,
     whole: { total: mean(e.totals), seconds: e.run.durationFrames / FPS, openerEnd: e.run.openerEnd / FPS },
@@ -682,7 +711,6 @@ function rulesRecord(data: GameData, e: Evaluation, o: { plays: ListPlayer; file
 export async function rulesCommand(data: GameData, scenario: TimelineScenario, rawList: RuleList, file: string, options: RulesOptions = {}): Promise<string> {
   const seconds = options.seconds ?? RULES_SECONDS;
   const reaction = options.reactionSeconds ?? POLICY_REACTION_SECONDS;
-  const seeds = options.seeds ?? 5;
   const workers = options.workers ?? defaultWorkers();
   const player = options.player;
   if (options.json && (options.compare || options.assumptions)) throw new Error("rules --json is the plain report's record: not with --compare or --assumptions");
@@ -690,7 +718,7 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
   const list = resolveRuleList(data, team, rawList);
   const other = options.compare ? resolveRuleList(data, team, options.compare.list) : null;
   const fight: TimelineScenario = rulesFight(scenario, seconds);
-  const alsoFight = options.compare && options.also ? rulesFight(options.also.scenario, seconds) : null;
+  const alsoFight = options.also ? rulesFight(options.also.scenario, seconds) : null;
   const alts = options.assumptions ? alternatives(data, fight).map((alt) => ({ ...alt, fight: underAssume(fight, alt.assume) })) : [];
   const lists = other ? [list, other] : [list];
   const plays = listPlayer(data, [fight, ...(alsoFight ? [alsoFight] : []), ...alts.map((alt) => alt.fight)].map((x) => ({ scenario: x, lists })), { player, contribution: options.contribution === true, workers });
@@ -712,8 +740,9 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     "",
   ];
   const firstSeed = options.firstSeed ?? 1;
+  const seeds = options.seeds ?? REPORT_SEEDS[plays.engine];
   const usualSeeds = `${firstSeed}–${firstSeed + seeds - 1}`;
-  const start = await evaluate(data, plays, { scenario: fight, list, seeds, firstSeed, reactionSeconds: reaction, player });
+  const start = await evaluate(data, plays, { scenario: fight, list, seeds, firstSeed, reactionSeconds: reaction, player }, alsoFight);
   // The controlled-operator effect on SP: each operator controlled with nonstop basic attacks (a few seconds).
   const controlledSp = start.contribution ? controlledAttackSp(data, fight) : undefined;
   if (options.json) {
@@ -740,9 +769,9 @@ export async function rulesCommand(data: GameData, scenario: TimelineScenario, r
     let usual = usual0;
     let freshGain = fresh0;
     const second: string[] = [];
-    if (options.also && alsoFight) {
+    if (options.also && alsoFight && start.second) {
       options.progress?.(`compare: the same on ${options.also.label}`);
-      const ua = await dpsOf(list, alsoFight, seeds, firstSeed);
+      const ua = start.second.dps;
       const ub = await dpsOf(other, alsoFight, seeds, firstSeed);
       usual = paired(startsObjective([start.dps, ua]), startsObjective([usualOther, ub]));
       second.push(`  by start, seeds ${usualSeeds}: ${gainText(usual0)} on the given start, ${gainText(paired(ua, ub))} on ${options.also.label}`);

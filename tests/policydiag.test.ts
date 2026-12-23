@@ -10,7 +10,7 @@ import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { gearOnRules, swapProposals } from "../packages/cli/src/gearrules.ts";
-import { runRulesJob } from "../packages/cli/src/rulespool.ts";
+import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -98,7 +98,7 @@ describe("marginal values", () => {
   };
   const sc = fight(30);
   const play = (s: Omit<TimelineScenario, "rotation">, extra: Record<string, ReturnType<typeof probePiece>> = {}) =>
-    [1, 2].map((seed) => runRulesJob(data, { scenario: { ...s, options: { ...s.options, seed } }, list: ownerList, options: { seed }, probes: extra }).sustainedDps);
+    new SearchRuns({ ...data, gear: { ...data.gear, ...extra } }, { seconds: 30, reaction: 0.3 }).dps(s, ownerList, 2);
   const base = play(sc);
 
   it("offers the gear tables' lines at their sizes, plus reference steps", () => {

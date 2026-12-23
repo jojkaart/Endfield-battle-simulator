@@ -21,7 +21,9 @@ export default command({
                 [--seeds k]               Seeds of the diagnosis (default 5)
                 [--marginal-seeds k]      Seeds of each marginal value (default 4; 0: none)
                 [--operator <op>]         Only this operator's marginal values (repeatable)
-                [--workers n]             Worker threads (default: cores less one; 1: none)
+                [--workers n]             Worker threads of the old engine, whose fights the tables are of (default:
+                                          cores less one; 1: none). The DPS and what each stat is worth are the lean
+                                          core's: a list or team it can't play is refused, by what it lacks
                 [--json]                  Everything as JSON
                 [--assume <id>=<reading>] [--assumptions]  As for rules: the diagnosis under each other reading
 `,

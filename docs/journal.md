@@ -4,9 +4,82 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 442 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 443 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 105: the rule searches play on the lean core
+
+Goal: step 2 of the lean core's stage 3
+([lean-core-stage3.md](design/lean-core-stage3.md)): whatever only asks for
+a list's DPS plays on the core, and the old example checks go.
+
+**Done.**
+
+- `efsim rules --guided`, `gear --rules`, `gear-loop` and `diagnose`'s DPS and
+  marginal values play on the core alone (cli ruleruns.ts `SearchRuns`), in the
+  command's own thread. A team or list it can't play is refused before the
+  first fight, by what it lacks. An edit or a loadout it can't play is left out
+  and named in the report; so far only a dive.
+- The old engine still plays what a kept list's fights are looked through for,
+  the rollouts and the diagnosis' tables, on its workers. No DPS a search
+  compares comes from there.
+- `checkRuleRun` and its helpers are deleted. The example checks are the core's
+  for everyone: the searches, the example lists' test, rule-runs.ts and
+  rollouts.ts.
+- The core learnt a rule's finisher: the attack button while it is one, so that
+  a rule can put it before the skills of the rules below. The cues "so many
+  stacks of Vulnerable" and "so many ultimates ready" are said with conditions
+  it had.
+- `efsim rules` plays 48 seeds where it played 5, gives both starts and their
+  mean, which is what the team pages quote, each with its error, and says
+  whose reaction times the Robustness line is about. The first build of the
+  core in a checkout says so on stderr.
+
+**Numbers.** Ten guided searches, the five example lists and the five weakened
+ones, end with the same final list as on the old engine, for 1,239 s of CPU
+where it took 2,969, and `gear-loop`'s two rounds take 617 s where they took
+1,780 (docs/design/rules.md "The search on the lean core"). In
+400 random fights of random teams and 150 random lists for the casual player,
+whose rules may now press the finisher, both engines agree but once: a Link
+given while a stop runs, a known difference.
+
+The plan had hoped for about 85 s for `gear-loop`. It hadn't counted the
+rollouts, which came after round 81 and stay on the old engine until stage 4.
+
+**The code review** found no wrong number, but hardly a test: 11 faults put
+into the searches at once left every test passing. tests/rule-searches.test.ts
+now has each search on fights of 20 s, its numbers compared with the same
+lists, gear and seeds played apart from it. Each of the 11 faults alone fails
+a test now, and so do eight more for what else the review found:
+
+- `gear-loop` took a confirmed list that fails the example checks more often
+  than the one before, which `rules --guided --out` wouldn't write. It no
+  longer does.
+- `rules --guided` with several lists, and `gear --rules` with a second start,
+  refused a later one only after minutes of playing the first.
+- A report on one seed said "± 0", and `--compare` called its difference "a
+  gain beyond twice its standard error". One seed now has no error and settles
+  nothing.
+- A finisher of an operator who has none is refused by name, as before.
+
+**Decisions.**
+
+- Lift, Knock Down and Crush are no longer offered as cues: they are over at
+  once, and a player can't wait for them.
+- scripts/probes/speed/search-census.ts is deleted with the batches it
+  counted: it answered round 81's questions about the old engine.
+
+**An old error found.** `gear-loop`'s final comparison said "worse" of every
+runner-up that differs beyond the noise, one that did better too, since the
+command came (d0f960f1, 2026-12-19). The two pages with its results (round 71)
+quote only ties and losses with their numbers, and those are right. Whether
+one of their runs had a better runner-up printed as worse can't be told: the
+printouts weren't kept.
+
+**Seen on the way.** On three example teams both engines' searches still find
+a little (48 fresh seeds: the owner's team +0.9% ± 0.5, Ink Melt +0.9% ± 0.4,
+Typhoeus with Perlica +2.1% ± 0.6). No list was changed here.
 
 ## 2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up
 
@@ -563,42 +636,3 @@ left out.
 
 **Dead ends.** The first form of the port waited for rounds 97 and 98, which changed the same functions of the engine; the
 [friction report](friction/2026-12-23-round-96-d-player.md) says how to give such work out.
-
-## 2026-12-23: Round 96, agent C: who acts, when, and a cast's path on the lean core
-
-Goal: set C of [stage 2's map](design/lean-core.md): triggers and what they do to skills, cooldowns, combo
-windows, chains, jumps, stops, the enemy's attacks, who is controlled; so that the kits play on the lean core and give the
-engine's fight.
-
-**Done.** All rows of the set but one: dives, dodges and the cues no list uses wait for the first list that needs them.
-205 builds of the example team are equal to the engine, none is refused. `lean.ts random --made-up --paths` makes fights of
-casts' paths; it, the fights of triggers that apply something and the ones of hits are in the slow suite, with the seeds
-that differ and why. Round 97's engine changes are in the core.
-
-**Decisions.**
-- *The reset of the combos' slow-downs is worked out as Arcane's cast starts*, as in the engine. The review found that this
-  is wrong for a cast cut before its frame 9, and asked for a step of the cast. Built so, what is made between the press and
-  that frame got time back it had never waited, and 30 of 36 fights of her teams came apart; worked out at the cast 1 did.
-  The lead chose the second until whatever is made inside a stop waits out its rest (the engine's next round).
-- A reset gives time back per operator and cast: not to a cast pressed inside the slow-down, nor to who was spared by it.
-- The engine's line for a Corrosion under two stops is measured and held back
-  (docs/tried's corrosion-held-by-both-stops, adopted in round 101): hold-outs 4 better, 0 worse, but 7910 loses 141 plain
-  hits while its total goes from 1.9% to 0% off.
-- Of the review, not done: dropping an operator's old once-a-cast limits (at most 10 wait at the end of 300 s), and another
-  way of finding the rings (no shorter).
-
-**Found on the way.**
-- A shrunk made-up fight can show another difference than the fight it came from: two of my explanations of the resets came
-  from such fights and were wrong. The whole fights said what it was.
-- The engine counts a Corrosion as older from Arcane's press on by what her reset will give back
-  ([Changes on their way](design/lean-core.md)).
-
-**What still differs.**
-- By the same presses 39 of 40 fights of the five example teams are equal. The other (Typhoeus, Arcane, Liino, Perlica from
-  zero, seed 1004) is the Corrosion under two stops: with the held-back line it is equal. So is, by set B's account, the
-  rotation of Si, Laevatain, Liino and Gilberta, the only one of the examples' rotations that plays and differs.
-- By their rules every example team but Si, Mimino, Rossi and Akekuri parts from the engine within two minutes, half of the fights in the first six seconds, and 4
-  of the slow suite's 60 random lists do: the core's player still waits per rule, the engine's per thing it sees (set D's
-  work). That this is the whole cause is read off the code, not shown. The slow suite is red until then.
-- A landing takes 30,351 instructions on the example team, 29,303 before this merge. Its fights have 3% fewer landings
-  since a trigger during the cooldown is lost; a whole run takes the same.
