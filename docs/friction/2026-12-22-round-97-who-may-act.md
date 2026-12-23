@@ -63,7 +63,9 @@ tests hadn't. Branch: worktree-agent-a78bca1ab6eb50956, base 30e2b84f.
   that message empty (`--hookTimeout=100` on tests/lean-principles.test.ts:
   status failed, message "", no failed test). vitest-progress.ts
   `timedOutOnly` reads the modules and sees it.
-- **Suggestion:** have the progress reporter write its own verdict (the
+- **Suggestion:** vitest.config.ts sets `testTimeout` to 60 s and leaves
+  hooks at vitest's 10 s: `hookTimeout: 60_000` beside it (this round gave
+  the one hook a limit of its own). And have the progress reporter write its own verdict (the
   files that only timed out) beside the JSON report, and `timeoutOnlyFiles`
   read that.
 - **Files:** scripts/premerge.ts, scripts/vitest-progress.ts, scripts/lint-changed.ts, tests/lint-changed.test.ts
