@@ -1,14 +1,14 @@
 // scripts/test-inputs.ts: a test file's inputs (its closure name by name through barrels, the folders it names) and
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { VitestReport } from "../scripts/premerge.ts";
 import { describe, expect, it } from "vitest";
+import { snapshotCommit } from "../scripts/at-commit.ts";
 import { changedLines, keyReach, keyReasons, NOT_SCANS, registeredScan, SCAN_FOLDER_LITERALS, SCAN_LISTS, scanLiteralLines, snapshotListing, snapshotReads, unregisteredScan, type InputKey } from "../scripts/test-inputs.ts";
 import { codeLines, codeText } from "./helpers/code-text.ts";
-import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, treeWithDisk, type Tree } from "../scripts/test-inputs.ts";
+import { callersOf, callerWords, changedNames, codeIds, declarations, fixtureTestLines, fixtureTests, ImportGraph, inputKeys, LOG_CHECK_READS, logCheckFileKeys, logCheckTests, logIdsOf, logReach, logReachLines, mergeLine, mergeRerunOf, namedSplit, namedTestsOf, namesInCode, namesWord, reachesAllLines, tooCommonLine, pathReaders, relatedTests, runCommands, scansAt, SOURCE_SCANS, sourceScans, suiteFiles, SUITES, treeAt, type Tree } from "../scripts/test-inputs.ts";
 import { headerChecks, headerScans, REGISTRY_CHECKS, registryChecks } from "../scripts/registry-checks.ts";
 import { exampleReadersOf, failedFiles, inSmoke, keptMovedLines, keptMoves, movedFromLines, olderCodeLine, queueLines, relatedLines } from "../scripts/smoke.ts";
 import { nearestKept, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
@@ -603,13 +603,13 @@ describe("the source-scan tests' registry (registry-checks.ts REGISTRY_CHECKS, t
 // Which tree a test reads (round 73, the round-72-lint-guard report point 2: a new helper-header test read HEAD and
 // failed in lint:changed while the headers were only on disk, and the commit guard wants that pass before the commit
 // that would make it pass): a test of a property of the real tree, one a branch may be changing (a header, an import
-// path, a file a closure names), reads `onDisk()`, treeWithDisk(treeAt("HEAD")): the working tree's text, as
+// path, a file a closure names), reads `onDisk()`, a snapshot commit's tree: the working tree's text, as
 // lint:changed runs it before the commit. Only a test of test-inputs' own rules on a fixed tree (logReach of an edit
 // made here) reads `head`, treeAt("HEAD").
 describe("the log check's reach (logReach, --log-reach)", () => {
   const head = treeAt("HEAD");
   let disk: Tree | undefined;
-  const onDisk = () => (disk ??= treeWithDisk(head));
+  const onDisk = () => (disk ??= treeAt(snapshotCommit(join(import.meta.dirname, ".."), { quiet: true }).commit));
   const edited = (paths: readonly string[]): Tree => {
     const blobs = new Map(head.blobs);
     for (const p of paths) blobs.set(p, `edited-${p}`);
@@ -687,43 +687,6 @@ describe("the log check's reach (logReach, --log-reach)", () => {
     const moved = (p: string) => logCheckFileKeys(edited([p]));
     expect([...moved("tests/snapshots/examples.json").values()]).toEqual([...keys.values()]);
     expect([...moved("tests/snapshots/log-verdicts-pending.json").values()]).not.toEqual([...keys.values()]);
-  });
-});
-
-// Round 68 (the round-66-friction-tools report point 2): lint:changed reads the log check's reach before the commit.
-describe("a tree with the working tree's changes (treeWithDisk)", () => {
-  it("takes a changed file's content and text, an untracked file, a deleted one, and moves a changed folder's id", () => {
-    const dir = mkdtempSync(join(tmpdir(), "efsim-tree-disk-"));
-    try {
-      const g = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: dir, encoding: "utf8" });
-      g("init", "-q");
-      mkdirSync(join(dir, "packages/x"), { recursive: true });
-      mkdirSync(join(dir, "docs"));
-      writeFileSync(join(dir, "packages/x/a.ts"), "export const a = 1;\n");
-      writeFileSync(join(dir, "packages/x/gone.ts"), "export const g = 1;\n");
-      writeFileSync(join(dir, "docs/x.md"), "x\n");
-      mkdirSync(join(dir, "examples"));
-      writeFileSync(join(dir, "examples/e.json"), "{}\n");
-      g("add", ".");
-      g("commit", "-q", "-m", "c");
-      const head = treeAt("HEAD", dir);
-      expect(treeWithDisk(head, dir)).toBe(head);
-      writeFileSync(join(dir, "packages/x/a.ts"), "export const a = 2;\n");
-      writeFileSync(join(dir, "packages/x/new.ts"), "export const n = 1;\n");
-      rmSync(join(dir, "packages/x/gone.ts"));
-      writeFileSync(join(dir, "docs/x.md"), "y\n");
-      const t = treeWithDisk(head, dir);
-      expect(t.blobs.get("packages/x/a.ts")).toBe(g("hash-object", "packages/x/a.ts").trim());
-      expect(t.text("packages/x/a.ts")).toBe("export const a = 2;\n");
-      expect(t.text("packages/x/new.ts")).toBe("export const n = 1;\n");
-      expect(t.blobs.has("packages/x/gone.ts")).toBe(false);
-      expect(t.folders.get("docs")).not.toBe(head.folders.get("docs"));
-      // A changed file moves its top folder's id too, as a commit would (a closure's "scripts" literal reads it).
-      expect(t.folders.get("packages")).not.toBe(head.folders.get("packages"));
-      expect(t.folders.get("examples")).toBe(head.folders.get("examples"));
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 

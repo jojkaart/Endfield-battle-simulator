@@ -600,12 +600,10 @@ export const contentHash = (text: string | Buffer) => createHash("sha1").update(
 
 /**
  * The pass record lint:changed writes (LINT_PASS_FILE) and the guard reads: `files`, each checked file's content hash
- * as it was read; `rerun`, the test files whose only failures were timeouts under load and that passed on the re-run
- * alone (round 72: lint-changed.ts vitestWithRerun), a pass the guard takes like any other.
+ * as it was read.
  */
 export interface LintPassRecord {
   readonly files: Record<string, string>;
-  readonly rerun?: readonly string[];
 }
 
 /** The pass record of `files` (LintPassRecord's `files`). */

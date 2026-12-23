@@ -1,75 +1,41 @@
-// Lints only what this branch changed: the .ts / .js files that differ from the merge base with a base ref (main by
-// default), committed or not, plus the untracked ones. `npm run lint` lints the whole repository (10 s idle, much
-// more under load); this takes a few seconds, so run it while working, next to `npx vitest related --run <files>`,
-// instead of linting a hand-picked list of files (one missed file cost a full premerge, round 1). Files the ESLint config
-// ignores (scratch/, data/, reference/, …) are skipped without a warning; deleted files are left out.
+// The checks before a commit: what this branch changed (the files that differ from the merge base with a base ref, main
+// by default, committed or not, and the untracked ones), in seconds to a minute, where premerge takes the lock and
+// twenty. In order:
+//   - ESLint on the changed .ts / .js files (its config's ignores apply), and the lean core's rustfmt and clippy;
+//   - the fixture-data rule's scan of a changed packages/logs module (fixture-data-scan.ts), a changed test file that
+//     scans a source tree unregistered (test-inputs.ts unregisteredScan);
+//   - whether the branch reaches the pending logs' check (test-inputs.ts logReach: what snapshots:update and premerge
+//     will replay for it), a planning/ file in that reach a failure (planningReach);
+//   - for a changed kit file, the game buffs whose appliers changed (kit-appliers.ts) and its rolling chooses
+//     (rollingChooses), and for one or an engine timing rule every example played (examplesDue);
+//   - the registry checks the change calls for (registry-checks.ts: tests no import leads to);
+//   - the test files naming a declaration a changed script or package changed, then those naming an exported caller of
+//     a changed function (test-inputs.ts namedTestsOf), the quickest first within NAMED_BUDGET_S of their premerge
+//     times, a changed source's own test file beside the budget; the rest are named, to run before premerge;
+//   - the test files quoting the path of a file whose code an added file took (moveSources);
+//   - the typecheck (vitest strips types), incremental;
+//   - notes: no journal entry yet, a new test file another live worktree adds too.
 //
-// A file a registry test checks (REGISTRY_CHECKS: the assumption registries' sentence length, their notes) also runs
-// that test, by name, in seconds (round 21, the tail-cut report point 5: a reading lengthened past 320 characters failed
-// only the full suite, at premerge, since no test importing the file names it to `vitest related`). Round 22: the same
-// for the tests that fake a record through tests/helpers/replay.ts fakeReplay (its users are reached by `vitest related
-// buffreplay.ts` only among most of the suite, and a renamed BuffReplay member fails only the typecheck): a change to
-// BuffReplay's home, the decisions view or the helper runs them and the typecheck. Round 28: the source-scan tests
-// (fixture-data, assumption-readers, doc-links) the same way, for a change under the trees they scan. Round 30: a kit
-// file changed prints the game buffs whose applying hits or triggers changed (scripts/kit-appliers.ts, a note). Round
-// 35: a file added under a lead-files family directory runs tests/lead-files.test.ts's family check. Round 42 (the
-// backlog-after-round-40 point 6: three probes read a renamed field for a round): a changed probe (scripts/probes/,
-// in the typecheck and the lint since then) runs the typecheck too, and tests/script-help.test.ts's probe check.
-// Round 44 (the round-42-tools report point 1 and the round-43-time-gates report point 4): a new export of
-// scripts/accuracy.ts, measure.ts or identity.ts runs tests/holdout-blindness.test.ts, a line added under packages/
-// that reads `.exact` runs tests/landing-value-readers.test.ts (an `adding` check: the diff's added lines), and a change
-// to scripts/measure-worker.ts runs tests/answer-cache.test.ts's WORKER_BLOB check (WORKER_FILES since round 46) (each had failed only a related run
-// or premerge, 20 to 36 minutes on). Round 54 (the round-52-tools report point 1): the changed project files and the
-// files importing them directly are typechecked (typecheck-scratch.ts typeErrors; vitest strips types), where no check
-// runs the whole `tsc`. Round 60 (the round-59-cooldowns report point 1): every test that lists a packages/ folder and
-// reads it as text is a REGISTRY_CHECKS entry (stops-source, cast-event-readers, enemy-readers, stage-factor-readers,
-// kit-edit, zmdlogs-move, answer-cache's importer check), and tests/test-inputs.test.ts fails for one left out. Round 60
-// (the round-58-lock-and-test-tools report point 1): a pass writes
-// scratch/lint-changed.json (bash-guard.ts LINT_PASS_FILE: each changed file's content hash, read before the checks),
-// which the guard reads before a `git commit -- <paths>` of TypeScript files: a file changed since is refused there.
-// Round 62 (the round-61-liino report point 1): a changed kit file's chooses that roll in the log check are printed
-// (`efsim kit <id> --chooses`, choices.ts chooseDecisions: their outcomes' buffs are clocks of the hidden holds).
-// Round 64 (the round-62-views-kit-checks report point 1): it ends with a line per failed step (`lint:changed: FAIL:
-// eslint (1 error: tests/x.test.ts:155 no-regex-spaces)`) and `EFSIM-DONE lint-changed pass|fail`, so a tail says it.
-// Round 64 (the round-62-guards-paperwork report point 2): each changed test file gets the source-scan registry's text
-// match (test-inputs.ts unregisteredScan), a fail with the lines to change. Round 64 (the round-62-measure-reach report
-// point 1): the test files naming a declaration the changed scripts and packages changed (test-inputs.ts namedTestsOf,
-// what `--related <files> --named` names) run, the quickest first, within NAMED_BUDGET_S of their premerge times
-// (test-times.ts); the rest are named, to run before premerge (a changed source's own test file, tests/<base>.test.ts,
-// runs first and past the budget too, said so: round 68, the round-66-tests-reach report point 2; after them those
-// naming an exported caller of a changed function, test-inputs.ts callersOf: round 84, the round-73-a-lint-guard
-// report point 1). Round 64 (the round-62-rules-lock report point 3): a
-// branch that changes code and adds no journal entry gets a note (premerge.ts missingJournal), not a failure. Round 68
-// (the round-66-friction-tools report point 2: two doc-comment lines in a packages/logs module showed their cost, the
-// whole logs suite in snapshots:update and premerge, only at the hand-back's `--log-reach`): right after ESLint, a
-// line when the branch, its uncommitted changes included, reaches the pending logs' check (test-inputs.ts logReach
-// over treeWithDisk; a .ts file by its code without comments, so a comment alone reaches nothing). Round 70 (the
-// round-68-unaided report point 3): a note per test file the branch adds that another live worktree's branch adds too
-// (runstate.ts sameNewTests). Round 70 (the round-69-census report points 4 and 5): an engine timing change
-// (timeline/, assumptions.ts) plays the examples as a kit file does (examplesDue), and the pass record also covers a
-// TypeScript file restored to the merge base's text (recordedFiles), so the guard lets a revert's commit through.
-// Round 71 (the round-70-unaided-variants report point 2): a reach naming a planning/ file fails (planningReach).
-// Round 72 (four round-71 reports): a vitest step whose only failures are timeouts re-runs those files alone with a
-// 300 s timeout, as premerge and smoke do (vitestWithRerun), and a pass there is a pass, its `TIMEOUT (passed alone)`
-// line said and its files in the pass record's `rerun`, so the commit guard takes the commit.
-// Round 73 (the round-72-rules-tools report point 1: one point's failing test, waiting on a 25 min measurement, failed
-// every lint:changed run, and the guard then refused an unrelated point's commit, its diff set aside by hand):
-// `--paths <file|folder/>…` checks those of the changed files alone (ESLint, the registry checks, the named tests,
-// the typecheck, at their working-tree text), and a pass adds their hashes to the last pass record (scopedRecord), so
-// the guard takes a commit of those paths while another point's test still fails.
+// A test file that passed at the same inputs isn't run again (round 110, the round-84-c-rules report point 5): the key
+// is premerge's (test-inputs.ts inputKeys), at the working tree, and the passes are kept in one file
+// (efsim-test-file-passes.jsonl), so premerge doesn't run again what passed here, nor this what passed there. Files that only timed
+// out run again alone with a 300 s timeout, premerge's rule (vitestWithRerun).
+//
+// It ends with a line per failed step, naming the tests that failed, and `EFSIM-DONE lint-changed pass|fail`. A pass
+// writes scratch/lint-changed.json (bash-guard.ts LINT_PASS_FILE: each checked file's content hash, read before the
+// checks), without which the guard refuses a commit of TypeScript.
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--paths <file|folder/>…]
-//                                                  (exit code: ESLint's, else the registry tests'; 0 when nothing
-//                                                  changed; the last line EFSIM-DONE lint-changed pass|fail;
-//                                                  --named-budget: the named tests' seconds, 30 by default, 0 names
-//                                                  them only; --paths: only those changed files, e.g. a commit's
-//                                                  pathspecs, their pass added to the last record's)
+//          --named-budget: the named tests' seconds, 30 by default, 0 names them only
+//          --paths: only those of the changed files, e.g. a commit's pathspecs, while another change in the tree fails;
+//          a pass adds them to the last record's
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { snapshotCommit } from "./at-commit.ts";
 import { LINT_PASS_FILE, passRecord, type LintPassRecord } from "./bash-guard.ts";
 import { doneLine } from "./done-line.ts";
 import { FIXTURE_DATA_DIR, fixtureDataOffenders } from "./fixture-data-scan.ts";
@@ -77,10 +43,9 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal, timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { callerWords, declarations, ImportGraph, logCheckTests, logReach, namedTestsOf, pathPinningTests, textAt, tooCommonLine, treeAt, treeWithDisk, unregisteredScan } from "./test-inputs.ts";
+import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, pathPinningTests, readFilePasses, recordFilePasses, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan, type InputKey } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { RERUN_ARGS, RERUN_ENV, rerunCommand } from "./vitest-progress.ts";
-import { importersOf, projectConfig, typeErrors } from "./typecheck-scratch.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -97,9 +62,6 @@ export function changedFiles(base: string): string[] {
   const lines = [...git("diff", "--name-only", "--diff-filter=d", from).split("\n"), ...git("ls-files", "--others", "--exclude-standard").split("\n")];
   return [...new Set(lines.map((l) => l.trim()).filter((f) => /\.(ts|js|mjs|cjs)$/.test(f) && existsSync(join(ROOT, f))))].sort();
 }
-
-/** Whether a changed file is a probe (round 42, the backlog-after-round-40 point 6: its types are checked with the rest's, tsconfig.json's include). */
-export const isProbe = (f: string) => f.startsWith("scripts/probes/") && f.endsWith(".ts");
 
 /** Every file changed since the merge base with `base` (any kind), and the untracked ones. */
 function changedAny(base: string): string[] {
@@ -198,6 +160,26 @@ export interface VitestOutcome {
   readonly rerun: readonly string[];
   /** The files that only timed out again on the re-run alone (a hang the change made, or a load past 300 s). */
   readonly again: readonly string[];
+  /** The files that passed, those of a failed run too. */
+  readonly passed: readonly string[];
+  /** What failed, by name (failingItems); empty where the run left no report. */
+  readonly failing: readonly string[];
+}
+
+/** What failed in a run's report, `<file> > <test's full name>` each, a file whose own code or hook failed by that. */
+export function failingItems(report: VitestReport, root = ROOT): string[] {
+  return report.testResults.flatMap((f) => {
+    if (f.status !== "failed") return [];
+    const tests = f.assertionResults.filter((a) => a.status === "failed").map((a) => a.fullName);
+    return (tests.length ? tests : [`(the file or a hook) ${(f.message ?? "").split("\n")[0]}`.trim()]).map((t) => `${isAbsolute(f.name) ? relative(root, f.name) : f.name} > ${t}`);
+  });
+}
+
+/** A failed step's detail: the first tests that failed, by name, and the command that runs their files alone (`ran`: every file, where no report says which). */
+export function failingDetail(failing: readonly string[], ran: readonly string[]): string {
+  const files = failing.length ? [...new Set(failing.map((i) => i.slice(0, i.indexOf(" > "))))] : ran;
+  const shown = failing.slice(0, 5).join("; ");
+  return `${shown || "vitest left no report"}${failing.length > 5 ? `; … ${failing.length - 5} more` : ""}: npx vitest run ${files.join(" ")}`;
 }
 
 /**
@@ -213,17 +195,41 @@ export interface VitestOutcome {
  */
 export function vitestWithRerun(files: readonly string[], filter: readonly string[], runner: VitestRunner, report: string, root = ROOT, say: (line: string) => void = (l) => process.stdout.write(`${l}\n`)): VitestOutcome {
   const first = runner([...files, ...filter], report);
-  if (first.status === 0) return { status: 0, rerun: [], again: [] };
+  if (first.status === 0) return { status: 0, rerun: [], again: [], passed: files, failing: [] };
   const rel = (f: string) => (isAbsolute(f) ? relative(root, f) : f);
+  const passed = (first.report?.testResults ?? []).filter((f) => f.status === "passed").map((f) => rel(f.name));
   const timedOut = first.report ? timeoutOnlyFiles(first.report) : null;
-  if (!timedOut) return { status: first.status, rerun: [], again: [] };
+  if (!timedOut) return { status: first.status, rerun: [], again: [], passed, failing: first.report ? failingItems(first.report, root) : [] };
   const names = timedOut.map(rel);
   say(`lint:changed: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)`);
   const logs = names.some((f) => f.startsWith("tests/slow/")) ? ["--config", "vitest.logs.config.ts"] : [];
   const second = runner([...logs, ...RERUN_ARGS, ...names, ...filter], report, RERUN_ENV);
-  if (second.status === 0) return { status: 0, rerun: names, again: [] };
+  if (second.status === 0) return { status: 0, rerun: names, again: [], passed: files, failing: [] };
   const still = second.report ? timeoutOnlyFiles(second.report) : null;
-  return { status: second.status, rerun: [], again: still ? still.map(rel) : [] };
+  return { status: second.status, rerun: [], again: still ? still.map(rel) : [], passed, failing: second.report ? failingItems(second.report, root) : [] };
+}
+
+/** The tree on the disk, as a commit of it would be (at-commit.ts snapshotCommit). */
+const diskTree = () => treeAt(snapshotCommit(ROOT, { quiet: true }).commit);
+
+/**
+ * The key a test file's pass is kept at: its inputs' (test-inputs.ts inputKeys), premerge's own, so either takes the
+ * other's pass; apart from premerge's for a run of some of its tests (`names`, vitest's -t) and for a file that is
+ * stricter under premerge (its text reads EFSIM_SNAPSHOTS_STRICT).
+ */
+export function passKey(key: string, names: string, text: string): string {
+  return `${key}${names === "." ? "" : ` -t ${names}`}${text.includes("EFSIM_SNAPSHOTS_STRICT") ? " not strict" : ""}`;
+}
+
+/** Whether a test file has a pass at its inputs for `names`' tests: premerge's, one of the whole file here, or one of these tests. */
+export function passedBefore(passes: ReadonlyMap<string, ReadonlyMap<string, unknown>>, k: Pick<InputKey, "file" | "key">, names: string, text: string): boolean {
+  return [k.key, passKey(k.key, ".", text), passKey(k.key, names, text)].some((key) => passes.get(k.file)?.has(key));
+}
+
+/** The files whose inputs were the same before a run and after it: nothing they read was edited while they ran. */
+export function sameInputs<K extends Pick<InputKey, "file" | "key">>(before: readonly K[], after: readonly Pick<InputKey, "file" | "key">[]): K[] {
+  const now = new Map(after.map((k) => [k.file, k.key]));
+  return before.filter((k) => now.get(k.file) === k.key);
 }
 
 /** The line for files that only timed out under load and passed alone (vitestWithRerun's `rerun`), or undefined. */
@@ -444,11 +450,10 @@ export function inPaths(paths: readonly string[], file: string): boolean {
 /**
  * The pass record a `--paths` run writes (round 73, the round-72-rules-tools report point 1): the last record's files
  * with this run's over them, so a scoped pass doesn't drop the files an earlier pass checked (the guard compares each
- * hash with the file as it stands: an older entry of a file changed since is no pass), and the re-run files of both.
+ * hash with the file as it stands: an older entry of a file changed since is no pass).
  */
 export function scopedRecord(previous: Partial<LintPassRecord> | undefined, record: LintPassRecord): LintPassRecord {
-  const rerun = [...new Set([...(previous?.rerun ?? []), ...(record.rerun ?? [])])];
-  return { files: { ...(previous?.files ?? {}), ...record.files }, ...(rerun.length ? { rerun } : {}) };
+  return { files: { ...(previous?.files ?? {}), ...record.files } };
 }
 
 /** The pass record on disk (LINT_PASS_FILE), or undefined. */
@@ -480,15 +485,16 @@ async function main(argv: string[]): Promise<number> {
   if (paths) process.stdout.write(`lint:changed: --paths: ${changedCode.length} of the ${allCode.length} .ts / .js files changed since the merge base with ${base} checked (${changedCode.join(", ") || "none"}); a pass adds their hashes to ${LINT_PASS_FILE}'s\n`);
   const record = passRecord(recordedFiles(changedCode, fromHead.filter(scope), atBase), read);
   const failed: FailedStep[] = [];
+  const fail = (step: string, detail?: string) => void failed.push({ step, ...(detail ? { detail } : {}) });
   const lint = lintMain(base, changedCode);
-  if (lint.status !== 0) failed.push({ step: "eslint", ...(lint.detail ? { detail: lint.detail } : {}) });
+  if (lint.status !== 0) fail("eslint", lint.detail);
   const changed = changedAny(base).filter(scope);
   const added = addedFiles(base).filter(scope);
   // The lean core's Rust: rustfmt and clippy; its tests are among the source scans' below.
   if (changed.some((f) => f.startsWith("packages/lean/core/"))) {
     process.stdout.write("lint:changed: the lean core changed: node scripts/lean.ts lint\n");
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/lean.ts"), "lint"], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0) failed.push({ step: "node scripts/lean.ts lint", detail: "rustfmt or clippy on packages/lean/core" });
+    if (r.status !== 0) fail("node scripts/lean.ts lint", "rustfmt or clippy on packages/lean/core");
   }
   // Round 72 (the round-71-versions-casts-leadfiles report point 4): the fixture-data rule's scan, in milliseconds,
   // before the long steps (its test runs later too, with its replay check).
@@ -496,34 +502,26 @@ async function main(argv: string[]): Promise<number> {
   for (const l of fixtureData.lines) process.stdout.write(`${l}\n`);
   if (fixtureData.failed) failed.push(fixtureData.failed);
   // Round 68 (the round-66-friction-tools report point 2): the pending logs' check's reach, a note at the start.
+  const graph = new ImportGraph(diskTree());
   if (changed.length) {
-    const since = git("merge-base", base, "HEAD").trim();
-    try {
-      const now = treeWithDisk(treeAt("HEAD"));
-      const reach = logReach(treeAt(since), now);
-      const line = logReachLine(reach, since);
-      if (line) process.stdout.write(`${line}\n`);
-      if (!reach.same) {
-        const graph = new ImportGraph(now);
-        const tests = logCheckTests(now);
-        for (const l of helperReachLines(reach.reasons, (f) => tests.map((t) => graph.chain(t, f)).find((c) => c !== undefined))) process.stdout.write(`${l}\n`);
-      }
-      const planning = planningReach(reach.reasons).filter(scope);
-      if (planning.length) failed.push({ step: `the pending logs' check's reach names ${planning.join(", ")}`, detail: "the log check never imports planning/: a name followed to the wrong module (node scripts/test-inputs.ts --chain tests/slow/logs-pending-1.test.ts <file>); tests/test-inputs.test.ts would fail" });
-    } catch (e) {
-      process.stdout.write(`lint:changed: the pending logs' check's reach not read (${e instanceof Error ? e.message.split("\n")[0] : String(e)})\n`);
+    const reach = logReach(treeAt(mergeBase), graph.tree);
+    const line = logReachLine(reach, mergeBase);
+    if (line) process.stdout.write(`${line}\n`);
+    if (!reach.same) {
+      const tests = logCheckTests(graph.tree);
+      for (const l of helperReachLines(reach.reasons, (f) => tests.map((t) => graph.chain(t, f)).find((c) => c !== undefined))) process.stdout.write(`${l}\n`);
     }
+    const planning = planningReach(reach.reasons).filter(scope);
+    if (planning.length) fail(`the pending logs' check's reach names ${planning.join(", ")}`, "the log check never imports planning/: a name followed to the wrong module (node scripts/test-inputs.ts --chain tests/slow/logs-pending-1.test.ts <file>); tests/test-inputs.test.ts would fail");
   }
   const checks = registryChecks(changed, added, (f) => linesAdded(base, f), (f) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined));
-  let status = lint.status;
   // Round 64 (the round-62-guards-paperwork report point 2): the source-scan registry's text match on each changed test
   // file (milliseconds), where only tests/test-inputs.test.ts ran it.
   for (const f of changed.filter((x) => isTestFile(x) && existsSync(join(ROOT, x)))) {
     const why = unregisteredScan(f, readFileSync(join(ROOT, f), "utf8"));
     if (!why) continue;
     process.stdout.write(`lint:changed: ${why}\n`);
-    failed.push({ step: `the source-scan registry's match on ${f}`, detail: "tests/test-inputs.test.ts would fail" });
-    if (status === 0) status = 1;
+    fail(`the source-scan registry's match on ${f}`, "tests/test-inputs.test.ts would fail");
   }
   // Round 30 (the round-31 Liino report point 1): a kit file's game buffs that gained or lost an applier (a note: the
   // log check reads a game buff's appliers, so a log-only correction takes a kit buff of its own).
@@ -542,41 +540,41 @@ async function main(argv: string[]): Promise<number> {
   if (examples) {
     process.stdout.write(`lint:changed: ${examples} changed: node scripts/smoke.ts --examples (every example played, seconds)\n`);
     const r = spawnSync(process.execPath, [join(ROOT, "scripts/smoke.ts"), "--examples"], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0) {
-      failed.push({ step: "node scripts/smoke.ts --examples", detail: "an example stopped playing: npm run -s efsim -- repair examples/<file>" });
-      if (status === 0) status = r.status ?? 1;
-    }
+    if (r.status !== 0) fail("node scripts/smoke.ts --examples", "an example stopped playing: npm run -s efsim -- repair examples/<file>");
   }
   const reportDir = mkdtempSync(join(tmpdir(), "efsim-lint-changed-"));
   const report = join(reportDir, "report.json");
-  const reruns: string[] = [];
   const ran = new Set<string>();
-  const vitest = (files: readonly string[], filter: readonly string[]) => {
-    if (!filter.length) for (const f of files) ran.add(f);
-    const got = vitestWithRerun(files, filter, npxVitest, report);
-    reruns.push(...got.rerun);
+  const passesFile = testFilePassesFile();
+  const passes = readFilePasses(passesFile);
+  // Runs the files (`names`' tests of them, "." all) that haven't passed at their inputs, and keeps their passes there
+  // (round 110, the round-84-c-rules report point 5: every point's commit ran the files naming what the branch changed
+  // since main again, one to two minutes each time); premerge takes them and gives its own.
+  const runTests = (what: string, files: readonly string[], names = ".") => {
+    const keys = inputKeys(graph.tree, files, graph);
+    const todo = keys.filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
+    if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; running ${todo.join(" ")}` : ""}\n`);
+    if (names === ".") for (const f of files) ran.add(f);
+    if (!todo.length) return;
+    const got = vitestWithRerun(todo, names === "." ? [] : ["-t", names], npxVitest, report);
     const line = rerunLine(got.rerun);
     if (line) process.stdout.write(`${line}\n`);
-    return got;
+    const ok = keys.filter((k) => got.passed.includes(k.file));
+    recordFilePasses(passesFile, sameInputs(ok, ok.length ? inputKeys(diskTree(), got.passed) : []).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
+    if (got.status !== 0) fail(what, againDetail(got.again) ?? failingDetail(got.failing, todo));
   };
   for (const run of registryRuns(checks)) {
-    const t = run.names === "." ? [] : ["-t", run.names];
-    process.stdout.write(`lint:changed: ${run.files.join(", ")} changed: ${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}\n`);
-    const r = vitest(run.tests, t);
-    if (r.status !== 0) {
-      failed.push({ step: `${run.tests.join(" ")}${run.names === "." ? "" : ` -t "${run.names}"`}`, detail: againDetail(r.again) ?? (run.tests.length > 1 ? "registry checks: vitest's FAIL lines above name the file" : "a registry check") });
-      if (status === 0) status = r.status;
-    }
+    const only = run.names === "." ? "" : ` -t "${run.names}"`;
+    process.stdout.write(`lint:changed: ${run.files.join(", ")} changed: ${run.tests.join(" ")}${only}\n`);
+    runTests(only ? `${run.tests.join(" ")}${only}` : "the registry checks", run.tests, run.names);
   }
   // Round 64 (the round-62-measure-reach report point 1: tests/identity.test.ts pinned a changed script's labels and
   // failed only at premerge, six commits on): the test files naming a declaration the changed scripts and packages
   // changed (test-inputs.ts namedTestsOf, --related --named's), run within NAMED_BUDGET_S of their premerge times.
   const sources = changedCode.filter(namesTests);
   if (sources.length) {
-    const since = git("merge-base", base, "HEAD").trim();
-    const disk = (f: string) => (existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : "");
     const wholeRun = new Set(checks.filter((c) => c.names === ".").map((c) => c.test));
-    const { names, named, common, viaCallers, callers } = namedTestsOf(sources, since, disk, disk);
+    const { names, named, common, viaCallers, callers } = namedTestsOf(sources, mergeBase, graph.tree.text, graph.tree.text, graph.tree);
     const commonLine = tooCommonLine(common);
     if (commonLine) process.stdout.write(`lint:changed: ${commonLine}\n`);
     // Round 84 (the round-73-a-lint-guard report point 1): the tests reaching a changed function through its callers.
@@ -587,19 +585,12 @@ async function main(argv: string[]): Promise<number> {
       const times = new Map(latestTimes(readTimes(timesFile()), "test", "files").map((t) => [t.name, t.s]));
       const { run, left, own } = budgetedTests(todo, times, budgetS, sources, new Set(via));
       const what = [
-        ...(direct.length ? [`${direct.length} test file(s) name a declaration the changed scripts and packages changed since ${since.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)`] : []),
+        ...(direct.length ? [`${direct.length} test file(s) name a declaration the changed scripts and packages changed since ${mergeBase.slice(0, 9)} (${names.slice(0, 8).join(", ")}${names.length > 8 ? `, … ${names.length - 8} more` : ""}; node scripts/test-inputs.ts --related <files> --named)`] : []),
         ...(via.length ? [`${via.length} name a changed function's caller alone (${callerWords(callers)})`] : []),
       ];
       process.stdout.write(`lint:changed: ${what.join(", ")}: ${budgetWords({ run, left, own }, times, budgetS)}\n`);
       if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
-      if (run.length) {
-        const r = vitest(run, []);
-        if (r.status !== 0) {
-          const again = againDetail(r.again);
-          failed.push({ step: `the tests naming a changed declaration: npx vitest run ${run.join(" ")}`, ...(again ? { detail: again } : {}) });
-          if (status === 0) status = r.status;
-        }
-      }
+      if (run.length) runTests("the tests naming a changed declaration", run);
     }
   }
   // Round 72 (the round-71-measure-queue report point 1): a move's source (a changed file whose top-level names an
@@ -610,40 +601,19 @@ async function main(argv: string[]): Promise<number> {
     const pinning = [...new Set([...pathPinningTests(tests, moved, (t) => readFileSync(join(ROOT, t), "utf8")).values()].flat())].sort();
     const [slow, todo] = [pinning.filter((t) => t.startsWith("tests/slow/")), pinning.filter((t) => !t.startsWith("tests/slow/") && !ran.has(t))];
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}${slow.length ? `; run before premerge: npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}` : ""}\n`);
-    if (todo.length) {
-      const r = vitest(todo, []);
-      if (r.status !== 0) {
-        const again = againDetail(r.again);
-        failed.push({ step: `the tests quoting a moved source's path: npx vitest run ${todo.join(" ")}`, ...(again ? { detail: again } : {}) });
-        if (status === 0) status = r.status;
-      }
-    }
+    if (todo.length) runTests("the tests quoting a moved source's path", todo);
   }
   rmSync(reportDir, { recursive: true, force: true });
-  // The typecheck once, where a check asks for it (a faked record's fields are checked at compile time only).
-  if (checks.some((c) => c.typecheck) || changed.some(isProbe)) {
-    process.stdout.write(`lint:changed: ${checks.some((c) => c.typecheck) ? "a faked record's home" : "a probe"} changed: npx tsc --noEmit (about 15 s)\n`);
-    const r = spawnSync("npx", ["tsc", "--noEmit"], { cwd: ROOT, stdio: "inherit" });
-    if (r.status !== 0) {
-      failed.push({ step: "npx tsc --noEmit" });
-      if (status === 0) status = r.status ?? 1;
-    }
-  } else {
-    // Round 54 (the round-52-tools report point 1): vitest strips types, so a test file's type error passed it and
-    // this check, and only premerge's typecheck found it. The changed files and the project files importing them.
-    const s = typecheckChanged(changedCode);
-    if (s.status !== 0) {
-      failed.push({ step: "the typecheck of the changed files", ...(s.detail ? { detail: s.detail } : {}) });
-      if (status === 0) status = s.status;
-    }
+  // Vitest strips types: a type error passes every test above.
+  if (changedCode.some((f) => f.endsWith(".ts"))) {
+    process.stdout.write("lint:changed: the typecheck (tsc --incremental: only what the edits since the last one reach)\n");
+    const others = allCode.filter((f) => !scope(f));
+    const detail = typecheck((f) => others.includes(f));
+    if (detail) fail("the typecheck", detail);
   }
-  // A step that failed without an exit status of its own (the planning/ reach, the fixture-data scan) fails the run too:
-  // no pass record behind a FAIL line.
-  if (status === 0 && failed.length) status = 1;
-  if (status === 0) {
+  if (!failed.length) {
     mkdirSync(join(ROOT, dirname(LINT_PASS_FILE)), { recursive: true });
-    const own: LintPassRecord = reruns.length ? { ...record, rerun: reruns } : record;
-    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(paths ? scopedRecord(lastRecord(), own) : own, null, 1)}\n`);
+    writeFileSync(join(ROOT, LINT_PASS_FILE), `${JSON.stringify(paths ? scopedRecord(lastRecord(), record) : record, null, 1)}\n`);
   }
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);
@@ -651,7 +621,7 @@ async function main(argv: string[]): Promise<number> {
   // Round 70 (the round-68-unaided report point 3, agent D's): a new test file another live worktree adds too.
   for (const l of sameNewTests(base)) process.stdout.write(`${l}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
-  return status;
+  return failed.length ? 1 : 0;
 }
 
 /**
@@ -662,25 +632,27 @@ export function journalNote(changed: readonly string[], missing: (changed: reado
   return missing(changed) ? 'lint:changed: note: no journal entry yet (the branch changes code, kits or examples): npm run journal:new -- "Title", then npm run journal, before premerge, which refuses the branch without one' : undefined;
 }
 
-/** The changed files tsconfig.json's include covers (scratch/, data/, reference/ left out), repository-relative. */
-export function typecheckTargets(changed: readonly string[], project: ReadonlySet<string>): string[] {
-  return changed.filter((f) => /\.ts$/.test(f) && project.has(resolve(ROOT, f)));
+/** What tsc keeps between lint:changed's typechecks. */
+const BUILD_INFO = "scratch/lint.tsbuildinfo";
+
+/** tsc's errors (its plain output) in the files not left out: each error's lines whole. */
+export function typeErrorsIn(output: string, leftOut: (file: string) => boolean): string[] {
+  const errors = output.split(/\n(?=\S)/).map((e) => e.trimEnd()).filter(Boolean);
+  return errors.filter((e) => !leftOut(/^(.+?)\(\d+,\d+\): error /.exec(e)?.[1] ?? ""));
 }
 
-/** Typechecks the changed project files and their direct importers (typecheck-scratch.ts typeErrors); its exit status and the errors' count. */
-function typecheckChanged(changed: readonly string[]): { readonly status: number; readonly detail?: string } {
-  const config = projectConfig(ROOT);
-  const project = new Set(config.fileNames.map((f) => resolve(f)));
-  const own = typecheckTargets(changed, project);
-  if (!own.length) return { status: 0 };
-  const importers = importersOf(own.map((f) => resolve(ROOT, f)), [...project]);
-  const files = [...own.map((f) => resolve(ROOT, f)), ...importers];
-  process.stdout.write(`lint:changed: typecheck of ${own.length} changed file(s) and ${importers.length} importing them\n`);
-  const got = typeErrors(files, ROOT);
-  if (!got.count) return { status: 0 };
-  process.stdout.write(got.text);
-  process.stdout.write(`lint:changed: ${got.count} type error(s) (vitest strips types: premerge's typecheck would fail)\n`);
-  return { status: 1, detail: `${got.count} type error(s)` };
+/**
+ * The project's typecheck (`npx tsc --noEmit`, kept incremental: some seconds after an edit no other file's types see);
+ * its errors printed, in a few words, or undefined where there is none. `leftOut`: another change's files under `--paths`.
+ */
+function typecheck(leftOut: (file: string) => boolean): string | undefined {
+  const r = spawnSync("npx", ["tsc", "--noEmit", "--incremental", "--tsBuildInfoFile", BUILD_INFO], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
+  if (r.status === 0) return undefined;
+  const output = `${r.stdout ?? ""}${r.stderr ?? ""}`;
+  if (!output.trim()) return `tsc ended ${r.status ?? r.signal} without a word`;
+  const errors = typeErrorsIn(output, leftOut);
+  process.stdout.write(`${errors.join("\n")}\n`);
+  return errors.length ? `${errors.length} type error${errors.length === 1 ? "" : "s"}: ${errors.slice(0, 3).map((e) => e.split("\n")[0]?.slice(0, 160)).join("; ")}` : undefined;
 }
 
 /** ESLint on the changed files (`files`, changedFiles' or `--paths`' share of them): its exit status, and its errors in a few words (eslintSummary) for the closing lines. */

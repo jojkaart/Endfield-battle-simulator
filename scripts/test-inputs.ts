@@ -91,16 +91,14 @@
 //          and worktree, or "no kept run": the step runs). Round 68 (the round-66-friction-tools report points 1 and
 //          2): a .ts file of the closures enters by its code without comments (codeIds), so a comment-only change
 //          reaches nothing; lint:changed prints the reach of the branch, its uncommitted changes included
-//          (treeWithDisk)
 //        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { headerScans, REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
@@ -1304,45 +1302,6 @@ function keptLogCheckKey(tree: Tree): ReturnType<typeof logCheckKey> {
     LOG_CHECK_KEYS.set(tree, k);
   }
   return k;
-}
-
-/**
- * `tree` with the working tree's changes over it (round 68, the round-66-friction-tools report point 2: lint:changed
- * runs before the commit, and logReach reads trees): each file `git status` names changed or untracked under the
- * paths a Tree lists by blob takes the id `git hash-object` gives its content (its text from the disk), a deleted one
- * leaves; a change under a top folder (or tests/snapshots) moves that folder's id, as a commit would.
- */
-export function treeWithDisk(tree: Tree, cwd = ROOT): Tree {
-  const lines = git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ...HOLDOUT_PATHSPECS], cwd).split("\0");
-  const paths: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i] as string;
-    if (l.length < 4) continue;
-    paths.push(l.slice(3));
-    if (/^[RC]/.test(l)) i++; // a rename's or copy's source follows
-  }
-  if (!paths.length) return tree;
-  const blobs = new Map(tree.blobs);
-  const folders = new Map(tree.folders);
-  const texts = new Map<string, string>();
-  const listed = (p: string) => !p.includes("/") || /^(packages|tests|scripts|data)\//.test(p);
-  const present = paths.filter((p) => existsSync(join(cwd, p)) && statSync(join(cwd, p)).isFile());
-  const ids = present.length ? git(["hash-object", "--", ...present], cwd).trim().split("\n") : [];
-  const idOf = new Map(present.map((p, i) => [p, ids[i] as string]));
-  const moved = new Map<string, string[]>();
-  for (const p of paths) {
-    const id = idOf.get(p);
-    const tops = p.includes("/") ? [p.split("/")[0] as string, ...(p.startsWith("tests/snapshots/") ? ["tests/snapshots"] : [])] : [];
-    for (const top of tops) if (folders.has(top)) moved.set(top, [...(moved.get(top) ?? []), `${p}:${id ?? "gone"}`]);
-    if (!listed(p)) continue;
-    if (id === undefined) blobs.delete(p);
-    else {
-      blobs.set(p, id);
-      if (p.endsWith(".ts")) texts.set(p, readFileSync(join(cwd, p), "utf8"));
-    }
-  }
-  for (const [d, ps] of moved) folders.set(d, `worktree:${createHash("sha256").update(`${folders.get(d)}\n${ps.sort().join("\n")}`).digest("hex").slice(0, 32)}`);
-  return { commit: `${tree.commit}+worktree`, blobs, folders, text: (p) => texts.get(p) ?? (blobs.get(p) === tree.blobs.get(p) ? tree.text(p) : ""), blobOf: (p) => blobs.get(p) ?? (idOf.has(p) ? (idOf.get(p) as string) : tree.blobOf(p)) };
 }
 
 /**
