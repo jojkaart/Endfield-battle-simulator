@@ -1,13 +1,14 @@
 //! What a fight comes to. The rules tell it what happened; no rule reads it, so a fight is the same whatever is counted
 //! here.
 
-use crate::ids::{CastId, ClassId, HitId, OperatorId, SpSourceId};
+use crate::ids::{CastId, ClassId, HitId, OperatorId, SpSourceId, TriggerId};
 use crate::model::Model;
 use crate::time::Frame;
+use crate::zones::Raise;
 use serde::Serialize;
 
 /// A hit that landed, or a status's damage.
-#[derive(Clone, Copy, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Landing {
     pub frame: Frame,
     pub source: Source,
@@ -18,6 +19,8 @@ pub struct Landing {
     /// For any other the chance of a crit, which `damage` has the mean of, and the damage without one.
     pub crit_chance: f64,
     pub without_crit: f64,
+    /// What each buff did for it, where the caller asked for that.
+    pub raises: Vec<Raise>,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -35,49 +38,91 @@ struct Tally {
     damage: f64,
 }
 
-#[derive(Clone, Copy)]
+/// SP the team got.
+#[derive(Clone, Copy, Serialize)]
+pub struct GivenSp {
+    pub source: SpSourceId,
+    pub amount: f64,
+    /// What of it the full bar didn't take.
+    pub lost: f64,
+}
+
+/// Ultimate energy an operator got.
+#[derive(Clone, Copy, Serialize)]
+pub struct GivenEnergy {
+    pub to: OperatorId,
+    pub from: EnergyFrom,
+    pub amount: f64,
+    /// What of it the full gauge didn't take.
+    pub lost: f64,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum EnergyFrom {
     SpentSp,
-    AKit,
+    Hit,
+    Trigger(TriggerId),
 }
 
-#[derive(Clone, Copy, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct EnergyTally {
-    from_spent_sp: f64,
-    from_kits: f64,
-}
-
+/// Everything that landed or was given.
 #[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+pub struct Record {
+    landings: Vec<Landing>,
+    sp: Vec<GivenSp>,
+    energy: Vec<GivenEnergy>,
+    #[serde(skip)]
+    with_raises: bool,
+    /// What raised each ATK that was taken for later.
+    #[serde(skip)]
+    atks: Vec<Vec<Raise>>,
+}
+
+impl Record {
+    pub fn new(with_raises: bool) -> Record {
+        Record { landings: Vec::new(), sp: Vec::new(), energy: Vec::new(), with_raises, atks: Vec::new() }
+    }
+}
+
+#[derive(Clone, Default, Serialize)]
 pub struct Statistics {
     /// By hit.
     hits: Vec<Tally>,
     /// By damage class, the damage of statuses alone.
     statuses: Vec<Tally>,
-    /// By source.
-    sp: Vec<f64>,
-    /// By operator. What a full bar loses is counted too.
-    energy: Vec<EnergyTally>,
     damage: f64,
-    /// Every landing, where the caller asked for them.
-    landings: Option<Vec<Landing>>,
+    /// Where the caller asked for it.
+    record: Option<Record>,
 }
 
 impl Statistics {
-    pub fn new(model: &Model, landings: bool) -> Statistics {
+    pub fn new(model: &Model, record: Option<Record>) -> Statistics {
         Statistics {
             hits: vec![Tally::default(); model.hits.len()],
             statuses: vec![Tally::default(); model.classes.len()],
-            sp: vec![0.0; model.listeners.sp.len()],
-            energy: vec![EnergyTally::default(); model.operators.len()],
             damage: 0.0,
-            landings: landings.then(Vec::new),
+            record,
         }
+    }
+
+    /// Whether a landing is to say what raised it.
+    pub fn wants_raises(&self) -> bool {
+        self.record.as_ref().is_some_and(|record| record.with_raises)
     }
 
     pub fn damage(&self) -> f64 {
         self.damage
+    }
+
+    /// Notes what raised an ATK that later damage takes; where.
+    pub fn gave_atk(&mut self, raises: Vec<Raise>) -> usize {
+        let Some(record) = self.record.as_mut().filter(|record| record.with_raises) else { return 0 };
+        record.atks.push(raises);
+        record.atks.len() - 1
+    }
+
+    pub fn raises_of_atk(&self, noted: usize) -> &[Raise] {
+        self.record.as_ref().and_then(|record| record.atks.get(noted)).map_or(&[], Vec::as_slice)
     }
 
     pub fn landed(&mut self, landing: Landing) {
@@ -89,20 +134,20 @@ impl Statistics {
         tally.crits += u32::from(landing.crit);
         tally.damage += landing.damage;
         self.damage += landing.damage;
-        if let Some(landings) = &mut self.landings {
-            landings.push(landing);
+        if let Some(record) = &mut self.record {
+            record.landings.push(landing);
         }
     }
 
-    pub fn gave_sp(&mut self, source: SpSourceId, amount: f64) {
-        self.sp[source.0] += amount;
+    pub fn gave_sp(&mut self, given: GivenSp) {
+        if let Some(record) = &mut self.record {
+            record.sp.push(given);
+        }
     }
 
-    pub fn gave_energy(&mut self, operator: OperatorId, amount: f64, from: EnergyFrom) {
-        let tally = &mut self.energy[operator.0];
-        match from {
-            EnergyFrom::SpentSp => tally.from_spent_sp += amount,
-            EnergyFrom::AKit => tally.from_kits += amount,
+    pub fn gave_energy(&mut self, given: GivenEnergy) {
+        if let Some(record) = &mut self.record {
+            record.energy.push(given);
         }
     }
 }

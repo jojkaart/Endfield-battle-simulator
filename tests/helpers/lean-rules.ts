@@ -33,7 +33,7 @@ export function play(kits: Partial<Record<Name, Kit>>, presses: Presses, more: M
   const { model, by, names, report, problems } = playBoth(kits, presses, more);
   madeUpFights.push({ model, by });
   expect(problems).toEqual([]);
-  const landed = (report.statistics.landings ?? []).map(({ frame, source, damage }): Landed => {
+  const landed = (report.statistics.record?.landings ?? []).map(({ frame, source, damage }): Landed => {
     const what = "hit" in source ? hitName(names.hits[source.hit]) : statusName(names.classes[source.status]);
     return [frame, what, Number((damage / UNIT).toFixed(4))];
   });
@@ -54,6 +54,13 @@ export interface Rules {
   readonly rules?: readonly PolicyRule[];
 }
 
+/** With the operators' ids. */
+export function listOf({ opener = [], rules = [] }: Rules): RuleList {
+  // They are the only values of a list that are a name alone.
+  const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
+  return JSON.parse(JSON.stringify({ opener, rules }), named) as RuleList;
+}
+
 /** The frames STEADY takes to notice something. */
 const FRAMES: Record<CueClass, number> = { icon: 10, ultimate: 20, gauge: 30, corner: 60, stagger: 15, status: 25, mental: 50, timer: 10, windup: 10 };
 const delays = Object.entries(FRAMES).map(([cls, frames]): [string, CueDelay] => [cls, { median: frames / FPS, sigma: 0, miss: 0, missMedian: 0, missSigma: 0 }]);
@@ -66,9 +73,7 @@ export const CASUAL = PLAYER_PROFILES["casual"] as PlayerProfile;
 /** Both engines follow a rule list; what was pressed and when ("15 a.strike"), and how often the player gave up. */
 export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = [] }: Rules, more: More = {}, player: PlayerProfile | null = STEADY, stepping: "events" | "frames" = "events"): { readonly presses: string[]; readonly givenUp: number } {
   const { data, scenario } = fightOf(kits, more);
-  // Operators are the only values of a list that are a name alone.
-  const named = (key: string, value: unknown) => (key !== "shows" && (value === "a" || value === "b") ? IDS[value] : value);
-  const list = JSON.parse(JSON.stringify({ opener, rules }), named) as RuleList;
+  const list = listOf({ opener, rules });
   const fight = new ComparedFight(data, scenario, list, player, stepping);
   madeUpFights.push({ model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list, player) } });
   expect(fight.compare(1).problems).toEqual([]);

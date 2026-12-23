@@ -117,6 +117,7 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
 /// Why something is done: the event, for whom the trigger acts, and the kind of their skill behind it.
 #[derive(Clone, Copy)]
 struct Cause {
+    trigger: TriggerId,
     event: Event,
     owner: OperatorId,
     kind: SkillKind,
@@ -130,7 +131,7 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
         model,
         fight,
         &trigger.actions,
-        Cause { event, owner, kind: Origin::kind_of(by, owner) },
+        Cause { trigger: id, event, owner, kind: Origin::kind_of(by, owner) },
         &mut Moment::of(&event),
     );
 }
@@ -145,7 +146,7 @@ fn act_all(model: &Model, fight: &mut Fight, actions: &[Action], cause: Cause, m
 }
 
 fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment: &mut Moment) {
-    let Cause { event, owner, kind } = cause;
+    let Cause { trigger, event, owner, kind } = cause;
     match deed {
         Deed::Apply(applications) => {
             apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, moment);
@@ -175,7 +176,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::GiveEnergy { amount: more, unblocked } => {
             let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
             let more = amount(fight, more, *moment);
-            gain(model, fight, owner, more, EnergyFrom::AKit);
+            gain(model, fight, owner, more, EnergyFrom::Trigger(trigger));
         }
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
         Deed::Heal(given) => heal(fight, given, owner, event.operator),

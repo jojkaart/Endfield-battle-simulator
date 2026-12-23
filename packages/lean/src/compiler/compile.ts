@@ -35,7 +35,7 @@ import { compileListeners } from "./listeners.ts";
 import { buttonsOf, finishersOf, isChainAttack } from "./presses.ts";
 import { Skills } from "./skills.ts";
 import { statusEffects, statusHits } from "./statuses.ts";
-import { Team, type Owned } from "./team.ts";
+import { CARRIED_LINK, Team, type Owned } from "./team.ts";
 import { compileTriggers } from "./triggers.ts";
 import { LEVELS, byElement } from "./words.ts";
 
@@ -131,7 +131,7 @@ function links(kind: "battle" | "ultimate"): number[] {
 
 function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: Classes; readonly hits: Hits; readonly skills: Skills }): Names {
   const ids = team.buffs.map(({ operator, part }) => ({ owner: team.id(operator), id: part.id }));
-  const carried = team.builds.map((build) => ({ owner: build.operator, id: "link" }));
+  const carried = team.builds.map((build) => ({ owner: build.operator, id: CARRIED_LINK }));
   return {
     controlled: team.controlled,
     finisher: finishersOf(team, team.controlled).length > 0,
@@ -153,6 +153,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     })),
   };
 }
+
 
 function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;

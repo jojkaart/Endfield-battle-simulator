@@ -68,7 +68,7 @@ function isListed(place: string): boolean {
 /** What a fight came to, or how it stopped; for the small ones landing by landing. */
 function played({ model, by }: Played): string {
   try {
-    return JSON.stringify(new LeanCore(model).play([1001], by, { landings: "presses" in by, endState: true }));
+    return JSON.stringify(new LeanCore(model).play([1001], by, { record: "presses" in by, endState: true }));
   } catch (error) {
     return String(error);
   }

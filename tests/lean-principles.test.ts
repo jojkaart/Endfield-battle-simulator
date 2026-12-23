@@ -38,7 +38,7 @@ describe("what the core holds", () => {
   });
 
   it("lets no rule read the statistics", () => {
-    const readers = files.filter(({ file, code }) => !["statistics.rs", "fight.rs", "border.rs"].includes(file) && /statistics\s*\.(?!landed\(|gave_)/.test(code.join("\n")));
+    const readers = files.filter(({ file, code }) => !["statistics.rs", "fight.rs", "border.rs"].includes(file) && /statistics\s*\.(?!landed\(|gave_|wants_raises\(|raises_of_atk\()/.test(code.join("\n")));
     expect(readers.map(({ file }) => file)).toEqual(["player.rs"]);
   });
 
@@ -110,13 +110,14 @@ describe("playing", () => {
 
   it("plays the same fight whatever is counted of it", () => {
     const core = new LeanCore(model);
-    const [plain, all] = [core.play(seeds, { rules }), core.play(seeds, { rules }, { landings: true, endState: true })];
-    expect(all.map(({ run, statistics }) => ({ run, statistics: { ...statistics, landings: null } }))).toEqual(plain.map(({ run, statistics }) => ({ run, statistics })));
+    const [plain, all] = [core.play(seeds, { rules }), core.play(seeds, { rules }, { record: true, looks: true, endState: true })];
+    const withoutThem = all.map(({ run, statistics }) => ({ run: { ...run, looks: null }, statistics: { ...statistics, record: null } }));
+    expect(withoutThem).toEqual(plain.map(({ run, statistics }) => ({ run, statistics })));
   });
 
   it("counts every landing in its hit's and in the whole damage", () => {
-    const { statistics } = new LeanCore(model).playOne(1001, { rules }, { landings: true });
-    const landings = statistics.landings ?? [];
+    const { statistics } = new LeanCore(model).playOne(1001, { rules }, { record: true });
+    const landings = statistics.record?.landings ?? [];
     const tallies = [...statistics.hits, ...statistics.statuses];
     const sum = (list: readonly { readonly damage: number }[]) => list.reduce((all, x) => all + x.damage, 0);
     expect(tallies.reduce((all, x) => all + x.landings, 0)).toBe(landings.length);
