@@ -9,7 +9,8 @@
 //
 // `collect` plays every set build and single-piece swap the gear search would propose (gearrules.ts, of the checkout it
 // runs in) from both starts, each on --seeds seeds; some 7 min a team, one thread: under scripts/with-lock.ts --kind
-// single. `report` plays nothing. Ends with `EFSIM-DONE frozen-presses pass`.
+// single. A scenario whose team wears poor gear asks what a team that has much to gain does. `report` plays nothing.
+// Ends with `EFSIM-DONE frozen-presses pass`.
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,7 +19,7 @@ import { loadGameData } from "@efsim/data";
 import { readRules } from "@efsim/cli";
 import { Attr, FPS, resolveRuleList, type Build, type GameData, type GearData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, compileFight, compileRules, type Run } from "@efsim/lean";
-import { diagnose, gearProbes, playSettings, probePiece, seedJobs } from "../../../packages/cli/src/diagnose.ts";
+import { beyondNoise, diagnose, gearProbes, playSettings, probePiece, seedJobs } from "../../../packages/cli/src/diagnose.ts";
 import { describeGear } from "../../../packages/cli/src/gear.ts";
 import { pieceWorth, setProposals, swapProposals } from "../../../packages/cli/src/gearrules.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
@@ -47,6 +48,8 @@ export interface Case {
   readonly frozen: readonly (readonly number[])[];
   /** Of the frozen fights, those in which the list's own play presses the same on the same frames. */
   readonly same: number;
+  /** Of `same`, those with the played fight's damage to the last bit. */
+  readonly exact: number;
   /** By operator, ultimates a fight. */
   readonly ultimates: readonly number[];
   readonly milliseconds: { readonly compile: number; readonly play: number; readonly frozen: number };
@@ -122,9 +125,9 @@ async function collect([file, zero, rules, playerName, out]: readonly [string, s
     const t2 = performance.now();
     const frozen = setups.map((setup, i) => setup.frozen(held[i] as Run["presses"][]));
     const t3 = performance.now();
-    const same = held.flatMap((of, start) => of.filter((made, i) => framesOf(made) === framesOf(runs[start]?.presses[i] as Run["presses"]))).length;
+    const alike = held.flatMap((of, start) => of.flatMap((made, i) => (framesOf(made) === framesOf(runs[start]?.presses[i] as Run["presses"]) ? [frozen[start]?.[i] === runs[start]?.damage[i]] : [])));
     const milliseconds = { compile: (t1 - t0) / 2, play: (t2 - t1) / (2 * seeds), frozen: (t3 - t2) / (2 * frozenSeeds) };
-    cases.push({ operator, gear: gear.map((g) => g.id), ...said, played: runs.map(({ played }) => played), frozen, same, ultimates: together(runs), milliseconds });
+    cases.push({ operator, gear: gear.map((g) => g.id), ...said, played: runs.map(({ played }) => played), frozen, same: alike.length, exact: alike.filter(Boolean).length, ultimates: together(runs), milliseconds });
   };
   const save = () => writeFileSync(out, JSON.stringify({ scenario: file, rules, player: playerName, operators, base: { played: base.map((x) => x.played), damage: base.map((x) => x.damage), ultimates: together(base) }, cases } satisfies Collected));
   const efficiency = (gear: readonly string[]) => gear.flatMap((id) => (data.gear[id] as GearData).lines).filter((l) => l.line > 0 && l.attr === Attr.UltimateSpGainScalar).reduce((a, l) => a + (l.values.at(-1) as number), 0) / line.value;
@@ -191,6 +194,8 @@ function report(c: Collected): string[] {
   const steady = builds.filter((x) => x.same === 2 * frozenSeeds);
   const ms = (f: (x: Case) => number) => mean(builds.map(f)).toFixed(1);
   out.push(`  ${builds.length} builds; ${steady.length} press just as the gear now does (${builds.filter((x) => Math.abs(x.lines) < 1e-6).length} have as much efficiency); a compile ${ms((x) => x.milliseconds.compile)} ms, a fight ${ms((x) => x.milliseconds.play)} ms, a frozen one ${ms((x) => x.milliseconds.frozen)} ms`);
+  const sum = (f: (x: Case) => number) => c.cases.reduce((a, x) => a + f(x), 0);
+  out.push(`  of ${sum((x) => x.same)} fights that press the same, ${sum((x) => x.exact)} have the played damage to the last bit`);
   // What is asked saw none of the seeds of the answer: the first sixteen say it, the others judge.
   const truths = new Map(builds.map((x) => [x, gainOf(base, both(x.played), ASKED)]));
   const truth = (x: Case) => truths.get(x) as { readonly gain: number; readonly se: number };
@@ -245,12 +250,13 @@ function report(c: Collected): string[] {
 
 /** Splits of the seeds the ways below are judged over: one split says as much about its luck as about them. */
 const SPLITS = 200;
-/** Of a split, the seeds the finalists are played on. */
+/** Of a split, the seeds the finalists are played on, and as many fresh ones that decide against the gear worn. */
 const FINAL = 16;
 
 /**
- * Whole ways to one operator's gear, each with its fights: what tells the finalists, those played on FINAL more seeds, and
- * what the pick then falls short of the best by on the rest.
+ * Whole ways to one operator's gear, each with its fights, and how far each falls short of the best there is, judged on
+ * the seeds left: its finalists' best, the finalist picked on FINAL more seeds, and what is worn at the end, the first
+ * finalist, best first, that beats the present gear beyond the noise on FINAL fresh ones, else the present gear.
  */
 function searches(c: Collected, builds: readonly Case[]): string[] {
   const operators = c.operators.filter((op) => builds.some((x) => x.operator === op));
@@ -276,26 +282,38 @@ function searches(c: Collected, builds: readonly Case[]): string[] {
       const own = builds.filter((x) => x.operator === op);
       return Array.from({ length: SPLITS }, (_, k) => {
         const order = worn.map((_x, i) => ({ i, draw: Math.sin((k + 1) * 7919 + (i + 1) * 104729) * 1e4 })).sort((a, b) => a.draw - Math.floor(a.draw) - b.draw + Math.floor(b.draw)).map((x) => x.i);
-        const [first, second, rest] = [order.slice(0, asked), order.slice(asked, asked + FINAL), order.slice(asked + FINAL)];
+        const [first, second, fresh, rest] = [order.slice(0, asked), order.slice(asked, asked + FINAL), order.slice(asked + FINAL, asked + 2 * FINAL), order.slice(asked + 2 * FINAL)];
         const says = new Map(own.map((x) => [x, way(own, first)(x)]));
         const last = [...own].sort((a, b) => (says.get(b) as number) - (says.get(a) as number)).slice(0, finalists);
         const on = (x: Case, seeds: readonly number[]) => over(played.get(x) as number[], seeds);
-        const pick = last.reduce((a, b) => (on(b, second) > on(a, second) ? b : a));
+        const raced = last.sort((a, b) => on(b, second) - on(a, second));
+        const taken = raced.find((x) => {
+          const [now, then] = [worn, played.get(x) as number[]].map((of) => fresh.map((i) => of[i] as number)) as [number[], number[]];
+          const gain = gainOf(now, then);
+          return gain.gain > 0 && beyondNoise(gain) && on(x, second) > over(worn, second);
+        });
         // The best there is, by every seed: by the rest alone the luckiest would stand for it.
-        const best = own.reduce((a, b) => (mean(played.get(b) as number[]) > mean(played.get(a) as number[]) ? b : a));
-        return (on(best, rest) - on(pick, rest)) / over(worn, rest);
+        const byAll = (x: Case) => mean(played.get(x) as number[]);
+        const best = own.reduce((a, b) => (byAll(b) > byAll(a) ? b : a));
+        const held = last.reduce((a, b) => (byAll(b) > byAll(a) ? b : a));
+        const judge = over(worn, rest);
+        const most = on(best, rest);
+        const ceiling = byAll(best) > mean(worn) ? most : judge;
+        return [(most - on(held, rest)) / judge, (most - on(raced[0] as Case, rest)) / judge, (ceiling - (taken ? on(taken, rest) : judge)) / judge, (ceiling - judge) / judge] as const;
       });
     });
     const all = operators.reduce((a, op) => a + fights(builds.filter((x) => x.operator === op).length) + 2 * finalists * FINAL, 0);
-    const worst = short.map((x) => [...x].sort((a, b) => a - b)[Math.floor(0.9 * SPLITS)] as number);
-    return `  search: ${text.padEnd(50)} ${all.toFixed(0).padStart(5)} fights (one of presses alone is half a fight); short of the best by ${short.map((x) => pct(mean(x))).join(" ")}, mean ${pct(mean(short.map(mean)))}, one time in ten ${pct(mean(worst))}`;
+    const [best, pick, end, nothing] = [0, 1, 2, 3].map((k) => short.map((of) => mean(of.map((x) => x[k as 0 | 1 | 2 | 3])))) as [number[], number[], number[], number[]];
+    return { nothing, text: `  search: ${text.padEnd(50)} ${all.toFixed(0).padStart(5)} fights (one of presses alone is half a fight, the fresh seeds not counted); short of the best: the finalists' best ${pct(mean(best))}, the one picked ${pct(mean(pick))}, worn at the end ${pct(mean(end))} (${end.map((x) => pct(x)).join(" ")})` };
   };
   const levels = (step: number) => linesOf(operators[0] as string, step).length;
-  return [
-    row("the stat lines' best 4", () => (x) => x.linear, 2, 4, () => 0),
+  const rows = [
+    row("the stat lines' best 8", () => (x) => x.linear, 2, 8, () => 0),
     ...[1, 2, 6, 16].flatMap((seeds) => [4, 8].map((finalists) => row(`all on ${seeds} seeds, the best ${finalists}`, byPlay, seeds, finalists, (own) => 2 * seeds * own))),
     ...[4, 8].flatMap((seeds) => [1, 2].flatMap((step) => [4, 8].map((finalists) => row(`1 seed's presses, ${levels(step)} steps of lines on ${seeds}, best ${finalists}`, byLadder(step), seeds, finalists, (own) => 2 * seeds * levels(step) + own)))),
   ];
+  const { nothing } = rows[0] as (typeof rows)[number];
+  return [`  search: ${"do nothing: the present gear".padEnd(50)} ${"0".padStart(5)} fights; short of the best ${pct(mean(nothing))} (${nothing.map((x) => pct(x)).join(" ")})`, ...rows.map((x) => x.text)];
 }
 
 async function main(argv: readonly string[]): Promise<void> {
