@@ -70,10 +70,11 @@ export function patchesHash(patches: readonly string[]): string {
   return h.digest("hex").slice(0, 8);
 }
 
-/** A copy's default directory: scratch/at/<short hash>, or scratch/at/<short hash>-p<patchesHash> with patches. */
-export function atDir(short: string, patches: readonly string[] = [], root = ROOT): string {
-  return join(root, "scratch", "at", patches.length ? `${short}-p${patchesHash(patches)}` : short);
-}
+/** A copy's code in a word: <short hash>, or <short hash>-p<patchesHash> with patches. */
+export const copyCode = (short: string, patches: readonly string[]): string => (patches.length ? `${short}-p${patchesHash(patches)}` : short);
+
+/** A copy's default directory: scratch/at/<copyCode>. */
+export const atDir = (short: string, patches: readonly string[] = [], root = ROOT): string => join(root, "scratch", "at", copyCode(short, patches));
 
 /** The file in a copy's git directory that keeps its patches' hash (outside the work tree: no local change). */
 const patchMarker = (dir: string) => resolve(dir, git(["rev-parse", "--git-dir"], dir), "efsim-patches");
@@ -303,9 +304,10 @@ export interface PinnedCopy {
   readonly lines: readonly string[];
 }
 
-/** A pinned copy's directory: its own per job (`<tag>-<short>[-p<patches' hash>]-<pid>[-<n>]`), so removing it after the job never pulls a copy from under another job (smoke's, verify-at's, another ticket's). */
+
+/** A pinned copy's directory: its own per job (`<tag>-<copyCode>-<pid>[-<n>]`), so removing it after the job never pulls a copy from under another job (smoke's, verify-at's, another ticket's). */
 export function pinnedDir(tag: string, short: string, patches: readonly string[], pid: number, n = 0, root = ROOT): string {
-  return join(root, "scratch", "at", `${tag}-${short}${patches.length ? `-p${patchesHash(patches)}` : ""}-${pid}${n ? `-${n}` : ""}`);
+  return join(root, "scratch", "at", `${tag}-${copyCode(short, patches)}-${pid}${n ? `-${n}` : ""}`);
 }
 
 /**

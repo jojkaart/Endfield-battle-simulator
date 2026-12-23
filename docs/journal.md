@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 445 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 446 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
+
+Goal: the friction reports' points on the lock's queue, whose waits summed
+to 6,600 min in 48 h.
+
+What changed:
+- A short job past its expected time (6 min at least) no longer holds the
+  side lane alone; it took 3 times that before. 72 h of the history
+  replayed: 6,980 → 5,460 min of waits.
+- A ticket that ends before its run (stopped for a fix, killed at the
+  2 h limit, its wait given up) leaves its place to the same job queued
+  again within 30 min. Round 70 did this for a restart only. It covers
+  what `measure --repoint` did for a measure alone, so that is deleted.
+- `with-lock --each` stops queueing before the 2 h limit, ends `partial`
+  and names the first line left; `--from <n>` goes on there.
+- An efsim command's wrong options are refused before the queue, by the
+  command itself, run as far as its first use of the game data.
+- with-lock ends with the code it ran, its seconds and its CPU seconds. The
+  waiting line is long once, then short every 5 min. `--at` copies both
+  files of a `<scenario>:<rules>` argument.
+
+Decisions:
+- The review found a second call of `--each` skipping 5 of 6 lines whose
+  inputs had changed (a file in a named folder, a list a spec names, an
+  imported module). No check of a line's files sees them all, and a search
+  wrongly skipped is worse than one run twice, so nothing is inferred.
+- Do jobs of seconds need the lock? No, but taking them out doesn't empty
+  the queue: without every run under a minute the 72 h replay gives 9%
+  less. The waits are runs of 1 to 10 minutes behind each other. What helps
+  is not declaring 3 workers for `efsim rules`, which has had one thread since
+  round 103: the hint and the docs said so and are corrected.
+- No side lane of two short jobs always, though the replay halves the
+  waits (3,250 min): it keeps each run's length, and the machine already
+  runs at a load of 11 to 15 on 4 cores.
+- No `with-lock --first`, no type for a resolved rule list: trying a
+  script's inputs before queueing it is the author's one command.
+- `--at worktree` is not the default: each copy builds the lean core again
+  (40 s), and its relative outputs are the copy's.
+
+The places are in a new folder (`<queue>.places`): a process on older
+scripts empties the old one (`.pruned`) once the machine is up 30 min.
 
 ## 2026-12-23: The diagnosis comes from the lean core
 
@@ -567,45 +609,3 @@ meaning. Typhoeus with Perlica and with Si: the known Corrosion entry.
 **Tried and dropped:** a macro for the by-word structs of kinds.rs (it saved
 lines and broke "no macros of our own"); taking the jump's frame as held along
 with the skill (it mended 7446 and parted two others in 3000).
-
-## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
-
-**Goal.** Rule lists made for the rules since round 97, so that teams can be
-compared again, and pages a person can play from.
-
-**Done.** All against the list there before, on the same fresh seeds and the
-same rules, the mean of a full and an empty start:
-
-| Team | precise | casual |
-|---|---|---|
-| Si, Mimino, Rossi, Akekuri (the owner's) | 71,542 → 75,764, +5.9% ± 0.7 | 57,439 → 59,245, +3.1% ± 1.1 |
-| Ink Melt | 54,315 → 59,932, +10.3% ± 0.5 | no list |
-| Estella, Si, Akekuri, Arcane | 49,906 → 50,432, +1.1% ± 0.5 | 40,048 → 40,118, +0.2% ± 0.9 |
-
-- For Mimino's slot Gilberta is first for both players (+21.0% ± 1.2 casual,
-  +32.4% ± 0.6 precise against Mimino), then Pogranichnik (+8.8%, +17.1%) and
-  Perlica (+6.4%, +7.9%); Arcane +3.9% and −1.5%. Lists of their own, one
-  search each per player, every kept edit tried on every candidate
-  (docs/teams/si-mimino-rossi-akekuri.md).
-- Five of the seven short example timelines are made again. Four are the best
-  of some hundred runs of the team's lists: seconds of work, 7 to 95% over the
-  repaired ones. The fifth is a beam search's, +1.8%.
-- The Typhoeus teams wait: round 99 has her combo's icon come up when the
-  cooldown ends at 8 Signs, which changes both rotations.
-
-**Decisions.**
-
-- The owner's team has two lists: the precise one costs the casual player what
-  the casual one gains, and the other way round 11%. Estella's team has one: her
-  short casual list is no worse for the precise player at half the complexity.
-- A plainer list is kept where the harder one gives under 1%: Ink Melt's
-  search found 0.3% more with two rule sets and a gauge.
-- Arcane's better precise list (+2.4% ± 0.3) isn't kept: its combo ends her
-  own ultimate's Amp too often, and the game shows no sign to wait for.
-
-**Dead ends.** An edit for the guided search that holds a combo's opener until
-the combo is ready (a trigger during the cooldown is lost): 22 cases on six
-lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
-Of the edits tried across the five Si teams, taking Si's and Rossi's battle
-skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
-the fourth's ultimate helped only Gilberta's team.
