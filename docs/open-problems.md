@@ -1907,6 +1907,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    presses without a new Sign after her cooldown (item 5) come after the cooldown's end at 8 Signs, which brings her icon since round 99. `shut` is the default
    since round 97. Under `shut` more older icons are windows a press ran in (25 → 39
    development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
+   **Round 102:** it doesn't: pressed again in 5 of 185 cases, passed for a fresh icon in 110 of 120. The plan, a press uses
+   its icon up and an operator's own combo may light it, is a draft in docs/design/assumptions.md combo-window-press;
+   against it, 17 more shut presses in the hold-outs, unexplained.
    **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
    placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
    development logs; Wulfgard and Typhoeus left out, Tower 25 apart: item 4). By the press that SET the cooldown:
