@@ -29,10 +29,11 @@
 // nor HEAD has is refused with the `git add` it needs (git's own refusal came after the message file had been
 // rewritten for the next commit), and one whose TypeScript files no passing `npm run lint:changed` checked as they
 // stand (its record, scratch/lint-changed.json: each file's content hash) is refused with that command (vitest strips
-// types: a commit passed its tests with three type errors); `--no-verify` lets such a commit through. Round 110: every
-// commit of a call is judged, chained or not, with paths, --all or the index (commitParts); one of TypeScript behind
-// another command than git's is refused; and an `--amend` without a path while the index holds files the last commit
-// didn't touch (amendRefusal). A few `git` calls per commit command. Round 71 (the
+// types: a commit passed its tests with three type errors); `--no-verify` lets such a commit through. Round 110: each
+// commit commitParts reads in the call is judged, chained or not, with paths, --all or the index; one of TypeScript
+// behind another command than git's is refused; and an `--amend` without a path while the index holds files the last
+// commit didn't touch (amendRefusal). It splits a command line, it is no shell: a commit inside `$(…)`, an alias or a
+// script goes unread. A few `git` calls per commit command. Round 71 (the
 // round-70-tests-reach report point 1): one that drops an export (exportedNames) which a changed TypeScript file it
 // leaves out still imports at HEAD by a relative specifier is refused too (droppedExportRefusal): lint:changed read the
 // importer's new text, the commit's tree keeps its old one. A `git show` per committed file, more only on a drop.
@@ -480,12 +481,6 @@ async function lockedView(command: string, background: boolean, cwd: string = pr
   }
 }
 
-/** The message file of a `git commit -F <file>` (or `--file <file>`, `--file=<file>`) in the command, or undefined. */
-export function commitMessageFile(command: string): string | undefined {
-  if (!/(?:^|[\s;&|])git\s+commit\b/.test(command)) return undefined;
-  const m = /\s(?:-[a-zA-Z]*F|--file)(?:=|\s+)('[^']+'|"[^"]+"|[^\s;&|]+)/.exec(command);
-  return m ? (m[1] as string).replace(/^['"]|['"]$/g, "") : undefined;
-}
 
 /**
  * A commit message as git keeps it (its default cleanup, `strip`): CRs and `#` lines dropped, each line's trailing
@@ -549,14 +544,10 @@ export function recentCommits(cwd: string, n = RECENT_SUBJECTS): RecentCommit[] 
     });
 }
 
-/** The stale-message refusal of a command run in `cwd`: reads the message file and the branch's last commits there (none: undefined). */
-function staleCommit(command: string, cwd: string): string | undefined {
-  const file = commitMessageFile(command);
-  if (file === undefined || file === "-") return undefined;
-  const path = isAbsolute(file) ? file : join(cwd, file);
-  if (!existsSync(path)) return undefined;
-  const amend = /(?:^|\s)--amend(?=\s|$)/.test(command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''"));
-  return staleMessage(file, readFileSync(path, "utf8"), recentCommits(cwd), { amend, fresh: freshMessageFile(file, (f) => existsSync(isAbsolute(f) ? f : join(cwd, f))) });
+/** The stale-message refusal of a commit run in `cwd`: reads its message file and the branch's last commits there (none: undefined). */
+function staleCommit({ messageFile: file, amend }: CommitPart, cwd: string): string | undefined {
+  if (file === undefined || file === "-" || !existsSync(resolve(cwd, file))) return undefined;
+  return staleMessage(file, readFileSync(resolve(cwd, file), "utf8"), recentCommits(cwd), { amend, fresh: freshMessageFile(file, (f) => existsSync(resolve(cwd, f))) });
 }
 
 /**
@@ -582,9 +573,14 @@ export interface CommitPart {
   readonly only: boolean;
   /** `--all`: every tracked file's change. */
   readonly all: boolean;
-  /** What the call's `git add`s before it stage. */
+  /** `--include`: the index beside its paths. */
+  readonly include: boolean;
+  /** Its `-F <file>`. */
+  readonly messageFile?: string;
+  /** What the call's `git add`s and `git mv`s before it stage, and what its `git reset`s take out of the index. */
   readonly added: readonly string[];
-  /** The folder a `cd` before it goes to. */
+  readonly unstaged: readonly string[];
+  /** The folder a `cd` before it goes to, or its own `git -C`. */
   readonly cd?: string;
   /** The first command before it that is neither git's nor a `cd`. */
   readonly after?: string;
@@ -592,6 +588,12 @@ export interface CommitPart {
 
 /** A commit's options whose value is the next word, short ones at the end of a cluster (`-qF`). */
 const COMMIT_VALUE = /^(?:-[abeinopqsvz]*[FmCct]|--(?:file|message|author|date|template|trailer|cleanup|fixup|squash|reuse-message|reedit-message))$/;
+
+/** What a command line holds beside its commands' words, a quoted part (the first group) passed over: redirections, a comment, a single `&`. */
+const NOISE = new RegExp(`${UNQUOTED_REDIRECTION.source}|(?<=^|\\s)#[^\\n]*|(?<!&)&(?!&)`, "g");
+
+/** The words that may stand before a command's name. */
+const PREFIX = /^(?:\w+=.*|env|time|command|if|then|else|do|!|\{)$/;
 
 /**
  * Every `git commit` of a command, a chained one's too (round 110, the round-84-b-speed-tools-lock-copies report point
@@ -601,17 +603,35 @@ const COMMIT_VALUE = /^(?:-[abeinopqsvz]*[FmCct]|--(?:file|message|author|date|t
 export function commitParts(command: string): CommitPart[] {
   const out: CommitPart[] = [];
   const added: string[] = [];
+  const unstaged: string[] = [];
   let cd: string | undefined;
   let after: string | undefined;
-  for (const part of commandParts(command)) {
-    const words = commandWords(part.replace(UNQUOTED_REDIRECTION, (_, quoted: string | undefined) => quoted ?? " "));
-    const [name, sub, ...args] = words.slice(words.findIndex((w) => !/^\w+=/.test(w)));
-    if (name === "cd") cd = sub;
-    else if (name !== "git") after ??= part.trim();
-    else if (sub === "add") added.push(...args.flatMap((a) => (/^(?:-A|--all|-u|--update)$/.test(a) ? ["."] : a.startsWith("-") ? [] : [a])));
+  for (const part of commandParts(command.replace(/\\\n/g, " ").replace(NOISE, (m, quoted: string | undefined) => quoted ?? (m === "&" ? ";" : " ")))) {
+    const words = commandWords(part);
+    while (words.length && PREFIX.test(words[0] as string)) words.shift();
+    const name = words.shift();
+    if (name === undefined) continue;
+    if (name !== "git") {
+      if (name === "cd") cd = words[0];
+      else after ??= part.trim();
+      continue;
+    }
+    // git's own options before its command, `-C <folder>` and `-c <setting>` with a value.
+    let at = cd;
+    while (words[0]?.startsWith("-")) {
+      const option = words.shift();
+      if (option === "-C" && words[0]) at = isAbsolute(words[0]) ? words[0] : join(at ?? "", words[0]);
+      if (option === "-C" || option === "-c") words.shift();
+    }
+    const [sub, ...args] = words;
+    const named = args.filter((a) => !a.startsWith("-"));
+    if (sub === "add") added.push(...named, ...(args.some((a) => /^(?:-A|--all|-u|--update)$/.test(a)) ? ["."] : []));
+    else if (sub === "mv") added.push(...named);
+    else if (sub === "reset" && !args.includes("--soft")) unstaged.push(...(named.length ? named : ["."]));
     else if (sub === "commit") {
       const options: string[] = [];
       const paths: string[] = [];
+      let messageFile: string | undefined;
       for (let i = 0; i < args.length; i++) {
         const a = args[i] as string;
         if (a === "--") {
@@ -619,10 +639,12 @@ export function commitParts(command: string): CommitPart[] {
           break;
         }
         (a.startsWith("-") ? options : paths).push(a);
+        messageFile = /^(?:--file=|-[abeinopqsvz]*F)(.+)$/.exec(a)?.[1] ?? messageFile;
         if (COMMIT_VALUE.test(a)) i++;
+        if (/^(?:--file|-\w*F)$/.test(a)) messageFile = args[i];
       }
       const has = (long: string, short: string) => options.some((o) => o === long || (/^-[abeinopqsvz]*/.exec(o)?.[0] ?? "").includes(short));
-      out.push({ paths, noVerify: has("--no-verify", "n"), amend: options.includes("--amend"), only: has("--only", "o"), all: has("--all", "a"), added: [...added], ...(cd !== undefined ? { cd } : {}), ...(after !== undefined ? { after } : {}) });
+      out.push({ paths, noVerify: has("--no-verify", "n"), amend: options.includes("--amend"), only: has("--only", "o"), all: has("--all", "a"), include: has("--include", "i"), added: [...added], unstaged: [...unstaged], ...(messageFile !== undefined ? { messageFile } : {}), ...(at !== undefined ? { cd: at } : {}), ...(after !== undefined ? { after } : {}) });
     }
   }
   return out;
@@ -740,27 +762,28 @@ export function droppedExportRefusal(hits: readonly { readonly importer: string;
   return `git commit by pathspec that drops exports a file it leaves out still imports at HEAD (${said}${hits.length > 3 ? `; ${hits.length - 3} more` : ""}): that file's change sits beside this commit in the working tree, so lint:changed passed, but this commit's tree keeps its HEAD text and wouldn't typecheck (a bisect or verify-at at it fails). Commit the importer's change first (the edit that stays valid alone: an importer repointed to where the names already live), then this one; or both in one commit; or the hunks alone with node scripts/commit-hunks.ts (it typechecks the index). A commit that must go in as it is: add --no-verify.`;
 }
 
-/** The refusals of a command's commits run in `cwd` (untracked pathspecs, an amend of others' files, unchecked TypeScript), or undefined. */
+/** The refusals of a command's commits run in `cwd` (a stale message, untracked pathspecs, an amend of others' files, unchecked TypeScript), or undefined. */
 function commitRefusal(command: string, cwd: string): string | undefined {
   for (const part of commitParts(command)) {
-    const why = commitPartRefusal(part, part.cd === undefined ? cwd : resolve(cwd, part.cd), commitMessageFile(command));
+    const at = resolve(cwd, part.cd ?? "");
+    const why = staleCommit(part, at) ?? commitPartRefusal(part, at);
     if (why) return why;
   }
   return undefined;
 }
 
-function commitPartRefusal(part: CommitPart, cwd: string, messageFile: string | undefined): string | undefined {
+function commitPartRefusal(part: CommitPart, cwd: string): string | undefined {
   const run = (args: readonly string[]) => spawnSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
   const files = (...args: string[]) => (run(args).stdout ?? "").split("\n").filter(Boolean);
   const root = run(["rev-parse", "--show-toplevel"]).stdout?.trim();
   if (!root) return undefined;
   const { paths, added } = part;
-  const isAdded = (p: string) => added.some((a) => a === "." || p === a || p.startsWith(a.replace(/\/?$/, "/")));
-  const plain = paths.filter((p) => !p.startsWith(":") && !/[*?[]/.test(p) && !isAdded(p));
+  const under = (folders: readonly string[], p: string) => folders.some((a) => a === "." || p === a || p.startsWith(a.replace(/\/?$/, "/")));
+  const plain = paths.filter((p) => !p.startsWith(":") && !/[*?[]/.test(p) && !under(added, p));
   if (plain.length && run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", ...plain]).status !== 0)
-    return unknownPathRefusal(plain.filter((p) => run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", p]).status !== 0), messageFile);
+    return unknownPathRefusal(plain.filter((p) => run(["ls-files", "--error-unmatch", "--with-tree=HEAD", "--", p]).status !== 0), part.messageFile);
   // Without a path a commit takes the index; --all, every tracked change; --amend --only, nothing.
-  const index = paths.length || part.all || (part.amend && part.only) ? [] : files("diff", "--cached", "--name-only", "HEAD");
+  const index = (paths.length && !part.include) || part.all || (part.amend && part.only) ? [] : files("diff", "--cached", "--name-only", "HEAD").filter((p) => !under(part.unstaged, p));
   if (part.amend && !paths.length) {
     const own = new Set(files("show", "-m", "--first-parent", "--format=", "--name-only", "HEAD"));
     const why = amendRefusal((part.all ? files("diff", "--name-only", "HEAD") : index).filter((p) => !own.has(p)));
@@ -768,9 +791,10 @@ function commitPartRefusal(part: CommitPart, cwd: string, messageFile: string | 
   }
   // A merge's own commit takes the other side's files, which no lint:changed here read.
   if (part.noVerify || (!paths.length && run(["rev-parse", "-q", "--verify", "MERGE_HEAD"]).status === 0)) return undefined;
+  const scope = part.include ? [...paths, ...added] : paths.length ? paths : added;
   const fromDisk = [
-    ...(paths.length ? files("diff", "--name-only", "HEAD", "--", ...paths) : part.all ? files("diff", "--name-only", "HEAD") : added.length ? files("diff", "--name-only", "HEAD", "--", ...added) : []),
-    ...(added.length ? files("ls-files", "--others", "--exclude-standard", "--full-name", "--", ...(paths.length ? paths : added)) : []),
+    ...(part.all ? files("diff", "--name-only", "HEAD") : scope.length ? files("diff", "--name-only", "HEAD", "--", ...scope) : []),
+    ...(added.length ? files("ls-files", "--others", "--exclude-standard", "--full-name", "--", ...scope) : []),
   ];
   const touched = [...new Set([...fromDisk, ...index])].filter(typedSource);
   if (!touched.length) return undefined;
@@ -853,7 +877,7 @@ async function main(argv: readonly string[]): Promise<number> {
   if (argv[0] === "--check" || argv[0] === "--check-file") {
     const command = argv[0] === "--check-file" ? readFileSync(argv[1] ?? "", "utf8").replace(/\n$/, "") : argv.slice(1).join(" ");
     // A command checked by hand is judged as a foreground call.
-    const why = refusal(command) ?? staleCommit(command, process.cwd()) ?? commitRefusal(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
+    const why = refusal(command) ?? commitRefusal(command, process.cwd()) ?? pendingCostsRefusal(command, gitHistory(process.cwd())) ?? (await lockedView(command, false));
     process.stdout.write(why ? `refused: ${why}\n` : "ok\n");
     const self = fileURLToPath(import.meta.url);
     const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: dirname(self), encoding: "utf8" });
@@ -869,11 +893,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const command = input.tool_input?.command;
   if ((input.tool_name !== undefined && input.tool_name !== "Bash") || typeof command !== "string") return 0;
   let why = refusal(command);
-  try {
-    why ??= staleCommit(command, typeof input.cwd === "string" ? input.cwd : process.cwd());
-  } catch {
-    // never block on the guard's own failure
-  }
+
   try {
     why ??= commitRefusal(command, typeof input.cwd === "string" ? input.cwd : process.cwd());
   } catch {

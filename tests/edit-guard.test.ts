@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { amendRefusal, chained, cleanMessage, commitMessageFile, commitParts, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
+import { amendRefusal, chained, cleanMessage, commitParts, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
@@ -294,11 +294,12 @@ describe("scripts/bash-guard.ts", () => {
   });
 
   it("refuses a commit whose message file still holds the last commit's message (round 18, round 17's own report point 1)", () => {
-    expect(commitMessageFile("git commit -F scratch/msg.txt -- docs")).toBe("scratch/msg.txt");
-    expect(commitMessageFile("git commit -q --file=scratch/m.txt -- a")).toBe("scratch/m.txt");
-    expect(commitMessageFile("git commit -qF 'scratch/m 2.txt'")).toBe("scratch/m 2.txt");
-    expect(commitMessageFile("git log -F x")).toBeUndefined();
-    expect(commitMessageFile("git commit -m title -- a")).toBeUndefined();
+    const messageFile = (command: string) => commitParts(command)[0]?.messageFile;
+    expect(messageFile("git commit -F scratch/msg.txt -- docs")).toBe("scratch/msg.txt");
+    expect(messageFile("git commit -q --file=scratch/m.txt -- a")).toBe("scratch/m.txt");
+    expect(messageFile("git commit -qF 'scratch/m 2.txt'")).toBe("scratch/m 2.txt");
+    expect(messageFile("git log -F x")).toBeUndefined();
+    expect(messageFile("git commit -m title -- a")).toBeUndefined();
     const head = "Totals: share per line\n\nbody\n\nCo-Authored-By: x\n";
     const recent = (message: string, more: readonly Partial<RecentCommit>[] = []): RecentCommit[] => [{ hash: "aaa1111", message, merge: false }, ...more.map((c, i) => ({ hash: `bbb${i}`, message: "Older\n", merge: false, ...c }))];
     expect(staleMessage("scratch/msg.txt", head.trim() + "\n", recent(head))).toMatch(/still holds the last commit's message \(git log -1, aaa1111\)/);
@@ -342,18 +343,28 @@ describe("scripts/bash-guard.ts", () => {
     expect(check("Third\n")).toBe("ok\n");
     expect(check("First\n\nbody one\n")).toMatch(/^refused: .*'s subject \("First"\)/);
     expect(check("Second\n")).toMatch(/^refused: .*still holds the last commit's message/);
+    // The second commit of a call too.
+    expect(spawnSync(process.execPath, [guard, "--check", "git commit -m Third -- a.txt; git -C . commit -F msg.txt -- a.txt"], { cwd: dir, encoding: "utf8" }).stdout).toMatch(/still holds the last commit's message/);
   });
 
   // Round 60 (the round-58-lock-and-test-tools report points 1 and 2).
   it("refuses a commit by pathspec of a path git doesn't know, and of TypeScript no passing lint:changed checked as it stands", () => {
-    const part = { paths: [], noVerify: false, amend: false, only: false, all: false, added: [] };
-    expect(commitParts("git commit -F scratch/msg.txt -- scripts/a.ts 'docs/b c.md' 2>&1")).toEqual([{ ...part, paths: ["scripts/a.ts", "docs/b c.md"] }]);
-    expect(commitParts("git commit --no-verify -F scratch/msg.txt a.ts > x.txt")).toEqual([{ ...part, paths: ["a.ts"], noVerify: true }]);
-    expect(commitParts("git commit -qF scratch/msg.txt")).toEqual([part]);
+    const part = { paths: [], noVerify: false, amend: false, only: false, all: false, include: false, added: [], unstaged: [] };
+    const file = { ...part, messageFile: "m" };
+    expect(commitParts("git commit -F m -- scripts/a.ts 'docs/b c.md' 2>&1")).toEqual([{ ...file, paths: ["scripts/a.ts", "docs/b c.md"] }]);
+    expect(commitParts("git commit --no-verify -F m a.ts > x.txt")).toEqual([{ ...file, paths: ["a.ts"], noVerify: true }]);
+    expect(commitParts("git commit -qF m")).toEqual([file]);
     expect(commitParts("git commit -nam 'a > b; git commit -- c' && ls")).toEqual([{ ...part, noVerify: true, all: true }]);
     expect(commitParts("git commit -mnote --amend --only")).toEqual([{ ...part, amend: true, only: true }]);
-    expect(commitParts("cd /r && git add -A lib a.ts; X=1 git commit -F m -- a.ts\ngit log -1")).toEqual([{ ...part, paths: ["a.ts"], added: [".", "lib", "a.ts"], cd: "/r" }]);
-    expect(commitParts("npm run -s lint:changed | tail -5; git commit -F m -- a.ts")).toEqual([{ ...part, paths: ["a.ts"], after: "npm run -s lint:changed" }]);
+    expect(commitParts("cd /r && git add -A lib a.ts; X=1 git commit -F m -- a.ts\ngit log -1")).toEqual([{ ...file, paths: ["a.ts"], added: ["lib", "a.ts", "."], cd: "/r" }]);
+    expect(commitParts("npm run -s lint:changed | tail -5; git commit -F m -- a.ts")).toEqual([{ ...file, paths: ["a.ts"], after: "npm run -s lint:changed" }]);
+    // A review of round 110: the near forms, a commit in each.
+    const one = { ...file, paths: ["a.ts"] };
+    for (const c of ["git commit -F m \\\n  -- a.ts", "git -c user.name='x y' --no-pager commit -F m -- a.ts", "env A=1 git commit -F m -- a.ts", "time git commit -F m -- a.ts", "{ git commit -F m -- a.ts; }", "! git commit -F m -- a.ts", "# don't; it's checked\ngit commit -F m -- a.ts # &&"]) expect(commitParts(c), c).toEqual([one]);
+    expect(commitParts("ls & git commit -F m -- a.ts")).toEqual([{ ...one, after: "ls" }]);
+    expect(commitParts("cd /r; git -C lib commit -F m -- a.ts && git commit -iF m a.ts")).toEqual([{ ...one, cd: "/r/lib" }, { ...one, cd: "/r", include: true }]);
+    expect(commitParts("git mv a.ts b.ts && git reset -q c.ts && git commit -m '# x' a.ts")).toEqual([{ ...part, paths: ["a.ts"], added: ["a.ts", "b.ts"], unstaged: ["c.ts"] }]);
+    expect(commitParts("git reset --soft HEAD~1; git reset -q; git commit -F m")).toEqual([{ ...file, unstaged: ["."] }]);
     expect(commitParts("git log -- a.ts; rg 'git commit' docs")).toEqual([]);
     expect(unknownPathRefusal(["tests/new.test.ts"], "scratch/msg.txt")).toMatch(/git add tests\/new\.test\.ts.*scratch\/msg\.txt is as you left it/);
     expect(unknownPathRefusal([], "scratch/msg.txt")).toBeUndefined();
@@ -418,11 +429,17 @@ describe("scripts/bash-guard.ts", () => {
     // Read before the call: a check that fails, or an edit, comes after the guard.
     expect(check("npm run -s lint:changed | tail -5; git commit -F m -- a.ts")).toMatch(/^refused: a git commit of TypeScript chained after another command \(npm run -s lint:changed\)/);
     expect(check("npm run -s journal && git commit -F m -- d.md")).toBe("ok\n");
+    expect(check("git mv b.ts c.ts && git commit -F m -- b.ts c.ts")).toBe("ok\n");
     // The index's text, not the disk's.
     repo.out("add", "a.ts");
     expect(check("git commit -F m")).toBe("ok\n");
+    repo.write("a.ts", "export const a = 3;\n");
+    expect(check("git commit -F m")).toBe("ok\n");
+    expect(check("git commit -F m -- a.ts")).toMatch(unchecked);
+    repo.write("a.ts", "export const a = 2;\n");
     pass("b.ts");
-    expect(check("git commit -F m")).toMatch(unchecked);
+    for (const cmd of ["git commit -F m", "git commit -F m -- d.md; git commit -F m -- a.ts", "git commit -i -F m -- d.md"]) expect(check(cmd), cmd).toMatch(unchecked);
+    expect(check("git reset -q a.ts && git commit -F m")).toBe("ok\n");
     expect(check("git commit --no-verify -F m")).toBe("ok\n");
     // An amend: the last commit touched a.ts; d.md is staged for another.
     repo.out("commit", "-q", "-m", "a");
@@ -430,6 +447,7 @@ describe("scripts/bash-guard.ts", () => {
     repo.write("d.md", "dd\n");
     repo.out("add", "d.md");
     for (const cmd of ["git commit -q --amend -F m", "git commit --amend --no-edit --no-verify", "ls; git commit --amend --no-edit"]) expect(check(cmd), cmd).toMatch(/^refused: git commit --amend without a path.*\(d\.md\).*--amend --only -F/);
+    expect(check("git reset -q d.md && git commit --amend --no-edit")).toBe("ok\n");
     expect(check("git commit --amend --only -F m")).toBe("ok\n");
     expect(check("git commit --amend -F m -- d.md")).toBe("ok\n");
     expect(amendRefusal(["fixtures/holdout/x.json", "a.md"])).toMatch(/\(a\.md, 1 more\)/);
