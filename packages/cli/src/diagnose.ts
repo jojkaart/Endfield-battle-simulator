@@ -11,6 +11,7 @@ import {
   describeRule,
   ELEMENT_DAMAGE_INCREASE,
   framesOf,
+  pairedGain,
   policyDistribution,
   POLICY_REACTION_SECONDS,
   resolveRuleList,
@@ -31,9 +32,10 @@ import {
   withEnemyAttacks,
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
-import { defaultWorkers, runRulesJobs, type RulesJob, type RulesResult } from "./rulespool.ts";
+import { defaultWorkers, runRulesJobs, type RulesJob } from "./rulespool.ts";
+import { SearchRuns } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
-import { alternatives, underAssume } from "./assume.ts";
+import { alternatives, gainText, underAssume } from "./assume.ts";
 import { playerWords } from "./player.ts";
 import { ultimatesReadyLine } from "./ultimateready.ts";
 
@@ -144,19 +146,9 @@ export function seedJobs(scenario: Omit<TimelineScenario, "rotation">, list: Rul
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-const sampleSd = (xs: readonly number[]) => {
-  if (xs.length < 2) return 0;
-  const m = mean(xs);
-  return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
-};
 
-/** A paired comparison over common seeds: the mean relative change and its standard error (the per-seed differences' sd / √n, over the base mean). */
-export function paired(base: readonly number[], other: readonly number[]): { readonly gain: number; readonly se: number } {
-  const n = Math.min(base.length, other.length);
-  const d = Array.from({ length: n }, (_, i) => (other[i] as number) - (base[i] as number));
-  const b = mean(base.slice(0, n));
-  return { gain: mean(d) / b, se: sampleSd(d) / Math.sqrt(n) / b };
-}
+/** Over common seeds; one alone has no standard error, and settles nothing. */
+export const paired = pairedGain;
 
 export interface MarginalValue {
   readonly operator: string;
@@ -255,24 +247,28 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
   const { settings, critNote } = playSettings(data, scenario, playOptionsOf(o));
   const seeds = o.seeds ?? 5;
   const mSeeds = Math.min(o.marginalSeeds ?? 4, seeds);
+  const all = gearProbes(data);
+  const probes = Object.fromEntries(all.map((p) => [`probe:${p.key}`, probePiece(p)]));
+  // Every DPS is the lean core's; only what a diagnosis says beside them is still the old engine's own fights.
+  const core = new SearchRuns({ ...data, gear: { ...data.gear, ...probes } }, settings);
+  const readings = o.assumptions ? alternatives(data, scenario).map((alt) => ({ ...alt, under: underAssume(scenario, alt.assume) })) : [];
+  core.refuse([scenario, ...readings.map((alt) => alt.under)], list);
   o.progress?.(`diagnosis: ${seeds} seeds`);
-  const base = await runRulesJobs(data, seedJobs(scenario, list, settings, seeds, { diagnose: true }), settings.workers);
-  const diagnosis = averageDiagnoses(base.map((r) => r.diagnosis as PolicyDiagnosis));
-  const dps = base.map((r) => r.sustainedDps);
+  const diagnosisOf = async (under: Omit<TimelineScenario, "rotation">) =>
+    averageDiagnoses((await runRulesJobs(data, seedJobs(under, list, settings, seeds, { diagnose: true }), settings.workers)).map((r) => r.diagnosis as PolicyDiagnosis));
+  const distributionOf = (under: Omit<TimelineScenario, "rotation">) => {
+    const played = core.play(under, list, seeds, 1, { record: true });
+    return { dps: played.map((r) => r.sustainedDps), distribution: policyDistribution(played.map((r) => (r.recorded as NonNullable<typeof r.recorded>).moments)) };
+  };
+  const diagnosis = await diagnosisOf(scenario);
+  const { dps, distribution } = distributionOf(scenario);
   let marginal: MarginalValue[] = [];
-  let runs = seeds;
   if (mSeeds > 0) {
-    const all = gearProbes(data);
     const ops = o.operators ?? team;
     const plan = ops.flatMap((op) => probesFor(data, op, diagnosis.operators.find((d) => d.operator === op) as OperatorDiagnosis, all).map((p) => ({ op, p })));
-    const probes = Object.fromEntries(all.map((p) => [`probe:${p.key}`, probePiece(p)]));
-    const jobs = plan.flatMap(({ op, p }) => seedJobs(wearing(scenario, op, [`probe:${p.key}`]), list, settings, mSeeds, { probes }));
-    o.progress?.(`marginal values: ${plan.length} steps × ${mSeeds} seeds = ${jobs.length} runs on ${settings.workers} worker${settings.workers === 1 ? "" : "s"}`);
-    const res = await runRulesJobs(data, jobs, settings.workers, (done, of) => {
-      if (done % 20 === 0 || done === of) o.progress?.(`  ${done} / ${of} (${((performance.now() - t0) / 1000).toFixed(0)} s)`);
-    });
-    runs += jobs.length;
-    const got = plan.map((_, i) => res.slice(i * mSeeds, (i + 1) * mSeeds).map((r: RulesResult) => r.sustainedDps));
+    const worth = ({ op, p }: (typeof plan)[number], seeds: number, first = 1) => core.dps(wearing(scenario, op, [`probe:${p.key}`]), list, seeds, first);
+    o.progress?.(`marginal values: ${plan.length} steps × ${mSeeds} seeds`);
+    const got = plan.map((step) => worth(step, mSeeds));
     marginal = plan.map(({ op, p }, i) => ({ operator: op, probe: p, ...paired(dps.slice(0, mSeeds), got[i] as number[]), seeds: mSeeds }));
     // Steps that move the timeline (Ultimate Gain Efficiency, an attribute that flips a mode) don't line up with the
     // base's events, so their differences stay noisy on common seeds: those whose standard error is over the bar get
@@ -281,52 +277,42 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
     const noisy = marginal.map((m, i) => (m.se > MARGINAL_NOISY ? i : -1)).filter((i) => i >= 0);
     if (noisy.length && maxSeeds > mSeeds) {
       const more = maxSeeds - mSeeds;
-      const baseFrom = dps.length + 1;
-      const baseJobs = maxSeeds > dps.length ? seedJobs(scenario, list, settings, maxSeeds - dps.length, {}, baseFrom) : [];
-      const extra = noisy.flatMap((i) => seedJobs(wearing(scenario, (plan[i] as { op: string }).op, [`probe:${(plan[i] as { p: Probe }).p.key}`]), list, settings, more, { probes }, mSeeds + 1));
-      o.progress?.(`  ${noisy.length} noisy steps (se over ${(MARGINAL_NOISY * 100).toFixed(2)}%): ${more} more seeds each, ${extra.length + baseJobs.length} runs`);
-      const r2 = await runRulesJobs(data, [...baseJobs, ...extra], settings.workers);
-      runs += r2.length;
-      const baseAll = [...dps, ...r2.slice(0, baseJobs.length).map((r) => r.sustainedDps)];
-      noisy.forEach((i, j) => {
-        const all = [...(got[i] as number[]), ...r2.slice(baseJobs.length + j * more, baseJobs.length + (j + 1) * more).map((r) => r.sustainedDps)];
+      o.progress?.(`  ${noisy.length} noisy steps (se over ${(MARGINAL_NOISY * 100).toFixed(2)}%): ${more} more seeds each`);
+      const baseAll = [...dps, ...core.dps(scenario, list, Math.max(0, maxSeeds - dps.length), dps.length + 1)];
+      for (const i of noisy) {
+        const all = [...(got[i] as number[]), ...worth(plan[i] as (typeof plan)[number], more, mSeeds + 1)];
         marginal[i] = { ...(marginal[i] as MarginalValue), ...paired(baseAll.slice(0, maxSeeds), all), seeds: maxSeeds };
-      });
+      }
     }
   }
-  const out: Diagnosed = { list, diagnosis, distribution: policyDistribution(base.map((r) => r.moments)), dps, marginal, settings, ...(critNote ? { critNote } : {}), runs, secondsTaken: (performance.now() - t0) / 1000, code: codeProvenance() };
+  const out: Diagnosed = { list, diagnosis, distribution, dps, marginal, settings, ...(critNote ? { critNote } : {}), runs: core.count, secondsTaken: (performance.now() - t0) / 1000, code: codeProvenance() };
   if (!o.assumptions) return out;
   // The same seeds under each other reading (the marginal values stay the reading in use's: findings that read them are kept).
   const keyed = (f: readonly Finding[]) => new Map(f.filter((x) => x.key !== "per-minute").map((x) => [x.key, x.text]));
   const now = keyed(findings(data, out));
   const assumptions: NonNullable<Diagnosed["assumptions"]>[number][] = [];
-  for (const alt of alternatives(data, scenario)) {
+  for (const alt of readings) {
     o.progress?.(`assumption ${alt.id}=${alt.reading}: ${seeds} seeds`);
-    const r = await runRulesJobs(data, seedJobs(underAssume(scenario, alt.assume), list, settings, seeds, { diagnose: true }), settings.workers);
-    runs += r.length;
-    const altDps = r.map((x) => x.sustainedDps);
-    const there = keyed(findings(data, { ...out, diagnosis: averageDiagnoses(r.map((x) => x.diagnosis as PolicyDiagnosis)), dps: altDps, distribution: policyDistribution(r.map((x) => x.moments)) }));
+    const played = distributionOf(alt.under);
+    const there = keyed(findings(data, { ...out, diagnosis: await diagnosisOf(alt.under), ...played }));
     assumptions.push({
       label: alt.label,
-      dps: mean(altDps),
-      ...paired(dps, altDps),
+      dps: mean(played.dps),
+      ...paired(dps, played.dps),
       gone: [...now].filter(([k]) => !there.has(k)).map(([, t]) => t),
       came: [...there].filter(([k]) => !now.has(k)).map(([, t]) => t),
     });
   }
-  return { ...out, runs, secondsTaken: (performance.now() - t0) / 1000, assumptions };
+  return { ...out, runs: core.count, secondsTaken: (performance.now() - t0) / 1000, assumptions };
 }
 
 // --- In plain words ---------------------------------------------------------------------------------------------
 
 const n0 = (x: number) => num(Math.round(x), 0);
 const s1 = (x: number) => x.toFixed(1);
-const signed = (x: number, d = 2) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(d)}%`;
 
 /** A marginal value "+0.84% ± 0.05". */
-export function mvText(m: { readonly gain: number; readonly se: number }): string {
-  return `${signed(m.gain)} ± ${(m.se * 100).toFixed(2)}`;
-}
+export const mvText = gainText;
 
 /** Whether a measured change is beyond its noise (two standard errors) and at least 0.1%. */
 export const beyondNoise = (m: { readonly gain: number; readonly se: number }) => Math.abs(m.gain) > 2 * m.se && Math.abs(m.gain) >= 0.001;
@@ -408,7 +394,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
   const s = d.distribution;
   const lines = [
     title,
-    `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.settings.crit === "distribution" ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} runs in ${d.secondsTaken.toFixed(0)} s.`,
+    `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.settings.crit === "distribution" ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} fights on the lean core in ${d.secondsTaken.toFixed(0)} s; the tables per operator, of buffs and of statuses are of the old engine's own fights on the same seeds.`,
     ...(d.critNote ? [`Note: ${d.critNote}.`] : []),
     "",
     `Sustained DPS: ${n0(s.mean)} (sd ${n0(s.sd)}: reaction delays ${n0(s.sdDelays)}, crits ${n0(s.sdCrits)}; 5–95% ${n0(s.p5)}–${n0(s.p95)})`,

@@ -8,8 +8,11 @@
 //      logs and judged on half b (the parity of the log id's first four characters);
 //   4. whether the presses after a trigger inside the cooldown follow the trigger (the cooldown was over in the game: an
 //      ordinary icon) or our cooldown's end (a kept icon), at the ordinary icons' delays;
-//   5. an icon under its operator's own ultimate (combo-window-ultimate, in-game test 140).
-// Run: node scripts/probes/timing/cooldown-triggers-report.ts <rows.jsonl> [--cases] [--operator <name>]
+//   5. an icon under its operator's own ultimate (combo-window-ultimate, in-game test 140);
+//   6. a window a press ran in, its combo ready again before the window's 6 s are over: is it pressed (round 102,
+//      combo-window-press)?
+// Run: node scripts/probes/timing/cooldown-triggers-report.ts <rows.jsonl> [--cases] [--again] [--operator <name>]
+//   --again     section 6's windows, a line each
 //   --cases     the disputed presses, a line each: shut (no icon under `shut`) and passed (an older icon only `trigger` has)
 //   --operator  section 1 for one operator, or for all but one (-Typhoeus)
 import { readFileSync } from "node:fs";
@@ -327,6 +330,34 @@ function ultimates(logs: readonly LogRow[], opt: Option): string {
   return `${opt.name}: ${ults} ultimates, ${lit} with their operator's icon up; it ran out before she was free in ${gone.length}${gone.length ? `: ${gone.join("; ")}` : ""}`;
 }
 
+/** 6. A window a press ran in, its combo ready again while the window's 6 s last (combo-window-press `kept`): is it
+ * pressed? `tally`: [pressed, windows] of those up under 2 s, then of the rest. */
+export function pressedAgain(logs: readonly LogRow[], list: boolean): { readonly tally: readonly (readonly [number, number])[]; readonly lines: readonly string[] } {
+  const tally: [number, number][] = [[0, 0], [0, 0]], out: string[] = [];
+  for (const row of logs) {
+    const w = clockOf(row);
+    for (const k of row.keys.filter((x) => regular(x.key))) {
+      const presses = row.presses.filter((p) => p.key === k.key), opens = k.openings.filter(real);
+      for (const [i, p] of presses.entries()) {
+        const next = presses[i + 1], limit = next?.f ?? row.end, from = opens.filter((o) => o.f <= p.f).at(-1);
+        if (!from || p.w - from.w > COMBO_WINDOW_FRAMES) continue;
+        let ready: number | undefined;
+        for (const r of k.readies.filter((x) => x.f >= p.f && x.f < limit).sort((a, b) => a.f - b.f)) if (ready === undefined || r.f < ready) ready = r.to;
+        if (ready === undefined || ready >= row.end) continue;
+        // A trigger in the cooldown's last 2 s or after it is a new icon's: the wait ends there.
+        const back = ready, fresh = opens.find((o) => o.f > p.f + 1 && o.f >= back - 2 * FPS);
+        const up = w(back), end = Math.min(from.w + COMBO_WINDOW_FRAMES, fresh?.w ?? Infinity, w(row.end));
+        if (end - up < 20) continue;
+        const again = next !== undefined && next.w >= up - 5 && next.w <= end, t = tally[end - up >= 2 * FPS ? 1 : 0]!;
+        t[0] += again ? 1 : 0;
+        t[1] += 1;
+        if (list) out.push(`  ${row.log} ${k.name} pressed ${sec(p.f)}, up again ${sec(back)} for ${sec(end - up, 1)} s: ${again ? `pressed ${sec(next.f)}` : "not"}`);
+      }
+    }
+  }
+  return { tally, lines: [`a window a press ran in, its combo ready again, no new trigger: pressed ${tally.map((t, i) => `${pct(...t)} (up ${i ? "2 s or more" : "0.7 to 2 s"})`).join(", ")}; an ordinary icon: section 1, after the cooldown's end`, ...out] };
+}
+
 /* The disputed presses. */
 function cases(logs: readonly LogRow[]): string[] {
   const trigger = OPTIONS[0]!, shut = OPTIONS.find((o) => o.name === "shut")!, out: string[] = [];
@@ -361,6 +392,7 @@ function main(): void {
   console.log(`\n3. ${likelihoods(episodes).join("\n")}`);
   console.log(`\n4. ${anchors(episodes).join("\n")}`);
   console.log(`\n5. ${[OPTIONS.find((o) => o.name === "shut")!, OPTIONS[0]!].map((o) => ultimates(logs, o)).join("\n")}`);
+  console.log(`\n6. ${pressedAgain(logs, args.includes("--again")).lines.join("\n")}`);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);

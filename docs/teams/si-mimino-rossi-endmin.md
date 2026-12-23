@@ -133,8 +133,8 @@ without an Inksoul doesn't (in-game test
 70 held it for 7 s after her ultimate's press: a combo pressed once the
 ultimate's uncuttable frames (5.2 s) were over cancelled its recovery
 and with it its Crit DMG buff (Razorclaw Ambuscade, "ends with its
-cast"), which the rules check (engine policydiag.ts checkRuleRun
-`cutsOwnUltimate`) refused. The owner, 2026-12-19: "Rossi's Combo
+cast"), which the rules check (docs/design/rules.md "Checks on a run")
+refused. The owner, 2026-12-19: "Rossi's Combo
 trigger stays visible, but greyed out while she's performing her
 ultimate." The logs agree on the press: no operator's combo starts
 inside her own ultimate's no-cast channel (Rossi's: the 5.2 s, where

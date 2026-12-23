@@ -951,6 +951,145 @@ twice from one window across a cooldown reset, two combo hits with no trigger be
 ultimate at 28.88 s resets the team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than the
 window and nothing resets it (most combos) the two readings are the same.
 
+**Round 102: a plan, reviewed 2026-12-23 ("go after changes": the changes are in it, "What changes" below); round 106
+makes it.** Two parts, their evidence judged apart, landing together (7 of the 12 shut presses need both): (1) a press uses its icon up
+(`used`); (2) an operator's own combo may light her icon like anyone's (the ban, engine-rules K20, goes). Counts at
+69376591 to 7973e7af, the 97 one-target development logs unless said.
+
+**Investigated:** (round 102) whether a used icon can be pressed again is no question for the owner: the logs' 5 of 185
+(below) answer it.
+
+*Why `kept` goes.*
+- **A used window isn't pressed again.** Where a press left a window open and its combo came off cooldown inside it, with
+  no new trigger, it was pressed in 2 of 100 cases that lasted 0.7–2 s and 3 of 85 that lasted longer; an ordinary icon
+  is pressed within 2 s 83–88% of the time (`node scripts/probes/timing/cooldown-triggers-report.ts <rows>`, sections 6
+  and 1). Four of the five have a new trigger on the press's own frame or in its slow-down; 3aa6 41.30 s is the fifth.
+- **It isn't an icon in the queue.** At 120 combo presses a fresh icon and a pressed window were both up: the fresh one
+  was pressed 110 times, the pressed one 8, neither 2. Without the three logs the idea came from (c77c, 6271, 8056): 81,
+  77 / 3 / 1. With the pressed window the older of the two: 73, 67 / 5 / 1. An ordinary
+  older icon goes first 116 times of 172. Spread over the pairs, at most 4 each
+  (`node scripts/probes/timing/icon-life.ts --from <rows> --queue`).
+- **What round 49 needed it for has other causes.** 15 presses stand on a pressed window alone; the list is below.
+- The data has no field for it: only Xaihi's, Rossi's and Liino's trial's triggers are in the files
+  (TriggerComboSkillAction), the rest is native code with one 6 s setting (`comboSkillPendingInterval`).
+
+*Why the ban goes.* It was an assumption with no evidence.
+- **The text excludes the own combo where the game does.** The Endministrator's says "when another operator in the team
+  deals DMG with combo skills". No other combo's text does; Kay's says "Arts Burst DMG is dealt to the enemy", and her
+  combo "forcibly applies a Nature Burst". The files hold no trigger of hers, so no source filter can be read. The one
+  aura that leaves its owner out is Liino's trial's (`chrdung_combo_teammate`).
+- **The logs press those icons at the ordinary rate.** Own combos lit 11 icons no one else had (Kay 10 in 6271 and c77c,
+  Arcane 1 in b7b3): all 11 were pressed; of the same two operators' other windows 318 of 326.
+- **It touches few.** The own combo's event comes 0.4 to 3.2 s after the press (Kay's burst mostly 1.7 s), inside
+  her cooldown, where it is lost (combo-window-cooldown `shut`). In these logs own combos made 411 such events: Arcane 209,
+  Kay 81, Wulfgard 66, Chen Qianyu 52, Fluorite 3; outside the cooldown fell only Kay's 14 and one of Arcane's. So the new icons are
+  Kay's under Tower 25's combo rate, and anyone's whose cooldown is reset while the combo is under way (Si's ultimate,
+  Wulfgard's own at P5). Antal and Mimino have such triggers too and no case here.
+- **Its worth is being right about the game, not a number:** in the example teams it changes nothing (0.1% in one casual run).
+- **It makes both engines simpler.** The TypeScript engine loses one condition of openCombo. The lean core loses the
+  flag `not_by_own_combo`, its check, the `behind` it is passed for and the compiler's line, with the exception for a
+  combo's own next sequence (Rossi's), which needs none without the ban.
+
+*The readings side by side* (103 development logs; shut presses and older icons by measure's Time gates line):
+
+| | shut presses of 1769 | older icon up | of them pressed windows | unaided, mean (mean of the absolute) |
+|---|---|---|---|---|
+| `kept` (now) | 98 | 204 | 67 | −26.0% (26.2%) |
+| kept, but not in the queue | 98 | 133 | 0 | −25.2% (25.4%) |
+| `used` alone | 116 | 131 | 0 | −25.5% (25.6%) |
+| own combo alone | 98 (worked out from the three logs it touches) | not counted | not counted | not run |
+| `used` and own combo | 112 | 134 | 0 | −25.4% (25.5%) |
+| the same, with heldPress mended | **110** | 136 | 0 | −25.4% (25.6%) |
+
+No log's verdicts move under any of them. "Not in the queue" has the best unaided mean, but it is a window nobody sees,
+rarely pressed. Two fights get much worse under `used` (c7dd −24 → −36%, 6a02 −28 → −39%): a combo of Si's that the
+simulation had pressed from a used window, the trigger the log has for it coming later or not at all there.
+
+*heldPress* (packages/logs replayrun.ts, combo-press-in-stop) reads the combo's window, even one long run out, to find how
+early a press inside a teammate's stop could have come. With none at all it falls back to the placed frame, so under
+`used` c4f3's Gilberta press at 84.20 s starts her cooldown 1.3 s late, and her next two find no icon. Mended: no live
+window counts as unknown, the stop's start stands.
+
+*The 12 presses the plan shuts, that `kept` left open* (the errors it was hiding: open-problems "Time gates" 11 to 13):
+
+| press | the trigger that explains it | how sure |
+|---|---|---|
+| Wulfgard 1a77 13.57 and 81.63, 8056 8.40 and 114.77 s | his own grenade's Heat. He presses 1.5–2.5 s after his last press on a 17 s cooldown, so his ultimate (P5: resets it) lies between the two; we place it 1.1–2.2 s before the first | shown by the cooldown; the first press belongs before the ultimate |
+| Wulfgard a7a7 49.50 s | his own grenade's Heat, 0.6 s before Si's ultimate resets the cooldown | plausible |
+| Kay 6271 72.57, c77c 99.93 s | her own burst, 0.2 and 0.1 s before our cooldown's end (Tower 25) | likely: the edge below |
+| Kay c627 63.07 s | Tangtang's burst, 0.23 s before it | likely |
+| Kay 8bca 79.40, aff7 35.00 s | Arcane's Infliction 1.2 s and Arcane's burst 1.4 s before it; pressed 0.47 and 0.37 s before our end | the cooldown ended earlier than ours |
+| Tangtang c28e 118.40 s | Arcane's Infliction and burst 2.0 and 1.7 s before it, pressed 1.4 s before our end (Tower 25) | the same |
+| Arclight 3aa6 41.30 s | Zhuang Fangyi's battle skill, logged at 40.41 s and placed at 42.89 s, consumes the Electrification | plausible |
+
+*Is the cooldown's edge one error?* No common shift: of the triggers in the last 0.1 s before our end 8 of 19 were pressed,
+which a cooldown that always starts 0.1 s or more too late would make about 17. From 0.1 to 0.4 s before it 13 of 15
+were (few cases), from 0.5 to 1 s 10 of 32, from 1 to 2 s 12 of 97, from 2 to 3 s 1 of 82; in the first 0.3 s after it 35 of 42. The early ones
+lean to cooldowns whose press came within 2 s after another's combo or ultimate (0.5 to 1 s before: 8 of 17, against 2 of
+11 with none), as round 95 found: a press inside or beside a teammate's stop is placed late, and its cooldown with it.
+
+*The hold-outs, once, for the last row:* no verdict or damage moved; older icons 87 → 41 (pressed windows 47 → 0); but
+**shut presses 12 → 29 of 583**, 17 more where the development logs' 0.7% would give 4. That run had heldPress mended
+already, so c4f3's fault is none of them. This speaks against the plan or for more of the same causes there (Tower 25,
+Wulfgard, Kay), and can't be told without looking at them.
+
+*One more hold-out count, its criterion fixed on 2026-12-23 before it ran:*
+- The quantity: of the windows a press ran in whose combo came ready again with no new trigger, how many were pressed.
+  Section 6's rule as it stands, over the same rows (own-combo triggers counted as triggers). Two totals over all
+  hold-outs; nothing else is printed or kept: no log, operator, combo or stage.
+- The development logs: 5 of 185 (2.7%); with the six several-targets logs 5 of 188.
+- At or under 8%, a used icon doesn't come back by itself there either, and the first part stands. At or over 25%,
+  `kept` is real somewhere and the plan falls. Between them, or with fewer than about 30 windows: undecided.
+- No further hold-out count for this plan, whatever comes out, but the final measure of the round that makes the change.
+
+**The answer: 2 of 75 (2.7%), the development logs' own rate.** The first part stands. That the 17 are presses whose
+trigger or cooldown the replay has wrong is an inference: section 6 leaves out a window with a trigger in the cooldown's
+last 2 s, so at most 2 of the 17 are in that count. The review's check on the development logs supports it (round 95's
+rows, own-combo triggers not marked): a press followed a trigger in the cooldown's last 2 s within 2 s in 5 of 81 cases
+with a used window still up, in 33 of 155 without one, so an open used window makes a press no likelier. A fairer control than
+the 2 s rate above, too: at the same operator's ordinary rate in the same log and the time left, 201 used windows that
+came back would have given about 157 presses; they gave 17, own-combo triggers among them.
+
+*The example teams* (32 seeds, both starts, 300 s, the lists tuned under `kept`; change of the objective, `used` and own
+combo; own combo alone changes nothing in any of them unless said):
+
+| team | precise player | casual player |
+|---|---|---|
+| Estella, Si, Akekuri, Arcane | −2.3% ± 0.7 | −0.1% ± 0.7 |
+| Ink Melt | +0.2% ± 0.4 | −0.1% ± 0.7 |
+| Si, Mimino, Rossi, Akekuri | −4.2% ± 0.8 | −1.1% ± 1.0 |
+| Typhoeus, Arcane, Liino, Kay | −8.8% ± 0.8 | −1.4% ± 1.0 (`used` alone −1.3%) |
+| Typhoeus, Arcane, Liino, Perlica | −2.4% ± 0.7 | −1.0% ± 1.0 |
+
+All but that 0.1% is `used`. Probably the precise lists lose combos they pressed again from a used window (not checked),
+which logged players hardly ever do. So the round that makes the change also searches the lists again, precise and
+casual, on the lean core (needs round 105's searches on main).
+
+*What changes, as reviewed:*
+- **Both engines in one commit**, once round 105 is on main: `efsim rules` plays on the lean core and the log check on
+  the old engine, so one without the other gives two answers and fails tests/lean-comparison.
+- **`kept` is deleted, not kept as a reading** (as round 97 did with `typhoeus-combo-kept`), its diff in docs/tried: the
+  `else` in casting.ts, the `pressed` field and its window event, `kept.pressed ||` in actions.ts, openerAhead's extra
+  clause, the words in windowsview / gatesview, the lean core's pin and `OpenWindow.pressed`; and the ban on the own
+  combo with its flag, check, parameter and compiler line.
+- **The lean core's window isn't cleared at the press**: afflict.rs (`Repeat … again`, Arcane's touch) reads
+  `opened().by` afterwards. Its end is set to the frame before now and `by` stays; `open()` ignores ended windows.
+- replayrun.ts heldPress as above; K20 in docs/engine-rules.md and docs/combat-mechanics.md; open-problems "Time gates"
+  9, which says the logs decided that a used icon comes back.
+- **Edge cases:** a trigger landing before the press on its frame is used with it, one after it is lost to the cooldown;
+  a refused press uses nothing; forced and `ahead` windows close at the press; own events now update `comboTrigger` too,
+  which Arcane's touch can read. Unaffected: Rossi's sequence 2, Camille's Hunter Pursuit, comboPriority, the
+  Endministrator (his kit says `by: "teammate"`). No loop: the cooldown is set at the press, so only a reset or Tower
+  25's rate lets an own event through.
+- **Tests, failing before, in both engines:** an own hit after a reset in mid-combo lights the icon; a press, then a
+  reset, no trigger: no icon; the order of trigger and press on one frame. Then `smoke -- --examples` and repair for the
+  fixed rotations.
+- **It stops for a word with the lead** if a verdict or a damage total moves, if the development logs' shut presses pass 110
+  or the hold-outs' 29 in the one final measure, or if the two engines differ outside these two rules.
+- **Wulfgard's four are wrong without this rule too:** all four first presses (1a77 11.03 and 79.97 s, 8056 6.87 and
+  112.90 s) sit inside his own ultimate, 26–41 frames before the kit allows them. 8bca, aff7 and c28e are assumed, not
+  shown: `kept` needs our cooldown 0.4–1.4 s late, this rule 1.2–2 s.
+
 - `used`: the engine's reading from batch 3 to round 49.
 - `kept`: the default since round 49. The window stays open to its end through the press, its count used (a later
   press in it reads 1, as one the replay found shut, and its source is dropped) and replaced, not merged, by the next

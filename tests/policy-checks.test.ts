@@ -1,5 +1,5 @@
-// The checks on a rules run (engine policydiag.ts checkRuleRun; docs/design/rules.md "Checks on a run"): what a player
-// of each example list would do. Split from tests/policy-stepping.test.ts in round 59 (the Kay team made it 41 s).
+// The checks on a rules run (docs/design/rules.md "Checks on a run"): what a player of each example list would do. The
+// lean core finds the cuts (tests/lean-rulefight.test.ts has each rule of theirs). Split from tests/policy-stepping.test.ts in round 59 (the Kay team made it 41 s).
 // The example teams are rules.ts exampleTeams (round 71): a new examples/ team is checked by being there.
 // The checks play the lists' own 300 s fight (round 72), which pins docs/open-problems.md:
 // known model error "The Estella example list fails the example checks at 300 s".
@@ -7,12 +7,13 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { checkProblems, checkRuleRun, EXAMPLE_CHECK_RUNS, exampleChecks, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
+import { checkProblems, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore, RuleFight } from "@efsim/lean";
 import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { SearchRuns, cutsOf, exampleChecks, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore();
@@ -25,32 +26,29 @@ const example = (t: string, zero = false) => {
 };
 
 describe("rules runs: what a player of the list would do", () => {
-  // The runs are policydiag.ts exampleChecks' (EXAMPLE_CHECK_RUNS), which the guided search and `efsim rules` apply too.
-  it.each(EXAMPLE_TEAMS)("%s: no press casts another skill than its button showed, none cuts its operator's own ultimate state, and `simulate` replays it", (t) => {
+  it.each(EXAMPLE_TEAMS)("%s: no press cuts its operator's own ultimate state", (t) => {
     const { sc, list: l } = example(t);
-    const runs = exampleChecks(data, sc, example(t, true).sc, l);
-    expect(runs.map((r) => [r.start, r.seed])).toEqual([[0, 1], [0, 2], [1, 3]]);
-    for (const { checks: c, pressesMatch } of runs) {
-      expect(c.wrongSkill).toEqual([]);
-      expect(c.cutsOwnUltimate).toEqual([]);
-      expect(c.replays).toBe(true);
-      expect(pressesMatch).toBe(true);
-    }
+    expect(exampleChecks(data, sc, example(t, true).sc, l)).toEqual([[], [], []]);
   });
-  // The variants' lists (round 103), by the core's check, each for the players it is for; a list that passes again says so here.
+  it("plays the given start with seeds 1 and 2 and the second with 3, each looked through", () => {
+    const [{ sc, list }, { sc: zero }] = [example("ink-melt"), example("ink-melt", true)];
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    exampleChecks(data, sc, zero, list);
+    const runs = played.mock.calls.map(([start, , seeds, first, also]) => [[sc, zero].indexOf(start as typeof sc), first, seeds, also?.checked]);
+    played.mockRestore();
+    expect(runs).toEqual([[0, 1, 1, 1], [0, 2, 1, 1], [1, 3, 1, 1]]);
+    expect(() => cutsOf({} as ListRun)).toThrow("weren't made");
+  });
+  // The variants' lists (round 103), each for the players it is for; a list that passes again says so here.
   it("a variant's list passes them too, but for the known ones", () => {
     const dir = join(ROOT, "examples/variants");
     const failing = readdirSync(dir).filter((file) => file.endsWith(".rules.json")).flatMap((file) => {
       const [, team, kind] = /^(.*?)(-casual|-precise)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
       const scenarios = existsSync(join(dir, `${team}.scenario.json`)) ? dir : join(ROOT, "examples");
-      const fights = ["", "-zero"].map((start) => new RuleFight(data, rulesScenario(data, readScenario(join(scenarios, `${team}${start}.scenario.json`)))));
-      const list = resolveRuleList(data, fights[0]?.names.operators as string[], readRuleList(join(dir, file)));
-      return [null, ...(kind === "-precise" ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
-        EXAMPLE_CHECK_RUNS.some(({ start, seed }) => {
-          const fight = fights[start] as RuleFight;
-          return fight.cutsOwnUltimate(fight.play(fight.list(list, player), seed)).length > 0;
-        }) ? [`${file} (${player ? "casual" : "tight"})`] : [],
-      );
+      const [given, second] = ["", "-zero"].map((start) => readScenario(join(scenarios, `${team}${start}.scenario.json`))) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
+      const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(join(dir, file)));
+      return [undefined, ...(kind === "-precise" ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
+        exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${file} (${player ? "casual" : "tight"})`] : []);
     });
     // docs/roadmap.md "The Typhoeus teams": Arcane's battle skill and combo cut her own ultimate's Amp.
     expect(failing).toEqual(["typhoeus-arcane-int.rules.json (tight)"]);
@@ -61,21 +59,20 @@ describe("rules runs: what a player of the list would do", () => {
       opener: [{ operator: "Liino", cast: "ultimate" }],
       rules: [{ when: { buff: { operator: "Liino", buff: "cosmovoice_amp" } }, do: { operator: "Liino", cast: "battle" } }],
     });
-    const fight20 = { ...sc, durationFrames: 20 * 30, rotation: [], startEnergy: { chr_0035_liino: "full" as const } };
-    const r = playRules(data, fight20, l, { seed: 1 });
-    const c = checkRuleRun(data, fight20, r);
-    expect(c.cutsOwnUltimate.some((x) => x.operator === "chr_0035_liino" && x.skill === "chr_0035_liino_normal_skill_end")).toBe(true);
-    expect(c.wrongSkill).toEqual([]);
+    const full = { ...sc, startEnergy: { chr_0035_liino: "full" as const } };
+    const runs = new SearchRuns(data, { seconds: 20, reaction: 0.3 });
+    const cutsBy = (list: typeof l) => (runs.play(full, list, 1, 1, { checked: 1 })[0] as ListRun).cuts ?? [];
+    const c = cutsBy(l);
+    expect(c.some((x) => x.operator === "chr_0035_liino" && x.skill === "chr_0035_liino_normal_skill_end")).toBe(true);
     // Round 71 (the si-mimino-rossi-endmin-team report point 1): the cut in words, by its rule, and the guards a search tries.
-    expect(c.cutsOwnUltimate.every((x) => x.rule === 0 && x.ends > x.frame && x.ultimate < x.frame)).toBe(true);
+    expect(c.every((x) => x.rule === 0 && x.ends > x.frame && x.ultimate < x.frame)).toBe(true);
     expect(checkProblems(data, [c, c]).map((p) => p.runs)).toEqual([2]);
     expect(checkProblems(data, [c])[0]?.text).toMatch(/^Liino's battle \(rule 1\) cut cosmovoice_amp, .*states of Liino's own ultimate$/);
     const guards = guardEdits(l, [c]);
     expect(guards.map((g) => [g.rule, g.operator, g.seconds - (guards[0]?.seconds ?? 0)])).toEqual([[0, "chr_0035_liino", 0], [0, "chr_0035_liino", 2]]);
     const guarded = guards[0]?.list.rules[0]?.when;
     expect(guarded).toEqual({ all: [{ buff: { operator: "chr_0035_liino", buff: "cosmovoice_amp" } }, { since: { operator: "chr_0035_liino", cast: "ultimate", atLeast: guards[0]?.seconds } }] });
-    const r2 = playRules(data, fight20, guards[1]?.list as typeof l, { seed: 1 });
-    expect(checkRuleRun(data, fight20, r2).cutsOwnUltimate).toEqual([]);
+    expect(cutsBy(guards[1]?.list as typeof l)).toEqual([]);
   });
   // Round 71 (the si-mimino-rossi-endmin-team report point 4): a scratch replay of playRules on rulesFight played
   // expected crits, which mute Rossi's crit triggers; rulesScenario is the fight with `efsim rules`' crit mode.
@@ -97,7 +94,7 @@ describe("rules runs: what a player of the list would do", () => {
   });
   it("a buff only damage modifiers read is a cut only where a later hit would have read it: Rossi's ult_crit_damage", () => {
     // Round 72 (the round-71-rossi-combo-ultimate report point 3): round 71 left her ult_crit_damage out of
-    // ultimateBuffs by its flags (endsWithCast, onlyKinds ultimate); checkRuleRun now judges it by effect. Her stabs and
+    // ultimateBuffs by its flags (endsWithCast, onlyKinds ultimate); it is judged by its effect now. Her stabs and
     // slashes land by frame 131, her combo starts from 155: a combo then cuts the buff, and no hit after it reads it.
     const rossi = data.kits.operators.chr_0028_wulfa;
     expect(ultimateBuffs(rossi, "chr_0028_wulfa_ultimate_skill").has("ult_crit_damage")).toBe(true);
@@ -122,17 +119,17 @@ describe("rules runs: what a player of the list would do", () => {
         { when: { sp: { atLeast: 100 } }, do: { operator: "Rossi", cast: "battle" } },
       ],
     });
-    const rossi = data.kits.operators.chr_0028_wulfa;
+    const fight = new RuleFight(data, rulesScenario(data, sc, 150));
+    const played = fight.list(l, null, 0.3);
+    const kinds = new Map(data.kits.operators.chr_0028_wulfa?.skills.map((s) => [s.skillId, s.kind]));
     let shaped = 0;
     for (let seed = 1001; seed <= 1048 && shaped < 2; seed++) {
-      const f = rulesScenario(data, sc, 150);
-      const fight = { ...f, options: { ...f.options, seed } };
-      const r = playRules(data, fight, l, { seed });
-      const frames = (kind: string) => r.rotation.filter((a) => a.operator === "chr_0028_wulfa" && rossi?.skills.find((s) => s.skillId === a.skill)?.kind === kind).map((a) => a.at as number);
+      const run = fight.play(played, seed);
+      const frames = (kind: string) => run.presses.flatMap(([at, skill]) => (skill !== null && kinds.get(fight.names.skills[skill]?.id as string) === kind ? [at] : []));
       // Her combo and its second stage inside the buff's own time after her ultimate: the shape of the false cuts.
       if (!frames("ultimate").some((u) => frames("combo").filter((c) => c > u && c < u + 222).length >= 2)) continue;
       shaped++;
-      expect(checkRuleRun(data, fight, r).cutsOwnUltimate).toEqual([]);
+      expect(fight.cutsOwnUltimate(run)).toEqual([]);
     }
     expect(shaped).toBe(2);
   });

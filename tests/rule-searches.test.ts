@@ -1,0 +1,188 @@
+// The searches on rule lists (guided search, gear on rules, marginal values, the gear loop) on fights of 20 s: that each
+// number they report is of the lists, gear and seeds they say, which no other number tells; what they refuse and leave out.
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadGameData } from "@efsim/data";
+import { resolveRuleList, type Build, type EquipmentKit, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+import { builtCore } from "@efsim/lean";
+import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
+import { formatGearLoop, gearLoop, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
+import { gearOnRules } from "../packages/cli/src/gearrules.ts";
+import { formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
+import { readRuleList } from "../packages/cli/src/rules.ts";
+import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
+import { testTimeout } from "./helpers/timeout.ts";
+import { ROOT } from "./logverdicts.ts";
+
+builtCore();
+const data = loadGameData();
+type Fight = Omit<TimelineScenario, "rotation">;
+const example = (name: string) => readScenario(join(ROOT, `examples/${name}.scenario.json`));
+const liinos = example("typhoeus-arcane-liino-perlica");
+const fromZero = { scenario: example("typhoeus-arcane-liino-perlica-zero"), label: "zero" };
+const TEAM = liinos.team.map((build) => build.operator);
+const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0034_typhoea"];
+
+/** Its search adds Liino's battle skill. */
+const ultimateAlone = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { ultimate: LIINO }, do: { operator: LIINO, cast: "ultimate" } }] });
+const whole = resolveRuleList(data, TEAM, readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json")));
+const withFiller: RuleList = { ...ultimateAlone, filler: "dive" };
+const given = { ...liinos, startEnergy: {} };
+/** So much energy that her ultimate comes too late in 20 s for a battle skill to cut it, and in the checks' 300 s one does. */
+const lateUltimate = { ...liinos, startEnergy: { [LIINO]: 154 } };
+
+const short = { seconds: 20, workers: 1 };
+const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, rounds: 1, candidates: 4, random: 0, extend: 2, checkSeeds: 2, verifySeeds: 3 };
+
+const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** The sustained DPS of seeds first, first + 1, …, by what no search has a hand in. */
+const dps = (scenario: Fight, list: RuleList, seeds: number, first: number, of: GameData = data) => new SearchRuns(of, { seconds: 20, reaction: 0.3 }).dps(scenario, list, seeds, first);
+const bothStarts = (list: RuleList, seeds: number, first: number) => {
+  const [a, b] = [given, fromZero.scenario].map((scenario) => dps(scenario, list, seeds, first)) as [number[], number[]];
+  return a.map((x, i) => (x + (b[i] as number)) / 2);
+};
+
+afterEach(() => void vi.restoreAllMocks());
+
+describe("the guided search", () => {
+  it("checks and confirms on the seeds it names, which it didn't choose on", async () => {
+    const g = await guidedSearch(data, given, ultimateAlone, { ...search, also: fromZero });
+    const written = guidedOutList(g);
+    expect(g.rounds[0]?.kept?.text).toContain("Liino's battle skill");
+    expect(new Set([1, 1001, 2001].map((first) => mean(bothStarts(written, 2, first)))).size).toBe(3);
+    expect([g.start.dps, g.final.dps]).toEqual([ultimateAlone, g.final.list].map((list) => bothStarts(list, 4, 1)));
+    expect(g.check).toMatchObject({ seeds: 2, ...paired(bothStarts(ultimateAlone, 2, 1001), bothStarts(g.final.list, 2, 1001)) });
+    expect(g.verify).toMatchObject({ seeds: 3, first: 2001, ...paired(bothStarts(ultimateAlone, 3, 2001), bothStarts(written, 3, 2001)), confirmed: true });
+    expect(g.checks).toEqual({ example: { runs: 3, input: 0, final: 0, problems: [] }, verify: { runs: 6, input: 0, final: 0, problems: [] }, pass: true });
+  });
+
+  it("counts its fights by the engine that played them", async () => {
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    const g = await guidedSearch(data, given, ultimateAlone, search);
+    const ofChecks = 6;
+    expect(g.runs + ofChecks).toBe(played.mock.calls.reduce((all, [, , seeds]) => all + seeds, 0));
+    // The list it starts from and the one it keeps, on the confirm seeds.
+    expect(g.analysed).toBe(8);
+  });
+
+  it("names what the core lacks, and counts the edits it left out for that", async () => {
+    const candidates = 1;
+    const g = await guidedSearch(data, given, ultimateAlone, { ...search, candidates, random: 30, checkSeeds: 0, verifySeeds: 0 });
+    expect(g.lacks.features).toEqual(["a dive press", "filler dive"]);
+    expect(g.lacks.edits).toBeGreaterThan(0);
+    expect(formatGuided(data, g, "t", "in")).toMatch(/\nNot tried, for the lean core lacks it: a dive press; filler dive \(\d+ edits? left out\)\.\n/);
+  });
+
+  it("fails a confirmed list that the example checks' longer fights find cutting an ultimate", async () => {
+    const g = await guidedSearch(data, lateUltimate, ultimateAlone, search);
+    expect([g.verify?.confirmed, g.screenChecks.final, g.checks?.verify?.final]).toEqual([true, 0, 0]);
+    expect([g.checks?.example.input, g.checks?.example.final, g.checks?.pass]).toEqual([0, 3, false]);
+  });
+});
+
+describe("a search the core can't play", () => {
+  const nobodys = { scenario: { ...given, enemyActions: [{ kind: "attack", at: [30] }] } satisfies Fight, label: "attacked" };
+  const everySearch: Readonly<Record<string, (list: RuleList, also?: typeof nobodys) => Promise<unknown>>> = {
+    guided: (list, also) => guidedSearch(data, given, list, { ...search, ...(also && { also }) }),
+    diagnose: (list, also) => diagnose(data, also?.scenario ?? given, list, short),
+    "gear on rules": (list, also) => gearOnRules(data, given, list, new Map(), { ...short, ...(also && { also }) }),
+    "gear loop": (list, also) => gearLoop(data, given, list, new Map(), { ...short, ...(also && { also }) }),
+  };
+  it.each(Object.entries(everySearch))("is refused before its first fight, by what is lacking: %s", async (_name, run) => {
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    await expect(run(withFiller)).rejects.toThrow("searches play on the lean core alone, which lacks filler dive (the rule list); efsim rules reports on the list all the same");
+    await expect(run(ultimateAlone, nobodys)).rejects.toThrow("which lacks an enemy action attack at a time of its own (the scenario)");
+    expect(played).not.toHaveBeenCalled();
+  });
+
+  it("isn't begun from the lists before the one refused either", () => {
+    const folder = mkdtempSync(join(tmpdir(), "efsim-searches-"));
+    try {
+      const files = [ultimateAlone, withFiller].map((list, i) => join(folder, `${i}.rules.json`));
+      files.forEach((file, i) => writeFileSync(file, JSON.stringify([ultimateAlone, withFiller][i])));
+      const { status, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "rules", join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json"), ...files, "--guided", "--duration", "20"], { encoding: "utf8" });
+      expect(status).not.toBe(0);
+      expect(stderr).toContain("lacks filler dive");
+      expect(stderr).not.toContain("search 1 of 2");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, testTimeout(30_000));
+});
+
+describe("a marginal value", () => {
+  it("is taken on the same seeds as what it is compared with, the later ones too", async () => {
+    const { marginal } = await diagnose(data, given, whole, { ...short, seeds: 3, marginalSeeds: 2, marginalMaxSeeds: 5, operators: [ARCANE] });
+    const probes = new Map(gearProbes(data).map((probe) => [probe.key, probe]));
+    const seen = new Set(marginal.map(({ seeds }) => seeds));
+    expect([...seen].sort()).toEqual([2, 5]);
+    for (const { operator, probe, seeds, gain, se } of marginal) {
+      const id = `probe:${probe.key}`;
+      const with1 = { ...data, gear: { ...data.gear, [id]: probePiece(probes.get(probe.key) as typeof probe) } };
+      expect({ gain, se }).toEqual(paired(dps(given, whole, seeds, 1), dps(wearing(given, operator, [id]), whole, seeds, 1, with1)));
+    }
+  });
+});
+
+/** Typhoeus in gear that heals; her own is a candidate. */
+const herGear = (liinos.team.find((build) => build.operator === TYPHOEUS) as Build).gear.map((piece) => piece.id).sort();
+const healing = { id: "item_equip_t4_suit_heal01_edc_03", artifice: [3, 3, 3] as const };
+const inHealingGear: Fight = { ...given, team: given.team.map((build) => (build.operator === TYPHOEUS ? { ...build, gear: herGear.map(() => healing) } : build)) };
+const from = (gear: readonly string[]) => ({ operator: TYPHOEUS, gear, sources: [{ kind: "file" as const, label: "test" }] });
+const onlyHers = { ...short, keep: new Set(TEAM.filter((operator) => operator !== TYPHOEUS)) };
+const ascent = { seeds: 3, marginalSeeds: 0, passes: 1, generated: 0, sets: 0 };
+
+describe("gear on rules", () => {
+  it("confirms the chosen gear on seeds from 1001, and lists what the core can't play", async () => {
+    const { buffs = [], ...set } = data.kits.equipment.suit_atk02 as EquipmentKit;
+    const kits = { ...data.kits, equipment: { ...data.kits.equipment, suit_atk02: { ...set, buffs: buffs.map((buff) => ({ ...buff, madeUp: 1 })) } } };
+    const strange = Object.keys(data.gear).filter((id) => id.startsWith("item_equip_t4_suit_atk02_edc")).slice(0, 1).flatMap((id) => [id, id, id, id]);
+    const r = await gearOnRules({ ...data, kits }, inHealingGear, whole, new Map([[TYPHOEUS, [from(herGear), from(strange)]]]), { ...onlyHers, ...ascent, noAfter: true });
+    expect(r.changes.map(({ to }) => [...to].sort())).toEqual([herGear]);
+    const [start, final] = [inHealingGear, { ...inHealingGear, team: r.team }].map((fight) => dps(fight, whole, 3, 1001)) as [number[], number[]];
+    expect(start).not.toEqual(dps(inHealingGear, whole, 3, 1));
+    expect(r.confirm).toEqual({ start, final, ...paired(start, final) });
+    expect(r.lacks).toEqual([{ operator: TYPHOEUS, gear: strange, features: ["buff.madeUp"] }]);
+  });
+});
+
+describe("the gear loop", () => {
+  const loop = (scenario: Fight, also?: typeof fromZero) =>
+    gearLoop(data, scenario, ultimateAlone, new Map([[TYPHOEUS, [from(herGear)]]]), { ...onlyHers, rounds: 1, gear: ascent, guided: search, finalSeeds: 3, ...(also && { also }) });
+
+  it("compares its result with the start on seeds from 3001", async () => {
+    const r = await loop(inHealingGear, fromZero);
+    expect([r.rounds[0]?.gearChanged, r.rounds[0]?.listChanged]).toEqual([true, true]);
+    const starts = [inHealingGear, fromZero.scenario];
+    const [start, final] = [{ team: inHealingGear.team, list: ultimateAlone }, r].map(({ team, list }) => {
+      const [a, b] = starts.map((scenario) => dps({ ...scenario, team }, list, 3, 3001)) as [number[], number[]];
+      return a.map((x, i) => (x + (b[i] as number)) / 2);
+    }) as [number[], number[]];
+    expect(r.gain).toMatchObject({ seeds: 3, start: mean(start), final: mean(final), ...paired(start, final) });
+  });
+
+  it("takes no list that rules --guided wouldn't write, though confirmed", async () => {
+    const r = await loop(lateUltimate);
+    expect([r.rounds[0]?.guided?.verify?.confirmed, r.rounds[0]?.listChanged]).toEqual([true, false]);
+    expect(r.list).toEqual(ultimateAlone);
+    expect(formatGearLoop(data, r, "t")).toMatch(/ confirmed on 3 seeds from 2001 \([^)]*\), but failing the example checks more often than the list before, so not taken\./);
+  });
+
+  it("says of a runner-up whether it is better, tied or worse", () => {
+    const runnerUp = (gain: number, tied: boolean): LoopAlternative => ({ operator: TYPHOEUS, gear: herGear, sources: ["test"], gain, se: 0.001, tied });
+    const made = (alternatives: readonly LoopAlternative[], starts = ["given", "zero"]) =>
+      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, starts, reaction: 0.3, runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
+    const words = (...result: Parameters<typeof made>) => formatGearLoop(data, made(...result), "t");
+    const [better, tied, worse] = [runnerUp(0.02, false), runnerUp(0.001, true), runnerUp(-0.02, false)];
+    const all = words([better, tied, worse]);
+    expect([...all.matchAll(/^ {4}(better|tied|worse): .*?, ([+-][\d.]+%)/gm)].map((x) => [x[1], x[2]])).toEqual([["better", "+2.00%"], ["tied", "+0.10%"], ["worse", "-2.00%"]]);
+    expect(all).toMatch(/The chosen gear isn't the best on these seeds: .* did better beyond the noise\. The ascent chooses on fewer seeds \(more --seeds may take it\), and leaves a loadout that is worse from the second start\.\n/);
+    expect(words([better], ["given"])).toMatch(/\(more --seeds may take it\)\.\n/);
+    expect(words([tied, worse])).toMatch(/Not one clear best: 1 loadout tied/);
+    expect(words([worse])).toMatch(/One clear best/);
+  });
+});

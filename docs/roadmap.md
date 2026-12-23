@@ -73,6 +73,10 @@ only where it hides such a mechanism.
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
   Round 67: Typhoeus's unaided error (−44.7%) is mostly her aerial combo dropped behind older icons, her
   hover lost with it (−31.8% with the controlled operator's own combo outside the queue, held back): test 131.
+  Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Next: the plan in
+  docs/design/assumptions.md combo-window-press (a press uses its icon up; an own combo may light it again): its
+  review, both engines, a new search of the lists; then "Time gates" 11, Wulfgard's combo placed after the ultimate
+  that resets it.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss
@@ -115,9 +119,11 @@ only where it hides such a mechanism.
   overlapping stops hold, which the engine plays the core's way since round
   101. Its removing round (100) took a rule run's cost back to what it was
   before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
-  `efsim rules` plays on it (round 103). Next its step 2, whatever only
-  asks for a list's DPS: guided search's candidates, gear on rules,
-  `gear-loop`, `diagnose`'s marginal gains.
+  `efsim rules` plays on it (round 103), and so does whatever only asks
+  for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
+  `diagnose`'s marginal gains. Next its step 3, `diagnose`'s statistics;
+  what makes a search with rollouts slow now are the rollouts, on the old
+  engine until stage 4.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary

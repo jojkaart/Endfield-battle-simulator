@@ -14,12 +14,13 @@ import {
   resolveRuleList,
   rulesScenario,
   ultimateBuffs,
+  type CutUltimate,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
 import { operatorId } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { RuleFight, builtCore, type CutUltimate } from "@efsim/lean";
+import { RuleFight, builtCore } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 

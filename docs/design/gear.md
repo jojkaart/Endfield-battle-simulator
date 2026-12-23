@@ -113,21 +113,24 @@ final setup against the start (the scenario's gear and the given list),
 and each operator's runner-ups of the last ascent (those not worse beyond
 their noise there, two each) against the chosen loadout: a runner-up
 within twice its standard error is **tied**, and the report says one
-clear best or the set of tied loadouts. It also prints the last round's
+clear best, the set of tied loadouts, or which of them did better (then the ascent needs more `--seeds`). It
+takes a searched list only where `rules --guided --out` would: confirmed,
+and failing the example checks no more often. It also prints the last round's
 shortlists, the final list against the given one, and the cues the list
 reads that the profile's player watches badly (a corner bar, a timer).
 `--out` writes the final list, `--gear-out` the scenario with the chosen
 gear, both refused inside examples/ (advice, never an example).
 
 Cost: each round is a gear ascent (about 1,000–1,500 runs) and a guided
-search (about 1,500), the end 32 seeds × 2 starts per setup; a run of a
-300 s fight is 0.2–1 s. Run it under `node scripts/with-lock.ts
---workers <n>` in background mode. Measured (2026-12-19, 3 workers,
-load about 5 on 4 cores): Typhoeus–Arcane–Liino–Kay settled in 2 rounds,
-4,410 runs in 20 min; Si–Mimino–Rossi–Endministrator in 3 rounds, 5,068
-runs in 19 min (plus the lock's queue). A smoke run (`--duration 40
+search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
+play on the lean core in one thread; the list search's rollouts and its
+analysis still take the old engine and its workers, so run it under `node
+scripts/with-lock.ts --workers <n>` in background mode. Measured (round
+105, 3 workers, a machine others used too): two rounds for
+Si–Mimino–Rossi–Endministrator, 4,456 runs, in 4 and in 6 min (three
+rounds took 19 min on the old engine). A smoke run (`--duration 40
 --seeds 2 --passes 1 --guided-rounds 1 --candidates 4 --confirm-seeds 4
---verify-seeds 4 --final-seeds 4 --rounds 2 --workers 1`) takes 2 min.
+--verify-seeds 4 --final-seeds 4 --rounds 2 --workers 1`) takes 1 min.
 
 **First results** (player `casual`; the teams' pages): the Kay team kept
 the round-61 gear advice (Typhoeus's second Deep Rampart Comms and Rift

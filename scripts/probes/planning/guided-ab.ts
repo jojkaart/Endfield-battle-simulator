@@ -209,7 +209,7 @@ async function main(argv: readonly string[]): Promise<number> {
       process.stdout.write(`${weakLine(known, [...withs.flatMap((w) => from(w.label, w)), ...from("", { teams: saved, cost })])}\n`);
     }
     if (seeds > 0) {
-      const c = await compareGuided(data, scenario, finals, { ...GUIDED_AB_PRESET, ...workers, also, seeds, progress });
+      const c = compareGuided(data, scenario, finals, { ...GUIDED_AB_PRESET, ...workers, also, seeds, progress });
       process.stdout.write(`${formatComparison(c).join("\n")}\n`);
     }
   }

@@ -10,7 +10,7 @@
 
 import { writeFileSync } from "node:fs";
 import { resolveRuleList, type Build, type GameData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { beyondNoise, mvText, paired, playOptionsOf, playSettings, seedJobs, type PlayOptions } from "./diagnose.ts";
+import { beyondNoise, mvText, paired, playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { formatShortlists, gearOnRules, type RuleGearOptions, type RuleGearResult, type RuleGearRow } from "./gearrules.ts";
 import { guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
@@ -18,7 +18,7 @@ import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
 import { ruleListText } from "./rules.ts";
 import { num } from "./format.ts";
-import { censusPhase, runRulesJobs } from "./rulespool.ts";
+import { SearchRuns } from "./ruleruns.ts";
 
 /** The first seed of the loop's final comparisons: past the ascent's (1…), the checks' (1001…) and the guided search's confirmation (2001…). */
 export const FINAL_SEED = 3001;
@@ -33,7 +33,7 @@ export interface GearLoopOptions extends PlayOptions {
   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes, no diagnosis after). */
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
   /** The guided search's settings (guidedSearch; default 3 rounds, 16 candidates, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
-  readonly guided?: Pick<GuidedOptions, "census" | "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
+  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
   /** Seeds of the final comparisons (default 32). */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
@@ -48,14 +48,14 @@ export interface GearLoopRound {
   readonly guided: GuidedResult | null;
   /** The earlier round whose search had the same gear and list (guidedSearch is deterministic): its result, not played again. */
   readonly guidedFrom?: number;
-  /** The list the round ends with (the guided one when confirmed, else the round's start). */
+  /** The list the round ends with (the guided one when confirmed and no worse in the example checks, else the round's start). */
   readonly list: RuleList;
   readonly team: readonly Build[];
   readonly gearChanged: boolean;
   readonly listChanged: boolean;
 }
 
-/** One loadout against the chosen one on the final seeds: tied (within the noise) or worse. */
+/** One loadout against the chosen one on the final seeds: tied (within the noise), or by its gain worse or better. */
 export interface LoopAlternative {
   readonly operator: string;
   readonly gear: readonly string[];
@@ -108,11 +108,8 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   let stop: GearLoopResult["stop"] = "rounds";
   for (let round = 1; round <= (o.rounds ?? 3); round++) {
     o.progress?.(`gear-loop round ${round}: the gear on the current list`);
-    // The ascent's batches name nothing (gearrules.ts): the census reports them under this phase (rulespool.ts observeBatches).
-    censusPhase("gear ascent");
     const gear = await gearOnRules(data, withTeam(team), list, candidates, { seeds: 6, passes: 2, noAfter: true, ...o.gear, ...common, ...alsoWith(team), ...(o.keep ? { keep: o.keep } : {}), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
     runs += gear.runs;
-    censusPhase("other");
     const gearChanged = teamKey(gear.team) !== teamKey(team);
     team = gear.team;
     let guided: GuidedResult | null = null;
@@ -131,7 +128,8 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
         runs += guided.runs;
         searched.set(setup, { round, guided });
       }
-      if (guided.verify?.confirmed) next = resolveRuleList(data, ops, guidedOutList(guided));
+      // As `rules --guided --out` takes one.
+      if (guided.verify?.confirmed && guided.checks?.pass) next = resolveRuleList(data, ops, guidedOutList(guided));
     }
     const listChanged = JSON.stringify(next) !== JSON.stringify(list);
     list = next;
@@ -151,19 +149,14 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const n = o.finalSeeds ?? 32;
   const { settings } = playSettings(data, scenario, playOptionsOf(o));
   const starts = [{ label: "the given start", scenario: scenario as Omit<TimelineScenario, "rotation"> }, ...(o.also ? [{ label: o.also.label, scenario: o.also.scenario }] : [])];
-  const play = async (setups: readonly { team: readonly Build[]; list: RuleList }[]) => {
-    const jobs = setups.flatMap((x) => starts.flatMap((st) => seedJobs({ ...st.scenario, team: [...x.team] }, x.list, settings, n, {}, FINAL_SEED)));
-    const res = await runRulesJobs(data, jobs, settings.workers, undefined, "loop final");
-    runs += res.length;
-    return setups.map((_, i) => starts.map((_s, j) => res.slice((i * starts.length + j) * n, (i * starts.length + j + 1) * n).map((r) => r.sustainedDps)));
-  };
+  const core = new SearchRuns(data, settings);
+  const play = (team: readonly Build[], list: RuleList) => starts.map((st) => core.dps({ ...st.scenario, team }, list, n, FINAL_SEED));
   const objective = (per: readonly (readonly number[])[]) => Array.from({ length: n }, (_, s) => mean(per.map((p) => p[s] as number)));
   o.progress?.(`gear-loop: the final setup against the start on ${n} seeds from ${FINAL_SEED}`);
   // A loop that changed nothing plays the start once: the same setup's runs are the same (round 81 C).
   const same = teamKey(team) === teamKey(scenario.team) && JSON.stringify(list) === JSON.stringify(startList);
-  const setups = await play(same ? [{ team: scenario.team, list: startList }] : [{ team: scenario.team, list: startList }, { team, list }]);
-  const a = setups[0] as number[][];
-  const b = setups[same ? 0 : 1] as number[][];
+  const a = play(scenario.team, startList);
+  const b = same ? a : play(team, list);
   const gain = {
     ...paired(objective(a), objective(b)),
     start: mean(objective(a)),
@@ -181,13 +174,13 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const alternatives: LoopAlternative[] = [];
   if (plan.length) {
     o.progress?.(`gear-loop: ${plan.length} runner-up loadout${plan.length === 1 ? "" : "s"} against the chosen gear on ${n} seeds`);
-    const swapped = plan.map(({ operator, row }) => team.map((x) => (x.operator === operator ? { ...x, gear: row.gear.map((id) => ({ id, artifice: [3, 3, 3] as const })) } : x)));
-    const got = await play(swapped.map((t) => ({ team: t, list })));
-    plan.forEach(({ operator, row }, i) => {
-      const g = paired(objective(b), objective(got[i] as number[][]));
+    for (const { operator, row } of plan) {
+      const swapped = team.map((x) => (x.operator === operator ? { ...x, gear: row.gear.map((id) => ({ id, artifice: [3, 3, 3] as const })) } : x));
+      const g = paired(objective(b), objective(play(swapped, list)));
       alternatives.push({ operator, gear: row.gear, sources: row.sources, ...g, tied: !beyondNoise(g) });
-    });
+    }
   }
+  runs += core.count;
   return { rounds, stop, startTeam: scenario.team, startList, team, list, gain, alternatives, starts: starts.map((s) => s.label), ...(o.player ? { player: o.player } : {}), reaction: settings.reaction, runs, secondsTaken: (performance.now() - t0) / 1000, code: codeProvenance() };
 }
 
@@ -204,7 +197,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
       const v = rd.guided.verify;
       const kept = rd.guided.rounds.filter((x) => x.kept).map((x) => x.kept?.text ?? "");
       if (rd.guidedFrom !== undefined) lines.push(`  list: the same gear and list as round ${rd.guidedFrom}, so its search's result (not played again):`);
-      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}.`);
+      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}${v?.confirmed && !rd.guided.checks?.pass ? ", but failing the example checks more often than the list before, so not taken" : ""}.`);
     }
   }
   lines.push("", { settled: "Settled: the last round changed neither the gear nor the list.", cycle: "Stopped on a cycle: the last round came back to an earlier round's gear and list.", rounds: "Stopped at the round limit: the last round still changed something (more rounds may move it further)." }[r.stop]);
@@ -216,10 +209,12 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
     const was = r.startTeam.find((x) => x.operator === b.operator);
     const changed = key(was?.gear.map((x) => x.id) ?? []) !== key(b.gear.map((x) => x.id));
     lines.push(`- ${name(b.operator)}: ${describeGear(data, b.gear.map((x) => x.id))}${changed ? ` (was ${describeGear(data, was?.gear.map((x) => x.id) ?? [])})` : " (the scenario's)"}`);
-    for (const a of r.alternatives.filter((x) => x.operator === b.operator)) lines.push(`    ${a.tied ? "tied" : "worse"}: ${describeGear(data, a.gear)}, ${pm(a)} (${a.sources.join("; ")})`);
+    for (const a of r.alternatives.filter((x) => x.operator === b.operator)) lines.push(`    ${a.tied ? "tied" : a.gain > 0 ? "better" : "worse"}: ${describeGear(data, a.gear)}, ${pm(a)} (${a.sources.join("; ")})`);
   }
   const tied = r.alternatives.filter((a) => a.tied);
-  lines.push("", tied.length ? `Not one clear best: ${tied.length} loadout${tied.length === 1 ? "" : "s"} tied with the chosen one (within twice the standard error): the chosen gear and ${tied.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} are the set of best gear.` : "One clear best: every runner-up played is worse beyond the noise (or none was close).");
+  const better = r.alternatives.filter((a) => !a.tied && a.gain > 0);
+  if (better.length) lines.push("", `The chosen gear isn't the best on these seeds: ${better.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} did better beyond the noise. The ascent chooses on fewer seeds (more --seeds may take it)${r.starts.length > 1 ? ", and leaves a loadout that is worse from the second start" : ""}.`);
+  else lines.push("", tied.length ? `Not one clear best: ${tied.length} loadout${tied.length === 1 ? "" : "s"} tied with the chosen one (within twice the standard error): the chosen gear and ${tied.map((a) => `${name(a.operator)}'s ${describeGear(data, a.gear)}`).join(", ")} are the set of best gear.` : "One clear best: every runner-up played is worse beyond the noise (or none was close).");
   const lastGear = r.rounds[r.rounds.length - 1]?.gear;
   if (lastGear) lines.push("", "The last round's shortlists:", ...formatShortlists(data, lastGear));
   const diff = ruleListDiff(data, r.startList, r.list);

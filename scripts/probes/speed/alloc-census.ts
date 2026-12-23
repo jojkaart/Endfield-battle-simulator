@@ -1,14 +1,12 @@
 // Round 83 (speed: "80 KB per hit", the owner: "definitely look deeper into what that is"): how many bytes a run
 // allocates, counted from V8's own GC accounting rather than the sampling heap profiler's extrapolation, how many
 // landings it makes, and which functions allocate them, counted exactly. A loader hook marks landing.ts landHit's
-// entry and wraps policy.ts playRules, policydiag.ts checkRuleRun and exampleChecks (a rules command's phases), then
-// runs one efsim command in this process (its pool off: pass `--workers 1` to a rules command).
+// entry and wraps policy.ts playRules, then runs one efsim command in this process (its pool off: pass `--workers 1` to
+// a rules command, and `--contribution`, without which the lean core plays the report).
 //   node scripts/probes/speed/alloc-census.ts -- <efsim args>
 //       bytes allocated: V8's GCProfiler (each GC's used heap before it against the last GC's after, plus the heap's
 //       growth since the last GC), summed per phase: start-up (before the first landing), the rule driver's runs
-//       (playRules outside the checks), the checks (checkRuleRun), the example checks (exampleChecks, its runs and
-//       checks), the rest; the landings (landHit calls) per phase; the hits a check's replay of a run ends with (its
-//       final landings); GC pauses (GCProfiler's cost) against the CPU. The same run's --trace-gc-nvp `allocated=` sum
+//       (playRules), the rest; the landings (landHit calls) per phase; GC pauses (GCProfiler's cost) against the CPU. The same run's --trace-gc-nvp `allocated=` sum
 //       is printed beside it (V8's tracer: a second count).
 //   --functions [<path prefix>,…]   also each top-level function declaration of those source trees (default
 //       packages/engine/src/,packages/logs/src/) wrapped: the bytes allocated while it is the innermost wrapped frame
@@ -58,11 +56,7 @@ const EDITS = {
   "packages/engine/src/planning/policy.ts": [
     ["export function playRules(", "export function playRules(...a) { return globalThis.__efsimAlloc.phase('play', () => playRules__probed(...a)); }\nfunction playRules__probed("],
   ],
-  "packages/engine/src/planning/policydiag.ts": [
-    ["export function checkRuleRun(", "export function checkRuleRun(...a) { return globalThis.__efsimAlloc.phase('checks', () => checkRuleRun__probed(...a)); }\nfunction checkRuleRun__probed("],
-    ["  const replays = landedTotal(landedHits(end)) === run.total;", "  globalThis.__efsimAlloc.finalHits(landedHits(end).length);\n  const replays = landedTotal(landedHits(end)) === run.total;"],
-    ["export function exampleChecks(", "export function exampleChecks(...a) { return globalThis.__efsimAlloc.phase('examples', () => exampleChecks__probed(...a)); }\nfunction exampleChecks__probed("],
-  ],
+
 };
 const SITES = ${JSON.stringify(mode.sites)};
 SITES.forEach(([file, line], i) => {
@@ -128,8 +122,7 @@ interface FunctionSums {
 /** The census (EFSIM-ALLOC payload). */
 interface Census {
   readonly phases: Record<string, PhaseSums>;
-  readonly finalHits: number;
-  readonly checkRuns: number;
+
   readonly gcMs: number;
   readonly gcs: number;
   readonly cpu: number;
@@ -165,8 +158,7 @@ function install(mode: Mode): void {
   const siteCounts = mode.sites.map(() => 0);
   let current = "start-up";
   let seenLanding = false;
-  let finalHits = 0;
-  let checkRuns = 0;
+
   let gcMicros = 0;
   let gcs = 0;
   // Bytes allocated so far = Σ over GCs (used before it − used after the one before) + (used now − used after the last).
@@ -272,8 +264,7 @@ function install(mode: Mode): void {
     },
     phase<T>(name: string, f: () => T): T {
       const outer = current;
-      // Inside exampleChecks its own runs and their checks are the example checks' (one phase).
-      if (name === outer || outer === "examples") return f();
+      if (name === outer) return f();
       switchTo(name);
       try {
         return f();
@@ -281,10 +272,7 @@ function install(mode: Mode): void {
         switchTo(outer === "start-up" ? "other" : outer);
       }
     },
-    finalHits(n: number) {
-      finalHits += n;
-      checkRuns++;
-    },
+
     site(i: number) {
       siteCounts[i] = (siteCounts[i] as number) + 1;
     },
@@ -307,7 +295,7 @@ function install(mode: Mode): void {
     const u = process.cpuUsage();
     const functions = names.map((name, i) => ({ name, calls: calls[i] as number, bytes: bytes[i] as number })).filter((f) => f.calls > 0 || f.bytes !== 0);
     const callers = [...byCaller].map(([i, b]) => ({ name: names[i] as string, calls: 0, bytes: b }));
-    const c: Census = { phases, finalHits, checkRuns, gcMs: gcMicros / 1000, gcs, cpu: (u.user + u.system) / 1e6, sites: siteCounts, functions, callers, lostStretches: lost, overheadBytes, leafNoise };
+    const c: Census = { phases, gcMs: gcMicros / 1000, gcs, cpu: (u.user + u.system) / 1e6, sites: siteCounts, functions, callers, lostStretches: lost, overheadBytes, leafNoise };
     process.stderr.write(`EFSIM-ALLOC ${JSON.stringify(c)}\n`);
   });
   register(`data:text/javascript,${encodeURIComponent(hooks(mode))}`);
@@ -368,7 +356,7 @@ function report(c: Census, traced: number, mode: Mode, top: number): void {
     `${mb(total)} MB allocated (GCProfiler), ${mb(traced)} MB by --trace-gc-nvp's allocated= (up to the last GC); ${c.gcs} GCs, ${(c.gcMs / 1000).toFixed(2)} s of GC pauses of ${c.cpu.toFixed(2)} s CPU (${((100 * c.gcMs) / 1000 / c.cpu).toFixed(1)}%)`,
     `${landings} landings (landHit); ${(total / landings / 1e3).toFixed(1)} KB a landing in all, ${((total - startUp) / landings / 1e3).toFixed(1)} KB without the start-up`,
     ...phases.map(([name, p]) => `  ${name}: ${mb(p.bytes)} MB, ${p.landings} landings${p.landings ? `, ${(p.bytes / p.landings / 1e3).toFixed(1)} KB a landing` : ""}`),
-    ...(c.checkRuns ? [`the checks' replays (checkRuleRun, ${c.checkRuns} runs) end with ${c.finalHits} hits`] : []),
+
     ...mode.sites.map(([file, line], i) => `  site ${file}:${line.trim().slice(0, 60)}: ${c.sites[i]} calls, ${((c.sites[i] ?? 0) / landings).toFixed(2)} a landing`),
   ];
   if (mode.functions || mode.lines.length) {

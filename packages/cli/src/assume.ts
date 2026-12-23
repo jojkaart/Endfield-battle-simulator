@@ -78,5 +78,5 @@ export function holds(base: { readonly gain: number; readonly se: number }, alt:
 }
 
 const pct = (x: number) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(2)}%`;
-/** A paired gain in words: "+1.20% ± 0.40". */
-export const gainText = (m: { readonly gain: number; readonly se: number }) => `${pct(m.gain)} ± ${(m.se * 100).toFixed(2)}`;
+/** A paired gain in words: "+1.20% ± 0.40", without the ± where one seed says nothing of it. */
+export const gainText = (m: { readonly gain: number; readonly se: number }) => (Number.isFinite(m.se) ? `${pct(m.gain)} ± ${(m.se * 100).toFixed(2)}` : pct(m.gain));

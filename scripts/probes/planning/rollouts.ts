@@ -52,12 +52,13 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { describeCue, describeRule, describeStep, deviationsAt, framesOf, judgeEdit, rolloutCues, checksPass, exampleChecks, learnability, pairedGain, proposeRules, resolveRuleList, startsObjective, deviate, playRules, type DeviationSample, type PolicyFork, type PolicyStep, type RuleProposal, rollout, rulesScenario, traceList, treeBranch, type Decision, type Deviation, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { describeCue, describeRule, describeStep, deviationsAt, framesOf, judgeEdit, rolloutCues, learnability, pairedGain, proposeRules, resolveRuleList, startsObjective, deviate, playRules, type DeviationSample, type PolicyFork, type PolicyStep, type RuleProposal, rollout, rulesScenario, traceList, treeBranch, type Decision, type Deviation, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readRules, readScenario } from "@efsim/cli";
 import { ruleListText, variantSecondStart } from "../../../packages/cli/src/rules.ts";
 import { playOptionsOf, playSettings, seedJobs, type PlayOptions } from "../../../packages/cli/src/diagnose.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { runRulesJobs, type RulesJob } from "../../../packages/cli/src/rulespool.ts";
+import { exampleChecks } from "../../../packages/cli/src/ruleruns.ts";
 import { rolloutEdits } from "../../../packages/cli/src/rolloutedits.ts";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { printHelp } from "../../usage.ts";
@@ -549,7 +550,7 @@ async function judgeRound(p: Player, list: RuleList, props: readonly RuleProposa
 /** The found list against the given one on 48 seeds from 3001, with the example checks of both, and saved. */
 async function confirm(p: Player, found: RuleList, text: string, save: string | undefined): Promise<void> {
   const [a, b] = (await p.play([p.s.list, found], 48, 3001)) as [number[], number[]];
-  const fails = (l: RuleList) => exampleChecks(p.s.data, (p.s.starts[0] as Setup["starts"][number]).scenario, p.s.starts[1]?.scenario, l).filter((x) => !checksPass(x.checks)).length;
+  const fails = (l: RuleList) => exampleChecks(p.s.data, (p.s.starts[0] as Setup["starts"][number]).scenario, p.s.starts[1]?.scenario, l).filter((cuts) => cuts.length > 0).length;
   process.stdout.write(`\nOn 48 seeds from 3001: ${gainWords(pairedGain(a, b))} (complexity ${learnability(p.s.list).complexity} -> ${learnability(found).complexity}; example checks failing ${fails(p.s.list)} -> ${fails(found)} of 3): ${text}\n`);
   if (save) writeFileSync(save, ruleListText(p.s.data, found, text));
 }

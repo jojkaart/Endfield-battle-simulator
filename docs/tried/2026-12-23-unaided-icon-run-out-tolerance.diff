@@ -1,0 +1,113 @@
+unaided icon run out tolerance (2026-12-23): the unaided simulation makes a combo whose icon ran out unused up to 5 frames before its press.
+
+Base: 69376591c4cd843feb479340f2aab6f8b321b1a8
+
+What it does: packages/logs unaided.ts `ICON_NOISE_FRAMES` 5, the log check's own placing noise (scripts/probes/timing/icon-life.ts:
+of 1570 combo presses on a fresh icon five come 0 to 5 world frames after its 6 s, seven later, against about two per 5 frames
+before the end). The press is accounted as late, with its frames.
+
+Measured (round 102, beside 69376591, the 97 one-target development logs unaided, no check reads it): two fights move, 00ae
+-31.6 -> -26.6% and 6a02 -28.1 -> -27.5%; mean -26.0 -> -26.0%, mean |error| 26.2 -> 26.1%, dropped combos 366 -> 363.
+
+Why dropped: a tolerance for two fights; the late presses are placed late, not made late. What would make it work: nothing
+here; the placement of those starts.
+
+diff --git a/packages/logs/src/accountfill.ts b/packages/logs/src/accountfill.ts
+index 2fa8bf4c..7077cc45 100644
+--- a/packages/logs/src/accountfill.ts
++++ b/packages/logs/src/accountfill.ts
+@@ -211,7 +211,7 @@ function unaidedFate(data: GameData, { press: p, forced }: UnaidedOutcome, end:
+     ...(forced ? [{ reason: "with an icon only an enemy's attack lights, which no log shows" }] : []),
+   ];
+   if (rules.length) return { fate: "against the rules", reasons: rules };
+-  if (p.tied !== undefined) return { fate: "late", reasons: [{ reason: "just after its kit's last frame for it", amount: p.tied / FPS, unit: "s" }] };
++  if (p.tied !== undefined) return { fate: "late", reasons: [{ reason: p.kind === "combo" ? "just after its icon ran out" : "just after its kit's last frame for it", amount: p.tied / FPS, unit: "s" }] };
+   if (p.start > p.logged && p.start - p.logged <= NOISE_FRAMES) return { fate: "as logged", reasons: [{ reason: TIMING_NOISE, amount: (p.start - p.logged) / FPS, unit: "s" }] };
+   // Held by its own gate, or only behind a press before it that was.
+   if (p.start > p.logged) return { fate: "late", reasons: [{ reason: p.own > 0 ? GATE_WORDS[p.gate ?? "other"] : "behind an earlier press held", amount: (p.start - p.logged) / FPS, unit: "s" }] };
+diff --git a/packages/logs/src/unaided.ts b/packages/logs/src/unaided.ts
+index 73b09b7a..8c8f9a00 100644
+--- a/packages/logs/src/unaided.ts
++++ b/packages/logs/src/unaided.ts
+@@ -46,6 +46,14 @@ import { unaidedAccount, type UnaidedOutcome } from "./accountfill.ts";
+  */
+ const NOISE_FRAMES = 3;
+ 
++/**
++ * A logged combo whose icon ran out unused in the simulation at most this many frames before its press (the log's own cast
++ * event, where that comes before the placed start) is made: how far past an icon's 6 s the logs' presses reach. Round 102,
++ * the log check's replay, every operator's 1570 presses on a fresh icon (scripts/probes/timing/icon-life.ts): about two per
++ * five frames up to its end, five in the five frames after it, two in the next 35 (UnaidedPress.tied).
++ */
++const ICON_NOISE_FRAMES = 5;
++
+ /** An icon the queue held a press behind (UnaidedPress.ahead): its operator, its skill where the window is a skill's own, and what the check has of it. */
+ export interface UnaidedIcon {
+   readonly operator: string;
+@@ -88,7 +96,10 @@ export interface UnaidedPress {
+   readonly as?: string;
+   /** With `topUp`: the ultimate energy or SP its operator or the team lacked, topped up at its logged frame (else it was dropped). */
+   readonly short?: number;
+-  /** Its kit no longer allowed it at its frame but did this many frames (at most NOISE_FRAMES) before, where it was made. */
++  /**
++   * Its kit no longer allowed it at its frame but did this many frames (at most NOISE_FRAMES) before, where it was made; a
++   * combo: its icon had run out this many frames before it (ICON_NOISE_FRAMES past the press the log records).
++   */
+   readonly tied?: number;
+ 
+   /**
+@@ -689,6 +700,12 @@ function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: n
+   return held(ctx, pre, p, base, r.frame, until, topUp);
+ }
+ 
++/** A combo's press as the log records it: its own cast event in the 3 s before its placed start, else that start. */
++function pressFrame(fx: LogFixture, p: Pending): number {
++  const events = (fx.casts ?? []).filter((c) => c.operator === p.operator && /combo/.test(c.skill)).map((c) => frameOf(c.t)).filter((f) => f <= p.logged && f > p.logged - 3 * FPS);
++  return events.length ? Math.max(...events) : p.logged;
++}
++
+ /** A press that starts at `start`: its own hold from `base` and the gate behind it; dropped where a gate other than the lock holds it past `until`. */
+ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, start: number, until: number, topUp: boolean, known?: { gate: UnaidedGate; words: string }): Judged {
+   const own = start - base;
+@@ -772,6 +789,8 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts:
+   const enemyOnly = new Set(fx.team.map((b) => b.operator).filter((op) => enemyOnlyOpener(ctx.kits.get(op))));
+   const evidenced = new Set<Pending>();
+   const forcedWindows = new Set<Pending>();
++  // …and those made just after their icon ran out (ICON_NOISE_FRAMES), with the frames since.
++  const iconGone = new Map<Pending, number>();
+   // Per press, what its account needs beside it (accountfill.ts unaidedAccount).
+   const outcome: Omit<UnaidedOutcome, "press">[] = [];
+   // What the check's icons are read with at a queue-held press (UnaidedPress.ahead).
+@@ -791,15 +810,20 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts:
+     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);
+     if (!heads.length) break;
+     for (const h of heads) {
+-      if (h.kind !== "combo" || !enemyOnly.has(h.operator) || evidenced.has(h)) continue;
++      if (h.kind !== "combo" || evidenced.has(h)) continue;
+       evidenced.add(h);
+       const key = windowKey(ctx, h.operator, h.skillId);
+       const from = Math.max(state.frame, h.logged);
+       // As long as an opened window lasts (not replayCast's next frame): the press is judged from here by the engine's
+       // gates and may start later (a lock, the queue).
+-      if (windowOpen(advance(ctx, state, from), h.operator, key, from)) continue;
++      const at = advance(ctx, state, from);
++      if (windowOpen(at, h.operator, key, from)) continue;
++      const ranOut = at.comboWindow[key];
++      const justGone = ranOut !== undefined && !ranOut.pressed && !ranOut.forced && ranOut.until < from && ranOut.until >= pressFrame(fx, h) - ICON_NOISE_FRAMES;
++      if (!justGone && !enemyOnly.has(h.operator)) continue;
+       state = forceComboWindow(ctx, state, key, h.skillId, from, from + COMBO_WINDOW_FRAMES);
+-      forcedWindows.add(h);
++      if (justGone) iconGone.set(h, from - ranOut.until);
++      else forcedWindows.add(h);
+     }
+     // The operator's next logged press after this one: a press held past it is dropped (unless its own action holds it).
+     const until = (p: Pending) => (queues.get(p.operator) as Pending[])[1]?.logged ?? end;
+@@ -848,7 +872,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts:
+     }) : undefined;
+     // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
+     const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
+-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(best.tied !== undefined ? { tied: best.tied } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
++    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(best.tied !== undefined ? { tied: best.tied } : iconGone.has(p) && best.start !== null ? { tied: iconGone.get(p) as number } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+     outcome.push({ made: p.index, ...(forcedWindows.has(p) ? { forced: true } : {}) });
+     if (opener?.cls === "check-event" && why.gate === "window" && opener.stretch) checkOpened.set(presses.length - 1, opener.stretch.opened);
+     if (watchKeys && p.operator === opts.watch && opener) {

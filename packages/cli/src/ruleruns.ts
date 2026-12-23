@@ -1,18 +1,21 @@
 // Rule lists played for a report or a table: every one of them on the lean core (docs/design/lean-core.md), or every one on
-// the old engine where the core can't play one, so that no two numbers beside each other come from two engines.
+// the old engine where the core can't play one, so that no two numbers beside each other come from two engines. A search
+// has the core alone, and is refused what that can't play.
 
 import {
+  POLICY_REACTION_SECONDS,
   distributionCritMode,
   replayStates,
+  rulesFight,
   simulate,
   type ContributionReport,
+  type CutUltimate,
   type GameData,
   type PlayerProfile,
   type RuleList,
-  type RuleRunChecks,
   type TimelineScenario,
 } from "@efsim/engine";
-import { LeanCore, RuleFight, Unsupported, compileFight, pressesOf, type RuleRun } from "@efsim/lean";
+import { LeanCore, RuleFight, Unsupported, compileFight, pressesOf, type Gap, type RuleRun } from "@efsim/lean";
 import { runRulesJobs } from "./rulespool.ts";
 
 export type Engine = "lean core" | "old engine";
@@ -29,13 +32,13 @@ export interface Asked {
   readonly player?: PlayerProfile | undefined;
   /** With the damage by minute and its spread by crits (ListRun.recorded). */
   readonly record?: boolean;
-  /** How many of the first runs get the example checks, where the core plays. */
+  /** How many of the first runs are looked through for ListRun.cuts, where the core plays. */
   readonly checked?: number;
 }
 
 export interface ListRun extends Omit<RuleRun, "seed" | "presses"> {
-  /** Not on the old engine. */
-  readonly checks?: RuleRunChecks;
+  /** The example checks: what its presses cut short (docs/design/rules.md "Checks on a run"). Not on the old engine. */
+  readonly cuts?: readonly CutUltimate[];
   /** Only on the old engine, where the report asks for it. */
   readonly contribution?: ContributionReport;
 }
@@ -70,16 +73,80 @@ export function listPlayer(data: GameData, planned: readonly Planned[], options:
   const core = new CorePlayer(data);
   const lacks = new Set(options.contribution ? ["the contribution report"] : []);
   for (const { scenario, lists } of options.contribution ? [] : planned) {
-    for (const list of lists) {
-      try {
-        core.fightOf(scenario).list(list, options.player ?? null);
-      } catch (error) {
-        if (!(error instanceof Unsupported)) throw error;
-        for (const { where, feature } of error.gaps) lacks.add(`${feature} (${where})`);
-      }
-    }
+    for (const list of lists) core.gaps(scenario, list, options.player).forEach((gap) => lacks.add(gapWords(gap)));
   }
-  return lacks.size === 0 ? core : new OldPlayer(data, [...lacks], options);
+  return lacks.size === 0 ? new CoreReport(core) : new OldPlayer(data, [...lacks], options);
+}
+
+const gapWords = ({ feature, where }: Gap): string => `${feature} (${where})`;
+
+type Fight = Omit<TimelineScenario, "rotation">;
+
+/** How a search plays every one of its lists. */
+export interface SearchSettings {
+  readonly seconds: number;
+  readonly reaction: number;
+  readonly player?: PlayerProfile | undefined;
+}
+
+/** Lists played for a search, in the command's own thread. */
+export class SearchRuns {
+  /** Fights so far. */
+  count = 0;
+  private readonly core: CorePlayer;
+  private readonly settings: SearchSettings;
+
+  constructor(data: GameData, settings: SearchSettings) {
+    this.core = new CorePlayer(data);
+    this.settings = settings;
+  }
+
+  /** What the core lacks to play a list there. */
+  lacks(scenario: Fight, list: RuleList): string[] {
+    return this.core.gaps(this.fightFrom(scenario), list, this.settings.player).map(({ feature }) => feature);
+  }
+
+  /** Throws what the core lacks for a list, by name: a search has no other engine to go on with. */
+  refuse(scenarios: readonly Fight[], list: RuleList): void {
+    const lacks = new Set(scenarios.flatMap((scenario) => this.core.gaps(this.fightFrom(scenario), list, this.settings.player)).map(gapWords));
+    if (lacks.size > 0) throw new Error(`searches play on the lean core alone, which lacks ${[...lacks].join(", ")}; efsim rules reports on the list all the same`);
+  }
+
+  /** Seeds first, first + 1, … */
+  play(scenario: Fight, list: RuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "checked"> = {}): ListRun[] {
+    const { reaction, player } = this.settings;
+    this.count += seeds;
+    return this.core.runs({ scenario: this.fightFrom(scenario), list, seeds, firstSeed: first, reactionSeconds: reaction, player, ...also });
+  }
+
+  dps(scenario: Fight, list: RuleList, seeds: number, first = 1): number[] {
+    return this.play(scenario, list, seeds, first).map((run) => run.sustainedDps);
+  }
+
+  private fightFrom(scenario: Fight): TimelineScenario {
+    return rulesFight({ ...scenario, rotation: [] }, this.settings.seconds);
+  }
+}
+
+/** The example checks' fights: the lists' own length, since a cut can come late (round 72). */
+export const EXAMPLE_CHECK_SECONDS = 300;
+/** On the given start with seeds 1 and 2, on the second one with seed 3. */
+export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed: number }[] = [
+  { start: 0, seed: 1 },
+  { start: 0, seed: 2 },
+  { start: 1, seed: 3 },
+];
+
+/** The checks every example list passes (docs/design/rules.md "Checks on a run"): each run's cuts. Without a `second` start its run plays the given one; without a player's profile the player who has none does. */
+export function exampleChecks(data: GameData, given: Fight, second: Fight | undefined, list: RuleList, player?: PlayerProfile): (readonly CutUltimate[])[] {
+  const runs = new SearchRuns(data, { seconds: EXAMPLE_CHECK_SECONDS, reaction: POLICY_REACTION_SECONDS, player });
+  return EXAMPLE_CHECK_RUNS.flatMap(({ start, seed }) => runs.play((start === 1 && second) || given, list, 1, seed, { checked: 1 })).map(cutsOf);
+}
+
+/** What a run that was looked through cut short. */
+export function cutsOf({ cuts }: ListRun): readonly CutUltimate[] {
+  if (cuts === undefined) throw new Error("the example checks of this run weren't made");
+  return cuts;
 }
 
 /** "played on the lean core", as a report's first line has it. */
@@ -92,36 +159,46 @@ const withReportCrits = (data: GameData, scenario: TimelineScenario): TimelineSc
   options: { ...scenario.options, crit: distributionCritMode(data, scenario) },
 });
 
-class CorePlayer implements ListPlayer {
-  readonly engine = "lean core";
-  readonly lacks: readonly string[] = [];
+/** Compiled fights kept, some 2 MB each: a gear search has hundreds of teams, and plays one at a time. */
+const MOST_FIGHTS = 50;
+
+class CorePlayer {
   private readonly data: GameData;
-  /** By what a scenario says: the cases of a table have many alike. */
+  /** By what a scenario says: the cases of a table have many alike. The one asked for longest ago comes first. */
   private readonly fights = new Map<string, RuleFight>();
 
   constructor(data: GameData) {
     this.data = data;
   }
 
-  fightOf(scenario: TimelineScenario): RuleFight {
+  private fightOf(scenario: TimelineScenario): RuleFight {
     const key = JSON.stringify(scenario);
     const fight = this.fights.get(key) ?? new RuleFight(this.data, withReportCrits(this.data, scenario));
+    this.fights.delete(key);
     this.fights.set(key, fight);
+    const [oldest] = this.fights.keys();
+    if (this.fights.size > MOST_FIGHTS) this.fights.delete(oldest as string);
     return fight;
   }
 
-  play(asked: readonly Asked[]): Promise<ListRun[][]> {
-    return Promise.resolve(
-      asked.map(({ scenario, list, seeds, firstSeed, reactionSeconds, player, record, checked = 0 }) => {
-        const fight = this.fightOf(scenario);
-        const played = fight.list(list, player ?? null, reactionSeconds);
-        return Array.from({ length: seeds }, (_, i): ListRun => {
-          const run = fight.play(played, firstSeed + i, record);
-          // The other two checks hold by how the core is built (docs/design/rules.md "Checks on a run").
-          return i < checked ? { ...run, checks: { wrongSkill: [], replays: true, cutsOwnUltimate: fight.cutsOwnUltimate(run) } } : run;
-        });
-      }),
-    );
+  /** What the core can't play of a list there. */
+  gaps(scenario: TimelineScenario, list: RuleList, player: PlayerProfile | undefined): readonly Gap[] {
+    try {
+      this.fightOf(scenario).list(list, player ?? null);
+      return [];
+    } catch (error) {
+      if (!(error instanceof Unsupported)) throw error;
+      return error.gaps;
+    }
+  }
+
+  runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record, checked = 0 }: Asked): ListRun[] {
+    const fight = this.fightOf(scenario);
+    const played = fight.list(list, player ?? null, reactionSeconds);
+    return Array.from({ length: seeds }, (_, i): ListRun => {
+      const run = fight.play(played, firstSeed + i, record);
+      return i < checked ? { ...run, cuts: fight.cutsOwnUltimate(run) } : run;
+    });
   }
 
   rotationDamage(scenario: TimelineScenario): number {
@@ -130,6 +207,24 @@ class CorePlayer implements ListPlayer {
     const { model, names } = compileFight(this.data, { ...scenario, rotation: [] });
     const seed = scenario.options.seed ?? 1;
     return new LeanCore(model).playOne(seed, { presses: pressesOf(names, rotation) }).statistics.damage;
+  }
+}
+
+class CoreReport implements ListPlayer {
+  readonly engine = "lean core";
+  readonly lacks: readonly string[] = [];
+  private readonly core: CorePlayer;
+
+  constructor(core: CorePlayer) {
+    this.core = core;
+  }
+
+  play(asked: readonly Asked[]): Promise<ListRun[][]> {
+    return Promise.resolve(asked.map((one) => this.core.runs(one)));
+  }
+
+  rotationDamage(scenario: TimelineScenario): number {
+    return this.core.rotationDamage(scenario);
   }
 }
 

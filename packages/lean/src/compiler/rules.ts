@@ -32,6 +32,7 @@ const FRAMES_PER_SECOND = 30;
 const MOST_WAYS = 32;
 /** What always holds. */
 const ALWAYS = { fight: { all: [] } };
+const isAttack = ({ cast }: PolicyStep) => cast === "basic" || cast === "finisher";
 
 /** What the player without a profile takes to notice something, whatever it is: so long, up to half of it less or more. */
 function evenShares(seconds: number): FrameShares {
@@ -79,7 +80,7 @@ class RuleCompiler {
   list(opener: readonly PolicyStep[], rules: readonly PolicyRule[]): object {
     const planned = opener.map((step) => this.step(step));
     const steps = rules.map((rule, i) => this.steps(`rule ${i + 1}`, rule));
-    const read = readThings(rules.map((rule) => ({ when: rule.when, first: stepsOf(rule)[0] as PolicyStep })));
+    const read = readThings(rules.map((rule) => ({ when: this.byEachUltimate(rule.when), first: stepsOf(rule)[0] as PolicyStep })));
     const needs = read.rules.map(({ need }, i) => this.waysToMeet(`rule ${i + 1}`, need));
     const things = read.things.map((thing, i) => {
       this.where = `rule ${1 + read.rules.findIndex(({ need }) => reads(need, i))}`;
@@ -115,15 +116,32 @@ class RuleCompiler {
     if ("not" in cue) this.knowsParts(cue.not);
   }
 
+  /** A cue with how many ultimates are ready said by which: the player looks at one after the other. */
+  private byEachUltimate(cue: PolicyCue, absent = false): PolicyCue {
+    if ("not" in cue) return this.byEachUltimate(cue.not, !absent);
+    if ("all" in cue || "any" in cue) {
+      const parts = ("all" in cue ? cue.all : cue.any).map((part) => this.byEachUltimate(part, absent));
+      return "all" in cue !== absent ? { all: parts } : { any: parts };
+    }
+    if (!("ultimates" in cue)) return absent ? { not: cue } : cue;
+    const { atLeast = 0, below = Infinity } = cue.ultimates;
+    const ready = this.names.operators.map((ultimate): PolicyCue => ({ ultimate }));
+    const enoughReady = (many: number) => anySoMany(many, ready);
+    // Fewer than two of four: three that aren't.
+    const fewer = (many: number) => anySoMany(ready.length + 1 - many, ready.map((not): PolicyCue => ({ not })));
+    return absent ? { any: [fewer(atLeast), enoughReady(below)] } : { all: [enoughReady(atLeast), fewer(below)] };
+  }
+
   private step(step: PolicyStep): object {
     const { operator, cast, shows, ...rest } = step;
     this.gaps.rest(rest, "step", this.where);
     const number = this.operator(operator);
-    this.gaps.lackIf(cast === "basic" && number !== this.names.controlled, this.where, `a basic attack of ${operator}, whom the player doesn't control,`);
-    this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
-
+    this.gaps.lackIf(isAttack(step) && number !== this.names.controlled, this.where, `a ${cast === "basic" ? "basic attack" : cast} of ${operator}, whom the player doesn't control,`);
+    this.gaps.lackIf(cast === "dive", this.where, "a dive press");
+    this.gaps.lackIf(cast === "finisher" && !this.names.finisher, this.where, `a finisher of ${operator}, who has none,`);
     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
-    return { input: cast === "basic" ? "attack" : { button: this.button(step) }, press: this.press(pressName(step)) };
+    const input = cast === "basic" ? "attack" : cast === "finisher" ? "finisher" : { button: this.button(step) };
+    return { input, press: this.press(pressName(step)) };
   }
 
   private button(step: PolicyStep): object {
@@ -152,7 +170,7 @@ class RuleCompiler {
   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
     // The attack button is always lit.
-    if ("button" in sight) return { cue: sight.button.cast === "basic" ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
+    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
     if ("finalStrikes" in sight) {
       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
       return { cue, delays: this.delay(cls), buttonOf };
@@ -206,6 +224,7 @@ class RuleCompiler {
       this.gaps.lackIf(number < 0, this.where, `stacks ${stack} of ${operator}, which nobody has,`);
       return this.atLeast("stacks", range, (many) => ({ fight: enough({ stack: number }, many) }));
     }
+    if ("vulnerable" in cue) return this.atLeast("vulnerable", cue.vulnerable, (stacks) => ({ fight: enough("vulnerableStacks", stacks) }));
     if ("stagger" in cue) return this.atLeast("stagger", cue.stagger, (percent) => ({ staggerBar: percent }));
     if ("staggered" in cue) return { fight: cue.staggered ? "staggered" : { not: "staggered" } };
     if ("buff" in cue) {
@@ -239,6 +258,13 @@ class RuleCompiler {
     const elements = named === undefined ? ELEMENTS : [named];
     return this.atLeast("infliction", { ...rest, atLeast }, (stacks) => ({ fight: { any: elements.map((x) => enough({ inflictionStacks: x }, stacks)) } }));
   }
+}
+
+/** So many of some cues, whichever. */
+function anySoMany(many: number, cues: readonly PolicyCue[]): PolicyCue {
+  const choices = (left: number, from: readonly PolicyCue[]): readonly (readonly PolicyCue[])[] =>
+    left <= 0 ? [[]] : from.flatMap((cue, i) => choices(left - 1, from.slice(i + 1)).map((others) => [cue, ...others]));
+  return { any: choices(many, cues).map((all) => ({ all })) };
 }
 
 /** Whether a need reads a thing. */

@@ -160,7 +160,7 @@ export interface RulesNumbers {
 const n = (s: string | undefined) => (s === undefined ? null : Number(s.replace(/,/g, "")));
 
 export function parseRules(text: string): RulesNumbers {
-  const sus = /Sustained DPS after the opener[^:]*: ([\d,]+) \(sd ([\d,]+)/.exec(text);
+  const sus = /Sustained DPS after the opener[^:]*: ([\d,]+)(?: ± [\d,]+)? \(sd ([\d,]+)/.exec(text);
   const rob = /delay 0 \(a bot\) ([\d,]+);.*0\.6 s ([\d,]+)/.exec(text);
   const ref = /scenario's own rotation on the timeline \(60 s\): [\d,]+ \(([\d,]+) DPS/.exec(text);
   const shares = /^Shares \(seed \d+\): (.*)$/m.exec(text);

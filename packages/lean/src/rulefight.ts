@@ -11,6 +11,7 @@ import {
   statusOfReaction,
   stepsOf,
   ultimateBuffs,
+  type CutUltimate,
   type DamageMoments,
   type GameData,
   type MomentsHit,
@@ -18,7 +19,6 @@ import {
   type PlayerProfile,
   type PolicyStep,
   type RuleList,
-  type RuleRunChecks,
   type TimelineScenario,
 } from "@efsim/engine";
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
@@ -50,8 +50,6 @@ export interface RuleRun {
   /** From the record: the damage of the first 60 s and of each minute, and the spread by crits of what came after the opener. */
   readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
 }
-
-export type CutUltimate = RuleRunChecks["cutsOwnUltimate"][number];
 
 export class RuleFight {
   readonly names: Names;
@@ -142,7 +140,7 @@ export class RuleFight {
 
   /**
    * The battle skills and combos that ended something their operator's own ultimate gave, sooner than it would have ended
-   * without the press (engine RuleRunChecks.cutsOwnUltimate): gone 2 s after it, and still on in the same fight without it
+   * without the press (engine CutUltimate): gone 2 s after it, and still on in the same fight without it
    * and their next ones.
    */
   cutsOwnUltimate({ seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
