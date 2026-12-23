@@ -1021,9 +1021,18 @@ lean to cooldowns whose press came within 2 s after another's combo or ultimate 
 11 with none), as round 95 found: a press inside or beside a teammate's stop is placed late, and its cooldown with it.
 
 *The hold-outs, once, for the last row:* no verdict or damage moved; older icons 87 → 41 (pressed windows 47 → 0); but
-**shut presses 12 → 29 of 583**, 17 more where the development logs' 0.7% would give 4. This speaks against the plan or
-for more of the same causes there (Tower 25, Wulfgard, Kay), and can't be told without looking at them. A fair test
-that shows none: section 6's two totals over the hold-outs.
+**shut presses 12 → 29 of 583**, 17 more where the development logs' 0.7% would give 4. That run had heldPress mended
+already, so c4f3's fault is none of them. This speaks against the plan or for more of the same causes there (Tower 25,
+Wulfgard, Kay), and can't be told without looking at them.
+
+*One more hold-out count, its criterion fixed on 2026-12-23 before it ran:*
+- The quantity: of the windows a press ran in whose combo came ready again with no new trigger, how many were pressed.
+  Section 6's rule as it stands, over the same rows (own-combo triggers counted as triggers). Two totals over all
+  hold-outs; nothing else is printed or kept: no log, operator, combo or stage.
+- The development logs: 5 of 185 (2.7%); with the six several-targets logs 5 of 188.
+- At or under 8%, a used icon doesn't come back by itself there either, and the first part stands. At or over 25%,
+  `kept` is real somewhere and the plan falls. Between them, or with fewer than about 30 windows: undecided.
+- No further hold-out count for this plan, whatever comes out, but the final measure of the round that makes the change.
 
 *The example teams* (32 seeds, both starts, 300 s, the lists tuned under `kept`; change of the objective, `used` and own
 combo; own combo alone changes nothing in any of them unless said):

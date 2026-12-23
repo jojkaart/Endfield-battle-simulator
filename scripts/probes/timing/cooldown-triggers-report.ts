@@ -330,9 +330,10 @@ function ultimates(logs: readonly LogRow[], opt: Option): string {
   return `${opt.name}: ${ults} ultimates, ${lit} with their operator's icon up; it ran out before she was free in ${gone.length}${gone.length ? `: ${gone.join("; ")}` : ""}`;
 }
 
-/* 6. A window a press ran in, its combo ready again while the window's 6 s last (combo-window-press `kept`): is it pressed? */
-function pressedAgain(logs: readonly LogRow[], list: boolean): string[] {
-  const tally = [[0, 0], [0, 0]], out: string[] = [];
+/** 6. A window a press ran in, its combo ready again while the window's 6 s last (combo-window-press `kept`): is it
+ * pressed? `tally`: [pressed, windows] of those up under 2 s, then of the rest. */
+export function pressedAgain(logs: readonly LogRow[], list: boolean): { readonly tally: readonly (readonly [number, number])[]; readonly lines: readonly string[] } {
+  const tally: [number, number][] = [[0, 0], [0, 0]], out: string[] = [];
   for (const row of logs) {
     const w = clockOf(row);
     for (const k of row.keys.filter((x) => regular(x.key))) {
@@ -348,13 +349,13 @@ function pressedAgain(logs: readonly LogRow[], list: boolean): string[] {
         const up = w(back), end = Math.min(from.w + COMBO_WINDOW_FRAMES, fresh?.w ?? Infinity, w(row.end));
         if (end - up < 20) continue;
         const again = next !== undefined && next.w >= up - 5 && next.w <= end, t = tally[end - up >= 2 * FPS ? 1 : 0]!;
-        t[0]! += again ? 1 : 0;
-        t[1]! += 1;
+        t[0] += again ? 1 : 0;
+        t[1] += 1;
         if (list) out.push(`  ${row.log} ${k.name} pressed ${sec(p.f)}, up again ${sec(back)} for ${sec(end - up, 1)} s: ${again ? `pressed ${sec(next.f)}` : "not"}`);
       }
     }
   }
-  return [`a window a press ran in, its combo ready again, no new trigger: pressed ${tally.map((t, i) => `${pct(t[0]!, t[1]!)} (up ${i ? "2 s or more" : "0.7 to 2 s"})`).join(", ")}; an ordinary icon: section 1, after the cooldown's end`, ...out];
+  return { tally, lines: [`a window a press ran in, its combo ready again, no new trigger: pressed ${tally.map((t, i) => `${pct(...t)} (up ${i ? "2 s or more" : "0.7 to 2 s"})`).join(", ")}; an ordinary icon: section 1, after the cooldown's end`, ...out] };
 }
 
 /* The disputed presses. */
@@ -391,7 +392,7 @@ function main(): void {
   console.log(`\n3. ${likelihoods(episodes).join("\n")}`);
   console.log(`\n4. ${anchors(episodes).join("\n")}`);
   console.log(`\n5. ${[OPTIONS.find((o) => o.name === "shut")!, OPTIONS[0]!].map((o) => ultimates(logs, o)).join("\n")}`);
-  console.log(`\n6. ${pressedAgain(logs, args.includes("--again")).join("\n")}`);
+  console.log(`\n6. ${pressedAgain(logs, args.includes("--again")).lines.join("\n")}`);
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
