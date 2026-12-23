@@ -82,13 +82,14 @@ impl Stops {
     pub fn delay_over(&self, model: &Model, operator: OperatorId, now: Frame, delay: Frame) -> Frame {
         let counts = |stop: &Stop| stop.caster != Some(operator) || stop.kind == SlowdownKind::Ultimate;
         let end = self.running.iter().filter(|stop| counts(stop)).map(Stop::end).max().unwrap_or(now);
-        let mut left = f64::from(delay);
+        let delay = f64::from(delay);
+        let mut run = 0.0;
         let mut frame = now;
-        while left > 0.0 && frame < end {
-            left -= self.speed(model, frame, counts);
+        while run < delay && frame < end {
+            run += self.speed(model, frame, counts);
             frame += 1;
         }
-        frame + rounded(left).max(0)
+        frame + rounded(delay - run).max(0)
     }
 
     /// Combos pressed together each run on their own caster's clock.
