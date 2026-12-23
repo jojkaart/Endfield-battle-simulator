@@ -6,7 +6,7 @@ import type { KitBuff, KitBuffModifier, KitTrigger, StackDef, StackGain } from "
 import { builtCore } from "@efsim/lean";
 import { IDS, gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
-builtCore();
+builtCore("checked");
 
 describe("a kit's stack", () => {
   const stack = (id: string, max: number, initial = 0): StackDef => ({ id, label: id, max, initial });

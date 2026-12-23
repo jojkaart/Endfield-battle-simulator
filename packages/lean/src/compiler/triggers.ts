@@ -3,7 +3,7 @@ import { FPS, triggerSkillId, type KitTrigger, type Predicate, type TriggerActio
 import type { Action, ActionOf, Compile, Parts } from "./actions.ts";
 import { cancelHits, followUp, hitStop, judgeJump, jumpNow, openCombo, triggerHits } from "./acting.ts";
 import { apply } from "./applies.ts";
-import { numbersOf } from "./expressions.ts";
+import { NEVER, numbersOf } from "./expressions.ts";
 import { changeCooldowns, endBuff, endControl, extendBuff, gainStacks, giveBuff, giveEnergy, giveHeal, giveSp } from "./giving.ts";
 import type { Giver } from "./hits.ts";
 import type { Owned } from "./team.ts";
@@ -105,8 +105,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     beforeDamage,
     onInfliction: on.event === "inflictionApplied",
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
-    byControlled: by === "controlled",
-    condition: expressions.condition(on.event === "stackAtLeast" ? withStack(on, condition) : condition, reader),
+    condition: expressions.condition(allOf(part), reader),
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
     delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
@@ -115,16 +114,19 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   };
 }
 
+/** Its condition, with what it asks of its event: listeners.ts lets it hear every change of its stack, and anyone's deeds. */
+function allOf({ on, by, if: condition }: KitTrigger): Predicate | undefined {
+  const all: Predicate[] = condition ? [condition] : [];
+  if (on.event === "stackAtLeast") all.unshift({ stack: on.stack, atLeast: on.atLeast });
+  if (by === "controlled") all.unshift({ eventOperator: { controlled: true } });
+  return all.length > 1 ? { all } : all[0];
+}
+
 /** The core knows when the cooldown of an operator's own window is over (giving.rs), but not at a changing speed. */
 function checkCooldownEnd({ team, skills, buffs }: Parts, operator: number, where: string): void {
   const [own, ...others] = skills.windows.filter((window) => window.operator === operator);
   team.gaps.lackIf(own?.skills.length === 0 || others.length > 0, where, "the end of a combo's cooldown without its operator's own window alone");
   team.gaps.lackIf(buffs.fasterCooldowns().some((faster) => faster.skills.some((skill) => own?.skills.includes(skill))), where, "the end of a cooldown that a buff of its operator's makes faster");
-}
-
-/** It hears every change of its stack (listeners.ts) and waits for so many of it. */
-function withStack({ stack, atLeast }: Extract<KitTrigger["on"], { event: "stackAtLeast" }>, condition: Predicate | undefined): Predicate {
-  return { all: [{ stack, atLeast }, ...(condition ? [condition] : [])] };
 }
 
 function choose(parts: Parts, { kind: _kind, options, ...rest }: ActionOf<"choose">, reader: Giver): object {
@@ -141,7 +143,7 @@ function compileAction(parts: Parts, action: TriggerAction, reader: Giver): obje
   const { if: when, off, ...rest } = action;
   if (off) return [];
   const condition = parts.expressions.condition(when, reader);
-  if (condition === "never") return [];
+  if (condition === NEVER) return [];
   const compile = DEEDS[action.kind] as ((parts: Parts, action: Action, reader: Giver) => object | string | null) | undefined;
   parts.team.gaps.lackIf(!compile, reader.where, `action ${action.kind}`);
   const what = compile?.(parts, rest, reader) ?? null;

@@ -43,22 +43,25 @@ function state(): string {
   return hash.digest("hex").slice(0, 16);
 }
 
+/** A profile of the crate: what plays, or the same with the core's own checks on, for whatever compares it with the engine. */
+export type Build = "release" | "checked";
+
 /** The path of the core built from the crate as it is now. */
-export function builtCore(): string {
+export function builtCore(build: Build = "release"): string {
   const now = state();
-  const kept = join(KEPT, `${now}.wasm`);
+  const kept = join(KEPT, `${now}-${build}.wasm`);
   if (existsSync(kept)) return kept;
-  const run = cargo("build", "--release", "--locked", "--target", TARGET);
+  const run = cargo("build", "--profile", build, "--locked", "--target", TARGET);
   if (run.status !== 0) {
     const missing = `if the target ${TARGET} is missing: rustup target add ${TARGET}, in packages/lean/core`;
     throw new Error(`the lean core doesn't build (${missing}):\n${run.stderr}`);
   }
   // A file saved while cargo ran may be in it or not.
-  if (state() !== now) return builtCore();
+  if (state() !== now) return builtCore(build);
   mkdirSync(KEPT, { recursive: true });
   // Another process may build the same files: each puts a whole file in place.
   const own = `${kept}.${process.pid}`;
-  copyFileSync(join(KEPT, "target", TARGET, "release/lean_core.wasm"), own);
+  copyFileSync(join(KEPT, "target", TARGET, build, "lean_core.wasm"), own);
   renameSync(own, kept);
   return kept;
 }

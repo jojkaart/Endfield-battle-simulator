@@ -26,7 +26,7 @@ import {
 import type { Applications } from "./applies.ts";
 import type { Buffs } from "./buffs.ts";
 import { classOfHit, type Classes, type DamageClass, type OwnNumbers } from "./classes.ts";
-import { NUMBERS_OF_A_HIT, isFixed, productOf, times, type Expressions, type Reader, type Value } from "./expressions.ts";
+import { NEVER, NUMBERS_OF_A_HIT, isFixed, productOf, times, type Condition, type Expressions, type Reader, type Value } from "./expressions.ts";
 import { amountOf, part, type FoldedHit, type Part } from "./folded.ts";
 import { healOf } from "./giving.ts";
 import { levelCoefficient } from "./statuses.ts";
@@ -220,8 +220,7 @@ export class Hits {
       sp: sp === undefined ? null : this.spGain(sp, { ...reader, from: reader.skillId }, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : productOf([expressions.value(energy, reader), this.energyFactor(operator)]),
-      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
-      staggersOnlyControlled: poiseControlledOnly === true,
+      stagger: poise === undefined ? null : productOf([expressions.value(poiseControlledOnly ? { if: { controlled: true }, then: poise } : poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
     this.folded.push({ strength: always });
@@ -245,7 +244,7 @@ export class Hits {
   }
 
   /** What a hit needs as its cast starts: some of a stack, or a Link, which the cast takes then, and what its number of landings asks. */
-  private atCast({ if: when, requires }: KitHit, onlyIf: Predicate | undefined, kind: SkillType | "none", reader: Reader): object | string | null {
+  private atCast({ if: when, requires }: KitHit, onlyIf: Predicate | undefined, kind: SkillType | "none", reader: Reader): Condition {
     const { gaps } = this.team;
     const { stack: _, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...rest } = requires ?? { stack: "" };
     gaps.rest(rest, "hit.requires", reader.where);
@@ -255,7 +254,7 @@ export class Hits {
     }
     gaps.rest({ ...when, castLink: undefined }, "castLink", reader.where);
     gaps.lackIf(requires || onlyIf || when.castLink.atLeast, reader.where, "a hit that needs a Link and more");
-    return kind === "battle" || kind === "ultimate" ? { anyBuff: this.buffs.linksOf(reader.operator) } : "never";
+    return kind === "battle" || kind === "ultimate" ? { anyBuff: this.buffs.linksOf(reader.operator) } : NEVER;
   }
 
   /** What is gained of a kit's stacks; those the build rules out are none. */
@@ -265,7 +264,7 @@ export class Hits {
       team.gaps.rest(rest, "gain", reader.where);
       const condition = expressions.condition(when, reader);
       team.gaps.lackIf(reads([amount, when], gains.slice(0, i)), reader.where, "a gain that reads a stack the same moment changed");
-      return condition === "never" ? [] : [{ stack: team.stack(reader.operator, stack), amount: expressions.value(amount, reader), condition }];
+      return condition === NEVER ? [] : [{ stack: team.stack(reader.operator, stack), amount: expressions.value(amount, reader), condition }];
     });
   }
 
@@ -339,7 +338,7 @@ export class Hits {
   private shareThatLands(landed: LandedCount, frames: readonly number[], jumps: readonly Jump[], { operator, where }: Reader): number {
     const { counts: _counts, fromPotential: _fromPotential, ...rest } = landed;
     this.team.gaps.rest(rest, "hit.landedCount", where);
-    this.team.gaps.lackIf(jumps.some(({ condition }) => condition !== null && condition !== "never"), where, "a number of landings by chance, of a skill whose jumps the fight decides");
+    this.team.gaps.lackIf(jumps.some(({ condition }) => condition !== null && condition !== NEVER), where, "a number of landings by chance, of a skill whose jumps the fight decides");
     const isSkipped = (frame: number) => jumps.some(({ at, to, condition }) => condition === null && at < frame && frame < to);
     const counts = landedCountsAt(landed, (this.team.builds[operator] as Build).potential);
     return counts.reduce((sum, count) => sum + count, 0) / counts.length / frames.filter((frame) => !isSkipped(frame)).length;
@@ -390,7 +389,7 @@ export class Hits {
     return buffs.flatMap(({ buff, if: when, beforeDamage: _before, ...given }) => {
       const condition = this.expressions.condition(when, reader);
       const giving = this.buffs.giving(this.team.buff(reader.operator, buff), given, reader);
-      return condition === "never" || giving === null ? [] : [{ condition, giving }];
+      return condition === NEVER || giving === null ? [] : [{ condition, giving }];
     });
   }
 

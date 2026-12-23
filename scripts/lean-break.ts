@@ -45,7 +45,7 @@ function noticing(dir: string): string[] {
   const run = (command: string, args: readonly string[]) => spawnSync(command, args, { cwd: dir, encoding: "utf8", timeout: LIMIT_MS });
   const built = run("node", ["scripts/lean.ts", "build"]);
   if (built.status !== 0) return [`Rust's compiler: ${/^error.*$/m.exec(built.stderr)?.[0] ?? built.stderr.trim()}`];
-  // The principles' file plays the rules' files once more.
+  // The principles' file holds names and sizes, no rule.
   const tests = readdirSync(join(dir, "tests")).filter((file) => /^lean-.*\.test\.ts$/.test(file) && file !== "lean-principles.test.ts");
   const report = join(dir, "scratch/lean-break.json");
   const { signal } = run("npx", ["vitest", "run", ...tests.map((file) => `tests/${file}`), "--reporter=json", `--outputFile=${report}`]);

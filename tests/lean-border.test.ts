@@ -33,6 +33,17 @@ const NOT_ITS_OWN: readonly (readonly [place: RegExp, whose: string])[] = [
   [/\.on$/, "the engine's own matcher reads it (listeners.ts)"],
 ];
 
+describe("the core", () => {
+  it("names the zone a damage class lacks", () => {
+    const { start } = (model as { classes: { start: Record<string, number> }[] }).classes[0] as { start: Record<string, number> };
+    expect(Object.keys(start)).toHaveLength(11);
+    for (const zone of Object.keys(start)) {
+      const others = Object.fromEntries(Object.entries(start).filter(([name]) => name !== zone));
+      expect(() => load(changed(["classes", 0, "start"], others))).toThrow(new RegExp(`the zone ${zone} is missing`, "i"));
+    }
+  });
+});
+
 describe("the kit compiler", () => {
   const playing = (act: Partial<Act>) => () => play({ a: { skills: { strike: { kind: "battle", ...act } } } }, []);
 

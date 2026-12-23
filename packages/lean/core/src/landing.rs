@@ -162,9 +162,7 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
 fn deal_stagger(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> Range<usize> {
     let start = fight.events.end();
     let Some(stagger) = &hit.stagger else { return start..start };
-    if hit.staggers_only_controlled && moment.controlled(fight) != hit.operator {
-        return start..start;
-    }
+
     let stagger = amount(fight, stagger, moment);
     let blow = fight.stagger.take(&model.enemy, fight.now, stagger);
     for _ in 0..blow.nodes {

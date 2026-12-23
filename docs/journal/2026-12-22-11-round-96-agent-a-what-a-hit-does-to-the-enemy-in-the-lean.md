@@ -1,6 +1,6 @@
 ## 2026-12-22: Round 96, agent A: what a hit does to the enemy, in the lean core
 
-Goal: set A of [stage 2's map](../design/lean-core.md#stage-2s-map): what a hit does to the enemy, as far as the kits need
+Goal: set A of [stage 2's map](../design/lean-core.md): what a hit does to the enemy, as far as the kits need
 it, so that they play on the lean core and give the old engine's fight.
 
 **Done.** All rows of the set: hits under a condition and branches; Electrification, Corrosion and what a kit makes of
