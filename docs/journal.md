@@ -34,7 +34,8 @@ it; with the engine's held-back line
 ([diff](tried/2026-12-23-corrosion-held-by-both-stops.diff)) all are equal. In the comparison test it is Ink Melt's
 fight at seed 1001.
 
-**What it costs.** A landing takes 45,375 instructions on the example team where it took 30,355: the player looks at each
+**What it costs.** A landing takes 45,375 instructions on the example team where it took 30,355, and 6.77 µs where it took
+5.52 (`node scripts/lean.ts speed --player tight --against 6ca2caba~1`, ×1.20 to ×1.26): the player looks at each
 of the 20 to 31 things of a list on every frame, where he had looked at a rule's first missing one. Working out what the
 rules call for only on frames on which something changed saves 4.5% of it and needs one more field of state; measured and
 left out.
