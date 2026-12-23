@@ -7,7 +7,7 @@
 // distribution of sustained DPS over reaction-delay seeds and crits (policyDistribution).
 
 import { attrTotal, advance, apply, buttonSkill, createContext, init, isStaggered, kitSkill, maxEnergy, memoised, panelAt, SP, spAt, Attr, activeAt, reaches, EngineError, allActions, Z_95, FPS, type RotationAction, type TimelineScenario, type TimelineState, type GameData, type OperatorKit, type DamageMoments, type Predicate, landedHits, landedTotal } from "../core.ts";
-import { comboIcon, playRules, rulesScenario, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type RuleList } from "./policy.ts";
+import { comboIcon, playRules, rulesScenario, stepsOf, type PolicyFrameView, type PolicyPressView, type PolicyCue, type PolicyOptions, type PolicyRun, type PolicyStep, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
 export interface UltimateHeld {
@@ -32,8 +32,12 @@ export interface OperatorDiagnosis {
    * `efficiency`: its Ultimate Gain Efficiency at the start (panel; buffs aside). `cost`: its ultimate's.
    */
   readonly energy: { readonly start: number; readonly gained: number; readonly bySource: Readonly<Record<string, number>>; readonly spent: number; readonly wasted: number; readonly end: number; readonly efficiency: number; readonly cost: number };
-  /** Its ultimate (null without one): casts, per minute, seconds ready but not cast and why. */
-  readonly ultimate: { readonly casts: number; readonly perMinute: number; readonly heldSeconds: number; readonly held: UltimateHeld } | null;
+  /**
+   * Its ultimate (null without one): casts, per minute, seconds ready but not cast and why. `readyEvery`: the mean time
+   * from one coming ready to the next (null: fewer than two did). `fromMain`: how far from each time the main damage
+   * dealer's comes ready this one's nearest does, on average (null where either never does).
+   */
+  readonly ultimate: { readonly casts: number; readonly perMinute: number; readonly heldSeconds: number; readonly held: UltimateHeld; readonly readyEvery: number | null; readonly fromMain: number | null } | null;
   /**
    * Its combo (null without one): casts, per minute, seconds lit (its icon up: window open, off cooldown) but not cast;
    * under combo-queue `queue` (none under `free`), seconds its icon waited behind an older one (`behindSeconds`; by the
@@ -92,6 +96,12 @@ export interface PolicyDiagnosis {
 }
 
 const ELEMENT_NAMES: Readonly<Record<string, string>> = { fire: "Heat", pulse: "Electric", cryst: "Cryo", natural: "Nature" };
+/** The mean gap between frames in order, in seconds (null: fewer than two). */
+export const meanGap = (frames: readonly number[]): number | null => (frames.length < 2 ? null : ((frames.at(-1) as number) - (frames[0] as number)) / (frames.length - 1) / FPS);
+
+/** From each of `to`, how far the nearest of `frames` is, on average, in seconds (null: none of either). */
+export const meanDistance = (to: readonly number[], frames: readonly number[]): number | null => (to.length === 0 || frames.length === 0 ? null : avg(to.map((t) => Math.min(...frames.map((f) => Math.abs(f - t))))) / FPS);
+
 const cap = (s: string) => `${s[0]?.toUpperCase() ?? ""}${s.slice(1)}`;
 
 /** The enemy states a frame shows (labels). */
@@ -115,6 +125,10 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
   const frames = end + 1;
   const ultRules = new Map(team.map((op) => [op, list.rules.flatMap((r, i) => (stepsOf(r).some((s) => s.operator === op && s.cast === "ultimate") ? [{ i, first: stepsOf(r)[0]?.operator === op && stepsOf(r)[0]?.cast === "ultimate" }] : []))]));
   const held = new Map(team.map((op) => [op, { reaction: 0, priority: 0, condition: 0, noRule: 0 }]));
+  // The frames each ultimate came ready: the first it showed ready since it was last cast.
+  const readied = new Map(team.map((op) => [op, [] as number[]]));
+  const awaited = new Set(team);
+  const pressed = new Set<string>();
   const lit = new Map(team.map((op) => [op, 0]));
   const behind = new Map(team.map((op) => [op, 0]));
   const behindBy = new Map(team.map((op) => [op, new Map<string, number>()]));
@@ -146,7 +160,10 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
       } else if (icons.some((x) => x.op !== op && x.icon?.ahead.some((k) => ownerOf(k) === op))) holding.set(op, (holding.get(op) as number) + 1);
     }
     for (const op of team) {
-      if (has(op, "ultimate") && v.cueHolds({ ultimate: op })) {
+      const ready = has(op, "ultimate") && v.cueHolds({ ultimate: op });
+      if (!ready && pressed.delete(op)) awaited.add(op);
+      if (ready) {
+        if (awaited.delete(op)) (readied.get(op) as number[]).push(f);
         const h = held.get(op) as { reaction: number; priority: number; condition: number; noRule: number };
         const rules = ultRules.get(op) ?? [];
         const states = rules.map((r) => (r.first ? v.ruleState(r.i) : "off"));
@@ -175,7 +192,8 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
     }
   };
   // A rule's first press made while a combo of its later presses waits behind an older icon.
-  const press = (_a: RotationAction, at: number, _step: unknown, rule: number | null, pv: PolicyPressView) => {
+  const press = (a: RotationAction, at: number, step: PolicyStep | null, rule: number | null, pv: PolicyPressView) => {
+    if (step?.cast === "ultimate") pressed.add(a.operator);
     if (rule === null || !pv.starts) return;
     if ((laterCombos[rule] ?? []).some((op) => (comboIcon(pv.ctx, pv.st, op, at)?.ahead.length ?? 0) > 0)) startedBehind[rule] = (startedBehind[rule] as number) + 1;
   };
@@ -204,6 +222,7 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
     e.byKind[kind] = (e.byKind[kind] ?? 0) + h.exact;
     if (staggered?.[Math.min(end, Math.max(0, h.frame))]) e.whileStaggered += h.exact;
   }
+  const main = [...team].sort((a, b) => (run.perOperator[b] ?? 0) - (run.perOperator[a] ?? 0))[0] as string;
   const operators: OperatorDiagnosis[] = team.map((op) => {
     const bySource = st.energyGained[op] ?? {};
     const gained = Object.values(bySource).reduce((a, b) => a + b, 0);
@@ -229,7 +248,7 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
         cost: maxEnergy(ctx, op),
       },
       ultimate: has(op, "ultimate")
-        ? { casts: ultCasts, perMinute: ultCasts / minutes, heldSeconds: (h.reaction + h.priority + h.condition + h.noRule) / FPS, held: { reaction: h.reaction / FPS, priority: h.priority / FPS, condition: h.condition / FPS, noRule: h.noRule / FPS } }
+        ? { casts: ultCasts, perMinute: ultCasts / minutes, heldSeconds: (h.reaction + h.priority + h.condition + h.noRule) / FPS, held: { reaction: h.reaction / FPS, priority: h.priority / FPS, condition: h.condition / FPS, noRule: h.noRule / FPS }, readyEvery: meanGap(readied.get(op) as number[]), fromMain: meanDistance(readied.get(main) as number[], readied.get(op) as number[]) }
         : null,
       combo: has(op, "combo")
         ? {
@@ -245,7 +264,7 @@ export function diagnoseRules(data: GameData, scenario: Omit<TimelineScenario, "
       ...(split.get(op) as { byElement: Record<string, number>; byKind: Record<string, number>; whileStaggered: number }),
     };
   });
-  const main = [...operators].sort((a, b) => b.damage - a.damage)[0]?.operator as string;
+
   const mainHits = landedHits(st).filter((h) => h.operator === main);
   const mainTotal = mainHits.reduce((a, h) => a + h.exact, 0);
   const isUlt = (skill: string) => kindOf(main, skill) === "ultimate";
@@ -303,6 +322,10 @@ export function averageDiagnoses(list: readonly PolicyDiagnosis[]): PolicyDiagno
     const os = list.map((d) => d.operators[j] as OperatorDiagnosis);
     const m = (f: (o: OperatorDiagnosis) => number) => avg(os.map(f));
     const sources = [...new Set(os.flatMap((o) => Object.keys(o.energy.bySource)))];
+    const known = (xs: readonly (number | null | undefined)[]) => {
+      const ys = xs.filter((x) => typeof x === "number");
+      return ys.length > 0 ? avg(ys) : null;
+    };
     return {
       operator: o0.operator,
       damage: m((o) => o.damage),
@@ -323,6 +346,8 @@ export function averageDiagnoses(list: readonly PolicyDiagnosis[]): PolicyDiagno
             perMinute: m((o) => o.ultimate?.perMinute ?? 0),
             heldSeconds: m((o) => o.ultimate?.heldSeconds ?? 0),
             held: { reaction: m((o) => o.ultimate?.held.reaction ?? 0), priority: m((o) => o.ultimate?.held.priority ?? 0), condition: m((o) => o.ultimate?.held.condition ?? 0), noRule: m((o) => o.ultimate?.held.noRule ?? 0) },
+            readyEvery: known(os.map((o) => o.ultimate?.readyEvery)),
+            fromMain: known(sameMain.map((d) => d.operators[j]?.ultimate?.fromMain)),
           }
         : null,
       combo: o0.combo
