@@ -253,7 +253,6 @@ describe("a queue-held press's icons (UnaidedPress.ahead)", () => {
     expect(at({ [A]: 60 })).toBe("down");
     expect(at({ [A]: 60, [B]: 70 })).toBe("newer");
     expect(at({ [A]: 60, [B]: 60 })).toBe("tie");
-    expect(at({ [A]: 60, [B]: 50 })).toBe("pressed");
     expect(at({ [A]: 60, [B]: 50 }, [{ key: B, first: { frame: 50, kind: "opened" }, refreshes: [], presses: [], end: { frame: 500 } }])).toBe("other");
   });
 

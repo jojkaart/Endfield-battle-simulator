@@ -139,14 +139,14 @@ function begin(ctx: TimelineContext, st: TimelineState, action: RotationAction, 
 }
 
 /**
- * A combo window forced open (count 1, `forced`) from `frame` to `until`, for a press the log shows where no event the
+ * A combo window forced open (count 1) from `frame` to `until`, for a press the log shows where no event the
  * run saw opened it, with its `forced` window event (a replayed fight's). Each caller states its own `until`: replayCast
  * the next frame (its press is made at `frame`); packages/logs unaided.ts unaidedRun an opened window's COMBO_WINDOW_FRAMES (its press is judged
  * by the engine's gates from `frame`, and may start later). Round 68 (the round-67-combo-windows report point 3).
  */
 export function forceComboWindow(ctx: TimelineContext, st: TimelineState, key: string, skillId: string, frame: number, until: number): TimelineState {
   const before = windowBefore(st.comboWindow[key]);
-  const forced = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count: 1, forced: true as const } } };
+  const forced = { ...st, comboWindow: { ...st.comboWindow, [key]: { from: frame, until, count: 1 } } };
   return withWindowEvent(ctx, forced, { frame, key, kind: "forced", until, count: 1, skillId, cast: forced.casts.length, ...before });
 }
 

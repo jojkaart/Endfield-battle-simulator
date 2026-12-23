@@ -2,7 +2,7 @@
 
 use super::effects::{Giving, Heal, StackGain};
 use super::expressions::{Condition, Value};
-use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId, WindowId};
+use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
 use crate::kinds::{ByLevel, Clock, Element, Physical, Reaction, SkillKind};
 use crate::time::Frame;
 use serde::Deserialize;
@@ -125,11 +125,9 @@ pub enum Applied {
         forced: bool,
     },
     Reaction(ForcedReaction),
-    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction; `again`: a
-    /// second press in the window repeats what opened it last.
+    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction.
     Repeat {
         physical: bool,
-        again: Option<WindowId>,
     },
     Vulnerable(i32),
 }

@@ -785,7 +785,8 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   const checkOpened = new Map<number, number>();
   const simOpening = (key: string, w: TimelineState["comboWindow"][string]): UnaidedSimOpening => {
     const event = w.event ? eventWords(w.event) : undefined;
-    return { key, frame: w.from, until: w.until, ...(w.by !== undefined ? { by: w.by } : {}), ...(event ? { event } : {}), ...(w.forced ? { forced: true as const } : {}) };
+    // A window no trigger opened is one this run forced (forceComboWindow).
+    return { key, frame: w.from, until: w.until, ...(w.by !== undefined ? { by: w.by } : { forced: true as const }), ...(event ? { event } : {}) };
   };
   for (;;) {
     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);

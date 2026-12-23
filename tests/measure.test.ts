@@ -184,10 +184,10 @@ describe("measure's totals by where the error lives", () => {
     expect(lines[2]).toBe("  holdout (2 fight(s)): lock basic 4/20 → 2/20, combo 0/4 → 0/4; cooldown early 2/8 → 2/8; combo window shut 2/4 → 1/4");
     // Round 60 (the round-59-combo-windows report point 1): the presses with an older icon up by class, summed.
     const o = (x: ReturnType<typeof g>, older: { n: number } & Record<string, number>) => ({ ...x, gates: { ...x.gates, older } });
-    const withOlder = new Map([["pending/zmdlogs-bbbb11112222.json", o(g(1), { n: 3, "slow-down": 1, other: 2 })], ["holdout/zmdlogs-cccc11112222.json", o(g(2), { n: 2, cooldown: 2 })], ["holdout/zmdlogs-cccd11112222.json", o(g(0), { n: 1, pressed: 1 })]]);
+    const withOlder = new Map([["pending/zmdlogs-bbbb11112222.json", o(g(1), { n: 3, "slow-down": 1, other: 2 })], ["holdout/zmdlogs-cccc11112222.json", o(g(2), { n: 2, cooldown: 2 })], ["holdout/zmdlogs-cccd11112222.json", o(g(0), { n: 1, "slow-down": 1 })]]);
     const olderLines = gatesLines({ after: withOlder, split, before: withOlder, beforeLabel: "base x" });
     expect(olderLines[1]).toMatch(/; older icon up 3 → 3 \(inside one slow-down 1 → 1, other 2 → 2\)$/);
-    expect(olderLines[2]).toMatch(/; older icon up 3 → 3 \(a pressed window's 1 → 1, opened inside its cooldown 2 → 2\)$/);
+    expect(olderLines[2]).toMatch(/; older icon up 3 → 3 \(inside one slow-down 1 → 1, opened inside its cooldown 2 → 2\)$/);
     expect(lines.join("\n")).not.toMatch(/cccc|cccd/);
     expect(gatesLines({ after: new Map([["pending/zmdlogs-bbbb11112222.json", { error: 0, matched: 0, replayOnly: 0, logOnly: 0 }]]), split })).toEqual([]);
     // Round 60 (the round-59-combo-windows report point 8): a variant section names its after side, not "measured".

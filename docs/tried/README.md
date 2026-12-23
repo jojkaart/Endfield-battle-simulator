@@ -366,3 +366,5 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   three worse, the hold-outs 0 against 2; the SP the replay lacks at logged casts 65 → 166 (development).
 - [2026-12-23-unaided-icon-run-out-tolerance.diff](2026-12-23-unaided-icon-run-out-tolerance.diff): round 102: the unaided
   simulation makes a combo whose icon ran out up to 5 frames before its press: two of 97 fights move, the mean doesn't.
+- [2026-12-23-press-uses-icon-up-the-kept-window.diff](2026-12-23-press-uses-icon-up-the-kept-window.diff): round 106's change, in
+  reverse what it dropped: a combo window left open by its press for a second one (`kept`), and an own combo that lights no icon.
