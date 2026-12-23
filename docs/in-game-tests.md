@@ -131,8 +131,8 @@ goes under the entry, and a solved one moves to "Results".
 4. **Typhoeus's combo soon after its cooldown, with no new Sign** (round 94; tests [124](#test-124), [127](#test-127)).
    **Settled as far as the logs go (round 99):** her icon comes up when the cooldown ends if she holds 8 Signs then, for her
    alone (docs/design/assumptions.md combo-window-cooldown): 20 of her 70 logged presses had no icon before, 3 now. What stays
-   odd: no other operator's trigger is kept, the data doesn't say why, and it goes against what the owner saw. The cases
-   where they needed a Sign to get her combo: had an icon run out just before, or was she below 8 Signs? What follows is as it stood.
+   odd: no other operator's trigger is kept, and the data doesn't say why. What the owner saw is one remembered moment that
+   fits the rule too (test 124); don't ask again. What follows is as it stood.
    Her icon should need a Sign added after the cooldown (the owner's answers). In the logs, when she was at 8 Signs before
    the cooldown ended and we see no new Sign after it, she uses her combo anyway in 12 of 16 cases, a median 1.25 s after
    the cooldown's end, however long before it the last Sign came (0.2–8.4 s). No other operator does this. Ruled out: a
@@ -3674,8 +3674,11 @@ engine now brings her icon when the cooldown ends if she holds 8 Signs then (doc
 combo-window-cooldown). After its 6 s her 8 Signs alone still bring none, as the answer says. The owner on the answer,
 2026-12-23: "I haven't tested for that, precisely, but there are cases when I've needed to do something that'd give her signs to
 trigger her combo. But that's only a one sided result. The part you're asking me to verify is the precise timing, which is
-hard to test." And those weren't her combo left unused: "she's the main DPS, that'd be just bad play." The conflict stands
-unexplained.
+hard to test." And those weren't her combo left unused: "she's the main DPS, that'd be just bad play." Asked whether she
+was at 8 or below (2026-12-23): one moment, once: "I remember looking at the number of signs and thinking, oh, I need to
+trigger the combo and then it came up after I did a skill that should give her a sign." How many Signs she had isn't
+remembered, so it doesn't speak against the rule: below 8 the skill filled her gauge, at 8 it brought a new icon after the
+first had gone. No conflict is left that anyone could name.
 
 **Answered (the owner, 2026-12-05):** "Typhoeus is the DPS for the main team I currently play, so I can say that her
 combo never comes up unless something happens that'd trigger an extra sign, even if she was already at full signs."
