@@ -34,12 +34,14 @@ doesn't show: the match arms cost what they do.
 
 | Step | Lines | Instructions a run | CPU |
 | --- | --- | --- | --- |
-| 1. The basic attack's button asks what is cheap and mostly says no first | 0 | −7 to −21% | ×0.94 |
-| 2. The player looks only when something can have changed | ~+45 | with 1: −41 to −49% | with 1: ×0.72 |
+| 1. The basic attack's button asks what is cheap and mostly says no first | 0 | −7 to −21% | ×0.92 (0.86–1.00) |
+| 2. The player looks only when something can have changed | ~+45 | with 1: −41 to −49% | with 1: ×0.65 |
 | Rejected: each button asked once a look, on top of 1 | +25 | −10%; on top of 2, 3% | – |
 | Rejected: the same for the press itself, on top of 2 | – | at most 7–14% | – |
 
-With 1 and 2 a rule run costs 11.0 ms where `f5541ac2` took 10.9. Step 2: on
+With 1 and 2 a rule run costs 9.7 ms where `f5541ac2` took 10.2 and the
+core before this round 14.8 (25 rounds in turn, under the lock); a landing
+3.50 µs against 3.38 and 5.37. Step 2: on
 three frames of four nothing happens (no step of `advance`, no press), and
 what a cue sees there can only change by a time the state knows: a cooldown,
 window, status or Stagger ending, SP reaching a cost, a `since` running out.
@@ -72,6 +74,41 @@ that I found no ordinary kind for.
 **For the engine round, since a number moves:** set A's one rule for what a
 status's own damage sees, what Corrosion keeps of the attacker, SP before
 damage as a second order of events, Combustion's ATK noted in several places.
+
+### The plan's review, point by point
+
+1. *Check by default*: taken. A suite of its own for the checking build would
+   have missed the known trap: with faster cooldowns left out of the list, 0
+   of 5 example teams, 0 of 30 random lists, 0 of 40 random teams and 1 of 25
+   teams with Zhuang Fangyi show it. So whatever compares the core with the
+   engine loads the checking build, and a made-up kit with a faster cooldown
+   and a cue on it is a rule test.
+2. *One kept value*: taken in the reviewer's form. The frame of `advance`'s
+   next step is one more entry of the minimum, and a press makes it now.
+3. *What reminds an author*: said at the enums Condition, Value and Cue and in
+   "To add a feature"; point 1 catches what is forgotten.
+4. *Gaps*: while a buff speeds up cooldowns the next change is the next frame;
+   every skill's SP cost counts, not only battle skills'; `playing` in a
+   button's `available` is refused.
+5. *Unit*: speeds are given a landing and a run, with their interval.
+6. *Cautions*: the attack button stays a thing of its own with a constant cue
+   (its delay starts again after each press); "never" is a constant of the
+   compiler and "any of none" only what crosses the border; who is controlled
+   is read as the event happens for a trigger and as the cast began for a
+   hit's Stagger.
+7. *Target*: below 4800 lines with step 2 in, 112 kinds, 130 state fields
+   (from 4813, 118, 130), and the ceilings set there. The 4300 lines and 110
+   kinds the design named were the kits' estimate: the noticing player came
+   after it (429 lines of player, cues and list). What is left has a kit
+   that needs it and no ordinary kind that says it with the same numbers.
+   Set A's item 1 (the condition of a hit's extra part) went in with the
+   strength; what is left of it, a second factor read as the damage is dealt,
+   stays: Rossi, Yvonne and Typhoeus multiply by the stacks the landing
+   itself used up and Catcher by a DEF its buffs raise, and everything else is
+   read before the hit does anything. Its
+   item 5 goes: "one more of the infliction that is there" is an ordinary
+   infliction for each element, where that one is on; Repeat's second press
+   stays a field.
 
 ## 2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'
 
