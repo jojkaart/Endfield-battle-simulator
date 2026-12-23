@@ -22,15 +22,15 @@ describe("time gates", () => {
       row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", lock: { frame: 290, slack: 10, words: "w" }, cooldown: { ready: 320, slack: -20 }, window: false }),
       row({ kind: "combo", skillId: "chr_0016_laevat_combo_skill", cooldown: { ready: 200, slack: 100 }, window: true }),
     ];
-    expect(gateSummary(rows)).toEqual({ lock: { basic: { n: 3, early: 1 }, combo: { n: 1, early: 0 } }, cooldown: { n: 2, early: 1 }, windowShut: { n: 2, shut: 1 }, older: { n: 0, pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 } });
+    expect(gateSummary(rows)).toEqual({ lock: { basic: { n: 3, early: 1 }, combo: { n: 1, early: 0 } }, cooldown: { n: 2, early: 1 }, windowShut: { n: 2, shut: 1 }, older: { n: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 } });
     // Round 60 (the round-59-combo-windows report point 1): the presses with an older icon up by the least explained one.
     const older = [
       row({ kind: "combo", window: true, icons: { older: ["a", "b"], newer: [], why: ["slow-down", "other"] } }),
-      row({ kind: "combo", window: true, icons: { older: ["a"], newer: [], why: ["pressed"] } }),
+      row({ kind: "combo", window: true, icons: { older: ["a"], newer: [], why: ["cooldown"] } }),
       row({ kind: "combo", window: true, icons: { older: ["a"], newer: [] } }),
       row({ kind: "combo", window: true, icons: { older: [], newer: ["a"] } }),
     ];
-    expect(gateSummary(older).older).toEqual({ n: 3, pressed: 1, "slow-down": 0, cooldown: 0, other: 1, unknown: 1 });
+    expect(gateSummary(older).older).toEqual({ n: 3, "slow-down": 0, cooldown: 1, other: 1, unknown: 1 });
   });
 
   it("prints per operator the lock pairs by smallest slack, the cooldowns and the combo windows, then the early presses", () => {
@@ -85,9 +85,9 @@ describe("time gates", () => {
     const sec = (f: number | undefined) => (f === undefined ? undefined : Math.round((f / 30) * 100) / 100);
     const arcane = cooldownStretches(log).stretches.filter((x) => x.operator === "chr_0032_lizhiyan");
     const pressed = arcane.filter((x) => x.pressed !== undefined);
-    expect(pressed.map((x) => [sec(x.from), sec(x.last), sec(x.ready), sec(x.pressed)])).toEqual([[85.33, 96.17, 98.03, 97]]);
+    expect(pressed.map((x) => [sec(x.from), sec(x.last), sec(x.ready), sec(x.pressed)])).toEqual([[82.7, 96.17, 98.03, 97]]);
     const text = windowsInCooldownView(data, [log], { operator: ["chr_0032_lizhiyan"] });
-    expect(text).toContain("4d60 85.33: opened 96.17 (first 85.33) by pulse infliction (event: inflicted pulse by Zhuang Fangyi), ready 98.03 (1.87 s later), pressed 97.00 (-1.03 s against the ready frame)");
+    expect(text).toContain("4d60 82.70: opened 96.17 (first 82.70) by pulse infliction (event: inflicted pulse by Zhuang Fangyi), ready 98.03 (1.87 s later), pressed 97.00 (-1.03 s against the ready frame)");
     // The per-operator stretches by their opening's battle event (the backlog-after-round-60 point 4).
     expect(gatesView(data, [log], { operator: ["chr_0032_lizhiyan"] })).toMatch(/^ {2}windows by opening event \(used\/stretches\): .*inflicted pulse by Zhuang Fangyi \d+\/\d+/m);
     // Every opening of a used stretch carries its press, the same frame.

@@ -24,6 +24,10 @@ only where it hides such a mechanism.
   teams, once her combo's icon follows round 99's rule.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
+- **"Who in this slot?" as one command** (by hand in rounds 80, 82, 86, 88 and 98, most of a day each): `efsim slot
+  <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
+  starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
+  under both players. On the lean core.
 - **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
   players press at once because they expect the cue, not because they react faster. A cue the player's own press
   sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a
@@ -73,10 +77,9 @@ only where it hides such a mechanism.
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
   Round 67: Typhoeus's unaided error (−44.7%) is mostly her aerial combo dropped behind older icons, her
   hover lost with it (−31.8% with the controlled operator's own combo outside the queue, held back): test 131.
-  Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Next: the plan in
-  docs/design/assumptions.md combo-window-press (a press uses its icon up; an own combo may light it again): its
-  review, both engines, a new search of the lists; then "Time gates" 11, Wulfgard's combo placed after the ultimate
-  that resets it.
+  Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Round 106: a press uses its
+  icon up and an own combo may light it again, in both engines (docs/design/timeline.md). Next: an
+  ultimate's stop holds what its own operator has thrown, which both engines let land ("Time gates" 11); 12 and 13.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss

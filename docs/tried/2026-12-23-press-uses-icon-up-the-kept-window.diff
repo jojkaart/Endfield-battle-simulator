@@ -1,0 +1,638 @@
+press uses icon up, the kept window (2026-12-23): combo-window-press `kept` and the own-combo ban taken out of both engines.
+
+Base: 93b22be59a5548f9c432008445e0619e06c00102
+
+What it does: applied, it is round 106's change. In reverse it brings back what was dropped: a window that stays open to
+its end after a press for a second one (`kept`, the default from round 49 to 105: casting.ts, `comboWindow.pressed`, its window
+events and views, the lean core's `OpenWindow.pressed`), and the rule that an operator's own combo opens only a window of its
+next sequence (actions.ts, the lean core's `not_by_own_combo`).
+
+Measured: docs/design/timeline.md "A press uses its icon up"; the round's journal entry.
+
+Why dropped: a used icon was pressed again in 5 of 185 cases (hold-outs 2 of 75), and what round 49 needed it for has
+triggers of its own. What would make it work: presses from a used icon with no trigger since, in fights where our cooldowns
+and placement are known right.
+
+diff --git a/packages/engine/src/assumptions.ts b/packages/engine/src/assumptions.ts
+index 4fd77d53..ffa8b3dd 100644
+--- a/packages/engine/src/assumptions.ts
++++ b/packages/engine/src/assumptions.ts
+@@ -339,15 +339,7 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
+       ready: "the trigger is kept and the window opens when the cooldown ends, its usual length from there",
+     },
+   },
+-  {
+-    id: "combo-window-press",
+-    question: "Does a combo's press use up its window (timeline/casting.ts: the window that let it start), or does the window run on, so the combo can be pressed again from it once its cooldown ends (a cooldown shorter than the window: Tower 25's combo rate, Arclight's 3 s; a cooldown reset: Si's ultimate, Wulfgard's P5)?",
+-    default: "kept",
+-    readings: {
+-      used: "the press uses it up: the next press needs a new trigger (the engine from batch 3 to round 49)",
+-      kept: "the window runs its 6 s (or its buff) on through the press, its count used (1) and replaced by the next event: a press after the cooldown within it needs no new trigger (round 49: 6271's Kay, 8056's and a7a7's Wulfgard across a cooldown reset)",
+-    },
+-  },
++
+   {
+     id: "combo-window-ultimate",
+     test: "140",
+diff --git a/packages/engine/src/timeline/actions.ts b/packages/engine/src/timeline/actions.ts
+index 1d79432e..6ec86d02 100644
+--- a/packages/engine/src/timeline/actions.ts
++++ b/packages/engine/src/timeline/actions.ts
+@@ -336,8 +336,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+     }
+     switch (a.kind) {
+       case "openCombo": {
+-        // An operator's own combo doesn't open its window, except a window of its own skills (its next sequence).
+-        if (!a.skills && origin && origin.operator === owner && origin.kind === "combo") break;
++
+         // While every combo the window is for is on cooldown (the regular window: those without one of their own, and
+         // cast with one), the engine assumption `combo-window-cooldown`: the trigger is lost (the logs, round 94), or
+         // the window opens from the trigger, or from the cooldown's end.
+@@ -363,9 +362,8 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
+           // assumption `combo-window-count`, test 10: or the latest).
+           // A window the cooldown kept (opened before the combo was ready) is replaced by an event after it, not
+           // merged with it (round 47: 9c0b's and f4d7's Si, whose finisher read a count kept from inside the cooldown).
+-          // So is one a press ran in (combo-window-press `kept`: its count was used).
+           const kept = st.comboWindow[key];
+-          const open = kept && (kept.pressed || (!blocked && kept.from < ready)) ? undefined : kept;
++          const open = kept && !blocked && kept.from < ready ? undefined : kept;
+           const count = engineReading(ctx.scenario, "combo-window-count") === "latest" ? eventCountOf(e) : Math.max(eventCountOf(e), open && open.until >= frame ? open.count : 0);
+           // …and what the latest event that opened or refreshed it was (Antal's combo repeats it: assumed, the data overwrites it).
+           const source = seen ?? (open && open.until >= frame ? open.source : undefined);
+diff --git a/packages/engine/src/timeline/casting.ts b/packages/engine/src/timeline/casting.ts
+index 753b6478..a43f8ff2 100644
+--- a/packages/engine/src/timeline/casting.ts
++++ b/packages/engine/src/timeline/casting.ts
+@@ -357,17 +357,10 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
+     next = { ...next, energy: { ...next.energy, [operator]: Math.max(0, had - costs.energyCost) }, energySpent: { ...next.energySpent, [operator]: (next.energySpent[operator] ?? 0) + Math.min(had, costs.energyCost) } };
+   }
+   if (skill.energyBlockSeconds) next = { ...next, energyBlockedUntil: { ...next.energyBlockedUntil, [operator]: frame + Math.round(skill.energyBlockSeconds * FPS) } };
+-  // The press uses its window up, or (engine assumption combo-window-press `kept`) the window runs on through it for
+-  // another press, its count used: the next press in it reads 1, with no source, as one the press found shut.
+-  const pressedIn = windowOf !== undefined ? next.comboWindow[windowOf] : undefined;
+-  if (!followUp && windowOf !== undefined && pressedIn) {
++  // The press uses its window up: the next one needs a new trigger (docs/design/assumptions.md "A press uses its icon up").
++  if (!followUp && windowOf !== undefined && open) {
+     const { [windowOf]: _used, ...rest } = next.comboWindow;
+-    if (engineReading(ctx.scenario, "combo-window-press") === "used") next = withWindowEvent(ctx, { ...next, comboWindow: rest }, { frame, key: windowOf, kind: "used", skillId, cast: castIndex, ...windowBefore(pressedIn) });
+-    else {
+-      const { source: _source, consumedSource: _consumed, ...kept } = pressedIn;
+-      next = { ...next, comboWindow: { ...rest, [windowOf]: { ...kept, count: 1, pressed: true } } };
+-      next = withWindowEvent(ctx, next, { frame, key: windowOf, kind: "pressed", until: kept.until, count: 1, skillId, cast: castIndex, ...windowBefore(pressedIn) });
+-    }
++    next = withWindowEvent(ctx, { ...next, comboWindow: rest }, { frame, key: windowOf, kind: "used", skillId, cast: castIndex, ...windowBefore(open) });
+   }
+   // Link (buff_common_affixes_combo_trigger → skillimbue_atk): stacks a kit gives the team (trigger action `link`: the data's
+   // ComboAction, not every combo; batch 4, Lifeng G2 and Camille G2, from the data and five logs); the next battle skill or
+diff --git a/packages/engine/src/timeline/state.ts b/packages/engine/src/timeline/state.ts
+index 9e49f36a..84eeba5a 100644
+--- a/packages/engine/src/timeline/state.ts
++++ b/packages/engine/src/timeline/state.ts
+@@ -249,9 +249,9 @@ export function withWindowEvent(ctx: { readonly replayed?: boolean; readonly sce
+   return ctx.replayed || ctx.scenario?.recordWindows ? { ...st, windowEvents: [...(st.windowEvents ?? []), ev] } : st;
+ }
+ 
+-/** A window as a WindowEvent's `before` keeps it (its start, its end now, whether a press ran in it), to spread into one; none: nothing. */
++/** A window as a WindowEvent's `before` keeps it (its start and its end now), to spread into one; none: nothing. */
+ export function windowBefore(w: TimelineState["comboWindow"][string] | undefined): Pick<WindowEvent, "before"> {
+-  return w ? { before: { from: w.from, until: w.until, ...(w.pressed ? { pressed: true as const } : {}) } } : {};
++  return w ? { before: { from: w.from, until: w.until } } : {};
+ }
+ 
+ /**
+@@ -701,25 +701,21 @@ export interface WindowOpener {
+  * views diffed window states to guess what happened, and a new state field broke the guess). `kind`:
+  *   - `opened`: an openCombo opened it, no window open before (none, run out, its buff ended);
+  *   - `refreshed`: an openCombo moved an open window's start, its count kept (the largest, combo-window-count);
+- *   - `replaced`: an openCombo replaced an open window rather than merge with it: one a press ran in (combo-window-press
+- *     `kept`), or one from inside the cooldown that the combo was ready since (combo-window-cooldown `trigger`);
++ *   - `replaced`: an openCombo replaced an open window rather than merge with it: one from before its combo's last
++ *     cooldown ended;
+  *   - `shut`: the event an openCombo saw while the combo's cooldown kept the window shut (combo-window-cooldown `shut`);
+- *   - `pressed`: a press ran in it and left it open to its end (combo-window-press `kept`);
+- *   - `used`: a press took it away (`used`);
++ *   - `used`: a press used it up;
+  *   - `forced`: a logged press found it shut, and the log replay opened one counting 1 for it (drivers.ts replayCast);
+  *   - `closed`: its buff ended (whileBuff); `reset`: a level's revival cleared it (resources.ts levelRevivalAnswer);
+  *   - `ahead`: the log replay took for a press the window an opener logged inside the combo's own slow-down opened
+- *     (packages/logs replayrun.ts openerAhead: its `before`, the shut or pressed window it replaced).
++ *     (packages/logs replayrun.ts openerAhead: its `before`, the shut window it replaced).
+  */
+ export interface WindowEvent {
+   readonly frame: number;
+   /** The window's key (timing.ts windowKey: the operator, or `operator>skillId` for a window of its own skills). */
+   readonly key: string;
+-  readonly kind: "opened" | "refreshed" | "replaced" | "shut" | "pressed" | "used" | "forced" | "closed" | "reset" | "ahead";
+-  /**
+-   * The window after it (opened, refreshed, replaced, pressed, forced, ahead): its end then and count. Later stops move
+-   * the end, the press's own cast's among them (a `pressed` event's: the state after its step has it).
+-   */
++  readonly kind: "opened" | "refreshed" | "replaced" | "shut" | "used" | "forced" | "closed" | "reset" | "ahead";
++  /** The window after it (opened, refreshed, replaced, forced, ahead): its end then and count. Later stops move the end. */
+   readonly until?: number;
+   readonly count?: number;
+   /** The buff it lasts while (opened, refreshed, replaced: TimelineState.comboWindow `whileBuff`). */
+@@ -731,11 +727,11 @@ export interface WindowEvent {
+   /** The battle event that ran the openCombo (opened, refreshed, replaced, shut): WindowOpener. */
+   readonly event?: WindowOpener;
+   /**
+-   * The window there was before it, where one was: its start, its end as of this frame (the stops since it opened
+-   * included) and whether a press ran in it. A window's last end is the next event's `before`, or the fight's last state's.
++   * The window there was before it, where one was: its start and its end as of this frame (the stops since it opened
++   * included). A window's last end is the next event's `before`, or the fight's last state's.
+    */
+-  readonly before?: { readonly from: number; readonly until: number; readonly pressed?: true };
+-  /** pressed, used, forced: the combo pressed and its cast's index in TimelineState.casts. */
++  readonly before?: { readonly from: number; readonly until: number };
++  /** used, forced: the combo pressed and its cast's index in TimelineState.casts. */
+   readonly skillId?: string;
+   readonly cast?: number;
+   /** shut: the frame the cooldown had the window's combos ready from. */
+@@ -847,20 +843,18 @@ export interface TimelineState {
+    * latest opener was a reaction, the infliction it consumed (a press at that opener's instant reads it: casting.ts).
+    * `by`: the id of the kit trigger whose openCombo opened or last refreshed it (actions.ts; absent: the log replay
+    * opened it for a press, drivers.ts); a record for the views (round 48, the round-47-combo-windows report point 5:
+-   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out. `pressed`: under engine
+-   * assumption `combo-window-press` `kept`, a press ran in it: it stays open to its end for another press once the
+-   * cooldown ends, its count used (1) and its source dropped, and the next event replaces it (actions.ts).
++   * Rossi's combo-3 windows had no named opener), which planning's state key leaves out.
+    * `forced`: the log replay opened it for a logged press that found it shut (drivers.ts replayCast; its WindowEvent
+    * kind `forced`), never a game event: a record for the views and probes (round 54, the round-53-combo-windows report
+    * point 5: kept-triggers.ts told it from a source-less kit window only by what it lacked), which planning's state key
+    * leaves out (a simulation never makes one). `event`: the battle event that ran the openCombo which opened or last
+    * refreshed it (WindowOpener; round 60), a record the state key leaves out too.
+    */
+-  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly event?: WindowOpener; readonly pressed?: true; readonly forced?: true }>>;
++  readonly comboWindow: Readonly<Record<string, { readonly from: number; readonly until: number; readonly count: number; readonly source?: EventSource; readonly consumedSource?: EventSource; readonly whileBuff?: string; readonly by?: string; readonly event?: WindowOpener; readonly forced?: true }>>;
+   /**
+    * Per combo window (windowKey): what the latest event that ran its owner's `openCombo` was, and its frame, whether it
+-   * opened or refreshed the window or the combo's cooldown kept it shut (not the owner's own combo), kept after the
+-   * window closes. Applications with `element: "window"` read it (landing.ts windowSourceAt; the game's native
++   * opened or refreshed the window or the combo's cooldown kept it shut, kept after the window closes.
++   * Applications with `element: "window"` read it (landing.ts windowSourceAt; the game's native
+    * EntityBB_consumed_type: Arcane's touch, in-game test 33).
+    */
+   readonly comboTrigger: Readonly<Record<string, { readonly source: EventSource; readonly frame: number }>>;
+diff --git a/packages/engine/src/timeline/timing.ts b/packages/engine/src/timeline/timing.ts
+index 0822f358..e8973c23 100644
+--- a/packages/engine/src/timeline/timing.ts
++++ b/packages/engine/src/timeline/timing.ts
+@@ -56,8 +56,8 @@ function windowLast(st: TimelineState, key: string): number {
+  * Where a combo window stands in the shared combo key's queue (engine assumption `combo-queue`; the owner, 2026-12-05:
+  * "you trigger them by pressing the single shared combo key. You can only trigger them in the order they became
+  * available"): the frame its icon became available, its latest opening or refresh (TimelineState.comboWindow `from`)
+- * or its combo's cooldown's end, whichever is later (a window a press ran in, combo-window-press `kept`, is available
+- * once the combo is ready, as is one opened inside the cooldown under combo-window-cooldown `trigger`). Infinity: no window.
++ * or its combo's cooldown's end, whichever is later (a window opened inside the cooldown under combo-window-cooldown
++ * `trigger`). Infinity: no window.
+  */
+ export function queueFrame(ctx: QueueContext, st: Pick<TimelineState, "comboWindow" | "readyAt">, key: string): number {
+   const w = st.comboWindow[key];
+diff --git a/packages/lean/core/src/afflict.rs b/packages/lean/core/src/afflict.rs
+index de26dc67..d40a1d96 100644
+--- a/packages/lean/core/src/afflict.rs
++++ b/packages/lean/core/src/afflict.rs
+@@ -39,11 +39,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
+ 
+         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
+         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
+-        Applied::Repeat { physical, again } => {
+-            let last = || fight.windows.opened((*again)?).map(|window| window.by.repeated(false));
+-            let opener = moment.opener.or_else(last);
+-            repeat(model, fight, *physical, opener, by);
+-        }
++        Applied::Repeat { physical } => repeat(model, fight, *physical, moment.opener, by),
+         Applied::Vulnerable(stacks) => {
+             let first = make_vulnerable(model, fight, *stacks, by.operator);
+             shatter(fight, first);
+diff --git a/packages/lean/core/src/model/effects.rs b/packages/lean/core/src/model/effects.rs
+index 874ee886..1ddfd55a 100644
+--- a/packages/lean/core/src/model/effects.rs
++++ b/packages/lean/core/src/model/effects.rs
+@@ -274,8 +274,6 @@ pub struct ComboOpening {
+     /// None: for as long as `while_buff`.
+     pub frames: Option<Frame>,
+     pub while_buff: Option<BuffId>,
+-    /// The operator's own combo can't open it.
+-    pub not_by_own_combo: bool,
+ }
+ 
+ #[derive(Deserialize)]
+diff --git a/packages/lean/core/src/model/hits.rs b/packages/lean/core/src/model/hits.rs
+index 27e4918b..f1fcaa06 100644
+--- a/packages/lean/core/src/model/hits.rs
++++ b/packages/lean/core/src/model/hits.rs
+@@ -2,7 +2,7 @@
+ 
+ use super::effects::{Giving, Heal, StackGain};
+ use super::expressions::{Condition, Value};
+-use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId, WindowId};
++use crate::ids::{BuffId, ClassId, ControlId, HitId, OperatorId, SpSourceId};
+ use crate::kinds::{ByLevel, Clock, Element, Physical, Reaction, SkillKind};
+ use crate::time::Frame;
+ use serde::Deserialize;
+@@ -125,11 +125,9 @@ pub enum Applied {
+         forced: bool,
+     },
+     Reaction(ForcedReaction),
+-    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction; `again`: a
+-    /// second press in the window repeats what opened it last.
++    /// What opened the window of the combo it is a hit of, if that was a physical status, or an infliction.
+     Repeat {
+         physical: bool,
+-        again: Option<WindowId>,
+     },
+     Vulnerable(i32),
+ }
+diff --git a/packages/lean/core/src/triggers.rs b/packages/lean/core/src/triggers.rs
+index 49df8803..11535316 100644
+--- a/packages/lean/core/src/triggers.rs
++++ b/packages/lean/core/src/triggers.rs
+@@ -183,7 +183,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
+         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
+         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
+         Deed::Jump(taken) => jump_now(model, fight, taken),
+-        Deed::OpenCombo(opening) => open_combo(fight, opening, event, kind),
++        Deed::OpenCombo(opening) => open_combo(fight, opening, event),
+     }
+ }
+ 
+@@ -213,12 +213,8 @@ fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
+     }
+ }
+ 
+-/// Lights the combo skills' icons, but for a cooldown that still runs; `behind`: the kind of the operator's own skill
+-/// that set it off.
+-fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: SkillKind) {
+-    if opening.not_by_own_combo && behind == SkillKind::Combo {
+-        return;
+-    }
++/// Lights the combo skills' icons, but for a cooldown that still runs.
++fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event) {
+     let from = fight.now;
+     let ready = fight.cooldowns.first_over(&opening.skills);
+     if ready > from {
+@@ -226,7 +222,7 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, behind: S
+     }
+     let until = opening.frames.map_or(NEVER, |frames| from + frames);
+     let Event { count, what: by, .. } = event;
+-    let new = OpenWindow { from, until, count, pressed: false, while_buff: opening.while_buff, by };
++    let new = OpenWindow { from, until, count, while_buff: opening.while_buff, by };
+     for &window in &opening.windows {
+         fight.windows.open(window, new, ready);
+     }
+diff --git a/packages/lean/core/src/windows.rs b/packages/lean/core/src/windows.rs
+index 7d63a3bf..13c0f53c 100644
+--- a/packages/lean/core/src/windows.rs
++++ b/packages/lean/core/src/windows.rs
+@@ -12,8 +12,6 @@ pub struct OpenWindow {
+     pub until: Frame,
+     /// What a kit's "count" reads in the combo it opens.
+     pub count: i32,
+-    /// A press leaves it open; the next opening doesn't keep its count.
+-    pub pressed: bool,
+     /// It closes with this buff: one given later doesn't open it again.
+     pub while_buff: Option<BuffId>,
+     pub by: Happened,
+@@ -34,12 +32,10 @@ impl Windows {
+         Windows { open: vec![None; model.windows.len()] }
+     }
+ 
+-    /// Opens a window, or again: an open one keeps the higher count unless its press is behind it. `ready`: when the
+-    /// cooldown of its combo was over; the first opening after that starts a new one.
++    /// Opens a window, or again: an open one keeps the higher count. `ready`: when the cooldown of its combo was over;
++    /// the first opening after that starts a new one.
+     pub fn open(&mut self, window: WindowId, new: OpenWindow, ready: Frame) {
+-        let now = new.from;
+-        let old = self.open[window.0].filter(|old| old.until >= now && !old.pressed);
+-        let kept = old.filter(|old| old.from >= ready);
++        let kept = self.open[window.0].filter(|old| old.until >= new.from && old.from >= ready);
+         let count = kept.map_or(new.count, |old| old.count.max(new.count));
+         self.open[window.0] = Some(OpenWindow { count, ..new });
+     }
+@@ -54,12 +50,10 @@ impl Windows {
+         next_after(now, self.open.iter().flatten().map(|open| open.until + 1))
+     }
+ 
+-    /// A combo was pressed: the count its window gives it, and what opened that.
++    /// A combo was pressed, which uses its window up: the count that gives it, and what opened it.
+     pub fn press(&mut self, window: WindowId, now: Frame) -> (i32, Option<Happened>) {
+-        let Some(open) = &mut self.open[window.0] else { return (1, None) };
+-        let by = open.by.repeated(now - open.from <= AT_ONCE);
+-        let first_press = !std::mem::replace(&mut open.pressed, true);
+-        (std::mem::replace(&mut open.count, 1), first_press.then_some(by))
++        let used = self.open[window.0].take().filter(|open| open.until >= now);
++        used.map_or((1, None), |open| (open.count, Some(open.by.repeated(now - open.from <= AT_ONCE))))
+     }
+ 
+     /// The world's clock stands still.
+diff --git a/packages/lean/src/compiler/acting.ts b/packages/lean/src/compiler/acting.ts
+index 78ec4f9a..adf4533c 100644
+--- a/packages/lean/src/compiler/acting.ts
++++ b/packages/lean/src/compiler/acting.ts
+@@ -26,7 +26,6 @@ export const openCombo: Compile<"openCombo"> = ({ team, expressions, skills: ofT
+       skills,
+       frames: seconds === undefined && whileBuff ? null : lasts,
+       whileBuff: whileBuff ? team.buff(reader.operator, whileBuff) : null,
+-      notByOwnCombo: named === undefined,
+     },
+   };
+ };
+diff --git a/packages/lean/src/compiler/applies.ts b/packages/lean/src/compiler/applies.ts
+index f0e592b8..fbc357e4 100644
+--- a/packages/lean/src/compiler/applies.ts
++++ b/packages/lean/src/compiler/applies.ts
+@@ -68,7 +68,7 @@ export class Applications {
+         rest(others);
+         if (elementNamed(element) === undefined) {
+           team.gaps.lackIf(stacks, reader.where, `stacks of an infliction of ${element}`);
+-          return this.repeat(false, reader, element === "window");
++          return this.repeat(false, reader);
+         }
+         return { infliction: { element, stacks: this.level(stacks, reader) } };
+       }
+@@ -114,13 +114,13 @@ export class Applications {
+   }
+ 
+   /** What opened the combo's window: of what a trigger can open it on, the core repeats these alone. */
+-  private repeat(physical: boolean, { operator, skillId, event, where }: Reader, again = false): object {
++  private repeat(physical: boolean, { operator, skillId, event, where }: Reader): object {
+     const { gaps, triggers, ctx } = this.team;
+     gaps.lackIf(!event.includes("count"), where, "a repeated event of a trigger's hit");
+     gaps.lackIf(ctx.ownWindows.get(this.team.id(operator))?.has(skillId), where, "a repeated event of a window of its own");
+     const openers = triggers.filter((x) => x.operator === operator && x.part.do.some(({ kind }) => kind === "openCombo"));
+     gaps.lackIf(openers.some(({ part: { on } }) => on.event !== "inflictionApplied" && on.event !== "physicalStatus"), where, "a repeated event that is no infliction or physical status");
+-    return { repeat: { physical, again: again ? operator : null } };
++    return { repeat: { physical } };
+   }
+ 
+   private physical({ status, forced = false, multiplierKey, ...others }: PhysicalApplication, reader: Reader): object {
+diff --git a/packages/lean/src/compiler/checks.ts b/packages/lean/src/compiler/checks.ts
+index 8e6e1d78..219db461 100644
+--- a/packages/lean/src/compiler/checks.ts
++++ b/packages/lean/src/compiler/checks.ts
+@@ -15,7 +15,7 @@ const READINGS: Readonly<Record<string, string>> = {
+   "combo-queue": "queue",
+   "combo-window-cooldown": "shut",
+   "combo-window-count": "highest",
+-  "combo-window-press": "kept",
++
+   "combo-window-ultimate": "runs",
+   "combustion-snapshot": "last-tick",
+   "combustion-snapshot-zones": "atk",
+diff --git a/packages/logs/src/gatesview.ts b/packages/logs/src/gatesview.ts
+index 156e0e03..0d1dd36e 100644
+--- a/packages/logs/src/gatesview.ts
++++ b/packages/logs/src/gatesview.ts
+@@ -130,15 +130,12 @@ export interface PressIcons {
+ }
+ 
+ /**
+- * Why an older icon was up at a press (PressIcons.why; combo-order.ts's round-57 classes): `pressed`, its window is one
+- * a press already ran in (combo-window-press `kept`: the engine's queue counts it once its combo is ready) or a forced
+- * one, or no stretch of the window history is open there: combo-order.ts counts no icon there; `slow-down`, its combo
++ * Why an older icon was up at a press (PressIcons.why; combo-order.ts's round-57 classes): `slow-down`, its combo
+  * pressed within SAME_SLOWDOWN world frames after this press (both presses inside one combo's slow-down, which the
+  * placement can't order); `cooldown`, its window's latest opening came while its combo was on cooldown (its icon placed
+- * at the cooldown's end: combo-window-cooldown `trigger`); `other`, none of these. The order is "least explained" last,
+- * so a press whose older icons are all `pressed` is one combo-order.ts doesn't count.
++ * at the cooldown's end: combo-window-cooldown `trigger`); `other`, none of these. The order is "least explained" last.
+  */
+-export const OLDER_WHY = ["pressed", "slow-down", "cooldown", "other"] as const;
++export const OLDER_WHY = ["slow-down", "cooldown", "other"] as const;
+ export type OlderWhy = (typeof OLDER_WHY)[number];
+ 
+ /** Two presses at most this many world frames apart are inside one combo's slow-down (its plateau runs at 0.01). */
+@@ -172,7 +169,7 @@ export function skillOrders(presses: readonly Pick<GateRow, "operator" | "skillI
+   const by = new Map<string, { operator: string; skillId: string; presses: number; older: number; why: Record<OlderWhy | "unclassed", number> }>();
+   for (const p of presses) {
+     const k = `${p.operator}\0${p.skillId}`;
+-    const o = by.get(k) ?? { operator: p.operator, skillId: p.skillId, presses: 0, older: 0, why: { pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unclassed: 0 } };
++    const o = by.get(k) ?? { operator: p.operator, skillId: p.skillId, presses: 0, older: 0, why: { "slow-down": 0, cooldown: 0, other: 0, unclassed: 0 } };
+     o.presses++;
+     if (p.icons?.older.length) {
+       o.older++;
+@@ -225,8 +222,7 @@ function olderWhy(replay: Partial<Pick<BuffReplay, "windowHistory" | "appliedSto
+   const stops = replay.appliedStops;
+   if (!history || !stops) return undefined;
+   const stretch = history.find((w) => w.key === x.key && w.first.frame <= frame - 1 && w.end.frame >= frame - 1);
+-  if (!stretch || stretch.first.kind === "forced" || stretch.presses.some((p) => p.frame < frame)) return "pressed";
+-  const later = stretch.presses.find((p) => p.frame >= frame)?.frame;
++  const later = stretch?.press?.frame;
+   if (later !== undefined && worldFramesBetween({ appliedStops: stops }, frame, later) <= SAME_SLOWDOWN) return "slow-down";
+   // Its icon's availability (engine queueFrame) past its latest opening: the opening came inside the cooldown.
+   const from = st.comboWindow[x.key]?.from;
+@@ -461,7 +457,7 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
+       if (w.operator !== op || w.first.kind === "forced") continue;
+       if (inSpan(w.first.frame)) lines.push(`      window: opened at ${s(w.first.frame)} (${w.first.kind}${w.first.by !== undefined ? `, trigger ${w.first.by}` : ""}${eventOf(w.first, op)})`);
+       for (const e of w.refreshes) if (inSpan(e.frame)) lines.push(`      window: refreshed at ${s(e.frame)}${e.by !== undefined || e.event ? ` (${[...(e.by !== undefined ? [`trigger ${e.by}`] : []), ...(e.event ? [`event: ${openerWords(e, name, op)}`] : [])].join(", ")})` : ""}`);
+-      for (const e of w.presses) if (inSpan(e.frame)) lines.push(`      window: pressed at ${s(e.frame)} (${short(e.skillId ?? "?")})`);
++      if (w.press && inSpan(w.press.frame)) lines.push(`      window: pressed at ${s(w.press.frame)} (${short(w.press.skillId ?? "?")})`);
+       if (inSpan(w.end.frame) || (w.end.frame >= m.frame && w.first.frame < m.frame)) lines.push(`      window: the one from ${s(w.end.from)} ${w.end.how === "open" ? "still open" : w.end.how} at ${s(w.end.frame)}`);
+     }
+     for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"}${eventOf(e, op)})`);
+@@ -558,7 +554,7 @@ export function gateSummary(rows: readonly GateRow[]): GateSummary {
+   }
+   const cds = rows.filter((r) => r.cooldown);
+   const combos = rows.filter((r) => r.window !== undefined);
+-  const older = { n: 0, pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 };
++  const older = { n: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 };
+   for (const r of rows) {
+     if (!r.icons?.older.length) continue;
+     older.n++;
+diff --git a/packages/logs/src/replayrecord.ts b/packages/logs/src/replayrecord.ts
+index 2759a65e..5893941e 100644
+--- a/packages/logs/src/replayrecord.ts
++++ b/packages/logs/src/replayrecord.ts
+@@ -189,8 +189,7 @@ export interface TracedWindow {
+   readonly whileBuff?: string;
+   /** The kit trigger whose openCombo opened or last refreshed it (TimelineState.comboWindow `by`; round 48). */
+   readonly by?: string;
+-  /** A press ran in it, which (engine assumption combo-window-press `kept`) left it open to its end (TimelineState.comboWindow `pressed`). */
+-  readonly pressed?: true;
++
+   /** The log replay opened it for a logged press that found it shut, no game event (TimelineState.comboWindow `forced`; round 54). */
+   readonly forced?: true;
+ }
+@@ -546,7 +545,7 @@ export function replayRecorder(o: RecorderInput, from?: RecorderState): ReplayRe
+       }
+       if (tracedWindows.length && (st.comboWindow !== windowsNow.comboWindow || st.comboTrigger !== windowsNow.comboTrigger || st.readyAt !== windowsNow.readyAt)) {
+         const was = windowsNow;
+-        const win = (w: TimelineState["comboWindow"][string] | undefined): TracedWindow | null => (w ? { from: w.from, until: w.until, count: w.count, ...(w.source ? { source: sourceWords(w.source) } : {}), ...(w.whileBuff ? { whileBuff: w.whileBuff } : {}), ...(w.by !== undefined ? { by: w.by } : {}), ...(w.pressed ? { pressed: true as const } : {}), ...(w.forced ? { forced: true as const } : {}) } : null);
++        const win = (w: TimelineState["comboWindow"][string] | undefined): TracedWindow | null => (w ? { from: w.from, until: w.until, count: w.count, ...(w.source ? { source: sourceWords(w.source) } : {}), ...(w.whileBuff ? { whileBuff: w.whileBuff } : {}), ...(w.by !== undefined ? { by: w.by } : {}), ...(w.forced ? { forced: true as const } : {}) } : null);
+         for (const op of tracedWindows) {
+           const ready = Object.entries(st.readyAt).filter(([k, v]) => k.startsWith(`${op}_`) && was.readyAt[k] !== v).map(([skillId, to]) => ({ skillId, from: was.readyAt[skillId] ?? null, to }));
+           const keys = [...new Set([...Object.keys(was.comboWindow), ...Object.keys(st.comboWindow), ...Object.keys(st.comboTrigger)])].filter((k) => windowOf(op, k)).sort();
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+index 9c2fc5d9..ea7ef82b 100644
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -1180,7 +1180,8 @@ function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast
+   if (!stops.length) return undefined;
+   const key = windowKey(ctx, c.operator, skillId);
+   const w = st.comboWindow[key];
+-  const from = Math.max(Math.min(...stops.map((s) => s.start)), Math.ceil(st.readyAt[skillId] ?? 0), w && w.from <= f ? w.from : f);
++  // With no window open its opener is unknown: it holds the press back no further.
++  const from = Math.max(Math.min(...stops.map((s) => s.start)), Math.ceil(st.readyAt[skillId] ?? 0), w && w.until >= f ? w.from : 0);
+   return from < f ? from : undefined;
+ }
+ 
+@@ -1202,8 +1203,7 @@ function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast
+ function openerAhead(ctx: TimelineContext, st: TimelineState, c: ReplayedCast, f: number): { readonly st: TimelineState; readonly opened?: WindowOpener } {
+   if (c.kind !== "combo" || c.unlogged) return { st };
+   const key = windowKey(ctx, c.operator, c.skillId);
+-  // A window an earlier press ran in (combo-window-press `kept`) counts as shut here: its count was used.
+-  if (replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null && !st.comboWindow[key]?.pressed) return { st };
++  if (replayWindowCount(ctx, st, c.operator, c.skillId, f) !== null) return { st };
+   const own = skillStops(ctx.data, c.skillId, f, { operator: c.operator, skillId: c.skillId, kind: c.kind }).stops.find((s) => s.start === f);
+   if (!own) return { st };
+   const end = f + own.scales.length;
+diff --git a/packages/logs/src/windowhistory.ts b/packages/logs/src/windowhistory.ts
+index b0779deb..88406802 100644
+--- a/packages/logs/src/windowhistory.ts
++++ b/packages/logs/src/windowhistory.ts
+@@ -1,22 +1,20 @@
+ // A combo window's whole history as one record (round 52, the backlog-after-round-50 point 2 and the
+ // round-51-combo-queue report point 3): the engine records each window event (TimelineState.windowEvents: opened,
+-// refreshed, replaced, the cooldown's shut, pressed, used, the log replay's forced and ahead windows, closed, reset),
+-// and windowHistoryOf assembles them per window key into stretches: a stretch's first opening, the refreshes after it,
+-// its presses, the events the cooldown kept out while it ran, and its end (used, ran out, closed, reset, open at the
+-// fight's end). The views (windowsview.ts) and probes (scripts/probes/timing/combo-order.ts) read it instead of
+-// diffing window traces, which a new state field broke silently (round 49: the `pressed` mark).
++// refreshed, replaced, the cooldown's shut, used, the log replay's forced and ahead windows, closed, reset), and
++// windowHistoryOf assembles them per window key into stretches: a stretch's first opening, the refreshes after it, its
++// press, the events the cooldown kept out while it ran, and its end (used, ran out, closed, reset, open at the fight's
++// end). The views (windowsview.ts) and probes (scripts/probes/timing/combo-order.ts) read it instead of diffing window
++// traces, which a new state field broke silently (round 49).
+ 
+ import type { TimelineState, WindowEvent } from "@efsim/engine";
+ import { sourceWords } from "./replayrecord.ts";
+ 
+ /** How a window stretch ended. */
+ export type WindowEnd =
+-  /** Its last window ran out at `frame` (a press ran in it or not: `pressed`). */
++  /** Its last window ran out at `frame`. */
+   | "ran out"
+-  /** A press took it away (combo-window-press `used`). */
++  /** A press used it up. */
+   | "used"
+-  /** A press ran in it and the next opening replaced it (combo-window-press `kept`). */
+-  | "replaced"
+   /** Its buff ended (whileBuff). */
+   | "closed"
+   /** A level's revival cleared it. */
+@@ -25,20 +23,20 @@ export type WindowEnd =
+   | "open";
+ 
+ /**
+- * One stretch of a combo window (BuffReplay.windowHistory): from an opening with no window open, or one after a press,
+- * through its refreshes and presses, to its end. The same stretch as gatesview.ts WindowStretch judges from the gate
+- * rows (a new stretch at an opening after the one before ended, or after a press), here from the engine's own events.
++ * One stretch of a combo window (BuffReplay.windowHistory): from an opening with no window open, through its refreshes,
++ * to the press that used it up or its end. The same stretch as gatesview.ts WindowStretch judges from the gate rows (a
++ * new stretch at an opening after the one before ended, or after a press), here from the engine's own events.
+  */
+ export interface WindowStretchRecord {
+   /** The window's key (engine windowKey: the operator, or `operator>skillId` for a window of its own skills). */
+   readonly key: string;
+   readonly operator: string;
+-  /** Its first opening: `opened`, `replaced` (after a press), `forced` (a logged press found it shut) or `ahead` (replayrun.ts openerAhead). */
++  /** Its first opening: `opened`, `forced` (a logged press found it shut) or `ahead` (replayrun.ts openerAhead). */
+   readonly first: WindowEvent;
+-  /** The openings after the first with no press between (`refreshed`, or `replaced` of a window the cooldown kept). */
++  /** The openings after the first (`refreshed`, or `replaced`). */
+   readonly refreshes: readonly WindowEvent[];
+-  /** The presses that ran in it (`pressed`, `used`). */
+-  readonly presses: readonly WindowEvent[];
++  /** The press that used it up (`used`), where one did. */
++  readonly press?: WindowEvent;
+   /** The events its openCombo saw that the cooldown kept out while it ran (`shut`: combo-window-cooldown `shut`). */
+   readonly shut: readonly WindowEvent[];
+   /** Its end: the frame and how; `from`, its last window's start (its latest opening or refresh). */
+@@ -56,11 +54,11 @@ const OPENS: ReadonlySet<WindowEvent["kind"]> = new Set(["opened", "refreshed",
+  * ends `open`, or `ran out` where its end came before the state's frame), sorted by first opening.
+  */
+ export function windowHistoryOf(st: Pick<TimelineState, "windowEvents" | "comboWindow" | "frame">): WindowStretchRecord[] {
+-  type Building = { key: string; first: WindowEvent; refreshes: WindowEvent[]; presses: WindowEvent[]; shut: WindowEvent[]; from: number; pressed: boolean };
++  type Building = { key: string; first: WindowEvent; refreshes: WindowEvent[]; shut: WindowEvent[]; from: number };
+   const out: WindowStretchRecord[] = [];
+   const running = new Map<string, Building>();
+-  const finish = (b: Building, frame: number, how: WindowEnd) => {
+-    out.push({ key: b.key, operator: windowOperator(b.key), first: b.first, refreshes: b.refreshes, presses: b.presses, shut: b.shut, end: { frame, how, from: b.from } });
++  const finish = (b: Building, frame: number, how: WindowEnd, press?: WindowEvent) => {
++    out.push({ key: b.key, operator: windowOperator(b.key), first: b.first, refreshes: b.refreshes, ...(press ? { press } : {}), shut: b.shut, end: { frame, how, from: b.from } });
+     running.delete(b.key);
+   };
+   for (const e of st.windowEvents ?? []) {
+@@ -69,16 +67,15 @@ export function windowHistoryOf(st: Pick<TimelineState, "windowEvents" | "comboW
+     if (cur && e.before && e.before.until < e.frame) finish(cur, e.before.until, "ran out");
+     const open = running.get(e.key);
+     if (OPENS.has(e.kind)) {
+-      // A refresh of the running stretch: an opening that merged with it, or replaced a window the cooldown kept.
+-      const refresh = open && !open.pressed && (e.kind === "refreshed" || (e.kind === "replaced" && !e.before?.pressed));
+-      if (open && refresh) {
++      // A refresh of the running stretch: an opening that merged with it, or replaced a window from before a cooldown.
++      if (open && (e.kind === "refreshed" || e.kind === "replaced")) {
+         // A second opener on its start's frame is no refresh (it stays in windowEvents).
+         if (e.frame !== open.from) open.refreshes.push(e);
+         open.from = e.frame;
+         continue;
+       }
+-      if (open) finish(open, e.frame, open.pressed ? "replaced" : "ran out");
+-      running.set(e.key, { key: e.key, first: e, refreshes: [], presses: [], shut: [], from: e.frame, pressed: false });
++      if (open) finish(open, e.frame, "ran out");
++      running.set(e.key, { key: e.key, first: e, refreshes: [], shut: [], from: e.frame });
+       continue;
+     }
+     if (e.kind === "shut") {
+@@ -86,13 +83,8 @@ export function windowHistoryOf(st: Pick<TimelineState, "windowEvents" | "comboW
+       continue;
+     }
+     if (!open) continue;
+-    if (e.kind === "pressed") {
+-      open.presses.push(e);
+-      open.pressed = true;
+-    } else if (e.kind === "used") {
+-      open.presses.push(e);
+-      finish(open, e.frame, "used");
+-    } else if (e.kind === "closed" || e.kind === "reset") finish(open, e.frame, e.kind);
++    if (e.kind === "used") finish(open, e.frame, "used", e);
++    else if (e.kind === "closed" || e.kind === "reset") finish(open, e.frame, e.kind);
+   }
+   for (const b of [...running.values()]) {
+     const w = st.comboWindow[b.key];
+diff --git a/packages/logs/src/windowsview.ts b/packages/logs/src/windowsview.ts
+index 2ad34600..36088573 100644
+--- a/packages/logs/src/windowsview.ts
++++ b/packages/logs/src/windowsview.ts
+@@ -221,24 +221,21 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
+         i > 0 ? `refreshed (the one from ${at(from)} still open)`
+         : e.kind === "forced" ? `opened for a logged press that found it shut (the log replay's, counting 1: replayCast)`
+         : e.kind === "ahead" ? `opened ahead for the press, by an opener logged inside the combo's own slow-down (OPENER)`
+-        : e.kind === "replaced" && e.before ? `opened (in place of the one from ${at(e.before.from)}, ${e.before.pressed ? "a press ran in it" : "kept by the cooldown"})`
++
+         : "opened";
+       const until = e.whileBuff ? `its buff ${e.whileBuff} ends` : at(e.until ?? e.frame);
+       out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: ${how} at ${at(e.frame)} (count ${e.count ?? 1}, ${source ?? "no source"}, until ${until})${e.source ? `, by ${sourceWords(e.source)}` : ""}${e.by !== undefined ? `, its trigger ${e.by}` : ""}${eventWords(e)}` });
+       from = e.frame;
+     }
+-    for (const e of w.presses) {
++    if (w.press) {
++      const e = w.press;
+       const m = pressed(e);
+       const by = m ? `used by ${shortSkill(m.skillId)} made at ${at(m.frame)}` : `pressed (${shortSkill(e.skillId ?? "?")}) at ${at(e.frame)}`;
+-      // Its end once the press's step is done (the cast's own stop moves it after the press: the state at its frame).
+-      const until = replay.stateAt?.(e.frame)?.comboWindow[w.key]?.until ?? e.until ?? e.frame;
+-      const after = e.kind === "pressed" ? `, open on to ${at(until)} for another press (combo-window-press)` : "";
+-      out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(e.before?.from ?? w.end.from)} ${by}${after}` });
++      out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(e.before?.from ?? w.end.from)} ${by}` });
+     }
+-    const ran = w.presses.length ? " (a press ran in it)" : " unused";
+-    if (w.end.how === "ran out") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} ran out at ${at(w.end.frame)}${ran}` });
++    if (w.end.how === "ran out") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} ran out at ${at(w.end.frame)} unused` });
+     else if (w.end.how === "closed") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} closed with its buff${w.first.whileBuff ? ` ${w.first.whileBuff}` : ""}` });
+-    else if (w.end.how === "reset") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} cleared at ${at(w.end.frame)} by a revival's level script${ran}` });
++    else if (w.end.how === "reset") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} cleared at ${at(w.end.frame)} by a revival's level script` });
+   }
+   // An event the cooldown kept out (combo-window-cooldown `shut`: actions.ts openCombo).
+   for (const e of replay.windowEvents ?? []) {

@@ -216,8 +216,6 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   before them on their event that changes what they read; the first that does changes the core. That would need every
   trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
   (`random --made-up --applying`, seeds 72 and 195).
-- **A second touch in a combo window that a stop kept open** repeats what opened the window. The old engine counts 180 raw
-  frames from the event and falls back to the enemy's infliction after them. No data decides it.
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
@@ -322,7 +320,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 4991 | 112 | 130 | 300 |
+| 4977 | 112 | 129 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -518,7 +516,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | SP given back is spent first and gives no energy | resources.ts gainSp | data |
 | A skill of a higher priority starts at once, others when the running one lets them | timing.ts actionGate | assumed for the priority |
 | A press waits until its operator's own hits have left the cast | timing.ts ownHitsLanded | **no reason found**: a player's habit, not the game's |
-| A combo's icon stays up after a press; an open window keeps the highest count | `combo-window-press`, `combo-window-count` | logs |
+| A press uses its combo's icon up, and its operator's own combo may light it again | casting.ts, [timeline.md](timeline.md) "A press uses its icon up" | logs (rounds 102, 106) |
+| An open window keeps the highest count | `combo-window-count` | logs |
 | A trigger during the cooldown is lost | `combo-window-cooldown` | logs (round 94) |
 | The end of a combo's cooldown is an event of its operator's, once for each cooldown, last in its frame; a ready combo has none | advance.ts, schedule.ts IN_FRAME | logs: Typhoeus's icon after 22 of 22 (round 99) |
 | One key fires the icon that came up first, of two the one the setting names | `combo-queue` | in-game test 126 |
