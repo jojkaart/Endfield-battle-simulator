@@ -81,8 +81,9 @@ impl Buffs {
 
     /// What a buff makes the attack button of the operator with these buttons: the first given, of several.
     pub fn attack_button(&self, buttons: &Buttons, now: Frame) -> Option<SkillId> {
-        let made = |on: &ActiveBuff| buttons.changed_attacks.iter().find(|(buff, _)| *buff == on.buff);
-        self.active.iter().filter(|x| x.is_on(now)).find_map(made).map(|&(_, skill)| skill)
+        let place = |buff: BuffId| self.active.iter().position(|x| x.buff == buff && x.is_on(now));
+        let on = buttons.changed_attacks.iter().filter_map(|&(buff, skill)| Some((place(buff)?, skill)));
+        on.min_by_key(|&(place, _)| place).map(|(_, skill)| skill)
     }
 
     /// Adds one; beyond the limit the oldest goes, without an event. Of several that are one buff it is the weakest,

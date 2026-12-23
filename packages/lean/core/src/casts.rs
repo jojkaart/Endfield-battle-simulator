@@ -12,7 +12,6 @@ use crate::kinds::SkillKind;
 use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
-
 use crate::time::{Frame, NEVER};
 use std::iter::repeat_n;
 

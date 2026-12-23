@@ -13,8 +13,7 @@ interface Exports {
   readonly play: () => void;
 }
 
-/** Each press's frame and skill. */
-/** Null: the player takes back whom they control. */
+/** Each press's frame and skill; null: the player takes back whom they control. */
 export type Presses = readonly (readonly [frame: number, skill: number | null])[];
 /** Who plays: these presses, whatever a press would wait for, or the player of a compiled rule list. */
 export type Player = { readonly presses: Presses } | { readonly rules: object };

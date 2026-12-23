@@ -9,7 +9,6 @@ use crate::play::{Press, advance, press, start};
 use crate::random::keyed;
 use crate::rules::{Input, MissedRings, RuleList, Step};
 use crate::time::Frame;
-
 use serde::Serialize;
 
 /// The most presses on one frame: more are a circle of skills that take no time.

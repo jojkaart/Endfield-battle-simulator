@@ -7,15 +7,16 @@ use crate::kinds::SkillKind;
 use crate::model::{BasicAttack, Deed, Model};
 use crate::time::Frame;
 
-/// Whether a press of the skill starts it on this frame.
+/// Whether a press of the skill starts it on this frame. The attack button asks on every frame, so what is quick to
+/// ask and mostly says no comes first.
 pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(press) = &skill.press else { return false };
-    usable(model, fight, id)
+    lets_go(model, fight, id)
+        && usable(model, fight, id)
         && (!skill.finisher
             || fight.stagger.can_be_finished(fight.now) && !attacks_are_enhanced(model, fight, skill.operator))
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
-        && lets_go(model, fight, id)
         && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
         && met(fight, press.available.as_ref(), Moment::with_count(1))
         && !behind_an_older_icon(model, fight, id)
