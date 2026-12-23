@@ -220,8 +220,7 @@ export class Hits {
       sp: sp === undefined ? null : this.spGain(sp, { ...reader, from: reader.skillId }, kind, spKind),
       spBeforeDamage: spBeforeDamage === true,
       energy: energy === undefined ? null : productOf([expressions.value(energy, reader), this.energyFactor(operator)]),
-      stagger: poise === undefined ? null : productOf([expressions.value(poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
-      staggersOnlyControlled: poiseControlledOnly === true,
+      stagger: poise === undefined ? null : productOf([expressions.value(poiseControlledOnly ? { if: { controlled: true }, then: poise } : poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
     this.folded.push({ strength: always });

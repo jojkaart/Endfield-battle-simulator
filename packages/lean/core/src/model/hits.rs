@@ -50,8 +50,6 @@ pub struct Hit {
     pub sp_before_damage: bool,
     pub energy: Option<Value>,
     pub stagger: Option<Value>,
-    /// Its Stagger is only the controlled operator's: a Final Strike's.
-    pub staggers_only_controlled: bool,
     pub heals: Option<Heal>,
 }
 

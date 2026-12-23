@@ -104,8 +104,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     beforeDamage,
     onInfliction: on.event === "inflictionApplied",
     onlyFrom: ("fromKinds" in on && on.fromKinds) || null,
-    byControlled: by === "controlled",
-    condition: expressions.condition(on.event === "stackAtLeast" ? withStack(on, condition) : condition, reader),
+    condition: expressions.condition(allOf(part), reader),
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
     delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
@@ -114,9 +113,12 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   };
 }
 
-/** It hears every change of its stack (listeners.ts) and waits for so many of it. */
-function withStack({ stack, atLeast }: Extract<KitTrigger["on"], { event: "stackAtLeast" }>, condition: Predicate | undefined): Predicate {
-  return { all: [{ stack, atLeast }, ...(condition ? [condition] : [])] };
+/** Its condition, with what it asks of its event: listeners.ts lets it hear every change of its stack, and anyone's deeds. */
+function allOf({ on, by, if: condition }: KitTrigger): Predicate | undefined {
+  const all: Predicate[] = condition ? [condition] : [];
+  if (on.event === "stackAtLeast") all.unshift({ stack: on.stack, atLeast: on.atLeast });
+  if (by === "controlled") all.unshift({ eventOperator: { controlled: true } });
+  return all.length > 1 ? { all } : all[0];
 }
 
 function choose(parts: Parts, { kind: _kind, options, ...rest }: ActionOf<"choose">, reader: Giver): object {
