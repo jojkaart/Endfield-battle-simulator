@@ -951,9 +951,12 @@ twice from one window across a cooldown reset, two combo hits with no trigger be
 ultimate at 28.88 s resets the team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than the
 window and nothing resets it (most combos) the two readings are the same.
 
-**Round 102: a plan, for review; nothing is changed yet.** A press uses its icon up (`used`), and an operator's own combo
-may light her icon like anyone's (the ban, engine-rules K20, goes). Counts at 69376591 to 7973e7af, the 97 one-target
-development logs unless said.
+**Round 102: a plan, for review; nothing is changed yet.** Two parts, to be judged apart: (1) a press uses its icon up
+(`used`); (2) an operator's own combo may light her icon like anyone's (the ban, engine-rules K20, goes). Counts at
+69376591 to 7973e7af, the 97 one-target development logs unless said.
+
+**Investigated:** (round 102) whether a used icon can be pressed again is no question for the owner: the logs' 5 of 185
+(below) answer it.
 
 *Why `kept` goes.*
 - **A used window isn't pressed again.** Where a press left a window open and its combo came off cooldown inside it, with
@@ -981,6 +984,10 @@ development logs unless said.
   Kay 81, Wulfgard 66, Chen Qianyu 52, Fluorite 3; outside the cooldown fell only Kay's 14 and one of Arcane's. So the new icons are
   Kay's under Tower 25's combo rate, and anyone's whose cooldown is reset while the combo is under way (Si's ultimate,
   Wulfgard's own at P5). Antal and Mimino have such triggers too and no case here.
+- **Its worth is being right about the game, not a number:** in the example teams it changes nothing (0.1% in one casual run).
+- **It makes both engines simpler.** The TypeScript engine loses one condition of openCombo. The lean core loses the
+  flag `not_by_own_combo`, its check, the `behind` it is passed for and the compiler's line, with the exception for a
+  combo's own next sequence (Rossi's), which needs none without the ban.
 
 *The readings side by side* (103 development logs; shut presses and older icons by measure's Time gates line):
 
@@ -1002,7 +1009,7 @@ early a press inside a teammate's stop could have come. With none at all it fall
 `used` c4f3's Gilberta press at 84.20 s starts her cooldown 1.3 s late, and her next two find no icon. Mended: no live
 window counts as unknown, the stop's start stands.
 
-*The 12 presses the plan shuts, that `kept` left open:*
+*The 12 presses the plan shuts, that `kept` left open* (the errors it was hiding: open-problems "Time gates" 11 to 13):
 
 | press | the trigger that explains it | how sure |
 |---|---|---|
@@ -1034,6 +1041,9 @@ Wulfgard, Kay), and can't be told without looking at them.
   `kept` is real somewhere and the plan falls. Between them, or with fewer than about 30 windows: undecided.
 - No further hold-out count for this plan, whatever comes out, but the final measure of the round that makes the change.
 
+**The answer: 2 of 75 (2.7%), the development logs' own rate.** The first part stands. So the 17 are presses whose
+trigger or cooldown the replay has wrong, not used icons that came back; which, the hold-outs can't be asked.
+
 *The example teams* (32 seeds, both starts, 300 s, the lists tuned under `kept`; change of the objective, `used` and own
 combo; own combo alone changes nothing in any of them unless said):
 
@@ -1045,8 +1055,9 @@ combo; own combo alone changes nothing in any of them unless said):
 | Typhoeus, Arcane, Liino, Kay | −8.8% ± 0.8 | −1.4% ± 1.0 (`used` alone −1.3%) |
 | Typhoeus, Arcane, Liino, Perlica | −2.4% ± 0.7 | −1.0% ± 1.0 |
 
-All of it is `used`. Probably the precise lists lose combos they pressed again from a used window (not checked), which logged players
-hardly ever do; a new search would win some back.
+All but that 0.1% is `used`. Probably the precise lists lose combos they pressed again from a used window (not checked),
+which logged players hardly ever do. So the round that makes the change also searches the lists again, precise and
+casual, on the lean core.
 
 *What changes:* actions.ts openCombo (the ban), casting.ts (`kept` stays a reading), the default here, replayrun.ts heldPress;
 the lean core's `combo-window-press` pin and its "can't open it" flag (packages/lean), last, after round 103; K20 in

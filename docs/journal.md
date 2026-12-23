@@ -4,9 +4,57 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 440 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 441 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up
+
+**Goal:** (1) a short summary, always printed, of what a log's replay or
+simulation skipped or played though it wasn't possible (principle 7); (2)
+why Typhoeus loses aerial shots when logged fights are played as
+simulations.
+
+**1. The account.** Every played log now accounts for all its presses and
+hits: played as logged, late, not played, played as another attack, or
+played against the simulator's rules, each with its reasons and its share
+of the damage (packages/logs account.ts, accountfill.ts). It must add up to
+the log's own counts, and a press or hit without a reason is "unexplained".
+Over the 103 development logs both the check's and the unaided run's add
+up, with nothing unexplained.
+
+**2. Typhoeus's loss** is 22.3 M of 86.1 M over 22 fights. The table by
+kind and cause is in [open-problems.md](open-problems.md), "The unaided
+simulation of the logs"; `scripts/probes/unaided/typhoeus-loss.ts` prints
+it. What came of its causes:
+
+- *A press tied with her hover's end* by 1–2 frames was dropped. The
+  unaided run now makes a press up to 3 frames after its kit's last frame,
+  and the account calls it late. One fight of 97 moved: a1aa −33.3 → −5.2%.
+- *Icons that had run out:* the icon's 6 s are right. Of 1570 presses on a
+  fresh icon there is no edge past its end, only our own placing's blur of
+  up to 5 frames (`scripts/probes/timing/icon-life.ts`).
+- *An already pressed icon holding the queue:* this led to the plan below.
+
+**A plan, no code yet:** a press uses its icon up, and an operator's own
+combo may light it again ([assumptions.md](design/assumptions.md),
+combo-window-press). A used window is pressed again in 5 of 185 cases. What
+round 49 kept it open for were other triggers: Kay's own burst, which the
+engine refused on an assumption nobody had checked, Wulfgard's own grenade
+after his ultimate's reset, and cooldowns that end late in the replay.
+Against it stood the hold-outs: 17 more presses find no icon there, where
+the development logs' rate gives 4. One count, its criterion committed
+first, asked whether used icons come back there: 2 of 75, the same rate. So
+the plan stands, and the 17 are errors of the replay that the open window
+hid. What it hid in the development logs is in open-problems "Time gates"
+11 to 13. The rule is a round of its own, its plan reviewed first: both
+engines change, and the example lists are searched again (the precise
+Typhoeus and Kay list loses 8.8% as it is).
+
+**Dead ends:** playing the log's hitless skill presses as casts (240 of 312
+can't start; the owner is asked in test 141 whether a button pressed in her
+hover does anything), and a tolerance of 5 frames for a run-out icon (two
+fights moved). Both diffs are in docs/tried.
 
 ## 2026-12-23: Round 98's end: Si stays controlled, the fourth slot's casual table again
 
@@ -519,57 +567,3 @@ the driver looks at next: after a press that is always the next one. At a
 delay of 0 the Kay list plays otherwise (82,592 → 87,983 from full energy)
 from one press on: Typhoeus's attack brought the SP to 100 in the middle of a
 frame, and the old player pressed Kay's battle skill on that same frame.
-
-## 2026-12-23: Round 96, agent B: what a kit remembers and gives, in the lean core
-
-Goal: set B of [stage 2's map](design/lean-core.md): buffs, stacks, energy, SP and the values a kit's numbers
-are read from, as far as the kits need them, so that they play on the lean core and give the old engine's fight.
-
-**Done.** All rows of the set, and no kit lacks anything of it: modifiers under a condition; stacks; ultimate energy given,
-taken, blocked; buffs on attributes; how a buff is given (its length, its layers, to whom, until when); Links a kit gives;
-costs and cooldowns that buffs change; food. The map says how the less plain parts are built.
-
-**Decisions.**
-- A stack is a number with a limit. As a buff without effects it was tried first, over every kit that has one, and can't
-  say three things that kits do (the map names them).
-- How long a buff lasts and how many layers come at once belong to what gives it, not to the buff.
-- What the compiler can turn into something the core knows, it does: a buff given to one operator alone is as many buffs as
-  there are operators, a Link is a buff of the team's, a skill's block on energy is a buff.
-- A modifier's condition is judged where the hit reads the modifier, in the hottest loop. Counted, it is 0.01% of a run of a
-  team that has one, and the loop itself 0.6% more of a team that has none: judging it at events would save next to nothing.
-
-**Found on the way.**
-- *Of several of a buff that count as one, the weakest goes at their limit.* The core dropped the oldest, and Mi Fu lost her
-  stronger Amaranthine Cleave to two weaker ones. `builds` (205 equal), random teams and made-up fights had not shown it:
-  the made-up kits had no such buff. An example's rotation did
-  (`node scripts/probes/timing/lean-rotations.ts`), and the made-up kits have such buffs now.
-- What a buff had left is read as it ends, not when a trigger hears of it: the slow-down of the skill that ended it had
-  held its clock by then (Ink Melt's team, frame 819; set C found the cause).
-- *The stage had made a landing dearer,* 28,433 → 32,396 instructions on the example team, all of it one line of set A's:
-  each judged press looked through every buff that is on for one that changes the attack button. The operator's buttons
-  name those buffs now: 28,468. `node scripts/probes/speed/lean-instructions.ts` counts this exactly, whatever else the
-  machine does; CPU time waits for the stage's last speed run.
-- The engine's own: a Corrosion applied inside a stop, and a new reaction taken for the one it replaces
-  ([Changes on their way](design/lean-core.md)). With the first mended in a copy, two more of the examples' rotations are
-  equal (Si, Laevatain, Liino, Gilberta; Typhoeus, Arcane, Liino, Perlica).
-
-**What still differs, and what isn't known.**
-- Of 2,038 made-up fights three differ, each as the reaction taken for another one would have it.
-- The examples' lists, two seeds: Typhoeus's teams with Arcane parted ways at frames 1198 (Kay) and 1893 (Perlica), and so
-  did the rotation of Estella, Si, Akekuri and Arcane from zero (3 frames). All three were one thing: the core played the
-  reset of Arcane's combo 9 frames into it, as a step of the cast, where the engine works it out at the cast. With that
-  alone moved in a copy of the old core (and a combo pressed in between slowed only until the reset) all three are equal.
-  Set C had mended it by then. The guess here before, that the engine gives back too much, was wrong for these: with
-  nothing given back to whom a slow-down spares they stayed as they were.
-- Three examples need the enemy's attacks at frames of their own and weren't compared: Catcher's, Ember's, Purrchena's.
-- Random teams' fights differ in about one of twenty since main's new player of the rule lists is in the engine: the core
-  still has the one before. With the engine's old player files put back in a copy, 250 of 250 are equal, 60 of them with
-  Arcane.
-
-**The review** (at f5678021) found no kit that plays wrong: 18 fights with Arcane's two touches in one window, which this
-round had never played, are equal. Mended after it: a status of no stacks or more than 4 is refused, or stops the fight
-with a name; unknown fields beside three more conditions and values are refused; what no kit needed is gone from the core
-and refused by the compiler.
-- *Dead end:* one of those refusals was at first any stack group whose buff ticks as it is given, and refused Liino, whose
-  ticks only heal. The border test then called an exemption unneeded, because her kit was no longer among those it
-  tries. A refusal is checked with `lean.ts census` before anything else is believed.

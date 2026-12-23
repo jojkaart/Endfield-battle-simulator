@@ -1909,7 +1909,8 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    development): whether such an icon shows at all (combo-window-press) is the next question of this kind.
    **Round 102:** it doesn't: pressed again in 5 of 185 cases, passed for a fresh icon in 110 of 120. The plan, a press uses
    its icon up and an operator's own combo may light it, is a draft in docs/design/assumptions.md combo-window-press;
-   against it, 17 more shut presses in the hold-outs, unexplained.
+   against it stood 17 more shut presses in the hold-outs, but there too a used icon is pressed again only in 2 of 75
+   cases, so they are errors of ours that the open window hid.
    **Round 95 (the journal entry "Round 95"): the late cooldowns are Tower 25's rate and, by elimination, the log's
    placement; one case (4d60) is unexplained** (scripts/probes/timing/cooldown-ends.ts over every combo cooldown of the
    development logs; Wulfgard and Typhoeus left out, Tower 25 apart: item 4). By the press that SET the cooldown:
@@ -1946,6 +1947,21 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    development presses pass an older icon (Liino's 18 s channel mostly) and the unaided simulation −0.9 points.
    In-game: [test 140](in-game-tests.md#test-140). Round 94: the case arises in 1 of 573 logged ultimates (d572 57.00 s, not
    pressed: `runs`), so nothing hangs on it.
+11. **Wulfgard's combo before his ultimate is placed after it** (round 102; hidden so far by combo-window-press `kept`):
+   1a77 11.03 and 79.97, 8056 6.87 and 112.90 s, each 1.1–2.2 s after his ultimate's placed start. His next combo comes
+   1.5–2.5 s later on a 17 s cooldown, so the ultimate (P5: it resets the combo) must lie between the two; for the
+   fourth the log's own cast event (111.05 s) is before the ultimate (111.77 s). **The fix, not built:** where two
+   presses of a combo are closer than its cooldown and a reset of it is placed just before the first, the first goes
+   before the reset. Then his own grenade's Heat, landing after the reset, lights the second's icon. Perhaps the same:
+   a7a7 49.50 s, his grenade landing 0.6 s before Si's ultimate resets the team's combos.
+12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
+   79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
+   0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely
+   the same edge. **Ruled out:** one shift for every cooldown (of the triggers in the last 0.1 s before our end only 8 of 19 were
+   pressed). **Still possible:** the press that set the cooldown placed late beside another's combo or ultimate (8 of
+   17 early ones pressed there, 2 of 11 elsewhere).
+13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
+   no trigger without it (round 102). Not looked into.
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).
