@@ -951,7 +951,8 @@ twice from one window across a cooldown reset, two combo hits with no trigger be
 ultimate at 28.88 s resets the team's combo cooldowns), a7a7 48.14 and 49.92 s. Where a cooldown is longer than the
 window and nothing resets it (most combos) the two readings are the same.
 
-**Round 102: a plan, for review; nothing is changed yet.** Two parts, to be judged apart: (1) a press uses its icon up
+**Round 102: a plan, reviewed 2026-12-23 ("go after changes": the changes are in it, "What changes" below); round 106
+makes it.** Two parts, their evidence judged apart, landing together (7 of the 12 shut presses need both): (1) a press uses its icon up
 (`used`); (2) an operator's own combo may light her icon like anyone's (the ban, engine-rules K20, goes). Counts at
 69376591 to 7973e7af, the 97 one-target development logs unless said.
 
@@ -1041,8 +1042,13 @@ Wulfgard, Kay), and can't be told without looking at them.
   `kept` is real somewhere and the plan falls. Between them, or with fewer than about 30 windows: undecided.
 - No further hold-out count for this plan, whatever comes out, but the final measure of the round that makes the change.
 
-**The answer: 2 of 75 (2.7%), the development logs' own rate.** The first part stands. So the 17 are presses whose
-trigger or cooldown the replay has wrong, not used icons that came back; which, the hold-outs can't be asked.
+**The answer: 2 of 75 (2.7%), the development logs' own rate.** The first part stands. That the 17 are presses whose
+trigger or cooldown the replay has wrong is an inference: section 6 leaves out a window with a trigger in the cooldown's
+last 2 s, so at most 2 of the 17 are in that count. The review's check on the development logs supports it (round 95's
+rows, own-combo triggers not marked): a press followed a trigger in the cooldown's last 2 s within 2 s in 5 of 81 cases
+with a used window still up, in 33 of 155 without one, so an open used window makes a press no likelier. A fairer control than
+the 2 s rate above, too: at the same operator's ordinary rate in the same log and the time left, 201 used windows that
+came back would have given about 157 presses; they gave 17, own-combo triggers among them.
 
 *The example teams* (32 seeds, both starts, 300 s, the lists tuned under `kept`; change of the objective, `used` and own
 combo; own combo alone changes nothing in any of them unless said):
@@ -1057,11 +1063,32 @@ combo; own combo alone changes nothing in any of them unless said):
 
 All but that 0.1% is `used`. Probably the precise lists lose combos they pressed again from a used window (not checked),
 which logged players hardly ever do. So the round that makes the change also searches the lists again, precise and
-casual, on the lean core.
+casual, on the lean core (needs round 105's searches on main).
 
-*What changes:* actions.ts openCombo (the ban), casting.ts (`kept` stays a reading), the default here, replayrun.ts heldPress;
-the lean core's `combo-window-press` pin and its "can't open it" flag (packages/lean), last, after round 103; K20 in
-docs/engine-rules.md and docs/combat-mechanics.md; tests: Kay's burst lights her icon off cooldown, a press uses the icon up.
+*What changes, as reviewed:*
+- **Both engines in one commit**, once round 105 is on main: `efsim rules` plays on the lean core and the log check on
+  the old engine, so one without the other gives two answers and fails tests/lean-comparison.
+- **`kept` is deleted, not kept as a reading** (as round 97 did with `typhoeus-combo-kept`), its diff in docs/tried: the
+  `else` in casting.ts, the `pressed` field and its window event, `kept.pressed ||` in actions.ts, openerAhead's extra
+  clause, the words in windowsview / gatesview, the lean core's pin and `OpenWindow.pressed`; and the ban on the own
+  combo with its flag, check, parameter and compiler line.
+- **The lean core's window isn't cleared at the press**: afflict.rs (`Repeat … again`, Arcane's touch) reads
+  `opened().by` afterwards. Its end is set to the frame before now and `by` stays; `open()` ignores ended windows.
+- replayrun.ts heldPress as above; K20 in docs/engine-rules.md and docs/combat-mechanics.md; open-problems "Time gates"
+  9, which says the logs decided that a used icon comes back.
+- **Edge cases:** a trigger landing before the press on its frame is used with it, one after it is lost to the cooldown;
+  a refused press uses nothing; forced and `ahead` windows close at the press; own events now update `comboTrigger` too,
+  which Arcane's touch can read. Unaffected: Rossi's sequence 2, Camille's Hunter Pursuit, comboPriority, the
+  Endministrator (his kit says `by: "teammate"`). No loop: the cooldown is set at the press, so only a reset or Tower
+  25's rate lets an own event through.
+- **Tests, failing before, in both engines:** an own hit after a reset in mid-combo lights the icon; a press, then a
+  reset, no trigger: no icon; the order of trigger and press on one frame. Then `smoke -- --examples` and repair for the
+  fixed rotations.
+- **It stops for a word with the lead** if a verdict or a damage total moves, if the development logs' shut presses pass 110
+  or the hold-outs' 29 in the one final measure, or if the two engines differ outside these two rules.
+- **Wulfgard's four are wrong without this rule too:** all four first presses (1a77 11.03 and 79.97 s, 8056 6.87 and
+  112.90 s) sit inside his own ultimate, 26–41 frames before the kit allows them. 8bca, aff7 and c28e are assumed, not
+  shown: `kept` needs our cooldown 0.4–1.4 s late, this rule 1.2–2 s.
 
 - `used`: the engine's reading from batch 3 to round 49.
 - `kept`: the default since round 49. The window stays open to its end through the press, its count used (a later

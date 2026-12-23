@@ -1838,9 +1838,10 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    [test 126](in-game-tests.md#test-126), the owner 2026-12-06):** one press fires the oldest icon up, first in,
    first out; icons that come up together by team order or the game's combo priority setting. `queue` is the
    default, a tie by TimelineScenario.comboPriority, else slot order (docs/journal/2026-12-06-14-round-55-combo-order-oldest-icon-first.md).
-   **Ruled out:** newest first (`stack`) and any order (`free`) as the game's rule. **Decided by the logs:** a used
-   icon comes back without a new trigger once its combo is ready (22 second presses from one window, Rossi's
-   sequences aside: Kay's Tower 25 fights, Wulfgard across a cooldown reset). **So the replay's windows are wrong
+   **Ruled out:** newest first (`stack`) and any order (`free`) as the game's rule. Round 51's "a used icon comes back
+   without a new trigger" is refuted (round 102: 5 of 185 such windows pressed, 2 of 75 in the hold-outs; its 22 second
+   presses, in Kay's Tower 25 fights and across Wulfgard's reset, have own-combo triggers); round 106 takes it out of both
+   engines (assumptions.md combo-window-press). **So the replay's windows are wrong
    where the logs press a newer icon with an older one up:** 236 of 603 presses with another operator's icon up, 93 of
    them with that older combo pressed next from the same window, no new trigger between, mostly 0.1–0.6 s later
    (3aa6, 4bfc, 9d9b: Arclight, then Perlica or Zhuang Fangyi, 14 times). **Still possible (which openings are
