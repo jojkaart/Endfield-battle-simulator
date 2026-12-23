@@ -1,6 +1,6 @@
 // Damage classes: hits every modifier treats alike. A class's zones start at what the panel gives, whatever a fight can't
 // change folded in (ATK with the enemy's defence, resistance), and each buff's part is what it adds to them.
-import { isDeepStrictEqual } from "node:util";
+
 import { Attr, attrModifier, attrName, attrTotal, type AttrType, type KitBuffModifier, type KitHit, type SkillType, type Zone } from "@efsim/engine";
 import { NEVER, type Condition } from "./expressions.ts";
 import { amountOf, part, type Part } from "./folded.ts";
@@ -107,14 +107,18 @@ export class Classes {
   /** By class, then zone: what it starts at, in its parts. */
   readonly starts: Record<string, Part>[] = [];
   private readonly team: Team;
+  /** By a class as text, which has all of its fields. */
+  private readonly numbers = new Map<string, number>();
 
   constructor(team: Team) {
     this.team = team;
   }
 
   number(wanted: DamageClass): number {
-    const at = this.list.findIndex((x) => isDeepStrictEqual(x, wanted));
-    return at >= 0 ? at : this.list.push(wanted) - 1;
+    const text = JSON.stringify(wanted);
+    const number = this.numbers.get(text) ?? this.list.push(wanted) - 1;
+    this.numbers.set(text, number);
+    return number;
   }
 
   /** The class of a status's own damage. */
