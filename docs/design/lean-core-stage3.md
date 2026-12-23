@@ -61,7 +61,8 @@ enemies or under a changed engine reading until step 5.
 - The cues guided search itself writes that the compiler doesn't know (Vulnerable, Breach, "two ultimates are ready") are
   said with conditions the core has: no Rust. Lift, Knock Down and Crush are over at once, and the search stops proposing
   them.
-- `--contribution` plays the whole report on the old engine until step 4, and says so in its first line.
+- `--contribution` plays on the core since step 4; where the core refuses the team or the list the report has none, and says
+  what is lacking.
 - **Two engines are never paired.** Every `--json` record names its engine. team-ab.ts puts `--variant`'s two sides into one
   `rules` table, which plays them on one engine; `--base` refuses to pair records of two.
 
@@ -100,6 +101,9 @@ the triggers on it, a tick the ATK of an earlier one, and each brings its raises
 The list is kept in `Zones` behind a flag. A second walk over the buffs for the report alone would be a second place that
 says which buffs count, and cost every fight 2% more instructions, since the compiler then no longer folds the walk into its
 callers; a type for each of the two would have doubled nearly the whole fight.
+A fight that doesn't ask pays for all of steps 3 and 4 with 0.6% more instructions (29,843 to 30,036 a landing): half is the
+flag, asked at each raise, the rest the empty list that goes along and a branch wherever something would be recorded. Asking the
+flag once a landing, with the walk compiled once for each answer, cost 1.2% more instead: the same loss of folding.
 
 **Step 3 against the old engine**: every number of `diagnose`'s tables, 23,574 of them, on the five example teams and the
 variants, from both starts, for the 0.3 s player and `casual`, two seeds each (104 fights). All equal but for three things:
@@ -113,7 +117,8 @@ variants, from both starts, for the 0.3 s player and `casual`, two seeds each (1
 ### Step 4: what contribution reads
 
 The credit's rules stayed as they were (rules.md "The contribution report", "The SP share"); only where they read from
-changed.
+changed. Two changes the owner decided came after, each a commit of its own: a recorded burst isn't SP-funded, and the
+energy share (rules.md "The energy share").
 
 *From the core, on the fight that asks:*
 
@@ -127,7 +132,7 @@ changed.
    happened, each with the number of landings before it. Who made each stack is counted outside (contribution.ts `Makers`),
    and no status in the core has to carry names. An infliction says how many stacks were there before, as Vulnerable does,
    or a stack made after the others ran out couldn't be told from one on top of them.
-3. SP by source, there since step 3, and what the casts cost.
+3. SP and energy by source, there since step 3; what the casts cost, and whether an energy gain has the efficiency in it.
 
 *From the compiler, beside the fight:* what each zone of a damage class starts at. A landing's base is these starts and its
 strength; what is above it are the raises, in the unit of their zone, so that the shares inside a zone are their amounts

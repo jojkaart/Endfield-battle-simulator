@@ -4,9 +4,45 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 444 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 445 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Contribution on the lean core, and what passes on ultimate energy
+
+Round 107, stage 3's step 4 ([plan](design/lean-core-stage3.md#step-4-what-contribution-reads)).
+
+**Goal.** `rules --contribution` played the whole report on the old engine. It should come from the core's fights without
+making a fight that doesn't ask slower, with the same numbers. Then two changes the owner had decided.
+
+**What was done.**
+
+- A landing's raises name a status or the Stagger as well as a buff, and the record has what the enemy suffered and by whom.
+  packages/lean contribution.ts works the report out from that; who made each stack is counted there, not in the core.
+- The old engine's report is deleted, with the five things it kept for it alone. A team or list the core can't play gets the
+  rest of the report, and a line saying what is lacking.
+- *A recorded burst isn't SP-funded* (Si's Artful Intent): the hits it replays have been through the SP share already. The
+  SP-funded damage of her teams is 25 to 52% less.
+- *The energy share* (rules.md): an ultimate's damage goes in part to the teammate whose buff raised the energy it was paid
+  with. Today that is Gilberta's Messenger's Song alone, 5.7% of Rossi's ultimates from empty gauges.
+- The compiler's list of what each folded number was made of (folded.ts) is gone: no kit folds anything into a teammate's.
+
+**Decisions.** Credit is passed on one step only (the owner): the SP share and the energy share both read the per-landing
+split, neither reads the other. Battle skills' energy stays the receiver's, for any operator's would have given the same. The
+energy share takes for granted that an efficiency buff lasts all fight, and a test over every kit fails when one doesn't.
+
+**Proof.** 104 fights saved from the old engine before it went, 11,103 numbers: all equal but 11 credits, by at most 0.07% of
+a fight's damage. There the old report was wrong, by asking for the makers of a status by frame and not by order.
+
+**Found on the way.**
+
+- "The same fight on the old engine" can't be had with `--dodge`: it gives the enemy attacks. `keepInputs` is the one option
+  the core refuses that changes nothing.
+- Faults put in one by one showed four lines of the port that did nothing, now gone, and tests that were missing: whose a
+  forced reaction is, a buff that reaches its owner alone, another operator's energy.
+- Arcane's Cluster Strike gives energy with and without her efficiency in one trigger, so an energy gain has to say which.
+
+**Next.** Step 5: what the core still refuses.
 
 ## 2026-12-23: The diagnosis comes from the lean core
 
@@ -549,75 +585,3 @@ lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
 Of the edits tried across the five Si teams, taking Si's and Rossi's battle
 skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
 the fourth's ultimate helped only Gilberta's team.
-
-## 2026-12-23: Round 99: Typhoeus's icon comes up at her combo cooldown's end with 8 Signs
-
-**Goal:** decide from the logs when Typhoeus's combo icon comes up. Round 97
-made every trigger inside a cooldown a lost one, and 20 of her 70 logged
-combo presses had no icon after it.
-
-**The answer:** she presses after all 22 cooldown ends at 8 Signs, 17 of
-them with no new Sign. So her icon comes up when the cooldown ends if she
-holds 8 Signs then, for the ordinary 6 s. 3 presses are left without one:
-one follows an away stretch, two sit on the edge by a frame or two. The
-table, both clocks and both halves of the logs, is in
-[assumptions.md](design/assumptions.md) combo-window-cooldown; the probes
-are scripts/probes/timing/typhoeus-icon.ts and typhoeus-icon-report.ts.
-
-**Against it, the owner's** tests 124 and 127. They said on 2026-12-23 that
-the timing was never tested and that what they saw is "only a one sided
-result". The conflict is written at both tests, not explained. Nor is it
-known why only she has this: her files name nothing that listens to
-combo_trigger_combo, and nothing adds a Sign over time.
-
-**The mechanism** (its plan, as the reviewer and the lead asked for it):
-
-1. A cooldown's end becomes an event, `comboCooldownEnded`, carrying its
-   operator. Only an operator whose own kit listens gets one.
-2. resources.ts `readySettings`, which every change of a ready frame goes
-   through, marks the operator's combo as cooling
-   (TimelineState.comboCooling).
-3. advance.ts reads the end from the live ready frames, so a cut, a rate or
-   a reset moves it, and runs it last in its frame (step `cooldownEnd`).
-4. Raising it takes the mark off: one event per cooldown, one for the two
-   forms of her combo, none for a combo ready since the fight's start.
-5. Her trigger cooldown_end opens the ordinary window if she holds 8 Signs.
-
-**Measured** (f93e0dc6 against 84dd44a4): no log's verdicts moved. Combo
-presses that find the window shut: development 57 → 45, hold-outs 15 → 12;
-her own 17 → 4, three of them placed late and one after an away stretch.
-Against it: presses past an older icon 140 → 145, five clear cases of her
-icon passed over (assumptions.md lists them). The unaided simulation's mean
-−27.4 → −26.3% (Typhoeus −31.2 → −25.2%); 8bca alone is worse, not looked
-into (open-problems, the unaided simulation). The example lists as they are:
-the Kay team +4.31% ± 0.56, the Perlica team −1.55% ± 0.77 (its list was
-searched under the old rule; round 98 searches both). Every list passes its
-300 s checks.
-
-**Found by the second review:** a press made before the log
-(replayrun.ts `withCastBeforeLog`) moves the ready frames back by itself and
-lost the mark. It carries it now.
-
-**In the lean core too**, without a state field: the end is something to come
-in its schedule, moved whenever the cooldown is (lean-core.md, Set B). The mark
-isn't needed: a pending end says that a cooldown ran. Refused for an operator
-who also has a buff on that cooldown's speed (no kit has both). Checked: 100
-random teams with her and 3,937 made-up fights are equal (`random --made-up
---paths` makes such triggers now), and her two teams over 32 seeds, both starts
-and three players: the Kay team in all 192 fights, the Perlica team in 177 of
-192. Of the 15, a Corrosion applied inside a stop explains 14, the reset of
-Arcane's combo one (`tight`, seed 1011); both were known (lean-core.md "Changes
-on their way"), and with the engine's Corrosion rule changed on a copy the 14
-are equal. Four builds differ, by the first of the two.
-
-**Dropped, the first form** (4473ee38, found wrong in the code review): the
-four triggers opened the window at the Sign, its end set to the ready frame
-plus 6 s. Every stop before the cooldown's end lengthened the icon (7–11 s
-in fc63 and 1d91), a cooldown moved later left the end where it was, and
-its guard against Signs the combo takes away missed the case it was written
-for (c77c 112.53 s). A window that starts later must be opened later.
-
-**Also found:** cast events sharing one ms are in the export's own order,
-never the presses' ([data.md](design/data.md) "Cast events of one ms").
-Round 57's "27 of 28 pairs put the older press first" is 13 of 14 on the
-pairs that can tell.

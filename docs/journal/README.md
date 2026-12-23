@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Contribution on the lean core, and what passes on ultimate energy](2026-12-23-22-contribution-on-the-lean-core-and-what-passes-on-ultimate.md)
 - [2026-12-23: The diagnosis comes from the lean core](2026-12-23-15-the-diagnosis-comes-from-the-lean-core.md)
 - [2026-12-23: Round 105: the rule searches play on the lean core](2026-12-23-13-round-105-the-rule-searches-play-on-the-lean-core.md)
 - [2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up](2026-12-23-12-round-102-a-replay-says-what-it-skipped-and-a-combo-s-press.md)

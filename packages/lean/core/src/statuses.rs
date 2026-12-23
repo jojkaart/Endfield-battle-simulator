@@ -4,7 +4,6 @@
 use crate::ids::{MOST_OPERATORS, OperatorId};
 use crate::kinds::{Element, Reaction};
 use crate::model::Model;
-
 use crate::time::{Frame, Hold, SECOND, next_after};
 use crate::zones::{AtkOfThen, Raiser, Zone, Zones};
 use serde::Serialize;
