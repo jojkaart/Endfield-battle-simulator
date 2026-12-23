@@ -70,8 +70,7 @@ export interface Ticket {
    * n of the SINGLE_SLOTS (weightOf), so other single-threaded jobs fill the rest of the machine beside it; absent: one.
    */
   readonly workers?: number;
-  /** The command as its words (the waiter's own; `command` is them joined): what a re-point (repointTicket) rewrites. */
-  readonly argv?: readonly string[];
+
   /**
    * What the job computes, written by the job itself (round 66, the round-64-measure-identity report point 5: a peer
    * measure was found by parsing each ticket's command back into its code, base and readings): a measure's plain

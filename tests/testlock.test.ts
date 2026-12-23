@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, repointFile, repointTicket, statusLines, takeRepoint, ticketEndsIn } from "../scripts/testlock.ts";
+import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
 import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
@@ -395,55 +395,36 @@ describe("a single-threaded job of several workers", () => {
   });
 });
 
-// Round 42 (the round-41-tangtang report point 1): a waiting ticket re-pointed at another command, its place kept.
-describe("re-pointing a waiting ticket", () => {
-  it("hands the waiter the new command once, and refuses a ticket whose run started", () => {
-    const dir = mkdtempSync(join(tmpdir(), "testlock-repoint-"));
-    try {
-      const file = join(dir, "1-1.json");
-      writeFileSync(file, JSON.stringify(ticket(1, "short", 0)));
-      expect(takeRepoint(file)).toBeNull();
-      repointTicket(file, ["node", "measure.ts", "--snapshot", "new"]);
-      expect(takeRepoint(file)).toEqual(["node", "measure.ts", "--snapshot", "new"]);
-      expect(takeRepoint(file)).toBeNull();
-      writeFileSync(file, JSON.stringify(ticket(1, "short", 0, 5)));
-      expect(() => repointTicket(file, ["x"])).toThrow(/has started/);
-      expect(repointFile(file).endsWith(".json")).toBe(false);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 // Round 70 (the round-68-engine report point 1): a premerge 35 min into the queue lost its place to a restart.
-describe("the place a restart's ticket leaves", () => {
-  it("keeps an earlier boot's ticket's place for the first new ticket of its worktree, kind and label", () => {
+describe("the place a stopped ticket leaves", () => {
+  it("is kept for the first new ticket of its worktree, kind and label", () => {
     const dir = mkdtempSync(join(tmpdir(), "testlock-places-"));
     try {
       const old = (pid: number, kind: LockKind, label: string, arrival: number) => ({ ...ticket(pid, kind, arrival, undefined, { worktree: "wt", label }), boot: "an earlier boot" });
       writeFileSync(join(dir, "1000-1.json"), JSON.stringify(old(1, "premerge", "premerge", 1000)));
       writeFileSync(join(dir, "2000-2.json"), JSON.stringify(old(2, "short", "measure.ts", 2000)));
-      // A ticket of this boot whose process is gone leaves no place.
-      writeFileSync(join(dir, "3000-3.json"), JSON.stringify({ ...ticket(2 ** 22 + 7, "premerge", 3000, undefined, { worktree: "wt", label: "premerge" }), boot: readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() }));
+      // A dead process of this boot: a waiting ticket leaves its place, one that ran none (round 110).
+      const dead = { ...ticket(2 ** 22 + 7, "job", 3000, undefined, { worktree: "wt", label: "efsim rules" }), boot: readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim() };
+      writeFileSync(join(dir, "3000-3.json"), JSON.stringify(dead));
+      writeFileSync(join(dir, "4000-4.json"), JSON.stringify({ ...dead, arrival: 4000, claimed: 5000 }));
+      const pruned = Date.now();
       expect(liveTickets(dir)).toEqual([]);
-      const boot = 10_000;
-      const now = boot + 60_000;
-      expect(keptPlaces(dir, now, boot).map((p) => p.place.ticket.pid)).toEqual([1, 2]);
-      expect(keptPlaceLines(keptPlaces(dir, now, boot).map((p) => p.place), now, boot)).toEqual([
-        "Places a restart's tickets left (the first new ticket of the same worktree, kind and label takes its place, for 29 min more):",
-        "  wt: premerge premerge, queued 1 min ago",
-        "  wt: short measure.ts, queued 1 min ago",
-      ]);
+      const now = pruned + 60_000;
+      expect(keptPlaces(dir, now).map((p) => p.place.ticket.arrival)).toEqual([1000, 2000, 3000]);
+      const lines = keptPlaceLines(keptPlaces(dir, now).map((p) => p.place), now);
+      expect(lines).toHaveLength(4);
+      expect(lines[1]).toMatch(/^ {2}wt: premerge premerge, queued \d+ min ago, kept for 29 min more$/);
+      expect(claimPlace(dir, { worktree: "wt", kind: "job", label: "efsim rules" }, now)).toBe(3000);
       // Another worktree's, another kind's or another label's ticket takes nothing; the first claimant takes it once.
-      expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now, boot)).toBeUndefined();
-      expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now, boot)).toBeUndefined();
-      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "smoke.ts" }, now, boot)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "smoke.ts" }, now)).toBeUndefined();
       // A premerge whatever its label (the suites it still runs).
-      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "suites logs" }, now, boot)).toBe(1000);
-      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "premerge" }, now, boot)).toBeUndefined();
-      // Past PLACE_KEPT_MS after the boot the places go.
-      expect(keptPlaces(dir, boot + PLACE_KEPT_MS + 1, boot)).toEqual([]);
-      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "measure.ts" }, now, boot)).toBeUndefined();
+      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "suites logs" }, now)).toBe(1000);
+      expect(claimPlace(dir, { worktree: "wt", kind: "premerge", label: "premerge" }, now)).toBeUndefined();
+      // Past PLACE_KEPT_MS the places go.
+      expect(keptPlaces(dir, now + PLACE_KEPT_MS)).toEqual([]);
+      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "measure.ts" }, now)).toBeUndefined();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

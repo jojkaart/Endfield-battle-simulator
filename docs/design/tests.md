@@ -689,10 +689,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   run times through the queue's rules twice (lockqueue.ts
   replayArrivals): the 12 plain or single runs under 10 min waited 460 →
   90 min, premerges 488 → 454, test suites 433 → 427, short jobs 95 →
-  170 (the side lane's turns). A queued measure whose code a
-  fix overtook keeps its place: `npm run measure -- --repoint [<pid>]`
-  points it at a new snapshot of the tree before its run starts
-  (refused after; the round-41-tangtang report point 1).
+  170 (the side lane's turns). A queued job whose code or arguments a
+  fix overtook keeps its place: stop it and queue it again within 30 min
+  (testlock.ts claimPlace: the first new ticket of the same worktree, kind
+  and label takes a stopped one's arrival; round 110, the
+  round-85-rollouts report point 1).
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job

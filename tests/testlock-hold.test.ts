@@ -150,6 +150,7 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(1);
     await other.release();
     expect(await runEach(each)).toEqual({ failed: 0, left: 0 });
+    expect(readFileSync(join(dir, "logs/chain-1.log"), "utf8")).toMatch(/takes the place its stopped ticket left/);
     // Lines expected longer than the budget left: none queued.
     expect(await runEach({ ...each, name: "long", expected: 5000, budgetMs: 4000 })).toEqual({ failed: 0, left: 2 });
   }, testTimeout(60_000));

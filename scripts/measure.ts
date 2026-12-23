@@ -197,13 +197,6 @@
 //   --help, -h          this text. The options are checked before the run queues for the lock (the readings against
 //                       the registered assumptions too): a typo fails in seconds
 //   --live              read the working tree when the run starts (after the queue's wait), not as it was queued
-//   --repoint [<pid>]   alone: this worktree's queued measure that hasn't started yet measures the working tree as it
-//                       is now, its place in the queue kept (round 42, the round-41-tangtang report point 1: a fix found
-//                       while a measure waited cost the queue place, three waits for one answer): a new snapshot of the
-//                       tree replaces its --snapshot, printed "re-pointed: snapshot <old> → <new>, queue place kept";
-//                       refused once its run started (a run never mixes two snapshots), for a measure of --at's commit,
-//                       and for a --split after HEAD moved (its base was pinned at queue time). <pid> (from
-//                       with-lock --status) picks one of several queued measures
 //   --no-kit-reach      measure every log on the code even when the change from --base edits only kit files (round 46,
 //                       the round-45-bias report point 1: a one-node gear change replayed all 129 logs, 40 min under
 //                       load): by default such a plain --base run measures the code on the logs whose team has a
@@ -3506,14 +3499,6 @@ async function entry(): Promise<void> {
   // The options before anything else: --help prints the header's usage, a bad option fails in a second, not after the
   // queue's wait (round 13). Inside the lock (no lock file) main parses them again.
   if (printHelp(argv, import.meta.url)) process.exit(0);
-  if (argv[0] === "--repoint") {
-    try {
-      process.exit(await (await import("./measure-queue.ts")).repointMeasure(argv.slice(1)));
-    } catch (e) {
-      process.stderr.write(`measure: ${e instanceof Error ? e.message : String(e)}\n`);
-      process.exit(2);
-    }
-  }
   let problem: string | null = null;
   try {
     // An edits file is a diff from here on (editsArgs), made now over the code measured.
