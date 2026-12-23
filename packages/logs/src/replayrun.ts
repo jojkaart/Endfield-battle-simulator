@@ -6,7 +6,7 @@
 // (improvement round 14).
 
 import {
-  activeAt, advance, allActions, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, startsBy as startsByLimit, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
+  activeAt, advance, allActions, comboReadyFrame, cooldownEndCombos, damageOptions, breakHold, breakHoldFrames, readingOf, holdWorld, pauseHold, ownHitsLanded, earliestStart, startsBy as startsByLimit, exclusiveUntil, startGateWords, Attr, setPoise, holdStagger, isStaggered, buffModifiers, createContext, refillPoise, skillAvailable, skillCosts, staggerFrames, FPS, init, replayCast, replayWindowCount, windowBefore, windowKey, withWindowEvent, kitHitEntries, parseReactionEvent,
   type ActiveBuff, type GameData, type PlannedJump, type LandedHit, type Modifier, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState, type WindowOpener as TimelineWindowOpener,
 } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
@@ -191,13 +191,17 @@ export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pi
   const scheduled = [...st.scheduled, ...ran.scheduled.filter((x) => !st.scheduled.includes(x) && x.kind !== "hit" && x.kind !== "auto").map((x) => ({ ...x, frame: back(x.frame), ...(x.launchAt !== undefined ? { launchAt: back(x.launchAt) } : {}) }))];
   const acting = ran.acting[c.operator];
   const moved = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, a[k] === v ? v : back(v)]));
+  const readyAt = moved(st.readyAt, ran.readyAt);
+  // Its combo's cooldown still running at the log's start keeps its end's event (TimelineState.comboCooling, round 99).
+  const cooling = ran.comboCooling?.[c.operator] && comboReadyFrame({ readyAt }, cooldownEndCombos(ctx, c.operator)) > 0;
   return {
     ...st,
     buffs,
     scheduled,
     casts: [...st.casts, ...ran.casts.slice(st.casts.length).map((x) => ({ ...x, frame: back(x.frame) }))],
     ...(acting ? { acting: { ...st.acting, [c.operator]: { ...acting, frame: back(acting.frame), ...(acting.skips ? { skips: acting.skips.map((k) => ({ ...k, at: back(k.at) })) } : {}) } } } : {}),
-    readyAt: moved(st.readyAt, ran.readyAt),
+    readyAt,
+    ...(cooling ? { comboCooling: { ...st.comboCooling, [c.operator]: true as const } } : {}),
     triggerState: Object.fromEntries(Object.entries(ran.triggerState).map(([k, v]) => [k, st.triggerState[k] === v ? v : { ...v, readyAt: back(v.readyAt) }])),
     stacks: { ...st.stacks, ...(ran.stacks[c.operator] ? { [c.operator]: ran.stacks[c.operator] as Readonly<Record<string, number>> } : {}) },
   };

@@ -783,7 +783,9 @@ docs/open-problems.md "Time gates" item 4).
 ## combo-window-cooldown
 
 **Stands: `shut`**, the default since round 97, for every operator (Typhoeus's icon also comes up at the cooldown's end
-itself, if she holds 8 Signs then, since round 99: below). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
+itself, if she holds 8 Signs then, since round 99: below). A simulation's numbers under `ready` are off: its window's
+end is set ahead and lengthened by the stops before it opens (round 99's review; the round that removes the reading takes
+this out). Decided by the logs in round 94; rounds 47 to 96 played `trigger`, after presses a fraction of a second past a
 trigger inside the cooldown, which are cooldowns placed too late. Every reading's icons were laid over all 1715 regular combo presses of the
 103 development logs (scripts/probes/timing/cooldown-triggers.ts collects, cooldown-triggers-report.ts prints; `--cases` the
 disputed presses one a line). What each option leaves unexplained:

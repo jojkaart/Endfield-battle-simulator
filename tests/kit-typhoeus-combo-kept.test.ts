@@ -8,13 +8,16 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, apply, COMBO_WINDOW_FRAMES, createContext, earliestStart, init, nextChangeAfter, queueFrame, stateKey, windowsAhead, type TimelineContext, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
+import { withCastBeforeLog } from "@efsim/logs";
 import { runTriggers } from "../packages/engine/src/timeline/actions.ts";
 import { cloneState, windowOf } from "./helpers/state.ts";
 
 const data = loadGameData();
-const sc = readScenario(join(resolve(dirname(fileURLToPath(import.meta.url)), ".."), "examples/typhoeus-arcane-liino-kay.scenario.json"));
+const example = (name: string) => readScenario(join(resolve(dirname(fileURLToPath(import.meta.url)), ".."), `examples/${name}.scenario.json`));
+const sc = example("typhoeus-arcane-liino-kay");
 const T = "chr_0034_typhoea";
 const ARCANE = "chr_0032_lizhiyan";
+const SI = "chr_0036_jsspsi";
 const COMBO = `${T}_combo_skill`;
 const combos = [COMBO, `${T}_combo_skillfloating`];
 const AT = 300, READY = 420;
@@ -24,8 +27,8 @@ const signsOf = (st: State): unknown => st.stacks[T]?.["signs"];
 const withSigns = (st: State, signs: number): State => ({ ...st, stacks: { ...st.stacks, [T]: { ...st.stacks[T], signs } } });
 /** Both forms of her combo ready at a frame, the cooldown running. */
 const readyFrom = (st: State, ready: number): State => ({ ...st, comboCooling: { [T]: true }, readyAt: { ...st.readyAt, ...Object.fromEntries(combos.map((c) => [c, ready])) } });
-const context = (reading?: string): TimelineContext =>
-  createContext(data, { ...sc, rotation: [], durationFrames: 60 * 30, recordWindows: true, options: { ...sc.options, teammateAttacks: false, assume: { ...sc.options.assume, ...(reading ? { "typhoeus-combo-kept": reading } : {}) } } });
+const context = (reading?: string, team = sc.team): TimelineContext =>
+  createContext(data, { ...sc, team, rotation: [], durationFrames: 60 * 30, recordWindows: true, options: { ...sc.options, teammateAttacks: false, assume: { ...sc.options.assume, ...(reading ? { "typhoeus-combo-kept": reading } : {}) } } });
 
 /** Frame 300 with nobody casting, her Signs at `signs`, her combo cooling until `ready`. */
 function setUp({ signs = 8, ready = READY, reading }: { signs?: number; ready?: number; reading?: string } = {}) {
@@ -74,6 +77,32 @@ describe("Typhoeus's icon at her combo cooldown's end (typhoeus-combo-kept)", ()
     }
   });
 
+  it("Si's ultimate cuts her cooldown: her icon comes up at the new end, and only there", () => {
+    const si = example("si-laevatain-liino-gilberta").team.find((b) => b.operator === SI);
+    if (!si) throw new Error("no Si in the example");
+    const ctx = context(undefined, sc.team.map((b) => (b.operator === "chr_0040_sweetpie" ? si : b)));
+    const start = withSigns(advance(ctx, init(ctx), AT), 8);
+    const cast = apply(ctx, burst(ctx, start), { operator: T, skill: COMBO, at: AT });
+    const full = withSigns(advance(ctx, cast, AT + 60), 8);
+    const ready = (st: State): number => Math.ceil(st.readyAt[COMBO] ?? 0);
+    const end = advance(ctx, apply(ctx, { ...full, energy: { ...full.energy, [SI]: 80 } }, { operator: SI, skill: `${SI}_ultimate_skill`, at: AT + 70 }), ready(cast) + 400);
+    expect(ready(end)).toBeLessThan(ready(cast));
+    expect(openings(end)).toEqual([AT, ready(end)]);
+    // Without it, at the cooldown's own end.
+    expect(openings(advance(ctx, full, ready(cast) + 400))).toEqual([AT, ready(cast)]);
+  });
+
+  it("her combo made before the log keeps its cooldown's end inside it (withCastBeforeLog)", () => {
+    const ctx = context();
+    const st = withCastBeforeLog(ctx, init(ctx), { operator: T, skillId: COMBO, start: -1000 });
+    const ready = Math.ceil(st.readyAt[COMBO] ?? 0);
+    expect(ready).toBeGreaterThan(0);
+    expect(st.comboCooling?.[T]).toBe(true);
+    expect(windowOf(advance(ctx, withSigns(advance(ctx, st, 60), 8), ready), T)).toMatchObject(from(ready));
+    // Its cooldown over before the log: nothing left to end.
+    expect(withCastBeforeLog(ctx, init(ctx), { operator: T, skillId: COMBO, start: -40000 }).comboCooling?.[T]).toBeUndefined();
+  });
+
   it("a reset at the state's own frame: the event is due there, the driver looks at the next frame, the key tells it from a cooldown long over", () => {
     const { ctx, st } = setUp();
     const reset = readyFrom(st, AT);
@@ -100,8 +129,8 @@ describe("Typhoeus's icon at her combo cooldown's end (typhoeus-combo-kept)", ()
     const ctx = context();
     const start = withSigns(advance(ctx, init(ctx), AT), 8);
     const cast = apply(ctx, burst(ctx, start), { operator: T, skill: COMBO, at: AT });
-    // Her combo takes the Signs 35 frames in.
-    const signed = burst(ctx, advance(ctx, cast, AT + 30));
+    // Her combo takes the Signs 35 frames in; her action is ended by hand before the Sign, so only the taking tells.
+    const signed = burst(ctx, { ...advance(ctx, cast, AT + 30), acting: {} });
     expect(signsOf(signed)).toBe(8);
     const after = advance(ctx, signed, Math.ceil(cast.readyAt[COMBO] ?? 0) + 10);
     expect(signsOf(after)).toBeLessThan(8);
