@@ -221,24 +221,20 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
         i > 0 ? `refreshed (the one from ${at(from)} still open)`
         : e.kind === "forced" ? `opened for a logged press that found it shut (the log replay's, counting 1: replayCast)`
         : e.kind === "ahead" ? `opened ahead for the press, by an opener logged inside the combo's own slow-down (OPENER)`
-        : e.kind === "replaced" && e.before ? `opened (in place of the one from ${at(e.before.from)}, ${e.before.pressed ? "a press ran in it" : "kept by the cooldown"})`
         : "opened";
       const until = e.whileBuff ? `its buff ${e.whileBuff} ends` : at(e.until ?? e.frame);
       out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: ${how} at ${at(e.frame)} (count ${e.count ?? 1}, ${source ?? "no source"}, until ${until})${e.source ? `, by ${sourceWords(e.source)}` : ""}${e.by !== undefined ? `, its trigger ${e.by}` : ""}${eventWords(e)}` });
       from = e.frame;
     }
-    for (const e of w.presses) {
+    if (w.press) {
+      const e = w.press;
       const m = pressed(e);
       const by = m ? `used by ${shortSkill(m.skillId)} made at ${at(m.frame)}` : `pressed (${shortSkill(e.skillId ?? "?")}) at ${at(e.frame)}`;
-      // Its end once the press's step is done (the cast's own stop moves it after the press: the state at its frame).
-      const until = replay.stateAt?.(e.frame)?.comboWindow[w.key]?.until ?? e.until ?? e.frame;
-      const after = e.kind === "pressed" ? `, open on to ${at(until)} for another press (combo-window-press)` : "";
-      out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(e.before?.from ?? w.end.from)} ${by}${after}` });
+      out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(e.before?.from ?? w.end.from)} ${by}` });
     }
-    const ran = w.presses.length ? " (a press ran in it)" : " unused";
-    if (w.end.how === "ran out") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} ran out at ${at(w.end.frame)}${ran}` });
+    if (w.end.how === "ran out") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} ran out at ${at(w.end.frame)} unused` });
     else if (w.end.how === "closed") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} closed with its buff${w.first.whileBuff ? ` ${w.first.whileBuff}` : ""}` });
-    else if (w.end.how === "reset") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} cleared at ${at(w.end.frame)} by a revival's level script${ran}` });
+    else if (w.end.how === "reset") out.push({ t: msOf(w.end.frame), text: `WINDOW ${keyWords(w.key)}: the window from ${at(w.end.from)} cleared at ${at(w.end.frame)} by a revival's level script` });
   }
   // An event the cooldown kept out (combo-window-cooldown `shut`: actions.ts openCombo).
   for (const e of replay.windowEvents ?? []) {

@@ -45,9 +45,9 @@ describe("pairing an instance with the log's run by value (round 16, arcane-will
   it("pairs e82d's first Doubles Susceptibility with its own 0.1794 run, not Arcane's talent run under the same name", () => {
     const [e82d] = devFixtures({ ids: ["e82d"] });
     const rows = kitBuffClock(data, (e82d as NonNullable<typeof e82d>).fx, "chr_0032_lizhiyan:doubles_susceptibility");
-    const first = rows.find((r) => Math.abs(r.start - 6900) < 100);
+    const first = rows.find((r) => Math.abs(r.start - 4270) < 100);
     expect(first?.values?.some((v) => Math.abs(v - 0.179399) < 1e-5)).toBe(true);
-    // The refreshed run from 3.98 s (listed across the instance's start), not the talent's 0.197 run from 7.02 s.
+    // The run from 3.98 s, not the talent's 0.197 run from 7.02 s.
     expect(first?.lane).toMatchObject({ since: 3983, byValue: true });
     expect(clockView(data, [e82d as NonNullable<typeof e82d>], "chr_0032_lizhiyan:doubles_susceptibility")).toMatch(/log since 3\.98, listed to 8\.56, next unlisted 8\.65 \(value 0\.179399, the instance's\)/);
   });

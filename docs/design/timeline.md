@@ -442,6 +442,39 @@ When an operator may act again after casting a skill (engine
   order lines, GateRow.icons) and `replay --windows` name the icons up at
   each logged press.
 
+### A press uses its icon up (rounds 102 and 106)
+
+A combo's press takes its window away: another press needs a new trigger, even where the combo is ready again before the
+window's 6 s are over (a cooldown reset, Tower 25's combo rate). And an operator's own combo lights her icon like
+anyone's, where her cooldown lets it. Both are settled by the logs (97 one-target development logs at 69376591 to
+7973e7af), so neither is a reading. From round 49 to 105 a pressed window stayed open to its end (its diff:
+docs/tried/2026-12-23-press-uses-icon-up-the-kept-window.diff), and an own combo opened only the window of its next sequence.
+
+*A used icon doesn't come back.*
+- Where a press's combo was ready again inside its window's 6 s with no new trigger, it was pressed in 5 of 185 cases (hold-outs
+  2 of 75); an ordinary icon is pressed within 2 s 83–88% of the time (`node
+  scripts/probes/timing/cooldown-triggers-report.ts <rows>`, sections 6 and 1). At the same operator's ordinary rate in the
+  same log 201 such windows would have given about 157 presses; they gave 17, own combos' triggers among them.
+- Where a fresh icon and a used one's window were both up, the fresh one was pressed 110 times of 120, 67 of the 73 where
+  the used one was the older (icon-life.ts `--queue`, at 93b22be5).
+- Round 49 had kept the window open for Kay's and Wulfgard's second presses, which have triggers of their own: her own
+  burst, his own grenade's Heat.
+- The game's data has no field for it: only Xaihi's, Rossi's and Liino's trial's triggers are in the files
+  (TriggerComboSkillAction), the rest is native code with one 6 s setting (`comboSkillPendingInterval`).
+
+*An own combo lights the icon.*
+- The game's text excludes the own combo where the game does: the Endministrator's says "when another operator in the team
+  deals DMG with combo skills", no other combo's does. Kay's says "Arts Burst DMG is dealt to the enemy", and her combo
+  "forcibly applies a Nature Burst".
+- Own combos lit 11 icons no one else had (Kay 10 in 6271 and c77c, Arcane 1 in b7b3): all 11 were pressed; of the same two
+  operators' other windows 318 of 326.
+- It touches few: the own combo's event mostly comes inside her cooldown, where it is lost. The icons are Kay's under Tower
+  25's combo rate, and anyone's whose cooldown is reset while the combo is under way (Si's ultimate, Wulfgard's own at P5).
+
+A trigger that comes before the press on its frame is used with it; one after it is lost to the cooldown. A window the
+log replay forces or takes from an opener ahead of its press closes at the press like any other. The presses the rule leaves
+without an icon are errors of the replay that the open window had hidden: [open problems](../open-problems.md) "Time gates" 11 to 13.
+
 ## Simulation model
 
 Two stages:

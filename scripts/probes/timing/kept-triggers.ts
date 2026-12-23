@@ -51,10 +51,8 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       if (x.key !== op) continue;
       for (const r of x.ready ?? []) if (combos.has(r.skillId)) readyAt.push({ frame: x.frame, to: r.to });
       if (x.trigger && !triggers.includes(x.trigger.frame)) triggers.push(x.trigger.frame);
-      // Round 53: not the window the log replay opens for a press that found it shut (replayCast), which round 49's
-      // count took for a fresh trigger at the press itself (delay 0.00); round 54: its own mark (TracedWindow.forced).
-      const forced = x.to?.forced === true;
-      if (x.to && !forced && (!x.from || x.to.from !== x.from.from) && !triggers.includes(x.to.from)) triggers.push(x.to.from);
+      // The window the log replay opens for a press that found it shut (replayCast) is gone with that press: never here.
+      if (x.to && (!x.from || x.to.from !== x.from.from) && !triggers.includes(x.to.from)) triggers.push(x.to.from);
     }
     triggers.sort((a, b) => a - b);
     const name = raw.operators[op]?.name ?? op;

@@ -2329,8 +2329,8 @@ export function gatesLines(s: Sides<Shares>): string[] {
 }
 
 /** GateSummary.older's classes in order (gatesview.ts OLDER_WHY, then `unknown`: a row kept without them), and their words. */
-export const OLDER_WHY_KEYS = ["pressed", "slow-down", "cooldown", "other", "unknown"] as const;
-const OLDER_WHY_WORDS: Readonly<Record<string, string>> = { pressed: "a pressed window's", "slow-down": "inside one slow-down", cooldown: "opened inside its cooldown", other: "other", unknown: "unclassed" };
+export const OLDER_WHY_KEYS = ["slow-down", "cooldown", "other", "unknown"] as const;
+const OLDER_WHY_WORDS: Readonly<Record<string, string>> = { "slow-down": "inside one slow-down", cooldown: "opened inside its cooldown", other: "other", unknown: "unclassed" };
 
 /**
  * A development log's combo presses with an older icon up, as `<class>:<older operator>` per older icon of its least

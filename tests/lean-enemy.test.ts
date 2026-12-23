@@ -456,16 +456,23 @@ describe("a combo that repeats what opened its window", () => {
     expect(after(75, "crack", "crush").vulnerable).toMatchObject({ stacks: 1 });
   });
 
-  it("repeats it at a second press in the window too where the kit says so, as it opened last", () => {
-    const quick: Act = { kind: "combo", cooldown: 0, hits: [{ applies: [{ kind: "infliction", element: "window" }] }] };
-    const { state } = play({ a: { skills: { ...skills, quick }, triggers: lights } }, [[0, "a.fire"], [40, "a.cryst"], [50, "a.quick"], [90, "a.quick"]], { durationFrames: 110 });
-    expect(state.statuses.reactions.map((x) => x?.level ?? 0)).toEqual([0, 0, 1, 0]);
+  it("applies what opened the window, not what a trigger sees between the press and the hit (Arcane's touch)", () => {
+    const touch: Act = { kind: "combo", cooldown: 5, hits: [{ at: 20, applies: [{ kind: "infliction", element: "window" }] }] };
+    const heatAfter = (between: string) =>
+      play({ a: { skills: { fire: skills.fire, touch }, triggers: lights.map((light) => ({ ...light, by: "anyone" as const })) }, b: { skills: { fire: skills.fire, cryst: skills.cryst } } }, [[0, "a.fire"], [30, "a.touch"], [40, between]], { durationFrames: 60 }).state.statuses.infliction;
+    expect(heatAfter("b.fire")).toMatchObject({ element: "fire", stacks: 3 });
+    expect(heatAfter("b.cryst")).toMatchObject({ element: "fire", stacks: 1 });
   });
 
-  it("repeats nothing at a second press in the window", () => {
+  it("repeats what opened a window that ran out before the press", () => {
+    expect(after(230, "fire").infliction).toMatchObject({ element: "fire", stacks: 2 });
+  });
+
+  it("repeats nothing at a press without an icon", () => {
     const quick: Act = { ...repeats, cooldown: 0 };
-    const { state } = play({ a: { skills: { fire: skills.fire, quick }, triggers: lights } }, [[0, "a.fire"], [30, "a.quick"], [70, "a.quick"]], { durationFrames: 90 });
-    expect(state.statuses.infliction?.stacks).toBe(2);
+    const stacks = (triggers: typeof lights) => play({ a: { skills: { fire: skills.fire, quick }, triggers } }, [[0, "a.fire"], [30, "a.quick"], [70, "a.quick"]], { durationFrames: 90 }).state.statuses.infliction?.stacks;
+    // What the first combo repeats lights its operator's icon again, so the second repeats it, too.
+    expect([stacks([]), stacks(lights)]).toEqual([1, 3]);
   });
 });
 
