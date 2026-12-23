@@ -72,7 +72,7 @@
 //                        6-min `gear --rules` on 3 workers waited 63 min, 2-min `efsim rules` runs 67 min): expected
 //                        under 10 min (--expect, else its label's recorded runs as a plain, single or short job), it
 //                        runs as a short job in the side lane, beside a long job or a single job the cores cover it
-//                        beside: `with-lock --workers 3 --expect 3 npm run -s efsim -- rules …`. A plain job (no
+//                        beside: `with-lock --workers 3 --expect 3 npm run -s efsim -- gear-loop …`. A plain job (no
 //                        --kind, no --workers) whose record is under 10 min stays in the main lane and says so
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
 //        node scripts/with-lock.ts --each <file> [--out-dir <dir>] --name <prefix> [the options above]
@@ -448,7 +448,7 @@ export function redundantLines(tickets: readonly { readonly worktree: string; re
 export function plainJobHint(history: readonly Past[], label: string, declared?: number): string | null {
   const lane = singleLane(history, label, undefined, declared);
   if (lane.kind !== "short" || lane.expected === undefined) return null;
-  return `with-lock: a plain job expected ~${Math.max(1, Math.round(lane.expected / 60_000))} min (${declared !== undefined ? "--expect" : `${label}'s recorded runs`}) waits in the main lane behind premerges; \`--workers <n>\` (its threads: 3 for efsim rules, gear --rules and search's default workers) would queue it as a short job in the side lane`;
+  return `with-lock: a plain job expected ~${Math.max(1, Math.round(lane.expected / 60_000))} min (${declared !== undefined ? "--expect" : `${label}'s recorded runs`}) waits in the main lane behind premerges; \`--workers <n>\` (its real threads: \`efsim rules\` without --guided has one, plays in seconds and needs no lock) would queue it as a short job in the side lane`;
 }
 
 /**

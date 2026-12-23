@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 444 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 445 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
+
+Goal: the friction reports' points on the lock's queue, whose waits summed
+to 6,600 min in 48 h.
+
+What changed:
+- A short job past its expected time (6 min at least) no longer holds the
+  side lane alone; it took 3 times that before. 72 h of the history
+  replayed: 6,980 → 5,460 min of waits.
+- A ticket that ends before its run (stopped for a fix, killed at the
+  2 h limit, its wait given up) leaves its place to the same job queued
+  again within 30 min. Round 70 did this for a restart only. It covers
+  what `measure --repoint` did for a measure alone, so that is deleted.
+- `with-lock --each` stops queueing before the 2 h limit, ends `partial`,
+  and the same call again leaves out what passed at that code.
+- An efsim command's wrong options are refused before the queue, by the
+  command itself, run as far as its first use of the game data.
+- with-lock ends with the code it ran, its seconds and its CPU seconds. The
+  waiting line is long once, then short every 5 min. `--at` copies both
+  files of a `<scenario>:<rules>` argument.
+
+Decisions:
+- Do jobs of seconds need the lock? No, but taking them out doesn't empty
+  the queue: without every run under a minute the 72 h replay gives 9%
+  less. The waits are runs of 1 to 10 minutes behind each other. What helps
+  is not declaring 3 workers for `efsim rules`, which has had one thread since
+  round 103: the hint and the docs said so and are corrected.
+- No side lane of two short jobs always, though the replay halves the
+  waits (3,250 min): it keeps each run's length, and the machine already
+  runs at a load of 11 to 15 on 4 cores.
+- No `with-lock --first`, no type for a resolved rule list: trying a
+  script's inputs before queueing it is the author's one command.
+- `--at worktree` is not the default: each copy builds the lean core again
+  (40 s), and its relative outputs are the copy's.
+
+While worktrees on older scripts are about, their processes drop the places
+that stopped tickets leave: such a job queues from the back, as before.
 
 ## 2026-12-23: The diagnosis comes from the lean core
 
@@ -549,75 +587,3 @@ lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
 Of the edits tried across the five Si teams, taking Si's and Rossi's battle
 skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
 the fourth's ultimate helped only Gilberta's team.
-
-## 2026-12-23: Round 99: Typhoeus's icon comes up at her combo cooldown's end with 8 Signs
-
-**Goal:** decide from the logs when Typhoeus's combo icon comes up. Round 97
-made every trigger inside a cooldown a lost one, and 20 of her 70 logged
-combo presses had no icon after it.
-
-**The answer:** she presses after all 22 cooldown ends at 8 Signs, 17 of
-them with no new Sign. So her icon comes up when the cooldown ends if she
-holds 8 Signs then, for the ordinary 6 s. 3 presses are left without one:
-one follows an away stretch, two sit on the edge by a frame or two. The
-table, both clocks and both halves of the logs, is in
-[assumptions.md](design/assumptions.md) combo-window-cooldown; the probes
-are scripts/probes/timing/typhoeus-icon.ts and typhoeus-icon-report.ts.
-
-**Against it, the owner's** tests 124 and 127. They said on 2026-12-23 that
-the timing was never tested and that what they saw is "only a one sided
-result". The conflict is written at both tests, not explained. Nor is it
-known why only she has this: her files name nothing that listens to
-combo_trigger_combo, and nothing adds a Sign over time.
-
-**The mechanism** (its plan, as the reviewer and the lead asked for it):
-
-1. A cooldown's end becomes an event, `comboCooldownEnded`, carrying its
-   operator. Only an operator whose own kit listens gets one.
-2. resources.ts `readySettings`, which every change of a ready frame goes
-   through, marks the operator's combo as cooling
-   (TimelineState.comboCooling).
-3. advance.ts reads the end from the live ready frames, so a cut, a rate or
-   a reset moves it, and runs it last in its frame (step `cooldownEnd`).
-4. Raising it takes the mark off: one event per cooldown, one for the two
-   forms of her combo, none for a combo ready since the fight's start.
-5. Her trigger cooldown_end opens the ordinary window if she holds 8 Signs.
-
-**Measured** (f93e0dc6 against 84dd44a4): no log's verdicts moved. Combo
-presses that find the window shut: development 57 → 45, hold-outs 15 → 12;
-her own 17 → 4, three of them placed late and one after an away stretch.
-Against it: presses past an older icon 140 → 145, five clear cases of her
-icon passed over (assumptions.md lists them). The unaided simulation's mean
-−27.4 → −26.3% (Typhoeus −31.2 → −25.2%); 8bca alone is worse, not looked
-into (open-problems, the unaided simulation). The example lists as they are:
-the Kay team +4.31% ± 0.56, the Perlica team −1.55% ± 0.77 (its list was
-searched under the old rule; round 98 searches both). Every list passes its
-300 s checks.
-
-**Found by the second review:** a press made before the log
-(replayrun.ts `withCastBeforeLog`) moves the ready frames back by itself and
-lost the mark. It carries it now.
-
-**In the lean core too**, without a state field: the end is something to come
-in its schedule, moved whenever the cooldown is (lean-core.md, Set B). The mark
-isn't needed: a pending end says that a cooldown ran. Refused for an operator
-who also has a buff on that cooldown's speed (no kit has both). Checked: 100
-random teams with her and 3,937 made-up fights are equal (`random --made-up
---paths` makes such triggers now), and her two teams over 32 seeds, both starts
-and three players: the Kay team in all 192 fights, the Perlica team in 177 of
-192. Of the 15, a Corrosion applied inside a stop explains 14, the reset of
-Arcane's combo one (`tight`, seed 1011); both were known (lean-core.md "Changes
-on their way"), and with the engine's Corrosion rule changed on a copy the 14
-are equal. Four builds differ, by the first of the two.
-
-**Dropped, the first form** (4473ee38, found wrong in the code review): the
-four triggers opened the window at the Sign, its end set to the ready frame
-plus 6 s. Every stop before the cooldown's end lengthened the icon (7–11 s
-in fc63 and 1d91), a cooldown moved later left the end where it was, and
-its guard against Signs the combo takes away missed the case it was written
-for (c77c 112.53 s). A window that starts later must be opened later.
-
-**Also found:** cast events sharing one ms are in the export's own order,
-never the presses' ([data.md](design/data.md) "Cast events of one ms").
-Round 57's "27 of 28 pairs put the older press first" is 13 of 14 on the
-pairs that can tell.

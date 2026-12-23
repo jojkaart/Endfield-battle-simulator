@@ -684,6 +684,12 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   job of several workers, always has; beside a running single job only
   while the cores cover both (lockqueue.ts coresCover). A plain job whose
   record is under 10 min says that `--workers <n>` would send it there.
+  `efsim rules` without `--guided`, and `diagnose`, play on the lean core
+  in the command's own thread since round 103: seconds to a minute, no
+  lock. Declared as 3 workers they held all of the single slots: of the
+  first 37 locked rule jobs after it, 10 ran under 2 min and waited 99
+  min, and a replay without those ten gives 484 → 407 min of waits for
+  everyone (round 110).
   The rule was measured on the history before it was lived with:
   `with-lock --history 72 --what-if` plays the last 72 h's arrivals and
   run times through the queue's rules twice (lockqueue.ts
