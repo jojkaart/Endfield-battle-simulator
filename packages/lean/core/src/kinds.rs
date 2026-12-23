@@ -3,25 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// A struct with one thing for each word of an enum.
-macro_rules! one_for_each {
-    ($By:ident, $Word:ident, $($field:ident $Variant:ident),+) => {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields, rename_all = "camelCase")]
-        pub struct $By<T> {
-            $($field: T),+
-        }
-
-        impl<T> $By<T> {
-            pub fn of(&self, word: $Word) -> &T {
-                match word {
-                    $($Word::$Variant => &self.$field),+
-                }
-            }
-        }
-    };
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SkillKind {
@@ -33,7 +14,27 @@ pub enum SkillKind {
     None,
 }
 
-one_for_each!(BySkillKind, SkillKind, basic Basic, battle Battle, combo Combo, ultimate Ultimate, none None);
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BySkillKind<T> {
+    basic: T,
+    battle: T,
+    combo: T,
+    ultimate: T,
+    none: T,
+}
+
+impl<T> BySkillKind<T> {
+    pub fn of(&self, kind: SkillKind) -> &T {
+        match kind {
+            SkillKind::Basic => &self.basic,
+            SkillKind::Battle => &self.battle,
+            SkillKind::Combo => &self.combo,
+            SkillKind::Ultimate => &self.ultimate,
+            SkillKind::None => &self.none,
+        }
+    }
+}
 
 /// The elements an infliction can have.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -44,8 +45,6 @@ pub enum Element {
     Cryst,
     Natural,
 }
-
-one_for_each!(ByElement, Element, fire Fire, pulse Pulse, cryst Cryst, natural Natural);
 
 /// Whose time something runs on.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -66,6 +65,26 @@ pub enum Attack {
     Arts(Element),
     Charge,
     Physical,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ByElement<T> {
+    fire: T,
+    pulse: T,
+    cryst: T,
+    natural: T,
+}
+
+impl<T> ByElement<T> {
+    pub fn of(&self, element: Element) -> &T {
+        match element {
+            Element::Fire => &self.fire,
+            Element::Pulse => &self.pulse,
+            Element::Cryst => &self.cryst,
+            Element::Natural => &self.natural,
+        }
+    }
 }
 
 /// What an infliction becomes when another element meets it.
@@ -96,14 +115,25 @@ impl Reaction {
     }
 }
 
-one_for_each!(
-    ByReaction,
-    Reaction,
-    combustion Combustion,
-    electrification Electrification,
-    solidification Solidification,
-    corrosion Corrosion
-);
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ByReaction<T> {
+    combustion: T,
+    electrification: T,
+    solidification: T,
+    corrosion: T,
+}
+
+impl<T> ByReaction<T> {
+    pub fn of(&self, reaction: Reaction) -> &T {
+        match reaction {
+            Reaction::Combustion => &self.combustion,
+            Reaction::Electrification => &self.electrification,
+            Reaction::Solidification => &self.solidification,
+            Reaction::Corrosion => &self.corrosion,
+        }
+    }
+}
 
 /// The statuses a hit puts on a Vulnerable enemy.
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
@@ -127,7 +157,25 @@ impl Physical {
     }
 }
 
-one_for_each!(ByPhysical, Physical, lift Lift, knockdown Knockdown, crush Crush, breach Breach);
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ByPhysical<T> {
+    lift: T,
+    knockdown: T,
+    crush: T,
+    breach: T,
+}
+
+impl<T> ByPhysical<T> {
+    pub fn of(&self, status: Physical) -> &T {
+        match status {
+            Physical::Lift => &self.lift,
+            Physical::Knockdown => &self.knockdown,
+            Physical::Crush => &self.crush,
+            Physical::Breach => &self.breach,
+        }
+    }
+}
 
 /// One for each level of a status, or number of stacks: from 1 up to 4.
 #[derive(Deserialize)]
