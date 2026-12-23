@@ -82,8 +82,9 @@ candidates from the game's T4 pieces, not only the logs' loadouts:
   values count every line of efficiency alike, but it pays only until the
   ultimates come when they are wanted; how much a build should have, only
   its fights say. That makes about 40 builds an operator instead of 16,
-  all screened by play against the scenario's loadout on the screen's
-  seeds (16; about 30 s for a team). The played gain is split
+  all screened by play against the scenario's loadout: 6 seeds each, 16
+  for those not clearly behind an operator's second best. The report shows
+  the best five an operator. The played gain is split
   into the wearer's own damage and the teammates' (each over the team's
   whole-fight damage, `SetScreen`), so a set that buffs the team (Type 50
   Yinglung, Eternal Xiranite) shows on the teammates' side, and the set
@@ -119,12 +120,15 @@ docs/design/rules.md "The player model"), each round
    candidates, 24 confirm seeds; kept only when confirmed on 32 seeds
    from 2001, both starts' mean);
 
-until a round changes neither (`settled`), comes back to an earlier
-round's gear and list (`cycle`), or the round limit (3). Then, on seeds
+until the list search changes nothing after an ascent whose last pass
+changed nothing either (`settled`: another round would play the same
+again), a round comes back to an earlier one's gear and list (`cycle`),
+or the round limit (3). Then, on seeds
 from 3001 that no choice was made on, both starts' mean per seed: the
-final setup against the start (the scenario's gear and the given list),
-and each operator's runner-ups of the last ascent (those not worse beyond
-their noise there, two each) against the chosen loadout: a runner-up
+final setup against the start (the scenario's gear and the given list) on
+128, and each operator's runner-ups of the last ascent (those not worse
+beyond their noise there, two each) against the chosen loadout on the
+first 32: a runner-up
 within twice its standard error is **tied**, and the report says one
 clear best, the set of tied loadouts, or which of them did better (then the ascent needs more `--seeds`). It
 takes a searched list only where `rules --guided --out` would: confirmed,
@@ -134,10 +138,12 @@ reads that the profile's player watches badly (a corner bar, a timer).
 `--out` writes the final list, `--gear-out` the scenario with the chosen
 gear, both refused inside examples/ (advice, never an example).
 
-Since round 104 the ascent plays every loadout on 6 seeds, then those
-that may still be the best on twice as many, up to 128, until the best is
-beyond its noise; and it takes a change only when it holds on fresh seeds
-(from 6001), whose gain it reports. On 16 seeds, the most until then, a
+Since round 104 the ascent is a race (gearrace.ts): every loadout plays 6
+seeds, then those that may still be the best twice as many, up to 128,
+until the best is beyond its noise. It is taken only when it holds on
+seeds it wasn't chosen by (from 6001: 16, all 128 where the gain is still
+noisy there), whose gain is reported; one refused there is set aside and
+the race goes on among the others. On 16 seeds, the most until then, a
 change of the ultimates' timing has an error of about 2%, so no gain
 under 4% was ever taken; and of so many loadouts some look good by luck:
 Si's +8.9% ± 2.9 on the first seeds was +1.8% ± 0.6 on fresh ones.

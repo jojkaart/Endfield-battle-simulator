@@ -257,7 +257,8 @@ only where it hides such a mechanism.
   in Mimino's slot (its row predates round 97). New gear for both teams since round 104
   (+8.0% casual, +5.0% precise with Gilberta; +6.8% and +6.0% with Mimino).
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
-  lists that wait for the main damage dealer's ultimate (off by default, 47 min); the Kay team's to finish.
+  lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
+  team's to finish, and three weaknesses of the scheme for round 108's new one.
 - **The Typhoeus teams** (docs/teams/): new lists in round 98 under round
   99's icon rule: Kay's 65,700 casual and 86,746 precise, Perlica's 71,306
   precise. Next their gear, last measured in November and December, and the

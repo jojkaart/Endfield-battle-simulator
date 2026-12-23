@@ -250,8 +250,13 @@ together"); no candidates of whole-team gear were needed. Left:
 - the Kay team's loop with waiting starts, stopped unfinished: its end
   against the loop's before round 104, and any third team, since the
   ascent's seeds were changed on the Si teams;
-- the loop's time (47 min with two waiting starts): off by default until
-  a loop is shorter;
+- the loop's time (47 min with two waiting starts, before the review's
+  cuts): off by default until a loop is shorter;
+- for round 108's new scheme: the race scores one start, while the
+  decision reads both;
+- for the same: the waiting lists skip the example checks;
+- for the same: the rule after three givers' ultimates asks for the last
+  one's gauge under 50%, where `not since(…)` its press is meant;
 - Akekuri's edit for Gilberta precise in the new gear ("Akekuri's
   ultimate is ready and Rossi's ultimate is ready: Akekuri's ultimate,
   then Rossi's", +1.36% ± 0.26 on 48 seeds, under the rule before round

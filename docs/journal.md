@@ -26,9 +26,9 @@ the search does it, [gear.md](design/gear.md#ultimates-ready-together-round-104)
   the teammates' ultimates wait for the main damage dealer's, made from
   the kits (waitinglists.ts, gearstarts.ts).
 - More than one build a set, with more and with less efficiency; the set
-  screen on 16 seeds instead of 2.
+  screen on up to 16 seeds instead of 2.
 - The gear ascent's seeds: up to 128 for those that may still be the
-  best, and a change confirmed on fresh seeds before it is taken.
+  best, and a change decided on seeds it wasn't chosen by.
 - `efsim diagnose` prints how far apart the ultimates come ready.
 
 **The proof**, from today's gear and list against the farm set with its
@@ -47,6 +47,16 @@ the main damage dealer's). The Kay team's loop was stopped unfinished.
 **Decisions:** no search over whole-team gear: one operator at a time
 gets there once the list waits. Waiting starts are off by default: three
 loops took 47 min.
+
+**The code review** found that the race stopped at the first loadout
+beyond its noise, so where the fresh seeds refused it the others never got
+theirs (a change worth 4.1% ± 0.8 was passed over for one that wasn't).
+It is now decided inside the race and set aside. Seven ways to break the
+selection passed every test; race and screen are a module of their own
+now (gearrace.ts), tested on made-up numbers, and each of the seven fails
+a test. The loop also settles without repeating its last ascent, screens
+in two stages and plays runner-ups on 32 seeds, and the command prints
+all its loops' runs and time, not the kept one's alone.
 
 **Dead ends:** screening the waiting lists in today's gear (they lose
 there, and the order misleads: one line of efficiency more on each giver
