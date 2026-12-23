@@ -27,7 +27,7 @@ import { Buffs, type FasterCooldowns } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions, times } from "./expressions.ts";
-import type { FoldedHit, Part } from "./folded.ts";
+
 import { Gaps } from "./gaps.ts";
 import { Hits, type HitName, type SpSource } from "./hits.ts";
 import { rhythms } from "./enemy.ts";
@@ -66,15 +66,7 @@ export interface CompiledFight {
   /** The core's Model: all that crosses the border. */
   readonly model: object;
   readonly names: Names;
-  readonly folded: Folded;
   readonly ctx: TimelineContext;
-}
-
-/** What the numbers of a landing's hit and damage class were made of. */
-export interface Folded {
-  /** By class, then zone. */
-  readonly classes: readonly Readonly<Record<string, Part>>[];
-  readonly hits: readonly FoldedHit[];
 }
 
 export function compileFight(data: GameData, scenario: TimelineScenario): CompiledFight {
@@ -113,8 +105,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     links: { battle: links("battle"), ultimate: links("ultimate"), buffs: buffs.links },
   };
   gaps.refuse();
-  const folded = { classes: classes.starts, hits: hits.folded };
-  return { model, names: namesOf(team, { buffs, classes, hits, skills }), folded, ctx };
+  return { model, names: namesOf(team, { buffs, classes, hits, skills }), ctx };
 }
 
 function compileStack(team: Team, expressions: Expressions, { operator, part }: Owned<StackDef>): object {

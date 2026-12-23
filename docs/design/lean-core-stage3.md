@@ -76,7 +76,7 @@ Three things, and TypeScript works out every report from them:
 - **A record, on request**: lists of what happened, told by the module that knows. The landings: 2,950 of them cost 2 ms, a
   fifth of a run, with writing and reading them. From these alone come damage by minute and the crits' spread. Each gain of
   SP and of energy: from what, how much, and what the full bar lost of it. Step 4 adds who made each stack of a status and
-  who dealt each blow, and does away with the auxiliary data (`folded.ts`), which no credit needs.
+  who dealt each blow.
 - **Looks, on request** (below), and with them on each landing the buffs that raised it, each with its zone and amount.
 
 **Looks.** The plan was a list of beginnings and ends: each buff, status, Stagger, icon and rule. Round 107 keeps instead what
@@ -147,9 +147,10 @@ matters only where a teammate gave it, since an operator's own part is their bas
 - What the fight itself would give everyone (a stage's team buff, fight-wide modifiers) is refused by name.
 
 Measured: each of the 147 kits (operators, weapons, gear sets) put into a team moved none of the 16,790 folded numbers of
-its teammates, while taking one teammate's gear off moved 3,066. So `folded.ts` is deleted, and a test with a made-up kit
-holds what it was for: a teammate's permanent buff moves no start and no strength, and its raise names them. The old engine
-does the same, so no credit changes by this. lean-core.md's principle 7 says it once the code is gone.
+its teammates, while taking one teammate's gear off moved 3,066. So the auxiliary data (`folded.ts`: the parts of each
+folded number) is deleted, and a test with a made-up kit (tests/lean-border.test.ts) holds what it was for: a teammate's
+permanent buff moves no start and no strength, and its raise names them. The old engine does the same, so no credit changes
+by this.
 
 *Deleted*: of contribution.ts all that reads the old engine's state (`contributionOf`, `splitLanding`, `statusLedger`,
 `staggerLedger`, `spIncomeOf`'s reading, `spFunded`), PolicyOptions.contribution, the workers' `contribution`,
