@@ -36,6 +36,13 @@ weaker than that message says, and "made inside a stop" is too narrow: two of
 the four were made 3 and 6 frames before any stop. The condition in the code
 is simpler since.
 
+**In the example teams** next to nothing: Ink Melt and Typhoeus with Perlica
++0.00% ± 0.00 over 32 seeds and both starts; the other three teams' fights at
+one seed are the same. The lean core and the engine agree in all 192 fights of
+the Perlica team (32 seeds, both starts, three players) and on Ink Melt's, which
+had parted at seed 1001. Round 99 had 177 of 192 with that team's list of then;
+its one fight parted by Arcane's reset doesn't come up with today's.
+
 **Tried in all:** the two rules; twelve changes of the second (made in it isn't
 held, in an ultimate's or a break's alone, held only whole or only made whole
 inside, overlaps added up, added per operator, a break's stop added, the latest

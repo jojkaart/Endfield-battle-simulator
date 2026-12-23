@@ -68,13 +68,16 @@ worktree-agent-a2f57f83ba45b3c41, base df786f42.
 
 - **What happened:** team-ab reported every example team as unchanged by this
   round's rule and skipped the 32 seeds ("report those as unchanged"). Round 99
-  had counted 14 of 192 fights of the Perlica team that this rule moves.
+  had counted 14 of 192 fights of the Perlica team that this rule moves (with
+  the list it had then; round 98 has replaced it). With
+  `--force` the change is +0.00% ± 0.00, which looked like two sides on the same
+  code; the totals of 8 seeds, not rounded, showed one that differs, by 0.001%.
 - **Cause:** its identity check plays one 300 s seed of a team's list, enough
   for a change that moves every fight, not for a rare one.
 - **Suggestion:** its last line says "the one seed played is the same; a rare
-  change may still move others: --force", and takes `--check-seeds <n>` for the
-  identity check.
-- **Why it helps:** a rare rule's size is otherwise reported as zero.
+  change may still move others: --force", and the forced table says how many of
+  the seeds' totals differ at all.
+- **Why it helps:** "no fight moved" and "moved too little to print" read alike.
 - **Files:** scripts/team-ab.ts
 
 ## What worked well
