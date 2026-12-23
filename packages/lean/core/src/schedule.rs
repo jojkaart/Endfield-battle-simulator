@@ -24,6 +24,7 @@ pub enum Step {
     ActionAfterHits,
     SkillPath,
     TeammateAttack,
+    ComboCooldownEnd,
 }
 
 /// Something to come, on its operator's clock: what holds that clock moves it.
@@ -80,6 +81,8 @@ pub enum Coming {
     Jump(Skip),
     End,
     TeammateAttack(AttackAfter),
+    /// Of its operator's combos. It moves with the cooldown (giving.rs `move_combo_cooldown_end`).
+    ComboCooldownEnd,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -131,6 +134,7 @@ impl Coming {
             Coming::Hit(_) => Step::Hit,
             Coming::Jump(_) | Coming::End => Step::SkillPath,
             Coming::TeammateAttack(_) => Step::TeammateAttack,
+            Coming::ComboCooldownEnd => Step::ComboCooldownEnd,
         }
     }
 }
@@ -154,6 +158,10 @@ impl Entry {
     }
 
     fn move_to(&mut self, later: impl Fn(Frame) -> Frame) {
+        // No stop holds a cooldown.
+        if self.step == Step::ComboCooldownEnd {
+            return;
+        }
         self.due.frame = later(self.due.frame);
         if let Some(of) = &mut self.due.cast {
             of.leaves = of.leaves.map(later);
@@ -268,6 +276,16 @@ impl Schedule {
     pub fn cancel(&mut self, cast: CastId, now: Frame) {
         let stays = |x: &Entry, of: OfCast| of.still_leaves(now).is_none() && x.step != Step::SkillPath;
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
+    }
+
+    /// The end of an operator's combo cooldown is on this frame now. One that was still to come comes in any case, if
+    /// only at once; one that is long past comes no more.
+    pub fn move_combo_cooldown_end(&mut self, model: &Model, operator: OperatorId, frame: Frame, now: Frame) {
+        let is = |x: &Entry| x.step == Step::ComboCooldownEnd && x.due.clock == operator;
+        if frame > now || self.entries.iter().any(is) {
+            self.entries.retain(|x| !is(x));
+            self.add(model, Due { frame, clock: operator, cast: None, what: Coming::ComboCooldownEnd });
+        }
     }
 
     /// An operator no longer attacks by themselves.

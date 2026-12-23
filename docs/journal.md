@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 435 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 436 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -49,6 +49,78 @@ lists, none gains, eight lose (docs/tried/2026-12-23-guided-wait-combo.diff).
 Of the edits tried across the five Si teams, taking Si's and Rossi's battle
 skills in turn from 75% of Rossi's gauge helped all of them; holding Si's or
 the fourth's ultimate helped only Gilberta's team.
+
+## 2026-12-23: Round 99: Typhoeus's icon comes up at her combo cooldown's end with 8 Signs
+
+**Goal:** decide from the logs when Typhoeus's combo icon comes up. Round 97
+made every trigger inside a cooldown a lost one, and 20 of her 70 logged
+combo presses had no icon after it.
+
+**The answer:** she presses after all 22 cooldown ends at 8 Signs, 17 of
+them with no new Sign. So her icon comes up when the cooldown ends if she
+holds 8 Signs then, for the ordinary 6 s. 3 presses are left without one:
+one follows an away stretch, two sit on the edge by a frame or two. The
+table, both clocks and both halves of the logs, is in
+[assumptions.md](design/assumptions.md) combo-window-cooldown; the probes
+are scripts/probes/timing/typhoeus-icon.ts and typhoeus-icon-report.ts.
+
+**Against it, the owner's** tests 124 and 127. They said on 2026-12-23 that
+the timing was never tested and that what they saw is "only a one sided
+result". The conflict is written at both tests, not explained. Nor is it
+known why only she has this: her files name nothing that listens to
+combo_trigger_combo, and nothing adds a Sign over time.
+
+**The mechanism** (its plan, as the reviewer and the lead asked for it):
+
+1. A cooldown's end becomes an event, `comboCooldownEnded`, carrying its
+   operator. Only an operator whose own kit listens gets one.
+2. resources.ts `readySettings`, which every change of a ready frame goes
+   through, marks the operator's combo as cooling
+   (TimelineState.comboCooling).
+3. advance.ts reads the end from the live ready frames, so a cut, a rate or
+   a reset moves it, and runs it last in its frame (step `cooldownEnd`).
+4. Raising it takes the mark off: one event per cooldown, one for the two
+   forms of her combo, none for a combo ready since the fight's start.
+5. Her trigger cooldown_end opens the ordinary window if she holds 8 Signs.
+
+**Measured** (f93e0dc6 against 84dd44a4): no log's verdicts moved. Combo
+presses that find the window shut: development 57 → 45, hold-outs 15 → 12;
+her own 17 → 4, three of them placed late and one after an away stretch.
+Against it: presses past an older icon 140 → 145, five clear cases of her
+icon passed over (assumptions.md lists them). The unaided simulation's mean
+−27.4 → −26.3% (Typhoeus −31.2 → −25.2%); 8bca alone is worse, not looked
+into (open-problems, the unaided simulation). The example lists as they are:
+the Kay team +4.31% ± 0.56, the Perlica team −1.55% ± 0.77 (its list was
+searched under the old rule; round 98 searches both). Every list passes its
+300 s checks.
+
+**Found by the second review:** a press made before the log
+(replayrun.ts `withCastBeforeLog`) moves the ready frames back by itself and
+lost the mark. It carries it now.
+
+**In the lean core too**, without a state field: the end is something to come
+in its schedule, moved whenever the cooldown is (lean-core.md, Set B). The mark
+isn't needed: a pending end says that a cooldown ran. Refused for an operator
+who also has a buff on that cooldown's speed (no kit has both). Checked: 100
+random teams with her and 3,937 made-up fights are equal (`random --made-up
+--paths` makes such triggers now), and her two teams over 32 seeds, both starts
+and three players: the Kay team in all 192 fights, the Perlica team in 177 of
+192. Of the 15, a Corrosion applied inside a stop explains 14, the reset of
+Arcane's combo one (`tight`, seed 1011); both were known (lean-core.md "Changes
+on their way"), and with the engine's Corrosion rule changed on a copy the 14
+are equal. Four builds differ, by the first of the two.
+
+**Dropped, the first form** (4473ee38, found wrong in the code review): the
+four triggers opened the window at the Sign, its end set to the ready frame
+plus 6 s. Every stop before the cooldown's end lengthened the icon (7–11 s
+in fc63 and 1d91), a cooldown moved later left the end where it was, and
+its guard against Signs the combo takes away missed the case it was written
+for (c77c 112.53 s). A window that starts later must be opened later.
+
+**Also found:** cast events sharing one ms are in the export's own order,
+never the presses' ([data.md](design/data.md) "Cast events of one ms").
+Round 57's "27 of 28 pairs put the older press first" is 13 of 14 on the
+pairs that can tell.
 
 ## 2026-12-23: Round 96, agent D: the player who notices things, on the lean core
 
@@ -481,56 +553,3 @@ speed (no gain in 7 alternating runs).
 experienced players anticipate) has its class's delay like any other; the
 roadmap's "Anticipation in the player model". packages/lean plays the 0.3 s
 player only and needs nothing.
-
-## 2026-12-22: Round 94: the logs drop a combo trigger that comes during the combo's cooldown
-
-**Goal.** Engine assumption combo-window-cooldown moves simulated teams more
-than any other open reading: is a trigger inside the cooldown kept
-(`trigger`, the default since round 47) or lost (`shut`)? 87 logged presses
-said lost, 47 said kept, and the in-game test can't be done by hand. Find
-what tells the two apart, from the logs alone.
-
-**Done.**
-- scripts/probes/timing/cooldown-triggers.ts replays each development log
-  once and keeps every window opening, ready frame, cast and combo press;
-  cooldown-triggers-report.ts lays each option's icons over all 1715 presses
-  (offline `shut` turns 50 presses shut, the real replay 50).
-- Sixteen options: kept, lost, counted from the cooldown's end, kept in the
-  last n seconds, kept while the condition still holds, queued from the
-  trigger, shorter cooldowns. Fitted on half the logs, judged on the other;
-  the hold-outs only through measure's sums.
-- `shut` measured over every log, the unaided simulation and the teams.
-
-**Result.** Lost. The difference between the two groups is the time before
-the cooldown's end, and the pressed ones follow the trigger: a median 0.72 s
-after it, as after any ordinary trigger (0.77 s), and 0.00 s after our
-cooldown's end, 19 of 35 before it. In the game those cooldowns were over;
-ours end late. Of the 78 icons only `trigger` puts ahead of a pressed one,
-none was ever pressed. Against `shut` the log-likelihood on the unfitted
-half is −248 for `trigger`, −473 for `ready`, −60 for "still true", −12 for
-the last second, −2 for the last half second (not decided, and it hardly
-matters). The owner's rule that an icon blocks everyone while its operator
-is in her ultimate: 8 presses against it under `trigger`, 2 under `shut`.
-On the hold-outs `shut` explains 33 presses past an older icon for 12 more
-shut ones; no verdict of theirs moves.
-
-**The price.** Teams −7 to −15% with lists tuned under `trigger` (Estella
-−10.3%, Ink Melt −9.7%, Si-Mimino −13.7%, Typhoeus-Kay −14.6%,
-Typhoeus-Perlica −7.4%); three example scenarios stop playing; the unaided
-simulation −25.2 → −27.1%, because it plays logged presses behind
-cooldowns that end late.
-
-**Decisions.** No new reading: the right one exists. The default is left for
-the lead, since the examples, the lists and packages/lean's accepted default
-move with it. Tests 60 and 128 are closed by the logs. Test 140 (a window
-under its operator's ultimate) is "later": it arises in 1 of 573 ultimates.
-
-**Dead ends.** The game data has no field for it (the trigger actions carry
-no cooldown condition, the rest is native code). A state still true at the
-end splits neither group: 35 of the 78 passed, 35 of the 51 pressed.
-
-**Open.** Why some cooldowns end up to 2 s late in the engine (open-problems
-"Time gates" 9); Typhoeus, who uses her combo after its cooldown with no
-new Sign in 12 of 16 cases, now an oddity for the owner's ideas
-(docs/tried/2026-12-22-typhoeus-kept-under-shut.diff keeps her apart until
-then).

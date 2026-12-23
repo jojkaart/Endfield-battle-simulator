@@ -128,9 +128,8 @@ fn behind_an_older_icon(model: &Model, fight: &Fight, window: WindowId) -> bool 
 
 /// When an open window's icon came up: once a combo it is for is off cooldown.
 fn up_since(model: &Model, fight: &Fight, window: WindowId) -> Frame {
-    let over = model.windows[window.0].skills.iter().map(|&skill| fight.cooldowns.over(skill)).min();
     let opened = fight.windows.opened(window).expect("the icon of a window that never opened").from;
-    opened.max(over.unwrap_or(0))
+    opened.max(fight.cooldowns.first_over(&model.windows[window.0].skills))
 }
 
 /// The skill an operator's button shows.

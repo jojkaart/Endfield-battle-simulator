@@ -70,7 +70,8 @@ pub fn advance(model: &Model, fight: &mut Fight, to: Frame) {
             | Step::Hit
             | Step::ActionAfterHits
             | Step::SkillPath
-            | Step::TeammateAttack => {
+            | Step::TeammateAttack
+            | Step::ComboCooldownEnd => {
                 let (index, ..) = first.expect("something is scheduled");
                 let due = fight.schedule.take(index);
                 happen(model, fight, due);
@@ -115,6 +116,11 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
             hear_new(model, fight, start, None);
         }
         Coming::TeammateAttack(after) => teammates::attack(model, fight, due.clock, after),
+        Coming::ComboCooldownEnd => {
+            let start = fight.events.end();
+            fight.events.add(due.clock, 1, Happened::ComboCooldownEnded);
+            hear_new(model, fight, start, None);
+        }
     }
 }
 

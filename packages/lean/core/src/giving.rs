@@ -6,7 +6,7 @@ use crate::conditions::{Moment, amount, met};
 use crate::damage::{NO_CAST, zones};
 use crate::events::Happened;
 use crate::fight::Fight;
-use crate::ids::{BuffId, CastId, OperatorId};
+use crate::ids::{BuffId, CastId, OperatorId, SkillId};
 use crate::model::{CooldownChange, Giving, Heal, Healed, Model, SpGain, StackGain};
 use crate::statistics::EnergyFrom;
 use crate::time::{Frame, NEVER, rounded};
@@ -126,7 +126,7 @@ pub fn gain_energy_unblocked(model: &Model, fight: &mut Fight, operator: Operato
     fight.statistics.gave_energy(operator, amount, from);
 }
 
-pub fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, moment: Moment) {
+pub fn change_cooldowns(model: &Model, fight: &mut Fight, change: &CooldownChange, moment: Moment) {
     for (skill, frames) in &change.skills {
         let frames = rounded(amount(fight, frames, moment));
         if change.set {
@@ -134,6 +134,17 @@ pub fn change_cooldowns(fight: &mut Fight, change: &CooldownChange, moment: Mome
         } else {
             fight.cooldowns.add(*skill, fight.now, frames);
         }
+        move_combo_cooldown_end(model, fight, *skill);
+    }
+}
+
+/// A skill's cooldown was started or changed. Where a trigger waits for the end of the combo cooldown it belongs to, that
+/// end is put where it is now: the logs have an icon that comes up then.
+pub fn move_combo_cooldown_end(model: &Model, fight: &mut Fight, skill: SkillId) {
+    let Some(window) = model.skills[skill.0].window.map(|window| &model.windows[window.0]) else { return };
+    if !model.listeners.combo_cooldown_ended[window.operator.0].is_empty() {
+        let over = fight.cooldowns.first_over(&window.skills);
+        fight.schedule.move_combo_cooldown_end(model, window.operator, over, fight.now);
     }
 }
 

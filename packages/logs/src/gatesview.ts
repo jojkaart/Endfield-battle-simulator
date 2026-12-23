@@ -257,7 +257,7 @@ export function checkIcon(qc: QueueContext, replay: Pick<BuffReplay, "stateAt"> 
 }
 
 /**
- * The combo skills a window of `operator` is for (as timeline timing.ts windowSkills reads them): the skill of a window
+ * The combo skills a window of `operator` is for (as timeline context.ts windowSkills reads them): the skill of a window
  * of its own, else its window-gated combos (engine windowCombos) less those with a window of their own.
  */
 function windowSkillsOf(qc: QueueContext, operator: string, own: string | undefined): string[] {
@@ -683,7 +683,8 @@ export function gatesView(data: GameData, logs: readonly GateRows[], opts: { rea
  * A window stretch whose openings up to its press (all of them, unpressed) came while its combo was on cooldown
  * (GateWindow.ready): under combo-window-cooldown `trigger` the window opens from the trigger, under `shut` (the
  * default) none of them opens it, so a press in it is one `shut` finds shut (`zmdlogs gates --windows-in-cooldown
- * --assume combo-window-cooldown=trigger`; under the default there are none).
+ * --assume combo-window-cooldown=trigger`; under the default there are none: Typhoeus's icon at 8 Signs comes at the
+ * cooldown's end itself, `from` equal to `ready`, which is not inside it).
  */
 export interface CooldownStretch {
   readonly log: string;

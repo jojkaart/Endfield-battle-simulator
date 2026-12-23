@@ -39,6 +39,7 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
     stackChanged: team.stacks.map(({ operator, part }) => hear({ type: "stacks", frame: 0, operator: team.id(operator), changed: [part.id] }, { [part.id]: Infinity })),
     ...castAndBuffs(team, buffs, hear),
     ...statuses(applications.controls, ofStatus),
+    comboCooldownEnded: byOperator((operator) => ({ type: "comboCooldownEnded", frame: 0, operator })),
     fightStart: hear({ type: "fightStart", frame: 0, operator: team.id(team.controlled) }),
     enemyCharge: hear({ type: "enemyCharge", frame: 0, operator: team.id(team.controlled) }),
     attackedWithArts: byElement((element) => byOperator((operator) => ({ type: "attacked", frame: 0, operator, element, controlled: true }))),

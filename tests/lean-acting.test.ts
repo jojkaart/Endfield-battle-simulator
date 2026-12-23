@@ -411,6 +411,67 @@ describe("a slow-down", () => {
   });
 });
 
+describe("the end of a combo's cooldown", () => {
+  const combo: Act = { kind: "combo", hits: [], cooldown: 1 };
+  const lights = when("lights", { event: "comboCooldownEnded" }, { kind: "openCombo" });
+  const ended = hits("ended", { event: "comboCooldownEnded" });
+  /** The frames a trigger of a's on it acts on; a's battle skill changes the cooldown so. */
+  const ends = (presses: readonly (readonly [number, string])[], change: object = { seconds: 0 }, more: Partial<Kit> = {}) => {
+    const changes = when("changes", onCast("battle"), { kind: "cooldown", who: "self", skills: "combo", ...change } as KitTrigger["do"][number]);
+    const kit: Kit = { skills: { none, combo, ...more.skills }, stacks: more.stacks ?? [], triggers: [lights, changes, ...(more.triggers ?? [ended])] };
+    return framesOf(play({ a: kit, b: { skills: { combo, burst: standsStill(20) }, triggers: [when("lit", onCast("battle"), { kind: "openCombo" })] } }, presses).landed, "ended");
+  };
+
+  it("sets off its operator's trigger once for each cooldown, and for none that never began", () => {
+    expect(ends([])).toEqual([]);
+    expect(ends([[0, "a.combo"]])).toEqual([30]);
+    expect(ends([[0, "a.combo"], [50, "a.combo"]])).toEqual([30, 80]);
+    expect(ends([[0, "b.combo"]])).toEqual([]);
+  });
+
+  it("comes with the cooldown, however that is moved, and no stop holds it", () => {
+    expect(ends([[0, "a.combo"], [10, "a.none"]], { seconds: -0.5 })).toEqual([15]);
+    expect(ends([[0, "a.combo"], [10, "a.none"]], { seconds: 0.5 })).toEqual([45]);
+    expect(ends([[0, "a.combo"], [10, "a.combo"]])).toEqual([40]);
+    expect(ends([[0, "a.combo"], [10, "b.burst"]])).toEqual([30]);
+  });
+
+  it("comes with it when a teammate cuts the cooldown or takes it away", () => {
+    const byTeammate = (change: object) => {
+      const cuts = when("cuts", onCast("battle"), { kind: "cooldown", who: { slot: 0 }, skills: "combo", ...change } as KitTrigger["do"][number]);
+      const { landed } = play({ a: { skills: { none, combo }, triggers: [lights, ended] }, b: { skills: { none }, triggers: [cuts] } }, [[0, "a.combo"], [10, "b.none"]]);
+      return framesOf(landed, "ended");
+    };
+    expect([byTeammate({ seconds: -0.5 }), byTeammate({ set: 0 })]).toEqual([[15], [10]]);
+  });
+
+  it("comes at once where the cooldown is taken away, and not again where there is none", () => {
+    expect(ends([[0, "a.combo"], [10, "a.none"], [20, "a.none"], [40, "a.none"]], { set: 0 })).toEqual([10]);
+    expect(ends([[0, "a.none"], [10, "a.combo"], [15, "a.none"]], { set: 1 })).toEqual([45]);
+  });
+
+  it("is one for combos that share it, when the first of them is ready", () => {
+    const shared: Act = { ...combo, cooldownGroup: "both" };
+    expect(ends([[0, "a.combo"], [40, "a.other"]], { seconds: 0 }, { skills: { combo: shared, other: { ...shared, cooldown: 2 } } })).toEqual([30, 70]);
+  });
+
+  it("comes after the frame's own hits, and does nothing more once its condition fails there", () => {
+    const signs: Partial<Kit> = {
+      skills: { strike },
+      stacks: [{ id: "n", label: "n", max: 3 }],
+      triggers: [when("sign", onBattleHit, { kind: "gain", gains: [{ stack: "n", amount: 1 }] }), { ...ended, if: { stack: "n", atLeast: 1 } }],
+    };
+    expect(ends([[0, "a.combo"], [25, "a.strike"]], { seconds: 0 }, signs)).toEqual([30]);
+    expect(ends([[0, "a.combo"], [26, "a.strike"]], { seconds: 0 }, signs)).toEqual([]);
+  });
+
+  it("can light the icon, which is up from then on", () => {
+    const steps = [["a", "battle"], ["a", "combo"], ["a", "combo"]] as const;
+    const first = when("first", onCast("battle"), { kind: "openCombo" });
+    expect(press({ a: { skills: { strike, combo }, triggers: [first, lights] } }, steps)).toEqual(["0 a.strike", "5 a.combo", "35 a.combo"]);
+  });
+});
+
 describe("a hit", () => {
   const lands = (kit: Kit, presses: readonly (readonly [number, string])[]) => play({ a: kit }, presses).landed.filter(([frame]) => frame < 100).map(([frame, what]) => [what.replace(/^a\.\w+ /, ""), frame]);
 

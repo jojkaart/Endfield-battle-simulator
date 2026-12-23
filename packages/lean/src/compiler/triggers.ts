@@ -94,6 +94,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   team.gaps.lackIf(beforeDamage && !BEFORE_DAMAGE.has(on.event), where, `beforeDamage on ${on.event}`);
   // The engine asks before it did, the core would after.
   team.gaps.lackIf(on.event === "cast" && by === "controlled" && team.takingControl.length > 0, where, "the controlled operator's cast where one takes control");
+  if (on.event === "comboCooldownEnded") checkCooldownEnd(parts, operator, where);
   // A Link comes to the team at once: the core knows only who gave it.
   const asksWhom = by === "controlled" || part.cooldownPer !== undefined || /"event(Subject|Operator)"/.test(JSON.stringify([condition ?? null, actions]));
   team.gaps.lackIf(on.event === "linkGained" && asksWhom, where, "whom a Link comes to");
@@ -112,6 +113,13 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     // An action knows what those before it used up.
     actions: actions.flatMap((action) => compileAction(parts, action, { ...reader, event: [...reader.event, "consumed"] })),
   };
+}
+
+/** The core knows when the cooldown of an operator's own window is over (giving.rs), but not at a changing speed. */
+function checkCooldownEnd({ team, skills, buffs }: Parts, operator: number, where: string): void {
+  const [own, ...others] = skills.windows.filter((window) => window.operator === operator);
+  team.gaps.lackIf(own?.skills.length === 0 || others.length > 0, where, "the end of a combo's cooldown without its operator's own window alone");
+  team.gaps.lackIf(buffs.fasterCooldowns().some((faster) => faster.skills.some((skill) => own?.skills.includes(skill))), where, "the end of a cooldown that a buff of its operator's makes faster");
 }
 
 /** It hears every change of its stack (listeners.ts) and waits for so many of it. */

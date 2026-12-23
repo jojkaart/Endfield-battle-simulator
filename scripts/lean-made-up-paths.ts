@@ -24,7 +24,7 @@ const RESETS = { slowdowns: [{ from: 0, scales: new Array<number>(18).fill(0.01)
 const SKILLS = ["x", "y", "z", "u", "one"] as const;
 
 /** Whom such an event is about is always who has the trigger. */
-const isOfItsOwner = ({ event }: KitTrigger["on"]) => event === "stackAtLeast" || event === "buffApplied" || event === "buffEnded";
+const isOfItsOwner = ({ event }: KitTrigger["on"]) => event === "stackAtLeast" || event === "buffApplied" || event === "buffEnded" || event === "comboCooldownEnded";
 
 export function pathsFight(draw: Draw): MadeUp {
   const one = <T>(from: readonly T[]): T => oneOf(from, draw);
@@ -102,6 +102,7 @@ export function pathsFight(draw: Draw): MadeUp {
       { event: "hit", kinds: ["basic"] },
       { event: "cast", kinds: ["battle"] },
       { event: "cast", kinds: ["combo"] },
+      { event: "comboCooldownEnded" },
       { event: "buffApplied", buff: one(BUFFS) },
       { event: "buffEnded", buff: one(BUFFS) },
       { event: "stackAtLeast", stack: STACK, atLeast: 2 },
@@ -143,16 +144,19 @@ export function pathsFight(draw: Draw): MadeUp {
     });
   };
 
-  const kit = (name: Name): Kit => ({
-    skills: skills(name),
-    buffs: BUFFS.map(buff),
-    stacks: [{ id: STACK, label: STACK, max: 4 }],
-    triggers: [
+  const kit = (name: Name): Kit => {
+    const triggers = ["t0", "t1", "t2", "t3"].map((id) => trigger(name, id));
+    // Nor is an operator whose combo's cooldown is waited for without a window for it.
+    const waits = triggers.some(({ on: { event } }) => event === "comboCooldownEnded");
+    const never = (id: string, action: Action) => when(`never ${id}`, { event: "fightStart" }, action, { if: { enemyVulnerable: 4 } });
+    return {
+      skills: skills(name),
+      buffs: BUFFS.map(buff),
+      stacks: [{ id: STACK, label: STACK, max: 4 }],
       // One that never acts gives each buff, so that none is refused as one nothing gives.
-      ...BUFFS.map((id) => when(`never ${id}`, { event: "fightStart" }, gives(id), { if: { enemyVulnerable: 4 } })),
-      ...["t0", "t1", "t2", "t3"].map((id) => trigger(name, id)),
-    ],
-  });
+      triggers: [...BUFFS.map((id) => never(id, gives(id))), ...(waits ? [never("light", { kind: "openCombo" })] : []), ...triggers],
+    };
+  };
 
   const kits = { a: kit("a"), b: kit("b") };
   let at = 0;

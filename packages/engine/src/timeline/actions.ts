@@ -546,7 +546,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           if (ctx.comboRates && s.kind === "combo") readyAt[s.skillId] = rateReady(ctx, st.buffs, who, frame, rateProgress(ctx, st.buffs, who, frame, readyAt[s.skillId] ?? 0) + change);
           else readyAt[s.skillId] = Math.max(frame, (readyAt[s.skillId] ?? 0) + change);
         }
-        st = { ...st, ...readySettings(st, readyAt, who, frame, () => `trigger ${owner}:${t.id}`) };
+        st = { ...st, ...readySettings(ctx, st, readyAt, who, frame, () => `trigger ${owner}:${t.id}`) };
         break;
       }
       case "cast": {
