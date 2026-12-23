@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { PolicyCue, PolicyRule, RuleList } from "@efsim/engine";
 import { loadGameData, operatorId } from "@efsim/data";
-import { keptEnd, loopsWords } from "../packages/cli/src/gearstarts.ts";
+import { keptEnd } from "../packages/cli/src/gearstarts.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 import { ultimateGivers, waitingList, waitingLists } from "../packages/cli/src/waitinglists.ts";
 
@@ -90,10 +90,6 @@ describe("the waiting lists", () => {
   });
 });
 
-it("says how long the loops take", () => {
-  expect(loopsWords(3)).toBe("3 loops to run, 9 to 54 min in all by those measured");
-  expect(loopsWords(1)).toBe("1 loop to run, 3 to 18 min in all by those measured");
-});
 
 describe("the end kept", () => {
   it("the given list's own unless another is beyond twice the error, then the largest gain", () => {
