@@ -583,7 +583,7 @@ The searches play on the core as well (round 105): the guided search,
 have nothing to fall back on. A team or an input list the core can't play
 is refused before the first fight, naming what it lacks; an edit or a
 loadout it can't play is left out, and the report says which and why
-("Not tried, …"). The old engine, on its workers, still plays what the
+("Not tried, …"): so far only a dive, which matters to Tangtang alone. The old engine, on its workers, still plays what the
 core has no answer to: the fights a guided search looks through for what
 the kept list misses (`guideRules`) and its rollouts, and the fights of a
 diagnosis' tables. No number a search compares comes from those.

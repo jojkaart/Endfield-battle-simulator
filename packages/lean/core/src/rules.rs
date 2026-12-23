@@ -74,6 +74,8 @@ pub struct Step {
 pub enum Input {
     /// The attack button of the controlled operator.
     Attack,
+    /// The same button, only while it is their finisher.
+    Finisher,
     Button(Button),
 }
 

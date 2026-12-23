@@ -32,6 +32,7 @@ const FRAMES_PER_SECOND = 30;
 const MOST_WAYS = 32;
 /** What always holds. */
 const ALWAYS = { fight: { all: [] } };
+const isAttack = ({ cast }: PolicyStep) => cast === "basic" || cast === "finisher";
 
 /** What the player without a profile takes to notice something, whatever it is: so long, up to half of it less or more. */
 function evenShares(seconds: number): FrameShares {
@@ -135,11 +136,11 @@ class RuleCompiler {
     const { operator, cast, shows, ...rest } = step;
     this.gaps.rest(rest, "step", this.where);
     const number = this.operator(operator);
-    this.gaps.lackIf(cast === "basic" && number !== this.names.controlled, this.where, `a basic attack of ${operator}, whom the player doesn't control,`);
-    this.gaps.lackIf(cast === "dive" || cast === "finisher", this.where, `a ${cast} press`);
-
+    this.gaps.lackIf(isAttack(step) && number !== this.names.controlled, this.where, `a ${cast === "basic" ? "basic attack" : cast} of ${operator}, whom the player doesn't control,`);
+    this.gaps.lackIf(cast === "dive", this.where, "a dive press");
     this.gaps.lackIf(shows !== undefined && this.showing(step).length === 0, this.where, `a button of ${operator} that shows ${shows}, no skill of theirs,`);
-    return { input: cast === "basic" ? "attack" : { button: this.button(step) }, press: this.press(pressName(step)) };
+    const input = cast === "basic" ? "attack" : cast === "finisher" ? "finisher" : { button: this.button(step) };
+    return { input, press: this.press(pressName(step)) };
   }
 
   private button(step: PolicyStep): object {
@@ -168,7 +169,7 @@ class RuleCompiler {
   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
     // The attack button is always lit.
-    if ("button" in sight) return { cue: sight.button.cast === "basic" ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
+    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
     if ("finalStrikes" in sight) {
       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
       return { cue, delays: this.delay(cls), buttonOf };

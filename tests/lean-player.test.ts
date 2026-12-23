@@ -157,6 +157,15 @@ describe("the player", () => {
     expect(at("basic")).toEqual(["31 b.strike"]);
   });
 
+  it("makes a rule's finisher of the attack button only while it is one: once a Stagger, before the rules below", () => {
+    const a: Kit = { skills: { breaks: { ...strike, hits: [{ poise: 1000 }] }, finisher: { kind: "basic", timing: { specification: 8 } }, attack: { kind: "basic", group: "basic" } } };
+    const pressed = (rules: PolicyRule[]) => follow({ a, b }, { opener: [strikes], rules }, upTo(130)).presses.filter((press) => !press.endsWith("a.attack"));
+    const finish: PolicyRule = { when: { staggered: true }, do: { operator: "a", cast: "finisher" } };
+    const again: PolicyRule = { when: { staggered: true }, do: strikes };
+    expect(pressed([finish, again])).toEqual(["0 a.breaks", "34 a.finisher", "54 a.breaks", "85 a.breaks", "116 a.breaks"]);
+    expect(pressed([again, finish])).toEqual(["0 a.breaks", "34 a.breaks", "54 a.finisher", "74 a.breaks", "105 a.breaks"]);
+  });
+
   it("looks at a button anew after each press a rule made, not after the opener's", () => {
     const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 }, hits: [{ at: 0 }] };
     const rules: PolicyRule[] = [{ when: always, do: strikes }];

@@ -643,6 +643,10 @@ A kit's stack (`resources.rs` `Stacks`) is a number, not buffs without effects, 
 up to 1000 SP in one, a gain at the cap changes nothing and tells nobody where a buff at its limit replaces the oldest, and
 some amounts have the sign the fight gives them.
 
+**A rule's finisher** (`Input::Finisher`) is the attack button while it is one. The attack button takes the finisher of a
+Staggered enemy before the chain's next step whoever presses it, a rule or the player who has nothing else to press; the
+press of a rule only says that it comes before the skills of the rules below. No list has had one yet, the rule search tries it.
+
 **What is refused**: dives, dodges and the cues no list has, until the first list that needs them. A dive comes with the
 first list for Tangtang, whose ultimate a dive ends with a bigger bang than going without: only her teams plausibly need one
 (the owner, 2026-12-23). That is stage 3 or later; until then a report on a list with a dive falls back to the old engine by name.
