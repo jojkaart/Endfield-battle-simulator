@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 429 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 430 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-23: Round 96, agent B: what a kit remembers and gives, in the lean core
+
+Goal: set B of [stage 2's map](design/lean-core.md#stage-2s-map): buffs, stacks, energy, SP and the values a kit's numbers
+are read from, as far as the kits need them, so that they play on the lean core and give the old engine's fight.
+
+**Done.** All rows of the set, and no kit lacks anything of it: modifiers under a condition; stacks; ultimate energy given,
+taken, blocked; buffs on attributes; how a buff is given (its length, its layers, to whom, until when); Links a kit gives;
+costs and cooldowns that buffs change; food. The map says how the less plain parts are built.
+
+**Decisions.**
+- A stack is a number with a limit. As a buff without effects it was tried first, over every kit that has one, and can't
+  say three things that kits do (the map names them).
+- How long a buff lasts and how many layers come at once belong to what gives it, not to the buff.
+- What the compiler can turn into something the core knows, it does: a buff given to one operator alone is as many buffs as
+  there are operators, a Link is a buff of the team's, a skill's block on energy is a buff.
+- A modifier's condition is judged where the hit reads the modifier, in the hottest loop. Counted, it is 0.01% of a run of a
+  team that has one, and the loop itself 0.6% more of a team that has none: judging it at events would save next to nothing.
+
+**Found on the way.**
+- *Of several of a buff that count as one, the weakest goes at their limit.* The core dropped the oldest, and Mi Fu lost her
+  stronger Amaranthine Cleave to two weaker ones. `builds` (205 equal), random teams and made-up fights had not shown it:
+  the made-up kits had no such buff. An example's rotation did
+  (`node scripts/probes/timing/lean-rotations.ts`), and the made-up kits have such buffs now.
+- What a buff had left is read as it ends, not when a trigger hears of it: the slow-down of the skill that ended it had
+  held its clock by then (Ink Melt's team, frame 819; set C found the cause).
+- *The stage had made a landing dearer,* 28,433 → 32,396 instructions on the example team, all of it one line of set A's:
+  each judged press looked through every buff that is on for one that changes the attack button. The operator's buttons
+  name those buffs now: 28,468. `node scripts/probes/speed/lean-instructions.ts` counts this exactly, whatever else the
+  machine does; CPU time waits for the stage's last speed run.
+- The engine's own: a Corrosion applied inside a stop, and a new reaction taken for the one it replaces
+  ([Changes on their way](design/lean-core.md)). With the first mended in a copy, two more of the examples' rotations are
+  equal (Si, Laevatain, Liino, Gilberta; Typhoeus, Arcane, Liino, Perlica).
+
+**What still differs, and what isn't known.**
+- Of 2,038 made-up fights three differ, each as the reaction taken for another one would have it.
+- The examples' lists, two seeds: Typhoeus's teams with Arcane part ways by stops around Arcane's combo (frames 1198 and
+  1893), and so does the rotation of Estella, Si, Akekuri and Arcane from zero (3 frames). It looks like the slow-downs'
+  early end, which the engine gives back too much of. That isn't shown yet.
+- Three examples need the enemy's attacks at frames of their own and weren't compared: Catcher's, Ember's, Purrchena's.
+- Arcane's combo gives more by what she touched in its window. Whether two combos inside one window share that was never
+  played: 80 random fights with her had no such case.
 
 ## 2026-12-22: Round 96, agent A: what a hit does to the enemy, in the lean core
 
@@ -681,56 +723,3 @@ agrees with the engine over 32 seeds; its Rust port isn't updated.
 attacker, which the engine leaves out, and the logs' chains are 10–20%
 slower for it (open-problems "Known model errors" 5): a bias between a melee
 and a ranged operator in control, −1.8% on the Si team by a first try.
-
-## 2026-12-22: Round 86: Akekuri's team as the example, and who takes Mimino's slot
-
-**Goal** (the owner, 2026-12-21): "consider the Si, Mimino, Rossi, Endmin
-team replaced with Si, Mimino, Rossi, Akekuri team from now on. Also, run
-a sweep to see if Mimino is the best option for her slot in the team."
-
-**Done.**
-- Akekuri's gear: the owner confirmed the Frontiers set and full upgrades,
-  the pieces not; "most likely" datafield.cc's set, now worn in place of
-  the placeholder (−0.46% ± 0.86 on the same list: noise).
-- The reference: five guided searches at a larger budget (each operator in
-  slot 1, two starting lists) kept nothing over round 80's list; Si,
-  Akekuri or Rossi first tie, Mimino first no better. Akekuri's battle
-  skill rule dropped (+0.39% ± 0.52), her ultimate's rule moved above
-  Rossi's (the same play).
-- The sweep: 26 candidates in Mimino's slot, three to four starting lists
-  each (8 seeds), one search at round 80's budget, 32 seeds from 1001; the
-  top five at the reference's budget, 48 seeds from 2001, tight and casual.
-- The team promoted to examples/, the Endministrator's three files to
-  examples/variants/ with the tests that pin that team; Gilberta's team
-  kept as examples/variants/si-gilberta-rossi-akekuri.*; page
-  docs/teams/si-mimino-rossi-akekuri.md.
-
-**Result.** Mimino isn't the best: Gilberta +25.91% ± 0.73 (casual +10.88%
-± 0.96 on her plain list; in Mimino's own gear +17 to +25%, casual +9.6%),
-Arcane +8.50% ± 0.73 (casual +7.69%), Pogranichnik +8.91%, Perlica +7.28%,
-Liino +4.31% (these three about 0 played casually); the Endministrator ties
-Mimino (+0.15% ± 1.04). Mimino's battle skill takes a net 50 SP 15 times a
-fight from Rossi, and Rossi's own Lifts keep the Vulnerable her Ambrage
-needs (37.4 of 38.4 battle skills with Gilberta). The new example team is
-+11.5% over the Endministrator's (casual +10.3%).
-
-**Decisions.** The candidates' lists were found under the tight player: for
-Gilberta the longer the search, the worse the casual player did (+10.9,
-+9.1, +7.8%), so the page gives the owner the plain list first. The sweep
-ran on one tree (932a3b8d with the gear); main was merged after it, and the
-rows the old example checks had touched (Mimino first, Pogranichnik's long
-list) were played again there.
-
-**Problems.**
-- Ardelia's ultimate threw ("13 landings of 11 planned"): a jump during a
-  hold skips too little (docs/open-problems.md, "A jump under a running
-  hold skips too little"). An engine fix moves logs, so it is left; her row
-  was played in a copy with that throw off.
-- The lock's queue: up to 65 min of wait per ticket. Resumable batch
-  scripts that read their inputs when their turn comes kept the waits to
-  one per phase, but one held the main lane 24 min past its estimate and
-  was stopped for the lead's premerge.
-
-**Left.** The owner's gear for Gilberta and `efsim gear-loop` on that team;
-lists searched under the casual player for the top two; the controlled
-operator on the new team.
