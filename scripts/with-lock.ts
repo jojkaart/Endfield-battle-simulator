@@ -14,7 +14,7 @@
 //
 // The command reads the code when its turn comes, not when it was queued: it is spawned only then (testlock.ts
 // runLockedAsync), so a plain command runs in this working tree as it is then (a line at queue time says so when a wait
-// is expected). --at fixes the code at queue time instead (round
+// is expected, one at its start when the tree changed meanwhile, and the last lines name the code it ran). --at fixes the code at queue time instead (round
 // 58, the round-57-test-time report point 1 and the round-57-speed report point 1: whole-suite A/Bs and a speed
 // change's base side read edits made while they waited, 40 and 90 minutes of queue lost).
 //
@@ -113,10 +113,11 @@ import { loadavg } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
+import { copyCode, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
 import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
+import { codeId } from "./runstate.ts";
 import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
@@ -525,11 +526,18 @@ async function main(argv: string[]): Promise<number> {
     const note = treeNote(argv, queueEstimate(lockKind, jobLabel(argv))?.waitMs);
     if (note) process.stderr.write(note + "\n");
   }
+  // The code it runs, said at the end: many jobs queued at once may each have started on another tree.
+  let code = copy ? copyCode(copy.commit.slice(0, 9), copy.patches) : codeId();
+  const onStart = () => {
+    const now = copy ? code : codeId();
+    if (now !== code) process.stderr.write(`with-lock: the tree changed while this waited: it runs ${now}, queued at ${code}\n`);
+    code = now;
+  };
   const start = performance.now();
   const before = load();
-  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env: youngGenerationEnv(process.env), exclusive, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
+  const status = await runLockedAsync(argv, { kind: lockKind, who: `with-lock ${name}`, cwd: copy?.dir ?? process.cwd(), env: youngGenerationEnv(process.env), exclusive, onStart, done: name, doneTo: "stderr", ...(workers !== undefined && (lockKind === "single" || lockKind === "short") ? { workers } : {}), ...(expected !== undefined ? { expected, declared: expect !== undefined } : {}) });
   outputsBack();
-  process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
+  process.stderr.write(`with-lock: ${argv.join(" ")}: exit ${status} at ${code} after ${((performance.now() - start) / 1000).toFixed(0)} s (load ${before} → ${load()})\n`);
   process.stderr.write(`EFSIM-DONE ${name} exit ${status}\n`);
   return status;
 }

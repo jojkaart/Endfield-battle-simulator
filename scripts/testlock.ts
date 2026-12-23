@@ -440,6 +440,8 @@ export interface LockOptions {
   readonly declared?: boolean;
   /** What the job computes (Ticket.answers: a measure's whole plain entries, or null). */
   readonly answers?: TicketAnswers | null;
+  /** Called when runLockedAsync's turn has come, right before the command starts. */
+  readonly onStart?: () => void;
   /** How often holdLock runs `check` (ms; CHECK_MS by default; a test's shorter one). */
   readonly checkEveryMs?: number;
 }
@@ -641,6 +643,7 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
       }
     // A premerge, test suite or exclusive job waits for the side lane's running short job before it counts as running.
     if (w) await w.awaitSideLane();
+    opts.onStart?.();
     claimed = w ? w.markRunning() : Date.now();
     const [cmd, ...args] = (w ? w.chain(w.command) : [...command]) as [string, ...string[]];
     return await new Promise<number>((done) => {
