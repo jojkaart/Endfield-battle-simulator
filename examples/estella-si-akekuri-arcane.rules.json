@@ -1,21 +1,20 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Estella, Si, Akekuri, Arcane (docs/teams/estella-si-akekuri-arcane.md), round 85's list, the example since round 88: found by efsim rules --guided from the earlier example since round 85's rollout edits (docs/design/rules.md \"Rollouts from the list's own fight (round 85)\"). Against that example: Akekuri's combo from 11 s after Akekuri's ultimate already while SP is below 200; Si's ultimate only while the enemy has a Heat infliction or Estella's ultimate is ready too; Estella's ultimate only while Si's combo is on cooldown; Akekuri's ultimate only on a Solidified enemy; Akekuri's battle skill for the Corrosion setup only below 250 SP. 96 seeds (9001, 10001), both starts: +5.01% ± 0.21 for the 0.3 s player (59,486 -> 62,468), -0.02% ± 0.46 for the casual one, who has a simpler and better list in examples/variants/estella-si-akekuri-arcane-casual.rules.json. It reads two timers and a combo's cooldown. The example checks pass.",
+  "description": "Estella, Si, Akekuri, Arcane (docs/teams/estella-si-akekuri-arcane.md): one list for the precise and the casual player, the example since round 98 (the casual variant before). Against round 85's list, 48 seeds from 10001, both starts: precise 49,906 -> 50,432, +1.05% ± 0.47; casual 40,048 -> 40,118, +0.18% ± 0.91, at half its complexity. The example checks pass.",
   "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
   "opener": [{"operator": "Si", "cast": "battle"}],
   "rules": [
     {"when": {"infliction": {"element": "heat", "atLeast": 4}}, "do": {"operator": "Arcane", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}, {"sp": {"below": 250}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"all": [{"combo": "Akekuri"}, {"sp": {"below": 200}}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 11}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"ultimate": "Si"}, {"any": [{"infliction": {"element": "heat"}}, {"ultimate": "Estella"}]}]}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Estella"}, {"not": {"comboCooldown": "Si"}}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Akekuri"}, {"status": "solidification"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
     {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
-    {"when": {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 15}}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}}
   ]
 }

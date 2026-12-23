@@ -1,6 +1,6 @@
 {
-  "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Perlica, Rossi, Akekuri, the casual player's list (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"; the precise player's is -precise): Mimino's list with Akekuri's ultimate when ready and battle skill at 200 SP, Perlica's battle skill never pressed.",
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Si, Perlica, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 61,908 (60,800 the list before): Si's battle skill whenever her button offers it. A guided search kept nothing that held on fresh seeds.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
@@ -11,7 +11,7 @@
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]

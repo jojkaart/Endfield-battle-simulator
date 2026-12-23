@@ -19,9 +19,9 @@ only where it hides such a mechanism.
 ## Next steps
 
 
-- **Teams compared before round 91** (a controlled melee operator's own hit-stops now hold their clock, 2026-12-22):
-  a melee-led team was 8 to 18% too high against a ranged one. Ink Melt's and Estella's lists searched again found
-  nothing better; the variants' and the Si team's were searched before it.
+- **Teams compared before round 97** are 8 to 25% too high, a melee-led one more than a ranged one. New lists since
+  round 98: the owner's Si team, its fourth slot's five candidates, Ink Melt, Estella's team. Next the two Typhoeus
+  teams, once her combo's icon follows round 99's rule.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
@@ -56,8 +56,7 @@ only where it hides such a mechanism.
   first landed at once. And the rule driver's attack button is whoever is
   controlled: a teammate Laevatain's or Yvonne's ultimate has the player make her attacks and swap back when they are
   over (before, no basic attack for the rest of the fight: Laevatain's rows in the slot sweeps are artefacts until
-  they are run again). The Ink Melt and Estella lists round 91's search found
-  (unconfirmed) are starts for the new searches, beside the examples' own.
+  they are run again).
   After it, for the next engine round, one rule instead of single cases (round 97's friction report, point 2): whatever
   is made on the world's clock while a stop runs waits out its rest, read on the logs where they can tell. Buffs,
   reactions and bursts do; an infliction, Vulnerable, a combo window, a trigger's own hit, a Link and the wait before the
@@ -244,13 +243,12 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  its list gained 13% (4% casual) in round 88; for Mimino's slot Gilberta is first
-  for a casual player (+17.8%, round 93), then Perlica and Pogranichnik (+10.5, +7.1%);
-  the precise order is open since round 91 (+11 to +16% for the three): next the lists
-  searched again with `shut`, then `efsim gear-loop` on that team and the controlled operator.
+  lists for both players since round 98 (59,245 casual, 75,764 precise); for Mimino's slot
+  Gilberta is first (+21.0% casual, +32.4% precise), then Pogranichnik and Perlica.
+  Next the controlled operator, then `efsim gear-loop` on that team.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
-  Next the casual searches again (the two Typhoeus teams' first).
+  Next the two Typhoeus teams' casual searches.
 - **The precise player looks at buttons too** (round 98, rules.md "The
   precise player's free presses"): `tight` is a plain uniform delay. Next
   the port to lean, whose own player still plays the old one.

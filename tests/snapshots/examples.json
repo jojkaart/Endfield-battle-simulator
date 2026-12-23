@@ -176,43 +176,43 @@
   ]
  },
  "estella-si-akekuri-arcane-zero.scenario.json": {
-  "total": 1660493.967,
-  "hits": 279,
-  "casts": 143,
+  "total": 3183872.413,
+  "hits": 309,
+  "casts": 136,
   "perOperator": {
-   "chr_0019_karin": 118401.161,
-   "chr_0036_jsspsi": 597826.494,
-   "chr_0021_whiten": 798816.832,
-   "chr_0032_lizhiyan": 145449.48
+   "chr_0019_karin": 263975.248,
+   "chr_0036_jsspsi": 1445126.031,
+   "chr_0021_whiten": 1260889.236,
+   "chr_0032_lizhiyan": 213881.899
   },
-  "digest": "9be65ebd3300",
+  "digest": "c49f5ca813f9",
   "windows": [
-   "26a01a657b8f",
-   "9fe209617116",
-   "27538184d6e9",
-   "6ab0f23cc6d9",
-   "7078195abd9c",
-   "4eba6f2f53e1"
+   "ab1b7886b6f2",
+   "14d65b384538",
+   "c0dac5b7d896",
+   "d3e33e773d03",
+   "ef144c08db89",
+   "105432b181ad"
   ]
  },
  "estella-si-akekuri-arcane.scenario.json": {
-  "total": 1906791.76,
-  "hits": 298,
-  "casts": 128,
+  "total": 3716956.922,
+  "hits": 323,
+  "casts": 136,
   "perOperator": {
-   "chr_0019_karin": 193629.74,
-   "chr_0036_jsspsi": 863504.843,
-   "chr_0021_whiten": 640265.521,
-   "chr_0032_lizhiyan": 209391.656
+   "chr_0019_karin": 327133.522,
+   "chr_0036_jsspsi": 1710547.493,
+   "chr_0021_whiten": 1391239.113,
+   "chr_0032_lizhiyan": 288036.794
   },
-  "digest": "e242e632e4a5",
+  "digest": "b9478f1f2170",
   "windows": [
-   "a6c8883c67d6",
-   "ba97f38ecab6",
-   "d8c268af46db",
-   "795adbd29aef",
-   "a09c69d3d12c",
-   "f0f0eb71e6c0"
+   "f625232a111f",
+   "d65d91702c70",
+   "690b47113df1",
+   "40ffe1518622",
+   "600a7d0b6c2f",
+   "cc0d969accb0"
   ]
  },
  "estella-solidification.scenario.json": {
@@ -260,45 +260,43 @@
   ]
  },
  "ink-melt-zero.scenario.json": {
-  "total": 1454609.457,
-  "hits": 354,
+  "total": 2155148.457,
+  "hits": 441,
   "casts": 164,
   "perOperator": {
-   "chr_0016_laevat": 609355.778,
-   "chr_0036_jsspsi": 494564.415,
-   "chr_0006_wolfgd": 209287.581,
-   "chr_0025_ardelia": 141401.684
+   "chr_0016_laevat": 1088846.906,
+   "chr_0036_jsspsi": 657181.612,
+   "chr_0006_wolfgd": 143020.21,
+   "chr_0025_ardelia": 266099.728
   },
-  "digest": "298e8633d3de",
+  "digest": "7e4cdcd05829",
   "windows": [
-   "0018a6d42bff",
-   "71d69c49fc0e",
-   "6eb0af390b45",
-   "992234302965",
-   "8d76b040423f",
-   "60828c952d40",
-   "c7c7f66fb4f9"
+   "e65f1308a3cd",
+   "d83097173849",
+   "9b4d51a4c470",
+   "506b4d5b3709",
+   "38bb9090fe39",
+   "00fdcbb8ae28"
   ]
  },
  "ink-melt.scenario.json": {
-  "total": 4154315.044,
-  "hits": 414,
-  "casts": 158,
+  "total": 4463544.045,
+  "hits": 374,
+  "casts": 138,
   "perOperator": {
-   "chr_0016_laevat": 2441627.061,
-   "chr_0036_jsspsi": 1030824.726,
-   "chr_0006_wolfgd": 379581.131,
-   "chr_0025_ardelia": 302282.127
+   "chr_0016_laevat": 2588142.389,
+   "chr_0036_jsspsi": 1209830.757,
+   "chr_0006_wolfgd": 372118.945,
+   "chr_0025_ardelia": 293451.955
   },
-  "digest": "61655db27b5c",
+  "digest": "758d8a92f145",
   "windows": [
-   "849e77ab78dc",
-   "b0aa3adaf96c",
-   "fd6efb0e9a07",
-   "f3017c3e0a25",
-   "98035da6c905",
-   "af5bbff8d284",
-   "f46fdc0eb590"
+   "cdf4244400f0",
+   "405d7d664291",
+   "3d7c0be2b838",
+   "e4a188e69168",
+   "e01718929645",
+   "6e50e2b3240b"
   ]
  },
  "laevatain-solo.scenario.json": {
@@ -450,19 +448,19 @@
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
-  "total": 2456176.293,
-  "hits": 146,
-  "casts": 52,
+  "total": 2499633.894,
+  "hits": 141,
+  "casts": 45,
   "perOperator": {
-   "chr_0036_jsspsi": 622061.396,
-   "chr_0016_laevat": 1539916.786,
-   "chr_0035_liino": 187199.827,
-   "chr_0013_aglina": 106998.284
+   "chr_0036_jsspsi": 815221.162,
+   "chr_0016_laevat": 1409187.614,
+   "chr_0035_liino": 144073.464,
+   "chr_0013_aglina": 131151.653
   },
-  "digest": "89c7a059716f",
+  "digest": "bfbb6b33b4aa",
   "windows": [
-   "f396996e9eb0",
-   "cb9a6ee6c6e0"
+   "bc31c7d2cdbb",
+   "7854adea981c"
   ]
  },
  "si-laevatain.scenario.json": {

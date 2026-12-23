@@ -359,3 +359,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-23-corrosion-held-by-both-stops.diff](2026-12-23-corrosion-held-by-both-stops.diff): round 96, held back for
   the engine's next round: a Corrosion applied inside a stop stands still through a second one too; hold-outs 4 better,
   0 worse, but 7910 plain 503 → 362 while its total comes right.
+- [2026-12-23-guided-wait-combo.diff](2026-12-23-guided-wait-combo.diff): round 98: a guided-search edit that lets a
+  press wait for a combo whose window its trigger loses to the cooldown (`shut`): of 22 on six lists none gained beyond
+  the noise, eight lost by over twice it, up to 18%.

@@ -1,0 +1,136 @@
+guided wait combo (2026-12-23, round 98): the guided search lets a press wait for a combo whose window its trigger loses to the cooldown.
+
+Base: 76fdde5ff451fea2b1561cf68b8a63586d9567dc
+
+What it does: policyguide.ts guideRules records each combo trigger the cooldown lost (recordWindows), the press behind
+it and how long the combo then stood ready without a window; guidedEdits proposes, for the four costliest, that the
+press waits for the cue `comboCooldown`.
+
+Measured: 22 such edits on six lists (the five examples and Gilberta's in the Si team), tight, 8 seeds from 1, both
+starts: none gains beyond twice its standard error (best +2.4% ± 2.5), eight lose by over twice it (to −18.0% ± 1.5).
+
+Why dropped: holding an opener back costs more (its own damage, the SP, the next trigger) than the window it saves; the
+next trigger mostly comes 2 to 8 s later anyway. The rollouts (ruleproposals.ts rolloutCues) can propose the same cue.
+What would make it work: a combo whose opener is rare.
+
+diff --git a/packages/engine/src/planning/policyguide.ts b/packages/engine/src/planning/policyguide.ts
+index 9bbc6528..8d4a4e81 100644
+--- a/packages/engine/src/planning/policyguide.ts
++++ b/packages/engine/src/planning/policyguide.ts
+@@ -126,6 +126,25 @@ export interface GuideRun {
+   readonly visibleGivers: Readonly<Record<string, Readonly<Record<string, number>>>>;
+   /** Seconds team SP sat at the cap. */
+   readonly spAtCapSeconds: number;
++  /** `operator:kind>combo's operator` → the seconds that combo waited for its next window after that press's trigger, the last one its cooldown lost. */
++  readonly lostWindows: Readonly<Record<string, number>>;
++}
++
++/** GuideRun.lostWindows of a run's last state (its scenario's recordWindows on). */
++function lostWindows(st: PolicyFrameView["st"], kindOf: (op: string, skill: string) => string): Record<string, number> {
++  const out: Record<string, number> = {};
++  const lost = new Map<string, NonNullable<typeof st.windowEvents>[number]>();
++  for (const e of st.windowEvents ?? []) {
++    if (e.kind === "shut") lost.set(e.key, e);
++    if (e.kind !== "opened" && e.kind !== "replaced") continue;
++    const was = lost.get(e.key);
++    lost.delete(e.key);
++    const by = was && st.casts.findLast((c) => c.operator === was.event?.operator && !c.teammate && c.frame <= was.frame && ["battle", "combo", "ultimate"].includes(kindOf(c.operator, c.skill)));
++    if (!was || !by) continue;
++    const press = `${by.operator}:${kindOf(by.operator, by.skill)}>${e.key.split(">")[0]}`;
++    out[press] = (out[press] ?? 0) + Math.max(0, e.frame - (was.ready ?? e.frame)) / FPS;
++  }
++  return out;
+ }
+ 
+ const has = (data: GameData, op: string, kind: string) => (data.kits.operators[op]?.skills ?? []).some((s) => s.kind === kind && !s.followUpOnly);
+@@ -228,7 +247,7 @@ export function guideRules(data: GameData, scenario: Omit<TimelineScenario, "rot
+       m.set(giver, (m.get(giver) ?? 0) + 1);
+     }
+   };
+-  const run = playRules(data, scenario, list, { ...options, observer: { frame } });
++  const run = playRules(data, { ...scenario, recordWindows: true }, list, { ...options, observer: { frame } });
+   const view = last as PolicyFrameView | null;
+   if (!view) throw new EngineError("the run watched no frame");
+   const { ctx, st } = view;
+@@ -376,6 +395,7 @@ export function guideRules(data: GameData, scenario: Omit<TimelineScenario, "rot
+       multipliers: Object.fromEntries([...multipliers].map(([k, v]) => [k, { label: v.label, owner: v.owner, zones: [...v.zones], givers: v.owner ? giverRecord(k) : {} }])),
+       visibleGivers,
+       spAtCapSeconds: atCap / FPS,
++      lostWindows: lostWindows(st, (op, skill) => kindOf(view, op, skill)),
+     },
+   };
+ }
+@@ -436,6 +456,8 @@ export interface GuideSummary {
+   readonly idealDps: number;
+   readonly achievement: number;
+   readonly spAtCapShare: number;
++  /** GuideRun.lostWindows, as shares of the fight. */
++  readonly lostWindows: Readonly<Record<string, number>>;
+   /** Share of the fight each cue held (GuideRun.cues order), for an operator's ultimate: ready and not cast. */
+   readonly cueShare: readonly { readonly cue: PolicyCue; readonly share: number }[];
+ }
+@@ -503,13 +525,14 @@ export function summariseGuide(runs: readonly GuideRun[]): GuideSummary {
+     idealDps,
+     achievement: totalDps / (totalDps + idealDps),
+     spAtCapShare: runs.reduce((a, r) => a + r.spAtCapSeconds, 0) / R / seconds,
++    lostWindows: Object.fromEntries([...new Set(runs.flatMap((r) => Object.keys(r.lostWindows)))].map((k) => [k, runs.reduce((a, r) => a + (r.lostWindows[k] ?? 0), 0) / R / seconds])),
+     cueShare,
+   };
+ }
+ 
+ // --- Directed edits -------------------------------------------------------------------------------------------
+ 
+-export type GuidedEditKind = "hold-giver" | "chain" | "start-window" | "save-sp" | "shows" | "spare-sp" | "move-up" | "setup" | "move-set" | "by-start" | "rollout" | "random";
++export type GuidedEditKind = "wait-combo" | "hold-giver" | "chain" | "start-window" | "save-sp" | "shows" | "spare-sp" | "move-up" | "setup" | "move-set" | "by-start" | "rollout" | "random";
+ 
+ export interface GuidedCandidate {
+   readonly list: RuleList;
+@@ -583,6 +606,8 @@ export interface GuidedEditOptions {
+  * Rule edits aimed at the summary's biggest losses (docs/design/rules.md "Rule-based rotations", the guided search), each
+  * a player can follow by visible cues:
+  *
++ * - `wait-combo`: a press whose trigger another combo's cooldown loses (combo-window-cooldown `shut`) waits until that
++ *   combo is off cooldown;
+  * - `hold-giver`: the rules that press the multiplier's giver wait for the window's cue (or the window operator's
+  *   ultimate being ready, when the window comes with it);
+  * - `chain`: "when both are ready: the giver's ultimate, then the window's" as one rule at the top (alone, and with
+@@ -606,6 +631,15 @@ export function guidedEdits(data: GameData, list: RuleList, s: GuideSummary, opt
+   };
+   const withRules = (rules: readonly PolicyRule[]): RuleList => ({ ...list, rules });
+   const cueWords = (c: PolicyCue) => describeCue(data, c);
++  const waits = Object.entries(s.lostWindows).filter(([, share]) => share >= 0.01).sort((a, b) => b[1] - a[1]).slice(0, 4);
++  for (const [key, share] of waits) {
++    const [op, cast, combo] = key.split(/[:>]/) as [string, PolicyStep["cast"], string];
++    const hold: PolicyCue = { comboCooldown: combo };
++    if (op === combo && cast === "combo") continue;
++    const idx = list.rules.flatMap((r, i) => (pressesFirst(r, op, cast) && !mentions(r.when, hold) ? [i] : []));
++    if (idx.length === 0) continue;
++    push({ list: withRules(list.rules.map((r, i) => (idx.includes(i) ? { ...r, when: andCue(r.when, hold) } : r))), kind: "wait-combo", text: `${describeStep(data, { operator: op, cast })} waits until ${cueWords(hold)} (${name(combo)}'s combo is ready without a window ${(share * 100).toFixed(0)}% of the fight after a trigger of it lost to the cooldown)` });
++  }
+   const winOf = new Map(s.windows.map((w) => [w.key, w]));
+   const targets = s.losses.filter((l) => l.lossDps > 0).slice(0, options.targets ?? 6);
+   for (const l of targets) {
+diff --git a/tests/policyguide.test.ts b/tests/policyguide.test.ts
+index 4db1a08a..9e55763d 100644
+--- a/tests/policyguide.test.ts
++++ b/tests/policyguide.test.ts
+@@ -156,6 +156,7 @@ describe("edits from a loss", () => {
+     multipliers: { [`${SI}:ultimate_amp`]: { label: "Si's Amp", owner: SI, zones: ["amp"], givers: { [`${SI}:ultimate`]: 5 } } },
+     visibleGivers: { [`${LAEVATAIN}:twilight`]: { [`${LAEVATAIN}:ultimate`]: 5 } },
+     cueShare: [],
++    lostWindows: { [`${LAEVATAIN}:battle>${SI}`]: 0.05, [`${SI}:ultimate>${LAEVATAIN}`]: 0.005 },
+   };
+   const s: GuideSummary = { ...summary, losses: summary.windows[0]?.losses ?? [] };
+   const edits = guidedEdits(data, list, s);
+@@ -175,6 +176,11 @@ describe("edits from a loss", () => {
+     for (const e of edits) expect(() => resolveRuleList(data, [LAEVATAIN, SI, "chr_0006_wolfgd", "chr_0025_ardelia"], e.list)).not.toThrow();
+   });
+ 
++  it("lets a press whose trigger a combo's cooldown loses wait for that combo, where that costs a share of the fight", () => {
++    const waits = edits.filter((e) => e.kind === "wait-combo");
++    expect(waits.map((e) => e.list.rules.map((r) => r.when))).toEqual([[list.rules[0]?.when, list.rules[1]?.when, { all: [list.rules[2]?.when, { comboCooldown: SI }] }]]);
++  });
++
+   it("chains the two ultimates as one rule, and starts nothing twice", () => {
+     const chain = edits.find((e) => e.kind === "chain");
+     expect(chain?.list.rules[0]?.when).toEqual({ all: [{ ultimate: SI }, { ultimate: LAEVATAIN }] });

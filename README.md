@@ -57,9 +57,10 @@ the 2026-12-16 update that added Mimino).
 - **Team numbers are being redone** (2026-12-22): a controlled melee
   operator's attacks now take as long as in the logs (melee-led teams 8 to
   18% lower), and a combo trigger during its cooldown is lost, as the logs
-  show (another 6 to 14% with the lists made for the old rule). The lists
-  are being searched again; the pages under docs/teams/ say what each of
-  their numbers predates.
+  show (another 6 to 14% with the lists made for the old rule). The Si
+  team, its fourth slot's five candidates, Ink Melt and Estella's team have
+  new lists (2026-12-23); the two Typhoeus teams' are next. The pages under
+  docs/teams/ say what each older number predates.
 - **A faster core** (`packages/lean`, Rust) is replacing the simulation
   engine step by step, checked against it fight by fight; no command uses
   it yet.

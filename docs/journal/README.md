@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-23: Round 98, step 2: lists for today's rules, but the Typhoeus teams'](2026-12-23-06-round-98-step-2-lists-for-today-s-rules-but-the-typhoeus.md)
 - [2026-12-23: Round 96, agent D: the player who notices things, on the lean core](2026-12-23-04-round-96-agent-d-the-player-who-notices-things-on-the-lean.md)
 - [2026-12-23: Round 96, agent C: who acts, when, and a cast's path on the lean core](2026-12-23-03-round-96-agent-c-who-acts-when-and-a-cast-s-path-on-the-lean.md)
 - [2026-12-23: Round 98, step 1: the precise player looks at buttons too](2026-12-23-02-round-98-step-1-the-precise-player-looks-at-buttons-too.md)

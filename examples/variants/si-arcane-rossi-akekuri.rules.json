@@ -1,19 +1,19 @@
 {
-  "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Arcane, Rossi, Akekuri, the casual player's list (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"; the precise player's is -precise): Mimino's list with Akekuri's ultimate when ready and battle skill at 200 SP, her own battle skill while the enemy hasn't Corrosion.",
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Si, Arcane, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 60,447 (57,940 the list before): the shape of Mimino's casual list with her own cues; a guided search from the list before kept nothing.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
-    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "corrosion"}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Arcane", "cast": "battle"}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }
