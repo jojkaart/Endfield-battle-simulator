@@ -900,7 +900,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   point 2: round 59's brief quoted four counters as if one, and an hour
   went to telling them apart). Each counts its own unit; a view's false
   match shows as one counter moving apart from the others. A brief that
-  quotes one names its command.
+  quotes one names its command. The account every view prints of a
+  replayed log (accountfill.ts checkAccount, round 102) reads the same
+  gate rows: its "still on cooldown", "without a combo icon" and "past an
+  older combo icon" are the first three counters' numbers for the fight
+  (tests/account.test.ts).
 
   | Counter | Command | One count is | Kept answers | Last quoted (round 59, after its fixes) |
   |---|---|---|---|---|

@@ -112,6 +112,10 @@ export default subcommand({
                 [--operator <op>[,<op>…]] [--presses] [--json]  Only these operators (repeatable) / each held or dropped press with
                                           its gate in words / each fight's record as a JSON line (UnaidedRun)
                 [--fights]                With several fights: each fight's lines too
+                [--account]               Each fight's account whole. Its short form is always printed: how many of the
+                                          log's presses were played as logged and the damage that landed, then what
+                                          didn't land or wasn't played, or was played late, as another attack or
+                                          though the simulator thinks it wasn't possible, with why (ReplayAccount)
                 [--check-from <ref>]      The log check's bias from the records measure kept at that commit
                 [--kept-from <ref>] [--fresh]  The runs measure kept at that commit's code (\`measure --unaided\`;
                                           nothing replayed, no lock; a log it kept none for is left out); without
@@ -216,6 +220,7 @@ export default subcommand({
                                           class (--list: each unpaired firing; --json: a record each, TriggerPair)
 `,
   options: {
+    account: { type: "boolean", default: false },
     presses: { type: "boolean", default: false },
     json: { type: "boolean", default: false },
     fights: { type: "boolean", default: false },
@@ -440,7 +445,7 @@ export default subcommand({
       return [...replayLine, ...unaidedAgainstLines(data(), [...base.kept.values()], runs, { labels: [ref, keptFrom ?? "this code"], operators, ...(top !== undefined ? { top } : {}) }), ...runMoveLines(data(), [...base.kept.values()], runs, { operators, ...(top !== undefined ? { top } : {}) })].join("\n");
     }
     if (values.json) return runs.map((r) => JSON.stringify(r)).join("\n");
-    const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, operators }), ""]) : [];
+    const fights = logs.length === 1 || values.fights ? runs.flatMap((r) => [...unaidedFightLines(data(), r, { presses: values.presses, account: values.account, operators }), ""]) : [];
     if (logs.length === 1) return fights.join("\n");
     // The log check's own per-operator bias in the same fights, from measure's kept records (no replay).
     const files = logs.map((d) => d.file);
