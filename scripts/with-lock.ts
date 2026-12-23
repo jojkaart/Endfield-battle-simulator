@@ -1,7 +1,7 @@
 // Runs a long CPU job under the lock premerge's test suites take (scripts/testlock.ts: a queue in arrival order, test
 // suites and premerge ahead of jobs that arrived up to 20 min before them), so it queues behind other worktrees'
 // suites and heavy jobs instead of running beside them: measurements stay comparable, and nobody's tests time out
-// because someone is benchmarking. On stderr: the estimated wait at the start, a heartbeat line every minute while it
+// because someone is benchmarking. On stderr: the estimated wait at the start, a short line every 5 min while it
 // waits, then the elapsed time (wait included) and the load average before and after, and a last line
 // `EFSIM-DONE <name> exit <n>` to wait for (`EFSIM-DONE <name> killed` when a signal stopped it; name: --name, default
 // with-lock). On stdout: only the command's own output, so a JSON export redirected to a file stays clean (fight

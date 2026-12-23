@@ -49,8 +49,8 @@
 // (keepPlace: `<queue>.pruned/`), and the first new ticket of the same worktree, kind and label queued within
 // PLACE_KEPT_MS of the new boot takes its arrival, and so its place, saying so (claimPlace); `--status` lists the
 // places not yet taken (keptPlaceLines), and `node scripts/runstate.ts --rerun` names them beside its lines.
-// While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
-// ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
+// A waiter says once on stderr who holds the lock and for how long, how many are ahead and the estimated wait (from the
+// durations of earlier runs of the same jobs: <lock>.history.jsonl), then every HEARTBEAT_MS its wait and estimate alone.
 //
 // The command under the lock is spawned only when its turn comes (runLockedAsync, and holdLock's callers run theirs
 // after it returns), so it loads its code then, not at queue time: a zmdlogs view's run under the lock is the CLI
@@ -80,7 +80,7 @@ import { printHelp } from "./usage.ts";
 import { LOCK_KINDS, type LockKind, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const HEARTBEAT_MS = 60_000;
+export const HEARTBEAT_MS = 5 * 60_000;
 const POLL_MS = 1000;
 
 const historyFile = (lock: string) => `${lock}.history.jsonl`;
@@ -485,7 +485,7 @@ class Waiter {
     this.lastBeat = now;
   }
 
-  /** One poll: true when it's this ticket's turn (marked the holder), else a heartbeat line when one is due. */
+  /** One poll: true when it's this ticket's turn (marked the holder), else a waiting line when one is due. */
   poll(): boolean {
     const say = this.opts.say ?? ((l: string) => process.stderr.write(l + "\n"));
     // A re-point (repointTicket, round 42): the command it will run replaced, its arrival (its place) kept. Read
@@ -509,20 +509,22 @@ class Waiter {
       if (this.announced) say(`${this.opts.who}: the test lock's turn came after ${minutes(now - this.mine.arrival)}`);
       return true;
     }
-    if (!this.announced || now - this.lastBeat >= HEARTBEAT_MS) {
+    if (this.announced && now - this.lastBeat < HEARTBEAT_MS) return false;
+    const wait = estimateWait(order, this.mine, this.history, now);
+    const waiting = `${this.opts.who}: waiting ${minutes(now - this.mine.arrival)} for the test lock`;
+    // The words runstate.ts waitProgress reads.
+    const estimate = `estimated ~${minutes(wait)} more${overdueNote(order, this.mine, this.history, now)}`;
+    if (this.announced) say(`${waiting}, ${estimate}`);
+    else {
       const ahead = waitingFor(order, this.mine);
       const holder = order[0];
       const held = holder?.claimed !== undefined ? `held by ${describeTicket(holder)} for ${minutes(now - holder.claimed)}` : holder ? `next: ${describeTicket(holder)}` : "held";
       const list = ahead.map((t) => `${t.label ?? jobLabel(t.command.split(" "))} ~${minutes(expectedMs(this.history, t))}`).join(", ");
-      const wait = estimateWait(order, this.mine, this.history, now);
-      say(
-        `${this.opts.who}: waiting ${minutes(now - this.mine.arrival)} for the test lock (${this.opts.kind}); ${held}; ${ahead.length} ahead of this one${list ? ` (${list})` : ""}, ` +
-          `estimated ~${minutes(wait)} more${overdueNote(order, this.mine, this.history, now)} (node scripts/with-lock.ts --status; EFSIM_NO_TEST_LOCK=1 skips the lock)`,
-      );
-      if (!this.announced) say(limitAdvice(this.opts.who, wait, expectedMs(this.history, this.mine)));
-      this.announced = true;
-      this.lastBeat = now;
+      say(`${waiting} (${this.opts.kind}); ${held}; ${ahead.length} ahead of this one${list ? ` (${list})` : ""}, ${estimate} (node scripts/with-lock.ts --status; EFSIM_NO_TEST_LOCK=1 skips the lock)`);
+      say(limitAdvice(this.opts.who, wait, expectedMs(this.history, this.mine)));
     }
+    this.announced = true;
+    this.lastBeat = now;
     return false;
   }
 
@@ -533,7 +535,7 @@ class Waiter {
 
   /**
    * After the claim, for a premerge, test suite or exclusive job: waits until no short job runs in the side lane
-   * (sideLaneHolders), a line when it must and once a minute naming the holder (round 66, the round-65-test-time report
+   * (sideLaneHolders), a line when it must and every HEARTBEAT_MS naming the holder (round 66, the round-65-test-time report
    * point 2); the flock chain then takes the side lane at once.
    */
   async awaitSideLane(): Promise<void> {

@@ -702,9 +702,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   staging directory and replaces tests/snapshots/ by renames at the end,
   so a job reading the tree meanwhile (a snapshot commit, accuracy
   --compare) never sees an emptied file.
-  Waiting lines go to stderr: at the start and once a minute, who holds
-  it, what is ahead and the estimated wait (the queue played forward from
-  earlier runs' durations); `node scripts/with-lock.ts --status` lists the
+  Waiting lines go to stderr: at the start who holds it, what is ahead and
+  the estimated wait (the queue played forward from earlier runs'
+  durations), then every 5 min the wait and its estimate alone (round 110,
+  the round-85-rollouts report point 6: 61 long lines before the 6 that
+  mattered); `node scripts/with-lock.ts --status` lists the
   tickets in the order the lanes are expected to start them, then what a
   measure queued now would wait and run, and this worktree's own tickets
   (round 31, the round-32-kay report point 4: four measures queued at once
