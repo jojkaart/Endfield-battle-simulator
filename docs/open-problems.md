@@ -1990,7 +1990,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    hid behind another reading for 50 rounds. Put the tags right, then check the rest against the logs one at a time,
    those a simulation meets often first: A12 (a reapplied reaction takes the new level), K6 (when a skill's SP
    arrives), K35 and T16 (the order inside a frame), K21, C4.
-14. **Two Si combos the unaided simulation can't press** (round 106; until then it pressed used icons there, so the two
+16. **Two Si combos the unaided simulation can't press** (round 106; until then it pressed used icons there, so the two
    fights got worse: c7dd −24.2 → −35.9%, 6a02 −28.1 → −39.5%). Si's icon needs an infliction used up or a reaction, and
    the simulation has no Cryst left for either: Arcane's Corrosion before it comes late and takes the new Cryst too.
    - c7dd 42.93 s: Rossi's combo 3 uses up two Cryst at 40.03 s in the log. The simulation's Corrosion came at 34.83 s
