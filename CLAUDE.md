@@ -109,7 +109,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   rules", what it refuses and "Kept values" are kept current there):
   the kit compiler and the comparison in TypeScript, the core in Rust
   (`core/`, built to WebAssembly by whoever loads it, src/build.ts; never
-  committed). No command plays on it before stage 3. `node
+  committed). `efsim rules` plays its report and tables on it (cli
+  ruleruns.ts `listPlayer`, packages/lean `RuleFight`), or all of them on
+  the old engine where it refuses one, as their first line says
+  (docs/design/rules.md "Which engine plays it"); searches, `diagnose` and
+  `gear-loop` still play on the old engine. `node
   scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
   and lint:changed run rustfmt and clippy on it. A new feature: refused
   by name until the compiler (src/compiler/) and the core both know it,
@@ -526,12 +530,14 @@ zero, paired against the first case, round 84; `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
-verdict, engine checkRuleRun): 32 common seeds from 1001 and both starts in
+verdict; seconds in one thread, so no lock, but where its first line says
+it played on the old engine; never two numbers from two engines beside
+each other: a record's `engine`, round 103): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
-tight|logs|casual|<profile.json>` on `rules` (but `--search`), `gear
+tight|logs|casual|<profile.json>` on `rules`, `gear
 --rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
@@ -1775,7 +1781,7 @@ complex to verify"):
   beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it, and one expected under 10 min goes in
   the side lane too (round 72: `with-lock --workers 3 --expect 3 npm run -s
-  efsim -- rules …`; a plain job says so; `--history 72 --what-if` plays the
+  efsim -- diagnose …`; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past 3× its estimate), one job per wrap, never a batch script, never inside
