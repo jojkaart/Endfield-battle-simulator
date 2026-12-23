@@ -23,11 +23,9 @@ const FEW_TRIES = 5;
 const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.by\.rules\.presses$/, "only how much room the presses get"],
   [/^\.by\.rules\.rules\[\]\.atPress\.(?!.*comboNext)/, "these cues hold at the press whenever the rule's own does"],
-  [/^\.model\.buffs\[\]\.endsAsOne$/, "no trigger hears such a buff end"],
   [/^\.model\..*(appliesAfter|apply)\[\]\.what\.consume\.stacks\.fixed$/, "all there are, so more is as good"],
   [/^\.model\.listeners\.attackedWithArts\.pulse/, "no enemy attacks with Electric"],
   [/^\.model\.listeners\.reactionMade\.(combustion\.fire|electrification\.pulse|solidification\.cryst|corrosion\.natural)\b/, "an element makes no reaction of itself"],
-  [/^\.model\.skills\[\]\.jumps\[\]\.condition\.vulnerable$/, "the enemy has more stacks than either number whenever the skill is pressed"],
   [/^\.model\.skills\[\]\.press\.available\.all/, "the button shows another skill then"],
   [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
 ];
@@ -94,5 +92,5 @@ function changesOf(tries: number, leaves: readonly Leaf[], values: ReadonlySet<u
 function otherValue(value: unknown, known: ReadonlySet<unknown>): unknown {
   if (typeof value === "boolean") return !value;
   if (typeof value !== "number") return [...known].find((other) => other !== value);
-  return Number.isInteger(value) ? value + 1 + (value >> 1) : value * 1.5 + 1;
+  return Number.isInteger(value) ? value + 1 + (Math.abs(value) >> 1) : value * 1.5 + 1;
 }

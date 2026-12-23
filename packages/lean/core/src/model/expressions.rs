@@ -62,8 +62,7 @@ pub enum Value {
         then: Box<Value>,
         otherwise: Box<Value>,
     },
-    /// Until a buff ends, 0 where it isn't on.
-    FramesLeft(BuffId),
+
     /// Of an infliction of this element, 0 without one.
     InflictionStacks(Element),
     /// How many of a buff are on.
@@ -76,5 +75,7 @@ pub enum Value {
     Recorded,
     Stack(StackId),
     Sum(Vec<Value>),
+    /// The frames the buff that ended was on less than its own time.
+    Unused,
     VulnerableStacks,
 }

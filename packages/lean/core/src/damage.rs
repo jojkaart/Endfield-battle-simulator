@@ -67,7 +67,7 @@ fn outranked(model: &Model, fight: &Fight, index: usize, operator: OperatorId, a
         let same_group = other_buff.ranked.as_ref().filter(|x| x.group == ranked.group);
         same_group.is_some_and(|x| {
             let counts = other.is_on(fight.now) && asking.not_raised_by != Some((other.buff, other.given));
-            let over = (x.priority * other.value, other_index) > (ranked.priority * all[index].value, index);
+            let over = (x.of(other.value), other_index) > (ranked.of(all[index].value), index);
             counts && other_buff.reaches[operator.0] && over
         })
     })

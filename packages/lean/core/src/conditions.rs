@@ -1,6 +1,6 @@
 //! Whether a kit's condition holds now, and what a kit's value is.
 
-use crate::events::{Event, Happened};
+use crate::events::{Event, Happened, Remains};
 use crate::fight::Fight;
 use crate::ids::OperatorId;
 use crate::model::{Condition, Value};
@@ -13,20 +13,20 @@ pub struct Moment {
     pub count: i32,
     /// The infliction stacks the hit used up.
     pub consumed: i32,
-    /// What the buff that ended had recorded.
-    pub recorded: f64,
+    /// Of the buff that ended.
+    pub remains: Remains,
     /// What opened the window of the combo it is a hit of.
     pub opener: Option<Happened>,
 }
 
 impl Moment {
     pub fn with_count(count: i32) -> Moment {
-        Moment { operator: None, count, consumed: 0, recorded: 0.0, opener: None }
+        Moment { operator: None, count, consumed: 0, remains: Remains::default(), opener: None }
     }
 
     pub fn of(event: &Event) -> Moment {
-        let recorded = if let Happened::BuffEnded { recorded, .. } = event.what { recorded } else { 0.0 };
-        Moment { operator: Some(event.operator), recorded, ..Moment::with_count(event.count) }
+        let remains = if let Happened::BuffEnded { remains, .. } = event.what { remains } else { Remains::default() };
+        Moment { operator: Some(event.operator), remains, ..Moment::with_count(event.count) }
     }
 }
 
@@ -72,10 +72,7 @@ pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
         Value::Fixed(number) => *number,
-        Value::FramesLeft(buff) => {
-            let on = fight.buffs.all().iter().find(|x| x.buff == *buff && x.is_on(fight.now));
-            on.map_or(0.0, |x| f64::from(x.ends - fight.now))
-        }
+
         Value::If { condition, then, otherwise } => {
             worth(if holds(fight, condition, moment) { then } else { otherwise })
         }
@@ -87,9 +84,10 @@ pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
         Value::Max(parts) => parts.iter().map(worth).fold(f64::NEG_INFINITY, f64::max),
         Value::Min(parts) => parts.iter().map(worth).fold(f64::INFINITY, f64::min),
         Value::Product(parts) => parts.iter().map(worth).product(),
-        Value::Recorded => moment.recorded,
+        Value::Recorded => moment.remains.recorded,
         Value::Stack(stack) => fight.stacks.of(*stack),
         Value::Sum(parts) => parts.iter().map(worth).sum(),
+        Value::Unused => f64::from(moment.remains.unused),
         Value::VulnerableStacks => f64::from(fight.statuses.vulnerable_stacks(fight.now)),
     }
 }

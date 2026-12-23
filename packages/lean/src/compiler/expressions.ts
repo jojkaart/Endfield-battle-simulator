@@ -2,20 +2,20 @@
 // build alone is answered here; only what the fight changes is left for the core (packages/lean/core/src/conditions.rs).
 import { FPS, NeedsSituation, buffReach, evalContext, evaluate, test, type EvalContext, type KitBuff, type Predicate, type TriggerOn, type ValueExpr, timingOf, type AttrType } from "@efsim/engine";
 import { zoneOf } from "./classes.ts";
-import { clockOf, type OwnedBuff, type Team } from "./team.ts";
+import type { OwnedBuff, Team } from "./team.ts";
 
 /** A condition the core judges; null: it always holds. */
 export type Condition = object | "never" | "breached" | "staggered" | null;
 /** A value the core works out (model.rs Value). */
 export type Value = { readonly fixed: number } | object | EventNumber | "vulnerableStacks";
 
-/** The event's count, the infliction stacks the hit used up, the damage the ended buff recorded. */
-export type EventNumber = "count" | "consumed" | "recorded";
+/** The event's count, the infliction stacks the hit used up, the damage the ended buff recorded, the frames it had left. */
+export type EventNumber = "count" | "consumed" | "recorded" | "unused";
 
 /** The numbers a trigger can read of its event. */
 export function numbersOf(on: TriggerOn): readonly EventNumber[] {
   if (on.event === "linkGained") return [];
-  return on.event === "buffEnded" ? ["count", "recorded"] : ["count"];
+  return on.event === "buffEnded" ? ["count", "recorded", "unused"] : ["count"];
 }
 
 /** What a value of a hit can read of the hit itself: one of a skill's knows its combo window's count. */
@@ -70,8 +70,7 @@ export interface Reader {
   readonly readsFight: boolean;
   /** The numbers its event has (model.rs Value); the core would read any other as 0. */
   readonly event: readonly EventNumber[];
-  /** The buff whose end the event is. */
-  readonly ended?: string | undefined;
+
   /** An attribute with what buffs give it, where the core may read that; without it one a buff changes is refused. */
   readonly attribute?: (attribute: AttrType) => Value;
 }
@@ -270,10 +269,10 @@ export class Expressions {
       if ("max" in value) return { max: value.max.map((part) => this.value(part, reader)) };
       if ("if" in value) return this.either(value, reader);
       if ("attr" in value && reader.attribute) return reader.attribute(value.attr);
-      const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : null;
-      if (number && reader.event.includes(number)) return number;
+      const number: EventNumber | null = "consumed" in value ? "consumed" : "eventCount" in value ? "count" : "eventRecorded" in value ? "recorded" : "eventRemaining" in value ? "unused" : null;
+      if (number && reader.event.includes(number)) return number === "unused" ? times(number, 1 / FPS) : number;
       if (reader.readsFight) {
-        if ("eventRemaining" in value && reader.ended !== undefined) return this.unused(reader.operator, reader.ended);
+
         if ("stackCount" in value) return { stack: this.team.stack(reader.operator, value.stackCount) };
         if ("buffLayers" in value) return { layers: this.team.buff(reader.operator, value.buffLayers) };
         if ("enemyInflictionStacks" in value) return { inflictionStacks: value.enemyInflictionStacks };
@@ -284,12 +283,6 @@ export class Expressions {
     return { fixed: 0 };
   }
 
-  /** The seconds a buff had left of its own time as it ended, whatever made it end sooner or later (team.ts `withClocks`). */
-  private unused(operator: number, ended: string): Value {
-    const clock = this.team.buff(operator, clockOf(ended));
-    const { part } = this.team.buffs[clock] as OwnedBuff;
-    return sumOf([{ fixed: -(part.duration as number) / 2 }, times({ framesLeft: clock }, 1 / FPS)]);
-  }
 
   private either({ if: when, then, else: otherwise }: Extract<ValueExpr, { readonly if: Predicate }>, reader: Reader): Value {
     const condition = this.condition(when, reader);

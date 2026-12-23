@@ -18,7 +18,7 @@ pub struct Event {
 
 #[derive(Clone, Copy, Serialize)]
 pub enum Happened {
-    BuffEnded { buff: BuffId, used_up: bool, recorded: f64 },
+    BuffEnded { buff: BuffId, used_up: bool, remains: Remains },
     BuffGiven(BuffId),
     BuffTick { buff: BuffId, at_its_start: bool, atk_of_last_tick: f64 },
     Burst(Element),
@@ -41,6 +41,21 @@ pub enum Happened {
     StaggerNode,
     Staggered,
     Vulnerable { before: i32 },
+}
+
+/// What is known of a buff that ended, or of several at once.
+#[derive(Clone, Copy, Default, Serialize)]
+pub struct Remains {
+    /// The damage recorded.
+    pub recorded: f64,
+    /// The frames of its own time it wasn't on for; of several the most.
+    pub unused: Frame,
+}
+
+impl Remains {
+    pub fn and(self, other: Remains) -> Remains {
+        Remains { recorded: self.recorded + other.recorded, unused: self.unused.max(other.unused) }
+    }
 }
 
 impl Event {
