@@ -28,10 +28,15 @@ code, and its first step: `efsim rules`' report and tables play on the core.
 - `rules --search` is gone: `--guided` finds what it couldn't.
 
 **Numbers.** One list's report takes 1.9 s where it took 10 (0.9 of it is
-loading the code); 32 seeds of it 2.6 s. The text of each example team's
-report, both starts, is the old engine's to the digit, but in the fights with
-a Corrosion that two overlapping stops hold (round 101 takes that difference
-away).
+loading the code); 32 seeds of it 2.6 s. Every number a report has of a fight
+is the old engine's in all 208 compared (the example teams and their variants,
+both starts, 8 seeds), since round 101 made the two engines agree on a
+Corrosion that two overlapping stops hold; before it, in 186.
+
+**Seen on the way.** The list of examples/variants/typhoeus-arcane-int fails
+the example checks on both engines: in 10 of 16 fights Arcane's battle skill
+cuts her ultimate's buff `int_amp_ult2`. No test holds the variants' lists to
+those checks.
 
 **Decisions.**
 
@@ -53,6 +58,8 @@ refused now, and the report goes without that line.
 
 **A mistake.** I had written into rules.md that the old check misses "a third
 more" of the cuts, without a count behind it; the count says one in eight.
+Its correction said that no list with its guards has a cut, from two seeds a
+start; eight a start found those of the INT variant.
 
 **Next.** Step 2 of the plan: whatever only asks for a list's DPS.
 

@@ -458,11 +458,13 @@ gone, it plays the fight without the press, a later press that can't
 start on its frame left out, and looks again. The old check instead
 presses such a one as soon as it can start, up to seconds later, and
 looks only then: it misses a cut whose buff would have ended meanwhile.
-The example teams' lists with their guards taken out, 52 fights: 112 cuts
-by the old check, 128 by the core's, and some of the shared ones with
-another end; with the later press left out in the old check too, the same
-128 with the same ends. With their guards, at the usual delay, the lists
-have none on either.
+The lists of the example teams and their variants with the guards taken
+out, 52 fights: 112 cuts by the old check, 128 by the core's, and some of
+the shared ones with another end; with the later press left out in the old
+check too, the same 128 with the same ends. With their guards, over 208
+fights at the usual delay, only examples/variants/typhoeus-arcane-int has
+any, on both: in 10 of its 16 fights Arcane's battle skill cuts her
+`int_amp_ult2`, in one of them a cut that the old check misses.
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
 guided search confirmed a list whose Rossi combo cut his own Crit DMG
