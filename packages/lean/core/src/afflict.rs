@@ -139,8 +139,7 @@ fn start_reaction(model: &Model, fight: &mut Fight, new: New, by: OperatorId) {
         scale,
         effect,
         next_tick: starts + SECOND,
-        then_later: 0,
-        atk: 0.0,
+        ..RunningStatus::default()
     };
     fight.statuses.put_reaction(reaction, Some(running));
 }
@@ -227,16 +226,7 @@ pub fn breach(model: &Model, fight: &mut Fight, level: i32, by: OperatorId) {
     let scale = intensity_effect(model, fight, hits.physical.of(Physical::Breach).of(level).class);
     let effect = effects.breached.of(level) * scale;
     let ends = fight.now + effects.breach_frames.of(level);
-    fight.statuses.put_breach(Some(RunningStatus {
-        level,
-        ends,
-        by,
-        scale,
-        effect,
-        next_tick: ends,
-        then_later: 0,
-        atk: 0.0,
-    }));
+    fight.statuses.put_breach(Some(RunningStatus { level, ends, by, effect, ..RunningStatus::default() }));
 }
 
 /// Physical status and Vulnerable end a Solidification.

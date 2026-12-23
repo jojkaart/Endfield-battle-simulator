@@ -26,13 +26,13 @@ pub struct Vulnerable {
     pub by: OperatorId,
 }
 
-/// A reaction, or a Breach.
-#[derive(Clone, Copy, Serialize)]
+/// A reaction, or a Breach, which has nothing from `scale` on but its effect.
+#[derive(Clone, Copy, Default, Serialize)]
 pub struct RunningStatus {
     pub level: i32,
     pub ends: Frame,
     pub by: OperatorId,
-    /// What its operator makes of its effect: a factor.
+    /// What its operator makes of a reaction's effect: a factor.
     pub scale: f64,
     /// What it does to the enemy: Electrification and Breach add it to the damage taken, Corrosion has taken it from
     /// the resistance.
