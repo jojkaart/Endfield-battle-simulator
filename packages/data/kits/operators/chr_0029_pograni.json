@@ -177,29 +177,31 @@
       "id": "oath_final_status_self",
       "on": { "event": "physicalStatus" },
       "by": "self",
+      "beforeDamage": true,
       "skill": "chr_0029_pograni_ultimate_skill",
       "if": { "all": [{ "buffActive": "banner" }, { "not": { "buffActive": "soldier_marker" } }, { "stack": "steel_oath", "atLeast": 1, "below": 2 }] },
       "do": [
         { "kind": "gain", "gains": [{ "stack": "steel_oath", "amount": -1 }] },
         { "kind": "buff", "buff": "soldier_marker" },
-        { "kind": "hits", "hits": [{ "id": "decisive_assault", "label": "Decisive Assault", "scale": ["atk_scale_final"], "damageType": "ultimate", "element": "physical", "events": ["chr_0029_pograni_ultimate_skill_abilityentity_finish4"], "frames": [25], "poise": "poise_final", "sp": "atb_final", "spBeforeDamage": true, "gains": [{ "stack": "sp_banked", "if": { "talentAtLeast": [0, 1] }, "amount": "atb_final" }] }] },
+        { "kind": "hits", "world": true, "hits": [{ "id": "decisive_assault", "label": "Decisive Assault", "scale": ["atk_scale_final"], "damageType": "ultimate", "element": "physical", "events": ["chr_0029_pograni_ultimate_skill_abilityentity_finish4"], "frames": [25], "poise": "poise_final", "sp": "atb_final", "spBeforeDamage": true, "gains": [{ "stack": "sp_banked", "if": { "talentAtLeast": [0, 1] }, "amount": "atb_final" }] }] },
         { "kind": "buff", "buff": "fervent_morale", "duration": { "talent": 1, "key": "duration" }, "if": { "all": [{ "talentAtLeast": [0, 1] }, { "talentAtLeast": [1, 1] }] } }
       ],
-      "note": "\"When the last Steel Oath point is consumed, all 4 Shieldguards initiate a Decisive Assault\": count = 1 → CreateBuff _finall_rush → four _finish4 entities; at their frame 25 CheckTimedMarker ultimate_finalhit lets only the first deal damage: ObtainCostAction atb_final (natural, type 3) then DamageAction atk_scale_final with poise unit poise_final (mask 4608). TakeDownAction 1.2 s isn't modelled."
+      "note": "\"When the last Steel Oath point is consumed, all 4 Shieldguards initiate a Decisive Assault\": count = 1 → CreateBuff _finall_rush → four _finish4 entities; at their frame 25 CheckTimedMarker ultimate_finalhit lets only the first deal damage: ObtainCostAction atb_final (natural, type 3) then DamageAction atk_scale_final with poise unit poise_final (mask 4608). TakeDownAction 1.2 s isn't modelled. Morale before the status's damage, as oath_harass_status_self (the same event's action list). After his own Breach the Assault stays at the data's 25 world frames: the two logged ones come 21 (a8fc 60.22 → 60.93 s) and 25 (c4f3 147.41 → 148.45 s, his combo's slow-down out) after it; the rush buff sits on the enemy, whom a 4-stack Breach freezes 14 frames, so a strike 8 frames after that freeze reads the same (docs/open-problems.md \"the Decisive Assault\")."
     },
     {
       "id": "oath_final_status_mate",
       "on": { "event": "physicalStatus" },
       "by": "teammate",
+      "beforeDamage": true,
       "skill": "chr_0029_pograni_ultimate_skill",
       "if": { "all": [{ "buffActive": "banner" }, { "not": { "buffActive": "soldier_marker" } }, { "stack": "steel_oath", "atLeast": 1, "below": 2 }] },
       "do": [
         { "kind": "gain", "gains": [{ "stack": "steel_oath", "amount": -1 }] },
         { "kind": "buff", "buff": "soldier_marker" },
-        { "kind": "hits", "hits": [{ "id": "decisive_assault", "label": "Decisive Assault", "scale": ["atk_scale_final"], "damageType": "ultimate", "element": "physical", "events": ["chr_0029_pograni_ultimate_skill_abilityentity_finish4"], "frames": [25], "poise": "poise_final", "sp": "atb_final", "spBeforeDamage": true, "gains": [{ "stack": "sp_banked", "if": { "talentAtLeast": [0, 1] }, "amount": "atb_final" }] }] },
+        { "kind": "hits", "world": true, "hits": [{ "id": "decisive_assault", "label": "Decisive Assault", "scale": ["atk_scale_final"], "damageType": "ultimate", "element": "physical", "events": ["chr_0029_pograni_ultimate_skill_abilityentity_finish4"], "frames": [8], "poise": "poise_final", "sp": "atb_final", "spBeforeDamage": true, "gains": [{ "stack": "sp_banked", "if": { "talentAtLeast": [0, 1] }, "amount": "atb_final" }] }] },
         { "kind": "buff", "buff": "fervent_morale_team", "to": "eventSubject", "if": { "all": [{ "talentAtLeast": [0, 1] }, { "talentAtLeast": [1, 1] }] } }
       ],
-      "note": "As oath_final_status_self, from a teammate's physical status (7e19: Chen's Lift at 27753 ms → the Assault at 28190 ms)."
+      "note": "As oath_final_status_self, from a teammate's physical status (7e19: Chen's Lift at 27753 ms → the Assault at 28190 ms). Frame 8, not the entity's 25: the rush buff's own global slow-down (TimeDilationAction layer 0, ComboSkill, 1 s, at its frame 0) spares the Shieldguards, and the log's clock shows no hold for it, so their 25 frames pass while the fight's clock runs about 5.5 (the curve's scales over them); the logs' 13 Assaults after a slash or a teammate's status come 0.17–0.53 s after it, median 0.25 (and one 0.70), as widely spread as the harasses around their frame (scripts/probes/entities/assault-delays.ts, round 121). On the world's clock, as the harass."
     },
     {
       "id": "oath_final_combo",
@@ -210,10 +212,10 @@
       "do": [
         { "kind": "gain", "gains": [{ "stack": "steel_oath", "amount": -1 }] },
         { "kind": "buff", "buff": "soldier_marker" },
-        { "kind": "hits", "hits": [{ "id": "decisive_assault", "label": "Decisive Assault", "scale": ["atk_scale_final"], "damageType": "ultimate", "element": "physical", "events": ["chr_0029_pograni_ultimate_skill_abilityentity_finish4"], "frames": [25], "poise": "poise_final", "sp": "atb_final", "spBeforeDamage": true, "gains": [{ "stack": "sp_banked", "if": { "talentAtLeast": [0, 1] }, "amount": "atb_final" }] }] },
+        { "kind": "hits", "world": true, "hits": [{ "id": "decisive_assault", "label": "Decisive Assault", "scale": ["atk_scale_final"], "damageType": "ultimate", "element": "physical", "events": ["chr_0029_pograni_ultimate_skill_abilityentity_finish4"], "frames": [8], "poise": "poise_final", "sp": "atb_final", "spBeforeDamage": true, "gains": [{ "stack": "sp_banked", "if": { "talentAtLeast": [0, 1] }, "amount": "atb_final" }] }] },
         { "kind": "buff", "buff": "fervent_morale", "duration": { "talent": 1, "key": "duration" }, "if": { "all": [{ "talentAtLeast": [0, 1] }, { "talentAtLeast": [1, 1] }] } }
       ],
-      "note": "As oath_harass_combo, for the last point."
+      "note": "As oath_harass_combo, for the last point; frame 8 as in oath_final_status_mate (his combo's slashes go on at their own frames: c4f3 73.49, 73.69 the Assault, 73.90 s)."
     }
   ],
   "skills": [

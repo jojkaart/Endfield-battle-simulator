@@ -534,8 +534,8 @@ kit assumption `vesperwings-target-loss` `listed`: the check at its last listing
 e989 plain 260 → 267, |damage error| 0.5 → 0.1%, one hold-out 6.4 → 5.8%); Pogranichnik's harasses at frame 18 (the
 entity's own layer-1 slow-down, 9.24 frames) on the world's clock (his combo's slow-down holds them): median |Δ| 299
 → 88 ms over his five logs, d4fb, de6a, c4f3, 7e19 better, a9d7 mixed (closer per hit). Next
-([open-problems](open-problems.md) "The placement cases the one-sided rounds left"): his Decisive Assault, logged
-0.21–0.44 s after the event that makes it, the data's frame 25 (34 with its own slow-down); why Si's boss stops
+([open-problems](open-problems.md) "The placement cases the one-sided rounds left"; his Decisive Assault: round 121):
+why Si's boss stops
 being a target 1.74 s before it leaves (a second Camille log with an away stretch would test `listed` against `away`).
 
 **The hold at a Stagger break (2026-11-27, [journal](journal/2026-11-27-10-the-hold-at-a-stagger-break-rossi-s-bleed-through-her-freeze.md)):**

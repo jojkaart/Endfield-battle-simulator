@@ -211,7 +211,7 @@ describe("Pogranichnik's skills", () => {
 });
 
 describe("the Shieldguard Banner", () => {
-  it("the example: harasses 18 frames after Chen's Lift, his Breach and each combo slash (frame 9 and the entity's own slow-down, on the world's clock); the Decisive Assault 25 frames after Chen's later Lift; none for her Vulnerable-only Lift", () => {
+  it("the example: harasses 18 frames after Chen's Lift, his Breach and each combo slash (frame 9 and the entity's own slow-down, on the world's clock); the Decisive Assault 8 world frames after Chen's later Lift (round 121); none for her Vulnerable-only Lift", () => {
     const s = run(example, example.rotation, example.durationFrames);
     const lifts = s.reactions.filter((r) => r.kind === "physical" && r.status === "lift").map((r) => r.frame);
     const breach = s.reactions.find((r) => r.kind === "physical" && r.status === "breach")?.frame ?? NaN;
@@ -223,7 +223,7 @@ describe("the Shieldguard Banner", () => {
       [breach + 18 + HELD, "harass"],
       [(slashes[0] ?? NaN) + 18, "harass"],
       [(slashes[1] ?? NaN) + 18, "harass"],
-      [(lifts[1] ?? NaN) + 25, "decisive_assault"],
+      [(lifts[1] ?? NaN) + 8, "decisive_assault"],
     ]);
     expect(s.stacks[O]?.["steel_oath"]).toBe(0);
     const harass = hitsOf(s, "ultimate_skill", "harass")[0];

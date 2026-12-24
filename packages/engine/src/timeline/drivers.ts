@@ -10,7 +10,7 @@ import { evaluate } from "../expr.ts";
 import { NO_STATUS } from "../status.ts";
 import { type DamageMoments, hitsMoments } from "../moments.ts";
 import { FPS } from "../units.ts";
-import { type Cast, type LandedHit, type PendingEnemyAction, type PendingHit, type PendingJump, type ReactionRecord, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
+import { type Cast, type LandedHit, type PendingAction, type PendingEnemyAction, type PendingHit, type PendingJump, type ReactionRecord, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { SP, timelineAssumptions } from "./rules.ts";
 import { createContext, enemyActionsOf, kitSkill, maxPoise, panelAt, skillCosts } from "./context.ts";
 import { maxEnergy, spAt, spCostAt } from "./resources.ts";
@@ -185,6 +185,8 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   const keepPrevious = afterCantCast(ctx, advanced, operator, frame, costs.kind) > frame ? true : opts.keepPrevious === true ? ("uncast" as const) : false;
   const r = castSkill(ctx, advanced, operator, skillId, frame, false, keepPrevious, { ...(opts.pressedAt !== undefined ? { pressedAt: opts.pressedAt } : {}), ...(opts.cooldownFrom !== undefined ? { cooldownFrom: opts.cooldownFrom } : {}) });
   let st = r.state;
+  /** The logged frame of the cast's own pinned landings (not a projectile's), by their kit frame (the earliest where several share one). */
+  const loggedAt = new Map<number, number>();
   // A cast that hit nothing: its own hits never land, so nothing they do happens (damage, Stagger, SP, inflictions, the
   // stacks and energy they give, the triggers on them); what the cast does as it starts still does (its costs, the stacks
   // it uses up at the cast, its on-cast triggers and follow-ups).
@@ -245,6 +247,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // A delayed hit's logged frame is its damage's (KitHit.enemyDelay): its landing stays at its kit frame (pinLanding).
     const delayed = new Set(skill.hits.filter((h) => h.enemyDelay !== undefined).map((h) => h.id));
     const pin = (h: PendingHit, m: PinAt): PendingHit => pinLanding(h, m, delayed.has(h.hitId));
+    for (const [h, m] of moved) if (!delayed.has(h.hitId) && !h.detached) loggedAt.set(h.frame - frame, Math.min(m.frame, loggedAt.get(h.frame - frame) ?? Infinity));
     // A hit with a random landed count (KitHit.landedCount) lands as often as the log shows: its other planned landings
     // didn't (5082ceaffad1: 10 of Ardelia's 14 sheep). Not one that carries SP or uses stacks up.
     const random = new Set(skill.hits.filter((h) => h.landedCount !== undefined).map((h) => h.id));
@@ -335,7 +338,30 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   const takenJumps: PendingJump[] = decided.filter((c) => c.taken).map((c) => ({ kind: "jump", frame: frame + c.at, clock: { operator }, cast: { operator, index }, operator, from: c.at, to: c.to }));
   if (takenJumps.length) st = schedule(st, takenJumps);
   const decidedIds = new Set(decided.map((c) => c.trigger));
-  return runTriggers(ctx, st, r.events, r.origin, decidedIds.size ? (t) => !decidedIds.has(t.id) : undefined);
+  const ran = runTriggers(ctx, st, r.events, r.origin, decidedIds.size ? (t) => !decidedIds.has(t.id) : undefined);
+  return loggedAt.size ? { ...ran, scheduled: ran.scheduled.map((x) => (x.kind === "action" && x.event.type === "cast" && !x.detached && ofCast(x, operator, index) ? withItsHit(x, frame, loggedAt) : x)) } : ran;
+}
+
+/**
+ * A replayed cast's delayed action (a cast trigger's) that the skill's timeline runs in the same action as a hit the
+ * log shows, so at that hit's kit frame, or a frame after it (what the kit keeps off the hit itself: Camille's heal): it
+ * has come by the hit's logged frame. At its own kit frame it came where the placed start put it, a few frames behind a
+ * hit logged early, and an ultimate pressed in between held it for its whole stop: 4e5e 58.88 s and 40d9 9.24 s,
+ * Camille's hits whose Link stack the ultimate pressed 0.18 and 0.06 s later has by its damage and the replay gave to
+ * the ultimate after it (round 121). A hit logged later than its kit frame moves nothing: the log stamps a batch at its
+ * end, so the action may have come before (moved too, Liino's Cosmovoice started after its own first beat: 14 development
+ * logs worse); nor does a projectile's or an entity's, whose frame is its own flight's (Mimino's combo: a hit logged
+ * early beside the frame of the Armed DEF-Zone's bomb, 2523 and 9238). `start`: the cast's frame; `loggedAt`: replayCast's.
+ */
+function withItsHit(x: PendingAction, start: number, loggedAt: ReadonlyMap<number, number>): PendingAction {
+  const at = x.frame - start;
+  for (const after of [0, 1]) {
+    const logged = loggedAt.get(at - after);
+    if (logged === undefined) continue;
+    if (logged + after >= x.frame) return x;
+    return { ...x, frame: logged + after, pinned: true };
+  }
+  return x;
 }
 
 /** Where a pinned landing goes (pinAt): its logged frame, its logged hit's reference, ms and place in its batch. */

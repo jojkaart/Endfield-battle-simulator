@@ -402,17 +402,17 @@
   ]
  },
  "pogranichnik-chen.scenario.json": {
-  "total": 295329.12,
+  "total": 297616.784,
   "hits": 65,
   "casts": 32,
   "perOperator": {
-   "chr_0029_pograni": 147547.628,
-   "chr_0005_chen": 147781.492
+   "chr_0029_pograni": 148493.372,
+   "chr_0005_chen": 149123.411
   },
-  "digest": "408b549d809b",
+  "digest": "f45823e98b5e",
   "windows": [
    "2a2cf023ac0e",
-   "288860048bc7",
+   "657f372281a8",
    "73f91e066976"
   ]
  },

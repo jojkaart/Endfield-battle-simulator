@@ -909,8 +909,8 @@ export function replayKitBuffs(data: GameData, fx: LogFixture, placement: Placem
       if (main.brokenAt !== null && b >= main.brokenAt) [link, consumed] = [{ unknown: NO_LANDING.afterStop }, { unknown: NO_LANDING.afterStop }];
       else {
         // What the cast found is the same REPLAY_EDGE_MS either side of it on the timeline without it (its own time
-        // stop would hold back a teammate's delayed grant: 4e5e1390085e, Camille's Link 23 ms after Rossi's ultimate),
-        // and no other cast that would use the same uses it meanwhile.
+        // stop would hold back a teammate's delayed grant), and no other cast that would use the same uses it meanwhile.
+        // (A grant with a logged hit of its cast comes at that hit's logged frame, engine drivers.ts withItsHit.)
         const [before, after] = [stateAt(a), advance(ctx, m.pre, b)];
         const others = made.filter((o) => o !== m && Math.abs(o.f - m.f) <= edge);
         if (kind === "battle" || kind === "ultimate") {

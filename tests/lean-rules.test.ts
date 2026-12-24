@@ -100,6 +100,16 @@ describe("buffs", () => {
     expect(landed).toEqual([[67, "a.strike 1", 1.3], [98, "a.strike 1", 1]]);
   });
 
+  it("gives them all to the first one's cast, before its first hit: a teammate's a frame later has none", () => {
+    // The logs' pairs of battle skills and ultimates near each other (round 121): always the one pressed first,
+    // 4e5e's Rossi at 59.07 s before Gilberta at 61.10 s.
+    const buffs = [raises("link", 0, { link: true, target: "team", maxStacks: 4, modifiers: [] })];
+    const triggers = [when("link", onCast("combo"), gives("link"))];
+    const a = { skills: { call: { kind: "combo", hits: [] }, strike } as const, buffs, triggers };
+    const { landed } = play({ a, b: { skills: { strike } } }, [[0, "a.call"], [31, "a.call"], [62, "b.strike"], [63, "a.strike"]]);
+    expect(landed).toEqual([[67, "b.strike 1", 1.3], [68, "a.strike 1", 1]]);
+  });
+
   it("ticks from its start on, its first tick without the buff, and once more on the frame it ends", () => {
     const buffs = [raises("aura", 0.5, { duration: 2, every: 1, tickOnApply: true })];
     const triggers = [when("aura", onCast("battle"), gives("aura")), when("tick", { event: "buffTick", buff: "aura" }, { kind: "hits", hits: [hitOf("tick", { frames: [0], scale: ["atk_scale"] })] }, { skill: "a.none" })];

@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, predicateWords, readingOf, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, unavailableBy, windowCombos, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, predicateWords, readingOf, replayEvent, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, unavailableBy, windowCombos, windowKey, windowOpen, windowsAhead,
   type ClockHold, type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -29,6 +29,7 @@ import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, kitStaggerBetween,
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
+import { valueFiringEvents } from "./valuefirings.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
 import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
@@ -788,8 +789,28 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     // A window no trigger opened is one this run forced (forceComboWindow).
     return { key, frame: w.from, until: w.until, ...(w.by !== undefined ? { by: w.by } : { forced: true as const }), ...(event ? { event } : {}) };
   };
+  // The dives that hit nothing, which the log shows only by the value of what they set off (valuefirings.ts: Tangtang's
+  // early rogue wave and its Riot Bringer Waterspouts, 7 of the development logs' 13; round 121: no press of the check's
+  // stands for one, and the simulated stare ran out into the plain wave), each as late after its owner's ultimate as
+  // logged; only the trigger it set off runs on it, as in the log check.
+  const dives = [...valueFiringEvents(data, fx, opts.assume)];
+  /** Makes the dives due by `frame`: whether there was one (a press judged before it is judged again). */
+  const divesBy = (frame: number): boolean => {
+    let made = false;
+    for (let d = dives[0]; d; d = dives[0]) {
+      const owner = d.event.operators?.[0];
+      const ultimate = presses.findLast((x) => x.operator === owner && x.kind === "ultimate");
+      const at = d.frame + (ultimate?.start != null ? ultimate.start - ultimate.logged : 0);
+      if (at > frame) return made;
+      dives.shift();
+      made = true;
+      state = replayEvent(ctx, state, Math.max(state.frame, at), d.event.make, [], d.event.only);
+    }
+    return made;
+  };
   for (;;) {
     const heads = [...queues.values()].filter((q) => q.length).map((q) => q[0] as Pending).sort((a, b) => a.logged - b.logged || a.index - b.index);
+    divesBy(heads[0]?.logged ?? end);
     if (!heads.length) break;
     for (const h of heads) {
       if (h.kind !== "combo" || !enemyOnly.has(h.operator) || evidenced.has(h)) continue;
@@ -834,6 +855,8 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
       }
       // Every head dropped: the first one goes (its drop changes nothing).
     }
+    // A press held past a dive: the dive first (94e2: a press held to 43.10 s, past the stare's own end).
+    if (best.start !== null && divesBy(best.start)) continue;
     const p = best.p;
     (queues.get(p.operator) as Pending[]).shift();
     // Its own hold from where it was first judged (a teammate's press that went first while it waited moves the state
