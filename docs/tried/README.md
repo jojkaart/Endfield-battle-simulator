@@ -372,3 +372,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-24-gear-screen-every-proposal.diff](2026-12-24-gear-screen-every-proposal.diff): round 108: the gear step plays
   every loadout it proposes on 4 seeds and races the best eight on both starts: behind round 104's way on one team of
   five (−2.2% ± 0.8), level on three, and dearer.
+- [2026-12-24-one-running-core.diff](2026-12-24-one-running-core.diff): rounds 109 and 115: one running lean core for all
+  fights of a process, loaded anew when another plays: a gear step ×0.97 and ×0.99, a guided search and a candidate
+  undecided.

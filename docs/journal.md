@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 457 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 458 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 115: a team compiled once for both starts
+
+**Goal:** the energy a fight starts with is an argument of a play on the lean core, so that a team is compiled and handed
+over once for full bars and empty ones.
+
+**Plan** (written by the brief, no plan review; the code review is asked for):
+
+- The compiled fight says nothing of the start; each play brings the energy by operator, already as the state holds it, so
+  the core makes nothing of it. Owners: compile.ts `energyAtStart` turns a scenario's start into numbers, border.rs takes
+  them with the order, ruleruns.ts keeps a fight by its scenario without the start.
+- It replaces `energyAtStart` in the model and `Energy::new`. A second scenario that differs in more is another fight, by
+  the key alone: no rule for it. All 16 `-zero` companions under examples/ are the same fight as their scenario.
+- Not taken: the energy as an option of a play, which would start from empty bars wherever a caller forgot it; it is
+  asked for by type instead. A "fight from this start" object between the fight and its plays: a second thing to hold
+  with one use.
+
+**Done.** The core is two lines and one state field smaller (5176 and 128), and the ceilings with it.
+
+**Proof**, against f4ed7407:
+
+- `lean.ts same`: example teams, other builds, random lists and made-up kits, 545 fights the same, none different.
+- One compiled fight for four starts (empty, full, some, the scenario's own) against one compiled for each: 59 scenarios,
+  the example's and two random lists, with and without the casual player, each with record, `diagnose` and `contribution`,
+  the cut ultimates and 120 fights' rollouts: 2488 answers the same, none different.
+- `rules`, `--contribution`, `--by-kind`, `--json`, `--controlled-variant`, `diagnose` and `simulate` on two teams: the
+  same text but for the commit and the seconds. A gear step on both and a guided search on one, the same: same runs, same
+  gear, same list.
+
+**What it is worth.** Before: compiling and handing over were 9 and 10% of a gear step, 3% of a rules report, 0.6% of a
+guided search's main thread. A new team from both starts now takes ×0.83, but the commands seldom ask for one: a gear step
+plays the second start only to decide on a finalist, 4 or 5 fights fewer of 350, which can't be measured in its time
+([table](design/lean-core.md)). It stays because the code is simpler, not because it is faster.
+
+**Dead end:** one running core for all fights, round 109's idea, whose reason against it was the reload at each change of
+start. Without that reason it still saves less than the 3% asked for: a gear step ×0.97 (0.95 to 1.00) and ×0.99, undecided, a
+guided search undecided. Its diff is kept in docs/tried/.
+
+**For the next round on speed:** three quarters of a gear step is playing. What the shares of a "gear candidate" promise is
+to be checked with how often a command does that: a quarter of a candidate was a tenth of the step.
 
 ## 2026-12-24: Round 114: the lean core's tools
 
@@ -341,45 +381,3 @@ Premerge would have skipped all three.
 **Left.** 81 of the 406 default test files read scripts/ whole, because the CLI they import does (packages/cli which.ts lists
 it, repair.ts, viewlock.ts and unaided.ts join a path from it), so an edit of any script runs them again, here and in
 premerge: tests/rules-cli.test.ts, over a minute, in the measurement above. Tests that need one command could import it alone.
-
-## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
-
-Goal: the friction reports' points on the lock's queue, whose waits summed
-to 6,600 min in 48 h.
-
-What changed:
-- A short job past its expected time (6 min at least) no longer holds the
-  side lane alone; it took 3 times that before. 72 h of the history
-  replayed: 6,980 → 5,460 min of waits.
-- A ticket that ends before its run (stopped for a fix, killed at the
-  2 h limit, its wait given up) leaves its place to the same job queued
-  again within 30 min. Round 70 did this for a restart only. It covers
-  what `measure --repoint` did for a measure alone, so that is deleted.
-- `with-lock --each` stops queueing before the 2 h limit, ends `partial`
-  and names the first line left; `--from <n>` goes on there.
-- An efsim command's wrong options are refused before the queue, by the
-  command itself, run as far as its first use of the game data.
-- with-lock ends with the code it ran, its seconds and its CPU seconds. The
-  waiting line is long once, then short every 5 min. `--at` copies both
-  files of a `<scenario>:<rules>` argument.
-
-Decisions:
-- The review found a second call of `--each` skipping 5 of 6 lines whose
-  inputs had changed (a file in a named folder, a list a spec names, an
-  imported module). No check of a line's files sees them all, and a search
-  wrongly skipped is worse than one run twice, so nothing is inferred.
-- Do jobs of seconds need the lock? No, but taking them out doesn't empty
-  the queue: without every run under a minute the 72 h replay gives 9%
-  less. The waits are runs of 1 to 10 minutes behind each other. What helps
-  is not declaring 3 workers for `efsim rules`, which has had one thread since
-  round 103: the hint and the docs said so and are corrected.
-- No side lane of two short jobs always, though the replay halves the
-  waits (3,250 min): it keeps each run's length, and the machine already
-  runs at a load of 11 to 15 on 4 cores.
-- No `with-lock --first`, no type for a resolved rule list: trying a
-  script's inputs before queueing it is the author's one command.
-- `--at worktree` is not the default: each copy builds the lean core again
-  (40 s), and its relative outputs are the copy's.
-
-The places are in a new folder (`<queue>.places`): a process on older
-scripts empties the old one (`.pruned`) once the machine is up 30 min.
