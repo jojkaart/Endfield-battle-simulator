@@ -130,20 +130,11 @@ only where it hides such a mechanism.
   108's [plan](design/gear.md#a-gear-search-that-plays-less-round-108-planned)
   brings them over first (round 111), then plays every loadout on 2 seeds only.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
-  round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
-  points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
-  [2026-12-22-round-84.md](friction-done/2026-12-22-round-84.md): A: a
-  changed function's callers' tests in lint:changed, `journal.ts round`;
-  B: bench's `decided`, the CLI's young generation measured,
-  repeat-bound.ts, `with-lock --each` and `--at`'s outputs kept; C: the
-  example checks' false cuts, `efsim rules` over different teams,
-  guided-ab `--weak`; D: `zmdlogs unaided --by-hit`, `--stagger`,
-  `--windows --summary`); next: the backlog
-  ([2026-12-22-backlog-after-round-84.md](friction/2026-12-22-backlog-after-round-84.md):
-  20 points, many in the engine's records and the log replay) and the
-  reports of rounds 82, 83, 84 and 87, more than one round (`node
-  scripts/friction.ts size`);
-  its accuracy list
+  round 110 (2026-12-24, [summary](friction-done/2026-12-24-round-110.md):
+  all 192 points sorted, the lock's queue and the checks before a commit
+  done); next: [its backlog](friction/2026-12-24-backlog-after-round-110.md),
+  six shares, the lean core's tools first;
+  the accuracy list ([after round 84](friction-done/2026-12-22-backlog-after-round-84.md))
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain; both built in part, held back),
   Typhoeus's slot-named cast events read by slot,

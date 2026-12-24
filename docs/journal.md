@@ -4,9 +4,32 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 449 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 450 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Friction round 110: the paperwork
+
+Goal: close friction round 110 after its triage and its two agents had merged, from main at a0cdf703.
+
+- **The new backlog** (docs/friction/2026-12-24-backlog-after-round-110.md) is the triage's text cut into 38 numbered themes
+  in six shares, so that `friction.ts size` and `--split` read it. Each theme got the files its reports name, held to the
+  share's own list. The triage's text wasn't judged again.
+- **Against what A and B did**: one theme fell away (the slow lean tests are named as not run, 8738e2c0), and B's leftover
+  came in (81 of 406 test files read scripts/ whole through the CLI; its weight, 2, is this entry's guess). The three points
+  waiting for round 106's icon rule wait for nothing any more: it is merged, and it left the reading `ready` of
+  combo-window-cooldown as it was.
+- **Every one of the 192 points has its outcome**, written by a script from the triage's lists: 26 done, 80 in the backlog,
+  14 waiting or just freed, 8 in the roadmap or the open problems, 64 closed.
+- **The old lists stay where they are.** The backlog after round 84 keeps "Parked" and the accuracy list, and the new one
+  links them: copying some 200 lines from round to round is what let them go stale. A theme of the fifth share checks the
+  accuracy list once and moves the rest to the open problems.
+
+**Problem.** The brief left round 107's lean-diagnosis report out as not triaged, but the triage has a verdict for each of its
+three points, so it was closed with the others. As in rounds 73 and 84 the final checks weren't in the brief; premerge's
+step records had them (a theme of the second share is about that).
+
+Documents alone: no code changed, no snapshots:update was needed.
 
 ## 2026-12-23: Round 108: a gear search that plays less, planned
 
@@ -537,26 +560,3 @@ Its correction said that no list with its guards has a cut, from two seeds a
 start; eight a start found those of the INT variant.
 
 **Next.** Step 2 of the plan: whatever only asks for a list's DPS.
-
-## 2026-12-23: Round 98's end: Si stays controlled, the fourth slot's casual table again
-
-**Goal.** The owner's open question, who to control in the Si team; then a
-rule less in the casual lists.
-
-**Done** (± paired, both starts, 48 seeds; docs/teams/si-mimino-rossi-akekuri.md
-"Who to control"):
-
-- The same list under Akekuri against under Si: with Mimino −2.2% ± 1.1 casual,
-  −9.7% ± 0.6 precise; with Gilberta −6.9% ± 1.0 and −8.0% ± 0.4. Two casual
-  searches under Akekuri kept nothing. Played precisely she had no search of
-  her own.
-- Akekuri's battle skill leaves the casual lists of Mimino, Pogranichnik and
-  Perlica; Gilberta's and Arcane's lose by it and keep it. The casual slot
-  table on fresh seeds: Gilberta +18.3% ± 1.2, Pogranichnik +7.2% ± 1.1,
-  Perlica +6.7% ± 1.1, Arcane +1.2% ± 1.1 over Mimino (58,717).
-
-**Problems.** The list without that rule showed +3.2% ± 1.0 where it was first
-noticed, on 48 seeds that had chosen nothing, and +0.3% ± 1.0 on 48 others.
-Picking it out of a table for its number was itself a choice; it is kept for
-being plainer. The owner's casual list is worth +1.9% ± 1.2 over round 88's on
-the last seeds, +3.1% ± 1.1 (with the rule) on the first.
