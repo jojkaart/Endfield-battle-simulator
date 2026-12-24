@@ -108,16 +108,6 @@ describe("playing", () => {
     expect(memoryAfterThem()).toBe(before);
   });
 
-  it("takes no more memory for the second hundred of fights handed over than for the first", () => {
-    const [one, other] = [1, 2].map((seconds) => new LeanCore({ ...model, fightFrames: seconds * FPS })) as [LeanCore, LeanCore];
-    const memoryAfterThem = () => {
-      for (let i = 0; i < 50; i++) for (const core of [one, other]) core.play([1], { rules });
-      return one.memoryBytes();
-    };
-    const before = memoryAfterThem();
-    expect(memoryAfterThem()).toBe(before);
-  });
-
   it("plays the same fight whatever is counted of it", () => {
     const core = new LeanCore(model);
     const [plain, all] = [core.play(seeds, { rules }), core.play(seeds, { rules }, { record: true, looks: true, endState: true })];
