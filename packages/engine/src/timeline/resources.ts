@@ -505,7 +505,7 @@ export function breakPhasePoise(ctx: TimelineContext, st: TimelineState, frame: 
  * HP refills. Attribute 26 is the panel's plus what active buffs give
  * (KitBuffModifier attr 26): for a kit hit's landing (`landing`) those
  * whose filters hold for it (decorations, skill type, kind, element, `if`),
- * otherwise (Lift, Knock Down) only unfiltered ones.
+ * otherwise (a Lift's or Knock Down's own: landing.ts dealStatusStagger) only unfiltered ones.
  */
 export function dealPoise(ctx: TimelineContext, st: TimelineState, operator: string, value: number, frame: number, landing?: { readonly hit: HitContext; readonly ec: EvalContext; readonly cast?: number }): { state: TimelineState; events: BattleEvent[] } {
   if (value <= 0 || isStaggered(st, frame)) return { state: st, events: [] };

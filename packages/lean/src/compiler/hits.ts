@@ -399,7 +399,16 @@ export class Hits {
 
   /** What a hit's Stagger is multiplied by: its operator's strength and what the enemy takes of it. */
   private staggerFactor(of: DamageClass): Value {
-    return times(this.buffs.attribute(of.operator, Attr.PoiseDamageOutputScalar, of), enemyAttr(this.team.ctx, Attr.PoiseDamageTakenScalar));
+    return this.staggerOf(of.operator, of);
+  }
+
+  /** The same of a status they cause: a buff for some hits only doesn't count. */
+  statusStaggerFactor(operator: number): Value {
+    return this.staggerOf(operator, null);
+  }
+
+  private staggerOf(operator: number, of: DamageClass | null): Value {
+    return times(this.buffs.attribute(operator, Attr.PoiseDamageOutputScalar, of), enemyAttr(this.team.ctx, Attr.PoiseDamageTakenScalar));
   }
 
   /** What an operator's ultimate energy is multiplied by. */

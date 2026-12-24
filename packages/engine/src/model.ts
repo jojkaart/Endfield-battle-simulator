@@ -550,6 +550,11 @@ export interface BattleConstants {
    * DamageScaleProcessor, dmg_up 0.3): the damage pipeline's one representation of Stagger (damage.ts).
    */
   readonly staggerDamageTaken: number;
+  /**
+   * The Stagger a Lift and a Knock Down deal of their own, before their applier's Arts Intensity and Stagger efficiency
+   * (BuffData buff_physical_airborne, buff_physical_knockdown: their DamageAction's Stagger unit); no other status has one.
+   */
+  readonly statusStagger: Readonly<Record<"lift" | "knockdown", number>>;
 }
 
 /** A perfect dodge (BuffData; docs/kit-batches/batch-2.md, E1). */

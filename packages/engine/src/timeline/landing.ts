@@ -1,7 +1,7 @@
 // Hits and bursts landing: their applications, damage, SP, stagger and the events they start; the random streams.
 
 import type { Element, SkillType } from "../attributes.ts";
-import { reactionEventKeys } from "../reactions.ts";
+import { artsIntensityStagger, reactionEventKeys } from "../reactions.ts";
 import type { Build } from "../build.ts";
 import type { StatPanel } from "../stats.ts";
 import { computeHit, computeReaction, decide, finisherModifier, type DamageOptions, type DamageTarget, evalContext, fixedHit, type HitDamage, hitDecorations, type Situation, skillValue } from "../damage.ts";
@@ -624,8 +624,26 @@ function beforeStatusDamage(ctx: TimelineContext, state: TimelineState, statuses
 const shatters = (statuses: readonly StatusEvent[]): boolean => statuses.some(shatterEvent) && statuses.some(ownDamageFirst);
 
 /**
- * The damage of the Lift, Knock Down or Crush among some applied statuses, and what that sets off (`was`: the enemy
- * before them); `rest`: the other statuses.
+ * The Stagger of the Lifts and Knock Downs among some statuses, each after its own damage: their buff's one DamageAction
+ * has the damage unit, then the Stagger unit (BattleConstants.statusStagger, raised by their applier's Arts Intensity).
+ * The log lists the applying hit's Stagger on both lines, so what it lists hides it; its bar loses both
+ * (docs/combat-mechanics.md §5). A break holds the clocks as a hit's does; what is triggered by it or by a node acts at once.
+ */
+function dealStatusStagger(ctx: TimelineContext, state: TimelineState, statuses: readonly StatusEvent[], by: Applier): TimelineState {
+  let st = state;
+  for (const e of statuses) {
+    if (e.kind !== "physical" || (e.status !== "lift" && e.status !== "knockdown") || isStaggered(st, e.frame)) continue;
+    const stagger = ctx.data.constants.statusStagger[e.status] * artsIntensityStagger(artsIntensity(ctx, st, e.operator, e.frame));
+    const dealt = dealPoise(ctx, st, e.operator, stagger, e.frame);
+    st = broken(dealt) ? breakHold(ctx, dealt.state, e.frame) : dealt.state;
+    if (dealt.events.length) st = runTriggers(ctx, st, dealt.events, by.origin);
+  }
+  return st;
+}
+
+/**
+ * The damage and Stagger of the Lift, Knock Down or Crush among some applied statuses, and what they set off (`was`: the
+ * enemy before them); `rest`: the other statuses.
  */
 function landFirst(ctx: TimelineContext, state: TimelineState, statuses: readonly StatusEvent[], before: BeforeTriggers, was: EnemyStatus | undefined, by: Applier): { readonly st: TimelineState; readonly rest: readonly StatusEvent[] } {
   if (!statuses.some(ownDamageFirst)) return { st: state, rest: statuses };
@@ -634,7 +652,7 @@ function landFirst(ctx: TimelineContext, state: TimelineState, statuses: readonl
   const solidified = shatters(statuses) ? (was?.statuses ?? []).filter((x) => x.status === "solidification" && x.expiresAt > by.frame) : [];
   const enemy = solidified.length ? { ...state.enemy, statuses: [...state.enemy.statuses.filter((x) => x.status !== "solidification"), ...solidified] } : state.enemy;
   const side = before.shatter ? attackerSide(before.shatter, by.operator, by.frame) : undefined;
-  const st = recordStatus(ctx, state, firsts, enemy, was, before.onInfliction, crits, side);
+  const st = dealStatusStagger(ctx, recordStatus(ctx, state, firsts, enemy, was, before.onInfliction, crits, side), firsts, by);
   return { st: afterStatusDamage(ctx, st, firsts, crits, by), rest: statuses.filter((e) => !firsts.includes(e)) };
 }
 
@@ -858,6 +876,8 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const crits: StatusCrits = new Map();
   st = recordStatus(ctx, st, afterEvents, enemyAtDamage, before.enemy, beforeTriggers.onInfliction, crits);
   if (lateEvents.length) st = recordStatus(ctx, st, lateEvents, st.enemy, undefined, beforeLateTriggers, crits);
+  // The Lifts and Knock Downs landFirst hasn't landed (its other reading's, and those applied after the damage).
+  st = dealStatusStagger(ctx, st, [...afterEvents, ...lateEvents], by);
   const onOthers = landOnOthers(scope, st, consumed, others, othersBefore, crits);
   st = onOthers.st;
   const { landings: otherLandings, events: otherEvents } = onOthers;

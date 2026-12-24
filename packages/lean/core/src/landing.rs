@@ -4,8 +4,7 @@ use crate::conditions::{Moment, amount, met};
 use crate::damage::{Asking, Strike, factor, land, land_fixed, put_atk, zones};
 use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
-use crate::giving::{gain_energy, gain_sp, gain_stacks, give_buff, heal};
-use crate::holds::stop_for_break;
+use crate::giving::{gain_energy, gain_sp, gain_stacks, give_buff, heal, stagger_enemy};
 use crate::ids::{HitId, OperatorId};
 use crate::model::{GivenBuff, Hit, HitDamage, Model};
 use crate::schedule::{Coming, ComingHit, Due, Read};
@@ -161,18 +160,6 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
 }
 
 fn deal_stagger(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> Range<usize> {
-    let start = fight.events.end();
-    let Some(stagger) = &hit.stagger else { return start..start };
-
-    let stagger = amount(fight, stagger, moment);
-    let blow = fight.stagger.take(&model.enemy, fight.now, stagger);
-    fight.statistics.noted_stagger(hit.operator, blow.taken, blow.broke);
-    for _ in 0..blow.nodes {
-        fight.events.add(hit.operator, 1, Happened::StaggerNode);
-    }
-    if blow.broke {
-        fight.events.add(hit.operator, 1, Happened::Staggered);
-        stop_for_break(model, fight);
-    }
-    fight.events.since(start)
+    let stagger = hit.stagger.as_ref().map_or(0.0, |stagger| amount(fight, stagger, moment));
+    stagger_enemy(model, fight, hit.operator, stagger)
 }

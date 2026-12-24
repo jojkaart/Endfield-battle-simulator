@@ -171,7 +171,7 @@ function compileOperator(team: Team, { applications, classes, expressions, hits 
     attackDelay: teammateStartFrames(ctx, id),
     buttons: buttonsOf(team, expressions, operator),
     comboRank: comboRank(ctx, id),
-    statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status)),
+    statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status), hits.statusStaggerFactor(operator)),
     statusEffects: statusEffects(applications.tweaks(operator)),
   };
 }

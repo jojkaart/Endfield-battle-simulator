@@ -16,7 +16,7 @@ import {
 function gameData(over: { def?: number; fireRes?: number; atkPercent?: number } = {}): GameData {
   return {
     provenance: { sources: [] },
-    constants: { atkRateOfMain: 0.005, atkRateOfSub: 0.002, efficiencyOfDEF: 0.01, maxUltimateSp: 100, staggerDamageTaken: 0.3 },
+    constants: { atkRateOfMain: 0.005, atkRateOfSub: 0.002, efficiencyOfDEF: 0.01, maxUltimateSp: 100, staggerDamageTaken: 0.3, statusStagger: { lift: 10, knockdown: 10 } },
     attributeDefaults: { [Attr.CriticalDamageIncrease]: 0.5 },
     attributeLimits: {},
     operators: {

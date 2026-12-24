@@ -196,16 +196,12 @@ function runChain(ctx: TimelineContext, state: TimelineState, initial: readonly 
     const e = queue[n] as BattleEvent;
     // One of the initial events (the queue's first ones, in order; an initial event repeated later counts as one too).
     const isFirst = n < initial.length || initial.includes(e);
-    // The engine's own reactions to an event (freezes, Lift stagger) happen once: for a hit's own status events
+    // The engine's own reactions to an event (freezes) happen once: for a hit's own status events
     // after its damage, not in the before-damage run, so buffs the hit applies are frozen with the enemy too.
     const engine = reactOnInitial || !isFirst;
     // A control status that freezes the enemy stops its clock and every debuff on it (clock.ts freezeEnemy: the
     // control-immune, the evidence, the record an early end gives back from).
     if (engine && e.type === "status" && e.event.kind === "control" && e.event.freezes) st = freezeEnemy(ctx, st, e.event);
-    // Lift and Knock Down deal no Stagger of their own beside the hit that applies them: the logs list one event on
-    // both, its value the hit's (155 of 156 cases in 40 logs, 2026-11-11; Rossi's Lifts at 5, below any
-    // 10 × (1 + AI/200)). The one exception (4e5e1390085e at 12219 ms: Estella's Lift 10 apart from her ultimate's 24)
-    // is open (accuracy plan).
     // A combo window that lasts while a buff is active closes when it ends (and doesn't reopen with a new instance).
     if (e.type === "buffEnded" && windowsWhile(st.comboWindow, e.buff)) {
       const windows = st.comboWindow;

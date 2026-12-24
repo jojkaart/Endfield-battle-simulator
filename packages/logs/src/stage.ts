@@ -2,7 +2,7 @@
 // round, 2026-11-28, in-game test 113: "there are some special battles that change either what you start with or the
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
-import { Attr, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp } from "@efsim/engine";
+import { artsIntensityStagger, Attr, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp, type StatPanel } from "@efsim/engine";
 import { gameDataFor } from "@efsim/data";
 import type { LogFixture, LogHit, StageFactor, StagePhaseEntry, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -200,11 +200,38 @@ export function landingKitStagger(data: GameData, h: LandedHit): number {
   return resolveValue(data, i.build, i.panel, h.skillId, i.hit.poise, i.options.situation ?? {}) * (h.landed?.scale ?? 1);
 }
 
-/** The kit Stagger (landingKitStagger) of the landings strictly between two logged moments (ms), the later one's frame left out. */
+/**
+ * The Stagger a Lift's or Knock Down's own landing deals beside its damage (engine landing.ts dealStatusStagger: its
+ * poise from the data × its applier's Arts Intensity then and Stagger efficiency, the panel's), before the enemy's
+ * scalar; 0 for any other landing.
+ */
+export function landingStatusStagger(data: GameData, h: LandedHit): number {
+  const i = h.inputs;
+  if (i?.kind !== "status" || (i.reaction.kind !== "lift" && i.reaction.kind !== "knockdown")) return 0;
+  const intensity = 100 * ((h.scaleParts.find((p) => p.key === "arts intensity")?.value ?? 1) - 1);
+  return data.constants.statusStagger[i.reaction.kind] * artsIntensityStagger(intensity) * staggerEfficiency(data, i.panel);
+}
+
+/** The panel's Stagger efficiency (attribute 26). */
+const staggerEfficiency = (data: GameData, panel: StatPanel): number => panel.attrs[Attr.PoiseDamageOutputScalar]?.total ?? data.attributeDefaults[Attr.PoiseDamageOutputScalar] ?? 1;
+
+/**
+ * The Stagger of the landings between two logged moments (ms) that the later one's lines don't list: the kit's
+ * (landingKitStagger) strictly between them, the later one's frame left out, and up to that frame what no line lists:
+ * a Lift's or Knock Down's own (landingStatusStagger) and a triggered hit's (the Swordmancer hit on them, × its
+ * operator's efficiency), which the bar shows and a Rodin's two at once would read as an interrupt of 20 (round 124).
+ */
 export function kitStaggerBetween(data: GameData, hits: readonly LandedHit[]): (fromMs: number, toMs: number) => number {
   return (fromMs, toMs) => {
     const [a, b] = [Math.round((fromMs * FPS) / 1000), Math.round((toMs * FPS) / 1000)];
-    return hits.reduce((s, h) => (h.frame > a && h.frame < b - 1 ? s + landingKitStagger(data, h) : s), 0);
+    const of = (h: LandedHit): number => {
+      if (h.frame <= a || h.frame > b + 1) return 0;
+      const status = landingStatusStagger(data, h);
+      if (status > 0) return status;
+      if (h.fired && h.inputs) return landingKitStagger(data, h) * staggerEfficiency(data, h.inputs.panel);
+      return h.frame < b - 1 ? landingKitStagger(data, h) : 0;
+    };
+    return hits.reduce((s, h) => s + of(h), 0);
   };
 }
 

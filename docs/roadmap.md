@@ -322,7 +322,7 @@ only where it hides such a mechanism.
   attack 4: 2fd9 +25 plain, 99fb +12); 9c6e's cut is the placement's two-enemy split (a rule for it broke 40d9); the operators'
   own combo curve measured worse in every shape; the tail cuts reviewed, none against the log; bursts and cooldowns
   2026-11-26: 4d60's Perlica and Will runs a whole-game pause inside a Stagger, `pause-holds` `away`, 696 → 806 plain;
-  the replay's Stagger windows start where they began; d4fb 97.05 s a Lift that breaks the bar, one case, not built;
+  the replay's Stagger windows start where they began; d4fb 97.05 s a Lift that breaks the bar (built in round 124);
   Snowshine's ×0.9846 and test 33's reaction case undecidable by the logs; Alesh's Rare Fin 2026-11-26: chance paths
   from the listing, a cast from a hit's listed buff, `listed-casts`, 0c14 338 → 493 plain; low plain, low mismatch
   2026-11-26: the replay's read crits are the primary reading's, `check-crits`, a status's crit counts for triggers on
