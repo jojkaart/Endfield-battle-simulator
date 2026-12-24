@@ -176,7 +176,7 @@ describe("efsim rules --json", () => {
     expect(sp?.controlled?.map((x) => x.operator).sort()).toEqual(owner.team.map((b) => b.operator).sort());
     expect(sp?.controlled?.filter((x) => x.current).map((x) => [x.operator, x.difference])).toEqual([[owner.controlled ?? owner.team[0]?.operator, 0]]);
     const contribution = await rulesCommand(data, owner, l, "owner", { ...o, contribution: true });
-    expect(contribution).toMatch(/^Contribution \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error\)/m);
+    expect(contribution).toMatch(/^Contribution \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; [^)]*\):$/m);
     expect(contribution).toMatch(/^SP income \(SP a second, mean over the seeds\): \d+\.?\d*\. The common pool /m);
     expect(contribution).toMatch(/^Controlled operator \(each controlled with nonstop basic attacks, seed 1; .*\(controlled\)/m);
     const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });

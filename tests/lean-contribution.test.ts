@@ -67,6 +67,11 @@ describe("a hit that buffs raise", () => {
     expect([by("amp"), by("multiplicative"), by("susceptibility"), by("damageTaken")]).toEqual([expected, expected, expected, expected]);
   });
 
+  it("shares what two buffs that each multiply it added by their logs, not their size", () => {
+    const kits = { a: { ...hits, ...buffing("own", { zone: "multiplicative", value: 0.5 }) }, b: buffing("bonus", { zone: "multiplicative", value: 1 }) };
+    expect(credited(kits, once)).toEqual(near({ "a battle on a": 1, "a buff:own on a": (2 * Math.log(1.5)) / Math.log(3), "b buff:bonus on a": (2 * Math.log(2)) / Math.log(3) }));
+  });
+
   it("shares the ATK between a share of it and an attribute behind it, by what each would add alone", () => {
     const attr = fightOf({}, {}).data.operators[IDS.a]?.mainAttr as number;
     const own: Kit = { buffs: [raises("own", 0, { duration: 9, modifiers: [{ attr, value: 100 }] })], triggers: [when("own", { event: "fightStart" }, gives("own"))] };
@@ -201,6 +206,19 @@ describe("a status's damage", () => {
     // The first is on b's stack, the second on that and a's own.
     const twice: Act = { kind: "battle", hits: [{ scaleValue: 0, applies: [inflict("fire")] }, { at: 6, scaleValue: 0, applies: [inflict("fire")] }] };
     expect(shares(credited(kits(applies(inflict("fire")), twice), more), "burst")).toEqual([(1 / 2 + 2 / 3) / 2, (1 / 2 + 1 / 3) / 2].map((x) => Number(x.toFixed(9))));
+  });
+
+  it("goes with the bursts in the order they were made", () => {
+    const { data, scenario } = fightOf({}, {});
+    const delay = compileFight(data, scenario).ctx.burstDelayFrames.fire;
+    // The bar breaks between the two bursts, and the panel has as much again against a Staggered enemy, a part of the base.
+    const { bar } = play({}, []).state.stagger;
+    const nothing = { scaleValue: 0 } as const;
+    const hits = [{ ...nothing, applies: [inflict("fire")] }, { ...nothing, at: 9, applies: [inflict("fire")] }, { ...nothing, at: 7 + delay, poise: bar * 2 }];
+    const two: Kits = { a: { skills: { then: { kind: "battle", hits, timing: { durationFrames: 90 } } }, panel: { [Attr.DamageToBrokenUnitIncrease]: 1 } }, b: { skills: { first: applies(inflict("fire")) } } };
+    // The first is on b's stack, the second, of twice the base, on that and a's own.
+    const [ofA, ofB] = [1 / 2 + (2 * 2) / 3, 1 / 2 + 2 / 3];
+    expect(shares(credited(two, [[0, "b.first"], [10, "a.then"]]), "burst")).toEqual([ofA / 3, ofB / 3].map((x) => Number(x.toFixed(9))));
   });
 });
 
@@ -378,9 +396,13 @@ describe("what the energy share takes for granted of every kit", () => {
 
   it("a buff on the energy efficiency is on all fight, one layer of it: every gain has it", () => {
     const passing = kits.flatMap((kit) => kit.buffs.filter((x) => x.modifiers.some(({ attr }) => attr === Attr.UltimateSpGainScalar)).filter((buff) => {
-      const giving = kit.triggers.filter((x) => JSON.stringify(x.do).includes(`"buff":"${buff.id}"`));
-      const isPlain = [buff.duration, buff.maxStacks, buff.instances, buff.stackGroup, buff.consumedBy].every((x) => x === undefined);
-      return !isPlain || giving.length !== 1 || giving[0]?.on.event !== "fightStart";
+      const [giving, another] = kit.triggers.filter((x) => JSON.stringify(x.do).includes(`"${buff.id}"`));
+      const isOneLayer = Object.keys(buff).every((key) => ["id", "label", "note", "target", "recipients", "modifiers"].includes(key));
+      const isWhole = buff.modifiers.every((modifier) => Object.keys(modifier).every((key) => ["attr", "value"].includes(key)));
+      const isFromTheStart = giving !== undefined && another === undefined && giving.on.event === "fightStart" && Object.keys(giving).every((key) => ["id", "note", "on", "by", "if", "do"].includes(key));
+      const isOfTheBuild = Object.keys(giving?.if ?? {}).every((key) => ["talentAtLeast", "potentialAtLeast"].includes(key));
+      const isGivenPlainly = giving?.do.every((action) => Object.keys(action).every((key) => ["kind", "buff"].includes(key)));
+      return !(isOneLayer && isWhole && isFromTheStart && isOfTheBuild && isGivenPlainly);
     }).map(({ id }) => id));
     // One that comes and goes needs the core to say which gains it was in (GivenEnergy), before anyone is credited for it.
     expect(passing).toEqual([]);

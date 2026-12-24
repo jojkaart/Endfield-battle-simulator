@@ -736,7 +736,7 @@ hitters whose landings it is part of. It is worked out by packages/lean
 contribution.ts `contributionOf` from what the lean core records of a
 fight on request: every landing with what raised it, what the enemy
 suffered and by whom, and each gain of SP. The fight is the plain one
-(tests/contribution.test.ts). The credits sum to the fight's damage,
+(tests/lean-contribution.test.ts). The credits sum to the fight's damage,
 each hitter's to its own landings'. A team or list the core can't play
 gets the rest of the report, and a line naming what the core lacks.
 
@@ -789,7 +789,7 @@ gets the rest of the report, and a line naming what the core lacks.
    ATK% by its share of the base ATK, an attribute by its points'
    attribute bonus). One credited modifier on a hit gets exactly what the
    hit would lose without it, and its credit scales with its value
-   (tests/contribution.test.ts). The hitter's own buffs are its own
+   (tests/lean-contribution.test.ts). The hitter's own buffs are its own
    sources, so an operator's "battle" row is its battle skill's base and
    each of its buffs a row of its own.
 4. *A rolled crit* (the crits a crit trigger reads, under `efsim rules`'
@@ -810,7 +810,7 @@ operator, whoever gave the energy, as with the SP of a battle skill's
 debuff. The owner (2026-12-23): "Got to keep things somewhat sensible
 and too much recursion in contribution would make it unwieldy." The two
 shares never meet on a landing: no ultimate costs SP
-(tests/contribution.test.ts).
+(tests/lean-contribution.test.ts).
 
 **Not credited**: Link stacks, a combo window another's hit opens,
 control. Round 75
@@ -955,6 +955,11 @@ goes as the SP share's: of an ultimate's own landings (rule 1's source
 `ultimate`, not a replay of others: rule 5) every credit gives up the
 teammates' part of its operator's energy (`energy-funded`), and the
 teammate gets that part of the landings' damage (`energy:<buff>`).
+Only landings of the skill kind `ultimate` count, so an ultimate without
+any passes nothing on. Laevatain's, Yvonne's and Zhuang Fangyi's change
+what their other skills do; Messenger's Song doesn't reach these three.
+Xaihi's and Antal's only buff the team; it reaches them, but no share of
+that buff's credit goes to Gilberta.
 
 *Worked example*: Si, Gilberta, Rossi and Akekuri from empty gauges (the
 casual list, seed 1001). Rossi's efficiency is 116.0% and 7 points of

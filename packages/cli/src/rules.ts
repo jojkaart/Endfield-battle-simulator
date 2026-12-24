@@ -425,7 +425,6 @@ export interface ContributionRecord {
   readonly seeds: number;
   readonly operators: readonly ContributionOperatorRow[];
   readonly sources: readonly ContributionSourceRow[];
-
   /** The team's SP income and the controlled-operator effect (round 76). */
   readonly sp: SpRecord;
   readonly energy: EnergyRecord;
@@ -535,7 +534,9 @@ const CONTRIBUTION_ROW_MIN = 0.001;
 function formatContribution(c: ContributionRecord, seconds: number): string[] {
   const s = c.seeds === 1 ? "" : "s";
   const lines = [
-    `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error): each landing's damage split among the operators who made it, its hitter's base and every buff, debuff, status and Stagger by its owner (split), then the SP-funded damage shared by the team's SP income (SP share) and each ultimate's by its energy (energy share) (docs/design/rules.md "The contribution report", "The SP share", "The energy share"):`,
+    `Contribution (the whole ${seconds} s fight's damage, mean over ${c.seeds} seed${s} ± its standard error; docs/design/rules.md "The contribution report"):`,
+    `Split: each hit's damage is shared between whoever hit and whoever's buffs, debuffs, statuses and Stagger raised it. This is exact.`,
+    `SP share and energy share: estimates over the whole fight. If someone's skills gave 16% of the team's SP, they get 16% of the damage of the skills that cost SP, and the operators that had it give up as much. The same with the energy of each operator's ultimates.`,
     table(
       ["operator", "own DPS", "own share", "split share", "SP share", "energy share", "credited DPS", "± se", "share", "on own hits", "on teammates' hits"],
       c.operators.map((r) => [r.name, n0(r.own.mean / seconds), pct(r.own.share), pct(r.split.share), signedPoints(r.spShare.share), signedPoints(r.energyShare.share), n0(r.contribution.mean / seconds), seText(r.contribution.se, seconds, c.seeds), pct(r.contribution.share), n0(r.onOwn / seconds), n0(r.onTeammates / seconds)]),
@@ -562,7 +563,6 @@ function formatContribution(c: ContributionRecord, seconds: number): string[] {
     }
   }
   lines.push(table(["operator", "source", "DPS", "± se", "share", "on"], rows, ["l", "l", "r", "r", "r", "l"]));
-
   return lines;
 }
 
@@ -576,9 +576,9 @@ function formatSp(sp: SpRecord): string[] {
   const refunds = sp.refunds.reduce((a, r) => a + r.perSecond, 0);
   const attacks = sp.attacks.map((a) => `${a.name}'s attacks ${sp2(a.perSecond)}`);
   const lines = [
-    `SP income (SP a second, mean over the seeds): ${sp2(sp.income)}. The common pool ${sp2(sp.income * sp.pool)} (${pct(sp.pool)}; credited as the split put it): regeneration ${sp2(sp.regenerated)}${attacks.length ? `, ${attacks.join(", ")}` : ""}. Skill SP ${sp2(skill)} (${pct(sp.income > 0 ? skill / sp.income : 0)})${sp.skills.length ? `: ${sp.skills.map((r) => `${r.name} ${r.label} ${sp2(r.perSecond)} (${pct(r.share)})`).join(", ")}` : ""}.`,
-    `Refunds, netted against their own casts' cost (not income): ${sp.refunds.length ? sp.refunds.map((r) => `${r.name} ${r.label} ${sp2(r.perSecond)}`).join(", ") : "none"}. Spent ${sp2(sp.spent)}${refunds > 0 ? ` (${sp2(sp.spent - refunds)} net of the refunds)` : ""}; lost at the cap ${sp2(sp.overflow)}.`,
-    `SP-funded damage (the SP-costing skills' own landings): ${pct(sp.funded)} of the team's; the skill SP's share of the income moves that share of it to the SP's operators (the SP share column).`,
+    `SP income (SP a second, mean over the seeds): ${sp2(sp.income)}. The common pool ${sp2(sp.income * sp.pool)} (${pct(sp.pool)}) is everyone's and moves nothing: regeneration ${sp2(sp.regenerated)}${attacks.length ? `, ${attacks.join(", ")}` : ""}. Skill SP ${sp2(skill)} (${pct(sp.income > 0 ? skill / sp.income : 0)})${sp.skills.length ? `: ${sp.skills.map((r) => `${r.name} ${r.label} ${sp2(r.perSecond)} (${pct(r.share)})`).join(", ")}` : ""}.`,
+    `SP a skill gave back of its own cost, which counts as a cheaper skill and not as income: ${sp.refunds.length ? sp.refunds.map((r) => `${r.name} ${r.label} ${sp2(r.perSecond)}`).join(", ") : "none"}. Spent ${sp2(sp.spent)}${refunds > 0 ? ` (${sp2(sp.spent - refunds)} without what came back)` : ""}; lost at the cap ${sp2(sp.overflow)}.`,
+    `The hits of the skills that cost SP are ${pct(sp.funded)} of the team's damage; ${pct(sp.income > 0 ? skill / sp.income : 0)} of that goes to whoever's skills gave the SP (the SP share column).`,
   ];
   if (sp.controlled) {
     lines.push(
@@ -594,7 +594,7 @@ function energyLine({ start, spentSp, own, raised, funded }: EnergyRecord): stri
     const to = raised.filter((r) => `${r.name}'s ${r.label}` === buff);
     return `${pct(to.reduce((a, r) => a + r.share, 0))} from ${buff} (${to.map((r) => `${pct(r.ofReceiver)} of ${r.toName}'s`).join(", ")})`;
   });
-  return `Ultimate energy, of all the operators' together: ${pct(spentSp)} for the SP spent, the same from anyone's cast; ${pct(own)} their own hits', skills' and talents'; ${pct(start)} there at the start; teammates' ${given.length ? given.join(", ") : "none"}. The ultimates' own landings are ${pct(funded)} of the team's damage; the teammates' part of an ultimate's energy moves that part of it to them (the energy share column).`;
+  return `Ultimate energy, all operators together: ${pct(spentSp)} came with the SP the team spent, the same whoever casts; ${pct(own)} from each operator's own hits and talents; ${pct(start)} was there at the start; ${given.length ? given.join(", ") : "none came from a teammate"}. The ultimates' own hits are ${pct(funded)} of the team's damage; the part of an operator's energy that a teammate gave is the part of their ultimates' damage that goes to that teammate (the energy share column).`;
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);

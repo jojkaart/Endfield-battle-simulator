@@ -147,7 +147,6 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
   };
 }
 
-
 function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);

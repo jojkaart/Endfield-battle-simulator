@@ -9,7 +9,7 @@ worktree-agent-a01a878708823fb3f. The most costly points come first.
   contribution.ts). To see whether its tests notice a broken table I wrote a
   scratch script that puts in one replacement at a time, runs the test file and
   takes it out again: about 55 faults. It found lines that did nothing and
-  several rules no test held.
+  several rules no test held. The reviewer found two more.
 - **Cause:** `node scripts/lean.ts break` does this for a line of the Rust core
   alone. The same work was done by hand for step 3.
 - **Suggestion:** let `break` take a TypeScript file and a list of

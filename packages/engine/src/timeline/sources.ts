@@ -99,13 +99,13 @@ export function sourceLabel(data: GameData, operator: string, key: string): stri
     case "stagger":
       return "Stagger";
     case "sp":
-      return `SP: ${sourceLabel(data, operator, id)}`;
+      return `SP from ${sourceLabel(data, operator, id)}`;
     case "sp-funded":
-      return "SP-funded damage passed on";
+      return "given up to whoever gave the SP";
     case "energy":
-      return `energy: ${sourceLabel(data, operator, id)}`;
+      return `energy from ${sourceLabel(data, operator, id)}`;
     case "energy-funded":
-      return "energy-funded damage passed on";
+      return "given up to whoever gave the energy";
     default:
       return key;
   }
