@@ -11,7 +11,8 @@ Measured (scripts/probes/gear/gear-step.ts, against round 104's from the same ge
 gear on three teams; Gilberta casual -0.76% ± 0.43, Estella casual -2.19% ± 0.76. CPU of the step ×1.1 to ×1.5.
 
 Why dropped: behind by more than twice the error on one team and by 0.6 points on the mean (the limits set before were
-that and 0.3), and dearer. All swaps are twice the loadouts the replay on kept fights had counted; there, over many draws of the seeds,
+that and 0.3), and dearer. With all the swaps there were up to 2.2 times the loadouts (224 to 364 a team instead of some
+160), far more than the replay on kept fights (gear/race-ways.ts) had counted; there, over many draws of the seeds,
 it is no better than round 104's to speak of (0.57 against 0.65 points short of the best a team). What would make it work:
 no more loadouts than round 104 screens, and still at most a few seconds of a minute's step.
 

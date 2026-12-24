@@ -126,9 +126,10 @@ only where it hides such a mechanism.
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
   `diagnose`, its tables too (round 107). Next its step 4, contribution;
   what makes a search with rollouts slow now are the rollouts, on the old
-  engine until stage 4; they are two thirds of a gear loop's time, so round
-  108's [plan](design/gear.md#a-gear-search-that-plays-less-round-108-planned)
-  brings them over first (round 111), then plays every loadout on 2 seeds only.
+  engine until stage 4; they are two thirds of a gear loop's time, so they come
+  over next (round 111). The gear step itself stays as round 104 left it, 11%
+  cheaper: a screen of every loadout ended behind it
+  ([round 108](design/gear.md#a-gear-search-that-plays-less-round-108)).
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
@@ -260,10 +261,10 @@ only where it hides such a mechanism.
   Gilberta is first (+17.4% casual, +30.9% precise), then Pogranichnik and Perlica. Si is the
   one to control (Akekuri −1.1% ± 1.1 casual, −3.7% ± 0.4 precise). Next Laevatain
   in Mimino's slot (its row predates round 97). New gear for both teams since round 104
-  (+8.0% casual, +5.0% precise with Gilberta; +6.8% and +6.0% with Mimino, before round 106's rule).
+  (+7.0% casual, +3.3% precise with Gilberta; +7.0% and +10.2% with Mimino).
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
-  team's to finish, and three weaknesses of the scheme for round 108's new one.
+  team's to finish.
 - **The Typhoeus teams** (docs/teams/): lists of round 106: Kay's 63,877
   casual and 81,514 precise, Perlica's 55,573 and 74,168 with one list. Next
   their gear, last measured in November and December. Arcane in INT mode

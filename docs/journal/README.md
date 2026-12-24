@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped](2026-12-24-02-round-108-the-build-the-gear-step-that-plays-less-ends.md)
 - [2026-12-23: Round 108: a gear search that plays less, planned](2026-12-23-20-round-108-a-gear-search-that-plays-less-planned.md)
 - [2026-12-23: Jobs waiting behind the test lock (round 110, agent A)](2026-12-23-18-jobs-waiting-behind-the-test-lock-round-110-agent-a.md)
 - [2026-12-23: Round 104: ultimates ready together](2026-12-23-16-round-104-ultimates-ready-together.md)

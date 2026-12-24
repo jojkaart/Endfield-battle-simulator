@@ -3,7 +3,7 @@
 Goal: the owner finds the gear search too much like brute force and named
 two types of gear switches, those that move the rotation and those that
 don't. Find out what is true of that, then plan
-([gear.md](../design/gear.md#a-gear-search-that-plays-less-round-108-planned)).
+([gear.md](../design/gear.md#a-gear-search-that-plays-less-round-108)).
 No simulator code changed.
 
 Found (scripts/probes/gear: frozen-presses, loop-phases; designed on the two

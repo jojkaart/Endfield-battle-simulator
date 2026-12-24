@@ -251,18 +251,14 @@ together"); no candidates of whole-team gear were needed. Left:
   against the loop's before round 104, and any third team, since the
   ascent's seeds were changed on the Si teams;
 - the loop's time (47 min with two waiting starts, before the review's
-  cuts): off by default until a loop is shorter;
-- for round 108's new scheme: the race scores one start, while the
-  decision reads both;
-- for the same: the waiting lists skip the example checks;
-- for the same: the rule after three givers' ultimates asks for the last
-  one's gauge under 50%, where `not since(…)` its press is meant;
-- Akekuri's edit for Gilberta precise in the new gear ("Akekuri's
-  ultimate is ready and Rossi's ultimate is ready: Akekuri's ultimate,
-  then Rossi's", +1.36% ± 0.26 on 48 seeds, under the rule before round
-  106): for round 106's search;
-- the numbers of [the team's page](teams/si-mimino-rossi-akekuri.md)
-  again after round 106.
+  cuts): off by default until a loop is shorter.
+
+Settled in round 108: the race's one start and the three givers' rule (both
+level with the alternative, docs/design/gear.md), the waiting lists' example
+checks, the page's numbers under round 106's rule, and Akekuri's edit for
+Gilberta precise in the new gear: the precise list has pressed Akekuri's
+ultimate when Rossi's is ready since round 106, and both in one rule add
+nothing (0.00% on 512 seeds).
 
 **Gear (2026-11-15, `efsim gear` done for all three teams):** the
 search is chaotic: a small build change sends the beam to other
