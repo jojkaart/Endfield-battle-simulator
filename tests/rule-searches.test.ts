@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -152,6 +152,41 @@ describe("what the guided search keeps", () => {
 
   it("is searched on from twelve times at most", () => {
     expect(searchOf((round) => ({ gain: () => round }), {}).gains).toHaveLength(12);
+  });
+
+  /** A search of fights nobody plays: what a list deals is said by its complexity. */
+  const byComplexity = (of: (complexity: number) => number) => {
+    const sp = { sp: { atLeast: 0 } };
+    const [ultimate] = ultimateAlone.rules as [RuleList["rules"][number]];
+    const guarded: RuleList = { ...ultimateAlone, rules: [{ ...ultimate, when: { all: [ultimate.when, sp] } }] };
+    vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, ___, fights) => Array.from({ length: fights }, () => []));
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds) =>
+      Array.from({ length: seeds }, () => ({ sustainedDps: 100 * (1 + of(learnability(list).complexity)), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun),
+    );
+    return { given: guarded, g: guidedSearch(data, given, guarded, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, random: 0, checkSeeds: 0, verifySeeds: 2, ladder: 1 }) };
+  };
+
+  it("is a list that deals as much and asks less, and is written", () => {
+    const { given: guarded, g } = byComplexity(() => 0);
+    expect(guidedOutList(g)).toEqual(ultimateAlone);
+    expect(g.verify).toMatchObject({ gain: 0, confirmed: true });
+    expect(g.verify?.credit).toBeCloseTo(0.002 * (learnability(guarded).complexity - learnability(ultimateAlone).complexity), 9);
+    expect(formatGuided(data, g, "t", "in")).toMatch(/\nConfirmed on 2 seeds .*: \+0\.00% ± 0\.00, \+0\.4% for a plainer list: better/);
+    expect(g.ladder).toMatchObject({ of: "final", rungs: [], ends: "there is nothing left to take away" });
+  });
+
+  it("is a plainer list that deals less, where that costs less than its points are worth", () => {
+    const { g } = byComplexity((complexity) => 0.0005 * complexity);
+    expect(guidedOutList(g)).toEqual(ultimateAlone);
+    expect(g.verify?.gain).toBeLessThan(0);
+    expect(g.verify?.confirmed).toBe(true);
+  });
+
+  it("is a harder list that deals more than its points are worth", () => {
+    const { given: guarded, g } = byComplexity((complexity) => 0.003 * complexity);
+    expect(learnability(g.final.list).complexity).toBeGreaterThan(learnability(guarded).complexity);
+    expect(g.verify?.credit).toBeLessThan(0);
+    expect(g.verify?.confirmed).toBe(true);
   });
 });
 

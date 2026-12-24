@@ -5,9 +5,6 @@
 import { readsEnemyAttacks, type GameData } from "../core.ts";
 import { visibleBuffs, visibleStacks, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
 
-/** What a point of a list's complexity costs its score: DPS × (1 − penalty × complexity). */
-export const RULE_SEARCH_PENALTY = 0.002;
-
 /** The cues and presses edits draw from, for a team (each operator's buttons; cues the UI shows; no timers). */
 export interface Pool {
   readonly team: readonly string[];

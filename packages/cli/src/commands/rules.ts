@@ -86,11 +86,18 @@ export default command({
                 [--guided] [--out file]   A search for a better list instead: each round the edits the list's own
                                           fights speak for, other decisions tried along them (docs/design/rules.md
                                           "Rollouts from the list's own fight"), those the list and the kits suggest
-                                          alone (spare SP, "shows", a reaction's setup set) and a few random ones,
-                                          screened on common seeds, the best played on more, one kept a round when its
-                                          gain clears twice its standard error; the final list to --out
-                [--rounds n] [--random n] Rounds at most (default 12), random edits a round (default 4)
-                [--penalty p]             What a point of a list's complexity costs its score (default 0.002)
+                                          alone (each thing the list could do without, two ultimates together, spare
+                                          SP, "shows", a reaction's setup set) and a few random ones, screened on
+                                          common seeds, the best played on more, one kept a round when it is worth it:
+                                          its gain, with --price for each point of complexity saved or less that for
+                                          each added, over twice its standard error; the final list to --out
+                [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
+                                          keeps 97% of its DPS (without: four rungs at most); each rung is told on
+                                          fresh seeds, and goes to <out>.rung1, <out>.rung2, … beside --out
+                [--rounds n] [--random n] Rounds at most (default 12; 0: only the ladder), random edits a round
+                                          (default 4)
+                [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
+                                          0.002: a list harder by 5 points must gain 1%, one plainer by 5 may lose it)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
                                           the best n (default 4) are played on (default 32)
                 [--screen-first k]        The seeds every edit is screened on first (default 3): one below zero
@@ -110,8 +117,8 @@ export default command({
                                           0: none). A list or team the lean core can't play is refused, by what it lacks
                 [--verify-seeds k]        The list --out writes against the input list on k seeds from 2001, which
                                           neither the search nor the check plays (default 48; 0: none): --out is
-                                          written only when the gain clears twice its standard error, else the list
-                                          goes to <out>.unconfirmed and --out stays as it was
+                                          written only when the list is worth more (as above), else the list goes to
+                                          <out>.unconfirmed and --out stays as it was
                                           The example checks (no press cuts its operator's own ultimate short): a
                                           candidate failing them on more runs than the current list is refused (each
                                           rule whose presses cut its operator's own ultimate state tried with a
@@ -133,7 +140,7 @@ export default command({
     seeds: { type: "string" },
     "first-seed": { type: "string" },
     out: { type: "string" },
-    penalty: { type: "string" },
+    price: { type: "string" },
     compare: { type: "string" },
     fresh: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -148,6 +155,7 @@ export default command({
     format: { type: "boolean", default: false },
     priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
+    ladder: { type: "boolean", default: false },
     rounds: { type: "string" },
     random: { type: "string" },
     "screen-seeds": { type: "string" },
@@ -176,8 +184,8 @@ export default command({
     };
     const reaction = values.reaction === undefined ? undefined : Number(values.reaction);
     if (reaction !== undefined && !(reaction >= 0)) throw new Error("--reaction must be a number of seconds ≥ 0");
-    const penalty = values.penalty === undefined ? undefined : Number(values.penalty);
-    if (penalty !== undefined && !(penalty >= 0)) throw new Error("--penalty must be ≥ 0");
+    const price = values.price === undefined ? undefined : Number(values.price);
+    if (price !== undefined && !(price >= 0)) throw new Error("--price must be ≥ 0");
     const objective = values.objective;
     if (objective !== undefined && objective !== "mean" && objective !== "first") throw new Error("--objective is mean or first");
     // The second start: --also, else the zero-energy companion; "none" for none.
@@ -283,9 +291,10 @@ export default command({
         ...(values.out && files.length === 1 ? { out: values.out } : {}),
         ...(scenarios.length ? { variants: scenarios } : {}),
         ...opt("extend", count(values.extend, "extend", 1)),
-        ...opt("rounds", count(values.rounds, "rounds", 1)),
+        ladder: values.ladder ? Infinity : 4,
+        ...opt("rounds", count(values.rounds, "rounds", 0)),
         ...opt("random", count(values.random, "random", 0)),
-        ...opt("penalty", penalty),
+        ...opt("price", price),
         progress: (line) => process.stderr.write(line + "\n"),
       };
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
@@ -313,14 +322,15 @@ export default command({
       if (values.out) {
         const wrote = writeGuided(data(), g, values.out, best.file);
         const why = [
-          ...(g.verify && !g.verify.confirmed ? [`the final list's gain didn't clear twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
+          ...(g.verify && !g.verify.confirmed ? [`the final list wasn't better beyond twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
           ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (the Example checks lines above)"] : []),
         ];
         text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}${g.checks ? ", the example checks no worse than the input list's" : ""}).` : `\n\nDid not write ${values.out}: ${why.join("; and ")}; it is in ${wrote} (${values.out} as it was).`;
       }
       return text;
     }
-    for (const o of ["out", "penalty"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
+    if (values.ladder) throw new Error("--ladder goes with --guided");
+    for (const o of ["out", "price"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
     return rulesCommand(data(), underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume)), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),
       ...opt("reactionSeconds", reaction),

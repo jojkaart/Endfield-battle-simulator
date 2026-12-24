@@ -1165,8 +1165,10 @@ structured change, and a random walk over cues and presses rarely makes it.
 `rules` because it takes the same inputs and gives a list). Each round:
 
 1. **Edits read from the list and the kits** (engine ruleedits.ts
-   `listEdits`): *`shows`* on each press of a button that changes; *spare
-   SP*, a last rule that spends 200 SP on a battle skill, for each
+   `listEdits`): what the list could do *without*, each thing alone (a
+   rule, a condition, a press; `plainerEdits`); *two ultimates together*,
+   once both are ready; *`shows`* on each press of a button that changes;
+   *spare SP*, a last rule that spends 200 SP on a battle skill, for each
    operator; the reactions' *setup sets* and rules moved between sets
    ("Rule sets", below).
 2. **Four of the random search's edits**, as a complement.
@@ -1180,16 +1182,18 @@ structured change, and a random walk over cues and presses rarely makes it.
    Until round 113 the search began with *ideal combos*: what each window's
    hits would gain with every multiplier the team has, and edits aimed at the
    biggest losses. Why they went: "What a guided search tries", below.
-4. **Judged by play** (`judgeEdit`): every candidate on seeds 1–6
-   (300 s), the best four by that gain on 1–32, close calls (over 1.2
-   standard errors, not 2) on 1–64 with the base; kept when the paired
-   gain is over twice its standard error and 0.2%, and positive on the
-   seeds after the screening six alone (picking the best screened edit
-   biases those six up); among several, the best by gain less 0.2% a
-   complexity point (the others are reported as Pareto alternatives).
+4. **Judged by play** (`judgeEdit`), by what it is *worth*: its gain, and
+   0.2% for each point of complexity it saves, or less that for each it
+   adds ("What a point is worth", below). Every candidate on seeds 1–6
+   (300 s), the best four on 1–32, close calls (over 1.2
+   standard errors, not 2) on 1–64 with the base; kept when the worth
+   is over twice the paired gain's standard error and 0.2%, and positive on
+   the seeds after the screening six alone (picking the best screened edit
+   biases those six up); among several, the one worth most (the
+   others are reported beside it).
    Then the next round from the kept list, until two rounds in a row
-   keep nothing; edits of a round that gained and change different rules are
-   also tried together; finally the start and final lists on
+   keep nothing; edits of a round that were worth it and change different
+   rules are also tried together; finally the start and final lists on
    32 fresh seeds (1001…). With `--also <scenario>` (the team's
    zero-energy start) the edits played on
    the confirm seeds are played there too, and one is kept only if it
@@ -1214,8 +1218,9 @@ fired as one that "acted as a deletion" (`deletionEdits`). The list
 2001 (`--verify-seeds k`, `VERIFY_SEED`: neither the search's 1… nor the
 check's 1001…; round 62, the round-61-teams report point 3: each keep
 had been confirmed by hand there, and Estella's lost −0.48% ± 0.19), the
-objective paired: `--out` is written only when the gain clears twice its
-standard error, else the list goes to `<out>.unconfirmed` and `--out`
+objective paired: `--out` is written only when the list's worth clears twice
+its standard error (since round 123 the worth, not the gain: a list as good
+and plainer is a better one), else the list goes to `<out>.unconfirmed` and `--out`
 stays as it was; the rounds' kept lists go to `<out>.partial`, removed
 at the end.
 
@@ -1724,16 +1729,16 @@ holds one rule back or follows one, and one ultimate alone that waits gains
 nothing while the other doesn't. So a rule that waits for three ultimates and
 presses them in turn, once split into one rule each, isn't found again (Si,
 Gilberta, Rossi, Akekuri, casual player: worth +4.07 ± 0.75%, found +1.12 ±
-0.75%). *Tried and dropped*: for each ordered pair of ultimates one rule
-"when both are ready: A, then B" in place of their own
-([diff](../tried/2026-12-24-guided-ultimate-pairs.diff)). It finds +4.96 ±
+0.75%). *Tried and dropped then, in the search since round 123*: for each ordered
+pair of ultimates one rule "when both are ready: A, then B" in place of their
+own ([diff](../tried/2026-12-24-guided-ultimate-pairs.diff)). It finds +4.96 ±
 0.71% on that list, and on the 35 final lists alone it is worth +0.28 ±
 0.15%. But whole searches gain −0.00 ± 0.07% with it at six rounds and +0.22 ±
 0.19% at twelve, for 8% more CPU: four searches end elsewhere, by +4.7, +3.8,
 +1.6 and −2.6% (+1.89 ± 1.62% together). For the Gilberta team it is worth trying
 by hand: "when both are ready: Si's ultimate, then Akekuri's" (usual player).
 
-**It stops early** (round 118). A probe goes on where it ends: it plays every
+**It stops early** (round 118; what became of it: the next section). A probe goes on where it ends: it plays every
 list one step away (a rule or condition dropped, swapped or added, a rule
 moved, a press joined to a rule), takes the best, again and again (a walk),
 then searches again (scripts/probes/planning/neighbour-walk.ts). The usual
@@ -1782,6 +1787,50 @@ though the edit is still judged by play. And dodges rolled in the order they
 come would shift in a branch as crits do, which is noise, unless each is
 drawn by its attack's number. An edit that waits for an attack to pass also needs the cue
 `attack` among `rolloutCues`, which aren't asked about it today.
+
+#### What a point is worth, and the ladder (round 123)
+
+The searches of round 118 gave precise lists only a probe's walk could
+finish, and casual ones cut down by hand, 60 to 130 forms a team. A
+search could hardly do anything but add: it tried few edits that take
+something *away*, and one had to gain DPS to be kept. At the ends of six
+searches, of the 62 lists with one condition less 21 played the
+same and 23 were worth it as said below; the searches had tried 7. On
+the Gilberta team's casual list one condition less gained 5.1 ± 0.7%, two
+ultimates pressed together 6.5 ± 0.7%, and neither was tried.
+The walk's other steps are nearly all a condition swapped for another or
+added, among some 2,000 there are; no cheap way to pick them was found
+(the rollouts rank the good ones 54th to 1,944th; 200 random ones, tried when
+stuck, helped one start in six at most; more patience cost 2 to 3 times the
+CPU for little), so the walk stays a probe.
+
+**One price.** An edit, a pair of them and the list as a whole are judged by
+one number, their *worth*: the gain in DPS and 0.2% for each point of
+complexity saved, or less that for each added (`COMPLEXITY_PRICE`, `--price`,
+`plainerBy`). So a condition that buys nothing goes, one that costs three
+points and gains 0.3% isn't added, and a list as good and five points plainer
+is written to `--out`. What the example checks refuse is refused at any price.
+`gear-loop` goes by the same worth. Whether 0.2% is right is for the player
+to say: the owner has the last word.
+
+**The ladder** (packages/cli/src/ladder.ts). One price can't tell which list
+to play, so a search ends with a ladder: from the list it writes, the thing
+it can do without at the least loss a point, again and again, four times
+(`--ladder`: as long as a rung keeps 97% of the DPS). They are
+the edits the search itself tries (`plainerEdits`). Each rung is chosen on the search's seeds and *told* on 96 others, from 7001: the best of thirty
+looks better than it is, and four in a row add up (the plan's review: a
+rung said to lose 2.1% lost 4.3%, one said to lose 1.5% lost 3.0%). A rung
+that fails the example checks more often than the top one is passed over.
+With `--out` the rungs go to `<out>.rung1` and on; `--rounds 0` is the
+ladder of a list as it is.
+
+**Two edits together** (`mergeEdits`) are merged as text is, by
+the rules each changed, took out or put in: before, only two edits that both
+left the number of rules alone could be tried together, so nothing went
+with a rule taken away.
+
+*Dropped*: a search for damage alone, its ladder, then a search again. It
+ended no better on six lists (+1.8 against +1.9%) for over twice the CPU.
 
 ### What a second rule for one press buys (round 88)
 

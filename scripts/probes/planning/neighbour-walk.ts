@@ -37,7 +37,7 @@ const SCREEN = [[2, 0.12], [6, 0.2], [24, 0.25]] as const;
 /** The last few of a step on fresh seeds. */
 const CONFIRM = 96;
 const REPORT = { first: 30001, seeds: 96 };
-/** What a point of complexity must gain, %: engine RULE_SEARCH_PENALTY is the guided search's own. */
+/** What a point of complexity must gain, %: engine COMPLEXITY_PRICE is the guided search's own. */
 const PENALTY = 0.2;
 const STEPS_A_TURN = 6;
 

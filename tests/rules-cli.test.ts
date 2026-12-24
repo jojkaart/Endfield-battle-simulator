@@ -463,7 +463,7 @@ describe("the guided search's staged seeds", () => {
     for (const t of tried(staged)) {
       const w = tried(whole).find((x) => x.text === t.text);
       if (t.screened === 4) expect(t.screen).toEqual(w?.screen);
-      else expect([t.screened, t.screen.gain + 2 * t.screen.se < 0]).toEqual([2, true]);
+      else expect([t.screened, t.screen.gain + t.credit + 2 * t.screen.se < 0]).toEqual([2, true]);
     }
     const again = guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const digest = (g: GuidedResult) => JSON.stringify([g.runs, g.rounds, g.final.list, g.final.dps]);
