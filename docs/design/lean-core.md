@@ -359,7 +359,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5178 | 117 | 128 | 300 |
+| 5188 | 117 | 128 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -371,7 +371,12 @@ kept by the core. The last line says of an energy gain whether the efficiency is
 of either kind in one trigger. They were 5069 until the guided search's rollouts came (round 111,
 [how](rules.md#rollouts-on-the-lean-core-round-111)): 109 lines, of which 13 tell the cues of each
 moment: the rollouts' edits are made of them. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
-cues from what the list's own run notes before each press, which has no rule that is looked at and never followed.
+cues from what the list's own run notes before each press, which has no rule that is looked at and never followed. They were
+5178 until the player looked at the gauges while no combo is wanted (round 119): ten lines, for since when that is so, the
+second delay it gives a gauge, and that a combo's own wait is watched. Tried instead
+([why not](rules.md#where-the-player-looks-round-119-2026-12-24)): whether SP is the last thing a rule lacks and whether what
+each thing was seen as is remembered, both longer and no better; without the gauge's own delay as the longest it takes, two
+lines less, some lists stop.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -497,7 +502,9 @@ followed once, by what he has noticed, some rule for its press asks for it: the 
   32 such lists is refused by name; the example lists' rules have at most two, and at most six things.
 - *Presses*: which rules begin with it; the stream of its counts' draws.
 - *Delays*: per class a table, the share of draws that take no longer than so many frames (15 s at most, 450 numbers; only
-  for classes the list reads). "Noticed" is then one look-up, `draw < shares[frames since the change]`: no logarithm and
+  for classes the list reads). A thing names two: its class's, and the one that counts from when no combo is called for,
+  a gauge's the icon's ([where the player looks](rules.md#where-the-player-looks-round-119-2026-12-24)); every other thing
+  names its own twice. "Noticed" is then one look-up, `draw < shares[frames since the change]`: no logarithm and
   no search in the core. A wait counted in the head is such a table too, of the frames since the press it counts from.
   The engine's player reads the same tables (policyplayer.ts makes them), so no draw can round differently on the two
   sides: with its approximation of the normal quantile there and one of the distribution here, 2 draws in 100,000 would.
@@ -505,8 +512,8 @@ followed once, by what he has noticed, some rule for its press asks for it: the 
 **What the player keeps in a fight**, in a file of its own beside `player.rs` (`noticing.rs`): per thing whether it is so
 (or so, but its combo still behind an older icon) and the frame that changed, if there is something left to notice; per
 press the draw it is called for with, when it was last made and the Final Strikes since one of its rules was followed;
-whether his own skill has just changed things. It is made
-with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
+whether his own skill has just changed things; since when no rule calls for a combo, so that he looks at the gauges. It
+is made with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
 
 **Whom he controls** is the fight's to know (acting.rs). The attack button is theirs, and a Final Strike counts whoever's it
 is. When a teammate's ultimate took control he takes his own operator back before he looks at anything else, without a

@@ -1,10 +1,10 @@
 // What the lean core's player notices (packages/lean/core/src/noticing.rs) and does with a rule list (player.rs), one rule
 // of theirs each, on made-up kits (tests/helpers/lean-rules.ts): the engine follows the same list beside it and must
-// press the same. STEADY takes 10 frames for a combo's icon, 20 for an ultimate's, 30 for a gauge, a buff and a battle
-// skill's button, 15 for the Stagger bar, 25 for what is on the enemy and 60 for the small bars in the corner.
+// press the same. STEADY takes 10 frames for a combo's icon, 20 for an ultimate's, 10 for a gauge, a buff and a battle
+// skill's button (30 while a rule calls for a combo), 15 for the Stagger bar, 25 for what is on the enemy and 60 for the small bars in the corner.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { Attr, type KitBuff, type KitTrigger, type PolicyRule, type RuleList } from "@efsim/engine";
+import { Attr, type KitBuff, type KitTrigger, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
 import { LeanCore, builtCore, compileFight, energyAtStart } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { CASUAL, IDS, STEADY, follow, play, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
@@ -32,29 +32,29 @@ describe("a cue", () => {
 
   it("reads an infliction on the enemy, by its element and its stacks", () => {
     const fire = { applies: [{ kind: "infliction", element: "fire" }] } as const;
-    expect(after({ infliction: { element: "heat", atLeast: 2 } }, fire)).toEqual(["70 b.strike"]);
-    expect(after({ infliction: {} }, fire)).toEqual(["30 b.strike", "61 b.strike", "92 b.strike"]);
+    expect(after({ infliction: { element: "heat", atLeast: 2 } }, fire)).toEqual(["70 b.strike", "90 b.strike"]);
+    expect(after({ infliction: {} }, fire)).toEqual(["30 b.strike", "50 b.strike", "70 b.strike", "90 b.strike"]);
     expect(after({ infliction: { element: "cryo" } }, fire)).toEqual([]);
   });
 
   it("reads a reaction on the enemy, and its level", () => {
     const burns = (level: number) => ({ applies: [{ kind: "forcedReaction", status: "combustion", level }] }) as const;
-    expect(after({ status: "combustion" }, burns(1), burns(2))).toEqual(["30 b.strike", "61 b.strike", "92 b.strike"]);
+    expect(after({ status: "combustion" }, burns(1), burns(2))).toEqual(["30 b.strike", "50 b.strike", "70 b.strike", "90 b.strike"]);
     expect(after({ status: "corrosion" }, burns(1), burns(2))).toEqual([]);
-    expect(after({ statusLevel: { status: "combustion", atLeast: 2 } }, burns(1), burns(2))).toEqual(["70 b.strike"]);
-    expect(after({ statusLevel: { status: "combustion", below: 2 } }, burns(1), burns(2))).toEqual(["30 b.strike"]);
+    expect(after({ statusLevel: { status: "combustion", atLeast: 2 } }, burns(1), burns(2))).toEqual(["70 b.strike", "90 b.strike"]);
+    expect(after({ statusLevel: { status: "combustion", below: 2 } }, burns(1), burns(2))).toEqual(["10 b.strike", "30 b.strike"]);
   });
 
   it("reads a Breach on the enemy", () => {
     const vulnerable = { applies: [{ kind: "vulnerable", stacks: 1 }] } as const;
     const breach = { applies: [{ kind: "physicalStatus", status: "breach" }] } as const;
-    expect(after({ status: "breach" }, vulnerable, breach)).toEqual(["70 b.strike"]);
+    expect(after({ status: "breach" }, vulnerable, breach)).toEqual(["70 b.strike", "90 b.strike"]);
   });
 
   it("reads how many stacks of Vulnerable the enemy has", () => {
     const vulnerable = { applies: [{ kind: "vulnerable", stacks: 1 }] } as const;
-    expect(after({ vulnerable: { atLeast: 1 } }, vulnerable)).toEqual(["30 b.strike", "61 b.strike", "92 b.strike"]);
-    expect(after({ vulnerable: { atLeast: 2 } }, vulnerable)).toEqual(["70 b.strike"]);
+    expect(after({ vulnerable: { atLeast: 1 } }, vulnerable)).toEqual(["30 b.strike", "50 b.strike", "70 b.strike", "90 b.strike"]);
+    expect(after({ vulnerable: { atLeast: 2 } }, vulnerable)).toEqual(["70 b.strike", "90 b.strike"]);
     expect(after({ vulnerable: { atLeast: 1, below: 2 } }, vulnerable)).toEqual(["30 b.strike"]);
   });
 
@@ -65,12 +65,12 @@ describe("a cue", () => {
     const kits = { a: { skills: { fills, ultimate } }, b: { skills: { strike, ultimate } } };
     const strikesWhile = (when: PolicyRule["when"]) =>
       follow(kits, { opener: [strikes], rules: [{ when, do: othersStrike }] }, { ...upTo(100), startEnergy: { [IDS.b]: "full" } }).presses.slice(1).map((press) => Number.parseInt(press));
-    expect(strikesWhile({ ultimates: { atLeast: 1 } })).toEqual([30, 61, 92]);
-    expect(strikesWhile({ ultimates: { atLeast: 2 } })).toEqual([65, 96]);
-    expect(strikesWhile({ ultimates: { below: 2 } })).toEqual([30]);
-    expect(strikesWhile({ not: { ultimates: { atLeast: 1, below: 2 } } })).toEqual([65, 96]);
+    expect(strikesWhile({ ultimates: { atLeast: 1 } })).toEqual([10, 30, 50, 70, 90]);
+    expect(strikesWhile({ ultimates: { atLeast: 2 } })).toEqual([65, 85]);
+    expect(strikesWhile({ ultimates: { below: 2 } })).toEqual([10, 30]);
+    expect(strikesWhile({ not: { ultimates: { atLeast: 1, below: 2 } } })).toEqual([65, 85]);
     expect(strikesWhile({ any: [{ ultimates: { below: 1 } }, { ultimates: { atLeast: 3 } }] })).toEqual([]);
-    expect(strikesWhile({ ultimates: { atLeast: 0 } })).toEqual([30, 61, 92]);
+    expect(strikesWhile({ ultimates: { atLeast: 0 } })).toEqual([10, 30, 50, 70, 90]);
   });
 
   it("reads whether a combo is off its cooldown, though nothing opened its window", () => {
@@ -81,20 +81,20 @@ describe("a cue", () => {
     };
     const window = (atStart: boolean): Partial<Kit> => ({ triggers: [{ id: "opens", on: { event: "fightStart" }, by: "self", ...(atStart ? {} : { if: { enemyVulnerable: 1 } }), do: [{ kind: "openCombo" }] }] });
     const cooled = { comboCooldown: "a" };
-    expect(strikesWhile(window(false), cooled, [])).toEqual([30, 61, 92]);
+    expect(strikesWhile(window(false), cooled, [])).toEqual([10, 30, 50, 70, 90]);
     // Pressed at once, it is on its cooldown up to frame 30.
     const pressed = [{ operator: "a", cast: "combo" }] as const;
     expect(strikesWhile(window(true), cooled, pressed)).toEqual([0, 90]);
     // A buff brings its end sooner, and nothing else happens on that frame.
     const twiceAsFast: KitBuff = { ...buff("fast", 2), modifiers: [{ attr: Attr.ComboSkillCooldownRecoveryScalar, value: 1 }] };
     const speeds: KitTrigger = { id: "speeds", on: { event: "cast", kinds: ["combo"] }, by: "self", do: [{ kind: "buff", buff: "fast" }] };
-    expect(strikesWhile({ buffs: [twiceAsFast], triggers: [...(window(true).triggers ?? []), speeds] }, cooled, pressed)).toEqual([0, 75]);
+    expect(strikesWhile({ buffs: [twiceAsFast], triggers: [...(window(true).triggers ?? []), speeds] }, cooled, pressed)).toEqual([0, 75, 95]);
   });
 
   it("reads how full an ultimate's gauge is, and the Stagger bar", () => {
-    expect(after({ energy: { operator: "a", atLeast: 20 } }, { energy: 30 })).toEqual(["65 b.strike", "96 b.strike"]);
+    expect(after({ energy: { operator: "a", atLeast: 20 } }, { energy: 30 })).toEqual(["65 b.strike", "85 b.strike"]);
     expect(after({ energy: { operator: "a", atLeast: 50 } }, { energy: 30 })).toEqual([]);
-    expect(after({ stagger: { atLeast: 50, below: 90 } }, { poise: 100 })).toEqual(["60 b.strike", "91 b.strike"]);
+    expect(after({ stagger: { atLeast: 50, below: 90 } }, { poise: 100 })).toEqual(["60 b.strike", "80 b.strike", "100 b.strike"]);
   });
 
   it("reads a Stagger bar filled by exactly what the rule asks for", () => {
@@ -124,18 +124,18 @@ describe("the player", () => {
     const a: Kit = { ...lit(200, 40), skills: { strike: { ...strike, hits: [{ at: 40, poise: 100, applies: [{ kind: "infliction", element: "fire" }] }] } } };
     const [bar, enemy]: PolicyRule["when"][] = [{ stagger: { atLeast: 10 } }, { infliction: {} }];
     const first = (when: PolicyRule["when"]) => after(a, [{ when, do: othersStrike }])[0];
-    expect([bar, enemy, on].map((when) => first(when as PolicyRule["when"]))).toEqual([55, 65, 70]);
-    expect(first({ all: [bar, enemy, on] as PolicyRule["when"][] })).toBe(70);
-    expect(first({ any: [bar, enemy, on] as PolicyRule["when"][] })).toBe(55);
+    expect([bar, enemy, on].map((when) => first(when as PolicyRule["when"]))).toEqual([55, 65, 50]);
+    expect(first({ all: [bar, enemy, on] as PolicyRule["when"][] })).toBe(65);
+    expect(first({ any: [bar, enemy, on] as PolicyRule["when"][] })).toBe(50);
     // The button alone, lit since the start.
-    expect(first(always)).toBe(30);
+    expect(first(always)).toBe(10);
   });
 
   it("notices that something is gone as late as that it is there, and starts anew when it was gone for a moment", () => {
-    expect(after(lit(60, 1), [{ when: { not: on }, do: othersStrike }])).toEqual([91]);
+    expect(after(lit(60, 1), [{ when: { not: on }, do: othersStrike }], 90)).toEqual([71]);
     expect(after(lit(10, 5), [{ when: on, do: othersStrike }])).toEqual([]);
     expect(after(lit(10, 5, 17, 28, 39), [{ when: on, do: othersStrike }], 50)).toEqual([]);
-    expect(after(lit(40, 5), [{ when: on, do: othersStrike }], 50)).toEqual([35]);
+    expect(after(lit(20, 5), [{ when: on, do: othersStrike }], 50)).toEqual([15]);
   });
 
   it("notices what only runs out: an infliction, a Stagger", () => {
@@ -150,20 +150,20 @@ describe("the player", () => {
     const attack: Act = { kind: "basic", group: "basic" };
     const at = (cast: "battle" | "basic") => {
       const starts: Kit = { skills: { strike, attack }, buffs: [buff("on", 5)], triggers: [{ id: "on", on: { event: "cast", kinds: [cast] }, by: "self", do: [{ kind: "buff", buff: "on" }] }] };
-      return follow({ a: starts, b }, { opener: [{ operator: "a", cast }], rules: [{ when: on, do: othersStrike }] }, upTo(50)).presses.filter((press) => press.endsWith("b.strike"));
+      return follow({ a: starts, b }, { opener: [{ operator: "a", cast }], rules: [{ when: on, do: othersStrike }] }, upTo(25)).presses.filter((press) => press.endsWith("b.strike"));
     };
-    // b's button takes until frame 30 itself.
-    expect(at("battle")).toEqual(["30 b.strike"]);
-    expect(at("basic")).toEqual(["31 b.strike"]);
+    // b's button takes until frame 10 itself.
+    expect(at("battle")).toEqual(["10 b.strike"]);
+    expect(at("basic")).toEqual(["11 b.strike"]);
   });
 
   it("makes a rule's finisher of the attack button only while it is one: once a Stagger, before the rules below", () => {
     const a: Kit = { skills: { breaks: { ...strike, hits: [{ poise: 1000 }] }, finisher: { kind: "basic", timing: { specification: 8 } }, attack: { kind: "basic", group: "basic" } } };
     const pressed = (rules: PolicyRule[]) => follow({ a, b }, { opener: [strikes], rules }, upTo(130)).presses.filter((press) => !press.endsWith("a.attack"));
     const finish: PolicyRule = { when: { staggered: true }, do: { operator: "a", cast: "finisher" } };
-    const again: PolicyRule = { when: { staggered: true }, do: strikes };
-    expect(pressed([finish, again])).toEqual(["0 a.breaks", "34 a.finisher", "54 a.breaks", "85 a.breaks", "116 a.breaks"]);
-    expect(pressed([again, finish])).toEqual(["0 a.breaks", "34 a.breaks", "54 a.finisher", "74 a.breaks", "105 a.breaks"]);
+    const again: PolicyRule = { when: { all: [{ staggered: true }, { since: { ...strikes, atLeast: 1 } }] }, do: strikes };
+    expect(pressed([finish, again])).toEqual(["0 a.breaks", "34 a.finisher", "54 a.breaks", "84 a.breaks", "114 a.breaks"]);
+    expect(pressed([again, finish])).toEqual(["0 a.breaks", "34 a.breaks", "54 a.finisher", "74 a.breaks", "104 a.breaks"]);
     expect(() => follow({ a: { skills: { breaks: strike } }, b }, { opener: [strikes], rules: [finish] }, upTo(130))).toThrow(/rule 1: a finisher of \w+, who has none, isn't supported/);
   });
 
@@ -177,14 +177,14 @@ describe("the player", () => {
   it("looks at a button anew after each press a rule made, not after the opener's", () => {
     const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 }, hits: [{ at: 0 }] };
     const rules: PolicyRule[] = [{ when: always, do: strikes }];
-    expect(frames({ a: { skills: { quick } } }, { opener: [strikes], rules }, 95)).toEqual([0, 30, 61, 92]);
+    expect(frames({ a: { skills: { quick } } }, { opener: [strikes], rules }, 35)).toEqual([0, 10, 21, 32]);
   });
 
   it("follows a rule before it has noticed what that one needs where another asks for the same press", () => {
     const rules: PolicyRule[] = [{ when: on, do: othersStrike }, { when: { not: on }, do: othersStrike }];
-    // On since 15: for the player it isn't yet, and then the second rule asks for the press.
-    expect(after(lit(100, 15), rules.slice(0, 1), 50)).toEqual([45]);
-    expect(after(lit(100, 15), rules, 50)).toEqual([30]);
+    // On since 5: for the player it isn't yet, and then the second rule asks for the press.
+    expect(after(lit(100, 5), rules.slice(0, 1), 25)).toEqual([15]);
+    expect(after(lit(100, 5), rules, 25)).toEqual([10]);
   });
 
   it("looks for a button from when it lights up: with its SP or energy there, whoever is busy", () => {
@@ -194,7 +194,7 @@ describe("the player", () => {
     expect(first(big, [{ at: 40, energy: 30 }], always)).toBe(60);
     expect(first(big, [{ at: 40, energy: 30 }], { ultimate: "a" })).toBe(60);
     const dear: Kit = { skills: { strike: { ...strike, sp: 100 } } };
-    expect(frames({ a: dear }, { opener: [strikes, strikes], rules: [{ when: always, do: strikes }] }, 500)).toEqual([0, 20, 435]);
+    expect(frames({ a: dear }, { opener: [strikes, strikes], rules: [{ when: always, do: strikes }] }, 500)).toEqual([0, 20, 415]);
   });
 
   it("is as slow over one press as over another called for on the same frame, and by a new draw after each", () => {
@@ -207,7 +207,7 @@ describe("the player", () => {
     expect(new Set(waits).size).toBeGreaterThan(waits.length / 2);
     // A rule that stopped asking before the player was ready leaves nothing behind.
     const long = Array.from({ length: 20 }, (_, i) => 60 + 15 * i);
-    const once = (...from: number[]) => follow({ a: lit(20, ...from), b }, { opener: [strikes], rules: rules.slice(0, 1) }, upTo(360), CASUAL).presses;
+    const once = (...from: number[]) => follow({ a: lit(12, ...from), b }, { opener: [strikes], rules: rules.slice(0, 1) }, upTo(360), CASUAL).presses;
     expect(once(3)).toEqual(["0 a.strike"]);
     expect(once(3, ...long)).toEqual(once(...long));
     expect(once(...long).length).toBeGreaterThan(1);
@@ -217,7 +217,7 @@ describe("the player", () => {
     const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 } };
     const a: Kit = { skills: { quick, other: { ...quick, available: { buffActive: "on" } } }, buffs: [buff("on", 5)], triggers: [{ ...lights, id: "on", on: { event: "cast", kinds: ["ultimate"] }, do: [{ kind: "buff", buff: "on" }] }] };
     const rules: PolicyRule[] = ["a.other", "a.quick"].map((shows) => ({ when: always, do: { ...strikes, shows } }));
-    expect(frames({ a }, { rules }, 95)).toEqual([30, 61, 92]);
+    expect(frames({ a }, { rules }, 35)).toEqual([10, 21, 32]);
   });
 
   it("is quick over everything and counts right where nobody has measured them (`tight`)", () => {
@@ -242,19 +242,86 @@ describe("the player", () => {
   });
 });
 
+/** STEADY's delays: a gauge at a glance 10, by the way 30. */
+describe("where the player looks", () => {
+  // Pressed on frame 0, b's ultimate lights b's combo some frames later and keeps b from it up to another.
+  const busy = (until: number, lightsAt = 0): Kit => ({
+    skills: { combo, big: { kind: "ultimate", energy: 0, timing: { durationFrames: until, exclusiveFrames: until } } },
+    triggers: [{ ...lights, on: { event: "cast", kinds: ["ultimate"] }, by: "self", delay: lightsAt }],
+  });
+  const a: Kit = { skills: { strike } };
+  const ultimate: PolicyStep = { operator: "b", cast: "ultimate" };
+  const [combos, big]: PolicyRule[] = [{ when: { combo: "b" }, do: { operator: "b", cast: "combo" } }, { when: always, do: ultimate }];
+  const strikesOf = (b: Kit, rules: readonly PolicyRule[], until: number, kit = a, opener: readonly PolicyStep[] = [ultimate]) => follow({ a: kit, b }, { opener, rules }, upTo(until)).presses.filter((press) => press.includes(" a.")).map((press) => Number.parseInt(press));
+  const mine: PolicyRule = { when: always, do: strikes };
+
+  it("is a gauge as long as no rule calls for a combo, and the combo while one does", () => {
+    expect(strikesOf(busy(60), [mine], 25)).toEqual([10]);
+    expect(strikesOf(busy(60), [combos as PolicyRule, mine], 40)).toEqual([30]);
+    // Wherever the rule for the combo stands.
+    expect(strikesOf(busy(60), [mine, combos as PolicyRule], 40)).toEqual([30]);
+  });
+
+  it("is the gauge again once the combo is pressed: a glance from then on", () => {
+    expect(strikesOf(busy(12), [combos as PolicyRule, mine], 25)).toEqual([23]);
+    // By the way it would be sooner.
+    expect(strikesOf(busy(25), [combos as PolicyRule, mine], 40)).toEqual([30]);
+  });
+
+  it("isn't an ultimate, however ready", () => {
+    expect(strikesOf({ skills: { big: busy(60).skills?.["big"] as Act } }, [big as PolicyRule, mine], 25)).toEqual([10]);
+  });
+
+  it("isn't a combo behind an older icon", () => {
+    const older: Kit = { skills: { strike, combo }, triggers: [{ ...lights, on: { event: "fightStart" } }] };
+    expect(strikesOf(busy(60, 1), [combos as PolicyRule, mine], 25, older)).toEqual([10]);
+  });
+
+  it("is what a combo itself still waits for: seen at a glance, wanted or not", () => {
+    // a's strike lights b's combo, and a buff that ends on frame 30.
+    const marks: Kit = { ...a, buffs: [buff("on", 1)], triggers: [onStrike("mark", { kind: "buff", buff: "on" })] };
+    const unmarked: PolicyRule = { when: { all: [{ combo: "b" }, { not: { buff: { operator: "a", buff: "on" } } }] }, do: { operator: "b", cast: "combo" } };
+    expect(follow({ a: marks, b: { skills: { combo }, triggers: [lights] } }, { opener: [strikes], rules: [unmarked] }, upTo(70)).presses).toEqual(["0 a.strike", "40 b.combo"]);
+  });
+
+  it("needs another glance where a combo lights up between the first one and the press", () => {
+    // Seen on frame 10, but a can't press before 20.
+    const both = [strikes, ultimate];
+    expect(strikesOf(busy(60, 25), [combos as PolicyRule, mine], 24, a, both)).toEqual([0, 20]);
+    expect(strikesOf(busy(60, 15), [combos as PolicyRule, mine], 40, a, both)).toEqual([0, 30]);
+  });
+
+  it("is so for every gauge: the SP, a stack and a visible buff", () => {
+    const shown: Kit = { ...a, buffs: [buff("on", 9)], stacks: [{ id: "count", label: "count", max: 9, visible: { why: "a test" } }], triggers: [{ ...lights, id: "all", delay: 40, on: { event: "cast", kinds: ["ultimate"] }, do: [{ kind: "buff", buff: "on" }, { kind: "gain", gains: [{ stack: "count", amount: 1 }] }] }] };
+    const cues: PolicyRule["when"][] = [{ buff: { operator: "a", buff: "on" } }, { stacks: { operator: "a", stack: "count", atLeast: 1 } }];
+    for (const when of cues) {
+      expect(strikesOf(busy(90), [{ when, do: strikes }], 65, shown)).toEqual([50]);
+      expect(strikesOf(busy(90), [combos as PolicyRule, { when, do: strikes }], 75, shown)).toEqual([70]);
+    }
+  });
+
+  it("is where a sequence's first press is wanted too; what follows it needs no look", () => {
+    expect(strikesOf(busy(60), [{ when: always, do: [strikes, strikes] }], 35)).toEqual([10, 30]);
+    // 200 SP at the start and 60 back 5 frames after each of a's: b's press is made on the frame that brings its 100.
+    const dear: Act = { ...strike, sp: 100 };
+    const kits = { a: { skills: { strike: { ...dear, hits: [{ sp: 60 }] } } }, b: { skills: { strike: dear } } };
+    expect(follow(kits, { opener: [strikes], rules: [{ when: always, do: [strikes, othersStrike] }] }, upTo(40)).presses).toEqual(["0 a.strike", "20 a.strike", "25 b.strike"]);
+  });
+});
+
 describe("a rule", () => {
   it("comes before those below it, and all of them after the opener", () => {
     const big: Act = { kind: "ultimate", energy: 0 };
     const rules: PolicyRule[] = [{ when: always, do: { operator: "a", cast: "ultimate" } }, { when: always, do: strikes }];
     const { presses } = follow({ a: { skills: { strike, big } } }, { opener: [strikes, strikes], rules }, upTo(75));
-    expect(presses).toEqual(["0 a.strike", "20 a.strike", "25 a.big", "45 a.strike", "50 a.big", "71 a.big"]);
+    expect(presses).toEqual(["0 a.strike", "20 a.strike", "25 a.big", "45 a.strike", "50 a.big", "70 a.strike", "75 a.big"]);
   });
 
   it("goes on with its later steps before any rule, and gives one up after 6 s", () => {
     const unlit: Kit = { skills: { combo }, triggers: [{ ...lights, on: { event: "cast", kinds: ["ultimate"] } }] };
     const rules: PolicyRule[] = [{ when: always, do: [strikes, { operator: "b", cast: "combo" }, strikes] }];
-    const { presses, givenUp } = follow({ a: { skills: { strike } }, b: unlit }, { rules }, upTo(215));
-    expect([presses, givenUp]).toEqual([["30 a.strike", "210 a.strike"], 1]);
+    const { presses, givenUp } = follow({ a: { skills: { strike } }, b: unlit }, { rules }, upTo(195));
+    expect([presses, givenUp]).toEqual([["10 a.strike", "190 a.strike"], 1]);
   });
 
   it("presses on after what the frame's presses before landed at once: an ultimate spends the energy of a skill's SP too", () => {
@@ -273,12 +340,12 @@ describe("a rule", () => {
     const changes: Kit = { skills: { strike, other }, buffs: [buff("on", 1)], triggers: [onStrike("on", { kind: "buff", buff: "on" }, { by: "self", on: { event: "cast", skills: ["a.strike"] } })] };
     const plain = { ...strikes, shows: "a.strike" };
     const { presses, givenUp } = follow({ a: changes }, { opener: [plain, plain], rules: [{ when: always, do: plain }] }, upTo(60));
-    expect([presses, givenUp]).toEqual([["0 a.strike", "60 a.strike"], 1]);
+    expect([presses, givenUp]).toEqual([["0 a.strike", "40 a.strike"], 1]);
   });
 
   it("reads how long ago the player pressed something, which at first is long enough", () => {
     const { presses } = follow({ a: { skills: { strike } } }, { rules: [{ when: { since: { ...strikes, atLeast: 2 } }, do: strikes }] }, upTo(100));
-    expect(presses).toEqual(["30 a.strike", "90 a.strike"]);
+    expect(presses).toEqual(["10 a.strike", "70 a.strike"]);
   });
 });
 
@@ -363,15 +430,15 @@ it("a combo behind an older icon is noticed there, and pressed as soon as that o
   // Seen there, it readies the player for its press by another rule: the buff that has just come needn't be noticed.
   const comes: Kit = { ...a, buffs: [buff("on", 5)], triggers: [...(a.triggers ?? []), { ...lights, id: "comes", do: [{ kind: "buff", buff: "on" }], delay: 35 }] };
   const queued: PolicyRule[] = [{ when: { combo: "a" }, do: strikes }, { when: { buff: { operator: "a", buff: "on" } }, do: strikes }];
-  expect(follow({ a: comes, b }, { opener: [strikes], rules: queued }, upTo(65)).presses).toEqual(["0 a.strike", "35 a.strike"]);
-  expect(follow({ a: comes, b }, { opener: [strikes], rules: queued.slice(1) }, upTo(65)).presses).toEqual(["0 a.strike", "65 a.strike"]);
+  expect(follow({ a: comes, b }, { opener: [strikes], rules: queued }, upTo(50)).presses).toEqual(["0 a.strike", "35 a.strike"]);
+  expect(follow({ a: comes, b }, { opener: [strikes], rules: queued.slice(1) }, upTo(50)).presses).toEqual(["0 a.strike", "45 a.strike"]);
   // Its press is called for from there on, by the draw of that frame: ready when the older icon goes.
   const calls: PolicyRule[] = [{ when: { all: [{ combo: "a" }, { buff: { operator: "a", buff: "on" } }] }, do: { operator: "a", cast: "combo" } }];
   expect(follow({ a: comes, b }, { opener: [strikes], rules: calls }, upTo(200), CASUAL).presses).toEqual(["0 a.strike", "181 a.combo"]);
   // Until then it isn't there yet for a rule that needs it away.
   const away: PolicyRule = { when: { not: { combo: "a" } }, do: strikes };
   const away70 = (kits: Parameters<typeof follow>[0]) => follow(kits, { opener: [strikes], rules: [away] }, upTo(70)).presses;
-  expect(away70({ a, b })).toEqual(["0 a.strike", "30 a.strike", "61 a.strike"]);
+  expect(away70({ a, b })).toEqual(["0 a.strike", "20 a.strike", "40 a.strike", "60 a.strike"]);
   expect(away70({ a })).toEqual(["0 a.strike"]);
 });
 

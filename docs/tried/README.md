@@ -378,6 +378,12 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-24-expected-combo-icons.diff](2026-12-24-expected-combo-icons.diff): round 117: a profile's own delay for
   combo icons an own skill lit, and a combo's delay counted from the last press: −2 to +2% as the logs have it, no
   team's or list's place changed beyond its error.
+- [2026-12-24-sp-alone-at-a-glance.diff](2026-12-24-sp-alone-at-a-glance.diff): round 119's plan: SP alone is seen at a
+  glance, not a visible buff or the stacks, and a ready ultimate takes the attention: two wordings of one sign up to 2.4%
+  apart, and the player kept from the gauges for a fifth of the fight.
+- [2026-12-24-when-sp-is-seen-at-a-glance.diff](2026-12-24-when-sp-is-seen-at-a-glance.diff): round 119's prototype, a
+  mode each: only where SP is the last thing missing (no better), what was seen stays seen (−2 to +4%), no delay of the
+  gauge's own as the longest (some lists −30 to −55%).
 - [2026-12-24-one-running-core.diff](2026-12-24-one-running-core.diff): rounds 109 and 115: one running lean core for all
   fights of a process, loaded anew when another plays: a gear step ×0.97 and ×0.99, a guided search and a candidate
   undecided.

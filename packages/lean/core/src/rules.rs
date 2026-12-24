@@ -47,8 +47,9 @@ pub struct Need {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Thing {
     pub cue: Cue,
-    /// From its change to the player's noticing it; None: known at once.
-    pub delays: Option<usize>,
+    /// From its change to the player's noticing it, and from when no combo is called for, if that is sooner; None: known
+    /// at once.
+    pub delays: Option<[usize; 2]>,
     /// The press whose button it is: looked at anew after each.
     pub button_of: Option<usize>,
 }

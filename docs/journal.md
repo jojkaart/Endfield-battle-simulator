@@ -4,9 +4,53 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 464 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 465 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: The simulated player notices a gauge by where they look (round 119)
+
+Goal: the owner's answer to how soon they notice that there is SP: almost at
+once where a battle skill is what they want next, seconds where it isn't. Until
+now a gauge took one delay (median 3.6 s for `casual`) whatever the player was
+doing, and round 117 found that this number decides between lists.
+
+- **The rule**: while no rule calls for a combo the player looks at the gauges and
+  notices a change after the icon's delay; while one does, after the gauge's own,
+  as before. What a combo itself waits for is always seen at a glance. No new number, one field, both engines. With both of the owner's
+  sentences, the evidence and what it changes: docs/design/rules.md "Where the
+  player looks".
+- **Two reviews of the plan's kind of thing paid off**: a fresh agent found that
+  with SP alone at a glance two wordings of one sign (Si's button) were up to
+  2.4% apart, and that a ready ultimate, unseen, kept the player busy for a
+  fifth of the fight. So the whole class is seen at a glance and only a combo
+  takes the attention.
+- **The code review** found the same rule in both engines, and two things of
+  weight: a combo that waits for a gauge had slowed that gauge by its own call,
+  and the probe behind "the logs fit it better than before" counted presses
+  that hadn't waited for SP.
+- **What it is worth**: casual lists +2 to +14%, `logs` +1 to +12%, the lists
+  made for a precise player most; Gilberta's precise list is now her best in
+  that gear under both. The three best teams stay. Lists searched under `casual` or `logs` before
+  this are to be searched again.
+- **The logs** (50 presses held up by SP) are nearer to the old player: a
+  median 2.4 s and 40% over 5 s, the `logs` player's 2.6 and 25% before, 1.0
+  and 10% now. They can't tell a wait from SP saved on purpose; the rule stands
+  on the owner's account of their own play.
+- **Sequences** (the owner's "single cohesive unit"): a rule's later presses
+  already need no look, the wait for SP included. The logs ask for no more:
+  a skill after the press it usually follows comes 0.53 s after it could, elsewhere
+  0.57 s (433 and 196 presses), and is the quicker in 55 ± 3% of the pairs inside
+  one log. Five presses as two rules (3 + 2, the second's cue `since` the third
+  press) came to 0.0 to +1.1% ± 0.8 against one rule of five on Gilberta's embers list,
+  so the limit of three presses a rule stays.
+- wordings.ts gained the wording by the button, and its "lower SP beside the
+  cost" is now lower than what the rule itself asks for: 99 beside a skill that
+  costs 25 had changed the list.
+
+Beware: the timing tests of the player are written against a glance (10 frames
+of the test's player) now. Where a real skill lasts longer than a glance a test
+needs a slower one to see it (tests/noticing.test.ts `slow`).
 
 ## 2026-12-24: Round 120: the README says how accurate each operator and stage is, and why not
 
@@ -340,33 +384,3 @@ Gilberta: the best eight were one build in eight armours.
 Also tried: the race on both starts in round 104's step (level), another
 condition for the rule after three givers' ultimates (level), Akekuri's and
 Rossi's ultimates in one rule for Gilberta precise (0.00%).
-
-## 2026-12-24: Round 112: the review's text and small tools
-
-Goal: share 2 of [the backlog after round 110](friction/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
-smallest change for each cause.
-
-Done, a commit each; the backlog has a line under every theme. The one new tool is `scripts/faults.ts`: a file of faults
-in edit.ts's format, each put alone into a copy of the working tree, the named tests run, and "noticed by n", "NOTHING
-FAILS" or "THE TESTS COULDN'T RUN". Everything else is a refusal, a header line or a rule in docs/review.md.
-
-It was used on this round's own changes and found two gaps in tests I had just written: nothing failed when edit.ts took
-the line break of a deleted line's end, nor when friction.ts named an agent's first snapshots run instead of the last.
-Both have a test now. A third, `summary` not handing its records on, has none: it was tried on round 110's branches.
-
-Decisions:
-
-- faults.ts applies a fault with edit.ts's own `applyEdits`, not lean-break.ts's `brokenAt`: that one reads a text of
-  digits as a line's number, and knows no `all`. It runs the tests once without a fault first, since a test that fails
-  anyway would "notice" everything, and stops a run after four times that and a minute.
-- A fault only the typecheck would refuse still runs: a typecheck a fault would cost more than the tests.
-- Theme 15 asked for the commands' options to be imported. Tried, and lint:changed still didn't pick the test, because it
-  goes by declared names and a command is a default export. One `// scans:` line does it.
-- An old entry's dead link is a note only where the entry had the link before the branch, so a mistyped link in a new entry
-  still fails.
-- The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
-  records the commit from now on, so older rounds read "no full run recorded".
-
-The code review found three faults, fixed with a test for the first two: faults.ts said "NOTHING FAILS" of a named test
-file that never ran (vitest ends with 0 when any other file passes), commit-hunks applied `--edits a b --edits c` as a, c,
-b, and a looping script that a test had started outlived the time limit, which now kills instead of asking.
