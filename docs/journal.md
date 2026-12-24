@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 456 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 457 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 113: the guided search without the old engine, planned
+
+**Goal.** Plan how the guided search's analysis (`guideRules`), the last thing in a search that needs the old engine, moves to
+the lean core, and try the riskiest part of the plan. No finished code; the plan is to be reviewed first.
+
+**The plan** ([rules.md](design/rules.md#the-search-without-the-old-engine-round-113-the-plan)): it doesn't move, it goes. The
+rollouts, 3 to 6 s a round since round 111, run in every round, each time from other fights. A last rule that spends spare SP
+is the one of its findings worth keeping, and it needs no look at the fight. The core gets no line, kind or field; some 640
+lines of policyguide.ts and 110 of guided.ts go.
+
+**What was measured.**
+
+- *Where the CPU goes*, two rounds, casual player: the analysis is 41 of 63 s (Typhoeus, Arcane, Liino, Kay) and 78 of 105 s
+  (Si, Gilberta, Rossi, Akekuri). Compiling and handing over is half a second.
+- *What each kind of edit is worth*: one round's edits of every source on 33 lists, for both players, two draws: 132 rounds, 8,225
+  edits. Without the analysis' six kinds a round's kept edit gains 0.11 ± 0.10% less, without the
+  rollouts 3.94 ± 0.89% less. On the 92 rounds from finished lists: 0.02 ± 0.08 and 1.66 ± 0.29%.
+- *The kept logs of rounds 98 to 111* say the same less sharply: of the kept edits 6 were the analysis' (four times a giver
+  held, one chain, one spare SP), some 15 the rollouts', which until now ran only after a round that had kept nothing. None was
+  split by the start.
+- *Whole searches*, from 35 lists: the plan's final lists are 3.67 ± 0.93% better than today's on 96 fresh seeds, at 30% of the
+  CPU (1,761 against 5,923 s). The worst is −1.37 ± 0.41%.
+
+**Decisions.**
+
+- The limits were written down before the searches' first table: at most 1% worse on average, no list worse by over 3%.
+- The first form of the plan played the same three fights' rollouts each round. It was 2.58 ± 0.89% better on average but broke
+  the second limit (−4.41 ± 0.70% on Si, Perlica, Rossi, Akekuri): after a round that kept nothing the next one asked the same
+  again. With other fights each round it holds. This was changed after 18 searches; the 18 finished lists not among them
+  give +1.91 ± 0.81%, worst −1.37%.
+- The rollouts' cues at a moment stay in the core (tries.rs, 13 lines), though round 111 meant them to go now: the core
+  answers what held, by the same code the player looks with.
+
+**What the numbers don't say.** The bare and weakened lists' searches as they are ran at 72fefa0a, all others at f4ed7407, which
+differs in the rollouts by the review of round 111. The census looked through 8 fights a start for the analysis, the search
+32. Each list was searched once a side, so one row of the table is mostly chance; only the averages and the limit are read.
+
+**Next.** The plan's review; then building it, by one agent. The owner should hear before that the search's table "Ideal
+combos" goes with it: the search began with their idea.
 
 ## 2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped
 
@@ -343,91 +383,3 @@ Decisions:
 
 The places are in a new folder (`<queue>.places`): a process on older
 scripts empties the old one (`.pruned`) once the machine is up 30 min.
-
-## 2026-12-23: Round 109: the kit compiler at a third of the time
-
-Goal: the gear search compiles a team for each candidate, and compiling one
-costs more than two fights. The owner expects an order of magnitude: 2.3 ms
-where it takes about 20, on examples/variants/si-gilberta-rossi-akekuri and
-examples/typhoeus-arcane-liino-kay, the compiled fight the same to the byte.
-
-**Plan.** The compiler's shape stays: the same files, the same parts, each
-function still said once. Only how a part finds what it needs changes:
-
-1. *Who hears an event* (listeners.ts, a third of the time): `hear` asks each
-   of the team's triggers about each of about a thousand events, and copies
-   the trigger's `on` each time. Instead the triggers are sorted once by the
-   event types they can match (the engine's `onEventTypes`, which its own
-   `runTriggers` uses and a test holds), and `hear` asks those of the event's
-   type.
-2. *Damage classes* (classes.ts, a quarter): what a panel gives each zone is
-   worked out once per operator, not per class and zone; the buffs that reach
-   an operator with some modifier are picked once per operator; an equal class
-   is found by its text in a Map, not by deep equality.
-3. *What is left* after those, by profile: a value worked out twice in one
-   compile is worked out once, a list walked for each entry gets a Map where it
-   is made.
-
-Proof: `node scripts/lean.ts models --against <ref>` (new) compiles the
-examples, the census' teams, other builds, random teams, made-up kits and kits
-with one thing changed at random by both commits' compilers, and compares the
-model, the names or the refusal as text. `speed --against`
-times both compilers in turn.
-
-*The simplest version considered* is steps 1 and 2 alone; step 3 only as far
-as the target asks. *Not planned:* two stages, kits first and gear after. It
-would give the compiler a second value to hand around and every function a side
-to be on. If the steps end above the target, what it would buy is measured
-before it is built.
-
-**What came of it.** ×0.30 of the CPU on both teams (95% 0.28 to 0.32; 17.7 →
-5.2 ms and 24.5 → 7.4 ms, medians), ×0.38 for the first compile in a process
-(78 → 31 and 108 → 41 ms): 3.3 times faster, not ten. The best of 40 say 15.1 →
-4.0 and 23.0 → 5.8 ms. The target of 2.3 ms isn't reached; lean-core.md "Speed"
-has the table and what is left.
-
-- *The listeners* ask by the event's type: 55,167 questions became 7,590 and
-  94,900 became 14,923, of which 560 and 638 are answered yes. The largest gain.
-  Filing them by the skill, buff or status they name too, the owner's idea,
-  left 2,187 and 2,943 and took the compile to ×0.27. The code review found
-  that the names are a second copy of part of the engine's `eventMatches`: a
-  made-up trigger on a heal that names a buff was missed without a word, and
-  one filed under a wrong name passed the test and `models`. 46 lines for a
-  tenth of what is left: out.
-- *Damage classes*: the panel read once per operator, an equal class found by
-  its text.
-- *A hit's fields*: taking forty fields out of each hit to see whether one is
-  unknown was 0.14 ms; a set of the known names does it, in 21 lines fewer.
-- *Taken out again*: numbers of parts by name, the buffs by the attribute they
-  raise, the engine's contexts kept, and the engine's rule of what needs a
-  fight said a second time. Each bought 3 or 4%, together a tenth, for 45
-  lines.
-- The compiler is 37 lines longer: the class for a panel's attributes as
-  modifiers (classes.ts), the one walk for a buff's givers (buffs.ts), the walk
-  that finds the controls a kit asks for (team.ts), which was a search in the
-  kit's JSON, and the triggers by type (listeners.ts); the hits are 31 shorter.
-
-**Fewer questions still?** The owner asked whether 2,000 aren't far too many.
-Tried on the Typhoeus team while the names were in, its listeners at 0.50 ms: making the events and
-the tables with nobody asked takes 0.21; passing over the kinds of event nobody
-listens to gains nothing (0.50); and if every status and heal event, the only
-ones with a dimension an answer could be shared over, cost nothing at all, 0.32
-would be left, above the 0.25 the try was to reach. So nothing was built.
-
-**Proof:** 1,674 teams the same against e0d030ed (`models --against e0d030ed
---lists 200`), none different: 131 of them are the same refusal by name, 3 the
-same error of the compiler, on kits changed at random. After the merge of round
-107's contribution, 1,686 the same against main 4a9b071d, none different.
-
-**The hand-over,** a second small change: the core looks for the place of a
-misfit only after a plain read failed (a load ×0.70 on the Typhoeus team,
-inside the noise on the Gilberta team). One running core for all fights, loaded
-again when another plays, was built and taken out: the two together were ×0.97
-of a candidate on 6 seeds on one team and inside the noise on the other, and
-every change of fight cost 2 to 3 ms, which a search on two starts in turn pays
-each time.
-
-**For a gear step:** a third of its compiles are a team at its other start. For
-all 107 example fights that compile, both starts give the same fight but for
-the operators' `energyAtStart`, so one compile can serve both. The place for it
-is a play's arguments: the roadmap has it as the lean core's next step.

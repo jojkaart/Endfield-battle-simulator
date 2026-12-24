@@ -1694,6 +1694,139 @@ its question above. What still needs the old engine in a guided search is
 `analyse` (engine policyguide.ts `guideRules`), and the worker pool for
 it.
 
+#### The search without the old engine (round 113: the plan)
+
+A plan, not built yet: the analysis isn't moved to the core, it goes.
+Nearly everything it finds the rollouts find too, or better. The probes
+are search-parts.ts, edit-sources.ts and search-sides.ts in
+scripts/probes/planning, one for each table.
+
+**1. Where a search's CPU goes** (two rounds, both starts, casual player,
+one thread, at 72fefa0a):
+
+| | Typhoeus, Arcane, Liino, Kay | Si, Gilberta, Rossi, Akekuri |
+|---|---|---|
+| the analysis: fights on the old engine | 40.6 s (64 of 635 ms) | 77.9 s (128 of 608 ms) |
+| whole fights by lists | 14.8 s (1,284) | 15.7 s (1,740) |
+| the example checks, played again under each press | 0.1 s | 6.7 s |
+| rollouts, one round of them | 6.2 s | 3.4 s |
+| teams and lists compiled and handed over | 0.5 s | 0.7 s |
+| edits, tables, the rest | 0.7 s | 0.5 s |
+| **together** | **63.0 s** | **104.8 s** |
+
+So at most 64 and 74% can be saved. Moved to the core as it is, the
+analysis would still take some 3 and 7 s (a fight told in full takes 52 ms).
+
+**2. What each finding is worth.** One round's edits from every source, on
+all 33 lists there are (the example lists, their weakened ones, the
+example lists *bare*, each press once with nothing but its own cue, and
+the variants), both players, two draws: 132 rounds, 8,225 edits. Each was
+judged as the search judges it, and those that passed on 48 fresh seeds of
+both starts. *Without it*: what the edits kept gain less, on average a
+round, where the search doesn't have that source (all sources: +10.79%).
+
+| Edits | read from | tried | passed | real on fresh seeds | kept by a round | without it | |
+|---|---|---|---|---|---|---|---|
+| hold the giver | a window's missing multiplier, its giver, its cues | 1,274 | 70 | 56 | 3 | 0.00 ± 0.03 | drop |
+| start the window | the same | 1,334 | 39 | 34 | 4 | −0.05 ± 0.05 | drop |
+| chain two ultimates | the same | 656 | 51 | 42 | 1 | 0.00 | drop |
+| the giver's rule up | the same | 288 | 4 | 4 | 0 | 0.00 | drop |
+| save SP | a window's cues | 6 | 2 | 2 | 0 | 0.00 | drop |
+| spare SP | how long SP is full | 184 | 34 | 30 | 12 | −0.06 ± 0.08 | keep, always tried |
+| *these six together* | | 3,742 | 200 | 168 | 20 | **−0.11 ± 0.10** | |
+| by the start | cues that hold more from one start | | | | in 1 of 105 searches | | drop |
+| setups, rules between sets | the kits, the list | 496 | 109 | 102 | 5 | −0.26 ± 0.14 | keep |
+| `shows` | the kits | 292 | 19 | 19 | 2 | −0.09 ± 0.07 | keep |
+| random | nothing | 528 | 19 | 13 | 4 | −0.52 ± 0.38 | keep |
+| rollouts | other decisions along the fight | 3,167 | 568 | 493 | 69 | **−3.94 ± 0.89** | keep, every round |
+
+Many edits of the analysis are good ones; they are just hardly ever the only
+good ones. One in 19 of them passes, of the rollouts' one in 6.
+Spare SP is the one that a round chooses often, always for the casual
+player. It needs no look at the fight: a last rule "SP at least 200" does
+nothing in a fight that never has them, so it is tried for each of the
+four operators and judged like any other.
+
+**3. What the core has to tell: nothing new.** No line, kind or state
+field. A setup's place among the setups came from the losses too; it is now
+the kits' order. The cues at a rollout's moments (tries.rs `cues`, 13
+lines) were to go with the analysis. They stay: the proposals need to
+know what held when a decision paid, and the core's own eyes say it in five
+lines; from the looks it would be a second reading of every cue, in TypeScript.
+
+**4. The design.**
+
+- *guided.ts*: each round's edits are the list's own (`shows`, setups,
+  moves between sets, spare SP), the random ones, and the rollouts', from
+  three *other* fights a start each round. As now, the round after one that
+  keeps nothing tries more edits, and a second such round ends the search.
+  Gone: `analyse`, the split by start, `--rollouts` and `--workers`, the
+  tables "Ideal combos" and "Achievement". About 110 lines.
+- *policyguide.ts* (935 lines) becomes ruleedits.ts, about 290: those four
+  sources, `mergeEdits`, `pairedGain`, `startsObjective`, `judgeEdit`.
+  `guideCues` goes to ruleproposals.ts, its one user. rulespool.ts loses its
+  `guide` job, rule-runs.ts `--guide`, tests/policyguide.test.ts the half about windows.
+- *`playRules`* is then for three things: a report on what the core refuses
+  (rulespool.ts, `OldPlayer`), the comparison of the engines
+  (lean comparison.ts, `match`), and its own tests. It goes with the old
+  engine; no search reads it. Of stage 4 the tree search is left.
+- *What a person loses*: the table of a window's missing multipliers, the
+  owner's idea the search began with. `diagnose` and `rules
+  --contribution` tell what was on and who raised what, not what a missing buff would have added.
+- *What they gain*: a search is one thread and needs no pool; by the CPU
+  below it is over sooner than today's with three workers.
+
+*The simplest version considered* is this one without spare SP and with the
+same three fights each round. It lost up to 4.4% against today's search
+(below), and other fights cost nothing to ask for.
+*Moving the findings as they are* was the other way: by estimate 300 lines
+of TypeScript over the record, for the −0.11% above.
+
+**5. The proof.** The prototype is the search itself with the analysis
+silenced, so the built one can be compared exactly: the same kept edits on
+the same seeds in the 35 searches below (but for the one split by start),
+half an hour of CPU, before policyguide.ts goes. Against today's
+search the limit was set before the first table was read: no more than 1%
+worse on average, and none worse by over 3%.
+
+**6. The riskiest assumption**: that rollouts replace edits that hold an
+ultimate for a minute, when they hold a rule for 10 s and change one
+decision at a time. Played as whole searches of up to 6 rounds from 35 lists, the final
+lists on 96 fresh seeds of both starts (search-sides.ts; the finished lists are each
+searched for the player they weren't made for):
+
+| Starting lists | today gains | the plan gains | the plan's list against today's | better, worse (over 2 se) | CPU |
+|---|---|---|---|---|---|
+| 23 finished | +6.5% | +8.5% | +1.81 ± 0.65% | 10, 4 | 3,901 → 1,126 s |
+| 6 weakened | +24.3% | +28.4% | +3.53 ± 1.28% | 5, 0 | 894 → 320 s |
+| 6 bare | +92.4% | +114.1% | +10.93 ± 3.52% | 6, 0 | 1,129 → 315 s |
+| **all 35** | | | **+3.67 ± 0.93%**, worst −1.37 ± 0.41% | 21, 4 | **5,923 → 1,761 s** |
+
+Both limits hold. With the *same* three fights each round it was +2.58 ± 0.89%, but its
+worst −4.41 ± 0.70%, past the limit; that is why the plan asks other fights.
+That change was made after the first 18 searches, three of which had lost
+2.4 to 4.4%. On the 18 finished lists that weren't among those the plan
+gains +1.91 ± 0.81% on today's search, its worst −1.37%.
+
+**7. Two neighbours.**
+
+*The start's energy as an argument of a play* gets easier: the analysis was
+the one part of a search that built each start's fight anew, on another
+engine. What is left asks a fight for a play or for rollouts, and both would
+take the start beside the seed. The search itself gains little by it: all
+its compiling is half a second.
+
+*A player who anticipates, a failed dodge that costs time.* Both would be
+in the core, and a rollout goes on with copies of the fight and the player, so
+it has them without a line, where the analysis, which reckoned a hit's
+value and never who could press when, would have needed to be taught
+them. Two things to mind. A press that is tried is made at once, which is
+an anticipating player's; for one who doesn't, the gain read is too high,
+though the edit is still judged by play. And dodges rolled in the order they
+come would shift in a branch as crits do, which is noise, unless each is
+drawn by its attack's number. An edit that waits for an attack to pass also needs the cue
+`attack` among `rolloutCues`, which aren't asked about it today.
+
 ### What a second rule for one press buys (round 88)
 
 Nothing, since round 93 ("Noticing" below). Until then the player model

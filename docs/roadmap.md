@@ -125,8 +125,11 @@ only where it hides such a mechanism.
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
   `diagnose`, its tables too, and `rules --contribution` (round 107), and
-  the guided search's rollouts (round 111); its analysis is the old
-  engine's until stage 4.
+  the guided search's rollouts (round 111). Next its analysis, the last
+  thing in it on the old engine: it goes instead of moving, the rollouts
+  find what it found ([the plan](design/rules.md#the-search-without-the-old-engine-round-113-the-plan),
+  to review: better lists at 30% of the CPU; the "Ideal combos" table goes
+  with it, which the owner should hear first).
   Compiling a team takes a third of what it did (round 109); half the
   compiles and loads of a team played on both starts go once the energy at
   the start is an argument of a play, since the two differ in nothing else
