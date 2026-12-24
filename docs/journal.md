@@ -4,9 +4,50 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 464 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 465 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 121: a Link pressed for on its hit's own frame, the Decisive Assault, a dive that hits nothing
+
+Goal: three errors round 120's README table names that a simulation of a team
+would repeat. One of them does; the other two were the log tools' own.
+
+- **Which ultimate takes a Link stack: the one pressed first, all of them, at
+  its cast's start.** The data (the Link buff's handler of the event "casts a
+  skill") and about 28 near pairs of the logs, down to 0.14 s apart, say the
+  same; 4e5e's second ultimate was pressed before the first one's first hit, so
+  it isn't the hit. Both engines had it so; tests/lean-rules.test.ts holds it in
+  the lean core now. The error was the replay's: Camille's Link comes in the
+  same action as her combo's hit, the hit was pinned at its logged frame and the
+  Link was not, 0.2 s later, and the ultimate pressed in between held it for its
+  whole stop. drivers.ts `withItsHit`: a delayed action of the cast's own
+  timeline has come by the logged frame of the hit it shares its frame with.
+  4e5e −3.3 → −0.9%, plain 265 → 292; 40d9's stack is right too, its total
+  0.2 → 0.4%.
+- **Two wider forms of it were worse** (whole measures): moved later as well as
+  sooner, 14 development and 5 hold-out logs (the log stamps a batch at its end,
+  so a late stamp proves nothing: Liino's song began after its own first beat);
+  for projectiles too, 2523 and 9238 (Mimino's bomb only shares the number of a
+  frame with a hit).
+- **Pogranichnik's Decisive Assault strikes 8 world frames after a slash or a
+  teammate's status**, not 25: 13 logged ones at 0.17–0.53 s, median 0.25;
+  paired 8 of 9 (4 before) and 5 of 5 (4). The likeliest cause is the rush's own
+  1 s slow-down, which spares the Shieldguards; nobody else's hits are late
+  after one, though, so the 8 is the logs'. After his own Breach the 25 stays
+  (two cases). In a simulation: his team with Si, Rossi and Akekuri 77,376 →
+  77,830 DPS (±540 on the difference, so nothing certain); no other list has him.
+- **Tangtang's waterspouts are on time.** Where no stop comes between, her
+  spouts are on their kit frames; the late ones follow a combo's slow-down that
+  holds the whole world longer than the replay's, the known excess. The 172
+  against 36 riot spouts of the unaided run were its own: seven of thirteen
+  dives hit nothing and are shown only by what they set off, so nothing pressed
+  them. unaided.ts makes them now: 161. Tangtang −32.1 → −22.1%, the 97 fights
+  −25.3 → −24.7%.
+- **Log-only leftovers** (open-problems): 4aa7's and a9d7's Pogranichnik
+  ultimates that hit nothing; 9238 16.88 s, where a stack goes to an ultimate
+  of the Endministrator's inferred from a Shatter at 13.63 s; de6a 106.74 s, a
+  stack probably from a combo of Lifeng's the log lacks after an away stretch.
 
 ## 2026-12-24: Round 120: the README says how accurate each operator and stage is, and why not
 
@@ -340,33 +381,3 @@ Gilberta: the best eight were one build in eight armours.
 Also tried: the race on both starts in round 104's step (level), another
 condition for the rule after three givers' ultimates (level), Akekuri's and
 Rossi's ultimates in one rule for Gilberta precise (0.00%).
-
-## 2026-12-24: Round 112: the review's text and small tools
-
-Goal: share 2 of [the backlog after round 110](friction/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
-smallest change for each cause.
-
-Done, a commit each; the backlog has a line under every theme. The one new tool is `scripts/faults.ts`: a file of faults
-in edit.ts's format, each put alone into a copy of the working tree, the named tests run, and "noticed by n", "NOTHING
-FAILS" or "THE TESTS COULDN'T RUN". Everything else is a refusal, a header line or a rule in docs/review.md.
-
-It was used on this round's own changes and found two gaps in tests I had just written: nothing failed when edit.ts took
-the line break of a deleted line's end, nor when friction.ts named an agent's first snapshots run instead of the last.
-Both have a test now. A third, `summary` not handing its records on, has none: it was tried on round 110's branches.
-
-Decisions:
-
-- faults.ts applies a fault with edit.ts's own `applyEdits`, not lean-break.ts's `brokenAt`: that one reads a text of
-  digits as a line's number, and knows no `all`. It runs the tests once without a fault first, since a test that fails
-  anyway would "notice" everything, and stops a run after four times that and a minute.
-- A fault only the typecheck would refuse still runs: a typecheck a fault would cost more than the tests.
-- Theme 15 asked for the commands' options to be imported. Tried, and lint:changed still didn't pick the test, because it
-  goes by declared names and a command is a default export. One `// scans:` line does it.
-- An old entry's dead link is a note only where the entry had the link before the branch, so a mistyped link in a new entry
-  still fails.
-- The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
-  records the commit from now on, so older rounds read "no full run recorded".
-
-The code review found three faults, fixed with a test for the first two: faults.ts said "NOTHING FAILS" of a named test
-file that never ran (vitest ends with 0 when any other file passes), commit-hunks applied `--edits a b --edits c` as a, c,
-b, and a looping script that a test had started outlived the time limit, which now kills instead of asking.
