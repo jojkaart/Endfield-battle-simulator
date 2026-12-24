@@ -5,16 +5,17 @@ over once for full bars and empty ones.
 
 **Plan** (written by the brief, no plan review; the code review is asked for):
 
-- The compiled fight says nothing of the start; each play brings the energy by operator, already as the state holds it, so
-  the core makes nothing of it. Owners: compile.ts `energyAtStart` turns a scenario's start into numbers, border.rs takes
+- The compiled fight says nothing of the start; each play brings the energy by operator. Owners: compile.ts `energyAtStart` turns a scenario's start into numbers, border.rs takes
   them with the order, ruleruns.ts keeps a fight by its scenario without the start.
-- It replaces `energyAtStart` in the model and `Energy::new`. A second scenario that differs in more is another fight, by
+- It replaces `energyAtStart` in the model. A second scenario that differs in more is another fight, by
   the key alone: no rule for it. All 16 `-zero` companions under examples/ are the same fight as their scenario.
 - Not taken: the energy as an option of a play, which would start from empty bars wherever a caller forgot it; it is
   asked for by type instead. A "fight from this start" object between the fight and its plays: a second thing to hold
   with one use.
 
-**Done.** The core is two lines and one state field smaller (5176 and 128), and the ceilings with it.
+**Done.** The core has one state field fewer (128) and as many lines as before (5178). The lead's reading found that a
+start with more numbers than operators was taken in silence, and one with fewer stopped the fight only at the first gain
+or cost of who had none: the count is checked now where the fight is made (resources.rs `Energy::new`).
 
 **Proof**, against f4ed7407:
 

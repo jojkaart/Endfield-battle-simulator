@@ -359,7 +359,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5176 | 117 | 128 | 300 |
+| 5178 | 117 | 128 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -428,9 +428,11 @@ before), 11 and 12% on 16 seeds and 5 and 6% of a rules report's 48.
 `asked`): a load of the Typhoeus team takes ×0.70 (0.57 to 0.87; 3.3 to 2.1 ms), the Gilberta team's change (2.5 to 2.1) is
 inside the noise.
 
-*Both starts are one compiled fight* (round 115): the energy a fight starts with goes with each play (border.rs `Order`,
+*Both starts are one compiled fight* (round 115), which gains no measurable time in today's commands: it is there because a
+team's fight is one thing then, and says less. The energy a fight starts with goes with each play (border.rs `Order`,
 compile.ts `energyAtStart`), not with the team. A new team played on 6 seeds from both starts takes ×0.83 (0.77 to 0.90;
-Typhoeus team, 194 to 169 ms) and ×0.84 (0.79 to 0.89; Gilberta team, 146 to 130 ms). The commands of today hardly do that:
+Typhoeus team, 194 to 169 ms) and ×0.84 (0.79 to 0.89; Gilberta team, 146 to 130 ms); only there does it save time, and the
+commands of today hardly do that:
 
 | casual | compiling and handing over, of all CPU before | compiled fights, before → after | CPU of the command |
 |---|---|---|---|

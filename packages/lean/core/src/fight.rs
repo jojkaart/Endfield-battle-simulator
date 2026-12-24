@@ -48,7 +48,7 @@ pub struct Fight {
 
 impl Fight {
     /// `energy`: what the operators start with.
-    pub fn new(model: &Model, seed: u32, energy: Energy, statistics: Statistics) -> Fight {
+    pub fn new(model: &Model, seed: u32, energy: &[f64], statistics: Statistics) -> Fight {
         Fight {
             now: 0,
             casts: 0,
@@ -58,7 +58,7 @@ impl Fight {
             statuses: Statuses::default(),
             stagger: Stagger::new(&model.enemy),
             sp: Sp::new(&model.sp),
-            energy,
+            energy: Energy::new(model, energy),
             stacks: Stacks::new(model),
             cooldowns: Cooldowns::new(model),
             windows: Windows::new(model),

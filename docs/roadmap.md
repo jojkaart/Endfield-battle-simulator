@@ -128,7 +128,9 @@ only where it hides such a mechanism.
   the guided search's rollouts (round 111); its analysis is the old
   engine's until stage 4.
   Compiling a team takes a third of what it did (round 109), and once does
-  for both starts (round 115: today's commands gain nothing one can measure).
+  for both starts (round 115), which gains no measurable time in today's
+  commands: only a new team played on few seeds from both starts is faster
+  (×0.83 on 6 seeds), and a search seldom does that.
   Next its step 5, what the core still refuses. The gear step itself stays
   as round 104 left it, 11% cheaper: a screen of every loadout ended behind it
   ([round 108](design/gear.md#a-gear-search-that-plays-less-round-108)).

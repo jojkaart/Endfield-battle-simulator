@@ -6,7 +6,6 @@ use crate::model::Model;
 use crate::noticing::Noticing;
 use crate::play::{advance, start};
 use crate::player::Player;
-use crate::resources::Energy;
 use crate::rules::RuleList;
 use crate::time::Frame;
 use serde::{Deserialize, Serialize};
@@ -15,8 +14,8 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Tries {
     pub seed: u32,
-    /// What the operators start with.
-    pub energy: Energy,
+    /// By operator, what they start with.
+    pub energy: Vec<f64>,
     list: RuleList,
     /// Which of its rules' needs are there is told of each moment. Nobody follows it, so nothing in it may count what
     /// the player has pressed. Only until the searches' analysis is the core's, which tells what was so.

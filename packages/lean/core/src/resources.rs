@@ -3,7 +3,7 @@
 use crate::ids::{OperatorId, SkillId, StackId};
 use crate::model::{Model, SpRules};
 use crate::time::{Frame, NEVER, next_after};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 
 /// SP and energy are sums of many small gains: a cost missed by no more than their rounding is paid.
 const ROUNDING: f64 = 1e-9;
@@ -79,10 +79,15 @@ impl Sp {
 }
 
 /// By operator.
-#[derive(Clone, Deserialize, Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Energy(Vec<f64>);
 
 impl Energy {
+    pub fn new(model: &Model, at_start: &[f64]) -> Energy {
+        assert_eq!(at_start.len(), model.operators.len(), "the energy at the start isn't one number for each operator");
+        Energy(at_start.to_vec())
+    }
+
     /// What the full gauge doesn't take is returned.
     pub fn gain(&mut self, model: &Model, operator: OperatorId, gain: f64) -> f64 {
         let amount = &mut self.0[operator.0];

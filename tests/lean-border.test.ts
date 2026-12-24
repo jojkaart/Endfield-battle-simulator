@@ -214,6 +214,15 @@ describe("the border", () => {
     expect(() => load(changed(["sp", "max"], undefined))).toThrow("the compiled fight has undefined at max");
   });
 
+  it("refuses a start of too few or too many operators before the fight begins", () => {
+    const core = new LeanCore(model);
+    for (const wrong of [energy.slice(1), [...energy, 0], []]) {
+      const refused = /the lean core stopped: .*the energy at the start isn't one number for each operator/s;
+      expect(() => core.play([1], { presses: [] }, { energy: wrong })).toThrow(refused);
+      expect(() => core.branch({ seed: 1, energy: wrong, list: rules, cues: rules, moments: [], horizons: [] })).toThrow(refused);
+    }
+  });
+
   it("says why a fight stopped, and plays the next one as if nothing had happened", () => {
     const core = new LeanCore(model);
     const before = core.play([1], { rules }, { energy });
