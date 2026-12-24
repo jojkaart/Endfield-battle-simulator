@@ -8,8 +8,7 @@
 // stays as a cross-check (tests/stage-rules.test.ts). Before the buffs were fetched (the stages round, 2026-12-01)
 // the rule was read from that text alone: the data confirms its shape and values and corrects its SP to natural SP.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { Attr, ELEMENTS, FPS, Slot, type AttrType, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type RevivalLevelAnswer, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
@@ -17,7 +16,7 @@ import { isNodeType, nodeType } from "./nodeType.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
 import { levelScriptSignals } from "./levelScript.ts";
-import { readTable, sourceDir, type SourceName } from "./sources.ts";
+import { listedFile, listedFiles, readTable, type SourceName } from "./sources.ts";
 import { records } from "./tables/common.ts";
 import type { EnemyAlias } from "./tables/enemies.ts";
 
@@ -57,8 +56,8 @@ type Obj = Record<string, unknown>;
 const typeOf = (o: Obj): string => nodeType(o["$type"]);
 
 function readBuff(source: SourceName, id: string): Obj | undefined {
-  const file = join(sourceDir("rmxlinux"), "Json", "BuffData", `${id}.json`);
-  if (!existsSync(file)) return undefined;
+  const file = listedFile("BuffData", id);
+  if (!file) return undefined;
   return obj(parseJsonExact(readFileSync(file, "utf8")), { source, path: `BuffData/${id}` });
 }
 
@@ -425,16 +424,12 @@ function calmPoiseTaken(source: SourceName, where: string, events: readonly Obj[
  * 1.5 a fight). Each value once, ascending; none: no entry. A key the skill's blackboard lacks is refused.
  */
 export function loadWeaknessPoise(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<readonly number[]> {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  const files = existsSync(dir) ? readdirSync(dir) : [];
   const byTemplate = new Map<string, number[]>();
   const valuesOf = (template: string): number[] => {
     const kept = byTemplate.get(template);
     if (kept) return kept;
     const values = new Set<number>();
-    for (const file of files) {
-      if (!file.startsWith(`${template}_`) || !file.endsWith(".json")) continue;
-      const skillId = file.slice(0, -".json".length);
+    for (const skillId of listedFiles("SkillData", `${template}_`)) {
       const skill = readSkill(source, skillId);
       if (!skill) continue;
       const board = new Map(((skill["blackboard"] ?? []) as Obj[]).map((b) => [String(b["key"]), b["valueDouble"]]));
@@ -805,8 +800,8 @@ const PHYSICAL_STATUS_TAG = -6380412;
 const BUFF_ADDED_EVENT = 205;
 
 function readSkill(source: SourceName, id: string): Obj | undefined {
-  const file = join(sourceDir("rmxlinux"), "Json", "SkillData", `${id}.json`);
-  if (!existsSync(file)) return undefined;
+  const file = listedFile("SkillData", id);
+  if (!file) return undefined;
   return obj(parseJsonExact(readFileSync(file, "utf8")), { source, path: `SkillData/${id}` });
 }
 
@@ -850,15 +845,12 @@ function damageTakenOf(source: SourceName, id: string, b: Obj): Record<Element, 
  * ×0.05 hit at 39.720 s needs frame 73 inside). Any other shape of such a skill is refused (StageLoad.notRead).
  */
 export function loadEnrageShields(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<EnemyEnrage> {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  const files = existsSync(dir) ? readdirSync(dir) : [];
   return readEach<EnemyAlias, EnemyEnrage>(byEnemy(aliases), (_, alias, out) => {
     const base = `${alias.displayTemplate}_`;
     if (!alias.id.startsWith(base)) return;
-    const suffix = `_${alias.id.slice(base.length)}.json`;
-    for (const file of files) {
-      if (!file.startsWith(base) || !file.endsWith(suffix)) continue;
-      const skillId = file.slice(0, -".json".length);
+    const suffix = `_${alias.id.slice(base.length)}`;
+    for (const skillId of listedFiles("SkillData", base)) {
+      if (!skillId.endsWith(suffix)) continue;
       const skill = readSkill(source, skillId);
       if (!skill) continue;
       const acts = timelineOf(skill);
@@ -966,18 +958,14 @@ const HP_AT_MOST = 1;
  * such skills, or a listener sending two signals, are refused (StageLoad.notRead).
  */
 export function loadRevivals(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<EnemyRevival> {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  const files = existsSync(dir) ? readdirSync(dir) : [];
   const found = new Map<string, { skill: string; signal: string }[]>();
   const of = (template: string): { skill: string; signal: string }[] => {
     const seen = found.get(template);
     if (seen) return seen;
     const out: { skill: string; signal: string }[] = [];
-    for (const file of files) {
-      if (!file.startsWith(`${template}_`) || !file.endsWith(".json")) continue;
-      const text = readFileSync(join(dir, file), "utf8");
+    for (const skillId of listedFiles("SkillData", `${template}_`)) {
+      const text = readFileSync(listedFile("SkillData", skillId) as string, "utf8");
       if (!text.includes("SendBattleSignalToLevel") || !text.includes("CheckHp")) continue;
-      const skillId = file.slice(0, -".json".length);
       const skill = readSkill(source, skillId);
       const passive = ((skill?.["actionGroupData"] as Obj | undefined)?.["passiveEventActions"] ?? []) as Obj[];
       for (const e of passive.filter((x) => x["abilityEvent"] === DAMAGE_TAKEN_EVENT)) {

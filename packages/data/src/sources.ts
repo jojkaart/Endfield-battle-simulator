@@ -1,6 +1,6 @@
 // Where the game tables live: the git submodules under data/, a folder per kept game version (versions.ts).
 
-import { readFileSync, existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "./checkout.ts";
 import { parseJsonExact } from "./json.ts";
@@ -49,6 +49,36 @@ export const DATA_FILES = JSON.parse(readFileSync(join(REPO_ROOT, "packages/data
   readonly json: Readonly<Record<"SkillData" | "BuffData", readonly string[]>> & { readonly LevelScriptData?: readonly string[] };
 };
 export const TABLES: readonly string[] = DATA_FILES.tables;
+
+export function globToRegExp(glob: string): RegExp {
+  return new RegExp("^" + glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
+}
+
+const LISTED = { SkillData: DATA_FILES.json.SkillData.map(globToRegExp), BuffData: DATA_FILES.json.BuffData.map(globToRegExp) };
+
+/** Whether this checkout's tables.json covers a SkillData or BuffData file. */
+export function isFileListed(folder: "SkillData" | "BuffData", id: string): boolean {
+  return LISTED[folder].some((re) => re.test(id));
+}
+
+/**
+ * The fetched files of a folder whose id starts with `prefix` and that this checkout's tables.json covers, as ids in
+ * order. The data folder is every worktree's (fetch-data.ts --union adds one's globs to it), so a loader that lists it
+ * reads what tables.json covers, never what happens to lie there: round 124's globs for five bosses gave every
+ * worktree at once a weakness value its own tree doesn't list. tests/listed-files.test.ts holds every loader to it.
+ */
+export function listedFiles(folder: "SkillData" | "BuffData", prefix: string): string[] {
+  const dir = join(sourceDir("rmxlinux"), "Json", folder);
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((f) => f.startsWith(prefix) && f.endsWith(".json")).map((f) => f.slice(0, -".json".length)).filter((id) => isFileListed(folder, id)).sort();
+}
+
+/** Where a SkillData or BuffData file is when this checkout's tables.json covers it and it is fetched. */
+export function listedFile(folder: "SkillData" | "BuffData", id: string): string | undefined {
+  if (!isFileListed(folder, id)) return undefined;
+  const file = join(sourceDir("rmxlinux"), "Json", folder, `${id}.json`);
+  return existsSync(file) ? file : undefined;
+}
 
 export function readTable(source: SourceName, table: string): unknown {
   if (!TABLES.includes(table)) {

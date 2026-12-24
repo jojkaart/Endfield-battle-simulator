@@ -3,12 +3,11 @@
 // sees, and its element) and its rhythm measured on the logs (ATTACK_RHYTHMS). The AI that picks a skill and when is
 // not in the data (EnemyTable: AI none); docs/design/timeline.md "The enemy's attacks" has the evidence.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import type { Element, EnemyAttackSkill, EnemyAttacks } from "@efsim/engine/core";
 import { nodeType } from "./nodeType.ts";
 import { parseJsonExact } from "./json.ts";
-import { sourceDir } from "./sources.ts";
+import { listedFile, listedFiles } from "./sources.ts";
 import type { EnemyAlias } from "./tables/enemies.ts";
 
 type Obj = Record<string, unknown>;
@@ -71,9 +70,9 @@ export const ATTACK_RHYTHMS: Readonly<Record<string, AttackRhythm>> = {
 
 const SKILL_ROOT = /^(.*)_skill(\d+)$/;
 
-function readSkill(dir: string, id: string): Obj | undefined {
-  const file = join(dir, `${id}.json`);
-  if (!existsSync(file)) return undefined;
+function readSkill(id: string): Obj | undefined {
+  const file = listedFile("SkillData", id);
+  if (!file) return undefined;
   return parseJsonExact(readFileSync(file, "utf8")) as Obj;
 }
 
@@ -107,18 +106,18 @@ export function skillHits(skill: Obj): { frame: number; element: Element }[] {
  * with a hit, else its first variant (`_skill<n>_<k>`) with one (Rhodagn's skill07 → skill07_1). Its variants, `_plus`
  * and `_dungeon` files are its AI's choices (not fetched) and left out. None: no such file fetched.
  */
-export function attackSkillsOf(template: string, dir = join(sourceDir("rmxlinux"), "Json", "SkillData")): EnemyAttackSkill[] {
-  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(`${template}_skill`) && f.endsWith(".json")).map((f) => f.slice(0, -".json".length)) : [];
+export function attackSkillsOf(template: string): EnemyAttackSkill[] {
+  const files = listedFiles("SkillData", `${template}_skill`);
   const roots = files.filter((id) => SKILL_ROOT.exec(id)?.[1] === template).sort();
   const out: EnemyAttackSkill[] = [];
   for (const root of roots) {
-    const own = readSkill(dir, root);
+    const own = readSkill(root);
     let hits = own ? skillHits(own) : [];
     let skill = root;
     if (!hits.length) {
       const variants = files.filter((f) => new RegExp(`^${root}_\\d+$`).test(f)).sort((a, b) => Number(a.slice(root.length + 1)) - Number(b.slice(root.length + 1)));
       for (const v of variants) {
-        const vs = readSkill(dir, v);
+        const vs = readSkill(v);
         const vh = vs ? skillHits(vs) : [];
         if (vh.length) {
           hits = vh;

@@ -3,10 +3,10 @@
 // loops, jumps); it lists where damage happens, with the blackboard key that
 // scales it, so a kit can be drafted and then verified against logs.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseJsonExact } from "./json.ts";
-import { sourceDir } from "./sources.ts";
+import { listedFiles, sourceDir } from "./sources.ts";
 import { versionCache } from "./versions.ts";
 
 export interface DamageSite {
@@ -58,11 +58,7 @@ function walk(node: unknown, within: string[], frames: [number, number] | null, 
 
 /** All SkillData files of an operator (`<operator>_*`). */
 export function operatorSkillFiles(operator: string): string[] {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  return readdirSync(dir)
-    .filter((f) => f.startsWith(`${operator}_`) && f.endsWith(".json"))
-    .map((f) => f.slice(0, -5))
-    .sort();
+  return listedFiles("SkillData", `${operator}_`);
 }
 
 const sitesCache = versionCache<string, readonly DamageSite[]>();

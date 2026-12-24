@@ -3,14 +3,14 @@
 // Forgeborn Scathe's buff), how it stacks, and which hits its damage
 // modifiers are limited to. Only rmxlinux has these files.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { arr, at, get, int, num, obj, str, type Ctx } from "./fields.ts";
 import { DataError } from "./errors.ts";
 import { parseJsonExact } from "./json.ts";
 import type { Element, PerfectDodge } from "@efsim/engine/core";
-import { globToRegExp, isSkillFileListed as ALLOWED_SKILL_FILE, slowdownOf } from "./skillData.ts";
-import { DATA_FILES, sourceDir } from "./sources.ts";
+import { isSkillFileListed as ALLOWED_SKILL_FILE, slowdownOf } from "./skillData.ts";
+import { isFileListed, listedFiles, sourceDir } from "./sources.ts";
 import { versionCache } from "./versions.ts";
 
 export interface RawBuffFile {
@@ -147,10 +147,8 @@ function damageModifierElements(j: Record<string, unknown>, text: string): Eleme
   return reachable === 0 ? null : ELEMENT_ORDER.filter((e) => union.has(e));
 }
 
-const ALLOWED = DATA_FILES.json.BuffData.map(globToRegExp);
-
 export function isBuffFileListed(buffId: string): boolean {
-  return ALLOWED.some((re) => re.test(buffId));
+  return isFileListed("BuffData", buffId);
 }
 
 /** Where a BuffData file is. */
@@ -302,12 +300,10 @@ export function affixesAsChild(buffId: string): string[] {
   let childAffixIndex = childAffixIndexes.get().get("index");
   if (!childAffixIndex) {
     const index = new Map<string, Set<string>>();
-    const dir = join(sourceDir("rmxlinux"), "Json", "BuffData");
-    const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith(".json") && isBuffFileListed(f.slice(0, -5))) : [];
-    for (const f of files) {
-      const text = readFileSync(join(dir, f), "utf8");
+    for (const id of listedFiles("BuffData", "")) {
+      const text = readFileSync(buffFilePath(id), "utf8");
       if (!/"asChildBuff":\s*true/.test(text) || !(text.includes("Core.VulnerableAction+") || text.includes("Core.EnhancedAction+"))) continue;
-      const ctx: Ctx = { source: "rmxlinux", path: `BuffData/${f.slice(0, -5)}` };
+      const ctx: Ctx = { source: "rmxlinux", path: `BuffData/${id}` };
       const walk = (node: unknown): void => {
         if (Array.isArray(node)) return node.forEach(walk);
         if (typeof node !== "object" || node === null) return;
@@ -394,14 +390,10 @@ export function switchedSkills(charId: string): Map<string, (typeof SKILL_SLOTS)
 /** An operator's own BuffData and SkillData files tables.json covers that hold a ChangeSkillAction: folder, id, text. */
 function skillChangeFiles(charId: string): { readonly folder: "BuffData" | "SkillData"; readonly id: string; readonly text: string }[] {
   const out: { folder: "BuffData" | "SkillData"; id: string; text: string }[] = [];
-  for (const [dir, prefix, listed] of [["BuffData", `buff_${charId}`, isBuffFileListed], ["SkillData", charId, (id: string) => ALLOWED_SKILL_FILE(id)]] as const) {
-    const path = join(sourceDir("rmxlinux"), "Json", dir);
-    if (!existsSync(path)) continue;
-    for (const f of readdirSync(path)) {
-      const id = f.replace(/\.json$/, "");
-      if (!f.endsWith(".json") || !id.startsWith(prefix) || !listed(id)) continue;
-      const text = readFileSync(join(path, f), "utf8");
-      if (text.includes("ChangeSkillAction")) out.push({ folder: dir, id, text });
+  for (const [folder, prefix] of [["BuffData", `buff_${charId}`], ["SkillData", charId]] as const) {
+    for (const id of listedFiles(folder, prefix)) {
+      const text = readFileSync(join(sourceDir("rmxlinux"), "Json", folder, `${id}.json`), "utf8");
+      if (text.includes("ChangeSkillAction")) out.push({ folder, id, text });
     }
   }
   return out;
