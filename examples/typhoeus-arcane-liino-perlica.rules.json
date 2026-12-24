@@ -1,18 +1,18 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Typhoeus, Arcane, Liino, Perlica, one list for the precise and the casual player. Round 106 (2026-12-23), a combo's press uses its icon up; DPS over 300 s, the mean of both starts, on 128 seeds from 40001 no list was chosen on, against the list before: precise 69,166 -> 74,168, +7.2% ± 0.3; casual 49,917 -> 55,573, +11.3% ± 0.8. New: Arcane's battle skill right before Perlica's combo, Perlica's combo as the opener, Typhoeus's ultimate from the ground and Arcane's whenever it is ready. The example checks pass. docs/teams/typhoeus-arcane-liino-perlica.md.",
-  "opener": [{"operator": "Perlica", "cast": "combo"}],
+  "description": "Typhoeus, Arcane, Liino, Perlica, for the precise player (0.3 s); the casual player's is examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on, against the list before: 74,279 -> 81,325, +9.5% ± 0.2. New: Liino's combo first of all, Typhoeus's ultimate only during Liino's and then Arcane's combo, Arcane's ultimate last, Typhoeus's battle skill only below 8 Signs. The example checks pass. docs/teams/typhoeus-arcane-liino-perlica.md.",
+  "opener": [{"operator": "Perlica", "cast": "ultimate"}],
   "rules": [
-    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
     {"when": {"all": [{"stacks": {"operator": "Typhoeus", "stack": "signs", "below": 8}}, {"infliction": {"below": 1}}]}, "do": {"operator": "Arcane", "cast": "battle"}},
     {"when": {"all": [{"ultimate": "Liino"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
-    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Typhoeus"}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}]}, "do": [{"operator": "Typhoeus", "cast": "ultimate"}, {"operator": "Arcane", "cast": "combo"}]},
     {"when": {"combo": "Perlica"}, "do": [{"operator": "Arcane", "cast": "battle"}, {"operator": "Perlica", "cast": "combo"}]},
     {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
-    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
-    {"when": {"stagger": {"below": 50}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"not": {"combo": "Liino"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"status": "electrification"}]}, "do": {"operator": "Typhoeus", "cast": "battle"}}
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"status": "electrification"}, {"stacks": {"operator": "Typhoeus", "stack": "signs", "below": 8}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}}
   ]
 }

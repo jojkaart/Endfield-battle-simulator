@@ -1,20 +1,19 @@
 {
-  "$schema": "../schemas/rules.schema.json",
-  "description": "For the precise player in the new gear (docs/teams/si-mimino-rossi-akekuri.md \"What to farm\"). Si's ultimate waits for Rossi's and is pressed right before it; Rossi's also goes alone while the enemy has fewer than four Vulnerable stacks; Mimino's battle skill whenever Si's combo isn't lit. Otherwise examples/si-mimino-rossi-akekuri.rules.json with its opener. Round 104: found by efsim gear-loop --waiting-starts 2 from that list (player tight), on nearly this gear. In the new gear the list here before it is 4.16% ± 0.22 behind it (256 runs a case, seeds from 170001). Under the combo-icon rule before round 106.",
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Mimino, Rossi, Akekuri for the precise player in the gear to farm (docs/teams/si-mimino-rossi-akekuri.md \"What to farm\"). Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on, against the list before: 82,204 -> 87,257, +6.2% ± 0.2, with 12 rules for 13. New: Si's ultimate as soon as it's ready, Rossi's right after it, Cryo or not; Si's battle skill waits for Rossi's combo to be off cooldown instead of Rossi's ultimate gauge; Mimino's battle skill outside Si's combo only in one stretch of the Stagger bar or at 250 SP. The example checks pass.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
-    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
     {"when": {"all": [{"ultimate": "Rossi"}, {"vulnerable": {"below": 4}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
-    {"when": {"not": {"combo": "Si"}}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"all": [{"not": {"combo": "Si"}}, {"stagger": {"atLeast": 70}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
     {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
-    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
     {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}]},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"sp": {"atLeast": 100}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"energy": {"operator": "Rossi", "atLeast": 75}}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"comboCooldown": "Rossi"}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"not": {"combo": "Si"}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }

@@ -1,0 +1,15 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "Si, Gilberta, Rossi, Akekuri with Rossi controlled, for the casual player: what docs/teams/si-mimino-rossi-akekuri.md \"Who to control\" compares, not a list to play. Play it with `efsim rules examples/variants/si-gilberta-rossi-akekuri.scenario.json <this file> --controlled-variant Rossi --player casual`. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on: 67,458, -11.2% ± 0.5 against Si controlled with the casual list. It fails the example checks in 1 of the 6 runs from seed 1001 with Rossi controlled: Akekuri's combo has no guard against ending Akekuri's own ultimate.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Akekuri"}, {"staggered": false}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"ultimate": "Rossi"}]}, "do": [{"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

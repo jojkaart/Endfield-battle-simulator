@@ -258,19 +258,25 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  lists for both players, round 106's (58,297 casual, 74,683 precise); for Mimino's slot
-  Gilberta is first (+17.4% casual, +30.9% precise), then Pogranichnik and Perlica. Si is the
-  one to control (Akekuri −1.1% ± 1.1 casual, −3.7% ± 0.4 precise). Next Laevatain
+  round 118's lists: casual 65,057 (+8.2%), precise 79,212 (+6.0%; new gear 87,257, +6.2%); for
+  Mimino's slot Gilberta is first (75,947 casual, +16.7%; +23.3% precise), then Pogranichnik and
+  Perlica. Si is the one to control (Akekuri −4.8% ± 0.6 casual, −5.2% ± 0.2 precise with her own list).
+  Next the other candidates' precise lists, and Laevatain
   in Mimino's slot (its row predates round 97). New gear for both teams since round 104
-  (+7.0% casual, +3.3% precise with Gilberta; +7.0% and +10.2% with Mimino).
+  (+5.2% casual, +3.3% precise with Gilberta; +5.5% and +10.2% with Mimino). Estella's team has a second
+  list for fast reactions (+6.9%); Ink Melt's stays (+2.5% was the most, harder to play).
+- **The search stops early, and sustained DPS flatters some openers** (round 118; docs/design/rules.md
+  "It stops early", "The report"): a walk on from its result gave +4.7 to +10.9%; count the opener's
+  seconds, and judge a list at more than one reaction.
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.
-- **The Typhoeus teams** (docs/teams/): lists of round 106: Kay's 63,877
-  casual and 81,514 precise, Perlica's 55,573 and 74,168 with one list. Next
-  their gear, last measured in November and December. Arcane in INT mode
-  beside Perlica, with a list searched again that passes the checks: −1.5% ±
-  0.3 precise, +0.1% ± 0.6 casual, not worth the loadout.
+- **The Typhoeus teams** (docs/teams/): precise lists of round 118, Kay's
+  89,321 (+9.3%) and Perlica's 81,325 (+9.5%); casual ones after round 119:
+  Kay's 72,575 (+8.4%), Perlica's 65,025 (+9.7%). Next
+  their gear, last measured in November and December, and first Arcane in INT
+  mode: beside Perlica +3.6% ± 0.4 for the casual player with the new list
+  (round 106's lists: +0.1% ± 0.6, precise −1.5% ± 0.3); beside Kay not tried.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The
