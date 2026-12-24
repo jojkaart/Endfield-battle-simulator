@@ -81,11 +81,16 @@ function rowsOf(all: GameData, log: string, fx: LogFixture): Row[] {
       const proc = group.find((h) => h.event === SWORDMANCER);
       const swordmancer = proc ? SWORDMANCER_POISE * efficiency(landings.find((h) => h.operator === proc.operator)) * taken : 0;
       const own = lifted.reduce((s, h) => s + landingStatusStagger(all, h), 0) * taken;
-      // A hit without a Stagger of its own lists its Lift's (Chen's combo): that line is the status's.
+      // A hit without a Stagger of its own lists its Lift's (Chen's combo), and now and then one with its own does
+      // (b657 39.50, c4f3 158.32 s: the line reads the Lift's value and not the hit's): that line is the status's.
       const without = (h: LogFixture["hits"][number]) => {
         const off = (x: LandedHit) => Math.abs((x.frame * 1000) / FPS - t);
         const nearest = replay.filter((x) => x.operator === h.operator && x.inputs?.kind === "hit" && x.inputs.hit.events.includes(h.event) && off(x) <= 500).sort((a, b) => off(a) - off(b))[0];
-        return nearest?.inputs?.kind === "hit" && nearest.inputs.hit.poise === undefined;
+        if (nearest?.inputs?.kind !== "hit") return false;
+        if (nearest.inputs.hit.poise === undefined) return true;
+        const line = h.poise?.dealt as number;
+        const its = landingKitStagger(all, nearest) * efficiency(nearest) * taken;
+        return Math.abs(line - its) > 0.1 && lifted.some((x) => x.operator === h.operator && Math.abs(line - landingStatusStagger(all, x) * taken) <= 0.1);
       };
       const dealt = hits.reduce((s, h) => s + (lifted.length && without(h) ? 0 : (h.poise?.dealt as number)), 0);
       const alone = lifted.length > 0 && hits.every(without);

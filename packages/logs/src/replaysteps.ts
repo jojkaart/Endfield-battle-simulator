@@ -45,8 +45,9 @@ export function loggedPoiseBars(fx: Pick<LogFixture, "hits">): { readonly t: num
   const out: { t: number; bar: number; notStaggered: boolean }[] = [];
   // Not Staggered: the hit lists no Stagger and leaves the bar above 0 (a Stagger the replay has there isn't the game's).
   const calm = (h: LogHit & { poise: NonNullable<LogHit["poise"]> }) => h.poise.bar > 0 && !h.effects.some((e) => /poise_break/.test(e.buff));
-  /** The bar the group before the last one left. */
+  /** The bar the group before the last one left, its lowest, and the last one's so far. */
   let left = 0;
+  let lowest = 0;
   for (const [i, h] of shown.entries()) {
     const prev = shown[i - 1];
     const before = h.poise.bar + h.poise.dealt;
@@ -54,8 +55,10 @@ export function loggedPoiseBars(fx: Pick<LogFixture, "hits">): { readonly t: num
     if (prev && last && h.t - prev.t < POISE_ORDER_MS) {
       last.bar = Math.max(last.bar, before);
       last.notStaggered = last.notStaggered && calm(h);
+      lowest = Math.min(lowest, h.poise.bar);
     } else {
-      left = prev?.poise.bar ?? 0;
+      left = lowest;
+      lowest = h.poise.bar;
       out.push({ t: h.t, bar: before, notStaggered: calm(h) });
     }
     if (OWN_STAGGER.test(h.event)) (out.at(-1) as { bar: number }).bar = Math.max((out.at(-1) as { bar: number }).bar, left);

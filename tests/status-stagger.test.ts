@@ -36,6 +36,11 @@ describe("loggedPoiseBars", () => {
     expect(bars([hit(1000, "chr_0005_chen_attack5", 200, 20), hit(2000, "buff_physical_airborne", 170, 20), hit(2000, "chr_0005_chen_normal_skill", 170, 20)])).toEqual([220, 200]);
   });
 
+  it("takes the lowest bar of a group before it with several lines, whatever their order (4aa7 16.21 s)", () => {
+    const before = [hit(1000, "chr_0015_lifeng_normal_skill", 200, 5), hit(1000, "buff_physical_knockdown", 200, 5), hit(1000, "chr_0039_mimino_attack1", 205, 5)];
+    expect(bars([...before, hit(2000, "buff_physical_airborne", 175, 15), hit(2000, "chr_0039_mimino_combo_skill", 175, 15)])).toEqual([210, 200]);
+  });
+
   it("leaves another group's bar at what its lines say, and one after a recovery at the recovered", () => {
     expect(bars([hit(1000, "chr_0005_chen_attack5", 200, 20), hit(2000, "chr_0005_chen_normal_skill", 170, 20)])).toEqual([220, 190]);
     expect(bars([hit(1000, "chr_0005_chen_attack5", 200, 20), hit(2000, "buff_physical_airborne", 250, 20)])).toEqual([220, 270]);

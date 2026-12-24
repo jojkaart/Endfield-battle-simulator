@@ -632,7 +632,7 @@ const shatters = (statuses: readonly StatusEvent[]): boolean => statuses.some(sh
 function dealStatusStagger(ctx: TimelineContext, state: TimelineState, statuses: readonly StatusEvent[], by: Applier): TimelineState {
   let st = state;
   for (const e of statuses) {
-    if (e.kind !== "physical" || (e.status !== "lift" && e.status !== "knockdown") || isStaggered(st, e.frame)) continue;
+    if (e.kind !== "physical" || (e.status !== "lift" && e.status !== "knockdown")) continue;
     const stagger = ctx.data.constants.statusStagger[e.status] * artsIntensityStagger(artsIntensity(ctx, st, e.operator, e.frame));
     const dealt = dealPoise(ctx, st, e.operator, stagger, e.frame);
     st = broken(dealt) ? breakHold(ctx, dealt.state, e.frame) : dealt.state;

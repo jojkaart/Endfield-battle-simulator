@@ -539,9 +539,11 @@ reaction has no initial hit.
   `poise` of their buff's second damage unit (10 for both) × (1 + the
   applier's AI / 200) × their attribute 26 × the enemy's attribute 24.
   [SETTLED] (round 124, scripts/probes/stagger/status-stagger.ts:
-  203 of 236 on 73 one-target fights leave nothing on the bar, at AI 0
-  to 107.6, 63 of 67 forced ones, 22 of 24 that Shatter; what the others
-  leave, hits without one leave too: 5, 15 or 20, an interrupt; no log
+  205 of 236 on 73 one-target fights leave nothing on the bar, at AI 0
+  to 107.6, 86 of 91 forced ones, 27 of 31 that Shatter; 24 of the 31
+  others have a cause of their own, named in the round's journal entry:
+  Tower 22's 5 more per Skill DMG, an Arts Intensity the replay has wrong,
+  Ember's guard, an interrupted weakness; no log
   has one on an enemy with a Stagger resistance; 4e5e 12.219 s: 169.043 → 112.123 = 24 + 5 + two operators'
   Lifts of 10.00 and 17.92). The 10 is the data's; the AI's share comes
   from a settings table the sources lack, so its ÷ 200 is the bar's (and

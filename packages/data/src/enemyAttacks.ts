@@ -60,7 +60,7 @@ export const ATTACK_RHYTHMS: Readonly<Record<string, AttackRhythm>> = {
     ...DEFAULT_ATTACK_RHYTHM,
     gapSeconds: 8.5,
     evidence:
-      "Rhodagn: 7e19 (36 s) Ember took damage at 4.79 and 24.85 s, her combos at 8.08 and 28.60 s, its interrupted charges at 6.32 and 25.81 s (6.6 evidence moments a minute); over its 11 development fights 6 interrupted charges in 505 s of the 7 fights of 36 s or more (one per 84 s, a lower bound); abfd's Fluorite (not controlled) hit by Heat at 79.13 s; too few for a rhythm of its own: the pooled rate (6.4 moments a minute; 04d4, the longest, 6.8), 6.8 at gap 8.5 s with its skills",
+      "Rhodagn: 7e19 (36 s) Ember took damage at 4.79 and 24.85 s, her combos at 8.08 and 28.60 s, her guard at 6.32 and 25.81 s (6.6 evidence moments a minute); over its 11 development fights 4 interrupted charges in 505 s of the 7 fights of 36 s or more (one per 126 s, a lower bound; round 124: the guards, 10 beside a Knock Down's 10, had been read as two more); abfd's Fluorite (not controlled) hit by Heat at 79.13 s; too few for a rhythm of its own: the pooled rate (6.4 moments a minute; 04d4, the longest, 6.8), 6.8 at gap 8.5 s with its skills",
   },
   eny_0125_fdcentur: {
     ...DEFAULT_ATTACK_RHYTHM,

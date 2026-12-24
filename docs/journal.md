@@ -38,16 +38,19 @@ hit's. The *bar* on the same lines falls by both. Its one "exception",
 
 **The evidence**, scripts/probes/stagger/status-stagger.ts, 73 one-target
 fights:
-- 203 of 236 Lifts and Knock Downs leave nothing once the hit's and the
-  rule's are taken off, at AI 0 to 107.6. Lift 157 of 175,
-  Knock Down 16 of 27; forced 63 of 67; with a Shatter 27 of 31.
-- No second population: what the 33 others leave is mostly 5, 10, 15 or
-  20, and statuses without a Stagger of their own leave the same (Arcane's
-  Corrosion hits 5 in ten cases, 04d4's Shatters 20). 27 of the 33 are
-  over, so something else takes more from the bar now and then: an enemy
-  attack's interrupt, a hit the replay has elsewhere. Lifeng (11 of 17)
-  and Ember (9 of 16) leave some most often; Ember's guard
-  (`extrapoise` 10) explains two.
+- 205 of 236 Lifts and Knock Downs leave nothing once the hit's and the
+  rule's are taken off, at AI 0 to 107.6. Without a Shatter Lift 159 of
+  175, Knock Down 16 of 27; with one 27 of 31; forced ones 86 of 91.
+- 24 of the 31 others have a cause that needs no other rule (most of them
+  the review's finding): 8 are Tower 22's "5 additional Stagger" per Skill
+  DMG (2523, 9238; not modelled; Lifeng's three 15s are his battle skill's
+  three hits); 9 miss by 0.4 to 0.8 because the replay's Arts Intensity is
+  off by 8, 14 or 16 (4aa7, a9d7, 99fb, c4f3; Fervent Morale's layers in
+  4aa7); 4 are Ember's guard (`extrapoise` 10 × her efficiency; inferred,
+  no log says she was hit); 2 are interrupted weaknesses (4a64 59.71, de6a
+  91.52 s); 1 is a Lift the replay has elsewhere (0c14 66.27 s).
+- 7 are open: 04d4 102.99, 131.17, 515.46 s, 0c14 58.09, a9d7 154.03, ad7f
+  38.17, de6a 36.13 s (docs/open-problems.md).
 - Refused ones: 26 of 31 leave nothing, the other five 5 or 15.
 - No log has one on an enemy with a Stagger resistance, so the enemy's
   attribute 24 there is the hits' own rule, not measured.
@@ -78,6 +81,16 @@ fights:
   Si, Mimino, Rossi, Akekuri team −0.6% ± 0.5, the others the same. Their
   lists were searched with a bar that broke later: search them again.
   Two of the Estella team's timelines were repaired (5 steps moved).
+
+**The review** (a fresh agent's; the rule and both engines held). The bar a
+Lift starts from was the last listed line's, not the lowest of the group
+before (4aa7 16.21 s leaves 248.6, 248.6, 253.6): fixed. The interrupts
+the unaided run reads from a log's bar (`loggedInterrupts`) now count each
+landing's Stagger once, at the nearest logged moment, and there only what
+its lines don't account for (`landedStaggerByMoment`): the first form left
+out a listed hit's too. So 7e19 has no interrupted charge: 6.32 and 25.81 s
+are Ember's guard beside a Knock Down, and Rhodagn's rate falls from one in
+84 to one in 126 s, a lower bound no rhythm is set by.
 
 **Left.** What takes the 5s and 15s (Arcane's battle skill 26 of 103 times
 +5, Si's fifth attack 18 of 104, Last Rite's fourth 4 of 9); 5082's and

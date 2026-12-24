@@ -261,6 +261,15 @@ describe("Stagger", () => {
     expect(play({ a: kit }, [[0, "a.lift"]], { durationFrames: 30 }).state.stagger.bar).toBe(280 - 15 - 20);
   });
 
+  it("falls by a Lift's 10 × its operator's Stagger efficiency, but not one for Final Strikes alone", () => {
+    const bar = (more: { decorations?: "finalStrike"[] }) => {
+      const buffs = [raises("force", 0, { modifiers: [{ attr: 26, value: 0.5, ...more }] })];
+      const kit = { skills: { lift: status("lift", true, 20) }, buffs, triggers: [when("force", onCast("battle"), gives("force"))] };
+      return play({ a: kit }, [[0, "a.lift"]], { durationFrames: 30 }).state.stagger.bar;
+    };
+    expect([bar({}), bar({ decorations: ["finalStrike"] })]).toEqual([280 - 15 - 30, 280 - 10 - 20]);
+  });
+
   it("breaks at a Lift before the hit that made it, which the Stagger raises and the Lift's own damage misses", () => {
     const skills = { heavy: { kind: "battle", hits: [{ poise: 275 }] }, lift: status("lift", true), strike } as const;
     const { landed } = play({ a: { skills } }, [[0, "a.heavy"], [40, "a.strike"], [80, "a.lift"]]);
