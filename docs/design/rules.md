@@ -2215,22 +2215,96 @@ a buff), corner the gauge's body with a fifth of the onsets missed (the
 owner: "I tend to not look"), timer the icon's reaction once the counted
 time has run, with a 15% timing sd, and windup the Stagger class's fit (round 82: no log records an enemy's attack; the Stagger bar is the other cue read off the enemy itself).
 
-**Short delays are anticipation** (the owner, 2026-12-22): experienced
-players seem to have inhuman reaction speeds on combos and other things
-because they aren't reacting, they're anticipating. So a short delay in
-the table isn't a reaction time but how predictable the cue was: a combo
-the player's own action sets off or a cooldown they know is ending,
-against one a teammate's attacks or the enemy sets off. A tenth of the
-icon presses come within 0.30 s, about as fast as anyone can react at
-all. The `logs` profile's classes mix anticipated and noticed cues, and
-mix players.
+**Expected cues** (round 117; not in the model, on purpose). The owner,
+2026-12-22: experienced players seem to have inhuman reaction speeds on
+combos because they aren't reacting, they're anticipating. If so, one
+player presses sooner on an icon their own skill was sure to light than on
+one that came as a surprise. The logs, 1090 combo presses with an icon and
+its cause (scripts/probes/player/cue-causes.ts, 103 logs), after leaving out
+what says something else (below), in seconds:
 
-*Still open*: a cue the player's own press makes predictable, noticed at
-once (or expected before it comes), by profile. It takes the logged
-delays split by what opened the gate, own press against the rest (`zmdlogs
-gates` names each window's opener), to say how much of a class's spread
-that is. The driver so far knows in advance only what a press changes at
-once ("Noticing" above).
+| The icon came from | n | p10 | p25 | p50 | p75 | p90 | ≤ 0.1 s | ≤ 0.2 s |
+|---|---|---|---|---|---|---|---|---|
+| an own battle skill, combo or ultimate | 376 | 0.13 | 0.30 | 0.53 | 0.83 | 1.17 | 9% | 15% |
+| an own basic attack | 159 | 0.23 | 0.37 | 0.63 | 1.00 | 1.33 | 4% | 9% |
+| a trigger's hit, an Arts Burst | 34 | 0.20 | 0.33 | 0.50 | 0.77 | 0.90 | 0% | 15% |
+| a teammate's own attack | 1 | | | | | | | |
+| none of these (a buff's end, a status the replay places by itself) | 53 | 0.00 | 0.00 | 0.00 | 0.77 | 1.10 | 55% | 57% |
+| no icon: the end of an own action | 1213 | 0.10 | 0.20 | 0.47 | 1.03 | 2.07 | 13% | 25% |
+
+- **There are hardly any surprises.** Of the 1090 icons 3 came from a
+  teammate's own attack; nearly every one is lit by something the player did.
+  The `logs` profile's icon numbers are the numbers of expected cues already.
+  The one surprise there is, the enemy's attack, no log records: 38 presses
+  of the four operators whose combo it lights have no delay to read.
+- **How sure the cue was makes no difference.** Inside one log, icons lit by a
+  skill that lit the same icon in at least three quarters of its other casts
+  in the fight, against icons of a skill that did so less often: the sure ones
+  are pressed 0.03 ± 0.06 s later (38 logs, 205 presses), quicker in 47 ± 6%
+  of the pairs. An own attack that usually lights it: later too, 0.27 ± 0.19 s
+  (16 logs).
+- **An own skill's icon is pressed sooner than an own attack's**, by 0.24 ±
+  0.05 s inside one log (50 logs, quicker in 68 ± 3% of the pairs). Why isn't
+  known; by the line before it isn't how sure the player could be.
+- **Players differ more than cues**: the medians of the logs with six or more
+  such presses go from 0.27 s (the quickest tenth) to 0.87 s (the slowest),
+  and the share within 0.2 s isn't one share for all (chi² 145 on 72). That
+  is what profiles are for.
+- **Part of a long delay is another press**: in 320 of the presses the player
+  pressed something else between the icon and the combo. From that last press
+  the delay is 0.50 s at the median, as from the icon where there was none
+  (0.53 s); from the icon it is 1.60 s.
+
+Left out, in steps: a press after another press (one thing at a time, not a
+slow look), a combo with a ring to wait for, one whose icon came behind an
+older icon or in an ultimate's stop. 104 more combos had no icon in the
+replay at all, nor anything near them that lights one (the enemy's 38 among
+them): it opens the window at the press, so they say nothing. Where the opener
+lands up to 8 frames after the press, the delay counts as 0 (most of the
+table's last row but one). A press during a cast can't be told from a
+buffered one; the end of an own action has a row of its own, as the delay at a
+moment the player surely knows, and its median is hardly shorter than an icon's. A cooldown's
+end is the last gate of 2 battle skills and of no combo (a trigger during the
+cooldown is lost), SP the last gate of 53 presses (32 with no other press
+between, a median 1.60 s), too few to split. The placement's error of a frame
+or two should be in every row alike.
+
+**What it would change**: 18 lists of the example and the owner's teams, 300 s,
+48 seeds, both starts, the change of each list's DPS in % (its error 0.6 to
+1.5), a prototype in the lean core
+(docs/tried/2026-12-24-expected-combo-icons.diff):
+
+| The player | `casual` | `logs` |
+|---|---|---|
+| own skills' icons at 0.69 of the others' delay, as the logs have it, the average kept | −2.1 to +2.2 | −0.9 to +2.0 |
+| own skills' icons as the quickest third of the logs presses them (0.30 s) | +0.1 to +8.5 | +0.5 to +4.6 |
+| own skills' icons at once | −1.0 to +10.0 | −1.1 to +5.7 |
+| a combo's delay from the last press where that came after the icon | +0.6 to +4.7 | −1.1 to +2.3 |
+
+The order of the teams changes only between neighbours up to 3.5% apart, of two
+lists for one team only those within 2.1% change places, and the owner's new
+gear stays 5 to 9% ahead of the old. In most teams
+nine icons of ten are lit by an own skill (Typhoeus's half, Perlica's and Ink
+Melt's two thirds), so a shorter delay for those is mostly a quicker player,
+which a profile file says already.
+
+**So it isn't built.** It would take a `by_skill` flag on the core's
+`OpenWindow` (from the trigger's `Origin`), a second delay table on a combo's
+things, a field and three numbers a profile, in both engines: about 40 lines
+of the core and 15 of the compiler, no new state beside the flag; a list
+reworded plays the same under it. What would reopen it: logs of players
+known to be casual, or a kit whose icons teammates' own attacks light.
+
+**The gauge is the number to doubt.** What decides between lists is how fast
+the player sees SP cross a cost, and that class rests on 53 presses, most of
+them SP saved on purpose. Under the icon's numbers for the gauge (scripts/probes/player/lists-by-player.ts):
+
+| | `casual` | `logs` |
+|---|---|---|
+| the lists made for a precise player (four Si teams) and the Mimino example | +5.4 to +17.1% | +6.7 to +15.0% |
+| the lists made for a casual one (the same teams) | +2.5 to +8.3% | +0.8 to +4.1% |
+
+With it Gilberta's precise list, 5% behind under `casual`, is 6% ahead.
 
 Every profile's numbers (`efsim player --player <name>` prints median,
 mean, 90th and 99th percentiles and the miss share per class):
