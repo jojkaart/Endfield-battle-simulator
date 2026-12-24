@@ -383,14 +383,15 @@ brackets the 95% interval of the pairs' ratio):
 
 | | si-gilberta-rossi-akekuri | typhoeus-arcane-liino-kay |
 |---|---|---|
-| the same team again | 17.1 → 4.5 ms, ×0.27 (0.25 to 0.29) | 23.3 → 6.2 ms, ×0.27 (0.26 to 0.29) |
-| another piece of gear each time | 15.2 → 3.9 ms, ×0.27 (0.25 to 0.29) | 27.3 → 8.3 ms, ×0.29 (0.27 to 0.32) |
-| the first in a process | 81 → 25 ms, ×0.32 (0.31 to 0.34) | 115 → 34 ms, ×0.30 (0.29 to 0.32) |
+| the same team again | 17.7 → 5.2 ms, ×0.30 (0.28 to 0.32) | 24.5 → 7.4 ms, ×0.30 (0.28 to 0.32) |
+| another piece of gear each time | 16.0 → 4.5 ms, ×0.30 (0.28 to 0.32) | 24.7 → 7.3 ms, ×0.30 (0.28 to 0.32) |
+| the first in a process | 78 → 31 ms, ×0.38 (0.37 to 0.39) | 108 → 41 ms, ×0.38 (0.37 to 0.40) |
 
 What is left has no one cause: some 80 hits, 50 skills, 50 buffs and 100 triggers at 4 to 10 µs each, the 950 events' tables
-half a millisecond, garbage collection a tenth. Reading the finished fight back from its JSON takes 0.8 ms, so an object
-of this size isn't made in much less. A new team also hands its fight to the core, which costs 3 ms or more by the same
-measure. Together they are 2% of a rules report (48 seeds), 5% of a gear candidate's 16 seeds and 13 to 19% of its 6.
+about a millisecond, garbage collection a tenth. Reading the finished fight back from its JSON takes 0.8 ms, so an object of
+this size isn't made in much less. Between fights a compile costs about twice as much as in a row: 10 and 15 ms where it took
+25 and 37. With handing the fight over, a new team is then 24 and 26% of a gear candidate played on 6 seeds (37 and 39%
+before), 11 and 12% on 16 seeds and 5 and 6% of a rules report's 48.
 
 *Two stages, not built* (round 109): the kits first, a candidate's gear after. A piece of the same set changes only the
 panel and what reads it, by estimate 0.7 to 1 ms in place of 4; round 108 counted what that saves a gear step: 0.7 of 17 s.

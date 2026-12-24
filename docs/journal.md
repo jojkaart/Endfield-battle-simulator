@@ -8,7 +8,7 @@ entry first; this page shows the last 10. All 446 entries: [journal/README.md](j
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
-## 2026-12-23: Round 109: the kit compiler at a quarter of the time
+## 2026-12-23: Round 109: the kit compiler at a third of the time
 
 Goal: the gear search compiles a team for each candidate, and compiling one
 costs more than two fights. The owner expects an order of magnitude: 2.3 ms
@@ -44,15 +44,20 @@ would give the compiler a second value to hand around and every function a side
 to be on. If the steps end above the target, what it would buy is measured
 before it is built.
 
-**What came of it.** ×0.27 of the CPU on both teams (95% 0.25 to 0.29 and 0.26
-to 0.29; 17.1 → 4.5 ms and 23.3 → 6.2 ms, medians), ×0.3 for the first compile
-in a process (81 → 25 and 115 → 34 ms): 3.7 times faster, not ten. The best
-times of single compiles say 14.5 → 3.5 and 21.6 → 5.2 ms. The target of 2.3 ms
-isn't reached; lean-core.md "Speed" has the table and what is left.
+**What came of it.** ×0.30 of the CPU on both teams (95% 0.28 to 0.32; 17.7 →
+5.2 ms and 24.5 → 7.4 ms, medians), ×0.38 for the first compile in a process
+(78 → 31 and 108 → 41 ms): 3.3 times faster, not ten. The best of 40 say 15.1 →
+4.0 and 23.0 → 5.8 ms. The target of 2.3 ms isn't reached; lean-core.md "Speed"
+has the table and what is left.
 
-- *The listeners* were asked by type first, then, as the owner said, filed
-  under what their kits say they are about: 55,167 questions became 2,187 and
-  94,900 became 2,943, of which 560 and 638 are answered yes. The largest gain.
+- *The listeners* ask by the event's type: 55,167 questions became 7,590 and
+  94,900 became 14,923, of which 560 and 638 are answered yes. The largest gain.
+  Filing them by the skill, buff or status they name too, the owner's idea,
+  left 2,187 and 2,943 and took the compile to ×0.27. The code review found
+  that the names are a second copy of part of the engine's `eventMatches`: a
+  made-up trigger on a heal that names a buff was missed without a word, and
+  one filed under a wrong name passed the test and `models`. 46 lines for a
+  tenth of what is left: out.
 - *Damage classes*: the panel read once per operator, an equal class found by
   its text.
 - *A hit's fields*: taking forty fields out of each hit to see whether one is
@@ -61,20 +66,21 @@ isn't reached; lean-core.md "Speed" has the table and what is left.
   raise, the engine's contexts kept, and the engine's rule of what needs a
   fight said a second time. Each bought 3 or 4%, together a tenth, for 45
   lines.
-- The compiler is 93 lines longer, 58 of them listeners.ts: the filing. The
-  rest is the class for a panel's attributes as modifiers (classes.ts), the
-  one walk for a buff's givers (buffs.ts) and the walk that finds the controls
-  a kit asks for (team.ts), which was a search in the kit's JSON.
+- The compiler is 37 lines longer: the class for a panel's attributes as
+  modifiers (classes.ts), the one walk for a buff's givers (buffs.ts), the walk
+  that finds the controls a kit asks for (team.ts), which was a search in the
+  kit's JSON, and the triggers by type (listeners.ts); the hits are 31 shorter.
 
 **Fewer questions still?** The owner asked whether 2,000 aren't far too many.
-Tried on the Typhoeus team, whose listeners take 0.50 ms: making the events and
+Tried on the Typhoeus team while the names were in, its listeners at 0.50 ms: making the events and
 the tables with nobody asked takes 0.21; passing over the kinds of event nobody
 listens to gains nothing (0.50); and if every status and heal event, the only
 ones with a dimension an answer could be shared over, cost nothing at all, 0.32
 would be left, above the 0.25 the try was to reach. So nothing was built.
 
 **Proof:** 1,674 teams the same against e0d030ed (`models --against e0d030ed
---lists 200`), 134 of them the same refusal, none different.
+--lists 200`), none different: 131 of them are the same refusal by name, 3 the
+same error of the compiler, on kits changed at random.
 
 **For a gear step:** a third of its compiles are a team at its other start. For
 all 107 example fights that compile, both starts give the same fight but for
