@@ -249,3 +249,84 @@ main damage dealer's nearest.
 
 Probes: scripts/probes/gear (ultimate-window, team-gear, farm-order,
 piece-order).
+
+## A gear search that plays less (round 108, planned)
+
+The owner, 2026-12-23: the search feels like brute force, and there are two
+types of gear switches, those that change the rotation and those that don't,
+which "should be much cheaper to estimate". Both hold. But the plain cut,
+fewer seeds before the finalists, gets nearly all of what the cheaper
+estimate gets, so it comes first (reviewed; the lead's decision).
+
+**1. The rollouts on the lean core** (round 111 plans them). On main 93b22be5
+the list search's rollouts were 66% of a loop's CPU and the whole gear step
+11% (Gilberta casual, `gear/loop-phases.ts`). They can't just go: in 5 of
+13 list searches they found an edit worth +0.8 to +5.2%.
+
+**2. The gear step**, once round 104 is on main:
+
+- First the recount there, with `loop-phases.ts`: fights, compiles and CPU of
+  the marginal values, the screen and the race. No cost is given here: round
+  104's review changed the code the first plan had counted.
+- Every proposal, set build or swap, is played on 2 seeds from both starts,
+  and the best eight go into round 104's race (gearrace.ts), whose choosing
+  seeds score both starts too. That is mostly constants of `screen` (now 6
+  seeds, then 16, of one start, the best two kept).
+- The race, not a flat 16 seeds: those were 1,020 of the 1,360 fights of the
+  cheapest way below.
+- One compile for both starts, which differ only in the start's energy, if
+  round 109 says the core can take that as a field.
+
+**3. The scheme**, only if the gear step is then still a cost worth cutting,
+and only if with it the whole gear step takes at least a quarter less CPU at
+level results. It says what a loadout is worth without playing the list in it:
+(the damage of the present gear's presses, made again in that loadout) × (what
+its lines of Ultimate Gain Efficiency do to the timing, one curve per
+operator). For a builder:
+
+- The core already plays given presses (`by: { presses }`), in about half a
+  fight's time and without the delays' noise, so one seed is enough. Where the
+  list would press the same in the other gear, that is the played damage to
+  the last bit.
+- Presses the other gear couldn't make are made all the same: the ultimate's
+  gauge stops at zero, and the curve carries the timing.
+- The curve: −4, −2, +2, +4 and +6 lines on 4 seeds and both starts, 40
+  fights an operator, made again after any change of gear.
+- For a precise player it isn't smooth: Si +4.9, +0.4 and +3.0% at 3.5, 4 and
+  4.5 lines more (each ±0.4). So what it says is only good enough to rank.
+- Predictions compare with each other, never with the gear worn: from a
+  Swordmancer set every other loadout read 6.1 points too high in the review,
+  and Rossi's 5.0 too low in another try, both ranked well.
+- Eight finalists, not four: sets that move time by themselves (Swordmancer,
+  Qingbo, Frontiers) play up to 6 points better than said.
+
+**What each way ends with** (`gear/frozen-presses.ts`, some 180 loadouts a
+team, 64 seeds, 200 splits; points short of the best there is, mean of 16
+operators; the finalists play 16 seeds, and one is worn if it beats the
+present gear on 16 fresh ones, not counted in the fights):
+
+| | Fights a team | The finalists' best | The one picked | Worn at the end |
+| --- | --- | --- | --- | --- |
+| Do nothing | 0 | | | 1.04 |
+| The stat lines' best 8 | 1,020 | 0.97 | 1.11 | 0.49 |
+| **All on 2 seeds, the best 8** | 1,730 | 0.13 | 0.34 | 0.29 |
+| All on 6 seeds, the best 8 | 3,150 | 0.03 | 0.26 | 0.27 |
+| The scheme, the best 8 | 1,360 | 0.06 | 0.27 | 0.30 |
+
+The scheme's shorter list is lost again in the pick, whose noise is most of
+what every way falls short by. By team, doing nothing is 1.78 short with
+Gilberta, 1.53 with Mimino, 0.80 with Kay and 0.05 on Ink Melt, which so tests
+little.
+
+**Proof**, for whichever is built:
+
+- *The gear*: against round 104's code from the same gear and list, the ends
+  on 256 fresh seeds from both starts, with a "do nothing" row. At least two
+  of the teams start from poor gear, and one is a team no round tuned on. Not
+  behind by more than twice the error on any team, nor by 0.3 points on their
+  mean.
+- *The cost*: fights and CPU of a gear step and of a loop, against a target
+  set from the recount before the first change.
+
+**Stop** if the gear ends behind. A set's own effect on time is left to the
+finalists' fights; weapons and Artificing below full aren't covered.
