@@ -45,7 +45,8 @@ output, on branch worktree-agent-ad77f9d040f154c18.
 - Comparing the compiled fight as text against another commit's compiler
   (`node scripts/lean.ts models --against <ref>`, new in this round): a minute
   after each step, and no question whether a step changed something.
-- The old way to do a thing as the test of the new one (every trigger asked
-  about every event, tests/lean-compiler.test.ts): leaving a status kind out
-  on purpose made it fail.
+- The code review by a fresh agent, who changed the kits on purpose: it found
+  that my test of the listeners (every trigger asked about every event of the
+  example teams) and `models` both pass with a trigger filed under a wrong
+  name. Teams that exist don't show what a new kit would meet.
 - `node scripts/at-commit.ts` copies: two compilers in one process, in turn.
