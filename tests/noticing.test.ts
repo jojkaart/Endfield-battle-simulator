@@ -171,7 +171,9 @@ it("a gauge is noticed as fast as an icon from when no combo is called for, and 
   // Gone or behind an older icon, it leaves the player free: a glance from then on, or the gauge's own delay where that is over sooner.
   expect(at(205, "sp", "button")[0]).toBe(205 + SLOW.icon);
   at(206, "combo", "sp", "button");
-  expect(at(225, "combo queued", "sp", "button")[0]).toBe(200 + SLOW.gauge);
+  expect(at(212, "combo queued", "sp", "button")[0]).toBe(212 + SLOW.icon);
+  at(213, "combo", "sp", "button");
+  expect(at(225, "sp", "button")[0]).toBe(200 + SLOW.gauge);
 });
 
 describe("one draw from when a press is called for", () => {

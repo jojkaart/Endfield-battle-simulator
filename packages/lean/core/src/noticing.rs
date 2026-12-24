@@ -19,8 +19,8 @@ pub struct Noticing {
     presses: Vec<Awaited>,
     /// The player has used a skill since the last look, or the fight begins: what that changed is no news.
     acted: bool,
-    /// Since when no combo is called for, so that the player looks at the gauges; None: one is.
-    free_since: Option<Frame>,
+    /// Since when no combo is called for, so that the player looks at the gauges; NEVER: one is.
+    free_since: Frame,
 }
 
 #[derive(Clone, Copy)]
@@ -62,7 +62,7 @@ impl Noticing {
             things: vec![Watched { seen: Seen::No, changed: None }; list.things.len()],
             presses: vec![Awaited { draw: None, last: None, strikes: 0 }; list.presses.len()],
             acted: true,
-            free_since: None,
+            free_since: NEVER,
         }
     }
 
@@ -83,9 +83,8 @@ impl Noticing {
             let draw = self.presses[index].draw;
             self.presses[index].draw = is_called_for.then(|| draw.unwrap_or_else(|| self.draw(fight.now)));
         }
-        let is_combo = |step: &Step| matches!(&step.input, Input::Button(button) if button.kind == SkillKind::Combo);
-        let is_busy = list.rules.iter().any(|rule| is_combo(&rule.steps[0]) && self.holds(rule, false));
-        self.free_since = (!is_busy).then(|| self.free_since.unwrap_or(fight.now));
+        let is_busy = list.rules.iter().any(|rule| is_for_a_combo(rule) && self.holds(rule, false));
+        self.free_since = if is_busy { NEVER } else { self.free_since.min(fight.now) };
     }
 
     /// How slow the player is over a press that a rule begins to call for on a frame.
@@ -163,12 +162,15 @@ impl Noticing {
     /// Whether by what the player has noticed some rule for a press asks for it; one of them holds.
     pub fn is_noticed(&self, list: &RuleList, press: usize, now: Frame) -> bool {
         let Some(draw) = self.presses[press].draw else { return false };
+        let mut rules = list.presses[press].rules.iter().map(|&rule| &list.rules[rule]);
+        // The player watches for what a combo still waits for.
+        let free_since = if rules.clone().any(is_for_a_combo) { 0 } else { self.free_since };
         let taken_for = |need: &Need| {
             let Watched { seen, changed } = self.things[need.thing];
             let Thing { delays, button_of, .. } = &list.things[need.thing];
             let is_past = |delays: usize, since: Frame| is_over(&list.delays[delays], now - since, draw);
             let is_known = changed.zip(*delays).is_none_or(|(changed, [delays, when_free])| {
-                is_past(delays, changed) || self.free_since.is_some_and(|free| is_past(when_free, free.max(changed)))
+                is_past(delays, changed) || is_past(when_free, free_since.max(changed))
             });
             match (is_known, seen) {
                 (true, seen) => seen,
@@ -177,7 +179,6 @@ impl Noticing {
                 (false, _) => Seen::No,
             }
         };
-        let mut rules = list.presses[press].rules.iter().map(|&rule| &list.rules[rule]);
         rules.any(|rule| meets(rule, |need| is_met(need, taken_for(need), true)))
     }
 
@@ -206,6 +207,10 @@ impl Noticing {
         }
         self.presses[step.press].draw = None;
     }
+}
+
+fn is_for_a_combo(rule: &Rule) -> bool {
+    matches!(&rule.steps[0].input, Input::Button(button) if button.kind == SkillKind::Combo)
 }
 
 fn meets(rule: &Rule, is_met: impl Fn(&Need) -> bool) -> bool {

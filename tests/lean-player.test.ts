@@ -277,6 +277,13 @@ describe("where the player looks", () => {
     expect(strikesOf(busy(60, 1), [combos as PolicyRule, mine], 25, older)).toEqual([10]);
   });
 
+  it("is what a combo itself still waits for: seen at a glance, wanted or not", () => {
+    // a's strike lights b's combo, and a buff that ends on frame 30.
+    const marks: Kit = { ...a, buffs: [buff("on", 1)], triggers: [onStrike("mark", { kind: "buff", buff: "on" })] };
+    const unmarked: PolicyRule = { when: { all: [{ combo: "b" }, { not: { buff: { operator: "a", buff: "on" } } }] }, do: { operator: "b", cast: "combo" } };
+    expect(follow({ a: marks, b: { skills: { combo }, triggers: [lights] } }, { opener: [strikes], rules: [unmarked] }, upTo(70)).presses).toEqual(["0 a.strike", "40 b.combo"]);
+  });
+
   it("needs another glance where a combo lights up between the first one and the press", () => {
     // Seen on frame 10, but a can't press before 20.
     const both = [strikes, ultimate];

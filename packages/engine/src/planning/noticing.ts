@@ -187,24 +187,24 @@ export class Noticing {
   }
 
   /** Whether it does by what the player takes things for, with a draw. A button not looked at yet is never taken for usable. */
-  private believed(need: Need, draw: number): boolean {
-    return this.meets(need, (of) => (this.noticedAt(of, draw) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" && !this.things[of]?.thing.anew ? "yes" : "no"), true);
+  private believed(need: Need, draw: number, isCombo: boolean): boolean {
+    return this.meets(need, (of) => (this.noticedAt(of, draw, isCombo) <= this.frame ? (this.seen[of] as Seen) : this.seen[of] === "no" && !this.things[of]?.thing.anew ? "yes" : "no"), true);
   }
 
-  /** The frame at which a thing's last change is noticed: a gauge's as fast as an icon from when the player looks there. */
-  private noticedAt(of: number, draw: number): number {
+  /** The frame at which a thing's last change is noticed: a gauge's as fast as an icon from when the player looks there, which for a combo's own wait (`isCombo`) they always do. */
+  private noticedAt(of: number, draw: number, isCombo: boolean): number {
     const since = this.since[of] as number;
     const { cls } = (this.things[of] as { thing: Thing }).thing;
     const noticed = since + this.player.notices(cls, draw);
-    return cls === "gauge" ? Math.min(noticed, Math.max(since, this.freeSince) + this.player.notices("icon", draw)) : noticed;
+    return cls === "gauge" ? Math.min(noticed, (isCombo ? since : Math.max(since, this.freeSince)) + this.player.notices("icon", draw)) : noticed;
   }
 
   /** Whether a rule may be followed: `off` while it doesn't hold (or its combo waits behind another), `waiting` until the player takes its press to be called for. */
   stateOf(rule: number): "off" | "waiting" | "seen" {
     const { press, need } = this.rules[rule] as (typeof this.rules)[number];
     if (!this.holds(need, false)) return "off";
-    const { needs, draw } = this.presses[press] as Press;
-    return draw !== null && needs.some((n) => this.believed(n, draw)) ? "seen" : "waiting";
+    const { needs, draw, isCombo } = this.presses[press] as Press;
+    return draw !== null && needs.some((n) => this.believed(n, draw, isCombo)) ? "seen" : "waiting";
   }
 
   /** The next frame at which the player notices something about a press called for, or a count ends; Infinity without one. */
@@ -213,7 +213,7 @@ export class Noticing {
     const mark = (f: number) => {
       if (f > this.frame && f < next) next = f;
     };
-    for (const { draw, things } of this.presses) if (draw !== null) for (const k of things) mark(this.noticedAt(k, draw));
+    for (const { draw, things, isCombo } of this.presses) if (draw !== null) for (const k of things) mark(this.noticedAt(k, draw, isCombo));
     this.ends.forEach(mark);
     return next;
   }
