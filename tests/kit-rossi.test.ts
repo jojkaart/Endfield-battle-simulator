@@ -350,6 +350,15 @@ describe("Rossi's ultimate", () => {
     expect(control(elite).map((e) => [e.frame - castAt(elite, "ultimate_skill"), e.kind === "control" ? [e.status, e.frames, e.freezes] : null])).toEqual([[57, ["rossi_ultimate_stop", 93, true]]]);
   });
 
+  it("doesn't stop an enemy the tables give no rank (Hard 11's boss), whose log's replay stops at the question", () => {
+    const target = { enemy: "eny_0090_wgabyss_hdg011", level: 90 };
+    expect(data.enemies[target.enemy]?.rank).toBeUndefined();
+    const played = run(sc({}, "never", { target }), [r("ultimate_skill")]);
+    expect(mine(played, "ultimate_skill").length).toBeGreaterThan(0);
+    expect(played.reactions.filter((e) => e.kind === "control")).toEqual([]);
+    expect(() => run(sc({}, "never", { target, replayed: true }), [r("ultimate_skill")])).toThrow(/can't be decided here: \{"enemyRank":\[1\]\}/);
+  });
+
   it("her bleed runs on through that freeze, a tick a second (runsThroughFreeze: 99fb 51.44–54.44 s, 2fd9 53.08–56.11 s)", () => {
     const control = (s: TimelineState) => s.reactions.filter((e) => e.kind === "control" && e.operator === R);
     const elite = run(scenario({}, "never", { target: { enemy: "eny_0104_hsrogue2", level: 90 } }), [r("normal_skill"), r("normal_skill"), r("ultimate_skill")]);

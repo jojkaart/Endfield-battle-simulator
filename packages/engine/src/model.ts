@@ -298,7 +298,8 @@ export interface EnemyData {
    * Its rank (EnemyTemplateDisplayInfoTable displayType; 555me's
    * DisplayEnemyTypeTable names them: 0 Common, 1 Elite, 2 Boss, 3 Advanced,
    * 4 Alpha), for the `enemyRank` predicate; absent when the table has no
-   * entry for it.
+   * entry for it (no rank a kit asks for in a simulation; a log's replay
+   * stops at the question).
    */
   readonly rank?: number;
   /**
