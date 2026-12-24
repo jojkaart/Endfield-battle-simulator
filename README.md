@@ -46,24 +46,19 @@ the 2026-12-16 update that added Mimino).
     timing at the logs' rhythm, so attack-lit combos light), food.
   - Assumptions: mechanics the data and logs don't settle are named
     assumptions you can switch (`efsim assumptions`).
-- **Accuracy:** 133 ZMDLogs battle logs replay against the engine, 55 of
-  them from game 1.7 (two refreshes in December 2026, being debugged, and
-  Mimino's first four). The
-  current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
-  split into kit fights (the kits' own error) and stage fights (December
-  2026: the hold-outs' kit fights 1.7% off on average, their stage fights
-  3.3%; the 5.6% before round 53 counted replay-only shots in the last
-  0.15 s before a boss leaves, which the log can't place).
+- **Accuracy:** 133 battle logs from ZMDLogs, 55 of them from game 1.7, are
+  replayed against the engine. In the fights nobody debugs against, a
+  fight's total is 2.5% off on average (Accuracy below).
 - **Team numbers were redone** (2026-12-23) after three rules changed: a
   controlled melee operator's attacks take as long as in the logs, a combo
   trigger during its cooldown is lost, and pressing a combo uses its icon
   up. The last one cost a list written before it up to 9% of its damage, so
   most example lists were searched again; what the pages under docs/teams/
   still hold from before says of which day it is.
-- **A faster core** (`packages/lean`, Rust) is replacing the simulation
-  engine step by step, checked against it fight by fight. Reports on rule
-  lists, the search for better ones and gear for them play on it: ten
-  searches ended with the same lists as before, for 0.42 of the CPU time.
+- **A faster core** (`packages/lean`, Rust) plays every rule list, the
+  search for better lists and gear for them, checked fight by fight against
+  the first engine; a search takes a third of the time it took. The first
+  engine still replays the logs and plays fixed rotations.
 - **Next steps:** [docs/roadmap.md](docs/roadmap.md). What was done and why:
   [docs/journal.md](docs/journal.md).
 
@@ -82,81 +77,131 @@ compared with the engine's.
 | … kit fights | 15 | 95.3% | 1.7% | 14 |
 | … stage fights | 15 | 81.4% | 3.3% | 12 |
 
-- **Hold-outs:** these logs are never debugged, so their row is the honest
+- **Hold-outs** are never debugged against, so their row is the honest
   estimate.
-- **Missed hits:** the fight totals leave out a replay-only hit the log
-  shows as missed (its own Stagger or buff absent at its time), unless it
-  may be the replay's own error (a twin, a trigger's hit, an unconfirmed
-  press, a miscount, an undecided roll); hits with nothing testable stay
-  counted.
-- **Kit and stage fights:** each fight's category is decided from its stage
-  and enemy alone, before any error is read. A kit fight is against an
-  ordinary enemy on a stage that adds nothing beyond the enemy's stats, so
-  its error is the operators' kits' and the engine's general rules': the
-  rows to read for team simulations. A stage fight (a high-difficulty
-  stage, a stage's team buff, status rules, shields, enrage or revival, or
-  a boss mechanic no game table holds) may carry the stage's own error.
-  Fights against several enemies of one id are their own row (how the log
-  is reconstructed). Details: [docs/accuracy.md](docs/accuracy.md), "By
-  fight category".
-- **Game 1.7:** the 25 logs imported for 1.7 brought new stage mechanics
-  and builds to fit; their builds are fitted (three misread or missing skill
-  levels, two operators' nodes), and Tower 24's Vulnerability conversions and
-  the bosses' phase and guard factors are modelled (2026-12-01); what these
-  logs have left is in [docs/open-problems.md](docs/open-problems.md). The
-  second 1.7 refresh (2026-12-03, 23 logs) brought a new stage, Tower 25,
-  whose team buff (combo damage +50%, and per combo a cooldown layer and
-  10 SP) is now modelled for simulations and the log check alike.
-- **Kills:** a physical status that kills the enemy hides its skill's own
-  hit from the log; the check now places that cast from the status
-  (2026-12-03: the hold-outs' mean fight-total error 6.4 → 5.2%, with more
-  unlogged cast tails cut).
-- **Several targets:** fights against several enemies of one id (slugs, two
-  Heavy Rams) are logged once per target a landing reached; every such twin
-  now counts as a landing on its own target (2026-12-03: these six fights'
-  mean fight-total error 6.1 → 4.9%, their log-only share 7.9 → 1.9%);
-  shots that hit nothing between targets now use their arrows, and a
-  burst logged on two slugs counts on both (4.9 → 4.1%); a damage-recording
-  burst records only the targets its mark is on, and shots into a gap
-  where a target was left hit it (2026-12-04: 4.1 → 3.7%, hits matched
-  91.3 → 92.8%); a hit's effects on its second target, and what it consumed
-  there, are that target's own (2026-12-04: 3.7 → 3.2%, the worst of them,
-  a slug fight, −7.8 → −3.0%).
-- **Same-instant order:** within one frame, an operator whose hit consumes
-  an Arts infliction lands before the others (2026-12-04: one Typhoeus and
-  Arcane fight 4.0 → 0.7%, the hold-outs' mean fight-total error 3.6 →
-  3.5%); a rule that fits the logs, not a known game order.
-- **A series' late remainder:** a projectile series whose last hits are
-  logged after a long stretch of stops now stays on the cast it belongs to,
-  where the check used to invent a new cast for it (2026-12-04: Tangtang's
-  one-sided share 9.1 → 4.2%, development mismatch 3.1 → 2.6%).
-- **Stage shields:** a boss whose opening number shield makes every hit
-  deal 0 (Gloomwald's Rage, Tower 19, Hard 32) is read from its data for the
-  log check, and a damage-recording burst counts the stage's shield factors
-  in its record (2026-12-03: Hard 18's fight +6.5 → +1.1%); simulations
-  don't model the opening shield yet, and a rule list isn't played against
-  such a boss.
-- **Operator bias:** each operator's signed error on the hits it matches,
-  per fight (the scoreboard's Bias columns), so an operator the engine gets
-  high or low every time shows apart from noise; Arcane's burst-made weapon
-  debuffs now count on the burst's own hit (2026-12-04: her mean −1.2 →
-  −0.4%, every operator-fight's −0.3 → −0.1%, beyond ±2% 68 → 58; one
-  several-targets fight went outside ±5%).
-- **Combo windows:** Arcane's combo touch takes the element of the reaction
-  that opened her window, unless she presses it at the reaction's own instant
-  (within 10 frames), when it takes the infliction the reaction consumed
-  (2026-12-03: the hold-outs' mean fight-total error 4.0 → 3.6%).
-- **In-game checks:** one Laevatain build matches the game exactly on 10
-  stat-panel values and 25 hits.
-- **Open questions:** questions no log can answer go to the owner as in-game
-  tests ([docs/in-game-tests.md](docs/in-game-tests.md)).
-- **Known gaps:** listed with what is ruled out in
-  [docs/open-problems.md](docs/open-problems.md).
+- **Kit fights** are against an ordinary enemy: the rows to read for team
+  simulations. In a **stage fight** the stage adds rules or the boss has
+  shields or phases, which bring errors of their own.
+- **What it tests:** the replay presses each button when the log did. So
+  these numbers say how well the simulator knows damage, buffs and statuses,
+  not whether it would have allowed the presses.
+- **The harder test** is the same presses under the simulator's own rules for
+  SP, cooldowns, animations and combo icons. There a fight comes out 25% low
+  on average (2026-12-24), about half of it hits that don't happen and half
+  hits that are weaker: a combo it can't press in time is dropped or late, and
+  the statuses, buffs and Staggers that hung on it are missing afterwards. Of
+  operators in at least five fights it hits Mi Fu (−36%), Tangtang (−32%) and
+  Rossi (−31%) most, Alesh and Estella hardly at all
+  ([the causes known so far](docs/open-problems.md#the-unaided-simulation-of-the-logs-round-65-2026-12-08)).
+- **Left out** of a fight's total: a hit of the replay's that the log shows
+  to have missed.
+- One Laevatain build matches the game itself exactly on 10 stat-panel values
+  and 25 hits.
+
+More: [docs/accuracy.md](docs/accuracy.md) (every table),
+[docs/open-problems.md](docs/open-problems.md) (each known gap and what is
+ruled out), [docs/in-game-tests.md](docs/in-game-tests.md) (what no log can
+answer).
+
+### By operator
+
+How far off each operator's own damage is in those replays, over the 103
+development logs (the hold-outs are never split by operator or by stage, or
+they would soon be debugged against too). Most operators are
+within 2%. Where one isn't, it is mostly something a log doesn't record
+(where people stand, which of several enemies a hit struck) or one boss,
+Maned Measure in Tower 22. "Average error" takes a fight 5% too high and one
+5% too low as 5%; "Leans" says where the fights mostly err to one side. Under
+five fights the number means little, and one bad fight can make the average:
+"Middle fight" is the typical one.
+
+<details>
+<summary>All operators, the largest error first</summary>
+
+<!-- accuracy:operators -->
+
+| Operator | Fights | Average error | Middle fight | Leans | Where the error comes from |
+|---|---|---|---|---|---|
+| Mimino | 3 (few) | 10.5% | 10.1% |  | Two of the three fights are against Maned Measure (Tower 22), whose jade orbs take off nine tenths of a hit until the boss is Staggered. The simulator doesn't know the orbs, and the log doesn't say which hits they stopped. Mimino's other hits are right to about 1%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| Liino | 31 | 8.5% | 2.6% | 7.9% too high | Beats of the Cosmovoice song and volleys of the Vocalist Stance that didn't reach the enemy. They start from where Liino stands, beside the controlled operator, and positions aren't in the logs. The hits that land are right to 1%. ([more](docs/open-problems.md#liino-her-one-sided-landings-and-her-medicant-layers-round-61-2026-12-08)) |
+| Lifeng | 5 | 5.7% | 4.0% |  | One fight against Maned Measure's jade orbs (17% too high, see Mimino). In a Tower 19 fight an ultimate and the hits around it are too low: not understood yet. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
+| Endministrator | 11 | 5.2% | 1.3% |  | One fight against Maned Measure's jade orbs (40% too high, see Mimino). Without it 1.7%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| Pogranichnik | 11 | 5.0% | 0.8% |  | Two fights against Maned Measure's jade orbs (see Mimino). In the others the ultimate: the simulator's Shieldguards strike up to 0.7 s late, and it misses some of their Decisive Assaults. Why isn't understood yet. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
+| Yvonne | 2 (few) | 3.8% | 3.8% |  | In one of the two fights the replay lands some shots of the ultimate that the log doesn't have. Whether they missed can't be told from the log. ([more](docs/open-problems.md#missed-hits-which-whiffs-the-totals-leave-out-round-49-2026-12-05)) |
+| Laevatain | 18 | 3.2% | 1.1% | 2.3% too high | Two fights against the slugs of Hard 33, eight enemies the log gives one name, so which slug a hit struck has to be guessed. Without them 1.2%, a different cause in each fight. ([more](docs/open-problems.md#laevatain-and-wulfgard-round-63-the-ink-melt-teams-kits-2026-12-08)) |
+| Tangtang | 10 | 3.1% | 1.6% |  | Waterspouts and shots that miss an enemy on the move: positions aren't in the logs. And spouts that come 0.3 to 5 s later in the game than in the simulator after a dive into the OLDEN STARE: not understood yet. In one Tower 24 fight the boss's guard. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
+| Akekuri | 5 | 3.0% | 0.5% |  | One Heat Burst in one fight that the log doesn't have (not understood yet), and two combo hits among the slugs of Hard 33. The other three fights are within half a percent. ([more](docs/open-problems.md#estella-and-akekuri-round-63-estellas-bias-by-kind-akekuris-one-sided-landings-and-resources-2026-12-08)) |
+| Alesh | 5 | 2.7% | 0.6% |  | One hit in one fight: whether the combo hooks a Rare Fin is chance, and the log doesn't say what it hooked. ([more](docs/open-problems.md#missed-hits-which-whiffs-the-totals-leave-out-round-49-2026-12-05)) |
+| Camille | 14 | 2.3% | 0.3% |  | Explosions on a slug already dead (Hard 33), and one hit in the same instant as two ultimates, where the log doesn't say which came first. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
+| Perlica | 14 | 2.0% | 0.7% |  | An ultimate that crit where the log doesn't mark it. In one Tower 24 fight Electrification comes out too strong: not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
+| Arcane | 71 | 1.7% | 0.7% |  | Bursts, lasers and explosions that land at another moment than in the fight, because time stops hold them and the log doesn't show every stop. One fight comes out too high and another too low; over all fights they even out. ([more](docs/open-problems.md#arcane-round-61-her-one-sided-landings-by-kind-her-bias-spread-2026-12-08)) |
+| Ardelia | 11 | 1.7% | 0.9% |  | In one fight the ATK that Liino's healing gives: whom the song reaches depends on where they stand. In another one combo hit among several enemies, not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
+| Estella | 6 | 1.6% | 1.1% |  | In two of sixteen combos the Type 50 Yinglung set gave fewer stacks than the simulator counts: not understood yet. ([more](docs/open-problems.md#estella-and-akekuri-round-63-estellas-bias-by-kind-akekuris-one-sided-landings-and-resources-2026-12-08)) |
+| Gilberta | 22 | 1.6% | 0.9% |  | Single hits. The largest two are about Link: when two ultimates come together, the simulator can give the stack to the wrong one. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
+| Kay | 14 | 1.6% | 0.8% |  | One Nature Burst in one Tower 24 fight that the log doesn't have: not understood yet. The rest is noise. ([more](docs/open-problems.md#replay-only-and-log-only-trigger-landings-series-out-of-order-hits-held-into-combo-slow-downs-round-37-2026-12-03)) |
+| Wulfgard | 10 | 1.6% | 0.9% | 1.6% too high | Combustion ticks and Heat Bursts at another moment than in the fight, held by time stops the log doesn't show. ([more](docs/open-problems.md#laevatain-and-wulfgard-round-63-the-ink-melt-teams-kits-2026-12-08)) |
+| Arclight | 3 (few) | 1.4% | 0.2% |  | Noise; nothing known. |
+| Si | 48 | 1.4% | 0.6% |  | One combo's last hit in one fight, which lacked Arcane's Arts Susceptibility: why it had ended isn't understood yet. Otherwise noise. ([more](docs/open-problems.md#fight-totals-what-moves-them-2026-11-23)) |
+| Chen Qianyu | 8 | 1.3% | 0.3% |  | One fight against the slugs of Hard 33; without it 0.6%. ([more](docs/open-problems.md#hard-33s-woodcraft-slugs-eight-targets-under-one-id-7b54-6339)) |
+| Ember | 4 (few) | 1.2% | 0.1% |  | One hit of a finisher in one fight, 9% below the log: not understood yet. ([more](docs/open-problems.md#operator-bias-the-signed-error-of-each-operators-matched-landings-round-43-2026-12-04)) |
+| Rossi | 16 | 0.9% | 0.3% |  | One ultimate that had two stacks of Link in the game and one in the simulator, Gilberta's ultimate coming right after it. Otherwise noise. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
+| Last Rite | 10 | 0.9% | 0.5% |  | Noise; nothing known. |
+| Purrchena | 2 (few) | 0.9% | 0.9% |  | Noise; nothing known. |
+| Typhoeus | 25 | 0.9% | 0.5% |  | In one fight Xaihi's Amp starts 1.3 s late in the replay, after two arrow bursts that had it; in another, which of two enemies an arrow struck. Otherwise noise. ([more](docs/open-problems.md#operator-bias-the-signed-error-of-each-operators-matched-landings-round-43-2026-12-04)) |
+| Xaihi | 12 | 0.8% | 0.5% |  | Noise; nothing known. |
+| Mi Fu | 6 | 0.8% | 0.4% |  | Noise; nothing known. |
+| Zhuang Fangyi | 7 | 0.7% | 0.3% |  | Noise; nothing known. |
+| Catcher | 1 (few) | 0.6% | 0.6% |  | Noise; nothing known. |
+| Snowshine | 2 (few) | 0.6% | 0.6% |  | Noise; nothing known. |
+| Fluorite | 1 (few) | 0.5% | 0.5% |  | Noise; nothing known. |
+| Avywenna | 2 (few) | 0.5% | 0.5% |  | Noise; nothing known. |
+
+In no log yet, so never checked: Antal, Da Pan.
+
+<!-- /accuracy:operators -->
+
+</details>
+
+### By stage
+
+How far off the fight's total is, for the same logs. The average is 1 to 2%
+on every kind of stage; the exceptions are Tower 22 and the slugs of Hard 33.
+A rule list can't be simulated yet against a boss whose rules the faster core
+doesn't know: Towers 19, 24 and 25, Hard 10, 11, 18, 32 and 33, and
+Gloomwald's Rage in the boss rush
+([what is refused](docs/design/lean-core.md)).
+
+<details>
+<summary>The kinds of stage, and the stages with several logs or a larger error</summary>
+
+<!-- accuracy:stages -->
+
+| Stage | Fights | Average error | Middle fight | Leans | Rule lists play there | Where the error comes from |
+|---|---|---|---|---|---|---|
+| **Boss rushes**, all 7 | 27 | 1.3% | 0.6% |  | 6 of 7 | Mostly the operators in each fight, not the stages. ([more](docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03)) |
+| Fragment Extension: Craghowler | 2 (few) | 3.1% | 3.1% |  | yes | One fight too high and one too low by their operators' errors; nothing of the stage's is known. ([more](docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03)) |
+| Crisis Pandemonium: Rhodagn (Rhodagn the Bonekrushing Fist) | 11 | 1.9% | 0.9% |  | yes | Three fights by single hits: Si's combo, Rossi's ultimate and Yvonne's shots (see the operators). Nothing of the stage's. ([more](docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03)) |
+| Crisis Calamity: Si | 9 | 0.4% | 0.3% |  | yes | Noise; nothing known. |
+| **Hard stages (Agony)**, all 11 | 20 | 1.8% | 1.2% |  | 7 of 11 | Fights against several enemies of one name. The replay knows the stage rules met so far, some of them with their start taken from the log. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
+| 33, Critters That Dig: Agony (Woodcraft Slug) | 3 (few) | 5.3% | 6.1% |  | no | Eight slugs under one name in the log, some of them shielded: which slug each hit struck has to be guessed. ([more](docs/open-problems.md#hard-33s-woodcraft-slugs-eight-targets-under-one-id-7b54-6339)) |
+| **Towers**, all 9 | 56 | 1.2% | 0.5% |  | 6 of 9 | Tower 22; without it 0.8%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| 22, Codex File: Measurer-B (Maned Measure) | 2 (few) | 12.9% | 12.9% |  | yes | The boss's jade orbs take off nine tenths of the hits they stop until it is Staggered. The simulator doesn't know them, so a simulation there reads too high as well. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| 19, Construct File: Geist - Brutal (Gloomwald's Rage) | 5 | 1.8% | 0.6% | 1.8% too low | no | One fight 6% too low, in Lifeng's and Pogranichnik's ultimates: not understood yet. The others average 0.8%. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
+| 24, Siege File: Heavy Armor-B (Bonekrusher Siegeknuckles) | 7 | 1.5% | 1.8% |  | no | The boss's guard cuts hits from one side to a fifth, and the log doesn't say from which side a hit came; one fight's bursts come at other moments. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
+| 25, Pierced File: Ballista-B (Bonekrusher Ballista) | 6 | 0.9% | 1.0% |  | no | Noise; nothing known. The replay knows the stage's team buff. |
+| 15, Blightshade File: Thunderclap - Brutal (Blitzcrash Blightshade) | 17 | 0.6% | 0.5% |  | yes | Noise; nothing known. |
+| 21, Dominance File: Howler-B (Craghowler) | 13 | 0.3% | 0.3% |  | yes | Noise; nothing known. |
+
+<!-- /accuracy:stages -->
+
+Every stage: [docs/accuracy.md](docs/accuracy.md), "By stage".
+
+</details>
 
 ## Quick start
 
-Node 22 or newer. To work on the code also Rust ([rustup](https://rustup.rs)): the new core in `packages/lean` is
-written in it, and only its own tests use it so far.
+Node 22 or newer. For rule lists and work on the code also Rust ([rustup](https://rustup.rs)): the core that plays rule
+lists (`packages/lean`) is written in it, and the commands that play them build it on first use.
 
 ```sh
 node scripts/fetch-data.ts    # the game tables the code reads (~60 MB, seconds; git)
@@ -221,11 +266,10 @@ node scripts/premerge.ts      # before merging a branch
   - [packages/engine](packages/engine): the simulator and planners, no
     dependencies;
   - [packages/data](packages/data): tables, the kit compiler, kits;
+  - [packages/lean](packages/lean): the faster core that plays rule lists;
   - [packages/logs](packages/logs): log import and the log check;
   - [packages/cli](packages/cli): the `efsim` command.
 - **Design:** [docs/design.md](docs/design.md). Working rules, mostly for
   the AI agents that do much of the work: [CLAUDE.md](CLAUDE.md).
-- **Tech:** TypeScript. A much faster simulation core in Rust is being
-  built and checked against it hit by hit
-  ([docs/design/lean-core.md](docs/design/lean-core.md)); what plays rule
-  lists already uses it.
+- **Tech:** TypeScript, and Rust for the core that plays rule lists
+  ([docs/design/lean-core.md](docs/design/lean-core.md)).
