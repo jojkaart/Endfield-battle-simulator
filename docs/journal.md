@@ -4,9 +4,36 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 457 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 458 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: What the lean core refuses of a fight, and that no list meets it
+
+**Goal:** round 116, stage 3's step 5: what the lean core still refuses, so that rule lists no longer need the old engine.
+This is its first part; the fallback itself goes in the second, after round 115.
+
+**Done:**
+
+- *A table of every refusal*, who meets it and until when ([lean-core.md](design/lean-core.md), "What is refused").
+  Most of it nobody meets with a list, so it stays refused.
+- *Three compiler lines*, no rule of the core and no state: the scenario's own share of the hits that follow the
+  controlled operator; a stage enemy's shields and break phases, which no simulation of a list ever had; an attribute
+  buff alone in its stack group (Farsight's, beside Catcher). 415 of the 451 enemies play now, 409 before.
+- *A test names each remaining refusal* (tests/lean-border.test.ts).
+- *All 23 lists of the examples and their variants play*, from both starts and as three players: 138 fights, none refused.
+- *A simulation against an enemy without a rank plays on the old engine too*: 26 enemies have none in the data, and Rossi's
+  ultimate, which asks for one, threw. A log's replay still stops there and names what is missing. Identity over every log:
+  0 of 103 differ, 0 of 30 hold-outs. Hard 11's boss, one of the 26, is equal on both engines.
+
+**Corrected in the docs:** `--dodge` doesn't play on the core; "changing gear is never refused" was wrong for three meetings
+of kits, 200 of 9,000 random teams in random weapons and sets.
+
+**Known and left:** an opening shield, a shield that counts hits and a break phase cost a player damage that neither engine
+takes off in a simulation of a list. The table's section says so, the report doesn't.
+
+**On the way:** the stack group's line first looked only at how many buffs share the group. Several instances of one buff
+are ranked too, so it asks for one instance as well.
 
 ## 2026-12-24: Round 114: the lean core's tools
 
@@ -341,45 +368,3 @@ Premerge would have skipped all three.
 **Left.** 81 of the 406 default test files read scripts/ whole, because the CLI they import does (packages/cli which.ts lists
 it, repair.ts, viewlock.ts and unaided.ts join a path from it), so an edit of any script runs them again, here and in
 premerge: tests/rules-cli.test.ts, over a minute, in the measurement above. Tests that need one command could import it alone.
-
-## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
-
-Goal: the friction reports' points on the lock's queue, whose waits summed
-to 6,600 min in 48 h.
-
-What changed:
-- A short job past its expected time (6 min at least) no longer holds the
-  side lane alone; it took 3 times that before. 72 h of the history
-  replayed: 6,980 → 5,460 min of waits.
-- A ticket that ends before its run (stopped for a fix, killed at the
-  2 h limit, its wait given up) leaves its place to the same job queued
-  again within 30 min. Round 70 did this for a restart only. It covers
-  what `measure --repoint` did for a measure alone, so that is deleted.
-- `with-lock --each` stops queueing before the 2 h limit, ends `partial`
-  and names the first line left; `--from <n>` goes on there.
-- An efsim command's wrong options are refused before the queue, by the
-  command itself, run as far as its first use of the game data.
-- with-lock ends with the code it ran, its seconds and its CPU seconds. The
-  waiting line is long once, then short every 5 min. `--at` copies both
-  files of a `<scenario>:<rules>` argument.
-
-Decisions:
-- The review found a second call of `--each` skipping 5 of 6 lines whose
-  inputs had changed (a file in a named folder, a list a spec names, an
-  imported module). No check of a line's files sees them all, and a search
-  wrongly skipped is worse than one run twice, so nothing is inferred.
-- Do jobs of seconds need the lock? No, but taking them out doesn't empty
-  the queue: without every run under a minute the 72 h replay gives 9%
-  less. The waits are runs of 1 to 10 minutes behind each other. What helps
-  is not declaring 3 workers for `efsim rules`, which has had one thread since
-  round 103: the hint and the docs said so and are corrected.
-- No side lane of two short jobs always, though the replay halves the
-  waits (3,250 min): it keeps each run's length, and the machine already
-  runs at a load of 11 to 15 on 4 cores.
-- No `with-lock --first`, no type for a resolved rule list: trying a
-  script's inputs before queueing it is the author's one command.
-- `--at worktree` is not the default: each copy builds the lean core again
-  (40 s), and its relative outputs are the copy's.
-
-The places are in a new folder (`<queue>.places`): a process on older
-scripts empties the old one (`.pruned`) once the machine is up 30 min.
