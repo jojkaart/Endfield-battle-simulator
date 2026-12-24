@@ -7,7 +7,7 @@
 // one 300 s seed of its rules list, at the base commit's code (scripts/at-commit.ts) and at the working tree's; when
 // every output is the same (the provenance line aside), the teams' fights didn't change and the 32-seed runs are
 // skipped ("unchanged": report the team pages' numbers). Otherwise (or with --force), the rules runs at both codes,
-// and a table: sustained DPS (sd), as a bot, at 0.6 s, the scenario's 60 s timeline, the shares, and (round 60, the
+// and a table: DPS (sd), as a bot, at 0.6 s, the scenario's 60 s timeline, the shares, and (round 60, the
 // round-59-rule-driver report point 1) the paired change ± its standard error per start and the objective across
 // starts (the mean of both starts per seed), in `efsim rules --compare`'s words: each side's rules run gives its seeds
 // in its `--json` record (rules.ts RulesRecord). Rule lists play on the lean core since round 103: a base from before is
@@ -144,36 +144,39 @@ export function normalized(text: string): string {
 
 /** The numbers of a rules run, rounded as its text rounds them (null: a variant's table, or a reference of another length, has none). */
 export interface RulesNumbers {
-  readonly sustained: number;
+  readonly dps: number;
   readonly sd: number;
   readonly bot: number | null;
   readonly slow: number | null;
   readonly timeline60: number | null;
   readonly shares: string | null;
-  /** Each seed's sustained DPS. */
+  /** Each seed's DPS. */
   readonly perSeed: readonly number[];
 }
 
-/** The numbers of a rules run's `--json` record. */
-export function numbersOfRecord(r: RulesRecord): RulesNumbers {
+/** The numbers of a rules run's `--json` record. A tree before round 123 counted the DPS from the opener's end, so its DPS is made from the whole fight's damage, and its bot and slow player, which come without, are left out. */
+export function numbersOfRecord(r: Pick<RulesRecord, "totals" | "whole" | "robust" | "reference" | "shares"> & Partial<Pick<RulesRecord, "dps">>): RulesNumbers {
   const ref = r.reference && r.reference.seconds === 60 ? Math.round(r.reference.total / r.reference.seconds) : null;
+  const perSeed = r.totals.map((total) => total / r.whole.seconds);
   return {
-    sustained: Math.round(r.sustained.mean),
-    sd: Math.round(r.sustained.sd),
-    bot: Math.round(r.robust.bot),
-    slow: Math.round(r.robust.slow),
+    ...spreadOf(perSeed),
+    bot: r.dps ? Math.round(r.robust.bot) : null,
+    slow: r.dps ? Math.round(r.robust.slow) : null,
     timeline60: ref,
     shares: r.shares.map((s) => `${s.name} ${formatPct(s.share)}`).join(", "),
-    perSeed: r.perSeed.map((x) => Math.round(x)),
+    perSeed: perSeed.map((x) => Math.round(x)),
   };
+}
+
+function spreadOf(perSeed: readonly number[]): Pick<RulesNumbers, "dps" | "sd"> {
+  const dps = mean(perSeed);
+  return { dps: Math.round(dps), sd: Math.round(Math.sqrt(mean(perSeed.map((x) => (x - dps) ** 2)))) };
 }
 
 /** A side's numbers from a case of a rules table (`efsim rules … --variant <v> --json`) on one of its starts. */
 export function numbersOfCase({ perSeed }: Pick<TableCaseRecord, "perSeed">, start: number): RulesNumbers {
   const xs = perSeed[start] ?? [];
-  const sustained = mean(xs);
-  const sd = Math.sqrt(mean(xs.map((x) => (x - sustained) ** 2)));
-  return { sustained: Math.round(sustained), sd: Math.round(sd), bot: null, slow: null, timeline60: null, shares: null, perSeed: xs.map((x) => Math.round(x)) };
+  return { ...spreadOf(xs), bot: null, slow: null, timeline60: null, shares: null, perSeed: xs.map((x) => Math.round(x)) };
 }
 
 /** The numbers of a rules run's `--json` output. A tree of rounds 103 to 115 fell back to the old engine and said so in its record. */
@@ -345,7 +348,7 @@ export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: Rea
     const cell = (i: number, f: (x: RulesNumbers) => string) => (nums[i] ? f(nums[i] as RulesNumbers) : `fails: ${(outs[i] as { error: string }).error}`);
     const line = (label: string, f: (x: RulesNumbers) => string, d: (a: RulesNumbers, b: RulesNumbers) => string) =>
       `| ${label} | ${sides.map((_s, i) => (i ? `${cell(i, f)} | ${nums[0] && nums[i] ? d(nums[0], nums[i] as RulesNumbers) : "-"}` : cell(0, f))).join(" | ")} |`;
-    rows.push(line(`${r.team} | ${r.energy} | sustained DPS (sd)`, (x) => `${fmt(x.sustained)} (${fmt(x.sd)})`, (a, b) => pct(a.sustained, b.sustained)));
+    rows.push(line(`${r.team} | ${r.energy} | DPS (sd)`, (x) => `${fmt(x.dps)} (${fmt(x.sd)})`, (a, b) => pct(a.dps, b.dps)));
     if (has("bot")) rows.push(line("| | as a bot / at 0.6 s", (x) => `${fmt(x.bot)} / ${fmt(x.slow)}`, (a, b) => `${pct(a.bot, b.bot)} / ${pct(a.slow, b.slow)}`));
     if (has("timeline60")) rows.push(line("| | the scenario's 60 s timeline", (x) => fmt(x.timeline60), (a, b) => pct(a.timeline60, b.timeline60)));
     if (has("shares")) rows.push(line(`| | shares (seed ${firstSeed})`, (x) => x.shares ?? "-", () => ""));

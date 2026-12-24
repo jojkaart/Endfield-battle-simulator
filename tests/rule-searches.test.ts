@@ -41,7 +41,7 @@ const short = { seconds: 20 };
 const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, rounds: 1, random: 0, extend: 2, checkSeeds: 2, verifySeeds: 3 };
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-/** The sustained DPS of seeds first, first + 1, …, by what no search has a hand in. */
+/** The DPS of seeds first, first + 1, …, by what no search has a hand in. */
 const dps = (scenario: Fight, list: RuleList, seeds: number, first: number, of: GameData = data) => new SearchRuns(of, { seconds: 20, reaction: 0.3 }).dps(scenario, list, seeds, first);
 const bothStarts = (list: RuleList, seeds: number, first: number) => {
   const [a, b] = [given, fromZero.scenario].map((scenario) => dps(scenario, list, seeds, first)) as [number[], number[]];
@@ -119,7 +119,7 @@ describe("what the guided search keeps", () => {
       const key = JSON.stringify(list);
       const edit = edits.get(key) ?? worth(asked.length, place++) ?? flat;
       edits.set(key, edit);
-      return Array.from({ length: seeds }, (__, i) => ({ sustainedDps: 100 * (1 + edit.gain(first + i)), fired: list.rules.map(() => 1), cuts: edit.cuts ? [cut] : [] }) as unknown as ListRun);
+      return Array.from({ length: seeds }, (__, i) => ({ dps: 100 * (1 + edit.gain(first + i)), fired: list.rules.map(() => 1), cuts: edit.cuts ? [cut] : [] }) as unknown as ListRun);
     });
     const g = guidedSearch(data, given, ultimateAlone, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, random: 4, checkSeeds: 0, verifySeeds: 0, ...options });
     return { g, asked, gains: g.rounds.map(({ kept }) => kept && Math.round(100 * (kept.judged?.gain ?? 0))) };
@@ -161,7 +161,7 @@ describe("what the guided search keeps", () => {
     const guarded: RuleList = { ...ultimateAlone, rules: [{ ...ultimate, when: { all: [ultimate.when, sp] } }] };
     vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, ___, fights) => Array.from({ length: fights }, () => []));
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds) =>
-      Array.from({ length: seeds }, () => ({ sustainedDps: 100 * (1 + of(learnability(list).complexity)), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun),
+      Array.from({ length: seeds }, () => ({ dps: 100 * (1 + of(learnability(list).complexity)), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun),
     );
     return { given: guarded, g: guidedSearch(data, given, guarded, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, random: 0, checkSeeds: 0, verifySeeds: 2, ladder: 1 }) };
   };

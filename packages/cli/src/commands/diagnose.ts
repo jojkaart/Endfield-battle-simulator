@@ -16,8 +16,8 @@ export default command({
                                           (by source), spent, wasted at the cap, time ready but not cast (and
                                           why), combos lit but unused, team SP at the cap, what drives the main
                                           damage dealer (other operators' effects and enemy states on its hits),
-                                          damage shares, sustained DPS's spread (reaction delays vs crits);
-                                          then marginal values: team sustained DPS for one gear-line-sized step
+                                          damage shares, the DPS's spread (reaction delays vs crits);
+                                          then marginal values: team DPS for one gear-line-sized step
                                           of each stat gear offers on each operator; findings in plain words
                 [--duration s] [--reaction s]  As for rules (default 300, 0.3)
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  Who plays the list, as for rules (default tight)

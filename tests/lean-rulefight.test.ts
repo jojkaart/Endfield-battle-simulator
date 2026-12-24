@@ -42,11 +42,11 @@ describe("a rule list's fight in a report's words", () => {
     const old = playRules(data, { ...scenario, options: { ...scenario.options, seed: 2 } }, list, { seed: 2, ...(reactionSeconds !== undefined && { reactionSeconds }) });
     const run = core.play(core.list(list, null, reactionSeconds), scenario, 2, { record: true });
     const near = (numbers: object) => JSON.parse(JSON.stringify(numbers), (_key, x: unknown) => (typeof x === "number" ? expect.closeTo(x, 3) : x)) as object;
-    expect({ total: run.total, dps: run.sustainedDps, openerEnd: run.openerEnd, perOperator: run.perOperator, byKind: run.byKind }).toEqual(
-      near({ total: old.total, dps: old.sustainedDps, openerEnd: old.openerEnd, perOperator: old.perOperator, byKind: old.byKind }),
+    expect({ total: run.total, dps: run.dps, openerEnd: run.openerEnd, perOperator: run.perOperator, byKind: run.byKind }).toEqual(
+      near({ total: old.total, dps: old.dps, openerEnd: old.openerEnd, perOperator: old.perOperator, byKind: old.byKind }),
     );
-    expect(run.recorded).toMatchObject(near({ first60: old.first60, byMinute: old.byMinute, moments: { mean: old.sustainedMoments.mean, min: old.sustainedMoments.min, max: old.sustainedMoments.max } }));
-    expect((run.recorded?.moments.var as number) / old.sustainedMoments.var).toBeCloseTo(1, 9);
+    expect(run.recorded).toMatchObject(near({ first60: old.first60, byMinute: old.byMinute, moments: { mean: old.moments.mean, min: old.moments.min, max: old.moments.max } }));
+    expect((run.recorded?.moments.var as number) / old.moments.var).toBeCloseTo(1, 9);
     expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , step]) => step?.[0] ?? null) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
   });
 

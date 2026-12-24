@@ -1,6 +1,6 @@
 // Gear on rules (docs/design/rules.md "Rule-based rotations": common random numbers, diagnosis, marginal values, gear on
 // rules): delays common per rule onset whatever the other rules, the diagnosis' energy accounting, held ultimates by
-// why, marginal values' signs, the sustained-DPS distribution, and efsim gear --rules on a small case.
+// why, marginal values' signs, the DPS distribution, and efsim gear --rules on a small case.
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -39,7 +39,7 @@ describe("common random numbers for the reaction delays", () => {
     const b = playRules(data, sc, { ...ownerList, rules: [never, ...ownerList.rules] }, { seed: 4 });
     expect(b.fired[0]).toBe(0);
     expect(b.rotation).toEqual(a.rotation);
-    expect(b.sustainedDps).toBe(a.sustainedDps);
+    expect(b.dps).toBe(a.dps);
   });
 });
 
@@ -90,9 +90,9 @@ describe("the diagnosis of a rules run", () => {
     expect(dist.sd).toBeCloseTo(Math.sqrt(25 + 26), 9);
     expect(dist.p5).toBeLessThan(dist.mean);
     expect(dist.p95).toBeGreaterThan(dist.mean);
-    const { sustainedMoments, sustainedDps } = playRules(data, sc, ownerList, { seed: 2 });
-    expect(sustainedMoments.mean).toBeCloseTo(sustainedDps, 6);
-    expect(sustainedMoments.var).toBeGreaterThan(0);
+    const { moments, dps } = playRules(data, sc, ownerList, { seed: 2 });
+    expect(moments.mean).toBeCloseTo(dps, 6);
+    expect(moments.var).toBeGreaterThan(0);
   });
 });
 

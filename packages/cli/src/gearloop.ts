@@ -208,7 +208,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
   }
   lines.push("", { settled: "Settled: the last list search changed nothing, nor did the last pass over the gear before it.", cycle: "Stopped on a cycle: the last round came back to an earlier round's gear and list.", rounds: "Stopped at the round limit: the last round still changed something (more rounds may move it further)." }[r.stop]);
   const g = r.gain;
-  lines.push("", `Against the start (the scenario's gear and the given list), ${g.seeds} seeds from ${FINAL_SEED} (no choice was made on them)${r.starts.length > 1 ? ", the mean of both starts per seed" : ""}: ${num(Math.round(g.start), 0)} → ${num(Math.round(g.final), 0)} sustained DPS, ${pm(g)}${beyondNoise(g) ? "" : " (within the noise)"}.`);
+  lines.push("", `Against the start (the scenario's gear and the given list), ${g.seeds} seeds from ${FINAL_SEED} (no choice was made on them)${r.starts.length > 1 ? ", the mean of both starts per seed" : ""}: ${num(Math.round(g.start), 0)} → ${num(Math.round(g.final), 0)} DPS, ${pm(g)}${beyondNoise(g) ? "" : " (within the noise)"}.`);
   for (const p of g.perStart) lines.push(`  ${p.label}: ${num(Math.round(p.start), 0)} → ${num(Math.round(p.final), 0)}, ${pm(p)}`);
   lines.push("", "The gear per operator (the chosen loadout, then each runner-up of the last ascent against it" + (r.alternatives.length ? ` on the first ${r.tieSeeds} of those seeds` : "") + "):");
   for (const b of r.team) {

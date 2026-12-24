@@ -41,11 +41,11 @@ describe("the plain report", () => {
     const list = resolveRuleList(data, fight.team.map((x) => x.operator), written);
     const runs = [5, 6].map((seed) => playRules(data, { ...fight, options: { ...fight.options, crit, seed } }, list, { seed }));
     const [first, second] = runs as [PolicyRun, PolicyRun];
-    const { sd, sdDelays, sdCrits, p5, p95 } = policyDistribution(runs.map((x) => x.sustainedMoments));
+    const { sd, sdDelays, sdCrits, p5, p95 } = policyDistribution(runs.map((x) => x.moments));
     const mean = (of: (run: PolicyRun) => number) => (of(first) + of(second)) / 2;
     const shares = Object.entries(first.perOperator).sort(([, a], [, b]) => b - a).map(([operator, damage]) => ({ operator, share: damage / first.total }));
     const told = {
-      perSeed: runs.map((x) => x.sustainedDps), totals: runs.map((x) => x.total), distribution: { sd, sdDelays, sdCrits, p5, p95 }, shares,
+      perSeed: runs.map((x) => x.dps), totals: runs.map((x) => x.total), distribution: { sd, sdDelays, sdCrits, p5, p95 }, shares,
       whole: { total: mean((x) => x.total), seconds: 80, openerEnd: first.openerEnd / FPS }, first60: mean((x) => x.first60),
       byMinute: first.byMinute, givenUp: first.givenUp.length, fired: first.fired,
     };
@@ -64,7 +64,7 @@ describe("the plain report", () => {
     const list = readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json"));
     const at = (reactionSeconds: number) => JSON.parse(rulesCommand(data, scenario, list, "l", { seconds: 40, seeds: 2, json: true, reactionSeconds })) as RulesRecord;
     const [bot, normal, slow] = [at(0), at(0.3), at(0.6)];
-    expect(normal.robust).toEqual({ bot: bot.sustained.mean, normal: normal.sustained.mean, slow: slow.sustained.mean });
+    expect(normal.robust).toEqual({ bot: bot.dps.mean, normal: normal.dps.mean, slow: slow.dps.mean });
   });
 });
 
@@ -123,7 +123,7 @@ describe("efsim rules --compare and --assumptions", () => {
     expect(text).toMatch(/Compared with other/);
     expect(text).toMatch(/seeds 1–2: [+-]\d/);
     expect(text).toMatch(/fresh seeds 1001–1002: [+-]\d/);
-    expect(text).toMatch(/test 109's alternative \(every-end: .*\): sustained DPS/);
+    expect(text).toMatch(/test 109's alternative \(every-end: .*\): DPS/);
     expect(text).toMatch(/In short: the comparison (holds|flips|is unclear) under test 109/);
     expect(text.split("\n")[0]).toMatch(/code /);
   });
@@ -154,7 +154,7 @@ describe("efsim rules --compare and --assumptions", () => {
     };
     const [a, b] = [dps(l), dps(other)];
     const gain = b / a - 1;
-    expect(text).toContain(`: sustained DPS ${Math.round(a).toLocaleString("en-US")} (`);
+    expect(text).toContain(`: DPS ${Math.round(a).toLocaleString("en-US")} (`);
     expect(text).toMatch(new RegExp(`against the reading in use, seeds 41–43\\); the comparison there: \\${gain < 0 ? "-" : "+"}${Math.abs(gain * 100).toFixed(2)}% ±`));
   }, testTimeout(60_000));
 });
@@ -200,7 +200,7 @@ describe("efsim rules --json", () => {
     const text = rulesCommand(data, owner, l, "owner", o);
     expect(text).toMatch(/^Example checks \(no press cuts its operator's own ultimate short; .*; the first of these runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);
-    expect(readRules(json)).toMatchObject({ ok: true, numbers: { sustained: Math.round(r.sustained.mean), perSeed: r.perSeed.map(Math.round) } });
+    expect(readRules(json)).toMatchObject({ ok: true, numbers: { dps: Math.round(r.dps.mean), perSeed: r.perSeed.map(Math.round) } });
     expect(() => rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).toThrow(/--json is the plain report's record/);
   }, testTimeout(60_000));
 });
@@ -237,10 +237,10 @@ describe("what a report plays", () => {
     expect([r.perSeed.length, r.checks.runs, r.secondStart]).toEqual([48, 10, there.perSeed]);
     const both = r.perSeed.map((x, i) => (x + (there.perSeed[i] as number)) / 2);
     const lines = text.split("\n");
-    const at = lines.findIndex((x) => x.startsWith("Sustained DPS"));
-    expect(lines[at]).toContain(`(expected crits, 48 seeds of the reaction delay) from full ultimate bars: ${objectiveText(r.perSeed)} (sd `);
+    const at = lines.findIndex((x) => x.startsWith("DPS over the whole fight"));
+    expect(lines[at]).toContain(`expected crits, 48 seeds of the reaction delay) from full ultimate bars: ${objectiveText(r.perSeed)} (sd `);
     expect(lines[at + 1]).toBe(`  from empty ultimate bars: ${objectiveText(there.perSeed)}; the mean of both starts, as the team pages have it: ${objectiveText(both)}; everything below is from full ultimate bars`);
-    expect(text).toMatch(/^Robustness .*: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
+    expect(text).toMatch(/^Robustness: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
   });
 
 });
@@ -323,9 +323,9 @@ describe("efsim rules with several lists", () => {
     // Round 71: each list's example checks, on its first seeds of each start (TABLE_CHECK_SEEDS).
     expect(text).toMatch(/^1 +a +.* pass$/m);
     expect(text).toMatch(/^Example checks \(no press cuts .*\): seeds 1001–1002 of each start; every list passes\.$/m);
-    // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
+    // The first row's mean is `efsim rules`' DPS on the same seeds.
     const plain = rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001 });
-    const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
+    const mean = /DPS over the whole fight[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
     expect(text).toMatch(new RegExp(`^1 +a +${mean} \\(`, "m"));
     // Round 72 (the round-71-rossi-combo-ultimate report point 5): the objective as a page quotes it, mean ± se.
     expect(text).toMatch(/^1 +a +[\d,]+ \([\d,]+\) +[\d,]+ \([\d,]+\) +[\d,]+ ± [\d,]+ +\d+ +pass$/m);

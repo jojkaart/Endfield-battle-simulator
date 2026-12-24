@@ -100,6 +100,7 @@ async function search(data: GameData, one: Case, playerName: string, side: strin
   const result = await Promise.resolve(guidedSearch(data, scenario, listOf(data, one, scenario.team), { ...options, checkSeeds: 0, verifySeeds: 0, also: { scenario: zero, label: "zero" }, ...(player && { player }) }));
   const cpu = cpuSeconds() - before;
   const runs = new SearchRuns(data, result.settings);
+  // A commit before round 123 counts the DPS from the opener's end.
   const dps = (list: RuleList) => startsObjective([scenario, zero].map((start) => runs.play(start, list, FRESH.seeds, FRESH.first).map(({ total }) => total / result.settings.seconds)));
   const list = guidedOutList(result);
   const kept = result.rounds.flatMap((round) => (round.kept ? [`${round.kept.kind}: ${round.kept.text}`] : []));

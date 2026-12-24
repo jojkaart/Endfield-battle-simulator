@@ -49,7 +49,7 @@ describe("event stepping", () => {
       const a = playRules(data, fight90, l, { seed });
       const b = playRules(data, fight90, l, { seed, stepping: "frames" });
       expect(a.rotation).toEqual(b.rotation);
-      expect(a.sustainedDps).toBe(b.sustainedDps);
+      expect(a.dps).toBe(b.dps);
       expect(a.fired).toEqual(b.fired);
     }
   });

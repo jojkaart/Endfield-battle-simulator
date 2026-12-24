@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { hitCount, hitSource, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, enhancedBasic, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type Build, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
+import { hitCount, hitSource, EngineError, FPS, hitsMoments, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, enhancedBasic, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type Build, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
 import { Noticing, pressName, type Reactions, type Seen, type Thing } from "./noticing.ts";
 import { playerReactions, type PlayerProfile } from "./policyplayer.ts";
 
@@ -560,8 +560,8 @@ export interface PolicyRun {
   readonly first60: number;
   /** Frame the opener's last press started (or was given up). */
   readonly openerEnd: number;
-  /** Damage per second of hits landed after the opener, to the fight's end. */
-  readonly sustainedDps: number;
+  /** The whole fight's damage a second, the opener's and the time it takes included. */
+  readonly dps: number;
   /** Times each rule fired (by index). */
   readonly fired: readonly number[];
   /** Presses given up (opener or a rule's later presses) because they couldn't start in time. */
@@ -574,11 +574,11 @@ export interface PolicyRun {
   /** The fight's landings (hitCount of its last state): what a speed round divides a run's CPU by (rule-runs.ts). */
   readonly landings: number;
   /**
-   * Sustained DPS as a distribution over what's random in this run and changes nothing later (each hit's crit:
-   * moments.ts hitsMoments of the hits after the opener, over the seconds): its mean is `sustainedDps`. The spread from
-   * the reaction delays is across runs (policyDistribution).
+   * The DPS as a distribution over what's random in this run and changes nothing later (each hit's crit:
+   * moments.ts hitsMoments, over the seconds): its mean is `dps`. The spread from the reaction delays is across runs
+   * (policyDistribution).
    */
-  readonly sustainedMoments: DamageMoments;
+  readonly moments: DamageMoments;
 }
 
 /**
@@ -1239,8 +1239,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   st = stateAt(end);
   let total = 0;
   let first60 = 0;
-  let after = 0;
-  const sustainedFrom = Math.max(0, openerEnd);
   for (const h of landedHits(st)) {
     total += h.exact;
     perOperator[h.operator] = (perOperator[h.operator] ?? 0) + h.exact;
@@ -1250,9 +1248,8 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     const m = Math.min(byMinute.length - 1, Math.floor(h.frame / (60 * FPS)));
     byMinute[m] = (byMinute[m] as number) + h.exact;
     if (h.frame <= 60 * FPS) first60 += h.exact;
-    if (h.frame > sustainedFrom) after += h.exact;
   }
-  const seconds = (end - sustainedFrom) / FPS;
-  const sustainedMoments = end > sustainedFrom ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > sustainedFrom)), 1 / seconds) : NO_DAMAGE;
-  return { total, perOperator, byKind, byMinute, first60, openerEnd: sustainedFrom, sustainedDps: end > sustainedFrom ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, landings: hitCount(st), sustainedMoments };
+  const seconds = end / FPS;
+  const moments = scaleMoments(hitsMoments(landedHits(st)), 1 / seconds);
+  return { total, perOperator, byKind, byMinute, first60, openerEnd: Math.max(0, openerEnd), dps: total / seconds, fired, givenUp, rotation, presses, durationFrames: end, landings: hitCount(st), moments };
 }

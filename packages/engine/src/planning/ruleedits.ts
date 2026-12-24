@@ -264,7 +264,7 @@ export const COMPLEXITY_PRICE = 0.002;
 export const plainerBy = (base: RuleList, edited: RuleList, price = COMPLEXITY_PRICE): number => price * (learnability(base).complexity - learnability(edited).complexity);
 
 export interface EditJudgement {
-  /** Mean relative change of sustained DPS over the paired seeds, and its standard error (the per-seed differences' sample sd / √n, over the base's mean). */
+  /** Mean relative change of DPS over the paired seeds, and its standard error (the per-seed differences' sample sd / √n, over the base's mean). */
   readonly gain: number;
   readonly se: number;
   /** The same over the seeds after the screening ones only (not used to pick the edit: free of the pick's bias). */
@@ -290,8 +290,8 @@ export function pairedGain(base: readonly number[], other: readonly number[]): {
 
 /**
  * The rule search's objective over several starts of one fight (docs/design/rules.md "The objective across starts"):
- * per seed, the mean of the starts' sustained DPS (each start's run on that seed), weighted (default: equally). A
- * list's score is the team's expected sustained DPS when its fights start each way that often; two lists compared on
+ * per seed, the mean of the starts' DPS (each start's run on that seed), weighted (default: equally). A
+ * list's score is the team's expected DPS when its fights start each way that often; two lists compared on
  * these per-seed values are paired on every start at once (pairedGain, judgeEdit). Seeds beyond the shortest start's
  * runs are dropped.
  */

@@ -1,6 +1,6 @@
 // Probe (scripts/probes/README.md): round 55 (2026-12-06, the rule driver's speed): the rule driver's runs over the
 // example teams' rule lists, each as a digest (a hash of the rotation, the rules fired, the presses given up, the totals
-// and the sustained-DPS moments) and the CPU seconds of playRules alone (the data loaded once, outside the timing). A
+// and the DPS's moments) and the CPU seconds of playRules alone (the data loaded once, outside the timing). A
 // behaviour-preserving change to the driver or the timeline leaves every digest as it was: run it at the base with
 // `node scripts/at-commit.ts <base> --run scripts/probes/planning/rule-runs.ts -- <args>` and on the tree, and compare
 // the "all" lines (round 55: the four lists, full energy and from zero, seeds 1001-1004, 300 s). Heavy (about a
@@ -210,7 +210,7 @@ function runHere(args: readonly string[]): string {
         // A base older than PolicyRun.landings: its rotation simulated, untimed, for the count.
         landings += (r as Partial<typeof r>).landings ?? simulate(data, { ...fight, rotation: r.rotation }).hits.length;
         const checks = core && onCore ? timed("check", () => core.cutsOwnUltimate(core.play(onCore, sc, seed))) : undefined;
-        const play = { rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments };
+        const play = { rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.moments };
         const digest = createHash("sha256")
           .update(JSON.stringify({ ...play, ...(checks ? { checks } : {}) }))
           .digest("hex")

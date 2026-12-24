@@ -34,7 +34,7 @@ let dps = 0;
 const notes: string[] = [];
 for (let seed = first; seed < first + seeds; seed++) {
   const run = playRules(data, scenario, list, { seed });
-  dps += run.sustainedDps;
+  dps += run.dps;
   const ctx = memoised(createContext(data, { ...scenario, rotation: run.rotation }));
   let st: TimelineState = init(ctx);
   // Salvaged: the naives the cast's salvage windows (frames 3, 9, 15) added, read just before its bash (frame 48) reads
@@ -84,7 +84,7 @@ for (let seed = first; seed < first + seeds; seed++) {
   }
 }
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
-process.stdout.write(`${scenarioFile} with ${rulesFile}${assume ? ` (${JSON.stringify(assume)})` : ""}, 300 s, seeds ${first}–${first + seeds - 1}: sustained DPS ${Math.round(dps / seeds)}\n`);
+process.stdout.write(`${scenarioFile} with ${rulesFile}${assume ? ` (${JSON.stringify(assume)})` : ""}, 300 s, seeds ${first}–${first + seeds - 1}: DPS ${Math.round(dps / seeds)}\n`);
 process.stdout.write(`Kay's combos per run ${(combos / seeds).toFixed(1)}; her combo off cooldown with no weapon ${(blocked / FPS / seeds).toFixed(1)} s per run\n`);
 process.stdout.write(`battle skills per run: ${Object.entries(battlesBy).map(([k, v]) => `${k} ${(v / seeds).toFixed(1)}`).join(", ")}\n`);
 process.stdout.write(`Kay's battle skills by weapons salvaged: ${Object.entries(salvHist).map(([k, v]) => `${k}: ${v}`).join(", ")}\n`);

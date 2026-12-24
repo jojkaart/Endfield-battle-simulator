@@ -15,7 +15,7 @@ export default command({
   name: "rules",
   usage: `  efsim rules <scenario.json> <rules.json> A rule-based rotation (opener, then "when cue X is visible, do Y";
                                           schemas/rules.schema.json) played by a simulated player with a
-                                          reaction delay over a long fight: sustained DPS after the opener,
+                                          reaction delay over a long fight: DPS over the whole of it,
                                           its spread over seeds, robustness to the delay, rules fired,
                                           learnability; the scenario's own rotation as the 60 s reference.
                                           What such a player can't play (a few stage enemies, an enemy action at a
@@ -65,10 +65,10 @@ export default command({
                                           list's DPS and whether --compare's verdict holds or flips there
                 [--reach-share s]         As for simulate
                 [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
-                                          sustained DPS and whole-fight damage, the damage per operator and skill
+                                          DPS and damage, the damage per operator and skill
                                           kind, the bot and slow runs, the shares, the fired counts, the reference,
                                           the example checks); with several lists, a JSON line per case (each
-                                          start's per-seed sustained DPS and the paired change against the first)
+                                          start's per-seed DPS and the paired change against the first)
                 [--by-kind]               Also the damage per operator and skill kind (basic, battle, combo,
                                           ultimate, …; a hit no cast made under what made it: its kit trigger's
                                           skill kind, talent, weapon or gear set, or its status) over the seeds, as
@@ -107,7 +107,7 @@ export default command({
                 [--also <scenario.json>]  A second start of the fight (default: the zero-energy companion,
                                           <team>-zero.scenario.json, if there is one; "none": no second start)
                 [--objective mean|first]  How a list is scored over the starts: mean (default) plays every list on
-                                          both and scores each seed by their mean sustained DPS (docs/design/rules.md
+                                          both and scores each seed by their mean DPS (docs/design/rules.md
                                           "The objective across starts"); first scores the given start, the second a
                                           veto (an edit kept only if it isn't worse there by more than one standard
                                           error). --assume, --assumptions (the final check under each other reading)

@@ -2,7 +2,6 @@
 // where a report asks for it, from the record of every landing.
 import {
   FPS,
-  NO_DAMAGE,
   hitsMoments,
   onlyModifiersRead,
   scaleMoments,
@@ -46,15 +45,15 @@ export interface RuleRun {
   /** By operator, what it started with. */
   readonly energy: readonly number[];
   readonly total: number;
-  readonly sustainedDps: number;
-  /** 0 where the opener never came to its end. */
+  readonly dps: number;
+  /** When the opener's last press was made or given up; 0 where the opener never came to its end. */
   readonly openerEnd: number;
   readonly fired: readonly number[];
   readonly givenUp: readonly { readonly frame: number; readonly step: PolicyStep; readonly rule: number | null }[];
   readonly perOperator: Readonly<Record<string, number>>;
   readonly byKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
   readonly presses: readonly MadePress[];
-  /** From the record: the damage of the first 60 s and of each minute, and the spread by crits of what came after the opener. */
+  /** From the record: the damage of the first 60 s and of each minute, and the DPS's spread by crits. */
   readonly recorded?: { readonly first60: number; readonly byMinute: readonly number[]; readonly moments: DamageMoments };
   readonly diagnosis?: PolicyDiagnosis;
   readonly contribution?: ContributionReport;
@@ -103,21 +102,19 @@ export class RuleFight {
     const energy = energyAtStart(this.names, start);
     const report = this.core.playOne(seed, { rules }, { energy, record: record || all, looks: all, endState: all });
     const { statistics, run } = report;
-    const { openerEnd, damageInOpener, givenUp, presses } = run as Run;
-    const from = openerEnd ?? 0;
-    const perSecond = this.frames > from ? FPS / (this.frames - from) : 0;
+    const { openerEnd, givenUp, presses } = run as Run;
     const steps = [list.opener, ...list.rules.map(stepsOf)];
     return {
       seed,
       energy,
       total: statistics.damage,
-      sustainedDps: (statistics.damage - damageInOpener) * perSecond,
-      openerEnd: from,
+      dps: (statistics.damage * FPS) / this.frames,
+      openerEnd: openerEnd ?? 0,
       fired: list.rules.map((_, rule) => presses.filter((press) => begins(press, rule)).length),
       givenUp: givenUp.map(({ frame, rule, step }) => ({ frame, rule, step: steps[rule === null ? 0 : rule + 1]?.[step] as PolicyStep })),
       ...this.sources(statistics),
       presses,
-      ...(statistics.record && record ? { recorded: this.recorded(statistics.record.landings, from, perSecond) } : {}),
+      ...(statistics.record && record ? { recorded: this.recorded(statistics.record.landings) } : {}),
       ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, energy, report, end: this.frames }) } : {}),
       ...(contribution ? { contribution: contributionOf({ fight: this.fight, energy, report, frames: this.frames }) } : {}),
     };
@@ -146,7 +143,7 @@ export class RuleFight {
     return { perOperator, byKind };
   }
 
-  private recorded(landings: readonly Landing[], from: number, perSecond: number): NonNullable<RuleRun["recorded"]> {
+  private recorded(landings: readonly Landing[]): NonNullable<RuleRun["recorded"]> {
     const byMinute = new Array<number>(Math.max(1, Math.ceil(this.frames / MINUTE))).fill(0);
     let first60 = 0;
     for (const { frame, damage } of landings) {
@@ -154,8 +151,7 @@ export class RuleFight {
       byMinute[minute] = (byMinute[minute] as number) + damage;
       if (frame <= MINUTE) first60 += damage;
     }
-    const after = landings.filter(({ frame }) => frame > from).map((landing) => this.spread(landing));
-    return { first60, byMinute, moments: perSecond > 0 ? scaleMoments(hitsMoments(after), perSecond) : NO_DAMAGE };
+    return { first60, byMinute, moments: scaleMoments(hitsMoments(landings.map((landing) => this.spread(landing))), FPS / this.frames) };
   }
 
   /** What a landing's damage could have been, for engine moments.ts. */

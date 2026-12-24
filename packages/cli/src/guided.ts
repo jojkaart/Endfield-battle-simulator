@@ -9,7 +9,7 @@
 //
 // The objective (docs/design/rules.md "The objective across starts", 2026-11-22): with a second start of the fight
 // (the team's zero-energy companion), every list is played on both starts and scored per seed by the mean of the
-// two (startsObjective): the team's sustained DPS when half its fights start with full bars and half from zero. The
+// two (startsObjective): the team's DPS when half its fights start with full bars and half from zero. The
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 //
 // Every DPS and every check is the lean core's (ruleruns.ts SearchRuns), which refuses a team or an input list it can't
@@ -82,7 +82,7 @@ export const VERIFY_SEEDS = 48;
 /**
  * How a list is scored over the fight's starts (docs/design/rules.md "The objective across starts"): `mean` (the
  * default when there is a second start) plays every list on every start and scores each seed by the starts' mean
- * sustained DPS; `first` scores the given start only, the second start a veto on the confirm seeds (the search before
+ * DPS; `first` scores the given start only, the second start a veto on the confirm seeds (the search before
  * 2026-11-22).
  */
 export type GuidedObjective = "mean" | "first";
@@ -272,12 +272,12 @@ function stream(seed: number): () => number {
 
 /** The objective's per-seed values of a list's runs on the starts (startsObjective), the first n seeds. */
 export function objectiveOf(p: Played, n = Infinity): number[] {
-  return startsObjective(p.map((rs) => rs.slice(0, n).map((r) => r.sustainedDps)));
+  return startsObjective(p.map((rs) => rs.slice(0, n).map((r) => r.dps)));
 }
 
 /** Each start's paired gain of `b` over `a` (the first n seeds). */
 function perStartGains(a: Played, b: Played, n = Infinity): Gain[] {
-  return a.map((rs, s) => pairedGain(rs.slice(0, n).map((r) => r.sustainedDps), (b[s] as readonly ListRun[]).slice(0, n).map((r) => r.sustainedDps)));
+  return a.map((rs, s) => pairedGain(rs.slice(0, n).map((r) => r.dps), (b[s] as readonly ListRun[]).slice(0, n).map((r) => r.dps)));
 }
 
 /** A start a list is played on: a scenario and its label. */
@@ -366,7 +366,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     checked.set(k, c);
     return c;
   };
-  const meanPerStart = (p: Played, n = Infinity) => p.map((rs) => mean(rs.slice(0, n).map((r) => r.sustainedDps)));
+  const meanPerStart = (p: Played, n = Infinity) => p.map((rs) => mean(rs.slice(0, n).map((r) => r.dps)));
   const lacking = new Set<string>();
   let leftOut = 0;
   /** Whether the core can play a list on every start; what it lacks is kept for the report. */
@@ -571,7 +571,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     o.progress?.(`final: ${never.length} rule${never.length === 1 ? "" : "s"} never fired: each left out on ${C} seeds (${elapsed()})`);
     for (const i of never) {
       const p = play({ ...cur, rules: cur.rules.filter((_, j) => j !== i) }, C);
-      unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.sustainedDps === ((curRuns[s] as readonly ListRun[])[n] as ListRun).sustainedDps)) });
+      unfired.push({ index: i, same: p.every((rs, s) => rs.every((r, n) => r.dps === ((curRuns[s] as readonly ListRun[])[n] as ListRun).dps)) });
     }
   }
   const finalChecks = checksOf(cur);
@@ -673,12 +673,12 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain, with ${num(100 * r.price, 1)}% for each point of complexity saved or less that for each added, is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights in ${r.secondsTaken.toFixed(0)} s.`,
     ...(r.lacks.features.length > 0 ? [`Not tried, for the lean core lacks it: ${r.lacks.features.join("; ")}${r.lacks.edits > 0 ? ` (${r.lacks.edits} edit${r.lacks.edits === 1 ? "" : "s"} left out)` : ""}.`] : []),
     r.objective === "mean"
-      ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
+      ? `Objective: the mean DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
       : r.also
         ? `Objective: the given start only; second start ${r.also}: the edits played on the confirm seeds are played there too (paired), and one is kept only if it isn't worse there by more than one standard error.`
         : "Objective: the given start only (no second start).",
     "",
-    `Start (${file}): ${n0(mean(r.start.dps))} sustained DPS over ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` (${byStart(r, r.start.perStart.map(n0))})` : ""}; ${learnWords(r.start.learn)}.`,
+    `Start (${file}): ${n0(mean(r.start.dps))} DPS over ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` (${byStart(r, r.start.perStart.map(n0))})` : ""}; ${learnWords(r.start.learn)}.`,
   ];
   for (const rd of r.rounds) {
     if (rd.round === 0 && rd.kept) {
@@ -711,7 +711,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     const isRefused = (text: string) => rd.refused.some((x) => x.text === text);
     for (const a of rd.alternatives) if (!isRefused(a.text)) lines.push(`  Also passed (not chosen: the kept one is worth more): ${a.text}: ${pm(a.judged as EditJudgement)}${creditWords(a.credit)}; ${learnWords(a.learn)}.`);
   }
-  lines.push("", `Final: ${n0(mean(r.final.dps))} sustained DPS over ${r.confirmSeeds} seeds (start ${n0(mean(r.start.dps))})${r.starts.length > 1 ? `; by start ${byStart(r, r.final.perStart.map(n0))}` : ""}; ${learnWords(r.final.learn)}.`);
+  lines.push("", `Final: ${n0(mean(r.final.dps))} DPS over ${r.confirmSeeds} seeds (start ${n0(mean(r.start.dps))})${r.starts.length > 1 ? `; by start ${byStart(r, r.final.perStart.map(n0))}` : ""}; ${learnWords(r.final.learn)}.`);
   if (r.check) {
     lines.push(`Check on ${r.check.seeds} fresh seeds (1001…): start ${n0(r.check.start)}, final ${n0(r.check.final)}: ${pm(r.check)}${r.starts.length > 1 ? " (the objective)" : ""}.`);
     if (r.check.perStart.length > 1) for (const [s, g] of r.check.perStart.entries()) lines.push(`  ${r.starts[s]}: ${n0(g.start)} → ${n0(g.final)}: ${pm(g)}`);
@@ -731,7 +731,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
     lines.push("", "The path (each kept list; a Pareto choice of DPS against what it takes to learn):");
     lines.push(
       table(
-        ["list", "sustained DPS", "complexity", "hardest cue"],
+        ["list", "DPS", "complexity", "hardest cue"],
         [
           ["start", n0(mean(r.start.dps)), String(r.start.learn.complexity), String(r.start.learn.hardestRank)],
           ...kept.map((x) => [`after ${x.round === 0 ? "the guards" : `round ${x.round}`}: ${(x.kept as Tried).text.slice(0, 80)}`, n0(x.base * (1 + ((x.kept as Tried).judged as EditJudgement).gain)), String((x.kept as Tried).learn.complexity), String((x.kept as Tried).learn.hardestRank)]),
@@ -857,7 +857,7 @@ export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
 export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
   const v = r.verify;
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} sustained DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
   const path = (v && !v.confirmed) || (r.checks && !r.checks.pass) ? unconfirmedPath(out) : out;
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
   r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : "the input list"} on ${r.ladder?.seeds} seeds from ${LADDER_SEED}). ${rung.text}.`)));
@@ -898,7 +898,7 @@ export function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "
   const complexity = lists.map(({ list }) => learnability(list).complexity);
   const worth = means.map((dps, i) => dps / (means[0] as number) - (o.price ?? COMPLEXITY_PRICE) * (complexity[i] as number));
   const best = worth.indexOf(Math.max(...worth));
-  const rows = lists.map((l, i) => ({ file: l.file, mean: means[i] as number, complexity: complexity[i] as number, perStart: (played[i] as Played).map((rs) => mean(rs.map((x) => x.sustainedDps))), ...pairedGain(obj[best] as number[], obj[i] as number[]) }));
+  const rows = lists.map((l, i) => ({ file: l.file, mean: means[i] as number, complexity: complexity[i] as number, perStart: (played[i] as Played).map((rs) => mean(rs.map((x) => x.dps))), ...pairedGain(obj[best] as number[], obj[i] as number[]) }));
   return { seeds: K, first: COMPARE_SEED, starts: starts.map((s) => s.label), rows, best };
 }
 

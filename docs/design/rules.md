@@ -13,7 +13,7 @@ of skills that get things started, then reacting to combo skills lighting
 up, either casting the combo at once or pre-empting it with an extra
 battle skill first. So a rotation here is a **short opener plus a
 priority list of rules "when cue X is visible, do Y"**, played by a
-simulated player with a reaction delay and measured by sustained DPS over
+simulated player with a reaction delay and measured by its DPS over
 a long fight. Rules adapt by themselves when gear changes timing (no
 repair needed), which later makes gear comparison cheap.
 
@@ -564,9 +564,9 @@ difference: no clear gain (a chaotic response isn't additive in the
 draws).
 
 **Crits as a distribution** (2026-11-16): crits don't change the
-timeline (but crit-triggered effects, below), so each run's sustained
+timeline (but crit-triggered effects, below), so each run's
 DPS is a distribution over its hits' crits, from each hit's chance
-(`PolicyRun.sustainedMoments`, moments.ts as for `efsim simulate`); the
+(`PolicyRun.moments`, moments.ts as for `efsim simulate`); the
 runs (seeds) combine by the law of total variance (`policyDistribution`):
 mean of means, variance E[σ²] + Var[μ], and the 5th / 95th percentiles of
 the mixture of each run's normal approximation. The report splits the sd
@@ -577,26 +577,26 @@ reads rolled, seeded with the delay's seed) and says so. This replaces
 the rolled-crit runs. On the three teams the crits' sd is 350–380 DPS,
 the delays' 550–2,900: the delays dominate.
 
-**The report**: sustained DPS after the opener over a long fight (300 s
+**The report**: the DPS of a whole long fight (300 s
 default, `--duration`), its mean with its standard error over 48
 reaction-delay seeds (`REPORT_SEEDS`), and
 the distribution over delays and crits; beside it the same from the other
 start, where the scenario has a companion, and the mean of both, which is
-what the team pages quote (everything else is from the given start); the whole fight's total, damage per minute, the first 60 s
+what the team pages quote (everything else is from the given start); the damage, damage per minute, the first 60 s
 (comparable with a 60 s timeline under the same start); **robustness**:
-sustained DPS as a bot (delay 0), at the default delay and at twice it;
+the DPS as a bot (delay 0), at the default delay and at twice it;
 which rules fired how often; presses given up; shares; and the
 scenario's own rotation simulated as the reference.
 
-*An opener that can't start flatters a list* (round 118, open). From empty
-bars an opener with an ultimate waits its 6 s with basic attacks and is
-given up, and those weak seconds, before the opener's end, aren't in the
-sustained DPS: up to 2% of the zero start's number, 1% of the objective, for
-a list that does nothing better. Every list that opens with an ultimate
-has it, and a search can take such an opener for it. Between a list with
-such an opener and one without, compare the whole fight's total too (the
-report's "Whole fight" line): Typhoeus with Perlica +9.5% → +9.1%, Si with
-Mimino +6.0% → +7.1%, Estella's fast list +6.9% → +5.3%.
+*The whole fight counts* (since round 123, in every command, search, table and
+probe). Until then the DPS was "sustained": counted from the
+opener's end. From empty bars an opener with an ultimate waits its 6 s with
+basic attacks and is given up, and those weak seconds were in no number: a
+list that did nothing better read up to 2% better from empty bars, 1% over both
+starts, and searches took such openers for it. Only lists that wait for an
+opener from empty bars read less now, by about 1% (Ink Melt 1.7%); every
+other is the same. A table here or on a team page that says "sustained DPS" was
+measured before.
 
 **What can't be played** (cli ruleruns.ts): the report, `--compare`,
 `--assumptions`, `--contribution`, the table of several lists and the
@@ -634,7 +634,7 @@ timers.
 
 **Noise.** The fight is chaotic for the driver too: a different
 reaction-delay draw moves where Stagger windows, combo triggers and
-ultimates fall, and a list's sustained DPS has a standard deviation of
+ultimates fall, and a list's DPS has a standard deviation of
 1–5% over seeds (the owner's team 1,402 of 57,096 at 10 seeds). That is
 as much as most single edits gain, so at 2–3 seeds the search often
 kept a lucky list (before common random numbers: on the owner's team
@@ -647,7 +647,7 @@ the 0.3 s player. Gains that held: Ink Melt +28%, Typhoeus's team +16%.
 **How many seeds** (measured 2026-11-16, seeds 2000–2127, 300 s, 0.3 s,
 full energy): the standard error of a paired relative difference between
 two lists on common seeds, and in brackets the smallest gain it can show
-(twice that). A list's own sustained DPS has an sd of 2.5–4.6% a seed
+(twice that). A list's own DPS has an sd of 2.5–4.6% a seed
 (the owner's 2.9%, Ink Melt 4.4%, Typhoeus's 2.8%), so unpaired
 comparisons are hopeless; paired ones depend on how far the edit moves the
 timeline:
@@ -709,7 +709,7 @@ table and before a `--guided` search (`variantNotes`; round 72, the
 round-71-rules-searches report point 4: Ink Melt with Si controlled
 played 12,024 DPS against 74,497, Laevatain no longer basic-attacking).
 `--json` writes a header record and a `TableCaseRecord` per case (each
-start's per-seed sustained DPS, the objective's, the paired change), so
+start's per-seed DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
 variant, `--json` is the plain report's `RulesRecord`, which
 scripts/team-ab.ts reads (its text only for an older base). Since round
@@ -1078,9 +1078,9 @@ of the very fights the DPS is of: [lean-core-stage3.md](lean-core-stage3.md#3-st
   here and per operator, is what the Stagger raised, so not the hit that
   breaks the bar (until round 107 it counted: 1.3–5.6% of that damage on
   four example teams);
-- sustained DPS as a distribution (mean, sd split delays / crits, 5–95%).
+- the DPS as a distribution (mean, sd split delays / crits, 5–95%).
 
-**Marginal values**: per operator, the team's sustained DPS with one
+**Marginal values**: per operator, the team's DPS with one
 gear-line-sized step more of each stat gear offers, paired on common
 seeds (4, `--marginal-seeds`, 16 for noisy ones) with the diagnosis' runs: (probe − base) /
 base, ± the per-seed differences' sd / √n. The steps are the game's T4
@@ -1109,7 +1109,7 @@ does) and a rule that fired while its combo waited behind an older icon
 buff; each operator's best line.
 
 **`efsim gear <scenario> --rules <rules.json>`** (CLI gearrules.ts):
-loadouts scored by sustained DPS from playing the list (8 seeds by
+loadouts scored by the DPS of playing the list (8 seeds by
 default here, common random numbers, 300 s), coordinate ascent across
 operators as `efsim gear` does, a change taken only when its paired gain
 is over twice its standard error. Candidates per operator: the logs' and
@@ -1856,9 +1856,9 @@ two starts (full energy, and the zero-energy companion
 lose from zero, and the zero start was only a veto.
 
 **The objective:** every list is played on both starts on the same seeds,
-and each seed is scored by the **mean of the two starts' sustained DPS**
+and each seed is scored by the **mean of the two starts' DPS**
 (`startsObjective`, ruleedits.ts; equal weights, an option of the
-function). It is the team's expected sustained DPS when half its fights
+function). It is the team's expected DPS when half its fights
 start with full bars and half from zero. Why this rather than one long
 fight from zero in which the full-energy phase recurs: in play both starts
 happen (a boss after the room's trash, with bars charged; a fresh attempt
@@ -1867,8 +1867,7 @@ player plays one list in both; a fight from zero never returns to four
 full bars at once (the bars refill one by one as SP is spent), so a long
 fight from zero would only weigh the steady state and drop the charged
 opening, which is a situation of its own. Each start is still 300 s
-against the scenario's boss (Rhodagn, Lv 90), sustained DPS after the
-opener: long enough that a setup costing early damage is judged over the
+against the scenario's boss (Rhodagn, Lv 90): long enough that a setup costing early damage is judged over the
 whole fight (below). Pairing: the per-seed mean of list B minus that of
 list A, over A's mean (pairedGain on the objective's values), so the
 standard error includes both starts' noise and their correlation. The
