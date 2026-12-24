@@ -9,7 +9,7 @@ import { Attr, resolveRuleList, type Build, type GameData, type RuleList, type T
 import { beyondNoise, gearProbes, mvText, paired, playOptionsOf, playSettings, probePiece, wearing, type Probe } from "./diagnose.ts";
 import type { GearCandidate } from "./gear.ts";
 import { FINAL_SEED, gearLoop, type GearLoopOptions, type GearLoopResult } from "./gearloop.ts";
-import { SearchRuns, type ListRun } from "./ruleruns.ts";
+import { exampleChecks, SearchRuns, type ListRun } from "./ruleruns.ts";
 import { waitingLists, type WaitingList, type WaitingLists } from "./waitinglists.ts";
 
 export const CHOICE_SEED = 4001;
@@ -98,7 +98,12 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
     const first = play(scenario.team, list, seeds, SCREEN_SEED);
     const dealt = (op: string) => first.flat().reduce((a, r) => a + (r.perOperator[op] ?? 0), 0);
     main = scenario.team.map((b) => b.operator).reduce((a, b) => (dealt(b) > dealt(a) ? b : a));
-    made = waitingLists(data, scenario, list, main);
+    const all = waitingLists(data, scenario, list, main);
+    // The list search keeps no edit that fails the example checks more often than the list it is given: nor may that one.
+    const failing = (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0).length;
+    const given = all.lists.length ? failing(list) : 0;
+    const sound = all.lists.filter((l) => failing(l.list) <= given);
+    made = { ...all, lists: sound, left: [...all.left, ...all.lists.filter((l) => !sound.includes(l)).map((l) => `${l.text}: it cuts an operator's own ultimate short more often than the given list`)] };
     if (made.lists.length) {
       o.progress?.(`gear-loop: ${made.lists.length} waiting lists screened on ${seeds} seeds`);
       const lined = (x: RuleList) => objective(play(scenario.team, x, seeds, SCREEN_SEED, made.givers.map((g) => g.operator)));
@@ -156,7 +161,7 @@ export function formatStarts(data: GameData, r: GearStartsResult): string[] {
   if (r.givers.length === 0) return [`No teammate's ultimate buffs ${name(r.main)}'s (the most damage), so no list that waits for it was tried.`, ""];
   const lines = [`Lists that wait for ${name(r.main)}'s ultimate (the most damage; its teammates' that buff it: ${r.givers.map((g) => `${name(g.operator)}'s`).join(", ")}), each against the given list with one line of Ultimate Gain Efficiency more on each of those teammates:`];
   for (const s of r.screened) lines.push(`- ${s.text}: ${mvText(s)}${s.start ? ", a loop started from it" : ""}`);
-  for (const l of r.left) lines.push(`- no list for ${l}`);
+  for (const l of r.left) lines.push(`- not tried: ${l}`);
   if (r.ends.length > 1) {
     lines.push("", `The loops' ends against the given list's own end, seeds from ${CHOICE_SEED}:`);
     r.ends.forEach((e, i) => {

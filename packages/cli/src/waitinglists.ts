@@ -26,7 +26,7 @@ export interface WaitingList {
 export interface WaitingLists {
   readonly givers: readonly UltimateGiver[];
   readonly lists: readonly WaitingList[];
-  /** The sets of givers no list was made for, and why. */
+  /** The sets of givers no list was made for, or whose list isn't tried, and why. */
   readonly left: readonly string[];
 }
 
