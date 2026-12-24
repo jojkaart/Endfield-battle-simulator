@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 460 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 461 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Anticipation in the player model: measured, not built (round 117)
+
+Goal: do the logs' players press sooner on cues they expect, would that change
+which team, list or gear the simulator names, and what is the smallest design
+if so. A plan and a measurement, no code for the engines.
+
+- **No** to the first: of 1090 combo icons 3 came from a teammate's own attack,
+  so nearly every icon is one the player lit (the enemy's attacks no log
+  records), and inside one log a skill that
+  usually lights an icon gets its combo 0.03 ± 0.06 s later than one that seldom
+  does. An own skill's icon is pressed 0.24 ± 0.05 s sooner than an own
+  attack's, which the certainty of the cue doesn't explain. Players differ more
+  than cues do. All of it: docs/design/rules.md "Expected cues".
+- **No** to the second: with that difference in a prototype of the lean core, the
+  average delay kept, 18 fixed lists move by −2 to +2%, each about its own error.
+  Even with every own skill's icon at the quickest players' 0.30 s only
+  neighbours up to 3.5% apart change places. The prototype is
+  docs/tried/2026-12-24-expected-combo-icons.diff.
+- So nothing is built, and the third question has a price only: about 55
+  lines and three numbers a profile.
+- **What came out instead**: how fast a player sees SP cross a cost decides
+  between lists (a precise list gains 5 to 17% where that is as fast as an icon,
+  a casual one 1 to 8%), and it is the class the logs say least about: 53 presses,
+  mostly SP saved on purpose. The roadmap has it now.
+
+Beware, for the next one who reads delays: a combo's logged cast event comes
+0.3 to 0.7 s after its first frame (its own slow-down), so the placement's frame is
+the one to count from; and a third of the icon delays hold another press, which
+makes them long without anybody being slow.
+
+New probes: scripts/probes/player/cue-causes.ts and lists-by-player.ts.
 
 ## 2026-12-24: The lean core or nothing for a rule list (round 116)
 
@@ -342,28 +374,3 @@ share takes for granted, and for a test each of two rules nothing held (the orde
   where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
 
 **Next.** Step 5: what the core still refuses.
-
-## 2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them
-
-**Goal.** Two thirds of a gear loop's CPU are the guided search's rollouts, on the old engine. A plan to play them on the
-lean core, with its cost measured first ([the plan](design/rules.md#rollouts-on-the-lean-core-round-111)).
-
-**What was done.** A prototype of 90 lines in the core (docs/tried/2026-12-23-rollouts-on-the-core.diff) and a probe that
-plays the old engine's rollouts on both (scripts/probes/planning/rollout-cost.ts). On three teams, both starts, a rollout
-costs 1.4 to 1.7 ms for 49 to 71, and all 2,566 gains are the same. A round of rollouts takes under 4 s, a gear loop of 346 s
-about 120.
-
-**Decisions.**
-
-- The fight and the player are copied at the decision. Playing again from the start costs four times as much and saves nothing.
-- A button is tried as a rule whose cue never holds, so the player needs no second way to press.
-- As many rollouts as today. In 41 kept rounds 14 kept one of their edits, 12 of them from a button pressed. With 4 s left to
-  save, fewer isn't worth asking.
-- The analysis (`guideRules`) stays on the old engine this round: it needs what round 107's contribution step will tell.
-
-**Found on the way.** The prototype first left out ten rollouts, one of them +6.2%: Rossi's second combo tried before its ring
-is there. The player waits for the ring and presses on it, as with any rule, so such a try counts. And two draws of the same
-method propose no edit in the same words. So whether the new rollouts are as good can only be told by whole searches, which
-the plan makes the condition for going on.
-
-**Next.** The plan's review, then the code.
