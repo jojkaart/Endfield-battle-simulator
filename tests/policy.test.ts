@@ -84,8 +84,28 @@ describe("rule lists: format and learnability", () => {
         { when: { combo: "Arcane" }, do: [{ operator: "Estella", cast: "battle" }, { operator: "Arcane", cast: "combo" }] },
       ],
     });
-    expect(learnability(l)).toEqual({ openerSteps: 1, rules: 2, ruleSteps: 3, cueCost: 6, hardestRank: 4, complexity: 10 });
+    expect(learnability(l)).toEqual({ openerSteps: 1, rules: 2, ruleSteps: 3, cueCost: 8, hardestRank: 4, complexity: 12 });
     expect(describeRule(data, l.rules[1] as PolicyRule)).toBe("When Arcane's combo lights up: Estella's battle skill, then Arcane's combo");
+  });
+
+  it("counts the sign a rule's button comes ready by once, whether the rule says it or not", () => {
+    const complexity = (when: PolicyRule["when"], step: PolicyRule["do"]) => learnability(list({ opener: [], rules: [{ when, do: step }] })).complexity;
+    const staggered = { staggered: true };
+    const press = (cast: "ultimate" | "combo" | "battle") => ({ operator: "Si", cast });
+    const signs = [[press("ultimate"), { ultimate: "Si" }, 5], [press("combo"), { combo: "Si" }, 1], [press("battle"), { sp: { atLeast: 200 } }, 2]] as const;
+    for (const [step, own, cost] of signs) {
+      expect(complexity(own, step)).toBe(1 + cost);
+      expect(complexity({ all: [own, staggered] }, step)).toBe(1 + cost + 3);
+      expect(complexity(staggered, step)).toBe(1 + cost + 3);
+    }
+    // Another's is one more to watch.
+    expect(complexity({ all: [{ ultimate: "Si" }, { ultimate: "Arcane" }] }, press("ultimate"))).toBe(1 + 5 + 5);
+    expect(complexity({ sp: { atLeast: 200 } }, press("combo"))).toBe(1 + 1 + 2);
+  });
+
+  it("counts a press that is only for one of its button's skills as it does the state seen on the button", () => {
+    const shown = list({ opener: [], rules: [{ when: { sp: { atLeast: 100 } }, do: { operator: "Si", cast: "battle", shows: "Initial Stroke" } }] });
+    expect(learnability(shown)).toMatchObject({ complexity: 1 + 2 + cueCost({ buff: { operator: SI, buff: "artful_intent" } }).cost, hardestRank: 3 });
   });
 });
 

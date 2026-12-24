@@ -170,7 +170,7 @@ more for anyone who plays like the people in the logs or slower. DPS over
 | casual | **72,575** | 67,394 |
 | as in the logs | **76,910** | 72,516 |
 | everything in 0.3 s | 83,852 | **89,321** |
-| rules, complexity | 11, 50 | 12, 59 |
+| rules, complexity | 11, 57 | 12, 66 |
 
 The list for fast reactions is worth it only for someone who sees every sign
 at once, gauges and buttons included, all fight long: then it is ahead by
@@ -207,7 +207,7 @@ As a list, the first that applies:
     lit.
 12. Arcane's battle skill at 200 SP.
 
-12 rules, as hard as the list before (complexity 59 both).
+12 rules, about as hard as the list before (complexity 66, that one 68).
 
 ### For a casual player
 
@@ -299,8 +299,8 @@ and an empty start, 128 seeds from 70001 on which no list was chosen;
 
 | List | Both starts | Full energy | From zero | Complexity |
 |---|---|---|---|---|
-| the precise one before | 81,715 | 81,979 | 81,451 | 59 |
-| **the precise list** | **89,321 (+9.3% ± 0.3)** | 92,118 (+12.4% ± 0.4) | 86,523 (+6.2% ± 0.4) | 59 |
+| the precise one before | 81,715 | 81,979 | 81,451 | 68 |
+| **the precise list** | **89,321 (+9.3% ± 0.3)** | 92,118 (+12.4% ± 0.4) | 86,523 (+6.2% ± 0.4) | 66 |
 
 **Why it gains.** From full energy Liino's and Typhoeus's ultimates each
 come about once more a fight (3.1 → 4.0 and 3.0 → 3.9 times), Kay's always

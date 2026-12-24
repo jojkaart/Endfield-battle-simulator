@@ -59,7 +59,7 @@ Laevatain's basic attacks.
     infliction (she takes it in); without Heat only outside Twilight, and
     not while Si's button shows Final Stroke.
 
-Ardelia's ultimate isn't cast. 12 rules, complexity 72: more than the
+Ardelia's ultimate isn't cast. 12 rules, complexity 86: more than the
 other teams' lists ask.
 
 ## Numbers

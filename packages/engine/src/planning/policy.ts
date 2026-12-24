@@ -194,7 +194,7 @@ export interface Learnability {
   readonly rules: number;
   /** Presses in the rules' actions (a pair counts 2). */
   readonly ruleSteps: number;
-  /** The rules' cue costs, summed. */
+  /** The rules' costs (ruleCost) and their sets', summed. */
   readonly cueCost: number;
   /** The hardest cue's rank (1–7; 0 without rules). */
   readonly hardestRank: number;
@@ -202,10 +202,27 @@ export interface Learnability {
   readonly complexity: number;
 }
 
+/**
+ * What a rule asks a player to watch: its cue's parts, and the sign its first button comes ready by (the ultimate's icon,
+ * the combo's, the SP bar for a battle skill), once, whether the rule says it or not, for the button can't be pressed
+ * without it; and what a press' `shows` names, seen on the button as a state is (rank 3).
+ */
+export function ruleCost(rule: PolicyRule): { readonly cost: number; readonly rank: number } {
+  const steps = stepsOf(rule);
+  const [first] = steps;
+  const own: PolicyCue | null = first?.cast === "ultimate" ? { ultimate: first.operator } : first?.cast === "combo" ? { combo: first.operator } : first?.cast === "battle" ? { sp: { atLeast: 100 } } : null;
+  const saysOwn = (cue: PolicyCue) => (first?.cast === "battle" ? "sp" in cue : JSON.stringify(cue) === JSON.stringify(own));
+  const asked = ("all" in rule.when ? rule.when.all : [rule.when]).filter((cue) => !saysOwn(cue));
+  const costs = [...(own ? [own] : []), ...asked].map(cueCost);
+  const shown = steps.filter((step) => step.shows !== undefined).length;
+  return { cost: costs.reduce((sum, { cost }) => sum + cost, shown * (POLICY_RANK_COST[SHOWS_RANK] as number)), rank: Math.max(shown ? SHOWS_RANK : 0, ...costs.map(({ rank }) => rank)) };
+}
+const SHOWS_RANK = POLICY_CUE_RANKS.buff;
+
 export function learnability(list: RuleList): Learnability {
   // Each set's condition counts once (the player watches it as the phase, not per rule), when a rule uses the set.
   const used = new Set(list.rules.flatMap((r) => (r.set === undefined ? [] : [r.set])));
-  const costs = [...list.rules.map((r) => cueCost(r.when)), ...(list.sets ?? []).filter((x) => used.has(x.name)).map((x) => cueCost(x.when))];
+  const costs = [...list.rules.map(ruleCost), ...(list.sets ?? []).filter((x) => used.has(x.name)).map((x) => cueCost(x.when))];
   const ruleSteps = list.rules.reduce((a, r) => a + stepsOf(r).length, 0);
   const cue = costs.reduce((a, c) => a + c.cost, 0);
   return { openerSteps: list.opener.length, rules: list.rules.length, ruleSteps, cueCost: cue, hardestRank: Math.max(0, ...costs.map((c) => c.rank)), complexity: list.opener.length + ruleSteps + cue };

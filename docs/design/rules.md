@@ -509,12 +509,33 @@ the noise; docs/teams/estella-si-akekuri-arcane.md). The policy-checks
 test file takes about 33 s so.
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
-presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,
-then 5, 6, 7 for ranks 4–6, and 20 for a timer), a combination the sum of
-its parts, and each rule set's condition once (when a rule uses the set);
+presses and their **cue cost** (`ruleCost`): each cue part costs by its
+rank (1, 2, 3, then 5, 6, 7 for ranks 4–6, and 20 for a timer), a
+combination the sum of its parts, and each rule set's condition once
+(when a rule uses the set);
 `complexity` = opener presses + rule presses + cue costs, the
 one number the search trades DPS against. The report gives each rule's
 cost and the hardest rank used.
+
+What a button shows is counted with its rule (round 123, 2026-12-24;
+every complexity written down before is by the older count):
+
+- The sign its first press comes ready by costs once, whether the rule
+  says it or not: an ultimate's icon 5, a combo's 1, the SP bar 2 for a
+  battle skill (whatever SP the rule asks for: the bar is read once).
+  "When the enemy is Staggered: Si's ultimate" is played like "when Si's
+  ultimate is ready and the enemy is Staggered", so leaving it out makes
+  no list plainer: in the 22 lists of examples/, each of the 41 such
+  conditions on an ultimate and the 6 "SP at least 100" beside another
+  condition could go without a press changing (6 seeds, tight and
+  casual). A combo's own icon left out moves some presses (Akekuri's
+  combo kept out of her ultimate), but asks for no less watching.
+- A press only for one of its button's skills (`shows`) costs 3, as the
+  same state written as a cue does (Si's button showing Initial Stroke is
+  how Artful Intent is seen).
+- Two ultimates' rules made one ("both ready: Rossi's, then Gilberta's")
+  save nothing: two icons to watch and two presses either way. A search
+  takes it for its damage.
 
 **Common random numbers** (2026-11-16): a delay's uniform draw is a
 function of (seed, the frame its press begins to be called for) only

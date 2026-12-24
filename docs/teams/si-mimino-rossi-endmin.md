@@ -118,7 +118,7 @@ Then:
 
 Never pressed: Si's Initial and Final Stroke, Mimino's MOVE 2, the
 Endministrator's battle skill. Learnability: 2 opener presses, 11
-rules, cue cost 31, complexity 44.
+rules, cue cost 51, complexity 64.
 
 **Initial Stroke** (Si's battle skill button while Artful Intent is
 up: 15 SP, no damage of its own, pulls the Inksoul out of the enemy)
@@ -145,7 +145,7 @@ combo cuts. The Crit DMG buff reaches only her ultimate's own hits, the
 last at frame 131, so the cut loses nothing: the check now leaves such a
 buff out, and the guard went. The list without it: −2.06% ± 1.28 (32
 seeds from 1001), −0.68% ± 1.05 (48 from 2001), noise, for complexity
-64 → 44. Whether the icon's countdown keeps running while it is greyed
+64 → 44 (as it was counted then). Whether the icon's countdown keeps running while it is greyed
 out the logs don't decide (engine assumption `combo-window-ultimate`,
 default `runs`; `held` moved the guarded list −0.00% ± 0.11, this one
 −1.88% instead of −2.06% against it): in-game test

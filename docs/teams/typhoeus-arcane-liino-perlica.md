@@ -205,7 +205,7 @@ from 70001:
 | casual | **65,025 (+9.7% ± 0.5)** | 58,726 (−0.9% ± 0.6) | 59,279 |
 | between the two (`logs`) | **67,706 (+7.2% ± 0.4)** | 63,801 (+1.0% ± 0.6) | 63,185 |
 | fast (0.3 s) | 74,774 (+1.6% ± 0.3) | **80,573 (+9.5% ± 0.2)** | 73,602 |
-| rules, complexity | 10, 47 | 11, 64 | 11, 60 |
+| rules, complexity | 10, 52 | 11, 75 | 11, 71 |
 
 So the casual list costs a fast player 7.2% ± 0.2 and the fast list a casual
 player 9.7%. When in doubt take the casual one.
@@ -243,8 +243,8 @@ As a list, the first that applies:
 11. Typhoeus's battle skill when she is on the ground, the enemy has
     Electrification and she has fewer than 8 Signs.
 
-Never pressed: Perlica's battle skill. 11 rules, complexity 64 (the list
-before: 60).
+Never pressed: Perlica's battle skill. 11 rules, complexity 75 (the list
+before: 71).
 
 ### For a casual player
 
@@ -301,7 +301,7 @@ Perlica gives the others counts for a quarter more.
 *How it was found.* About 25,000 lists by search from five starts (the list
 before, the precise one, one made worse on purpose, two plain forms by hand)
 and some 130 by hand. The searches from the older lists ended at 61,300 to
-63,200 with a complexity of 55 to 91 (this one: 47); the plain forms, taken
+63,200 with a complexity of 55 to 91 as counted then (this one: 47); the plain forms, taken
 from the Kay team's list, beat them all. The last search, from this list,
 found nothing better; the search from a neighbour ended on a list about 1%
 better with more to read (Perlica's ultimate on either of two signs, a third
