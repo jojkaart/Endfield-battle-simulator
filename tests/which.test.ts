@@ -1,5 +1,6 @@
 // `efsim zmdlogs which` (round 22, round 21's own report point 2): a question's words against docs/design/data.md's
 // question table and the zmdlogs usage, so a report doesn't ask for a view that exists (`hits --against` since round 13).
+// scans: packages/cli/src/commands/zmdlogs/, packages/cli/src/commands/zmdlogs.ts, scripts/, docs/design/data.md
 import { describe, expect, it } from "vitest";
 import zmdlogs from "../packages/cli/src/commands/zmdlogs.ts";
 import { allScriptEntries, dataQuestions, rankWhich, scriptEntries, stem, usageEntries, whichView, whichWords } from "../packages/cli/src/which.ts";
