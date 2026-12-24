@@ -5,7 +5,8 @@ import { relative, resolve } from "node:path";
 import { command } from "../command.ts";
 import { parseAssume, underAssume } from "../assume.ts";
 import { gearCandidates, type GearCandidatesFile } from "../gear.ts";
-import { formatGearLoop, gearLoop, writeLoopList } from "../gearloop.ts";
+import { formatGearLoop, writeLoopList } from "../gearloop.ts";
+import { formatStarts, gearLoopFromStarts } from "../gearstarts.ts";
 import { logFixtureFiles } from "@efsim/logs";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readRuleList } from "../rules.ts";
@@ -27,16 +28,20 @@ export default command({
                                           (gear --rules: candidates per operator and slot from the whole game's
                                           T4 gear and the logs, a change kept beyond the noise), then the list
                                           re-searched with it (rules --guided, kept when confirmed on fresh
-                                          seeds); stops when a round changes nothing or repeats an earlier
-                                          setup; then the final setup against the start and each operator's
+                                          seeds); stops when another round would change nothing or on an
+                                          earlier setup; then the final setup against the start and each operator's
                                           runner-up loadouts against the chosen ones on seeds from 3001: one
                                           clear best or the tied set. Long: run it under node scripts/with-lock.ts
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  The player model (default casual; efsim player prints them)
                 [--rounds n]              Rounds at most (default 3)
+                [--waiting-starts n]      A loop also from the n best lists in which the teammates' ultimates that buff
+                                          the main damage dealer's wait for it, the best end kept: gear that brings
+                                          ultimates ready together pays only with such a list (default 0: the given
+                                          list alone; n more loops take about n times as long again)
                 [--seeds k] [--passes n] [--sets n] [--generated n]  The gear ascent's (default 6, 2, 2, 4)
                 [--guided-rounds n] [--candidates n] [--confirm-seeds k] [--verify-seeds k]  The list search's
                                           (default 3, 16, 24, 32; --guided-rounds 0: gear only)
-                [--final-seeds k] [--ties n]  The final comparisons' seeds (default 32), runner-ups per operator (default 2)
+                [--final-seeds k] [--ties n]  Seeds of the end against the start (default 128), runner-ups per operator (default 2)
                 [--keep <operator>]       Don't vary this operator's gear (repeatable)
                 [--also <scenario.json> | none]  The second start (default the zero-energy companion)
                 [--gear-file <file>]      More loadouts to try (gear's --candidates format)
@@ -47,6 +52,7 @@ export default command({
   options: {
     player: { type: "string" },
     rounds: { type: "string" },
+    "waiting-starts": { type: "string" },
     seeds: { type: "string" },
     passes: { type: "string" },
     sets: { type: "string" },
@@ -81,11 +87,12 @@ export default command({
     const alsoFile = alsoScenario(values.also, file);
     const extra = values["gear-file"] ? (JSON.parse(readFileSync(values["gear-file"], "utf8")) as GearCandidatesFile) : undefined;
     const candidates = gearCandidates(data(), scenario, { files: logFixtureFiles(ROOT), ...(extra ? { extra } : {}) });
-    const r = await gearLoop(data(), scenario, readRuleList(rulesFile), candidates, {
+    const starts = await gearLoopFromStarts(data(), scenario, readRuleList(rulesFile), candidates, {
       ...(player ? { player } : {}),
       ...opt("seconds", seconds),
       ...opt("workers", whole(values.workers, "workers", 1)),
       ...opt("rounds", whole(values.rounds, "rounds", 1)),
+      ...opt("waiting", whole(values["waiting-starts"], "waiting-starts", 0)),
       ...opt("finalSeeds", whole(values["final-seeds"], "final-seeds", 2)),
       ...opt("ties", whole(values.ties, "ties", 0)),
       keep: keptOperators(data(), values.keep, scenario.team.map((b) => b.operator)),
@@ -94,7 +101,8 @@ export default command({
       guided: { ...opt("rounds", whole(values["guided-rounds"], "guided-rounds", 0)), ...opt("candidates", whole(values.candidates, "candidates", 1)), ...opt("confirmSeeds", whole(values["confirm-seeds"], "confirm-seeds", 2)), ...opt("verifySeeds", whole(values["verify-seeds"], "verify-seeds", 0)) },
       progress: (line) => process.stderr.write(line + "\n"),
     });
-    let text = formatGearLoop(data(), r, `efsim gear-loop ${rulesFile} on ${file}`);
+    const r = starts.result;
+    let text = [...formatStarts(data(), starts), formatGearLoop(data(), r, `efsim gear-loop ${rulesFile} on ${file}`)].join("\n");
     if (out) {
       writeLoopList(data(), r, out, rulesFile);
       text += `\n\nWrote ${out} (the final list).`;

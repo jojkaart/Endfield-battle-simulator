@@ -11,7 +11,9 @@ import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { formatGearLoop, gearLoop, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
+import { TAKE_SEED } from "../packages/cli/src/gearrace.ts";
 import { gearOnRules } from "../packages/cli/src/gearrules.ts";
+import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
 import { formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
@@ -137,16 +139,35 @@ const onlyHers = { ...short, keep: new Set(TEAM.filter((operator) => operator !=
 const ascent = { seeds: 3, marginalSeeds: 0, passes: 1, generated: 0, sets: 0 };
 
 describe("gear on rules", () => {
-  it("confirms the chosen gear on seeds from 1001, and lists what the core can't play", async () => {
+  it("tells the chosen gear on seeds from 1001, and lists what the core can't play", async () => {
     const { buffs = [], ...set } = data.kits.equipment.suit_atk02 as EquipmentKit;
     const kits = { ...data.kits, equipment: { ...data.kits.equipment, suit_atk02: { ...set, buffs: buffs.map((buff) => ({ ...buff, madeUp: 1 })) } } };
     const strange = Object.keys(data.gear).filter((id) => id.startsWith("item_equip_t4_suit_atk02_edc")).slice(0, 1).flatMap((id) => [id, id, id, id]);
-    const r = await gearOnRules({ ...data, kits }, inHealingGear, whole, new Map([[TYPHOEUS, [from(herGear), from(strange)]]]), { ...onlyHers, ...ascent, noAfter: true });
+    const r = await gearOnRules({ ...data, kits }, inHealingGear, whole, new Map([[TYPHOEUS, [from(herGear), from(strange)]]]), { ...onlyHers, ...ascent, maxSeeds: 3, noAfter: true });
     expect(r.changes.map(({ to }) => [...to].sort())).toEqual([herGear]);
     const [start, final] = [inHealingGear, { ...inHealingGear, team: r.team }].map((fight) => dps(fight, whole, 3, 1001)) as [number[], number[]];
     expect(start).not.toEqual(dps(inHealingGear, whole, 3, 1));
     expect(r.confirm).toEqual({ start, final, ...paired(start, final) });
     expect(r.lacks).toEqual([{ operator: TYPHOEUS, gear: strange, features: ["buff.madeUp"] }]);
+  });
+});
+
+describe("a change of gear", () => {
+  const candidates = new Map([[TYPHOEUS, [from(herGear)]]]);
+
+  it("is taken by its gain on fresh seeds, both starts together", async () => {
+    const { changes, rejected } = await gearOnRules(data, inHealingGear, whole, candidates, { ...onlyHers, ...ascent, maxSeeds: 4, noAfter: true, also: fromZero });
+    const starts = [inHealingGear, fromZero.scenario];
+    const seeds = [4, 16].map((n) => {
+      const [worn, hers] = [inHealingGear.team, inHealingGear.team.map((build) => (build.operator === TYPHOEUS ? { ...build, gear: herGear.map((id) => liinos.team.flatMap((b) => b.gear).find((piece) => piece.id === id) as Build["gear"][number]) } : build))].map((team) => {
+        const [a, b] = starts.map((scenario) => dps({ ...scenario, team }, whole, n, TAKE_SEED)) as [number[], number[]];
+        return a.map((x, i) => (x + (b[i] as number)) / 2);
+      }) as [number[], number[]];
+      return paired(worn, hers);
+    });
+    expect(rejected).toEqual([]);
+    expect(changes).toHaveLength(1);
+    expect(seeds).toContainEqual({ gain: changes[0]?.gain, se: changes[0]?.se });
   });
 });
 
@@ -165,6 +186,14 @@ describe("the gear loop", () => {
     expect(r.gain).toMatchObject({ seeds: 3, start: mean(start), final: mean(final), ...paired(start, final) });
   });
 
+  it("settles without another ascent once the list search and the ascent's last pass changed nothing", async () => {
+    const rounds = async (passes: number) =>
+      (await gearLoop(data, inHealingGear, whole, new Map([[TYPHOEUS, [from(herGear)]]]), { ...onlyHers, rounds: 2, gear: { ...ascent, passes }, guided: { rounds: 0 }, finalSeeds: 2, ties: 0 }));
+    const [twice, once] = [await rounds(2), await rounds(1)];
+    expect([twice.stop, twice.rounds.map((x) => x.gearChanged)]).toEqual(["settled", [true]]);
+    expect([once.stop, once.rounds.map((x) => x.gearChanged)]).toEqual(["settled", [true, false]]);
+  });
+
   it("takes no list that rules --guided wouldn't write, though confirmed", async () => {
     const r = await loop(lateUltimate);
     expect([r.rounds[0]?.guided?.verify?.confirmed, r.rounds[0]?.listChanged]).toEqual([true, false]);
@@ -175,7 +204,7 @@ describe("the gear loop", () => {
   it("says of a runner-up whether it is better, tied or worse", () => {
     const runnerUp = (gain: number, tied: boolean): LoopAlternative => ({ operator: TYPHOEUS, gear: herGear, sources: ["test"], gain, se: 0.001, tied });
     const made = (alternatives: readonly LoopAlternative[], starts = ["given", "zero"]) =>
-      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, starts, reaction: 0.3, runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
+      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, tieSeeds: 3, starts, reaction: 0.3, runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
     const words = (...result: Parameters<typeof made>) => formatGearLoop(data, made(...result), "t");
     const [better, tied, worse] = [runnerUp(0.02, false), runnerUp(0.001, true), runnerUp(-0.02, false)];
     const all = words([better, tied, worse]);
@@ -184,5 +213,41 @@ describe("the gear loop", () => {
     expect(words([better], ["given"])).toMatch(/\(more --seeds may take it\)\.\n/);
     expect(words([tied, worse])).toMatch(/Not one clear best: 1 loadout tied/);
     expect(words([worse])).toMatch(/One clear best/);
+  });
+});
+
+describe("the gear loop from waiting lists", () => {
+  it("starts from the best one and comes back with that loop's gear and list, its gain told over the given list", async () => {
+    const fight = example("variants/si-gilberta-rossi-akekuri");
+    const operators = fight.team.map((build) => build.operator);
+    const rossi = "chr_0028_wulfa";
+    const energy = Object.fromEntries(operators.map((operator) => [operator, 1000]));
+    // All four ultimates ready at the start, hers pressed first: a list that has her wait for the others' does better.
+    const pressed = [rossi, ...operators.filter((operator) => operator !== rossi)];
+    const list = resolveRuleList(data, operators, { opener: [], rules: pressed.map((operator) => ({ when: { ultimate: operator }, do: { operator, cast: "ultimate" as const } })) });
+    const worn = { ...fight, startEnergy: energy, team: fight.team.map((build) => (build.operator === rossi ? { ...build, gear: build.gear.slice(1) } : build)) };
+    const own = fight.team.find((build) => build.operator === rossi)?.gear.map((piece) => piece.id) ?? [];
+    const r = await gearLoopFromStarts(data, worn, list, new Map([[rossi, [from(own)]]]), {
+      ...short, keep: new Set(operators.filter((operator) => operator !== rossi)), rounds: 1, gear: ascent, guided: { rounds: 0 }, finalSeeds: 2, ties: 0, waiting: 1, startSeeds: 2, choiceSeeds: 4,
+    });
+    expect(r.screened.length).toBeGreaterThan(2);
+    const best = Math.max(...r.screened.map((x) => x.gain));
+    expect(r.screened.filter((x) => x.start).map((x) => x.gain)).toEqual([best]);
+    expect(r.ends.map((x) => x.text)).toEqual(["the given list", r.screened.find((x) => x.gain === best)?.text]);
+
+    const [first, second] = r.ends.map((x) => x.result);
+    const on = (setup: { team: readonly Build[]; list: RuleList } | undefined, seeds: number, from1: number) => dps({ ...worn, team: setup?.team ?? [] }, setup?.list ?? list, seeds, from1);
+    expect(r.ends[1]).toMatchObject(paired(on(first, 4, 4001), on(second, 4, 4001)));
+    expect(r.kept).toBe(1);
+    expect(r.result.list).toEqual(second?.list);
+    expect(r.result.list).not.toEqual(first?.list);
+    // Each loop put her missing piece back on, in a team of its own.
+    expect(r.result.team).toBe(second?.team);
+    expect(r.result.team.find((build) => build.operator === rossi)?.gear.map((piece) => piece.id).sort()).toEqual([...own].sort());
+    expect(r.result.gain).toMatchObject(paired(on({ team: worn.team, list }, 2, 3001), on(second, 2, 3001)));
+
+    const loops = r.ends.reduce((a, x) => a + x.result.runs, 0);
+    expect(r.runs).toBeGreaterThan(loops);
+    expect(formatStarts(data, { ...r, runs: 1234, secondsTaken: 2820 }).join("\n")).toContain("The whole command: 1234 runs in 47 min");
   });
 });

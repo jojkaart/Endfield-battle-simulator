@@ -242,22 +242,27 @@ Estella and Ink Melt teams under `casual`.
 **Ultimates ready together (the owner, 2026-12-23):** "one thing people
 often do when optimizing gear for teams is to finetune the ultimate
 efficiency bonuses so all team members get their ultimates ready at
-roughly the same time." The gear search can't find that: its ascent
-changes one operator's gear at a time, so a step that pays only once a
-teammate's changes too is dropped. To build, before the next gear loop:
-a team candidate, one loadout per operator picked together so that each
-one's Ultimate Gain Efficiency brings its ultimate at a shared interval
-(from the diagnosis' energy per second and cost; a few intervals, the
-main damage dealer's own among them, and "every second one" for a slow
-one), played like any other candidate, then the list searched again,
-since matched ultimates may want another order; and a diagnosis line:
-each ultimate's interval and how far apart they come ready. Where the Si
-team stands (`efsim diagnose` on the casual list, reaction 0.3 s, 5
-seeds): ultimates a minute Rossi 1.76, Si 1.40, Mimino 1.36, Akekuri
-1.28 at efficiency 116, 128, 212 and 176%; Si's Amp covers 55% of
-Rossi's ultimate damage; one efficiency line more is worth +7.28% ± 1.58
-on Rossi and is lost in the noise on the other three (±2% at 16 seeds:
-it shifts the whole fight, so it needs more seeds than other stats).
+roughly the same time." Round 104: it pays on the owner's teams, but only
+with a list that waits for the ultimates, so the gear loop can start from
+such lists (`--waiting-starts`, docs/design/gear.md "Ultimates ready
+together"); no candidates of whole-team gear were needed. Left:
+
+- the Kay team's loop with waiting starts, stopped unfinished: its end
+  against the loop's before round 104, and any third team, since the
+  ascent's seeds were changed on the Si teams;
+- the loop's time (47 min with two waiting starts, before the review's
+  cuts): off by default until a loop is shorter;
+- for round 108's new scheme: the race scores one start, while the
+  decision reads both;
+- for the same: the waiting lists skip the example checks;
+- for the same: the rule after three givers' ultimates asks for the last
+  one's gauge under 50%, where `not since(…)` its press is meant;
+- Akekuri's edit for Gilberta precise in the new gear ("Akekuri's
+  ultimate is ready and Rossi's ultimate is ready: Akekuri's ultimate,
+  then Rossi's", +1.36% ± 0.26 on 48 seeds, under the rule before round
+  106): for round 106's search;
+- the numbers of [the team's page](teams/si-mimino-rossi-akekuri.md)
+  again after round 106.
 
 **Gear (2026-11-15, `efsim gear` done for all three teams):** the
 search is chaotic: a small build change sends the beam to other

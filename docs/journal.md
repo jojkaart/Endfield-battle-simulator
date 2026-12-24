@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 447 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 449 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -48,6 +48,47 @@ a fight's damage. There the old report was wrong, by asking for the makers of a 
 
 **Next.** Step 5: what the core still refuses.
 
+## 2026-12-23: Round 108: a gear search that plays less, planned
+
+Goal: the owner finds the gear search too much like brute force and named
+two types of gear switches, those that move the rotation and those that
+don't. Find out what is true of that, then plan
+([gear.md](design/gear.md#a-gear-search-that-plays-less-round-108-planned)).
+No simulator code changed.
+
+Found (scripts/probes/gear: frozen-presses, loop-phases; designed on the two
+Si teams, judged on Kay and Ink Melt too):
+
+- Main's loop spent 83% of its CPU on the old engine: the list search's
+  rollouts 66%, analyses 17%. The whole gear step was 11%.
+- Damage-only switches: of the set builds hardly any (nearly every one has
+  another amount of Ultimate Gain Efficiency), of the swaps 11 of 48 to 45
+  of 45 a team.
+- The presses of a fight made again in other gear give the played damage to
+  the last bit where the list presses the same (161 loadouts). Times a curve
+  over efficiency they shortlist as well as 6 to 16 played seeds do.
+- That lead is lost in the final pick, whose noise is most of what every way
+  falls short by: 0.30 points for the scheme, 0.29 for 2 seeds of every
+  loadout, 1.04 for doing nothing.
+
+Decided after the plan's review: the rollouts first (round 111), then 2 seeds
+of everything and the best eight into round 104's race; the presses and
+the curve only if the gear step is still worth cutting after that. The
+review also found that predictions can't be compared with the gear worn, and
+that a proof needs teams in poor gear: Ink Melt's has nothing to gain.
+
+Dropped:
+
+- Drawing the player's delays by the press's number instead of its frame: it
+  hardly lowers the noise of a paired gain (1.93 to 1.56, 1.19 to 1.26, 1.28
+  to 1.13 points at 16 seeds) and plays another player.
+- Adding up a fight's landings for another panel, no fight at all: up to 7
+  points wrong where a crit is rolled, damage recorded or ATK kept.
+- Compiling only the panel anew: 0.7 of 17 s a gear step at 4 ms a compile.
+
+Problem: a queue behind a premerge took 40 min of the round; a fifth team
+(Estella) was left out for it.
+
 ## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
 
 Goal: the friction reports' points on the lock's queue, whose waits summed
@@ -89,6 +130,67 @@ Decisions:
 
 The places are in a new folder (`<queue>.places`): a process on older
 scripts empties the old one (`.pruned`) once the machine is up 30 min.
+
+## 2026-12-23: Round 104: ultimates ready together
+
+**Goal:** the owner: people tune a team's Ultimate Gain Efficiency so its
+ultimates come ready at about the same time. Does it pay on the owner's
+teams, and can the gear search find it?
+
+**Answer:** it pays, but only as gear and list together: matched bars
+alone give nothing, a list that waits loses in gear that isn't matched.
+What to farm, and the numbers, are on
+[the team's page](teams/si-mimino-rossi-akekuri.md#what-to-farm); how
+the search does it, [gear.md](design/gear.md#ultimates-ready-together-round-104).
+
+**Done:**
+
+- `efsim gear-loop --waiting-starts n`: a loop also from lists in which
+  the teammates' ultimates wait for the main damage dealer's, made from
+  the kits (waitinglists.ts, gearstarts.ts).
+- More than one build a set, with more and with less efficiency; the set
+  screen on up to 16 seeds instead of 2.
+- The gear ascent's seeds: up to 128 for those that may still be the
+  best, and a change decided on seeds it wasn't chosen by.
+- `efsim diagnose` prints how far apart the ultimates come ready.
+
+**The proof**, from today's gear and list against the farm set with its
+list, 512 fresh seeds, played before round 106's icon rule and before the
+review's fixes: Gilberta casual +1.2% ± 0.3 (−1.6% from the given
+start, +4.2% from zero energy), Mimino precise +5.1% ± 0.1. Split by the
+lead: on the same list the loop's gear is ahead by 1.2% ± 0.6 and 0.6% ±
+0.1, so the farm advice stays; with Mimino it is the list the loop found,
+now the new gear's precise list (examples/variants/).
+
+**What it doesn't show:** the ascent was changed after a first whole run
+missed (+1.9% where the farm set has +8%), and a second was stopped to
+add the confirmation; the third passed, on the same two teams. Ink Melt
+stays as it was, and no list waits there (no teammate's ultimate buffs
+the main damage dealer's). The Kay team's loop was stopped unfinished.
+
+**Decisions:** no search over whole-team gear: one operator at a time
+gets there once the list waits. Waiting starts are off by default: three
+loops took 47 min, before the review's cuts.
+
+**The code review** found that the race stopped at the first loadout
+beyond its noise, so where the fresh seeds refused it the others never got
+theirs (a change worth 4.1% ± 0.8 was passed over for one that wasn't).
+It is now decided inside the race and set aside. Seven ways to break the
+selection passed every test; race and screen are a module of their own
+now (gearrace.ts), tested on made-up numbers, and each of the seven fails
+a test. The loop also settles without repeating its last ascent, screens
+in two stages and plays runner-ups on 32 seeds, and the command prints
+all its loops' runs and time, not the kept one's alone. One plain loop on
+the fixed code and round 106's rule (Gilberta, casual, no waiting starts):
+10,908 runs in 8 min; its end is +1.8% ± 0.6 over the last plain loop's
+gear and level with the farm set with its list (+0.5% ± 0.7, 128 seeds).
+Its list search made Si's ultimate wait for Rossi's by itself; the last
+plain loop had kept the list.
+
+**Dead ends:** screening the waiting lists in today's gear (they lose
+there, and the order misleads: one line of efficiency more on each giver
+puts the winner among the first two); telling the loops' time from the
+screen's pace (8 min said, 47 taken).
 
 ## 2026-12-23: The diagnosis comes from the lean core
 
@@ -447,93 +549,3 @@ noticed, on 48 seeds that had chosen nothing, and +0.3% ± 1.0 on 48 others.
 Picking it out of a table for its number was itself a choice; it is kept for
 being plainer. The owner's casual list is worth +1.9% ± 1.2 over round 88's on
 the last seeds, +3.1% ± 1.1 (with the rule) on the first.
-
-## 2026-12-23: Round 101: two overlapping stops both hold a Corrosion's growth
-
-**Goal.** The owner: test the two simulators' rules for a Corrosion inside a
-time stop against the logs, then look for a simple change that fits better.
-Where a second stop begins before the first is over, the engine held the
-Corrosion's end and let its growth run on; the lean core held both.
-
-**Done.** The lean core's rule is the engine's too (clock.ts `shiftedStatuses`;
-evidence in [assumptions.md](design/assumptions.md), `status-in-stop`). In
-this order: growth and end are one buff's one timer in the data; the hold-outs
-don't get worse (plain 74.7 → 74.8%, 4 fights better, 1 worse); and, weakly,
-none of the 4 Corrosions on which the rules differ is closer the old way, but
-one alone tells them clearly apart.
-
-**Against it, plainly:** the development logs lose 115 plain hits (85.0 →
-84.7%; 112 with the several-targets fights), 141 of them 7910's alone. There
-the new rule leaves a Corrosion 2–3 frames short of a step as the next takes
-its shred over. The fight can't decide: either rule wins or loses with the
-hidden holds elsewhere in the span the other clocks leave them.
-
-**Corrected by the review.** I had put 7910's loss down to one hidden hold's
-new place, in the message of commit 4efb8369 too. The rules and the hold
-placements crossed say no: the old rule keeps the hits with either placement
-(503, 500), the new one loses them with either (362). The four cases are
-weaker than that message says, and "made inside a stop" is too narrow: two of
-the four were made 3 and 6 frames before any stop. The condition in the code
-is simpler since.
-
-**In the example teams** next to nothing: Ink Melt and Typhoeus with Perlica
-+0.00% ± 0.00 over 32 seeds and both starts; the other three teams' fights at
-one seed are the same. Of the hand-made timelines one moves, Si, Laevatain,
-Liino and Gilberta's: 2,499,634 → 2,492,527 (−0.28%). The lean core and the engine agree in all 192 fights of
-the Perlica team (32 seeds, both starts, three players) and on Ink Melt's, which
-had parted at seed 1001. Round 99 had 177 of 192 with that team's list of then;
-its one fight parted by Arcane's reset doesn't come up with today's.
-
-**Tried in all:** the two rules; twelve changes of the second (made in it isn't
-held, in an ultimate's or a break's alone, held only whole or only made whole
-inside, overlaps added up, added per operator, a break's stop added, the latest
-or the first stop wins, a break never holds, only ultimates hold); its growth −2
-to +4 frames late. The changes were worked out from the kept replays' stops,
-not each replayed. Two went through the whole log check: the rule, and the rule
-with 2 frames. The hold-outs were read once per rule, for the old rule, the new
-one and the new one with 2 frames.
-
-**Dropped: the growth 2 frames late.** The clean cases ask for it, the whole
-check goes against it, and nothing says whether it is the buff's delay or our
-frames: an open lead ([open-problems](open-problems.md) "Corrosion's growth:
-2 frames late?", `scripts/probes/corrosion/step-edge.ts`).
-
-**Went past the limit:** the lead had said to stop at the modifications there
-were. After that I tried +4 frames, and the ramp bounds' tolerance on three
-fights, one of them the fight it repairs; a run of it over every log was
-stopped, its hold-out numbers unread. The tolerance is a question of the log
-check's own, in open-problems, not evidence for this rule.
-
-**The neighbours:** an Electrification or a Combustion made inside a stop was
-held by a second one already (its end and ticks move with every stop), so the
-one rule covers all three. A reaction taken for the one it replaces
-(`holdNewStatuses`) is another matter and stays on the roadmap.
-
-## 2026-12-23: Round 98, step 2: the two Typhoeus teams' lists under round 99's icon rule
-
-**Goal.** The last two of the five example teams, searched once her combo's
-icon also comes up at the cooldown's end with 8 Signs held (round 99).
-
-**Done** (48 seeds from 10001 no choice was made on, both starts, ± paired,
-against the example's list before under the same rules):
-
-- Kay's team, casual 57,660 → 65,700 (+13.9% ± 1.0), precise 83,612 → 86,746
-  (+3.8% ± 0.5); Perlica's team, precise, 63,137 → 71,306 (+12.9% ± 0.6), its
-  complexity 87 → 62. Pages rewritten with the rotation in words; what they
-  keep on gear says it is of November and December.
-- Perlica's two 60 s timelines again from runs of the lists: 5,322,353 full
-  and 5,222,035 from zero.
-- Holding a combo's opener until the combo is ready: the four costliest pairs
-  of each of four lists of these teams, 16 edits, 8 seeds: the best +1.0% ± 1.0,
-  eight lose beyond twice their error. No list holds one.
-
-**Decisions.**
-
-- Kay's team has two lists that differ in two rules. One for both players was
-  the wish: the plain one is 1.3% ± 0.6 behind for the precise player, just
-  outside the noise, and the precise one 2.4% behind for the casual player.
-- Perlica's team gained mostly by leaving parts out that were made for old
-  rules (the Corrosion setup, two paired presses). A search only adds to and
-  changes a list near where it starts: it had not found them out by itself.
-
-**Next.** Akekuri instead of Si controlled in the owner's Si team.

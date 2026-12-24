@@ -37,6 +37,7 @@ import { SearchRuns } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { alternatives, gainText, underAssume } from "./assume.ts";
 import { playerWords } from "./player.ts";
+import { ultimatesReadyLine } from "./ultimateready.ts";
 
 // --- Probes: one gear stat line of a typical size ---------------------------------------------------------
 
@@ -313,6 +314,11 @@ const s1 = (x: number) => x.toFixed(1);
 /** A marginal value "+0.84% ± 0.05". */
 export const mvText = gainText;
 
+/** How many standard errors below another a candidate may be on its first seeds and still be played on more (the searches' staged seeds). */
+export const DROP_Z = 2;
+/** Below that bar: `m` is a paired gain over what the candidate would have to beat. */
+export const dropped = (m: { readonly gain: number; readonly se: number }) => m.gain + DROP_Z * m.se < 0;
+
 /** Whether a measured change is beyond its noise (two standard errors) and at least 0.1%. */
 export const beyondNoise = (m: { readonly gain: number; readonly se: number }) => Math.abs(m.gain) > 2 * m.se && Math.abs(m.gain) >= 0.001;
 
@@ -422,6 +428,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
       ]),
       ["l", "r", "r", "r", "r", "r", "r", "r", "r", "l", "r", "r", "l", "r", "r"],
     ),
+    ultimatesReadyLine(dg, name),
     `Team SP: at the cap ${s1(dg.sp.atCapSeconds)} s; lost to it ${n0(dg.sp.wastedRegen)} by regeneration, ${n0(dg.sp.wastedGrants)} by grants.`,
     "",
     `What drives ${name(dg.main)} (the most damage; ${s1(dg.mainUltimates)} ultimates): other operators' effects on its hits (uptime on it; share of its damage, and of its ultimate's, they applied to):`,
