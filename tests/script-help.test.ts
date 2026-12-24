@@ -11,11 +11,11 @@ const DIR = join(import.meta.dirname, "../scripts");
 /** The guard line a new script takes (scripts/scratch-template.ts's), quoted by the messages below. */
 const GUARD = "if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {";
 /**
- * An entry guard: a code line comparing process.argv[1] with import.meta.url, whatever its spelling (`?? ""`,
- * `new URL(…).pathname`, a `file://${…}` template; round 84, the round-74-d-si-rossi report point 4 and the
- * round-81-b-compiled-kits report point 2: one literal spelling was matched, and the message didn't say which).
+ * An entry guard: a code line comparing process.argv[1] with import.meta.url or import.meta.filename, whatever its
+ * spelling (`?? ""`, `new URL(…).pathname`, a `file://${…}` template; round 84, the round-74-d-si-rossi report point 4
+ * and the round-81-b-compiled-kits report point 2: one literal spelling was matched, and the message didn't say which).
  */
-const isGuard = (line: string) => /process\.argv\[1\].*===?.*import\.meta\.url|import\.meta\.url.*===?.*process\.argv\[1\]/.test(line) && !/^\s*(\/\/|\*)/.test(line);
+const isGuard = (line: string) => /process\.argv\[1\].*===?.*import\.meta\.(url|filename)|import\.meta\.(url|filename).*===?.*process\.argv\[1\]/.test(line) && !/^\s*(\/\/|\*)/.test(line);
 const hasEntry = (file: string) => readFileSync(file, "utf8").split("\n").some(isGuard);
 
 /** Scripts whose header names subcommands but whose entry doesn't answer `<sub> --help` yet, with why. */
@@ -93,7 +93,7 @@ describe("probes' --help", () => {
 
   it("takes the help inside an entry guard of any spelling, and none in a comment", () => {
     const probe = (guard: string) => `function helper() {\n  spawnSync("x");\n}\n${guard} {\n  if (!printHelp(process.argv.slice(2), import.meta.url)) main();\n}\n`;
-    for (const g of [GUARD.slice(0, -2), 'if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url))', "if (import.meta.url === `file://${process.argv[1]}`)", "if (process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname)"]) expect(answersLate(probe(g)), g).toBe(false);
+    for (const g of [GUARD.slice(0, -2), 'if (resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url))', "if (import.meta.url === `file://${process.argv[1]}`)", "if (process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname)", "if (process.argv[1] === import.meta.filename)"]) expect(answersLate(probe(g)), g).toBe(false);
     for (const g of ["if (true)", `// ${GUARD}\nif (true)`]) expect(answersLate(probe(g)), g).toBe(true);
   });
 });
