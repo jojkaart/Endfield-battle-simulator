@@ -1,10 +1,8 @@
 // scripts/team-ab.ts: the identity check's normalisation and the numbers read from an `efsim rules` run.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, parseRules, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, SHORT_SEED_TEAMS, type Side, type SideNumbers, takesRulesJson, TEAMS, teamOperators, ticketPlan, variantResults } from "../scripts/team-ab.ts";
+import { assumeArgs, checkBase, checkMode, compareSides, type CliResult, identity, identityOnlyLines, leftOutTeams, locked, type LockedDeps, movedTeams, normalized, READER_FILES, readerChanged, readerTeam, readRules, seedsKind, seedsRows, seedTeams, SHORT_SEED_TEAMS, type Side, TEAMS, teamOperators, ticketPlan, variantResults } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -16,30 +14,31 @@ Shares (seed 1001): Si 44.9%, Estella 40.1%
 Reference: the scenario's own rotation on the timeline (60 s): 3,473,974 (57,900 DPS over its 60 s); the rules' first 60 s: 3,710,228 (+6.80%)
 `;
 
-/** A side's rules run, read. */
-const numbers = (text: string): SideNumbers => ({ ok: true, numbers: readRules(text) });
+/** A rules run's `--json` record. */
+const record = { kind: "rules", sustained: { mean: 61837.4, sd: 719.6, min: 0, max: 0 }, robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, reference: { total: 3473974, seconds: 60 }, shares: [{ operator: "a", name: "Si", share: 0.4491 }, { operator: "b", name: "Estella", share: 0.401 }], perSeed: [61116.6, 62558.4] };
+/** What team-ab reads of it, with some of it changed. */
+const numbers = (change: object = {}) => readRules(JSON.stringify({ ...record, ...change }));
 
 describe("team-ab", () => {
-  it("reads a rules run's numbers", () => {
-    expect(parseRules(sample)).toEqual({ sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: null, engine: "old engine" });
-    expect(parseRules(`${sample}Per seed (sustained DPS, seeds 1001–1002): 61117 62558\n`).perSeed).toEqual([61117, 62558]);
-    expect(parseRules("nothing").sustained).toBeNull();
+  it("reads a rules run's record, rounded as the text rounds it", () => {
+    const read = { sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: [61117, 62558] };
+    expect(numbers()).toEqual({ ok: true, numbers: read });
+    expect(numbers({ reference: { total: 1, seconds: 300 } })).toEqual({ ok: true, numbers: { ...read, timeline60: null } });
   });
 
-  // Round 62 (the round-60-lock-team-ab-rules report point 1): a tree's `--json` record read as its text would be.
-  it("reads a rules run's record, rounded as the text rounds it, and a text run by parseRules", () => {
-    const record = { kind: "rules", sustained: { mean: 61837.4, sd: 719.6, min: 0, max: 0 }, robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, reference: { total: 3473974, seconds: 60 }, shares: [{ operator: "a", name: "Si", share: 0.4491 }, { operator: "b", name: "Estella", share: 0.401 }], perSeed: [61116.6, 62558.4] };
-    expect(readRules(JSON.stringify(record))).toEqual({ ...parseRules(sample), perSeed: [61117, 62558] });
-    expect(readRules(JSON.stringify({ ...record, reference: { total: 1, seconds: 300 } })).timeline60).toBeNull();
-    expect(readRules(sample)).toEqual(parseRules(sample));
-    expect(takesRulesJson(join(dirname(fileURLToPath(import.meta.url)), ".."))).toBe(true);
-    expect(takesRulesJson("/nonexistent")).toBe(false);
+  // Rule lists play on the lean core since round 103; until round 116 a report fell back to the old engine for some.
+  it("compares no number of the old engine", () => {
+    expect(numbers({ engine: "lean core" }).ok).toBe(true);
+    expect(numbers({ engine: "old engine" })).toEqual({ ok: false, error: expect.stringContaining("on the old engine") });
+    // The commit before the one that brought ruleruns.ts.
+    expect(() => checkBase("3653cd23^")).toThrow(/--base 3653cd23\^: its rule lists play on the old engine.*round 103/);
+    expect(() => checkBase("HEAD")).not.toThrow();
   });
 
   it("compares two checkouts' outputs without their provenance", () => {
     expect(normalized(sample)).toBe(normalized(sample.replace("code at 70dc452 with uncommitted changes", "code at c83c9e5")));
     expect(normalized(sample)).not.toBe(normalized(sample.replace("61,837", "61,838")));
-    // Round 103: nor is the engine that played it.
+    // A header from rounds 103 to 115 named the engine that played it.
     const played = (by: string) => normalized(sample.replace("; code at", `; played on the ${by}; code at`));
     expect([played("lean core"), played("old engine: the core lacks a dodge (the options), a cue (rule 2)")]).toEqual([normalized(sample), normalized(sample)]);
     // Round 54 (the round-53-combo-windows report point 3): a rules header's readings are no difference of the fight.
@@ -142,14 +141,14 @@ describe("team-ab", () => {
   it("tables every side, its change against the first, and a side whose rules run fails", () => {
     const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "c-d", energy: "zero" as const, scenario: "s", rules: "r" }];
     const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? sample : sample.replace("61,837 (sd 720", "62,455 (sd 700")));
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? {} : { sustained: { mean: 62455, sd: 700 } }));
     expect(rows[0]).toBe("| Team | Energy | | Base (x) | Now | Change |");
     expect(rows[1]).toBe("|---|---|---|---|---|---|");
     expect(rows[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 62,455 (700) | +1.00% |");
     expect(rows[3]).toBe("| | | as a bot / at 0.6 s | 62,841 / 61,208 | 62,841 / 61,208 | +0.00% / +0.00% |");
     expect(rows.at(-1)).toBe("| c-d | zero | unchanged (its own fight is the same: the team page's numbers) | | | |");
     const three: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }, { label: "q=free", tree: "/t", assume: ["--assume", "q=free"] }];
-    const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : numbers(sample)));
+    const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : numbers()));
     expect(v[0]).toBe("| Team | Energy | | plain | q=queue | vs plain | q=free | vs plain |");
     expect(v[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
   });
@@ -158,31 +157,22 @@ describe("team-ab", () => {
   it("adds the paired change ± se per start and the objective across starts where every side gave its seeds", () => {
     const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "a-b", energy: "zero" as const, scenario: "s", rules: "r" }];
     const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const seeds = (xs: number[]) => `${sample}Per seed (sustained DPS, seeds 1001–1004): ${xs.join(" ")}\n`;
     const base = { full: [100, 110, 90, 100], zero: [80, 90, 70, 80] };
     const now = { full: [102, 112, 92, 102], zero: [80, 91, 69, 80] };
-    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(seeds((s.tree === "/b" ? base : now)[r.energy])));
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers({ perSeed: (s.tree === "/b" ? base : now)[r.energy] }));
     expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 100 | 102 | +2.00% ± 0.00 (a gain beyond twice its standard error) |");
     expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 80 | 80 | +0.00% ± 0.51 (within the noise) |");
     expect(rows.at(-1)).toBe("| a-b | across starts | the objective (mean of both starts per seed) | 90 | 91 | +1.11% ± 0.23 (a gain beyond twice its standard error) |");
-    // A side without its seeds (an older base): no paired rows.
-    const old = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(s.tree === "/b" ? sample : seeds(now[r.energy])));
-    expect(old.some((l) => l.includes("paired"))).toBe(false);
+    // A side whose run failed: no paired rows.
+    const failed = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(s.tree === "/b" ? { engine: "old engine" } : { perSeed: now[r.energy] }));
+    expect(failed.some((l) => l.includes("paired"))).toBe(false);
   });
 
-  // Round 103 (docs/design/lean-core-stage3.md "Which engine plays"): two engines are never paired.
-  it("doesn't compare two sides that played on different engines", () => {
-    const run = { team: "a-b", energy: "full" as const, scenario: "s", rules: "r" };
-    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const rows = seedsRows(two, [run], new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? sample : sample.replace("; code at", "; played on the lean core; code at")));
-    expect(rows.slice(2)).toEqual(["| a-b | full | not compared: Base (x) played on the old engine, Now played on the lean core | | | |"]);
-  });
-
-  it("plays a team under every variant in one table, which has one engine", () => {
+  it("plays a team under every variant in one table", () => {
     const sides: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }];
     const runs = (["full", "zero"] as const).map((energy) => ({ team: "a-b", energy, scenario: "s", rules: "r" }));
     const asked: string[] = [];
-    const table = [{ kind: "rules-table" }, { perSeed: [[100, 120], [80, 80]], engine: "old engine" }, { perSeed: [[102, 122.4], [80, 80]], engine: "old engine" }].map((x) => JSON.stringify(x)).join("\n");
+    const table = [{ kind: "rules-table" }, { perSeed: [[100, 120], [80, 80]] }, { perSeed: [[102, 122.4], [80, 80]] }].map((x) => JSON.stringify(x)).join("\n");
     const results = variantResults(sides, { variant: ["q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (asked.push(args.join(" ")), { ok: true, text: table }));
     const rows = seedsRows(sides, runs, new Set(["a-b"]), "1001", results);
     expect(asked).toEqual(["rules examples/a-b.scenario.json examples/a-b.rules.json --also examples/a-b-zero.scenario.json --variant q=queue --json --seeds 2 --first-seed 1001"]);

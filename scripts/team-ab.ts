@@ -10,9 +10,8 @@
 // and a table: sustained DPS (sd), as a bot, at 0.6 s, the scenario's 60 s timeline, the shares, and (round 60, the
 // round-59-rule-driver report point 1) the paired change ± its standard error per start and the objective across
 // starts (the mean of both starts per seed), in `efsim rules --compare`'s words: each side's rules run gives its seeds
-// (round 62: its `--json` record, rules.ts RulesRecord, where the tree has it; else `--per-seed`'s line of its text; a
-// base whose rules command predates both gets no paired rows, said on stderr). Two sides whose lists played on different
-// engines (rules.ts RulesRecord.engine; before round 103 always the old one) aren't compared: a row says so.
+// in its `--json` record (rules.ts RulesRecord). Rule lists play on the lean core since round 103: a base from before is
+// refused, and a team or list its commit still played on the old engine is a row that says so.
 //
 // Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
 //        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n] [--force] [--identity-only]
@@ -25,9 +24,8 @@
 //            took a scratch loop of `efsim rules --assume …` per team): the working tree plain against each variant's
 //            readings (`--assume` on simulate and rules; a comma joins readings into one variant), the identity check
 //            and the seeds the same, the table a column per variant with its change against plain. A team's seeds are one
-//            `efsim rules … --variant` table, which plays every side on the same engine (round 103); it has no bot, no
-//            slow player and no shares. Its readings are checked against the kits' and the engine's assumptions before
-//            the queue
+//            `efsim rules … --variant` table; it has no bot, no slow player and no shares. Its readings are checked
+//            against the kits' and the engine's assumptions before the queue; one the lean core lacks fails its row
 //   --identity-only  the identity check alone (round 54, the round-52-tools report point 2): its rows and the
 //            "changed" or "unchanged" line, then the EFSIM-DONE line, no seed run queued (a reading's or a change's
 //            reach over the teams in a minute). A rules run's header naming its readings (`; assuming …`) is no
@@ -53,7 +51,7 @@
 // tickets only for a --team list too large for a short job.
 // Round 64 (the round-62-rules-lock report point 2): a change to team-ab itself or to the rules command whose output it
 // reads (READER_FILES) between --base and the tree runs one team's seeds even when every fight is the same (the
-// smallest rules list, readerTeam), so the reader is checked on both forms without --force over every team.
+// smallest rules list, readerTeam), so the reader is checked without --force over every team.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -65,7 +63,7 @@ import { tmpdir } from "node:os";
 import { startsObjective } from "@efsim/engine";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { pct as formatPct } from "../packages/cli/src/format.ts";
-import { CHECKS_HEAD, exampleTeams, pairedText, PER_SEED_HEAD, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { CHECKS_HEAD, exampleTeams, pairedText, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { recordedMs } from "./lockqueue.ts";
 import { lockHistory, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -101,7 +99,7 @@ export function leftOutTeams(given: readonly string[], changed: readonly string[
 }
 
 /** The files whose change moves how team-ab reads a side's rules output: itself and the rules command it runs. */
-export const READER_FILES = ["scripts/team-ab.ts", "packages/cli/src/rules.ts", "packages/cli/src/ruleruns.ts", "packages/cli/src/rulespool.ts", "packages/cli/src/commands/rules.ts"] as const;
+export const READER_FILES = ["scripts/team-ab.ts", "packages/cli/src/rules.ts", "packages/cli/src/ruleruns.ts", "packages/cli/src/commands/rules.ts"] as const;
 
 /** The READER_FILES that differ between --base and the code compared (`now`: a commit, else the working tree). */
 export function readerChanged(base: string, now?: string, root = ROOT): string[] {
@@ -133,7 +131,7 @@ export function normalized(text: string): string {
   // A rules run's header names its readings (`; assuming <id>=<r>, …`): a run under a reading no team's fight reads
   // differs only there (round 54, the round-53-combo-windows report point 3: "differs" for a team without Typhoeus).
   // Round 71 (the si-mimino-rossi-endmin-team report point 1): the example checks' line (rules.ts CHECKS_HEAD) describes
-  // the list, and a base whose rules command predates it has none. Round 103: neither is the engine that played it.
+  // the list, and a base whose rules command predates it has none. A header from rounds 103 to 115 names the engine too.
   return text
     .replace(/; played on the (?:lean core|old engine).*?(?=; code at )/g, "")
     .replace(/code at [0-9a-f]+( with uncommitted changes)?/g, "code at …")
@@ -143,38 +141,19 @@ export function normalized(text: string): string {
     .join("\n");
 }
 
-/** The numbers a rules run's output gives (null where a line is missing). */
+/** The numbers of a rules run, rounded as its text rounds them (null: a variant's table, or a reference of another length, has none). */
 export interface RulesNumbers {
-  readonly sustained: number | null;
-  readonly sd: number | null;
+  readonly sustained: number;
+  readonly sd: number;
   readonly bot: number | null;
   readonly slow: number | null;
   readonly timeline60: number | null;
   readonly shares: string | null;
-  /** Each seed's sustained DPS (`efsim rules --per-seed`), null for a tree whose rules command predates it. */
-  readonly perSeed: readonly number[] | null;
-  /** RulesRecord.engine; a tree from before round 103 has the old one alone. */
-  readonly engine: string;
+  /** Each seed's sustained DPS. */
+  readonly perSeed: readonly number[];
 }
 
-const n = (s: string | undefined) => (s === undefined ? null : Number(s.replace(/,/g, "")));
-
-export function parseRules(text: string): RulesNumbers {
-  const sus = /Sustained DPS after the opener[^:]*: ([\d,]+)(?: ± [\d,]+)? \(sd ([\d,]+)/.exec(text);
-  const rob = /delay 0 \(a bot\) ([\d,]+);.*0\.6 s ([\d,]+)/.exec(text);
-  const ref = /scenario's own rotation on the timeline \(60 s\): [\d,]+ \(([\d,]+) DPS/.exec(text);
-  const shares = /^Shares \(seed \d+\): (.*)$/m.exec(text);
-  const seeds = text.split("\n").find((l) => l.startsWith(PER_SEED_HEAD));
-  const perSeed = seeds === undefined ? null : (seeds.slice(seeds.indexOf("): ") + 3).trim().split(/\s+/).map(Number));
-  return { sustained: n(sus?.[1]), sd: n(sus?.[2]), bot: n(rob?.[1]), slow: n(rob?.[2]), timeline60: n(ref?.[1]), shares: shares?.[1] ?? null, perSeed, engine: /; played on the (lean core|old engine)/.exec(text)?.[1] ?? OLD_ENGINE };
-}
-const OLD_ENGINE = "old engine";
-
-/**
- * The numbers of a rules run's `--json` record (round 62, the round-60-lock-team-ab-rules report point 1: the prose
- * read by regexes, each new number a new regex an older tree lacked), rounded as the text rounds them, so a table read
- * from records and one read from the text are the same.
- */
+/** The numbers of a rules run's `--json` record. */
 export function numbersOfRecord(r: RulesRecord): RulesNumbers {
   const ref = r.reference && r.reference.seconds === 60 ? Math.round(r.reference.total / r.reference.seconds) : null;
   return {
@@ -185,41 +164,29 @@ export function numbersOfRecord(r: RulesRecord): RulesNumbers {
     timeline60: ref,
     shares: r.shares.map((s) => `${s.name} ${formatPct(s.share)}`).join(", "),
     perSeed: r.perSeed.map((x) => Math.round(x)),
-    engine: (r as Partial<RulesRecord>).engine ?? OLD_ENGINE,
   };
 }
 
 /** A side's numbers from a case of a rules table (`efsim rules … --variant <v> --json`) on one of its starts. */
-export function numbersOfCase({ perSeed, engine }: Pick<TableCaseRecord, "perSeed" | "engine">, start: number): RulesNumbers {
+export function numbersOfCase({ perSeed }: Pick<TableCaseRecord, "perSeed">, start: number): RulesNumbers {
   const xs = perSeed[start] ?? [];
   const sustained = mean(xs);
   const sd = Math.sqrt(mean(xs.map((x) => (x - sustained) ** 2)));
-  return { sustained: Math.round(sustained), sd: Math.round(sd), bot: null, slow: null, timeline60: null, shares: null, perSeed: xs.map((x) => Math.round(x)), engine };
+  return { sustained: Math.round(sustained), sd: Math.round(sd), bot: null, slow: null, timeline60: null, shares: null, perSeed: xs.map((x) => Math.round(x)) };
 }
 
-/** A rules run's numbers: from its `--json` record (a line starting `{`), else from its text (an older tree: parseRules). */
-export function readRules(text: string): RulesNumbers {
-  const t = text.trim();
-  return t.startsWith("{") ? numbersOfRecord(JSON.parse(t) as RulesRecord) : parseRules(text);
+/** The numbers of a rules run's `--json` output. A tree of rounds 103 to 115 fell back to the old engine and said so in its record. */
+export function readRules(json: string): SideNumbers {
+  const record = JSON.parse(json) as RulesRecord & { readonly engine?: string };
+  if (record.engine === "old engine") return { ok: false, error: "its commit played this on the old engine, whose numbers aren't compared with the lean core's" };
+  return { ok: true, numbers: numbersOfRecord(record) };
 }
 
-/** Whether a tree's `efsim rules` takes `--json` (round 62): its rules.ts names RULES_RECORD_KIND. */
-export const takesRulesJson = (tree: string): boolean => {
-  try {
-    return readFileSync(join(tree, "packages/cli/src/rules.ts"), "utf8").includes("RULES_RECORD_KIND");
-  } catch {
-    return false;
-  }
-};
-
-/** Whether a tree's `efsim rules` takes `--per-seed` (round 60): an older base's doesn't, and its runs then get no paired rows. */
-export const takesPerSeed = (tree: string): boolean => {
-  try {
-    return readFileSync(join(tree, "packages/cli/src/commands/rules.ts"), "utf8").includes('"per-seed"');
-  } catch {
-    return false;
-  }
-};
+/** Throws where a base plays rule lists on the old engine alone. */
+export function checkBase(base: string, root = ROOT): void {
+  const { status } = spawnSync("git", ["cat-file", "-e", `${base}:packages/cli/src/ruleruns.ts`], { cwd: root, stdio: "ignore" });
+  if (status !== 0) throw new Error(`--base ${base}: its rule lists play on the old engine, whose numbers aren't compared with the lean core's: take a commit from round 103 on (2026-12-23), or run that commit's own team-ab`);
+}
 
 /** A CLI run's output, or its failure: the error's last stderr line (a scenario that stops playing throws there). */
 export type CliResult = { readonly ok: true; readonly text: string } | { readonly ok: false; readonly error: string };
@@ -326,7 +293,7 @@ export function identity(sides: readonly Side[], runs: readonly Run[], firstSeed
   for (const r of runs) {
     const probes: [string, string[]][] = [
       ["simulate", ["simulate", r.scenario, "--verbose"]],
-      ["one rules seed", ["rules", r.scenario, r.rules, "--seeds", "1", "--first-seed", firstSeed, "--workers", "1"]],
+      ["one rules seed", ["rules", r.scenario, r.rules, "--seeds", "1", "--first-seed", firstSeed]],
     ];
     for (const [what, args] of probes) {
       const a = run(first.tree, [...args, ...first.assume]);
@@ -358,8 +325,7 @@ export function identityOnlyLines(moved: readonly string[], values: { readonly v
 /**
  * The table: the rules runs on every side for the teams in `ran`, an "unchanged" row for the others; a column per
  * side, each after the first with its change against the first ("Change" for two trees, "vs plain" for variants). A
- * side whose rules run fails shows its error; sides that played on different engines are named, not compared.
- * `results`: each team's and energy's rules numbers per side.
+ * side whose rules run fails shows its error. `results`: each team's and energy's rules numbers per side.
  */
 export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: ReadonlySet<string>, firstSeed: string, results: (r: Run, side: Side) => SideNumbers): string[] {
   const change = sides.length === 2 && !sides[1]?.assume.length ? "Change" : "vs plain";
@@ -374,10 +340,6 @@ export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: Rea
     }
     const outs = sides.map((s) => results(r, s));
     const nums = outs.map((o) => (o.ok ? o.numbers : null));
-    if (new Set(nums.flatMap((x) => x?.engine ?? [])).size > 1) {
-      rows.push(`| ${r.team} | ${r.energy} | not compared: ${sides.flatMap((s, i) => (nums[i] ? [`${s.label} played on the ${nums[i]?.engine}`] : [])).join(", ")} |${blank}`);
-      continue;
-    }
     const has = (field: keyof RulesNumbers) => nums.some((x) => x && x[field] !== null);
     const cell = (i: number, f: (x: RulesNumbers) => string) => (nums[i] ? f(nums[i] as RulesNumbers) : `fails: ${(outs[i] as { error: string }).error}`);
     const line = (label: string, f: (x: RulesNumbers) => string, d: (a: RulesNumbers, b: RulesNumbers) => string) =>
@@ -388,7 +350,7 @@ export function seedsRows(sides: readonly Side[], runs: readonly Run[], ran: Rea
     if (has("shares")) rows.push(line(`| | shares (seed ${firstSeed})`, (x) => x.shares ?? "-", () => ""));
     // Round 60 (the round-59-rule-driver report point 1): the paired change ± its standard error per start, and the
     // objective across starts (the mean of full energy and from zero per seed) once both starts ran, in `efsim rules
-    // --compare`'s words; only where every side's rules run gave its seeds (`--per-seed`).
+    // --compare`'s words; only where every side's rules run went through.
     const seeds = nums.map((x) => x?.perSeed ?? null);
     if (seeds.every((s) => s !== null)) {
       const each = seeds as (readonly number[])[];
@@ -436,15 +398,11 @@ export function variantResults(sides: readonly Side[], values: Pick<Values, "var
 
 function seedsTable(sides: readonly Side[], runs: readonly Run[], ran: ReadonlySet<string>, values: Values): string {
   if (values.variant.length > 0) return seedsRows(sides, runs, ran, values["first-seed"], variantResults(sides, values)).join("\n") + "\n";
-  // Each side's record (`--json`, round 62) where its tree has it, else its text with each seed's line (`--per-seed`,
-  // round 60); a side with neither (an older base): no paired rows, said once.
-  const rulesForm = (tree: string) => (takesRulesJson(tree) ? ["--json"] : takesPerSeed(tree) ? ["--per-seed"] : []);
   const results = (r: Run, side: Side): SideNumbers => {
     process.stderr.write(`team-ab: ${r.team} (${r.energy}): rules, ${side.label}…\n`);
-    const out = cli(side.tree, ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"], ...rulesForm(side.tree)]);
-    return out.ok ? { ok: true, numbers: readRules(out.text) } : out;
+    const out = cli(side.tree, ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"], "--json"]);
+    return out.ok ? readRules(out.text) : out;
   };
-  if (!sides.every((s) => takesRulesJson(s.tree) || takesPerSeed(s.tree))) process.stderr.write("team-ab: a side's `efsim rules` predates --per-seed (round 60): no paired change ± se rows\n");
   return seedsRows(sides, runs, ran, values["first-seed"], results).join("\n") + "\n";
 }
 
@@ -456,6 +414,7 @@ async function main(argv: string[]): Promise<number> {
   const values = parse(argv);
   const teams = values.team.length ? values.team : [...TEAMS];
   const runs = runsOf(teams);
+  if (checkMode(values) === "base") checkBase(values.base as string);
   const t = trees(values);
   // The game data each side's simulations read: its own commit's newest version (at-commit.ts linkTreeData).
   const dataLines = values.variant.length ? `team-ab: ${treeDataLine("the tree", t.now)}\n` : `team-ab: ${treeDataLine(`at ${values.base ?? "?"}`, t.sides[0]?.tree ?? t.now)}\nteam-ab: ${treeDataLine("now", t.now)}\n`;
@@ -525,7 +484,7 @@ const LOCKED: LockedDeps = { run: runLockedAsync, snapshot: () => snapshotCommit
 export async function locked(argv: string[], deps: LockedDeps = LOCKED): Promise<number> {
   const values = parse(argv);
   // What can fail without the code, before the queue (round 13): the base commit or the readings, and the teams' files.
-  if (checkMode(values) === "base") shortRef(values.base as string);
+  if (checkMode(values) === "base") checkBase(shortRef(values.base as string));
   else await checkReadings(values.variant);
   runsOf(values.team.length ? values.team : [...TEAMS]);
   if (values.team.length && values.base) {

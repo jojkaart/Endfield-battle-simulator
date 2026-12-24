@@ -73,8 +73,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 **How it stays right**
 
 9. **Refuse, never approximate.** A kit feature the compiler doesn't know stops the run before the fight, naming the kit
-   and the field. `efsim rules`' report and table then play on the old engine and say so in their first line; everything
-   else refuses.
+   and the field. Whoever asked for the run is told in one line, with what to do instead (cli ruleruns.ts
+   `CorePlayer.refuse`); no command falls back on the old engine.
 10. **Simplify first, then port.** Porting reads every rule of the old engine closely, which is the chance to ask what it is
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
@@ -243,7 +243,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 |---|---|---|
 | 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; a report on a refused team falls back by name, a search refuses it | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; what it can't play is refused by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis, the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 

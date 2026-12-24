@@ -9,7 +9,7 @@ import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSea
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
-import { BATTLE_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
+import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
 export default command({
   name: "rules",
@@ -18,9 +18,9 @@ export default command({
                                           reaction delay over a long fight: sustained DPS after the opener,
                                           its spread over seeds, robustness to the delay, rules fired,
                                           learnability; the scenario's own rotation as the 60 s reference.
-                                          The report and the tables play on the lean core, or, where that can't
-                                          play everything asked for, on the old engine: their first line says
-                                          which, and what the core lacks. The old engine's runs aren't checked
+                                          What such a player can't play (a few stage enemies, an enemy action at a
+                                          given time, a dive, …) is refused before the first fight, with what to do
+                                          instead
   efsim rules <scenario.json> <rules.json|dir> <rules.json|dir>…   Several lists (a folder: its *.rules.json) on
                                           common seeds (default 32 from 1001: --seeds, --first-seed) and both starts
                                           (--also, default the zero-energy companion; "none"), in one batch: per list
@@ -53,7 +53,7 @@ export default command({
                                           several lists or cases, and --guided
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
-                [--seeds k]               Delay seeds (default 48; 5 where the old engine plays)
+                [--seeds k]               Delay seeds (default 48)
                 [--first-seed n]          The first of them (default 1; 1001: fresh seeds, for numbers to write down)
                 [--compare <rules.json>]  Another list against this one: the paired gain ± standard error on seeds
                                           1–k and on fresh seeds 1001… (--fresh n, default 32; 0: none); with a
@@ -63,10 +63,7 @@ export default command({
                                           si-haste-every-end=every-end, in-game test 109; the kits register them)
                 [--assumptions]           Also under each other reading of the team's kits' open assumptions: the
                                           list's DPS and whether --compare's verdict holds or flips there
-                [--workers n]             Worker threads of the old engine (default: cores less one; 1: none); the
-                                          lean core plays in the command's own thread
-                [--per-seed]              Also a line of each seed's sustained DPS (an older tree's form; team-ab
-                                          reads --json where a tree has it)
+                [--reach-share s]         As for simulate
                 [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
                                           sustained DPS and whole-fight damage, the damage per operator and skill
                                           kind, the bot and slow runs, the shares, the fired counts, the reference,
@@ -82,8 +79,7 @@ export default command({
                                           status and Stagger by its owner, then the SP and the ultimate energy a
                                           teammate gave; docs/design/rules.md "The contribution report"), per
                                           operator against its own damage and per source, over the seeds ± the
-                                          standard error (in --json's record too); not for a team or list the lean
-                                          core can't play
+                                          standard error (in --json's record too)
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --guided's --out writes it so too
@@ -137,7 +133,7 @@ export default command({
                                           from 3001, --out the best one's
 `,
   options: {
-    ...BATTLE_OPTIONS,
+    ...FIGHT_OPTIONS,
     duration: { type: "string" },
     player: { type: "string" },
     reaction: { type: "string" },
@@ -149,7 +145,6 @@ export default command({
     fresh: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
     assumptions: { type: "boolean", default: false },
-    "per-seed": { type: "boolean", default: false },
     json: { type: "boolean", default: false },
     "by-kind": { type: "boolean", default: false },
     contribution: { type: "boolean", default: false },
@@ -233,7 +228,7 @@ export default command({
       if (values.also !== undefined && values.also !== "none") throw new Error("--also: each <scenario.json>:<rules.json> case's second start is its own -zero companion (or --also none)");
     }
     if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || values.variant.length || values["scenario-variant"].length || derived)) {
-      for (const o of ["compare", "out", "format", "per-seed", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
+      for (const o of ["compare", "out", "format", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = listFiles();
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
@@ -253,14 +248,13 @@ export default command({
       // stderr with --json, whose stdout is JSON lines only (round 72, the round-71-rules-searches report point 4).
       const notes = variantNotes(scenarios);
       if (values.json) for (const n of notes) process.stderr.write(`${n}\n`);
-      const table = await rulesTable(data(), scenario, rows, {
+      const table = rulesTable(data(), scenario, rows, {
         ...opt("seconds", positive(values.duration, "duration")),
         ...opt("reactionSeconds", reaction),
         ...opt("seeds", positive(values.seeds, "seeds", true)),
         ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
         ...(cases.length ? (caseSecond ? { also: { scenario: caseSecond, label: "each scenario from zero energy" } } : {}) : also ? { also: { scenario: alsoScenario(), label: also } } : {}),
         ...(player ? { player } : {}),
-        ...opt("workers", positive(values.workers, "workers", true)),
         json: values.json,
         progress: (line) => process.stderr.write(line + "\n"),
       });
@@ -275,7 +269,7 @@ export default command({
       return `Wrote ${values.out} (the list in the examples' form).`;
     }
     if (values.guided) {
-      for (const o of ["compare", "format", "per-seed", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
+      for (const o of ["compare", "format", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
       if (values.variant.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
@@ -352,9 +346,7 @@ export default command({
       ...(also && objective !== "first" ? { also: { scenario: alsoScenario(), label: also } } : {}),
       ...(values.fresh !== undefined ? { fresh: Number(values.fresh) } : {}),
       ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
-      ...opt("workers", positive(values.workers, "workers", true)),
       assumptions: values.assumptions,
-      perSeed: values["per-seed"],
       byKind: values["by-kind"],
       contribution: values.contribution,
       json: values.json,

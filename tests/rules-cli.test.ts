@@ -5,12 +5,13 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { advance, apply, createContext, init, kitAssumptions, PLAYER_PROFILES, resolveRuleList, rulesFight, simulate, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
-import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
@@ -26,26 +27,19 @@ const OWNER = join(ROOT, "examples/estella-si-akekuri-arcane.scenario.json");
 const owner = readScenario(OWNER);
 const SI = "chr_0036_jsspsi";
 
-/** The same fight on the old engine: the core refuses to keep what each landing was computed from. */
-const onTheOld = (scenario: TimelineScenario): TimelineScenario => ({ ...scenario, keepInputs: true });
-
 describe("the plain report", () => {
-  it("says the same of what a run skipped on either engine", async () => {
+  it("says what a run skipped", () => {
     const [scenario, list] = [readScenario(join(ROOT, "examples/ink-melt.scenario.json")), readRuleList(join(ROOT, "examples/ink-melt.rules.json"))];
-    const report = (played: TimelineScenario) => rulesCommand(data, played, list, "l", { seconds: 30, seeds: 1, workers: 1 });
-    const [core, old] = [await report(scenario), await report(onTheOld(scenario))];
-    expect([core, old].map((text) => /played on the (lean core|old engine)/.exec(text)?.[1])).toEqual(["lean core", "old engine"]);
-    const skipped = (text: string) => /^Skipped .*$/m.exec(text)?.[0];
-    expect(skipped(core)).toMatch(/1 press given up.*first at 6\.0 s: Laevatain's battle skill\).* never fired\.$/);
-    expect(skipped(core)).toBe(skipped(old));
+    const text = rulesCommand(data, scenario, list, "l", { seconds: 30, seeds: 1 });
+    expect(text).toMatch(/^Skipped .*1 press given up.*first at 6\.0 s: Laevatain's battle skill\).* never fired\.$/m);
   });
 
-  it("its robustness line plays the bot and the slow player as the other runs: on the same seeds, with the same rolled crits", async () => {
+  it("its robustness line plays the bot and the slow player as the other runs: on the same seeds, with the same rolled crits", () => {
     // Rossi's crit triggers make the fight's crits rolled: at expected crits none of them would fire.
     const scenario = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
     const list = readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json"));
-    const at = async (reactionSeconds: number) => JSON.parse(await rulesCommand(data, scenario, list, "l", { seconds: 40, seeds: 2, workers: 1, json: true, reactionSeconds })) as RulesRecord;
-    const [bot, normal, slow] = [await at(0), await at(0.3), await at(0.6)];
+    const at = (reactionSeconds: number) => JSON.parse(rulesCommand(data, scenario, list, "l", { seconds: 40, seeds: 2, json: true, reactionSeconds })) as RulesRecord;
+    const [bot, normal, slow] = [at(0), at(0.3), at(0.6)];
     expect(normal.robust).toEqual({ bot: bot.sustained.mean, normal: normal.sustained.mean, slow: slow.sustained.mean });
   });
 });
@@ -98,10 +92,10 @@ describe("assumption switches", () => {
 });
 
 describe("efsim rules --compare and --assumptions", () => {
-  it("gives the paired gain on the usual and fresh seeds, and whether it holds under each other reading", async () => {
+  it("gives the paired gain on the usual and fresh seeds, and whether it holds under each other reading", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     const other = { ...l, rules: l.rules.slice(0, -1) };
-    const text = await rulesCommand(data, owner, l, "owner", { seconds: 20, seeds: 2, fresh: 2, workers: 1, compare: { list: other, file: "other" }, assumptions: true });
+    const text = rulesCommand(data, owner, l, "owner", { seconds: 20, seeds: 2, fresh: 2, compare: { list: other, file: "other" }, assumptions: true });
     expect(text).toMatch(/Compared with other/);
     expect(text).toMatch(/seeds 1–2: [+-]\d/);
     expect(text).toMatch(/fresh seeds 1001–1002: [+-]\d/);
@@ -111,30 +105,30 @@ describe("efsim rules --compare and --assumptions", () => {
   });
 
   // Round 103: the other list had played seeds 1…k whatever the first seed.
-  it("gives a list against itself nothing, whatever the first seed, and names the seeds", async () => {
+  it("gives a list against itself nothing, whatever the first seed, and names the seeds", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     const also = { scenario: readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json")), label: "zero" };
-    const o = { seconds: 20, seeds: 3, firstSeed: 41, workers: 1 };
-    const text = await rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, also, compare: { list: l, file: "itself" } });
+    const o = { seconds: 20, seeds: 3, firstSeed: 41 };
+    const text = rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, also, compare: { list: l, file: "itself" } });
     const nothing = "\\+0\\.00% ± 0\\.00 \\(within the noise\\)";
     expect(text).toMatch(new RegExp(`^  seeds 41–43: .*${nothing}`, "m"));
     expect(text).toMatch(/^ {2}by start, seeds 41–43: \+0\.00% ± 0\.00.* on the given start, \+0\.00% ± 0\.00.* on zero$/m);
-    const table = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "itself", list: l }], { ...o, also });
+    const table = rulesTable(data, owner, [{ label: "a", list: l }, { label: "itself", list: l }], { ...o, also });
     expect(table).toMatch(new RegExp(`^  #2 itself: the objective ${nothing}`, "m"));
   }, testTimeout(60_000));
 
-  it("plays the other readings on the report's own seeds as well", async () => {
+  it("plays the other readings on the report's own seeds as well", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     const other = { ...l, rules: l.rules.slice(3) };
-    const o = { seconds: 20, seeds: 3, firstSeed: 41, workers: 1 };
-    const text = await rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, compare: { list: other, file: "other" }, assumptions: true });
+    const o = { seconds: 20, seeds: 3, firstSeed: 41 };
+    const text = rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, compare: { list: other, file: "other" }, assumptions: true });
     const [reading] = alternatives(data, owner);
     const there = underAssume(owner, reading?.assume ?? {});
-    const dps = async (list: RuleList) => {
-      const { perSeed } = JSON.parse(await rulesCommand(data, there, list, "owner", { ...o, json: true })) as RulesRecord;
+    const dps = (list: RuleList) => {
+      const { perSeed } = JSON.parse(rulesCommand(data, there, list, "owner", { ...o, json: true })) as RulesRecord;
       return perSeed.reduce((a, x) => a + x, 0) / perSeed.length;
     };
-    const [a, b] = [await dps(l), await dps(other)];
+    const [a, b] = [dps(l), dps(other)];
     const gain = b / a - 1;
     expect(text).toContain(`: sustained DPS ${Math.round(a).toLocaleString("en-US")} (`);
     expect(text).toMatch(new RegExp(`against the reading in use, seeds 41–43\\); the comparison there: \\${gain < 0 ? "-" : "+"}${Math.abs(gain * 100).toFixed(2)}% ±`));
@@ -143,28 +137,28 @@ describe("efsim rules --compare and --assumptions", () => {
 
 // Round 62 (the round-60-lock-team-ab-rules report point 1): the plain report as a record, which team-ab reads.
 describe("efsim rules --json", () => {
-  it("gives the report's numbers as one record, read by team-ab as its text reads", async () => {
+  it("gives the report's numbers as one record, which team-ab reads", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
-    const o = { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 };
-    const json = await rulesCommand(data, owner, l, "owner", { ...o, json: true });
+    const o = { seconds: 20, seeds: 2, firstSeed: 1001 };
+    const json = rulesCommand(data, owner, l, "owner", { ...o, json: true });
     expect(json.split("\n")).toHaveLength(1);
     const r = JSON.parse(json) as RulesRecord;
     expect([r.kind, r.file, r.firstSeed, r.perSeed.length, r.team]).toEqual(["rules", "owner", 1001, 2, owner.team.map((b) => b.operator)]);
     // Round 71 (the si-mimino-rossi-endmin-team report point 1): the example checks on each seed's run.
-    expect([r.checks?.runs, r.checks?.failing]).toEqual([2, 0]);
+    expect([r.checks.runs, r.checks.failing]).toEqual([2, 0]);
     // Round 71 (the si-mimino-rossi-endmin-team report point 4): each seed's whole-fight damage, and the damage per
     // operator and skill kind over the seeds, which sums to the team's mean.
     expect(r.totals).toHaveLength(2);
     expect(r.byKind.reduce((a, k) => a + k.mean, 0)).toBeCloseTo(r.whole.total, 3);
     expect(r.byKind.reduce((a, k) => a + k.share, 0)).toBeCloseTo(1, 9);
     expect(r.byKind.some((k) => k.name === "Si" && k.kind === "combo" && k.se >= 0)).toBe(true);
-    const kinds = await rulesCommand(data, owner, l, "owner", { ...o, byKind: true });
+    const kinds = rulesCommand(data, owner, l, "owner", { ...o, byKind: true });
     expect(kinds).toMatch(/^By operator and skill kind \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; a hit no cast made under what made it: [^)]*\):\n/m);
     expect(kinds).toMatch(/^Si +combo +[\d,]+ +[\d,]+ +\d+\.\d%$/m);
     // Round 75 (the owner: "how much is this operator contributing to the total damage?"): the contribution report,
     // asked for, its operators' credits summing to the team's damage.
     expect(r.contribution).toBeUndefined();
-    const cr = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution: true })) as RulesRecord;
+    const cr = JSON.parse(rulesCommand(data, owner, l, "owner", { ...o, json: true, contribution: true })) as RulesRecord;
     expect(cr.contribution?.operators.reduce((a, x) => a + x.contribution.mean, 0)).toBeCloseTo(cr.whole.total, 0);
     expect(cr.contribution?.sources.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 9);
 
@@ -175,65 +169,48 @@ describe("efsim rules --json", () => {
     expect(sp?.income).toBeGreaterThan(0);
     expect(sp?.controlled?.map((x) => x.operator).sort()).toEqual(owner.team.map((b) => b.operator).sort());
     expect(sp?.controlled?.filter((x) => x.current).map((x) => [x.operator, x.difference])).toEqual([[owner.controlled ?? owner.team[0]?.operator, 0]]);
-    const contribution = await rulesCommand(data, owner, l, "owner", { ...o, contribution: true });
+    const contribution = rulesCommand(data, owner, l, "owner", { ...o, contribution: true });
     expect(contribution).toMatch(/^Contribution \(the whole 20 s fight's damage, mean over 2 seeds ± its standard error; [^)]*\):$/m);
     expect(contribution).toMatch(/^SP income \(SP a second, mean over the seeds\): \d+\.?\d*\. The common pool /m);
     expect(contribution).toMatch(/^Controlled operator \(each controlled with nonstop basic attacks, seed 1; .*\(controlled\)/m);
-    const text = await rulesCommand(data, owner, l, "owner", { ...o, perSeed: true });
+    const text = rulesCommand(data, owner, l, "owner", o);
     expect(text).toMatch(/^Example checks \(no press cuts its operator's own ultimate short; .*; the first of these runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);
-    expect(readRules(json)).toEqual(readRules(text));
-    expect(readRules(json).perSeed).toHaveLength(2);
-    await expect(rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).rejects.toThrow(/--json is the plain report's record/);
+    expect(readRules(json)).toMatchObject({ ok: true, numbers: { sustained: Math.round(r.sustained.mean), perSeed: r.perSeed.map(Math.round) } });
+    expect(() => rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).toThrow(/--json is the plain report's record/);
   }, testTimeout(60_000));
 });
 
-// Round 103 (docs/design/lean-core-stage3.md "Which engine plays").
-describe("the engine a report plays on", () => {
+describe("what a report plays", () => {
   const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
-  const o = { seconds: 20, seeds: 2, workers: 1 };
-  const engineOf = (text: string) => /; (played on the .*?); code at /.exec(text.split("\n")[0] as string)?.[1];
+  const o = { seconds: 20, seeds: 2 };
 
-  it("is the lean core, for the rotation it is measured against too, and the first line and the record say so", async () => {
-    const text = await rulesCommand(data, owner, l, "owner", o);
-    expect(engineOf(text)).toBe("played on the lean core");
-    const r = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...o, json: true })) as RulesRecord;
-    expect([r.engine, r.lacks]).toEqual(["lean core", []]);
+  it("is the rotation it is measured against too", () => {
+    const r = JSON.parse(rulesCommand(data, owner, l, "owner", { ...o, json: true })) as RulesRecord;
     // The old engine's rotation, landing for landing (tests/lean-comparison.test.ts compares the fights of rules).
     expect(r.reference?.total).toBeCloseTo(simulate(data, owner).total, 3);
   });
 
-  it("is the old one for everything where the core can't play a part of it, unchecked, and names what it lacks", async () => {
-    const dodges = { ...owner, options: { ...owner.options, dodge: { chance: 0.5 } } };
-    const text = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "dodging", list: l, scenario: dodges }], o);
-    expect(engineOf(text)).toMatch(/^played on the old engine: the core lacks .*dodge/);
-    expect(text.match(/ not checked$/gm)).toHaveLength(2);
-    expect(text).toMatch(/^Example checks \(.*: not checked on the old engine\.$|not checked on the old engine\.$/m);
-    const r = JSON.parse(await rulesCommand(data, dodges, l, "owner", { ...o, json: true })) as RulesRecord;
-    expect([r.engine, r.checks, r.lacks.length > 0]).toEqual(["old engine", null, true]);
-  }, testTimeout(60_000));
-
-  it("has no reference where only the old one could play the rotation, and stays the core", async () => {
+  it("has no reference where the core can't play the rotation", () => {
     const swaps = { ...owner, rotation: [{ operator: owner.team[1]?.operator as string, skill: "swap" }] };
-    const text = await rulesCommand(data, swaps, l, "owner", o);
-    expect(engineOf(text)).toBe("played on the lean core");
+    const text = rulesCommand(data, swaps, l, "owner", o);
     expect(text).toMatch(/^Reference: the scenario's own rotation can't be played with this team \(.*a swap to another operator.*\)\.$/m);
   });
 
-  it("says which press cuts its operator's own ultimate short", async () => {
+  it("says which press cuts its operator's own ultimate short", () => {
     const team = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
-    const text = await rulesCommand(data, team, fixedRules("akekuri-unguarded"), "unguarded", { seconds: 20, seeds: 1, workers: 1 });
+    const text = rulesCommand(data, team, fixedRules("akekuri-unguarded"), "unguarded", { seconds: 20, seeds: 1 });
     expect(text).toMatch(/^Example checks \(.*; the first of these runs\): 1 of 1 runs fail: Akekuri's battle \(rule 11\) cut squad_atk, zone_hold/m);
   });
 
   // Round 105: the plain report gave 5 seeds of one start, and nothing said which, where every page quotes both starts' mean.
-  it("gives both starts and their mean with their errors, on 48 seeds, and says who plays without the profile", async () => {
+  it("gives both starts and their mean with their errors, on 48 seeds, and says who plays without the profile", () => {
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
-    const options = { seconds: 20, workers: 1, player: PLAYER_PROFILES["casual"] as PlayerProfile, also: { scenario: zero, label: "zero" } };
-    const text = await rulesCommand(data, owner, l, "owner", options);
-    const r = JSON.parse(await rulesCommand(data, owner, l, "owner", { ...options, json: true })) as RulesRecord;
-    const there = JSON.parse(await rulesCommand(data, zero, l, "owner", { ...options, json: true })) as RulesRecord;
-    expect([r.perSeed.length, r.checks?.runs, r.secondStart]).toEqual([48, 10, there.perSeed]);
+    const options = { seconds: 20, player: PLAYER_PROFILES["casual"] as PlayerProfile, also: { scenario: zero, label: "zero" } };
+    const text = rulesCommand(data, owner, l, "owner", options);
+    const r = JSON.parse(rulesCommand(data, owner, l, "owner", { ...options, json: true })) as RulesRecord;
+    const there = JSON.parse(rulesCommand(data, zero, l, "owner", { ...options, json: true })) as RulesRecord;
+    expect([r.perSeed.length, r.checks.runs, r.secondStart]).toEqual([48, 10, there.perSeed]);
     const both = r.perSeed.map((x, i) => (x + (there.perSeed[i] as number)) / 2);
     const lines = text.split("\n");
     const at = lines.findIndex((x) => x.startsWith("Sustained DPS"));
@@ -242,37 +219,64 @@ describe("the engine a report plays on", () => {
     expect(text).toMatch(/^Robustness .*: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
   });
 
-  it("has no contribution report but on the core, and says why", async () => {
-    const [core, old] = [await rulesCommand(data, owner, l, "owner", { ...o, contribution: true }), await rulesCommand(data, onTheOld(owner), l, "owner", { ...o, contribution: true })];
-    expect([engineOf(core), /^Contribution.*$/m.exec(core)?.[0]]).toEqual(["played on the lean core", expect.stringMatching(/^Contribution \(the whole 20 s/)]);
-    expect(old).toMatch(/^Contribution: not worked out, since the lean core lacks .*keepInputs/m);
-  }, testTimeout(60_000));
+});
 
-  it("gives both engines' reports the same numbers", async () => {
-    const read = async (played: TimelineScenario) => JSON.parse(await rulesCommand(data, played, l, "owner", { ...o, json: true })) as RulesRecord;
-    const [core, old] = [await read(owner), await read(onTheOld(owner))];
-    const near = (x: object) => JSON.parse(JSON.stringify(x), (_key, y: unknown) => (typeof y === "number" ? expect.closeTo(y, 2) : y)) as object;
-    const { engine: _e, lacks: _l, checks: _c, byKind, ...rest } = old;
-    expect(core).toMatchObject(near(rest));
-    expect(core.byKind).toEqual(near(byKind));
-  }, testTimeout(60_000));
+// Round 116 (docs/design/rules.md "What can't be played"). Which things the core lacks: tests/lean-border.test.ts.
+describe("what no rule list can be played with", () => {
+  const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+  const o = { seconds: 20, seeds: 1 };
+  const refused = (change: Partial<TimelineScenario>, list = l, options: RulesOptions = o) => {
+    const played = vi.spyOn(CorePlayer.prototype, "runs");
+    try {
+      rulesCommand(data, { ...owner, ...change }, list, "owner", options);
+      return "played";
+    } catch (error) {
+      expect(played).not.toHaveBeenCalled();
+      return (error as Error).message;
+    } finally {
+      played.mockRestore();
+    }
+  };
+  const dodging = { options: { ...owner.options, dodge: { chance: 0.5 } } };
+  const diving = { ...l, filler: "dive" } as const;
+
+  it("is refused before the first fight in one line, with what to do instead", () => {
+    const cant = "a rule list can't be played with";
+    expect(refused(dodging)).toBe(`${cant} the option dodge: leave it out, or play the scenario's rotation with efsim simulate`);
+    expect(refused({}, diving)).toBe(`${cant} filler dive (the rule list): change it`);
+    expect(refused({ options: { ...owner.options, assume: { "combo-queue": "free" } } })).toBe(`${cant} the engine reading combo-queue=free: leave it out (whoever reopens that reading builds it for rule lists)`);
+    expect(refused({ target: { ...owner.target, enemy: "eny_0048_hvybow_tower025" } })).toBe(`${cant} the enemy's teamBuff (Bonekrusher Ballista, eny_0048_hvybow_tower025): fight another enemy`);
+    // Thunderberge shields whoever is controlled, and Laevatain's ultimate takes control.
+    const [first, ...others] = owner.team as [TimelineScenario["team"][number], ...TimelineScenario["team"]];
+    const thunderberge = { ...first, weapon: { ...first.weapon, id: "wpn_claym_0007" } } as typeof first;
+    const [laevatain] = readScenario(join(ROOT, "examples/ink-melt.scenario.json")).team.filter((x) => x.operator === "chr_0016_laevat") as [typeof first];
+    const battle: RuleList = { opener: [], rules: [{ when: { sp: { atLeast: 100 } }, do: { operator: laevatain.operator, cast: "battle" } }] };
+    expect(refused({ team: [thunderberge, laevatain, ...others.slice(1)] }, battle))
+      .toMatch(/^a rule list can't be played with .*Thunderberge.*: take another operator, weapon or gear set$/);
+  });
+
+  it("is each thing by what to do about it, and which list or row it is of where another could be played", () => {
+    expect(refused({ ...dodging, target: { ...owner.target, enemy: "eny_0048_hvybow_tower025" } })).toMatch(/^a rule list can't be played with the option dodge: leave it out[^;]*; nor with the enemy's teamBuff \([^)]*\): fight another enemy$/);
+    expect(refused({}, l, { ...o, compare: { list: diving, file: "other" } })).toBe("a rule list can't be played with filler dive (the rule list) [other]: change it");
+    expect(() => rulesTable(data, owner, [{ label: "a", list: l }, { label: "dodging", list: l, scenario: { ...owner, ...dodging } }], o)).toThrow("with the option dodge [dodging]: leave it out");
+  });
 });
 
 // Round 60 (the round-57-teams report point 1): several lists on common seeds and both starts, one table.
 describe("efsim rules with several lists", () => {
-  it("tables each list's mean per start and the objective, and the paired change against the first", async () => {
+  it("tables each list's mean per start and the objective, and the paired change against the first", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const other = { ...l, rules: l.rules.slice(0, -1) };
-    const text = await rulesTable(data, owner, [{ label: "a", list: l }, { label: "a again", list: l }, { label: "b", list: other }], { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" } });
-    expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; played on the lean core; code /);
+    const text = rulesTable(data, owner, [{ label: "a", list: l }, { label: "a again", list: l }, { label: "b", list: other }], { seconds: 20, seeds: 2, also: { scenario: zero, label: "zero" } });
+    expect(text.split("\n")[0]).toMatch(/seeds 1001–1002 common to every list; start 1: the given start, start 2: zero; the objective: their mean per seed; code /);
     expect(text).toMatch(/^ {2}#2 a again: the objective \+0\.00% ± 0\.00 \(within the noise\); \+0\.00% ± 0\.00 \(within the noise\) on start 1; \+0\.00% ± 0\.00 \(within the noise\) on start 2$/m);
     expect(text).toMatch(/^ {2}#3 b: the objective [+-]\d+\.\d\d% ± \d+\.\d\d \(/m);
     // Round 71: each list's example checks, on its first seeds of each start (TABLE_CHECK_SEEDS).
     expect(text).toMatch(/^1 +a +.* pass$/m);
     expect(text).toMatch(/^Example checks \(no press cuts .*\): seeds 1001–1002 of each start; every list passes\.$/m);
     // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
-    const plain = await rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1 });
+    const plain = rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001 });
     const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
     expect(text).toMatch(new RegExp(`^1 +a +${mean} \\(`, "m"));
     // Round 72 (the round-71-rossi-combo-ultimate report point 5): the objective as a page quotes it, mean ± se.
@@ -284,17 +288,17 @@ describe("efsim rules with several lists", () => {
     // --priorities' rows: one list under each combo priority order.
     expect(orders(["a", "b", "c"])).toHaveLength(6);
     const team = owner.team.map((b) => b.operator);
-    const p = await rulesTable(data, owner, [{ label: "own", list: l, comboPriority: team }, { label: "reversed", list: l, comboPriority: [...team].reverse() }], { seconds: 20, seeds: 1, workers: 1 });
+    const p = rulesTable(data, owner, [{ label: "own", list: l, comboPriority: team }, { label: "reversed", list: l, comboPriority: [...team].reverse() }], { seconds: 20, seeds: 1 });
     expect(p).toMatch(/^ {2}#2 reversed: [+-]\d/m);
     // Round 62 (the round-61-teams report point 1): one list against itself under a reading and on a scenario variant,
     // the cases paired against the first on the same seeds and both starts, as JSON lines.
     const grid = caseGrid([{ label: "a", list: l }], [{ label: "same", scenario: owner, alsoScenario: variantSecondStart(owner, zero) }], [{ label: "si-haste-every-end=every-end", assume: { "si-haste-every-end": "every-end" } }]);
     expect(grid.map((r) => r.label)).toEqual(["a", "a under si-haste-every-end=every-end", "a on same", "a on same under si-haste-every-end=every-end"]);
-    const json = (await rulesTable(data, owner, grid, { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" }, json: true })).split("\n").map((x) => JSON.parse(x) as TableCaseRecord);
+    const json = rulesTable(data, owner, grid, { seconds: 20, seeds: 2, also: { scenario: zero, label: "zero" }, json: true }).split("\n").map((x) => JSON.parse(x) as TableCaseRecord);
     expect(json.map((x) => x.kind)).toEqual(["rules-table", "rules-case", "rules-case", "rules-case", "rules-case"]);
     const [c1, c2, c3, c4] = json.slice(1) as [TableCaseRecord, TableCaseRecord, TableCaseRecord, TableCaseRecord];
     expect([c1.paired, c2.variant, c3.scenario, c4.list, c1.perSeed.length, c1.perSeed[0]?.length]).toEqual([undefined, "si-haste-every-end=every-end", "same", "a", 2, 2]);
-    expect([c1.checks?.runs, c1.checks?.failing, c1.engine]).toEqual([4, 0, "lean core"]);
+    expect([c1.checks.runs, c1.checks.failing]).toEqual([4, 0]);
     // The given scenario as its own variant (its second start rebuilt from it with the companion's start energy): the same runs.
     expect(c3.perSeed).toEqual(c1.perSeed);
     expect(c3.paired?.objective).toEqual({ gain: 0, se: 0, verdict: "noise" });
@@ -317,7 +321,7 @@ describe("efsim rules with several lists", () => {
     expect(() => buildVariant(data, owner, zero, "Si.skilLevels.basic=9")).toThrow(/no longer valid \(schemas\/build\.schema\.json\)/);
     expect(() => buildVariant(data, owner, zero, "Nobody.level=90")).toThrow(/isn't an operator of the team/);
     expect(() => buildVariant(data, owner, zero, "Si=9")).toThrow(/give <operator>\.<path>=<value>/);
-    const derived = (await rulesTable(data, owner, caseGrid([{ label: "a", list: l }], [same, ctl], []), { seconds: 20, seeds: 2, workers: 1, also: { scenario: zero, label: "zero" }, json: true })).split("\n").map((x) => JSON.parse(x) as TableCaseRecord);
+    const derived = rulesTable(data, owner, caseGrid([{ label: "a", list: l }], [same, ctl], []), { seconds: 20, seeds: 2, also: { scenario: zero, label: "zero" }, json: true }).split("\n").map((x) => JSON.parse(x) as TableCaseRecord);
     expect(derived.slice(1).map((x) => x.label)).toEqual(["a", `a on Si.skillLevels.basic=${siBasic}`, "a on Si controlled"]);
     expect((derived[2] as TableCaseRecord).perSeed).toEqual((derived[1] as TableCaseRecord).perSeed);
     // The fight a list plays: 300 s, no rotation (an example scenario's 60 s is its timeline's).
@@ -353,7 +357,7 @@ describe("the rules searches' --out", () => {
     // A cue that never holds (five ultimates ready in a team of four): the rule can't fire, and changes no run.
     const never = { when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" as const } };
     const progress: string[] = [];
-    const g = await guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1, progress: (x) => progress.push(x) });
+    const g = await guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, progress: (x) => progress.push(x) });
     expect(progress.some((x) => /^estimate: a round of about \d+ fights/.test(x))).toBe(true);
     const i = g.final.list.rules.findIndex((r) => JSON.stringify(r.when) === JSON.stringify(never.when));
     expect(g.final.fired[i]).toBe(0);
@@ -381,12 +385,12 @@ describe("the guided search over scenario variants and several start lists", () 
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const also = { scenario: zero, label: "zero" };
     const variants = [controlledVariant(data, owner, zero, "Si")];
-    const g = await guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1, also, label: "owner", variants });
+    const g = await guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, also, label: "owner", variants });
     expect(g.starts).toEqual(["owner", "zero", "Si controlled", "Si controlled, zero"]);
     expect(g.start.perStart).toHaveLength(4);
     await expect(guidedSearch(data, owner, l, { seconds: 20, also, objective: "first", variants })).rejects.toThrow(/not with --objective first/);
     const other = { ...l, rules: l.rules.slice(0, -1) };
-    const c = compareGuided(data, owner, [{ file: "a", list: l }, { file: "b", list: other }, { file: "a again", list: l }], { seconds: 20, seeds: 2, workers: 1, also, label: "owner", variants });
+    const c = compareGuided(data, owner, [{ file: "a", list: l }, { file: "b", list: other }, { file: "a again", list: l }], { seconds: 20, seeds: 2, also, label: "owner", variants });
     expect([c.first, c.seeds, c.starts]).toEqual([COMPARE_SEED, 2, g.starts]);
     expect(c.rows[c.best]?.gain).toBe(0);
     expect(c.rows[2]?.mean).toBe(c.rows[0]?.mean);
@@ -403,7 +407,7 @@ describe("the guided search over scenario variants and several start lists", () 
 describe("the guided search's staged seeds", () => {
   it("drops only candidates below the bar on the first seeds, keeps the others' gains, and plays the same twice", async () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
-    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, candidates: 6, random: 1, extend: 2, checkSeeds: 0, verifySeeds: 0, workers: 1 };
+    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, candidates: 6, random: 1, extend: 2, checkSeeds: 0, verifySeeds: 0 };
     const staged = await guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const whole = await guidedSearch(data, owner, l, { ...base, screenFirst: 4 });
     const tried = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried);
@@ -425,7 +429,7 @@ describe("the guided search's staged seeds", () => {
 describe("the guided search's rollout edits", () => {
   it("are asked in every round or never, as told, and judged like the others", async () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
-    const base = { seconds: 75, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1 };
+    const base = { seconds: 75, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0 };
     const kinds = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried.map((t) => t.kind));
     const every = await guidedSearch(data, owner, l, { ...base, rollouts: "every" });
     expect(kinds(every)).toContain("rollout");
@@ -451,19 +455,19 @@ describe("efsim rules on several teams, under a player", () => {
     const zero = { ...files("ink-melt"), scenario: join(ROOT, "examples/ink-melt-zero.scenario.json") };
     expect(() => teamCases([files("ink-melt"), zero], readScenario, true)).toThrow(/ink-melt-zero.scenario.json already starts from zero energy/);
   });
-  it("plays each case on its own team, as the plain report plays it, under the player", async () => {
+  it("plays each case on its own team, as the plain report plays it, under the player", () => {
     const player = PLAYER_PROFILES["casual"] as PlayerProfile;
     const rows = teamCases([files("ink-melt"), files("estella-si-akekuri-arcane")], readScenario, false);
     const [first, second] = rows as [(typeof rows)[number], (typeof rows)[number]];
-    const o = { seconds: 20, seeds: 2, firstSeed: 1001, workers: 1, player };
-    const json = (await rulesTable(data, first.scenario as TimelineScenario, rows, { ...o, json: true })).split("\n").map((x) => JSON.parse(x) as TableCaseRecord & { player?: string });
+    const o = { seconds: 20, seeds: 2, firstSeed: 1001, player };
+    const json = rulesTable(data, first.scenario as TimelineScenario, rows, { ...o, json: true }).split("\n").map((x) => JSON.parse(x) as TableCaseRecord & { player?: string });
     expect([json[0]?.player, json[1]?.team, json[2]?.team]).toEqual(["casual", first.scenario?.team.map((b) => b.operator), second.scenario?.team.map((b) => b.operator)]);
-    const plain = async (r: typeof first, p = {}) => JSON.parse(await rulesCommand(data, r.scenario as TimelineScenario, r.list, "x", { ...o, ...p, json: true })) as RulesRecord;
-    const b = await plain(second);
+    const plain = (r: typeof first, p = {}) => JSON.parse(rulesCommand(data, r.scenario as TimelineScenario, r.list, "x", { ...o, ...p, json: true })) as RulesRecord;
+    const b = plain(second);
     expect([b.player, json[2]?.perSeed[0]]).toEqual(["casual", b.perSeed]);
     const { player: _p, ...tight } = o;
-    expect((JSON.parse(await rulesCommand(data, second.scenario as TimelineScenario, second.list, "x", { ...tight, json: true })) as RulesRecord).perSeed).not.toEqual(b.perSeed);
-    const text = await rulesTable(data, first.scenario as TimelineScenario, rows, o);
+    expect((JSON.parse(rulesCommand(data, second.scenario as TimelineScenario, second.list, "x", { ...tight, json: true })) as RulesRecord).perSeed).not.toEqual(b.perSeed);
+    const text = rulesTable(data, first.scenario as TimelineScenario, rows, o);
     expect(text).toMatch(/^Rules lists compared: each case on its own team \(below the table\); 20 s fight; player casual \(/);
     expect(text).toMatch(/\nTeams:\n {2}#1 ink-melt: Laevatain, .*\n {2}#2 estella-si-akekuri-arcane: /);
     expect(text).toMatch(/\n {2}#2 estella-si-akekuri-arcane: [+-]\d/);
@@ -476,7 +480,7 @@ describe("the guided search from a list that cuts its operator's own ultimate st
   it("guards the input list's cuts before the first round and says so", async () => {
     const sc = { ...readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json")), startEnergy: { chr_0035_liino: "full" as const } };
     const cuts: RuleList = { opener: [{ operator: "Liino", cast: "ultimate" }], rules: [{ when: { buff: { operator: "Liino", buff: "cosmovoice_amp" } }, do: { operator: "Liino", cast: "battle" } }] };
-    const g = await guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, workers: 1 });
+    const g = await guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, candidates: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0 });
     expect(g.screenChecks).toEqual({ runs: 2, input: 2, final: 0, problems: [] });
     const zero = g.rounds[0];
     expect([zero?.round, zero?.kept?.kind]).toEqual([0, "guard"]);
