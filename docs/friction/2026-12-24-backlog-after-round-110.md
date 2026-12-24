@@ -106,6 +106,8 @@ and a player or engine brief first runs `runstate.ts --touching`.
 - **From:** round-91-melee-hit-stops p3, p4, round-93-player-delays p1, round-95-late-cooldowns p5, round-96-d-player
   p3, round-107-lean-diagnosis p2
 
+Closed by round 112, 6ae9363a: steps 3 and 4 and the paragraphs after the steps say all four.
+
 ## 9. Does any test notice?
 
 Hit twice, and by each reviewer. A script that takes a file of named faults (edit.ts's format), puts each alone into an
@@ -116,6 +118,8 @@ at-commit copy, runs the named tests and prints which failed or "NOTHING FAILS":
 - **Weight:** 2
 - **From:** round-93-player-delays p4, round-105-lean-searches p1
 
+Closed by round 112, 7a87708c: scripts/faults.ts, named in docs/review.md.
+
 ## 10. bench refuses an option it doesn't know
 
 Hit once, an exclusive ticket estimated at 120 min. `parseArgs` takes any other argument for a command to time.
@@ -123,6 +127,8 @@ Hit once, an exclusive ticket estimated at 120 min. `parseArgs` takes any other 
 - **Needs:** scripts/bench.ts
 - **Weight:** 1
 - **From:** round-93-player-delays p3
+
+Closed by round 112, 4b673ff4: refused, `--runs` with `-n` named.
 
 ## 11. `which`'s test runs with the usage lines
 
@@ -133,6 +139,8 @@ view.
 - **Weight:** 1
 - **From:** round-84-d-unaided p1
 
+Closed by round 112, ab0a72b6: the header line.
+
 ## 12. commit-hunks takes every `--edits`
 
 Hit once, a half commit without a word. It should refuse an unknown option, too.
@@ -140,6 +148,8 @@ Hit once, a half commit without a word. It should refuse an unknown option, too.
 - **Needs:** scripts/commit-hunks.ts, tests/commit-hunks.test.ts
 - **Weight:** 1
 - **From:** round-89-ring-hit-stops p5
+
+Closed by round 112, 178992fd: node:util parseArgs reads its options.
 
 ## 13. edit.ts takes a deleted line's newline along
 
@@ -149,6 +159,8 @@ Hit once. It is a plain replace now.
 - **Weight:** 1
 - **From:** round-92-lean-stage-2-preparation p7
 
+Closed by round 112, 5667df2a: whole lines go with their line break, a part of a line alone.
+
 ## 14. The entry guard's short spelling passes
 
 Hit once. tests/script-help.test.ts `isGuard` accepts `import.meta.filename` beside `import.meta.url`.
@@ -157,6 +169,8 @@ Hit once. tests/script-help.test.ts `isGuard` accepts `import.meta.filename` bes
 - **Weight:** 1
 - **From:** round-94-combo-cooldown p6
 
+Closed by round 112, bfb069f9: `isGuard` takes both; the probes' README needed nothing.
+
 ## 15. profile's test asks the commands
 
 Hit once. tests/profile.test.ts reads their text for `--workers`; it should import their options.
@@ -164,6 +178,9 @@ Hit once. tests/profile.test.ts reads their text for `--workers`; it should impo
 - **Needs:** tests/profile.test.ts
 - **Weight:** 1
 - **From:** round-107-lean-diagnosis p1
+
+Closed by round 112, 2529ab3e: a `// scans:` header instead. Importing the options isn't enough: lint:changed picks tests
+by declared names, and a command is a default export.
 
 ## 16. The journal's old links don't hold a document
 
@@ -174,6 +191,8 @@ Hit twice. check-links takes a journal entry's link to a gone heading or docs/tr
 - **Weight:** 1
 - **From:** round-101-corrosion-stops p4, round-100-lean-removing p6
 
+Closed by round 112, d1fa890d: a note where the entry had the link before the branch; a branch's own new link still fails.
+
 ## 17. The final checks fill themselves in
 
 Hit twice, rounds 73 and 84. `friction.ts summary` reads each agent's checks line from premerge's and snapshots' run
@@ -182,6 +201,9 @@ records.
 - **Needs:** scripts/friction.ts, tests/friction.test.ts
 - **Weight:** 1
 - **From:** round-84-paperwork p3
+
+Closed by round 112, 216f1a23: from both records, by the commits of the agent's branch. The verdict lines and identity
+have no record and still come from the hand-back.
 
 ## Share 3: snapshots, examples, measures (10)
 

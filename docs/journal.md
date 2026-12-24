@@ -4,9 +4,35 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 451 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 452 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 112: the review's text and small tools
+
+Goal: share 2 of [the backlog after round 110](friction/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
+smallest change for each cause.
+
+Done, a commit each; the backlog has a line under every theme. The one new tool is `scripts/faults.ts`: a file of faults
+in edit.ts's format, each put alone into a copy of the working tree, the named tests run, and "noticed by n", "NOTHING
+FAILS" or "THE TESTS COULDN'T RUN". Everything else is a refusal, a header line or a rule in docs/review.md.
+
+It was used on this round's own changes and found two gaps in tests I had just written: nothing failed when edit.ts took
+the line break of a deleted line's end, nor when friction.ts named an agent's first snapshots run instead of the last.
+Both have a test now. A third, `summary` not handing its records on, has none: it was tried on round 110's branches.
+
+Decisions:
+
+- faults.ts applies a fault with edit.ts's own `applyEdits`, not lean-break.ts's `brokenAt`: that one reads a text of
+  digits as a line's number, and knows no `all`. It runs the tests once without a fault first, since a test that fails
+  anyway would "notice" everything, and stops a run after four times that and a minute.
+- A fault only the typecheck would refuse still runs: a typecheck a fault would cost more than the tests.
+- Theme 15 asked for the commands' options to be imported. Tried, and lint:changed still didn't pick the test, because it
+  goes by declared names and a command is a default export. One `// scans:` line does it.
+- An old entry's dead link is a note only where the entry had the link before the branch, so a mistyped link in a new entry
+  still fails.
+- The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
+  records the commit from now on, so older rounds read "no full run recorded".
 
 ## 2026-12-24: Friction round 110: the paperwork
 
@@ -494,51 +520,3 @@ printouts weren't kept.
 **Seen on the way.** On three example teams both engines' searches still find
 a little (48 fresh seeds: the owner's team +0.9% ± 0.5, Ink Melt +0.9% ± 0.4,
 Typhoeus with Perlica +2.1% ± 0.6). No list was changed here.
-
-## 2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up
-
-**Goal:** (1) a short summary, always printed, of what a log's replay or
-simulation skipped or played though it wasn't possible (principle 7); (2)
-why Typhoeus loses aerial shots when logged fights are played as
-simulations.
-
-**1. The account.** Every played log now accounts for all its presses and
-hits: played as logged, late, not played, played as another attack, or
-played against the simulator's rules, each with its reasons and its share
-of the damage (packages/logs account.ts, accountfill.ts). It must add up to
-the log's own counts, and a press or hit without a reason is "unexplained".
-Over the 103 development logs both the check's and the unaided run's add
-up, with nothing unexplained.
-
-**2. Typhoeus's loss** is 22.3 M of 86.1 M over 22 fights. The table by
-kind and cause is in [open-problems.md](open-problems.md), "The unaided
-simulation of the logs"; `scripts/probes/unaided/typhoeus-loss.ts` prints
-it. What came of its causes:
-
-- *A press tied with her hover's end* by 1–2 frames was dropped. The
-  unaided run now makes a press up to 3 frames after its kit's last frame,
-  and the account calls it late. One fight of 97 moved: a1aa −33.3 → −5.2%.
-- *Icons that had run out:* the icon's 6 s are right. Of 1570 presses on a
-  fresh icon there is no edge past its end, only our own placing's blur of
-  up to 5 frames (`scripts/probes/timing/icon-life.ts`).
-- *An already pressed icon holding the queue:* this led to the plan below.
-
-**A plan, no code yet:** a press uses its icon up, and an operator's own
-combo may light it again ([assumptions.md](design/assumptions.md),
-combo-window-press). A used window is pressed again in 5 of 185 cases. What
-round 49 kept it open for were other triggers: Kay's own burst, which the
-engine refused on an assumption nobody had checked, Wulfgard's own grenade
-after his ultimate's reset, and cooldowns that end late in the replay.
-Against it stood the hold-outs: 17 more presses find no icon there, where
-the development logs' rate gives 4. One count, its criterion committed
-first, asked whether used icons come back there: 2 of 75, the same rate. So
-the plan stands, and the 17 are errors of the replay that the open window
-hid. What it hid in the development logs is in open-problems "Time gates"
-11 to 13. The rule is a round of its own, its plan reviewed first: both
-engines change, and the example lists are searched again (the precise
-Typhoeus and Kay list loses 8.8% as it is).
-
-**Dead ends:** playing the log's hitless skill presses as casts (240 of 312
-can't start; the owner is asked in test 141 whether a button pressed in her
-hover does anything), and a tolerance of 5 frames for a run-out icon (two
-fights moved). Both diffs are in docs/tried.
