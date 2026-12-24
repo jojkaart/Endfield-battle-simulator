@@ -30,6 +30,7 @@ export default command({
     for (const p of profiles) {
       lines.push("", `player ${p.name}: ${p.note ?? ""}`);
       lines.push(table(["class", "median s", "mean s", "90% s", "99% s", "missed at first"], profileRows(p), ["l", "r", "r", "r", "r", "r"]));
+      lines.push("gauge: that long only while the list wants a combo that is up; else as fast as an icon (docs/design/rules.md \"Where the player looks\")");
       lines.push(`timers (since): the perceived seconds off by ${(p.timerError * 100).toFixed(0)}% (sd, both ways); no delay over ${p.maxSeconds} s`);
     }
 

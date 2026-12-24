@@ -88,8 +88,9 @@ ultimates wait for their rules' Stagger conditions).
 
 **Gear for a casual player** (round 71, 2026-12-19: `efsim gear-loop`,
 player `casual`, docs/design/rules.md "The player model": a combo icon
-noticed in about 1.2 s, the SP gauge in about 3.6 s with 15% of its
-moments missed at first, a corner bar mostly not watched; every
+noticed in about 1.2 s, the SP gauge then in about 3.6 s with 15% of its
+moments missed at first, since 2026-12-24 as fast as an icon while no
+combo is wanted, a corner bar mostly not watched; every
 operator's gear varied from the whole game's gear, then the list
 re-searched with it, until a round changed nothing; both starts, 4,410
 runs in 20 min on 3 workers). It settled in two rounds on the same gear
