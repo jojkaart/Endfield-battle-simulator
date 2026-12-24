@@ -364,7 +364,7 @@
           "note": "Frame 70: DoOnce ObtainCostAction atb_ex before the DamageAction, usp after it. Link, the explosion and the heal: triggers pursuit_f70, pursuit_f70_explosion, pursuit_f71_heal."
         }
       ],
-      "note": "Cast from the battle-skill button during hunter_state (ChangeSkillAction → normal_skill_2 → buff_chr_0033_camille_cast_combo2 → CastSkill combo_skill_2; buff_chr_0033_camille_combo_2_type ChangeSkillType → 6): \"Treated as a combo skill and costs no SP\" (CharGrowthTable). A combo-kind cast without the combo window (comboWindow false): it doesn't use Link, doesn't touch the regular combo's window or cooldown (SkillPatchTable: no cost, no cooldown); hunter_end ends the state at its frame 0, so one per ultimate."
+      "note": "Cast from the battle-skill button during hunter_state (ChangeSkillAction → normal_skill_2 → buff_chr_0033_camille_cast_combo2 → CastSkill combo_skill_2; buff_chr_0033_camille_combo_2_type ChangeSkillType → 6): \"Treated as a combo skill and costs no SP\" (CharGrowthTable). A combo-kind cast without the combo window (comboWindow false): it doesn't use Link, doesn't touch the regular combo's window or cooldown (SkillPatchTable: no cost, no cooldown); hunter_end ends the state at its frame 0, so one per ultimate. Not the combo key's press, and nothing in its files touches another operator's combo: a teammate's icon stays where it is (e989: Laevatain's, up from 55.33 s, is pressed at 56.00 s, just after Hunter Pursuit at 55.90 s)."
     },
     {
       "skillId": "chr_0033_camille_ultimate_skill",

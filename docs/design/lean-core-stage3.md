@@ -12,10 +12,10 @@ and variant, both starts, 8 common seeds each (208 fights of 300 s), all of them
 
 ## 1. The steps
 
-Each merges alone. Done: step 1 (round 103), step 2 (round 105; what came of it: rules.md "The search on the lean core") and
-step 3 (round 107; section 3, "Looks").
+Each merges alone. All done: step 1 (round 103), step 2 (round 105; what came of it: rules.md "The search on the lean
+core"), steps 3 and 4 (round 107; section 3, "Looks") and step 5 (round 116).
 
-1. **`efsim rules`, the report and the table of lists**, with `--json`, `--by-kind`, `--per-seed`, variants, players and the
+1. **`efsim rules`, the report and the table of lists**, with `--json`, `--by-kind`, variants, players and the
    example checks, and scripts/team-ab.ts, which reads them. *Deletes* the older random search, `rules --search`
    (`searchRules`, `paretoFront`), instead of moving it: `--guided` finds what it couldn't (rules.md "The guided rule
    search"), and no team page uses it (decided in the plan's review). In the core go the damage of the first minute and the
@@ -32,38 +32,30 @@ step 3 (round 107; section 3, "Looks").
 4. **Contribution on request**, `rules --contribution`, and `controlledAttackSp` beside it. *Deletes* contribution.ts's
    reading of the old engine's landings, and what the old engine keeps for it alone: `attribution`, `poiseDealt` and
    `LandedHit.status`. Each landing's inputs stay: the log check reads them.
-5. **The last refusals and the docs**: the eight stage enemies refused by a field, and a changed engine reading where
-   somebody compares under it; every table of the docs made again.
+5. **The last refusals and the docs** (round 116): `--reach-share` and an attribute buff alone in its stack group were a
+   compiler line each. [What stays refused](lean-core.md), "What is refused", nobody meets with a list. *Deletes* the report's fallback to the old engine and what came with it: its
+   seeds, its "not checked", the engine in every record, `rules --per-seed`, `--dodge` and `--attack-every` of `rules`.
 
 Against the lead's guess, the searches come before diagnosis: they are the owner's long waits, and need no new statistic.
-What of the old engine stays after step 5: `playRules`, for the report's fallback, the comparison, probes and tests. (The
+What of the old engine stays after step 5: `playRules`, for the comparison, probes and tests. (The
 guided search's rollouts are the core's since round 111, its analysis on the old engine is gone since round 113.)
 
 ## 2. Which engine plays
 
-**The report and the table** compile everything they will compare (each list, start, variant, player) before the first fight.
-If the core refuses any of it, **all of it** plays on the old engine; there is no option to choose. The first line says it:
-"played on the lean core", or "played on the old engine: the core lacks <the names of the gaps>". That goes for every number
-in it: the reference line plays the scenario's own rotation on the core too.
+**The core, or nothing.** A command compiles everything it will compare (each list, start, variant, player) before the first
+fight and refuses what the core refuses, in one line that says what to do instead. Between rounds 103 and 116 the report and
+the table then played all of it on the old engine, so that no two numbers beside each other came from two engines. The cost
+of having no fallback, taken knowingly: no rule list under most changed engine readings.
 
-**Everything else refuses** what the core refuses, naming the gap: guided search, `gear --rules`, `gear-loop`, `diagnose`. A
-search on the old engine couldn't check the lists it writes. The cost, taken knowingly: no search against the eight stage
-enemies or under a changed engine reading until step 5.
-
-- *Refused today*: 42 of the 451 enemies (lean-core.md "What is refused"); a changed engine reading (`--assume`), but for
-  seven that play in any; stage factors and clock holds; enemy actions at times of their own (`--attack-every`), `--dodge`
-  and `--reach-share`; food that ends early; dives; a few cues. Kit assumptions, player profiles, any reaction delay
-  (`--reaction`, and the report's bot and slow player: one table of the compiler) and both crit modes play, and so does every
-  kept kit: changing gear is never refused.
-- *The old engine gives the fallback's DPS, shares and kinds, and nothing more.* No checks (the report says "not checked").
-  Otherwise nothing could be deleted before the last refusal is gone.
+- *Refused today*: the table in lean-core.md "What is refused". Kit assumptions, player profiles, any reaction delay
+  (`--reaction`, and the report's bot and slow player: one table of the compiler), both crit modes a list plays
+  in, and every kept kit play. Changing gear can be refused, but for few teams: three meetings of kits, 2.2% of random
+  teams in random weapons and sets.
 - The cues guided search itself writes that the compiler doesn't know (Vulnerable, Breach, "two ultimates are ready") are
   said with conditions the core has: no Rust. Lift, Knock Down and Crush are over at once, and the search stops proposing
   them.
-- `--contribution` plays on the core since step 4; where the core refuses the team or the list the report has none, and says
-  what is lacking.
-- **Two engines are never paired.** Every `--json` record names its engine. team-ab.ts puts `--variant`'s two sides into one
-  `rules` table, which plays them on one engine; `--base` refuses to pair records of two.
+- **Two engines are never paired.** team-ab.ts refuses a `--base` from before round 103, and says so of a team that a commit
+  up to round 115 played on the old engine.
 
 ## 3. Statistics
 

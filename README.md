@@ -134,7 +134,8 @@ compared with the engine's.
   deal 0 (Gloomwald's Rage, Tower 19, Hard 32) is read from its data for the
   log check, and a damage-recording burst counts the stage's shield factors
   in its record (2026-12-03: Hard 18's fight +6.5 → +1.1%); simulations
-  don't model the opening shield yet.
+  don't model the opening shield yet, and a rule list isn't played against
+  such a boss.
 - **Operator bias:** each operator's signed error on the hits it matches,
   per fight (the scoreboard's Bias columns), so an operator the engine gets
   high or low every time shows apart from noise; Arcane's burst-made weapon

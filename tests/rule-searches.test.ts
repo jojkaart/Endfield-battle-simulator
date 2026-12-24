@@ -31,6 +31,7 @@ const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0
 
 /** Its search adds Liino's battle skill. */
 const ultimateAlone = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { ultimate: LIINO }, do: { operator: LIINO, cast: "ultimate" } }] });
+const twoUltimates: RuleList = { ...ultimateAlone, rules: [LIINO, ARCANE].map((operator) => ({ when: { ultimate: operator }, do: { operator, cast: "ultimate" } })) };
 const whole = resolveRuleList(data, TEAM, readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json")));
 const withFiller: RuleList = { ...ultimateAlone, filler: "dive" };
 const given = { ...liinos, startEnergy: {} };
@@ -77,6 +78,15 @@ describe("the guided search", () => {
     expect(asked.mock.calls.map(([, , , fights, first]) => [fights, first])).toEqual([[3, 5001], [3, 5001], [3, 5004], [3, 5004]]);
   });
 
+  it("presses ultimates together only of a list that a round didn't improve, and tries as many random edits as asked, each new", () => {
+    const g = guidedSearch(data, given, twoUltimates, { ...search, random: 15, confirmSeeds: 2, maxSeeds: 2, extend: 0, rounds: 2, checkSeeds: 0, verifySeeds: 0 });
+    expect(g.rounds[0]?.kept).toBeNull();
+    const kinds = g.rounds.map(({ tried }) => ["pair", "spare-sp"].map((kind) => tried.filter((t) => t.kind === kind).length));
+    expect(kinds).toEqual([[0, 2], [2, 0]]);
+    const random = g.rounds.flatMap(({ tried }) => tried).filter((t) => t.kind === "random");
+    expect(random.length + g.lacks.edits).toBe(2 * 15);
+  });
+
   it("names what the core lacks, and counts the edits it left out for that", () => {
     const g = guidedSearch(data, given, ultimateAlone, { ...search, random: 30, checkSeeds: 0, verifySeeds: 0 });
     expect(g.lacks.features).toEqual(["a dive press", "filler dive"]);
@@ -101,8 +111,8 @@ describe("a search the core can't play", () => {
   };
   it.each(Object.entries(everySearch))("is refused before its first fight, by what is lacking: %s", async (_name, run) => {
     const played = vi.spyOn(SearchRuns.prototype, "play");
-    await expect(run(withFiller)).rejects.toThrow("searches play on the lean core alone, which lacks filler dive (the rule list); efsim rules reports on the list all the same");
-    await expect(run(ultimateAlone, nobodys)).rejects.toThrow("which lacks an enemy action attack at a time of its own (the scenario)");
+    await expect(run(withFiller)).rejects.toThrow("a rule list can't be played with filler dive (the rule list): change it");
+    await expect(run(ultimateAlone, nobodys)).rejects.toThrow("can't be played with an enemy action attack at a time of its own: leave it out");
     expect(played).not.toHaveBeenCalled();
   });
 
@@ -113,7 +123,7 @@ describe("a search the core can't play", () => {
       files.forEach((file, i) => writeFileSync(file, JSON.stringify([ultimateAlone, withFiller][i])));
       const { status, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "rules", join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json"), ...files, "--guided", "--duration", "20"], { encoding: "utf8" });
       expect(status).not.toBe(0);
-      expect(stderr).toContain("lacks filler dive");
+      expect(stderr).toContain("can't be played with filler dive");
       expect(stderr).not.toContain("search 1 of 2");
     } finally {
       rmSync(folder, { recursive: true, force: true });

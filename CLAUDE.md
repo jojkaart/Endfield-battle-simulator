@@ -109,18 +109,15 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   rules", what it refuses and "Kept values" are kept current there):
   the kit compiler and the comparison in TypeScript, the core in Rust
   (`core/`, built to WebAssembly by whoever loads it, src/build.ts; never
-  committed). `efsim rules` plays its report and tables on it (cli
-  ruleruns.ts `listPlayer`, packages/lean `RuleFight`), or all of them on
-  the old engine where it refuses one, as their first line says
-  (docs/design/rules.md "Which engine plays it"); the guided search, `gear
-  --rules`, `gear-loop` and `diagnose` play on it
-  alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses is still
+  committed). Every rule list plays on it (cli ruleruns.ts `CorePlayer`,
+  packages/lean `RuleFight`; a search through `SearchRuns`), and what it
+  can't play is refused before the first fight, in one line saying what to
+  do instead (`CorePlayer.refuse`; docs/design/rules.md "What can't be
+  played"; round 116); what a kept list misses is still
   the old engine's; a table of `diagnose` or of `rules --contribution`
   comes from what the core recorded (packages/lean diagnosis.ts,
   contribution.ts), its test on a fight small enough to count by hand
-  (tests/lean-diagnosis.test.ts, tests/lean-contribution.test.ts); a team
-  the core refuses has no contribution report, which says so;
+  (tests/lean-diagnosis.test.ts, tests/lean-contribution.test.ts);
   a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
@@ -528,8 +525,8 @@ the smallest team's seeds even where no fight moved, round 64) (an
 identity check first: the 32-seed runs only when a team's own fight
 changed, identity and seeds in one short ticket for the default teams;
 it prints the table, with each start's paired change ± se and the
-objective across starts, `efsim rules --compare`'s words, from `rules
---per-seed`; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
+objective across starts, `efsim rules --compare`'s words; a `--base`
+before round 103, whose lists the old engine played, is refused; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
 in the same ticket; `npm run smoke -- --at <ref>` alone; `--with-named-tests`:
@@ -541,7 +538,11 @@ against each other on one tree: `efsim rules <scenario> <a.rules.json>
 <b.rules.json>…` (or a folder; `--priorities`: one list under each
 combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
 <file>`, repeatable: every list under a reading or on a scenario, a
-gear loadout, too, each case paired against the first;
+gear loadout, too, each case paired against the first; a kit's reading
+always, the engine's only of the seven the lean core plays in any
+(packages/lean checks.ts ANY_READING), another refused before the first
+fight, by team-ab's `--variant` before its queue: whoever reopens one
+builds it in the core, round 116;
 `--controlled-variant <op>` and `--build-variant <op>.<path>=<v>`: a
 variant of both starts without a file, round 71; lists on different
 teams, "who in this slot?": `efsim rules <scenario.json>:<rules.json>
@@ -550,9 +551,7 @@ zero, paired against the first case, round 84; `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
-verdict; seconds in one thread, so no lock, but where its first line says
-it played on the old engine; never two numbers from two engines beside
-each other: a record's `engine`, round 103): 32 common seeds from 1001 and both starts in
+verdict; seconds in one thread, so no lock): 32 common seeds from 1001 and both starts in
 one batch, the paired change ± se against the first list by start and
 on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
@@ -1781,8 +1780,7 @@ complex to verify"):
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
-  `diagnose`, take seconds to a minute of one thread: no lock, unless its
-  first line says it played on the old engine. Minutes of
+  `diagnose`, take seconds to a minute of one thread: no lock. Minutes of
   CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs

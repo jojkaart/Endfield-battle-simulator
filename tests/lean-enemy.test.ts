@@ -354,6 +354,21 @@ describe("a hit whose damage is computed in its own way", () => {
     expect(both / points).toBeCloseTo(1.5, 3);
   });
 
+  it("multiplies an attribute that a buff alone in its stack group raises, once however often it is given", () => {
+    const raised = (id: string, instances = 1): KitBuff => ({ ...raises(id, 0, { modifiers: [{ attr: Attr.Def, value: 0.5, percent: true }] }), stackGroup: "group", instances, priority: { from: "kit", value: 1 } });
+    const strikes: Act = { kind: "battle", hits: [{ base: { attr: Attr.Def } }, { at: 10, base: { attr: Attr.Def } }] };
+    const dealt = (buffs: readonly KitBuff[]) => {
+      const triggers = buffs.flatMap(({ id }) => [when(id, onCast("battle"), gives(id)), when(`${id} again`, { event: "hit" }, gives(id))]);
+      return played({ panel: { [Attr.Def]: 200 }, skills: { strikes }, buffs, triggers }, "strikes").landed.map(([, , damage]) => damage);
+    };
+    const [[plain], [once, again]] = [dealt([]), dealt([raised("alone")])] as [[number], [number, number]];
+    expect(once / plain).toBeCloseTo(1.5, 3);
+    expect(again).toBe(once);
+    const several = /several buffs on an attribute \w+ uses, of which only the strongest counts isn't supported/;
+    expect(() => dealt([raised("one"), raised("other")])).toThrow(several);
+    expect(() => dealt([raised("twice", 2)])).toThrow(several);
+  });
+
   it("multiplies another base than the ATK, which no share of ATK raises", () => {
     const [plain, based] = dealt([{}, { base: 1000 }], none) as [number, number];
     const [morePlain, moreBased] = dealt([{}, { base: 1000 }], { zone: "atk", value: 0.5 }) as [number, number];

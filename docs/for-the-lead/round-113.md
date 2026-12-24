@@ -36,11 +36,11 @@ the list's own fights with other decisions tried along them
 ```
 @@@ CLAUDE.md
 <<<<<<<
-  first line says it played on the old engine. Minutes of
+  `diagnose`, take seconds to a minute of one thread: no lock. Minutes of
   CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
 =======
-  first line says it played on the old engine; `rules --guided` about a
-  minute (round 113). Minutes of
+  `diagnose`, take seconds to a minute of one thread: no lock; `rules --guided`
+  a minute or two (round 113). Minutes of
   CPU (`gear-loop`, a searches' batch: `--kind single`): `node scripts/with-lock.ts --name <job>
 >>>>>>>
 <<<<<<<

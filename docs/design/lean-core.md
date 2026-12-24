@@ -73,8 +73,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
 **How it stays right**
 
 9. **Refuse, never approximate.** A kit feature the compiler doesn't know stops the run before the fight, naming the kit
-   and the field. `efsim rules`' report and table then play on the old engine and say so in their first line; everything
-   else refuses.
+   and the field. Whoever asked for the run is told in one line, with what to do instead (cli ruleruns.ts
+   `CorePlayer.refuse`); no command falls back on the old engine.
 10. **Simplify first, then port.** Porting reads every rule of the old engine closely, which is the chance to ask what it is
     for. A rule with a game source, a log or a test that needs it is ported. One without (an order nobody chose, a case no
     kit reaches, a difference far below what a player's timing does) is taken out of the old engine first, measured
@@ -243,7 +243,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 |---|---|---|
 | 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
-| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; a report on a refused team falls back by name, a search refuses it | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
+| 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; what it can't play is refused by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis (gone in [round 113](rules.md#what-a-guided-search-tries-round-113), nothing of it moved), the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
@@ -748,14 +748,37 @@ some amounts have the sign the fight gives them.
 Staggered enemy before the chain's next step whoever presses it, a rule or the player who has nothing else to press; the
 press of a rule only says that it comes before the skills of the rules below. No list has had one yet, the rule search tries it.
 
-**What is refused**: dives, dodges and the cues no list has, until the first list that needs them. A dive comes with the
-first list for Tangtang, whose ultimate a dive ends with a bigger bang than going without: only her teams plausibly need one
-(the owner, 2026-12-23). That is stage 3 or later; until then a report on a list with a dive falls back to the old engine by name.
+**What is refused**, by name, and until when (round 116; tests/lean-border.test.ts holds each). All 23 lists under
+examples/ and examples/variants/ play, from both starts, tight and as `logs` and `casual` do.
 
-Against 409 of the 451 enemies an example team plays at level 90. What some stages' enemies have of their own is refused by
-its field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round
-of their own, stage 3's last step. An enemy without a Stagger bar (14) or without attributes at the fight's level (20) stays
-refused, by that name: there is no fight to compare.
+| Refused | Who meets it | Until |
+|---|---|---|
+| Enemy without attributes at the fight's level (20 of 451), without a Stagger bar (14) | nobody: no log fights one | never: there is no fight to compare |
+| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24) | 6 and 7 logs | stage 5 |
+| Enemy with a shield that takes whole hits, at the start (Gloomwald's Rage, also in Hard 32 and Tower 19) or by count (Hard 33's slug), one that halves damage (Hard 18's boss), or a break phase (Hard 10's and Hard 11's bosses) | 10, 3, 1 and 3 logs | someone wants a list for one: no simulation of a list has them |
+| Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
+| `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | the round on what a dodge and a failed one cost |
+| An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
+| A crit mode but `expected` and `distribution`, start stacks, landed counts, fight-wide modifiers, teammates who don't attack | one example, a rotation; tests | never |
+| Food that ends before the fight does | a `--duration` over 300 s | never |
+| Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23) | her first list |
+| Cues `attack` and `rhythm` | no list | with dodges |
+| Cues Lift, Knock Down, Crush, Breach of level 2 | no list; the first three are over at once | never |
+| A list's mistakes: a basic attack or finisher of someone not controlled, an unknown skill, buff or stack, a cue with more than 32 ways to meet it | whoever writes one | never |
+| Si beside Tangtang: a control that can end early | 5 logs | Tangtang's first list |
+| Thunderberge beside Laevatain or Yvonne: a shield for whoever is controlled as control changes | nobody | someone wants that team |
+| Two Farsights beside Catcher: his DEF, which they raise, has the stronger of the two alone | nobody | someone wants that team |
+| Liino with Mountain Bearer: a value of an attribute her own buff changes | nobody; its passive never acts on her | never |
+
+The last four are what changing gear or teammates can meet: 200 of 9,000 random teams in random weapons and sets (2.2%).
+Their refusal names both sides of the clash.
+
+408 of the 451 enemies play. **What an enemy has and a list's fight leaves out** is what only an enemy action of the
+scenario sets off and no damage taken depends on: what an interrupted attack takes off its Stagger bar (`weaknessPoise`)
+and what the end of its life gives the team (`revival`, the Si boss's), since nobody interrupts it and it never dies. A
+break phase and Hard 18's shield need such an action as well (`breakPhase`, `enrage`), so without one the old engine plays
+that boss as if it had neither. But the boss does have them: the shield halves damage from the fight's start, the phase
+takes nine tenths, and a DPS without them would be several times too high with nothing to say so.
 
 ## Stage 3's map: statistics
 

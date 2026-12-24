@@ -76,7 +76,8 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
   const { enemy: _enemy, level: _level, controlImmune: _immune, ...ofTarget } = target;
   gaps.rest(ofTarget, "target", where);
-  const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, ...ofOptions } = options;
+  // The engine says a follower's share, whoever sets it (hits.ts).
+  const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, reachShare: _share, ...ofOptions } = options;
   gaps.rest(ofOptions, "option", where);
   gaps.lackIf(crit !== "distribution" && crit !== "expected", where, `crit mode ${crit}`);
   gaps.lackIf(!teammateAttacks, where, "teammates that don't attack");
@@ -85,7 +86,14 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
 
 function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
   const { id, controlImmune: _immune, name: _name, levels: _levels, staticAttrs: _attributes, resistance: _resistance, finisherSp: _sp, staggerNodes: _nodes, ...more } = enemy;
-  // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above).
-  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, enrage: _enrage, revival: _revival, attacks: _attacks, ...rest } = more;
+  // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above): what an
+  // interrupted attack costs its Stagger bar, what the end of its life brings the team, which no fight here reaches.
+  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, revival: _revival, attacks: _attacks, ...others } = more;
+  const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, ...rest } = others;
+  gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
+  gaps.lackIf(breakPhases, id, "the enemy's break phase");
+  gaps.lackIf(openingShield ?? numberShield, id, "the enemy's shield that lets no damage through");
+  gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
+  gaps.lackIf(teamBuff, id, "the stage's buff on the team");
   gaps.rest(rest, "enemy", id);
 }

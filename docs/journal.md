@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 460 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 462 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -41,8 +41,57 @@ goes, the rollouts run in every round. Not more code than the plan said.
 drawn again, and wasn't any more. Playing the plan's lists again and comparing the final lists rule by rule found it; the tests
 hadn't.
 
-**Left.** The pool of old-engine workers has one user, the report's fallback, which round 116 takes out. Which side merges
-second deletes it.
+**After the merge of round 116**, which took the report's fallback out, nothing used the pool of old-engine workers
+(rulespool.ts, rulesworker.ts, `rules --workers`): deleted.
+
+## 2026-12-24: The lean core or nothing for a rule list (round 116)
+
+Goal: the second half of the round: `efsim rules` without its fallback to the
+old engine, which no list of ours met any more.
+
+- **What can't be played is refused before the first fight, in one line that
+  says what to do instead**, by the report, the table and every search alike
+  (cli ruleruns.ts `CorePlayer.refuse`; docs/design/rules.md "What can't be
+  played"): another enemy, leave the reading or option out, `efsim simulate`
+  for the scenario's rotation, change the list, another weapon. Of several
+  lists or variants it names those it is about. That line is all the owner
+  sees of a refusal, so it has the game's names, and where two kits clash both
+  of them: "a control that stops the enemy and that Tangtang can end early
+  (Si's Battle skill (Artful Intent))".
+- **A scenario's own `crit: rolled`** no longer refuses a list, whose seeds
+  stand for the rolls. `never` and `always` stay refused: they ask for another
+  number.
+- **Gone with the fallback**: its worker jobs, its 5 seeds, "not checked", the
+  engine in every record and first line, `rules --per-seed` (nobody but
+  scripts/team-ab.ts read it, for trees before round 62), and `--dodge` and
+  `--attack-every` of `rules`, which only ever meant the fallback; the refusal
+  names `simulate` and `search`, which have them. 139 lines of code and tests
+  fewer.
+- **scripts/team-ab.ts** reads records alone. A `--base` before round 103 is
+  refused before the queue; a team that a commit of rounds 103 to 115 played on
+  the old engine is a row that says so. A `--variant` under a reading the core
+  lacks is refused with the same line before the queue.
+- The test that a report's numbers are both engines' went with the fallback,
+  and with it, as the review found, what held the report to its seeds, its crit
+  mode and several of its numbers: the run was compared, the report made of it
+  wasn't. One test compares the whole record with the old engine's runs now;
+  each of 13 wrong numbers put into the report fails it.
+
+**After the merge: the old engine held Hunter Pursuit up.** Catcher, Arclight
+and Camille together differed between the engines on 2 of 24 seeds: the old
+one's `combo` cue made Camille's Hunter Pursuit wait behind Catcher's older
+icon, though it is on the battle skill's button and needs no icon. Its start
+check let the press through all along; only the player's look asked
+`windowsAhead`, which now answers "none" for a combo without a window (it is the
+only one). The game's files say nothing of icons, but Hunter Pursuit's touch no
+other operator's combo, and in e989 Laevatain's icon, up before it, is pressed
+0.1 s after it. A rule on a made-up kit tests it (tests/lean-player.test.ts), so
+the fight that found it isn't kept as a test. No example list has Camille.
+
+Left for whoever ends the guided search's analysis on the old engine (stage 4):
+the worker pool (cli rulespool.ts, `--workers`), which nothing else asks now.
+The plain report still takes `--workers` and does nothing with it, since the
+option is `--guided`'s and scripts/profile.ts passes it.
 
 ## 2026-12-24: Round 115: a team compiled once for both starts
 
@@ -124,6 +173,34 @@ differs in the rollouts by the review of round 111. The census looked through 8 
 
 **Next.** The plan's review; then building it, by one agent. The owner should hear before that the search's table "Ideal
 combos" goes with it: the search began with their idea.
+
+## 2026-12-24: What the lean core refuses of a fight, and that no list meets it
+
+**Goal:** round 116, stage 3's step 5: what the lean core still refuses, so that rule lists no longer need the old engine.
+This is its first part; the fallback itself goes in the second, after round 115.
+
+**Done:**
+
+- *A table of every refusal*, who meets it and until when ([lean-core.md](design/lean-core.md), "What is refused").
+  Most of it nobody meets with a list, so it stays refused.
+- *Two compiler lines*, no rule of the core and no state: the scenario's own share of the hits that follow the
+  controlled operator; an attribute buff alone in its stack group (Farsight's, beside Catcher).
+- *A test names each remaining refusal* (tests/lean-border.test.ts).
+- *All 23 lists of the examples and their variants play*, from both starts and as three players: 138 fights, none refused.
+- *A simulation against an enemy without a rank plays on the old engine too*: 26 enemies have none in the data, and Rossi's
+  ultimate, which asks for one, threw. A log's replay still stops there and names what is missing. Identity over every log:
+  0 of 103 differ, 0 of 30 hold-outs.
+
+**Corrected in the docs:** `--dodge` doesn't play on the core; "changing gear is never refused" was wrong for three meetings
+of kits, 200 of 9,000 random teams in random weapons and sets.
+
+**Tried and taken back after the review:** letting a stage enemy's shield or break phase through, since neither engine takes
+off in a simulation of a list what they cost. That gave a DPS several times too high without a word. They are refused by
+name, and so is Hard 18's boss now, whose shield halves damage from the start and which had always slipped through: 408 of
+the 451 enemies play.
+
+**On the way:** the stack group's line first looked only at how many buffs share the group. Several instances of one buff
+are ranked too, so it asks for one instance as well.
 
 ## 2026-12-24: Round 114: the lean core's tools
 
@@ -295,74 +372,3 @@ three points, so it was closed with the others. As in rounds 73 and 84 the final
 step records had them (a theme of the second share is about that).
 
 Documents alone: no code changed, no snapshots:update was needed.
-
-## 2026-12-23: Contribution on the lean core, and what passes on ultimate energy
-
-Round 107, stage 3's step 4 ([plan](design/lean-core-stage3.md#step-4-what-contribution-reads)).
-
-**Goal.** `rules --contribution` played the whole report on the old engine. It should come from the core's fights without
-making a fight that doesn't ask slower, with the same numbers. Then two changes the owner had decided.
-
-**What was done.**
-
-- A landing's raises name a status or the Stagger as well as a buff, and the record has what the enemy suffered and by whom.
-  packages/lean contribution.ts works the report out from that; who made each stack is counted there, not in the core.
-- The old engine's report is deleted, with the five things it kept for it alone. A team or list the core can't play gets the
-  rest of the report, and a line saying what is lacking.
-- *A recorded burst isn't SP-funded* (Si's Artful Intent): the hits it replays have been through the SP share already. The
-  SP-funded damage of her teams is a quarter to a half less. It moves credit where a teammate gives SP: from Akekuri to Si,
-  1.5 points on their team's page and 1.7 on Estella's.
-- *The energy share* (rules.md): an ultimate's damage goes in part to the teammate whose buff raised the energy it was paid
-  with. Today that is Gilberta's Messenger's Song alone, 5.7% of Rossi's ultimates from empty gauges.
-- The compiler's list of what each folded number was made of (folded.ts) is gone: no kit folds anything into a teammate's.
-
-**Decisions.** Credit is passed on one step only (the owner): the SP share and the energy share both read the per-landing
-split, neither reads the other. Battle skills' energy stays the receiver's, for any operator's would have given the same. The
-energy share takes for granted that an efficiency buff lasts all fight, and a test over every kit fails when one doesn't.
-
-**Proof.** 104 fights saved from the old engine before it went, 11,103 numbers: all equal but 11 credits, by at most 0.07% of
-a fight's damage. There the old report was wrong, by asking for the makers of a status by frame and not by order. After main's
-new combo rule 52 fresh fights on both engines, one seed: the same DPS, and no difference but these credits (at most 0.04%)
-and the burst's. A rule run takes as long as before steps 3 and 4 (×1.000, 0.973 to 1.027).
-
-**The review** found no wrong number. It asked for the report in a player's words, for a stricter test of what the energy
-share takes for granted, and for a test each of two rules nothing held (the order of bursts, two multiplying buffs).
-
-**Found on the way.**
-
-- "The same fight on the old engine" can't be had with `--dodge`: it gives the enemy attacks. `keepInputs` is the one option
-  the core refuses that changes nothing.
-- Faults put in one by one showed four lines of the port that did nothing, now gone, and tests that were missing: whose a
-  forced reaction is, a buff that reaches its owner alone, another operator's energy.
-- Arcane's Cluster Strike gives energy with and without her efficiency in one trigger, so an energy gain has to say which.
-- **A small lead for speed, not followed here:** damage.rs `outranked` asks, for each buff of a stack group that would raise a
-  landing, whether another of its group counts instead, and walks over all active buffs each time. It is about 5.5% of a rule
-  run's instructions: 23.0 of some 417 million over five fights (lean-instructions.ts, the Akekuri team), in a trial build
-  where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
-
-**Next.** Step 5: what the core still refuses.
-
-## 2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them
-
-**Goal.** Two thirds of a gear loop's CPU are the guided search's rollouts, on the old engine. A plan to play them on the
-lean core, with its cost measured first ([the plan](design/rules.md#rollouts-on-the-lean-core-round-111)).
-
-**What was done.** A prototype of 90 lines in the core (docs/tried/2026-12-23-rollouts-on-the-core.diff) and a probe that
-plays the old engine's rollouts on both (scripts/probes/planning/rollout-cost.ts). On three teams, both starts, a rollout
-costs 1.4 to 1.7 ms for 49 to 71, and all 2,566 gains are the same. A round of rollouts takes under 4 s, a gear loop of 346 s
-about 120.
-
-**Decisions.**
-
-- The fight and the player are copied at the decision. Playing again from the start costs four times as much and saves nothing.
-- A button is tried as a rule whose cue never holds, so the player needs no second way to press.
-- As many rollouts as today. In 41 kept rounds 14 kept one of their edits, 12 of them from a button pressed. With 4 s left to
-  save, fewer isn't worth asking.
-- The analysis (`guideRules`) stays on the old engine this round: it needs what round 107's contribution step will tell.
-
-**Found on the way.** The prototype first left out ten rollouts, one of them +6.2%: Rossi's second combo tried before its ring
-is there. The player waits for the ring and presses on it, as with any rule, so such a try counts. And two draws of the same
-method propose no edit in the same words. So whether the new rollouts are as good can only be told by whole searches, which
-the plan makes the condition for going on.
-
-**Next.** The plan's review, then the code.

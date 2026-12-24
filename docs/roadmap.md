@@ -121,7 +121,7 @@ only where it hides such a mechanism.
   the rules in 197 of 216 example fights, the rest the Corrosion two
   overlapping stops hold, which the engine plays the core's way since round
   101. Its removing round (100) took a rule run's cost back to what it was
-  before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
+  before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) is done:
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
   `diagnose`, its tables too, and `rules --contribution` (round 107), and
@@ -132,7 +132,11 @@ only where it hides such a mechanism.
   for both starts (round 115), which gains no measurable time in today's
   commands: only a new team played on few seeds from both starts is faster
   (×0.83 on 6 seeds), and a search seldom does that.
-  Next its step 5, what the core still refuses. The gear step itself stays
+  Its step 5 (round 116) sorted what the core still refuses
+  ([table](design/lean-core.md), "What is refused"): every example's list
+  plays, so `rules` no longer falls back on the old engine: it says in one
+  line what can't be played and what to do instead. A dodge (`--dodge`) is
+  an option of a rotation alone. The gear step itself stays
   as round 104 left it, 11% cheaper: a screen of every loadout ended behind it
   ([round 108](design/gear.md#a-gear-search-that-plays-less-round-108)).
 - **Friction rounds** ([friction/](friction/README.md)): the last one

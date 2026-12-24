@@ -3,13 +3,11 @@
 // and run; registered in commands/index.ts); this file finds the command, parses the arguments with its options
 // (command.ts commandOptions: names are per command), prints the usage text and dispatches.
 
-import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { loadGameData, withKitFiles } from "@efsim/data";
 import { CommandDone, commandHelp, commandName, commandOptions, nearestNames, needRefusal, optionOwners, subcommandOptions, subcommandsWith, trackReads, unreadOptions, usageText, withDeclaredNegatives, type CommandContext } from "./command.ts";
 import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
-import { setWorkerKitFiles } from "./rulespool.ts";
 
 const USAGE = usageText(COMMANDS, GLOBAL_NOTES);
 
@@ -51,9 +49,8 @@ async function main(argv: string[]): Promise<number> {
   }
   // Each command checks its own options' values (calc and compare: calcOptions); names are per command.
   // Loaded on first use, after the arguments and input files are checked (a mistake is reported without the load's wait).
-  // --kit: what-if kit files in place of the operators' own (withKitFiles); worker threads load them too.
+  // --kit: what-if kit files in place of the operators' own (withKitFiles).
   const kits = values["kit"] as string[];
-  setWorkerKitFiles(kits.map((f) => resolve(f)));
   let loaded: ReturnType<typeof loadGameData> | undefined;
   const tracked = trackReads(values);
   const ctx: CommandContext<Record<string, unknown>> = {

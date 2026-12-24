@@ -31,5 +31,5 @@ goes, the rollouts run in every round. Not more code than the plan said.
 drawn again, and wasn't any more. Playing the plan's lists again and comparing the final lists rule by rule found it; the tests
 hadn't.
 
-**Left.** The pool of old-engine workers has one user, the report's fallback, which round 116 takes out. Which side merges
-second deletes it.
+**After the merge of round 116**, which took the report's fallback out, nothing used the pool of old-engine workers
+(rulespool.ts, rulesworker.ts, `rules --workers`): deleted.

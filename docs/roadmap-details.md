@@ -790,7 +790,8 @@ bleed ticks and the ramp alike, dropped because a unit at 49.4–53.0 s and
 it exceed the ramp's cap; Rossi's bleed ticks the replay lands off the
 log's (489c 46.60 s for 47.13 s, 52.18 s none: her final 1.1 s late);
 pauses and overlapping ultimates' stops (489c), which a dodge can't be;
-simulations already dodge with `--dodge`, and the owner's dodge rate
+a rotation (`simulate`, `search`) already dodges with `--dodge`, a rule
+list on the lean core doesn't, and the owner's dodge rate
 would decide how much rides on it.
 
 **Stagger windows (2026-11-17, accuracy plan B1 follow-up):** the replay

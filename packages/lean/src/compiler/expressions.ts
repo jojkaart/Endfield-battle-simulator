@@ -133,14 +133,19 @@ function hasModifier({ zone, element }: Extract<Predicate, { readonly operatorMo
 
 export class Expressions {
   private readonly team: Team;
-  /** Per operator, the panel attributes a buff of theirs or a teammate's may change: a value of one isn't the build's alone. */
-  private readonly buffed: readonly ReadonlySet<number>[];
+  /** Per operator, the panel attributes a buff of theirs or a teammate's may change, with those buffs: a value of one isn't the build's alone. */
+  private readonly buffed: readonly ReadonlyMap<number, readonly string[]>[];
 
   constructor(team: Team) {
     this.team = team;
     this.buffed = team.kits.map((_, operator) => {
-      const theirs = team.buffs.filter((buff) => buff.operator === operator || buff.part.target === "team");
-      return new Set(theirs.flatMap(({ part }) => part.modifiers.flatMap((m) => (m.zone === undefined && m.attr !== undefined ? [m.attr] : []))));
+      const by = new Map<number, string[]>();
+      for (const { operator: owner, part } of team.buffs.filter((buff) => buff.operator === operator || buff.part.target === "team")) {
+        // By the weapon or gear set alone, whichever of its buffs it is.
+        const giver = `${team.id(owner)} buff ${part.id.split(".")[0]}`;
+        for (const { zone, attr } of part.modifiers) if (zone === undefined && attr !== undefined) by.set(attr, [...(by.get(attr) ?? []), giver]);
+      }
+      return by;
     });
   }
 
@@ -160,9 +165,10 @@ export class Expressions {
   /** A value the build fixes, or undefined. */
   fixed(value: ValueExpr, reader: Reader): number | undefined {
     if (typeof value === "number") return value;
-    if (this.readsBuffed(value, reader.operator)) {
+    const changing = this.changing(value, reader.operator);
+    if (changing.length > 0) {
       if (reader.attribute) return undefined;
-      this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");
+      this.team.gaps.lack(reader.where, `a value of an attribute changed by ${[...new Set(changing)].join(" and ")}`);
     }
     try {
       return evaluate(value, this.context(reader));
@@ -179,10 +185,11 @@ export class Expressions {
     return known ?? 0;
   }
 
-  private readsBuffed(value: unknown, operator: number): boolean {
-    if (typeof value !== "object" || value === null) return false;
+  /** The buffs that change an attribute the value reads. */
+  private changing(value: unknown, operator: number): readonly string[] {
+    if (typeof value !== "object" || value === null) return [];
     const { attr } = value as { readonly attr?: number };
-    return (attr !== undefined && this.buffed[operator]?.has(attr)) || Object.values(value).some((part) => this.readsBuffed(part, operator));
+    return [...((attr !== undefined && this.buffed[operator]?.get(attr)) || []), ...Object.values(value).flatMap((part) => this.changing(part, operator))];
   }
 
   condition(predicate: Predicate | undefined, reader: Reader): Condition {
@@ -247,7 +254,8 @@ export class Expressions {
     if (recipients === undefined) return true;
     const where = `${this.team.id(owner)} buff ${id}`;
     const known = test(recipients, { ...this.context({ operator, skillId: "", where, readsFight: false, event: [] }), owner: this.team.id(owner) });
-    this.team.gaps.lackIf(known === undefined, where, "recipients the fight changes");
+    const takers = this.team.takingControl.map((taker) => this.team.id(taker)).join(" and ");
+    this.team.gaps.lackIf(known === undefined, where, takers ? `a buff for whoever is controlled, which changes with the ultimate of ${takers}` : "recipients the fight changes");
     return known === true;
   }
 

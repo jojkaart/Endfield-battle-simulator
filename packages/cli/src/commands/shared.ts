@@ -67,15 +67,20 @@ export function calcOptions(values: { readonly enemy: string; readonly level: st
   };
 }
 
-/** --seed, --dodge, --attack-every and --reach-share (simulate, search, rules). */
-export const BATTLE_OPTIONS = optionGroup({
+/** --seed and --reach-share (simulate, search, rules). */
+export const FIGHT_OPTIONS = optionGroup({
   seed: { type: "string" },
-  dodge: { type: "string" },
-  "attack-every": { type: "string" },
   "reach-share": { type: "string" },
 });
 
-/** The scenario with --seed, --dodge, --attack-every and --reach-share applied (simulate, search, rules). */
+/** Those, and the attacks at given times and their dodges, which only a rotation has (simulate, search). */
+export const BATTLE_OPTIONS = optionGroup({
+  ...FIGHT_OPTIONS,
+  dodge: { type: "string" },
+  "attack-every": { type: "string" },
+});
+
+/** The scenario with FIGHT_OPTIONS or BATTLE_OPTIONS applied. */
 export function withBattleOptions(values: { readonly seed?: string | undefined; readonly dodge?: string | undefined; readonly "attack-every"?: string | undefined; readonly "reach-share"?: string | undefined }, scenario: TimelineScenario): TimelineScenario {
   const seed = values.seed === undefined ? undefined : Number(values.seed);
   if (seed !== undefined && !(Number.isInteger(seed) && seed >= 0)) throw new Error(`--seed must be a whole number ≥ 0`);
