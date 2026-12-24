@@ -1121,8 +1121,7 @@ structured change, and a random walk over cues and presses rarely makes it.
    `listEdits`): *`shows`* on each press of a button that changes; *spare
    SP*, a last rule that spends 200 SP on a battle skill, for each
    operator; the reactions' *setup sets* and rules moved between sets
-   ("Rule sets", below). Of a list the round before found nothing better
-   than, *two ultimates together* instead (`pairEdits`).
+   ("Rule sets", below).
 2. **Four of the random search's edits**, as a complement.
 3. **What the list's own fights speak for**: other decisions tried along
    three fights a start, other ones each round ("Rollouts from the list's
@@ -1642,18 +1641,21 @@ average, and none worse by over 3%.
 
 | Starting lists | before: gains | now: gains | now against before | better, worse (over 2 se) | CPU |
 |---|---|---|---|---|---|
-| 10 finished, casual player | +2.8% | +4.1% | +1.27 ± 0.72%, median +0.8% | 3, 0 | 1,412 → 487 s |
-| 13 finished, usual player | +9.4% | +12.1% | +2.51 ± 1.13% | 7, 4 | 2,489 → 694 s |
-| 6 weakened | +24.3% | +30.3% | +5.09 ± 1.63% | 5, 0 | 894 → 488 s |
-| 6 bare | +92.4% | +116.5% | +12.29 ± 4.12% | 6, 0 | 1,129 → 420 s |
-| **all 35** | | | **+4.27 ± 1.07%** (± 1.14 by team), worst −2.01 ± 0.35% | 21, 4 | **5,923 → 2,087 s** |
+| 10 finished, casual player | +2.8% | +4.1% | +1.27 ± 0.72%, median +0.8% | 3, 0 | 1,412 → 460 s |
+| 13 finished, usual player | +9.4% | +11.7% | +2.14 ± 1.05% | 7, 4 | 2,489 → 644 s |
+| 6 weakened | +24.3% | +30.5% | +5.28 ± 1.76% | 5, 0 | 894 → 471 s |
+| 6 bare | +92.4% | +115.7% | +11.59 ± 4.13% | 6, 0 | 1,129 → 367 s |
+| **all 35** | | | **+4.05 ± 1.04%** (± 1.19 by team), worst −2.01 ± 0.35% | 21, 4 | **5,923 → 1,941 s** |
+
+The number flatters a little: that each round reads other fights, and that there
+are twelve rounds, was chosen on these same lists.
 
 *Where the gain comes from.* Not from the analysis' going: with it still
 beside the rest, twelve of these searches end +0.11 ± 0.22% better than
 without it (the plan's review), at about twice the CPU. With 6 rounds,
-as before, the 35 gain +3.63 ± 0.93%, and that is the rollouts',
+as before, the 35 gain +3.64 ± 0.94%, and that is the rollouts',
 in every round instead of the round after one that kept nothing (+2.58 ±
-0.89%), and of *other* fights each round (+1.06 ± 0.54% more; the same three
+0.89%), and of *other* fights each round (+1.07 ± 0.54% more; the same three
 fights each time had lost 4.4% on one list, past the limit, since a round
 after one that kept nothing asked the same again). The search before could have had
 both, at its price. Other fights came after the first 18 searches; the 18
@@ -1664,25 +1666,25 @@ own first round (seeds from 5001 + 3 × (round − 1)), never across searches:
 be played again. A 36th list, the Typhoeus team in INT mode for the casual
 player, was searched on the first form of the plan alone and isn't in the table.
 
-**Two ultimates together.** A rollout holds one rule back or follows one.
-So a rule that waits for three ultimates and presses them in turn, once split
-into one rule each, wasn't found again (Si, Gilberta, Rossi, Akekuri, casual
-player: worth +4.07 ± 0.75%, found +1.12 ± 0.75%): one ultimate alone that
-waits gains nothing while the others don't. For each ordered pair of ultimates
-the search now tries one rule "when both are ready: A, then B" in place
-of their own. It finds +4.96 ± 0.71% on that list. On the 35 final lists such
-an edit passes on 5 and gains +0.28 ± 0.15% on average on fresh seeds, and
-+0.32 ± 0.15% on 6 with other seeds throughout; on the Gilberta team's list for the
-usual player it is +4%. It is tried only in the round after one that
-kept nothing, whose other edits of the list are tried already. In every round it cost 8%
-more CPU, and gained nothing on average over whole searches (+0.01 ± 0.29%)
-while it took the places of better edits (worst −3.3% against before).
+*More rounds.* Six rounds ended 4 of the 35 searches while they still
+found something. With twelve those four gain another +3.3 ± 1.0% (+0.8 to
++5.8), the other 31 are the same to the
+last press, since two rounds that keep nothing end a search anyway: +0.38 ±
+0.21% on average, for 11% more CPU. The most any kept is nine edits.
 
-*More rounds.* Six rounds ended 6 of the 35 searches while they still
-found something. With twelve those six gain another +3.5 ± 0.8% (five
-between +3.1 and +5.8, one −0.1 ± 0.1), the other 29 are the same to the
-last press, since two rounds that keep nothing end a search anyway: +0.59 ±
-0.26% on average, for 22% more CPU. The most any kept is nine edits.
+**What it can't find: two ultimates that wait for each other.** A rollout
+holds one rule back or follows one, and one ultimate alone that waits gains
+nothing while the other doesn't. So a rule that waits for three ultimates and
+presses them in turn, once split into one rule each, isn't found again (Si,
+Gilberta, Rossi, Akekuri, casual player: worth +4.07 ± 0.75%, found +1.12 ±
+0.75%). *Tried and dropped*: for each ordered pair of ultimates one rule
+"when both are ready: A, then B" in place of their own
+([diff](../tried/2026-12-24-guided-ultimate-pairs.diff)). It finds +4.96 ±
+0.71% on that list, and on the 35 final lists alone it is worth +0.28 ±
+0.15%. But whole searches gain −0.00 ± 0.07% with it at six rounds and +0.22 ±
+0.19% at twelve, for 8% more CPU: four searches end elsewhere, by +4.7, +3.8,
++1.6 and −2.6% (+1.89 ± 1.62% together). For the Gilberta team it is worth trying
+by hand: "when both are ready: Si's ultimate, then Akekuri's" (usual player).
 
 **What it lost on**: the example list with the Endministrator, −2.01 ± 0.35%
 (−1.20 of it since the split by start is gone, the one search of 105 that
@@ -1864,9 +1866,8 @@ with two rules: at 4 stacks of that element, the applier's battle skill;
 otherwise the inflicter's (from spare SP, 200, or whenever it can); after
 the leading ultimate rules or first; with or without the list's own
 presses of the applier moved into a set read while the reaction is up (so
-they don't spend the stacks early). Reactions are tried in the order of
-what their status already adds to the windows (the losses), Corrosion
-first among equals; at most 8 a round. **Rules moved between sets**
+they don't spend the stacks early). Corrosion's come first, then
+Electrification's, Combustion's and Solidification's; at most 8 a round. **Rules moved between sets**
 (`setMoveEdits`): each set rule out of its set, each always-read
 battle-skill rule into each set. The rule search's random moves gain a
 set move (`editSets`): a new set on a status condition with one rule in

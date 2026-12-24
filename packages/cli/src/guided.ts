@@ -39,7 +39,6 @@ import {
   editRuleList,
   judgeEdit,
   listEdits,
- 
   mergeEdits,
   learnability,
   pairedGain,
