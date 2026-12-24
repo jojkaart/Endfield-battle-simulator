@@ -137,6 +137,7 @@ export function parseArgs(argv: readonly string[]): BenchArgs {
     }
     else if (a === "--at") at = argv[++i];
     else if (a === "--patch") patches.push(argv[++i] ?? "");
+    else if (a.startsWith("-")) throw new Error(`bench: no option ${a}${/^--?runs?\b/.test(a) ? ": the number of runs is -n" : ""}. ${USAGE}`);
     else {
       commands.push({ command: a, ...(at !== undefined ? { at } : {}), patches });
       at = undefined;
