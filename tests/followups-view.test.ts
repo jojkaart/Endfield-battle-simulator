@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { createContext, advance, init, type TimelineScenario, landedHits } from "@efsim/engine";
 import { devFixtures, followUpRecords, followUps, followUpsView } from "@efsim/logs";
+import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
 const POG = "chr_0029_pograni";
@@ -31,7 +32,9 @@ describe("zmdlogs followups (d4fb's Pogranichnik)", () => {
   });
 
   it("names a logged follow-up no landing stands for, with the nearest replay-only landing of its kit hit", () => {
-    expect(logOnly.map((x) => [x.hitId, Math.round(x.hit.t / 10) * 10, x.nearest?.trigger])).toContainEqual(["decisive_assault", 89820, "oath_final_combo"]);
+    // d4fb has none since round 121 (its Decisive Assault at 89.82 s lands); 7e19's harass at 27.75 s.
+    expect(logOnly).toEqual([]);
+    expect(followUps(data, devFixture("7e19"), POG).logOnly.map((x) => [x.hitId, Math.round(x.hit.t / 10) * 10, x.nearest?.trigger])).toContainEqual(["harass", 27750, "oath_harass_status_mate"]);
     const view = followUpsView(data, d, POG, { trigger: /harass/ });
     expect(view).toMatch(/^ {2}oath_harass_combo: \d+ landing\(s\), \d+ paired, \d+ replay only; delay \+0\.6\d s/m);
     expect(view).not.toMatch(/oath_final/);
@@ -42,7 +45,7 @@ describe("zmdlogs followups (d4fb's Pogranichnik)", () => {
     expect(records.length).toBe(landings.length + logOnly.length);
     expect(records.filter((r) => r.side === "paired").length).toBe(landings.filter((x) => x.logged).length);
     expect(records.filter((r) => r.side === "replay-only").length).toBe(landings.filter((x) => !x.logged).length);
-    expect(records.find((r) => r.side === "log-only" && r.hitId === "decisive_assault" && Math.abs(r.t - 89820) < 10)).toMatchObject({ fight: "d4fb", operator: POG, nearest: { trigger: "oath_final_combo" } });
+    expect(followUpRecords(data, devFixtures({ ids: ["7e19"] }), POG).find((r) => r.side === "log-only" && r.hitId === "harass" && Math.abs(r.t - 27750) < 10)).toMatchObject({ fight: "7e19", operator: POG, nearest: { trigger: "oath_harass_status_mate" } });
     const paired = records.find((r) => r.side === "paired");
     expect(paired).toMatchObject({ fight: "d4fb", skillId: expect.stringMatching(/^chr_0029_pograni_/) });
     if (paired?.side === "paired") expect(paired.offset).toBe((paired.logged?.t ?? 0) - paired.t);
