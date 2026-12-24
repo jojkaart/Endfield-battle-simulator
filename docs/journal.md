@@ -94,6 +94,11 @@ out a listed hit's too. So 7e19 has no interrupted charge: 6.32 and 25.81 s
 are Ember's guard beside a Knock Down, and Rhodagn's rate falls from one in
 84 to one in 126 s, a lower bound no rhythm is set by.
 
+**What the slow suite found** (the made-up fights, 3 of 400): where a Lift
+breaks the bar, the hit behind it had the ×1.3 in both engines, but a kit
+effect for a Staggered enemy (`enemyStaggered`) only in the core. The old
+engine now reads both as the damage is computed.
+
 **Left.** What takes the 5s and 15s (Arcane's battle skill 26 of 103 times
 +5, Si's fifth attack 18 of 104, Last Rite's fourth 4 of 9); 5082's and
 ad7f's bars still never break.

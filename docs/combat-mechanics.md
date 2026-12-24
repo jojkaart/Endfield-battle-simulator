@@ -579,12 +579,11 @@ reaction has no initial hit.
   and the stops; [OPEN] for the extra (accuracy plan B1)
 - **Recovery:** the bar never recovers on its own; it refills at a
   Stagger's end. Bosses jump straight to full with no Stagger before:
-  second lives (3aa6, c3c7, d774), Rhodagn at 29.5–45 s in 3 of 5 fights
-  (not tied to a fixed HP), and Hard 33's slug, which regains bar by
+  second lives (3aa6, c3c7, d774), Rhodagn once a fight after his HP
+  passes 70% (below), and Hard 33's slug, which regains bar by
   itself (2026-11-27: eight Woodcraft Slugs under one id, so the refilled
   bar may be another slug's, docs/open-problems.md "Hard 33's Woodcraft
-  Slugs"). [SETTLED] (test 99 answered by the logs); what triggers
-  Rhodagn's refill: [OPEN] (test 100)
+  Slugs"). [SETTLED] (test 99 answered by the logs)
 - **Finisher** (`power_attack` on a Staggered enemy): × enemy attribute 27
   (1 / 1.25 / 1.5 / 1.75 by tier, multiplicative zone), plus the team's
   finisher SP `breakingAttackedAtbObtain` (25–100, natural). [DATA]. The
@@ -1001,9 +1000,12 @@ reaction has no initial hit.
   born buffs were checked and add no physical term. [ASSUMED], with Hard
   27 [OPEN]
 - What the logs showed per boss:
-  - **Rhodagn** (`eny_0051_rodin`, bar 280): the bar refills to full at
-    29.5–45 s in 3 of 5 fights [OPEN, test 100]. Kill totals equal his HP
-    (2,292,909 at level 90).
+  - **Rhodagn** (`eny_0051_rodin`, bar 280): from his HP at 70% until his
+    phase-change move, any damage while his bar is empty ends the Stagger
+    at once; the move refills the bar, and Staggers after it run their
+    length (test 100). [DATA], and the logs' seven fights that go on past
+    70% show it; when he moves is his AI's: 0–9 s after 70% [OPEN]. Kill
+    totals equal his HP (2,292,909 at level 90).
   - **Second lives** (3aa6, c3c7, d774): the bar refills at HP 0 → 100%.
     [SETTLED]
   - **`eny_0090_wgabyss`** (c6d8): every hit is ×0.1 from 15.8 s until its

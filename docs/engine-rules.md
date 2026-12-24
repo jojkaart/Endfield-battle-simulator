@@ -134,7 +134,7 @@ are at 30 FPS.
 - S7. At 0 the enemy is Staggered: multiplicative × (1 + 0.3) on every hit (`buff_common_poise_break_damage_taken_scale` dmg_up 0.3), separate from "DMG vs Staggered" bonuses (damage-bonus zone). [SETTLED]
 - S8. While Staggered the enemy takes no Stagger. [SETTLED]
 - S9. Stagger duration = enemy attribute 21 × attribute 31 seconds (21 is 6–24 s by enemy, most 6, 7 or 9; default 10; 31 default 1), on the enemy's clock. [SETTLED] for the base; extra 0.3–2.3 s in logs [OPEN]
-- S10. The bar never recovers by itself; it refills to full when a Stagger ends, or on a scenario `recover` action (boss refills). [SETTLED]; Rhodagn's refill trigger [OPEN]
+- S10. The bar never recovers by itself; it refills to full when a Stagger ends, or on a scenario `recover` action (boss refills). [SETTLED]; Rhodagn's comes with his phase change below 70% HP, whose moment is his AI's [OPEN]
 - S11. Stagger Nodes (`poiseKnotPctList`, e.g. 50%) raise a `staggerNode` event when the bar passes them from above; no damage effect. [DATA]
 - S12. Time stops and freezes extend a running Stagger (its end is on the enemy clock). [SETTLED]
 - S13. Finisher (`power_attack`, skillSpecification 8): only on a Staggered enemy, once per Stagger, and not while the attack input is an enhanced basic attack (a skillSpecification 1 attack of the battle skill's or ultimate's skill group whose kit condition holds: Laevatain's Twilight, Yvonne's ultimate, Zhuang Fangyi's Empyrean, Typhoeus's hover; timing.ts `enhancedBasic`, in-game test 108). [DATA] (the Talos Wiki's Stagger article; logs)
@@ -260,5 +260,5 @@ are at 30 FPS.
 - N7. Born buffs, shields, number shields and damage-reduction phases aren't modelled. [ASSUMED]
 - N8. Enemy attacks and charges are scenario inputs on the enemy's clock; enemy damage isn't simulated.
 - N9. Control immunity: the scenario says; else the enemy's `controlImmune` (packages/data/src/enemyFacts.ts, from the logs: Chiliarch, c3c7; the enemy Si, eny_0134, 4a64); every other enemy freezes, bosses too (test 104, the owner 2026-11-16: most bosses do). An immune enemy still holds the freezing operator's own debuffs (T12). [SETTLED] the default; the list [OPEN] (two enemies, one log each)
-- N10. Boss Stagger refills (second lives, Rhodagn) are scenario `recover` actions, not automatic. [SETTLED] in logs; trigger [OPEN]
+- N10. Boss Stagger refills (second lives, Rhodagn) are scenario `recover` actions, not automatic. [SETTLED] in logs; Rhodagn's cause [DATA] (test 100), its moment [OPEN]
 - N11. Finisher multiplier (attribute 27) and finisher SP are per enemy (S14, S15). [DATA]

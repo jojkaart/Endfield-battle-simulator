@@ -403,9 +403,9 @@ function enemyStanding(ctx: TimelineContext, staggered: boolean): Situation {
   };
 }
 
-/** The parts of a situation that describe the enemy (its arts and physical state, the buffs on it). */
+/** The parts of a situation that describe the enemy (its arts and physical state, whether it is Staggered, the buffs on it). */
 function enemySituation(s: Situation): Situation {
-  return { ...(s.enemy ? { enemy: s.enemy } : {}), ...(s.enemyGameBuffs ? { enemyGameBuffs: s.enemyGameBuffs } : {}), ...(s.enemyModifiers ? { enemyModifiers: s.enemyModifiers } : {}) };
+  return { ...(s.enemy ? { enemy: s.enemy } : {}), ...(s.staggered !== undefined ? { staggered: s.staggered } : {}), ...(s.enemySuperArmor !== undefined ? { enemySuperArmor: s.enemySuperArmor } : {}), ...(s.enemyGameBuffs ? { enemyGameBuffs: s.enemyGameBuffs } : {}), ...(s.enemyModifiers ? { enemyModifiers: s.enemyModifiers } : {}) };
 }
 
 /** The parts of a situation the buffs give (which are active, their layers and what they add), the enemy's included. */
