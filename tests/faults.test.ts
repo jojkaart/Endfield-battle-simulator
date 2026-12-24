@@ -1,0 +1,42 @@
+// scripts/faults.ts: how a file of faults is read, and what a run of the tests says of one.
+import { describe, expect, it } from "vitest";
+import { faultsOf, outcomeOf } from "../scripts/faults.ts";
+
+const FAULTS = `@@@ a.ts
+a cue is seen at once
+<<<<<<<
+from + delay
+=======
+from
+>>>>>>>
+<<<<<<<
+stop();
+=======
+>>>>>>>
+
+@@@ b.ts
+<<<<<<< all
+30
+=======
+60
+>>>>>>>
+`;
+
+describe("scripts/faults.ts", () => {
+  it("takes each block as a fault of its own, named by the line above it or by its change", () => {
+    const faults = faultsOf(FAULTS);
+    expect(faults.map(({ name }) => name)).toEqual(["a.ts: a cue is seen at once", "a.ts: stop();  ->  (left out)", "b.ts: 30  ->  60"]);
+    expect(faults.map(({ edit }) => [edit.path, edit.blocks.length])).toEqual([["a.ts", 1], ["a.ts", 1], ["b.ts", 1]]);
+    expect(() => faultsOf("@@@ new c.ts\n<<<<<<< end\nx\n")).toThrow("a file that is there");
+  });
+
+  it("tells a failed test, no failed test and tests that couldn't run apart", () => {
+    const file = (message: string, ...statuses: string[]) => ({ name: "/x/tests/a.test.ts", message, assertionResults: statuses.map((status, i) => ({ status, fullName: `test ${i}` })) });
+    const broken = file("Transform failed\n  at");
+    expect(outcomeOf(1, { testResults: [file("", "passed", "failed"), broken] })).toEqual({ kind: "noticed", why: ["a.test.ts: test 1", "a.test.ts: Transform failed"] });
+    expect(outcomeOf(0, { testResults: [file("", "passed")] })).toEqual({ kind: "nothing", why: [] });
+    expect(outcomeOf(1, { testResults: [file("", "passed"), broken] })).toEqual({ kind: "unrun", why: ["a.test.ts: Transform failed"] });
+    expect(outcomeOf(1, { testResults: [] }).kind).toBe("unrun");
+    expect(outcomeOf(1, undefined)).toEqual({ kind: "unrun", why: ["vitest ended with 1 and no failed test"] });
+  });
+});

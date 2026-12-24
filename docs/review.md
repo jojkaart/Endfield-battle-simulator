@@ -31,6 +31,8 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    as JSON lines, each with its inputs, and the new code is compared with them until the review is over.
 4. **Test**: the named tests and the smallest comparison or measure that shows the change works. Team tables, searches,
    snapshots:update, the journal's numbers and the whole premerge come after the review's fixes, which would void them.
+   A new mechanism's author also asks whether a test would notice each of its rules broken: `node scripts/faults.ts
+   <faults file> -- <test files>` (the lean core's Rust: `node scripts/lean.ts break`).
 5. **Code review**, by another fresh agent that reads the changed files whole, not only the diff. It looks for, in order: a
    wrong result (with the input that gives it); a roundabout way to do something, with the direct one; a broken principle
    (named); something that can be deleted; something it had to puzzle over.
