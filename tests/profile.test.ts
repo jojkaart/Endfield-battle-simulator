@@ -1,5 +1,6 @@
 // scripts/profile.ts (round 56, the round-55-rule-driver report point 2): a .cpuprofile read as self and inclusive time
 // per function, recursion counted once per stack, a function's callees, two trees side by side.
+// scans: packages/cli/src/commands/
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

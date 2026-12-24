@@ -1942,7 +1942,10 @@ Reviews (the owner, 2026-12-22; [docs/review.md](docs/review.md)): the
 lean core, a new engine mechanism, a shared format or a rewrite across
 subsystems has its plan reviewed by a fresh agent before the code; those,
 a changed engine rule, a kit with a new feature and a shared script have
-their code reviewed by another before the final premerge. A brief says
+their code reviewed by another before the final premerge. Would a test
+notice a rule broken? `node scripts/faults.ts <faults file> -- <test
+files>` (edit.ts blocks, each alone in a copy; the core's Rust: `node
+scripts/lean.ts break`), before a new mechanism's review. A brief says
 which of the two its round needs; the hand-back lists the findings and
 what became of them. Kits within the features there are, rule lists, docs
 and probes need neither.

@@ -96,7 +96,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { addedKeysOnly, allLogs, changedLogs, readSnapshots, snapshotShares, snapshotsAt } from "./accuracy.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
-import { preflight, stopsForMain } from "./premerge.ts";
+import { headCommit, preflight, stopsForMain } from "./premerge.ts";
 import { GAVE_UP, runLockedAsync, testLockFile } from "./testlock.ts";
 import { ImportGraph, inputKeys, logCheckFileKeys, logCheckKey, logReach, mainMoved, readFilePasses, SNAPSHOT_OUTPUTS, stopForMain, testFilePassesFile, treeAt, type FilePass } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
@@ -561,6 +561,8 @@ interface KeptRun {
   readonly files: Readonly<Record<string, string>>;
   readonly at: number;
   readonly worktree: string;
+  /** Since round 112: the commit it ran at (friction.ts summary). */
+  readonly commit?: string;
   /** The pending logs' check's own input key (test-inputs.ts logCheckKey; round 60): its files reused by a run whose key differs elsewhere. */
   readonly pending?: string;
 }
@@ -598,17 +600,7 @@ export const PENDING_STEP_FILES = [`tests/snapshots/${MEASURED_FILES_PENDING}`, 
  * for byte, as a regeneration from an empty stage writes them (round 60, the round-59-rule-driver report point 3).
  */
 export function keptPending(pending: string, file = runsFile(), present: (id: string) => boolean = (id) => spawnSync("git", ["cat-file", "-e", id], { cwd: ROOT }).status === 0): KeptRun | undefined {
-  if (!file || !existsSync(file)) return undefined;
-  let found: KeptRun | undefined;
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    try {
-      const r = line ? (JSON.parse(line) as KeptRun) : undefined;
-      if (r?.pending === pending && PENDING_STEP_FILES.every((p) => r.files[p] !== undefined && present(r.files[p]))) found = r;
-    } catch {
-      // a line being written
-    }
-  }
-  return found;
+  return keptRuns(file).findLast((r) => r.pending === pending && PENDING_STEP_FILES.every((p) => r.files[p] !== undefined && present(r.files[p])));
 }
 
 /**
@@ -789,22 +781,24 @@ function keepRun(key: string, pending?: string): void {
     if (r.status !== 0) return;
     files[p] = r.stdout.trim();
   }
-  appendFileSync(file, JSON.stringify({ key, files, at: Date.now(), worktree: basename(ROOT), ...(pending ? { pending } : {}) } satisfies KeptRun) + "\n");
+  appendFileSync(file, JSON.stringify({ key, files, at: Date.now(), worktree: basename(ROOT), commit: headCommit(), ...(pending ? { pending } : {}) } satisfies KeptRun) + "\n");
+}
+
+/** Every full run kept, the oldest first. */
+export function keptRuns(file = runsFile()): KeptRun[] {
+  if (!file || !existsSync(file)) return [];
+  return readFileSync(file, "utf8").split("\n").flatMap((line) => {
+    try {
+      return line ? [JSON.parse(line) as KeptRun] : [];
+    } catch {
+      return []; // a line being written
+    }
+  });
 }
 
 /** The latest kept run of a key, if any. */
 export function keptRun(key: string, file = runsFile()): KeptRun | undefined {
-  if (!file || !existsSync(file)) return undefined;
-  let found: KeptRun | undefined;
-  for (const line of readFileSync(file, "utf8").split("\n")) {
-    try {
-      const r = line ? (JSON.parse(line) as KeptRun) : undefined;
-      if (r?.key === key) found = r;
-    } catch {
-      // a line being written
-    }
-  }
-  return found;
+  return keptRuns(file).findLast((r) => r.key === key);
 }
 
 /**

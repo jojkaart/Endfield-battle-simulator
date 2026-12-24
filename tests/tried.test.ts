@@ -174,6 +174,8 @@ describe("tried.ts adopt", () => {
       const dry = adoptTried(file, { dryRun: true }, dir);
       expect(dry).toMatchObject({ applied: true, removed: ["- [x.diff](x.diff): the rule", "  more"], mentions: ["docs/open.md:1:tried: docs/tried/x.diff"] });
       expect(existsSync(file)).toBe(true);
+      // Just refreshed, not committed (round 101: git rm refused it).
+      writeFileSync(file, `A rule (2026-12-07): held back.\n\n${body}`);
       const yes = adoptTried(file, {}, dir);
       expect(yes.mentions).toEqual(["docs/open.md:1:tried: docs/tried/x.diff"]);
       expect(existsSync(file)).toBe(false);

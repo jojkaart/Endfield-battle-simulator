@@ -140,7 +140,25 @@ describe("commit-hunks --edits", () => {
       writeFileSync(join(dir, "y.ts"), "export const y = 1;\n");
       writeFileSync(join(dir, "p1.txt"), P1);
       writeFileSync(join(dir, "msg.txt"), "point 1\n");
-      const r = spawnSync("node", [resolve(import.meta.dirname, "../scripts/commit-hunks.ts"), "--edits", "p1.txt", "-F", "msg.txt", "--no-typecheck"], { cwd: dir, encoding: "utf8" });
+      const run = (...args: string[]) => spawnSync("node", [resolve(import.meta.dirname, "../scripts/commit-hunks.ts"), ...args, "--no-typecheck"], { cwd: dir, encoding: "utf8" });
+      // Round 89: the second --edits was dropped without a word; so was an option it doesn't know.
+      writeFileSync(join(dir, "p2.txt"), P2);
+      writeFileSync(join(dir, "p0.txt"), ["@@@ new z.ts", "<<<<<<<", "=======", "export const z = 1;", ">>>>>>>"].join("\n"));
+      writeFileSync(join(dir, "z.ts"), "export const z = 1;\n");
+      expect(run("--edits", "p2.txt", "--edits", "p0.txt", "--dry-run").stdout.match(/\S+\.ts(?=:)/g)).toEqual(["x.ts", "z.ts"]);
+      expect(run("--edits", "p2.txt", "p0.txt", "--dry-run").stdout.match(/\S+\.ts(?=:)/g)).toEqual(["x.ts", "z.ts"]);
+      // In the order given, however often --edits is said: the appends would swap otherwise.
+      for (const n of ["a", "b", "c"]) writeFileSync(join(dir, `${n}.txt`), `@@@ order.ts\n<<<<<<< end\n// ${n}\n>>>>>>>\n`);
+      writeFileSync(join(dir, "made.txt"), "@@@ new order.ts\n<<<<<<<\n=======\n// 0\n>>>>>>>\n");
+      writeFileSync(join(dir, "order.ts"), "// 0\n// a\n// b\n// c\n");
+      expect(run("--edits", "made.txt", "a.txt", "--edits", "b.txt", "--edits", "c.txt").status).toBe(0);
+      expect(git("show", ":order.ts")).toBe("// 0\n// a\n// b\n// c\n");
+      git("reset", "-q");
+      rmSync(join(dir, "order.ts"));
+      for (const args of [["--edits"], ["--edits", "p1.txt", "-F", ""], ["--edits", "p1.txt", "--function", "a"], ["x.ts"]]) expect(run(...args).status, args.join(" ")).toBe(2);
+      const unknown = run("--edits", "p1.txt", "--dryrun");
+      expect([unknown.status, unknown.stderr.split("\n")[0]]).toEqual([2, expect.stringMatching(/Unknown option '--dryrun'/)]);
+      const r = run("--edits", "p1.txt", "-F", "msg.txt");
       expect(r.status, r.stderr).toBe(0);
       expect(git("show", "HEAD:x.ts")).toBe(INDEX.replace("{ one }", "{ one, two }").replace("return 1;", "return two();"));
       expect(git("show", "HEAD:y.ts")).toBe("export const y = 1;\n");
