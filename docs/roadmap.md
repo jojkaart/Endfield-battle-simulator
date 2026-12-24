@@ -28,6 +28,9 @@ only where it hides such a mechanism.
   <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
   starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
   under both players. On the lean core.
+- **The README's rows without a cause** (round 120, its tables by operator and stage): Tower 22's jade orbs
+  (open-problems "Mimino"; the boss's BuffData first), Pogranichnik's Shieldguards, Tower 19's 4aa7, Tangtang's late
+  spouts after a dive, 1a77's Heat Burst of Akekuri's.
 - **How fast a player sees SP cross a cost** (round 117: anticipation measured and not built, the logs' players press
   an expected icon no sooner): the gauge class rests on 53 presses, mostly saving, and decides which list wins
   (docs/design/rules.md "Expected cues").
