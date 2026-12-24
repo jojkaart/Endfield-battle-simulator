@@ -1,6 +1,6 @@
 guided ultimate pairs (2026-12-24): the guided search tries, for each ordered pair of ultimates, one rule that presses both once both are ready.
 
-Base: d21f4451d03cf43a62bbaed06f09b2880b1ee6b2
+Base: eaae6226e0e1d918d35576404fc79ab45c6042ee
 
 What it does: ruleedits.ts pairEdits; in the round after one that kept nothing (guided.ts), "all ready: A, then B" in place of
 the always-read rules that press only these. The second rule's other cues stay and then bind A too, the first one's go, and its
@@ -16,19 +16,19 @@ Why dropped: the limit fixed beforehand was over 2 standard errors on the search
 teams whose ultimates wait for each other, or a rollout that holds two rules back at once and so finds which pair, not all of them.
 
 diff --git a/packages/cli/src/guided.ts b/packages/cli/src/guided.ts
-index de546d3a..9dd9892a 100644
+index b72a1b0f..8eb729b1 100644
 --- a/packages/cli/src/guided.ts
 +++ b/packages/cli/src/guided.ts
-@@ -40,7 +40,7 @@ import {
+@@ -39,7 +39,7 @@ import {
+   editRuleList,
    judgeEdit,
    listEdits,
-  
 -  mergeEdits,
 +  mergeEdits, pairEdits,
    learnability,
    pairedGain,
    resolveRuleList,
-@@ -428,7 +428,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+@@ -427,7 +427,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
        else leftOut++;
        return true;
      };
