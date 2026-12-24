@@ -39,4 +39,14 @@ describe("scripts/faults.ts", () => {
     expect(outcomeOf(1, { testResults: [] }).kind).toBe("unrun");
     expect(outcomeOf(1, undefined)).toEqual({ kind: "unrun", why: ["vitest ended with 1 and no failed test"] });
   });
+
+  // vitest ends with 0 when one of the files it is given runs: a fault only the other would notice read "NOTHING FAILS".
+  it("doesn't call a fault untested where a named file ran no test", () => {
+    const file = (name: string, ...statuses: string[]) => ({ name: `/x/tests/${name}`, message: "", assertionResults: statuses.map((status) => ({ status, fullName: "t" })) });
+    const of = (...files: string[]) => outcomeOf(0, { testResults: [file("a.test.ts", "passed"), file("filtered.test.ts", "skipped")] }, files);
+    expect(of("tests/a.test.ts")).toEqual({ kind: "nothing", why: [] });
+    // A typo, a tests/slow/ file without its config, a -t that matches nothing in the file, a name without its ending.
+    for (const name of ["tests/aa.test.ts", "tests/slow/b.test.ts", "tests/filtered.test.ts", "tests/a.tst.ts"]) expect(of("tests/a.test.ts", name)).toEqual({ kind: "unrun", why: [`no test of ${name} ran`] });
+    expect(outcomeOf(1, { testResults: [file("a.test.ts", "failed")] }, ["tests/a.test.ts", "tests/aa.test.ts"]).kind).toBe("noticed");
+  });
 });

@@ -176,7 +176,10 @@ export interface BrokenLink {
 /** Where this branch left main (on main: HEAD), or undefined outside git. */
 const branchBase = (root: string): string | undefined => [["merge-base", "HEAD", "main"], ["rev-parse", "HEAD"]].map((args) => spawnSync("git", args, { cwd: root, encoding: "utf8" })).find((r) => r.status === 0)?.stdout.trim();
 
-/** Whether a journal page held this link before this branch: what it names may go, and the entry stays as written. */
+/**
+ * Whether a journal page held this link before this branch (on main the base is HEAD: every committed entry did): what
+ * it names may go, and the entry stays as written.
+ */
 function wasInJournal(file: string, target: string, root: string): boolean {
   const base = /^docs\/journal(\/|\.md$)/.test(file) ? branchBase(root) : undefined;
   return base !== undefined && spawnSync("git", ["show", `${base}:${file}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.includes(`(${target})`);

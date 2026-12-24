@@ -34,6 +34,10 @@ Decisions:
 - The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
   records the commit from now on, so older rounds read "no full run recorded".
 
+The code review found three faults, fixed with a test for the first two: faults.ts said "NOTHING FAILS" of a named test
+file that never ran (vitest ends with 0 when any other file passes), commit-hunks applied `--edits a b --edits c` as a, c,
+b, and a looping script that a test had started outlived the time limit, which now kills instead of asking.
+
 ## 2026-12-24: Friction round 110: the paperwork
 
 Goal: close friction round 110 after its triage and its two agents had merged, from main at a0cdf703.

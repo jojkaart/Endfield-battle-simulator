@@ -23,3 +23,7 @@ Decisions:
   still fails.
 - The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
   records the commit from now on, so older rounds read "no full run recorded".
+
+The code review found three faults, fixed with a test for the first two: faults.ts said "NOTHING FAILS" of a named test
+file that never ran (vitest ends with 0 when any other file passes), commit-hunks applied `--edits a b --edits c` as a, c,
+b, and a looping script that a test had started outlived the time limit, which now kills instead of asking.

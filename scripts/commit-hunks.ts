@@ -289,7 +289,7 @@ const USAGE = `usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,
 /** The command line's words; throws on an option it doesn't know. */
 function parsed(argv: string[]) {
   const options = {
-    edits: { type: "string", multiple: true },
+    edits: { type: "boolean", default: false },
     function: { type: "string", multiple: true },
     "with-imports": { type: "boolean", default: false },
     message: { type: "string", short: "F" },
@@ -297,7 +297,7 @@ function parsed(argv: string[]) {
     "no-typecheck": { type: "boolean", default: false },
   } as const;
   const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options });
-  return { edits: values.edits ?? [], names: (values.function ?? []).flatMap((n) => n.split(",")).filter(Boolean), withImports: values["with-imports"], files: positionals, message: values.message, dry: values["dry-run"], typecheck: !values["no-typecheck"] };
+  return { edits: values.edits, names: (values.function ?? []).flatMap((n) => n.split(",")).filter(Boolean), withImports: values["with-imports"], files: positionals, message: values.message, dry: values["dry-run"], typecheck: !values["no-typecheck"] };
 }
 
 function main(argv: string[]): number {
@@ -310,8 +310,8 @@ function main(argv: string[]): number {
   }
   const { edits, names, withImports, files, message, dry, typecheck } = given;
   const [file, ...more] = files;
-  if (edits.length && !names.length && !withImports) return editsMain([...edits, ...files], given);
-  if (edits.length || !file || more.length || !names.length) {
+  if (edits && file && !names.length && !withImports && message !== "") return editsMain(files, given);
+  if (edits || !file || more.length || !names.length || message === "") {
     process.stderr.write(USAGE);
     return 2;
   }

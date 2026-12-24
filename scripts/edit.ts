@@ -13,7 +13,8 @@
 //   <<<<<<<
 //   the old text (exactly as in the file: one or more lines, or a part of one line)
 //   =======
-//   the new text (empty: the old text is deleted, whole lines with their line break)
+//   the new text (empty: the old text is deleted, whole lines with their line break; to leave a blank line there, take
+//   a neighbouring line into the block)
 //   >>>>>>>
 //
 // The old text is matched as an exact substring, so a part of a line works: a name inside a long one-line import, a

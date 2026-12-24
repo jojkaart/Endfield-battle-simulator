@@ -21,7 +21,7 @@
 //   noticed by n              the tests that failed, or that the run didn't end
 //   NOTHING FAILS             no test failed: the rule isn't tested
 //   THE TESTS COULDN'T RUN    the fault doesn't apply, or no test got as far as failing (a syntax error, a throw while
-//                             a file loads): nothing is known, write the fault another way
+//                             a file loads), or a named file ran none: nothing is known, write the fault another way
 // A fault that only the typecheck would refuse still runs. The tests run once without a fault first, and nothing else
 // does when that fails. No lock: name the few test files that should notice. Exit 0 when every fault was noticed; the
 // last line is `EFSIM-DONE faults pass|fail|killed`.
@@ -60,10 +60,13 @@ export interface Outcome {
   readonly why: readonly string[];
 }
 
-/** What a run of the tests says, by vitest's exit status and its report (none: it never wrote one). */
-export function outcomeOf(status: number, report: Report | undefined): Outcome {
+/** What a run of the tests says, by vitest's exit status, its report (none: it never wrote one) and the test files it was to run. */
+export function outcomeOf(status: number, report: Report | undefined, files: readonly string[] = []): Outcome {
   const why = report ? failedTests(report) : [];
   if (report?.testResults.some(({ assertionResults }) => assertionResults.some((test) => test.status === "failed"))) return { kind: "noticed", why };
+  // vitest leaves out a file it doesn't find or a filter empties, and still ends with 0 for the others.
+  const unread = files.filter((file) => !report?.testResults.some(({ name, assertionResults }) => name.endsWith(`/${file}`) && assertionResults.some((test) => test.status === "passed")));
+  if (unread.length > 0) return { kind: "unrun", why: [...why, ...unread.map((file) => `no test of ${file} ran`)] };
   if (status === 0) return { kind: "nothing", why: [] };
   return { kind: "unrun", why: why.length > 0 ? why : [`vitest ended with ${status} and no failed test`] };
 }
@@ -77,10 +80,10 @@ async function runTests(dir: string, args: readonly string[], run: Runner, limit
   const log = openSync(join(dir, "scratch/faults.log"), "w");
   const from = performance.now();
   try {
-    // A worker in an endless loop outlives vitest: timeout(1) stops the whole process group.
-    const status = await run(limitMs === Infinity ? command : ["timeout", "--kill-after=5", String(Math.ceil(limitMs / 1000)), ...command], { cwd: dir, stdio: ["ignore", log, log], env: { ...process.env, ...RERUN_ENV } });
+    // A worker or a script in an endless loop outlives vitest: timeout(1) kills the whole process group.
+    const status = await run(limitMs === Infinity ? command : ["timeout", "--signal=KILL", String(Math.ceil(limitMs / 1000)), ...command], { cwd: dir, stdio: ["ignore", log, log], env: { ...process.env, ...RERUN_ENV } });
     if (performance.now() - from >= limitMs) return { kind: "noticed", why: [`no end after ${Math.round(limitMs / 1000)} s`] };
-    return outcomeOf(status, existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as Report) : undefined);
+    return outcomeOf(status, existsSync(report) ? (JSON.parse(readFileSync(report, "utf8")) as Report) : undefined, args.filter((arg) => arg.startsWith("tests/")));
   } finally {
     closeSync(log);
   }
