@@ -19,7 +19,7 @@ const READERS: Readonly<Record<string, { readonly n: number; readonly why: strin
   "packages/engine/src/timeline/advance.ts": { n: 1, why: "the current target's next tick; the others' through otherTargetTick" },
   "packages/engine/src/planning/payoffs.ts": { n: 5, why: "the search's simulations: one enemy (no landingTargets outside the log check's replay)" },
   "packages/engine/src/planning/policy.ts": { n: 8, why: "the rule driver's cues: one enemy, as payoffs.ts" },
-  "packages/engine/src/planning/rollout.ts": { n: 9, why: "a decision's numbers (hiddenFeatures): one enemy, as policy.ts" },
+
   "packages/engine/src/planning/setupvalue.ts": { n: 3, why: "the search's setup value: one enemy, as payoffs.ts" },
   "packages/logs/src/holdinputs.ts": { n: 3, why: "statusInstances: every target's (everyTarget), filtered to the application's; heldStatusTicks: the current target's Combustion on purpose (the log's ticks are its applier's, not per target)" },
   "packages/logs/src/rampsteps.ts": { n: 1, why: "a landing's facts (LandingFacts.enemy): the landing's target" },

@@ -585,8 +585,8 @@ is refused before the first fight, naming what it lacks; an edit or a
 loadout it can't play is left out, and the report says which and why
 ("Not tried, …"): so far only a dive, which matters to Tangtang alone. The old engine, on its workers, still plays what the
 core has no answer to: the fights a guided search looks through for what
-the kept list misses (`guideRules`) and its rollouts. No number a search
-compares comes from those.
+the kept list misses (`guideRules`). No number a search compares comes
+from those. Its rollouts are the core's since round 111.
 
 Only `diagnose` has the core write down what a fight looked like (what
 was on, lit and called for, and what raised each hit): that takes 52 ms a
@@ -1400,17 +1400,12 @@ to it."
 empties the resources at its horizon. So the branch here is one other
 decision at a state the list's own fight reaches, and *the list plays on
 from it*: the end of the branch is worth what the list makes of it.
-Engine planning/rollout.ts: `traceList` plays the list and keeps its
-decisions (each firing and moments between them, with the driver's state:
-policy.ts `PolicyFork`, `PolicyOptions.from`), `rollout` goes on from one
-with a **deviation** (the rule that fired held some seconds, another
-button that could start pressed first, or the beam's best stretch,
-`treeBranch`), on the run's own future or on a *fresh* one (the reaction
-delays, crits and later enemy attacks drawn from another seed). A fork
-gone on with unchanged is the run it was taken from
-(tests/rollout.test.ts). A 60 s rollout costs 0.1–0.12 s of CPU.
+Decisions are taken where a rule was followed and at moments between; the
+other one is the rule held back for a while, or another button that could
+start pressed first. How it plays: "Rollouts on the lean core", below.
 
-**Stage 1: the headroom** (`scripts/probes/planning/rollouts.ts`; the
+**Stage 1: the headroom** (scripts/probes/planning/rollouts.ts, on the old
+engine: gone, last in commit 0851c17e with engine planning/rollout.ts; the
 fights 300 s, both starts, the default 0.3 s player). At a decision, in
 seconds of the list's DPS, mean ± se over 135 decisions of 8 fights (the
 Si, Mimino, Rossi, Akekuri variant as committed at 932a3b8d; 4 fresh
@@ -1512,7 +1507,7 @@ the spreads above whole fights tell one given edit apart about twice as
 well per CPU second (an estimate); rollouts win only because many
 questions share them.
 
-**The sampling's price** (`SAMPLE_DEFAULTS`). Thinned from the full
+**The sampling's price** (packages/lean rollouts.ts). Thinned from the full
 collection on the Endministrator's team: holds of 10 s alone, horizons 20,
 30 and 45 s and at most 12 firings a rule and fight still ranked the
 Rossi edit in the first ten, in four of six pairs of seeds; 6 firings
@@ -1524,7 +1519,8 @@ triples of seeds.
 **Stage 3: in the guided search** (`GuidedOptions.rollouts`,
 `--rollouts stuck|every|none`). By default (`stuck`) the round after one
 that kept nothing asks the list's own fights too, beside its wider aim:
-about 1,300–2,700 rollouts, a minute at 3 workers. The edits go through
+about 1,300–2,700 rollouts, a minute at 3 workers until round 111, two or
+three seconds since. The edits go through
 the same screen, merges, confirm seeds, starts and example checks.
 `guided-ab.ts` without them against with them (rounds 4, screen 6,
 confirm 24, max 32 seeds; the final lists on 24 seeds from 3001):
@@ -1597,6 +1593,102 @@ search had left, and dropping Akekuri's battle skill gave Gilberta's
 team +5.9% and Perlica's +2.0% (20 seeds). So a guided search's "nothing
 clears the bar" isn't an optimum here either, and comparing operators in a slot
 needs every kept edit tried on every candidate's list.
+
+#### Rollouts on the lean core (round 111)
+
+They were two thirds of a gear loop's CPU (round 108), and the last large
+part of a list search on the old engine.
+
+**How** (packages/lean core/src/tries.rs, src/rollouts.ts). The list's own
+fight is played once for its presses and its damage. From them come the
+moments: each frame after the opener on which a rule was followed, at most
+12 a rule and fight, evenly thinned, and one every 6 s between them; none
+in the last 45 s. Then the fight is played once more, and on each moment
+the core goes on with *copies* of the fight and the player, one a try, and
+tells their damage 20, 30 and 45 s later, and which cues held. The player's
+copy holds what he noticed and when, the delays running, the rule he is in
+the middle of and his last presses. He can do something else in two ways:
+
+- *hold a rule back* for 10 s;
+- *follow a rule now*, whatever its cue. The buttons to try are rules at
+  the list's end whose cue never holds (`{any: []}`), so there is no second
+  way to press, and they change nothing in the fight itself. One that
+  can't start on that frame isn't tried, nor is any in the middle of a
+  sequence; one whose ring is still coming is, and he waits for it.
+
+*What two branches share*: the player's delays and the enemy's attacks, by
+their frame and number; crits and chances by their place in the stream, so
+that one more rolled hit in a branch shifts all its later rolls. That is
+noise in a gain (the old engine's gains have it too), and why an edit is judged
+over many moments. A branch in which nothing else is done is the fight itself, to the bit
+(tests/lean-tries.test.ts).
+
+The cues at a moment are looked at by a list of their own, which can't
+count what the player has pressed: a cue that does (`since`,
+`finalStrikes`) is refused by name. It goes once the search's analysis is
+the core's.
+
+**What one costs**, beside the old engine on the same fights and
+decisions, both starts (CPU, a busy machine; rollout-cost.ts at commit
+0851c17e):
+
+| Team, player | Old engine | Core: a copy at the moment | Core: from the fight's start |
+|---|---|---|---|
+| Si, Mimino, Rossi, Akekuri, tight | 71, 59 ms | 1.6, 1.6 ms | 6.5, 6.3 ms |
+| Si, Gilberta, Rossi, Akekuri, casual | 58, 49 ms | 1.4, 1.4 ms | 6.0, 5.7 ms |
+| Typhoeus, Arcane, Liino, Kay, casual | 65, 55 ms | 1.7, 1.7 ms | 7.0, 7.9 ms |
+
+A round's 2,249 rollouts and 24 edits (the Gilberta team) take 3.7 s of
+CPU. A whole guided search of two rounds (Typhoeus, Arcane, Liino, Kay,
+casual player, 3 workers; one run each at 4a9b071d and with the core's
+rollouts) took 358 s of CPU before and 179 s now, its 3,400 rollouts 87 s
+on the clock before and 7 s now, and both kept the same edit.
+
+**The proof** (made before the old engine's rollouts were deleted;
+rollout-draws.ts at commit 0851c17e):
+
+- *The gains.* The old engine's rollouts of three fights a start and the
+  core's at the same moments, on the five example teams with the usual and
+  the casual player: the same 24 edits in the same order in 9 of 10 cases.
+  In the tenth (Ink Melt, usual player) 14 of 24 stand in the same place:
+  two rules held back change nothing at all there, which the old engine's
+  rounding made a gain of 1e-18 and so an edit. With the gains of both cut
+  to 9 decimals all 24 are the same. Of the single gains a handful differ.
+  Ink Melt, casual player: 2 of 2,545, by up to 1.3% of a fight, where the
+  old engine is wrong: after Ardelia's ultimate tried in Laevatain's its
+  player presses her next attack 40 frames late
+  ([open problems](../open-problems.md), "The rule player overlooks a way
+  on whose first frame a jump skipped"); with that entry's fix none
+  differs. The two Typhoeus teams: by up to 0.25% (with Kay, casual, 4 of
+  3,658, which that fix doesn't change); the cause wasn't looked for.
+- *The moments*, the one thing that is chosen differently now: the best of
+  a draw's 24 edits gains 5.65 ± 0.80% of the list's DPS on fresh seeds,
+  from the old moments 5.68 ± 0.82%, draw by draw −0.02 ± 0.15% (50 draws,
+  8 to 12 a team, on the example lists and their weakened ones, both
+  players). In 29 of them it is the same edit.
+
+**Fewer rollouts?** No: under 4 s are left to save. The kept logs of
+rounds 98 to 106 have 41 different rounds with rollouts, and 14 kept one
+of their edits (+0.5 to +5.2%), 12 from a button pressed, 2 from a rule
+held. An edit's wording is mostly chance: two draws of the same method
+share none of their 24. So whole searches can't tell two samplings apart;
+`scripts/probes/planning/rollout-draws.ts` does, by what the best edit of
+a draw gains.
+
+**Is 45 s far enough?** On the Typhoeus, Arcane, Liino, Kay team an
+ultimate pressed now reads as a gain at 20 and 30 s and as a loss at 60 to
+120 s, so the mean over 20, 30 and 45 s flatters it. One horizon of 90 s
+with half the moments, about the same CPU, is worse all the same: its best
+edit gains 0.79 ± 0.35% less (the same 50 draws). What each edit is worth
+is told by whole fights anyway.
+
+**Without a successor**: the deleted probe's hindsight and honest picks on
+fresh futures (stage 1's table), whole fights with the better decision
+made at every moment (`improve`), the numbers of the state that go with a
+gain (`explain`), and the tree's best seconds as a branch. Each answered
+its question above. What still needs the old engine in a guided search is
+`analyse` (engine policyguide.ts `guideRules`), and the worker pool for
+it.
 
 ### What a second rule for one press buys (round 88)
 

@@ -1,5 +1,5 @@
 // Rule edits that explain deviations (round 85; docs/design/rules.md "Rollouts from the list's own fight"): the
-// deviations rollout.ts played (a rule held, a button pressed) with what each gained and the visible cues at its
+// deviations played (packages/lean rollouts.ts: a rule held, a button pressed) with what each gained and the visible cues at its
 // moment, read for an edit a player can follow that covers the gaining ones and leaves the losing ones out:
 //
 // - a rule whose hold gains where a cue holds waits for that cue to end (a guard);
@@ -37,14 +37,14 @@ export interface DeviationSample {
   readonly rule: number | null;
   /** For each cue of the pool, whether it held. */
   readonly cues: readonly boolean[];
-  /** The buttons just pressed there (rollout.ts Decision.recent). */
+  /** The buttons pressed just before, the last first. */
   readonly recent?: readonly PolicyStep[];
   /** The rule that fired held for so many seconds, or a button pressed first. */
   readonly hold?: number;
   readonly press?: PolicyStep;
   /** Damage against the list's own decision, as a share of a whole fight's damage. */
   readonly gain: number;
-  /** How many moments of its kind it stands for (rollout.ts sampleDeviations thins the frequent ones; default 1). */
+  /** How many moments of its kind it stands for, the frequent ones being thinned (default 1). */
   readonly weight?: number;
 }
 

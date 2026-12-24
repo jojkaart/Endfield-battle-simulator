@@ -12,10 +12,11 @@ import {
   type CutUltimate,
   type GameData,
   type PlayerProfile,
+  type PolicyCue,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
-import { LeanCore, RuleFight, Unsupported, compileFight, pressesOf, type Gap, type RuleRun } from "@efsim/lean";
+import { LeanCore, RuleFight, Unsupported, compileFight, pressesOf, type Gap, type RuleRun, type Tried } from "@efsim/lean";
 import { runRulesJobs } from "./rulespool.ts";
 
 export type Engine = "lean core" | "old engine";
@@ -80,7 +81,7 @@ export function listPlayer(data: GameData, planned: readonly Planned[], options:
 
 const gapWords = ({ feature, where }: Gap): string => `${feature} (${where})`;
 
-type Fight = Omit<TimelineScenario, "rotation">;
+export type Fight = Omit<TimelineScenario, "rotation">;
 
 /** How a search plays every one of its lists. */
 export interface SearchSettings {
@@ -93,8 +94,8 @@ export interface SearchSettings {
 export class SearchRuns {
   /** Fights so far. */
   count = 0;
+  readonly settings: SearchSettings;
   private readonly core: CorePlayer;
-  private readonly settings: SearchSettings;
 
   constructor(data: GameData, settings: SearchSettings) {
     this.core = new CorePlayer(data);
@@ -121,6 +122,14 @@ export class SearchRuns {
 
   dps(scenario: Fight, list: RuleList, seeds: number, first = 1): number[] {
     return this.play(scenario, list, seeds, first).map((run) => run.sustainedDps);
+  }
+
+  /** By seed, what other decisions along the list's fight would have brought, and which of these cues held there. */
+  rollouts(scenario: Fight, list: RuleList, cues: readonly PolicyCue[], seeds: number, first: number): Tried[][] {
+    const { reaction, player } = this.settings;
+    this.count += seeds;
+    const rollouts = this.core.fightOf(this.fightFrom(scenario)).rollouts(list, player ?? null, reaction, cues);
+    return Array.from({ length: seeds }, (_, i) => rollouts.sample(first + i));
   }
 
   private fightFrom(scenario: Fight): TimelineScenario {
@@ -171,7 +180,7 @@ class CorePlayer {
     this.data = data;
   }
 
-  private fightOf(scenario: TimelineScenario): RuleFight {
+  fightOf(scenario: TimelineScenario): RuleFight {
     const key = JSON.stringify(scenario);
     const fight = this.fights.get(key) ?? new RuleFight(this.data, withReportCrits(this.data, scenario));
     this.fights.delete(key);

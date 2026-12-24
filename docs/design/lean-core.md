@@ -242,7 +242,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 | 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
 | 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; a report on a refused team falls back by name, a search refuses it | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
-| 4. The searches | the guided search's analysis, the rollouts, the tree search | the planning code no longer reads old engine states, and those are deleted |
+| 4. The searches | the guided search's analysis, the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
 From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
@@ -275,6 +275,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
 | `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept in node_modules/.cache/efsim/lean, never committed |
 | `src/rulefight.ts` | a team's fights by rule lists, as a report asks for them: compiled once, each run's numbers with names in place of the core's, and the check for a cut ultimate |
+| `src/rollouts.ts` | what other decisions along a list's own fight would have brought, for the guided search |
 | `src/comparison.ts` | the same fight on both engines, every difference in words |
 
 **The core's files**, each using only those above it (the groups of `lib.rs`; a test holds the order):
@@ -294,6 +295,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `looks` | what there is to see of a fight, for a report that asks |
 | `teammates`, `play` | a teammate's own attacks; whatever comes next, in its order |
 | `rules`, `noticing`, `player` | a rule list; what the player has noticed; what he presses |
+| `tries` | other decisions at moments of a fight by rules, each played on with copies of the fight and the player |
 | `border` | what Node calls |
 
 A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` is the frame. Where a new kind of thing
@@ -336,7 +338,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5069 | 117 | 129 | 300 |
+| 5178 | 117 | 129 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -345,7 +347,10 @@ every rule that makes one ([why](lean-core-stage3.md#3-statistics)). From 4977 a
 suffered and by whom. Less was tried: without the names the report would tell a Breach from an Electrification by the zone
 and the hit's element, a rule of the core written a second time; and who made each stack is worked out in the report, not
 kept by the core. The last line says of an energy gain whether the efficiency is in it: Arcane's Cluster Strike gives some
-of either kind in one trigger.
+of either kind in one trigger. They were 5069 until the guided search's rollouts came (round 111,
+[how](rules.md#rollouts-on-the-lean-core-round-111)): 109 lines, of which the moments' cues are 13 that go once the analysis
+is the core's. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
+cues from what the list's own run notes before each press, which has no rule that is looked at and never followed.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -357,7 +362,7 @@ was sent), `serde_path_to_error` (says where in the compiled fight a mismatch si
 
 | what | where | stale when | what it saves |
 |---|---|---|---|
-| the frame until which nothing happens and no cue changes, so that the player needn't look | player.rs `play_rules` | something happens or he presses: it is made again on that frame; what time alone changes is in it, each owner naming its next moment (noticing.rs `next_change`) | a third of a rule run |
+| the frame until which nothing happens and no cue changes, so that the player needn't look | player.rs `play_to` | something happens or he presses: it is made again on that frame; what time alone changes is in it, each owner naming its next moment (noticing.rs `next_change`) | a third of a rule run |
 
 *The check:* a second build of the core, cargo's profile `checked`, has its debug assertions on. There the player looks on the
 frames he could leave out too, and the fight stops where a cue is another. Whatever compares the core with the engine plays on
@@ -429,6 +434,7 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
+| tests/lean-tries.test.ts | other decisions tried along a fight, on made-up kits counted by hand; on two example fights, a branch with nothing else done is the fight itself, and a try alone the same as among others |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; that nothing a teammate gives is in an operator's own numbers |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |

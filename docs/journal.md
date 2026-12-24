@@ -4,39 +4,9 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 454 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 456 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
-
-## 2026-12-24: Round 112: the review's text and small tools
-
-Goal: share 2 of [the backlog after round 110](friction/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
-smallest change for each cause.
-
-Done, a commit each; the backlog has a line under every theme. The one new tool is `scripts/faults.ts`: a file of faults
-in edit.ts's format, each put alone into a copy of the working tree, the named tests run, and "noticed by n", "NOTHING
-FAILS" or "THE TESTS COULDN'T RUN". Everything else is a refusal, a header line or a rule in docs/review.md.
-
-It was used on this round's own changes and found two gaps in tests I had just written: nothing failed when edit.ts took
-the line break of a deleted line's end, nor when friction.ts named an agent's first snapshots run instead of the last.
-Both have a test now. A third, `summary` not handing its records on, has none: it was tried on round 110's branches.
-
-Decisions:
-
-- faults.ts applies a fault with edit.ts's own `applyEdits`, not lean-break.ts's `brokenAt`: that one reads a text of
-  digits as a line's number, and knows no `all`. It runs the tests once without a fault first, since a test that fails
-  anyway would "notice" everything, and stops a run after four times that and a minute.
-- A fault only the typecheck would refuse still runs: a typecheck a fault would cost more than the tests.
-- Theme 15 asked for the commands' options to be imported. Tried, and lint:changed still didn't pick the test, because it
-  goes by declared names and a command is a default export. One `// scans:` line does it.
-- An old entry's dead link is a note only where the entry had the link before the branch, so a mistyped link in a new entry
-  still fails.
-- The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
-  records the commit from now on, so older rounds read "no full run recorded".
-
-The code review found three faults, fixed with a test for the first two: faults.ts said "NOTHING FAILS" of a named test
-file that never ran (vitest ends with 0 when any other file passes), commit-hunks applied `--edits a b --edits c` as a, c,
-b, and a looping script that a test had started outlived the time limit, which now kills instead of asking.
 
 ## 2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped
 
@@ -73,6 +43,77 @@ Gilberta: the best eight were one build in eight armours.
 Also tried: the race on both starts in round 104's step (level), another
 condition for the rule after three givers' ultimates (level), Akekuri's and
 Rossi's ultimates in one rule for Gilberta precise (0.00%).
+
+## 2026-12-24: Round 112: the review's text and small tools
+
+Goal: share 2 of [the backlog after round 110](friction/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
+smallest change for each cause.
+
+Done, a commit each; the backlog has a line under every theme. The one new tool is `scripts/faults.ts`: a file of faults
+in edit.ts's format, each put alone into a copy of the working tree, the named tests run, and "noticed by n", "NOTHING
+FAILS" or "THE TESTS COULDN'T RUN". Everything else is a refusal, a header line or a rule in docs/review.md.
+
+It was used on this round's own changes and found two gaps in tests I had just written: nothing failed when edit.ts took
+the line break of a deleted line's end, nor when friction.ts named an agent's first snapshots run instead of the last.
+Both have a test now. A third, `summary` not handing its records on, has none: it was tried on round 110's branches.
+
+Decisions:
+
+- faults.ts applies a fault with edit.ts's own `applyEdits`, not lean-break.ts's `brokenAt`: that one reads a text of
+  digits as a line's number, and knows no `all`. It runs the tests once without a fault first, since a test that fails
+  anyway would "notice" everything, and stops a run after four times that and a minute.
+- A fault only the typecheck would refuse still runs: a typecheck a fault would cost more than the tests.
+- Theme 15 asked for the commands' options to be imported. Tried, and lint:changed still didn't pick the test, because it
+  goes by declared names and a command is a default export. One `// scans:` line does it.
+- An old entry's dead link is a note only where the entry had the link before the branch, so a mistyped link in a new entry
+  still fails.
+- The snapshots' runs file had no commit, only a worktree's name, and a merged branch's name often isn't its worktree's. It
+  records the commit from now on, so older rounds read "no full run recorded".
+
+The code review found three faults, fixed with a test for the first two: faults.ts said "NOTHING FAILS" of a named test
+file that never ran (vitest ends with 0 when any other file passes), commit-hunks applied `--edits a b --edits c` as a, c,
+b, and a looping script that a test had started outlived the time limit, which now kills instead of asking.
+
+## 2026-12-24: Round 111: the guided search's rollouts play on the lean core
+
+**Goal.** Build round 111's plan: the rollouts, two thirds of a gear loop's CPU, on the lean core instead of the old engine
+([how](design/rules.md#rollouts-on-the-lean-core-round-111)).
+
+**What was done.** The core plays the list's fight once more and goes on from chosen moments with copies of the fight and the
+player (tries.rs and player.rs, 109 lines more). packages/lean/src/rollouts.ts chooses the moments and hands the gains to the same
+`proposeRules` as before. Then the old engine's rollouts were deleted, with the parts of the rule driver only they used and the
+two probes about them.
+
+**Proof, before the deletion.**
+
+- The old engine's rollouts and the core's at the same moments give the same 24 edits in the same order in 9 of 10 cases (five
+  teams, two players). The tenth had 14 of 24 in place: two rules held back change nothing there, and the old engine's rounding
+  made that a gain of 1e-18, so an edit. With gains cut to 9 decimals all are the same.
+- The core's own moments are as good as the old ones: the best edit of a draw gains −0.02 ± 0.15% of DPS against theirs (50
+  draws, 8 to 12 a team). The runs were stopped there: planned were 100, and the limit of −1% was more than six standard errors
+  away.
+- One horizon of 90 s instead of 20, 30 and 45 s: 0.79 ± 0.35% worse. The three stay.
+- A whole guided search of two rounds (Typhoeus, Arcane, Liino, Kay, casual): 358 s of CPU before, 179 s now, the same edit
+  kept (one run each). In an earlier pair at other code the old one kept an edit the new one didn't propose: which moments are
+  tried is chance, and only the draws above can judge that.
+
+**Decisions.**
+
+- The cues at a moment are still looked at by a list of their own in the core. The review's shorter way, the first run's notes
+  before each press, has no rule that is looked at and never followed. A cue that counts presses is refused by name, and the
+  part goes when the analysis does.
+- The core's ceiling goes up by those 109 lines, no kinds and no state.
+
+**The review** found the port right and made it simpler: the branches begin from the fight itself, brought to the moment's
+frame, not from a copy. A tried press now counts as following its rule, for the Final Strikes counted since. It also found why
+two gains of Ink Melt differed by up to 1.3% of a fight: the old player's known error, which overlooks a way on after a jump
+([open problems](open-problems.md)). Four of 3,658 gains of the Typhoeus team with Kay differ by up to 0.2% for another
+reason, not looked for.
+
+**Found on the way.** `node scripts/lean.ts break` showed a line no test held: that a button is tried as it is on the moment's
+own frame, not the one before. It has a test now.
+
+**Next.** What a guided search still needs the old engine for is `guideRules` (stage 4).
 
 ## 2026-12-24: Friction round 110: the paperwork
 
@@ -142,6 +183,31 @@ share takes for granted, and for a test each of two rules nothing held (the orde
   where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
 
 **Next.** Step 5: what the core still refuses.
+
+## 2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them
+
+**Goal.** Two thirds of a gear loop's CPU are the guided search's rollouts, on the old engine. A plan to play them on the
+lean core, with its cost measured first ([the plan](design/rules.md#rollouts-on-the-lean-core-round-111)).
+
+**What was done.** A prototype of 90 lines in the core (docs/tried/2026-12-23-rollouts-on-the-core.diff) and a probe that
+plays the old engine's rollouts on both (scripts/probes/planning/rollout-cost.ts). On three teams, both starts, a rollout
+costs 1.4 to 1.7 ms for 49 to 71, and all 2,566 gains are the same. A round of rollouts takes under 4 s, a gear loop of 346 s
+about 120.
+
+**Decisions.**
+
+- The fight and the player are copied at the decision. Playing again from the start costs four times as much and saves nothing.
+- A button is tried as a rule whose cue never holds, so the player needs no second way to press.
+- As many rollouts as today. In 41 kept rounds 14 kept one of their edits, 12 of them from a button pressed. With 4 s left to
+  save, fewer isn't worth asking.
+- The analysis (`guideRules`) stays on the old engine this round: it needs what round 107's contribution step will tell.
+
+**Found on the way.** The prototype first left out ten rollouts, one of them +6.2%: Rossi's second combo tried before its ring
+is there. The player waits for the ring and presses on it, as with any rule, so such a try counts. And two draws of the same
+method propose no edit in the same words. So whether the new rollouts are as good can only be told by whole searches, which
+the plan makes the condition for going on.
+
+**Next.** The plan's review, then the code.
 
 ## 2026-12-23: Round 108: a gear search that plays less, planned
 
@@ -364,104 +430,3 @@ each time.
 all 107 example fights that compile, both starts give the same fight but for
 the operators' `energyAtStart`, so one compile can serve both. The place for it
 is a play's arguments: the roadmap has it as the lean core's next step.
-
-## 2026-12-23: Round 104: ultimates ready together
-
-**Goal:** the owner: people tune a team's Ultimate Gain Efficiency so its
-ultimates come ready at about the same time. Does it pay on the owner's
-teams, and can the gear search find it?
-
-**Answer:** it pays, but only as gear and list together: matched bars
-alone give nothing, a list that waits loses in gear that isn't matched.
-What to farm, and the numbers, are on
-[the team's page](teams/si-mimino-rossi-akekuri.md#what-to-farm); how
-the search does it, [gear.md](design/gear.md#ultimates-ready-together-round-104).
-
-**Done:**
-
-- `efsim gear-loop --waiting-starts n`: a loop also from lists in which
-  the teammates' ultimates wait for the main damage dealer's, made from
-  the kits (waitinglists.ts, gearstarts.ts).
-- More than one build a set, with more and with less efficiency; the set
-  screen on up to 16 seeds instead of 2.
-- The gear ascent's seeds: up to 128 for those that may still be the
-  best, and a change decided on seeds it wasn't chosen by.
-- `efsim diagnose` prints how far apart the ultimates come ready.
-
-**The proof**, from today's gear and list against the farm set with its
-list, 512 fresh seeds, played before round 106's icon rule and before the
-review's fixes: Gilberta casual +1.2% ± 0.3 (−1.6% from the given
-start, +4.2% from zero energy), Mimino precise +5.1% ± 0.1. Split by the
-lead: on the same list the loop's gear is ahead by 1.2% ± 0.6 and 0.6% ±
-0.1, so the farm advice stays; with Mimino it is the list the loop found,
-now the new gear's precise list (examples/variants/).
-
-**What it doesn't show:** the ascent was changed after a first whole run
-missed (+1.9% where the farm set has +8%), and a second was stopped to
-add the confirmation; the third passed, on the same two teams. Ink Melt
-stays as it was, and no list waits there (no teammate's ultimate buffs
-the main damage dealer's). The Kay team's loop was stopped unfinished.
-
-**Decisions:** no search over whole-team gear: one operator at a time
-gets there once the list waits. Waiting starts are off by default: three
-loops took 47 min, before the review's cuts.
-
-**The code review** found that the race stopped at the first loadout
-beyond its noise, so where the fresh seeds refused it the others never got
-theirs (a change worth 4.1% ± 0.8 was passed over for one that wasn't).
-It is now decided inside the race and set aside. Seven ways to break the
-selection passed every test; race and screen are a module of their own
-now (gearrace.ts), tested on made-up numbers, and each of the seven fails
-a test. The loop also settles without repeating its last ascent, screens
-in two stages and plays runner-ups on 32 seeds, and the command prints
-all its loops' runs and time, not the kept one's alone. One plain loop on
-the fixed code and round 106's rule (Gilberta, casual, no waiting starts):
-10,908 runs in 8 min; its end is +1.8% ± 0.6 over the last plain loop's
-gear and level with the farm set with its list (+0.5% ± 0.7, 128 seeds).
-Its list search made Si's ultimate wait for Rossi's by itself; the last
-plain loop had kept the list.
-
-**Dead ends:** screening the waiting lists in today's gear (they lose
-there, and the order misleads: one line of efficiency more on each giver
-puts the winner among the first two); telling the loops' time from the
-screen's pace (8 min said, 47 taken).
-
-## 2026-12-23: The diagnosis comes from the lean core
-
-Round 107, stage 3's step 3 ([plan](design/lean-core-stage3.md)).
-
-**Goal.** `efsim diagnose` played its tables on the old engine, with an observer that looked at the state on every frame, and
-its DPS on the core. Both should come from the core's fights, and the observer go.
-
-**What was done.**
-
-- The core keeps, for a fight that asks, what there was to see between two presses (looks.rs), each gain of SP and energy
-  with what a full bar lost, and on each landing what raised it. packages/lean diagnosis.ts works every table out from that.
-  `diagnoseRules` is deleted, with `diagnose --workers`: one play a seed gives the DPS, its spread and the tables.
-- The comparison of the two engines also compares which buffs raised each landing, on every made-up fight, random fight and
-  example team.
-- tests/lean-diagnosis.test.ts holds each table on fights small enough to count by hand. 37 faults put in one by one are all
-  noticed, eight of them only by tests written for them then.
-
-**Decisions.** The plan was a list of when each buff, status and icon began and ended. A look instead is one function that
-asks what the rules ask, where beginnings and ends would have to be told from everywhere, by each later rule too; the plan's
-section 3 has the reason and what a look can't see. The core grew by 162 lines, and its ceiling with it.
-
-**Found on the way.**
-
-- A tick with the ATK of an earlier moment lost the credit of that ATK's buffs at first: the ATK now brings along what
-  raised it. A reaction that takes its DMG bonus from the moment before does the same.
-- The old tables were wrong in two places: behind whose icon a combo waited where two had come up on one frame, and battle
-  skills a minute, which counted those a trigger casts (Liino 3.2 a minute, 1.0 of them pressed). All else is equal in 104
-  fights, 23,574 numbers, but for the rows of Lift, Knock Down and Crush, which are over at once in the core.
-- `diagnose`'s "while Staggered" counts the hit that breaks the bar, which doesn't have the ×1.3 yet (1.3–5.6% of that
-  damage on four teams). The old tables did too. Step 4 mends it, when a landing says what the Stagger did for it.
-- The old engine lists an ATK buff on a hit whose strength isn't of the ATK, where it does nothing. The comparison leaves
-  those out by that name.
-
-**The code review** found two gaps in the tests, both closed (a rule waiting for a combo's icon behind an older one; a raise's
-zone and amount, which nothing had held), and had each press say which step of a rule it was for, so that no second list says
-when a rule was followed. `profile.ts --alloc` still added `--workers` to `diagnose`: fixed.
-
-**Next.** Step 4: contribution, from what raised each landing. The compiler's list of what a folded number was made of
-(`folded.ts`) goes then: no kit folds anything into a teammate's numbers.

@@ -15,8 +15,8 @@
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 //
 // Every DPS and every check is the lean core's (ruleruns.ts SearchRuns), which refuses a team or an input list it can't
-// play; an edit it can't play is left out and said so (GuidedResult.lacks). The old engine only looks at the current list's
-// fights: what they miss (guideRules) and what other decisions along them would have brought (rolloutedits.ts).
+// play; an edit it can't play is left out and said so (GuidedResult.lacks). What other decisions along the current list's
+// fights would have brought is the core's too (rolloutedits.ts); the old engine only looks at what they miss (guideRules).
 //
 // The example checks (round 71, the si-mimino-rossi-endmin-team report point 1: a confirmed list cut Rossi's own
 // ultimate buff, which the example checks refused only after every number had been measured on it): a
@@ -47,6 +47,7 @@ import {
   learnability,
   pairedGain,
   resolveRuleList,
+  rolloutCues,
   RULE_SEARCH_PENALTY,
   rulePool,
   startsObjective,
@@ -410,6 +411,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const [anyStep] = wholePool.steps as readonly [PolicyStep];
   const knownCue = (when: PolicyCue) => playable({ opener: [], rules: [{ when, do: anyStep }] });
   const randomPool = { ...wholePool, cues: wholePool.cues.filter(knownCue), setCues: wholePool.setCues.filter(knownCue), steps: wholePool.steps.filter((step) => playable({ opener: [step], rules: [] })) };
+  const seenCues = rolloutCues(data, team).filter(knownCue);
   let cur = resolveRuleList(data, team, rawList);
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
   const t1 = performance.now();
@@ -489,8 +491,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     split = [];
     const rolloutsWhen = o.rollouts ?? "stuck";
     if (rolloutsWhen === "every" || (rolloutsWhen === "stuck" && widen)) {
-      const e = await rolloutEdits(data, starts, cur, settings, (jobs) => pool.run(jobs));
-      analysed += e.fights;
+      const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues);
       o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
       raw.push(...e.proposals.map((p) => ({ list: p.list, kind: "rollout" as const, text: p.text })));
     }

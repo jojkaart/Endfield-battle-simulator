@@ -12,6 +12,7 @@ interface Exports {
   readonly length: () => number;
   readonly load: () => void;
   readonly play: () => void;
+  readonly branch: () => void;
 }
 
 /**
@@ -142,6 +143,29 @@ export interface Report {
   readonly endState: unknown;
 }
 
+/** What to do instead of what the player would: follow this rule now, or don't follow this one for so many frames. */
+export type Other = { readonly follow: number } | { readonly holdBack: readonly [rule: number, frames: number] };
+
+/** Other decisions to try along a fight by rules (tries.rs). */
+export interface Tries {
+  readonly seed: number;
+  /** A compiled rule list. */
+  readonly list: object;
+  /** Another, whose rules' needs are looked at on each moment. */
+  readonly cues: object;
+  readonly moments: readonly (readonly [frame: number, others: readonly Other[]])[];
+  /** So many frames after a moment its damage is told. */
+  readonly horizons: readonly number[];
+}
+
+/** What a moment has to tell. */
+export interface Moment {
+  /** By rule of `Tries.cues`, whether what it needs was there. */
+  readonly cues: readonly boolean[];
+  /** By what was done instead, the fight's damage up to each horizon; null: it couldn't be begun on that frame. */
+  readonly damages: readonly (readonly number[] | null)[];
+}
+
 interface Also {
   readonly record?: boolean;
   /** By rules, what there was to see at any time; and in the record, what the buffs did for each landing. */
@@ -196,6 +220,11 @@ export class LeanCore {
     return this.play([seed], by, also)[0] as Report;
   }
 
+  /** Plays a fight with other decisions tried along it. */
+  branch(tries: Tries): Moment[] {
+    return JSON.parse(this.ask("branch", JSON.stringify(tries, refuseHoles))) as Moment[];
+  }
+
   /** What the core's memory has grown to. */
   memoryBytes(): number {
     return this.loaded().memory.buffer.byteLength;
@@ -210,7 +239,7 @@ export class LeanCore {
     return exports;
   }
 
-  private ask(what: "play", text: string): string {
+  private ask(what: "play" | "branch", text: string): string {
     const core = this.loaded();
     try {
       return call(core, what, text);
@@ -231,7 +260,7 @@ export function orderOf(seeds: readonly number[], by: Player, { record = false, 
 }
 
 /** Calls the core with a text; its answer. The core's memory moves when it grows, so each look at it is a new one. */
-function call(core: Exports, what: "load" | "play", text: string): string {
+function call(core: Exports, what: "load" | "play" | "branch", text: string): string {
   const bytes = new TextEncoder().encode(text);
   const at = core.reserve(bytes.length);
   new Uint8Array(core.memory.buffer, at, bytes.length).set(bytes);
