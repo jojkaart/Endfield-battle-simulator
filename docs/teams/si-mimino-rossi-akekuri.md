@@ -424,20 +424,35 @@ for Akekuri controlled (4,500 and 11,000 lists):
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind`, full energy: the casual list under
-`--player casual` (round 118, 32 seeds from 1001) and the precise
-list (round 118, 16 seeds from 10001, 81,412 DPS). "Credited" is the damage
-an operator is responsible for, its buffs on the others' hits included:
+`efsim rules --contribution --by-kind`, full energy: the casual lists under
+`--player casual` (32 seeds from 1001) and the precise ones (16 seeds from
+10001), all of round 118. "Credited" is the damage an operator is responsible
+for, its buffs on the others' hits included. With Gilberta (79,131 DPS
+casual, 98,643 precise):
 
 | Operator | casual: own hits | credited | precise: own hits | credited | Mostly (casual) |
 |---|---|---|---|---|---|
-| Rossi | 59.5% | 37.5% | 63.3% | 41.6% | battle skill 23.5% and ultimate 22.8% of the team's damage |
-| Si | 33.3% | 36.5% | 30.7% | 33.4% | own hits; the ultimate's Amp 6.4%, Jade Vessel's debuff 5.4% |
-| Akekuri | 3.6% | 16.1% | 2.7% | 15.9% | team ATK 5.5%, her set's team DMG 4.0%, SP 3.5% |
-| Mimino | 3.6% | 9.8% | 3.4% | 9.2% | three quarters of it on her teammates' hits |
+| Rossi | 62.3% | 36.7% | 67.0% | 37.3% | ultimate 28.8% and battle skill 22.8% of the team's damage |
+| Si | 31.1% | 31.4% | 27.3% | 30.2% | own hits; Jade Vessel's debuff 5.2%, the ultimate's Amp 4.0% |
+| Gilberta | 4.2% | 16.9% | 3.7% | 16.9% | her ultimate's field 8.5%, her set's team DMG 2.6%, her weapon's Arts DMG 1.8%, energy 1.5% |
+| Akekuri | 2.4% | 15.1% | 2.0% | 15.6% | team ATK 5.4%, her set's team DMG 3.8%, SP 3.5% |
 
-SP: 15.43 a second (casual), 15.65 (precise). Artful Intent's burst is
-Si's alone since round 107: Akekuri's SP has no part in it.
+With Mimino (65,300 and 81,412):
+
+| Operator | casual: own hits | credited | precise: own hits | credited | Mostly (casual) |
+|---|---|---|---|---|---|
+| Rossi | 59.6% | 36.4% | 63.3% | 41.5% | battle skill 23.8% and ultimate 22.2% of the team's damage |
+| Si | 33.2% | 36.1% | 30.7% | 33.4% | own hits; the ultimate's Amp 6.1%, Jade Vessel's debuff 5.4% |
+| Akekuri | 3.6% | 17.8% | 2.7% | 16.1% | team ATK 5.5%, her set's team DMG 4.0%, SP 3.6%, her Link 1.7% |
+| Mimino | 3.6% | 9.8% | 3.4% | 9.1% | three quarters of it on her teammates' hits |
+
+Since round 122 what a Link adds goes to whoever gave it, not to whoever used
+it: here Akekuri's ultimate gives one. It is 1.7% of the damage beside Mimino
+and 0.4% beside Gilberta (casual), 0.3% and 0.7% (precise).
+
+SP a second: 15.29 (casual) and 15.82 (precise) with Gilberta, 15.40 and
+15.65 with Mimino. Artful Intent's burst is Si's alone since round 107:
+Akekuri's SP has no part in it.
 
 ## Is Mimino the best for her slot?
 

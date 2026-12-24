@@ -118,6 +118,8 @@ export interface FightRecord {
   readonly sp: readonly { readonly source: number; readonly amount: number; readonly lost: number }[];
   /** By all casts. */
   readonly sp_spent: number;
+  /** Each Link that was taken, with the cast that took it. */
+  readonly links: readonly (readonly [cast: number, buff: number])[];
   readonly energy: readonly { readonly to: number; readonly from: "spentSp" | "hit" | { readonly trigger: { readonly id: number; readonly raised: boolean } }; readonly amount: number; readonly lost: number }[];
 }
 

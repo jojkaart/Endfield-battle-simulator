@@ -366,7 +366,7 @@ its buffs on the others' hits included):
 
 Typhoeus's basic attacks are 76% of the damage. The casual list under the
 casual player (32 seeds from 1001): Typhoeus 79.5% of the hits and 40.8%
-credited, Arcane 7.6% / 21.8%, Liino 4.2% / 21.0%, Perlica 8.7% / 16.4%.
+credited, Arcane 7.4% / 21.4%, Liino 4.2% / 21.6%, Perlica 8.8% / 16.3%.
 
 ## Who to control
 

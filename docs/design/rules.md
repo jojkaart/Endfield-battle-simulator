@@ -741,7 +741,7 @@ teammates'), then per operator and source the credits, each with the
 hitters whose landings it is part of. It is worked out by packages/lean
 contribution.ts `contributionOf` from what the lean core records of a
 fight on request: every landing with what raised it, what the enemy
-suffered and by whom, and each gain of SP. The fight is the plain one
+suffered and by whom, each gain of SP, and the Links each cast took. The fight is the plain one
 (tests/lean-contribution.test.ts). The credits sum to the fight's damage,
 each hitter's to its own landings'. A team or list the core can't play
 gets the rest of the report, and a line naming what the core lacks.
@@ -762,7 +762,7 @@ gets the rest of the report, and a line naming what the core lacks.
 2. *The base*: the landing without what anyone's buffs, the enemy's
    statuses and the Stagger raised it by: the hitter's panel (what it
    has against a Staggered enemy included), its hit's own skill bonuses,
-   Link, a finisher's multiplier, the enemy's defence and resistance.
+   a finisher's multiplier, the enemy's defence and resistance.
    A hit's base is its hitter's. A status's base goes to whoever made
    the status, one share per stack (contribution.ts `Makers`): an Arts
    Burst to the stacks it bursts on and the hit that set it off;
@@ -798,6 +798,22 @@ gets the rest of the report, and a line naming what the core lacks.
    (tests/lean-contribution.test.ts). The hitter's own buffs are its own
    sources, so an operator's "battle" row is its battle skill's base and
    each of its buffs a row of its own.
+
+   *A Link's bonus* belongs to whoever gave the Link, whoever's cast
+   took it, under the name of the buff that is the Link (Akekuri's
+   Staying in the Zone); an operator's own Link is their own credit. The owner
+   (2026-12-24): "yeah, all links should be credited to the operator
+   that provided it." Until round 122 it was a part of the taker's base.
+   Several Links in one cast share their bonus equally, each the same
+   part of its log. By order the first adds 30% to a battle skill and
+   the later ones 15% each, but every Link would have added as much in
+   the first one's place: the mean over all orders is the same for each.
+   No more than four count (combat-mechanics §7.6), while the cast takes
+   all there are; of five each gets a fifth of what four give, since
+   none of them is the one too many. A hit that lands only in a cast
+   that took a Link (the third of Lifeng's ultimate) stays Lifeng's but
+   for that bonus: it is a hit of the taker's own skill, and what lets a
+   hit land is credited nowhere else either.
 4. *A rolled crit* (the crits a crit trigger reads, under `efsim rules`'
    crit mode) is split in the proportions of its expected value.
 5. *Fixed DMG* (a recording buff's burst: Si's Artful Intent) has no
@@ -818,8 +834,7 @@ and too much recursion in contribution would make it unwieldy." The two
 shares never meet on a landing: no ultimate costs SP
 (tests/lean-contribution.test.ts).
 
-**Not credited**: Link stacks, a combo window another's hit opens,
-control. Round 75
+**Not credited**: a combo window another's hit opens, control. Round 75
 proposed a counterfactual for SP and energy (per operator, the team's
 run on the same seeds with its grants to the others removed); the
 owner dropped it as too heavy (2026-12-20) for the SP share's cheaper
@@ -968,12 +983,12 @@ Xaihi's and Antal's only buff the team; it reaches them, but no share of
 that buff's credit goes to Gilberta.
 
 *Worked example*: Si, Gilberta, Rossi and Akekuri from empty gauges (the
-casual list, seed 1001). Rossi's efficiency is 116.0% and 7 points of
-Gilberta's: 7 / 123.0 = 5.7% of her energy, 43.8 of 770. Her ultimates'
-landings deal 6.11 million of the team's 21.46, so Gilberta gets 0.35
-million, 1.6 points. The landings' credits give it up as they stand:
-Rossi herself 0.19, Gilberta 0.08, Si 0.05, Akekuri 0.03. With full
-gauges at the start it is 4.9%, for the first ultimate was nobody's gift.
+casual list of round 118, seed 1001). Rossi's efficiency is 116.0% and 7
+points of Gilberta's: 7 / 123.0 = 5.7% of her energy. Her ultimates'
+landings deal 7.07 million of the team's 23.30, so Gilberta gets 0.40
+million, 1.7 points. The landings' credits give it up as they stand:
+Rossi herself 0.23, Gilberta 0.09, Si 0.05, Akekuri 0.03. With full
+gauges at the start it is 5.1%, for the first ultimate was nobody's gift.
 
 The report prints the energy share beside the SP share, and one line of
 where the team's energy came from (cli rules.ts `EnergyRecord`).

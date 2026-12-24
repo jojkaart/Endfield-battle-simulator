@@ -2,7 +2,7 @@
 //! here.
 
 use crate::events::Event;
-use crate::ids::{CastId, ClassId, HitId, OperatorId, SpSourceId, TriggerId};
+use crate::ids::{BuffId, CastId, ClassId, HitId, OperatorId, SpSourceId, TriggerId};
 use crate::model::Model;
 use crate::time::Frame;
 use crate::zones::Raise;
@@ -86,6 +86,8 @@ pub struct Record {
     /// By all casts.
     sp_spent: f64,
     energy: Vec<GivenEnergy>,
+    /// Each Link that was taken, with the cast that took it.
+    links: Vec<(CastId, BuffId)>,
     #[serde(skip)]
     with_raises: bool,
     /// What raised each ATK that was taken for later.
@@ -164,6 +166,12 @@ impl Statistics {
     pub fn noted_stagger(&mut self, by: OperatorId, taken: f64, broke: bool) {
         if let Some(record) = &mut self.record {
             record.suffered.push((record.landings.len(), Suffered::Stagger { by, taken, broke }));
+        }
+    }
+
+    pub fn noted_links(&mut self, cast: CastId, taken: impl Iterator<Item = BuffId>) {
+        if let Some(record) = &mut self.record {
+            record.links.extend(taken.map(|link| (cast, link)));
         }
     }
 

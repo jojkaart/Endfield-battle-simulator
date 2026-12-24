@@ -44,7 +44,7 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value
         value,
         recorded: 0.0,
         atk_of_last_tick: last_tick_class.map_or(AtkOfThen::default(), |class| atk_of_now(model, fight, class)),
-        kept_by: None,
+        kept_by: times.kept_by,
         ends_with: times.ends_with,
         skipped: 0,
     };
@@ -53,14 +53,21 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value
 
 /// Puts a control on the enemy. Its time runs from the hit, also through a stop that a buff a kit gives would wait for.
 pub fn put_control(model: &Model, fight: &mut Fight, buff: BuffId, frames: Frame) {
-    let times = Times { ends: fight.now + frames, next_tick: NEVER, ends_with: None };
+    let times = Times { ends: fight.now + frames, next_tick: NEVER, ends_with: None, kept_by: None };
     give_layer(model, fight, buff, &times, worth(model, fight, buff, Moment::with_count(1)));
+}
+
+/// Gives a cast a buff for its own hits alone.
+pub fn give_to_cast(model: &Model, fight: &mut Fight, buff: BuffId, value: f64, cast: CastId) {
+    let times = Times { ends: NEVER, next_tick: NEVER, ends_with: None, kept_by: Some(cast) };
+    give_layer(model, fight, buff, &times, value);
 }
 
 struct Times {
     ends: Frame,
     next_tick: Frame,
     ends_with: Option<CastId>,
+    kept_by: Option<CastId>,
 }
 
 /// None: it ends with a cast that is over already, or past the frame.
@@ -72,12 +79,12 @@ fn times(model: &Model, fight: &Fight, giving: &Giving) -> Option<Times> {
     if let Some(frame) = giving.skill_frame {
         let acting = fight.acts.running(buff.owner)?;
         let over = acting.frame_of(frame.min(model.skills[acting.skill.0].duration));
-        let times = Times { ends: ends.min(over), next_tick, ends_with: Some(acting.cast) };
+        let times = Times { ends: ends.min(over), next_tick, ends_with: Some(acting.cast), kept_by: None };
         return (over > now).then_some(times);
     }
     let held = fight.stops.hold_on_new_timer(model, now, buff.own.then_some(buff.owner));
     let later = |timer: Frame| if timer > now && timer != NEVER { timer + held } else { timer };
-    Some(Times { ends: later(ends), next_tick: later(next_tick), ends_with: None })
+    Some(Times { ends: later(ends), next_tick: later(next_tick), ends_with: None, kept_by: None })
 }
 
 /// Ends the oldest layers of a buff, or all, as used up; `by` is who the event of it names.
