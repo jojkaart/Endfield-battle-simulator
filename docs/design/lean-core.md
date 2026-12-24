@@ -341,7 +341,8 @@ What it takes now, and what is left of it: "Speed" below.
    of frames is played over a small `grid` of its own numbers too, each before, at, inside and after the others: 180 such
    fights had an error that 10,509 random ones missed.
 5. Its line in the kits made up at random (`Maker` in scripts/lean-made-up.ts, or lean-made-up-paths.ts), so that it meets
-   the others: `random --made-up`, which says at its end what the fights had.
+   the others: `random --made-up`, which says at its end what the fights had. A new line deals every seed another kit, so
+   the seeds of `MEANT` have to be found again.
 6. `node scripts/lean.ts break` on each line of the new rule that decides something, and the mutation test on its new
    entries (`EFSIM_LEAN_PLACES`, in tests/slow/lean-mutations.test.ts's header). Then `lint`, `match`, `builds`, and once a
    kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
