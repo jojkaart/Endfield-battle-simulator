@@ -1,12 +1,10 @@
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
-**In short** (round 106, 2026-12-23, the rules since that round: pressing a
-combo uses its icon up): 63,877 DPS over 300 s to a casual player and
-81,514 to one who reacts to everything in 0.3 s. Two lists that differ in
-one thing, when to press Arcane's ultimate: [what to play](#what-to-play).
-The numbers are lower than on this page before because the simulator had
-let Kay's and Liino's combos be pressed twice for one icon
-([by how much](#numbers)).
+**In short** (round 118, 2026-12-24): a new list for a player who reacts to
+everything in 0.3 s, 89,321 DPS over 300 s, 9.3% more than the one before.
+The casual player's is still round 106's, 63,877 DPS; its search comes
+after the player model's next change. Both:
+[what to play](#what-to-play).
 
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
 Arcane, Liino and Kay", 2026-11-28; game 1.7). The Perlica team
@@ -156,9 +154,47 @@ None of the 24 orders beat it in round 57 (not measured since).
 
 ## What to play
 
-Typhoeus is the operator you control. Start with **Liino's battle skill**
-(her stance). Then at every moment play the first of these that applies and
-can start; when none does, Typhoeus's basic attacks.
+Typhoeus is the operator you control, whoever plays. Start with **Liino's
+battle skill** (her stance). Then at every moment play the first of these
+that applies and can start; when none does, Typhoeus's basic attacks.
+
+### With fast reactions
+
+Two things to learn, then combos as they light up:
+
+- **Liino sings, then Kay and Typhoeus.** Liino's ultimate the moment it's
+  ready. Her song lasts about 15 s. In that time: Kay's ultimate, and, once
+  Typhoeus stands on the ground and the enemy has Electrification,
+  Typhoeus's ultimate and right behind it Kay's combo. You know the song by
+  having just pressed it: her battle-skill button shows End Stance then, but
+  also after her battle skill.
+- **Kay's battle skill, then Arcane's ultimate.** When Kay has no weapon in
+  hand, her battle skill; Arcane's ultimate, whichever part her button
+  shows, while Kay holds at least two.
+
+As a list, the first that applies:
+
+1. Liino's ultimate when it's ready.
+2. Arcane's combo when it lights up.
+3. Liino's battle skill whenever her button shows it (never End Stance).
+4. Arcane's ultimate when it's ready and Kay holds at least two weapons.
+5. Kay's ultimate when it's ready and Liino is singing (her ultimate).
+6. Typhoeus's combo when it lights up, in the air or on the ground.
+7. Typhoeus's ultimate when it's ready, she is on the ground and the enemy
+   has Electrification; Kay's combo right after it.
+8. Kay's combo when it lights up.
+9. Liino's combo when it lights up.
+10. Kay's battle skill when she has no weapon in hand.
+11. Typhoeus's battle skill when she is on the ground and her combo isn't
+    lit.
+12. Arcane's battle skill at 200 SP.
+
+12 rules, as hard as the list before (complexity 59 both).
+
+### For a casual player
+
+*Of round 106; a new search waits for the player model's next change (how
+fast a player notices SP).*
 
 1. **The second part of Arcane's ultimate** as soon as her button shows it
    (Gloompurge Arcana).
@@ -178,64 +214,88 @@ can start; when none does, Typhoeus's basic attacks.
 12. Typhoeus's battle skill when she is on the ground.
 13. Arcane's battle skill at 200 SP.
 
-That is the casual list: 13 rules, complexity 68, the plainest of those
-that were level. **A player with fast reactions** has one rule less
-(complexity 59): rules 1 and 3 become **Arcane's ultimate, whichever part
-her button shows, whenever the enemy has a Nature infliction**, in the
-place of rule 3. Whether Typhoeus hovers no longer matters.
-
-A casual player loses about 1% with that list, and a fast one 1.5% with
-the casual list: either is a small price for one list to remember.
-
 **No press needs to be held back so that a combo lights up later.** A
 trigger during a combo's cooldown is lost, so holding the press that caused
 it until the combo is ready could seem worth it. For the four costliest
 such pairs of each of four lists of this team and Perlica's (16 pairs, 8
-seeds, both starts) it never was: the best gained 1.0% ± 1.0, eight lost
-beyond the noise, up to 13.6% ± 1.8. Other pairs weren't tried.
+seeds, both starts, round 98's lists) it never was: the best gained 1.0% ±
+1.0, eight lost beyond the noise, up to 13.6% ± 1.8. Other pairs weren't
+tried.
 
 ## Numbers
 
-Sustained DPS over 300 s, the mean of a full and an empty start, 128 seeds
-from 40001 on which no list was chosen; ± paired, against the precise list
-before (round 98's) under the same rules:
+Sustained DPS over 300 s for the precise player (0.3 s), the mean of a full
+and an empty start, 128 seeds from 70001 on which no list was chosen;
+± paired, against the precise list before (round 106's):
 
-| List | casual | full / from zero | precise (0.3 s) | full / from zero |
+| List | Both starts | Full energy | From zero | Complexity |
 |---|---|---|---|---|
-| the precise one before | 62,847 | 64,044 / 61,649 | 78,543 | 79,677 / 77,409 |
-| **the casual list** (as before) | **63,877 (+1.6% ± 0.5)** | +0.9% ± 0.7 / +2.5% ± 0.8 | 80,345 (+2.3% ± 0.3) | +1.7% ± 0.4 / +3.0% ± 0.4 |
-| **the precise list** | 63,566 (+1.1% ± 0.6) | +0.9% ± 0.7 / +1.4% ± 0.8 | **81,514 (+3.8% ± 0.2)** | +2.3% ± 0.4 / +5.3% ± 0.3 |
+| the precise one before | 81,715 | 81,979 | 81,451 | 59 |
+| **the precise list** | **89,321 (+9.3% ± 0.3)** | 92,118 (+12.4% ± 0.4) | 86,523 (+6.2% ± 0.4) | 59 |
+| the casual list | 80,378 (−1.6% ± 0.3) | 81,287 (−0.8% ± 0.4) | 79,469 (−2.4% ± 0.4) | 68 |
 
-**What the rule cost.** Until round 106 a pressed combo's icon stayed up,
-so a player quick enough could press it again. On the same seeds the lists
-of round 98 had played 65,518 (casual) and 86,716 (precise) that way: 2.5%
-and 9.4% too much. With the precise one, Kay's combo was pressed 42 times a
-fight then and 31 times under the rule, Liino's 12 and 8.
+A casual player gets 63,877 with their list (round 106, 128 seeds from
+40001).
 
-The search under the casual player kept nothing. The precise list is the
-casual one with rules 1 and 3 made one, the plainest of those that
-were level at the top, by the search and by hand. Letting Arcane's battle skill light
-Kay's combo early was tried in several forms: it loses 3 to 10% to the
-precise player and is worth nothing to the casual one.
+**Why it gains.** From full energy Liino's and Typhoeus's ultimates each
+come about once more a fight (3.1 → 4.0 and 3.0 → 3.9 times), Kay's always
+lands in Liino's song, and Arcane's comes 12.9 times instead of 10.2 (32
+seeds). Typhoeus's basic attacks deal 65,073 DPS instead of 56,558 for it,
+most of the gain; the song's Amp is behind 9,849 DPS instead of 6,713. From
+zero only Arcane's ultimate comes more often (10.7 → 12.8), and the gain is
+half as large.
+
+**What each part is worth** (one rule changed at a time, 96 seeds from
+54001, both starts, paired against the list):
+
+| Change to the precise list | Precise player |
+|---|---|
+| Typhoeus's ultimate without waiting for Electrification | −8.8% ± 0.3 |
+| Typhoeus's ultimate also in the air | −7.4% ± 0.3 |
+| Kay's ultimate whenever it's ready | −5.7% ± 0.3 |
+| Kay's ultimate while the enemy is Staggered, as before | −5.1% ± 0.3 |
+| Liino's battle skill only below half Stagger, as before | −4.1% ± 0.4 |
+| Arcane's ultimate whenever it's ready | −3.9% ± 0.4 |
+| Liino's ultimate from 70% Stagger, as before | −3.3% ± 0.3 |
+| no battle skill of Arcane's | −2.2% ± 0.3 |
+| Kay's combo not right behind Typhoeus's ultimate | −1.9% ± 0.3 |
+| Arcane's ultimate with a Nature infliction, as before | −1.4% ± 0.3 |
+| Typhoeus's battle skill also while her combo is lit | −0.7% ± 0.2 |
+
+Pressing Kay's ultimate straight after Liino's as one movement is easier to
+remember but loses 4.2% ± 0.3 (96 seeds from 55001).
+
+**How it was found.** Nine searches from five starts (the precise list, the
+casual one, one made worse on purpose, one that presses every button as it
+comes, and a plainer form made by hand), 72,000 lists in all, and some 35
+by hand. The best one found plays 1.6% above this list with a rule more and
+harder cues (91,105 against 89,681, 96 seeds from 53001).
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind`, 8 seeds from 10001, full energy
+`efsim rules --contribution --by-kind`, full energy; casual 8 seeds from
+10001 (round 106's list and numbers), precise 16 seeds from 10001
 ("credited": the damage an operator is responsible for, its buffs on the
 others' hits included;
 ["The contribution report"](../design/rules.md#the-contribution-report-round-75)):
 
 | Operator | casual: own hits | credited | precise: own hits | credited |
 |---|---|---|---|---|
-| Typhoeus | 78.1% | 42.3% | 75.5% | 39.0% |
-| Liino | 3.9% | 21.5% | 4.2% | 22.4% |
-| Arcane | 6.2% | 18.6% | 5.8% | 19.4% |
-| Kay | 11.8% | 17.6% | 14.4% | 19.1% |
+| Typhoeus | 78.1% | 42.3% | 76.7% | 36.9% |
+| Liino | 3.9% | 21.5% | 4.0% | 25.3% |
+| Arcane | 6.2% | 18.6% | 5.8% | 19.8% |
+| Kay | 11.8% | 17.6% | 13.4% | 18.0% |
 
-The team is three buffers around Typhoeus: her basic attacks are 73% of the
-casual player's damage, and nearly half of what her hits deal is her
-teammates'. Kay's own damage is mostly the Arts Bursts her battle skill
-sets off.
+The team is three buffers around Typhoeus: her basic attacks are 71 to 73%
+of the damage, and half of what her hits deal is her teammates'. Kay's own
+damage is mostly the Arts Bursts her battle skill sets off.
 
-SP: 13.8 a second for the casual player (Typhoeus's attacks 5.1 of it,
-skills 1.5).
+SP: 14.5 a second for the precise player (Typhoeus's attacks 4.8 of it,
+skills 2.3).
+
+## Who to control
+
+**Typhoeus.** The precise list with someone else controlled (32 seeds from
+52001, both starts): Arcane −74% ± 1, Kay −77% ± 0.4, Liino −81% ± 0.4. No
+list was searched for the others: only the controlled operator gets
+Typhoeus's shots in the air, and those are most of the damage.

@@ -1,10 +1,10 @@
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
-**In short** (round 106, 2026-12-23, the rules since that round: pressing a
-combo uses its icon up): one rule list for everybody,
-[below](#what-to-play), worth 74,168 DPS over 300 s to a player who reacts
-to everything in 0.3 s and 55,573 to a simulated casual one: 7.2% and 11.3%
-more than the list here before.
+**In short** (round 118, 2026-12-24): a new list for a player who reacts to
+everything in 0.3 s, 81,325 DPS over 300 s, 9.5% more than the one before.
+That one (round 106's, 55,573 DPS) stays the casual player's; its search
+comes after the player model's next change. Both:
+[what to play](#what-to-play).
 
 The owner asked for this team next to the other two, under the same
 conditions: Rhodagn Lv90, 60 s, expected crits, with full ultimate energy at
@@ -85,7 +85,7 @@ casual; from zero −2.6% ± 0.4 and −1.2% ± 0.8). So the Hot Work loadout
 isn't worth farming for this team, and the example stays WILL.
 [The INT list](../../examples/variants/typhoeus-arcane-int.rules.json) (on
 [its scenario](../../examples/variants/typhoeus-arcane-int.scenario.json))
-is the one [below](#what-to-play) with three differences: Arcane's battle
+is the [casual one](#what-to-play) (round 106's) with three differences: Arcane's battle
 skill whenever the enemy has no Arts infliction, however many Signs there
 are; Perlica's combo also without Arcane's battle skill first; and
 **Arcane's combo only from 12 s after her ultimate**, because in INT mode
@@ -180,9 +180,52 @@ Labs, and Qingbo loses 5% here.
 
 ## What to play
 
-Typhoeus is the operator you control. Start with **Perlica's combo** (basic
-attacks until it lights up). Then at every moment play the first of these
-that applies and can start; when none does, Typhoeus's basic attacks.
+Typhoeus is the operator you control. At every moment play the first of
+these that applies and can start; when none does, Typhoeus's basic attacks.
+
+### With fast reactions
+
+Start with **Perlica's ultimate**. Three things to learn, then combos and
+ultimates as they come:
+
+- **Liino sings, then Typhoeus.** Liino's ultimate waits for a Stagger bar
+  70% full and Typhoeus in the air. In the 15 s of her song, as soon as
+  Typhoeus is on the ground: her ultimate and right behind it Arcane's
+  combo. Typhoeus's ultimate waits for the song even when it's ready long
+  before. You know the song by having just pressed it: her battle-skill
+  button shows End Stance then, but also after her battle skill.
+- **Perlica's combo lights up: Arcane's battle skill first, then the
+  combo**, as one movement.
+- **At 8 Signs neither Arcane's nor Typhoeus's battle skill** of its own.
+
+As a list, the first that applies:
+
+1. Liino's combo when it lights up.
+2. Arcane's battle skill when Typhoeus has fewer than 8 Signs and there is
+   no Arts infliction on the enemy.
+3. Liino's ultimate when it's ready, Typhoeus is hovering and the enemy's
+   Stagger bar is at least 70% full.
+4. Perlica's ultimate when it's ready.
+5. Typhoeus's ultimate when it's ready, she is on the ground and Liino is
+   singing (her ultimate); Arcane's combo right after it.
+6. When Perlica's combo lights up: Arcane's battle skill, then the combo.
+7. Typhoeus's combo when it lights up, in the air or on the ground.
+8. Liino's battle skill whenever her button shows it (never End Stance).
+9. Arcane's combo when it lights up.
+10. Arcane's ultimate when it's ready (both parts).
+11. Typhoeus's battle skill when she is on the ground, the enemy has
+    Electrification and she has fewer than 8 Signs.
+
+Never pressed: Perlica's battle skill. 11 rules, complexity 64 (the list
+before: 60).
+
+### For a casual player
+
+*Of round 106, for both players then. A new search waits for the player
+model's next change (how fast a player notices SP).
+[The list](../../examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json).*
+
+Start with **Perlica's combo** (basic attacks until it lights up).
 
 1. **Perlica's ultimate whenever it's ready.**
 2. Arcane's battle skill when Typhoeus has fewer than 8 Signs and there is
@@ -202,47 +245,73 @@ that applies and can start; when none does, Typhoeus's basic attacks.
 11. Typhoeus's battle skill when she is on the ground and the enemy has
     Electrification.
 
-Never pressed: Perlica's battle skill. 11 rules, complexity 60 (the list
-before: 62).
+Never pressed: Perlica's battle skill. 11 rules, complexity 60.
 
 ## Numbers
 
-Sustained DPS over 300 s, 128 seeds from 40001 on which no list was chosen;
-± paired, against the list before (round 98's) under the same rules:
+Sustained DPS over 300 s for the precise player (0.3 s), the mean of a full
+and an empty start, 128 seeds from 70001 on which no list was chosen; ±
+paired, against round 106's list:
 
-| Player | List | Both starts | Full energy | From zero |
-|---|---|---|---|---|
-| precise (0.3 s) | the one before | 69,166 | 66,147 | 72,185 |
-| **precise** | **the list** | **74,168 (+7.2% ± 0.3)** | 73,295 (+10.8% ± 0.5) | 75,042 (+4.0% ± 0.5) |
-| casual | the one before | 49,917 | 51,531 | 48,304 |
-| **casual** | **the list** | **55,573 (+11.3% ± 0.8)** | 56,248 (+9.2% ± 1.1) | 54,898 (+13.7% ± 1.0) |
+| List | Both starts | Full energy | From zero |
+|---|---|---|---|
+| round 106's, the casual one now | 74,279 | 73,409 | 75,150 |
+| **the precise list** | **81,325 (+9.5% ± 0.2)** | 81,938 (+11.6% ± 0.3) | 80,711 (+7.4% ± 0.4) |
 
-On the same seeds the list before had played 70,956 (precise) and 50,514
-(casual) while a pressed combo's icon still stayed up: that was 2.5% and
-1.2% too much.
+A casual player gets 55,573 with their list (round 106, 128 seeds from
+40001).
 
-What is new is rules 4 to 6 and the opener. Arcane's battle skill before
-Perlica's combo came from the INT team's list, where a search had found it
-in November; the search from this team's own list had not.
+**Why it gains.** Typhoeus's ultimate comes three times a fight instead of
+four or five, each time inside Liino's song; the team presses its combos and
+Arcane's ultimate a little more often. Typhoeus's basic attacks deal 62,394
+DPS instead of 53,729 (16 seeds, full energy), and the song's Amp is behind
+7,861 DPS instead of 5,258.
+
+**What each part is worth** (one rule changed at a time, 96 seeds from
+54001, both starts, paired against the list):
+
+| Change to the precise list | Precise player |
+|---|---|
+| Typhoeus's ultimate not only while Liino sings | −8.6% ± 0.2 |
+| Typhoeus's battle skill also at 8 Signs, as before | −7.6% ± 0.2 |
+| Liino's ultimate whenever it's ready | −7.5% ± 0.2 |
+| Arcane's battle skill (rule 2) also at 8 Signs | −6.2% ± 0.3 |
+| Perlica's combo without Arcane's battle skill first | −4.7% ± 0.2 |
+| no opener | −2.3% ± 0.2 |
+| Arcane's combo not right behind Typhoeus's ultimate | −0.7% ± 0.1 |
+| Liino's combo as the last rule | −0.4% ± 0.2 |
+
+**How it was found.** Five searches from three starts (round 106's list,
+one made worse on purpose, one that presses every button as it comes),
+37,000 lists in all, and some 20 by hand; the last search found nothing
+better one step away.
 
 The 60 s timelines in the scenario files (5,412,799 full, 4,535,624 from
-zero) are written down from runs of the lists, not searched (`node
+zero) are written down from runs of round 106's lists, not searched (`node
 scripts/probes/planning/timeline-from-list.ts`).
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind`, 8 seeds from 10001, full energy
-("credited": the damage an operator is responsible for, its buffs on the
-others' hits included):
+`efsim rules --contribution --by-kind`, the precise list, 16 seeds from
+10001, full energy ("credited": the damage an operator is responsible for,
+its buffs on the others' hits included):
 
 | Operator | Own hits | Credited |
 |---|---|---|
-| Typhoeus | 80.0% | 41.3% |
-| Arcane | 7.1% | 22.5% |
-| Liino | 3.7% | 21.3% |
-| Perlica | 9.1% | 14.8% |
+| Typhoeus | 81.2% | 39.1% |
+| Liino | 3.7% | 23.4% |
+| Arcane | 7.1% | 22.1% |
+| Perlica | 8.0% | 15.4% |
 
-Typhoeus's basic attacks are 74% of the damage.
+Typhoeus's basic attacks are 76% of the damage.
+
+## Who to control
+
+**Typhoeus.** The precise list with someone else controlled (32 seeds from
+52001, both starts): Arcane −35% ± 0.6, Perlica −78% ± 0.3, Liino −88% ±
+0.3. A list searched for Arcane controlled (one search from this one, 5,600
+lists) reaches 59,607 DPS, 26% behind Typhoeus's 81,043 on the same seeds
+(96 from 30001).
 
 ## Payoffs and chains (2026-11-15)
 

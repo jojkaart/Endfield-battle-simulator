@@ -263,8 +263,9 @@ only where it hides such a mechanism.
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.
-- **The Typhoeus teams** (docs/teams/): lists of round 106: Kay's 63,877
-  casual and 81,514 precise, Perlica's 55,573 and 74,168 with one list. Next
+- **The Typhoeus teams** (docs/teams/): precise lists of round 118, Kay's
+  89,321 (+9.3%) and Perlica's 81,325 (+9.5%); casual ones of round 106,
+  63,877 and 55,573, to be searched again after round 119. Next
   their gear, last measured in November and December. Arcane in INT mode
   beside Perlica, with a list searched again that passes the checks: −1.5% ±
   0.3 precise, +0.1% ± 0.6 casual, not worth the loadout.
