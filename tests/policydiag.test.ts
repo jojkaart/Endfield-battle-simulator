@@ -46,12 +46,12 @@ describe("common random numbers for the reaction delays", () => {
 describe("the diagnosis of a rules run", () => {
   const sc = fight(40);
   const core = new RuleFight(data, sc);
-  const diagnosed = (list: RuleList) => core.play(core.list(list, null), 2, { diagnose: true });
+  const diagnosed = (list: RuleList) => core.play(core.list(list, null), sc, 2, { diagnose: true });
   const { diagnosis, ...run } = diagnosed(ownerList);
   if (!diagnosis) throw new Error("no diagnosis");
 
   it("watches without changing the run", () => {
-    expect(run).toEqual(core.play(core.list(ownerList, null), 2));
+    expect(run).toEqual(core.play(core.list(ownerList, null), sc, 2));
   });
 
   it("balances each operator's energy: start + gained = spent + wasted + held at the end", () => {

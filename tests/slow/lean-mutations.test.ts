@@ -9,7 +9,7 @@
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
-import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, type Player } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, energyAtStart, type Player } from "@efsim/lean";
 import { readFight } from "../../scripts/lean.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
@@ -44,6 +44,7 @@ interface Played {
   readonly test: string;
   readonly model: object;
   readonly by: Player;
+  readonly energy: readonly number[];
 }
 
 it("changes a fight with every entry of its tables but the listed ones", () => {
@@ -51,8 +52,8 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
   const { model, names } = compileFight(data, scenario);
   // Not the example's own list, which the searches keep changing.
   const list = resolveRuleList(data, scenario.team.map((build) => build.operator), fixedRules("akekuri"));
-  const fights: Played[] = [...madeUpFights, { test: "the example team's fight", model, by: { rules: compileRules(names, list, USUAL_PLAYER) } }];
-  const places = fights.map((fight) => byPlace(leavesOf({ model: fight.model, by: fight.by })));
+  const fights: Played[] = [...madeUpFights, { test: "the example team's fight", model, by: { rules: compileRules(names, list, USUAL_PLAYER) }, energy: energyAtStart(names, scenario) }];
+  const places = fights.map((fight) => byPlace(leavesOf({ model: fight.model, by: fight.by, energy: fight.energy })));
   const seen = new Set<string>();
   /** With the first fight that has it and what it is there. */
   const tried = new Map<string, string>();
@@ -85,9 +86,9 @@ function isListed(place: string): boolean {
 }
 
 /** What a fight came to, or how it stopped; for the small ones landing by landing. */
-function played({ model, by }: Played): string {
+function played({ model, by, energy }: Played): string {
   try {
-    return JSON.stringify(new LeanCore(model).play([1001], by, { record: "presses" in by, endState: true }));
+    return JSON.stringify(new LeanCore(model).play([1001], by, { energy, record: "presses" in by, endState: true }));
   } catch (error) {
     return String(error);
   }

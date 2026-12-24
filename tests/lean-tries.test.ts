@@ -4,7 +4,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { FPS, rolloutCues, type KitTrigger, type PolicyCue, type PolicyStep } from "@efsim/engine";
-import { LeanCore, RuleFight, builtCore, compileFight, compileRules, decisionsOf, type FightRecord, type Moment, type Tries } from "@efsim/lean";
+import { LeanCore, RuleFight, builtCore, compileFight, compileRules, decisionsOf, energyAtStart, type FightRecord, type Moment, type Tries } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { readFight } from "../scripts/lean.ts";
 import { CASUAL, IDS, STEADY, UNIT, listOf, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
@@ -26,7 +26,7 @@ function tried(kits: Parameters<typeof fightOf>[0], rules: Rules, asked: Pick<Tr
   const { model, names } = compileFight(data, scenario);
   const list = compileRules(names, listOf(rules), STEADY);
   const looked = compileRules(names, { opener: [], rules: cues.map((when) => ({ when, do: attack })) }, null);
-  const told = new LeanCore(model, "checked").branch({ seed: 1, list, cues: looked, ...asked });
+  const told = new LeanCore(model, "checked").branch({ seed: 1, energy: energyAtStart(names, scenario), list, cues: looked, ...asked });
   return told.map(({ cues: held, damages }) => ({ cues: held, damages: damages.map((damage) => damage?.map((x) => Number((x / UNIT).toFixed(4))) ?? null) }));
 }
 const damagesOf = (...asked: Parameters<typeof tried>) => tried(...asked).map(({ damages }) => damages);
@@ -113,6 +113,7 @@ describe.each(["examples/si-mimino-rossi-akekuri", "examples/typhoeus-arcane-lii
   const { data, scenario, list } = readFight(name);
   const { model, names } = compileFight(data, scenario);
   const core = new LeanCore(model, "checked");
+  const energy = energyAtStart(names, scenario);
   const horizons = [0, 20 * FPS, 30 * FPS, 45 * FPS];
   const nobody = { opener: [], rules: [] };
   /** With rules he never follows by himself. */
@@ -121,9 +122,9 @@ describe.each(["examples/si-mimino-rossi-akekuri", "examples/typhoeus-arcane-lii
   it.each([["the usual player", null], ["a casual one", CASUAL]] as const)("is the fight itself where nothing else is done, for %s", (_words, player) => {
     const rules = compileRules(names, longer, player);
     const cues = compileRules(names, nobody, null);
-    const { landings } = core.playOne(3, { rules: compileRules(names, list, player) }, { record: true }).statistics.record as FightRecord;
+    const { landings } = core.playOne(3, { rules: compileRules(names, list, player) }, { energy, record: true }).statistics.record as FightRecord;
     const moments = Array.from({ length: 25 }, (_, i) => [1 + i * 317, [{ holdBack: [0, 0] }]] as const);
-    const told = core.branch({ seed: 3, list: rules, cues, moments, horizons });
+    const told = core.branch({ seed: 3, energy, list: rules, cues, moments, horizons });
     const dealt = (frame: number) => landings.reduce((sum, landing) => (landing.frame <= frame ? sum + landing.damage : sum), 0);
     expect(told.map(({ damages }) => damages)).toEqual(moments.map(([frame]) => [horizons.map((horizon) => dealt(frame + horizon))]));
   });
@@ -132,7 +133,7 @@ describe.each(["examples/si-mimino-rossi-akekuri", "examples/typhoeus-arcane-lii
     const rules = compileRules(names, longer, CASUAL);
     const cues = compileRules(names, nobody, null);
     const tries = [...list.rules.map((_, i) => ({ holdBack: [i, 300] as const })), ...names.operators.map((_, i) => ({ follow: list.rules.length + i }))];
-    const ask = (moments: Tries["moments"]) => core.branch({ seed: 3, list: rules, cues, moments, horizons }).map(({ damages }) => damages);
+    const ask = (moments: Tries["moments"]) => core.branch({ seed: 3, energy, list: rules, cues, moments, horizons }).map(({ damages }) => damages);
     const [, beside] = ask([[1000, tries], [4000, tries]]);
     expect(tries.map((one) => ask([[4000, [one]]])[0]?.[0])).toEqual(beside);
   });
@@ -171,7 +172,7 @@ describe("the samples of a list's fight", () => {
   const kits = { a: { skills: { strike } }, b: { skills: { strike: doubled } } };
   const sampled = (rules: Rules, seconds: number, cues: readonly PolicyCue[] = [{ staggered: true }]) => {
     const { data, scenario } = fightOf(kits, { durationFrames: seconds * FPS });
-    return new RuleFight(data, scenario).rollouts(listOf(rules), STEADY, 0.3, cues).sample(1);
+    return new RuleFight(data, scenario).rollouts(listOf(rules), scenario, STEADY, 0.3, cues).sample(1);
   };
 
   it("say what each button brings, as a share of the whole fight", () => {
@@ -201,7 +202,7 @@ describe("the samples of a list's fight", () => {
     const { data, scenario, list } = readFight("examples/ink-melt");
     const fight = new RuleFight(data, scenario);
     const cues = rolloutCues(data, scenario.team.map(({ operator }) => operator));
-    const samples = fight.rollouts(list, CASUAL, 0.3, cues).sample(2);
+    const samples = fight.rollouts(list, scenario, CASUAL, 0.3, cues).sample(2);
     expect(samples.length).toBeGreaterThan(200);
     expect(samples.every((sample) => sample.cues.length === cues.length)).toBe(true);
   });

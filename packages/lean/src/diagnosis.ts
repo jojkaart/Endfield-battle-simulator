@@ -9,6 +9,8 @@ import { begins, buffsOf, type FightRecord, type Landing, type Look, type Report
 export interface Recorded {
   readonly fight: CompiledFight;
   readonly list: RuleList;
+  /** By operator, what it started with. */
+  readonly energy: readonly number[];
   readonly report: Report;
   /** The fight's last frame. */
   readonly end: number;
@@ -49,16 +51,18 @@ class Diagnosis {
   private readonly landed: readonly Landed[];
   /** By frame, what there is to see once it is over. */
   private readonly seen: readonly Look[];
+  private readonly energyAtStart: readonly number[];
   private readonly energyAtEnd: readonly number[];
 
-  constructor({ fight, list, report, end }: Recorded) {
+  constructor({ fight, list, energy, report, end }: Recorded) {
     this.fight = fight;
     this.rules = list.rules.map(stepsOf);
     this.run = report.run as Run;
     this.record = report.statistics.record as FightRecord;
     this.landed = this.record.landings.map((landing) => this.inWords(landing));
     this.seen = byFrame(this.run, end);
-    this.energyAtEnd = (report.endState as { readonly energy: { readonly amounts: readonly number[] } }).energy.amounts;
+    this.energyAtStart = energy;
+    this.energyAtEnd = (report.endState as { readonly energy: readonly number[] }).energy;
   }
 
   all(): PolicyDiagnosis {
@@ -98,14 +102,12 @@ class Diagnosis {
   }
 
   private energy(operator: number): OperatorDiagnosis["energy"] {
-    const { ctx, model, names } = this.fight;
-    const { operators } = model as { readonly operators: readonly { readonly energyAtStart: number }[] };
+    const { ctx, names } = this.fight;
     const given = this.record.energy.filter(({ to }) => to === operator);
     const source = (from: (typeof given)[number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger.id]?.id}`);
     const gained = given.reduce((all, { amount }) => all + amount, 0);
     const wasted = given.reduce((all, { lost }) => all + lost, 0);
-    const start = operators[operator]?.energyAtStart as number;
-    const end = this.energyAtEnd[operator] as number;
+    const [start, end] = [this.energyAtStart, this.energyAtEnd].map((amounts) => amounts[operator]) as [number, number];
     return {
       start,
       gained,

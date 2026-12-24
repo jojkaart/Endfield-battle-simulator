@@ -209,7 +209,7 @@ function runHere(args: readonly string[]): string {
         const r = timed("play", () => playRules(data, fight, list, { seed, stepping }));
         // A base older than PolicyRun.landings: its rotation simulated, untimed, for the count.
         landings += (r as Partial<typeof r>).landings ?? simulate(data, { ...fight, rotation: r.rotation }).hits.length;
-        const checks = core && onCore ? timed("check", () => core.cutsOwnUltimate(core.play(onCore, seed))) : undefined;
+        const checks = core && onCore ? timed("check", () => core.cutsOwnUltimate(core.play(onCore, sc, seed))) : undefined;
         const play = { rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments };
         const digest = createHash("sha256")
           .update(JSON.stringify({ ...play, ...(checks ? { checks } : {}) }))

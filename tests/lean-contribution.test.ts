@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { Attr, type KitApplication, type KitBuff, type KitTrigger, type TimelineScenario } from "@efsim/engine";
 import { operatorId } from "@efsim/data";
-import { LeanCore, RuleFight, builtCore, compileFight, contributionOf, controlledAttackSp, pressesOf, spIncomeTotal, type ContributionReport } from "@efsim/lean";
+import { LeanCore, RuleFight, builtCore, compileFight, contributionOf, controlledAttackSp, energyAtStart, pressesOf, spIncomeTotal, type ContributionReport } from "@efsim/lean";
 import { readScenario } from "@efsim/cli";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { fightOf, type More, type Name, type Presses } from "../scripts/lean-kits.ts";
@@ -25,8 +25,9 @@ function reported(kits: Kits, presses: Presses, more: More = {}): ContributionRe
   const { data, scenario } = fightOf(kits, { durationFrames: 120, ...more });
   const fight = compileFight(data, scenario);
   const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
-  const report = new LeanCore(fight.model, "checked").playOne(1, { presses: pressesOf(fight.names, rotation) }, { record: true, looks: true, endState: true });
-  return contributionOf({ fight, report, frames: scenario.durationFrames });
+  const energy = energyAtStart(fight.names, scenario);
+  const report = new LeanCore(fight.model, "checked").playOne(1, { presses: pressesOf(fight.names, rotation) }, { energy, record: true, looks: true, endState: true });
+  return contributionOf({ fight, energy, report, frames: scenario.durationFrames });
 }
 
 function named(credits: ContributionReport["credits"]): Credits {
@@ -431,8 +432,8 @@ describe("on a real team", () => {
     const { data, scenario, list } = example(team);
     const fight = new RuleFight(data, { ...scenario, durationFrames: 3600 });
     const played = fight.list(list, null);
-    const { contribution, ...run } = fight.play(played, 3, { contribution: true });
-    expect(run).toEqual(fight.play(played, 3));
+    const { contribution, ...run } = fight.play(played, scenario, 3, { contribution: true });
+    expect(run).toEqual(fight.play(played, scenario, 3));
     const { total, credits, spCredits, energyCredits } = contribution as ContributionReport;
     const sum = (xs: ContributionReport["credits"]) => xs.reduce((all, x) => all + x.damage, 0);
     expect([total, sum(credits) / total, sum(spCredits) / total, sum(energyCredits) / total]).toEqual([run.total, expect.closeTo(1, 9), expect.closeTo(0, 9), expect.closeTo(0, 9)]);
@@ -442,7 +443,7 @@ describe("on a real team", () => {
   it("has Gilberta's part of Rossi's energy as 7 points of a whole efficiency have it", () => {
     const { data, scenario, list } = example(join("variants", "si-gilberta-rossi-akekuri"), "-zero");
     const fight = new RuleFight(data, { ...scenario, durationFrames: 3600 });
-    const { energy, energyCredits, energyFunded } = fight.play(fight.list(list, null), 1, { contribution: true }).contribution as ContributionReport;
+    const { energy, energyCredits, energyFunded } = fight.play(fight.list(list, null), scenario, 1, { contribution: true }).contribution as ContributionReport;
     const [rossi, gilberta] = [operatorId(data, "Rossi"), operatorId(data, "Gilberta")];
     const { start, spentSp, own, raised } = energy.find((x) => x.operator === rossi) as ContributionReport["energy"][number];
     // Rossi's own efficiency is 116.02%.
@@ -455,7 +456,7 @@ describe("on a real team", () => {
   it("names what made each hit no cast made, and has a refund and no skill SP: Si's with the Endministrator", () => {
     const { data, scenario, list } = example(endmin);
     const fight = new RuleFight(data, { ...scenario, durationFrames: 1800 });
-    const { byKind, contribution } = fight.play(fight.list(list, null), 1, { contribution: true });
+    const { byKind, contribution } = fight.play(fight.list(list, null), scenario, 1, { contribution: true });
     // The Endministrator's placeholder gear lands hits.
     const kinds = Object.values(byKind).flatMap((x) => Object.keys(x));
     expect(["gear:", "status:"].map((what) => kinds.some((x) => x.startsWith(what)))).toEqual([true, true]);

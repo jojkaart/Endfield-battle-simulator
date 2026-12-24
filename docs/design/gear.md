@@ -291,9 +291,9 @@ was wanted, without gear that is behind.
 - **The race on both starts** isn't worth a change: it chooses on one start
   while the decision reads both, but half the choosing fights from each start
   ends the same (0.64 against 0.65 points short of the best a team).
-- One compile for both starts would now save under a second a step, for the
-  second start is played only to decide. A cheaper compile would save more:
-  they are still about a fifth of the step.
+- One compile for both starts (round 115) spares 4 or 5 of a step's 350, for
+  the second start is played only to decide. Since round 109 compiling and
+  handing over are a tenth of the step.
 
 **Two lessons about judging such a change.** Replaying the choice on kept
 fights (`gear/race-ways.ts`: four teams, each way 400 times on seeds drawn

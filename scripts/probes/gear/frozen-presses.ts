@@ -18,7 +18,7 @@ import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules } from "@efsim/cli";
 import { Attr, FPS, resolveRuleList, rulesScenario, type Build, type GameData, type GearData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, compileFight, compileRules, type Run } from "@efsim/lean";
+import { LeanCore, compileFight, compileRules, energyAtStart, type Run } from "@efsim/lean";
 import { beyondNoise, diagnose, gearProbes, probePiece } from "../../../packages/cli/src/diagnose.ts";
 import { describeGear } from "../../../packages/cli/src/gear.ts";
 import { pieceWorth, setProposals, swapProposals } from "../../../packages/cli/src/gearrules.ts";
@@ -70,16 +70,18 @@ const mean = (xs: readonly number[]): number => xs.reduce((a, b) => a + b, 0) / 
 export class Setup {
   private readonly fight;
   private readonly core;
+  private readonly energy;
 
   constructor(data: GameData, scenario: Fight) {
     this.fight = compileFight(data, rulesScenario(data, { ...scenario, rotation: [] }, SECONDS));
     this.core = new LeanCore(this.fight.model);
+    this.energy = energyAtStart(this.fight.names, scenario);
   }
 
   play(list: RuleList, player: PlayerProfile | undefined, seeds: number, first = 1) {
     const { names } = this.fight;
     const order = { rules: compileRules(names, list, player ?? null) };
-    const reports = this.core.play(Array.from({ length: seeds }, (_, i) => first + i), order);
+    const reports = this.core.play(Array.from({ length: seeds }, (_, i) => first + i), order, { energy: this.energy });
     const runs = reports.map(({ run }) => run as Run);
     const played = reports.map(({ statistics }, i) => {
       const { openerEnd, damageInOpener } = runs[i] as Run;
@@ -91,7 +93,7 @@ export class Setup {
   }
 
   frozen(presses: readonly Run["presses"][]): number[] {
-    return presses.map((made, i) => this.core.playOne(i + 1, { presses: made }).statistics.damage);
+    return presses.map((made, i) => this.core.playOne(i + 1, { presses: made }, { energy: this.energy }).statistics.damage);
   }
 }
 

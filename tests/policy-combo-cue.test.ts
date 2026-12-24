@@ -48,7 +48,7 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
   const resolved = (l: RuleList) => resolveRuleList(data, sc0.team.map((b) => b.operator), l);
   const diagnosis = (l: RuleList) => {
     const core = new RuleFight(data, fight);
-    return core.play(core.list(resolved(l), null), 1, { diagnose: true }).diagnosis;
+    return core.play(core.list(resolved(l), null), fight, 1, { diagnose: true }).diagnosis;
   };
 
   /** A run's combo presses with the icon each was made on, and an operator's icon at the end of every frame. */

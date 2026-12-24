@@ -1,7 +1,7 @@
 // Made-up kits (scripts/lean-kits.ts) for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts), played by
 // the lean core and by the engine: both must come to the same landings and state.
 import { FPS, PLAYER_PROFILES, playRules, type CueClass, type CueDelay, type PlayerProfile, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
-import { ComparedFight, compileRules, type Player } from "@efsim/lean";
+import { ComparedFight, compileRules, energyAtStart, type Player } from "@efsim/lean";
 import { expect } from "vitest";
 import { IDS, fightOf, playBoth, type Kit, type More, type Name, type Presses } from "../../scripts/lean-kits.ts";
 
@@ -14,7 +14,7 @@ export type Landed = readonly [frame: number, what: string, damage: number];
 export interface EndState {
   readonly buffs: { readonly active: readonly { readonly ends: number }[] };
   readonly sp: { readonly amount: number; readonly returned: number };
-  readonly energy: { readonly amounts: readonly number[] };
+  readonly energy: readonly number[];
   readonly stacks: { readonly counts: readonly number[] };
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
   readonly statuses: {
@@ -26,13 +26,13 @@ export interface EndState {
 }
 
 /** Every fight played here so far with the test it is of, for whoever changes them (tests/slow/lean-mutations.test.ts). */
-export const madeUpFights: { readonly test: string; readonly model: object; readonly by: Player }[] = [];
+export const madeUpFights: { readonly test: string; readonly model: object; readonly by: Player; readonly energy: readonly number[] }[] = [];
 const testNow = () => expect.getState().currentTestName ?? "outside a test";
 
 /** Both engines play the presses, whatever a press would wait for; they must agree on every landing and the end state. */
 export function play(kits: Partial<Record<Name, Kit>>, presses: Presses, more: More = {}): { readonly landed: Landed[]; readonly state: EndState } {
-  const { model, by, names, report, problems } = playBoth(kits, presses, more);
-  madeUpFights.push({ test: testNow(), model, by });
+  const { model, by, energy, names, report, problems } = playBoth(kits, presses, more);
+  madeUpFights.push({ test: testNow(), model, by, energy });
   expect(problems).toEqual([]);
   const landed = (report.statistics.record?.landings ?? []).map(({ frame, source, damage }): Landed => {
     const what = "hit" in source ? hitName(names.hits[source.hit]) : statusName(names.classes[source.status]);
@@ -92,7 +92,8 @@ export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = 
   const { data, scenario } = fightOf(kits, more);
   const list = listOf({ opener, rules });
   const fight = new ComparedFight(data, scenario, list, player, stepping);
-  madeUpFights.push({ test: testNow(), model: fight.compiled.model, by: { rules: compileRules(fight.compiled.names, list, player) } });
+  const { model, names } = fight.compiled;
+  madeUpFights.push({ test: testNow(), model, by: { rules: compileRules(names, list, player) }, energy: energyAtStart(names, scenario) });
   expect(fight.compare(1).problems).toEqual([]);
   const run = playRules(data, scenario, list, { seed: 1, stepping, ...(player && { player }) });
   return { presses: run.rotation.map(({ at, skill }) => `${at} ${skill}`), givenUp: run.givenUp.length };

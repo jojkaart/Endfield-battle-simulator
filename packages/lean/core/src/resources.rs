@@ -78,31 +78,30 @@ impl Sp {
     }
 }
 
+/// By operator.
 #[derive(Clone, Serialize)]
-pub struct Energy {
-    /// By operator.
-    amounts: Vec<f64>,
-}
+pub struct Energy(Vec<f64>);
 
 impl Energy {
-    pub fn new(model: &Model) -> Energy {
-        Energy { amounts: model.operators.iter().map(|x| x.energy_at_start).collect() }
+    pub fn new(model: &Model, at_start: &[f64]) -> Energy {
+        assert_eq!(at_start.len(), model.operators.len(), "the energy at the start isn't one number for each operator");
+        Energy(at_start.to_vec())
     }
 
     /// What the full gauge doesn't take is returned.
     pub fn gain(&mut self, model: &Model, operator: OperatorId, gain: f64) -> f64 {
-        let amount = &mut self.amounts[operator.0];
+        let amount = &mut self.0[operator.0];
         let all = *amount + gain;
         *amount = all.min(model.operators[operator.0].energy_max);
         all - *amount
     }
 
     pub fn enough(&self, operator: OperatorId, cost: f64) -> bool {
-        self.amounts[operator.0] >= cost - ROUNDING
+        self.0[operator.0] >= cost - ROUNDING
     }
 
     pub fn spend(&mut self, operator: OperatorId, cost: f64) {
-        let amount = &mut self.amounts[operator.0];
+        let amount = &mut self.0[operator.0];
         *amount = (*amount - cost).max(0.0);
     }
 }

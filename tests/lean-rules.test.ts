@@ -244,7 +244,7 @@ describe("SP, energy and cooldowns", () => {
 
   it("spends the SP skills gave back first, which gives no ultimate energy", () => {
     const back: Act = { kind: "battle", sp: 100, hits: [{ sp: 50, spKind: "returned" }] };
-    const energy = (skill: string) => play({ a: { skills: { back, plain: { kind: "battle", sp: 100 }, big: { kind: "ultimate", energy: 300 } } } }, [[0, skill], [40, "a.plain"]], { startEnergy: {} }).state.energy.amounts[0] as number;
+    const energy = (skill: string) => play({ a: { skills: { back, plain: { kind: "battle", sp: 100 }, big: { kind: "ultimate", energy: 300 } } } }, [[0, skill], [40, "a.plain"]], { startEnergy: {} }).state.energy[0] as number;
     expect(energy("a.back") / energy("a.plain")).toBeCloseTo(0.75, 9);
   });
 
