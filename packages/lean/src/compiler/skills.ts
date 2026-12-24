@@ -2,7 +2,6 @@
 import {
   Attr,
   CHAIN_CACHE_FRAMES,
-  allActions,
   cutAtResets,
   needsWindow,
   skillCosts,
@@ -147,7 +146,7 @@ export class Skills {
       this.team.gaps.rest(rest, "jump", this.reader(owned).where);
       return [{ at, to, condition: conditional ? this.expressions.condition(ofKit?.if, this.reader(owned)) : null }];
     });
-    const deeds = this.team.kit(owned.operator).triggers.flatMap(({ do: actions }) => allActions(actions).filter((action) => action.kind === "jump" && action.skill === part.skillId));
+    const deeds = this.team.actions[owned.operator]?.filter((action) => action.kind === "jump" && action.skill === part.skillId) ?? [];
     this.team.gaps.lackIf(jumps.length + deeds.length > MOST_JUMPS, this.reader(owned).where, `more than ${MOST_JUMPS} jumps`);
     const always = jumps.filter(({ condition }) => condition === null).map(({ at }) => at);
     this.team.gaps.lackIf(new Set(always).size < always.length, this.reader(owned).where, "two jumps on one frame without a condition");

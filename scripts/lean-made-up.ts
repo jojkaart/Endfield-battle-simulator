@@ -341,6 +341,13 @@ function differs(made: MadeUp): boolean {
   }
 }
 
+/** The kits and presses of a seed. */
+export function madeUp(seed: number, about: About): MadeUp {
+  const draw = drawsFrom(seed);
+  if (about === "control") return controlFight(draw);
+  return about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
+}
+
 /** Shown of those that differ. */
 const MOST_SHOWN = 3;
 
@@ -349,8 +356,7 @@ export function playMadeUp(from: number, count: number, about: About, say: (line
   const counts = { equal: 0, refused: 0, different: 0 };
   let seed = from;
   for (; seed < from + count && counts.different < MOST_SHOWN; seed++) {
-    const draw = drawsFrom(seed);
-    const made = about === "control" ? controlFight(draw) : about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
+    const made = madeUp(seed, about);
     const problems = problemsOf(made);
     counts[problems === undefined ? "refused" : problems.length === 0 ? "equal" : "different"]++;
     if (!problems?.length) continue;

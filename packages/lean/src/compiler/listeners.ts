@@ -5,6 +5,7 @@ import {
   buffReach,
   causeMatches,
   eventMatches,
+  onEventTypes,
   type BattleEvent,
   type BuffCategory,
   type StatusEvent,
@@ -17,15 +18,22 @@ import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.
 
 export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
   const asked: BattleEvent[] = [];
+  const waiting = team.triggers.map(({ operator, part }, number) => {
+    // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
+    // (triggers.rs hear_one).
+    const on = { ...part.on, fromKinds: undefined } as TriggerOn;
+    return { number, owner: team.id(operator), on, by: part.by, types: onEventTypes(on) };
+  });
+  const byType = new Map<BattleEvent["type"], typeof waiting>();
+  const waitingFor = (type: BattleEvent["type"]) => {
+    const known = byType.get(type) ?? waiting.filter(({ types }) => types.includes(type));
+    byType.set(type, known);
+    return known;
+  };
   const hear = (event: BattleEvent, stacks: Readonly<Record<string, number>> = {}): number[] => {
     asked.push(event);
-    return team.triggers.flatMap(({ operator, part }, number) => {
-      const owner = team.id(operator);
-      // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
-      // (triggers.rs hear_one).
-      const on = { ...part.on, fromKinds: undefined } as TriggerOn;
-      return eventMatches(on, event, owner, stacks) && causeMatches(part.by, event, owner, on) ? [number] : [];
-    });
+    const heard = waitingFor(event.type).filter(({ on, by, owner }) => eventMatches(on, event, owner, stacks) && causeMatches(by, event, owner, on));
+    return heard.map(({ number }) => number);
   };
   const byOperator = (event: (operator: string) => BattleEvent) => team.builds.map((build) => hear(event(build.operator)));
   const ofStatus = (event: (operator: string) => StatusEvent) =>
@@ -54,13 +62,17 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
 
 /** A trigger on an event that isn't among those above would never act. */
 function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
+  // Only the controls the team applies were asked for: a trigger on another never acts either.
+  const known = new Set<TriggerOn["event"]>(["control", "stackAtLeast"]);
+  const isAsked = (kind: TriggerOn["event"]) => {
+    const anyOfItsKind = { event: kind } as TriggerOn;
+    if (!known.has(kind) && asked.some((event) => event.type === kind || eventMatches(anyOfItsKind, event, "", {}))) known.add(kind);
+    return known.has(kind);
+  };
   for (const { operator, part } of team.triggers) {
     const where = `${team.id(operator)} trigger ${part.id}`;
     const { on } = part;
-    const anyOfItsKind = { event: on.event } as TriggerOn;
-    // Only the controls the team applies were asked for: a trigger on another never acts either.
-    const isAsked = on.event === "control" || on.event === "stackAtLeast" || asked.some((event) => event.type === on.event || eventMatches(anyOfItsKind, event, "", {}));
-    team.gaps.lackIf(!isAsked, where, `event ${on.event}`);
+    team.gaps.lackIf(!isAsked(on.event), where, `event ${on.event}`);
     team.gaps.lackIf(on.event === "physicalStatus" && on.forced !== undefined, where, "event physicalStatus.forced");
   }
 }

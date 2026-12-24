@@ -15,22 +15,23 @@ import {
   type BattleEvent,
   type Build,
   type KitHit,
+  type KitTrigger,
   type LandedCount,
   type Predicate,
   type SkillType,
   type SpKind,
   type StackGain,
   type StackRequirement,
+  type TriggerOn,
   type ValueExpr,
 } from "@efsim/engine";
 import type { Applications } from "./applies.ts";
 import type { Buffs } from "./buffs.ts";
 import { classOfHit, type Classes, type DamageClass, type OwnNumbers } from "./classes.ts";
 import { NEVER, NUMBERS_OF_A_HIT, isFixed, productOf, times, type Condition, type Expressions, type Reader, type Value } from "./expressions.ts";
-
 import { healOf } from "./giving.ts";
 import { levelCoefficient } from "./statuses.ts";
-import type { Team } from "./team.ts";
+import type { Owned, Team } from "./team.ts";
 
 /** Where a gain of SP comes from, as triggers and statistics tell them apart. */
 export interface SpSource {
@@ -80,6 +81,13 @@ export interface Jump {
   readonly condition: unknown;
 }
 
+/** The fields of a kit's hit that something here reads: one listed here that nothing reads would be passed over without a word. */
+const OF_A_HIT: ReadonlySet<string> = new Set<keyof KitHit>([
+  ...(["applies", "atkSnapshot", "base", "bonuses", "branch", "buffs", "count", "damageType", "detached", "dive", "element", "energy", "extraScale"] as const),
+  ...(["factor", "finalStrike", "fixedDamage", "followsControlled", "frames", "framesEvery", "world", "gains", "heals", "id", "if", "landedCount"] as const),
+  ...(["launch", "poise", "poiseControlledOnly", "poiseOnly", "reaction", "requires", "scale", "scaleValue", "sp", "spBeforeDamage", "spKind", "status", "zoneScale"] as const),
+]);
+
 export class Hits {
   readonly list: object[] = [];
   readonly names: HitName[] = [];
@@ -93,6 +101,8 @@ export class Hits {
   private readonly applications: Applications;
   private readonly classes: Classes;
   private readonly buffs: Buffs;
+  /** The triggers that ask whether a hit crit. */
+  private readonly onCrits: readonly Owned<KitTrigger>[];
 
   constructor(team: Team, expressions: Expressions, applications: Applications, classes: Classes, buffs: Buffs) {
     this.team = team;
@@ -100,6 +110,7 @@ export class Hits {
     this.applications = applications;
     this.classes = classes;
     this.buffs = buffs;
+    this.onCrits = team.triggers.filter(({ part: { on } }) => on.event === "hit" && on.crit !== undefined);
   }
 
   /** Compiles a skill's hits; the numbers of those that come: the first of a branch brings the others, which land in its place. */
@@ -117,8 +128,8 @@ export class Hits {
 
   /** Compiles a hit, and the one that lands in its place where its condition doesn't hold; its number. */
   add(hit: KitHit, owner: HitOwner, otherwise: number | null = null): number {
+    if (hit.enemyDelay === undefined) return this.addPart(hit, owner, otherwise, null);
     const { enemyDelay, enemyHeld: _ofTheHitStop, poise: _poise, poiseControlledOnly: _controlled, extraScale: _extra, ...landing } = hit;
-    if (enemyDelay === undefined) return this.addPart(hit, owner, otherwise, null);
     const { buffs, enemyDelay: _delay, enemyHeld: _held, energy: _energy, gains: _gains, heals, if: _if, requires: _requires, sp, ...damage } = hit;
     this.team.gaps.lackIf(buffs ?? heals ?? sp ?? hit.fixedDamage ?? hit.poiseOnly, `${owner.reader.where} hit ${hit.id}`, "damage that comes later, of a hit that gives more");
     const later = this.addPart({ ...damage, detached: true }, owner, null, "damage");
@@ -131,48 +142,9 @@ export class Hits {
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
     const reader = { ...of, where, event: ofSkill ? NUMBERS_OF_A_HIT.ofSkill : NUMBERS_OF_A_HIT.ofTrigger };
-    const {
-      applies,
-      atkSnapshot,
-      base: _base,
-      bonuses: _bonuses,
-      branch,
-      buffs,
-      count: _count,
-      damageType,
-      detached,
-      dive,
-      element,
-      energy,
-      extraScale: _extraScale,
-      factor: _factor,
-      finalStrike,
-      fixedDamage,
-      followsControlled: _followsControlled,
-      frames: _frames,
-      framesEvery: _framesEvery,
-      world,
-      gains,
-      heals,
-      id,
-      if: when,
-      landedCount,
-      launch,
-      poise,
-      poiseControlledOnly,
-      poiseOnly,
-      reaction,
-      requires,
-      scale: _scale,
-      scaleValue: _scaleValue,
-      sp,
-      spBeforeDamage,
-      spKind,
-      status: _status,
-      zoneScale: _zoneScale,
-      ...rest
-    } = hit;
-    team.gaps.rest(rest, "hit", reader.where);
+    const { applies, atkSnapshot, branch, buffs, damageType, detached, dive, element, energy, finalStrike, fixedDamage, world, gains, heals, id, if: when } = hit;
+    const { landedCount, launch, poise, poiseControlledOnly, poiseOnly, reaction, requires, sp, spBeforeDamage, spKind } = hit;
+    team.gaps.unknown(hit, OF_A_HIT, "hit", reader.where);
     const { kind: _burstOrReaction, element: _itsElement, level: _level, ...restOfReaction } = reaction ?? {};
     team.gaps.rest(restOfReaction, "hit.reaction", reader.where);
     const { stack: _stack, atLeast: _atLeast, below: _below, consume: _consume, consumeAt: _consumeAt, ...restOfNeeds } = requires ?? {};
@@ -201,7 +173,6 @@ export class Hits {
     team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
     const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
     const share = byChance?.scale ?? 1;
-
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
@@ -237,7 +208,6 @@ export class Hits {
       stagger: poise === undefined ? null : productOf([expressions.value(poiseControlledOnly ? { if: { controlled: true }, then: poise } : poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
-
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, withoutAtk: hit.base !== undefined, ...(byChance && { byChance }) }) - 1;
@@ -392,11 +362,10 @@ export class Hits {
   /** A trigger asks whether this hit crit, so its crit is rolled instead of expected; in a fight of the mean none is. */
   private critIsAsked(event: (crit: boolean) => BattleEvent): boolean {
     if (this.team.ctx.scenario.options.crit === "expected") return false;
-    return this.team.triggers.some(({ operator, part }) => {
-      if (part.on.event !== "hit" || part.on.crit === undefined) return false;
-      const { crit: _, ...on } = part.on;
+    return this.onCrits.some(({ operator, part: { on, by } }) => {
       const owner = this.team.id(operator);
-      return eventMatches(on, event(false), owner, {}) && causeMatches(part.by, event(false), owner, part.on);
+      const { crit: _, ...asked } = on as Extract<TriggerOn, { readonly event: "hit" }>;
+      return eventMatches(asked, event(false), owner, {}) && causeMatches(by, event(false), owner, on);
     });
   }
 
@@ -423,8 +392,8 @@ export class Hits {
   }
 
   spSource(wanted: SpSource): number {
-    const same = (x: SpSource) => Object.entries(wanted).every(([field, value]) => x[field as keyof SpSource] === value);
-    const known = this.spSources.findIndex(same);
+    const { operator, from, kind, natural, sourceType } = wanted;
+    const known = this.spSources.findIndex((x) => x.from === from && x.operator === operator && x.kind === kind && x.natural === natural && x.sourceType === sourceType);
     return known >= 0 ? known : this.spSources.push(wanted) - 1;
   }
 

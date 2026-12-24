@@ -56,6 +56,13 @@ export class Gaps {
     }
   }
 
+  /** The same of a part of many fields, by the names of those its reader knows: taking them all out takes long. */
+  unknown(part: object, known: ReadonlySet<string>, what: string, where: string): void {
+    for (const field in part) {
+      if (!known.has(field) && !DESCRIBING.has(field) && (part as Record<string, unknown>)[field] !== undefined) this.lack(where, `${what}.${field}`);
+    }
+  }
+
   refuse(): void {
     if (this.found.length > 0) throw new Unsupported(this.found);
   }

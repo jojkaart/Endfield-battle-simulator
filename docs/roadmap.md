@@ -125,7 +125,12 @@ only where it hides such a mechanism.
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
   `diagnose`, its tables too, and `rules --contribution` (round 107).
-  Next its step 5, what the core still refuses;
+  Compiling a team takes a third of what it did (round 109); half the
+  compiles and loads of a team played on both starts go once the energy at
+  the start is an argument of a play, since the two differ in nothing else
+  (border.rs `Order`, model.rs and resources.rs in the core, compile.ts,
+  core.ts, rulefight.ts, diagnosis.ts, contribution.ts, ruleruns.ts `fightOf`: after rounds
+  108 and 111). Next its step 5, what the core still refuses;
   what makes a search with rollouts slow now are the rollouts, on the old
   engine until stage 4; they are two thirds of a gear loop's time, so round
   108's [plan](design/gear.md#a-gear-search-that-plays-less-round-108-planned)

@@ -13,6 +13,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 - [2026-12-23: Round 108: a gear search that plays less, planned](2026-12-23-20-round-108-a-gear-search-that-plays-less-planned.md)
 - [2026-12-23: The checks before a commit run once per state of their inputs](2026-12-23-19-the-checks-before-a-commit-run-once-per-state-of-their.md)
 - [2026-12-23: Jobs waiting behind the test lock (round 110, agent A)](2026-12-23-18-jobs-waiting-behind-the-test-lock-round-110-agent-a.md)
+- [2026-12-23: Round 109: the kit compiler at a third of the time](2026-12-23-17-round-109-the-kit-compiler-at-a-third-of-the-time.md)
 - [2026-12-23: Round 104: ultimates ready together](2026-12-23-16-round-104-ultimates-ready-together.md)
 - [2026-12-23: The diagnosis comes from the lean core](2026-12-23-15-the-diagnosis-comes-from-the-lean-core.md)
 - [2026-12-23: Round 106: a combo press uses its icon up, in both engines](2026-12-23-14-round-106-a-combo-press-uses-its-icon-up-in-both-engines.md)
