@@ -1,5 +1,5 @@
-//! What Node calls (packages/lean/src/core.ts): it writes a text where `reserve` says, calls `load` or `play`, and
-//! reads the answer's text from `address`, `length` bytes. Nothing crosses while a fight plays. When the core stops
+//! What Node calls (packages/lean/src/core.ts): it writes a text where `reserve` says, calls `load`, `play` or `branch`,
+//! and reads the answer's text from `address`, `length` bytes. Nothing crosses while a fight plays. When the core stops
 //! with an error, the text is what was wrong. The core's only unsafe code is here.
 #![allow(unsafe_code)]
 
@@ -10,6 +10,7 @@ use crate::play::{Planned, play_presses};
 use crate::player::{Run, play_rules};
 use crate::rules::RuleList;
 use crate::statistics::{Record, Statistics};
+use crate::tries::{Tries, play_tries};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -100,6 +101,17 @@ extern "C" fn play() {
         let model = model.as_ref().expect("no compiled fight is loaded");
         let reports: Vec<Report> = order.seeds.iter().map(|&seed| play_one(model, &order, seed)).collect();
         TEXT.set(serde_json::to_vec(&reports).expect("a report can't be written"));
+    });
+}
+
+/// Plays a fight of the loaded model with other decisions tried along it; the answer is what each moment has to tell.
+#[unsafe(no_mangle)]
+extern "C" fn branch() {
+    let tries: Tries = asked();
+    MODEL.with_borrow(|model| {
+        let model = model.as_ref().expect("no compiled fight is loaded");
+        let mut fight = Fight::new(model, tries.seed, Statistics::new(model, None));
+        TEXT.set(serde_json::to_vec(&play_tries(model, &tries, &mut fight)).expect("an answer can't be written"));
     });
 }
 

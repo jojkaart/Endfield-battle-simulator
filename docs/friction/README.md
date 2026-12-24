@@ -221,10 +221,11 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
    changed docs/open-problems.md or a design doc (round 70, the
    round-68-paperwork report point 1).
 
-   The brief also carries each agent's **final checks**, one line each,
-   copied from its hand-back: its last snapshots:update's verdict line ("No
-   log's verdicts moved"), its premerge result and time, and any identity
-   or team-ab verdict, and the lead's `npm run merge -- --tests` result ("n
+   `summary` fills each agent's **final checks** with the premerge suites and
+   the full snapshots:update recorded at its commits. What no record has, the
+   brief carries, one line each, copied from the hand-back: its last
+   snapshots:update's verdict line ("No log's verdicts moved") and any
+   identity or team-ab verdict, and the lead's `npm run merge -- --tests` result ("n
    of n files", or "not run"), which `summary --merge-tests "<text>"` puts
    in (round 68, the round-66-paperwork report point 3: the draft's merge
    tests line was a placeholder nothing filled). The summary's "How behaviour was checked" is then a

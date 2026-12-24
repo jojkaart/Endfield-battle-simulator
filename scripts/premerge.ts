@@ -352,7 +352,7 @@ export function stepRunsFile(root = ROOT): string | undefined {
   return f ? join(dirname(f), "efsim-premerge-steps.jsonl") : undefined;
 }
 
-function readStepRuns(file: string | undefined): StepRun[] {
+export function readStepRuns(file: string | undefined): StepRun[] {
   if (!file || !existsSync(file)) return [];
   return readFileSync(file, "utf8")
     .split("\n")
@@ -479,7 +479,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
 }
 
 /** HEAD's commit (a StepRun's), or "" outside git. */
-function headCommit(): string {
+export function headCommit(): string {
   const r = spawnSync("git", ["rev-parse", "HEAD"], { cwd: ROOT, encoding: "utf8" });
   return r.status === 0 ? r.stdout.trim() : "";
 }

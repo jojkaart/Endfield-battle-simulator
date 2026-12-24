@@ -39,7 +39,8 @@ describe("what the core holds", () => {
 
   it("lets no rule read the statistics", () => {
     const readers = files.filter(({ file, code }) => !["statistics.rs", "fight.rs", "border.rs"].includes(file) && /statistics\s*\.(?!landed\(|gave_|noted_|wants_raises\(|raises_of_atk\()/.test(code.join("\n")));
-    expect(readers.map(({ file }) => file)).toEqual(["player.rs"]);
+    // Both only tell how much there was.
+    expect(readers.map(({ file }) => file)).toEqual(["player.rs", "tries.rs"]);
   });
 
   it.each(Object.entries(sizesOf(files)))("keeps its %s under their ceiling", (size, is) => {

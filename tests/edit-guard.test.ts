@@ -69,6 +69,17 @@ describe("scripts/edit.ts", () => {
     expect(applyEdits(parseEdits(["@@@ a.md", "<<<<<<< all", "twice", "=======", "once", ">>>>>>>"].join("\n")), () => "twice twice\n").texts.get("a.md")).toBe("once once\n");
   });
 
+  // Round 92: four options taken out of a script this way left four blank lines, one in its --help.
+  it("deletes whole lines with their line break, and a part of a line alone", () => {
+    const without = (text: string, ...old: string[]) => applyEdits(parseEdits(["@@@ a.ts", "<<<<<<< all", ...old, "=======", ">>>>>>>"].join("\n")), () => text).texts.get("a.ts");
+    expect(without("a\nb\nc\n", "b")).toBe("a\nc\n");
+    expect(without("a\nb\nc\n", "a", "b")).toBe("c\n");
+    expect(without("a\nb", "b")).toBe("a\n");
+    expect(without("a b\nc\n", " b")).toBe("a\nc\n");
+    expect(without("x = b;\nb\nb;\n", "b")).toBe("x = ;\n;\n");
+    expect(without("b\nb\nc\n", "b")).toBe("c\n");
+  });
+
   // Round 40 (the round-36-friction-b report point 3): after a restart, which blocks the tree already has.
   it("says per block whether the tree has it applied, pending or neither, writing nothing", () => {
     const edits = parseEdits(["@@@ a.ts", "<<<<<<<", "const x = 1;", "=======", "const x = 2;", ">>>>>>>", "<<<<<<<", "f(a)", "=======", "f(a, b)", ">>>>>>>", "<<<<<<<", "gone", "=======", "here", ">>>>>>>", "<<<<<<< end", "// tail", "@@@ new b.ts", "<<<<<<<", "=======", "new file", ">>>>>>>"].join("\n"));

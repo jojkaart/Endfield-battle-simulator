@@ -161,8 +161,8 @@ took 47 min before the cuts, so it is off by default.
 
 Cost before: each round was a gear ascent (about 1,000–1,500 runs) and a guided
 search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
-play on the lean core in one thread; the list search's rollouts and its
-analysis still take the old engine and its workers, so run it under `node
+play on the lean core in one thread, the list search's rollouts too since
+round 111; its analysis still takes the old engine and its workers, so run it under `node
 scripts/with-lock.ts --workers <n>` in background mode. Measured (round
 105, 3 workers, a machine others used too): two rounds for
 Si–Mimino–Rossi–Endministrator, 4,456 runs, in 4 and in 6 min (three
@@ -266,7 +266,9 @@ elsewhere.
 **1. Where a loop's time goes.** On main 93b22be5 the list search's rollouts
 were 66% of a loop's CPU and the whole gear step 11% (Gilberta casual,
 `gear/loop-phases.ts`). They can't just go: in 5 of 13 list searches they
-found an edit worth +0.8 to +5.2%. Round 111 plans them on the lean core.
+found an edit worth +0.8 to +5.2%. Since round 111 they play on the lean
+core, a few seconds a round
+([how](rules.md#rollouts-on-the-lean-core-round-111)).
 
 **2. The gear step.** Counted on round 104's code (`gear/gear-step.ts`, five
 teams and players): 3,100 to 6,200 fights and some 500 compiled teams, 39 to

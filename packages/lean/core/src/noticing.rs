@@ -10,6 +10,7 @@ use crate::random::{CALLS, keyed};
 use crate::rules::{Cue, Input, Need, Rule, RuleList, Step, Thing};
 use crate::time::{Frame, NEVER, next_after};
 
+#[derive(Clone)]
 pub struct Noticing {
     seed: u32,
     /// By thing.

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { comboIcon, Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyFork, type PolicyOptions, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing, type TimelineContext, type TimelineState } from "@efsim/engine";
+import { comboIcon, Noticing, playRules, PLAYER_PROFILES, resolveRuleList, rulesFight, withSeconds, type CueClass, type PlayerProfile, type PolicyCue, type PolicyOptions, type PolicyStep, type Reactions, type RuleList, type Seen, type Thing, type TimelineContext, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { BY_LABEL, WORDINGS } from "../scripts/probes/player/wordings.ts";
 
@@ -18,6 +18,10 @@ const ROSSI = "chr_0028_wulfa";
 /** Frames each class takes at the draw 1, which a draw scales. */
 const SLOW: Record<CueClass, number> = { icon: 10, ultimate: 20, gauge: 30, corner: 60, stagger: 15, status: 25, mental: 25, timer: 10, windup: 10 };
 const player: Reactions = { notices: (cls, u) => SLOW[cls] * u, counts: (seconds, u) => seconds * 30 * u };
+
+/** One that goes on by itself. */
+const copyOf = (noticing: Noticing): Noticing =>
+  Object.assign(Object.create(Noticing.prototype) as Noticing, noticing, structuredClone({ seen: noticing["seen"], since: noticing["since"], ends: noticing["ends"], presses: noticing["presses"] }));
 
 type Called = (frame: number) => number;
 /** A player reading `rules`, and `at(frame, what is so now)`: from when each rule may be followed if nothing changes. */
@@ -32,14 +36,12 @@ function watching(rules: readonly { readonly when: PolicyCue; readonly first?: P
   const at = (frame: number, ...so: string[]): number[] => {
     const see = ({ sight }: Thing): Seen => (so.includes(`${name(sight)} queued`) ? "queued" : so.includes(name(sight)) ? "yes" : "no");
     noticing.look(frame, see);
-    const now = noticing.take();
+    const later = copyOf(noticing);
     const from = rules.map(() => Infinity);
-    for (let f = frame; f !== Infinity; f = noticing.next()) {
-      if (f > frame) noticing.look(f, see);
-      rules.forEach((_, i) => noticing.stateOf(i) === "seen" && from[i] === Infinity && (from[i] = f));
+    for (let f = frame; f !== Infinity; f = later.next()) {
+      if (f > frame) later.look(f, see);
+      rules.forEach((_, i) => later.stateOf(i) === "seen" && from[i] === Infinity && (from[i] = f));
     }
-    noticing.goOn(now);
-    noticing.look(frame, see);
     return from;
   };
   return { at, noticing, first };
@@ -271,31 +273,13 @@ describe("a fight played by a list worded otherwise", () => {
     expect(played(listed([{ ...third, when: { all: [third.when, { sp: { below: 150 } }] } }, third]), steady, 3)).toEqual(once);
   });
 
-  it("goes on from a fork as the run it was taken from", () => {
-    const forks: PolicyFork[] = [];
-    const list = listed(rules);
-    const run = playRules(data, scenario, list, { seed: 3, player: casual, observer: { visit: (v) => void (v.frame > 300 && forks.push(v.take())) } }).rotation;
-    // Also right after a skill of the player's own, whose changes need no noticing.
-    const acted = forks.filter((f) => f.noticed.acted);
-    expect(acted.length).toBeGreaterThan(5);
-    for (const from of [...forks.filter((_, i) => i % 97 === 0), ...acted]) {
-      const rest = playRules(data, scenario, list, { seed: 3, player: casual, from }).rotation;
-      expect(run.filter((a) => (a.at ?? 0) >= from.frame)).toEqual(rest);
-    }
-  });
-
-  it("the button isn't looked at anew after an opener's press, but after one a rollout puts into a fork", () => {
+  it("the button isn't looked at anew after an opener's press", () => {
     // SP for two at the start.
     const press: PolicyStep = { operator: ROSSI, cast: "battle" };
     const list = listed([{ when: { sp: { atLeast: 100 } }, do: press }]);
     const gauge = Math.round(30 * casual.delays.gauge.median);
-    const ats = (l: RuleList, from?: PolicyFork) => playRules(data, scenario, l, { seed: 3, player: steady, ...(from ? { from } : {}) }).rotation.flatMap((a) => (a.operator === ROSSI ? [a.at] : []));
-    expect(ats({ ...list, opener: [press] }).slice(0, 2)).toEqual([0, gauge]);
-    let fork: PolicyFork | undefined;
-    playRules(data, scenario, list, { seed: 3, player: steady, observer: { visit: (v) => void (v.frame >= 40 && (fork ??= v.take())) } });
-    const from = fork as PolicyFork;
-    const [inserted, next] = ats(list, { ...from, queue: [{ step: press, rule: null, since: from.frame }] }) as [number, number];
-    expect(next).toBeGreaterThan(inserted + gauge);
+    const { rotation } = playRules(data, scenario, { ...list, opener: [press] }, { seed: 3, player: steady });
+    expect(rotation.flatMap((a) => (a.operator === ROSSI ? [a.at] : [])).slice(0, 2)).toEqual([0, gauge]);
   });
 
   it("the look at the button costs its class, every player's: a battle skill comes that long after its cost is there", () => {

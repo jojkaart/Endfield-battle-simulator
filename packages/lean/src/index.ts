@@ -7,4 +7,5 @@ export { Unsupported, type Gap } from "./compiler/gaps.ts";
 export { compileRules } from "./compiler/rules.ts";
 export * from "./core.ts";
 export { contributionOf, spIncomeTotal, type ContributionCredit, type ContributionReport, type SpGrant, type SpIncome } from "./contribution.ts";
+export { decisionsOf, sampledShare, type Decision, type Tried } from "./rollouts.ts";
 export { RuleFight, controlledAttackSp, type PlayedList, type RuleRun } from "./rulefight.ts";

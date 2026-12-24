@@ -27,7 +27,7 @@ export function brokenAt(text: string, place: string, replacement: string): Brok
   return { text: `${before}${replacement}${after[0]}`, line: before.split("\n").length, was: place };
 }
 
-interface Report {
+export interface Report {
   readonly testResults: readonly { readonly name: string; readonly message: string; readonly assertionResults: readonly { readonly status: string; readonly fullName: string }[] }[];
 }
 

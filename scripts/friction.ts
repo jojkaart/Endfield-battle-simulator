@@ -38,8 +38,8 @@
 //     "What changed" from the same rows as outcomes: per agent (by letter), a line per commit that names a point,
 //     "<hash>: <subject> (<report slug> point n, …)" (round 60, the same report point; round 64, the
 //     round-62-guards-paperwork report point 3: one line per commit, the paperwork left out as above); "How behaviour
-//     was checked", a line per --agents letter to fill from its hand-back's final checks (round 66, the
-//     round-64-paperwork report point 1), and the lead's merge tests from --merge-tests (the brief's "n of n files, or
+//     was checked", a line per --agents letter with what premerge and snapshots:update recorded at its commits
+//     (checksLine), the identity verdict to fill from its hand-back, and the lead's merge tests from --merge-tests (the brief's "n of n files, or
 //     not run"; without it the line is left out: round 68, the round-66-paperwork report point 3); with --backlog,
 //     the new backlog's "Task:" paragraph drafted, an agent a line (backlogTaskDraft; round 68, the round-66-paperwork
 //     report point 4), and "What's left": each of its points, with the From entries naming this round's reports. A
@@ -107,6 +107,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { markdownFiles } from "./check-links.ts";
 import { checkFilesLine } from "./lead-files.ts";
+import { readStepRuns, stepRunsFile, type StepRun } from "./premerge.ts";
+import { keptRuns } from "./snapshots.ts";
 import { printSubcommandHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -574,23 +576,42 @@ export function fromLine(p: Point): string | null {
   return text;
 }
 
+/** What premerge and snapshots:update recorded of their runs (every worktree's, by commit). */
+export interface CheckRuns {
+  readonly steps: readonly StepRun[];
+  readonly snapshots: readonly { readonly commit?: string }[];
+}
+
+/** An agent's final checks as recorded: the last full snapshots:update at one of its `commits` (short hashes), and the suites at the last of them premerge ran at. */
+export function checksLine(commits: readonly string[], runs: CheckRuns): string {
+  const own = <T extends { readonly commit?: string }>(all: readonly T[]) => all.filter(({ commit }) => commit !== undefined && commits.some((hash) => commit.startsWith(hash)));
+  const short = (run: { readonly commit?: string }) => (run.commit as string).slice(0, 8);
+  const snapshot = own(runs.snapshots).at(-1);
+  const steps = own(runs.steps);
+  const last = steps.at(-1);
+  const suites = steps
+    .filter(({ commit }) => commit === last?.commit)
+    .map((s) => `${s.step}${s.rerun ? " again" : ""} ${s.ok ? "passed" : s.timeouts ? `timed out in ${s.timeouts} file(s)` : "FAILED"} (${s.files} files, ${Math.round(s.ms / 60_000)} min)`);
+  return `snapshots:update: ${snapshot ? `a full run at ${short(snapshot)} (its verdict line: from the hand-back)` : "no full run recorded"}; premerge: ${last ? `${suites.join(", ")} at ${short(last)}` : "no suite recorded"}; identity: (verdict, or not run: from the hand-back)`;
+}
+
 /**
  * The whole round summary's first draft (round 66, the round-64-paperwork report points 1 and 5: "Reports read", the
  * grouping of causes and "What's left" were by hand from the report titles and the new backlog's From lines, and "How
  * behaviour was checked" was pieced together from four places): "Reports read" from the reports given; every point as
  * "<slug> point n: <title>" under "Common causes", to group (the grouping stays the agent's); "What changed"
- * (changeSummary); a "How behaviour was checked" line per agent to fill from its hand-back's final checks; with
+ * (changeSummary); a "How behaviour was checked" line per agent from the recorded `runs` (checksLine); with
  * `backlog`, "What's left": each of its points with the From entries naming this round's reports.
  */
-export function summaryDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[], opts: { readonly agents?: ReadonlyMap<string, string>; readonly backlog?: { readonly name: string; readonly text: string }; readonly mergeTests?: string } = {}): string {
+export function summaryDraft(reports: readonly { readonly name: string; readonly text: string }[], log: readonly CommitRow[], opts: { readonly agents?: ReadonlyMap<string, string>; readonly backlog?: { readonly name: string; readonly text: string }; readonly mergeTests?: string; readonly runs?: CheckRuns } = {}): string {
   const out: string[] = ["## Reports read", ""];
   for (const r of reports) out.push(`- ${basename(r.name)} (${points(r.text).length} points)`);
   out.push("", "## Common causes, ranked by what they cost", "", "(Group these into causes, each with its points; the points as the reports title them:)", "");
   for (const r of reports) for (const p of points(r.text)) out.push(`- the ${reportSlug(r.name)} point ${p.n}: ${p.title.replace(/\.$/, "")}`);
   out.push("", "## What changed (commits on the round's branches)", "", changeSummary(reports, log), "", "## How behaviour was checked", "");
-  const fromMap = [...new Set([...(opts.agents ?? new Map<string, string>()).entries()].map(([b, l]) => `agent ${l} (${b})`))];
-  const named = fromMap.length ? fromMap : [...new Set(log.flatMap((c) => (c.agent !== undefined ? [c.agent] : [])))].sort(agentOrder);
-  for (const a of named) out.push(`- ${a}: snapshots:update: (its last lines); premerge: (pass, its time); identity: (verdict, or not run) (from its hand-back's final checks)`);
+  const checks = (agent: string) => checksLine(log.flatMap((c) => (c.agent === agent ? [c.hash] : [])), opts.runs ?? { steps: [], snapshots: [] });
+  if (opts.agents?.size) for (const [branch, letter] of opts.agents) out.push(`- agent ${letter} (${branch}): ${checks(`agent ${letter}`)}`);
+  else for (const agent of [...new Set(log.flatMap((c) => c.agent ?? []))].sort(agentOrder)) out.push(`- ${agent}: ${checks(agent)}`);
   // Round 68 (the round-66-paperwork report point 3): the merge tests' line was a placeholder nothing in the
   // paperwork's inputs filled; the brief carries the result and --merge-tests puts it in, else the line is left out.
   if (opts.mergeTests !== undefined) out.push(`- The lead's merge tests (npm run merge -- --tests): ${opts.mergeTests}`);
@@ -1191,7 +1212,7 @@ function main(argv: readonly string[]): number {
         process.stderr.write(`friction summary: ${backlog.name}'s Task placeholder replaced by the draft (to shorten)\n`);
       }
     }
-    process.stdout.write(`${summaryDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log, { agents, ...(backlog ? { backlog } : {}), ...(values["merge-tests"] !== undefined ? { mergeTests: values["merge-tests"] } : {}) })}\n`);
+    process.stdout.write(`${summaryDraft(rest.map((f) => ({ name: f, text: readFileSync(f, "utf8") })), log, { agents, runs: { steps: readStepRuns(stepRunsFile()), snapshots: keptRuns() }, ...(backlog ? { backlog } : {}), ...(values["merge-tests"] !== undefined ? { mergeTests: values["merge-tests"] } : {}) })}\n`);
     return 0;
   }
   if (cmd === "move-links" && rest.length) {

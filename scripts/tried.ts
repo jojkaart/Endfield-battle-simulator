@@ -373,7 +373,8 @@ export function adoptTried(file: string, o: { readonly dryRun?: boolean } = {}, 
   const readmeFile = join(dirname(file), "README.md");
   const readme = existsSync(readmeFile) ? withoutEntry(readFileSync(readmeFile, "utf8"), name) : { text: "", removed: [] };
   if (!o.dryRun) {
-    const rm = spawnSync("git", ["rm", "-q", "--", rel], { cwd: root, encoding: "utf8" });
+    // -f: `refresh` has often just rewritten the diff.
+    const rm = spawnSync("git", ["rm", "-q", "-f", "--", rel], { cwd: root, encoding: "utf8" });
     if (rm.status !== 0) throw new Error(`git rm ${rel}: ${rm.stderr.trim()}`);
     if (readme.removed.length) writeFileSync(readmeFile, readme.text);
   }

@@ -124,23 +124,22 @@ only where it hides such a mechanism.
   before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
-  `diagnose`, its tables too, and `rules --contribution` (round 107).
+  `diagnose`, its tables too, and `rules --contribution` (round 107), and
+  the guided search's rollouts (round 111); its analysis is the old
+  engine's until stage 4.
   Compiling a team takes a third of what it did (round 109); half the
   compiles and loads of a team played on both starts go once the energy at
   the start is an argument of a play, since the two differ in nothing else
   (border.rs `Order`, model.rs and resources.rs in the core, compile.ts,
-  core.ts, rulefight.ts, diagnosis.ts, contribution.ts, ruleruns.ts `fightOf`: after rounds
-  108 and 111). Next its step 5, what the core still refuses;
-  what makes a search with rollouts slow now are the rollouts, on the old
-  engine until stage 4; they are two thirds of a gear loop's time, so they come
-  over next (round 111). The gear step itself stays as round 104 left it, 11%
-  cheaper: a screen of every loadout ended behind it
+  core.ts, rulefight.ts, diagnosis.ts, contribution.ts, ruleruns.ts `fightOf`).
+  Next its step 5, what the core still refuses. The gear step itself stays
+  as round 104 left it, 11% cheaper: a screen of every loadout ended behind it
   ([round 108](design/gear.md#a-gear-search-that-plays-less-round-108)).
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 110 (2026-12-24, [summary](friction-done/2026-12-24-round-110.md):
   all 192 points sorted, the lock's queue and the checks before a commit
   done); next: [its backlog](friction/2026-12-24-backlog-after-round-110.md),
-  six shares, the lean core's tools first;
+  six shares, the second done (round 112), the lean core's tools first;
   the accuracy list ([after round 84](friction-done/2026-12-22-backlog-after-round-84.md))
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain; both built in part, held back),

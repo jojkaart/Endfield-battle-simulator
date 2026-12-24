@@ -10,7 +10,7 @@ use crate::noticing::Noticing;
 use crate::rules::RuleList;
 use serde::Serialize;
 
-#[derive(PartialEq, Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Look {
     /// Each once, however many are on.
