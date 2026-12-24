@@ -126,6 +126,8 @@ energy share (rules.md "The energy share").
    and no status in the core has to carry names. An infliction says how many stacks were there before, as Vulnerable does,
    or a stack made after the others ran out couldn't be told from one on top of them.
 3. SP and energy by source, there since step 3; what the casts cost, and whether an energy gain has the efficiency in it.
+4. **The Links each cast took** (round 122): a cast has their bonus as one buff of its own operator's, which doesn't say who
+   gave them. The report makes one raise for each Link of it.
 
 *From the compiler, beside the fight:* what each zone of a damage class starts at. A landing's base is these starts and its
 strength; what is above it are the raises, in the unit of their zone, so that the shares inside a zone are their amounts

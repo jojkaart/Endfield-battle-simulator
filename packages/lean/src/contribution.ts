@@ -216,7 +216,9 @@ class Contribution {
   }
 
   /** What every raise that isn't the base's multiplies the landing by. */
-  private partsOf({ source, raises, crit_chance: chance }: Landing, made: string): Part[] {
+  private partsOf(landing: Landing, made: string): Part[] {
+    const { source, crit_chance: chance } = landing;
+    const raises = this.raisesOf(landing);
     const { classes, hits } = this.fight.model as CoreDamage;
     const hit = "hit" in source ? hits[source.hit] : undefined;
 
@@ -248,12 +250,26 @@ class Contribution {
     return [...ofAdding, ...multiplying, ...ofWholeAtk, ...(canCrit ? critParts(base, others, parts) : [])];
   }
 
+  /**
+   * What raised a landing, the bonus of the Links its cast took as one raise for each of them: equal ones, since how much
+   * a Link adds depends only on how many came before it, and none has to be the first.
+   */
+  private raisesOf({ raises, cast }: Landing): Raise[] {
+    const { buffs } = this.fight.names;
+    return raises.flatMap((raise) => {
+      const { by, amount } = raise;
+      if (typeof by !== "object" || buffs[by.buff]?.id !== CARRIED_LINK) return [raise];
+      const taken = this.record.links.filter(([taker]) => taker === cast);
+      return taken.map(([, buff]) => ({ ...raise, by: { buff }, amount: Math.expm1(Math.log1p(amount) / taken.length) }));
+    });
+  }
+
   /** Whose a raise of a landing is, given what made that; null: the hitter's own numbers', a part of the base. */
   private ownerOf({ by, zone }: Raise, made: string): Owned | null {
     const { buffs, operators } = this.fight.names;
     if (typeof by === "object") {
       const { owner, id } = buffs[by.buff] as (typeof buffs)[number];
-      return id === CARRIED_LINK ? null : { owners: only(operators.indexOf(owner)), source: `buff:${id}` };
+      return { owners: only(operators.indexOf(owner)), source: `buff:${id}` };
     }
     // A reaction's own damage is raised by the one that ran before it.
     if (by !== "stagger") return { owners: made === `status:${by}` ? this.makers.before(by) : this.makers.of(by), source: `status-effect:${by}` };

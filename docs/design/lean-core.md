@@ -790,8 +790,8 @@ takes nine tenths, and a DPS without them would be several times too high with n
 ## Stage 3's map: statistics
 
 `statistics.rs` has damage, landings and crits by hit and by status, and on request each landing with what raised it and each
-gain of SP and energy, what the enemy suffered and by whom, and each blow to the Stagger bar; `looks.rs` what there was to
-see. `diagnose`'s tables and the contribution report come from these ([how](lean-core-stage3.md#3-statistics)).
+gain of SP and energy, what the enemy suffered and by whom, each blow to the Stagger bar and the Links each cast took;
+`looks.rs` what there was to see. `diagnose`'s tables and the contribution report come from these ([how](lean-core-stage3.md#3-statistics)).
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
 and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the

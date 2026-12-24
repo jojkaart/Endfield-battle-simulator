@@ -5,15 +5,14 @@ use crate::buffs::{ActiveBuff, Ending};
 use crate::conditions::{Moment, amount, met};
 use crate::events::Happened;
 use crate::fight::Fight;
-use crate::giving::{gain_energy, move_combo_cooldown_end};
+use crate::giving::{gain_energy, give_to_cast, move_combo_cooldown_end};
 use crate::holds::{end_slowdowns, slow_down};
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
 use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
-use crate::time::{Frame, NEVER};
-use crate::zones::AtkOfThen;
+use crate::time::Frame;
 use std::iter::repeat_n;
 
 /// Casts a skill now, whatever a press would have to wait for (gates.rs). `by_itself`: a teammate's own attack.
@@ -212,24 +211,14 @@ fn use_up_links(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
         let buff = &model.buffs[x.buff.0];
         buff.link && x.is_on(now) && buff.reaches[skill.operator.0]
     };
-    let links = fight.buffs.all().iter().filter(|x| is_link(x)).count();
+    let taken = fight.buffs.all().iter().filter(|x| is_link(x));
+    fight.statistics.noted_links(cast, taken.clone().map(|x| x.buff));
+    let links = taken.count();
     if links == 0 {
         return;
     }
     fight.buffs.end(Ending { model, events: &mut fight.events, now, used_up: true }, is_link);
-    let carried = ActiveBuff {
-        buff: model.links.buffs[skill.operator.0],
-        given: now,
-        ends: NEVER,
-        next_tick: NEVER,
-        value: *bonus.of(links.min(MOST_LINKS) as i32),
-        recorded: 0.0,
-        atk_of_last_tick: AtkOfThen::default(),
-        kept_by: Some(cast),
-        ends_with: None,
-        skipped: 0,
-    };
-    fight.buffs.add(model, carried);
+    give_to_cast(model, fight, model.links.buffs[skill.operator.0], *bonus.of(links.min(MOST_LINKS) as i32), cast);
 }
 
 /// The operator's cast is over: what hasn't left it goes, and the buffs that last as long as it.

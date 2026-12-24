@@ -84,14 +84,6 @@ describe("a hit that buffs raise", () => {
     expect(by(own, atk)).toEqual(near({ "a battle on a": 1, "a buff:own on a": (both * ofPoints) / (ofAtk + ofPoints), "b buff:bonus on a": (both * ofAtk) / (ofAtk + ofPoints) }));
   });
 
-  it("is of its own operator's Links as much as of their numbers", () => {
-    const link: KitBuff = { ...raises("link", 0, { duration: 9 }), link: true, modifiers: [] };
-    const linked = { skills: { strike, linked: { kind: "ultimate" } }, buffs: [link], triggers: [when("link", onCast("battle"), gives("link"))] } as const;
-    const credits = credited({ a: linked }, [[0, "a.strike"], [40, "a.linked"]]);
-    expect(Object.keys(credits)).toEqual(["a battle on a", "a ultimate on a"]);
-    expect(credits["a ultimate on a"]).toBeGreaterThan(1.1);
-  });
-
   it("isn't raised by Arts Intensity, which a status's damage is", () => {
     const intensity = buffing("bonus", { zone: "artsIntensity", value: 100 });
     expect(credited({ a: hits, b: intensity }, once)).toEqual(near({ "a battle on a": 1 }));
@@ -112,6 +104,54 @@ describe("a hit that buffs raise", () => {
     const kits = { a: { ...hits, buffs: [records], triggers }, b: buffing("bonus", { zone: "amp", value: 1 }) };
     // The strike does 4, half of which is recorded.
     expect(credited(kits, once)).toMatchObject(near({ "a battle on a": 1, "a talent:burst on a": 2 }));
+  });
+});
+
+describe("a hit whose cast took Links", () => {
+  /** What an operator has beside their skills to give the team so many Links with each combo. */
+  const linking = (id: string, layers = 1): Kit => ({ buffs: [raises(id, 0, { target: "team", duration: 9, link: true, maxStacks: 9, modifiers: [] })], triggers: [when(id, onCast("combo"), { ...gives(id), layers })] });
+  const call: Act = { kind: "combo", hits: [] };
+  const taking: Kit = { skills: { strike, call, burst: { kind: "ultimate" } } };
+
+  it("owes what they added to whoever gave the Link, that of a battle skill and that of an ultimate", () => {
+    const by = (skill: string) => credited({ a: taking, b: { ...linking("song"), skills: { call } } }, [[0, "b.call"], [40, skill], [80, skill]]);
+    // Only the first of the two has it.
+    expect(by("a.strike")).toEqual(near({ "a battle on a": 2, "b buff:song on a": 0.3 }));
+    expect(by("a.burst")).toEqual(near({ "a ultimate on a": 2, "b buff:song on a": 0.2 }));
+  });
+
+  it("owes the hitter what their own Link added", () => {
+    expect(credited({ a: { ...linking("own"), ...taking } }, [[0, "a.call"], [40, "a.strike"]])).toEqual(near({ "a battle on a": 1, "a buff:own on a": 0.3 }));
+  });
+
+  it("owes each giver as much for each Link", () => {
+    const by = (own: number, theirs: number) => credited({ a: { ...linking("own", own), ...taking }, b: { ...linking("song", theirs), skills: { call } } }, [[0, "a.call"], [10, "b.call"], [60, "a.strike"]]);
+    // Two add 45%, three 60%.
+    expect(by(1, 1)).toEqual(near({ "a battle on a": 1, "a buff:own on a": 0.225, "b buff:song on a": 0.225 }));
+    expect(by(1, 2)).toEqual(near({ "a battle on a": 1, "a buff:own on a": 0.2, "b buff:song on a": 0.4 }));
+    // No more than four count, of the five that are gone.
+    expect(by(1, 4)).toEqual(near({ "a battle on a": 1, "a buff:own on a": 0.15, "b buff:song on a": 0.6 }));
+  });
+
+  it("shares what a Link and another buff added together as what two buffs did", () => {
+    const [song, bonus] = [linking("song"), buffing("bonus", { zone: "damageBonus", value: 1 })];
+    const credits = credited({ a: { ...taking, ...bonus }, b: { ...song, skills: { call } } }, [[0, "b.call"], [40, "a.strike"]]);
+    expect(credits).toEqual(near({ "a battle on a": 1, "a buff:bonus on a": (1.6 * Math.log(2)) / Math.log(2.6), "b buff:song on a": (1.6 * Math.log(1.3)) / Math.log(2.6) }));
+  });
+
+  it("owes the hitter all else, where it lands only with a Link", () => {
+    const needing: Act = { kind: "battle", hits: [{}, { at: 9, if: { castLink: {} } }] };
+    const presses: Presses = [[0, "b.call"], [40, "a.needing"], [80, "a.needing"]];
+    expect(credited({ a: { skills: { needing } }, b: { ...linking("song"), skills: { call } } }, presses)).toEqual(near({ "a battle on a": 3, "b buff:song on a": 0.6 }));
+  });
+
+  it("owes the giver a part in what paid for it as any buff's owner", () => {
+    const costly: Act = { kind: "battle", sp: 100 };
+    const gift = when("gift", { event: "fightStart" }, { kind: "sp", value: 30 });
+    const song = linking("song");
+    const { sp, spCredits } = reported({ a: { skills: { strike: costly } }, b: { ...song, skills: { call }, triggers: [...(song.triggers ?? []), gift] } }, [[0, "b.call"], [40, "a.strike"]]);
+    const share = 30 / spIncomeTotal(sp);
+    expect(named(spCredits)).toEqual(near({ "a sp-funded on a": -share, "b sp-funded on a": -0.3 * share, "b sp:talent:gift on a": 1.3 * share }));
   });
 });
 
