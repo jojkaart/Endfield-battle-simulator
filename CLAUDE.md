@@ -566,16 +566,13 @@ new play option (the options a rule run is played under) is a field of
 packages/cli/src/diagnose.ts `PlayOptions` and a key of
 `PLAY_OPTION_KEYS`, and every `playSettings` call takes
 `playOptionsOf(o)` (tests/play-options.test.ts; round 72); a change to
-the guided search is measured on the example teams with `node
-scripts/probes/planning/guided-ab.ts --a <json> --b <json> --weak` (the
-example lists are at their optimum: `--weak` also searches from each
-team's weakened list, whose known edit each side should keep; its last
-lines each side's CPU and runs, a search's speed claim; round 84; under
-`with-lock --workers 3 --at worktree`; a code change: `--out` at the
-base through at-commit, `--with` here; round 72); `--guided` also asks
+the guided search is measured by whole searches at both commits' code, `node
+scripts/probes/planning/guided-ab.ts --cases <names> --out <file>` here
+and through at-commit at the base (finished, weakened and bare lists; both
+final lists on 96 fresh seeds, each search's CPU; one search is mostly
+chance, so 20 lists and more; round 113); in every round `--guided` also asks
 the list's own fights with other decisions tried along them
-(`--rollouts stuck|every|none`, default the round after one that kept
-nothing; docs/design/rules.md "Rollouts from the list's own fight"; a
+(docs/design/rules.md "Rollouts from the list's own fight"; a
 change to which decisions they try is measured with `node
 scripts/probes/planning/rollout-draws.ts`, never by whole searches, which
 chance decides); search
@@ -1780,8 +1777,9 @@ complex to verify"):
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
-  `diagnose`, take seconds to a minute of one thread: no lock. Minutes of
-  CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
+  `diagnose`, take seconds to a minute of one thread: no lock; `rules --guided`
+  a minute or two (round 113). Minutes of
+  CPU (`gear-loop`, a searches' batch: `--kind single`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs
   the command in an at-commit copy
@@ -1803,8 +1801,7 @@ complex to verify"):
   <min>`, else its recorded runs) runs as a short job in the side lane,
   beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it, and one expected under 10 min goes in
-  the side lane too (round 72: `with-lock --workers 3 --expect 3 npm run -s
-  efsim -- gear-loop …`; a plain job says so; `--history 72 --what-if` plays the
+  the side lane too (round 72; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
   that one is past its estimate), one job per wrap, never a batch script, never inside
@@ -1866,8 +1863,8 @@ complex to verify"):
   base's), and at the end `node
   scripts/with-lock.ts --kind single --at worktree node
   scripts/probes/planning/rule-runs.ts --base <base> --all --zero
-  --check --guide --quiet` (both sides, every "all" digest side by side,
-  a difference named by part (play, check, guide), the CPU of each part
+  --check --quiet` (both sides, every "all" digest side by side,
+  a difference named by part (play, check), the CPU of each part
   and the play's µs per landing, the one a speed round quotes; round 84),
   or the whole proof in one ticket: `npm run measure --
   --base <ref> --with-smoke --with-team-ab <ref> --with-identity <ref>
