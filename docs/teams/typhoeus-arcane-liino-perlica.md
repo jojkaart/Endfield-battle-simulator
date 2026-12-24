@@ -300,7 +300,7 @@ Perlica gives the others counts for a quarter more.
 
 *How it was found.* About 25,000 lists by search from five starts (the list
 before, the precise one, one made worse on purpose, two plain forms by hand)
-and some 110 by hand. The searches from the older lists ended at 61,300 to
+and some 130 by hand. The searches from the older lists ended at 61,300 to
 63,200 with a complexity of 55 to 91 (this one: 47); the plain forms, taken
 from the Kay team's list, beat them all. The last search, from this list,
 found nothing better; the search from a neighbour ended on a list about 1%
