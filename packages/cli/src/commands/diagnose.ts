@@ -3,6 +3,7 @@
 import { command } from "../command.ts";
 import { parseAssume, underAssume } from "../assume.ts";
 import { diagnose, formatDiagnosis } from "../diagnose.ts";
+import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readRuleList } from "../rules.ts";
 import { readScenario } from "../simulate.ts";
 import { opt, teamOperators, wholeAtLeast } from "./shared.ts";
@@ -19,6 +20,7 @@ export default command({
                                           then marginal values: team sustained DPS for one gear-line-sized step
                                           of each stat gear offers on each operator; findings in plain words
                 [--duration s] [--reaction s]  As for rules (default 300, 0.3)
+                [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  Who plays the list, as for rules (default tight)
                 [--seeds k]               Seeds of the diagnosis (default 5)
                 [--marginal-seeds k]      Seeds of each marginal value (default 4; 0: none)
                 [--operator <op>]         Only this operator's marginal values (repeatable)
@@ -28,6 +30,7 @@ export default command({
   options: {
     duration: { type: "string" },
     reaction: { type: "string" },
+    player: { type: "string" },
     seeds: { type: "string" },
     "marginal-seeds": { type: "string" },
     operator: { type: "string", multiple: true, default: [] },
@@ -43,12 +46,14 @@ export default command({
     if (reaction !== undefined && !(reaction >= 0)) throw new Error("--reaction must be a number of seconds ≥ 0");
     const seconds = values.duration === undefined ? undefined : Number(values.duration);
     if (seconds !== undefined && !(seconds > 0)) throw new Error("--duration must be > 0");
+    const player = readPlayer(values.player);
     const scenario = underAssume(readScenario(args[0] as string), parseAssume(data(), values.assume));
     const team = scenario.team.map((b) => b.operator);
     const ops = teamOperators(values.operator, team, (op) => data().operators[op]?.name);
     const d = await diagnose(data(), scenario, readRuleList(args[1] as string), {
       ...opt("seconds", seconds),
       ...opt("reaction", reaction),
+      ...(player ? { player } : {}),
       ...opt("seeds", count(values.seeds, "seeds", 1)),
       ...opt("marginalSeeds", count(values["marginal-seeds"], "marginal-seeds", 0)),
       ...(ops.length ? { operators: ops } : {}),

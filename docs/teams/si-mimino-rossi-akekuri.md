@@ -326,18 +326,21 @@ ultimate, which the example checks refuse, and the condition went back in
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind --player casual` of the casual list,
-8 seeds from 18001, full energy, 60,815 DPS ("credited": the damage an
-operator is responsible for, its buffs on the others' hits included):
+`efsim rules --contribution --by-kind`, 8 seeds, full energy: the casual
+list under `--player casual` (seeds from 18001, 60,815 DPS) and the precise
+list (seeds from 11001, 74,285 DPS). "Credited" is the damage an operator is
+responsible for, its buffs on the others' hits included:
 
-| Operator | Own hits | Credited | Mostly |
-|---|---|---|---|
-| Rossi | 59.4% | 39.7% | battle skill 24.4% and ultimate 20.6% of the team's damage |
-| Si | 32.9% | 32.4% | own hits; Jade Vessel's debuff 5.4%, the ultimate's Amp 3.8% |
-| Akekuri | 3.7% | 17.6% | team ATK and SP (5.0%) |
-| Mimino | 3.9% | 10.3% | three quarters of it on her teammates' hits |
+| Operator | casual: own hits | credited | precise: own hits | credited | Mostly (casual) |
+|---|---|---|---|---|---|
+| Rossi | 59.4% | 39.7% | 63.0% | 41.7% | battle skill 24.4% and ultimate 20.6% of the team's damage |
+| Si | 32.9% | 33.9% | 29.9% | 30.3% | own hits; Jade Vessel's debuff 5.4%, the ultimate's Amp 3.8% |
+| Akekuri | 3.7% | 16.1% | 3.4% | 16.8% | team ATK 5.8%, her set's team DMG 4.3%, SP 4.0% |
+| Mimino | 3.9% | 10.3% | 3.7% | 11.2% | three quarters of it on her teammates' hits |
 
-SP: 14.83 a second.
+SP: 14.83 a second (casual), 15.15 (precise). Artful Intent's burst is
+Si's alone since round 107: Akekuri's SP has no part in it. Until then the
+same casual fights gave Si 32.4% and Akekuri 17.6%.
 
 ## Is Mimino the best for her slot?
 

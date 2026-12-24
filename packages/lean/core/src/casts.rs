@@ -118,6 +118,7 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId) -> f64 {
     let skill = &model.skills[id.0];
     fight.energy.spend(skill.operator, skill.energy_cost);
     let cost = amount(fight, &skill.sp_cost, Moment::with_count(1));
+    fight.statistics.noted_spent_sp(cost);
     fight.sp.spend(&model.sp, fight.now, cost)
 }
 

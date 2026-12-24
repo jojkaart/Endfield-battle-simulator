@@ -3,7 +3,7 @@
 // each frame.
 import { Attr, FPS, SP, attrTotal, panelAt, stepsOf, type EffectDiagnosis, type EnemyDiagnosis, type OperatorDiagnosis, type PolicyDiagnosis, type PolicyStep, type RuleList } from "@efsim/engine";
 import type { CompiledFight } from "./compiler/compile.ts";
-import { begins, type FightRecord, type Landing, type Look, type Report, type Run } from "./core.ts";
+import { begins, buffsOf, type FightRecord, type Landing, type Look, type Report, type Run } from "./core.ts";
 
 /** A fight that was played with its record, its looks and its end state. */
 export interface Recorded {
@@ -17,13 +17,16 @@ export interface Recorded {
 const ELEMENT_NAMES: Readonly<Record<string, string>> = { fire: "Heat", pulse: "Electric", cryst: "Cryo", natural: "Nature" };
 const REACTIONS = ["combustion", "corrosion", "electrification", "solidification"];
 
+/** The Stagger takes a hit's part in it from the hit: the one that breaks the bar isn't raised by it. */
+const STAGGERED = "Staggered";
+
 /** What the enemy can suffer from, by the names a report has for it. */
 const ENEMY_STATES: readonly (readonly [label: string, holds: (look: Look) => boolean])[] = [
   ["Vulnerable", (look) => look.vulnerable],
   ...Object.entries(ELEMENT_NAMES).map(([element, name]) => [`${name} infliction`, (look: Look) => look.infliction === element] as const),
   ...REACTIONS.map((reaction) => [capitalised(reaction), (look: Look) => look.reactions.includes(reaction)] as const),
   ["Breach", (look) => look.breached],
-  ["Staggered", (look) => look.staggered],
+  [STAGGERED, (look) => look.staggered],
 ];
 
 export function diagnosisOf(recorded: Recorded): PolicyDiagnosis {
@@ -90,7 +93,7 @@ class Diagnosis {
       battlePerMinute: this.perMinute(this.casts(operator, "battle")),
       byElement: added(own.map((x) => [x.element, x.damage])),
       byKind: added(own.map((x) => [x.kind, x.damage])),
-      whileStaggered: sum(own.filter((x) => this.lookOf(x).staggered)),
+      whileStaggered: sum(own.filter(isRaisedByStagger)),
     };
   }
 
@@ -98,7 +101,7 @@ class Diagnosis {
     const { ctx, model, names } = this.fight;
     const { operators } = model as { readonly operators: readonly { readonly energyAtStart: number }[] };
     const given = this.record.energy.filter(({ to }) => to === operator);
-    const source = (from: (typeof given)[number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger]?.id}`);
+    const source = (from: (typeof given)[number]["from"]) => (from === "spentSp" ? "sp" : from === "hit" ? "hits" : `kit:${names.triggers[from.trigger.id]?.id}`);
     const gained = given.reduce((all, { amount }) => all + amount, 0);
     const wasted = given.reduce((all, { lost }) => all + lost, 0);
     const start = operators[operator]?.energyAtStart as number;
@@ -162,20 +165,24 @@ class Diagnosis {
 
   /** Other operators' buffs on the main damage dealer's hits. */
   private effects(main: number, ofMain: readonly Landed[]): EffectDiagnosis[] {
-    const raising = new Set(ofMain.flatMap(({ raises }) => raises.map(({ buff }) => buff)));
+    const raising = new Set(ofMain.flatMap(buffsOf));
     const ofOthers = this.names.buffs.flatMap(({ owner, id }, buff) => (raising.has(buff) && owner !== this.id(main) ? [{ owner, id, buff }] : []));
     const effects = ofOthers.map(({ owner, id, buff }) => ({
       owner,
       id,
       label: this.fight.ctx.kits.get(owner)?.buffs.find((x) => x.id === id)?.label ?? id,
       uptime: this.uptime((look) => look.buffs.includes(buff)),
-      ...shares(ofMain, ({ raises }) => raises.some((x) => x.buff === buff)),
+      ...shares(ofMain, (x) => buffsOf(x).includes(buff)),
     }));
     return effects.sort((a, b) => b.onMain - a.onMain);
   }
 
   private enemy(ofMain: readonly Landed[]): EnemyDiagnosis[] {
-    const states = ENEMY_STATES.map(([label, holds]) => ({ label, uptime: this.uptime(holds), ...shares(ofMain, (x) => holds(this.lookOf(x))) }));
+    const states = ENEMY_STATES.map(([label, holds]) => ({
+      label,
+      uptime: this.uptime(holds),
+      ...shares(ofMain, (x) => (label === STAGGERED ? isRaisedByStagger(x) : holds(this.lookOf(x)))),
+    }));
     return states.filter(({ uptime }) => uptime > 0).sort((a, b) => b.onMain - a.onMain);
   }
 
@@ -238,6 +245,8 @@ class Diagnosis {
     return (casts * 60 * FPS) / (this.seen.length - 1);
   }
 }
+
+const isRaisedByStagger = ({ raises }: Landed) => raises.some(({ by }) => by === "stagger");
 
 /** A frame has several looks where something was pressed on it: the last is of its end. */
 function byFrame({ looks }: Run, end: number): Look[] {

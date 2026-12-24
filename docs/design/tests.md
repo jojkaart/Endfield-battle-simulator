@@ -133,12 +133,12 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   `node scripts/snapshot-keys.ts <file> --rename <regex> <to>` renames
   keys after a file move without running the tests, printing counts only.
 - **Record fields and exact shapes** (2026-11-16): fields the engine keeps
-  only as records for analyses (an infliction's `by`, a reaction's
-  `inflictionBy`, a landing's `facts`) aren't part of behaviour. Behaviour
+  only as records for analyses (an infliction's `by`, a landing's
+  `facts`) aren't part of behaviour. Behaviour
   tests match the fields they mean with `toMatchObject` (element, stacks,
   expiresAt; kind, level, consumed); one test per record pins its exact
   shape (packages/engine/test/status.test.ts "pins the record-only
-  fields"). Adding a record then touches that one test.
+  field's"). Adding a record then touches that one test.
 - **The pending shards** (tests/slow/logs-pending-*.test.ts) are balanced
   by each log's check time in the last snapshot update
   (tests/slow/pending-costs.json, written by scripts/pending-costs.ts from
@@ -687,7 +687,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `efsim rules` without `--guided`, and `diagnose`, play on the lean core
   in the command's own thread since round 103: seconds to a minute, no
   lock (`rules` says so in its first line where it plays on the old
-  engine, as `--contribution` does: that needs it). Declared as 3 workers they held all of the single slots: of the
+  engine for a team or list the core refuses: that needs it). Declared as 3 workers they held all of the single slots: of the
   first 37 locked rule jobs after it, 10 ran under 2 min and waited 99
   min, and a replay without those ten gives 484 → 407 min of waits for
   everyone (round 110).

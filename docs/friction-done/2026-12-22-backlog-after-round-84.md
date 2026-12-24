@@ -52,6 +52,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
   stops depending on display strings.
 - **From:** docs/friction-done/2026-12-20-round-75-contribution.md point 3;
   docs/friction-done/2026-11-22-backlog-after-round-5.md point 3.
+- **Round 107:** the contribution report no longer needs it: it reads the lean core's record, whose raises name a buff, a
+  status or the Stagger. The other readers (views, the unaided census) are left.
 
 ## 2. A state doesn't record what the team regenerated or what each cast spent
 
@@ -74,6 +76,7 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Weight:** 2
 - **Why it helps:** every SP question reads one recorded number, and a wrong derivation can't hide in the remainder.
 - **From:** docs/friction-done/2026-12-20-round-76-sp-share.md point 1.
+- **Round 107:** the contribution report no longer needs it: the core's record has what the casts cost. spview.ts is left.
 
 ## 3. spGained's sources are strings, and a `kit:<id>` source doesn't say whose trigger it is
 
@@ -94,6 +97,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Why it helps:** credit is about who caused a grant, not who received it; the contribution report, an energy share
   (energyGained has the same shape) and the views need no kit search.
 - **From:** docs/friction-done/2026-12-20-round-76-sp-share.md point 2.
+- **Round 107:** the contribution report no longer needs it: the core's gains name the trigger and its owner. The views are
+  left.
 
 ## 4. Two engine doc comments mislead: `LandedHit.inputs` and the skill kinds
 
@@ -114,6 +119,7 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Why it helps:** the next reader of inputs, and the next attribution rule, doesn't rediscover either.
 - **From:** docs/friction-done/2026-12-20-round-75-contribution.md point 4;
   docs/friction-done/2026-12-20-round-76-sp-share.md point 3.
+- **Round 107:** hitSource is in sources.ts now, and nothing but the log check keeps inputs.
 
 ## 5. examples/variants/ has no naming rule, no test over the folder and no doc
 

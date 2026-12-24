@@ -34,7 +34,9 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
             let stacks = known_level(fight, amount(fight, stacks, moment), by.operator);
             inflict(model, fight, *element, stacks, by);
         }
-        Applied::BurstBegins(element) => fight.events.add(by.operator, 1, Happened::BurstApplied(*element)),
+        Applied::BurstBegins(element) => {
+            fight.events.add(by.operator, 1, Happened::BurstApplied { element: *element, of_hit: true });
+        }
         Applied::IsBurst(element) => fight.events.add(by.operator, 1, Happened::Burst(*element)),
 
         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
@@ -61,7 +63,7 @@ fn repeat(model: &Model, fight: &mut Fight, physical: bool, opener: Option<Happe
     if let Some(Happened::Physical(status)) = opener.filter(|_| physical) {
         apply_physical(model, fight, status, false, by.operator);
     }
-    if let Some(Happened::Inflicted(element)) = opener.filter(|_| !physical) {
+    if let Some(Happened::Inflicted { element, .. }) = opener.filter(|_| !physical) {
         inflict(model, fight, element, 1, by);
     }
 }
@@ -72,10 +74,11 @@ fn inflict(model: &Model, fight: &mut Fight, element: Element, stacks: i32, by: 
     if let Some(there) = there.filter(|there| there.element != element) {
         return react(model, fight, element, there, by.operator);
     }
-    let stacks = MOST_STACKS.min(there.map_or(0, |there| there.stacks) + stacks);
+    let before = there.map_or(0, |there| there.stacks);
+    let stacks = MOST_STACKS.min(before + stacks);
     let ends = fight.now + model.enemy.infliction_frames;
     fight.statuses.set_infliction(Infliction { element, stacks, ends });
-    fight.events.add(by.operator, stacks, Happened::Inflicted(element));
+    fight.events.add(by.operator, stacks, Happened::Inflicted { element, before });
     if there.is_some() {
         burst(model, fight, element, by);
     }
@@ -83,7 +86,7 @@ fn inflict(model: &Model, fight: &mut Fight, element: Element, stacks: i32, by: 
 
 /// An Arts Burst, whose damage comes a while later.
 fn burst(model: &Model, fight: &mut Fight, element: Element, by: Origin) {
-    fight.events.add(by.operator, 1, Happened::BurstApplied(element));
+    fight.events.add(by.operator, 1, Happened::BurstApplied { element, of_hit: false });
     let delay = *model.enemy.burst_delay.of(element);
     let frame = fight.stops.delay_over(model, by.operator, fight.now, delay);
     let what = Coming::Burst { element, kind: by.kind };

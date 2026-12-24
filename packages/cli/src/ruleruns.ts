@@ -8,7 +8,7 @@ import {
   replayStates,
   rulesFight,
   simulate,
-  type ContributionReport,
+
   type CutUltimate,
   type GameData,
   type PlayerProfile,
@@ -34,6 +34,8 @@ export interface Asked {
   readonly record?: boolean;
   /** With what the list leaves on the table (ListRun.diagnosis), where the core plays. */
   readonly diagnose?: boolean;
+  /** With who is responsible for the damage (ListRun.contribution), where the core plays. */
+  readonly contribution?: boolean;
   /** How many of the first runs are looked through for ListRun.cuts, where the core plays. */
   readonly checked?: number;
 }
@@ -41,8 +43,6 @@ export interface Asked {
 export interface ListRun extends Omit<RuleRun, "seed" | "presses"> {
   /** The example checks: what its presses cut short (docs/design/rules.md "Checks on a run"). Not on the old engine. */
   readonly cuts?: readonly CutUltimate[];
-  /** Only on the old engine, where the report asks for it. */
-  readonly contribution?: ContributionReport;
 }
 
 /** Whoever plays every list of a report. */
@@ -64,8 +64,6 @@ export interface Planned {
 
 export interface PlayerOptions {
   readonly player?: PlayerProfile | undefined;
-  /** What the core has no statistic for, which the report wants all the same: it then plays on the old engine. */
-  readonly contribution?: boolean;
   /** Worker threads of the old engine; the core plays in the command's own. */
   readonly workers: number;
 }
@@ -73,8 +71,8 @@ export interface PlayerOptions {
 /** Compiles everything a report will play, before its first fight. */
 export function listPlayer(data: GameData, planned: readonly Planned[], options: PlayerOptions): ListPlayer {
   const core = new CorePlayer(data);
-  const lacks = new Set(options.contribution ? ["the contribution report"] : []);
-  for (const { scenario, lists } of options.contribution ? [] : planned) {
+  const lacks = new Set<string>();
+  for (const { scenario, lists } of planned) {
     for (const list of lists) core.gaps(scenario, list, options.player).forEach((gap) => lacks.add(gapWords(gap)));
   }
   return lacks.size === 0 ? new CoreReport(core) : new OldPlayer(data, [...lacks], options);
@@ -194,11 +192,11 @@ class CorePlayer {
     }
   }
 
-  runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, checked = 0 }: Asked): ListRun[] {
+  runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, contribution = false, checked = 0 }: Asked): ListRun[] {
     const fight = this.fightOf(scenario);
     const played = fight.list(list, player ?? null, reactionSeconds);
     return Array.from({ length: seeds }, (_, i): ListRun => {
-      const run = fight.play(played, firstSeed + i, { record, diagnose });
+      const run = fight.play(played, firstSeed + i, { record, diagnose, contribution });
       return i < checked ? { ...run, cuts: fight.cutsOwnUltimate(run) } : run;
     });
   }
@@ -243,16 +241,15 @@ class OldPlayer implements ListPlayer {
   }
 
   async play(asked: readonly Asked[]): Promise<ListRun[][]> {
-    const { contribution = false, workers } = this.options;
     const jobs = asked.map(({ scenario, list, seeds, firstSeed, reactionSeconds, player }) => {
       const fight = withReportCrits(this.data, scenario);
       return Array.from({ length: seeds }, (_, i) => {
         const seed = firstSeed + i;
-        const options = { reactionSeconds, seed, contribution, ...(player && { player }) };
+        const options = { reactionSeconds, seed, ...(player && { player }) };
         return { scenario: { ...fight, options: { ...fight.options, seed } }, list, options, detail: true };
       });
     });
-    const results = await runRulesJobs(this.data, jobs.flat(), workers);
+    const results = await runRulesJobs(this.data, jobs.flat(), this.options.workers);
     const runs = results.map(({ first60, moments, detail, ...run }): ListRun => {
       const { byMinute, givenUp, openerEnd } = detail as NonNullable<typeof detail>;
       return { ...run, givenUp, openerEnd, recorded: { first60, byMinute, moments } };

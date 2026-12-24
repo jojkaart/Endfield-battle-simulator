@@ -78,12 +78,13 @@ operator is responsible for, its buffs on the others' hits included):
 
 | Operator | Own hits | Credited | Mostly |
 |---|---|---|---|
-| Si | 43.4% | 36.2% | the combo, 24.0% of the team's damage; Jade Vessel's debuff 6.4% |
+| Si | 43.4% | 38.0% | the combo, 24.0% of the team's damage; Jade Vessel's debuff 6.4% |
 | Estella | 41.0% | 23.7% | basic attacks 12.3% |
-| Akekuri | 8.2% | 21.2% | team ATK and SP (2.8%) on her teammates' hits |
+| Akekuri | 8.2% | 19.5% | team ATK 6.5%, her set's team DMG 4.6%, SP 1.6% |
 | Arcane | 7.4% | 18.8% | three quarters of it on her teammates' hits |
 
-SP: 14.7 a second.
+SP: 14.7 a second. Artful Intent's burst is Si's alone since round 107:
+Akekuri's SP has no part in it (before, Si 36.2% and Akekuri 21.2%).
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
 

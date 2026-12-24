@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 450 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 451 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -30,6 +30,52 @@ three points, so it was closed with the others. As in rounds 73 and 84 the final
 step records had them (a theme of the second share is about that).
 
 Documents alone: no code changed, no snapshots:update was needed.
+
+## 2026-12-23: Contribution on the lean core, and what passes on ultimate energy
+
+Round 107, stage 3's step 4 ([plan](design/lean-core-stage3.md#step-4-what-contribution-reads)).
+
+**Goal.** `rules --contribution` played the whole report on the old engine. It should come from the core's fights without
+making a fight that doesn't ask slower, with the same numbers. Then two changes the owner had decided.
+
+**What was done.**
+
+- A landing's raises name a status or the Stagger as well as a buff, and the record has what the enemy suffered and by whom.
+  packages/lean contribution.ts works the report out from that; who made each stack is counted there, not in the core.
+- The old engine's report is deleted, with the five things it kept for it alone. A team or list the core can't play gets the
+  rest of the report, and a line saying what is lacking.
+- *A recorded burst isn't SP-funded* (Si's Artful Intent): the hits it replays have been through the SP share already. The
+  SP-funded damage of her teams is a quarter to a half less. It moves credit where a teammate gives SP: from Akekuri to Si,
+  1.5 points on their team's page and 1.7 on Estella's.
+- *The energy share* (rules.md): an ultimate's damage goes in part to the teammate whose buff raised the energy it was paid
+  with. Today that is Gilberta's Messenger's Song alone, 5.7% of Rossi's ultimates from empty gauges.
+- The compiler's list of what each folded number was made of (folded.ts) is gone: no kit folds anything into a teammate's.
+
+**Decisions.** Credit is passed on one step only (the owner): the SP share and the energy share both read the per-landing
+split, neither reads the other. Battle skills' energy stays the receiver's, for any operator's would have given the same. The
+energy share takes for granted that an efficiency buff lasts all fight, and a test over every kit fails when one doesn't.
+
+**Proof.** 104 fights saved from the old engine before it went, 11,103 numbers: all equal but 11 credits, by at most 0.07% of
+a fight's damage. There the old report was wrong, by asking for the makers of a status by frame and not by order. After main's
+new combo rule 52 fresh fights on both engines, one seed: the same DPS, and no difference but these credits (at most 0.04%)
+and the burst's. A rule run takes as long as before steps 3 and 4 (×1.000, 0.973 to 1.027).
+
+**The review** found no wrong number. It asked for the report in a player's words, for a stricter test of what the energy
+share takes for granted, and for a test each of two rules nothing held (the order of bursts, two multiplying buffs).
+
+**Found on the way.**
+
+- "The same fight on the old engine" can't be had with `--dodge`: it gives the enemy attacks. `keepInputs` is the one option
+  the core refuses that changes nothing.
+- Faults put in one by one showed four lines of the port that did nothing, now gone, and tests that were missing: whose a
+  forced reaction is, a buff that reaches its owner alone, another operator's energy.
+- Arcane's Cluster Strike gives energy with and without her efficiency in one trigger, so an energy gain has to say which.
+- **A small lead for speed, not followed here:** damage.rs `outranked` asks, for each buff of a stack group that would raise a
+  landing, whether another of its group counts instead, and walks over all active buffs each time. It is about 5.5% of a rule
+  run's instructions: 23.0 of some 417 million over five fights (lean-instructions.ts, the Akekuri team), in a trial build
+  where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
+
+**Next.** Step 5: what the core still refuses.
 
 ## 2026-12-23: Round 108: a gear search that plays less, planned
 
@@ -496,67 +542,3 @@ Typhoeus and Kay list loses 8.8% as it is).
 can't start; the owner is asked in test 141 whether a button pressed in her
 hover does anything), and a tolerance of 5 frames for a run-out icon (two
 fights moved). Both diffs are in docs/tried.
-
-## 2026-12-23: Round 103: the first command on the lean core, efsim rules
-
-Goal: stage 3 of the lean core's migration. Its plan
-([lean-core-stage3.md](design/lean-core-stage3.md)), reviewed before any
-code, and its first step: `efsim rules`' report and tables play on the core.
-
-**Done.**
-
-- What a report asks of a list's fights comes from the core
-  (packages/lean `RuleFight`): each run's sums, the presses with their rules,
-  the damage by minute and its spread by crits, and which presses cut an
-  ultimate's buff short.
-- `efsim rules` compiles all it will play first (cli ruleruns.ts
-  `listPlayer`). If the core refuses any of it, all of it plays on the old
-  engine, unchecked, and the first line and the `--json` record say so.
-- team-ab puts a variant and the plain run into one table and doesn't compare
-  two sides that played on different engines.
-- `rules --search` is gone: `--guided` finds what it couldn't.
-
-**Numbers.** One list's report takes 1.9 s where it took 10 (0.9 of it is
-loading the code); 32 seeds of it 2.6 s. Every number a report has of a fight
-is the old engine's in all 208 compared (the example teams and their variants,
-both starts, 8 seeds), since round 101 made the two engines agree on a
-Corrosion that two overlapping stops hold; before it, in 186.
-
-**Seen on the way.** The list of examples/variants/typhoeus-arcane-int fails
-the example checks on both engines: in 10 of 16 fights Arcane's battle skill
-or combo cuts her ultimate's buff `int_amp_ult2`. The variants' lists are held
-to those checks now, with this one as the known failure.
-
-**Decisions.**
-
-- One engine for everything in a report, never two numbers from two engines
-  beside each other. The searches will refuse what the core refuses instead of
-  falling back: on the old engine they couldn't check their lists once the old
-  checks are deleted.
-- The check for a cut ultimate leaves out a later press that can't start on
-  its frame. The old one makes it as soon as it can, up to seconds later, and
-  looks only then. It leaves out the operator's own next battle skill and
-  combo too, which would have ended the buff as well (the review). On the
-  example teams' lists without their guards (52 fights) the old check names
-  114 cuts, the core's 134.
-- No loading of commands one by one: it would save 0.09 of 0.67 s.
-
-**The code review** found the numbers and the choice of engine right, and the
-cut check hardly tested: five ways to break it passed every test. Each fails
-one now. It also found an old error: `rules --compare --first-seed n` played
-the first list from seed n and the other from 1, since `--first-seed` came
-(1de265e3, 2026-11-16), so a list against itself gained +3.12% ± 2.55; the
-fresh seeds' line and the tables of several lists were right. `--assumptions`
-had the same. No command quoted in the docs has both options.
-
-**Dead ends.** The cut check first replayed whole fights; it needs only the
-presses until the buff's end. A reference rotation that hands control to
-another operator was first read as the player taking control back; it is
-refused now, and the report goes without that line.
-
-**A mistake.** I had written into rules.md that the old check misses "a third
-more" of the cuts, without a count behind it; the count said one in eight.
-Its correction said that no list with its guards has a cut, from two seeds a
-start; eight a start found those of the INT variant.
-
-**Next.** Step 2 of the plan: whatever only asks for a list's DPS.

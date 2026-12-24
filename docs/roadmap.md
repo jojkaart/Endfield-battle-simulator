@@ -124,7 +124,8 @@ only where it hides such a mechanism.
   before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
-  `diagnose`, its tables too (round 107). Next its step 4, contribution;
+  `diagnose`, its tables too, and `rules --contribution` (round 107).
+  Next its step 5, what the core still refuses;
   what makes a search with rollouts slow now are the rollouts, on the old
   engine until stage 4; they are two thirds of a gear loop's time, so round
   108's [plan](design/gear.md#a-gear-search-that-plays-less-round-108-planned)
@@ -268,8 +269,9 @@ only where it hides such a mechanism.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled
-  operator's effect; next Si's recorded burst passing on its recorded
-  hits' credit.
+  operator's effect, and (round 107, on the lean core) an ultimate's by
+  the energy a teammate's buff gave. One step only, a recorded burst its
+  recorder's: settled.
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't
   overvalue held pieces, skeletons that aren't greedy; the owner's opener
   and loop with Arcane in WILL; Ink Melt next to the owner's team.

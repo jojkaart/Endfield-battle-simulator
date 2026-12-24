@@ -6,7 +6,7 @@
 // operator's dive). The default action is the controlled operator's basic attack.
 
 import { distributionCritMode } from "./distribution.ts";
-import { contributionOf, hitCount, hitSource, type ContributionReport, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, enhancedBasic, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type Build, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
+import { hitCount, hitSource, EngineError, FPS, hitsMoments, NO_DAMAGE, scaleMoments, diveOf, nextBasics, activeAt, advance, apply, applyNow, panelAt, type StatPanel, buttonSkill, buttonSkills, canStartAt, createContext, exclusiveUntil, enhancedBasic, init, isStaggered, kitSkill, maxEnergy, maxPoise, memoised, needsWindow, nextChangeAfter, pressRing, skillCosts, skillSpGain, spAt, spCostAt, startsNow, windowKey, windowOpen, windowsAhead, withSeconds, type Build, type GameData, type ArtsElement, type PhysicalStatus, type ReactionStatus, type DamageMoments, type RotationAction, type TimelineContext, type TimelineScenario, type TimelineState, type EnemyActionSpec, type PendingEnemyAction, FALLBACK_LEAD_FRAMES, landedHits } from "../core.ts";
 import { Noticing, pressName, type Noticed, type Reactions, type Seen, type Thing } from "./noticing.ts";
 import { playerReactions, type PlayerProfile } from "./policyplayer.ts";
 
@@ -519,11 +519,7 @@ export interface PolicyOptions {
    * `frames`: every frame, the reference the event stepping is checked against (the same run; slower).
    */
   readonly stepping?: "events" | "frames";
-  /**
-   * Also the contribution report (PolicyRun.contribution: timeline/contribution.ts contributionOf), played with its
-   * records (TimelineScenario.attribution): the same run, its landings kept with what they were computed from.
-   */
-  readonly contribution?: boolean;
+
   /** Goes on from a fork of a run of this list (PolicyObserver.visit) instead of the fight's start; the run's rotation, presses and firings are those after it. */
   readonly from?: PolicyFork;
   /**
@@ -568,11 +564,10 @@ export interface PolicyRun {
    * report point 4: "how much is her basic attack?" took a scratch replay): the kind of the cast a hit belongs to
    * (basic, battle, combo, ultimate, finisher, dive), and for a hit no cast made what made it (round 75, the owner:
    * "triggered hits are all related to a skill"): the kit trigger's skill kind, talent, weapon or gear set, or the
-   * status whose damage it is (contribution.ts hitSource; sourceLabel its words). Sums to perOperator.
+   * status whose damage it is (sources.ts hitSource; sourceLabel its words). Sums to perOperator.
    */
   readonly byKind: Readonly<Record<string, Readonly<Record<string, number>>>>;
-  /** With PolicyOptions.contribution: who is responsible for the fight's damage, by source (contribution.ts contributionOf). */
-  readonly contribution?: ContributionReport;
+
   /** Damage landed in each minute of the fight (the last may be partial). */
   readonly byMinute: readonly number[];
   /** Damage landed in the first 60 s (comparable with a 60 s timeline's total under the same start). */
@@ -1025,7 +1020,7 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   // A rule of a set is read with its set's condition (effectiveRules); rule i is still the list's rule i.
   const player = options.player;
   const list = effectiveRules(given);
-  const ctx = memoised(createContext(data, { ...scenario, rotation: [], ...(options.contribution ? { attribution: true } : {}) }));
+  const ctx = memoised(createContext(data, { ...scenario, rotation: [] }));
   const reaction = Math.round((options.reactionSeconds ?? POLICY_REACTION_SECONDS) * FPS);
   const jitter = options.jitter ?? POLICY_JITTER;
   const wait = Math.round((options.waitSeconds ?? POLICY_WAIT_SECONDS) * FPS);
@@ -1329,22 +1324,5 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
   }
   const seconds = (end - sustainedFrom) / FPS;
   const sustainedMoments = end > sustainedFrom && options.until === undefined ? scaleMoments(hitsMoments(landedHits(st).filter((h) => h.frame > sustainedFrom)), 1 / seconds) : NO_DAMAGE;
-  return { total, perOperator, byKind, byMinute, first60, openerEnd: sustainedFrom, sustainedDps: end > sustainedFrom ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, landings: hitCount(st), sustainedMoments, ...(options.contribution ? { contribution: contributionOf(ctx, st) } : {}) };
-}
-
-/**
- * Each operator's attack-input SP a second as the controlled operator (the contribution report's controlled-operator
- * effect, docs/design/rules.md "The SP share", round 76): the fight played with nothing but basic attacks (no opener,
- * no rules), that operator controlled, on one seed: its SpIncome.attacks over the fight's seconds. What choosing whom
- * to control can change of the team's SP, apart from the skills it frees or delays.
- */
-export function controlledAttackSp(data: GameData, scenario: Omit<TimelineScenario, "rotation">, seed = 1): Readonly<Record<string, number>> {
-  const attacksOnly: RuleList = { opener: [], rules: [], filler: "basic" };
-  return Object.fromEntries(
-    scenario.team.map(({ operator }) => {
-      const run = playRules(data, { ...scenario, controlled: operator }, attacksOnly, { seed, contribution: true });
-      const sp = run.contribution?.sp;
-      return [operator, sp && sp.frames > 0 ? ((sp.attacks[operator] ?? 0) * FPS) / sp.frames : 0];
-    }),
-  );
+  return { total, perOperator, byKind, byMinute, first60, openerEnd: sustainedFrom, sustainedDps: end > sustainedFrom ? after / seconds : 0, fired, givenUp, rotation, presses, durationFrames: end, landings: hitCount(st), sustainedMoments };
 }
