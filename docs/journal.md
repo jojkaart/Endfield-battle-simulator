@@ -283,7 +283,8 @@ would be left, above the 0.25 the try was to reach. So nothing was built.
 
 **Proof:** 1,674 teams the same against e0d030ed (`models --against e0d030ed
 --lists 200`), none different: 131 of them are the same refusal by name, 3 the
-same error of the compiler, on kits changed at random.
+same error of the compiler, on kits changed at random. After the merge of round
+107's contribution, 1,686 the same against main 4a9b071d, none different.
 
 **The hand-over,** a second small change: the core looks for the place of a
 misfit only after a plain read failed (a load ×0.70 on the Typhoeus team,
