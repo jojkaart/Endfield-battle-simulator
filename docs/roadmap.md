@@ -255,11 +255,16 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  lists for both players, round 106's (58,297 casual, 74,683 precise); for Mimino's slot
-  Gilberta is first (+17.4% casual, +30.9% precise), then Pogranichnik and Perlica. Si is the
-  one to control (Akekuri −1.1% ± 1.1 casual, −3.7% ± 0.4 precise). Next Laevatain
+  casual lists of round 106 (58,297), a new precise one of round 118 (79,212, +6.0%; new gear 87,257,
+  +6.2%); for Mimino's slot Gilberta is first (+17.4% casual, +23.3% precise), then Pogranichnik and
+  Perlica. Si is the one to control (Akekuri −1.1% ± 1.1 casual, −5.2% ± 0.2 precise with her own list).
+  Next the casual lists under round 119's player, the other candidates' precise ones, and Laevatain
   in Mimino's slot (its row predates round 97). New gear for both teams since round 104
-  (+7.0% casual, +3.3% precise with Gilberta; +7.0% and +10.2% with Mimino).
+  (+7.0% casual, +3.3% precise with Gilberta; +7.0% and +10.2% with Mimino). Estella's team has a second
+  list for fast reactions (+6.9%); Ink Melt's stays (+2.5% was the most, harder to play).
+- **The search stops early, and sustained DPS flatters some openers** (round 118; docs/design/rules.md
+  "It stops early", "The report"): a walk on from its result gave +4.7 to +10.9%; count the opener's
+  seconds, and judge a list at more than one reaction.
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.

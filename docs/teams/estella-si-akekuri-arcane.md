@@ -43,6 +43,31 @@ these that applies and can start; when none does, Estella's basic attacks.
 Never pressed: Arcane's battle skill. 10 rules, complexity 52, nothing to
 count in the head and no stacks to watch.
 
+### If you react fast
+
+[A second list](../../examples/variants/estella-si-akekuri-arcane-precise.rules.json)
+(round 118, 2026-12-24) is worth 6.9% more to a player who reacts in 0.3 s
+and nothing to a casual one. It has as many rules, with signs that are harder
+to watch (complexity 64), so the list above stays the one to learn first.
+What differs:
+
+- Open with **Estella's ultimate**; with empty bars, 6 s of basic attacks.
+  Later it waits for a Staggered enemy as before.
+- Si's ultimate waits for 200 SP.
+- Arcane's ultimate only when no combo is lit.
+- Akekuri's battle skill at 200 SP only once Si's combo is off cooldown or
+  the Stagger bar is at 70% or more.
+
+| Player | the list above | the second list |
+|---|---|---|
+| 0.3 s | 51,222 | **54,777 (+6.9% ± 0.3)**: full energy +2.3% ± 0.3, from zero +11.9% ± 0.4 |
+| casual | 39,583 | 39,548 (−0.1% ± 0.5) |
+
+128 seeds from 70001; 5,400 lists tried and some 30 plainer forms by hand, none
+as good and as easy as the list above. At every reaction from 0.1 to 0.6 s
+it leads, by 5 to 11%. A part is the measure's: the 6 s its opener waits from
+empty bars aren't counted; over the whole 300 s it is +5.3% ± 0.3.
+
 ## Numbers
 
 Sustained DPS over 300 s, 128 seeds from 40001 on which no list was

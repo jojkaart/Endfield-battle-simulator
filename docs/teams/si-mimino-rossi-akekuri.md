@@ -16,8 +16,10 @@ for the precise player (the example the tests play).
 **In short** (round 106, 2026-12-23, the rules since that round: pressing a
 combo uses its icon up): [play the casual list](#what-to-play), unchanged,
 with 10 rules to remember. It is worth 58,297 DPS to a simulated casual
-player. A player who reacts to everything in 0.3 s gets 74,683 from the
-precise list, 2.0% more than from the one here before.
+player. A player who reacts to everything in 0.3 s gets 79,212 from
+[a new list](#if-you-react-fast-beside-mimino), 6.0% more than from the one
+before, with 9 rules (round 118, 2026-12-24; everything said here of casual
+play is still round 106's).
 
 **New gear is worth about 7% more** to a casual player, with Gilberta and
 with Mimino: [five pieces, the same for both teams](#what-to-farm).
@@ -26,7 +28,7 @@ with Mimino: [five pieces, the same for both teams](#what-to-farm).
 Mimino, clearly behind everywhere else](#who-to-control).
 
 **Gilberta in Mimino's place** would be worth
-[17% more casually and 31% more played precisely](#is-mimino-the-best-for-her-slot).
+[17% more casually and 23% more played precisely](#is-mimino-the-best-for-her-slot).
 
 > [The sweep of 26 operators](#the-sweep-of-26-operators-round-86) is of
 > round 86: its lists were made for other rules.
@@ -97,17 +99,42 @@ took goes to Rossi's battle skill instead, which then deals 4% more; a
 little more SP is lost at the cap (0.4 a second instead of 0.2). With or
 without it is the same within the noise, so it is one rule less.
 
-**If you react fast** (the precise list), change three things:
+### If you react fast, beside Mimino
 
-- Si's ultimate waits until the enemy has no Heat on it.
-- Watch Rossi's ultimate gauge. Below three quarters, Si's battle skill
-  isn't pressed at all and the SP goes to Rossi's, as soon as it can be
-  cast. From three quarters on, Si's battle skill comes first, and Rossi's
-  waits until Si's button shows Initial Stroke.
-- Akekuri's battle skill at 250 SP, not during her own ultimate.
+[The list](../../examples/si-mimino-rossi-akekuri.rules.json) (round 118).
+No opener, no gauge of Rossi's to watch. Three things are always done in one
+go:
 
-Done slowly these lose 3% (56,467 against 58,297), and the casual list
-costs a fast player 10%: the lists aren't interchangeable.
+- **Rossi's finish**: Rossi's ultimate, then Rossi's battle skill.
+- **The big window**: Si's ultimate, then Akekuri's.
+- **The two battle skills**: Si's, then Mimino's.
+
+At every moment the first of these that applies and can start; else Si's
+basic attacks:
+
+1. Rossi's ultimate is ready: **Rossi's finish**. Cryo on the enemy doesn't
+   matter here.
+2. Si's combo lights up: press it.
+3. Si's **and** Akekuri's ultimates are both ready: **the big window**. If
+   only one is ready, it waits.
+4. During Akekuri's ultimate: Mimino's ultimate, with 100 SP or while the
+   Stagger bar is below about 70%.
+5. The combos as they light up: Mimino's, Rossi's (both parts), Akekuri's
+   (not during her own ultimate).
+6. Si's button shows Initial Stroke (Artful Intent is on): Rossi's battle
+   skill, as often as the SP allows.
+7. It doesn't: save up. **At 200 SP, the two battle skills.**
+
+So SP has a rhythm: up to 200, Si and Mimino, then all of it to Rossi until
+Si's button is back. Akekuri's battle skill is never pressed.
+
+*Why it wins.* Rossi's ultimate comes 9.5 times in five minutes instead of
+7.7 and deals 23% more, Rossi's battle skill 14% and Si's 36% more; 63% of
+the buff of Si's ultimate now falls on Rossi's hits instead of half.
+
+*Which list for whom.* It is worth 6.0% more than the list before at 0.3 s,
+4.1% ± 0.2 on average over reactions from 0.1 to 0.6 s, and nothing more at
+0.6 s. The casual list costs a fast player 15% against it.
 
 ### With Gilberta
 
@@ -146,6 +173,11 @@ A player with fast reactions changes six things
 - Akekuri's ultimate waits for a Stagger bar below 70% or Rossi's combo
   lit; her battle skill is never pressed.
 
+Round 118 looked for a better one and kept none: about 54,000 lists were
+tried from three different starts. The best at 0.3 s (+4.9% ± 0.4, 9 rules)
+is tuned to that very reaction time: 9% worse at 0.1 s, and level on average
+over 0.1 to 0.6 s.
+
 ## What to farm
 
 Round 104 (2026-12-23), the numbers played again in round 108 under round
@@ -167,7 +199,10 @@ seeds from 120001, the mean of a full and an empty start):
 | Gilberta | between the two (`logs`) | 73,513 | +4.4% ± 0.3 | **77,629 (+5.6% ± 0.3)** |
 | Gilberta | precise | 97,659 | **100,915 (+3.3% ± 0.1)** | −15.7% ± 0.2 |
 | Mimino | casual | 58,455 | +5.8% ± 0.3 | **62,534 (+7.0% ± 0.3)** |
-| Mimino | precise | 74,657 | +5.6% ± 0.1 | **82,306 (+10.2% ± 0.1)** |
+| Mimino | precise (round 118's lists, 128 seeds from 70001) | 79,212 | −0.3% ± 0.2 | **87,257 (+10.2% ± 0.2)** |
+
+**Played precisely beside Mimino, the new gear needs its own list**: with
+today's list it is worth nothing.
 
 ### In which order (casual)
 
@@ -192,7 +227,8 @@ are the ones to quote.)
   from level 2 (+0.5%). Start with its last line, main attribute %: that
   one carries nearly all of the gain.
 - **Played precisely, the same order.** With Mimino: +4.1%, +3.3%, +7.6%
-  with the new rotation from step 3 on, +10.4%. So wait with step 2 for
+  with the new rotation from step 3 on, +10.4% (with the lists of before
+  round 118; the steps between weren't played again). So wait with step 2 for
   the Plate. With Gilberta, whose precise rotation stays: +1.4%, +1.7%,
   +1.8%, +3.4%.
 
@@ -204,12 +240,27 @@ Everything else stays as in [the lists above](#what-to-play).
   until all three are ready and the enemy has no Cryo on it. Then press
   Gilberta's, Si's, Rossi's in a row. Akekuri's goes when it's ready
   ([the list](../../examples/variants/si-gilberta-rossi-akekuri-new-gear.rules.json)).
-- **With Mimino**: Si's ultimate waits for Rossi's, no Cryo on the enemy,
-  then Si's and Rossi's in a row. Mimino's and Akekuri's as before
-  ([casual](../../examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json),
-  [precise](../../examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.json)).
-  The precise list also uses Mimino's battle skill whenever Si's combo
-  isn't lit, a good part of its gain.
+- **With Mimino, casual**: Si's ultimate waits for Rossi's, no Cryo on the
+  enemy, then Si's and Rossi's in a row. Mimino's and Akekuri's as before
+  ([the list](../../examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json)).
+- **With Mimino, precise** (round 118, +6.2% ± 0.2 on the one before, at
+  every reaction from 0.1 to 0.6 s:
+  [the list](../../examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.json)).
+  Open with Si's ultimate. Then the first that applies:
+  1. **Si's ultimate, then Rossi's**, as soon as Si's is ready, Cryo or not.
+     Rossi's alone only while the enemy has fewer than four Vulnerable
+     stacks (once, early).
+  2. Mimino's battle skill (MOVE 1) while the Stagger bar is between about
+     70% and 85%.
+  3. Akekuri's ultimate with the bar below about 70% or Rossi's combo lit.
+  4. The combos as they light up: Mimino's, Rossi's (both parts), then
+     Mimino's ultimate if it's ready, then **Si's with Mimino's battle skill
+     right after it**, then Akekuri's (not during her ultimate).
+  5. Mimino's battle skill (MOVE 1) at 250 SP.
+  6. Si's battle skill once Rossi's combo is off cooldown.
+  7. Rossi's battle skill while Si's button shows Initial Stroke, or while
+     Rossi's ultimate gauge is below three quarters; not while Si's combo is
+     lit.
 - **The gear to farm stays**: `efsim gear-loop`, from today's gear, ended on
   gear only 1.2% ± 0.6 (Gilberta casual) and 0.6% ± 0.1 (Mimino precise)
   ahead of it with the same list (before round 106's rule).
@@ -257,25 +308,21 @@ The scenarios:
 
 ## Numbers
 
-Sustained DPS over 300 s, 128 seeds from 40001, ± against the precise list
-here before (round 98's), on the same seeds and the same rules:
+Sustained DPS over 300 s. Precise: 128 seeds from 70001, ± against the
+precise list here before (round 106's), on the same seeds. Casual: round
+106, 128 seeds from 40001.
 
 | Player | List | Both starts | Full energy | From zero |
 |---|---|---|---|---|
 | **casual** | **casual** | **58,297** | 59,962 | 56,632 |
-| casual | the precise one before | 56,073 | 57,274 | 54,872 |
-| casual | precise | 56,467 (+0.7% ± 0.7) | 57,446 (+0.3% ± 1.0) | 55,488 (+1.1% ± 1.0) |
-| precise | the precise one before | 73,192 | 75,153 | 71,230 |
-| **precise** | **precise** | **74,683** (+2.0% ± 0.3) | 74,264 (−1.2% ± 0.5) | 75,103 (+5.4% ± 0.5) |
-| precise | casual | 67,230 (−8.1% ± 0.5) | 69,630 (−7.4% ± 0.6) | 64,830 (−9.0% ± 0.6) |
+| precise | the precise one before | 74,705 | 74,205 | 75,205 |
+| **precise** | **precise** | **79,212** (+6.0% ± 0.3) | 80,694 (+8.8% ± 0.4) | 77,730 (+3.4% ± 0.3) |
+| precise | casual | 67,158 (−10.1% ± 0.4) | 69,034 (−7.0% ± 0.5) | 65,282 (−13.2% ± 0.5) |
 
-The precise list gains in the fights that start with empty bars and loses a
-little in those that start with full ones: Si's ultimate held for the Heat
-to be gone delays the first one.
-
-**What the rule cost.** Until round 106 a pressed combo's icon stayed up and
-could be pressed again. On the same seeds that had made the casual list
-58,777 and the precise one before 76,052: 0.8% and 3.9% too much.
+The new list's lead is a little larger than that: the ones before opened with
+Si's ultimate, and from empty bars the 6 s that wait for it aren't counted
+([rules.md](../design/rules.md)). Over the whole 300 s it is +7.1% ± 0.4 (64
+seeds from 80001).
 
 The precise player reacts to everything in about 0.3 s; the casual player
 (docs/design/rules.md "The player model") notices a combo icon in about
@@ -284,53 +331,58 @@ The precise player reacts to everything in about 0.3 s; the casual player
 **How they were found.** The casual list is round 98's: the best of nine
 hand variants without its rule for Akekuri's battle skill, the plainest of
 those that were level; round 106's search under the casual player kept
-nothing. The precise one is round 98's searched again under the new rule,
-then made plainer by hand. The table's seeds decided nothing but one
-correction: that search had also let Akekuri's combo go during her own
-ultimate, which the example checks refuse, and the condition went back in
-(−0.04%). Both lists pass the example checks.
+nothing. The precise one was found from a bare list ("each combo as it
+lights up, each ultimate when ready"), not from the one before: 14,100 lists
+there, 20,800 from other starts, the last of them judged at reactions of 0.2,
+0.3, 0.4 and 0.5 s, then 15 plainer forms by hand, none as good. The table's
+seeds decided nothing. Both lists pass the example checks.
 
 ## Who to control
 
-**Si.** The same list played with Si and with Akekuri controlled (round
+**Si.** Casual: the same list with Si and with Akekuri controlled (round
 106), 48 seeds from 40001, both starts; ± paired:
 
-| Team | Player | List | Si | Akekuri | Akekuri against Si |
-|---|---|---|---|---|---|
-| with Mimino | casual | the casual list | 57,877 | 57,246 | **−1.1% ± 1.1** (full −2.0% ± 1.4, zero −0.2% ± 1.6) |
-| with Gilberta | casual | hers | 68,255 | 65,555 | **−4.0% ± 1.0** (−2.7% ± 1.5 / −5.2% ± 1.5) |
-| with Mimino | precise | the precise list | 74,749 | 71,961 | **−3.7% ± 0.4** (−1.3% ± 0.7 / −6.1% ± 0.4) |
-| with Gilberta | precise | hers | 97,726 | 90,226 | **−7.7% ± 0.4** (−7.3% ± 0.5 / −8.0% ± 0.5) |
+| Team | List | Si | Akekuri | Akekuri against Si |
+|---|---|---|---|---|
+| with Mimino | the casual list | 57,877 | 57,246 | **−1.1% ± 1.1** (full −2.0% ± 1.4, zero −0.2% ± 1.6) |
+| with Gilberta | hers | 68,255 | 65,555 | **−4.0% ± 1.0** (−2.7% ± 1.5 / −5.2% ± 1.5) |
+
+Played precisely (round 118, 128 seeds from 70001), and with a list searched
+for Akekuri controlled (4,500 and 11,000 lists):
+
+| Team | Si | Akekuri, Si's list | Akekuri, her own list | Rossi, Si's list |
+|---|---|---|---|---|
+| with Mimino | **79,212** | −9.6% ± 0.3 | −5.2% ± 0.2 | −19.7% ± 0.3 |
+| with Gilberta | **97,664** | −8.4% ± 0.2 | −4.7% ± 0.3 | −23.8% ± 0.2 |
+| with Mimino, new gear | **87,257** | −9.9% ± 0.2 | | −17.1% ± 0.2 |
 
 - **With Mimino and a casual player it's level or nearly so**: 1% behind,
   within the noise, after 2.2% ± 1.1 in round 98. Whoever feels better to
   play costs next to nothing there.
 - **How hard was it tried?** In round 98 Akekuri had two guided searches of
   her own for the casual player, one with each fourth operator; neither
-  kept an edit. **Played precisely she had none**, only forms made for Si,
-  so those gaps may be a little too wide.
-- **Rossi controlled** was further behind in round 98: −2.7% ± 0.9 casual
-  and −8.5% ± 0.6 precise with Mimino, −11.5% ± 1.0 and −25.3% ± 0.5 with
-  Gilberta (not played again since).
+  kept an edit.
+- **Rossi controlled**, casual, was further behind in round 98: −2.7% ± 0.9
+  with Mimino, −11.5% ± 1.0 with Gilberta (not played again since).
 - **Why Si.** The controlled operator's whole basic chain lands: beside
   Mimino, casually, control is worth about 6,000 DPS on Si's basic attacks
   and 4,000 on Akekuri's (8 seeds, full energy). The presses are the same.
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind`, 8 seeds, full energy: the casual
-list under `--player casual` (seeds from 18001, 60,815 DPS) and the precise
-list (seeds from 11001, 74,285 DPS). "Credited" is the damage an operator is
-responsible for, its buffs on the others' hits included:
+`efsim rules --contribution --by-kind`, full energy: the casual list under
+`--player casual` (round 106, 8 seeds from 18001, 60,815 DPS) and the precise
+list (round 118, 16 seeds from 10001, 81,412 DPS). "Credited" is the damage
+an operator is responsible for, its buffs on the others' hits included:
 
 | Operator | casual: own hits | credited | precise: own hits | credited | Mostly (casual) |
 |---|---|---|---|---|---|
-| Rossi | 59.4% | 39.7% | 63.0% | 41.7% | battle skill 24.4% and ultimate 20.6% of the team's damage |
-| Si | 32.9% | 33.9% | 29.9% | 30.3% | own hits; Jade Vessel's debuff 5.4%, the ultimate's Amp 3.8% |
-| Akekuri | 3.7% | 16.1% | 3.4% | 16.8% | team ATK 5.8%, her set's team DMG 4.3%, SP 4.0% |
-| Mimino | 3.9% | 10.3% | 3.7% | 11.2% | three quarters of it on her teammates' hits |
+| Rossi | 59.4% | 39.7% | 63.3% | 41.6% | battle skill 24.4% and ultimate 20.6% of the team's damage |
+| Si | 32.9% | 33.9% | 30.7% | 33.4% | own hits; Jade Vessel's debuff 5.4%, the ultimate's Amp 3.8% |
+| Akekuri | 3.7% | 16.1% | 2.7% | 15.9% | team ATK 5.8%, her set's team DMG 4.3%, SP 4.0% |
+| Mimino | 3.9% | 10.3% | 3.4% | 9.2% | three quarters of it on her teammates' hits |
 
-SP: 14.83 a second (casual), 15.15 (precise). Artful Intent's burst is
+SP: 14.83 a second (casual), 15.65 (precise). Artful Intent's burst is
 Si's alone since round 107: Akekuri's SP has no part in it. Until then the
 same casual fights gave Si 32.4% and Akekuri 17.6%.
 
@@ -340,29 +392,31 @@ same casual fights gave Si 32.4% and Akekuri 17.6%.
 for the slot (round 106, today's rules), Si, Rossi and Akekuri
 unchanged, each with lists of its own for each player; the owner's builds.
 Sustained DPS over 300 s, the mean of a full and an empty start, 128 seeds
-from 40001, paired against Mimino's:
+from 40001 (casual) and from 70001 (precise), paired against Mimino's.
+**Mimino's and Gilberta's precise lists were searched again in round 118, the
+other three weren't**, so those are a few points too low beside Mimino:
 
 | In the slot | casual | full / from zero | precise | full / from zero | Lists |
 |---|---|---|---|---|---|
-| **Gilberta** (P2) | **68,460 (+17.4% ± 0.7)** | +15.8% ± 0.9 / +19.2% ± 1.2 | **97,752 (+30.9% ± 0.3)** | +33.5% ± 0.4 / +28.3% ± 0.4 | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [precise](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json) |
-| Pogranichnik (P0) | 63,033 (+8.1% ± 0.7) | +6.6% ± 1.1 / +9.8% ± 1.0 | 84,542 (+13.2% ± 0.3) | +16.5% ± 0.5 / +9.9% ± 0.5 | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [precise](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
-| Perlica (P5) | 61,628 (+5.7% ± 0.7) | +4.9% ± 0.9 / +6.6% ± 0.9 | 81,668 (+9.4% ± 0.3) | +13.3% ± 0.5 / +5.4% ± 0.4 | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [precise](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
-| Arcane (P0) | 59,188 (+1.5% ± 0.6) | +0.7% ± 0.8 / +2.4% ± 0.9 | 72,652 (−2.7% ± 0.3) | −0.6% ± 0.5 / −4.8% ± 0.4 | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [precise](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
-| **Mimino** (P0) | 58,297 | 59,962 / 56,632 | 74,683 | 74,264 / 75,103 | [casual](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), [precise](../../examples/si-mimino-rossi-akekuri.rules.json) |
+| **Gilberta** (P2) | **68,460 (+17.4% ± 0.7)** | +15.8% ± 0.9 / +19.2% ± 1.2 | **97,664 (+23.3% ± 0.3)** | +23.0% ± 0.4 / +23.7% ± 0.4 | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [precise](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json) |
+| Pogranichnik (P0) | 63,033 (+8.1% ± 0.7) | +6.6% ± 1.1 / +9.8% ± 1.0 | 85,011 (+7.3% ± 0.4) | +7.7% ± 0.5 / +7.0% ± 0.5 | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [precise](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
+| Perlica (P5) | 61,628 (+5.7% ± 0.7) | +4.9% ± 0.9 / +6.6% ± 0.9 | 82,080 (+3.6% ± 0.3) | +5.1% ± 0.4 / +2.1% ± 0.4 | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [precise](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
+| Arcane (P0) | 59,188 (+1.5% ± 0.6) | +0.7% ± 0.8 / +2.4% ± 0.9 | 72,591 (−8.4% ± 0.3) | −8.9% ± 0.4 / −7.8% ± 0.4 | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [precise](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
+| **Mimino** (P0) | 58,297 | 59,962 / 56,632 | 79,212 | 80,694 / 77,730 | [casual](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), [precise](../../examples/si-mimino-rossi-akekuri.rules.json) |
 
 - **Why Gilberta.** Her ultimate's field makes the enemy take more Arts
   damage, her talent gives Rossi and Si ultimate energy, and she costs no
   SP. Rossi's ultimate deals 34,142 DPS beside her (precise, 8 seeds, full
   energy), about twice what it does beside Mimino. Holding the field for
   Rossi's ultimate is the edit that helped both players.
-- **Gilberta has been first with every list tried**, in rounds 86, 98 and
-  106. How far first depends on the lists, and a longer search could move
+- **Gilberta has been first with every list tried**, in rounds 86, 98, 106
+  and 118. How far first depends on the lists, and a longer search could move
   any of them.
 - **Pogranichnik** is ahead of Perlica for both players, a little casually
   and clearly played precisely. His build has Thermite Cutter without
   dupes.
-- **Arcane** is no better than Mimino: level for a casual player, a little
-  behind precisely.
+- **Arcane** is no better than Mimino: level for a casual player, behind
+  precisely.
 - **What round 106's searches gained**, same seeds and rules: the precise
   lists of Gilberta 2.5%, Perlica 2.8% and Mimino 2.0%; Pogranichnik's,
   Arcane's and all the casual ones stay as they were.

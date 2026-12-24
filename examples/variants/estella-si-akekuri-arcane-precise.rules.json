@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella, Si, Akekuri, Arcane for a player with fast reactions (docs/teams/estella-si-akekuri-arcane.md \"If you react fast\"). Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on, against examples/estella-si-akekuri-arcane.rules.json: 51,222 -> 54,777, +6.9% ± 0.3 (+5.3% ± 0.3 over the whole fight, the 6 s an opener waits from empty bars counted); for the casual player the same (-0.1% ± 0.5). 10 rules as there, with harder signs: SP at 200 for Si's ultimate, Si's combo off cooldown or the Stagger bar at 70% for Akekuri's battle skill. The example checks pass.",
+  "opener": [{"operator": "Estella", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Si"}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Estella"}, {"staggered": true}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}, {"any": [{"comboCooldown": "Si"}, {"stagger": {"atLeast": 70}}]}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}}
+  ]
+}
