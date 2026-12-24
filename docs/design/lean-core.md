@@ -359,7 +359,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5178 | 117 | 128 | 300 |
+| 5185 | 117 | 128 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -371,7 +371,11 @@ kept by the core. The last line says of an energy gain whether the efficiency is
 of either kind in one trigger. They were 5069 until the guided search's rollouts came (round 111,
 [how](rules.md#rollouts-on-the-lean-core-round-111)): 109 lines, of which 13 tell the cues of each
 moment: the rollouts' edits are made of them. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
-cues from what the list's own run notes before each press, which has no rule that is looked at and never followed.
+cues from what the list's own run notes before each press, which has no rule that is looked at and never followed. They were
+5178 until the player looked at the gauges while no combo is wanted (round 119): seven lines, for since when that is so and
+the second delay it gives a gauge. Tried instead: whether SP is the last thing a rule lacks and whether what each thing was
+seen as is remembered, both longer and no better; without the gauge's own delay as the longest it takes, two lines less, some
+lists stop.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
