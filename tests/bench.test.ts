@@ -16,6 +16,9 @@ describe("bench", () => {
     expect(variants.map((v) => [v.name, v.command])).toEqual([["old", "a cmd"], ["new", "b cmd"]]);
     expect(parseArgs(["x"]).variants[0]?.name).toBe("A");
     expect(() => parseArgs([])).toThrow(/usage/);
+    // An option it doesn't know was timed as a command, in an exclusive ticket estimated at 120 min (round 93).
+    expect(() => parseArgs(["--lock", "--runs", "5", "a cmd"])).toThrow(/no option --runs: the number of runs is -n/);
+    expect(() => parseArgs(["a cmd", "--names=a"])).toThrow(/no option --names=a\. usage/);
   });
 
   // Round 58 (the round-57-test-time report points 1 and 3): a paired A/B of two commits' code, followed while it runs.

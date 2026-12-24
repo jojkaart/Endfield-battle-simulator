@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Round 112: the review's text and small tools](2026-12-24-03-round-112-the-review-s-text-and-small-tools.md)
 - [2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped](2026-12-24-02-round-108-the-build-the-gear-step-that-plays-less-ends.md)
 - [2026-12-24: Friction round 110: the paperwork](2026-12-24-01-friction-round-110-the-paperwork.md)
 - [2026-12-23: Contribution on the lean core, and what passes on ultimate energy](2026-12-23-22-contribution-on-the-lean-core-and-what-passes-on-ultimate.md)

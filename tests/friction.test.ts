@@ -210,6 +210,24 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
     expect(summaryDraft([{ name: report, text: "## 5. Five" }], log, { mergeTests: "41 of 41 files" })).toContain("- The lead's merge tests (npm run merge -- --tests): 41 of 41 files\n");
   });
 
+  // Rounds 73 and 84: the line was a placeholder, and the brief it was to be filled from had none.
+  it("fills an agent's final checks from the runs recorded at its commits", () => {
+    const at = (commit: string) => commit.padEnd(40, "0");
+    const steps = [
+      { step: "test", files: "all" as const, ms: 480_000, at: 1, commit: at("eee0001"), ok: false },
+      { step: "test", files: "all" as const, ms: 480_000, at: 2, commit: at("eee0002"), ok: false, timeouts: 1 },
+      { step: "test", files: 1, ms: 60_000, at: 3, commit: at("eee0002"), ok: true, rerun: true as const },
+      { step: "logs", files: 17, ms: 420_000, at: 4, commit: at("eee0002"), ok: true },
+      { step: "logs", files: "all" as const, ms: 1, at: 5, commit: at("fff0001"), ok: false },
+      { step: "logs", files: "all" as const, ms: 1, at: 6 },
+    ];
+    const runs = { steps, snapshots: [{ commit: at("eee0001") }, { commit: at("eee0002") }, { commit: at("fff0001") }, {}] };
+    const rows: CommitRow[] = [...log, { hash: "eee0002", message: "the journal", agent: "agent E" }, { hash: "abc0001", message: "x", agent: "agent F" }];
+    const out = summaryDraft([{ name: report, text: "## 5. Five" }], rows, { agents: agentMap("wt-e=E,wt-f=F"), runs });
+    expect(out).toContain("- agent E (wt-e): snapshots:update: a full run at eee00020 (its verdict line: from the hand-back); premerge: test timed out in 1 file(s) (all files, 8 min), test again passed (1 files, 1 min), logs passed (17 files, 7 min) at eee00020; identity:");
+    expect(out).toContain("- agent F (wt-f): snapshots:update: no full run recorded; premerge: no suite recorded; identity:");
+  });
+
   // Round 68 (the round-66-paperwork report point 4): the outcomes' tally by kind.
   it("tallies the outcome drafts by kind", () => {
     expect(["done (a1): x", "done (a1) but its count (carried: b.md point 2): x", "done but its count (carried: b.md point 1)", "done (a1): x; carried (b.md point 3)", "carried (b.md point 4)", "carried (b.md point 5; carried whole: y)", "", "already so"].map(outcomeKind)).toEqual(["done", "done in part", "done in part", "done in part", "carried", "carried", "to fill", "to fill"]);
