@@ -1,7 +1,7 @@
 ## 2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them
 
 **Goal.** Two thirds of a gear loop's CPU are the guided search's rollouts, on the old engine. A plan to play them on the
-lean core, with its cost measured first ([the plan](../design/rules.md#rollouts-on-the-lean-core-round-111-planned)).
+lean core, with its cost measured first ([the plan](../design/rules.md#rollouts-on-the-lean-core-round-111)).
 
 **What was done.** A prototype of 90 lines in the core (docs/tried/2026-12-23-rollouts-on-the-core.diff) and a probe that
 plays the old engine's rollouts on both (scripts/probes/planning/rollout-cost.ts). On three teams, both starts, a rollout

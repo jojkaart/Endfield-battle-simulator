@@ -123,8 +123,8 @@ gear, both refused inside examples/ (advice, never an example).
 
 Cost: each round is a gear ascent (about 1,000–1,500 runs) and a guided
 search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
-play on the lean core in one thread; the list search's rollouts and its
-analysis still take the old engine and its workers, so run it under `node
+play on the lean core in one thread, the list search's rollouts too since
+round 111; its analysis still takes the old engine and its workers, so run it under `node
 scripts/with-lock.ts --workers <n>` in background mode. Measured (round
 105, 3 workers, a machine others used too): two rounds for
 Si–Mimino–Rossi–Endministrator, 4,456 runs, in 4 and in 6 min (three

@@ -125,8 +125,8 @@ only where it hides such a mechanism.
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
   `diagnose`, its tables too (round 107). Next its step 4, contribution;
-  what makes a search with rollouts slow now are the rollouts, on the old
-  engine until stage 4.
+  the guided search's rollouts are the core's since round 111, its analysis
+  is the old engine's until stage 4.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
   points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
