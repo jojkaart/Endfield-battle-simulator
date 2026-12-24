@@ -33,6 +33,8 @@
 //            and whether the difference is more than the noise (a copy of it in scratch/at/, its core built once); before
 //            that the same of compiling the team
 //   --team   a scenario without .scenario.json, its rules beside it (default examples/si-mimino-rossi-akekuri)
+// What compares, breaks or times ends with `EFSIM-DONE lean-<what> pass|fail`, so that `node scripts/runstate.ts wait
+// <its output> lean-<what>` can wait for it.
 import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -44,6 +46,7 @@ import * as lean from "@efsim/lean";
 import { ComparedFight, USUAL_PLAYER, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
 import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
+import { doneLine } from "./done-line.ts";
 import { breakRules } from "./lean-break.ts";
 import { playRandom, randomLists, randomTeams } from "./lean-random.ts";
 import { sizeLines } from "./lean-sizes.ts";
@@ -285,7 +288,7 @@ async function main(argv: readonly string[]): Promise<number> {
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options });
   switch (positionals[0]) {
     case "break":
-      return breakRules(positionals.slice(1), values.with, say) ? 0 : 1;
+      return ended("break", () => (breakRules(positionals.slice(1), values.with, say) ? 0 : 1));
     case "build":
       say(builtCore());
       return 0;
@@ -297,10 +300,34 @@ async function main(argv: readonly string[]): Promise<number> {
     case "sizes":
       sizeLines().forEach(say);
       return 0;
+    case "census":
+      printCensus(readFight(values.team), named(values.with));
+      return 0;
+    case "match":
+    case "builds":
+    case "random":
+    case "models":
+    case "speed":
+      return ended(positionals[0], () => onTeam(positionals[0] as OnTeam, values));
     default:
-      return onTeam(positionals[0], values);
+      process.stderr.write("node scripts/lean.ts match | builds | random | census | models | speed | sizes | break | build | lint (its header has the options)\n");
+      return 1;
   }
 }
+
+/** Runs what may take minutes, and says at its end that it is over, an error's too. */
+async function ended(what: string, run: () => number | Promise<number>): Promise<number> {
+  let code = 1;
+  try {
+    code = await run();
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.stack : String(error)}\n`);
+  }
+  say(doneLine(`lean-${what}`, code === 0 ? "pass" : "fail"));
+  return code;
+}
+
+type OnTeam = "match" | "builds" | "random" | "models" | "speed";
 
 interface Options {
   readonly against?: string | undefined;
@@ -320,7 +347,7 @@ interface Options {
 
 const named = (list: string) => list.split(",").map((name) => name.trim()).filter(Boolean);
 
-async function onTeam(what: string | undefined, values: Options): Promise<number> {
+async function onTeam(what: OnTeam, values: Options): Promise<number> {
   const fight = readFight(values.team);
   const player = values.player === "tight" ? null : PLAYER_PROFILES[values.player];
   if (player === undefined) throw new Error(`no player ${values.player}: tight, ${Object.keys(PLAYER_PROFILES).join(", ")}`);
@@ -339,9 +366,6 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       const make = values.teams || values.kits ? randomTeams(fight, named(values.kits), player) : randomLists(fight, player);
       return playRandom(make, Number(values.seed), Number(values.lists), say) ? 0 : 1;
     }
-    case "census":
-      printCensus(fight, named(values.with));
-      return 0;
     case "models": {
       if (!values.against) throw new Error("models --against <ref>: against which commit's compiler?");
       // It reads the example fight as it loads, as lean-made-up.ts does.
@@ -352,9 +376,6 @@ async function onTeam(what: string | undefined, values: Options): Promise<number
       if (values.against) await speedAgainst(fight, values.against, player);
       else speed(fight, player);
       return 0;
-    default:
-      process.stderr.write("node scripts/lean.ts match | builds | random | census | models | speed | sizes | break | build | lint (its header has the options)\n");
-      return 1;
   }
 }
 

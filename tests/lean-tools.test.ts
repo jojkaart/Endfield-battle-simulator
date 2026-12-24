@@ -1,5 +1,6 @@
 // The lean core's own tools (node scripts/lean.ts): what they work out before they run anything long.
 // scans: none
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,6 +30,14 @@ describe("the built core", () => {
     dropOldest(dir, 2);
     expect(readdirSync(dir).sort()).toEqual(["a", "c", "target"]);
   });
+});
+
+describe("a command that may take minutes", () => {
+  it("ends with its done line, after an error too", () => {
+    const lastLine = (...args: string[]) => spawnSync(process.execPath, ["scripts/lean.ts", ...args], { cwd: REPO_ROOT, encoding: "utf8" }).stdout.trim().split("\n").at(-1);
+    expect(lastLine("random", "--made-up", "--lists", "1")).toBe("EFSIM-DONE lean-random pass");
+    expect(lastLine("match", "--player", "nobody")).toBe("EFSIM-DONE lean-match fail");
+  }, testTimeout(30_000));
 });
 
 describe("break", () => {
