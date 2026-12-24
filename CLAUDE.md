@@ -115,7 +115,7 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (docs/design/rules.md "Which engine plays it"); the guided search, `gear
   --rules`, `gear-loop` and `diagnose` play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses and the rollouts are still
+  naming what it lacks; what a kept list misses is still
   the old engine's; a table of `diagnose` or of `rules --contribution`
   comes from what the core recorded (packages/lean diagnosis.ts,
   contribution.ts), its test on a fight small enough to count by hand
@@ -574,9 +574,10 @@ lines each side's CPU and runs, a search's speed claim; round 84; under
 base through at-commit, `--with` here; round 72); `--guided` also asks
 the list's own fights with other decisions tried along them
 (`--rollouts stuck|every|none`, default the round after one that kept
-nothing; docs/design/rules.md "Rollouts from the list's own fight"), and
-what a list does wrong, by rule and cue: `node
-scripts/probes/planning/rollouts.ts collect|report|explain|improve`; search
+nothing; docs/design/rules.md "Rollouts from the list's own fight"; a
+change to which decisions they try is measured with `node
+scripts/probes/planning/rollout-draws.ts`, never by whole searches, which
+chance decides); search
 a list under the player who will play it (`--player casual`; round 85;
 the player notices what there is to see, not rules, noticing.ts: a list
 reworded is worth the same, which a change to the player model checks
