@@ -286,8 +286,10 @@ ready: that costs least of what makes it easier.
 
 **How it was found.** Eight searches from the casual list, the precise one,
 one made worse on purpose and two shortened by hand, 43,000 lists in all, and
-some 90 by hand. The best one found is 1.1% ahead of this list (73,397) with
-harder cues, so the easier one stands.
+some 90 by hand. The best one found is 1.1% ahead of this list (73,397) but
+harder: Liino's battle skill waits until Kay holds fewer than three weapons,
+Kay's combo comes right behind Typhoeus's ultimate, and Arcane's ultimate
+waits while Typhoeus's combo is lit. Not worth a second list.
 
 ### The precise list
 
@@ -372,5 +374,9 @@ every button as it comes gave less, 56,338):
 | Liino | 37,008 (−49.0% ± 0.4) | 51,427 (−29.1% ± 0.4) |
 
 If you'd rather play someone else, Arcane costs least, with the same list.
+The own lists are in
+[examples/variants/controlled](../../examples/variants/controlled/), apart
+from the lists to play: they fail the example checks (Typhoeus's combo ends
+the hovering of her own ultimate), so no test holds them to those.
 The precise list isn't made for it: −74% with Arcane controlled (precise
 player, 32 seeds from 52001).

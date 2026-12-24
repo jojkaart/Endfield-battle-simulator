@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "Typhoeus, Arcane, Liino, Kay with Liino controlled, for the casual player: what docs/teams/typhoeus-arcane-liino-kay.md \"Who to control\" compares, not a list to play. Play it with `efsim rules examples/typhoeus-arcane-liino-kay.scenario.json <this file> --controlled-variant Liino --player casual`. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on: 51,427, -29.1% ± 0.4 against Typhoeus controlled with the casual list. It fails the example checks (5 of the 6 runs from seed 1001 with Liino controlled): Typhoeus's combo ends the hovering of Typhoeus's own ultimate.",
+  "opener": [{"operator": "Liino", "cast": "battle"}],
+  "rules": [
+    {"when": {"buff": {"operator": "Liino", "buff": "vocalist_stance"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "End Stance"}},
+    {"when": {"ultimate": "Liino"}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Kay", "cast": "ultimate"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"not": {"combo": "Kay"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 2}}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}]}, "do": [{"operator": "Typhoeus", "cast": "ultimate"}, {"operator": "Kay", "cast": "combo"}]},
+    {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, "do": {"operator": "Kay", "cast": "battle"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"any": [{"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 4}}, {"staggered": false}]}]}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}
