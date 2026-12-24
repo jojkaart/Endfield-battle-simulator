@@ -26,16 +26,17 @@ export function levelCoefficient(team: Team, operator: number, kind: ReactionKin
 
 /** The damage of the statuses an operator causes, with the coefficient of their level; `factor`: what a kit makes of one. */
 export function statusHits(team: Team, classes: Classes, operator: number, factor: (status: PhysicalStatus) => number): object {
-  const hit = (kind: ReactionKind, element: string, level: number, times = 1) => ({
-    class: classes.ofStatus(operator, element, kind),
-    strength: reactionBase(kind, level) * levelCoefficient(team, operator, kind) * times,
-  });
+  const byLevel = (kind: ReactionKind, element: string, levels: readonly number[] = LEVELS, times = 1) => {
+    const number = classes.ofStatus(operator, element, kind);
+    const coefficient = levelCoefficient(team, operator, kind);
+    return levels.map((level) => ({ class: number, strength: reactionBase(kind, level) * coefficient * times }));
+  };
   return {
-    burst: byElement((element) => hit("burst", element, 1)),
-    reaction: byReaction((_reaction, element) => LEVELS.map((level) => hit("reaction", element, level))),
-    combustionTick: LEVELS.map((level) => hit("combustionTick", "fire", level)),
-    physical: byPhysical((status) => LEVELS.map((level) => hit(status, "physical", level, factor(status)))),
-    shatter: LEVELS.map((level) => hit("shatter", "physical", level)),
+    burst: byElement((element) => byLevel("burst", element, [1])[0]),
+    reaction: byReaction((_reaction, element) => byLevel("reaction", element)),
+    combustionTick: byLevel("combustionTick", "fire"),
+    physical: byPhysical((status) => byLevel(status, "physical", LEVELS, factor(status))),
+    shatter: byLevel("shatter", "physical"),
   };
 }
 

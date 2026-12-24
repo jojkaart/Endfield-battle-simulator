@@ -96,9 +96,11 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   team.gaps.lackIf(on.event === "cast" && by === "controlled" && team.takingControl.length > 0, where, "the controlled operator's cast where one takes control");
   if (on.event === "comboCooldownEnded") checkCooldownEnd(parts, operator, where);
   // A Link comes to the team at once: the core knows only who gave it.
-  const asksWhom = by === "controlled" || part.cooldownPer !== undefined || /"event(Subject|Operator)"/.test(JSON.stringify([condition ?? null, actions]));
-  team.gaps.lackIf(on.event === "linkGained" && asksWhom, where, "whom a Link comes to");
-  const reader = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
+  const asksWhom = () => by === "controlled" || part.cooldownPer !== undefined || /"event(Subject|Operator)"/.test(JSON.stringify([condition ?? null, actions]));
+  team.gaps.lackIf(on.event === "linkGained" && asksWhom(), where, "whom a Link comes to");
+  const reader: Giver = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
+  // An action knows what those before it used up.
+  const ofActions: Giver = { ...reader, event: [...reader.event, "consumed"] };
   const ofCast = !detached || launch !== undefined;
   return {
     owner: operator,
@@ -109,8 +111,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
     delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
-    // An action knows what those before it used up.
-    actions: actions.flatMap((action) => compileAction(parts, action, { ...reader, event: [...reader.event, "consumed"] })),
+    actions: actions.flatMap((action) => compileAction(parts, action, ofActions)),
   };
 }
 

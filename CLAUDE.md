@@ -124,7 +124,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
-  scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
+  scripts/lean.ts match|builds|census|models|speed|build|lint` (a change of
+  the kit compiler that is to change nothing: `models --against <base>
+  --lists 200`, every model, name and refusal the same text; round 109); `npm run lint`
   and lint:changed run rustfmt and clippy on it. A new feature: refused
   by name until the compiler (src/compiler/) and the core both know it,
   with a rule's test on a made-up kit (tests/lean-rules.test.ts) and the

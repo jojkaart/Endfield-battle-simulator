@@ -52,11 +52,11 @@ export function waysOver(team: Team, expressions: Expressions, { part }: Owned<K
 export function interruptions(team: Team, operator: number, timing: SkillTiming, ways: readonly WayOver[], where: string): object {
   team.gaps.lackIf(team.takingControl.includes(operator) && timing.channels.some((x) => x.cantSwitch), where, "a skill that holds off a swap from who takes control");
   const goesOver = ways.map(({ from, to, skills, condition }) => {
-    const into = (is: (skill: KitSkill) => boolean) => team.skillsOf(operator, (x) => skills.includes(x.skillId) && is(x));
+    const all = team.skillsOf(operator, (skill) => skills.includes(skill.skillId));
     // The chain's next step has judged the condition; nothing else the core has remembers it.
-    const isStep = (skill: KitSkill) => condition === null || skill.chainStep === true;
-    team.gaps.lackIf(from < timing.exclusiveFrames && into((x) => !isStep(x)).length > 0, where, "a conditional window into a skill that is no next step");
-    return { from, until: to, skills: into(isStep), asNextStep: condition !== null };
+    const into = condition === null ? all : all.filter((skill) => team.skills[skill]?.part.chainStep);
+    team.gaps.lackIf(from < timing.exclusiveFrames && into.length < all.length, where, "a conditional window into a skill that is no next step");
+    return { from, until: to, skills: into, asNextStep: condition !== null };
   });
   const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill }) => (cantCastSkill ? [{ from, until: to, butUltimates: finisher === true }] : []));
   const marks = (timing.interruptibleFrom ?? []).filter((mark) => mark < timing.exclusiveFrames);

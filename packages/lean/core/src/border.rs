@@ -78,11 +78,12 @@ extern "C" fn length() -> usize {
     TEXT.with_borrow(|text| text.len())
 }
 
-/// Reads the text Node wrote; what doesn't fit the structs is refused by its place in it.
+/// Reads the text Node wrote; what doesn't fit the structs is refused by its place in it. Keeping track of the place takes
+/// longer than reading, so only a text that didn't fit is read again with it.
 fn asked<T: DeserializeOwned>() -> T {
     let text = TEXT.take();
-    let mut reader = serde_json::Deserializer::from_slice(&text);
-    let read = serde_path_to_error::deserialize(&mut reader);
+    let reader = || serde_json::Deserializer::from_slice(&text);
+    let read = T::deserialize(&mut reader()).or_else(|_| serde_path_to_error::deserialize(&mut reader()));
     read.unwrap_or_else(|error| panic!("the core and what it was given don't fit: {error}"))
 }
 

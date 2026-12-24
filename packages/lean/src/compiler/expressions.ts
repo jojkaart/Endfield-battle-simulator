@@ -145,10 +145,10 @@ export class Expressions {
   }
 
   /** What a build alone says about its kit: the engine's context without a fight. */
-  context(reader: Reader): EvalContext {
+  private context({ operator, skillId }: Reader): EvalContext {
     const { ctx, data, builds } = this.team;
     const { rank, superArmor } = ctx.enemy;
-    return evalContext(data, this.team.build(reader.operator), this.team.panel(reader.operator), reader.skillId, {
+    return evalContext(data, this.team.build(operator), this.team.panel(operator), skillId, {
       team: builds,
       ...(this.team.takingControl.length === 0 ? { controlled: this.team.id(this.team.controlled) } : {}),
       enemyHp: 1,
@@ -159,6 +159,7 @@ export class Expressions {
 
   /** A value the build fixes, or undefined. */
   fixed(value: ValueExpr, reader: Reader): number | undefined {
+    if (typeof value === "number") return value;
     if (this.readsBuffed(value, reader.operator)) {
       if (reader.attribute) return undefined;
       this.team.gaps.lack(reader.where, "a value of an attribute a buff changes");

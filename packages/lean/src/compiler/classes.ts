@@ -1,9 +1,7 @@
 // Damage classes: hits every modifier treats alike. A class's zones start at what the panel gives, whatever a fight can't
 // change folded in (ATK with the enemy's defence, resistance), and each buff's part is what it adds to them.
-import { isDeepStrictEqual } from "node:util";
 import { Attr, attrModifier, attrTotal, type AttrType, type KitBuffModifier, type KitHit, type SkillType, type Zone } from "@efsim/engine";
 import { NEVER, type Condition } from "./expressions.ts";
-
 import type { Team } from "./team.ts";
 
 /** What modifiers can tell apart about a hit. */
@@ -83,6 +81,8 @@ const ZONES: readonly (readonly [Zone, string])[] = [
   ["multiplicative", "multiplicative"],
 ];
 
+const NAMES = Object.fromEntries(ZONES) as Record<Zone, string>;
+
 /** Whether a kit's modifier may count in the zone; the attributes' is the compiler's (attributes.ts). */
 export function isZone(zone: Zone): boolean {
   return zone !== "attribute" && ZONES.some(([name]) => name === zone);
@@ -100,20 +100,34 @@ interface Start {
   readonly per: number;
 }
 
+/** An attribute of a panel, as a modifier of the hits it counts for: always, or only against a Staggered enemy. */
+interface InPanel extends Omit<Modifier, "conditions"> {
+  readonly onlyStaggered: boolean;
+}
+
+/** A buff's modifier for one operator, the condition theirs. */
+interface Given {
+  readonly modifier: Modifier;
+  readonly condition: Condition;
+}
+
 const PERCENT = 1 / 100;
 
 export class Classes {
   readonly list: DamageClass[] = [];
-
   private readonly team: Team;
+  /** By a class as text, which has all of its fields. */
+  private readonly numbers = new Map<string, number>();
 
   constructor(team: Team) {
     this.team = team;
   }
 
   number(wanted: DamageClass): number {
-    const at = this.list.findIndex((x) => isDeepStrictEqual(x, wanted));
-    return at >= 0 ? at : this.list.push(wanted) - 1;
+    const text = JSON.stringify(wanted);
+    const number = this.numbers.get(text) ?? this.list.push(wanted) - 1;
+    this.numbers.set(text, number);
+    return number;
   }
 
   /** The class of a status's own damage. */
@@ -123,53 +137,57 @@ export class Classes {
 
   /** The classes for the core, given every buff's modifiers and, by operator, whether they have it. */
   compile(buffs: readonly { readonly modifiers: readonly Modifier[]; readonly reaches: readonly boolean[] }[]): object[] {
+    const defence = this.defence();
+    const ofOperator = this.team.builds.map((_, operator) => ({
+      panel: this.panelOf(operator),
+      given: buffs.map((buff) => (buff.reaches[operator] ? givenTo(operator, buff.modifiers) : [])),
+    }));
     return this.list.map((of) => {
-      const zones = ZONES.map(([zone, name]) => ({ zone, name, ...this.start(of, zone) }));
-      const effect = ({ zone, amount, conditions }: Modifier) => {
-        const { name, per } = zones.find((x) => x.zone === zone) as (typeof zones)[number];
-        const condition = conditions[of.operator] ?? null;
-        return condition === NEVER || per === 0 ? [] : [{ zone: name, amount: amount * per, condition }];
-      };
-
-      return {
-        operator: of.operator,
-        arts: of.element !== "physical",
-        ofStatus: of.ofStatus,
-        start: Object.fromEntries(zones.map((x) => [x.name, x.start])),
-        effects: buffs.map((buff) => buff.modifiers.filter((x) => buff.reaches[of.operator] && concerns(x, of)).flatMap(effect)),
-        againstStaggered: sum(this.inPanel(of, "damageBonus", true)),
-      };
+      const { panel, given } = ofOperator[of.operator] as (typeof ofOperator)[number];
+      const inPanel = panel.filter((x) => concerns(x, of));
+      const always = [...inPanel.filter((x) => !x.onlyStaggered), ...of.own.bonuses];
+      const start: Record<string, number> = {};
+      const per: Partial<Record<Zone, number>> = {};
+      for (const [zone, name] of ZONES) {
+        const ofZone = this.start(of, zone, always.filter((x) => x.zone === zone).map((x) => x.amount), defence);
+        start[name] = ofZone.start;
+        per[zone] = ofZone.per;
+      }
+      const effects = given.map((all) => {
+        if (all.length === 0) return all;
+        const theirs = all.filter(({ modifier }) => per[modifier.zone] !== 0 && concerns(modifier, of));
+        return theirs.map(({ modifier: { zone, amount }, condition }) => ({ zone: NAMES[zone], amount: amount * (per[zone] as number), condition }));
+      });
+      const againstStaggered = sum(inPanel.filter((x) => x.onlyStaggered && x.zone === "damageBonus").map((x) => x.amount));
+      return { operator: of.operator, arts: of.element !== "physical", ofStatus: of.ofStatus, start, effects, againstStaggered };
     });
   }
 
-  private start(of: DamageClass, zone: Zone): Start {
-    const ofItsOwn = of.own.bonuses.filter((x) => x.zone === zone).map((x) => x.amount);
-    const inPanel = [...this.inPanel(of, zone), ...ofItsOwn];
-    if (zone === "atk") return this.atk(of, inPanel);
+  private start(of: DamageClass, zone: Zone, always: readonly number[], defence: number): Start {
+    if (zone === "atk") return this.atk(of, always, defence);
     if (zone === "attribute") {
       return of.own.withoutAtk ? { start: 1, per: 0 } : { start: this.team.panel(of.operator).atk.attributeBonus, per: 1 };
     }
     if (zone === "susceptibility") {
       const per = of.own.susceptibility;
-      return { start: 1 + sum(inPanel) * per, per };
+      return { start: 1 + sum(always) * per, per };
     }
     if (zone === "ignoreResistance") {
       const resistance = this.team.ctx.enemy.resistance[of.element as "fire"];
-      return { start: sum([100, -resistance, ...inPanel]) * PERCENT, per: PERCENT };
+      return { start: sum([100, -resistance, ...always]) * PERCENT, per: PERCENT };
     }
-    if (zone === "artsIntensity") return { start: 1 + sum(inPanel) * PERCENT, per: PERCENT };
-    if (zone === "critRate" || zone === "critDamage") return { start: sum(inPanel), per: 1 };
-    this.team.gaps.lackIf(zone === "multiplicative" && inPanel.length > 0, this.team.id(of.operator), "a multiplicative attribute in the panel");
-    return { start: sum([1, ...inPanel]), per: 1 };
+    if (zone === "artsIntensity") return { start: 1 + sum(always) * PERCENT, per: PERCENT };
+    if (zone === "critRate" || zone === "critDamage") return { start: sum(always), per: 1 };
+    this.team.gaps.lackIf(zone === "multiplicative" && always.length > 0, this.team.id(of.operator), "a multiplicative attribute in the panel");
+    return { start: sum([1, ...always]), per: 1 };
   }
 
   /** ATK behind the enemy's defence, but for the attributes' bonus. A buff's share is of the operator's and the weapon's base ATK. */
-  private atk(of: DamageClass, inPanel: readonly number[]): Start {
-    const defence = this.defence();
+  private atk(of: DamageClass, always: readonly number[], defence: number): Start {
     if (of.own.withoutAtk) return { start: defence, per: 0 };
     const { operatorBase, weaponBase, percent, flat } = this.team.panel(of.operator).atk;
     const base = operatorBase + weaponBase;
-    return { start: (base * sum([1, percent, ...inPanel]) + flat) * defence, per: base * defence };
+    return { start: (base * sum([1, percent, ...always]) + flat) * defence, per: base * defence };
   }
 
   /** What the enemy's defence leaves of a hit. */
@@ -179,19 +197,22 @@ export class Classes {
     return def >= 0 ? 1 / (1 + data.constants.efficiencyOfDEF * def) : 2 - Math.pow(0.99, -def);
   }
 
-  /** The panel's attributes that count in the zone, always or only against a Staggered enemy. */
-  private inPanel(of: DamageClass, zone: Zone, onlyStaggered = false): number[] {
-    const panel = this.team.panel(of.operator);
+  /** The panel's attributes that count in some zone. */
+  private panelOf(operator: number): InPanel[] {
+    const panel = this.team.panel(operator);
     const attributes = new Set([...Object.keys(panel.attrs).map(Number), Attr.CriticalRate, Attr.CriticalDamageIncrease]);
     return [...(attributes as Set<AttrType>)].flatMap((attribute) => {
-      const total = attrTotal(this.team.ctx, panel, attribute);
-      const modifier = attrModifier(attribute, total, "");
-      if (total === 0 || modifier?.zone !== zone || (modifier.staggeredOnly === true) !== onlyStaggered) return [];
-      const { element, skillType } = modifier;
-      const known = { ...ALL_HITS, zone, amount: total, elements: element ? [element] : undefined, skillType };
-      return concerns(known, of) ? [total] : [];
+      const amount = attrTotal(this.team.ctx, panel, attribute);
+      const modifier = amount === 0 ? null : attrModifier(attribute, amount, "");
+      if (!modifier) return [];
+      const { zone, element, skillType, staggeredOnly } = modifier;
+      return [{ zone, amount, elements: element ? [element] : undefined, skillType, kinds: undefined, decorations: undefined, onlyStaggered: staggeredOnly === true }];
     });
   }
+}
+
+function givenTo(operator: number, modifiers: readonly Modifier[]): Given[] {
+  return modifiers.map((modifier) => ({ modifier, condition: modifier.conditions[operator] ?? null })).filter(({ condition }) => condition !== NEVER);
 }
 
 function sum(amounts: readonly number[]): number {
