@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Friction round 110: the paperwork](2026-12-24-01-friction-round-110-the-paperwork.md)
 - [2026-12-23: Round 108: a gear search that plays less, planned](2026-12-23-20-round-108-a-gear-search-that-plays-less-planned.md)
 - [2026-12-23: The checks before a commit run once per state of their inputs](2026-12-23-19-the-checks-before-a-commit-run-once-per-state-of-their.md)
 - [2026-12-23: Jobs waiting behind the test lock (round 110, agent A)](2026-12-23-18-jobs-waiting-behind-the-test-lock-round-110-agent-a.md)
