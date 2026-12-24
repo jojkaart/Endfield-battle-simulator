@@ -80,7 +80,9 @@ fights:
 - Example teams (32 seeds, both starts): the Estella team −1.2% ± 0.5, the
   Si, Mimino, Rossi, Akekuri team −0.6% ± 0.5, the others the same. Their
   lists were searched with a bar that broke later: search them again.
-  Two of the Estella team's timelines were repaired (5 steps moved).
+  Two of the Estella team's timelines were repaired: four steps later, one
+  last attack dropped (`repair` had put a dive there, which the core plays
+  without its jump: tests/rules-cli.test.ts found the two engines apart).
 
 **The review** (a fresh agent's; the rule and both engines held). The bar a
 Lift starts from was the last listed line's, not the lowest of the group

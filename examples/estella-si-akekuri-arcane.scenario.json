@@ -312,7 +312,6 @@
     { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_normal_skill", "at": 55.6333 },
     { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_attack2", "at": 55.8667 },
     { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_attack3", "at": 56.5667 },
-    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_attack4", "at": 57.7 },
-    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_plunging_attack_end", "at": 59.6 }
+    { "operator": "chr_0021_whiten", "skill": "chr_0021_whiten_attack4", "at": 57.7 }
   ]
 }

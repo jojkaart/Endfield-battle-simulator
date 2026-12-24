@@ -768,7 +768,7 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
 | A crit mode but `expected` and `distribution`, start stacks, landed counts, fight-wide modifiers, teammates who don't attack | one example, a rotation; tests | never |
 | Food that ends before the fight does | a `--duration` over 300 s | never |
-| Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23) | her first list |
+| Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23). A list's dive is refused; a scenario's own rotation with one isn't yet (`rotationDamage`): the core dives without the jump before it, so near the fight's end the reference can count a dive the engine doesn't land (round 124: +0.4%) | her first list |
 | Cues `attack` and `rhythm` | no list | with dodges |
 | Cues Lift, Knock Down, Crush, Breach of level 2 | no list; the first three are over at once | never |
 | A list's mistakes: a basic attack or finisher of someone not controlled, an unknown skill, buff or stack, a cue with more than 32 ways to meet it | whoever writes one | never |
