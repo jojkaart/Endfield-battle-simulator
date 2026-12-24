@@ -4,9 +4,53 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 466 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 467 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: New rotations for the owner's teams (round 118)
+
+Goal: new rule lists for the owner's four teams with the guided search of round
+113, for a casual and a precise player, playable from what one sees; whom to
+control; Estella's and Ink Melt's lists searched once more.
+
+| Team | Casual list | Precise list |
+|---|---|---|
+| Typhoeus, Arcane, Liino, Kay | 72,575 (+8.4%) | 89,321 (+9.3%) |
+| Typhoeus, Arcane, Liino, Perlica | 65,025 (+9.7%) | 81,325 (+9.5%) |
+| Si, Gilberta, Rossi, Akekuri | 75,947 (+7.5%) | 97,664 |
+| Si, Mimino, Rossi, Akekuri | 65,057 (+8.2%) | 79,212 |
+
+DPS over 300 s, both starts, 128 seeds that chose nothing, against the lists
+before; errors, parts and the lists in words on the [team pages](teams/).
+
+- **The casual lists are all of one kind**: 9 to 11 rules, no opener, combos as
+  they light up with a press joined to the one or two that need it, ultimates
+  as they are ready but for one or two worth holding, SP last. They are plain
+  forms cut down by hand from what the walks ended on; a walk from them gained
+  0 to 2.4%, always with harder rules.
+- **A step or two past the search** (the neighbour walk): the guided search
+  alone stops early; docs/design/rules.md "It stops early".
+- **The measure flattered openers**: an opener that can't be pressed from empty
+  bars is waited for 6 s that sustained DPS doesn't count. The casual tables
+  count the whole fight, and no casual list has an opener.
+- **Whom to control**: Typhoeus in both of her teams (the next best costs 20% and
+  28%); Si in the others, where Akekuri costs 3 to 5% and is the one to take
+  who would rather. Lists of their own hardly help but for Liino and Perlica.
+- **Gilberta stays first in Mimino's slot** (+16.7% casual); the other
+  candidates' casual lists were made again in the same shape. Pogranichnik's
+  numbers are of round 121's kit.
+- **One list for both gears** in both Si teams; the advised five pieces are worth
+  +5.2% and +5.5% casual.
+- **Arcane's INT loadout** beside Perlica now pays for a casual player (+3.6% ±
+  0.4, it was nothing with round 106's lists), though the combo cuts their own
+  Amp there; no list was searched for it. A next step.
+- Estella's team has a second list for fast reactions (+6.9%); Ink Melt's
+  stays: the best found was +2.5% and harder to play.
+- **Dropped**: the pairs-of-ultimates edit as a search move (by hand it is in both
+  Si lists); the separate lists for the new gear; the SP-gauge question (point
+  5), which round 119 answered in the player model, after which every casual
+  search was done again.
 
 ## 2026-12-24: Round 121: a Link pressed for on its hit's own frame, the Decisive Assault, a dive that hits nothing
 
@@ -349,43 +393,3 @@ the 451 enemies play.
 
 **On the way:** the stack group's line first looked only at how many buffs share the group. Several instances of one buff
 are ranked too, so it asks for one instance as well.
-
-## 2026-12-24: Round 114: the lean core's tools
-
-**Goal:** share 1 of the backlog after round 110, themes 1 to 7: what made work on the lean core slow, or let an error by.
-No rule of the core changes.
-
-**Done**, a commit a theme:
-
-- *A built core is kept once*, in the main checkout's cache, for every worktree and `--at` copy; before, each built its
-  own, some 40 s. No lock: whoever finds none builds in their own folder and renames the result into place, so two at
-  once cost one build twice and never a wait. Four builds at once from two copies ended with the same bytes.
-- *`lean.ts`'s long commands end with a done line*, after an error too.
-- *`break` says what holds a line*: a rule's test, a comparison only, or nothing. `--tests` asks some files alone.
-- *`random` plays on after a difference* and lists every seed; one that is meant to differ is known by its seed (`MEANT` in
-  lean-made-up.ts) and no failure; the last line says what the fights had, so that 100 equal ones without the thing they
-  were run for show it.
-- *`same --against <ref>`*: both commits' compiler, player and core over 546 fights, exactly equal, in about a minute.
-  *`speed --against <ref>,…`* does what the lean-cost probe did, which is gone.
-- *The mutation test names the fight* that has an entry nothing shows, and takes some entries alone: seconds in place of
-  five minutes.
-- *"To add a feature"* has the generator's line, the count of instructions, and a small grid over a rule's own numbers,
-  with a helper that names the first cell in which the engines part.
-
-**Found on the way:**
-
-- The probe that played the examples' rotations on both engines had stopped working in round 107: every example but one
-  "differed", since the comparison had begun to ask for what the probe didn't record. Nobody had run it since. As a test
-  it can't happen again. All the examples are equal, the three that differed in round 96 too.
-- A finisher can come again after a later Stagger (stagger.rs `take`, `finished = false`): only the example teams' whole
-  fights noticed when that line went. It has a test on a made-up kit now.
-- lean-core.md named three seeds that differ for a meant reason and were equal by now. It names the list instead.
-
-**The review** found three tools that said "proved" where nothing was, all fixed: `same` called a core equal that had lost
-a rule of Corrosion's (305 of 305: no example team has it; the made-up kits of `random` are in it now, and find it);
-`break` took a test that was red anyway, or a file that didn't load, for one that holds; a seed of `MEANT` passed
-whatever its difference was. And cargo, which goes by the files' times, could have kept another state's core under a key,
-now for every checkout: the key is a flag of the build.
-
-**Decided against:** a parameter for the advice in bench-noise.ts (bench and lean.ts have different options, a sentence each
-is less); a helper that finds a frame with a quick or slow draw (one test needed it).
