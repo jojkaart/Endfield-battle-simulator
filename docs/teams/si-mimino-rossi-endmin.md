@@ -525,6 +525,11 @@ each with its `.rules.json` and `-zero` companion beside it):
 | Si's combo / basic (by kind) | 8,312 / 7,998 | 8,985 / 9,362 | 9,595 / 8,831 | 10,715 / 9,058 |
 | Team SP income (a second) | 13.06 | **15.31** | 13.02 | 12.92 |
 
+These are round 80's numbers, under its rules. Since round 107 Akekuri's
+SP gets no part of Artful Intent's burst, so her column would credit Si
+with more and her with less now; the other three teams have no SP from
+skills.
+
 Every one of the three raises both Rossi's and Si's own damage. What
 each feeds:
 
