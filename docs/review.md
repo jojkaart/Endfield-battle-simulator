@@ -27,16 +27,22 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    the game's own and stays, and the reviewer asks of the rest what it is for. A simpler way that does the job wins, unless
    the plan says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
    plan. The author answers each point in the plan.
-3. **Implement**, in commits a reader can follow, the fast tests green at each.
-4. **Test**: the named tests, the comparison or measure that the change needs; not yet the whole premerge.
+3. **Implement**, in commits a reader can follow, the fast tests green at each. Before old code goes, its answers are saved
+   as JSON lines, each with its inputs, and the new code is compared with them until the review is over.
+4. **Test**: the named tests and the smallest comparison or measure that shows the change works. Team tables, searches,
+   snapshots:update, the journal's numbers and the whole premerge come after the review's fixes, which would void them.
 5. **Code review**, by another fresh agent that reads the changed files whole, not only the diff. It looks for, in order: a
    wrong result (with the input that gives it); a roundabout way to do something, with the direct one; a broken principle
    (named); something that can be deleted; something it had to puzzle over.
 6. **Fix, then premerge.** Every finding is fixed or answered in a line. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
 
-The lead starts the reviewers: a sub-agent has no tool for it. It commits what is to be read, messages the lead ("main")
-with the file or the commits, goes on with what the review can't overturn, and gets the findings as a message.
+The lead starts the reviewers: a sub-agent has no tool for it. It commits what is to be read and hands back "ready for
+review" with the plan's file or the commits, the checks run and those that wait; the lead resumes it with the findings.
+
+Rounds beside each other: one that searches lists, ranks teams or repairs examples doesn't run beside one that changes a
+rule of the same operators. Before a brief on the player or the engine, `node scripts/runstate.ts --touching <file>` says
+who else is in its files; the engine's change then comes first, its port to the core after it, by the same agent.
 
 The principles a review reads against: [design.md](design.md#architectural-principles), and for the lean core
 [design/lean-core.md](design/lean-core.md#principles), "How the code is written" above all.
