@@ -263,8 +263,9 @@ attack level is worth about +0.4% to the team there (+24% on their
 `efsim gear-loop` (2026-12-19, on the list above after agent F's change,
 Si controlled, both starts): player `casual` (docs/design/rules.md "The
 player model": a combo icon noticed in about 1.2 s, an ultimate in about
-2.6 s, the SP gauge or Si's button in about 3.6 s with 15% of the
-moments missed at first; derived from the logs' players, slowed by
+2.6 s, the SP gauge or Si's button then in about 3.6 s with 15% of the
+moments missed at first, since 2026-12-24 as fast as an icon while no
+combo is wanted; derived from the logs' players, slowed by
 judgement from the owner's account of what they watch). Each round
 varies every operator's gear (candidates per slot from the whole game's
 T4 gear by the marginal values, every set's best build, the logs'
