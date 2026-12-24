@@ -22,13 +22,15 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
-import { learnability, pairedGain, plainerBy, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, pairedGain, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
 import { printHelp } from "../../usage.ts";
 
 const FRESH_SEEDS = 96;
+/** A point's price, in % (ruleedits.ts COMPLEXITY_PRICE, which a commit before round 123 hasn't). */
+const POINT = 0.2;
 const WEAK = "scripts/probes/planning/weak";
 const RULES = ".rules.json";
 
@@ -118,9 +120,8 @@ export function tableLines(rows: readonly Row[]): string[] {
     const pairs = rows.filter((row) => row.side === base).flatMap((a) => rows.filter((b) => b.side === side && b.case === a.case && b.player === a.player).map((b) => ({ a, b, apart: pairedGain(a.final, b.final) })));
     lines.push(`${side} against ${base}; gains on ${FRESH_SEEDS} fresh seeds of both starts, %`, `${"list, player".padEnd(52)}${(base ?? "").padStart(15)}${side.padStart(15)}${"difference".padStart(15)}${"points".padStart(8)}${"worth".padStart(8)}  complexity: input, ${base}, ${side}; CPU s: ${base}, ${side}`);
     const hard = (list: RuleList) => learnability(list).complexity;
-    const points = (a: RuleList, b: RuleList) => (100 * plainerBy(a, b)).toFixed(1);
-    const worth = (gain: number, a: RuleList, b: RuleList) => (100 * (gain + plainerBy(a, b))).toFixed(1);
-    for (const { a, b, apart } of pairs) lines.push(`${`${a.case}, ${a.player}`.padEnd(52)}${percent(pairedGain(a.input, a.final)).padStart(15)}${percent(pairedGain(b.input, b.final)).padStart(15)}${percent(apart).padStart(15)}${points(a.list, b.list).padStart(8)}${worth(apart.gain, a.list, b.list).padStart(8)}  ${hard(a.given)}, ${hard(a.list)}, ${hard(b.list)}; ${a.cpu.toFixed(0)}, ${b.cpu.toFixed(0)}`);
+    const saved = (a: RuleList, b: RuleList) => POINT * (hard(a) - hard(b));
+    for (const { a, b, apart } of pairs) lines.push(`${`${a.case}, ${a.player}`.padEnd(52)}${percent(pairedGain(a.input, a.final)).padStart(15)}${percent(pairedGain(b.input, b.final)).padStart(15)}${percent(apart).padStart(15)}${saved(a.list, b.list).toFixed(1).padStart(8)}${(100 * apart.gain + saved(a.list, b.list)).toFixed(1).padStart(8)}  ${hard(a.given)}, ${hard(a.list)}, ${hard(b.list)}; ${a.cpu.toFixed(0)}, ${b.cpu.toFixed(0)}`);
     const gains = pairs.map(({ apart }) => apart.gain);
     const mean = gains.reduce((sum, x) => sum + x, 0) / gains.length;
     const se = Math.sqrt(gains.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, gains.length - 1) / gains.length);
