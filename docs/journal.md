@@ -41,6 +41,17 @@ old engine, which no list of ours met any more.
   wasn't. One test compares the whole record with the old engine's runs now;
   each of 13 wrong numbers put into the report fails it.
 
+**After the merge: the old engine held Hunter Pursuit up.** Catcher, Arclight
+and Camille together differed between the engines on 2 of 24 seeds: the old
+one's `combo` cue made Camille's Hunter Pursuit wait behind Catcher's older
+icon, though it is on the battle skill's button and needs no icon. Its start
+check let the press through all along; only the player's look asked
+`windowsAhead`, which now answers "none" for a combo without a window (it is the
+only one). The game's files say nothing of icons, but Hunter Pursuit's touch no
+other operator's combo, and in e989 Laevatain's icon, up before it, is pressed
+0.1 s after it. A rule on a made-up kit tests it (tests/lean-player.test.ts), so
+the fight that found it isn't kept as a test. No example list has Camille.
+
 Left for whoever ends the guided search's analysis on the old engine (stage 4):
 the worker pool (cli rulespool.ts, `--workers`), which nothing else asks now.
 The plain report still takes `--workers` and does nothing with it, since the
