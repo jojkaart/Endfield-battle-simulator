@@ -1265,6 +1265,14 @@ takes each tick's outcome from the listing (choices.ts reachChoices).
   - The opening's projectiles before the first logged hit and the finale's tails: log-only placement (an unlogged
     press, a cut). No kit value in either.
 
+- **What shows which stance she is in** (round 118). Her battle-skill button doesn't: both the battle skill
+  (buff_chr_0035_liino_normalskill_music_cd_uishow) and the ultimate (frame 77) swap in the one skill
+  chr_0035_liino_normal_skill_end, with the one icon icon_skill_liino_02 (SkillPatchTable; the plain battle skill's is
+  _01), and her skills' texts say of both stances "her battle skill is replaced with End Stance". The kit's cue for
+  Cosmovoice had named the button; it names the 15 s after her ultimate now. The simulated player tells the two apart
+  as if by a look. **Still possible:** the song's own effect on screen (buff_chr_0035_liino_ultskill_music_vfx) as the
+  sign; no data say how plain it is.
+
 ## Missed hits: which whiffs the totals leave out (round 49, 2026-12-05)
 
 The owner (2026-12-05): "do we still count missed hits as errors? I think that's one aspect that we should probably

@@ -158,6 +158,23 @@ Typhoeus is the operator you control, whoever plays. Start with **Liino's
 battle skill** (her stance). Then at every moment play the first of these
 that applies and can start; when none does, Typhoeus's basic attacks.
 
+### Which of the two lists?
+
+**The one for fast reactions, if in doubt.** Fast, it is worth 11% more than
+the other; slow, the two are level, and it has a rule less. DPS over 300 s,
+both starts, 128 seeds from 70001, each player's row against the list that
+was theirs before round 118:
+
+| Player | fast list (new) | fast list before | casual list |
+|---|---|---|---|
+| fast (0.3 s) | **89,321 (+9.3% ± 0.3)** | 81,715 | 80,378 (−1.6% ± 0.3) |
+| casual | 63,892 (−0.1% ± 0.5) | 63,078 (−1.4% ± 0.4) | 63,965 |
+| rules, complexity | 12, 59 | 12, 59 | 13, 68 |
+
+The new one's lead over the one before doesn't hang on how fast "fast" is:
+between +8.6 and +11.2% at every reaction from 0.1 to 0.6 s (48 seeds from
+56001). The casual row is the player model's of before its next change.
+
 ### With fast reactions
 
 Two things to learn, then combos as they light up:
@@ -234,8 +251,7 @@ and an empty start, 128 seeds from 70001 on which no list was chosen;
 | **the precise list** | **89,321 (+9.3% ± 0.3)** | 92,118 (+12.4% ± 0.4) | 86,523 (+6.2% ± 0.4) | 59 |
 | the casual list | 80,378 (−1.6% ± 0.3) | 81,287 (−0.8% ± 0.4) | 79,469 (−2.4% ± 0.4) | 68 |
 
-A casual player gets 63,877 with their list (round 106, 128 seeds from
-40001).
+For a casual player see [which of the two lists](#which-of-the-two-lists).
 
 **Why it gains.** From full energy Liino's and Typhoeus's ultimates each
 come about once more a fight (3.1 → 4.0 and 3.0 → 3.9 times), Kay's always

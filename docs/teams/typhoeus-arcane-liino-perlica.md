@@ -183,6 +183,23 @@ Labs, and Qingbo loses 5% here.
 Typhoeus is the operator you control. At every moment play the first of
 these that applies and can start; when none does, Typhoeus's basic attacks.
 
+### Which of the two lists?
+
+**It depends on you here:** the fast list is worth 9.5% more to a player who
+is fast and 5% less to a casual one. DPS over 300 s, both starts, 128 seeds
+from 70001:
+
+| Player | fast list (new) | casual list (both players' before round 118) |
+|---|---|---|
+| fast (0.3 s) | **81,325 (+9.5% ± 0.2)** | 74,279 |
+| casual | 52,834 (−5.0% ± 0.6) | **55,599** |
+| rules, complexity | 11, 64 | 11, 60 |
+
+At every reaction from 0.1 to 0.6 s the fast list leads, by 12.6% at 0.1 s
+and 6.0% at 0.6 s (48 seeds from 56001): what costs the casual player is
+noticing things late or not at all. The casual row is the player model's of
+before its next change.
+
 ### With fast reactions
 
 Start with **Perlica's ultimate**. Three things to learn, then combos and
@@ -258,8 +275,7 @@ paired, against round 106's list:
 | round 106's, the casual one now | 74,279 | 73,409 | 75,150 |
 | **the precise list** | **81,325 (+9.5% ± 0.2)** | 81,938 (+11.6% ± 0.3) | 80,711 (+7.4% ± 0.4) |
 
-A casual player gets 55,573 with their list (round 106, 128 seeds from
-40001).
+For a casual player see [which of the two lists](#which-of-the-two-lists).
 
 **Why it gains.** Typhoeus's ultimate comes three times a fight instead of
 four or five, each time inside Liino's song; the team presses its combos and

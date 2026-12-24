@@ -40,7 +40,8 @@ Rules may read only what the game's UI shows: the list above, plus a few
 operator states without buff icons, each for a reason, ranked with 3:
 Typhoeus hovering (she's in the air), Laevatain's Twilight (her ultimate's
 form; the battle-skill button changes), Liino's Vocalist Stance and
-Cosmovoice (the button becomes End Stance), Si's Artful Intent and Inksoul
+Cosmovoice (the button becomes End Stance in both alike, so only having
+pressed her ultimate tells them apart, round 118), Si's Artful Intent and Inksoul
 (the button becomes Initial / Final Stroke); and the stacks the HUD shows,
 Typhoeus's arrows and Signs. They are **kit data** (2026-11-16): a kit
 buff with `visible: { on, off, why }` (the words after the operator's name
