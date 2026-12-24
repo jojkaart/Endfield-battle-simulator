@@ -133,7 +133,7 @@ describe("runstate --where", () => {
   // Every `EFSIM-DONE <job> <word>` form the scripts write or name is a success for its job or a failure word, so a new
   // verdict word (identity's `same` read as a failure) is classed in runstate.ts before a wait reads it.
   it("knows every done-line word the scripts write (DONE_SUCCESS, DONE_FAILURE)", () => {
-    const out = spawnSync("git", ["grep", "-h", "-o", "-E", "EFSIM-DONE [a-z][a-z-]+ [a-z0-9]+(\\|[a-z0-9]+)*", "--", "scripts/*.ts"], { encoding: "utf8" }).stdout;
+    const out = spawnSync("git", ["grep", "--untracked", "-h", "-o", "-E", "EFSIM-DONE [a-z][a-z-]+ [a-z0-9]+(\\|[a-z0-9]+)*", "--", "scripts/*.ts"], { encoding: "utf8" }).stdout;
     const forms = new Set(out.split("\n").filter(Boolean));
     const words = [...forms].flatMap((f) => {
       const [, job = "", alts = ""] = f.split(" ");

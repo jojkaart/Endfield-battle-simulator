@@ -28,7 +28,6 @@ export interface RegistryCheck {
   readonly files: readonly string[];
   readonly test: string;
   readonly names: string;
-  readonly typecheck?: true;
   readonly added?: true;
   readonly adding?: RegExp;
   readonly scan?: true;
@@ -67,7 +66,6 @@ export const REGISTRY_CHECKS: readonly RegistryCheck[] = [
     files: ["packages/logs/src/buffreplay.ts", "packages/logs/src/decisionsview.ts", "tests/helpers/replay.ts"],
     test: "tests/decisions.test.ts",
     names: "both paths land|BATCH decision",
-    typecheck: true,
   },
   // Round 28 (round 27's own report point 3): the source-scan tests import no changed module, so `vitest related`
   // never finds them; a one-line move before `data = fixtureData(data, fx)` failed only premerge, 20 minutes on.

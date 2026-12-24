@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { editAll, editText, expandPath, expanded, inline, isPattern, parseEditSpec, parsePath, parseSpans } from "../scripts/kit-edit.ts";
 import { kitEditsAt } from "../scripts/tried.ts";
+import { diskCommit } from "./helpers/disk.ts";
 import { ROOT } from "./logverdicts.ts";
 
 const KIT = `{
@@ -101,10 +102,10 @@ describe("kit-edit", () => {
     expect(() => parseEditSpec("k.json .a[0]")).toThrow(/kit-edit spec/);
     const kit = "packages/data/kits/operators/chr_0034_typhoea.json";
     const before = readFileSync(join(ROOT, kit), "utf8");
-    const diff = kitEditsAt([`${kit} .triggers[?reading.assumption=typhoeus-sign-cooldown].do[?kind=openCombo].whileBuff --set "hovering"`], "HEAD");
+    const diff = kitEditsAt([`${kit} .triggers[?reading.assumption=typhoeus-sign-cooldown].do[?kind=openCombo].whileBuff --set "hovering"`], diskCommit());
     expect(diff).toMatch(new RegExp(`^diff --git a/${kit} b/${kit}\\n--- a/${kit}\\n\\+\\+\\+ b/${kit}\\n@@ `));
     expect(diff.match(/^\+ +"whileBuff": "hovering"$/gm)?.length).toBeGreaterThanOrEqual(1);
     expect(readFileSync(join(ROOT, kit), "utf8")).toBe(before);
-    expect(() => kitEditsAt([`${kit} .triggers[?id=no-such-trigger].x --set 1`], "HEAD")).toThrow(/names nothing/);
+    expect(() => kitEditsAt([`${kit} .triggers[?id=no-such-trigger].x --set 1`], diskCommit())).toThrow(/names nothing/);
   });
 });

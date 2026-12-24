@@ -1,15 +1,17 @@
-// scripts/lint-changed.ts's typecheck of the changed files (round 54, the round-52-tools report point 1: a test file's
-// type error passed vitest and lint:changed) and its helper in scripts/typecheck-scratch.ts.
+// scripts/lint-changed.ts's steps, and the type errors scripts/typecheck-scratch.ts finds.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, fixtureDataStep, helperReachLines, inPaths, journalNote, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, scopedRecord, typecheckTargets, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, passedBefore, passKey, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, sameInputs, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import type { RunRecord } from "../scripts/vitest-progress.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
-import { missingJournal, type VitestReport } from "../scripts/premerge.ts";
+import { missingJournal } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
+import { examplesLines } from "../scripts/smoke.ts";
 import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
-import { importersOf, typeErrors } from "../scripts/typecheck-scratch.ts";
+import { typeErrors } from "../scripts/typecheck-scratch.ts";
 import { testTimeout, TIMEOUT_ENV } from "./helpers/timeout.ts";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -80,25 +82,24 @@ describe("lint:changed's registry checks of a kit change", () => {
 // Round 72 (the round-71-guard-registries report point 1 and three other round-71 reports): a file that only timed out
 // under load failed lint:changed, and the commit guard then refused the commit.
 describe("lint:changed's timeout re-run", () => {
-  const timeout = "Test timed out in 60000ms.";
-  const reportOf = (files: Record<string, string | null>): VitestReport => ({
-    testResults: Object.entries(files).map(([name, msg]) => ({ name: `/r/${name}`, status: msg === null ? "passed" : "failed", assertionResults: [{ status: msg === null ? "passed" : "failed", fullName: "t", failureMessages: msg === null ? [] : [msg] }] })),
-  });
-  const fake = (outcomes: { readonly status: number; readonly report?: VitestReport }[]) => {
+  const run = (r: Partial<RunRecord>): RunRecord => ({ ended: true, unhandled: [], passed: [], failed: [], failing: [], timedOut: [], ...r });
+  const fake = (...outcomes: ReturnType<VitestRunner>[]) => {
     const calls: (readonly string[])[] = [];
     const envs: (Readonly<Record<string, string>> | undefined)[] = [];
-    const runner: VitestRunner = (args, _report, env) => {
+    const runner: VitestRunner = (args, env) => {
       calls.push(args);
       envs.push(env);
-      return outcomes[calls.length - 1] ?? { status: 1 };
+      return outcomes[calls.length - 1] as ReturnType<VitestRunner>;
     };
     return { runner, calls, envs };
   };
+  const [a, b] = ["tests/a.test.ts", "tests/b.test.ts"];
+  const late = run({ passed: [b], failed: [a], failing: [`${a} > t`], timedOut: [a] });
 
   it("re-runs the files that only timed out alone with a 300 s timeout, and counts a pass there as a pass", () => {
-    const { runner, calls, envs } = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": null }) }, { status: 0 }]);
+    const { runner, calls, envs } = fake({ status: 1, run: late }, { status: 0, run: run({ passed: [a] }) });
     const said: string[] = [];
-    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], ["-t", "x"], runner, "/tmp/r.json", "/r", (l) => said.push(l))).toEqual({ status: 0, rerun: ["tests/a.test.ts"], again: [] });
+    expect(vitestWithRerun([a, b], ["-t", "x"], runner, (l) => said.push(l))).toEqual({ status: 0, rerun: [a], again: [], run: run({ passed: [b, a] }) });
     expect(said).toEqual(["lint:changed: only timeouts failed (tests/a.test.ts); re-running those files alone with a 300 s timeout (premerge's rule)"]);
     expect(calls[1]).toEqual(["--testTimeout=300000", "--hookTimeout=300000", "tests/a.test.ts", "-t", "x"]);
     // Round 73 (the round-72-lint-guard report point 1): the re-run lifts a test's own timeout argument too.
@@ -109,15 +110,75 @@ describe("lint:changed's timeout re-run", () => {
   });
 
   it("fails a real failure at once, and a file that times out again alone", () => {
-    const real = fake([{ status: 1, report: reportOf({ "tests/a.test.ts": timeout, "tests/b.test.ts": "expected 1 to be 2" }) }]);
-    expect(vitestWithRerun(["tests/a.test.ts", "tests/b.test.ts"], [], real.runner, "/tmp/r.json", "/r")).toEqual({ status: 1, rerun: [], again: [] });
+    const failed = { status: 1, run: run({ passed: [b], failed: [a], failing: [`${a} > t`] }) };
+    const real = fake(failed);
+    expect(vitestWithRerun([a, b], [], real.runner)).toEqual({ ...failed, rerun: [], again: [] });
     expect(real.calls).toHaveLength(1);
-    const hang = fake([{ status: 1, report: reportOf({ "tests/slow/a.test.ts": timeout }) }, { status: 1, report: reportOf({ "tests/slow/a.test.ts": "Test timed out in 300000ms." }) }]);
-    expect(vitestWithRerun(["tests/slow/a.test.ts"], [], hang.runner, "/tmp/r.json", "/r", () => {})).toEqual({ status: 1, rerun: [], again: ["tests/slow/a.test.ts"] });
-    expect(hang.calls[1]).toEqual(["--config", "vitest.logs.config.ts", "--testTimeout=300000", "--hookTimeout=300000", "tests/slow/a.test.ts"]);
-    expect(againDetail(["tests/slow/a.test.ts"])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
-    const passed = fake([{ status: 0 }]);
-    expect(vitestWithRerun(["tests/a.test.ts"], [], passed.runner, "/tmp/r.json", "/r")).toEqual({ status: 0, rerun: [], again: [] });
+    const hang = fake({ status: 1, run: late }, { status: 1, run: { ...late, passed: [] } });
+    expect(vitestWithRerun([a, b], [], hang.runner, () => {})).toEqual({ status: 1, rerun: [], again: [a], run: late });
+    expect(againDetail([a])).toMatch(/timed out again alone with a 300 s timeout: a hang the change made/);
+  });
+
+  // A review of round 110: `passed` was the files asked for, so a file vitest left out (its config excludes it) passed.
+  it("takes the files that passed from the run alone, not from what it was asked to run", () => {
+    expect(vitestWithRerun([a, b], [], fake({ status: 0, run: run({ passed: [a] }) }).runner).run.passed).toEqual([a]);
+  });
+
+  // Round 110 (the round-84-b-speed-tools-lock-copies report point 3): the closing line listed the ten files it ran.
+  it("names the tests that failed, not the files it ran, and the command that runs their files alone", () => {
+    expect(failingDetail([`${a} > a one`, `${a} > a three`, `${b} > (file)`], [])).toBe(`${a} > a one; ${a} > a three; ${b} > (file): npx vitest run ${a} ${b}`);
+    expect(failingDetail([1, 2, 3, 4, 5, 6, 7].map((n) => `${a} > t${n}`), [])).toMatch(/t5; … 2 more: npx vitest run tests\/a\.test\.ts$/);
+    expect(failingDetail(["(unhandled) boom", `${a} > t`], [a, b])).toBe(`(unhandled) boom; ${a} > t: npx vitest run ${a} ${b}`);
+    expect(failingDetail([], [a, b])).toBe(`vitest failed and named nothing: npx vitest run ${a} ${b}`);
+  });
+});
+
+// Round 110 (the round-91-melee-hit-stops report point 2): a new failure among those a later commit mends.
+describe("lint:changed's expected failures (--expect)", () => {
+  it("leaves the failures no words name, and reads the stopped examples from smoke's lines", () => {
+    const failing = ["tests/examples.test.ts > plays estella", "tests/policy-stepping.test.ts > wakes at a stop's end"];
+    expect(judged(failing, ["tests/examples.test.ts"])).toEqual({ left: [failing[1]], expected: [failing[0]], fails: true });
+    expect(judged(failing, [])).toEqual({ left: failing, expected: [], fails: true });
+    expect(judged(failing, ["tests/examples.test.ts", "at a stop's end"])).toEqual({ left: [], expected: failing, fails: false });
+    const play = (file: string, error: string | null) => ({ file, error }) as Parameters<typeof examplesLines>[0][number];
+    const lines = examplesLines([play("a.scenario.json", "step 3 can't start"), play("b.scenario.json", null)], () => ["tests/a.test.ts"]);
+    expect(brokenExamples(lines.join("\n"))).toEqual(["examples/a.scenario.json: step 3 can't start"]);
+  });
+
+  // A review of round 110: an unhandled error beside an expected failure passed.
+  it("expects no error a test didn't catch, no run cut short, and no failure without a name", () => {
+    const errors = runErrors({ ended: false, unhandled: ["plays estella"] });
+    expect(errors).toEqual(["(unhandled) plays estella", "(the run stopped before its end)"]);
+    expect(judged(["tests/examples.test.ts > plays estella"], ["plays estella"], errors)).toEqual({ left: errors, expected: ["tests/examples.test.ts > plays estella"], fails: true });
+    expect(runErrors({ ended: true, unhandled: [] })).toEqual([]);
+    expect(judged([], ["plays estella"]).fails).toBe(true);
+  });
+});
+
+// Round 110 (the round-84-c-rules report point 5): every point's commit ran the same slow test files again.
+describe("lint:changed's passes at the same inputs", () => {
+  const strict = 'process.env["EFSIM_SNAPSHOTS_STRICT"]';
+  it("takes premerge's pass, a pass of the whole file and one of the same tests, and no other", () => {
+    const k = { file: "tests/a.test.ts", key: "k1" };
+    const kept = (...keys: string[]) => new Map([[k.file, new Map(keys.map((x) => [x, 1]))]]);
+    expect(passedBefore(kept("k1"), k, ".", "")).toBe(true);
+    expect(passedBefore(kept("k1"), k, "one|two", "")).toBe(true);
+    expect(passedBefore(kept(passKey("k1", "one|two", "")), k, "one|two", "")).toBe(true);
+    expect(passedBefore(kept(passKey("k1", "one|two", "")), k, "one", "")).toBe(false);
+    expect(passedBefore(kept(passKey("k1", "one|two", "")), k, ".", "")).toBe(false);
+    expect(passedBefore(kept("k2"), k, ".", "")).toBe(false);
+    expect(passedBefore(new Map(), k, ".", "")).toBe(false);
+  });
+
+  it("keeps a pass premerge would check harder under a key premerge doesn't read", () => {
+    expect(passKey("k1", ".", "")).toBe("k1");
+    expect(passKey("k1", ".", strict)).not.toBe("k1");
+    expect(passedBefore(new Map([["tests/kits.test.ts", new Map([[passKey("k1", ".", strict), 1]])]]), { file: "tests/kits.test.ts", key: "k1" }, "one", strict)).toBe(true);
+  });
+
+  it("keeps no pass of a file whose inputs were edited while it ran", () => {
+    const before = [{ file: "a", key: "1" }, { file: "b", key: "2" }, { file: "c", key: "3" }];
+    expect(sameInputs(before, [{ file: "a", key: "1" }, { file: "b", key: "9" }])).toEqual([{ file: "a", key: "1" }]);
   });
 });
 
@@ -125,18 +186,35 @@ describe("lint:changed's timeout re-run", () => {
 // commit guard refused an unrelated point's commit; `--paths` checks a commit's files alone.
 describe("lint:changed --paths", () => {
   it("reads the base, the budget and the paths up to the next option", () => {
-    expect(lintArgs([])).toEqual({ base: "main", budgetS: 30 });
-    expect(lintArgs(["HEAD~2", "--named-budget", "0"])).toEqual({ base: "HEAD~2", budgetS: 0 });
-    expect(lintArgs(["--paths", "./scripts/a.ts", "tests/", "--named-budget", "5", "dev"])).toEqual({ base: "dev", budgetS: 5, paths: ["scripts/a.ts", "tests/"] });
+    expect(lintArgs([])).toEqual({ base: "main", budgetS: 30, expect: [] });
+    expect(lintArgs(["HEAD~2", "--named-budget", "0"])).toEqual({ base: "HEAD~2", budgetS: 0, expect: [] });
+    expect(lintArgs(["--paths", "./scripts/a.ts", "tests/", "--named-budget", "5", "dev"])).toEqual({ base: "dev", budgetS: 5, expect: [], paths: ["scripts/a.ts", "tests/"] });
+    expect(lintArgs(["--expect", "a b", "--expect", "c", "dev"])).toEqual({ base: "dev", budgetS: 30, expect: ["a b", "c"] });
+    for (const bad of [["--expect"], ["--expect", " "], ["--expect", "--paths", "a"]]) expect(() => lintArgs(bad)).toThrow(/--expect takes words/);
     expect(lintArgs(["--paths", "/r/scripts/b.ts"], "/r").paths).toEqual(["scripts/b.ts"]);
     expect(() => lintArgs(["--paths", "--named-budget", "5"])).toThrow(/--paths takes the files/);
     expect(inPaths(["scripts/a.ts", "tests/"], "scripts/a.ts") && inPaths(["tests/"], "tests/x/y.test.ts")).toBe(true);
     expect(inPaths(["scripts/a.ts"], "scripts/a.tsx") || inPaths(["tests/"], "testsx.ts")).toBe(false);
   });
 
-  it("adds a scoped pass to the last record, the newer hash winning", () => {
-    expect(scopedRecord({ files: { "a.ts": "1", "b.ts": "2" }, rerun: ["tests/x.test.ts"] }, { files: { "b.ts": "3", "c.ts": "4" } })).toEqual({ files: { "a.ts": "1", "b.ts": "3", "c.ts": "4" }, rerun: ["tests/x.test.ts"] });
-    expect(scopedRecord(undefined, { files: { "c.ts": "4" } })).toEqual({ files: { "c.ts": "4" } });
+  it("writes the guard's record after a pass alone, a scoped one's files over the last record's", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-lint-record-"));
+    const file = join(dir, "scratch/record.json");
+    const kept = () => (existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as { files: unknown }).files : undefined);
+    try {
+      keepRecord([{ step: "eslint" }], { files: { "a.ts": "1" } }, false, file);
+      expect(kept()).toBeUndefined();
+      keepRecord([], { files: { "a.ts": "1", "b.ts": "2" } }, true, file);
+      expect(kept()).toEqual({ "a.ts": "1", "b.ts": "2" });
+      keepRecord([{ step: "eslint" }], { files: { "b.ts": "3" } }, true, file);
+      expect(kept()).toEqual({ "a.ts": "1", "b.ts": "2" });
+      keepRecord([], { files: { "b.ts": "3", "c.ts": "4" } }, true, file);
+      expect(kept()).toEqual({ "a.ts": "1", "b.ts": "3", "c.ts": "4" });
+      keepRecord([], { files: { "c.ts": "4" } }, false, file);
+      expect(kept()).toEqual({ "c.ts": "4" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -195,10 +273,10 @@ describe("lint:changed's tests naming a changed declaration", () => {
 
   it("runs the quickest within the budget and names the rest", () => {
     const times = new Map([["tests/a.test.ts", 4], ["tests/b.test.ts", 20], ["tests/c.test.ts", 40]]);
-    expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/slow/x.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
+    expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
       run: ["tests/a.test.ts", "tests/new.test.ts"],
       left: [
-        { file: "tests/slow/x.test.ts", why: "the logs suite" },
+
         { file: "tests/b.test.ts", why: "~20 s, past the 30 s budget" },
         { file: "tests/c.test.ts", why: "~40 s, past the 30 s budget" },
       ],
@@ -253,41 +331,15 @@ describe("lint:changed's journal note", () => {
 });
 
 describe("lint:changed's typecheck", () => {
-  it("checks the changed project files, not scratch/ or a doc", () => {
-    const project = new Set([join(ROOT, "scripts/team-ab.ts"), join(ROOT, "tests/team-ab.test.ts")]);
-    expect(typecheckTargets(["scripts/team-ab.ts", "tests/team-ab.test.ts", "scratch/x.ts", "docs/a.md", "scripts/x.js"], project)).toEqual(["scripts/team-ab.ts", "tests/team-ab.test.ts"]);
+  it("reads tsc's errors, another change's files left out under --paths, one without a file kept", () => {
+    const out = ["scripts/a.ts(1,2): error TS2322: Type 'x' is not", "  assignable.", "    Deeper.", "tests/b.test.ts(3,4): error TS2305: no exported member", "error TS5083: Cannot read file", ""].join("\n");
+    expect(typeErrorsIn(out, () => false)).toHaveLength(3);
+    expect(typeErrorsIn(out, (f) => f === "scripts/a.ts")).toEqual(["tests/b.test.ts(3,4): error TS2305: no exported member", "error TS5083: Cannot read file"]);
+    expect(typeErrorsIn(out, (f) => f === "tests/b.test.ts")[0]).toBe("scripts/a.ts(1,2): error TS2322: Type 'x' is not\n  assignable.\n    Deeper.");
+    expect(typeErrorsIn("", () => false)).toEqual([]);
   });
 
-  it("finds the files importing a changed one by a relative specifier", () => {
-    const files: Record<string, string> = {
-      "/r/a.ts": 'export const a = 1;\n',
-      "/r/b.ts": 'import { a } from "./a.ts";\n',
-      "/r/sub/c.ts": 'import { a } from "../a";\n',
-      "/r/d.ts": 'import x from "@efsim/a";\nexport const d = await import("./b.ts");\n',
-      "/r/e.ts": "export {};\n",
-    };
-    expect(importersOf(["/r/a.ts"], Object.keys(files), (f) => files[f] as string)).toEqual(["/r/b.ts", "/r/sub/c.ts"]);
-    expect(importersOf(["/r/b.ts"], Object.keys(files), (f) => files[f] as string)).toEqual(["/r/d.ts"]);
-  });
-
-  // Round 71 (the round-70-unaided-views report point 4): a barrel's `export *` clash is a type error (TS2308) of the
-  // barrel, which the typecheck takes as a changed module's importer (tests/barrel-exports.test.ts names it at run time).
-  it("takes a changed module's barrel and reports its export * clash", () => {
-    const dir = mkdtempSync(join(ROOT, "scratch-lint-changed-"));
-    try {
-      writeFileSync(join(dir, "a.ts"), "export const words = 1;\n");
-      writeFileSync(join(dir, "b.ts"), "export const words = 2;\n");
-      writeFileSync(join(dir, "index.ts"), 'export * from "./a.ts";\nexport * from "./b.ts";\n');
-      const files = ["a.ts", "b.ts", "index.ts"].map((f) => join(dir, f));
-      expect(importersOf([join(dir, "b.ts")], files)).toEqual([join(dir, "index.ts")]);
-      const got = typeErrors([join(dir, "b.ts"), join(dir, "index.ts")]);
-      expect(got.text).toMatch(/TS2308.*already exported a member named 'words'/);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("reports a type error vitest would strip", () => {
+  it("typecheck-scratch.ts reports a type error vitest would strip", () => {
     const dir = mkdtempSync(join(ROOT, "scratch-lint-changed-"));
     try {
       const f = join(dir, "x.ts");

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { diskCommit } from "./helpers/disk.ts";
 import { adoptTried, editsAt, newSource, parseTried, rebasedHeader, refreshFromCommits, refreshTried, setsDiff, splitTried, touches, touchingText, TRIED_DIR, triedBase, triedDiffs, withoutEntry } from "../scripts/tried.ts";
 
 describe("scripts/tried.ts", () => {
@@ -39,11 +40,11 @@ describe("scripts/tried.ts", () => {
 
   // Round 34 (the round-36-error-kinds report point 2): a constant's value as a diff, without editing the tree.
   it("makes a --set constant's diff on a ref's file, as measure's --set does", () => {
-    const d = setsDiff(["packages/logs/src/replayrun.ts:TAIL_CUT_ROUNDS=32"], "HEAD");
+    const d = setsDiff(["packages/logs/src/replayrun.ts:TAIL_CUT_ROUNDS=32"], diskCommit());
     expect(d).toMatch(/^diff --git a\/packages\/logs\/src\/replayrun\.ts b\/packages\/logs\/src\/replayrun\.ts/);
     expect(d).toMatch(/^-export const TAIL_CUT_ROUNDS = \d+;$/m);
     expect(d).toMatch(/^\+export const TAIL_CUT_ROUNDS = 32;$/m);
-    expect(() => setsDiff(["packages/logs/src/replayrun.ts:NO_SUCH_CONSTANT=1"], "HEAD")).toThrow(/no one-line declaration/);
+    expect(() => setsDiff(["packages/logs/src/replayrun.ts:NO_SUCH_CONSTANT=1"], diskCommit())).toThrow(/no one-line declaration/);
   });
 
   // Round 35 (the round-37-stage report point 2): an edits file's diff on a ref's files, the tree untouched.
@@ -52,11 +53,11 @@ describe("scripts/tried.ts", () => {
     try {
       const f = join(dir, "edits-1.txt");
       writeFileSync(f, "@@@ packages/logs/src/replayrun.ts\n<<<<<<<\nexport const TAIL_CUT_ROUNDS = \n=======\nexport const TAIL_CUT_ROUNDS = 1 + \n>>>>>>>\n");
-      const d = editsAt([f], "HEAD");
+      const d = editsAt([f], diskCommit());
       expect(d).toMatch(/^diff --git a\/packages\/logs\/src\/replayrun\.ts b\/packages\/logs\/src\/replayrun\.ts\n--- a\//);
       expect(d).toMatch(/^\+export const TAIL_CUT_ROUNDS = 1 \+ \d+;$/m);
       writeFileSync(f, "@@@ packages/logs/src/replayrun.ts\n<<<<<<<\nno such text\n=======\nx\n>>>>>>>\n");
-      expect(() => editsAt([f], "HEAD")).toThrow(/doesn't match/);
+      expect(() => editsAt([f], diskCommit())).toThrow(/doesn't match/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
