@@ -50,6 +50,23 @@ describe("a rule list's fight in a report's words", () => {
     expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , step]) => step?.[0] ?? null) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
   });
 
+  it("starts each run with its own energy, whatever the one before had", () => {
+    const { data, scenario, list } = fight;
+    const { operators, energyMax } = core.names;
+    const played = core.list(list, null);
+    const startingWith = (startEnergy: TimelineScenario["startEnergy"]) => core.play(played, { ...(startEnergy && { startEnergy }) }, 1);
+    const all = (of: number | "full") => Object.fromEntries(operators.map((operator) => [operator, of]));
+    const [empty, full, some, over] = [startingWith(undefined), startingWith(all("full")), startingWith({ [operators[1] as string]: 30 }), startingWith(all(9999))];
+    expect([empty.energy, full.energy, some.energy]).toEqual([[0, 0, 0, 0], energyMax, [0, 30, 0, 0]]);
+    expect(over).toEqual(full);
+    const oldEngines = (startEnergy: TimelineScenario["startEnergy"]) => {
+      const { startEnergy: _own, ...rest } = scenario;
+      return playRules(data, { ...rest, ...(startEnergy && { startEnergy }), options: { ...rest.options, seed: 1 } }, list, { seed: 1 }).total;
+    };
+    expect([empty.total, full.total]).toEqual([oldEngines(undefined), oldEngines(all("full"))].map((total) => expect.closeTo(total, 3) as number));
+    expect(empty.total).not.toBeCloseTo(full.total, 3);
+  });
+
   it("leaves the record out unless it is asked for", () => {
     expect(core.play(core.list(fight.list, null), fight.scenario, 1).recorded).toBeUndefined();
   });
