@@ -19,8 +19,12 @@ old engine, which no list of ours met any more.
   played"): another enemy, leave the reading or option out, `efsim simulate`
   for the scenario's rotation, change the list, another weapon. Of several
   lists or variants it names those it is about. That line is all the owner
-  sees of a refusal, so the core's own field names come with the enemy's or
-  the operator's name.
+  sees of a refusal, so it has the game's names, and where two kits clash both
+  of them: "a control that stops the enemy and that Tangtang can end early
+  (Si's Battle skill (Artful Intent))".
+- **A scenario's own `crit: rolled`** no longer refuses a list, whose seeds
+  stand for the rolls. `never` and `always` stay refused: they ask for another
+  number.
 - **Gone with the fallback**: its worker jobs, its 5 seeds, "not checked", the
   engine in every record and first line, `rules --per-seed` (nobody but
   scripts/team-ab.ts read it, for trees before round 62), and `--dodge` and
@@ -30,10 +34,12 @@ old engine, which no list of ours met any more.
 - **scripts/team-ab.ts** reads records alone. A `--base` before round 103 is
   refused before the queue; a team that a commit of rounds 103 to 115 played on
   the old engine is a row that says so. A `--variant` under a reading the core
-  lacks fails its row with the same line.
-- The test that a report's numbers are both engines' went with the fallback:
-  tests/lean-rulefight.test.ts holds the core to the old engine's `playRules`
-  number by number, from the same run a report reads.
+  lacks is refused with the same line before the queue.
+- The test that a report's numbers are both engines' went with the fallback,
+  and with it, as the review found, what held the report to its seeds, its crit
+  mode and several of its numbers: the run was compared, the report made of it
+  wasn't. One test compares the whole record with the old engine's runs now;
+  each of 13 wrong numbers put into the report fails it.
 
 Left for whoever ends the guided search's analysis on the old engine (stage 4):
 the worker pool (cli rulespool.ts, `--workers`), which nothing else asks now.
@@ -90,20 +96,21 @@ This is its first part; the fallback itself goes in the second, after round 115.
 
 - *A table of every refusal*, who meets it and until when ([lean-core.md](design/lean-core.md), "What is refused").
   Most of it nobody meets with a list, so it stays refused.
-- *Three compiler lines*, no rule of the core and no state: the scenario's own share of the hits that follow the
-  controlled operator; a stage enemy's shields and break phases, which no simulation of a list ever had; an attribute
-  buff alone in its stack group (Farsight's, beside Catcher). 415 of the 451 enemies play now, 409 before.
+- *Two compiler lines*, no rule of the core and no state: the scenario's own share of the hits that follow the
+  controlled operator; an attribute buff alone in its stack group (Farsight's, beside Catcher).
 - *A test names each remaining refusal* (tests/lean-border.test.ts).
 - *All 23 lists of the examples and their variants play*, from both starts and as three players: 138 fights, none refused.
 - *A simulation against an enemy without a rank plays on the old engine too*: 26 enemies have none in the data, and Rossi's
   ultimate, which asks for one, threw. A log's replay still stops there and names what is missing. Identity over every log:
-  0 of 103 differ, 0 of 30 hold-outs. Hard 11's boss, one of the 26, is equal on both engines.
+  0 of 103 differ, 0 of 30 hold-outs.
 
 **Corrected in the docs:** `--dodge` doesn't play on the core; "changing gear is never refused" was wrong for three meetings
 of kits, 200 of 9,000 random teams in random weapons and sets.
 
-**Known and left:** an opening shield, a shield that counts hits and a break phase cost a player damage that neither engine
-takes off in a simulation of a list. The table's section says so, the report doesn't.
+**Tried and taken back after the review:** letting a stage enemy's shield or break phase through, since neither engine takes
+off in a simulation of a list what they cost. That gave a DPS several times too high without a word. They are refused by
+name, and so is Hard 18's boss now, whose shield halves damage from the start and which had always slipped through: 408 of
+the 451 enemies play.
 
 **On the way:** the stack group's line first looked only at how many buffs share the group. Several instances of one buff
 are ranked too, so it asks for one instance as well.

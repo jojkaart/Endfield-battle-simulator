@@ -86,9 +86,14 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
 
 function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
   const { id, controlImmune: _immune, name: _name, levels: _levels, staticAttrs: _attributes, resistance: _resistance, finisherSp: _sp, staggerNodes: _nodes, ...more } = enemy;
-  // The first two only conditions of a kit read; the next only an enemy action the scenario would name (above); the
-  // shields only a log's check: no simulation has them.
-  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, enrage: _enrage, revival: _revival, attacks: _attacks, breakPhases: _phases, ...others } = more;
-  const { openingShield: _opening, numberShield: _number, ...rest } = others;
+  // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above): what an
+  // interrupted attack costs its Stagger bar, what the end of its life brings the team, which no fight here reaches.
+  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, revival: _revival, attacks: _attacks, ...others } = more;
+  const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, ...rest } = others;
+  gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
+  gaps.lackIf(breakPhases, id, "the enemy's break phase");
+  gaps.lackIf(openingShield ?? numberShield, id, "the enemy's shield that lets no damage through");
+  gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
+  gaps.lackIf(teamBuff, id, "the stage's buff on the team");
   gaps.rest(rest, "enemy", id);
 }

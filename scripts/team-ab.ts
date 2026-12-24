@@ -25,7 +25,7 @@
 //            readings (`--assume` on simulate and rules; a comma joins readings into one variant), the identity check
 //            and the seeds the same, the table a column per variant with its change against plain. A team's seeds are one
 //            `efsim rules … --variant` table; it has no bot, no slow player and no shares. Its readings are checked
-//            against the kits' and the engine's assumptions before the queue; one the lean core lacks fails its row
+//            against the kits' and the engine's assumptions, and one no rule list can be played under refused, before the queue
 //   --identity-only  the identity check alone (round 54, the round-52-tools report point 2): its rows and the
 //            "changed" or "unchanged" line, then the EFSIM-DONE line, no seed run queued (a reading's or a change's
 //            reach over the teams in a minute). A rules run's header naming its readings (`; assuming …`) is no
@@ -60,10 +60,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { startsObjective } from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+import { rulesFight, startsObjective } from "@efsim/engine";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { pct as formatPct } from "../packages/cli/src/format.ts";
-import { CHECKS_HEAD, exampleTeams, pairedText, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { CHECKS_HEAD, RULES_SECONDS, exampleTeams, pairedText, readRules as readList, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, dataLine, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { recordedMs } from "./lockqueue.ts";
 import { lockHistory, runLockedAsync, testLockFile } from "./testlock.ts";
@@ -484,11 +485,11 @@ const LOCKED: LockedDeps = { run: runLockedAsync, snapshot: () => snapshotCommit
 export async function locked(argv: string[], deps: LockedDeps = LOCKED): Promise<number> {
   const values = parse(argv);
   // What can fail without the code, before the queue (round 13): the base commit or the readings, and the teams' files.
+  const asked = runsOf(values.team.length ? values.team : [...TEAMS]);
   if (checkMode(values) === "base") {
     shortRef(values.base as string);
     checkBase(values.base as string);
-  } else await checkReadings(values.variant);
-  runsOf(values.team.length ? values.team : [...TEAMS]);
+  } else await checkReadings(values.variant, asked);
   if (values.team.length && values.base) {
     const changed = execFileSync("git", ["diff", "--name-only", values.base, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
     for (const l of leftOutTeams(values.team, changed)) process.stderr.write(`team-ab: --team leaves out ${l.team}, whose kits changed since ${values.base} (${l.operators.join(", ")}): its fight may move too\n`);
@@ -524,11 +525,17 @@ export async function locked(argv: string[], deps: LockedDeps = LOCKED): Promise
   }
 }
 
-/** The variants' readings checked against the kits' and the engine's assumptions (the CLI's own parseAssume), before the queue. */
-async function checkReadings(variants: readonly string[]): Promise<void> {
-  const [{ loadGameData }, { parseAssume }] = await Promise.all([import("@efsim/data"), import("../packages/cli/src/assume.ts")]);
+/** The variants' readings checked against the kits' and the engine's assumptions (the CLI's own parseAssume), and that a rule list can be played under them, before the queue. */
+async function checkReadings(variants: readonly string[], runs: readonly Run[]): Promise<void> {
+  const [{ loadGameData }, { parseAssume, underAssume }, { CorePlayer }] = await Promise.all([import("@efsim/data"), import("../packages/cli/src/assume.ts"), import("../packages/cli/src/ruleruns.ts")]);
   const data = loadGameData();
-  for (const v of variants) parseAssume(data, v.split(",").filter(Boolean));
+  const readings = variants.map((v) => ({ named: v, assume: parseAssume(data, v.split(",").filter(Boolean)) }));
+  const planned = runs.flatMap((run) => {
+    const scenario = readScenario(join(ROOT, run.scenario));
+    const list = readList(join(ROOT, run.rules), data, scenario.team);
+    return readings.map(({ named, assume }) => ({ scenario: rulesFight(underAssume(scenario, assume), RULES_SECONDS), list, named }));
+  });
+  new CorePlayer(data).refuse(planned, undefined);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

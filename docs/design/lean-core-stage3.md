@@ -32,9 +32,8 @@ core"), steps 3 and 4 (round 107; section 3, "Looks") and step 5 (round 116).
 4. **Contribution on request**, `rules --contribution`, and `controlledAttackSp` beside it. *Deletes* contribution.ts's
    reading of the old engine's landings, and what the old engine keeps for it alone: `attribution`, `poiseDealt` and
    `LandedHit.status`. Each landing's inputs stay: the log check reads them.
-5. **The last refusals and the docs** (round 116): six of the eight stage enemies refused by a field, `--reach-share` and an
-   attribute buff alone in its stack group were a compiler line each. [What stays refused](lean-core.md), "What is
-   refused", nobody meets with a list. *Deletes* the report's fallback to the old engine and what came with it: its
+5. **The last refusals and the docs** (round 116): `--reach-share` and an attribute buff alone in its stack group were a
+   compiler line each. [What stays refused](lean-core.md), "What is refused", nobody meets with a list. *Deletes* the report's fallback to the old engine and what came with it: its
    seeds, its "not checked", the engine in every record, `rules --per-seed`, `--dodge` and `--attack-every` of `rules`.
 
 Against the lead's guess, the searches come before diagnosis: they are the owner's long waits, and need no new statistic.

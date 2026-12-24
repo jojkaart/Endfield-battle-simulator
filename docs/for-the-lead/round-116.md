@@ -76,3 +76,22 @@ verdict; seconds in one thread, so no lock): 32 common seeds
   `diagnose`, take seconds to a minute of one thread: no lock. Minutes of
 >>>>>>>
 ```
+
+"Correctness", the lists compared on one tree: which readings `--variant` takes, there and in team-ab:
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
+<file>`, repeatable: every list under a reading or on a scenario, a
+gear loadout, too, each case paired against the first;
+=======
+combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
+<file>`, repeatable: every list under a reading or on a scenario, a
+gear loadout, too, each case paired against the first; a kit's reading
+always, the engine's only of the seven the lean core plays in any
+(packages/lean checks.ts ANY_READING), another refused before the first
+fight, by team-ab's `--variant` before its queue: whoever reopens one
+builds it in the core, round 116;
+>>>>>>>
+```

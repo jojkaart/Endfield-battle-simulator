@@ -176,22 +176,26 @@ describe("the kit compiler", () => {
     expect(against({ levels: [] })).toThrow(`${id}: an enemy without attributes at level 90 isn't supported`);
   });
 
-  it("plays an enemy with a shield or a break phase of a stage's as one without: no simulation of a rule list has them", () => {
-    const { data, scenario } = fight;
-    const compiled = (enemy: string, without: Partial<EnemyData> = {}) =>
-      compileFight({ ...data, enemies: { ...data.enemies, [enemy]: { ...(data.enemies[enemy] as EnemyData), ...without } } }, { ...scenario, target: { enemy, level: 90 } }).model;
-    for (const [enemy, field] of [["eny_0127_bigents", "openingShield"], ["eny_0129_slwood_hdg033", "numberShield"], ["eny_0090_wgabyss_hdg011", "breakPhases"]] as const) {
-      expect(data.enemies[enemy]?.[field]).toBeDefined();
-      expect(compiled(enemy)).toEqual(compiled(enemy, { [field]: undefined } as object));
-    }
+  it("says whose buff changes an attribute that a buff's own numbers read", () => {
+    const reading: KitBuff = { ...raises("own", 0), modifiers: [{ zone: "amp", value: { attr: Attr.Def } }] };
+    const raising = raises("theirs", 0, { target: "team", modifiers: [{ attr: Attr.Def, value: 1 }] });
+    const acts = (id: string) => [when(id, { event: "cast" }, gives(id))];
+    const both = { a: { buffs: [reading], triggers: acts("own"), skills: { strike: { kind: "battle" } } }, b: { buffs: [raising], triggers: acts("theirs"), skills: { strike: { kind: "battle" } } } } as const;
+    expect(() => play(both, [])).toThrow(/^ {2}(\w+) buff own: a value of an attribute changed by (?!\1)\w+ buff theirs isn't supported$/m);
   });
 
   it("refuses by its name each thing of a fight it has no rule for", () => {
     const { data, scenario } = fight;
     const { options, target } = scenario;
     const refused: readonly (readonly [change: object, lacks: string])[] = [
-      [{ target: { ...target, enemy: "eny_0048_hvybow_tower025" } }, "eny_0048_hvybow_tower025: enemy.teamBuff"],
-      [{ target: { ...target, enemy: "eny_0075_lbroshan_tower024" } }, "eny_0075_lbroshan_tower024: enemy.statusRules"],
+      ...([
+        ["eny_0048_hvybow_tower025", "the stage's buff on the team"],
+        ["eny_0075_lbroshan_tower024", "the stage's own rules on statuses"],
+        ["eny_0082_hsbear_hdg018", "the enemy's shield that halves damage"],
+        ["eny_0090_wgabyss_hdg011", "the enemy's break phase"],
+        ["eny_0127_bigents", "the enemy's shield that lets no damage through"],
+        ["eny_0129_slwood_hdg033", "the enemy's shield that lets no damage through"],
+      ] as const).map(([enemy, lacks]) => [{ target: { ...target, enemy } }, `${enemy}: ${lacks}`] as const),
       [{ options: { ...options, dodge: { chance: 1 } } }, "the scenario: option.dodge"],
       [{ options: { ...options, landedCounts: "most" } }, "the scenario: option.landedCounts"],
       [{ options: { ...options, crit: "rolled" } }, "the scenario: crit mode rolled"],

@@ -6,8 +6,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { loadGameData } from "@efsim/data";
-import { advance, apply, createContext, init, kitAssumptions, PLAYER_PROFILES, resolveRuleList, rulesFight, simulate, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { loadGameData, operatorId } from "@efsim/data";
+import {
+  FPS, PLAYER_PROFILES, advance, apply, createContext, distributionCritMode, init, kitAssumptions, playRules, policyDistribution, resolveRuleList, rulesFight, simulate,
+  type PlayerProfile, type PolicyRun, type RuleList, type TimelineScenario,
+} from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
@@ -28,6 +31,27 @@ const owner = readScenario(OWNER);
 const SI = "chr_0036_jsspsi";
 
 describe("the plain report", () => {
+  it("has the numbers of the seeds it was asked for, as the old engine's runs come to", () => {
+    // Rossi's crit triggers have the crits they read rolled; from zero there is an opener, and presses are given up.
+    const scenario = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri-zero.scenario.json"));
+    const written = readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json"));
+    const r = JSON.parse(rulesCommand(data, scenario, written, "l", { seconds: 80, seeds: 2, firstSeed: 5, json: true })) as RulesRecord;
+    const fight = rulesFight(scenario, 80);
+    const crit = distributionCritMode(data, fight);
+    const list = resolveRuleList(data, fight.team.map((x) => x.operator), written);
+    const runs = [5, 6].map((seed) => playRules(data, { ...fight, options: { ...fight.options, crit, seed } }, list, { seed }));
+    const [first, second] = runs as [PolicyRun, PolicyRun];
+    const { sd, sdDelays, sdCrits, p5, p95 } = policyDistribution(runs.map((x) => x.sustainedMoments));
+    const mean = (of: (run: PolicyRun) => number) => (of(first) + of(second)) / 2;
+    const shares = Object.entries(first.perOperator).sort(([, a], [, b]) => b - a).map(([operator, damage]) => ({ operator, share: damage / first.total }));
+    const told = {
+      perSeed: runs.map((x) => x.sustainedDps), totals: runs.map((x) => x.total), distribution: { sd, sdDelays, sdCrits, p5, p95 }, shares,
+      whole: { total: mean((x) => x.total), seconds: 80, openerEnd: first.openerEnd / FPS }, first60: mean((x) => x.first60),
+      byMinute: first.byMinute, givenUp: first.givenUp.length, fired: first.fired,
+    };
+    expect(r).toMatchObject(JSON.parse(JSON.stringify(told), (_key, x: unknown) => (typeof x === "number" ? expect.closeTo(x, 2) : x)) as object);
+  }, testTimeout(60_000));
+
   it("says what a run skipped", () => {
     const [scenario, list] = [readScenario(join(ROOT, "examples/ink-melt.scenario.json")), readRuleList(join(ROOT, "examples/ink-melt.rules.json"))];
     const text = rulesCommand(data, scenario, list, "l", { seconds: 30, seeds: 1 });
@@ -245,18 +269,42 @@ describe("what no rule list can be played with", () => {
     expect(refused(dodging)).toBe(`${cant} the option dodge: leave it out, or play the scenario's rotation with efsim simulate`);
     expect(refused({}, diving)).toBe(`${cant} filler dive (the rule list): change it`);
     expect(refused({ options: { ...owner.options, assume: { "combo-queue": "free" } } })).toBe(`${cant} the engine reading combo-queue=free: leave it out (whoever reopens that reading builds it for rule lists)`);
-    expect(refused({ target: { ...owner.target, enemy: "eny_0048_hvybow_tower025" } })).toBe(`${cant} the enemy's teamBuff (Bonekrusher Ballista, eny_0048_hvybow_tower025): fight another enemy`);
-    // Thunderberge shields whoever is controlled, and Laevatain's ultimate takes control.
-    const [first, ...others] = owner.team as [TimelineScenario["team"][number], ...TimelineScenario["team"]];
-    const thunderberge = { ...first, weapon: { ...first.weapon, id: "wpn_claym_0007" } } as typeof first;
-    const [laevatain] = readScenario(join(ROOT, "examples/ink-melt.scenario.json")).team.filter((x) => x.operator === "chr_0016_laevat") as [typeof first];
-    const battle: RuleList = { opener: [], rules: [{ when: { sp: { atLeast: 100 } }, do: { operator: laevatain.operator, cast: "battle" } }] };
-    expect(refused({ team: [thunderberge, laevatain, ...others.slice(1)] }, battle))
-      .toMatch(/^a rule list can't be played with .*Thunderberge.*: take another operator, weapon or gear set$/);
+    const another = "fight another enemy";
+    expect(refused({ target: { ...owner.target, enemy: "eny_0048_hvybow_tower025" } })).toBe(`${cant} the stage's buff on the team (Bonekrusher Ballista, eny_0048_hvybow_tower025): ${another}`);
+    // An enemy the data has no name for.
+    expect(refused({ target: { ...owner.target, enemy: "eny_0090_wgabyss_hdg011" } })).toBe(`${cant} the enemy's break phase (eny_0090_wgabyss_hdg011): ${another}`);
+  });
+
+  it("names both sides of kits that clash, once, by the game's names", () => {
+    const files = ["estella-si-akekuri-arcane", "ink-melt", "typhoeus-arcane-liino-kay", "arclight-solo", "camille-gilberta", "catcher-counter", "tangtang-whirlpools"];
+    const builds = files.flatMap((x) => readScenario(join(ROOT, `examples/${x}.scenario.json`)).team);
+    const wearing = (name: string, weapon?: string) => {
+      const own = builds.find((x) => x.operator === operatorId(data, name)) as (typeof builds)[number];
+      return weapon === undefined ? own : ({ ...own, weapon: { ...own.weapon, id: weapon } } as typeof own);
+    };
+    const together = (...team: ReturnType<typeof wearing>[]) => refused({ team, controlled: team[0]?.operator as string }, { opener: [], rules: [] });
+    const said = (what: string) => `a rule list can't be played with ${what}: take another operator, weapon or gear set`;
+    expect(together(wearing("Si"), wearing("Tangtang"))).toBe(said("a control that stops the enemy and that Tangtang can end early (Si's Battle skill (Artful Intent))"));
+    expect(together(wearing("Liino", "wpn_lance_0012"))).toBe(
+      said("a value of an attribute changed by Liino's Mountain Bearer (Liino's Cosmovoice Stance (ultimate), Liino's Cosmovoice Stance at its finale's landing (team ATK and Electric and Nature Amp))"),
+    );
+    expect(together(wearing("Akekuri", "wpn_claym_0007"), wearing("Laevatain"))).toBe(said("a buff for whoever is controlled, which changes with the ultimate of Laevatain (Akekuri's Thunderberge)"));
+    expect(together(wearing("Catcher"), wearing("Arclight", "wpn_sword_0026"), wearing("Camille", "wpn_sword_0026"))).toBe(
+      said("several buffs on an attribute Catcher uses, of which only the strongest counts (Arclight's Farsight, Camille's Farsight)"),
+    );
+  });
+
+  it("isn't a scenario's own rolled crits, which a list's seeds stand for", () => {
+    const crits = (crit: TimelineScenario["options"]["crit"]) => {
+      const { code: _code, ...told } = JSON.parse(rulesCommand(data, { ...owner, options: { ...owner.options, crit } }, l, "owner", { ...o, json: true })) as RulesRecord;
+      return told;
+    };
+    expect(crits("rolled")).toEqual(crits("expected"));
+    expect(refused({ options: { ...owner.options, crit: "never" } })).toMatch(/^a rule list can't be played with crit mode never: leave it out/);
   });
 
   it("is each thing by what to do about it, and which list or row it is of where another could be played", () => {
-    expect(refused({ ...dodging, target: { ...owner.target, enemy: "eny_0048_hvybow_tower025" } })).toMatch(/^a rule list can't be played with the option dodge: leave it out[^;]*; nor with the enemy's teamBuff \([^)]*\): fight another enemy$/);
+    expect(refused({ ...dodging, target: { ...owner.target, enemy: "eny_0048_hvybow_tower025" } })).toMatch(/^a rule list can't be played with the option dodge: leave it out[^;]*; nor with the stage's buff on the team \([^)]*\): fight another enemy$/);
     expect(refused({}, l, { ...o, compare: { list: diving, file: "other" } })).toBe("a rule list can't be played with filler dive (the rule list) [other]: change it");
     expect(() => rulesTable(data, owner, [{ label: "a", list: l }, { label: "dodging", list: l, scenario: { ...owner, ...dodging } }], o)).toThrow("with the option dodge [dodging]: leave it out");
   });

@@ -755,6 +755,7 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 |---|---|---|
 | Enemy without attributes at the fight's level (20 of 451), without a Stagger bar (14) | nobody: no log fights one | never: there is no fight to compare |
 | Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24) | 6 and 7 logs | stage 5 |
+| Enemy with a shield that takes whole hits, at the start (Gloomwald's Rage, also in Hard 32 and Tower 19) or by count (Hard 33's slug), one that halves damage (Hard 18's boss), or a break phase (Hard 10's and Hard 11's bosses) | 10, 3, 1 and 3 logs | someone wants a list for one: no simulation of a list has them |
 | Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
 | `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | the round on what a dodge and a failed one cost |
 | An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
@@ -766,14 +767,18 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | A list's mistakes: a basic attack or finisher of someone not controlled, an unknown skill, buff or stack, a cue with more than 32 ways to meet it | whoever writes one | never |
 | Si beside Tangtang: a control that can end early | 5 logs | Tangtang's first list |
 | Thunderberge beside Laevatain or Yvonne: a shield for whoever is controlled as control changes | nobody | someone wants that team |
+| Two Farsights beside Catcher: his DEF, which they raise, has the stronger of the two alone | nobody | someone wants that team |
 | Liino with Mountain Bearer: a value of an attribute her own buff changes | nobody; its passive never acts on her | never |
 
-The last three are what changing gear or teammates can meet: 200 of 9,000 random teams in random weapons and sets (2.2%).
+The last four are what changing gear or teammates can meet: 200 of 9,000 random teams in random weapons and sets (2.2%).
+Their refusal names both sides of the clash.
 
-**Neither engine models three things of a stage's enemy in a simulation of a list**: an opening shield (Gloomwald's Rage's,
-also in Hard 32 and Tower 19), a shield that counts hits (Hard 33's slug) and a break phase (Hard 10's and Hard 11's
-bosses). The shields are read by a log's check alone, a break phase by an enemy action timed from a log. Such an enemy plays
-as one without, on the core as before on the old engine, so its DPS is too high by what the shield or the phase costs.
+408 of the 451 enemies play. **What an enemy has and a list's fight leaves out** is what only an enemy action of the
+scenario sets off and no damage taken depends on: what an interrupted attack takes off its Stagger bar (`weaknessPoise`)
+and what the end of its life gives the team (`revival`, the Si boss's), since nobody interrupts it and it never dies. A
+break phase and Hard 18's shield need such an action as well (`breakPhase`, `enrage`), so without one the old engine plays
+that boss as if it had neither. But the boss does have them: the shield halves damage from the fight's start, the phase
+takes nine tenths, and a DPS without them would be several times too high with nothing to say so.
 
 ## Stage 3's map: statistics
 

@@ -102,6 +102,10 @@ describe("team-ab", () => {
     expect(await locked(["--base", "HEAD", "--identity-only"], deps([]))).toBe(0);
     expect(tickets.map((t) => t.phase)).toEqual(["identity"]);
     expect(out.at(-1)).toMatch(/--identity-only: unchanged/);
+    // A reading no list can be played under: refused before a ticket.
+    tickets.length = 0;
+    await expect(locked(["--variant", "combo-queue=free", "--team", "ink-melt"], deps([]))).rejects.toThrow("a rule list can't be played with the engine reading combo-queue=free");
+    expect(tickets).toEqual([]);
   }, testTimeout(30_000));
 
   // Round 56 (the round-55-combo-order report point 3): every team page with a rules file runs by default, the owner's

@@ -103,9 +103,9 @@ export class Team {
     const at = this.buffs.findIndex(({ part }) => part.id === status + CONTROL);
     return at < 0 ? undefined : at;
   }
-  /** Whether some trigger ends a control before its time. */
-  endsControl(status: string): boolean {
-    return this.triggers.some(({ part }) => allActions(part.do).some((action) => action.kind === "endControl" && action.status === status));
+  /** Whose triggers end a control before its time. */
+  endersOf(status: string): string[] {
+    return this.builds.flatMap(({ operator }, i) => (this.actions[i]?.some((action) => action.kind === "endControl" && action.status === status) ? [operator] : []));
   }
   /** What an operator's kit counts, by its name for it. */
   stack(operator: number, id: string): number {

@@ -574,7 +574,7 @@ lock. Everything a command will play is compiled before its first fight.
 What the core can't play ([the table](lean-core.md), "What is refused") is
 refused in one line that names it and says what to do instead:
 
-    efsim: a rule list can't be played with the enemy's teamBuff (Bonekrusher Ballista, eny_0048_hvybow_tower025): fight another enemy
+    efsim: a rule list can't be played with the stage's buff on the team (Bonekrusher Ballista, eny_0048_hvybow_tower025): fight another enemy
 
 An edit or a loadout of a search is left out, and the report says which and
 why ("Not tried, …"): so far only a dive, which matters to Tangtang alone.

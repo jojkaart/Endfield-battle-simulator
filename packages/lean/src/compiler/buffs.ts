@@ -145,7 +145,8 @@ export class Buffs {
       const readers = this.givers(owned, where);
       // Only the strongest of a stack group counts, where there can be more than this one.
       const oneOfSeveral = part.stackGroup !== undefined && ((part.instances ?? part.maxStacks ?? 1) !== 1 || this.inGroup(part.stackGroup).length > 1);
-      this.gaps.lackIf(part.consumedBy ?? oneOfSeveral, where, "an attribute for one cast, or of one of several buffs in a stack group");
+      this.gaps.lackIf(part.consumedBy, where, "an attribute for one cast");
+      this.gaps.lackIf(oneOfSeveral, where, `several buffs on an attribute ${this.team.id(operator)} uses, of which only the strongest counts`);
       return changes.flatMap(({ value, elements, skillType, onlyKinds: kinds, decorations, if: when }) => {
         if (of ? !concerns({ elements, skillType, kinds, decorations }, of) : (elements ?? skillType ?? kinds ?? decorations ?? when)) return [];
         const condition = this.expressions.condition(when, { operator, skillId: "", where, readsFight: true, event: [] });

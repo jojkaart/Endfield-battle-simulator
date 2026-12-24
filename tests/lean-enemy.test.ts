@@ -364,7 +364,7 @@ describe("a hit whose damage is computed in its own way", () => {
     const [[plain], [once, again]] = [dealt([]), dealt([raised("alone")])] as [[number], [number, number]];
     expect(once / plain).toBeCloseTo(1.5, 3);
     expect(again).toBe(once);
-    const several = "an attribute for one cast, or of one of several buffs in a stack group isn't supported";
+    const several = /several buffs on an attribute \w+ uses, of which only the strongest counts isn't supported/;
     expect(() => dealt([raised("one"), raised("other")])).toThrow(several);
     expect(() => dealt([raised("twice", 2)])).toThrow(several);
   });
