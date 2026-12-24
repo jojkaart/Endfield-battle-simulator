@@ -25,12 +25,23 @@ pub enum Zone {
 
 const ZONES: usize = 11;
 
-/// What a buff adds to a zone.
+/// What something adds to a zone.
 #[derive(Clone, Copy, Serialize)]
 pub struct Raise {
-    pub buff: BuffId,
+    pub by: Raiser,
     pub zone: Zone,
     pub amount: f64,
+}
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Raiser {
+    Buff(BuffId),
+    // What the enemy suffers from.
+    Breach,
+    Corrosion,
+    Electrification,
+    Stagger,
 }
 
 /// The ATK of one moment, for damage that comes later.
@@ -46,7 +57,7 @@ pub struct AtkOfThen {
 #[serde(try_from = "BTreeMap<Zone, f64>")]
 pub struct Zones {
     amounts: [f64; ZONES],
-    /// What the buffs added, if they are to be kept for a report.
+    /// What was added since the start, if it is to be kept for a report.
     pub raises: Vec<Raise>,
     pub keeps_raises: bool,
 }
@@ -81,14 +92,10 @@ impl Zones {
         self.raises.extend(others.raises.iter().filter(|x| x.zone == zone));
     }
 
-    pub fn raise(&mut self, zone: Zone, amount: f64) {
-        self.amounts[zone as usize] += amount;
-    }
-
     /// Apart from `add`, which every fight runs through.
     #[cold]
-    fn keep(&mut self, raise: Raise) {
-        self.raises.push(raise);
+    fn keep(&mut self, by: Raiser, zone: Zone, amount: f64) {
+        self.raises.push(Raise { by, zone, amount });
     }
 
     pub fn whole_atk(&self) -> f64 {
@@ -111,16 +118,25 @@ impl Zones {
         self.whole_atk() * raised * self.of(Zone::Resistance) * self.of(Zone::Multiplicative)
     }
 
-    pub fn add(&mut self, raise: Raise) {
+    pub fn add(&mut self, by: Raiser, zone: Zone, amount: f64) {
         if self.keeps_raises {
-            self.keep(raise);
+            self.keep(by, zone, amount);
         }
-        let Raise { zone, amount, .. } = raise;
         let sum = &mut self.amounts[zone as usize];
         if zone == Zone::Multiplicative {
             *sum *= 1.0 + amount;
         } else {
             *sum += amount;
         }
+    }
+
+    /// Whether the raises kept say all that made these zones of others, and nothing more.
+    pub fn came_from(&self, start: &Zones) -> bool {
+        let mut again = start.clone();
+        self.raises.iter().for_each(|x| again.add(x.by, x.zone, x.amount));
+        let atk = (self.whole_atk(), again.whole_atk());
+        let others = self.amounts.iter().zip(again.amounts).skip(Zone::DamageBonus as usize);
+        let is_same = |(a, b): (f64, f64)| (a - b).abs() <= 1e-9 * a.abs().max(1.0);
+        others.map(|(&a, b)| (a, b)).chain([atk]).all(is_same)
     }
 }

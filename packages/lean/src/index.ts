@@ -6,4 +6,5 @@ export { compileFight, type CompiledFight, type Names } from "./compiler/compile
 export { Unsupported, type Gap } from "./compiler/gaps.ts";
 export { compileRules } from "./compiler/rules.ts";
 export * from "./core.ts";
-export { RuleFight, type PlayedList, type RuleRun } from "./rulefight.ts";
+export { contributionOf, spIncomeTotal, type ContributionCredit, type ContributionReport, type SpGrant, type SpIncome } from "./contribution.ts";
+export { RuleFight, controlledAttackSp, type PlayedList, type RuleRun } from "./rulefight.ts";

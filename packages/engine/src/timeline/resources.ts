@@ -549,8 +549,7 @@ function takePoise(ctx: TimelineContext, st: TimelineState, value: number, opera
   const nodes: BattleEvent[] = ctx.enemy.staggerNodes
     .filter((n) => before > n * max && poise <= n * max)
     .map((node) => ({ type: "staggerNode", frame, operator, node }));
-  // A contribution run's record of who dealt it (TimelineState.poiseDealt): at most what was left of the bar.
-  if (ctx.attribution) st = { ...st, poiseDealt: [...(st.poiseDealt ?? []), { frame, operator, dealt: Math.min(dealt, Math.max(0, before)), ...(poise <= 0 ? { broke: true as const } : {}) }] };
+
   if (poise > 0) return { state: { ...st, stagger: { poise, until: null, finisherUsed: false } }, events: nodes };
   const until = frame + staggerFrames(ctx);
   // A boss's enraged shield ends at its Stagger break (EnemyData.enrage: stagerules.ts enrageModifiers reads it).

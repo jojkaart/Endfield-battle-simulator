@@ -1,13 +1,10 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Estella, Si, Akekuri, Arcane (docs/teams/estella-si-akekuri-arcane.md): one list for the precise and the casual player, the example since round 98 (the casual variant before). Against round 85's list, 48 seeds from 10001, both starts: precise 49,906 -> 50,432, +1.05% ± 0.47; casual 40,048 -> 40,118, +0.18% ± 0.91, at half its complexity. The example checks pass.",
-  "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
+  "description": "Estella, Si, Akekuri, Arcane (docs/teams/estella-si-akekuri-arcane.md): one list for the precise and the casual player. Round 106 (2026-12-23), a combo's press uses its icon up; DPS over 300 s, the mean of both starts, on 128 seeds from 40001 no list was chosen on, against the list before: precise 48,955 -> 51,240, +4.7% ± 0.2; casual 40,092 -> 39,634, -1.1% ± 0.5 (+0.2% ± 0.6 on the seeds it was confirmed on), at 10 rules instead of 12. New: no Corrosion setup any more, and Estella's ultimate waits for a Staggered enemy. The example checks pass.",
   "opener": [{"operator": "Si", "cast": "battle"}],
   "rules": [
-    {"when": {"infliction": {"element": "heat", "atLeast": 4}}, "do": {"operator": "Arcane", "cast": "battle"}, "set": "corrosion setup"},
-    {"when": {"all": [{"not": {"infliction": {"element": "heat", "atLeast": 4}}}, {"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "battle"}, "set": "corrosion setup"},
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"ultimate": "Estella"}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Estella"}, {"staggered": true}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
     {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},

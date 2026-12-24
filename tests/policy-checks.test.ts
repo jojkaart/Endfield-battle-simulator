@@ -39,8 +39,8 @@ describe("rules runs: what a player of the list would do", () => {
     expect(runs).toEqual([[0, 1, 1, 1], [0, 2, 1, 1], [1, 3, 1, 1]]);
     expect(() => cutsOf({} as ListRun)).toThrow("weren't made");
   });
-  // The variants' lists (round 103), each for the players it is for; a list that passes again says so here.
-  it("a variant's list passes them too, but for the known ones", () => {
+  // The variants' lists (round 103), each for the players it is for.
+  it("a variant's list passes them too", () => {
     const dir = join(ROOT, "examples/variants");
     const failing = readdirSync(dir).filter((file) => file.endsWith(".rules.json")).flatMap((file) => {
       const [, team, kind] = /^(.*?)(-casual|-precise)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
@@ -50,8 +50,7 @@ describe("rules runs: what a player of the list would do", () => {
       return [undefined, ...(kind === "-precise" ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
         exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${file} (${player ? "casual" : "tight"})`] : []);
     });
-    // docs/roadmap.md "The Typhoeus teams": Arcane's battle skill and combo cut her own ultimate's Amp.
-    expect(failing).toEqual(["typhoeus-arcane-int.rules.json (tight)"]);
+    expect(failing).toEqual([]);
   }, testTimeout(60_000));
   it("catches the End Stance class: Liino's battle button pressed in Cosmovoice ends her ultimate's stance", () => {
     const { sc } = example("typhoeus-arcane-liino-perlica");
@@ -82,7 +81,7 @@ describe("rules runs: what a player of the list would do", () => {
     expect([fight.durationFrames, fight.rotation, sc.options.crit, fight.options.crit]).toEqual([30 * 30, [], "expected", "distribution"]);
     const r = playRules(data, fight, l, { seed: 1 });
     for (const [op, d] of Object.entries(r.perOperator)) expect(Object.values(r.byKind[op] ?? {}).reduce((a, x) => a + x, 0)).toBeCloseTo(d, 6);
-    expect(Object.keys(r.byKind.chr_0036_jsspsi ?? {})).toContain("battle");
+    expect(Object.keys(r.byKind.chr_0036_jsspsi ?? {})).toEqual(expect.arrayContaining(["ultimate", "basic", "combo"]));
   });
   it("a buff the kit ends into the ultimate's own follow-up isn't a cut: Arcane's array goes on into Gloompurge Arcana; Liino's stance into nothing", () => {
     const arcane = ultimateBuffs(data.kits.operators.chr_0032_lizhiyan, "chr_0032_lizhiyan_ultimate_skill");

@@ -79,10 +79,11 @@ export default command({
                                           basic attack?"
                 [--contribution]          Also what each operator is responsible for: every landing's damage split
                                           among the operators who made it (the hitter's base, each buff, debuff,
-                                          status and Stagger by its owner; docs/design/rules.md "The contribution
-                                          report"), per operator against its own damage and per source, over the
-                                          seeds ± the standard error (in --json's record too); the whole report
-                                          then plays on the old engine
+                                          status and Stagger by its owner, then the SP and the ultimate energy a
+                                          teammate gave; docs/design/rules.md "The contribution report"), per
+                                          operator against its own damage and per source, over the seeds ± the
+                                          standard error (in --json's record too); not for a team or list the lean
+                                          core can't play
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --guided's --out writes it so too
@@ -208,7 +209,7 @@ export default command({
         return false;
       }
     };
-    const variants = values.variant.map((v) => ({ label: v, assume: parseAssume(data(), v.split(",").filter(Boolean)) }));
+    const variants = () => values.variant.map((v) => ({ label: v, assume: parseAssume(data(), v.split(",").filter(Boolean)) }));
     const derived = values["controlled-variant"].length + values["build-variant"].length;
     const listFiles = () => args.slice(1).flatMap((a) => (isDir(a) ? readdirSync(a).filter((f) => f.endsWith(".rules.json")).sort().map((f) => join(a, f)) : [a]));
     // Round 62 (the round-61-teams report point 1): every list on each scenario variant too, each plain and under each
@@ -231,7 +232,7 @@ export default command({
       for (const o of ["scenario-variant", "controlled-variant", "build-variant"] as const) if (values[o].length) throw new Error(`--${o} varies one scenario: not with several <scenario.json>:<rules.json> cases (give the varied scenario as a case)`);
       if (values.also !== undefined && values.also !== "none") throw new Error("--also: each <scenario.json>:<rules.json> case's second start is its own -zero companion (or --also none)");
     }
-    if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || variants.length || values["scenario-variant"].length || derived)) {
+    if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || values.variant.length || values["scenario-variant"].length || derived)) {
       for (const o of ["compare", "out", "format", "per-seed", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = listFiles();
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
@@ -247,7 +248,7 @@ export default command({
         rows = all.map((order, i) => ({ label: `${i === 0 ? "its own: " : ""}${order.map(name).join(" > ")}`, list: rows[0]?.list as TableRow["list"], comboPriority: order }));
       }
       const scenarios = scenarioVariants(scenario);
-      if (variants.length || scenarios.length) rows = caseGrid(rows, scenarios, variants);
+      if (values.variant.length || scenarios.length) rows = caseGrid(rows, scenarios, variants());
       // A variant that changes more than its label says (controlledVariant: who basic-attacks), under the table; on
       // stderr with --json, whose stdout is JSON lines only (round 72, the round-71-rules-searches report point 4).
       const notes = variantNotes(scenarios);
@@ -275,7 +276,7 @@ export default command({
     }
     if (values.guided) {
       for (const o of ["compare", "format", "per-seed", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
-      if (variants.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
+      if (values.variant.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
       const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
       const team = scenario.team.map((b) => b.operator);

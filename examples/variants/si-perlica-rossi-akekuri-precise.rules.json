@@ -1,9 +1,9 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Perlica, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the precise player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 98, the rules since round 97; DPS over 48 seeds from 11001, both starts: 81,775 (78,555 the list before): Si's battle skill and Rossi's in turn from three quarters of Rossi's ultimate gauge, then a guided search, which had Si's ultimate wait for the Stagger bar.",
+  "description": "Si, Perlica, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the precise player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 106 (2026-12-23), a combo's press uses its icon up; DPS over 300 s, the mean of both starts, on 128 seeds from 40001 no list was chosen on, against the list before: 79,486 -> 81,668, +2.8% ± 0.3. New: Si's ultimate waits for Electrification on the enemy and no longer for the Stagger bar. The example checks pass.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
-    {"when": {"all": [{"ultimate": "Si"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"status": "electrification"}]}, "do": {"operator": "Si", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Rossi"}, {"not": {"infliction": {"element": "cryo"}}}, {"status": "electrification"}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
@@ -12,6 +12,6 @@
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
     {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"all": [{"sp": {"atLeast": 100}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }

@@ -336,11 +336,16 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 4977 | 112 | 129 | 300 |
+| 5069 | 117 | 129 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
-every rule that makes one ([why](lean-core-stage3.md#3-statistics)).
+every rule that makes one ([why](lean-core-stage3.md#3-statistics)). From 4977 and 112 kinds they went up for contribution
+(round 107): the kinds are the five things that raise a hit (a buff, three statuses, the Stagger), the lines what the enemy
+suffered and by whom. Less was tried: without the names the report would tell a Breach from an Electrification by the zone
+and the hit's element, a rule of the core written a second time; and who made each stack is worked out in the report, not
+kept by the core. The last line says of an energy gain whether the efficiency is in it: Arcane's Cluster Strike gives some
+of either kind in one trigger.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -712,10 +717,8 @@ refused, by that name: there is no fight to compare.
 ## Stage 3's map: statistics
 
 `statistics.rs` has damage, landings and crits by hit and by status, and on request each landing with what raised it and each
-gain of SP and energy; `looks.rs` what there was to see. `diagnose`'s tables come from these
-([how](lean-core-stage3.md#3-statistics)). What contribution needs to be told besides: what a status (Electrification, Breach,
-Corrosion) raised a landing by, and whether the enemy was Staggered for it; who made each stack of a status; and who dealt
-each blow to the Stagger bar.
+gain of SP and energy, what the enemy suffered and by whom, and each blow to the Stagger bar; `looks.rs` what there was to
+see. `diagnose`'s tables and the contribution report come from these ([how](lean-core-stage3.md#3-statistics)).
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
 and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the
@@ -723,9 +726,6 @@ game's data most; and 1.6 s, of which 0.9 load the code, 0.4 the data, 0.1 compi
 team in the same process costs 1.5 MB and its compiling, so workers and processes are for the machine's threads, not for
 teams.
 
-For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
-the enemy) is exactly what the compiler folds, as one number; the core gives the raises above it. They are a list a
-landing, filled only when asked for, like the landings.
 
 ## The prototype (round 87)
 

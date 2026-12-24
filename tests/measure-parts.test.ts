@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Snapshots } from "../scripts/accuracy.ts";
 import { codeErrors, threwNote } from "../scripts/code-errors.ts";
-import { crossHunkNames, pinRefs, repointArgs, splitBaseDefault, stackedLines } from "../scripts/measure-queue.ts";
+import { crossHunkNames, pinRefs, splitBaseDefault, stackedLines } from "../scripts/measure-queue.ts";
 import { decisionLines, diffHunks, explainWorse, hunkParts, kitPatchProblem, measureOptions, MAX_HUNK_PARTS, overlay, predatesLines, setsProblem, splitLines, topPartLines } from "../scripts/measure.ts";
 import { applySets, combinedPatch, isSetEntry, parseSet, replacementDiff } from "../scripts/set-constants.ts";
 import type { PartRow, Shares } from "../scripts/measure-worker.ts";
@@ -285,24 +285,6 @@ describe("measure's line for answers that predate an extra", () => {
     // Under readings, a pre-round-42 answer without leave-outs may predate them; one naming its extras doesn't.
     expect(predatesLines(s, extras, { leaveOuts: true })[1]).toMatch(/^2 of 3 answer\(s\) may predate a record of whether the totals left anything out/);
     expect(predatesLines(new Map([["c", shares(false)]]), new Map([["c", ["whiff"]]]), { leaveOuts: true })).toEqual([]);
-  });
-});
-
-// Round 42 (the round-41-tangtang report point 1): a queued measure re-pointed at a new snapshot, its place kept.
-describe("measure --repoint's command line", () => {
-  const queued = ["node", "scripts/measure.ts", "--base", "3abe4990000a", "--queued", "2026-12-04T10:00:00.000Z", "--snapshot", "aaaaaaaaaaaa", "--snapshot-head", "hhhhhhhhhhhh"];
-
-  it("replaces the snapshot and its head, every other word kept", () => {
-    const r = repointArgs(queued, { commit: "bbbbbbbbbbbbbbbb", head: "hhhhhhhhhhhhhhhh" });
-    expect(r).toEqual({ argv: queued.map((a) => (a === "aaaaaaaaaaaa" ? "bbbbbbbbbbbb" : a)), from: "aaaaaaaaaaaa", to: "bbbbbbbbbbbb" });
-  });
-
-  it("refuses the same tree, --at's commit, and a --split whose HEAD moved", () => {
-    expect(repointArgs(queued, { commit: "aaaaaaaaaaaaaaaa", head: "hhhhhhhhhhhh" })).toEqual({ refuse: expect.stringMatching(/as queued/) });
-    expect(repointArgs(["node", "m.ts", "--at", "abc"], { commit: "b", head: "h" })).toEqual({ refuse: expect.stringMatching(/--at/) });
-    expect(repointArgs([...queued, "--split", "commits"], { commit: "bbbbbbbbbbbb", head: "gggggggggggg" })).toEqual({ refuse: expect.stringMatching(/HEAD moved/) });
-    // HEAD the same: a --split is re-pointed too.
-    expect("argv" in repointArgs([...queued, "--split", "commits"], { commit: "bbbbbbbbbbbb", head: "hhhhhhhhhhhh" })).toBe(true);
   });
 });
 

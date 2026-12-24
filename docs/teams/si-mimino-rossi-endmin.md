@@ -6,8 +6,9 @@ sweep of Mimino's slot. This page keeps this team's history; "the example"
 below is this team's list, in examples/variants/ since round 86. Its
 numbers are those of their day: on the engine since round 91 and with the
 casual player since round 93 the list plays 69,218 precisely and 54,430
-casually (32 seeds from 1001). Neither it nor the sweep was played again
-under the rules since round 97, which cost other teams' lists 6 to 14%.
+casually (32 seeds from 1001). Under the rules since round 106 the list,
+unchanged, plays 60,506 and 49,609 (128 seeds from 40001); the sweep wasn't
+played again.
 
 The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
 with full ultimate energy at the start and from zero, as the
@@ -523,6 +524,11 @@ each with its `.rules.json` and `-zero` companion beside it):
 | Rossi's battle skill / ultimate (by kind) | 13,975 / 13,552 | 18,232 / 17,289 | 14,527 / 15,501 | 13,452 / 14,487 |
 | Si's combo / basic (by kind) | 8,312 / 7,998 | 8,985 / 9,362 | 9,595 / 8,831 | 10,715 / 9,058 |
 | Team SP income (a second) | 13.06 | **15.31** | 13.02 | 12.92 |
+
+These are round 80's numbers, under its rules. Since round 107 Akekuri's
+SP gets no part of Artful Intent's burst, so her column would credit Si
+with more and her with less now; the other three teams have no SP from
+skills.
 
 Every one of the three raises both Rossi's and Si's own damage. What
 each feeds:

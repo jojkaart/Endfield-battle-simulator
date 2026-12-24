@@ -30,7 +30,7 @@
 // earlier; `--status` lists the tickets in the order the lanes are expected to start them (runSchedule).
 // Round 33 (the round-35-several-targets report point 3: a probe queued as `short`, expected 2 min, held the side lane
 // 15 min while three measures waited behind it; the history's 601 of 1754 min of waits were short jobs behind short
-// jobs): a short job running past OVERRUN_FACTOR × its expected time (and OVERRUN_MIN_MS) lets the next short job start
+// jobs): a short job running past its expected time (and OVERRUN_MIN_MS) lets the next short job start
 // beside it in a second side-lane slot (its own flock, <lock>.short2, which premerge, test suites and exclusive jobs
 // take too); never more than two short jobs at once. `--status` names the overrun.
 // Round 42 (the round-41-si-record report point 2: three locked jobs of one worktree waited ~55 min each behind one
@@ -38,19 +38,18 @@
 // single-threaded job may declare its threads (Ticket.workers, with-lock --workers n) and takes that many of the
 // SINGLE_SLOTS (weightOf), so other single-threaded jobs run beside it on the cores left; a running ticket past its
 // expected time is "overdue by m min" in `--status` and in the heartbeat of each ticket waiting for it (overdueNote).
-// A waiting ticket can be re-pointed at another command, its place kept (repointTicket: `npm run measure -- --repoint`
-// re-points this worktree's queued measure at a new snapshot of the tree; the round-41-tangtang report point 1).
 // Round 56 (three round-55 reports' point 1: premerge took the lock once per suite, went to the back of the queue each
 // time, and the Bash tool's 2 h limit killed it in a later wait): holdLock takes ONE ticket for a stretch of commands,
 // its flocks held by a holder process until the release; premerge's suites and their timeout re-run run inside it.
 // Tickets of dead processes (or of an earlier boot: a container restart) are pruned by whoever reads the queue.
-// Round 70 (the round-68-engine report point 1: a premerge 35 min into the queue, one place from the front, lost its
-// place to a restart and queued again from the back): a ticket of an earlier boot leaves its place behind
-// (keepPlace: `<queue>.pruned/`), and the first new ticket of the same worktree, kind and label queued within
-// PLACE_KEPT_MS of the new boot takes its arrival, and so its place, saying so (claimPlace); `--status` lists the
-// places not yet taken (keptPlaceLines), and `node scripts/runstate.ts --rerun` names them beside its lines.
-// While waiting, a heartbeat line on stderr every HEARTBEAT_MS says who holds the lock and for how long, how many are
-// ahead and the estimated wait (from the durations of earlier runs of the same jobs: <lock>.history.jsonl).
+// A ticket that ends before its run leaves its place behind (keepPlace: `<queue>.places/`): a restart's (round 70, the
+// round-68-engine report point 1), one stopped or killed while waiting, one that gave up its wait (round 110, the
+// round-85-rollouts report point 1: a fix found meanwhile cost its place in the queue; `measure --repoint`, the way
+// for a measure alone, went). The first new ticket of the same worktree, kind and label queued within PLACE_KEPT_MS
+// takes its arrival, and so its place, saying so (claimPlace); `--status` lists the places not yet taken
+// (keptPlaceLines), and `node scripts/runstate.ts --rerun` names them beside its lines.
+// A waiter says once on stderr who holds the lock and for how long, how many are ahead and the estimated wait (from the
+// durations of earlier runs of the same jobs: <lock>.history.jsonl), then every HEARTBEAT_MS its wait and estimate alone.
 //
 // The command under the lock is spawned only when its turn comes (runLockedAsync, and holdLock's callers run theirs
 // after it returns), so it loads its code then, not at queue time: a zmdlogs view's run under the lock is the CLI
@@ -77,10 +76,10 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renam
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printHelp } from "./usage.ts";
-import { LOCK_KINDS, type LockKind, OVERRUN_FACTOR, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
+import { LOCK_KINDS, type LockKind, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const HEARTBEAT_MS = 60_000;
+export const HEARTBEAT_MS = 5 * 60_000;
 const POLL_MS = 1000;
 
 const historyFile = (lock: string) => `${lock}.history.jsonl`;
@@ -132,39 +131,6 @@ export const shortLock = (lock: string) => `${lock}.short`;
 /** The side lane's second slot (a short job beside an overrunning one, round 33; premerge, test suites and exclusive jobs take it too). */
 export const shortLock2 = (lock: string) => `${lock}.short2`;
 
-/**
- * A waiting ticket's re-point file (round 42, the round-41-tangtang report point 1: a fix found while a measure waited
- * cost its place in the queue): a JSON array, the command the waiter runs instead when its turn comes, written by
- * repointTicket and taken (read and removed) by the waiter at its next poll. Not a `.json` file: liveTickets skips it.
- */
-export const repointFile = (ticketFile: string) => `${ticketFile}.repoint`;
-
-/** The re-pointed command waiting for a ticket, removed as it is read; null when there is none (or it is unreadable). */
-export function takeRepoint(ticketFile: string): string[] | null {
-  const f = repointFile(ticketFile);
-  if (!existsSync(f)) return null;
-  try {
-    const argv = JSON.parse(readFileSync(f, "utf8")) as unknown;
-    rmSync(f, { force: true });
-    return Array.isArray(argv) && argv.length > 0 && argv.every((a) => typeof a === "string") ? (argv as string[]) : null;
-  } catch {
-    return null; // being written: the next poll
-  }
-}
-
-/**
- * Re-points a waiting ticket at another command (its place kept): written beside the ticket (a temporary file renamed,
- * so the waiter never reads half of it). The waiter takes it at its next poll (POLL_MS), before it checks its turn; a
- * ticket that has claimed the lock is refused (its run started on the old command).
- */
-export function repointTicket(ticketFile: string, argv: readonly string[]): void {
-  const ticket = JSON.parse(readFileSync(ticketFile, "utf8")) as Ticket;
-  if (ticket.claimed !== undefined) throw new Error(`pid ${ticket.pid}'s run has started: nothing to re-point (queue again)`);
-  const tmp = `${repointFile(ticketFile)}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(argv));
-  renameSync(tmp, repointFile(ticketFile));
-}
-
 /** The side-lane slot a short job claims now: the second while another short job runs (it is overrunning: mayGo), else the first. */
 export function claimSlot(order: readonly Ticket[], mine: Ticket): 2 | undefined {
   const other = order.find((t) => t.kind === "short" && t.claimed !== undefined && !same(t, mine));
@@ -201,36 +167,25 @@ export function liveTickets(dir: string): { file: string; ticket: Ticket }[] {
     }
     if (alive(t)) out.push({ file, ticket: t });
     else {
-      // A restart's ticket (another boot) keeps its place for the run started again (round 70).
-      if (t.boot !== bootId() && bootId()) keepPlace(dir, f, t);
+      if (t.claimed === undefined || (t.boot !== bootId() && bootId())) keepPlace(dir, f, t);
       rmSync(file, { force: true });
-      rmSync(repointFile(file), { force: true });
     }
   }
   return out;
 }
 
-/** The places a restart's tickets left (round 70, the round-68-engine report point 1): a directory beside the queue's. */
-export const placesDir = (dir: string) => `${dir}.pruned`;
-/** How long after the boot a pruned ticket's place can be taken (ms): a rerun merges main first, then queues. */
+/** The places stopped tickets left: a directory beside the queue's. */
+export const placesDir = (dir: string) => `${dir}.places`;
+/** How long a stopped ticket's place can be taken (ms): a rerun merges main first, then queues. */
 export const PLACE_KEPT_MS = 30 * 60_000;
 
-/** A place a restart's ticket left: the ticket, and when it was pruned. */
+/** A place a stopped ticket left: the ticket, and when it was pruned. */
 export interface KeptPlace {
   readonly ticket: Ticket;
   readonly pruned: number;
 }
 
-/** When this boot began (ms since the epoch), from /proc/uptime; now where it can't be read. */
-function bootStartMs(now = Date.now()): number {
-  try {
-    return now - 1000 * Number(readFileSync("/proc/uptime", "utf8").split(" ")[0]);
-  } catch {
-    return now;
-  }
-}
-
-/** Keeps the place of a ticket an earlier boot left (its file's name, its ticket), for its run started again. */
+/** Keeps the place of a ticket that ended before its run (its file's name, its ticket), for its run started again. */
 export function keepPlace(dir: string, name: string, ticket: Ticket, now = Date.now()): void {
   try {
     mkdirSync(placesDir(dir), { recursive: true });
@@ -240,19 +195,17 @@ export function keepPlace(dir: string, name: string, ticket: Ticket, now = Date.
   }
 }
 
-/** The places still to take (`bootStart`: this boot's start; past PLACE_KEPT_MS after it every place goes, removed). */
-export function keptPlaces(dir: string, now = Date.now(), bootStart = bootStartMs(now)): { readonly file: string; readonly place: KeptPlace }[] {
+/** The places still to take (past PLACE_KEPT_MS a place goes, removed). */
+export function keptPlaces(dir: string, now = Date.now()): { readonly file: string; readonly place: KeptPlace }[] {
   const pd = placesDir(dir);
   if (!existsSync(pd)) return [];
   const out: { file: string; place: KeptPlace }[] = [];
   for (const f of readdirSync(pd).filter((x) => x.endsWith(".json"))) {
     const file = join(pd, f);
-    if (now - bootStart > PLACE_KEPT_MS) {
-      rmSync(file, { force: true });
-      continue;
-    }
     try {
-      out.push({ file, place: JSON.parse(readFileSync(file, "utf8")) as KeptPlace });
+      const place = JSON.parse(readFileSync(file, "utf8")) as KeptPlace;
+      if (now - place.pruned > PLACE_KEPT_MS) rmSync(file, { force: true });
+      else out.push({ file, place });
     } catch {
       // being written, or taken meanwhile
     }
@@ -261,12 +214,12 @@ export function keptPlaces(dir: string, now = Date.now(), bootStart = bootStartM
 }
 
 /**
- * The arrival a new ticket takes over from a restart's ticket of the same worktree, kind and label (a premerge's of any
+ * The arrival a new ticket takes over from a stopped ticket of the same worktree, kind and label (a premerge's of any
  * label: holdLabel names the suites it still runs), the earliest such
  * place), the place removed; undefined when there is none. Two claimants race by a rename: only the first takes it.
  */
-export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" | "label">, now = Date.now(), bootStart = bootStartMs(now)): number | undefined {
-  for (const { file, place } of keptPlaces(dir, now, bootStart)) {
+export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" | "label">, now = Date.now()): number | undefined {
+  for (const { file, place } of keptPlaces(dir, now)) {
     const t = place.ticket;
     // A premerge by its kind alone: its label names the suites it still runs (premerge.ts holdLabel), one at a time per worktree.
     if (t.worktree !== want.worktree || t.kind !== want.kind || (want.kind !== "premerge" && t.label !== want.label)) continue;
@@ -282,14 +235,13 @@ export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" |
   return undefined;
 }
 
-/** `--status`'s lines for the places a restart left, not yet taken; none when there are none. */
-export function keptPlaceLines(places: readonly KeptPlace[], now = Date.now(), bootStart = bootStartMs(now)): string[] {
+/** `--status`'s lines for the places stopped tickets left, not yet taken; none when there are none. */
+export function keptPlaceLines(places: readonly KeptPlace[], now = Date.now()): string[] {
   if (!places.length) return [];
-  const left = minutes(Math.max(0, PLACE_KEPT_MS - (now - bootStart)));
-  return [`Places a restart's tickets left (the first new ticket of the same worktree, kind and label takes its place, for ${left} more):`, ...places.map((p) => `  ${p.ticket.worktree}: ${p.ticket.kind} ${p.ticket.label ?? p.ticket.command}, queued ${minutes(now - p.ticket.arrival)} ago`)];
+  return ["Places stopped tickets left (the first new ticket of the same worktree, kind and label takes one):", ...places.map((p) => `  ${p.ticket.worktree}: ${p.ticket.kind} ${p.ticket.label ?? p.ticket.command}, queued ${minutes(now - p.ticket.arrival)} ago, kept for ${minutes(PLACE_KEPT_MS - (now - p.pruned))} more`)];
 }
 
-/** The places this worktree's restarted tickets left (runstate.ts --rerun names them), as keptPlaceLines' lines. */
+/** The places this worktree's stopped tickets left (runstate.ts --rerun names them), as keptPlaceLines' lines. */
 export function ownKeptPlaces(now = Date.now()): string[] {
   const lock = testLockFile();
   if (!lock) return [];
@@ -406,7 +358,7 @@ export function statusLines(order: readonly Ticket[], history: readonly Past[], 
         t.claimed !== undefined && began === undefined
           ? `claimed ${minutes(now - t.claimed)} ago, not running yet: waiting for the side lane: ${side.map((x) => `${describeTicket(x)}${overdueMs(x, history, now) >= 60_000 ? ` overdue by ${minutes(overdueMs(x, history, now))}` : ""}`).join(", ")}, starts in ~${minutes(start === Infinity ? 0 : start)}`
           : t.claimed !== undefined
-            ? `holding for ${minutes(now - (began as number))} (expected ~${minutes(expectedMs(history, t))})${t.progress ? `, at ${t.progress}` : ""}${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; overrunning (past ${OVERRUN_FACTOR}× its expected time): the next short job may start beside it` : ""}`
+            ? `holding for ${minutes(now - (began as number))} (expected ~${minutes(expectedMs(history, t))})${t.progress ? `, at ${t.progress}` : ""}${overdueMs(t, history, now) >= 60_000 ? `, overdue by ${minutes(overdueMs(t, history, now))}` : ""}${t.slot === 2 ? ", in the second side-lane slot" : ""}${overrunning(t, now) ? `; the next short job may start beside it` : ""}`
             : `waiting for ${minutes(now - t.arrival)}, ${start === Infinity ? "start not foreseen" : `starts in ~${minutes(start)}`}${overdueNote(order, t, history, now)}`;
       return `  ${i + 1}. ${describeTicket(t)}, ${lane}, ${state}, pid ${t.pid}`;
     });
@@ -440,6 +392,8 @@ export interface LockOptions {
   readonly declared?: boolean;
   /** What the job computes (Ticket.answers: a measure's whole plain entries, or null). */
   readonly answers?: TicketAnswers | null;
+  /** Called when runLockedAsync's turn has come, right before the command starts. */
+  readonly onStart?: () => void;
   /** How often holdLock runs `check` (ms; CHECK_MS by default; a test's shorter one). */
   readonly checkEveryMs?: number;
 }
@@ -454,8 +408,7 @@ class Waiter {
   readonly dir: string;
   readonly file: string;
   mine: Ticket;
-  /** The command it runs when its turn comes: the one queued, or a re-point's (repointTicket). */
-  command: readonly string[];
+
   readonly history: readonly Past[];
   readonly lock: string;
   readonly opts: LockOptions;
@@ -467,36 +420,27 @@ class Waiter {
   constructor(lock: string, command: readonly string[], opts: LockOptions) {
     this.lock = lock;
     this.opts = opts;
-    this.command = command;
+
     this.dir = queueDir(lock);
     mkdirSync(this.dir, { recursive: true });
     const now = Date.now();
     const label = opts.label ?? jobLabel(command);
-    // The place a restart's ticket of this worktree's same job left (round 70): its arrival taken over.
+    // The place a stopped ticket of this worktree's same job left: its arrival taken over.
     const kept = claimPlace(this.dir, { worktree: basename(ROOT), kind: opts.kind, label }, now);
     const arrival = kept ?? now;
-    if (kept !== undefined) (opts.say ?? ((l: string) => process.stderr.write(l + "\n")))(`${opts.who}: takes the place of the ticket a restart pruned, queued ${minutes(now - kept)} ago`);
+    if (kept !== undefined) (opts.say ?? ((l: string) => process.stderr.write(l + "\n")))(`${opts.who}: takes the place its stopped ticket left, queued ${minutes(now - kept)} ago`);
     this.history = readHistory(lock);
     const workers = (opts.kind === "single" || opts.kind === "short") && opts.workers !== undefined && opts.workers > 1 ? { workers: Math.floor(opts.workers) } : {};
-    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), argv: [...command], arrival, label, ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
+    const base = { pid: process.pid, boot: bootId(), kind: opts.kind, worktree: basename(ROOT), command: command.join(" "), arrival, label, ...(opts.exclusive ? { exclusive: true as const } : {}), ...workers, ...(opts.expected !== undefined ? { expected: opts.expected, ...(opts.declared ? { declared: true as const } : {}) } : {}), ...(opts.answers !== undefined ? { answers: opts.answers } : {}) };
     this.mine = { ...base, expected: expectedMs(this.history, base) };
     this.file = join(this.dir, `${arrival}-${process.pid}.json`);
     writeFileSync(this.file, JSON.stringify(this.mine));
     this.lastBeat = now;
   }
 
-  /** One poll: true when it's this ticket's turn (marked the holder), else a heartbeat line when one is due. */
+  /** One poll: true when it's this ticket's turn (marked the holder), else a waiting line when one is due. */
   poll(): boolean {
     const say = this.opts.say ?? ((l: string) => process.stderr.write(l + "\n"));
-    // A re-point (repointTicket, round 42): the command it will run replaced, its arrival (its place) kept. Read
-    // before the turn is checked, so the run takes either the old command or the new one whole.
-    const repoint = takeRepoint(this.file);
-    if (repoint) {
-      this.command = repoint;
-      this.mine = { ...this.mine, command: repoint.join(" "), argv: [...repoint] };
-      writeFileSync(this.file, JSON.stringify(this.mine));
-      say(`${this.opts.who}: re-pointed while waiting, its place in the queue kept: ${repoint.join(" ")}`);
-    }
     const order = queueOrder(liveTickets(this.dir).map((x) => x.ticket));
     if (!order.some((t) => same(t, this.mine))) writeFileSync(this.file, JSON.stringify(this.mine)); // pruned by mistake (a clock or boot oddity): back in
     const now = Date.now();
@@ -509,20 +453,22 @@ class Waiter {
       if (this.announced) say(`${this.opts.who}: the test lock's turn came after ${minutes(now - this.mine.arrival)}`);
       return true;
     }
-    if (!this.announced || now - this.lastBeat >= HEARTBEAT_MS) {
+    if (this.announced && now - this.lastBeat < HEARTBEAT_MS) return false;
+    const wait = estimateWait(order, this.mine, this.history, now);
+    const waiting = `${this.opts.who}: waiting ${minutes(now - this.mine.arrival)} for the test lock`;
+    // The words runstate.ts waitProgress reads.
+    const estimate = `estimated ~${minutes(wait)} more${overdueNote(order, this.mine, this.history, now)}`;
+    if (this.announced) say(`${waiting}, ${estimate}`);
+    else {
       const ahead = waitingFor(order, this.mine);
       const holder = order[0];
       const held = holder?.claimed !== undefined ? `held by ${describeTicket(holder)} for ${minutes(now - holder.claimed)}` : holder ? `next: ${describeTicket(holder)}` : "held";
       const list = ahead.map((t) => `${t.label ?? jobLabel(t.command.split(" "))} ~${minutes(expectedMs(this.history, t))}`).join(", ");
-      const wait = estimateWait(order, this.mine, this.history, now);
-      say(
-        `${this.opts.who}: waiting ${minutes(now - this.mine.arrival)} for the test lock (${this.opts.kind}); ${held}; ${ahead.length} ahead of this one${list ? ` (${list})` : ""}, ` +
-          `estimated ~${minutes(wait)} more${overdueNote(order, this.mine, this.history, now)} (node scripts/with-lock.ts --status; EFSIM_NO_TEST_LOCK=1 skips the lock)`,
-      );
-      if (!this.announced) say(limitAdvice(this.opts.who, wait, expectedMs(this.history, this.mine)));
-      this.announced = true;
-      this.lastBeat = now;
+      say(`${waiting} (${this.opts.kind}); ${held}; ${ahead.length} ahead of this one${list ? ` (${list})` : ""}, ${estimate} (node scripts/with-lock.ts --status; EFSIM_NO_TEST_LOCK=1 skips the lock)`);
+      say(limitAdvice(this.opts.who, wait, expectedMs(this.history, this.mine)));
     }
+    this.announced = true;
+    this.lastBeat = now;
     return false;
   }
 
@@ -533,7 +479,7 @@ class Waiter {
 
   /**
    * After the claim, for a premerge, test suite or exclusive job: waits until no short job runs in the side lane
-   * (sideLaneHolders), a line when it must and once a minute naming the holder (round 66, the round-65-test-time report
+   * (sideLaneHolders), a line when it must and every HEARTBEAT_MS naming the holder (round 66, the round-65-test-time report
    * point 2); the flock chain then takes the side lane at once.
    */
   async awaitSideLane(): Promise<void> {
@@ -572,12 +518,12 @@ class Waiter {
     return lockChain(this.lock, this.opts.kind, this.opts.exclusive === true, this.slot, command);
   }
 
-  /** Records the run's duration (from its start: markRunning's time) and removes the ticket. */
+  /** Records the run's duration (from its start: markRunning's time) and removes the ticket; one that never ran leaves its place. */
   finish(claimed: number | undefined): void {
     if (this.finished) return; // a signal's cleanup after a release, or the other way round: one history line
     this.finished = true;
+    if (claimed === undefined) keepPlace(this.dir, basename(this.file), this.mine);
     rmSync(this.file, { force: true });
-    rmSync(repointFile(this.file), { force: true });
     if (claimed === undefined) return;
     try {
       const past = pastOf(this.mine, claimed, Date.now(), this.aheadAtArrival ?? []);
@@ -616,7 +562,7 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
     w?.finish(claimed);
     if (child && child.exitCode === null) child.kill(sig);
     const queued = claimed === undefined && w !== undefined;
-    const where = queued ? ` (in the queue after ${minutes(Date.now() - w.mine.arrival)}: nothing ran; the background limit counts the wait)` : "";
+    const where = queued ? ` (in the queue after ${minutes(Date.now() - w.mine.arrival)}: nothing ran; queued again within ${minutes(PLACE_KEPT_MS)}, it keeps its place)` : "";
     if (opts.done) (opts.doneTo === "stderr" ? process.stderr : process.stdout).write(`EFSIM-DONE ${opts.done} killed${where}\n`);
     process.stderr.write(`${opts.who}: killed by ${sig}${queued ? " while waiting for the test lock" : ""}\n`);
     process.exit(128 + SIGNALS[sig]);
@@ -639,8 +585,9 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
       }
     // A premerge, test suite or exclusive job waits for the side lane's running short job before it counts as running.
     if (w) await w.awaitSideLane();
+    opts.onStart?.();
     claimed = w ? w.markRunning() : Date.now();
-    const [cmd, ...args] = (w ? w.chain(w.command) : [...command]) as [string, ...string[]];
+    const [cmd, ...args] = (w ? w.chain(command) : [...command]) as [string, ...string[]];
     return await new Promise<number>((done) => {
       child = spawn(cmd, args, { cwd: opts.cwd ?? ROOT, stdio: "inherit", env });
       child.on("error", () => done(1));

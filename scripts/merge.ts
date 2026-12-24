@@ -46,9 +46,10 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
-import { cleanTree, type VitestReport } from "./premerge.ts";
+import { basename, dirname, join, resolve } from "node:path";
+import { cleanTree } from "./premerge.ts";
 import { inputKeys, recordFilePasses, testFilePassesFile, treeAt } from "./test-inputs.ts";
+import { readRun } from "./vitest-progress.ts";
 import { fileURLToPath } from "node:url";
 import { doneJob } from "./done-line.ts";
 import { queueEstimate, runLockedAsync } from "./testlock.ts";
@@ -392,18 +393,18 @@ async function runSavedTests(root: string, named: readonly string[]): Promise<nu
     // Round 36 (the lead's lock theme): each passed file is kept at its inputs (scripts/test-inputs.ts), so an agent's
     // premerge after merging this main runs only the files its own change reaches.
     const tree = cleanTree(root);
-    const report = join(mkdtempSync(join(tmpdir(), "efsim-merge-tests-")), "report.json");
-    const status = await runLockedAsync(["npx", "vitest", "related", "--run", "--reporter=default", "--reporter=json", `--outputFile.json=${report}`, ...files], { kind: "tests", who: "merge-tests", label: "vitest related", cwd: root });
+    const record = join(mkdtempSync(join(tmpdir(), "efsim-merge-tests-")), "run.jsonl");
+    const env = { ...process.env, EFSIM_RUN_RECORD: record, EFSIM_PROGRESS_DONE: "0" };
+    const status = await runLockedAsync(["npx", "vitest", "related", "--run", "--reporter=default", "--reporter=./scripts/vitest-progress.ts", ...files], { kind: "tests", who: "merge-tests", label: "vitest related", cwd: root, env });
     process.stdout.write(status === 0 ? "merge: the related tests passed\n" : "merge: the related tests FAILED on the merged code: the branches break each other; fix before pushing\n");
-    if (tree && cleanTree(root) === tree && existsSync(report)) keepPassedFiles(root, JSON.parse(readFileSync(report, "utf8")) as VitestReport);
-    rmSync(dirname(report), { recursive: true, force: true });
+    if (tree && cleanTree(root) === tree) keepPassedFiles(root, readRun(record).passed);
+    rmSync(dirname(record), { recursive: true, force: true });
     return status;
   });
 }
 
-/** Keeps every passed file of a vitest report at its inputs at HEAD (scripts/test-inputs.ts), for premerge's reuse. */
-export function keepPassedFiles(root: string, report: VitestReport): void {
-  const passed = report.testResults.filter((f) => f.status === "passed").map((f) => relative(root, f.name));
+/** Keeps every passed file of a vitest run at its inputs at HEAD (scripts/test-inputs.ts), for premerge's reuse. */
+function keepPassedFiles(root: string, passed: readonly string[]): void {
   if (!passed.length) return;
   try {
     const t = treeAt("HEAD", root);

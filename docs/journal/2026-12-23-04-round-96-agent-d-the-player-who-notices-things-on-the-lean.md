@@ -51,4 +51,4 @@ rules call for only on frames on which something changed saves 4.5% of it and ne
 left out.
 
 **Dead ends.** The first form of the port waited for rounds 97 and 98, which changed the same functions of the engine; the
-[friction report](../friction/2026-12-23-round-96-d-player.md) says how to give such work out.
+[friction report](../friction-done/2026-12-23-round-96-d-player.md) says how to give such work out.

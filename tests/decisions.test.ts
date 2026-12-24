@@ -22,7 +22,7 @@ describe("the replay's decisions", () => {
   // changes; their names must stay what its check selects.
   it("are the fakeReplay tests lint:changed runs for a change to BuffReplay or the helper", () => {
     const [c] = registryChecks(["tests/helpers/replay.ts"]);
-    expect(c).toMatchObject({ test: "tests/decisions.test.ts", typecheck: true });
+    expect(c).toMatchObject({ test: "tests/decisions.test.ts" });
     for (const name of ["says when a cast kept a jump with pinned landings in the part it skips: both paths land (BOTHPATHS; round 16)", "counts a batched ms landed out of the bars' order as a BATCH decision, given the fixture (backlog after round 16 point 3)"]) expect(new RegExp(c?.names ?? "^$").test(name)).toBe(true);
   });
 

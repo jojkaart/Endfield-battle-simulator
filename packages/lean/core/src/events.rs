@@ -19,30 +19,63 @@ pub struct Event {
 
 #[derive(Clone, Copy, Serialize)]
 pub enum Happened {
-    BuffEnded { buff: BuffId, used_up: bool, remains: Remains },
+    BuffEnded {
+        buff: BuffId,
+        used_up: bool,
+        remains: Remains,
+    },
     BuffGiven(BuffId),
-    BuffTick { buff: BuffId, at_its_start: bool, atk_of_last_tick: AtkOfThen },
+    BuffTick {
+        buff: BuffId,
+        at_its_start: bool,
+        atk_of_last_tick: AtkOfThen,
+    },
     Burst(Element),
-    BurstApplied(Element),
-    Cast { skill: SkillId, cast: CastId, beside: bool },
+    /// `of_hit`: its damage is a kit's hit, not the one that comes a while after an infliction.
+    BurstApplied {
+        element: Element,
+        of_hit: bool,
+    },
+    Cast {
+        skill: SkillId,
+        cast: CastId,
+        beside: bool,
+    },
     ComboCooldownEnded,
-    Control { control: ControlId, freezes: Option<Frame> },
+    Control {
+        control: ControlId,
+        freezes: Option<Frame>,
+    },
     EnemyAttack(Attack),
     FightStart,
-    Heal { healed: OperatorId, kind: SkillKind },
-    Hit { hit: HitId, crit: bool },
-    Inflicted(Element),
+    Heal {
+        healed: OperatorId,
+        kind: SkillKind,
+    },
+    Hit {
+        hit: HitId,
+        crit: bool,
+    },
+    Inflicted {
+        element: Element,
+        before: i32,
+    },
     InflictionConsumed(Element),
     Physical(Physical),
     ReactionConsumed(Reaction),
     ReactionForced(Reaction),
-    ReactionMade { reaction: Reaction, met: Element },
+    ReactionMade {
+        reaction: Reaction,
+        met: Element,
+    },
     Shatter,
     Sp(SpSourceId),
     StackChanged(StackId),
     StaggerNode,
     Staggered,
-    Vulnerable { before: i32 },
+    Vulnerable {
+        before: i32,
+    },
 }
 
 /// What is known of a buff that ended, or of several at once.
@@ -75,7 +108,7 @@ impl Happened {
     /// What a combo repeats of it: of a reaction an infliction of its element, or, at once, of the one it met.
     pub fn repeated(self, at_once: bool) -> Happened {
         let Happened::ReactionMade { reaction, met } = self else { return self };
-        Happened::Inflicted(if at_once { met } else { reaction.element() })
+        Happened::Inflicted { element: if at_once { met } else { reaction.element() }, before: 0 }
     }
 
     /// When a landing lets a trigger act on this, one that acts before the hit's damage or another.
@@ -151,6 +184,10 @@ impl Events {
         self.queue[index]
     }
 
+    pub fn those(&self, range: Range<usize>) -> &[Event] {
+        &self.queue[range]
+    }
+
     pub fn forget_from(&mut self, from: usize) {
         self.queue.truncate(from);
     }
@@ -165,7 +202,7 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::BuffGiven(buff) => &heard.buff_given[buff.0],
         Happened::BuffTick { buff, .. } => &heard.buff_tick[buff.0],
         Happened::Burst(element) => &heard.burst.of(element)[by],
-        Happened::BurstApplied(element) => &heard.burst_applied.of(element)[by],
+        Happened::BurstApplied { element, .. } => &heard.burst_applied.of(element)[by],
         Happened::Cast { skill, beside, .. } => &heard.cast[skill.0][usize::from(beside)],
         Happened::ComboCooldownEnded => &heard.combo_cooldown_ended[by],
         Happened::Control { control, .. } => &heard.control[control.0][by],
@@ -175,7 +212,7 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::FightStart => &heard.fight_start,
         Happened::Heal { healed, kind } => &heard.heal.of(kind)[by][healed.0],
         Happened::Hit { hit, crit } => &heard.hit[hit.0][usize::from(crit)],
-        Happened::Inflicted(element) => &heard.inflicted.of(element).of(event.count)[by],
+        Happened::Inflicted { element, .. } => &heard.inflicted.of(element).of(event.count)[by],
         Happened::InflictionConsumed(element) => &heard.consumed.of(element)[by],
         Happened::Physical(status) => &heard.physical.of(status)[by],
         Happened::ReactionConsumed(reaction) => &heard.reaction_consumed.of(reaction)[by],

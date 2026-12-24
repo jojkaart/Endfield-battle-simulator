@@ -166,6 +166,7 @@ fn deal_stagger(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> 
 
     let stagger = amount(fight, stagger, moment);
     let blow = fight.stagger.take(&model.enemy, fight.now, stagger);
+    fight.statistics.noted_stagger(hit.operator, blow.taken, blow.broke);
     for _ in 0..blow.nodes {
         fight.events.add(hit.operator, 1, Happened::StaggerNode);
     }

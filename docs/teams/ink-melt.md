@@ -1,9 +1,10 @@
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
-**In short** (round 98, 2026-12-23, the engine's rules since round 97):
-59,932 DPS over 300 s to a player who reacts to everything in 0.3 s, with
-[the list below](#what-to-play), 10.3% more than the list here before.
-There is no list for the casual player.
+**In short** (round 106, 2026-12-23, the rules since that round: pressing a
+combo uses its icon up): 60,729 DPS over 300 s to a player who reacts to
+everything in 0.3 s, with [the list below](#what-to-play), 1.6% more than
+the list here before and a rule less. There is no list for the casual
+player: this one plays 48,140, 2% less than the one before did.
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -43,47 +44,44 @@ Laevatain's basic attacks.
 1. **Si's and Laevatain's ultimates both ready: Si's, then Laevatain's.**
 2. Laevatain's ultimate when it's ready and the enemy has Corrosion.
 3. Wulfgard's ultimate when it's ready.
-4. Si's ultimate alone, only while Laevatain is in Twilight (her ultimate's
-   form) and the enemy burns.
-5. While Si's button offers her battle skill (Artful Intent isn't up):
-   Wulfgard's combo if it is lit, then Ardelia's battle skill if the enemy
-   has Corrosion.
-6. Laevatain's combo when it lights up. If Si's button offers her battle
-   skill, press that first.
-7. Si's combo when it lights up.
-8. Wulfgard's combo when it lights up, with Ardelia's battle skill before
+4. Si's ultimate alone when the enemy burns.
+5. **While the enemy is Staggered: Si's battle skill** whenever her button
+   offers it (Artful Intent, not a stroke).
+6. While Artful Intent isn't up: Ardelia's battle skill if the enemy has
+   Corrosion.
+7. Laevatain's combo when it lights up.
+8. Si's combo when it lights up.
+9. Wulfgard's combo when it lights up, with Ardelia's battle skill before
    it.
-9. Ardelia's combo when it lights up, with Si's battle skill before it
+10. Ardelia's combo when it lights up, with Si's battle skill before it
    (whatever stroke her button shows).
-10. Laevatain's battle skill from 150 SP: whenever the enemy has a Heat
+11. Laevatain's battle skill from 150 SP: whenever the enemy has a Heat
     infliction (she takes it in); without Heat only outside Twilight, and
     not while Si's button shows Final Stroke.
 
-Ardelia's ultimate isn't cast. 13 rules, complexity 79: more than the
+Ardelia's ultimate isn't cast. 12 rules, complexity 72: more than the
 other teams' lists ask.
-
-What to remember if that is too much: Ardelia's battle skill on a corroded
-enemy is worth 10% of the damage, Wulfgard's early combo 4%, waiting out
-Si's Final Stroke with Laevatain's battle skill 4%, Si's ultimate for Twilight 2% (each
-measured by leaving it out, 24 seeds).
 
 ## Numbers
 
-Sustained DPS over 300 s for the precise player (0.3 s), 48 seeds from
-10001, ± against the list here before (round 61's), on the same seeds and
+Sustained DPS over 300 s, 128 seeds from 40001 on which no list was
+chosen, ± against the list here before (round 98's), on the same seeds and
 the same rules:
 
-| List | Both starts | Full energy | From zero |
-|---|---|---|---|
-| round 61's | 54,315 | 57,349 | 51,280 |
-| **the list** | **59,932** (+10.3% ± 0.5) | 63,296 (+10.4% ± 0.8) | 56,568 (+10.3% ± 0.9) |
-| the search's own | 60,097 (+10.7% ± 0.7) | 63,198 (+10.2% ± 1.0) | 56,996 (+11.1% ± 1.0) |
+| Player | List | Both starts | Full energy | From zero |
+|---|---|---|---|---|
+| precise (0.3 s) | the one before | 59,779 | 62,766 | 56,793 |
+| **precise** | **the list** | **60,729** (+1.6% ± 0.3) | 64,076 (+2.1% ± 0.3) | 57,381 (+1.0% ± 0.5) |
+| casual | the one before | 49,180 | 50,822 | 47,538 |
+| casual | the list | 48,140 (−2.1% ± 0.5) | 49,724 (−2.2% ± 0.8) | 46,557 (−2.1% ± 0.8) |
 
-The guided search (rollouts every round) found the last one, complexity
-94: it also holds Laevatain's combo during Twilight while Wulfgard's
-ultimate gauge is at least three quarters full, and lets her battle skill
-go at a Staggered enemy even at Si's Final Stroke. That is worth 0.3% at
-most, so the plainer list is the example.
+What changed: rule 5 is new and is the gain. Si's battle skill before
+Laevatain's combo and Si's ultimate waiting for Twilight are gone, worth
+nothing any more. So is Wulfgard's combo as soon as Artful Intent is over:
+it looked worth nothing on the seeds the list was chosen on and is worth
+0.7% ± 0.2 to the precise player on these. The casual player lost nothing
+by the list there (+0.2% ± 0.7). That a used icon goes out costs this team
+nothing (precise 59,691 before the rule, casual 48,754).
 
 The 60 s timelines in the scenario files (4,463,544 full, 2,155,148 from
 zero) are written down from runs of the lists, not searched.
@@ -91,17 +89,17 @@ zero) are written down from runs of the lists, not searched.
 ## Who contributes what
 
 `efsim rules --contribution --by-kind` of the list, 8 seeds from 1001,
-full energy, 62,745 DPS ("credited": the damage an operator is responsible
+full energy, 62,256 DPS ("credited": the damage an operator is responsible
 for, its buffs on the others' hits included):
 
 | Operator | Own hits | Credited | Mostly |
 |---|---|---|---|
-| Laevatain | 60.7% | 43.3% | basic attacks 34.0% and battle skill 15.1% of the team's damage |
-| Si | 25.3% | 30.3% | the combo 12.0%, the ultimate's Amp |
-| Ardelia | 7.3% | 22.1% | 70% of it on her teammates' hits |
-| Wulfgard | 6.7% | 4.4% | |
+| Laevatain | 59.3% | 42.6% | basic attacks 35.3% and battle skill 13.7% of the team's damage |
+| Si | 25.0% | 29.8% | the combo 11.0%, the ultimate's Amp |
+| Ardelia | 7.5% | 22.5% | 70% of it on her teammates' hits |
+| Wulfgard | 8.2% | 5.1% | |
 
-SP: 12.2 a second, none of it from skills.
+SP: 12.6 a second, none of it from skills.
 
 ## Gear played by the rules (2026-11-16; the example keeps its gear)
 

@@ -232,7 +232,7 @@ describe("the numbers an operator's hits start from", () => {
       const { classes, hits } = compiled.model as { readonly classes: readonly { readonly operator: number; readonly start: object; readonly againstStaggered: number }[]; readonly hits: readonly { readonly operator: number; readonly damage: object }[] };
       const starts = { classes: classes.filter((x) => x.operator === 0).map((x) => [x.start, x.againstStaggered]), hits: hits.filter((x) => x.operator === 0).map((x) => x.damage) };
       const { landings = [] } = new LeanCore(compiled.model).playOne(1, { presses: [[0, 0]] }, { record: true, looks: true }).statistics.record ?? {};
-      return { starts, givers: landings.map(({ raises: of }) => [...new Set(of.map(({ buff }) => `${compiled.names.buffs[buff]?.owner} ${compiled.names.buffs[buff]?.id}, ${of.length} raises`))]) };
+      return { starts, givers: landings.map(({ raises: of }) => [...new Set(of.map(({ by }) => (typeof by === "object" ? `${compiled.names.buffs[by.buff]?.owner} ${compiled.names.buffs[by.buff]?.id}, ${of.length} raises` : by)))]) };
     };
     const [without, under] = [played([]), played([lasting])];
     expect(without.starts.classes.length * without.starts.hits.length).toBeGreaterThan(0);

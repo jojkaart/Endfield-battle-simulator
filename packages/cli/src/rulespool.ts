@@ -5,7 +5,7 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
-import { guideRules, playRules, sampleDeviations, type DeviationSample, type PolicyCue, type SampleOptions, type ContributionReport, type DamageMoments, type GameData, type GuideRun, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { guideRules, playRules, sampleDeviations, type DeviationSample, type PolicyCue, type SampleOptions, type DamageMoments, type GameData, type GuideRun, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
@@ -37,8 +37,7 @@ export interface RulesResult {
   /** The run's details for a report (RulesJob.detail). */
   readonly detail?: Pick<PolicyRun, "byMinute" | "givenUp" | "openerEnd" | "durationFrames">;
 
-  /** The contribution report (PolicyOptions.contribution: PolicyRun.contribution). */
-  readonly contribution?: ContributionReport;
+
   /** The run's deviations and how many rollouts they took (RulesJob.rollouts). */
   readonly rollouts?: { readonly samples: readonly DeviationSample[]; readonly rollouts: number };
 }
@@ -54,7 +53,7 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     byKind: run.byKind,
     fired: run.fired,
     ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
-    ...(run.contribution ? { contribution: run.contribution } : {}),
+
   });
   if (job.guide) {
     const { run, guide } = guideRules(data, job.scenario, job.list, job.options);
