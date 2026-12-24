@@ -23,7 +23,7 @@ import {
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
-import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
+import { compileFight, energyAtStart, type CompiledFight, type Names, type Start } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { contributionOf, type ContributionReport } from "./contribution.ts";
 import { diagnosisOf } from "./diagnosis.ts";
@@ -43,6 +43,8 @@ export interface PlayedList {
 /** How a fight by a rule list went, in the old engine's words (engine PolicyRun). */
 export interface RuleRun {
   readonly seed: number;
+  /** By operator, what it started with. */
+  readonly energy: readonly number[];
   readonly total: number;
   readonly sustainedDps: number;
   /** 0 where the opener never came to its end. */
@@ -68,6 +70,10 @@ export interface AlsoTold {
   readonly contribution?: boolean;
 }
 
+/** What it takes to play a run's fight once more. */
+type Again = Pick<RuleRun, "seed" | "energy" | "presses">;
+
+/** A team's fight, compiled once for whatever energy its runs start with. */
 export class RuleFight {
   readonly names: Names;
   private readonly fight: CompiledFight;
@@ -75,7 +81,7 @@ export class RuleFight {
   private readonly core: LeanCore;
 
   /** Throws Unsupported where the core can't play the team's fight. */
-  constructor(data: GameData, scenario: Omit<TimelineScenario, "rotation">) {
+  constructor(data: GameData, scenario: Omit<TimelineScenario, "rotation" | "startEnergy">) {
     this.fight = compileFight(data, { ...scenario, rotation: [] });
     this.names = this.fight.names;
     this.frames = scenario.durationFrames;
@@ -88,13 +94,14 @@ export class RuleFight {
   }
 
   /** The list's fights with other decisions tried along them, and which of these cues held there. */
-  rollouts(list: RuleList, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]): Rollouts {
-    return new Rollouts(this.core, this.fight, list, player, reactionSeconds, cues);
+  rollouts(list: RuleList, start: Start, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]): Rollouts {
+    return new Rollouts(this.core, this.fight, list, start, player, reactionSeconds, cues);
   }
 
-  play({ list, rules }: PlayedList, seed: number, { record = false, diagnose = false, contribution = false }: AlsoTold = {}): RuleRun {
+  play({ list, rules }: PlayedList, start: Start, seed: number, { record = false, diagnose = false, contribution = false }: AlsoTold = {}): RuleRun {
     const all = diagnose || contribution;
-    const report = this.core.playOne(seed, { rules }, { record: record || all, looks: all, endState: all });
+    const energy = energyAtStart(this.names, start);
+    const report = this.core.playOne(seed, { rules }, { energy, record: record || all, looks: all, endState: all });
     const { statistics, run } = report;
     const { openerEnd, damageInOpener, givenUp, presses } = run as Run;
     const from = openerEnd ?? 0;
@@ -102,6 +109,7 @@ export class RuleFight {
     const steps = [list.opener, ...list.rules.map(stepsOf)];
     return {
       seed,
+      energy,
       total: statistics.damage,
       sustainedDps: (statistics.damage - damageInOpener) * perSecond,
       openerEnd: from,
@@ -110,8 +118,8 @@ export class RuleFight {
       ...this.sources(statistics),
       presses,
       ...(statistics.record && record ? { recorded: this.recorded(statistics.record.landings, from, perSecond) } : {}),
-      ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, report, end: this.frames }) } : {}),
-      ...(contribution ? { contribution: contributionOf({ fight: this.fight, report, frames: this.frames }) } : {}),
+      ...(diagnose ? { diagnosis: diagnosisOf({ fight: this.fight, list, energy, report, end: this.frames }) } : {}),
+      ...(contribution ? { contribution: contributionOf({ fight: this.fight, energy, report, frames: this.frames }) } : {}),
     };
   }
 
@@ -168,10 +176,11 @@ export class RuleFight {
    * without the press (engine CutUltimate): gone 2 s after it, and still on in the same fight without it
    * and their next ones.
    */
-  cutsOwnUltimate({ seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
+  cutsOwnUltimate(run: Again): CutUltimate[] {
+    const { seed, energy, presses } = run;
     const judged = this.afterOwnUltimate(presses);
     const frames = [...new Set(judged.flatMap(({ frame }) => [frame - 1, this.horizon(frame)]))].sort((a, b) => a - b);
-    const { buffs } = this.core.playOne(seed, { presses, buffsAt: frames });
+    const { buffs } = this.core.playOne(seed, { presses, buffsAt: frames }, { energy });
     const buffsAt = (frame: number) => buffs[frames.indexOf(frame)] as readonly BuffOn[];
     return judged.flatMap((press) => {
       const { frame, skill, ultimate, given } = press;
@@ -180,18 +189,18 @@ export class RuleFight {
       const isOver = (buff: number) => !later.some((x) => x.buff === buff && isOn(x, this.horizon(frame)));
       const had = buffsAt(frame - 1).filter((x) => given.includes(x.buff) && x.given >= ultimate && isOn(x, frame));
       const gone = [...new Set(had.map((x) => x.buff))].filter((buff) => isOver(buff) && !spentByPress(kit, this.skillId(skill), this.names.buffs[buff]?.id as string));
-      return gone.length === 0 ? [] : this.lostBy(press, gone, { seed, presses });
+      return gone.length === 0 ? [] : this.lostBy(press, gone, run);
     });
   }
 
   /** Of buffs that are gone after a press, those that would be on without it. */
-  private lostBy({ index, frame, skill, rule, ultimate }: JudgedPress, gone: readonly number[], { seed, presses }: Pick<RuleRun, "seed" | "presses">): CutUltimate[] {
+  private lostBy({ index, frame, skill, rule, ultimate }: JudgedPress, gone: readonly number[], { seed, energy, presses }: Again): CutUltimate[] {
     // Nor with the operator's own next ones: a battle skill right after the combo would have ended the buff as well.
     const without = presses.filter(([, other], i) => i < index || (i > index && !this.isSameOperatorsSkill(skill, other)));
     /** Up to a frame; nobody asks what comes later. */
     const othersTo = (last: number) => ({ presses: without.filter(([at]) => at <= last), onlyWhatStarts: true });
     const horizon = this.horizon(frame);
-    const [later = []] = this.core.playOne(seed, { ...othersTo(horizon), buffsAt: [horizon] }).buffs;
+    const [later = []] = this.core.playOne(seed, { ...othersTo(horizon), buffsAt: [horizon] }, { energy }).buffs;
     const kit = this.kitOf(skill);
     return gone.flatMap((buff) => {
       const kept = later.filter((x) => x.buff === buff && isOn(x, horizon));
@@ -201,10 +210,10 @@ export class RuleFight {
       // What only raises damage is lost only where a hit after the press has it.
       const raises = () => {
         const others = othersTo(ends);
-        const { landings } = this.core.playOne(seed, others, { record: true }).statistics.record as FightRecord;
+        const { landings } = this.core.playOne(seed, others, { energy, record: true }).statistics.record as FightRecord;
         const raised = landings.filter((x) => x.frame > frame && x.frame <= ends && this.isRaised(x, buff));
         const frames = [...new Set(raised.map((x) => x.frame))];
-        const before = this.core.playOne(seed, { ...others, buffsAt: frames.map((x) => x - 1) }).buffs;
+        const before = this.core.playOne(seed, { ...others, buffsAt: frames.map((x) => x - 1) }, { energy }).buffs;
         return frames.some((at, i) => before[i]?.some((x) => x.buff === buff && isOn(x, at)));
       };
       if (onlyModifiersRead(kit, id) && !raises()) return [];
@@ -271,7 +280,7 @@ export class RuleFight {
 export function controlledAttackSp(data: GameData, scenario: Omit<TimelineScenario, "rotation">): Readonly<Record<string, number>> {
   const rates = scenario.team.map(({ operator }) => {
     const fight = new RuleFight(data, { ...scenario, controlled: operator });
-    const { contribution } = fight.play(fight.list({ opener: [], rules: [], filler: "basic" }, null), 1, { contribution: true });
+    const { contribution } = fight.play(fight.list({ opener: [], rules: [], filler: "basic" }, null), scenario, 1, { contribution: true });
     return [operator, ((contribution?.sp.attacks[operator] ?? 0) * FPS) / scenario.durationFrames] as const;
   });
   return Object.fromEntries(rates);

@@ -40,7 +40,7 @@ describe("a rule list's fight in a report's words", () => {
   ])("has the old engine's numbers for %s", (_words, reactionSeconds) => {
     const { data, scenario, list } = fight;
     const old = playRules(data, { ...scenario, options: { ...scenario.options, seed: 2 } }, list, { seed: 2, ...(reactionSeconds !== undefined && { reactionSeconds }) });
-    const run = core.play(core.list(list, null, reactionSeconds), 2, { record: true });
+    const run = core.play(core.list(list, null, reactionSeconds), scenario, 2, { record: true });
     const near = (numbers: object) => JSON.parse(JSON.stringify(numbers), (_key, x: unknown) => (typeof x === "number" ? expect.closeTo(x, 3) : x)) as object;
     expect({ total: run.total, dps: run.sustainedDps, openerEnd: run.openerEnd, perOperator: run.perOperator, byKind: run.byKind }).toEqual(
       near({ total: old.total, dps: old.sustainedDps, openerEnd: old.openerEnd, perOperator: old.perOperator, byKind: old.byKind }),
@@ -50,8 +50,25 @@ describe("a rule list's fight in a report's words", () => {
     expect({ fired: run.fired, givenUp: run.givenUp, rules: run.presses.map(([, , step]) => step?.[0] ?? null) }).toEqual({ fired: old.fired, givenUp: old.givenUp, rules: old.presses.map(({ rule }) => rule) });
   });
 
+  it("starts each run with its own energy, whatever the one before had", () => {
+    const { data, scenario, list } = fight;
+    const { operators, energyMax } = core.names;
+    const played = core.list(list, null);
+    const startingWith = (startEnergy: TimelineScenario["startEnergy"]) => core.play(played, { ...(startEnergy && { startEnergy }) }, 1);
+    const all = (of: number | "full") => Object.fromEntries(operators.map((operator) => [operator, of]));
+    const [empty, full, some, over] = [startingWith(undefined), startingWith(all("full")), startingWith({ [operators[1] as string]: 30 }), startingWith(all(9999))];
+    expect([empty.energy, full.energy, some.energy]).toEqual([[0, 0, 0, 0], energyMax, [0, 30, 0, 0]]);
+    expect(over).toEqual(full);
+    const oldEngines = (startEnergy: TimelineScenario["startEnergy"]) => {
+      const { startEnergy: _own, ...rest } = scenario;
+      return playRules(data, { ...rest, ...(startEnergy && { startEnergy }), options: { ...rest.options, seed: 1 } }, list, { seed: 1 }).total;
+    };
+    expect([empty.total, full.total]).toEqual([oldEngines(undefined), oldEngines(all("full"))].map((total) => expect.closeTo(total, 3) as number));
+    expect(empty.total).not.toBeCloseTo(full.total, 3);
+  });
+
   it("leaves the record out unless it is asked for", () => {
-    expect(core.play(core.list(fight.list, null), 1).recorded).toBeUndefined();
+    expect(core.play(core.list(fight.list, null), fight.scenario, 1).recorded).toBeUndefined();
   });
 });
 
@@ -61,7 +78,7 @@ describe("cutting one's own ultimate short", () => {
   const unguarded = fixedRules("akekuri-unguarded");
   const AKEKURI = operatorId(data, "Akekuri");
   const play = (list: RuleList, seed: number, { scenario: own, core: playing } = { scenario, core }) =>
-    playing.play(playing.list(resolveRuleList(data, own.team.map((x) => x.operator), list), null), seed);
+    playing.play(playing.list(resolveRuleList(data, own.team.map((x) => x.operator), list), null), own, seed);
   const core = new RuleFight(data, scenario);
   const fromZero = readFight("examples/si-mimino-rossi-akekuri-zero");
   const run = play(unguarded, 1);

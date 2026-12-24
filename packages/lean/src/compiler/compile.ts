@@ -62,6 +62,7 @@ export interface Names {
   readonly windows: readonly { readonly operator: number; readonly skills: readonly string[]; readonly skill?: number | undefined }[];
 }
 
+/** A team's fight, whatever energy it starts with. */
 export interface CompiledFight {
   /** The core's Model: all that crosses the border. */
   readonly model: object;
@@ -108,6 +109,17 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
   return { model, names: namesOf(team, { buffs, classes, hits, skills }), ctx };
 }
 
+/** What a scenario has of its own of a team's compiled fight. */
+export type Start = Pick<TimelineScenario, "startEnergy">;
+
+/** By operator, the energy a fight starts with; no gauge has more than it holds. */
+export function energyAtStart({ operators, energyMax }: Names, { startEnergy = {} }: Start): number[] {
+  return operators.map((operator, i) => {
+    const [start, full] = [startEnergy[operator] ?? 0, energyMax[i] as number];
+    return start === "full" ? full : Math.min(start, full);
+  });
+}
+
 function compileStack(team: Team, expressions: Expressions, { operator, part }: Owned<StackDef>): object {
   const { id: stack, max, initial, ...rest } = part;
   const where = `${team.id(operator)} stack ${stack}`;
@@ -149,13 +161,10 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
 function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
   const id = team.id(operator);
-  const full = maxEnergy(ctx, id);
-  const start = ctx.scenario.startEnergy?.[id] ?? 0;
   const ids = team.builds.map((build) => build.operator).sort();
 
   return {
-    energyAtStart: start === "full" ? full : Math.min(start, full),
-    energyMax: full,
+    energyMax: maxEnergy(ctx, id),
     energyPerSp: times(hits.energyFactor(operator), ENERGY.perNaturalSp),
     orderInFrame: ids.indexOf(id),
     openingDelay: teammateStartFrames(ctx, id, true),

@@ -75,6 +75,8 @@ export interface SpIncome {
 /** A fight that was played with its record, its raises and its end state. */
 export interface Contributed {
   readonly fight: CompiledFight;
+  /** By operator, what it started with. */
+  readonly energy: readonly number[];
   readonly report: Report;
   readonly frames: number;
 }
@@ -126,13 +128,15 @@ class Contribution {
   private readonly record: FightRecord;
   private readonly report: Report;
   private readonly frames: number;
+  private readonly energyAtStart: readonly number[];
   private readonly makers = new Makers();
   private readonly credits = new Credits();
   private readonly bySp = new PaidFor("sp");
   private readonly byEnergy = new PaidFor("energy");
 
-  constructor({ fight, report, frames }: Contributed) {
+  constructor({ fight, energy, report, frames }: Contributed) {
     this.fight = fight;
+    this.energyAtStart = energy;
     this.report = report;
     this.record = report.statistics.record as FightRecord;
     this.frames = frames;
@@ -284,9 +288,8 @@ class Contribution {
 
   /** Where an operator's energy came from. A buff on their efficiency lasts the whole fight, so that it is in every gain. */
   private energyIncome(operator: number): EnergyIncome {
-    const { model, names } = this.fight;
+    const { names } = this.fight;
     const { ofPanel, raises } = names.energyEfficiency[operator] as (typeof names.energyEfficiency)[number];
-    const { operators } = model as { readonly operators: readonly { readonly energyAtStart: number }[] };
     const id = names.operators[operator] as string;
     const efficiency = ofPanel + sum(raises, (x) => x.points);
     const ofTeammates = raises.map(({ buff, points }) => ({ ...(names.buffs[buff] as (typeof names.buffs)[number]), part: points / efficiency })).filter(({ owner }) => owner !== id);
@@ -297,7 +300,7 @@ class Contribution {
     const raised = sum(gains.filter((x) => x.isRaised), (x) => x.taken);
     return {
       operator: id,
-      start: operators[operator]?.energyAtStart as number,
+      start: this.energyAtStart[operator] as number,
       spentSp: withoutThem(gains.filter(({ from }) => from === "spentSp")),
       own: withoutThem(gains.filter(({ from }) => from !== "spentSp")),
       raised: ofTeammates.map(({ owner, id: buff, part }) => ({ operator: owner, source: `buff:${buff}`, energy: raised * part })),

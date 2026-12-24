@@ -2,7 +2,7 @@
 // fight once for its presses and its damage, then again with other decisions tried at some of its moments, the list playing
 // on from each (core/src/tries.rs). Read for the edits they speak for by engine planning/ruleproposals.ts.
 import { FPS, buttonSkills, stepsOf, type DeviationSample, type PlayerProfile, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
-import type { CompiledFight } from "./compiler/compile.ts";
+import { energyAtStart, type CompiledFight, type Start } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import type { FightRecord, LeanCore, MadePress, Moment, Other, Run } from "./core.ts";
 
@@ -45,6 +45,7 @@ export class Rollouts {
   private readonly stepOf: ReadonlyMap<number, PolicyStep>;
   private readonly core: LeanCore;
   private readonly frames: number;
+  private readonly energy: readonly number[];
   private readonly list: RuleList;
   private readonly rules: object;
   /** The list with a rule for each step that its cue never lets him follow. */
@@ -52,7 +53,7 @@ export class Rollouts {
   /** A rule for each cue, whose needs are looked at and which nobody follows. */
   private readonly cues: object;
 
-  constructor(core: LeanCore, { names, ctx }: CompiledFight, list: RuleList, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]) {
+  constructor(core: LeanCore, { names, ctx }: CompiledFight, list: RuleList, start: Start, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]) {
     const buttons = names.operators.flatMap((operator) => (["battle", "combo", "ultimate"] as const).map((cast) => ({ operator, cast, skills: buttonSkills(ctx, operator, cast) })));
     const labelOf = (skill: { readonly label?: string; readonly skillId: string }) => skill.label ?? skill.skillId;
     const shown = buttons.flatMap(({ operator, cast, skills }) => {
@@ -64,6 +65,7 @@ export class Rollouts {
     this.stepOf = new Map(shown.flatMap(({ step, ids }) => ids.map((id) => [placeOf(step.operator, id), step] as const)));
     this.core = core;
     this.frames = ctx.scenario.durationFrames;
+    this.energy = energyAtStart(names, start);
     this.list = list;
     const played = (rules: RuleList["rules"]) => compileRules(names, { ...list, rules }, player, reactionSeconds);
     this.rules = played(list.rules);
@@ -75,13 +77,14 @@ export class Rollouts {
 
   /** What came of each other decision of one fight. */
   sample(seed: number): Tried[] {
-    const { statistics, run } = this.core.playOne(seed, { rules: this.rules }, { record: true });
+    const { energy } = this;
+    const { statistics, run } = this.core.playOne(seed, { rules: this.rules }, { energy, record: true });
     const { landings } = statistics.record as FightRecord;
     const { presses } = run as Run;
     const decisions = decisionsOf(run as Run, this.frames);
     const insteads = decisions.map(({ rule }) => this.insteadOf(rule));
     const moments = decisions.map(({ frame }, i) => [frame, (insteads[i] as Instead[]).map(({ other }) => other)] as const);
-    const told = this.core.branch({ seed, list: this.longer, cues: this.cues, moments, horizons: HORIZONS });
+    const told = this.core.branch({ seed, energy, list: this.longer, cues: this.cues, moments, horizons: HORIZONS });
     return decisions.flatMap(({ frame, rule, weight }, i): Tried[] => {
       const { cues, damages } = told[i] as Moment;
       const recent = this.recentTo(presses, frame);

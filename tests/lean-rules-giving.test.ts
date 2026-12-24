@@ -73,7 +73,7 @@ describe("a kit's stack", () => {
 });
 
 describe("ultimate energy", () => {
-  const energyOf = ({ state }: { readonly state: EndState }) => state.energy.amounts[0];
+  const energyOf = ({ state }: { readonly state: EndState }) => state.energy[0];
   const burst: Act = { kind: "ultimate", hits: [], energy: 300 };
   /** On a battle skill, which costs no SP here. */
   const onBattle = (action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}) => when("energy", onCast("battle"), action, more);
@@ -382,7 +382,7 @@ describe("a buff on an attribute", () => {
     const energy = (layers: number) => {
       const up = attribute("up", 44, 0.5, {}, { target: "team", maxStacks: 3 });
       const triggers = [when("up", { event: "fightStart" }, { ...gives("up"), layers })];
-      return play({ a: { skills: { burst }, buffs: [up], triggers }, b: { skills: { strike: parts, burst } } }, [[9, "b.strike"]]).state.energy.amounts;
+      return play({ a: { skills: { burst }, buffs: [up], triggers }, b: { skills: { strike: parts, burst } } }, [[9, "b.strike"]]).state.energy;
     };
     // 6.5 for the SP, and for the one who hits 10 more.
     expect([energy(1), energy(2)]).toEqual([[1.5 * 6.5, 1.5 * 16.5], [2 * 6.5, 2 * 16.5]]);

@@ -55,8 +55,8 @@ class Case {
 
   /** The edits of a draw. */
   edits(draw: number): { readonly rollouts: number; readonly edits: readonly { readonly list: RuleList; readonly text: string }[] } {
-    const samples = this.starts.flatMap(({ fight }, s) => {
-      const rollouts = fight.rollouts(this.list, this.player ?? null, POLICY_REACTION_SECONDS, this.cues);
+    const samples = this.starts.flatMap(({ scenario, fight }, s) => {
+      const rollouts = fight.rollouts(this.list, scenario, this.player ?? null, POLICY_REACTION_SECONDS, this.cues);
       const seeds = Array.from({ length: FIGHTS }, (_, i) => FIRST_SEED + draw * FIGHTS + i);
       return seeds.flatMap((seed) => rollouts.sample(seed).map((sample): DeviationSample => ({ ...sample, fight: `${s}:${seed}` })));
     });
@@ -75,9 +75,9 @@ class Case {
     const key = JSON.stringify([list, seeds, first]);
     const known = this.dps.get(key);
     if (known) return known;
-    const dps = this.starts.map(({ fight }) => {
+    const dps = this.starts.map(({ scenario, fight }) => {
       const played = fight.list(list, this.player ?? null, POLICY_REACTION_SECONDS);
-      return Array.from({ length: seeds }, (_, i) => fight.play(played, first + i).sustainedDps).reduce((sum, x) => sum + x, 0) / seeds;
+      return Array.from({ length: seeds }, (_, i) => fight.play(played, scenario, first + i).sustainedDps).reduce((sum, x) => sum + x, 0) / seeds;
     });
     this.dps.set(key, dps);
     return dps;

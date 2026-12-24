@@ -4,9 +4,50 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 458 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 459 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 115: a team compiled once for both starts
+
+**Goal:** the energy a fight starts with is an argument of a play on the lean core, so that a team is compiled and handed
+over once for full bars and empty ones.
+
+**Plan** (written by the brief, no plan review; the code review is asked for):
+
+- The compiled fight says nothing of the start; each play brings the energy by operator. Owners: compile.ts `energyAtStart` turns a scenario's start into numbers, border.rs takes
+  them with the order, ruleruns.ts keeps a fight by its scenario without the start.
+- It replaces `energyAtStart` in the model. A second scenario that differs in more is another fight, by
+  the key alone: no rule for it. All 16 `-zero` companions under examples/ are the same fight as their scenario.
+- Not taken: the energy as an option of a play, which would start from empty bars wherever a caller forgot it; it is
+  asked for by type instead. A "fight from this start" object between the fight and its plays: a second thing to hold
+  with one use.
+
+**Done.** The core has one state field fewer (128) and as many lines as before (5178). The lead's reading found that a
+start with more numbers than operators was taken in silence, and one with fewer stopped the fight only at the first gain
+or cost of who had none: the count is checked now where the fight is made (resources.rs `Energy::new`).
+
+**Proof**, against f4ed7407:
+
+- `lean.ts same`: example teams, other builds, random lists and made-up kits, 545 fights the same, none different.
+- One compiled fight for four starts (empty, full, some, the scenario's own) against one compiled for each: 59 scenarios,
+  the example's and two random lists, with and without the casual player, each with record, `diagnose` and `contribution`,
+  the cut ultimates and 120 fights' rollouts: 2488 answers the same, none different.
+- `rules`, `--contribution`, `--by-kind`, `--json`, `--controlled-variant`, `diagnose` and `simulate` on two teams: the
+  same text but for the commit and the seconds. A gear step on both and a guided search on one, the same: same runs, same
+  gear, same list.
+
+**What it is worth.** Before: compiling and handing over were 9 and 10% of a gear step, 3% of a rules report, 0.6% of a
+guided search's main thread. A new team from both starts now takes ×0.83, but the commands seldom ask for one: a gear step
+plays the second start only to decide on a finalist, 4 or 5 fights fewer of 350, which can't be measured in its time
+([table](design/lean-core.md)). It stays because the code is simpler, not because it is faster.
+
+**Dead end:** one running core for all fights, round 109's idea, whose reason against it was the reload at each change of
+start. Without that reason it still saves less than the 3% asked for: a gear step ×0.97 (0.95 to 1.00) and ×0.99, undecided, a
+guided search undecided. Its diff is kept in docs/tried/.
+
+**For the next round on speed:** three quarters of a gear step is playing. What the shares of a "gear candidate" promise is
+to be checked with how often a command does that: a quarter of a candidate was a tenth of the step.
 
 ## 2026-12-24: What the lean core refuses of a fight, and that no list meets it
 
@@ -317,54 +358,3 @@ Dropped:
 
 Problem: a queue behind a premerge took 40 min of the round; a fifth team
 (Estella) was left out for it.
-
-## 2026-12-23: The checks before a commit run once per state of their inputs
-
-Round 110 (friction), agent B: ten points about `lint:changed`, the commit guard and premerge's reuse.
-
-**Goal.** Every point's commit ran the same slow tests again, and the commit guard let some commits past the checks
-or refused a good one. The owner's measure: complexity has to have a useful purpose.
-
-**What was done.**
-
-- `lint:changed` keys a test file by its inputs, as premerge does, and both use one file of passes. A second run of the same
-  tree takes 12 s, where it took 153. Two points one after the other, the second an edit of a script no test of the first
-  imports: 239 and 174 s before, 174 and 134 after (one run each, load 13 to 15). The typecheck is tsc's own incremental one
-  over the whole project: 6 to 11 s where no other file sees the edit, about 40 where one does.
-- `test-inputs.ts --related` takes 4 to 6 s, 59 to 65 before: a file's imports, folders and snapshots are read once a run.
-  All test files' keys: 6 s, 28 before (the commit message of 06718b3e says 23, which was CPU time).
-- A failed step names the tests that failed. `--expect "<words>"` says beforehand which failure a later commit mends, so that
-  another one still shows; nothing is kept between runs.
-- The guard judges each `git commit` it can read in a call, by its paths, `--all` or the index; one inside `$(…)`, an alias
-  or a script it doesn't. An amend without a path is refused while
-  another point's files are staged. A message file is judged by its text alone, no longer by when it was written. A shift
-  operator in a one-line command is no heredoc.
-- A describe's hook that times out counts as a timeout, so its file runs again alone.
-- A row in scripts/probes/README.md runs the documentation's tests, not every test. This moves every test's key once: the
-  first premerge after the merge runs both suites whole.
-
-**What the review changed.** The first version kept passes it had no right to: of a run with an unhandled error, of a
-tests/slow/ file the default config leaves out, and of a test that read the last commit while its key was the disk's.
-Premerge would have skipped all three.
-
-- The reporter (vitest-progress.ts `readRun`) writes what happened in a run: which files passed, which tests, hooks or files
-  failed, which only timed out, how many errors no test owns. `lint:changed`, premerge, smoke and `npm run merge -- --tests`
-  read that; each had guessed it from vitest's JSON or output in its own way. A run with an error no test owns keeps no pass,
-  and no `--expect` covers it. 17 lines more in all.
-- Tests of this checkout read the files on the disk (tests/helpers/disk.ts); a source check in tests/test-inputs.test.ts
-  keeps it so.
-- `lint:changed` names the logs suite's files at its end, to run before premerge, and doesn't start them.
-
-**Decisions.**
-
-- `EFSIM_SNAPSHOTS_STRICT` stays unset in `lint:changed`: with it no new kit could be committed before `snapshots:update`.
-  The passes of the one test that reads it keep a key of their own.
-- Gone: `treeWithDisk` (a snapshot commit's tree says the same, with keys premerge knows), the typecheck of changed files and
-  their importers with its two helpers, the pass record's list of re-run files, the message file's time.
-- No `lint:changed --snapshot` (the round-84-d-unaided report's wish to edit on during the run). The wait it was for is
-  mostly gone, and its commit would need the tree put back or the hunks picked.
-- No `hookTimeout` in vitest.config.ts: the one long hook has a limit of its own.
-
-**Left.** 81 of the 406 default test files read scripts/ whole, because the CLI they import does (packages/cli which.ts lists
-it, repair.ts, viewlock.ts and unaided.ts join a path from it), so an edit of any script runs them again, here and in
-premerge: tests/rules-cli.test.ts, over a minute, in the measurement above. Tests that need one command could import it alone.

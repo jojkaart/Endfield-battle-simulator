@@ -19,7 +19,7 @@ describe("the ultimates' coming ready in a diagnosis", () => {
   const fight = { ...readScenario("examples/si-mimino-rossi-akekuri.scenario.json"), durationFrames: 120 * FPS };
   const list = readRules("examples/si-mimino-rossi-akekuri.rules.json", data, fight.team);
   const core = new RuleFight(data, fight);
-  const { diagnosis } = core.play(core.list(list, null), 3, { diagnose: true });
+  const { diagnosis } = core.play(core.list(list, null), fight, 3, { diagnose: true });
   if (!diagnosis) throw new Error("no diagnosis");
   const main = diagnosis.operators.find((o) => o.operator === diagnosis.main);
 

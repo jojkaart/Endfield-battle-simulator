@@ -3,6 +3,7 @@
 // that removes or makes faster; a changed rule sees which fights it reaches and in what. The compiled fights alone, over
 // more teams: lean-models.ts.
 import type { PlayerProfile, RotationAction } from "@efsim/engine";
+import { energyAtStart } from "@efsim/lean";
 import type * as Lean from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { rotationOf } from "./lean-kits.ts";
@@ -113,7 +114,7 @@ export function sameFights(fight: Fight, [theirs, ours]: readonly [Player, Playe
     told(() => {
       const { model, names } = compileFight(data, scenario);
       const by = rotation ? { presses: pressesOf(names, rotation) } : { rules: compileRules(names, list, player) };
-      const report = new LeanCore(model).playOne(seed, by, { record: true, looks: true });
+      const report = new LeanCore(model).playOne(seed, by, { energy: energyAtStart(names, scenario), record: true, looks: true });
       const { record, ...sums } = report.statistics;
       const presses = report.run?.presses ?? by.presses ?? [];
       if (counts) countIn(counts, { data, names, presses, report });

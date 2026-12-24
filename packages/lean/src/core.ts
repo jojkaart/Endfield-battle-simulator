@@ -149,6 +149,8 @@ export type Other = { readonly follow: number } | { readonly holdBack: readonly 
 /** Other decisions to try along a fight by rules (tries.rs). */
 export interface Tries {
   readonly seed: number;
+  /** What the operators start with. */
+  readonly energy: readonly number[];
   /** A compiled rule list. */
   readonly list: object;
   /** Another, whose rules' needs are looked at on each moment. */
@@ -166,7 +168,10 @@ export interface Moment {
   readonly damages: readonly (readonly number[] | null)[];
 }
 
-interface Also {
+/** What a fight starts with, and what to tell of it besides its statistics. */
+interface How {
+  /** By operator (compile.ts `energyAtStart`). */
+  readonly energy: readonly number[];
   readonly record?: boolean;
   /** By rules, what there was to see at any time; and in the record, what the buffs did for each landing. */
   readonly looks?: boolean;
@@ -212,12 +217,12 @@ export class LeanCore {
   }
 
   /** Plays a fight with each seed. */
-  play(seeds: readonly number[], by: Player, also: Also = {}): Report[] {
-    return JSON.parse(this.ask("play", JSON.stringify(orderOf(seeds, by, also), refuseHoles))) as Report[];
+  play(seeds: readonly number[], by: Player, how: How): Report[] {
+    return JSON.parse(this.ask("play", JSON.stringify(orderOf(seeds, by, how), refuseHoles))) as Report[];
   }
 
-  playOne(seed: number, by: Player, also: Also = {}): Report {
-    return this.play([seed], by, also)[0] as Report;
+  playOne(seed: number, by: Player, how: How): Report {
+    return this.play([seed], by, how)[0] as Report;
   }
 
   /** Plays a fight with other decisions tried along it. */
@@ -252,11 +257,11 @@ export class LeanCore {
 }
 
 /** What the core is asked, as it reads it (border.rs Order). */
-export function orderOf(seeds: readonly number[], by: Player, { record = false, looks = false, endState = false }: Also): object {
-  if ("rules" in by) return { seeds, by, record, looks, endState };
+export function orderOf(seeds: readonly number[], by: Player, { energy, record = false, looks = false, endState = false }: How): object {
+  if ("rules" in by) return { seeds, energy, by, record, looks, endState };
   const { presses, onlyWhatStarts = false, buffsAt = [] } = by;
   const planned = { presses: presses.map(([frame, skill]) => [frame, skill]), onlyWhatStarts, buffsAt };
-  return { seeds, by: { presses: planned }, record, looks, endState };
+  return { seeds, energy, by: { presses: planned }, record, looks, endState };
 }
 
 /** Calls the core with a text; its answer. The core's memory moves when it grows, so each look at it is a new one. */
