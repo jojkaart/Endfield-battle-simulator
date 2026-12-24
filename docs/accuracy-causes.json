@@ -11,7 +11,7 @@
       "at": 8.5
     },
     "Lifeng": {
-      "why": "One fight against Maned Measure's jade orbs (17% too high, see Mimino). In a Tower 19 fight an ultimate and the hits around it are too low: not understood yet.",
+      "why": "One fight against Maned Measure's jade orbs (17% too high, see Mimino). In a Tower 19 fight an ultimate and the hits around it are too low, after an ultimate of Pogranichnik's that the log doesn't show: perhaps what it gave the team.",
       "link": "docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04",
       "at": 5.7
     },
@@ -21,9 +21,9 @@
       "at": 5.2
     },
     "Pogranichnik": {
-      "why": "Two fights against Maned Measure's jade orbs (see Mimino). In the others the ultimate: the simulator's Shieldguards strike up to 0.7 s late, and it misses some of their Decisive Assaults. Why isn't understood yet.",
+      "why": "Two fights against Maned Measure's jade orbs (see Mimino). In a Tower 19 fight his first ultimate hit nothing, so the log doesn't show it, and the replay lacks its Shieldguards.",
       "link": "docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04",
-      "at": 5.0
+      "at": 4.4
     },
     "Yvonne": {
       "why": "In one of the two fights the replay lands some shots of the ultimate that the log doesn't have. Whether they missed can't be told from the log.",
@@ -36,7 +36,7 @@
       "at": 3.2
     },
     "Tangtang": {
-      "why": "Waterspouts and shots that miss an enemy on the move: positions aren't in the logs. And spouts that come 0.3 to 5 s later in the game than in the simulator after a dive into the OLDEN STARE: not understood yet. In one Tower 24 fight the boss's guard.",
+      "why": "Waterspouts and shots that miss an enemy on the move: positions aren't in the logs. And spouts that a teammate's combo holds longer in the game than in the replay. In one Tower 24 fight the boss's guard.",
       "link": "docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04",
       "at": 3.1
     },
@@ -53,7 +53,7 @@
     "Camille": {
       "why": "Explosions on a slug already dead (Hard 33), and one hit in the same instant as two ultimates, where the log doesn't say which came first.",
       "link": "docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08",
-      "at": 2.3
+      "at": 2.2
     },
     "Perlica": {
       "why": "An ultimate that crit where the log doesn't mark it. In one Tower 24 fight Electrification comes out too strong: not understood yet.",
@@ -81,9 +81,9 @@
       "at": 1.6
     },
     "Gilberta": {
-      "why": "Single hits. The largest two are about Link: when two ultimates come together, the simulator can give the stack to the wrong one.",
+      "why": "Single hits, a different cause in each fight.",
       "link": "docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08",
-      "at": 1.6
+      "at": 0.8
     },
     "Kay": {
       "why": "One Nature Burst in one Tower 24 fight that the log doesn't have: not understood yet. The rest is noise.",
@@ -106,9 +106,9 @@
       "at": 1.2
     },
     "Rossi": {
-      "why": "One ultimate that had two stacks of Link in the game and one in the simulator, Gilberta's ultimate coming right after it. Otherwise noise.",
+      "why": "Noise; nothing known.",
       "link": "docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08",
-      "at": 0.9
+      "at": 0.6
     },
     "Typhoeus": {
       "why": "In one fight Xaihi's Amp starts 1.3 s late in the replay, after two arrow bursts that had it; in another, which of two enemies an arrow struck. Otherwise noise.",
@@ -136,9 +136,9 @@
       "at": 3.1
     },
     "dung01_bossrush01_04": {
-      "why": "Three fights by single hits: Si's combo, Rossi's ultimate and Yvonne's shots (see the operators). Nothing of the stage's.",
+      "why": "Two fights by single hits: Si's combo and Yvonne's shots (see the operators). Nothing of the stage's.",
       "link": "docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03",
-      "at": 1.9
+      "at": 1.7
     },
     "dung02_bossrush04_03": { "why": "Noise; nothing known.", "at": 0.4 },
     "indie_hard033_s": {
@@ -152,9 +152,9 @@
       "at": 12.9
     },
     "indie_battletower019_ex": {
-      "why": "One fight 6% too low, in Lifeng's and Pogranichnik's ultimates: not understood yet. The others average 0.8%.",
+      "why": "One fight 5% too low, in Lifeng's and Pogranichnik's ultimates: one of Pogranichnik's hit nothing, and the log doesn't show it. The others average 0.8%.",
       "link": "docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04",
-      "at": 1.8
+      "at": 1.6
     },
     "indie_battletower024_ex": {
       "why": "The boss's guard cuts hits from one side to a fifth, and the log doesn't say from which side a hit came; one fight's bursts come at other moments.",

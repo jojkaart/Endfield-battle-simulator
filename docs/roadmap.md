@@ -32,8 +32,8 @@ only where it hides such a mechanism.
   (docs/design/rules.md "Where the player looks"): lists made for a precise player gained most, so the searches' and the
   gear's answers under `casual` and `logs` are to be redone.
 - **The README's rows without a cause** (round 120, its tables by operator and stage): Tower 22's jade orbs
-  (open-problems "Mimino"; the boss's BuffData first), Pogranichnik's Shieldguards, Tower 19's 4aa7, Tangtang's late
-  spouts after a dive, 1a77's Heat Burst of Akekuri's.
+  (open-problems "Mimino"; the boss's BuffData first), Tower 19's 4aa7 (an ultimate that hit nothing, round 121),
+  1a77's Heat Burst of Akekuri's.
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown is lost (the logs, round 94; the default since round 97),
@@ -364,7 +364,7 @@ only where it hides such a mechanism.
   29.26 s combo), Si's ink phantom; Camille's Vesperwings and Pogranichnik's harasses 2026-11-27: her debuff
   ends at its entity's check when the enemy leaves (`vesperwings-target-loss` `listed`, e989 plain 260 → 267, one
   hold-out 6.4 → 5.8%), his harasses on the world's clock with their own slow-down (frame 18; d4fb, de6a, c4f3, 7e19
-  better): next his Decisive Assault, logged 0.21–0.44 s after its event against the data's frame 25; the
+  better), his Decisive Assault in round 121; the
   operators mostly mismatching 2026-11-27: build fits under the screen's 3% (04d4's Ember, Exemplar's skill 1 at 9;
   4e36's Alesh, 2 nodes) and a DEF percentage over the talent's points (Catcher): earlier pending plain 82.3 →
   84.4%; Liino 2026-11-27: her error is one-sided (beats, finale, volleys the log never shows: her own
@@ -548,7 +548,7 @@ only where it hides such a mechanism.
   rule per kind; next whether the excess is the landings' only; Si's recorded bursts follow the record rule (76 of
   88 within 0.2% in the log's own windows), 8056's Artful Intent 0.46 s short a hidden-hold bound to try; Kay's combo stops' twins, Arcane's lasers beside Si's and
   Ardelia's. Liino's beats behind Typhoeus: no clock (round 39), the reach. Round 41 (Tangtang): a detached
-  series' remainder joins its running cast (6271 plain 604 → 761); next the riot spouts after a logged dive (the
-  same hold), Pogranichnik's Assault and a8fc's Cryst bursts past his ultimate's stop.
+  series' remainder joins its running cast (6271 plain 604 → 761); the riot spouts after a logged dive are the
+  same hold (round 121); next a8fc's Cryst bursts past his ultimate's stop.
 - **Standing lists** (details): log check leads, kit values from the data,
   engine, food, process.

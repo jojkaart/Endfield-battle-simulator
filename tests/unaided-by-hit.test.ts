@@ -9,6 +9,16 @@ import { devFixture } from "./helpers/fixtures.ts";
 const data = loadGameData();
 const ARCANE = "chr_0032_lizhiyan";
 
+describe("a dive that hit nothing", () => {
+  it("is made where the log shows what it set off (94e2 38.17 s: Tangtang's early rogue wave and its Riot Bringer Waterspouts), before a press held past it", () => {
+    const landings = unaidedRun(data, "94e2", { ...devFixture("94e2") }, { landings: true }).landings ?? [];
+    const of = (hit: string) => landings.filter((h) => h.operator === "chr_0027_tangtang" && h.hitId === hit).map((h) => h.frame);
+    expect(of("early_rogue_wave")).toEqual([Math.round(38.33 * 30)]);
+    expect(of("rogue_wave")).toEqual([]);
+    expect(of("riot_spout2").length).toBeGreaterThan(20);
+  });
+});
+
 describe("the kept hits (UnaidedRun.byHit)", () => {
   it("hold every logged hit and every simulated landing of the fight (b7b3)", () => {
     const fx = devFixture("b7b3");

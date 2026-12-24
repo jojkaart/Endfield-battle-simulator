@@ -284,7 +284,8 @@ the rest pressed a few frames off a ring that a teammate's stop, a held
 sequence 1 or the log's grain has moved;
 docs/journal/2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md),
 and Tangtang's `ultimate_skill:riot_spout2`
-172 against 36 (−2.2 M: her whirlpool layers at the cast). The icon
+172 against 36 (fixed, round 121: the dives that hit nothing, "Tangtang's
+and Pogranichnik's one-sided landings"; 161 now). The icon
 queue's 306 held or dropped presses: 108 the check pressed past the same
 older icon (28 dropped), 119 a tie there (16), 74 behind an icon only
 the simulation had (41). Of 270 shut windows the check's event opened,
@@ -1059,10 +1060,11 @@ replacedAtTheHit), the kit's own count was right (`hits --layers chr_0033_camill
 
 **Gilberta: scatter by fight, no kind off one way; her statuses read right.** Pooled by kind within ±0.8% but the
 trigger kind (23 hits, −2.41%: 9847's two airborne/physuit hits), medians +0.00% in every kind. The fights beyond ±2%
-are single hits: 40d9 12.95 s ultimate ×1.200 (Link: the log gives Camille's stack to Gilberta's ultimate, the replay
-to Si's 86 ms away, undecided by design: tests/batch4-logs.test.ts), 4e5e 63.11 s ultimate (the replay's Link the log
-doesn't give: Rossi's, pressed 2 s before, has two stacks by the values of its stabs and slashes, ×1.0833 = 1.3 / 1.2
-over the replay's one, which is Rossi's −6.0% there; round 120), 9847 80.98 s (Liino's Medicant listing, +9 layers: mismatch-causes' "listing layers", round 49's
+are single hits: 40d9 12.95 s ultimate ×1.200
+and 4e5e 63.11 s ultimate ×1/1.0833 (both Link: fixed, docs/journal/2026-12-24-14-round-121-a-link-pressed-for-on-its-hit-s-own-frame-the.md:
+Camille's stack came at the placed cast's frame, not at her combo's logged hit; of the 75 casts whose stacks the damage
+tells, two are left: 9238 16.88 s, the stack gone to an Endministrator ultimate inferred from a Shatter at 13.63 s, and
+de6a 106.74 s, one stack more in the log, probably of a Lifeng combo that hit nothing), 9847 80.98 s (Liino's Medicant listing, +9 layers: mismatch-causes' "listing layers", round 49's
 class), 25db 46.81 s combo (Stagger ending within 500 ms), 9a80 31.60 / 32.51 s (Arcane's Will burst at the
 boundary, a teammate's), 00ae 60.10 s ultimate (Perlica's wpn_funnel_0005 ATK starting at the hit's ms). Her
 Susceptibility as her teammates read it: **values** 34 of 35 fields agree with the replay's Vulnerable count
@@ -1287,8 +1289,8 @@ pending; the several-targets fights have none), by class:
   theirs lists that buff on any hit, and abfd's odd shots beside the "whiffing" even ones landed. A buff the fight never
   lists is now untestable (ownEffects buffInListing; the round-33 lesson), so these are undecided and counted.
 - **Twins, a placement error (12 rows):** Li Zhiyan's combo boom `twin like` in 2ffa, 4a64, 5082, 9090, 9555, ad7f,
-  c28e, c77c, cb92, d7fb (0.2–1 s off its logged boom, its Stagger dealt by that logged hit), Pogranichnik's Decisive
-  Assault in a9d7 26.70 s and c4f3 74.33 s. Counted.
+  c28e, c77c, cb92, d7fb (0.2–1 s off its logged boom, its Stagger dealt by that logged hit). Counted. (Pogranichnik's
+  Decisive Assaults in a9d7 and c4f3: fixed in round 121.)
 - **A trigger's, possibly firing too often (10 rows):** Li Zhiyan's booms with no cast (c77c 95.47, d7fb 19.33, f4d7
   88.33 s), Purrchena's ultimate gifts (04d4 520.93 s ×3, 99fb 45.87 s), the physical gear proc (d4fb 3.37, 19.47 s),
   Si's mark burst (cb92 98.13 s, 3.75%; its Stagger's amount unresolved, now untestable anyway). Counted.
@@ -2179,30 +2181,32 @@ Journal: docs/journal/2026-12-04-08-round-41-tangtang-a-detached-series-remainde
   one at 121.72 s; c28e's twelve riot spouts after her combo's stop (60.14–60.76 s) took the battle skill's spout2
   slots, a path it never took. Tangtang's one-sided shares over the ten fights (`zmdlogs totals --json`, summed): 25.8
   → 11.7%; the scoreboard's own one-sided 9.1 → 4.2%; 6271 plain 604 → 761, mismatch 187 → 24.
-- **Open: riot spouts after a logged dive land at their kit frames, the log's 0.3–5 s later.** 6271 62.33–63.10 s
-  replay-only against 67.46–69.16 s log-only (Si's dive at 59.80 s), 6271 100.73–102.96 s against 104.61–105.09 s,
-  c703 45.56–47.76 s against 48.84–49.58 s (her and the Endministrator's combo stops 47.67–48.83 s; Perlica's dive at
-  44.69 s), c703 130.43–130.66 s, c28e 59.03–59.53 s against 60.14–60.76 s (her own combo's stop 59.27–60.13 s, its
-  spouts now on the trigger). The firings the log shows only by value (valuefirings.ts) pin their trigger's placed
-  landings and fit; a logged dive's firing runs the trigger unpinned. **Ruled out:** the placement (each is joined to
-  the trigger now). **Still possible:** the combo slow-down hold of trigger and entity hits (round 37 item 2, the hold
-  agents'); pinning a logged dive's firing's placed landings as valuefirings.ts does (it would hide the timing and
-  needs the firing's trigger landings pinned in the replay's own event flow, drivers.ts). **Next check:** after the
-  hold round, the same rows (`zmdlogs totals <the ten> --json`, context "no cast" / "no landing").
+- **Riot spouts after a logged dive "0.3–5 s later in the log": the stops, not her kit** (round 121; 6271 62.33 and
+  100.73 s, c703 45.56, 47.27 and 130.43 s, cb92 67.63 s, c28e 59.03 s). Where nobody's combo or ultimate stop lies
+  between the dive and the spouts (b7b3, 2495, 7910, 94e2, 9c13, c627, c703 86.9 s) they are on their kit frames
+  (18, 26, 34, …; median 0.00 s off, 0.01 s apart), which rules out the frames and the dive's trigger. In every late
+  case the log has no hit of anyone between the last spout on time and the first late one (6271 62.04 → 62.93 → 63.63
+  s and 100.37 → 101.19 s, c703 46.96 → 48.53 s and 130.17 → 131.33 s, cb92 67.41 → 68.68 s, c28e 59.20 → 60.14 s):
+  a combo's slow-down, which holds the whole world 0.2–0.5 s longer than the replay's (three combos in a row in 6271:
+  about 1.0 s), the known excess ("The enemy's clock" below); a hit due just before it is stamped in the batch after
+  it, and the pairing by tick then reads up to 5 s. The unaided simulation's gap (`riot_spout2` 172 landings against
+  36) was its own: seven of the logs' thirteen dives hit nothing, so no press of the check's stood for them; made since
+  round 121 (unaided.ts divesBy), 161. **Still possible:** her combo's own 0.15 s layer-1 slow-down on herself
+  and the entities she spawned (ignored by her combo's global one), not modelled: her spouts late 0.19–0.21 s in c28e
+  and 0.11–0.18 s in cb92 after her own combo, two fights.
 - **Positions, no rule:** 94e2 42.40–43.20 s (one logged spout of each pair, Ruan Yi rushing) and 7910 18.70–19.73 s
   (round 31's notes) stay undecided by the whiff rule (their only effect, the spout Susceptibility, a lane running
   from before); the battle-skill shots the replay lands with no bar step in the log (2495 1.43, 6271 83.36, 7910
   26.63, c627 4.70 and 54.96, c703 12.06 s) are whiffs by the rule.
-- **4aa7 (Tower 19), Pogranichnik −23.3%, Lifeng −7.3%** (round 120, not followed further). Pogranichnik's is the
-  ultimate's: three Decisive Assaults logged (23.54, 74.35, 131.22 s: 218,305 of the 1,010,350), one in the replay (74.97
-  s), and four harasses fewer than logged, so its count of Steel Oath seems to run behind, the last point spent late
-  or never. Lifeng's is 19.9–24.5 s, every hit logged ×1.12 to ×1.35 over the replay's and the second slam at 20.37 s ×2.0
-  (78,906 against 38,990); Mimino's ×1.31 of 19.70–20.61 s is the same stretch. **Still possible:** a stage factor or a
-  buff the replay lacks there.
-- **Pogranichnik's Decisive Assault** (twin like, the replay 0.4–0.7 s late: a9d7 26.70 / 211.07, c4f3 74.33, d4fb
-  90.43 s): as "The placement cases the one-sided rounds left" says; nothing new in the data. A frame of 11 or 18 on
-  the world's clock (scratch variants of the three oath_final triggers) is a fit with no mechanism, not measured as a
-  change. His harasses' early twins (7e19, 1b17, a9d7) are the combo slow-down hold (round 37 item 2); a9d7's 97.97 /
+- **4aa7 (Tower 19), Pogranichnik −23.3%, Lifeng −7.3%** (round 120): his first ultimate, before 18.99 s (the first
+  Shieldguard's harass), hit nothing and has no cast event, so the replay never opens the banner: no harass at 19.00,
+  19.50, 21.03 and 21.13 s, no Assault at 23.54 s (57,768), their Stagger, SP and Fervent Morale missing (round 121; the
+  same in a9d7 at 97.97 and 99.78 s). The log check's alone: castassembly.ts castsFromTriggerHits infers only `beside`
+  casts. The stretch 18.99–24.5 s reads ×1.12 to ×1.35 over the replay's on everyone's hits and ×2.0 on Lifeng's
+  second slam at 20.37 s. **Still possible:** those follow from the missing banner too (Fervent Morale on the team, a
+  Stagger sooner). **Next check:** his ultimate made at 18.99 s less the harass's 18 frames and its trigger, by hand.
+- **Fixed: Pogranichnik's Decisive Assault 0.4–0.7 s late** — docs/journal/2026-12-24-14-round-121-a-link-pressed-for-on-its-hit-s-own-frame-the.md
+  (what is left: "The placement cases the one-sided rounds left"). His harasses' early twins (7e19, 1b17, a9d7) are the combo slow-down hold (round 37 item 2); a9d7's 97.97 /
   99.78 s log-only harasses follow an unlogged second ultimate (castassembly.ts castsFromTriggerHits infers only
   `beside` casts). **Open: a8fc's four Cryst bursts** (−2.1%): inflicted by his battle skill at 36.98 s, due 37.98 s,
   logged at 41.33 s after his ultimate's stop (placed 38.57–41.07 s from its hit at frame 76; Si's attack 4 string
@@ -3931,34 +3935,16 @@ window gains 3 frames of the 15 the log shows (not measured).
 - Fixed: Pogranichnik's harasses 0.2–2 s off: the entity's own slow-down (frame 9 → 18) on the world's clock —
   docs/journal/2026-11-27-11-camille-s-vesperwings-at-an-away-stretch-pogranichnik-s.md. Ruled out: the teleport
   (TeleportAction at frames 0–3 takes no time; the slow-down alone fits 7e19's 0.54–0.68 s and d4fb's 0.61 s).
-  **Still open: the Decisive Assault** (finish4: the data's frame 25, and the same own slow-down at its frames 0–3,
-  would be 34 frames, 1.14 s): every logged Assault comes 0.21–0.44 s after the physical status or combo slash that
-  makes it (7e19 27.75 → 28.19, a9d7 25.86 → 26.11 and 210.25 → 210.50, c4f3 73.48 → 73.69, d4fb 89.59 → 89.82 and
-  173.67 → 174.03, de6a 117.35 → 117.63 s); the replay's at frame 25 are 0.4–0.6 s late (d4fb's 89.82 s log-only, its
-  90.43 s replay-only). A frame 8 on the world's clock fits all but two (scripts/probes/entities/harass-deltas.ts with a
-  kit variant: one-sided 21 → 15), but nothing in the data gives it: the final rush buff
-  (buff_chr_0029_pograni_ultimate_skill_finall_rush) spawns the four entities at its frames 0–3 with a 1 s global
-  ComboSkill slow-down that ignores them. Still possible: the four Shieldguards already standing (the harasses'
-  entities) taking the strike sooner, or the log stamping the strike at the slow-down's clock. Not built.
-  **Round 2026-11-28 (docs/journal/2026-11-28-07-placement-cases-a-twin-by-time-a-cast-s-path-end-the.md):** all nine logged Assaults, delay after
-  the event the replay fires it from: Pogranichnik's combo slash 0.21, 0.23, 0.25 s (c4f3 73.69, d4fb 89.82, a9d7
-  210.50) and 0.70 s (de6a 28.66); a teammate's Lift 0.25, 0.28, 0.35, 0.44 s (a9d7 26.11, de6a 117.63, d4fb 174.03,
-  7e19 28.19); his own Breach 1.04 s (c4f3 148.45). The harasses from the same kinds of event: 0.58–0.63 s after a
-  slash, about 0.6 s after a teammate's status, 1.1–1.4 s after his own Breach (d4fb, de6a): the Assault is
-  0.35–0.4 s sooner than a harass after a slash, where the data has it 16 frames later. **Ruled out:** (a) its own
-  slow-down's curve: finish4's inline curve (0.30 → 0.01 at 5% → 1) has a mean scale of 0.18 over its 0.4 s, so frame
-  25 comes at 34.9 frames, 1.16 s (`node scripts/probes/entities/harass-slowdown.ts finish4`; the
-  harass's curve gives 34.2): later, not sooner; (b) the final rush's 1 s ComboSkill slow-down as a world-wide one
-  (which would put everyone else late, not the entity early): d4fb 89.59–90.4 s, the Endministrator's attack 4 hits
-  at 89.82 and 89.94 s and Lifeng's attack 1 at 90.05 / 90.30 s are at their kit frames from casts placed before
-  89.59 s, and 7e19's Pogranichnik attack 4 steps at 28.19, 28.29, 28.40 s 0.10 s apart; the buff is on the enemy
-  (the in-aura buff's CreateBuff targetSource 4, as its spawns' bornAt), so its dilation reaches at most the enemy;
-  (c) an earlier trigger: in six of the nine no event of either kind lies 1.0–1.2 s before the Assault (the logs
-  around each: c4f3 148.45 and a9d7 210.50 have one, the Breach and Alesh's ultimate, 1.04 / 1.05 s before, close to
-  the data's 1.16 s, so those two may be the data's timing on another trigger). **Still possible:** as before; and a
-  per-event delay the data doesn't show (a slash's DMG event and a teammate's Lift fire the rush at once, his own
-  Breach later: its status event after its hit, as his harasses after a Breach come 0.5 s later than after a slash).
-  Not built: a frame from the logs alone would be a fit, not a mechanism.
+  **Fixed: the Decisive Assault 0.4–0.7 s late** — docs/journal/2026-12-24-14-round-121-a-link-pressed-for-on-its-hit-s-own-frame-the.md:
+  8 frames on the world's clock after a slash or a teammate's status, no longer 25; 4 → 8 of 9 and 4 → 5 of 5 paired.
+  The reading behind it: the final rush's own 1 s ComboSkill slow-down holds everything but the four Shieldguards,
+  whose 25 frames pass in about 5.5 of the held world's. But nobody else's hit is late after an Assault (his own
+  slashes go on, if anything sooner), as a held world's would be, so the 8 rests on the logs' 13 cases (0.17–0.53 s,
+  median 0.25), the data's slow-down only its likeliest cause. **Still open:** (a) after his own Breach (c4f3 148.45, 1.04 s; one more at 0.71
+  s) the 25 is kept: a 4-stack Breach's 14-frame freeze and 8 would be 22, two cases don't say; (b) 2523 121.60 s,
+  2.76 s after its slash across the Endministrator's stop, and de6a 28.66 s, 0.70 s after its slash; (c) his harasses
+  after his own Breach or Crush come −9 to +10 frames off theirs, not by the stacks consumed. `node
+  scripts/probes/entities/assault-delays.ts` lists every one.
 - Fixed: 99fb's bleed ticks: her ultimate's freeze of an Elite held her bleed in the replay (+93 frames at 51.03 s),
   and the log's ticks run on through it in every Elite log (99fb, 2fd9, 207f): Razor Clawmark `runsThroughFreeze` —
   docs/journal/2026-11-27-10-the-hold-at-a-stagger-break-rossi-s-bleed-through-her-freeze.md. Its diagnosis (the
@@ -4573,7 +4559,7 @@ inference reads (57 of Rossi's).
   bank gains with its SP before the damage raise their trigger then (landing.ts: d4fb 47.92 s, the slash with the
   layer it made). d4fb plain 516 → 844, de6a 71 → 287, a9d7 282 → 333, c4f3 398 → 464. The harasses' delays fixed
   2026-11-27 (the entity's own slow-down, the world's clock: d4fb 844 → 851, de6a 291 → 298, c4f3 464 → 468; the
-  Assault's left, "The placement cases the one-sided rounds left"). **Still open:** c4f3 92.93 and 147.41 s (a layer short, ×1.10: an earlier layer's end), a9d7 239.40 s (a layer too many, ×0.93); the
+  Assault's in round 121). **Still open:** c4f3 92.93 and 147.41 s (a layer short, ×1.10: an earlier layer's end), a9d7 239.40 s (a layer too many, ×0.93); the
   harasses' layers on whom (c4f3 68.83 s on Pogranichnik in the log, the replay's at 71.17 s twice); a9d7 197.07 s (a
   layer the log lists from 205.06 s).
   de6a 26–61 s ×1.004 on every Pogranichnik hit and the ×1.003 on the Endministrator's d4fb fallbacks: a small
