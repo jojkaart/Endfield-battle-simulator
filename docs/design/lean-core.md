@@ -200,7 +200,8 @@ Things of the old engine that were left out as they have no meaning in the game;
   on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
   refused.
 
-Moments the core reads otherwise, found by fights of made-up kits (`random --made-up`):
+Moments the core reads otherwise, found by fights of made-up kits (`random --made-up`; the seeds that differ by them, with
+which, are scripts/lean-made-up.ts `MEANT`, and no failure):
 
 - **What a hit gives before its damage** counts for its Lift, Knock Down or Crush on a Solidified enemy as on any other. The
   old engine leaves it out there, with what the Shatter's triggers give the attacker. Those come after the status in the
@@ -216,7 +217,7 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
   Vulnerable), Grizzled Edge (Susceptible or Staggered) and Sundered Prince (who is controlled). No kit has a trigger
   before them on their event that changes what they read; the first that does changes the core. That would need every
   trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
-  (`random --made-up --applying`, seeds 72 and 195).
+  (`random --made-up --applying`).
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
@@ -224,15 +225,15 @@ Moments the core reads otherwise, found by fights of made-up kits (`random --mad
 - **When a teammate is free whose skill jumped past the frame that frees them, and is held only after that:** the core
   takes the frame of the jump. The old engine takes none before the skill's start, which the hold has moved past the jump
   (timing.ts `exclusiveUntil`). The core is right: the skill had come to it. Seen on a skill whose trigger stops it on
-  its first frame, and on one pressed inside a teammate's stop beside a second stop, 13 frames (`--made-up --paths`, seed
-  4738). No kit has a skill with both; the second takes a press on a frame on which nobody could press.
+  its first frame, and on one pressed inside a teammate's stop beside a second stop, 13 frames (`--made-up --paths`). No
+  kit has a skill with both; the second takes a press on a frame on which nobody could press.
 - **A way on whose first frame a jump skipped**, the stop beginning on the jump's frame: the core lets the player go over
   where the jump lands, once the stop is over; so does the old engine's gate, but its player by events doesn't look there
   and presses later (docs/open-problems.md "Known model errors" 6). The made-up fights compare with its player on every
   frame.
 - **SP below nothing** comes only of presses made without the SP for them, which no gate lets through. An ultimate then
   counts as one that spent natural SP, and the old engine gives the energy for that before it empties the gauge, the core
-  after (`--made-up --paths`, seed 7509). Neither means anything.
+  after (`--made-up --paths`). Neither means anything.
 
 ## The migration
 
@@ -261,7 +262,8 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 - Does it play as the engine does? `match` a team over seeds, `builds` its operators in other weapons and sets, `random`
   a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
   with a new kit in them; with `--made-up` the kits themselves are made, and what their hits do to the enemy (with
-  `--control`, whom the player controls and what their attack button is).
+  `--control`, whom the player controls and what their attack button is). Read its last line: what the fights had, so
+  that 300 equal ones without a single change of control aren't taken for a proof of that rule.
 - Does a change of the kit compiler that is to change nothing change nothing? `models --against <ref>`: the compiled fights
   and names, or the refusals, of both commits' compilers as text, for the examples, the census' teams, random teams and
   made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
@@ -619,7 +621,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 - *A reaction made during a stop isn't always held by it.* The engine takes a new one for the one it replaces when it has
   by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
   Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
-  holds it. About one made-up fight in some hundreds has it (`random --made-up`, seeds 1539, 1637 and 1805).
+  holds it. About one made-up fight in some hundreds has it (`random --made-up`).
 
 
 - *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it

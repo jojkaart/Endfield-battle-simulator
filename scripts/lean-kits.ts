@@ -2,7 +2,7 @@
 // controls and "b" beside them, whose skills, buffs and triggers whoever makes them writes: a rule's test
 // (tests/helpers/lean-rules.ts) or chance (lean-made-up.ts).
 import { createContext, type ArtsElement, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type SkillData, type SkillTiming, type SkillType, type StackDef, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, compareFight, compileFight, engineReplay, pressesOf, type Names, type Player } from "@efsim/lean";
+import { LeanCore, compareFight, compileFight, engineReplay, pressesOf, type Names, type Presses as CorePresses, type Report } from "@efsim/lean";
 import { readFight } from "./lean.ts";
 
 export type Name = "a" | "b";
@@ -104,10 +104,11 @@ export function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonl
 export type Presses = readonly (readonly [frame: number, skill: string])[];
 
 export interface PlayedByBoth {
+  readonly data: GameData;
   readonly model: object;
-  readonly by: Player;
+  readonly by: { readonly presses: CorePresses };
   readonly names: Names;
-  readonly report: ReturnType<LeanCore["playOne"]>;
+  readonly report: Report;
   /** Where the engine and the core come to something else. */
   readonly problems: readonly string[];
 }
@@ -119,5 +120,5 @@ export function playBoth(kits: Partial<Record<Name, Kit>>, presses: Presses, mor
   const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
   const by = { presses: pressesOf(names, rotation) };
   const report = new LeanCore(model, "checked").playOne(1, by, { record: true, looks: true, endState: true });
-  return { model, by, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
+  return { data, model, by, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
 }

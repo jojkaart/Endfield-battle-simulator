@@ -7,16 +7,18 @@
 //            states do, what differs there and what was pressed and landed in the second before
 //   builds   match again in other builds: each operator with every weapon and gear set, the first with those nobody can
 //            wear too, or another one controlled; one seed each
-//   random   fights of a minute nobody wrote, on both: the team with rule lists made at random; the first that differs,
-//            with its seed, team and list
+//   random   fights of a minute nobody wrote, on both: the team with rule lists made at random; every seed that differs, the
+//            first three with their team and list; and what the fights had, from combos to Staggers: a rule none of them
+//            met is not tested by them
 //   --player tight|logs|casual   match, builds, random, speed: who follows the list (default logs)
 //   --teams  random: teams made at random too, of the operators, weapons and gear sets that play
 //   --kits <name>,…   random --teams: only teams with all of these in them ("Rossi,Long Heritage")
-//   --made-up   random: instead of teams, kits made up at random, and what their hits do to the enemy; the first that
-//            differs is made as small as it can be. --applying: their triggers apply something to the enemy too. --paths:
-//            instead of that, jumps, stops, triggers, cooldowns, combo windows and chains. --control: or whom the player
-//            controls and what their attack button is
-//   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1)
+//   --made-up   random: instead of teams, kits made up at random, and what their hits do to the enemy; the first three that
+//            differ are made as small as they can be, and one that is meant to differ (lean-made-up.ts `MEANT`) is no
+//            failure. --applying: their triggers apply something to the enemy too. --paths: instead of that, jumps, stops,
+//            triggers, cooldowns, combo windows and chains. --control: or whom the player controls and what their attack
+//            button is
+//   --lists n, --seed n   random: how many fights (default 60), from which seed on (default 1); --seed n,m,…: these alone
 //   census   the kit features the compiler lacks, over every operator's, weapon's and gear set's kit
 //   --with <feature>,…   census: the kits that would play had it these too, and which feature would then free which
 //   models   --against <ref>: whether that commit's compiler makes the same of every team, byte by byte: the examples, the
@@ -350,6 +352,11 @@ interface Options {
 
 const named = (list: string) => list.split(",").map((name) => name.trim()).filter(Boolean);
 
+function seedsOf({ seed, lists }: Options): number[] {
+  const given = named(seed).map(Number);
+  return given.length > 1 ? given : Array.from({ length: Number(lists) }, (_, i) => (given[0] as number) + i);
+}
+
 async function onTeam(what: OnTeam, values: Options): Promise<number> {
   const fight = readFight(values.team);
   const player = values.player === "tight" ? null : PLAYER_PROFILES[values.player];
@@ -364,10 +371,10 @@ async function onTeam(what: OnTeam, values: Options): Promise<number> {
         // It reads the example fight as it loads, which this module has to be there for.
         const { playMadeUp } = await import("./lean-made-up.ts");
         const about = (["control", "paths", "applying"] as const).find((x) => values[x]) ?? "hits";
-        return playMadeUp(Number(values.seed), Number(values.lists), about, say) ? 0 : 1;
+        return playMadeUp(seedsOf(values), about, say) ? 0 : 1;
       }
       const make = values.teams || values.kits ? randomTeams(fight, named(values.kits), player) : randomLists(fight, player);
-      return playRandom(make, Number(values.seed), Number(values.lists), say) ? 0 : 1;
+      return playRandom(make, seedsOf(values), say) ? 0 : 1;
     }
     case "models": {
       if (!values.against) throw new Error("models --against <ref>: against which commit's compiler?");

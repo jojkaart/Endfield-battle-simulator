@@ -9,7 +9,9 @@ import { REPO_ROOT, mainCheckoutOf } from "@efsim/data";
 import { builtCore } from "@efsim/lean";
 import { dropOldest } from "../packages/lean/src/build.ts";
 import { brokenAt, failedTests, heldBy } from "../scripts/lean-break.ts";
-import { playRandom, randomTeams } from "../scripts/lean-random.ts";
+import { playBoth, strike } from "../scripts/lean-kits.ts";
+import { kindOf } from "../scripts/lean-made-up.ts";
+import { playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
 import { readFight } from "../scripts/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -80,6 +82,35 @@ describe("random --teams", () => {
     const names = one.scenario.team.flatMap(({ operator, weapon }) => [fight.data.operators[operator]?.name, fight.data.weapons[weapon?.id ?? ""]?.name]);
     expect(names).toEqual(expect.arrayContaining(["Rossi", "Long Heritage"]));
     const said: string[] = [];
-    expect(playRandom(make, 3, 1, (line) => said.push(line)), said.join("\n")).toBe(true);
+    expect(playRandom(make, [3], (line) => said.push(line)), said.join("\n")).toBe(true);
+    expect(said.at(-1)).toMatch(/^they had: attacks [1-9]\d*, battle skills \d+, combos \d+, ultimates \d+, control taken back 0, Staggers \d+, burst damage \d+/);
   }, testTimeout(60_000));
+});
+
+describe("random fights", () => {
+  const { by, ...played } = playBoth({ a: { skills: { strike } } }, [[10, "a.strike"]]);
+  const play = (differing: Readonly<Record<number, string>>) => (seed: number) => ({ ...played, ...by, problems: seed in differing ? [differing[seed] as string] : [] });
+  const seeds = [1, 2, 3, 4, 5, 6, 7];
+
+  it("go on after one that differs: the first three are shown, the others told", () => {
+    const [said, shown]: [string[], number[]] = [[], []];
+    const fights = { play: play({ 1: "landing 3: x", 2: "landing 4: x", 5: "stacks: 1", 6: "sp: 2" }), show: (seed: number) => shown.push(seed) };
+    expect(playSeeds(seeds, fights, (line) => said.push(line))).toBe(false);
+    expect(shown).toEqual([1, 2, 5]);
+    expect(said).toContain("seed 6 DIFFERS: sp: 2");
+    expect(said).toContain("7 fights, seeds 1 to 7: 3 equal, 0 refused, 4 different (again: --seed 1,2,5,6)");
+  });
+
+  it("may differ where that is meant, and must", () => {
+    const fights = { play: play({ 2: "landing 4: x" }), show: () => undefined };
+    const said: string[] = [];
+    expect(playSeeds(seeds, { ...fights, meant: { 2: "why" } }, (line) => said.push(line))).toBe(true);
+    expect(said[0]).toBe("seed 2 differs as meant: why");
+    expect(playSeeds(seeds, { ...fights, meant: { 2: "why", 3: "gone" } }, (line) => said.push(line))).toBe(false);
+    expect(said.at(-1)).toBe("equal though meant to differ, a list to shorten: 3");
+  });
+
+  it("are made smaller by what they differ in first, whatever its numbers", () => {
+    expect(["landing 3: {}", "at frame 90, buffs: a", "by its rules, press 4: x", "3 landings in the engine, 4 in the core"].map(kindOf)).toEqual(["landing", "at frame, buffs", "by its rules, press", " landings in the engine, in the core"]);
+  });
 });

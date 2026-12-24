@@ -13,14 +13,14 @@
 // - a Link given inside a stop, which the engine doesn't hold (the roadmap has it): Links come with battle skills alone.
 // Known, once or twice in a thousand: a reaction made on a frame a stop runs in can have by chance the start, end and
 // level of the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
-// holdNewStatuses); the core is right. Seeds 738, 767 and 2038 are such. Rarer: what a trigger takes from the Arts
-// Intensity as a Breach is made (the same section).
+// holdNewStatuses); the core is right. Rarer: what a trigger takes from the Arts Intensity as a Breach is made (the same
+// section). `MEANT` has the seeds found so far.
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
-import { ComparedFight, USUAL_PLAYER, Unsupported } from "@efsim/lean";
+import { ComparedFight, USUAL_PLAYER, Unsupported, type Run } from "@efsim/lean";
 import { IDS, fightOf, gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
 import { controlFight } from "./lean-made-up-control.ts";
 import { pathsFight } from "./lean-made-up-paths.ts";
-import { drawsFrom, oneOf, type Draw } from "./lean-random.ts";
+import { drawsFrom, oneOf, playSeeds, type Draw, type PlayedFight } from "./lean-random.ts";
 
 export interface MadeUp {
   readonly kits: Readonly<Record<Name, Kit>>;
@@ -284,14 +284,19 @@ class Maker {
   }
 }
 
-/** Where the engines differ; undefined: the compiler refuses the kits. */
-function problemsOf({ kits, presses, frames, controlImmune, inTurn }: MadeUp): readonly string[] | undefined {
+/** Both engines' fight; undefined: the compiler refuses the kits. */
+function playedOf({ kits, presses, frames, controlImmune, inTurn }: MadeUp): PlayedFight | undefined {
   const more = { durationFrames: frames, target: { controlImmune } };
   try {
-    if (!inTurn) return playBoth(kits, presses, more).problems;
+    if (!inTurn) {
+      const both = playBoth(kits, presses, more);
+      return { ...both, presses: both.by.presses };
+    }
     const { data, scenario } = fightOf(kits, more);
     const opener = presses.map(([, skill]) => ({ operator: IDS[skill.slice(0, 1) as Name], cast: buttonOf(kits, skill) }));
-    return new ComparedFight(data, scenario, { opener, rules: [] }, USUAL_PLAYER, "frames").compare(1).problems;
+    const fight = new ComparedFight(data, scenario, { opener, rules: [] }, USUAL_PLAYER, "frames");
+    const { report, problems } = fight.compare(1);
+    return { data, names: fight.compiled.names, presses: (report.run as Run).presses, report, problems };
   } catch (error) {
     if (error instanceof Unsupported) return undefined;
     throw error;
@@ -327,18 +332,25 @@ function partsOf(of: object, path: readonly string[]): string[][] {
   return [...own, ...inside];
 }
 
-function smallest(from: MadeUp): MadeUp {
-  for (const less of smaller(from)) if (differs(less)) return smallest(less);
+/** The least that still differs, and first in the same: another difference would lead away from the fight's own. */
+function smallest(from: MadeUp, kind: string): MadeUp {
+  for (const less of smaller(from)) if (firstKind(less) === kind) return smallest(less, kind);
   return from;
 }
 
-/** A part left out can also make a kit that no longer is one. */
-function differs(made: MadeUp): boolean {
+/** What a fight differs in first; undefined: in nothing, or a part left out made a kit that no longer is one. */
+function firstKind(made: MadeUp): string | undefined {
   try {
-    return (problemsOf(made)?.length ?? 0) > 0;
+    const first = playedOf(made)?.problems[0];
+    return first && kindOf(first);
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/** A difference without its numbers: "landing", "at frame, buffs", "by its rules, press". */
+export function kindOf(problem: string): string {
+  return (problem.split(":")[0] as string).replace(/ ?\d+/g, "");
 }
 
 /** The kits and presses of a seed. */
@@ -348,25 +360,27 @@ export function madeUp(seed: number, about: About): MadeUp {
   return about === "paths" ? pathsFight(draw) : new Maker(draw, about === "applying").fight();
 }
 
-/** Shown of those that differ. */
-const MOST_SHOWN = 3;
+const WORTH = "what a buff is worth is read as it is given, after what the triggers before it on the same event did";
+const UNHELD = "a reaction made during a stop has by chance the times of the one it replaces, and the engine doesn't hold it";
+/**
+ * The fights found so far that differ by something of docs/design/lean-core.md's "Meant differences" or "Changes on their
+ * way". A change of what draws the fights deals the seeds anew, and the slow suite then asks for this list's change.
+ */
+const MEANT: Partial<Record<About, Readonly<Record<number, string>>>> = {
+  hits: { 738: UNHELD, 767: UNHELD, 2038: UNHELD },
+  applying: { 72: WORTH, 195: WORTH },
+  paths: { 4738: "when a teammate is free whose skill jumped past the frame that frees them, and is held only after that", 7509: "SP below nothing, which no gate lets through" },
+};
 
-/** Plays so many of them; the first that differ, each as small as it can be. */
-export function playMadeUp(from: number, count: number, about: About, say: (line: string) => void): boolean {
-  const counts = { equal: 0, refused: 0, different: 0 };
-  let seed = from;
-  for (; seed < from + count && counts.different < MOST_SHOWN; seed++) {
+/** Plays the fight of each seed; one that differs is shown as small as it can be. */
+export function playMadeUp(seeds: readonly number[], about: About, say: (line: string) => void): boolean {
+  const show = (seed: number) => {
     const made = madeUp(seed, about);
-    const problems = problemsOf(made);
-    counts[problems === undefined ? "refused" : problems.length === 0 ? "equal" : "different"]++;
-    if (!problems?.length) continue;
-    const small = smallest(made);
+    const small = smallest(made, firstKind(made) as string);
     const { kits, presses, controlImmune, inTurn } = small;
-    say(`seed ${seed} DIFFERS (alone: --seed ${seed} --lists 1); as small as it can be:`);
-    say(`  presses ${JSON.stringify(presses)}${inTurn ? ", each as soon as it can" : ""}${controlImmune ? ", the enemy immune to controls" : ""}`);
+    say(`  as small as it can be: presses ${JSON.stringify(presses)}${inTurn ? ", each as soon as it can" : ""}${controlImmune ? ", the enemy immune to controls" : ""}`);
     for (const [name, kit] of Object.entries(kits)) for (const [part, what] of Object.entries(kit)) if (Object.keys(what as object).length > 0) say(`  ${name} ${part}: ${JSON.stringify(what)}`);
-    for (const problem of (problemsOf(small) ?? []).slice(0, 3)) say(`  ${problem}`);
-  }
-  say(`fights of made-up kits: ${counts.equal} equal, ${counts.different} different, ${counts.refused} refused, seeds ${from} to ${seed - 1}`);
-  return counts.different === 0;
+    for (const problem of (playedOf(small)?.problems ?? []).slice(0, 3)) say(`  ${problem}`);
+  };
+  return playSeeds(seeds, { play: (seed) => playedOf(madeUp(seed, about)), show, meant: MEANT[about] }, say);
 }

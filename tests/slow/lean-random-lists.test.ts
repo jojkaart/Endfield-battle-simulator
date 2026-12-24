@@ -21,17 +21,14 @@ describe("a rule list made at random", () => {
 });
 
 describe("kits made at random", () => {
-  /** The fights that differ, by what of "Meant differences" (docs/design/lean-core.md) does it. */
   it.each([
-    { about: "hits", fights: 400, different: [] },
-    // "What a buff is worth" is read as it is given, after what the triggers before it on the same event did.
-    { about: "applying", fights: 300, different: [72, 195] },
-    { about: "paths", fights: 300, different: [] },
-    { about: "control", fights: 300, different: [] },
-  ] as const)("do in $fights fights ($about) what they do in the engine", ({ about, fights, different }) => {
+    { about: "hits", fights: 400 },
+    { about: "applying", fights: 300 },
+    { about: "paths", fights: 300 },
+    { about: "control", fights: 300 },
+  ] as const)("do in $fights fights ($about) what they do in the engine, but where they are meant to differ", ({ about, fights }) => {
     const lines: string[] = [];
-    playMadeUp(1, fights, about, (line) => lines.push(line));
-    expect(lines.flatMap((line) => /^seed (\d+) DIFFERS/.exec(line)?.slice(1).map(Number) ?? [])).toEqual(different);
-    expect(lines.at(-1)).toContain(`seeds 1 to ${fights}`);
+    const seeds = Array.from({ length: fights }, (_, i) => i + 1);
+    expect(playMadeUp(seeds, about, (line) => lines.push(line)), lines.join("\n")).toBe(true);
   });
 });
