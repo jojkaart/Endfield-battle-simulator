@@ -174,9 +174,10 @@ above that the exception is written down.
 16. **Any number of processes and workers play side by side** (the owner, 2026-12-22). Each has a core of its own and shares
     nothing it changes. A run only reads files others read too and never waits for another run; what it keeps for later
     ones it writes whole, under a name of its content, and puts in place by a rename. No lock, neither in `packages/lean`
-    nor in a command that plays on it. The one wait: a core whose files changed is built once, and whoever needs it
-    meanwhile waits for that build (cargo's own lock, some 35 s), since two builds of the same thing would each take
-    longer. *(Test: four processes at once, and no lock in the package.)*
+    nor in a command that plays on it. The one wait: a core whose files changed is built once in a checkout, and whoever
+    needs it there meanwhile waits for that build (cargo's own lock, some 35 s), since two builds of the same thing would
+    each take longer. Other checkouts build theirs beside it, or find it built. *(Test: four processes at once, and no lock
+    in the package.)*
 
 A round that must break one of these writes down which, why, and what would let it be undone, here under "Exceptions".
 
@@ -273,7 +274,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 | `src/compiler/` | the kit compiler: a team → the compiled fight; refuses by name (`gaps.ts`) |
 | `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
 | `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
-| `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept in node_modules/.cache/efsim/lean, never committed |
+| `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept by its files' hash in the main checkout's node_modules/.cache/efsim/lean, where every worktree and copy finds it, never committed |
 | `src/rulefight.ts` | a team's fights by rule lists, as a report asks for them: compiled once, each run's numbers with names in place of the core's, and the check for a cut ultimate |
 | `src/comparison.ts` | the same fight on both engines, every difference in words |
 

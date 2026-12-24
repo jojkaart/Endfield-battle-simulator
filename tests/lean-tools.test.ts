@@ -1,13 +1,35 @@
 // The lean core's own tools (node scripts/lean.ts): what they work out before they run anything long.
 // scans: none
+import { mkdirSync, mkdtempSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { REPO_ROOT, mainCheckoutOf } from "@efsim/data";
 import { builtCore } from "@efsim/lean";
+import { dropOldest } from "../packages/lean/src/build.ts";
 import { brokenAt, failedTests } from "../scripts/lean-break.ts";
 import { playRandom, randomTeams } from "../scripts/lean-random.ts";
 import { readFight } from "../scripts/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore("checked");
+
+describe("the built core", () => {
+  it("is kept in the main checkout, for all its worktrees and copies", () => {
+    expect(builtCore("checked").startsWith(join(mainCheckoutOf() ?? REPO_ROOT, "node_modules/"))).toBe(true);
+  });
+
+  it("goes with the oldest when there are too many, and cargo's folder stays", () => {
+    const dir = mkdtempSync(join(tmpdir(), "lean-kept-"));
+    mkdirSync(join(dir, "target"));
+    for (const [name, at] of [["a", 3], ["b", 1], ["c", 2]] as const) {
+      writeFileSync(join(dir, name), "");
+      utimesSync(join(dir, name), at, at);
+    }
+    dropOldest(dir, 2);
+    expect(readdirSync(dir).sort()).toEqual(["a", "c", "target"]);
+  });
+});
 
 describe("break", () => {
   const text = "let a = 1;\nlet b = 1;\nstop(b);\n";
