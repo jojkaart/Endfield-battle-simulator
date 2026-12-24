@@ -28,11 +28,9 @@ only where it hides such a mechanism.
   <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
   starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
   under both players. On the lean core.
-- **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
-  players press at once because they expect the cue, not because they react faster. A cue the player's own press
-  sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a
-  surprise and takes its class's delay. How much is expected is the profile's (casual little, experienced
-  much), calibrated from the logs' delays split by what set the cue off (`zmdlogs gates --earliest`, by log).
+- **How fast a player sees SP cross a cost** (round 117: anticipation measured and not built, the logs' players press
+  an expected icon no sooner): the gauge class rests on 53 presses, mostly saving, and decides which list wins
+  (docs/design/rules.md "Expected cues").
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown is lost (the logs, round 94; the default since round 97),

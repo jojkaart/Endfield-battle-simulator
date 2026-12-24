@@ -1,0 +1,296 @@
+Expected combo icons in the player model (2026-12-24, round 117; anticipation): a crude prototype, dropped. A combo's
+window remembers whether an own battle skill, combo or ultimate lit it (OpenWindow.by_skill, from the trigger's
+Origin), and a profile's "expected" (median, sigma, miss, as a class's) is the delay such an icon takes in place of
+the icon class's; "serial": true counts a combo's delay from the player's last press where that came after the icon.
+Without either field a profile plays as before.
+Base: 739d3d0a7
+Measured on 18 example and variant lists, 48 seeds from 4001, both starts, against the same player without it: the
+logs' difference between icons an own skill and others light (0.69 of the delay, the average kept) -2.1 to +2.2%, a
+list's error 0.7 to 1.5; own-lit icons as the logs' quickest third press them (0.30 s) +0.1 to +8.5% for casual, +0.5
+to +4.6% for logs; serial +0.6 to +4.7% for casual, -1.1 to +2.3% for logs. No order of teams further apart than 3.5%
+changes. A list reworded plays the same (scripts/probes/player/wordings.ts under both expected profiles).
+Dropped because the logs don't show it: the same player presses an icon as fast whether that skill always lights it or
+seldom does (docs/design/rules.md "Expected cues"). To build it: a delay seen to depend on how sure the cue was, and
+the fields as part of the profile's type and checks, a test on a made-up kit, the old engine's twin (noticing.ts).
+Also in it: the core counts the icons lit by each kind (Run.lit), for the prototype's own table.
+
+diff --git a/packages/cli/src/player.ts b/packages/cli/src/player.ts
+index b7340d81..a10f4831 100644
+--- a/packages/cli/src/player.ts
++++ b/packages/cli/src/player.ts
+@@ -38,7 +38,9 @@ export function readPlayer(spec: string | undefined): PlayerProfile | undefined
+     timerError: f.timerError ?? base?.timerError ?? 0,
+     ...(ringMiss === undefined ? {} : { ringMiss }),
+     maxSeconds: f.maxSeconds ?? base?.maxSeconds ?? 15,
+-  });
++    ...((f as any).expected ? { expected: (f as any).expected } : {}),
++    ...((f as any).serial ? { serial: true } : {}),
++  } as any);
+ }
+ 
+ /** The profile in a report's words. */
+diff --git a/packages/lean/core/src/noticing.rs b/packages/lean/core/src/noticing.rs
+index 487cdf29..068bdf24 100644
+--- a/packages/lean/core/src/noticing.rs
++++ b/packages/lean/core/src/noticing.rs
+@@ -19,6 +19,8 @@ pub struct Noticing {
+     presses: Vec<Awaited>,
+     /// The player has used a skill since the last look, or the fight begins: what that changed is no news.
+     acted: bool,
++    last_press: Frame,
++    pub lit: [u32; 2],
+ }
+ 
+ #[derive(Clone, Copy)]
+@@ -26,6 +28,7 @@ struct Watched {
+     seen: Seen,
+     /// The frame of its last change; None: there is nothing left to notice.
+     changed: Option<Frame>,
++    expected: bool,
+ }
+ 
+ #[derive(Clone, Copy, PartialEq, Eq)]
+@@ -57,9 +60,11 @@ impl Noticing {
+     pub fn new(list: &RuleList, seed: u32) -> Noticing {
+         Noticing {
+             seed,
+-            things: vec![Watched { seen: Seen::No, changed: None }; list.things.len()],
++            things: vec![Watched { seen: Seen::No, changed: None, expected: false }; list.things.len()],
+             presses: vec![Awaited { draw: None, last: None, strikes: 0 }; list.presses.len()],
+             acted: true,
++            last_press: -1000,
++            lit: [0; 2],
+         }
+     }
+ 
+@@ -67,7 +72,14 @@ impl Noticing {
+     pub fn look(&mut self, model: &Model, list: &RuleList, fight: &Fight) {
+         for (index, thing) in list.things.iter().enumerate() {
+             let seen = self.see(model, list, fight, &thing.cue);
++            let by_skill = if thing.expected.is_some() { by_own_skill(model, fight, &thing.cue) } else { false };
++            if thing.button_of.is_some() && thing.expected.is_some() && seen != Seen::No && self.things[index].seen == Seen::No {
++                self.lit[usize::from(by_skill)] += 1;
++            }
+             let watched = &mut self.things[index];
++            if thing.expected.is_some() && seen != Seen::No && watched.seen == Seen::No {
++                watched.expected = by_skill;
++            }
+             if (seen == Seen::No) != (watched.seen == Seen::No) {
+                 let is_news = !self.acted || thing.button_of.is_some();
+                 watched.changed = is_news.then_some(fight.now);
+@@ -158,8 +170,10 @@ impl Noticing {
+     pub fn is_noticed(&self, list: &RuleList, press: usize, now: Frame) -> bool {
+         let Some(draw) = self.presses[press].draw else { return false };
+         let taken_for = |need: &Need| {
+-            let Watched { seen, changed } = self.things[need.thing];
+-            let Thing { delays, button_of, .. } = &list.things[need.thing];
++            let Watched { seen, changed, expected: is_expected } = self.things[need.thing];
++            let Thing { delays, button_of, expected, .. } = &list.things[need.thing];
++            let changed = if list.serial && expected.is_some() && seen != Seen::No { changed.map(|x| x.max(self.last_press)) } else { changed };
++            let delays = if is_expected { *expected } else { *delays };
+             let delays = delays.map(|delays| &list.delays[delays]);
+             let is_known = changed.zip(delays).is_none_or(|(changed, delays)| is_over(delays, now - changed, draw));
+             match (is_known, seen) {
+@@ -187,6 +201,9 @@ impl Noticing {
+     pub fn pressed(&mut self, list: &RuleList, step: &Step, now: Frame, is_planned: bool) {
+         self.acted |= matches!(step.input, Input::Button(_));
+         let draw = keyed([self.seed, list.presses[step.press].waits, now as u32]);
++        if matches!(step.input, Input::Button(_)) {
++            self.last_press = now;
++        }
+         self.presses[step.press].last = Some(Last { frame: now, draw });
+         if is_planned {
+             return;
+@@ -200,6 +217,16 @@ impl Noticing {
+     }
+ }
+ 
++fn by_own_skill(model: &Model, fight: &Fight, cue: &Cue) -> bool {
++    let operator = match cue {
++        Cue::Combo(operator) => *operator,
++        Cue::Usable(button) => button.operator,
++        _ => return false,
++    };
++    let window = lit(model, fight, operator, SkillKind::Combo).and_then(|skill| model.skills[skill.0].window);
++    window.and_then(|window| fight.windows.opened(window)).is_some_and(|open| open.by_skill)
++}
++
+ fn meets(rule: &Rule, is_met: impl Fn(&Need) -> bool) -> bool {
+     rule.needs.iter().any(|needs| needs.iter().all(&is_met))
+ }
+diff --git a/packages/lean/core/src/player.rs b/packages/lean/core/src/player.rs
+index 363b1db6..b96daf1b 100644
+--- a/packages/lean/core/src/player.rs
++++ b/packages/lean/core/src/player.rs
+@@ -30,6 +30,7 @@ pub struct Run {
+     pub presses: Vec<(Frame, Press, Option<RuleStep>)>,
+     /// Where the caller asked for them: what there was to see from a frame and a number of presses on, until the next.
+     pub looks: Option<Vec<(Frame, usize, Look)>>,
++    pub lit: [u32; 2],
+ }
+ 
+ /// A step that couldn't start for too long, or whose button showed another skill.
+@@ -99,6 +100,7 @@ impl Player {
+             given_up: Vec::new(),
+             presses: Vec::new(),
+             looks: looks.then(Vec::new),
++            lit: [0; 2],
+         };
+         Player {
+             seed,
+@@ -129,6 +131,7 @@ impl Player {
+             self.count_the_opener(fight);
+         }
+         self.next = last + 1;
++        self.run.lit = self.noticing.lit;
+     }
+ 
+     /// Follows a rule now, whatever it needs; whether that can be: its first step could be pressed, be it before its ring,
+diff --git a/packages/lean/core/src/rules.rs b/packages/lean/core/src/rules.rs
+index c70e799b..9108d168 100644
+--- a/packages/lean/core/src/rules.rs
++++ b/packages/lean/core/src/rules.rs
+@@ -24,6 +24,8 @@ pub struct RuleList {
+     pub missed_rings: Option<MissedRings>,
+     /// Frames a step is waited for before it is given up.
+     pub patience: Frame,
++    /// A combo's delay counts from the player's last press, if that came after the icon.
++    pub serial: bool,
+ }
+ 
+ #[derive(Deserialize)]
+@@ -49,6 +51,8 @@ pub struct Thing {
+     pub cue: Cue,
+     /// From its change to the player's noticing it; None: known at once.
+     pub delays: Option<usize>,
++    /// For a combo's icon the player's own skill lit.
++    pub expected: Option<usize>,
+     /// The press whose button it is: looked at anew after each.
+     pub button_of: Option<usize>,
+ }
+diff --git a/packages/lean/core/src/triggers.rs b/packages/lean/core/src/triggers.rs
+index 7f673f2d..7a702f67 100644
+--- a/packages/lean/core/src/triggers.rs
++++ b/packages/lean/core/src/triggers.rs
+@@ -121,6 +121,7 @@ struct Cause {
+     event: Event,
+     owner: OperatorId,
+     kind: SkillKind,
++    by_skill: bool,
+ }
+ 
+ /// What a trigger does.
+@@ -131,7 +132,7 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
+         model,
+         fight,
+         &trigger.actions,
+-        Cause { trigger: id, event, owner, kind: Origin::kind_of(by, owner) },
++        Cause { trigger: id, event, owner, kind: Origin::kind_of(by, owner), by_skill: by.is_some_and(|by| matches!(by.kind, SkillKind::Battle | SkillKind::Combo | SkillKind::Ultimate)) },
+         &mut Moment::of(&event),
+     );
+ }
+@@ -146,7 +147,7 @@ fn act_all(model: &Model, fight: &mut Fight, actions: &[Action], cause: Cause, m
+ }
+ 
+ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment: &mut Moment) {
+-    let Cause { trigger, event, owner, kind } = cause;
++    let Cause { trigger, event, owner, kind, .. } = cause;
+     match deed {
+         Deed::Apply(applications) => {
+             apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, moment);
+@@ -184,7 +185,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
+         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
+         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
+         Deed::Jump(taken) => jump_now(model, fight, taken),
+-        Deed::OpenCombo(opening) => open_combo(fight, opening, event),
++        Deed::OpenCombo(opening) => open_combo(fight, opening, event, cause.by_skill),
+     }
+ }
+ 
+@@ -215,7 +216,7 @@ fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
+ }
+ 
+ /// Lights the combo skills' icons, but for a cooldown that still runs.
+-fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event) {
++fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event, by_skill: bool) {
+     let from = fight.now;
+     let ready = fight.cooldowns.first_over(&opening.skills);
+     if ready > from {
+@@ -223,7 +224,7 @@ fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event) {
+     }
+     let until = opening.frames.map_or(NEVER, |frames| from + frames);
+     let Event { count, what: by, .. } = event;
+-    let new = OpenWindow { from, until, count, while_buff: opening.while_buff, by };
++    let new = OpenWindow { from, until, count, while_buff: opening.while_buff, by, by_skill };
+     for &window in &opening.windows {
+         fight.windows.open(window, new, ready);
+     }
+diff --git a/packages/lean/core/src/windows.rs b/packages/lean/core/src/windows.rs
+index d813c333..85378cb0 100644
+--- a/packages/lean/core/src/windows.rs
++++ b/packages/lean/core/src/windows.rs
+@@ -15,6 +15,8 @@ pub struct OpenWindow {
+     /// It closes with this buff: one given later doesn't open it again.
+     pub while_buff: Option<BuffId>,
+     pub by: Happened,
++    /// The player's own skill lit it, not an attack or a tick.
++    pub by_skill: bool,
+ }
+ 
+ /// A combo pressed so soon after a reaction opened its window was meant for the infliction the reaction used up: a
+diff --git a/packages/lean/src/compiler/rules.ts b/packages/lean/src/compiler/rules.ts
+index 76c8cdf5..82fd34c3 100644
+--- a/packages/lean/src/compiler/rules.ts
++++ b/packages/lean/src/compiler/rules.ts
+@@ -97,6 +97,7 @@ class RuleCompiler {
+       finalStrikes: this.names.finalStrikes,
+       missedRings: ringMiss === 0 ? null : { share: ringMiss, streams: this.names.skills.map(({ operator, id }) => hashText(`ring|${this.names.operators[operator]}|${id}`)) },
+       patience: Math.round(POLICY_WAIT_SECONDS * FRAMES_PER_SECOND),
++      serial: (this.player as any)?.serial === true,
+     };
+   }
+ 
+@@ -170,17 +171,25 @@ class RuleCompiler {
+   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
+     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
+     // The attack button is always lit.
+-    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
++    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf, expected: sight.button.cast === "combo" ? this.expected() : null };
+     if ("finalStrikes" in sight) {
+       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
+-      return { cue, delays: this.delay(cls), buttonOf };
++      return { cue, delays: this.delay(cls), buttonOf, expected: null };
+     }
+     if (count) {
+       const { operator: _operator, cast: _cast, atLeast: _atLeast, ...rest } = "since" in sight ? sight.since : {};
+       this.gaps.rest(rest, "cue since", this.where);
+-      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, delays: null, buttonOf };
++      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, delays: null, buttonOf, expected: null };
+     }
+-    return { cue: this.cue(sight), delays: this.delay(cls), buttonOf };
++    return { cue: this.cue(sight), delays: this.delay(cls), buttonOf, expected: "combo" in sight ? this.expected() : null };
++  }
++
++  private expected(): number {
++    const own = (this.player as any)?.expected;
++    if (!this.player || !own) return this.delay("icon");
++    const key = "expected" as CueClass;
++    if (!this.delays.has(key)) this.delays.set(key, noticeShares({ ...this.player, delays: { ...this.player.delays, icon: own } }, "icon"));
++    return [...this.delays.keys()].indexOf(key);
+   }
+ 
+   /** Its place among the delays. */
+diff --git a/packages/lean/src/rulefight.ts b/packages/lean/src/rulefight.ts
+index eaf2cfd4..1c167265 100644
+--- a/packages/lean/src/rulefight.ts
++++ b/packages/lean/src/rulefight.ts
+@@ -104,6 +104,9 @@ export class RuleFight {
+     const report = this.core.playOne(seed, { rules }, { energy, record: record || all, looks: all, endState: all });
+     const { statistics, run } = report;
+     const { openerEnd, damageInOpener, givenUp, presses } = run as Run;
++    const lit = ((globalThis as any).lit ??= [0, 0]);
++    lit[0] += (run as any).lit[0];
++    lit[1] += (run as any).lit[1];
+     const from = openerEnd ?? 0;
+     const perSecond = this.frames > from ? FPS / (this.frames - from) : 0;
+     const steps = [list.opener, ...list.rules.map(stepsOf)];

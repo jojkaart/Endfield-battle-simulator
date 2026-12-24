@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 462 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 463 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Anticipation in the player model: measured, not built (round 117)
+
+Goal: do the logs' players press sooner on cues they expect, would that change
+which team, list or gear the simulator names, and what is the smallest design
+if so. A plan and a measurement, no code for the engines.
+
+- **No** to the first: of 1090 combo icons 3 came from a teammate's own attack,
+  so nearly every icon is one the player lit (the enemy's attacks no log
+  records), and inside one log a skill that
+  usually lights an icon gets its combo 0.03 ± 0.06 s later than one that seldom
+  does. An own skill's icon is pressed 0.24 ± 0.05 s sooner than an own
+  attack's, which the certainty of the cue doesn't explain. Players differ more
+  than cues do. All of it: docs/design/rules.md "Expected cues".
+- **No** to the second: with that difference in a prototype of the lean core, the
+  average delay kept, 18 fixed lists move by −2 to +2%, each about its own error.
+  Even with every own skill's icon at the quickest players' 0.30 s only
+  neighbours up to 3.5% apart change places. The prototype is
+  docs/tried/2026-12-24-expected-combo-icons.diff.
+- So nothing is built, and the third question has a price only: about 55
+  lines and three numbers a profile.
+- **What came out instead**: how fast a player sees SP cross a cost decides
+  between lists (a precise list gains 5 to 17% where that is as fast as an icon,
+  a casual one 1 to 8%), and it is the class the logs say least about: 53 presses,
+  mostly SP saved on purpose. The roadmap has it now.
+
+Beware, for the next one who reads delays: a combo's logged cast event comes
+0.3 to 0.7 s after its first frame (its own slow-down), so the placement's frame is
+the one to count from; and a third of the icon delays hold another press, which
+makes them long without anybody being slow.
+
+New probes: scripts/probes/player/cue-causes.ts and lists-by-player.ts.
 
 ## 2026-12-24: Round 113, the build: no search needs the old engine
 
@@ -353,26 +385,3 @@ in a copy of the old engine all 25,688 gains of the five teams and two players a
 own frame, not the one before. It has a test now.
 
 **Next.** What a guided search still needs the old engine for is `guideRules` (stage 4).
-
-## 2026-12-24: Friction round 110: the paperwork
-
-Goal: close friction round 110 after its triage and its two agents had merged, from main at a0cdf703.
-
-- **The new backlog** (docs/friction/2026-12-24-backlog-after-round-110.md) is the triage's text cut into 38 numbered themes
-  in six shares, so that `friction.ts size` and `--split` read it. Each theme got the files its reports name, held to the
-  share's own list. The triage's text wasn't judged again.
-- **Against what A and B did**: one theme fell away (the slow lean tests are named as not run, 8738e2c0), and B's leftover
-  came in (81 of 406 test files read scripts/ whole through the CLI; its weight, 2, is this entry's guess). The three points
-  waiting for round 106's icon rule wait for nothing any more: it is merged, and it left the reading `ready` of
-  combo-window-cooldown as it was.
-- **Every one of the 192 points has its outcome**, written by a script from the triage's lists: 26 done, 80 in the backlog,
-  14 waiting or just freed, 8 in the roadmap or the open problems, 64 closed.
-- **The old lists stay where they are.** The backlog after round 84 keeps "Parked" and the accuracy list, and the new one
-  links them: copying some 200 lines from round to round is what let them go stale. A theme of the fifth share checks the
-  accuracy list once and moves the rest to the open problems.
-
-**Problem.** The brief left round 107's lean-diagnosis report out as not triaged, but the triage has a verdict for each of its
-three points, so it was closed with the others. As in rounds 73 and 84 the final checks weren't in the brief; premerge's
-step records had them (a theme of the second share is about that).
-
-Documents alone: no code changed, no snapshots:update was needed.

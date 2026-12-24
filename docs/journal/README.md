@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Anticipation in the player model: measured, not built (round 117)](2026-12-24-11-anticipation-in-the-player-model-measured-not-built-round.md)
 - [2026-12-24: Round 113, the build: no search needs the old engine](2026-12-24-10-round-113-the-build-no-search-needs-the-old-engine.md)
 - [2026-12-24: The lean core or nothing for a rule list (round 116)](2026-12-24-09-the-lean-core-or-nothing-for-a-rule-list-round-116.md)
 - [2026-12-24: Round 115: a team compiled once for both starts](2026-12-24-08-round-115-a-team-compiled-once-for-both-starts.md)
