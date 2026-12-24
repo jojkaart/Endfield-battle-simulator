@@ -4,9 +4,30 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 467 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 468 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: A Link's bonus is credited to whoever gave the Link (round 122)
+
+Goal: the owner's decision, "all links should be credited to the operator that provided it." The contribution report
+counted what a Link adds as the taker's own damage, so Akekuri got nothing for the one her ultimate gives.
+
+- **The rule** (docs/design/rules.md "The contribution report"): a Link's bonus is the giver's, under the name of the
+  buff that is the Link, and goes through the SP and the energy share as any buff's part. Several Links in one cast share
+  equally: by order the first adds 30% and each later one 15%, but over all orders each adds the same. A cast takes more
+  than the four that count; then all share what four give. A hit that needs a Link to land (Lifeng's ultimate's third)
+  stays the taker's but for the bonus.
+- **The core** says on request which Links each cast took; what raised a landing named only the taker's own buff of them.
+  It has as many lines as before (5188): the taker's buff is now given as every other is. `lean.ts same --against
+  ac84627f`: 545 fights the same. `lean.ts speed --against 87e0b897`: a rule run ×1.006 (0.983 to 1.030), undecided.
+- **What was not done**: the Links kept by the cast as buffs of their own would have needed no record, but each would have
+  had the root of the bonus for a value, a number of the report inside the rules.
+- **What it moves**: the Link is 1.7% of the damage beside Mimino and 0.4% beside Gilberta (casual, full energy). The
+  tables of [the Si team's page](teams/si-mimino-rossi-akekuri.md#who-contributes-what) are played again, with one for
+  Gilberta's team, the owner's strongest: Rossi 36.7%, Si 31.4%, Gilberta 16.9%, Akekuri 15.1%. Nobody gives a Link in the
+  two Typhoeus teams; three operators' shares in a line of Perlica's page were not the current list's. The energy share's
+  worked example is of round 118's list now.
 
 ## 2026-12-24: New rotations for the owner's teams (round 118)
 
@@ -365,31 +386,3 @@ differs in the rollouts by the review of round 111. The census looked through 8 
 
 **Next.** The plan's review; then building it, by one agent. The owner should hear before that the search's table "Ideal
 combos" goes with it: the search began with their idea.
-
-## 2026-12-24: What the lean core refuses of a fight, and that no list meets it
-
-**Goal:** round 116, stage 3's step 5: what the lean core still refuses, so that rule lists no longer need the old engine.
-This is its first part; the fallback itself goes in the second, after round 115.
-
-**Done:**
-
-- *A table of every refusal*, who meets it and until when ([lean-core.md](design/lean-core.md), "What is refused").
-  Most of it nobody meets with a list, so it stays refused.
-- *Two compiler lines*, no rule of the core and no state: the scenario's own share of the hits that follow the
-  controlled operator; an attribute buff alone in its stack group (Farsight's, beside Catcher).
-- *A test names each remaining refusal* (tests/lean-border.test.ts).
-- *All 23 lists of the examples and their variants play*, from both starts and as three players: 138 fights, none refused.
-- *A simulation against an enemy without a rank plays on the old engine too*: 26 enemies have none in the data, and Rossi's
-  ultimate, which asks for one, threw. A log's replay still stops there and names what is missing. Identity over every log:
-  0 of 103 differ, 0 of 30 hold-outs.
-
-**Corrected in the docs:** `--dodge` doesn't play on the core; "changing gear is never refused" was wrong for three meetings
-of kits, 200 of 9,000 random teams in random weapons and sets.
-
-**Tried and taken back after the review:** letting a stage enemy's shield or break phase through, since neither engine takes
-off in a simulation of a list what they cost. That gave a DPS several times too high without a word. They are refused by
-name, and so is Hard 18's boss now, whose shield halves damage from the start and which had always slipped through: 408 of
-the 451 enemies play.
-
-**On the way:** the stack group's line first looked only at how many buffs share the group. Several instances of one buff
-are ranked too, so it asks for one instance as well.

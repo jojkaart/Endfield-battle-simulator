@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: A Link's bonus is credited to whoever gave the Link (round 122)](2026-12-24-16-a-link-s-bonus-is-credited-to-whoever-gave-the-link-round.md)
 - [2026-12-24: New rotations for the owner's teams (round 118)](2026-12-24-15-new-rotations-for-the-owner-s-teams-round-118.md)
 - [2026-12-24: Round 121: a Link pressed for on its hit's own frame, the Decisive Assault, a dive that hits nothing](2026-12-24-14-round-121-a-link-pressed-for-on-its-hit-s-own-frame-the.md)
 - [2026-12-24: The simulated player notices a gauge by where they look (round 119)](2026-12-24-13-the-simulated-player-notices-a-gauge-by-where-they-look.md)
