@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "Typhoeus, Arcane, Liino, Perlica with Liino controlled, for the casual player: what docs/teams/typhoeus-arcane-liino-perlica.md \"Who to control\" compares, not a list to play. Play it with `efsim rules examples/typhoeus-arcane-liino-perlica.scenario.json <this file> --controlled-variant Liino --player casual`. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on: 40,888, -37.1% ± 0.4 against Typhoeus controlled with the casual list. It fails the example checks (1 of the 6 runs from seed 1001 with Liino controlled): Typhoeus's combo ends the hovering of Typhoeus's own ultimate.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Perlica"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": [{"operator": "Perlica", "cast": "combo"}, {"operator": "Typhoeus", "cast": "battle"}, {"operator": "Perlica", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Typhoeus", "cast": "battle"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Arcane", "cast": "battle"}}
+  ]
+}

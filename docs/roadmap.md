@@ -273,10 +273,10 @@ only where it hides such a mechanism.
   team's to finish.
 - **The Typhoeus teams** (docs/teams/): precise lists of round 118, Kay's
   89,321 (+9.3%) and Perlica's 81,325 (+9.5%); casual ones after round 119:
-  Kay's 72,575 (+8.4%), Perlica's still round 106's. Next
-  their gear, last measured in November and December. Arcane in INT mode
-  beside Perlica, with a list searched again that passes the checks: −1.5% ±
-  0.3 precise, +0.1% ± 0.6 casual, not worth the loadout.
+  Kay's 72,575 (+8.4%), Perlica's 65,025 (+9.7%). Next
+  their gear, last measured in November and December, and first Arcane in INT
+  mode: beside Perlica +3.6% ± 0.4 for the casual player with the new list
+  (round 106's lists: +0.1% ± 0.6, precise −1.5% ± 0.3); beside Kay not tried.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The
