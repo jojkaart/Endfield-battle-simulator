@@ -11,7 +11,21 @@ import { tempRepo } from "./helpers/git-repo.ts";
 
 describe("documentation links", () => {
   it("every relative link and anchor in the repository's Markdown resolves", () => {
-    expect(brokenLinks().map((b) => `${b.file}:${b.line}: ${b.target} — ${b.why}`)).toEqual([]);
+    expect(brokenLinks().filter(({ past }) => !past).map((b) => `${b.file}:${b.line}: ${b.target} — ${b.why}`)).toEqual([]);
+  });
+
+  // Rounds 100 and 101: a plan's heading and an adopted diff couldn't go, for the entries that linked them.
+  it("notes an older journal entry's link to a heading or a tried diff that has gone, and fails any other", () => {
+    const repo = tempRepo("efsim-past-links-");
+    const entry = "[a](../plan.md#stage-2) [b](../tried/x.diff) [c](../gone.md)\n";
+    repo.commit("base", { "docs/plan.md": "# Plan\n", "docs/journal/1.md": entry, "docs/other.md": "[a](plan.md#stage-2)\n" });
+    repo.write("docs/journal/1.md", `${entry}[d](../plan.md#stage-3)\n`);
+    repo.write("docs/journal/2.md", entry);
+    const links = (file: string) => brokenLinks([file], repo.root).map((b) => [b.target, b.past]);
+    expect(links("docs/journal/1.md")).toEqual([["../plan.md#stage-2", true], ["../tried/x.diff", true], ["../gone.md", false], ["../plan.md#stage-3", false]]);
+    expect(links("docs/journal/2.md").filter(([, past]) => past)).toEqual([]);
+    expect(links("docs/other.md")).toEqual([["plan.md#stage-2", false]]);
+    repo.remove();
   });
 
   it("finds a missing file, a missing anchor, and skips code and web links", () => {

@@ -46,7 +46,8 @@
 // round-72-enemy-clock report point 2): a branch that adds one fails tests/doc-links.test.ts, the ones already there
 // are notes (`--scratch` lists them) until a probe under scripts/probes/ or a command replaces each.
 //
-// Usage: node scripts/check-links.ts      (prints each broken link as file:line: target — why; exit 1 if any)
+// Usage: node scripts/check-links.ts      (prints each broken link as file:line: target — why; exit 1 if any but an
+//                                           older journal entry's to a heading or a docs/tried/ diff that has gone)
 //        node scripts/check-links.ts --scratch   lists every scratch citation of the standing docs, not only the
 //                                           ones this branch added
 //        node scripts/check-links.ts --fix   rewrites the links it can: a heading's slug to its own id, and a missing
@@ -168,6 +169,17 @@ export interface BrokenLink {
   readonly line: number;
   readonly target: string;
   readonly why: string;
+  /** The link of an older journal entry to a heading or a docs/tried/ diff that has gone since: a note, no failure. */
+  readonly past: boolean;
+}
+
+/** Where this branch left main (on main: HEAD), or undefined outside git. */
+const branchBase = (root: string): string | undefined => [["merge-base", "HEAD", "main"], ["rev-parse", "HEAD"]].map((args) => spawnSync("git", args, { cwd: root, encoding: "utf8" })).find((r) => r.status === 0)?.stdout.trim();
+
+/** Whether a journal page held this link before this branch: what it names may go, and the entry stays as written. */
+function wasInJournal(file: string, target: string, root: string): boolean {
+  const base = /^docs\/journal(\/|\.md$)/.test(file) ? branchBase(root) : undefined;
+  return base !== undefined && spawnSync("git", ["show", `${base}:${file}`], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 }).stdout.includes(`(${target})`);
 }
 
 /** The tracked Markdown files to check (git ls-files; untracked new ones too). */
@@ -188,9 +200,9 @@ export function brokenLinks(files: readonly string[] = markdownFiles(), root: st
         if (/^[a-z][a-z0-9+.-]*:/i.test(target)) continue; // https:, mailto:, …
         const [path, anchor] = target.split("#", 2) as [string, string | undefined];
         const dest = path ? resolve(dirname(file), decodeURIComponent(path)) : file;
-        const bad = (why: string) => out.push({ file: rel, line: i + 1, target, why });
+        const bad = (why: string, goes = false) => out.push({ file: rel, line: i + 1, target, why, past: goes && wasInJournal(rel, target, root) });
         if (!existsSync(dest)) {
-          bad("no such file");
+          bad("no such file", relative(root, dest).startsWith("docs/tried/"));
           continue;
         }
         if (anchor === undefined || anchor === "") continue;
@@ -200,7 +212,7 @@ export function brokenLinks(files: readonly string[] = markdownFiles(), root: st
         if (own !== undefined) bad(`the heading carries its own id: link #${own} (its slug moves with the heading's text)`);
         else if (!anchorsOf(dest).has(anchor.toLowerCase())) {
           const near = nearestAnchor(dest, anchor);
-          bad(`no heading for #${anchor} in ${relative(root, dest)}${near ? ` (nearest: #${near})` : ""}`);
+          bad(`no heading for #${anchor} in ${relative(root, dest)}${near ? ` (nearest: #${near})` : ""}`, true);
         }
       }
     });
@@ -409,7 +421,7 @@ export interface ScratchCitation {
  */
 export function scratchCitations(root: string = ROOT, base?: string): ScratchCitation[] {
   const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
-  const ref = base ?? ([git("merge-base", "HEAD", "main"), git("rev-parse", "HEAD")].find((r) => r.status === 0)?.stdout.trim() || undefined);
+  const ref = base ?? branchBase(root);
   const out: ScratchCitation[] = [];
   for (const file of markdownFiles(root).filter(isStandingDoc).sort()) {
     const cites = scratchCites(readFileSync(join(root, file), "utf8"));
@@ -818,8 +830,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   if (process.argv.includes("--fix")) for (const l of fixLinks(brokenLinks())) process.stdout.write(`check-links --fix: ${l}\n`);
-  const broken = brokenLinks();
-  for (const b of broken) process.stdout.write(`${b.file}:${b.line}: ${b.target} — ${b.why}\n`);
+  const links = brokenLinks();
+  for (const b of links) process.stdout.write(`${b.file}:${b.line}: ${b.past ? "note, an older entry: " : ""}${b.target} — ${b.why}\n`);
+  const broken = links.filter(({ past }) => !past);
   const all = staleCitations();
   const proposeAt = process.argv.indexOf("--propose");
   if (proposeAt >= 0) {
