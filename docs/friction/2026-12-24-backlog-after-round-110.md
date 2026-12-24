@@ -27,6 +27,8 @@ core's files as now. Round 110's A left `--at worktree` off as with-lock's defau
 - **Weight:** 1
 - **From:** round-105-lean-searches p2
 
+Closed by round 114, 3ce25d38: kept in the main checkout, built aside and renamed into place, without a lock.
+
 ## 2. Done lines for `match`, `builds` and `random`
 
 Hit once, each wait of 6 to 8 minutes polled by hand. scripts/lean.ts prints no `EFSIM-DONE`, so `runstate.ts wait`
@@ -36,6 +38,8 @@ can't wait for them.
 - **Weight:** 1
 - **From:** round-96-a-hits p3
 
+Closed by round 114, db4e4c7f: `EFSIM-DONE lean-<what> pass|fail` from whatever compares, breaks or times.
+
 ## 3. `break` says what holds a line
 
 Hit twice. It prints test names or "NO TEST NOTICES"; end each place with "a rule's test", "a comparison only" or
@@ -44,6 +48,8 @@ Hit twice. It prints test names or "NO TEST NOTICES"; end each place with "a rul
 - **Needs:** scripts/lean-break.ts, scripts/lean.ts
 - **Weight:** 1
 - **From:** round-96-d-player p1, round-100-lean-removing p4
+
+Closed by round 114, a81d0ff9: each place ends with what holds it; `--tests`.
 
 ## 4. Random fights that report everything
 
@@ -58,6 +64,9 @@ difference's kind (`smallest` follows any).
 - **Weight:** 2
 - **From:** round-96-c-casts p2, p3, p5, round-96-d-player p5, round-100-lean-removing p3
 
+Closed by round 114, c02d299d: every seed, `--seed n,m,…`, the meant ones in lean-made-up.ts `MEANT`, and a last line of
+what the fights had.
+
 ## 5. "The same fights as that commit", and one tool that times
 
 Hit three times. `lean.ts same --against <ref>`: the example teams, builds and random lists of both commits' cores,
@@ -69,6 +78,9 @@ lean-cost.ts folds into it.
 - **Weight:** 3
 - **From:** round-100-lean-removing p1, p2, round-92-lean-stage-2-preparation p6, round-96-d-player p7
 
+Closed by round 114, 024439f5: `same --against <ref>`, and `speed --against <ref>,…` in place of the probe. bench-noise.ts
+stays as it is, bench's own advice; lean-speed.ts words its own.
+
 ## 6. The mutation test names the fight
 
 Hit three times, 9 to 12 minutes a run. For each unseen place print the first fight that has it and its value; take a
@@ -77,6 +89,8 @@ regex of places; give the command with the progress reporter in the header, whos
 - **Needs:** tests/slow/lean-mutations.test.ts, tests/helpers/lean.ts, docs/design/lean-core.md
 - **Weight:** 2
 - **From:** round-96-a-hits p2, round-96-b-kits p4, round-96-d-player p2
+
+Closed by round 114, bbbb0a33: the first test whose fight has the entry, with both values; `EFSIM_LEAN_PLACES`.
 
 ## 7. "To add a feature" says all of it, and made-up kits are easier to write
 
@@ -89,6 +103,9 @@ of the comparison test.
   scripts/probes/timing/lean-rotations.ts, tests/lean-comparison.test.ts
 - **Weight:** 2
 - **From:** round-96-a-hits p1, p4, round-96-b-kits p1, p3, round-96-d-player p4, round-100-lean-removing p5
+
+Closed by round 114, a029ef49: the three steps, `grid`, `never`, the rotations as a test. No helper finds a frame with a
+quick or a slow draw: one test needed it.
 
 ## Share 2: the review's text and small tools (11)
 
