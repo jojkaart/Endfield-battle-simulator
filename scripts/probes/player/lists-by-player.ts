@@ -24,7 +24,7 @@ const si = (fourth: string, list: string) => `examples/variants/si-${fourth}-ros
 const LISTS = [
   "examples/si-mimino-rossi-akekuri.scenario.json:examples/variants/si-mimino-rossi-akekuri-casual.rules.json",
   "examples/si-mimino-rossi-akekuri.scenario.json:examples/si-mimino-rossi-akekuri.rules.json",
-  "examples/variants/si-mimino-rossi-akekuri-new-gear.scenario.json:examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json",
+  "examples/variants/si-mimino-rossi-akekuri-new-gear.scenario.json:examples/variants/si-mimino-rossi-akekuri-casual.rules.json",
   ...["gilberta", "perlica", "pogranichnik", "arcane"].flatMap((x) => [si(x, `${x}-rossi-akekuri`), si(x, `${x}-rossi-akekuri-precise`)]),
   "examples/variants/si-gilberta-rossi-akekuri-new-gear.scenario.json:examples/variants/si-gilberta-rossi-akekuri.rules.json",
   "examples/typhoeus-arcane-liino-kay.scenario.json:examples/variants/typhoeus-arcane-liino-kay-casual.rules.json",
