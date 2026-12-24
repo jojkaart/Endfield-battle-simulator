@@ -83,7 +83,10 @@ export function timedOutOnly(module: Pick<TestModule, "children" | "errors" | "s
   return failed.length > 0 && failed.every((f) => TIMEOUT.test(f.message));
 }
 
-/** A line of a run's record (EFSIM_RUN_RECORD): a finished file's, or the run's last (`ended`); `unhandled`: the errors since the line before. */
+/**
+ * A line of a run's record (EFSIM_RUN_RECORD): a finished file's, or the run's last (`ended`). `unhandled`: every error
+ * so far, not the new ones alone: another run of the tree may delete the record between two lines.
+ */
 interface RunLine {
   readonly at: number;
   readonly file?: string;
@@ -111,7 +114,7 @@ export interface RunRecord {
 /** Reads a run's record, its lines before `since` (ms) left out; a missing file is a run that never ended. */
 export function readRun(path: string, since = 0): RunRecord {
   const files = new Map<string, RunLine>();
-  const unhandled: string[] = [];
+  const errors = new Set<string>();
   let ended = false;
   for (const text of existsSync(path) ? readFileSync(path, "utf8").split("\n") : []) {
     let line: RunLine;
@@ -121,10 +124,11 @@ export function readRun(path: string, since = 0): RunRecord {
       continue; // the end of the file, or a line cut by a kill
     }
     if (line.at < since) continue;
-    unhandled.push(...line.unhandled);
+    for (const e of line.unhandled) errors.add(e);
     if (line.file) files.set(line.file, line);
     else ended = line.ended === true;
   }
+  const unhandled = [...errors];
   const of = (...states: RunLine["state"][]) => [...files].filter(([, l]) => states.includes(l.state)).map(([f]) => f);
   const failed = of("failed", "timeout");
   const timedOut = of("timeout");
@@ -250,7 +254,7 @@ export default class ProgressReporter implements Reporter {
   private done = 0;
   private readonly start = performance.now();
   private vitest: Vitest | undefined;
-  private unhandled = 0;
+
   private readonly record = process.env["EFSIM_RUN_RECORD"];
 
   constructor() {
@@ -265,9 +269,7 @@ export default class ProgressReporter implements Reporter {
   /** Appends a line to the run's record; a record that can't be written reads as a run that never ended. */
   private note(line: Omit<RunLine, "at" | "unhandled">): void {
     if (!this.record) return;
-    const errors = this.vitest?.state.getUnhandledErrors() ?? [];
-    const unhandled = errors.slice(this.unhandled).map((e) => firstLine(e as { message?: string }));
-    this.unhandled = errors.length;
+    const unhandled = (this.vitest?.state.getUnhandledErrors() ?? []).map((e) => firstLine(e as { message?: string }));
     appendFileSync(this.record, `${JSON.stringify({ at: Date.now(), ...line, unhandled } satisfies RunLine)}\n`);
   }
 

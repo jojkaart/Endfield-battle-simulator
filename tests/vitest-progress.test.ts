@@ -120,6 +120,14 @@ describe("the reporter in a real vitest run (EFSIM_TEST_DIAG)", () => {
     expect({ ...r.run, failing: [...r.run.failing].sort(), failed: r.run.failed.length }).toEqual({ ended: true, unhandled: [], passed: ["ok.test.mjs"], failed: 3, failing: ["file.test.mjs > (file)", "slow.test.mjs > a (a hook)", "throws.test.mjs > b (a hook)"], timedOut: [] });
   }, testTimeout(60_000));
 
+  it("keeps no pass where another run deleted the record after the error (two premerges of one tree)", () => {
+    const loose = 'it("t", async () => { void Promise.reject(new Error("left alone")); await new Promise((r) => setTimeout(r, 50)); });';
+    // Waits for the first file's line, then takes the record away: this file's own line is the next.
+    const other = 'import { readFileSync, rmSync } from "node:fs";\nit("t", async () => { const f = new URL("run.jsonl", import.meta.url); await vi.waitFor(() => { if (!readFileSync(f, "utf8").includes("left alone")) throw new Error("not yet"); }, { timeout: 30_000 }); rmSync(f); }, 40_000);';
+    const { run, stdout } = runOf({ loose, other });
+    expect(run, stdout).toEqual({ ended: true, unhandled: ["left alone"], passed: [], failed: [], failing: [], timedOut: [] });
+  }, testTimeout(60_000));
+
   it("records an unhandled error and a killed worker, and no pass of such a run", () => {
     const thrown = runOf({ ok: 'it("t", () => {});', loose: 'it("t", async () => { void Promise.reject(new Error("left alone")); await new Promise((r) => setTimeout(r, 50)); });' });
     expect(thrown.status, thrown.stdout).not.toBe(0);
