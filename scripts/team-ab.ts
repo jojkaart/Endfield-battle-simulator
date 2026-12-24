@@ -484,8 +484,10 @@ const LOCKED: LockedDeps = { run: runLockedAsync, snapshot: () => snapshotCommit
 export async function locked(argv: string[], deps: LockedDeps = LOCKED): Promise<number> {
   const values = parse(argv);
   // What can fail without the code, before the queue (round 13): the base commit or the readings, and the teams' files.
-  if (checkMode(values) === "base") checkBase(shortRef(values.base as string));
-  else await checkReadings(values.variant);
+  if (checkMode(values) === "base") {
+    shortRef(values.base as string);
+    checkBase(values.base as string);
+  } else await checkReadings(values.variant);
   runsOf(values.team.length ? values.team : [...TEAMS]);
   if (values.team.length && values.base) {
     const changed = execFileSync("git", ["diff", "--name-only", values.base, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
