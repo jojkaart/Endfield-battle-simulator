@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"): the shape of Mimino's casual list, Pogranichnik's battle skill right after Si's combo. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on: 69,927 under --player casual (+5.4% ± 0.6 on this team's list before).",
+  "description": "Si, Pogranichnik, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the casual player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"): the shape of Mimino's casual list, Pogranichnik's battle skill right after Si's combo. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on: 69,938 under --player casual (+5.4% ± 0.6 on this team's list before).",
   "opener": [],
   "rules": [
     {"when": {"combo": "Pogranichnik"}, "do": {"operator": "Pogranichnik", "cast": "combo"}},

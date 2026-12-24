@@ -448,12 +448,13 @@ empty start, 128 seeds from 70001, paired against Mimino's (casual the whole
 fight, precise after the opener).
 **The casual lists are all round 118's**; of the precise ones Mimino's and
 Gilberta's were searched again then, the other three weren't (round 106's), so
-those are a few points too low beside Mimino:
+those are a few points too low beside Mimino. Pogranichnik played again on the
+kit of round 121 (his casual number stayed, his precise one lost 0.8%):
 
 | In the slot | casual | full / from zero | precise | full / from zero | Lists |
 |---|---|---|---|---|---|
 | **Gilberta** (P2) | **75,947 (+16.7% ± 0.6)** | +17.2% ± 0.9 / +16.3% ± 0.9 | **97,664 (+23.3% ± 0.3)** | +23.0% ± 0.4 / +23.7% ± 0.4 | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [precise](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json) |
-| Pogranichnik (P0) | 69,927 (+7.5% ± 0.7) | +7.5% ± 0.9 / +7.5% ± 0.9 | 85,011 (+7.3% ± 0.4) | +7.7% ± 0.5 / +7.0% ± 0.5 | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [precise](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
+| Pogranichnik (P0) | 69,938 (+7.5% ± 0.7) | +7.0% ± 0.9 / +8.0% ± 0.9 | 84,322 (+6.5% ± 0.4) | +6.2% ± 0.5 / +6.7% ± 0.5 | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [precise](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
 | Perlica (P5) | 67,187 (+3.3% ± 0.6) | +2.8% ± 0.8 / +3.8% ± 0.8 | 82,080 (+3.6% ± 0.3) | +5.1% ± 0.4 / +2.1% ± 0.4 | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [precise](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
 | Arcane (P0) | 63,182 (−2.9% ± 0.6) | −3.6% ± 0.8 / −2.1% ± 0.8 | 72,591 (−8.4% ± 0.3) | −8.9% ± 0.4 / −7.8% ± 0.4 | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [precise](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
 | **Mimino** (P0) | 65,057 | 67,080 / 63,035 | 79,212 | 80,694 / 77,730 | [casual](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), [precise](../../examples/si-mimino-rossi-akekuri.rules.json) |
