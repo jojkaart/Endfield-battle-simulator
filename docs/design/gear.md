@@ -199,9 +199,10 @@ with free efficiency first, then with real pieces:
 - **A list that waits loses in gear that isn't matched.** It puts the main
   damage dealer's ultimate under its teammates' buffs, and costs casts.
 - **Both together pay, where the overlap wasn't there already**: with
-  Gilberta, casually, new gear +5.5%, waiting −0.5%, both +8.0%. Her
-  precise list already covers 88% of the ultimate with Si's Amp: there
-  waiting loses 11%.
+  Gilberta, casually, new gear +6.1%, waiting −1.8%, both +7.0% (under
+  round 106's rule; +5.5, −0.5 and +8.0% before it). Her precise list
+  already covers 70% of the ultimate with Si's Amp: there waiting loses
+  18%.
 - **No search over pairs of operators' gear is needed**: every combination
   of a few real loadouts each ended level with one operator at a time
   (+5.76% ± 0.22 against +5.61% ± 0.02 precise, +8.50% ± 0.43 against

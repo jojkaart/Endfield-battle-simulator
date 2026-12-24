@@ -19,9 +19,8 @@ with 10 rules to remember. It is worth 58,297 DPS to a simulated casual
 player. A player who reacts to everything in 0.3 s gets 74,683 from the
 precise list, 2.0% more than from the one here before.
 
-**New gear is worth about 8% more** to a casual player with Gilberta and
-about 7% with Mimino: [five pieces, the same for both
-teams](#what-to-farm).
+**New gear is worth about 7% more** to a casual player, with Gilberta and
+with Mimino: [five pieces, the same for both teams](#what-to-farm).
 
 **Control Si.** [Akekuri is close behind for a casual player beside
 Mimino, clearly behind everywhere else](#who-to-control).
@@ -149,8 +148,9 @@ A player with fast reactions changes six things
 
 ## What to farm
 
-Round 104 (2026-12-23). Five pieces, for both teams and for casual and
-precise play:
+Round 104 (2026-12-23), the numbers played again in round 108 under round
+106's rule that pressing a combo uses its icon up: the pieces and their
+order stay. Five pieces, for both teams and for casual and precise play:
 
 | Who | Off | On |
 |---|---|---|
@@ -163,46 +163,38 @@ seeds from 120001, the mean of a full and an empty start):
 
 | Team | Player | Today | New gear, today's list | New gear, ultimates together |
 |---|---|---|---|---|
-| Gilberta | casual | 69,234 | +5.5% ± 0.3 | **74,748 (+8.0% ± 0.4)** |
-| Gilberta | between the two (`logs`) | 74,115 | +5.2% ± 0.3 | **80,235 (+8.3% ± 0.3)** |
-| Gilberta | precise | 100,202 | **105,165 (+5.0% ± 0.1)** | −11.1% ± 0.2 |
-| Mimino | casual | 58,896 | +6.0% ± 0.3 | **62,920 (+6.8% ± 0.3)** |
-| Mimino | precise | 75,979 | +3.7% ± 0.2 | **80,567 (+6.0% ± 0.2)** |
-
-**It holds under round 106's combo-icon rule** (pressing a combo
-uses up its icon, docs/design/assumptions.md `combo-window-press`). Played
-as `used`, the whole set gains +6.3% ± 1.0 (Gilberta casual), +6.1% ± 0.3
-(Gilberta precise, today's list), +8.1% ± 0.9 (Mimino casual) and
-+8.6% ± 0.6 (Mimino precise), 64 seeds each. The ultimates together still
-beat today's list in the new gear: +1.2% ± 0.5 (Gilberta casual, 256
-seeds), +3.1% ± 0.9 and +3.4% ± 0.6 (Mimino). Every step of the order
-below gains or is level there too. The other numbers of this section were
-played before that rule and are to be measured again.
+| Gilberta | casual | 68,475 | +6.1% ± 0.3 | **73,284 (+7.0% ± 0.3)** |
+| Gilberta | between the two (`logs`) | 73,513 | +4.4% ± 0.3 | **77,629 (+5.6% ± 0.3)** |
+| Gilberta | precise | 97,659 | **100,915 (+3.3% ± 0.1)** | −15.7% ± 0.2 |
+| Mimino | casual | 58,455 | +5.8% ± 0.3 | **62,534 (+7.0% ± 0.3)** |
+| Mimino | precise | 74,657 | +5.6% ± 0.1 | **82,306 (+10.2% ± 0.1)** |
 
 ### In which order (casual)
 
 | # | Do this | With Gilberta, in all | With Mimino, in all |
 |---|---|---|---|
-| 1 | Rossi: LYNX Slab for the Radar T1, once artificed | +2.7% | +4.1% |
-| 2 | Si: AIC Fieldwork Machete **and** LYNX Slab for the two Beacons, together | +2.7% | +4.1% |
-| 3 | Si: AIC Fieldwork Plate for the Soft Armor. **Change the rotation here** | +6.4% ± 0.5 | +4.9% ± 0.4 |
-| 4 | Si: AIC Fieldwork Hands for the Rift Trekker Gloves (completes the set) | +9.2% ± 0.5 | +7.2% ± 0.4 |
+| 1 | Rossi: LYNX Slab for the Radar T1, once artificed | +2.7% | +4.2% |
+| 2 | Si: AIC Fieldwork Machete **and** LYNX Slab for the two Beacons, together | +2.9% | +4.4% |
+| 3 | Si: AIC Fieldwork Plate for the Soft Armor. **Change the rotation here** | +5.0% ± 0.5 | +4.7% ± 0.4 |
+| 4 | Si: AIC Fieldwork Hands for the Rift Trekker Gloves (completes the set) | +7.3% ± 0.5 | +7.0% ± 0.5 |
 
 (256 seeds from 130001; the table above has twice as many, so its totals
 are the ones to quote.)
 
-- **Rossi's slab is the best single piece**, and step 2 gains nothing by
-  itself. The Machete alone loses 2.5%, so keep it in the bag until the
-  second slab is there. Putting Si's four on in one go is just as good.
+- **Rossi's slab is the best single piece**, and step 2 gains next to
+  nothing by itself. The Machete alone loses 2.3%, the slab alone 1.3%, so
+  keep the first of them in the bag until the other is there. Putting Si's
+  four on in one go is just as good.
 - **Artifice Rossi's slab before swapping.** With Mimino it beats the full
-  Radar even bare (+1.6% casual, +1.2% precise) and gains about 0.9% a
-  level. With Gilberta it is level bare for a casual player (+0.2%), and
+  Radar even bare (+1.6% casual, +1.4% precise) and gains about 0.9% a
+  level. With Gilberta it is level bare for a casual player (+0.1%), and
   for a precise one it loses 1.4% bare and 0.5% at level 1, and is ahead
   from level 2 (+0.5%). Start with its last line, main attribute %: that
   one carries nearly all of the gain.
-- **Played precisely with Mimino, only change Si's gear with all four
-  pieces there.** On the way the team drops from +3.9% to +0.7%, and the
-  end is +6.0%.
+- **Played precisely, the same order.** With Mimino: +4.1%, +3.3%, +7.6%
+  with the new rotation from step 3 on, +10.4%. So wait with step 2 for
+  the Plate. With Gilberta, whose precise rotation stays: +1.4%, +1.7%,
+  +1.8%, +3.4%.
 
 ### Ultimates together (the new rotation)
 
@@ -217,47 +209,47 @@ Everything else stays as in [the lists above](#what-to-play).
   ([casual](../../examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json),
   [precise](../../examples/variants/si-mimino-rossi-akekuri-new-gear-precise.rules.json)).
   The precise list also uses Mimino's battle skill whenever Si's combo
-  isn't lit: a later search found it, and in the new gear it is 4.2% ± 0.2
-  ahead of the list the numbers above are from.
-- **The gear to farm stays**: `efsim gear-loop`, from today's gear, ends on
+  isn't lit, a good part of its gain.
+- **The gear to farm stays**: `efsim gear-loop`, from today's gear, ended on
   gear only 1.2% ± 0.6 (Gilberta casual) and 0.6% ± 0.1 (Mimino precise)
-  ahead of it with the same list.
-- **Not in today's gear**: there waiting is level or worse (Gilberta casual
-  −0.5% ± 0.4, `logs` −1.5% ± 0.3; Mimino casual −0.4% ± 0.3, precise
-  −8.9% ± 0.2).
+  ahead of it with the same list (before round 106's rule).
+- **Not in today's gear**: there waiting loses (Gilberta casual
+  −1.8% ± 0.3, `logs` −3.7% ± 0.3; Mimino casual −0.8% ± 0.3, precise
+  −2.2% ± 0.1).
 - **Not with Gilberta played precisely**: her precise list already gets
-  88% of Rossi's ultimate damage under Si's Amp, so waiting only costs
-  casts (Rossi's ultimate 1.90 → 1.51 a minute). The precise list stays.
+  70% of Rossi's ultimate damage under Si's Amp, so waiting mostly costs
+  casts (Rossi's ultimate 1.90 → 1.41 a minute). The precise list stays.
 
 ### Why these
 
 - **The owner's idea holds here.** Si's ultimate raises the damage of
-  Rossi's, but her bar is the slow one: with Gilberta, casually, 46 s
+  Rossi's, but her bar is the slow one: with Gilberta, casually, 47 s
   against Rossi's 34 s. In today's gear, waiting puts all of Rossi's
-  ultimate damage under Si's Amp instead of 41%, but Rossi's comes 1.08
-  times a minute instead of 1.43, and that eats the gain. The new gear
-  fills Si's bar in 40 s, so waiting costs less (1.19 a minute) and pays:
-  +2.4% on top of the gear's own +5.5%. Si's Ultimate Gain Efficiency goes
+  ultimate damage under Si's Amp instead of 46%, but Rossi's comes 1.06
+  times a minute instead of 1.41, and that eats the gain. The new gear
+  fills Si's bar in 41 s, so waiting costs less (1.16 a minute) and pays:
+  0.9 points on top of the gear's own +6.1%. Si's Ultimate Gain Efficiency goes
   from 28% to 46% for it (gear and set). The rest of the gain is damage:
   the AIC Fieldwork set's 20% DMG and the lines.
 - **The slab** wins by its main attribute %: without that line it would be
-  6 to 10% behind the Radar. With it every seed's fight has the same
+  6 to 10% behind the Radar (round 104). With it every seed's fight has the same
   presses at the same frames; the hits just deal more.
-- **Another set fits Gilberta played casually slightly better**: Si in AIC
-  Fieldwork Gloves, 2 Embers and Redeemer Armor, +8.6% ± 0.4
-  ([scenario](../../examples/variants/si-gilberta-rossi-akekuri-embers.scenario.json)).
-  Played precisely it loses 3.4%. With Mimino it stays behind the one
-  above, by 2% casually and by 4 to 5% precisely (256 seeds from 110001).
-  So it isn't worth farming.
-- **Little or nothing**, tried beside other gear on Si: Gilberta's Eternal
+- **Another set fits Gilberta better unless played precisely**: Si in AIC
+  Fieldwork Gloves, 2 Embers and Redeemer Armor, 1.5% ± 0.3 ahead of the
+  one above, casually and for `logs` (512 seeds from 160001;
+  [scenario](../../examples/variants/si-gilberta-rossi-akekuri-embers.scenario.json)).
+  Played precisely it is no better than today's gear (−0.4% ± 0.2). With
+  Mimino it stays behind the one above, by 1.2% casually and by 2.6%
+  precisely. So it is worth farming only for Gilberta alone.
+- **Little or nothing** (round 104), tried beside other gear on Si: Gilberta's Eternal
   Xiranite Light Armor and Hot Work Gauntlets T1 (each alone within the
   noise, both together about +0.6%), Mimino's Eternal Xiranite Heavy Slab
   and Type 50 Yinglung Radar (both together about +0.5%).
 - **How it was found.** Each change alone, whole-team combinations and the
   half-finished states, from the game's T4 pieces, all fully artificed
   (scripts/probes/gear). Si's set was picked out of six on 256 seeds from
-  110001, as the one near the best in all four cases; the first table's
-  seeds took part in no choice.
+  110001, as the one near the best in all four cases, before round 106's
+  rule; the first table's seeds took part in no choice.
 
 The scenarios:
 [Gilberta](../../examples/variants/si-gilberta-rossi-akekuri-new-gear.scenario.json),
