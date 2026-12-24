@@ -13,7 +13,7 @@
 //   <<<<<<<
 //   the old text (exactly as in the file: one or more lines, or a part of one line)
 //   =======
-//   the new text (empty: the old text is deleted)
+//   the new text (empty: the old text is deleted, whole lines with their line break)
 //   >>>>>>>
 //
 // The old text is matched as an exact substring, so a part of a line works: a name inside a long one-line import, a
@@ -218,6 +218,18 @@ const count = (s: string, sub: string) => {
   return n;
 };
 
+/** `text` with every `old` replaced; whole lines replaced by nothing go with their line break. */
+function replaced(text: string, old: string, by: string): string {
+  let out = "";
+  let from = 0;
+  for (let at = text.indexOf(old); at >= 0; at = text.indexOf(old, from)) {
+    out += text.slice(from, at) + by;
+    from = at + old.length;
+    if (by === "" && (at === 0 || text[at - 1] === "\n") && text[from] === "\n") from++;
+  }
+  return out + text.slice(from);
+}
+
 /** The line of `text` most like `old`'s first non-blank line (for a miss's message), or "". */
 function nearest(text: string, old: string): string {
   const want = (old.split("\n").find((l) => l.trim()) ?? "").trim();
@@ -275,7 +287,7 @@ export function applyEdits(files: readonly FileEdits[], read: (path: string) => 
         errors.push(`${f.path}: the block at line ${b.line} ${n === 0 ? "doesn't match" : `matches ${n} times (give more context, or "<<<<<<< all")`}${n === 0 ? nearest(s, b.old) : ""}`);
         continue;
       }
-      s = b.mode === "all" ? s.split(b.old).join(b.new) : s.replace(b.old, () => b.new);
+      s = replaced(s, b.old, b.new);
     }
     texts.set(f.path, s);
   }
