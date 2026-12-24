@@ -436,8 +436,11 @@ When an operator may act again after casting a skill (engine
   cooldown's end if later; under `queue` (oldest first) or `stack` (newest
   first) a combo whose press would fire another icon first waits in
   gatesFrom until those icons are pressed or run out (a tie, two icons of
-  one frame, is no order). The default `free` lets any open combo start
-  (in-game test 126 decides). The log replay places presses from the log
+  one frame, goes by the combo priority). The default is `queue`
+  (in-game test 126); `free` lets any open combo start. A combo without a
+  window (KitSkill.comboWindow false: Camille's Hunter Pursuit, on the
+  battle skill's button) isn't the shared key's press: it neither waits
+  for an icon nor uses one up. The log replay places presses from the log
   (replayCast), so the reading moves no replay; `zmdlogs gates` (its
   order lines, GateRow.icons) and `replay --windows` name the icons up at
   each logged press.

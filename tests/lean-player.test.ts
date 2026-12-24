@@ -345,6 +345,13 @@ describe("whom the player controls", () => {
   });
 });
 
+it("a combo that needs no window has no icon on the shared key: an older icon holds nothing of it up", () => {
+  const a: Kit = { skills: { strike, pursuit: { kind: "combo", comboWindow: false } } };
+  const b: Kit = { skills: { combo }, triggers: [lights] };
+  const rules: PolicyRule[] = [{ when: { all: [{ combo: "a" }, { since: { ...strikes, atLeast: 1 } }] }, do: { operator: "a", cast: "combo" } }];
+  expect(follow({ a, b }, { opener: [strikes], rules }, upTo(45)).presses).toEqual(["0 a.strike", "30 a.pursuit"]);
+});
+
 it("a combo behind an older icon is noticed there, and pressed as soon as that one is", () => {
   const a: Kit = { skills: { strike, combo }, triggers: [{ ...lights, on: { event: "hit", kinds: ["battle"] } }] };
   const b: Kit = { skills: { combo }, triggers: [lights] };
