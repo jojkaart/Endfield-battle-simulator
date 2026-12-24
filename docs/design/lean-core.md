@@ -359,7 +359,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5188 | 117 | 128 | 300 |
+| 5202 | 117 | 128 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -556,7 +556,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A burst's own triggers act before its damage | landing.ts landBurstOn | data (abilityEvent 127), logs |
 | A tick of Combustion takes the ATK of the tick before; all else is read as it lands | `combustion-snapshot`, `combustion-snapshot-zones` | logs |
 | Combustion's last tick comes on the frame it ends, a burst on that frame or not | status.ts withDueTicks | logs count 10 ticks |
-| Stagger is read after the statuses' damage; a hit and the status it makes are one blow; a Staggered enemy takes none | landing.ts, resources.ts dealPoise | logs, Mechanics 5 |
+| A Lift's or Knock Down's own Stagger comes right after its damage, before what it sets off and before the hit's damage; the hit's own after the statuses' damage; a hit and the reaction it makes are one blow; a Staggered enemy takes none | landing.ts dealStatusStagger, resources.ts dealPoise | logs (the bar), Mechanics 5 |
 | A hit triggers others with its crit; a status's crit is heard by nobody while its damage is the mean of both | landing.ts | **a doubt**, below |
 | Damage read from an event (a recorded burst) is raised by nothing and recorded by nothing | landing.ts | logs |
 | What a hit sets off acts once the hit is over, its events in the order: the hit, statuses, Stagger, SP | landing.ts landHit, actions.ts runTriggers | **no reason found** for the order of these four |
@@ -768,7 +768,7 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
 | A crit mode but `expected` and `distribution`, start stacks, landed counts, fight-wide modifiers, teammates who don't attack | one example, a rotation; tests | never |
 | Food that ends before the fight does | a `--duration` over 300 s | never |
-| Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23) | her first list |
+| Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23). A list's dive is refused; a scenario's own rotation with one isn't yet (`rotationDamage`): the core dives without the jump before it, so near the fight's end the reference can count a dive the engine doesn't land (round 124: +0.4%) | her first list |
 | Cues `attack` and `rhythm` | no list | with dodges |
 | Cues Lift, Knock Down, Crush, Breach of level 2 | no list; the first three are over at once | never |
 | A list's mistakes: a basic attack or finisher of someone not controlled, an unknown skill, buff or stack, a cue with more than 32 ways to meet it | whoever writes one | never |

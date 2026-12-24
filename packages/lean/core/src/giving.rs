@@ -1,16 +1,18 @@
 //! Giving and taking: a buff, with how long it lasts from now and what it is worth, a kit's stacks, SP, ultimate energy,
-//! cooldowns.
+//! cooldowns, the enemy's Stagger.
 
 use crate::buffs::ActiveBuff;
 use crate::conditions::{Moment, amount, met};
 use crate::damage::atk_of_now;
 use crate::events::Happened;
 use crate::fight::Fight;
+use crate::holds::stop_for_break;
 use crate::ids::{BuffId, CastId, OperatorId, SkillId};
 use crate::model::{CooldownChange, Giving, Heal, Healed, Model, SpGain, StackGain};
 use crate::statistics::{EnergyFrom, GivenEnergy, GivenSp};
 use crate::time::{Frame, NEVER, rounded};
 use crate::zones::AtkOfThen;
+use std::ops::Range;
 
 /// Gives a buff; `by` is who the event of it names.
 pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: OperatorId, moment: Moment) {
@@ -165,4 +167,19 @@ pub fn heal(fight: &mut Fight, heal: &Heal, by: OperatorId, of_event: OperatorId
         Healed::EventOperator => add(of_event),
         Healed::Operators(operators) => operators.iter().copied().for_each(add),
     }
+}
+
+/// Takes an operator's Stagger off the bar, with the stop where it breaks; what that is to the triggers.
+pub fn stagger_enemy(model: &Model, fight: &mut Fight, by: OperatorId, amount: f64) -> Range<usize> {
+    let start = fight.events.end();
+    let blow = fight.stagger.take(&model.enemy, fight.now, amount);
+    fight.statistics.noted_stagger(by, blow.taken, blow.broke);
+    for _ in 0..blow.nodes {
+        fight.events.add(by, 1, Happened::StaggerNode);
+    }
+    if blow.broke {
+        fight.events.add(by, 1, Happened::Staggered);
+        stop_for_break(model, fight);
+    }
+    fight.events.since(start)
 }

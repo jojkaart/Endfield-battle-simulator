@@ -2,7 +2,7 @@
 // round, 2026-11-28, in-game test 113: "there are some special battles that change either what you start with or the
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
-import { Attr, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp } from "@efsim/engine";
+import { artsIntensityStagger, Attr, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp, type StatPanel } from "@efsim/engine";
 import { gameDataFor } from "@efsim/data";
 import type { LogFixture, LogHit, StageFactor, StagePhaseEntry, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
@@ -200,11 +200,45 @@ export function landingKitStagger(data: GameData, h: LandedHit): number {
   return resolveValue(data, i.build, i.panel, h.skillId, i.hit.poise, i.options.situation ?? {}) * (h.landed?.scale ?? 1);
 }
 
-/** The kit Stagger (landingKitStagger) of the landings strictly between two logged moments (ms), the later one's frame left out. */
-export function kitStaggerBetween(data: GameData, hits: readonly LandedHit[]): (fromMs: number, toMs: number) => number {
-  return (fromMs, toMs) => {
-    const [a, b] = [Math.round((fromMs * FPS) / 1000), Math.round((toMs * FPS) / 1000)];
-    return hits.reduce((s, h) => (h.frame > a && h.frame < b - 1 ? s + landingKitStagger(data, h) : s), 0);
+/**
+ * The Stagger a Lift's or Knock Down's own landing deals beside its damage (engine landing.ts dealStatusStagger: its
+ * poise from the data × its applier's Arts Intensity then and Stagger efficiency, the panel's), before the enemy's
+ * scalar; 0 for any other landing.
+ */
+export function landingStatusStagger(data: GameData, h: LandedHit): number {
+  const i = h.inputs;
+  if (i?.kind !== "status" || (i.reaction.kind !== "lift" && i.reaction.kind !== "knockdown")) return 0;
+  const intensity = 100 * ((h.scaleParts.find((p) => p.key === "arts intensity")?.value ?? 1) - 1);
+  return data.constants.statusStagger[i.reaction.kind] * artsIntensityStagger(intensity) * staggerEfficiency(data, i.panel);
+}
+
+/** The panel's Stagger efficiency (attribute 26). */
+const staggerEfficiency = (data: GameData, panel: StatPanel): number => panel.attrs[Attr.PoiseDamageOutputScalar]?.total ?? data.attributeDefaults[Attr.PoiseDamageOutputScalar] ?? 1;
+
+/** The Stagger landed by a logged moment, before the enemy's scalar: at it, and since the moment before it. */
+export interface MomentStagger {
+  readonly at: number;
+  readonly before: number;
+}
+
+/**
+ * The Stagger some landings deal by logged moment (ms, in order), × their operator's Stagger efficiency: a kit hit's, a
+ * triggered one's, a Lift's or Knock Down's own (round 124). Each landing counts once: at the nearest moment within a
+ * frame of it, else before the first moment after it.
+ */
+export function landedStaggerByMoment(data: GameData, hits: readonly LandedHit[]): (moments: readonly number[]) => MomentStagger[] {
+  return (moments) => {
+    const frames = moments.map((ms) => Math.round((ms * FPS) / 1000));
+    const out = moments.map(() => ({ at: 0, before: 0 }));
+    for (const h of hits) {
+      const stagger = landingStatusStagger(data, h) || (h.inputs ? landingKitStagger(data, h) * staggerEfficiency(data, h.inputs.panel) : 0);
+      if (!stagger) continue;
+      const near = Math.min(...frames.map((f) => Math.abs(f - h.frame)));
+      const i = near <= 1 ? frames.findIndex((f) => Math.abs(f - h.frame) === near) : frames.findIndex((f) => f > h.frame);
+      const moment = out[i];
+      if (moment) moment[near <= 1 ? "at" : "before"] += stagger;
+    }
+    return out;
   };
 }
 
@@ -227,15 +261,16 @@ export interface LoggedInterrupt {
 /**
  * The interrupted weaknesses a fight's log shows (round 74; engine EnemyData.weaknessPoise, an enemy action
  * `interrupt`): between two logged Stagger bars (the hits at one ms with a logged Stagger: the bar before them, the
- * bar after) a drop that the hits' own kit Stagger there (`kitStagger(from ms, to ms)`, the caller's: the log check's
- * landings, whose logged Stagger the export lists on few hits) leaves as a whole number of one of the enemy's weakness
+ * bar after) a drop that the landings' own Stagger there (`landed`, the caller's: landedStaggerByMoment of the log
+ * check's landings, whose logged Stagger the export lists on few hits; of those at the later moment only what its lines
+ * don't account for, a Lift's own and the Swordmancer hit's) leaves as a whole number of one of the enemy's weakness
  * values × its Stagger taken at the time (attribute 24, × a break phase's factor inside a stageFactors phase window),
  * within INTERRUPT_TOLERANCE. Hard 11's three development fights: four each, 150 = 100 × 1.5 inside the ×0.1 phase
  * (600 of the 980 bar, which the unaided simulation had never made: it never broke the bar). The game's interrupting
  * hit isn't in the log (the interrupted buff's DamageAction deals no damage): the interrupt is read at the later bar.
  * None for an enemy without weakness values, or while the bar is empty (Staggered).
  */
-export function loggedInterrupts(data: GameData, fx: LogFixture, kitStagger: (fromMs: number, toMs: number) => number): LoggedInterrupt[] {
+export function loggedInterrupts(data: GameData, fx: LogFixture, landed: (moments: readonly number[]) => readonly MomentStagger[]): LoggedInterrupt[] {
   data = fixtureData(data, fx);
   const enemy = data.enemies[fx.enemy.id];
   const values = enemy?.weaknessPoise ?? [];
@@ -257,12 +292,15 @@ export function loggedInterrupts(data: GameData, fx: LogFixture, kitStagger: (fr
     } else groups.push({ t: h.t, before: p.bar + p.dealt, bar: p.bar });
   }
   const out: LoggedInterrupt[] = [];
+  const staggers = landed(groups.map((g) => g.t));
   groups.forEach((g, i) => {
     const prev = groups[i - 1];
     if (!prev || prev.bar <= 0) return;
     const drop = prev.bar - g.before;
     if (drop <= INTERRUPT_TOLERANCE) return;
-    const kit = kitStagger(prev.t, g.t) * taken(g.t);
+    const { at, before } = staggers[i] ?? { at: 0, before: 0 };
+    const unlisted = Math.max(0, at * taken(g.t) - (g.before - g.bar));
+    const kit = before * taken(g.t) + unlisted;
     const left = drop - kit;
     for (const poise of [...values].reverse()) {
       const one = poise * taken(g.t);

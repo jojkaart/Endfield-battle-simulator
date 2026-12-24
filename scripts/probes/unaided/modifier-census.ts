@@ -19,7 +19,7 @@
 // Per key also whether the simulation ever applied it in that fight (any unaided landing's modifiers): a buff the
 // simulation never makes is a mechanism it lacks, not a timing.
 //
-// Usage: node scripts/probes/unaided/modifier-census.ts [ids…] [--rows <file.jsonl>] [--top n] [--fights] [--operator <op>] [--teammates]
+// Usage: node scripts/probes/unaided/modifier-census.ts [ids…] [--rows <file.jsonl>] [--top n] [--fights] [--operator <op>] [--teammates|--on-time]
 //        node scripts/probes/unaided/modifier-census.ts --from <file.jsonl> [--top n] [--fights] [--operator <op>]
 //
 // --rows: each fight's census (CensusFight) one JSON line, written as the replays go; --from prints the tables from such
@@ -28,7 +28,7 @@
 // per fight its gap and top keys. --top: how many keys the tables print (default 40). --teammates: the teammates'
 // own attacks alone, the forced run's (packages/logs teammatesteps.ts forcedTeammateRun: the check's presses at their
 // logged frames) against the logged hits of the replay's teammate casts (round 74; CensusSide), the "unaided" columns
-// then the forced run's.
+// then the forced run's. --on-time: the unaided run with every refused press made at its logged frame (CensusSide).
 //
 // Development logs only (devFixtures: verified and pending; never fixtures/holdout/); several-targets fights left out.
 // A replay and an unaided run per fight: run it under the lock in the background
@@ -157,9 +157,10 @@ const expected = (o: DamageOptions): DamageOptions => {
  * Which simulation a census reads: the unaided run's landings against every logged hit, or (`teammates`) the forced
  * run's teammate steps (packages/logs teammatesteps.ts forcedTeammateRun: the check's presses at their logged frames,
  * the engine's teammates attacking) against the logged hits of the replay's teammate casts: the teammates' per-step
- * value with the log's presses (round 74).
+ * value with the log's presses (round 74). `on-time`: the unaided run with every refused press made at its logged frame
+ * (unaidedRun `waive`; round 124): what a simulation lacks with no press late or dropped.
  */
-export type CensusSide = "unaided" | "teammates";
+export type CensusSide = "unaided" | "on-time" | "teammates";
 
 /** A forced run's teammate landings (casts marked teammate), with their inputs, up to the fight's end. */
 export function forcedTeammateLandings(data: GameData, fx: LogFixture, replay: LogBuffReplay): LandedHit[] {
@@ -174,7 +175,7 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
   const lr = logBuffReplay(data, fx, placement);
   const c = engineCheck(data, fx, lr.replay);
   const teammateRefs = side === "teammates" ? new Set(lr.replay.made.filter((m) => m.cast.teammate).flatMap((m) => m.cast.landings.map((l) => Number(l.ref)))) : undefined;
-  const landings = side === "teammates" ? forcedTeammateLandings(data, fx, lr) : (unaidedRun(data, short, fx, { replay: lr, landings: true, keepInputs: true }).landings ?? []);
+  const landings = side === "teammates" ? forcedTeammateLandings(data, fx, lr) : (unaidedRun(data, short, fx, { replay: lr, landings: true, keepInputs: true, ...(side === "on-time" ? { waive: () => true } : {}) }).landings ?? []);
   const unjudged = new Set(lr.replay.unjudgedKitBuffs.keys());
   // A listed game buff naming exactly one team kit buff: that kit buff's key.
   const owners = new Map<string, string[]>();
@@ -405,7 +406,7 @@ function main(argv: readonly string[]): number {
     if (rows) writeFileSync(rows, "");
     for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
       if (fx.severalTargets) continue;
-      const f = censusFight(data, short, fx, op ? [op] : undefined, argv.includes("--teammates") ? "teammates" : "unaided");
+      const f = censusFight(data, short, fx, op ? [op] : undefined, argv.includes("--teammates") ? "teammates" : argv.includes("--on-time") ? "on-time" : "unaided");
       fights.push(f);
       if (rows) appendFileSync(rows, `${JSON.stringify(f)}\n`);
       process.stderr.write(`${short} ${M(f.matched.check)} / ${M(f.matched.unaided)}\n`);

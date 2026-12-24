@@ -89,6 +89,8 @@ pub struct StatusHits {
     pub combustion_tick: ByLevel<StatusHit>,
     pub physical: ByPhysical<ByLevel<StatusHit>>,
     pub shatter: ByLevel<StatusHit>,
+    /// The Stagger they deal beside, before Arts Intensity.
+    pub stagger: ByPhysical<Value>,
 }
 
 #[derive(Clone, Copy, Deserialize)]

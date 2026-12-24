@@ -23,7 +23,7 @@ import { at, get, obj, type Ctx } from "./fields.ts";
 import { loadKits, loadOperatorKitFile, type KitData } from "./kits.ts";
 import { Names } from "./names.ts";
 import { diveOf, isSkillFileListed, passiveBuffModifiers, reachedSp, readSkillFile } from "./skillData.ts";
-import { burstDelays, castHelpers, perfectDodgeData, staggerDamageTaken, switchedSkills } from "./buffData.ts";
+import { burstDelays, castHelpers, perfectDodgeData, staggerDamageTaken, statusStagger, switchedSkills } from "./buffData.ts";
 import { PRIMARY, readTable, sourceCommit, SOURCES } from "./sources.ts";
 import { activeVersion, defaultVersionForbidden, gameVersion, inVersion, newestVersion, versionCache, versionOf, type VersionedFixture } from "./versions.ts";
 import { loadAttributeDefaults, loadAttributeLimits } from "./tables/attributeMeta.ts";
@@ -358,6 +358,7 @@ function build(): GameData {
       ...((p) => (p ? { perfectDodge: p } : {}))(perfectDodgeData()),
       burstDelayFrames: burstDelays(),
       staggerDamageTaken: staggerDamageTaken(),
+      statusStagger: statusStagger(),
     },
     attributeDefaults,
     attributeLimits: loadAttributeLimits(PRIMARY),

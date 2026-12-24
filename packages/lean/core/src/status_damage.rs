@@ -2,10 +2,11 @@
 //! its own damage and gains in between (landing.rs). And the status damage with a time of its own.
 
 use crate::afflict::{apply, breach};
-use crate::conditions::{Moment, met};
+use crate::conditions::{Moment, amount, met};
 use crate::damage::{NO_CAST, atk_of_now, land_status, put_atk, zones};
 use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
+use crate::giving::stagger_enemy;
 use crate::ids::{ClassId, OperatorId};
 use crate::kinds::{Element, Physical, Reaction, SkillKind};
 use crate::model::{Application, Model};
@@ -93,7 +94,8 @@ fn zones_if(
 
 /// What comes before the damage of the hit behind it: Combustion takes its operator's ATK, and a Lift, Knock Down or
 /// Crush lands, whose triggers act at once. It still sees the Solidification it shatters; the triggers on the Shatter
-/// come after it.
+/// come after it. A Lift's or Knock Down's own Stagger comes right after its damage: if it breaks the bar, the hit
+/// behind it meets a Staggered enemy.
 pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: Origin) {
     for index in afflicted.events.clone() {
         if let Happened::ReactionMade { reaction: Reaction::Combustion, .. }
@@ -111,10 +113,21 @@ pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: O
             let solidified = afflicted.before.reaction(Reaction::Solidification, fight.now);
             let read = zones_if(model, fight, hit.class, Reaction::Solidification, solidified);
             land_status(model, fight, hit, read, true);
+            stagger_by_status(model, fight, status, hit.class, by);
             act_on(model, fight, afflicted.events.clone(), Phase::AfterStatus, Some(by));
         }
     }
     act_on(model, fight, afflicted.events.clone(), Phase::Shatter, Some(by));
+}
+
+/// Half as much of the Arts Intensity raises it as raises their damage.
+fn stagger_by_status(model: &Model, fight: &mut Fight, status: Physical, class: ClassId, by: Origin) {
+    let stagger = amount(fight, model.operators[by.operator.0].status_hits.stagger.of(status), Moment::with_count(0));
+    if stagger > 0.0 {
+        let intensity = zones(model, fight, class, NO_CAST).of(Zone::ArtsIntensity) - 1.0;
+        let events = stagger_enemy(model, fight, by.operator, stagger * (1.0 + intensity / 2.0));
+        act_on(model, fight, events, Phase::AfterDamage, Some(by));
+    }
 }
 
 /// The damage of the reactions, Breaches and Shatters.

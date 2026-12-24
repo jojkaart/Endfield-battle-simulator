@@ -371,7 +371,7 @@ const UNHELD = "a reaction made during a stop has by chance the times of the one
  * and the slow suite then asks for this list's change.
  */
 const MEANT: Partial<Record<About, Meant>> = {
-  hits: { 738: [UNHELD, "86ae14d8"], 767: [UNHELD, "ad403349"], 2038: [UNHELD, "0817f1de"] },
+  hits: { 738: [UNHELD, "6d3a603c"], 767: [UNHELD, "ad403349"], 2038: [UNHELD, "0817f1de"] },
   applying: { 72: [WORTH, "68ff74b3"], 195: [WORTH, "e00ea005"] },
   paths: {
     4738: ["when a teammate is free whose skill jumped past the frame that frees them, and is held only after that", "a9752cb8"],

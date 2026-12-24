@@ -10,7 +10,7 @@
 // step's last hit to the next's start: castassembly.ts's run of basic casts) and how many reach the chain's Final Strike.
 
 import {
-  advance, applyNow, createContext, exclusiveUntil, forceComboWindow, FPS, init, kitSkill, landedTotal, needsWindow, ownHitsLanded, skillCosts, spAt, spCostAt, windowKey, windowOpen,
+  advance, applyNow, createContext, exclusiveUntil, FPS, init, landedTotal, ownHitsLanded,
   type GameData, type LandedHit, type TimelineContext, type TimelineState,
 } from "@efsim/engine";
 import { landedHits } from "@efsim/engine/core";
@@ -18,7 +18,7 @@ import type { LogBuffReplay } from "./logcheck.ts";
 import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { unaidedScenario, type UnaidedTeammates } from "./unaided.ts";
+import { forcedPress, unaidedScenario, type UnaidedTeammates } from "./unaided.ts";
 import { withCastBeforeLog } from "./replayrun.ts";
 
 /** How far apart (ms) one operator's steps may be, a step's last hit to the next's start, to be one run (castassembly.ts RUN_GAP_MS). */
@@ -123,17 +123,9 @@ export function teammateSide(list: readonly TeammateStep[]): TeammateSide {
   return { steps: sorted.length, landedSteps: sorted.filter((s) => s.hits > 0).length, hits: sorted.reduce((a, s) => a + s.hits, 0), damage: sorted.reduce((a, s) => a + s.damage, 0), runs, fullRuns, bySkill, list: sorted };
 }
 
-/** A press applied ungated at the state's frame: energy and SP filled to its costs first where short. */
+/** A press applied ungated at the state's frame (unaided.ts forcedPress). */
 function forced(ctx: TimelineContext, st: TimelineState, operator: string, skill: string): TimelineState {
-  const costs = skillCosts(ctx, operator, skill, st.frame);
-  let s = st;
-  if (costs.energyCost > 0 && (s.energy[operator] ?? 0) < costs.energyCost) s = { ...s, energy: { ...s.energy, [operator]: costs.energyCost } };
-  const sp = spCostAt(ctx, s, operator, costs, s.frame);
-  if (spAt(s, s.frame) < sp) s = { ...s, sp: Math.max(s.sp, sp) };
-  // A combo whose window is shut: one opened for it counting 1 (as the replay's replayCast does for a press it finds shut).
-  const key = windowKey(ctx, operator, skill);
-  if (needsWindow(ctx, operator, kitSkill(ctx, operator, skill)) && !windowOpen(s, operator, key, s.frame)) s = forceComboWindow(ctx, s, key, skill, s.frame, s.frame + 1);
-  return applyNow(ctx, s, { operator, skill });
+  return applyNow(ctx, forcedPress(ctx, st, operator, skill), { operator, skill });
 }
 
 /** The forced run of a fight (forcedTeammateRun): its context, final state, each operator's busy stretches and the presses refused. */

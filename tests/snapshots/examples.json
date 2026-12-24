@@ -176,43 +176,43 @@
   ]
  },
  "estella-si-akekuri-arcane-zero.scenario.json": {
-  "total": 2998299.491,
-  "hits": 306,
-  "casts": 140,
+  "total": 3031490.965,
+  "hits": 307,
+  "casts": 139,
   "perOperator": {
    "chr_0019_karin": 217805.411,
-   "chr_0036_jsspsi": 1362822.407,
-   "chr_0021_whiten": 1231833.473,
-   "chr_0032_lizhiyan": 185838.2
+   "chr_0036_jsspsi": 1384052.123,
+   "chr_0021_whiten": 1243444.165,
+   "chr_0032_lizhiyan": 186189.266
   },
-  "digest": "8506f6a7c0fb",
+  "digest": "839bc1afa9eb",
   "windows": [
    "ab1b7886b6f2",
    "14d65b384538",
    "c0dac5b7d896",
    "0e930300e9b2",
-   "32e6c42e9a3d",
-   "526649315e9b"
+   "13104d196b7a",
+   "f4b3bb7259da"
   ]
  },
  "estella-si-akekuri-arcane.scenario.json": {
-  "total": 3878864.366,
-  "hits": 335,
-  "casts": 138,
+  "total": 3786363.8,
+  "hits": 318,
+  "casts": 134,
   "perOperator": {
-   "chr_0019_karin": 320800.804,
-   "chr_0036_jsspsi": 1753950.229,
-   "chr_0021_whiten": 1508983.222,
-   "chr_0032_lizhiyan": 295130.112
+   "chr_0019_karin": 306874.869,
+   "chr_0036_jsspsi": 1716597.06,
+   "chr_0021_whiten": 1491921.917,
+   "chr_0032_lizhiyan": 270969.955
   },
-  "digest": "a67e9fce958b",
+  "digest": "ab7db417b60e",
   "windows": [
    "996fac2135f7",
    "ce400450f5ae",
    "68ba7239e011",
-   "260bd6c81662",
-   "aa700b5cc211",
-   "911ff958d4ed"
+   "a9d878790df2",
+   "f3f3d0ef4faa",
+   "ee7fdcff3a00"
   ]
  },
  "estella-solidification.scenario.json": {

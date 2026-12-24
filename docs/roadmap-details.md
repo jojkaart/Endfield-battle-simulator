@@ -456,7 +456,7 @@ reading for simulated fights.
 4d60's Perlica weapon and Will burst runs weren't a missed refresh: a whole-game pause (117.22–124.45 s, no hit by
 anyone) inside a Stagger, where the hold placement allowed none (engine assumption `pause-holds` `away`: 696 → 806
 plain). The replay's Stagger window record started a log-held Stagger 10 s early (d4fb), fixed. d4fb's 97.05 s miss
-is a Lift that breaks the bar (one case, not built); Snowshine's offset and test 33's reaction case can't be decided
+is a Lift that breaks the bar (its Stagger built in round 124; that such a Lift sets off no Swordmancer hit isn't); Snowshine's offset and test 33's reaction case can't be decided
 from the logs. Next: whole-game pauses outside a Stagger (9c0b's 7.5 s after Laevatain's ultimate: does the placement
 already take it?), the world-time view without tick-read stops (query.ts replayTimeStops), Alesh's combo paths.
 

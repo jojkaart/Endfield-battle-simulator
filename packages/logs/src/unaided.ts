@@ -25,7 +25,7 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { CastChoice, LoggedCast } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, kitStaggerBetween, loggedInterrupts, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
+import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, landedStaggerByMoment, loggedInterrupts, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
 import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
@@ -137,7 +137,15 @@ export interface UnaidedPress {
    * attack4 as two casts in eight fights).
    */
   readonly split?: true;
+  /**
+   * With unaidedRun's `waive`: the gate would have held it (`own` frames) or dropped it (null), and it was made at its
+   * logged frame all the same (forcedPress), so no later press pays for it: what refuses a press then is a first cause.
+   */
+  readonly waived?: { readonly own: number | null };
 }
+
+/** Which presses unaidedRun makes at their logged frame though a gate refuses them there (`waive`). */
+export type UnaidedWaive = (press: { readonly operator: string; readonly skillId: string; readonly logged: number; readonly gate: UnaidedGate }) => boolean;
 
 /**
  * The simulation's side of a window the check opened by an event and the simulation had shut at the press
@@ -386,6 +394,7 @@ interface Judged {
   readonly unavailable?: string;
   /** Gate `queue`: the icons' window keys (windowsAhead). */
   readonly ahead?: readonly string[];
+  readonly waived?: UnaidedPress["waived"];
 }
 
 /** Per gate: the presses it held (count, own frames summed), dropped, topped up (count, the energy or SP lacked) and cast as the attack input's step instead. */
@@ -628,6 +637,31 @@ function otherCandidateFits(ctx: TimelineContext, pre: TimelineState, p: Pending
   return null;
 }
 
+/**
+ * The state a press is made on at its frame whatever its gates say (no lock, cooldown or queue asked): the energy and SP
+ * it costs filled where short, and its combo window, where shut, opened for it alone, counting 1 (as drivers.ts
+ * replayCast does for a logged press it finds shut).
+ */
+export function forcedPress(ctx: TimelineContext, st: TimelineState, operator: string, skill: string): TimelineState {
+  const costs = skillCosts(ctx, operator, skill, st.frame);
+  let s = st;
+  if (costs.energyCost > 0 && (s.energy[operator] ?? 0) < costs.energyCost) s = { ...s, energy: { ...s.energy, [operator]: costs.energyCost } };
+  const sp = spCostAt(ctx, s, operator, costs, s.frame);
+  if (spAt(s, s.frame) < sp) s = { ...s, sp: Math.max(s.sp, sp) };
+  const key = windowKey(ctx, operator, skill);
+  if (needsWindow(ctx, operator, kitSkill(ctx, operator, skill)) && !windowOpen(s, operator, key, s.frame)) s = forceComboWindow(ctx, s, key, skill, s.frame, s.frame + 1);
+  return s;
+}
+
+/** A press a gate refused (`j`), made at its logged frame all the same (UnaidedPress.waived). */
+function waivedPress(ctx: TimelineContext, state: TimelineState, j: Judged): Judged {
+  const p = j.p;
+  let pre = advance(ctx, state, Math.max(p.logged, state.frame));
+  if (needsControl(ctx, p) && pre.controlled !== p.operator) pre = applyNow(ctx, pre, { operator: p.operator, skill: "swap" });
+  pre = forcedPress(ctx, pre, p.operator, p.skillId);
+  return { p, pre, start: pre.frame, own: 0, ...(j.gate ? { gate: j.gate } : {}), ...(j.words ? { words: j.words } : {}), ...(j.ahead ? { ahead: j.ahead } : {}), ...(j.unavailable !== undefined ? { unavailable: j.unavailable } : {}), waived: { own: j.start === null ? null : j.own } };
+}
+
 /** judge after the swap and the chain's presses: the press's earliest start from `pre`, its own hold from `base`. */
 function judgeFrom(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number, until: number, topUp: boolean): Judged {
   const action: RotationAction = { operator: p.operator, skill: p.skillId, at: base };
@@ -719,9 +753,11 @@ function held(ctx: TimelineContext, pre: TimelineState, p: Pending, base: number
  * `presses`), for a view's question about the simulation's state there (unaidedstate.ts: a kit stack, a kit buff),
  * with no record of its own here. `afterPress` (round 71, the round-70-unaided-views report point 5): the state just
  * after each started press's cast, with the run's context: any later frame's state up to the next press is it advanced
- * (unaidedstate.ts unaidedHitStateRows reads a stack at a landing so).
+ * (unaidedstate.ts unaidedHitStateRows reads a stack at a landing so). `waive`: the refused presses made at their logged
+ * frame all the same (UnaidedPress.waived; round 124): with every gate waived each refusal left is a first cause, and
+ * one gate waived alone, or every gate but one, is what that gate costs.
  */
-export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void; readonly afterPress?: (state: TimelineState, press: number, ctx: TimelineContext) => void } = {}): UnaidedRun {
+export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: { readonly assume?: Readonly<Record<string, string>>; readonly replay?: LogBuffReplay; readonly landings?: boolean; readonly keepInputs?: boolean; readonly topUp?: boolean; readonly holds?: UnaidedHolds; readonly waive?: UnaidedWaive; readonly watch?: string; readonly watchTriggers?: readonly string[]; readonly atPress?: (state: TimelineState, press: number) => void; readonly afterPress?: (state: TimelineState, press: number, ctx: TimelineContext) => void } = {}): UnaidedRun {
   data = fixtureData(data, fx);
   const replay = opts.replay ?? logBuffReplay(data, fx, opts.assume ? { assume: opts.assume } : {});
   const made = replay.replay.made;
@@ -737,7 +773,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // frame before the logged bar that first shows it, at the log's frame (logTimed): its AI's skill and the team's
   // interrupting hit are in neither the data nor the log.
   const base = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
-  const interrupts = loggedInterrupts(data, fx, kitStaggerBetween(data, replay.replay.hits)).flatMap((x) => Array.from({ length: x.count }, () => ({ kind: "interrupt" as const, at: [Math.max(0, frameOf(x.t) - 1)], poise: x.poise, logTimed: true as const })));
+  const interrupts = loggedInterrupts(data, fx, landedStaggerByMoment(data, replay.replay.hits)).flatMap((x) => Array.from({ length: x.count }, () => ({ kind: "interrupt" as const, at: [Math.max(0, frameOf(x.t) - 1)], poise: x.poise, logTimed: true as const })));
   const scenario: TimelineScenario = { ...base, ...(interrupts.length ? { enemyActions: [...(base.enemyActions ?? []), ...interrupts] } : {}), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), recordWindows: true };
   const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
@@ -828,7 +864,11 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const judged = new Map<Pending, Judged>();
     const of = (p: Pending): Judged => {
       let j = judged.get(p);
-      if (!j) judged.set(p, (j = judge(ctx, state, p, until(p), opts.topUp !== false)));
+      if (!j) {
+        j = judge(ctx, state, p, until(p), opts.topUp !== false);
+        if (j.gate && opts.waive?.({ operator: p.operator, skillId: p.skillId, logged: p.logged, gate: j.gate })) j = waivedPress(ctx, state, j);
+        judged.set(p, j);
+      }
       if (!firstJudged.has(p)) firstJudged.set(p, { base: Math.max(p.logged, state.frame), j });
       return j;
     };
@@ -864,7 +904,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     const first = firstJudged.get(p) as { base: number; j: Judged };
     const own = best.start === null ? best.own : Math.max(0, best.start - first.base);
     const why = own > 0 && best.start !== null && !best.gate ? first.j : best;
-    const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0) ? replayOpener(ctx, replay, p) : undefined;
+    const opener = p.kind === "combo" && (why.gate === "window" || why.gate === "queue") && (best.start === null || own > 0 || best.waived) ? replayOpener(ctx, replay, p) : undefined;
     const cast = (made[p.index] as (typeof made)[number]).cast;
     const ahead = why.gate === "queue" ? why.ahead?.map((key): UnaidedIcon => {
       const [operator, skill] = key.split(">") as [string, string | undefined];
@@ -872,7 +912,7 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     }) : undefined;
     // A shared key's press the lock held: would another of its key's skills have started on time from the same state?
     const otherFits = cast.chosen && why.gate === "lock" && own > 0 && best.start !== null ? otherCandidateFits(ctx, first.j.pre, p, cast.chosen.candidates, first.base) : undefined;
-    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(best.tied !== undefined ? { tied: best.tied } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
+    presses.push({ operator: p.operator, skillId: p.skillId, kind: p.kind, logged: p.logged, start: best.start, own, ...placementMarks((made[p.index] as (typeof made)[number]).cast), ...(why.gate ? { gate: why.gate } : {}), ...(why.words ? { words: why.words } : {}), ...(ahead ? { ahead } : {}), ...(best.dropped ? { dropped: best.dropped } : {}), ...(best.fillers ? { fillers: best.fillers } : {}), ...(best.as ? { as: best.as } : {}), ...(best.short !== undefined ? { short: best.short } : {}), ...(best.tied !== undefined ? { tied: best.tied } : {}), ...(best.waived ? { waived: best.waived } : {}), ...(why.unavailable !== undefined ? { unavailable: why.unavailable } : {}), ...(otherFits !== undefined ? { otherFits } : {}), ...(opener ? { opener: opener.words, openerClass: opener.cls, ...(opener.by !== undefined ? { openerBy: opener.by } : {}) } : {}) });
     outcome.push({ made: p.index, ...(forcedWindows.has(p) ? { forced: true } : {}) });
     if (opener?.cls === "check-event" && why.gate === "window" && opener.stretch) checkOpened.set(presses.length - 1, opener.stretch.opened);
     if (watchKeys && p.operator === opts.watch && opener) {

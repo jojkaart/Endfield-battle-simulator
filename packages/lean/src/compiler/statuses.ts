@@ -13,7 +13,7 @@ import {
   type ReactionStatus,
 } from "@efsim/engine";
 import type { Classes } from "./classes.ts";
-import type { Expressions } from "./expressions.ts";
+import { times, type Expressions, type Value } from "./expressions.ts";
 import type { Team } from "./team.ts";
 import { LEVELS, byElement, byPhysical, byReaction } from "./words.ts";
 
@@ -24,8 +24,12 @@ export function levelCoefficient(team: Team, operator: number, kind: ReactionKin
   return coefficient ?? 0;
 }
 
-/** The damage of the statuses an operator causes, with the coefficient of their level; `factor`: what a kit makes of one. */
-export function statusHits(team: Team, classes: Classes, operator: number, factor: (status: PhysicalStatus) => number): object {
+/**
+ * The damage of the statuses an operator causes, with the coefficient of their level, and their Stagger; `factor`: what a
+ * kit makes of one's damage, `staggerFactor` what their Stagger is multiplied by.
+ */
+export function statusHits(team: Team, classes: Classes, operator: number, factor: (status: PhysicalStatus) => number, staggerFactor: Value): object {
+  const { lift, knockdown } = team.data.constants.statusStagger;
   const byLevel = (kind: ReactionKind, element: string, levels: readonly number[] = LEVELS, times = 1) => {
     const number = classes.ofStatus(operator, element, kind);
     const coefficient = levelCoefficient(team, operator, kind);
@@ -37,6 +41,7 @@ export function statusHits(team: Team, classes: Classes, operator: number, facto
     combustionTick: byLevel("combustionTick", "fire"),
     physical: byPhysical((status) => byLevel(status, "physical", LEVELS, factor(status))),
     shatter: byLevel("shatter", "physical"),
+    stagger: byPhysical((status) => times(staggerFactor, { lift, knockdown, crush: 0, breach: 0 }[status])),
   };
 }
 

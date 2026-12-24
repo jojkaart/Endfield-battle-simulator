@@ -32,6 +32,7 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.model\..*(appliesAfter|apply)\[\]\.what\.consume\.stacks\.fixed$/, "all there are, so more is as good"],
   [/^\.model\.listeners\.attackedWithArts\.pulse/, "no enemy attacks with Electric"],
   [/^\.model\.listeners\.reactionMade\.(combustion\.fire|electrification\.pulse|solidification\.cryst|corrosion\.natural)\b/, "an element makes no reaction of itself"],
+  [/^\.model\.operators\[\]\.statusHits\.stagger\.breach\b/, "only a status that lands before its hit deals Stagger, which a Breach doesn't"],
   [/^\.model\.skills\[\]\.press\.available\.all/, "the button shows another skill then"],
   [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
 ];

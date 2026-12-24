@@ -292,6 +292,37 @@ the simulation had (41). Of 270 shut windows the check's event opened,
 the simulation had the same event later in 112 and none within 10 s in
 79 (`--windows all --summary`).
 
+**Round 124: −24.7 → −23.9%, the Stagger bar.** With every refused press
+made at its logged frame (`unaidedRun`'s `waive`,
+scripts/probes/unaided/first-causes.ts) 52 kit fights are −9.5% instead
+of −24.4%, so about 15 of the 24 points come from refused presses and
+what follows. What the hits on time still lacked most was the Staggered
+× 1.3: a Lift and a Knock Down deal Stagger of their own, which the
+engine had not (docs/combat-mechanics.md §5). The 35 fights with one
+−26.5 → −24.3%, their Staggered time off by 10.2 → 6.0 s a fight.
+**Still possible** for the rest: hits that take 5 or 15 more than listed
+now and then (Arcane's battle skill 5 in 26 of 103, in nine fights at her
+Corrosion; Si's fifth attack 15 in 18 of
+104); Rhodagn's phase change (test 100; not in the engine: 4e5e −16.5 →
+−29.3% for a Stagger the log cuts to nothing): from his HP at 70% until
+the move that refills his bar, any damage ends his Stagger, once a fight;
+the logs' five Staggers after that move, all below 70%, run their length; 5082's and ad7f's bars, which never break.
+
+**Open, what a Lift's or Knock Down's bar shows (round 124,** `node
+scripts/probes/stagger/status-stagger.ts --list`**).** (1) *The replay's
+Arts Intensity is off* where the bar misses by 0.4 to 0.8 (0.05 a point):
+4aa7 16.21, 19.00, 20.37 s and a9d7 97.53, 99.23, 101.27 s lack 8 or 16,
+c4f3 157.97 s has 8 too many, 99fb 40.41 and 43.41 s 14 too many. At 4aa7
+20.37 s it is Pogranichnik's Fervent Morale: the log lists ×2 on Lifeng
+(8 a layer), the replay has none; he is in a9d7 and c4f3 too, not in 99fb.
+(2) *Tower 22's extra Stagger* (2523, 9238; eight Lifts and Knock Downs, 5
+to 45 over, and four of the refused ones and Breaches): "For every instance
+of Skill DMG … 5 additional Stagger", cd 0.05 s
+(`buff_tower_022_extra_poise_on_skill_dmg_hit`), a stage rule not
+modelled. (3) *No cause yet:* 04d4 102.99, 131.17 (+20) and 515.46 s
+(−36: the bar the same before and after), 0c14 58.09 (+18), a9d7 154.03
+(+25), ad7f 38.17 (+20), de6a 36.13 s (+18).
+
 **Not looked into (round 99):** 8bca went from −39.8 to −44.2% when
 Typhoeus's icon began to come up at her cooldown's end (kit assumption
 `typhoeus-combo-kept`), the one of six moved fights that got worse; the
@@ -438,14 +469,16 @@ icon queue would hold: a first place to look, not a finding.
    the scoreboard unchanged). **Ruled out:** the engine's per-hit kit
    Stagger in Hard 11's phase (×1.5 as the data's) and the phase's ×1.5;
    the cascade as the main cause (16% of the 12 fights' shortfall).
-   **Still possible:** Si's combo slashes' Stagger (about 30 a combo in
-   the log's bars, none in the kit's hits: 207f, 5082, 9a80, ad7f; agent
-   D's kit, unmeasured); the Hammer Bear Tower 15's drops of 24–31
-   (klbear_tower015: neither a weakness value nor a listed hit); a
-   status's Stagger (Lift, Knock Down) the probe doesn't count; an
+   **Still possible:** the Hammer Bear Tower 15's drops of 24–31
+   (klbear_tower015: neither a weakness value nor a listed hit; not a
+   Lift's: 5082 has none); an
    interrupt's frame (placed a frame before the bar that shows it, which
    may be up to seconds after the interrupt); the Rodin's phase-move
    refill as an enemy action (round 69's diff, before these rules).
+   **Found, round 124:** what looked like about 30 of Stagger at Si's
+   combos in 207f and 9a80 was Gilberta's forced Lift there (18.46) and
+   its Swordmancer hit (12): a Lift and a Knock Down deal Stagger of
+   their own, which the engine had not (docs/combat-mechanics.md §5).
 2. **The log's own holds: a measure gap and the perfect-dodge holds, no
    engine stop (round 67, agent A).** 2ca3's 7.23 s of log time for
    2.31 s of world time was its fixture's whole-game pause (`pauses`,
@@ -5755,8 +5788,8 @@ enemy facts list reaction statuses, not physical ones (scratch check,
   each instance.
 - Shatter's coefficient itself is checked at two AIs only (0 and 98.7);
   it shares the `{Damage}` value with the kinds checked to 287.
-- Lift / Knock Down Stagger × (1 + AI/200): the logs show no Stagger of
-  their own (4e5e 12219's one exception open), so nothing to scale.
+- Lift / Knock Down Stagger × (1 + AI/200): fixed, round 124 (the bar shows
+  it; docs/combat-mechanics.md §5).
 - Ember's status hits in 04d4 are ×1.0226 at AI 0 and 12 alike (Knock
   Down and Shatter): AI-independent, the ×1.023 her other hits there have
   too (accuracy plan: Ember low in every log, uniformly per build). Her
@@ -9063,8 +9096,6 @@ bound builders there were another agent's).
 - Arcane's talent 1, paramType 4 (−6 on the INT combo) ignored by the
   engine: a second cooldown cut would make INT combos twice as frequent
   (kit review N1; an in-game timing decides).
-- 4e5e at 12219 ms: Estella's Lift lists Stagger 10 apart from her
-  ultimate's 24, the one exception of 156 to the shared-event rule.
 - 1d91: Typhoeus's natural-triggered hits get Barrage Array's +0.10 in the
   engine, which the damage doesn't show (seen before the lance fix: recheck).
 - From the roadmap: Snowshine ×0.96

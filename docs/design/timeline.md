@@ -598,8 +598,9 @@ enemy to give the schedule the logs' rate of moments, no more: Rhodagn's
 frames), the Centurion's 6.5 s 6.6 (its skills are one hit each); an enemy
 without a measured rhythm takes 8.5 s (tests/enemy-attacks.test.ts holds
 both rates). Charges: Catcher's combos in 04d4, 74.5 s apart (sd 27 s), the
-first at 6.2 s; Rhodagn's interrupted charges, 6 in 505 s of his 7 fights
-of 36 s or more (7e19's at 6.32 and 25.81 s): one per 84 s, a lower bound.
+first at 6.2 s; Rhodagn's interrupted charges, 4 in 505 s of his 7 fights
+of 36 s or more: one per 126 s, a lower bound (7e19's 6.32 and 25.81 s,
+counted with them until round 124, are Ember's guard beside a Knock Down).
 
 **Taken, not dodged.** The schedule's attacks hit: `attacked` on every
 target, never a perfect dodge (options.dodge stays off). The logs agree for

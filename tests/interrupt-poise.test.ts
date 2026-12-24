@@ -5,9 +5,9 @@
 // resources.ts interruptPoise) at the frames the log's bar shows (packages/logs stage.ts loggedInterrupts).
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { advance, createContext, FPS, init, setPoise, type Build, type EnemyActionSpec, type TimelineScenario } from "@efsim/engine";
+import { advance, createContext, FPS, init, setPoise, type Build, type EnemyActionSpec, type LandedHit, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { loggedInterrupts, stageFactorsOf, type LogFixture } from "@efsim/logs";
+import { fixtureData, landedStaggerByMoment, landingStatusStagger, logBuffReplay, loggedInterrupts, stageFactorsOf, type LogFixture } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -64,6 +64,7 @@ describe("an enemy action `interrupt`", () => {
 
 describe("loggedInterrupts", () => {
   // A logged hit with a Stagger record: the bar after it and what it dealt.
+  const none = () => [];
   const hit = (t: number, bar: number, dealt: number) => ({ t, poise: { bar, dealt } }) as unknown as LogFixture["hits"][number];
 
   it("finds Hard 11's 100 (×1.5 in the phase) in a bar drop no kit Stagger explains, and none in one that fits no value", () => {
@@ -72,19 +73,58 @@ describe("loggedInterrupts", () => {
     if (!phase) throw new Error("c6d8 has a break phase");
     const t = phase.from + 1000;
     const hits = [hit(t, 900, 10), hit(t + 2000, 740, 10), hit(t + 4000, 690, 10)];
-    const found = loggedInterrupts(data, { ...fx, hits }, () => 0);
+    const found = loggedInterrupts(data, { ...fx, hits }, none);
     expect(found).toEqual([{ t: t + 2000, from: t, poise: 100, count: 1, drop: 150, kit: 0 }]);
     // The kit's own Stagger between the two bars is taken out first: 150 of kit Stagger leaves no interrupt.
-    expect(loggedInterrupts(data, { ...fx, hits }, (a) => (a === t ? 100 : 0))).toEqual([]);
+    expect(loggedInterrupts(data, { ...fx, hits }, () => [0, 100, 0].map((before) => ({ at: 0, before })))).toEqual([]);
+  });
+
+  it("takes from a drop what lands at the later moment beyond what its lines account for", () => {
+    const fx = devFixture("7e19");
+    const hits = [hit(1000, 500, 10), hit(2000, 470, 10)];
+    const read = (at: number) => loggedInterrupts(data, { ...fx, hits }, () => [{ at: 10, before: 0 }, { at, before: 0 }]).map((x) => [x.count, x.kit]);
+    // The line's own 10 is no part of the drop above it; a Lift's 20 beside it is.
+    expect(read(10)).toEqual([[1, 0]]);
+    expect(read(30)).toEqual([]);
+  });
+
+  it("reads neither a Knock Down's own Stagger nor a triggered hit's as an interrupt", () => {
+    // 7e19 6.32 and 25.81 s: a Knock Down's 10 and the guard's 10 beside the battle skill's; 3f78 9.69 s: 15 of
+    // triggered hits that no line lists.
+    const read = (id: string, of: (h: LandedHit) => boolean = () => true) => {
+      const fx = devFixture(id);
+      const versioned = fixtureData(data, fx);
+      return loggedInterrupts(versioned, fx, landedStaggerByMoment(versioned, logBuffReplay(data, fx).replay.hits.filter(of))).map((x) => x.t / 1000);
+    };
+    expect(read("7e19")).toEqual([]);
+    expect(read("7e19", (h) => h.inputs?.kind !== "status")).toHaveLength(2);
+    expect(read("3f78")).toEqual([expect.closeTo(58.9, 1)]);
+    expect(read("3f78", (h) => !h.fired)).toHaveLength(2);
   });
 
   it("finds the Rodin's 20 (two at once too), and nothing for an enemy without a weakness skill", () => {
     const fx = devFixture("7e19");
     expect(fx.enemy.id.startsWith(RODIN)).toBe(true);
     const hits = [hit(1000, 500, 10), hit(2000, 480, 0), hit(3000, 440, 0)];
-    expect(loggedInterrupts(data, { ...fx, hits }, () => 0).map((x) => [x.poise, x.count])).toEqual([[20, 1], [20, 2]]);
+    expect(loggedInterrupts(data, { ...fx, hits }, none).map((x) => [x.poise, x.count])).toEqual([[20, 1], [20, 2]]);
     const other = Object.keys(data.enemies).find((id) => !data.enemies[id]?.weaknessPoise);
     if (!other) throw new Error("an enemy without a weakness skill");
-    expect(loggedInterrupts(data, { ...fx, enemy: { ...fx.enemy, id: other }, hits }, () => 0)).toEqual([]);
+    expect(loggedInterrupts(data, { ...fx, enemy: { ...fx.enemy, id: other }, hits }, none)).toEqual([]);
+  });
+});
+
+describe("landedStaggerByMoment", () => {
+  it("counts each landing once: at the nearest moment within a frame, else before the next one", () => {
+    const fx = devFixture("7e19");
+    const hits = logBuffReplay(data, fx).replay.hits;
+    const lift = hits.find((h) => h.inputs?.kind === "status" && h.inputs.reaction.kind === "knockdown");
+    if (!lift) throw new Error("7e19 has a Knock Down");
+    const ms = (frame: number) => (frame * 1000) / FPS;
+    const read = (...frames: number[]) => landedStaggerByMoment(data, [lift])(frames.map(ms)).map((m) => [m.at, m.before]);
+    const own = landingStatusStagger(data, lift);
+    expect(own).toBeGreaterThanOrEqual(10);
+    expect(read(lift.frame - 1, lift.frame)).toEqual([[0, 0], [own, 0]]);
+    expect(read(lift.frame - 1, lift.frame + 1)).toEqual([[own, 0], [0, 0]]);
+    expect(read(lift.frame - 9, lift.frame + 9)).toEqual([[0, 0], [0, own]]);
   });
 });
