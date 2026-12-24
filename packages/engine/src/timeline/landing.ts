@@ -724,6 +724,7 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   const scope: LandingScope = { ctx, hit, kitHit, kind, build, panel, castIndex, late, away, controlled, castLink, memo: {} };
   const before = landingSituation(scope, st);
   const buffsAtLanding = st.buffs;
+  const staggerAtLanding = st.stagger;
   const happens = (h: PendingHit) => {
     const def = h === hit ? kitHit : pendingHitDef(ctx, h).kitHit;
     return !def.if || decide(def.if, evalContext(ctx.data, build, panel, hit.skillId, before));
@@ -827,8 +828,9 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     ],
     situation: ownSituation,
     // Its modifiers' conditions see the enemy and the buffs as the damage is computed: after the hit's own applications and
-    // beforeDamage buffs (whose modifiers count for it: Yvonne's 10th layer gives its Crit DMG to the shot that adds it).
-    ...(st.enemy !== before.enemy || st.buffs !== buffsAtLanding ? { modifierSituation: { ...before, consumed, ...buffSituation(landingSituation(scope, st, consumed)) } } : {}),
+    // beforeDamage buffs (whose modifiers count for it: Yvonne's 10th layer gives its Crit DMG to the shot that adds it),
+    // and Staggered by the Lift before it as its × 1.3 does (tests/lean-rules.test.ts "Stagger").
+    ...(st.enemy !== before.enemy || st.buffs !== buffsAtLanding || st.stagger !== staggerAtLanding ? { modifierSituation: { ...before, consumed, ...buffSituation(landingSituation(scope, st, consumed)) } } : {}),
   } };
   const result = !withDamage || away ? null : !inputs ? fixedHit(skill.skillId, kitHit, hit.fixed as number) : landingDamage(ctx.data, ctx.scenario.target, inputs);
   const facts = (): LandingFacts => {

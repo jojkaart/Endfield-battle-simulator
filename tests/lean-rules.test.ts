@@ -261,13 +261,13 @@ describe("Stagger", () => {
     expect(play({ a: kit }, [[0, "a.lift"]], { durationFrames: 30 }).state.stagger.bar).toBe(280 - 15 - 20);
   });
 
-  it("falls by a Lift's 10 × its operator's Stagger efficiency, but not one for Final Strikes alone", () => {
-    const bar = (more: { decorations?: "finalStrike"[] }) => {
+  it("falls by a Lift's or Knock Down's 10 × its operator's Stagger efficiency, but not one for Final Strikes alone", () => {
+    const bar = (what: "lift" | "knockdown", more: { decorations?: "finalStrike"[] }) => {
       const buffs = [raises("force", 0, { modifiers: [{ attr: 26, value: 0.5, ...more }] })];
-      const kit = { skills: { lift: status("lift", true, 20) }, buffs, triggers: [when("force", onCast("battle"), gives("force"))] };
-      return play({ a: kit }, [[0, "a.lift"]], { durationFrames: 30 }).state.stagger.bar;
+      const kit = { skills: { press: status(what, true, 20) }, buffs, triggers: [when("force", onCast("battle"), gives("force"))] };
+      return play({ a: kit }, [[0, "a.press"]], { durationFrames: 30 }).state.stagger.bar;
     };
-    expect([bar({}), bar({ decorations: ["finalStrike"] })]).toEqual([280 - 15 - 30, 280 - 10 - 20]);
+    for (const what of ["lift", "knockdown"] as const) expect([bar(what, {}), bar(what, { decorations: ["finalStrike"] })]).toEqual([280 - 15 - 30, 280 - 10 - 20]);
   });
 
   it("breaks at a Lift before the hit that made it, which the Stagger raises and the Lift's own damage misses", () => {
@@ -275,6 +275,12 @@ describe("Stagger", () => {
     const { landed } = play({ a: { skills } }, [[0, "a.heavy"], [40, "a.strike"], [80, "a.lift"]]);
     const unbroken = play({ a: { skills } }, [[80, "a.lift"]]).landed;
     expect(landed.slice(1)).toEqual([[45, "a.strike 1", 1], unbroken[0], [85, "a.lift 1", 1.3]]);
+  });
+
+  it("raises the hit behind a Lift that breaks the bar by what is for a Staggered enemy too", () => {
+    const buffs = [raises("while", 0, { modifiers: [{ zone: "amp", value: 0.5, if: { enemyStaggered: true } }] })];
+    const kit = { skills: { lift: status("lift", true), heavy: { kind: "battle", hits: [{ poise: 275 }] } }, buffs, triggers: [when("while", onCast("battle"), gives("while"))] } as const;
+    expect(play({ a: kit }, [[0, "a.heavy"], [40, "a.lift"]]).landed.at(-1)).toEqual([45, "a.lift 1", 1.95]);
   });
 
   it("tells the triggers on a Stagger of a Lift's before the hit behind it lands", () => {

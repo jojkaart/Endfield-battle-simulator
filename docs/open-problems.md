@@ -303,9 +303,10 @@ engine had not (docs/combat-mechanics.md §5). The 35 fights with one
 **Still possible** for the rest: hits that take 5 or 15 more than listed
 now and then (Arcane's battle skill 5 in 26 of 103, in nine fights at her
 Corrosion; Si's fifth attack 15 in 18 of
-104); Rhodagn below 70% HP, whose Stagger any damage ends (test 100; not
-in the engine: 4e5e −16.5 → −29.3% for a Stagger the log cuts to
-nothing); 5082's and ad7f's bars, which never break.
+104); Rhodagn's phase change (test 100; not in the engine: 4e5e −16.5 →
+−29.3% for a Stagger the log cuts to nothing): from his HP at 70% until
+the move that refills his bar, any damage ends his Stagger, once a fight;
+the logs' five Staggers after that move, all below 70%, run their length; 5082's and ad7f's bars, which never break.
 
 **Open, what a Lift's or Knock Down's bar shows (round 124,** `node
 scripts/probes/stagger/status-stagger.ts --list`**).** (1) *The replay's
