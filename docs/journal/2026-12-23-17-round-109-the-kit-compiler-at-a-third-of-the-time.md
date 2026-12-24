@@ -72,13 +72,15 @@ would be left, above the 0.25 the try was to reach. So nothing was built.
 --lists 200`), none different: 131 of them are the same refusal by name, 3 the
 same error of the compiler, on kits changed at random.
 
-**The hand-over,** a second small change: one running core for all fights of a
-process, loaded again when another plays, and the place of a misfit looked for
-only after a plain read failed. A load went from 3.4 to 2.1 and from 5.2 to 3.2
-ms, a new team to ×0.90 and ×0.91; of a candidate on 6 seeds that is ×0.97 on
-one team and inside the noise on the other. A test holds that the shared core's
-memory stays level over 200 fights handed over.
+**The hand-over,** a second small change: the core looks for the place of a
+misfit only after a plain read failed (a load ×0.70 on the Typhoeus team,
+inside the noise on the Gilberta team). One running core for all fights, loaded
+again when another plays, was built and taken out: the two together were ×0.97
+of a candidate on 6 seeds on one team and inside the noise on the other, and
+every change of fight cost 2 to 3 ms, which a search on two starts in turn pays
+each time.
 
 **For a gear step:** a third of its compiles are a team at its other start. For
 all 107 example fights that compile, both starts give the same fight but for
-the operators' `energyAtStart`, so one compile can serve both.
+the operators' `energyAtStart`, so one compile can serve both. The place for it
+is a play's arguments: the roadmap has it as the lean core's next step.

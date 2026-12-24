@@ -393,10 +393,12 @@ this size isn't made in much less. Between fights a compile costs about twice as
 25 and 37. With handing the fight over, a new team is then 24 and 26% of a gear candidate played on 6 seeds (37 and 39%
 before), 11 and 12% on 16 seeds and 5 and 6% of a rules report's 48.
 
-*The hand-over* (round 109): one core runs for all fights of a process (core.ts `running`) and is loaded anew when another
-fight plays, so two fights asked in turn are loaded in turn, 2 to 3 ms each time; and it reads plainly, keeping track of the
-place only for a text that didn't fit (border.rs `asked`). A load went from 3.4 to 2.1 ms and from 5.2 to 3.2, a new team to
-×0.90 (0.86 to 0.94) and ×0.91 (0.85 to 0.97) of what it was after the compiler's round.
+*The hand-over* (round 109): the core reads plainly, keeping track of the place only for a text that didn't fit (border.rs
+`asked`): a load of the Typhoeus team takes ×0.70 (0.57 to 0.87; 3.3 to 2.1 ms), the Gilberta team's change (2.5 to 2.1) is
+inside the noise. *One core for all fights of a process*, loaded anew when another plays, was tried and taken out: with the plain
+reading it made a gear candidate on 6 seeds ×0.97 (0.96 to 0.99) on one team and nothing measurable on the other, and cost 2
+to 3 ms at every change of fight, which a search that plays a list on both starts in turn pays each time. Worth another look
+once the start is an argument of a play: the two starts are one fight then.
 
 *Two stages, not built* (round 109): the kits first, a candidate's gear after. A piece of the same set changes only the
 panel and what reads it, by estimate 0.7 to 1 ms in place of 4; round 108 counted what that saves a gear step: 0.7 of 17 s.
