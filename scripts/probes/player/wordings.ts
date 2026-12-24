@@ -44,6 +44,18 @@ function inRanges(cue: PolicyCue): PolicyCue {
 /** The one wording that says more: the player must read which skill the button shows, a look after every change of it. */
 export const BY_LABEL = "a rule for each skill its button shows";
 
+/** What a cue asks for beside the absence of an operator's states that change the button (Si's Artful Intent); null: it asks for none. */
+function withoutSigns(data: GameData, operator: string, cue: PolicyCue): PolicyCue | null {
+  if ("all" in cue) {
+    const parts = cue.all.map((c) => withoutSigns(data, operator, c));
+    return parts.every((c) => c === null) ? null : { all: parts.map((c, i) => c ?? (cue.all[i] as PolicyCue)) };
+  }
+  if (!("not" in cue) || !("buff" in cue.not) || cue.not.buff.operator !== operator) return null;
+  const { buff } = cue.not.buff;
+  const sign = data.kits.operators[operator]?.buffs?.find((b) => b.id === buff)?.visible;
+  return typeof sign === "object" && sign.why.startsWith("the battle-skill button becomes") ? always : null;
+}
+
 /** Each wording: the list said otherwise (`controlled`: the operator whose basic attacks fill the time between the rules). */
 export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: string, data: GameData) => RuleList>> = {
   twice: eachRule((r) => [r, r]),
@@ -62,14 +74,30 @@ export const WORDINGS: Readonly<Record<string, (list: RuleList, controlled: stri
     return { ...list, rules: list.rules.map((r) => (stepsOf(r)[0]?.cast === "battle" ? { ...r, when: free(r.when) } : r)) };
   },
   "rules that never fire": (list) => ({ ...list, rules: [...list.rules.map((r) => ({ ...r, when: both(r.when, { sp: { atLeast: 301 } }) })), ...list.rules] }),
-  // Each battle skill says a lower SP of its own beside its cost: 99, 98, …
-  "a lower SP beside the cost": (list) => ({ ...list, rules: list.rules.map((r, i) => (stepsOf(r)[0]?.cast === "battle" ? { ...r, when: both(r.when, { sp: { atLeast: 99 - i } }) } : r)) }),
+  // Each rule that asks for SP says a lower amount of its own beside it: 1, 2, … less.
+  "a lower SP beside the SP asked for": (list) => ({
+    ...list,
+    rules: list.rules.map((r, i) => {
+      const asked = ("all" in r.when ? r.when.all : [r.when]).flatMap((c) => ("sp" in c ? (c.sp.atLeast ?? []) : []));
+      return asked.length ? { ...r, when: both(r.when, { sp: { atLeast: Math.max(0, Math.max(...asked) - 1 - i) } }) } : r;
+    }),
+  }),
   [BY_LABEL]: (list, _controlled, data) => ({
     ...list,
     rules: list.rules.flatMap((r) => {
       const [first, ...rest] = stepsOf(r) as [PolicyStep, ...PolicyStep[]];
       const labels = (data.kits.operators[first.operator]?.skills ?? []).filter((s) => s.kind === first.cast && !s.followUpOnly).map((s) => s.label ?? s.skillId);
       return first.shows !== undefined || labels.length < 2 ? [r] : labels.map((shows) => ({ ...r, do: [{ ...first, shows }, ...rest] }));
+    }),
+  }),
+  // "While Artful Intent isn't up" as "if the button shows the plain battle skill".
+  "a state that changes the button, by the button": (list, _controlled, data) => ({
+    ...list,
+    rules: list.rules.map((r) => {
+      const [first, ...rest] = stepsOf(r) as [PolicyStep, ...PolicyStep[]];
+      const when = first.cast === "battle" && first.shows === undefined ? withoutSigns(data, first.operator, r.when) : null;
+      const plain = data.kits.operators[first.operator]?.skills.find((s) => s.kind === "battle" && s.skillId.endsWith("_normal_skill"));
+      return when && plain ? { ...r, when, do: [{ ...first, shows: plain.label ?? plain.skillId }, ...rest] } : r;
     }),
   }),
   // The press the driver makes anyway where no rule does.

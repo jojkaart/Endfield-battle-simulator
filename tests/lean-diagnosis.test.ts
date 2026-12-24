@@ -149,7 +149,8 @@ describe("the combos' icons", () => {
     const begun = (first: "a" | "b") => {
       const later = { a: "b", b: "a" }[first] as "a" | "b";
       const rules = [{ when: never, do: steps(["b", "battle"], ["b", "combo"]) }, { when: always, do: steps([first, "battle"], [later, "combo"]) }];
-      return diagnosed(kits, { rules }, { durationFrames: 45 }).startedBehind;
+      // Both icons are up before the strike of frame 10.
+      return diagnosed({ a: kits.a, b: { ...kits.b, triggers: [lights(5)] } }, { rules }, { durationFrames: 45 }).startedBehind;
     };
     expect([begun("a"), begun("b")]).toEqual([[0, 1], [0, 0]]);
     // The older one is its own first press.

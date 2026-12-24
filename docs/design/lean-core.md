@@ -501,7 +501,9 @@ followed once, by what he has noticed, some rule for its press asks for it: the 
   32 such lists is refused by name; the example lists' rules have at most two, and at most six things.
 - *Presses*: which rules begin with it; the stream of its counts' draws.
 - *Delays*: per class a table, the share of draws that take no longer than so many frames (15 s at most, 450 numbers; only
-  for classes the list reads). "Noticed" is then one look-up, `draw < shares[frames since the change]`: no logarithm and
+  for classes the list reads). A thing names two: its class's, and the one that counts from when no combo is called for,
+  a gauge's the icon's ([where the player looks](rules.md#where-the-player-looks-round-119-2026-12-24)); every other thing
+  names its own twice. "Noticed" is then one look-up, `draw < shares[frames since the change]`: no logarithm and
   no search in the core. A wait counted in the head is such a table too, of the frames since the press it counts from.
   The engine's player reads the same tables (policyplayer.ts makes them), so no draw can round differently on the two
   sides: with its approximation of the normal quantile there and one of the distribution here, 2 draws in 100,000 would.
@@ -509,8 +511,8 @@ followed once, by what he has noticed, some rule for its press asks for it: the 
 **What the player keeps in a fight**, in a file of its own beside `player.rs` (`noticing.rs`): per thing whether it is so
 (or so, but its combo still behind an older icon) and the frame that changed, if there is something left to notice; per
 press the draw it is called for with, when it was last made and the Final Strikes since one of its rules was followed;
-whether his own skill has just changed things. It is made
-with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
+whether his own skill has just changed things; since when no rule calls for a combo, so that he looks at the gauges. It
+is made with the fight, never grows, and is no part of `Fight`: the rules above it can't name it.
 
 **Whom he controls** is the fight's to know (acting.rs). The attack button is theirs, and a Final Strike counts whoever's it
 is. When a teammate's ultimate took control he takes his own operator back before he looks at anything else, without a

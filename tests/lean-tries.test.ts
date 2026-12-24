@@ -3,7 +3,7 @@
 // else is done.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { FPS, rolloutCues, type KitTrigger, type PolicyCue, type PolicyStep } from "@efsim/engine";
+import { FPS, rolloutCues, type KitTrigger, type PlayerProfile, type PolicyCue, type PolicyStep } from "@efsim/engine";
 import { LeanCore, RuleFight, builtCore, compileFight, compileRules, decisionsOf, energyAtStart, type FightRecord, type Moment, type Tries } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { readFight } from "../scripts/lean.ts";
@@ -20,11 +20,14 @@ const always: PolicyCue = { sp: { atLeast: 0 } };
 const never: PolicyCue = { any: [] };
 const attack: PolicyStep = { operator: IDS.a, cast: "basic" };
 
+/** One who takes 30 frames over a gauge whatever else there is to see: longer than a strike lasts. */
+const SLOW: PlayerProfile = { ...STEADY, delays: { ...STEADY.delays, icon: STEADY.delays.gauge } };
+
 /** What a list's fight has dealt after each try, in hits of 100% ATK. */
 function tried(kits: Parameters<typeof fightOf>[0], rules: Rules, asked: Pick<Tries, "moments" | "horizons">, cues: readonly PolicyCue[] = []): Moment[] {
   const { data, scenario } = fightOf(kits, { durationFrames: 200 });
   const { model, names } = compileFight(data, scenario);
-  const list = compileRules(names, listOf(rules), STEADY);
+  const list = compileRules(names, listOf(rules), SLOW);
   const looked = compileRules(names, { opener: [], rules: cues.map((when) => ({ when, do: attack })) }, null);
   const told = new LeanCore(model, "checked").branch({ seed: 1, energy: energyAtStart(names, scenario), list, cues: looked, ...asked });
   return told.map(({ cues: held, damages }) => ({ cues: held, damages: damages.map((damage) => damage?.map((x) => Number((x / UNIT).toFixed(4))) ?? null) }));

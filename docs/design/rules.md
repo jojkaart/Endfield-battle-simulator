@@ -2014,6 +2014,8 @@ so it must be worth the same.
   (off cooldown, SP or energy there, the icon up), and again after each
   press of it. A battle skill's button is the gauge's class, a combo's the
   icon's, an ultimate's the ultimate's.
+- **A gauge** is noticed as fast as an icon while the player looks there:
+  "Where the player looks", below.
 - **One draw per call.** A press is called for from the frame one of its
   rules holds until none does or it is pressed. One uniform draw, by that
   frame, says how attentive the player is meanwhile; each class turns it
@@ -2059,12 +2061,117 @@ skill's doing.
   new ("SP at least 60" beside "at least 100") took part in the draw and
   so changed the delay.
 
-**What a wording is worth**: nothing. Eleven of the twelve of `node
+#### Where the player looks (round 119, 2026-12-24)
+
+The owner, asked how soon they notice that there is SP for the skill they
+want next: "Noticing the SP depends on whether a battle skill is the next
+thing I'm wanting to do in the fight. If it is, you can expect almost
+immediate usage of the SP for a skill, if it isn't it could take me several
+seconds. It really depends on where my attention is." And: "plus, it depends
+on if I'm executing a specific sequence of skills that I've done so often
+it's in muscle memory as well as a single cohesive unit in my mind as a
+concept."
+
+**The rule.** While no rule calls for a combo, the player looks at the
+gauges: a change of one is noticed after the icon's delay, counted from the
+change or from when that began, the later. While one does, by the gauge's own
+delay, as before; whichever is over first counts. It holds for the whole
+class: SP, the HUD's stacks, a visible buff, a battle skill's button. So
+`logs` takes 0.89 s at the median and `casual` 1.21 s where it was 2.51 and
+3.58; `tight` has no classes and stays.
+
+- **A combo** takes the attention from the frame its icon is up and a rule
+  wants it, before the player has noticed it: it pops up where they look.
+  One that no rule wants takes none, nor one behind an older icon.
+- **An ultimate** takes none: its icon is in a corner, and once noticed it is
+  pressed. Counted like a combo, it kept the player from the gauges for a
+  fifth of the fight on three lists, before they had seen it.
+- **What the list wants next** needs no saying. Where a battle rule lacks more
+  than SP, seeing the SP early changes nothing; a version that asked whether
+  SP is the last thing missing, and nothing above it wanted, played the lists
+  the same but for the noise. So several amounts of SP are one gauge, each
+  seen as it is passed, a skill's own cost too.
+- **A rule above the combo's** is slowed all the same: the icon is what the
+  player sees, whatever the list prefers.
+- **A second look.** One field says since when the player looks there, for all
+  gauges. So SP already noticed has to be seen again if a combo lights up
+  before the skill is pressed. A memory per thing moves the lists by −2 to
+  +4% and is a field each; the logs' players too take 1.3 s from their last
+  press (below).
+- **A rule's later presses** and the opener need no look at all: the second
+  press of a sequence that waits for SP is made on the frame the SP is there.
+  That is the owner's sequence in muscle memory. Its first press is wanted
+  like any other. A longer one is two rules, the second's cue `since` the
+  first's last press.
+- **A rollout** that holds a rule back leaves its combo wanted, so the gauges
+  stay slow meanwhile, where a list with that condition would leave the player
+  free. Rollouts only propose edits; whole fights judge them.
+
+**What the logs say**: the 50 presses whose last gate was SP
+(scripts/probes/player/cue-causes.ts, 103 logs), in seconds, and the simulated
+player's battle skills whose button was the last thing to come
+(scripts/probes/player/gauge-waits.ts, five lists):
+
+| | n | p10 | p25 | p50 | p75 | p90 | > 5 s |
+|---|---|---|---|---|---|---|---|
+| the logs | 50 | 0.30 | 1.03 | 2.37 | 6.30 | 10.63 | 40% |
+| nothing pressed since, nothing else ready | 24 | 0.27 | 0.40 | 1.57 | 5.83 | 6.53 | 29% |
+| a combo or ultimate ready, and left | 8 | 0.30 | 0.47 | 2.70 | 6.23 | 10.03 | 38% |
+| something else pressed since | 18 | 0.97 | 1.80 | 5.30 | 8.80 | 10.63 | 56% |
+| the same, from that last press | 18 | 0.63 | 0.97 | 1.33 | 2.67 | 8.23 | |
+| `logs`, before | 163 | 0.60 | 1.60 | 3.17 | 6.00 | 9.20 | 30% |
+| `logs`, now | 214 | 0.33 | 0.90 | 1.93 | 3.30 | 7.23 | 17% |
+| `casual`, now | 179 | 0.53 | 1.20 | 2.37 | 4.70 | 9.13 | 23% |
+
+The quick half fits, better than before. The slow tail doesn't: the logs have
+twice as many waits over 5 s. SP saved on purpose may be the difference, but
+nothing in the logs shows it. So for this class `logs` is no longer a plain
+fit to the logs: the owner's account decides, which the logs, with 50 cases, don't
+contradict. Hold-outs weren't read.
+
+**What it changes** (48 seeds from 4001, both starts, 300 s; thousands of DPS
+before → after and the paired change in %, its error 0.8 to 1.5):
+
+| List | `casual` | `logs` |
+|---|---|---|
+| Gilberta's embers | 73.4 → 75.3 (+2.6) | 78.4 → 80.6 (+2.8) |
+| Gilberta's new gear | 73.0 → 73.8 (+1.1) | 76.6 → 77.2 (+0.8) |
+| Gilberta's / its precise list | 68.6 → 69.5 (+1.4) / 65.3 → 72.6 (+11.1) | 73.0 → 75.5 (+3.4) / 72.1 → 80.0 (+10.9) |
+| Pogranichnik's / precise | 62.2 → 66.8 (+7.4) / 61.9 → 66.8 (+7.8) | 68.2 → 70.5 (+3.5) / 67.9 → 73.9 (+8.8) |
+| Perlica's / precise | 60.3 → 64.3 (+6.7) / 57.0 → 61.0 (+7.0) | 65.2 → 68.3 (+4.7) / 62.7 → 68.2 (+8.7) |
+| Arcane's / precise | 59.7 → 61.1 (+2.3) / 58.4 → 60.4 (+3.3) | 62.6 → 64.1 (+2.4) / 61.3 → 65.3 (+6.5) |
+| Mimino's casual / the example | 57.8 → 59.6 (+3.2) / 55.8 → 59.7 (+7.0) | 61.3 → 63.5 (+3.5) / 60.3 → 65.8 (+9.1) |
+| Mimino's new gear, casual | 62.3 → 64.0 (+2.8) | 66.6 → 67.4 (+1.1) |
+| Typhoeus–Kay casual / the example | 64.0 → 66.5 (+3.9) / 63.1 → 65.7 (+4.2) | 67.2 → 70.3 (+4.6) / 66.6 → 70.2 (+5.4) |
+| Typhoeus–Perlica | 55.3 → 60.5 (+9.4) | 59.4 → 63.7 (+7.3) |
+| Estella | 39.5 → 42.9 (+8.8) | 42.3 → 45.5 (+7.4) |
+| Ink Melt | 48.1 → 50.5 (+4.9) | 49.4 → 52.7 (+6.7) |
+
+Gilberta's precise list is now her best under both players. The three best
+teams stay (Gilberta's embers, new gear and own); under `casual`
+Pogranichnik's passes Typhoeus–Kay and Perlica's passes Mimino's new gear,
+both within 1%, and Typhoeus–Perlica passes Mimino's; under `logs` Perlica's
+and Typhoeus–Perlica do. The player is still the logs' kind: `casual` makes 19.3 to 25.2 skill
+presses a minute on eight of the lists (18.7 to 24.4 before), `logs` 19.7 to
+26.1; the logs' players a median 24.3, half of them 22.2 to 28.4.
+
+Lists compared or searched under `casual` or `logs` before this were played by
+the old player. At a glance of 0.5 s in place of the icon's delay (tried with
+SP alone) casual lists moved by a further −2 to +4%, and only teams within 1%
+changed places.
+
+*Considered and dropped*: SP alone at a glance, a visible buff and the stacks
+as before: "while Artful Intent isn't up" and "if the button shows the plain
+battle skill", one sign, were then up to 2.4% ± 0.7 apart. No delay of its
+own for a gauge while something else is wanted (tried while an ultimate
+counted too): a press that is held for long stops some lists (−30 to −55%).
+
+**What a wording is worth**: nothing. Twelve of the thirteen of `node
 scripts/probes/player/wordings.ts` play the Akekuri list to the hit as it
 is written (casual, 8 seeds from 13101, both starts, 300 s: +0.0% ± 0.0
 each; tight, that list and Estella's, 2 seeds: +0.0% ± 0.0 each), and
 tests/noticing.test.ts holds that for every player on a list of its own.
-The twelfth, a rule for each skill a button shows, says more: the player
+The thirteenth, a rule for each skill a button shows, says more: the player
 has to read the button whenever it changes. It gains nothing beyond the noise: on
 the Akekuri list with Si's battle skill at 100 SP whatever the button shows
 −0.5% ± 1.7 (casual) and −0.3% ± 0.2 (tight), with Mimino's so +1.3% ± 1.6
@@ -2081,6 +2188,11 @@ engine before round 91):
 | split by the enemy's infliction | −15.1% ± 1.6 | −7.9% ± 1.8 | −14.1% ± 1.1 |
 | split by a half full Stagger bar | −0.5% ± 1.9 | +0.0% ± 1.7 | −1.8% ± 1.4 |
 | "at least 0 SP" for "at least 100" | +5.3% ± 1.4 | +1.4% ± 1.1 | +1.7% ± 1.2 |
+
+Under the player of round 119 all twelve are again +0.0% ± 0.0, `casual` and
+`logs`, on Gilberta's embers list, the Mimino example, Typhoeus–Perlica and
+Estella's (16 seeds from 13101); among them, since that round, a state that
+changes a button said by the button.
 
 Lists compared under `casual` or `logs` before 2026-12-22 were played by the
 old player; they are redone with the next search (`shut`).
@@ -2304,9 +2416,11 @@ of the core and 15 of the compiler, no new state beside the flag; a list
 reworded plays the same under it. What would reopen it: logs of players
 known to be casual, or a kit whose icons teammates' own attacks light.
 
-**The gauge is the number to doubt.** What decides between lists is how fast
+**The gauge was the number to doubt**, which round 119 took up ("Where the
+player looks", above). What decides between lists is how fast
 the player sees SP cross a cost, and that class rests on 53 presses, most of
-them SP saved on purpose. Under the icon's numbers for the gauge (scripts/probes/player/lists-by-player.ts):
+them perhaps SP saved on purpose. Under the icon's numbers for the gauge at all
+times (round 117, scripts/probes/player/lists-by-player.ts):
 
 | | `casual` | `logs` |
 |---|---|---|
@@ -2316,7 +2430,8 @@ them SP saved on purpose. Under the icon's numbers for the gauge (scripts/probes
 With it Gilberta's precise list, 5% behind under `casual`, is 6% ahead.
 
 Every profile's numbers (`efsim player --player <name>` prints median,
-mean, 90th and 99th percentiles and the miss share per class):
+mean, 90th and 99th percentiles and the miss share per class; the gauge's
+only while a combo is wanted, the icon's otherwise):
 
 | Class | logs median / mean / miss | casual median / mean / miss |
 |---|---|---|
