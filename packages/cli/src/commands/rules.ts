@@ -93,7 +93,7 @@ export default command({
                                           alone (spare SP, "shows", a reaction's setup set) and a few random ones,
                                           screened on common seeds, the best played on more, one kept a round when its
                                           gain clears twice its standard error; the final list to --out
-                [--rounds n] [--random n] Rounds at most (default 6), random edits a round (default 4)
+                [--rounds n] [--random n] Rounds at most (default 12), random edits a round (default 4)
                 [--penalty p]             What a point of a list's complexity costs its score (default 0.002)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
                                           the best n (default 4) are played on (default 32)

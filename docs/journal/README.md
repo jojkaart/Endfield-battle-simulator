@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Round 113, the build: no search needs the old engine](2026-12-24-10-round-113-the-build-no-search-needs-the-old-engine.md)
 - [2026-12-24: Round 115: a team compiled once for both starts](2026-12-24-08-round-115-a-team-compiled-once-for-both-starts.md)
 - [2026-12-24: Round 113: the guided search without the old engine, planned](2026-12-24-07-round-113-the-guided-search-without-the-old-engine-planned.md)
 - [2026-12-24: Round 114: the lean core's tools](2026-12-24-05-round-114-the-lean-core-s-tools.md)

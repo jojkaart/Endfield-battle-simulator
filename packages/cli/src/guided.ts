@@ -39,6 +39,7 @@ import {
   editRuleList,
   judgeEdit,
   listEdits,
+  pairEdits,
   mergeEdits,
   learnability,
   pairedGain,
@@ -99,7 +100,7 @@ export interface GuidedOptions extends PlayOptions {
   readonly maxSeeds?: number;
   /** Screened candidates played on the confirm seeds each round (default 4). */
   readonly extend?: number;
-  /** Rounds at most (default 6; the second in a row that keeps nothing is the last anyway). */
+  /** Rounds at most (default 12; the second in a row that keeps nothing is the last anyway). */
   readonly rounds?: number;
   /** Random edits a round (default 4). */
   readonly random?: number;
@@ -408,30 +409,31 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
     }
   }
-  for (let round = 1; round <= (o.rounds ?? 6); round++) {
+  for (let round = 1; round <= (o.rounds ?? 12); round++) {
     let curDps = objectiveOf(curRuns);
-    const random: Candidate[] = [];
-    for (let i = 0; i < 40 && random.length < (o.random ?? 4); i++) {
-      const list = editRuleList(randomRng, randomPool, cur, 12);
-      if (!tried.has(JSON.stringify(list))) random.push({ list, kind: "random", text: "A random edit" });
-    }
-    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round);
-    o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
     const cands: Candidate[] = [];
-    for (const c of [...listEdits(data, cur), ...random, ...e.proposals.map(({ list, text }): Candidate => ({ list, kind: "rollout", text }))]) {
+    /** Whether it is a list nobody has tried. */
+    const add = (c: Candidate): boolean => {
       let list: RuleList;
       try {
         list = resolveRuleList(data, team, c.list);
       } catch (e) {
-        if (e instanceof EngineError) continue;
+        if (e instanceof EngineError) return false;
         throw e;
       }
       const k = JSON.stringify(list);
-      if (tried.has(k)) continue;
+      if (tried.has(k)) return false;
       tried.add(k);
       if (playable(list)) cands.push({ text: c.text, kind: c.kind, list });
       else leftOut++;
-    }
+      return true;
+    };
+    // Of a list that nothing improved the others are tried already.
+    (stuck ? pairEdits : listEdits)(data, cur).forEach(add);
+    for (let i = 0, random = 0; i < 40 && random < (o.random ?? 4); i++) if (add({ list: editRuleList(randomRng, randomPool, cur, 12), kind: "random", text: "A random edit" })) random++;
+    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round);
+    o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
+    e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
     if (cands.length === 0) break;
     o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
     /** More seeds of a list, after those it has. */

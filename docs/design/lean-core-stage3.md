@@ -36,9 +36,8 @@ step 3 (round 107; section 3, "Looks").
    somebody compares under it; every table of the docs made again.
 
 Against the lead's guess, the searches come before diagnosis: they are the owner's long waits, and need no new statistic.
-What of the old engine stays after step 5: `playRules`, for the guided search's analysis (stage 4; the rollouts are the core's since round 111) and as
-the fallback. Until then the analysis runs there and only its findings are used: every DPS a search compares is the core's.
-The search's test that a run played again for its analysis gives the same DPS goes, since two engines play them.
+What of the old engine stays after step 5: `playRules`, for the report's fallback, the comparison, probes and tests. (The
+guided search's rollouts are the core's since round 111, its analysis on the old engine is gone since round 113.)
 
 ## 2. Which engine plays
 
@@ -171,8 +170,7 @@ of her own hits, on the team of Si, Mimino, Rossi and her from empty bars (`casu
 
 ### Who asks for what
 
-`diagnose` asks for the record and the looks, on its own seeds, as will the guided search's analysis once it plays on the
-core (stage 4), and `rules --contribution` the raises. `efsim rules` asks for the landings alone (damage by minute, the
+`diagnose` asks for the record and the looks, on its own seeds, and `rules --contribution` the raises. `efsim rules` asks for the landings alone (damage by minute, the
 crits' spread). Whatever only wants a DPS asks for none of it: the searches' candidates, `gear --rules`, `gear-loop`, the
 marginal values.
 
@@ -204,10 +202,8 @@ and what takes it, 60 the raises, 30 the gains and what a full bar loses.
   second to start, in which the core plays 100 runs. So a command takes one of the machine's cores and leaves the others.
 - gear-loop's 4,086 runs should take about 45 s on the core, and its hundreds of teams about 40 s of compiling. Only a batch
   *measured* over some minutes gets workers again; these then get compiled fights and load the core alone.
-- **That isn't the whole of a search.** Its analysis of a list's fights and the rollouts (until round 111) stay on the old engine until stage 4,
-  with workers, cores less one, and the lock. In one measured search the rollouts took 1,961 s of CPU against 385 for all the
-  rest (rules.md "Rollouts from the list's own fight"). So until then guided search and gear-loop stay long jobs, unless
-  `--rollouts none`. The fallback keeps its workers too.
+- **So does a whole search** since its rollouts are the core's (round 111) and its analysis on the old engine is gone
+  (round 113): one thread, about a minute.
 - Start-up is then half of a short command. Loading only the asked command's modules would save 0.09 of the 0.67 s that
   loading the CLI's code takes, not the third that would have been worth it, so step 1 left it.
 

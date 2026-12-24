@@ -224,8 +224,8 @@ and their CPU seconds; the check per step of a behaviour-preserving
 change is its `--team <name> --seeds 4 --quiet` outside the lock,
 seconds per team, its digests against the base's (round 66, the
 round-65-speed report point 5), the locked `--base` the final proof.
-With `--check` and `--guide` its CPU lines tell the play, the checks and
-the guide's own cost apart, on both sides (round 84). A speed round's
+With `--check` its CPU lines tell the play and the checks apart, on both
+sides (round 84). A speed round's
 "µs per landing" is its total's play for each landing (`playRules`
 alone, no start-up; round 84, the round-81-a-buffs-per-hit report point
 3), quoted with the arguments it ran.
@@ -583,15 +583,12 @@ The searches play on the core as well (round 105): the guided search,
 have nothing to fall back on. A team or an input list the core can't play
 is refused before the first fight, naming what it lacks; an edit or a
 loadout it can't play is left out, and the report says which and why
-("Not tried, …"): so far only a dive, which matters to Tangtang alone. The old engine, on its workers, still plays what the
-core has no answer to: the fights a guided search looks through for what
-the kept list misses (`guideRules`). No number a search compares comes
-from those. Its rollouts are the core's since round 111.
+("Not tried, …"): so far only a dive, which matters to Tangtang alone.
+Since round 113 no search needs the old engine or its workers.
 
 Only `diagnose` has the core write down what a fight looked like (what
 was on, lit and called for, and what raised each hit): that takes 52 ms a
-fight instead of 11. The guided search's analysis will, once it plays
-there. Nothing that only wants a DPS does: the searches' candidates,
+fight instead of 11. Nothing that only wants a DPS does: the searches' candidates,
 `gear --rules`, `gear-loop`, the marginal values.
 
 **The random rule search** (`rules --search`) is gone since round 103: the
@@ -1121,80 +1118,27 @@ the optimal damage output." The random rule search it replaced never found
 the edits found by hand the same day (Si's ultimate held for
 Laevatain's Twilight; Si's battle skill only when her button shows it;
 Liino's stance rule with `shows` and a Cosmovoice cue): each is one
-structured change aimed at one missed multiplier or one changing button,
-and a random walk over cues and presses rarely makes it.
-`efsim rules <scenario> <rules> --guided` (engine policyguide.ts, CLI
-guided.ts; a flag of `rules` because it takes the same inputs and gives
-a list):
+structured change, and a random walk over cues and presses rarely makes it.
+`efsim rules <scenario> <rules> --guided` (CLI guided.ts; a flag of
+`rules` because it takes the same inputs and gives a list). Each round:
 
-1. **Ideal combos** (`guideRules`, an observer of `playRules` that never
-   changes the run, then the run's hits). A **window** is an operator's
-   skill family (its skills without the step number: Laevatain's Twilight
-   attacks 1–4 are one window, Typhoeus's hover shots 1–5 one; a reaction
-   kind one) with at least 2% of the team's damage, its **occurrences**
-   its hits in clusters (a gap over 3 s starts the next). A
-   **multiplier** is what a modifier on a window's hit comes from: a kit
-   buff (`owner:id`, which covers team buffs, Amps, debuffs,
-   Susceptibility and DMG Taken, weapon and set effects), Stagger's ×1.3,
-   a reaction or physical status (Corrosion, Electrification, Breach);
-   not the stat panel, a finisher's or Link's. Its **giver** is the press
-   that created the buff: its owner's latest cast at or before it, by
-   kind (Si's Amp ← Si's ultimate), each application counted once by its
-   value (owner, buff, frame; round 84, the round-78-b-rule-run-speed
-   report point 3: by its object, a state rebuilt between two frames
-   counted it again, up to twice, and the record differed between the
-   steppings), so rule-runs.ts `--guide`'s digest is the fight's. The window's **ideal combo** is every
-   multiplier the team puts on that window at least once, on every hit
-   (Stagger always); a missing multiplier's **loss** is what the hits
-   without it would gain with it: its modifiers as they were on a hit of
-   the same kind (the same hit ID, else any of the family) added and the
-   zones recomputed from the hit's modifiers (`withModifiers`: damage
-   bonus, Amp, Susceptibility, DMG Taken as 1 + Σ, the multiplicative
-   zone as a product, ignored resistance into the resistance zone, the
-   crit zone at its expected value, ATK % into ATK with the panel's base;
-   attribute points and Arts Intensity are left as they were, ×1). All of
-   a window's missing ones at once give its ideal; actual / (actual +
-   ideal gain) is its **achievement**. Fixed damage (Si's recorded burst)
-   takes no modifiers and is skipped. An upper bound, not a plan:
-   multipliers' uptimes and cooldowns aren't checked (Stagger on every
-   hit can't happen).
-2. **Measured over a long fight**: the same seeds as the candidates
-   (common random numbers), per (window, multiplier): its presence (the
-   share of the window's damage it was on), its factor when on, the DPS
-   lost without it, its giver; per window the **visible cues** at each
-   occurrence's start (the frame before its cast) against how often each
-   holds over the fight (its lift): Laevatain's Twilight attacks come with
-   "Laevatain is in Twilight" (100% of their starts, 34% of the fight).
-   Team SP at the cap too.
-3. **Directed edits** (`guidedEdits`) for the biggest losses (six
-   (window, multiplier) pairs a round), each a player can follow by a
-   visible cue (the owner's ranking):
-   - *hold the giver*: the rules pressing the multiplier's giver wait for
-     the window's cue (held at ≥ 60% of its starts and 1.3× as often as
-     over the fight; no SP level), alone or "or the window operator's
-     ultimate is ready";
-   - *chain*: "when both ultimates are ready: the giver's, then the
-     window's" as a new first rule, alone and with the giver held;
-   - *start the window when the multiplier is up*: the rule that starts
-     the window (its own button; for basic attacks under a visible state,
-     the press that gives the state: Laevatain's ultimate for Twilight,
-     Typhoeus's battle skill for her hover) waits for the multiplier's
-     visible cue: Stagger (Staggered, the bar at 70%), a status, a
-     visible operator state (Liino's Cosmovoice), else the giver's
-     ultimate being ready;
-   - *save SP* for an SP-gated window: other operators' battle skills
-     wait while its visible state holds;
-   - *`shows`* on each press of a button that changes;
-   - *spare SP* (SP at the cap over 3% of the fight): a last rule spends
-     200 SP on a battle skill;
-   - *move up* the giver's rule; and four of the random search's moves as
-     a complement.
+1. **Edits read from the list and the kits** (engine ruleedits.ts
+   `listEdits`): *`shows`* on each press of a button that changes; *spare
+   SP*, a last rule that spends 200 SP on a battle skill, for each
+   operator; the reactions' *setup sets* and rules moved between sets
+   ("Rule sets", below). Of a list the round before found nothing better
+   than, *two ultimates together* instead (`pairEdits`).
+2. **Four of the random search's edits**, as a complement.
+3. **What the list's own fights speak for**: other decisions tried along
+   three fights a start, other ones each round ("Rollouts from the list's
+   own fight", below).
    Tried and dropped (round 98): a combo's opener held until that combo is
    off cooldown, where the cooldown loses its trigger (`shut`). Of 22 such
    edits on six lists none gained beyond the noise, eight lost by over twice
    it, up to 18% (docs/tried/2026-12-23-guided-wait-combo.diff).
-   The giver of a window's own operator counts only for its ultimate on a
-   window its ultimate doesn't start (Si's Amp on her combos).
+   Until round 113 the search began with *ideal combos*: what each window's
+   hits would gain with every multiplier the team has, and edits aimed at the
+   biggest losses. Why they went: "What a guided search tries", below.
 4. **Judged by play** (`judgeEdit`): every candidate on seeds 1–6
    (300 s), the best four by that gain on 1–32, close calls (over 1.2
    standard errors, not 2) on 1–64 with the base; kept when the paired
@@ -1202,12 +1146,11 @@ a list):
    seeds after the screening six alone (picking the best screened edit
    biases those six up); among several, the best by gain less 0.2% a
    complexity point (the others are reported as Pareto alternatives).
-   Then the analysis again on the kept list's runs, and the next round,
-   until nothing clears the bar (a round that keeps nothing is followed
-   by one aimed at 14 losses, with pairs of the best screened edits that
-   change different rules merged); finally the start and final lists on
+   Then the next round from the kept list, until two rounds in a row
+   keep nothing; edits of a round that gained and change different rules are
+   also tried together; finally the start and final lists on
    32 fresh seeds (1001…). With `--also <scenario>` (the team's
-   zero-energy start, added after the results below) the edits played on
+   zero-energy start) the edits played on
    the confirm seeds are played there too, and one is kept only if it
    isn't worse there by more than one standard error. Since 2026-11-16
    the zero-energy companion (`examples/<team>-zero.scenario.json`) is
@@ -1215,12 +1158,10 @@ a list):
    kept so far is written after each round that keeps one (a long run's
    partial result; since round 62 to `<out>.partial`, below).
 
-The report: the ideal combos (each window's DPS, its ideal's gain,
-achievement, the multipliers it misses most with presence, factor, loss
-and giver, and the cues it comes with), each round's edits with their
+The report: each round's edits with their
 gains on 6 / 32 / 64 seeds, the fresh seeds' gain, complexity and
 hardest cue; the kept edits; the path of kept lists (DPS against
-complexity); achievement per window before and after; the final list in
+complexity); the final list in
 the player's words (`--out` saves it). Since round 62 (the round-61-teams
 report point 2: a kept "move into set 1" whose moved rule never fired
 was, in `--out`, the deletion of rule 7) it ends with what `--out`
@@ -1237,39 +1178,15 @@ standard error, else the list goes to `<out>.unconfirmed` and `--out`
 stays as it was; the rounds' kept lists go to `<out>.partial`, removed
 at the end.
 
-**Results** (2026-11-16, full energy, 300 s, 3 workers on 4 cores; each
-team page's "Rules"):
-
-| Team | Achieved (start) | Biggest misses (window: multiplier, DPS if on every hit) | Edits / rounds / time | Kept | On fresh seeds | From zero |
-|---|---|---|---|---|---|---|
-| Ink Melt, the list before the Twilight hold | 50% | Twilight attacks: Si's Amp −3,704, Stagger −3,100 | 42 / 2 / 7 min | Si's battle skill before Ardelia's combo only when her button shows it, +3.10% ± 1.02 | +2.18% ± 0.87 | |
-| Ink Melt, the example | 53% | Twilight attacks: Stagger −3,052, Si's Amp −1,363 | 38 / 2 / 12 min | none (the same `shows` edit +1.52% ± 1.42 on seeds 1–32) | the `shows` edit by hand: +3.93% ± 0.77 (1001–1064), +2.54% ± 0.86 (2001–2064) | −3.27% ± 1.26 |
-| The owner's | 71% | Si's combo: Si's Amp −2,433, Stagger −2,107 | 70 / 4 / 20 min | Estella's ultimate only while Staggered, +1.70% ± 0.80 | +1.20% ± 0.66 | −0.94% ± 0.47 |
-| Typhoeus's | 39% | hover shots: Liino's Cosmovoice Amp −13,411, Stagger −8,059 | 65 / 3 / 25 min | Arcane's ultimate only while Typhoeus hovers (or her ultimate is ready), +1.40% ± 0.52 | +0.57% ± 0.79 | +0.11% ± 0.51 |
-
-No example changed. The two full-energy gains beyond noise (the
-owner's team's Estella-on-Stagger, Ink Melt's `shows` on Si's battle
-skill before Ardelia's combo, which skips that combo while Artful
-Intent is up) both lose from zero energy, and Typhoeus's doesn't hold
-on fresh seeds; hence `--also <zero scenario>` (below). From the list
-before it, the search put the hand-found Twilight hold among its best
-screened edits (+4.35% on seeds 1–6), but on 32 seeds it is +1.49% ±
-0.87, and on 64 fresh seeds (1001–1064) the example with it against the
-list without it is −0.11% ± 0.71: the +4.1% measured by hand on 10
-seeds was those seeds. The Ink Melt example misses its `shows` edit on
-seeds 1–32 (+1.52% ± 1.42), which 128 fresh seeds put at +2.5–3.9%: a
-false negative of the 32-seed bar.
 **The bar is the noise**: a paired difference's standard error is
 0.5–1.2% at 32 seeds (the fight is chaotic: a held ultimate moves every
 later event), so gains under ~1.5% can't be told from noise without 64
 seeds or more, and most single structured edits gain 0–2%. The screening
 seeds' gains shrink by half or more on the confirm seeds (the best of
-20–30 noisy screens). What the search does give: the ideal combos and
-their misses explain where damage is lost, the candidates are the moves
-a player would think of, and the dead ends are measured (holding a
-window's own trigger for a multiplier loses 7–57% on every team; holding
-Liino's ultimate for Typhoeus's hover, the obvious move for the biggest
-miss of all, gains nothing).
+20–30 noisy screens). Dead ends measured on the way: holding a window's
+own trigger for a multiplier loses 7–57% on every team; holding Liino's
+ultimate for Typhoeus's hover, the obvious move for the biggest miss of
+all, gains nothing.
 
 #### The search on the lean core (round 105)
 
@@ -1359,13 +1276,8 @@ without Rossi's combo rule, Kay's Typhoeus ultimate without its hover
 cue; each side kept the same edit): the same final list on all nine,
 runs 7,032 → 5,910 (−16%). Since round 84 (the round-81-c-search-speed
 report points 1 and 2) such lists are kept, one per example team, in
-scripts/probes/planning/weak/ (index.json: what was weakened and what the
-edit the search keeps from it brings): `guided-ab.ts --weak` searches from them too
-and says per side whether the known edit was kept, and its last lines
-give each side's CPU and runs over the searches, a search change's speed
-claim without a bench. A weak list whose unchanged side no longer keeps
-its edit (a kit or engine change moved the optimum) needs another
-weakening. At round 84 with the preset: Estella's +29.2% (a setup set
+scripts/probes/planning/weak/ (each file says what was weakened).
+At round 84 with the preset: Estella's +29.2% (a setup set
 with her battle skill), Ink Melt's `shows` back, Si's +50.5% (Rossi's
 combo, by one of the two random edits a round: the one a change of the
 candidates' random stream may lose), Kay's another edit than the one
@@ -1516,11 +1428,9 @@ less a standard error and the cues' price) orders the edits and drops
 none that gains: as a bar it had lost the Rossi edit for one in four
 triples of seeds.
 
-**Stage 3: in the guided search** (`GuidedOptions.rollouts`,
-`--rollouts stuck|every|none`). By default (`stuck`) the round after one
-that kept nothing asks the list's own fights too, beside its wider aim:
-about 1,300–2,700 rollouts, a minute at 3 workers until round 111, two or
-three seconds since. The edits go through
+**Stage 3: in the guided search.** First only in the round after one that
+kept nothing: about 1,300–2,700 rollouts, a minute at 3 workers until round
+111, two or three seconds since; in every round since round 113. The edits go through
 the same screen, merges, confirm seeds, starts and example checks.
 `guided-ab.ts` without them against with them (rounds 4, screen 6,
 confirm 24, max 32 seeds; the final lists on 24 seeds from 3001):
@@ -1535,10 +1445,9 @@ confirm 24, max 32 seeds; the final lists on 24 seeds from 3001):
 | its weakened list | 324 → 1,176 s | +0.1% ± 0.7 (noise: an edit kept that isn't one) |
 
 2.7 times the CPU over the six, for +4 to +7% on three of them where the
-old search had stopped; the rest pays for nothing. Why on by default: a
+old search had stopped; the rest pays for nothing. A
 list "at its optimum" (round 81) was only at the end of what the losses'
-edits can say. `--rollouts none` is the old search. At the command's
-defaults:
+edits can say. At the command's defaults:
 
 | `efsim rules --guided` from | Kept rounds (rollout edits in) | Fresh seeds |
 |---|---|---|
@@ -1625,8 +1534,7 @@ over many moments. A branch in which nothing else is done is the fight itself, t
 
 The cues at a moment are looked at by a list of their own, which can't
 count what the player has pressed: a cue that does (`since`,
-`finalStrikes`) is refused by name. It goes once the search's analysis is
-the core's.
+`finalStrikes`) is refused by name.
 
 **What one costs**, beside the old engine on the same fights and
 decisions, both starts (CPU, a busy machine; rollout-cost.ts at commit
@@ -1690,35 +1598,20 @@ is told by whole fights anyway.
 fresh futures (stage 1's table), whole fights with the better decision
 made at every moment (`improve`), the numbers of the state that go with a
 gain (`explain`), and the tree's best seconds as a branch. Each answered
-its question above. What still needs the old engine in a guided search is
-`analyse` (engine policyguide.ts `guideRules`), and the worker pool for
-it.
+its question above.
 
-#### The search without the old engine (round 113: the plan)
+#### What a guided search tries (round 113)
 
-A plan, not built yet: the analysis isn't moved to the core, it goes.
-Nearly everything it finds the rollouts find too, or better. The probes
-are search-parts.ts, edit-sources.ts and search-sides.ts in
-scripts/probes/planning, one for each table.
+Until round 113 a search played every list it kept on the old engine too,
+which looked for what each window's hits lacked and proposed edits
+against the biggest losses (the "ideal combos"). That analysis was two
+thirds to three quarters of a search's CPU (41 of 63 s and 78 of 105 s,
+two rounds, casual player) and the last thing in a search that needed the
+old engine. It didn't move to the core, it went: nearly everything it
+found the rollouts find too, or better.
 
-**1. Where a search's CPU goes** (two rounds, both starts, casual player,
-one thread, at 72fefa0a):
-
-| | Typhoeus, Arcane, Liino, Kay | Si, Gilberta, Rossi, Akekuri |
-|---|---|---|
-| the analysis: fights on the old engine | 40.6 s (64 of 635 ms) | 77.9 s (128 of 608 ms) |
-| whole fights by lists | 14.8 s (1,284) | 15.7 s (1,740) |
-| the example checks, played again under each press | 0.1 s | 6.7 s |
-| rollouts, one round of them | 6.2 s | 3.4 s |
-| teams and lists compiled and handed over | 0.5 s | 0.7 s |
-| edits, tables, the rest | 0.7 s | 0.5 s |
-| **together** | **63.0 s** | **104.8 s** |
-
-So at most 64 and 74% can be saved. Moved to the core as it is, the
-analysis would still take some 3 and 7 s (a fight told in full takes 52 ms).
-
-**2. What each finding is worth.** One round's edits from every source, on
-all 33 lists there are (the example lists, their weakened ones, the
+**What each kind of edit is worth.** One round's edits from every source, on
+all 33 lists there were (the example lists, their weakened ones, the
 example lists *bare*, each press once with nothing but its own cue, and
 the variants), both players, two draws: 132 rounds, 8,225 edits. Each was
 judged as the search judges it, and those that passed on 48 fresh seeds of
@@ -1727,100 +1620,95 @@ round, where the search doesn't have that source (all sources: +10.79%).
 
 | Edits | read from | tried | passed | real on fresh seeds | kept by a round | without it | |
 |---|---|---|---|---|---|---|---|
-| hold the giver | a window's missing multiplier, its giver, its cues | 1,274 | 70 | 56 | 3 | 0.00 ± 0.03 | drop |
-| start the window | the same | 1,334 | 39 | 34 | 4 | −0.05 ± 0.05 | drop |
-| chain two ultimates | the same | 656 | 51 | 42 | 1 | 0.00 | drop |
-| the giver's rule up | the same | 288 | 4 | 4 | 0 | 0.00 | drop |
-| save SP | a window's cues | 6 | 2 | 2 | 0 | 0.00 | drop |
-| spare SP | how long SP is full | 184 | 34 | 30 | 12 | −0.06 ± 0.08 | keep, always tried |
+| hold the giver | a window's missing multiplier, its giver, its cues | 1,274 | 70 | 56 | 3 | 0.00 ± 0.03 | dropped |
+| start the window | the same | 1,334 | 39 | 34 | 4 | −0.05 ± 0.05 | dropped |
+| chain two ultimates | the same | 656 | 51 | 42 | 1 | 0.00 | dropped |
+| the giver's rule up | the same | 288 | 4 | 4 | 0 | 0.00 | dropped |
+| save SP | a window's cues | 6 | 2 | 2 | 0 | 0.00 | dropped |
+| spare SP | how long SP is full | 184 | 34 | 30 | 12 | −0.06 ± 0.08 | kept, always tried |
 | *these six together* | | 3,742 | 200 | 168 | 20 | **−0.11 ± 0.10** | |
-| by the start | cues that hold more from one start | | | | in 1 of 105 searches | | drop |
-| setups, rules between sets | the kits, the list | 496 | 109 | 102 | 5 | −0.26 ± 0.14 | keep |
-| `shows` | the kits | 292 | 19 | 19 | 2 | −0.09 ± 0.07 | keep |
-| random | nothing | 528 | 19 | 13 | 4 | −0.52 ± 0.38 | keep |
-| rollouts | other decisions along the fight | 3,167 | 568 | 493 | 69 | **−3.94 ± 0.89** | keep, every round |
+| by the start | cues that hold more from one start | | | | in 1 of 105 searches | | dropped |
+| setups, rules between sets | the kits, the list | 496 | 109 | 102 | 5 | −0.26 ± 0.14 | kept |
+| `shows` | the kits | 292 | 19 | 19 | 2 | −0.09 ± 0.07 | kept |
+| random | nothing | 528 | 19 | 13 | 4 | −0.52 ± 0.38 | kept |
+| rollouts | other decisions along the fight | 3,167 | 568 | 493 | 69 | **−3.94 ± 0.89** | kept, every round |
 
-Many edits of the analysis are good ones; they are just hardly ever the only
-good ones. One in 19 of them passes, of the rollouts' one in 6.
-Spare SP is the one that a round chooses often, always for the casual
-player. It needs no look at the fight: a last rule "SP at least 200" does
-nothing in a fight that never has them, so it is tried for each of the
-four operators and judged like any other.
+Many edits of the analysis were good ones, just hardly ever the only
+good ones. Spare SP is the one that a round chose often, always for the
+casual player, and it needs no look at the fight: a last rule "SP at least
+200" does nothing in a fight that never has them. A second one at 150 SP
+beside it made whole searches no better (−0.40 ± 0.28%, 35 searches).
 
-**3. What the core has to tell: nothing new.** No line, kind or state
-field. A setup's place among the setups came from the losses too; it is now
-the kits' order. The cues at a rollout's moments (tries.rs `cues`, 13
-lines) were to go with the analysis. They stay: the proposals need to
-know what held when a decision paid, and the core's own eyes say it in five
-lines; from the looks it would be a second reading of every cue, in TypeScript.
+**Whole searches**, up to 12 rounds (6 before) from 35 lists of 13 teams, against the search
+before: both final lists on 96 fresh seeds of both starts (the finished lists
+are each searched for the player they weren't made for). The limit
+was set before the first table was read: no more than 1% worse on
+average, and none worse by over 3%.
 
-**4. The design.**
-
-- *guided.ts*: each round's edits are the list's own (`shows`, setups,
-  moves between sets, spare SP), the random ones, and the rollouts', from
-  three *other* fights a start each round. As now, the round after one that
-  keeps nothing tries more edits, and a second such round ends the search.
-  Gone: `analyse`, the split by start, `--rollouts` and `--workers`, the
-  tables "Ideal combos" and "Achievement". About 110 lines.
-- *policyguide.ts* (935 lines) becomes ruleedits.ts, about 290: those four
-  sources, `mergeEdits`, `pairedGain`, `startsObjective`, `judgeEdit`.
-  `guideCues` goes to ruleproposals.ts, its one user. rulespool.ts loses its
-  `guide` job, rule-runs.ts `--guide`, tests/policyguide.test.ts the half about windows.
-- *`playRules`* is then for three things: a report on what the core refuses
-  (rulespool.ts, `OldPlayer`), the comparison of the engines
-  (lean comparison.ts, `match`), and its own tests. It goes with the old
-  engine; no search reads it. Of stage 4 the tree search is left.
-- *What a person loses*: the table of a window's missing multipliers, the
-  owner's idea the search began with. `diagnose` and `rules
-  --contribution` tell what was on and who raised what, not what a missing buff would have added.
-- *What they gain*: a search is one thread and needs no pool; by the CPU
-  below it is over sooner than today's with three workers.
-
-*The simplest version considered* is this one without spare SP and with the
-same three fights each round. It lost up to 4.4% against today's search
-(below), and other fights cost nothing to ask for.
-*Moving the findings as they are* was the other way: by estimate 300 lines
-of TypeScript over the record, for the −0.11% above.
-
-**5. The proof.** The prototype is the search itself with the analysis
-silenced, so the built one can be compared exactly: the same kept edits on
-the same seeds in the 35 searches below (but for the one split by start),
-half an hour of CPU, before policyguide.ts goes. Against today's
-search the limit was set before the first table was read: no more than 1%
-worse on average, and none worse by over 3%.
-
-**6. The riskiest assumption**: that rollouts replace edits that hold an
-ultimate for a minute, when they hold a rule for 10 s and change one
-decision at a time. Played as whole searches of up to 6 rounds from 35 lists, the final
-lists on 96 fresh seeds of both starts (search-sides.ts; the finished lists are each
-searched for the player they weren't made for):
-
-| Starting lists | today gains | the plan gains | the plan's list against today's | better, worse (over 2 se) | CPU |
+| Starting lists | before: gains | now: gains | now against before | better, worse (over 2 se) | CPU |
 |---|---|---|---|---|---|
-| 23 finished | +6.5% | +8.5% | +1.81 ± 0.65% | 10, 4 | 3,901 → 1,126 s |
-| 6 weakened | +24.3% | +28.4% | +3.53 ± 1.28% | 5, 0 | 894 → 320 s |
-| 6 bare | +92.4% | +114.1% | +10.93 ± 3.52% | 6, 0 | 1,129 → 315 s |
-| **all 35** | | | **+3.67 ± 0.93%**, worst −1.37 ± 0.41% | 21, 4 | **5,923 → 1,761 s** |
+| 10 finished, casual player | +2.8% | +4.1% | +1.27 ± 0.72%, median +0.8% | 3, 0 | 1,412 → 487 s |
+| 13 finished, usual player | +9.4% | +12.1% | +2.51 ± 1.13% | 7, 4 | 2,489 → 694 s |
+| 6 weakened | +24.3% | +30.3% | +5.09 ± 1.63% | 5, 0 | 894 → 488 s |
+| 6 bare | +92.4% | +116.5% | +12.29 ± 4.12% | 6, 0 | 1,129 → 420 s |
+| **all 35** | | | **+4.27 ± 1.07%** (± 1.14 by team), worst −2.01 ± 0.35% | 21, 4 | **5,923 → 2,087 s** |
 
-Both limits hold. With the *same* three fights each round it was +2.58 ± 0.89%, but its
-worst −4.41 ± 0.70%, past the limit; that is why the plan asks other fights.
-That change was made after the first 18 searches, three of which had lost
-2.4 to 4.4%. On the 18 finished lists that weren't among those the plan
-gains +1.91 ± 0.81% on today's search, its worst −1.37%.
+*Where the gain comes from.* Not from the analysis' going: with it still
+beside the rest, twelve of these searches end +0.11 ± 0.22% better than
+without it (the plan's review), at about twice the CPU. With 6 rounds,
+as before, the 35 gain +3.63 ± 0.93%, and that is the rollouts',
+in every round instead of the round after one that kept nothing (+2.58 ±
+0.89%), and of *other* fights each round (+1.06 ± 0.54% more; the same three
+fights each time had lost 4.4% on one list, past the limit, since a round
+after one that kept nothing asked the same again). The search before could have had
+both, at its price. Other fights came after the first 18 searches; the 18
+finished lists that weren't among them gain +1.85 ± 0.83% (6 rounds), +1.02 ± 0.67 of
+it by the other fights. Which fights they are counts from the search's
+own first round (seeds from 5001 + 3 × (round − 1)), never across searches:
+`gear-loop` takes over a finished search's result where the same one would
+be played again. A 36th list, the Typhoeus team in INT mode for the casual
+player, was searched on the first form of the plan alone and isn't in the table.
 
-**7. Two neighbours.**
+**Two ultimates together.** A rollout holds one rule back or follows one.
+So a rule that waits for three ultimates and presses them in turn, once split
+into one rule each, wasn't found again (Si, Gilberta, Rossi, Akekuri, casual
+player: worth +4.07 ± 0.75%, found +1.12 ± 0.75%): one ultimate alone that
+waits gains nothing while the others don't. For each ordered pair of ultimates
+the search now tries one rule "when both are ready: A, then B" in place
+of their own. It finds +4.96 ± 0.71% on that list. On the 35 final lists such
+an edit passes on 5 and gains +0.28 ± 0.15% on average on fresh seeds, and
++0.32 ± 0.15% on 6 with other seeds throughout; on the Gilberta team's list for the
+usual player it is +4%. It is tried only in the round after one that
+kept nothing, whose other edits of the list are tried already. In every round it cost 8%
+more CPU, and gained nothing on average over whole searches (+0.01 ± 0.29%)
+while it took the places of better edits (worst −3.3% against before).
 
-*The start's energy as an argument of a play* gets easier: the analysis was
-the one part of a search that built each start's fight anew, on another
-engine. What is left asks a fight for a play or for rollouts, and both would
-take the start beside the seed. The search itself gains little by it: all
-its compiling is half a second.
+*More rounds.* Six rounds ended 6 of the 35 searches while they still
+found something. With twelve those six gain another +3.5 ± 0.8% (five
+between +3.1 and +5.8, one −0.1 ± 0.1), the other 29 are the same to the
+last press, since two rounds that keep nothing end a search anyway: +0.59 ±
+0.26% on average, for 22% more CPU. The most any kept is nine edits.
 
-*A player who anticipates, a failed dodge that costs time.* Both would be
+**What it lost on**: the example list with the Endministrator, −2.01 ± 0.35%
+(−1.20 of it since the split by start is gone, the one search of 105 that
+used it), and three more finished lists by −1.0 to −1.4%: chance decides
+which of several good edits a search takes first.
+
+**What a person lost**: the tables "Ideal combos" (a window's missing
+multipliers, the owner's idea the search began with) and "Achievement".
+`diagnose` and `rules --contribution` tell what was on and who raised
+what, not what a missing buff would have added.
+
+**What the old engine's rule player is still for** (`playRules`): a
+report on what the core refuses (rulespool.ts), the comparison of the
+engines (packages/lean comparison.ts, `match`), nine probes (rule-runs,
+timeline-from-list, allocations, press-value, twilights, kay-weapons,
+pickup-value, alloc-census, and wordings through the pool) and some
+fifteen test files. No search reads it.
+
+**A player who anticipates, a failed dodge that costs time**: both would be
 in the core, and a rollout goes on with copies of the fight and the player, so
-it has them without a line, where the analysis, which reckoned a hit's
-value and never who could press when, would have needed to be taught
-them. Two things to mind. A press that is tried is made at once, which is
+it has them without a line. Two things to mind. A press that is tried is made at once, which is
 an anticipating player's; for one who doesn't, the gain read is too high,
 though the edit is still judged by play. And dodges rolled in the order they
 come would shift in a branch as crits do, which is noise, unless each is
@@ -1852,7 +1740,7 @@ lose from zero, and the zero start was only a veto.
 
 **The objective:** every list is played on both starts on the same seeds,
 and each seed is scored by the **mean of the two starts' sustained DPS**
-(`startsObjective`, policyguide.ts; equal weights, an option of the
+(`startsObjective`, ruleedits.ts; equal weights, an option of the
 function). It is the team's expected sustained DPS when half its fights
 start with full bars and half from zero. Why this rather than one long
 fight from zero in which the full-energy phase recurs: in play both starts
@@ -1883,15 +1771,11 @@ controlled). `--guided` takes `--controlled-variant`, `--build-variant`
 and `--scenario-variant`: each variant's scenario and its second start
 join the starts (guided.ts `guidedStarts`), every list played on each
 and scored by the mean over all of them, so the check's per-start lines
-say which variant a list wins on (`--objective first` refuses them; the
-split-by-start edits still read the given start against its companion).
+say which variant a list wins on (`--objective first` refuses them).
 Several lists (or a folder) with `--guided` search from each, then pair
 the final lists on fresh seeds from 3001 on every start
 (`compareGuided`), and `--out` is the best one's. Measured on the five
-example teams (a scratch script, not kept; since round 72 the same
-preset is scripts/probes/planning/guided-ab.ts, `--a '{}' --b
-'{"controlled":[…]}'`, which pairs the final lists on the team's own two
-starts, not the variant's too; a with-lock ticket: 2 rounds, 12 directed
+example teams (a scratch script, not kept; a with-lock ticket: 2 rounds, 12 directed
 and 2 random edits, 4 / 12 / 16 seeds, 3 workers, each team plain against
 one controlled-operator variant, the team's first operator that isn't
 controlled; the three lists then on 24 seeds from 3001, four starts):
@@ -1924,13 +1808,9 @@ say "energy is plentiful": **how many ultimates are ready at once**
 its cost). Neither was sayable before (an `any` of pairs of `ultimate`
 cues costs 10 a pair). A third, already sayable: another operator's
 ultimate ready earlier than this one's (`ultimate` and `not ultimate`).
-The guided search reads them among its cues (guideCues: "2 or more
-ultimates ready", each gauge at 50%), and a move uses them: an edit that
-gains from one start and loses from the other (each beyond one standard
-error) is tried next round **split by a cue** (`splitEdit`): the edited
-rule in a set read while the cue holds, the old rule in a set read while
-it doesn't; the cues are "2 or more ultimates ready" and the three visible
-cues whose share of the fight differs most between the starts. The rule
+The rollouts' edits are made of them among other cues (`rolloutCues`).
+Until round 113 an edit that gained from one start and lost from the other
+was also tried split by such a cue; one search in 105 kept one. The rule
 search's pool has the new cues too.
 
 ### Rule sets (2026-11-22)

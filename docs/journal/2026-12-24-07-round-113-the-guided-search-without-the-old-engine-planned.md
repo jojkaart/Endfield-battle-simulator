@@ -3,7 +3,7 @@
 **Goal.** Plan how the guided search's analysis (`guideRules`), the last thing in a search that needs the old engine, moves to
 the lean core, and try the riskiest part of the plan. No finished code; the plan is to be reviewed first.
 
-**The plan** ([rules.md](../design/rules.md#the-search-without-the-old-engine-round-113-the-plan)): it doesn't move, it goes. The
+**The plan** ([rules.md](../design/rules.md#what-a-guided-search-tries-round-113), as built; the plan's own text is at c245b12a): it doesn't move, it goes. The
 rollouts, 3 to 6 s a round since round 111, run in every round, each time from other fights. A last rule that spends spare SP
 is the one of its findings worth keeping, and it needs no look at the fight. The core gets no line, kind or field; some 640
 lines of policyguide.ts and 110 of guided.ts go.

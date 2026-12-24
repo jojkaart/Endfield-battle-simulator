@@ -1,5 +1,5 @@
-// The edits of a rule list that come of the list and the kits alone (docs/design/rules.md "The search without the old
-// engine"), and how a search judges an edit: played on common seeds. The edits a list's own fights speak for are
+// The edits of a rule list that come of the list and the kits alone (docs/design/rules.md "What a guided search
+// tries"), and how a search judges an edit: played on common seeds. The edits a list's own fights speak for are
 // ruleproposals.ts'.
 
 import { EngineError, type GameData } from "../core.ts";
@@ -7,7 +7,7 @@ import { describeStep, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep
 
 export interface ListEdit {
   readonly list: RuleList;
-  readonly kind: "shows" | "spare-sp" | "setup" | "move-set";
+  readonly kind: "shows" | "spare-sp" | "pair" | "setup" | "move-set";
   /** The edit in plain words. */
   readonly text: string;
 }
@@ -41,10 +41,25 @@ function showsEdits(data: GameData, list: RuleList): ListEdit[] {
 /** A last rule that spends SP nobody else does. In a fight that never has so much it does nothing. */
 function spareSpEdits(data: GameData, list: RuleList): ListEdit[] {
   const operators = [...new Set(list.rules.flatMap(stepsOf).map(({ operator }) => operator))];
-  return operators.flatMap((operator) =>
-    [200].map((atLeast): ListEdit => {
-      const step: PolicyStep = { operator, cast: "battle" };
-      return { list: { ...list, rules: [...list.rules, { when: { sp: { atLeast } }, do: step }] }, kind: "spare-sp", text: `New last rule: SP at least ${atLeast}: ${describeStep(data, step)}` };
+  return operators.map((operator): ListEdit => {
+    const step: PolicyStep = { operator, cast: "battle" };
+    return { list: { ...list, rules: [...list.rules, { when: { sp: { atLeast: 200 } }, do: step }] }, kind: "spare-sp", text: `New last rule: SP at least 200: ${describeStep(data, step)}` };
+  });
+}
+
+/** Ultimates that wait for each other: of two rules, one that presses both once both are ready. No single decision tells of it, since one of them that waits alone gains nothing. */
+export function pairEdits(data: GameData, list: RuleList): ListEdit[] {
+  const pressed = (rule: PolicyRule) => stepsOf(rule).map(({ operator }) => operator);
+  const alone = list.rules.filter((rule) => rule.set === undefined && stepsOf(rule).every(({ cast }) => cast === "ultimate"));
+  const first = alone.filter((rule, i) => alone.findIndex((other) => pressed(other).join() === pressed(rule).join()) === i);
+  return first.flatMap((a) =>
+    first.filter((b) => !pressed(b).some((operator) => pressed(a).includes(operator))).map((b): ListEdit => {
+      const operators = [...pressed(a), ...pressed(b)];
+      const others = ("all" in b.when ? b.when.all : [b.when]).filter((cue) => !("ultimate" in cue));
+      const both: PolicyRule = { when: { all: [...operators.map((ultimate) => ({ ultimate })), ...others] }, do: [...stepsOf(a), ...stepsOf(b)] };
+      const replaced = alone.filter((rule) => pressed(rule).every((operator) => operators.includes(operator)));
+      const rules = list.rules.flatMap((rule) => (rule === replaced[0] ? [both] : replaced.includes(rule) ? [] : [rule]));
+      return { list: { ...list, rules }, kind: "pair", text: `Together, once all are ready: ${stepsOf(both).map((step) => describeStep(data, step)).join(", then ")}` };
     }),
   );
 }

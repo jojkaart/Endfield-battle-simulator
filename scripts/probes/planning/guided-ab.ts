@@ -3,7 +3,7 @@
 // a search only what is left in it, so lists it has more to do on are among them (round 84: weakened ones; round 113: bare ones).
 //
 // Usage: node scripts/probes/planning/guided-ab.ts --out <file.jsonl> --cases <name part>,… [--label tree]
-//          [--player tight|casual] [--rounds 6]
+//          [--player tight|casual] [--rounds n]
 //        node scripts/probes/planning/guided-ab.ts --read <file.jsonl> [<file.jsonl>…]
 //        node scripts/probes/planning/guided-ab.ts --list
 //   --cases   lists whose name has one of these parts (`=<name>`: that one alone): <team>, "<team> weak" (its example list with
@@ -88,12 +88,12 @@ interface Row {
 
 const cpuSeconds = () => process.cpuUsage().user / 1e6 + process.cpuUsage().system / 1e6;
 
-async function search(data: GameData, one: Case, playerName: string, side: string, rounds: number): Promise<Row> {
+async function search(data: GameData, one: Case, playerName: string, side: string, rounds: string | undefined): Promise<Row> {
   const player = readPlayer(playerName);
   const [scenario, zero] = [readScenario(`${one.scenario}.scenario.json`), readScenario(`${one.scenario}-zero.scenario.json`)];
   const before = cpuSeconds();
   // A commit before round 113 answers later.
-  const result = await Promise.resolve(guidedSearch(data, scenario, listOf(data, one, scenario.team), { rounds, checkSeeds: 0, verifySeeds: 0, also: { scenario: zero, label: "zero" }, ...(player && { player }) }));
+  const result = await Promise.resolve(guidedSearch(data, scenario, listOf(data, one, scenario.team), { ...(rounds && { rounds: Number(rounds) }), checkSeeds: 0, verifySeeds: 0, also: { scenario: zero, label: "zero" }, ...(player && { player }) }));
   const cpu = cpuSeconds() - before;
   const runs = new SearchRuns(data, result.settings);
   const dps = (list: RuleList) => startsObjective([scenario, zero].map((start) => runs.dps(start, list, FRESH.seeds, FRESH.first)));
@@ -124,7 +124,7 @@ export function tableLines(rows: readonly Row[]): string[] {
 
 async function main(): Promise<void> {
   const text = (value: string) => ({ type: "string", default: value }) as const;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, read: { type: "string" }, list: { type: "boolean" }, cases: text(""), player: text("tight"), label: text("tree"), rounds: text("6") } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, read: { type: "string" }, list: { type: "boolean" }, cases: text(""), player: text("tight"), label: text("tree"), rounds: { type: "string" } } });
   const print = (line: string) => process.stdout.write(`${line}\n`);
   if (values.list) return allCases().forEach(({ name }) => print(name));
   if (values.read !== undefined) return tableLines([values.read, ...positionals].flatMap((file) => readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Row))).forEach(print);
@@ -132,7 +132,7 @@ async function main(): Promise<void> {
   const named = allCases().filter(({ name }) => values.cases.split(",").some((part) => (part.startsWith("=") ? name === part.slice(1) : name.includes(part))));
   const data = loadGameData();
   for (const one of named) {
-    const row = await search(data, one, values.player, values.label, Number(values.rounds));
+    const row = await search(data, one, values.player, values.label, values.rounds);
     appendFileSync(values.out, `${JSON.stringify(row)}\n`);
     print(`${one.name}, ${values.player}, ${values.label}: ${percent(pairedGain(row.input, row.final))}, ${row.kept.length} kept, ${row.cpu.toFixed(0)} s`);
   }

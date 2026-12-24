@@ -160,15 +160,14 @@ list, and level with the farm set with its list (+0.48% ± 0.68); it is
 took 47 min before the cuts, so it is off by default.
 
 Cost before: each round was a gear ascent (about 1,000–1,500 runs) and a guided
-search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
-play on the lean core in one thread, the list search's rollouts too since
-round 111; its analysis still takes the old engine and its workers, so run it under `node
-scripts/with-lock.ts --workers <n>` in background mode. Measured (round
-105, 3 workers, a machine others used too): two rounds for
-Si–Mimino–Rossi–Endministrator, 4,456 runs, in 4 and in 6 min (three
-rounds took 19 min on the old engine). A smoke run (`--duration 40
---seeds 2 --passes 1 --guided-rounds 1 --candidates 4 --confirm-seeds 4
---verify-seeds 4 --final-seeds 4 --rounds 2 --workers 1`) takes 1 min.
+search (about 1,500), the end 32 seeds × 2 starts per setup. Since round
+113 all of it plays on the lean core in one thread, so run it under `node
+scripts/with-lock.ts --kind single` in background mode. Two rounds for
+the Gilberta team (casual) took 147 s of CPU before that round and 169 s
+after it: the list search asks its rollouts in every round now, and what it
+kept was confirmed on fresh seeds and taken (Rossi's and Gilberta's ultimates
+pressed together), where before nothing was. The end is +10.6 ± 0.6% over
+the start instead of +6.8 ± 0.6%.
 
 **First results** (player `casual`; the teams' pages): the Kay team kept
 the round-61 gear advice (Typhoeus's second Deep Rampart Comms and Rift

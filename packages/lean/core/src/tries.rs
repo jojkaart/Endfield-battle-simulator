@@ -18,7 +18,7 @@ pub struct Tries {
     pub energy: Vec<f64>,
     list: RuleList,
     /// Which of its rules' needs are there is told of each moment. Nobody follows it, so nothing in it may count what
-    /// the player has pressed. Only until the searches' analysis is the core's, which tells what was so.
+    /// the player has pressed.
     cues: RuleList,
     /// Frames in their order, and what to do instead on each.
     moments: Vec<(Frame, Vec<Other>)>,

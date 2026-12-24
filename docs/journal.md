@@ -4,9 +4,45 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 459 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 460 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 113, the build: no search needs the old engine
+
+**Goal.** Build the plan of the entry before last with its review's changes: the guided search's analysis on the old engine
+goes, the rollouts run in every round. Not more code than the plan said.
+
+**What was done** ([rules.md](design/rules.md#what-a-guided-search-tries-round-113) has the tables).
+
+- policyguide.ts (935 lines) became ruleedits.ts (about 250): the edits read from the list and the kits, and how an edit
+  is judged. guided.ts plays on the core alone, in one thread. Gone with the analysis: `--rollouts`, `--edits`, gear-loop's
+  `--candidates`, `--workers` on `gear`, `gear-loop` and `rules --guided`, the old driver's `frame` hook, rule-runs' and measure's
+  `--guide`, three probes of the plan (at c245b12a). Code, scripts and tests are some 1,200 lines shorter.
+- Against the search before, from 35 lists: **+4.27 ± 1.07%** on fresh seeds, worst −2.01 ± 0.35%, CPU 5,923 → 2,087 s. The
+  limits fixed for the plan (−1% on average, −3% on one list) hold.
+- *Two ultimates pressed together* in place of their own rules (the review's finding): repeats. On the 35 final lists
+  +0.28 ± 0.15%, with other seeds throughout +0.32 ± 0.15%; the Gilberta team's rule for three ultimates, split into
+  three, is found again (+4.96 ± 0.71%, without it +1.12). Kept, for the round after one that kept nothing.
+- *Twelve rounds* instead of six: +0.59 ± 0.26% on average, all of it from the 6 of 35 searches that six had cut short
+  (+3.5 ± 0.8% there). Kept: it is one number, and the other searches end as before.
+- *Spare SP at 150 beside 200*: −0.40 ± 0.28% in whole searches. Dropped.
+- One `gear-loop`, two rounds, Gilberta team, casual: 147 → 169 s of CPU, its end +6.8 → +10.6% over the start.
+
+**Decisions.**
+
+- The gain is the rollouts', not the deletion's: with the analysis left in beside the rest twelve searches end +0.11 ± 0.22%
+  better, at twice the CPU. The doc says so now.
+- Pairs in every round gained nothing (+0.01 ± 0.29%) and broke the limit on one list (−3.3%): they take places among the four
+  edits confirmed.
+- The tables "Ideal combos" and "Achievement" are gone; whether something replaces them is asked of the owner.
+
+**Problems.** The first build wasn't the plan's search on one list: a random edit that was one of the round's own used to be
+drawn again, and wasn't any more. Playing the plan's lists again and comparing the final lists rule by rule found it; the tests
+hadn't.
+
+**Left.** The pool of old-engine workers has one user, the report's fallback, which round 116 takes out. Which side merges
+second deletes it.
 
 ## 2026-12-24: Round 115: a team compiled once for both starts
 
@@ -54,7 +90,7 @@ to be checked with how often a command does that: a quarter of a candidate was a
 **Goal.** Plan how the guided search's analysis (`guideRules`), the last thing in a search that needs the old engine, moves to
 the lean core, and try the riskiest part of the plan. No finished code; the plan is to be reviewed first.
 
-**The plan** ([rules.md](design/rules.md#the-search-without-the-old-engine-round-113-the-plan)): it doesn't move, it goes. The
+**The plan** ([rules.md](design/rules.md#what-a-guided-search-tries-round-113), as built; the plan's own text is at c245b12a): it doesn't move, it goes. The
 rollouts, 3 to 6 s a round since round 111, run in every round, each time from other fights. A last rule that spends spare SP
 is the one of its findings worth keeping, and it needs no look at the fight. The core gets no line, kind or field; some 640
 lines of policyguide.ts and 110 of guided.ts go.
@@ -330,44 +366,3 @@ method propose no edit in the same words. So whether the new rollouts are as goo
 the plan makes the condition for going on.
 
 **Next.** The plan's review, then the code.
-
-## 2026-12-23: Round 108: a gear search that plays less, planned
-
-Goal: the owner finds the gear search too much like brute force and named
-two types of gear switches, those that move the rotation and those that
-don't. Find out what is true of that, then plan
-([gear.md](design/gear.md#a-gear-search-that-plays-less-round-108)).
-No simulator code changed.
-
-Found (scripts/probes/gear: frozen-presses, loop-phases; designed on the two
-Si teams, judged on Kay and Ink Melt too):
-
-- Main's loop spent 83% of its CPU on the old engine: the list search's
-  rollouts 66%, analyses 17%. The whole gear step was 11%.
-- Damage-only switches: of the set builds hardly any (nearly every one has
-  another amount of Ultimate Gain Efficiency), of the swaps 11 of 48 to 45
-  of 45 a team.
-- The presses of a fight made again in other gear give the played damage to
-  the last bit where the list presses the same (161 loadouts). Times a curve
-  over efficiency they shortlist as well as 6 to 16 played seeds do.
-- That lead is lost in the final pick, whose noise is most of what every way
-  falls short by: 0.30 points for the scheme, 0.29 for 2 seeds of every
-  loadout, 1.04 for doing nothing.
-
-Decided after the plan's review: the rollouts first (round 111), then 2 seeds
-of everything and the best eight into round 104's race; the presses and
-the curve only if the gear step is still worth cutting after that. The
-review also found that predictions can't be compared with the gear worn, and
-that a proof needs teams in poor gear: Ink Melt's has nothing to gain.
-
-Dropped:
-
-- Drawing the player's delays by the press's number instead of its frame: it
-  hardly lowers the noise of a paired gain (1.93 to 1.56, 1.19 to 1.26, 1.28
-  to 1.13 points at 16 seeds) and plays another player.
-- Adding up a fight's landings for another panel, no fight at all: up to 7
-  points wrong where a crit is rolled, damage recorded or ATK kept.
-- Compiling only the panel anew: 0.7 of 17 s a gear step at 4 ms a compile.
-
-Problem: a queue behind a premerge took 40 min of the round; a fifth team
-(Estella) was left out for it.

@@ -31,7 +31,7 @@ export default command({
                                           seeds); stops when another round would change nothing or on an
                                           earlier setup; then the final setup against the start and each operator's
                                           runner-up loadouts against the chosen ones on seeds from 3001: one
-                                          clear best or the tied set. Long: run it under node scripts/with-lock.ts
+                                          clear best or the tied set. Minutes: run it under node scripts/with-lock.ts
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  The player model (default casual; efsim player prints them)
                 [--rounds n]              Rounds at most (default 3)
                 [--waiting-starts n]      A loop also from the n best lists in which the teammates' ultimates that buff
