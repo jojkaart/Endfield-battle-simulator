@@ -66,7 +66,7 @@ list is plainer by.
 With the random edits still in: −1.31 ± 0.51. Without them 17 of 20 lists are
 the same and three better, so they went.
 
-**Why, looked at once** (Pogranichnik's): a round has twice the edits since
+**Why, as it looked** (Pogranichnik's; half wrong, below): a round has twice the edits since
 those that take away are among them, 70 for 34, but still four places on the
 32 seeds. On the 6 before, ± 2%, plainer edits took all four. The two edits the
 search before joined for +3.9% were there with the same screened gain and were
@@ -86,6 +86,58 @@ other fights).
   Arcane; Ink Melt weak; Estella bare; Typhoeus, Kay bare.
 
 If it passes, eight it is. If not, no other number is tried on this question.
+
+**The second A/B: failed too**, by four single lists. The mean, −0.22 ± 0.74,
+is above the limit but not clearly; complexity 23 points lower and CPU × 1.19
+pass. So the search keeps its four places.
+
+| List, player | Before | Eight places | Difference | Price | Complexity: input, before, eight | CPU s |
+|---|---|---|---|---|---|---|
+| Si, Mimino, casual | 0 | 0 | 0 | 0 | 53, 53, 53 | 26, 21 |
+| Si, Pogranichnik, casual | 0 | 0 | 0 | 0 | 53, 53, 53 | 23, 30 |
+| Typhoeus, Perlica, casual | 0 | 0 | 0 | 0 | 52, 52, 52 | 28, 29 |
+| Si, Mimino, Arcane, casual | 8.70 ± 0.77 | 8.70 ± 0.77 | 0 | 0 | 51, 53, 53 | 55, 66 |
+| Ink Melt weak, casual | 4.51 ± 0.73 | 7.20 ± 0.70 | +2.58 ± 0.69 | 5.2 | 64, 69, 43 | 26, 47 |
+| **Estella bare, casual** | 103.43 ± 0.80 | 92.58 ± 0.86 | **−5.34 ± 0.44** | 5.4 | 38, 103, 76 | 78, 53 |
+| **Typhoeus, Kay bare, casual** | 34.19 ± 0.74 | 27.75 ± 0.82 | **−4.80 ± 0.49** | 7.2 | 44, 85, 49 | 137, 123 |
+| Si, Arcane before 118, casual | 2.22 ± 0.66 | 0 | −2.18 ± 0.65 | 1.2 | 67, 73, 67 | 44, 27 |
+| Si, Perlica before 118, casual | 0 | 0 | 0 | 0 | 48, 48, 48 | 27, 31 |
+| Si, Pogranichnik before 118, casual | 2.94 ± 0.65 | 1.87 ± 0.71 | −1.04 ± 0.69 | 0.8 | 58, 61, 57 | 77, 41 |
+| Si, Gilberta, precise | 2.68 ± 0.33 | 2.22 ± 0.35 | −0.45 ± 0.35 | 7.8 | 93, 111, 72 | 51, 50 |
+| Si, Perlica, precise | 2.13 ± 0.42 | −0.54 ± 0.41 | −2.61 ± 0.37 | 6.6 | 74, 91, 58 | 58, 42 |
+| **Si, Arcane, precise** | 3.89 ± 0.39 | −0.65 ± 0.39 | **−4.38 ± 0.34** | 14.0 | 83, 120, 50 | 56, 101 |
+| Si, Mimino, advised gear, precise | 2.90 ± 0.30 | 3.96 ± 0.37 | +1.03 ± 0.31 | 6.2 | 93, 105, 74 | 53, 67 |
+| the same before 118, precise | 1.24 ± 0.24 | 2.73 ± 0.34 | +1.47 ± 0.32 | 5.2 | 102, 105, 79 | 34, 113 |
+| Si, Mimino, Perlica, precise | 12.68 ± 0.65 | 17.14 ± 0.60 | +3.95 ± 0.41 | 3.2 | 51, 69, 53 | 28, 48 |
+| Si, Mimino, Arcane, precise | 17.12 ± 0.74 | 22.72 ± 0.57 | +4.78 ± 0.37 | 1.0 | 51, 62, 57 | 52, 99 |
+| **Ink Melt weak, precise** | 16.14 ± 0.52 | 11.15 ± 0.58 | **−4.29 ± 0.43** | 10.0 | 64, 109, 59 | 53, 36 |
+| Estella bare, precise | 133.02 ± 0.54 | 131.11 ± 0.53 | −0.82 ± 0.30 | 9.0 | 38, 107, 62 | 46, 64 |
+| Typhoeus, Kay bare, precise | 44.31 ± 0.60 | 55.56 ± 0.52 | +7.80 ± 0.29 | 9.0 | 44, 93, 48 | 132, 199 |
+| **Mean** | | | **−0.22 ± 0.74** | 4.6 | 61, 81, 58 | 1,083, 1,284 |
+
+The four are all within what their points are priced at: the price lets a
+list 20 points plainer lose 4%, which a limit of −3% forbids.
+That conflict was in the limits from the start and nobody saw it.
+
+**The explanation checked** on the first table's three worst with eight places
+(against the search before, the first table's seeds): Estella weak −4.84 ± 0.30
+(was −6.48), Mimino bare and Pogranichnik the same lists as with four. **For
+those two it was wrong.** Of Pogranichnik's two edits one is now played on:
++1.55 ± 0.75%, at four points more not worth it clearly. The other, +2.48
+± 0.65 on 32 seeds when the search before played it, still isn't: its +1.20
+± 1.56 on 6 seeds, less 1.0 for its five points, is near nothing and the eighth
+place is above it. So it isn't the places: the price is taken off a gain known to ± 1.5 to 2%,
+and an edit that adds five points starts 1% behind. Mimino's wasn't looked into.
+
+**The two Si teams' casual lists searched again** on round 124's Stagger (the
+committed search, four places): nothing clears the bar on either, so both stay,
+with 77,777 (Gilberta) and 66,205 DPS (Mimino). Their ladders are on
+[the team's page](teams/si-mimino-rossi-akekuri.md#easier-still).
+
+**Open.** Whether to take the search as it is: the limits as set say no, twice;
+the price says yes (+3.2 and +4.4% worth on average, two lists of forty lost
+more than 1% beyond their points). Whether a point is worth 0.2% is the
+owner's to say.
 
 ## 2026-12-24: Round 124: a Lift and a Knock Down deal Stagger of their own
 

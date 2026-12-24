@@ -268,9 +268,13 @@ only where it hides such a mechanism.
   Then Laevatain in Mimino's slot (its row predates round 97). New gear for both teams since round 104
   (+5.2% casual, +3.3% precise with Gilberta; +5.5% and +10.2% with Mimino). Estella's team has a second
   list for fast reactions (+3.7%); Ink Melt's stays (+2.5% was the most, harder to play).
-- **The search stops early, and sustained DPS flatters some openers** (round 118; docs/design/rules.md
-  "It stops early", "The report"): a walk on from its result gave +4.7 to +10.9%; count the opener's
-  seconds, and judge a list at more than one reaction.
+- **The search takes away as well as adds** (round 123; docs/design/rules.md "What a point is
+  worth, and the ladder"): as much DPS from lists some 20 points plainer, and a ladder of plainer lists at its end.
+  Next: is a point of complexity worth 0.2% to the owner; an edit that adds is screened on 6 seeds less
+  its price, so a good one can be missed (four places by worth, four by gain alone?).
+- **It still stops early** (round 118; docs/design/rules.md
+  "It stops early"): a walk on from its result gave +4.7 to +10.9%; and judge
+  a list at more than one reaction.
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.

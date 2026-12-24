@@ -256,6 +256,23 @@ tried from three different starts. The best at 0.3 s (+4.9% ± 0.4, 9 rules)
 is tuned to that very reaction time: 9% worse at 0.1 s, and level on average
 over 0.1 to 0.6 s.
 
+### Easier still
+
+What each of the two casual lists can do without, one thing after the other,
+at the least loss (round 123, `efsim rules … --guided --player casual`; both
+starts, 96 seeds nothing was chosen on, against the list itself). The search
+found nothing better than either list under round 124's rules.
+
+| Beside | Leave out | DPS | Against the list |
+|---|---|---|---|
+| Gilberta | nothing | 78,264 | |
+| | watching for Akekuri's ultimate: press her combo whenever it lights up, also during it | 77,675 | −0.75% ± 0.42 |
+| | and the 200 SP: Rossi's battle skill only while Si's button shows Initial Stroke | 76,700 | −2.00% ± 0.64 |
+| | and waiting for Rossi's bar before Gilberta's ultimate | | about −4.8%, too much |
+| Mimino | nothing | 66,404 | |
+| | the 200 SP: Rossi's battle skill only while Si's button shows Initial Stroke | 66,111 | −0.44% ± 0.68 |
+| | and waiting for Akekuri's bar before Si's ultimate | | about −3.1%, too much |
+
 ## What to farm
 
 The pieces are round 104's (2026-12-23), the casual numbers played again in
