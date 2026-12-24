@@ -23,8 +23,10 @@
 //            census' teams, `builds`' ones, and --lists n random teams, kits with one thing changed and made-up kits
 //   sizes    the core's lines, kinds and state fields, each against its ceiling
 //   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
-//            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there),
-//            and the tests/lean-*.test.ts that notice, or that none does (exit 1)
+//            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there), the
+//            tests/lean-*.test.ts that notice, and what holds it: a rule's test, a comparison only (what the example teams
+//            happen to do) or nothing; exit 0 where a rule's test holds each
+//   --tests <file>,…   break: only these test files, seconds a place in place of a minute or two
 //   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
 //   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
@@ -283,12 +285,13 @@ async function main(argv: readonly string[]): Promise<number> {
     seeds: { type: "string", default: "4" },
     team: { type: "string", default: TEAM },
     teams: { type: "boolean", default: false },
+    tests: { type: "string", default: "" },
     with: { type: "string", default: "" },
   } as const;
   const { values, positionals } = parseArgs({ args: [...argv], allowPositionals: true, options });
   switch (positionals[0]) {
     case "break":
-      return ended("break", () => (breakRules(positionals.slice(1), values.with, say) ? 0 : 1));
+      return ended("break", () => (breakRules(positionals.slice(1), values.with, named(values.tests), say) ? 0 : 1));
     case "build":
       say(builtCore());
       return 0;

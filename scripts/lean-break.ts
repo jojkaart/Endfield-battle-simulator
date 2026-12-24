@@ -1,7 +1,7 @@
 // Is there a test that holds a rule of the lean core? One place of it broken on a copy of the working tree, and the tests
 // that notice (`node scripts/lean.ts break`, whose header has the options).
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pinCopy, removeAtCommit } from "./at-commit.ts";
 
@@ -40,36 +40,55 @@ export function failedTests({ testResults }: Report): string[] {
   });
 }
 
+/** Tests that play whole teams: what they notice hangs on what the example lists happen to do, which the searches change. */
+const COMPARISONS = /^lean-(comparison|rulefight|tools)\.test\.ts: |^lean-contribution\.test\.ts: on a real team /;
+
+/** What holds a broken place, by the failed tests or whatever else stopped it. */
+export function heldBy(noticed: readonly string[]): "a rule's test" | "a comparison only" | "nothing" | "no test: it didn't run to its end" {
+  if (noticed.length === 0) return "nothing";
+  if (!noticed.some((by) => /^[\w-]+\.test\.ts: /.test(by))) return "no test: it didn't run to its end";
+  return noticed.every((by) => COMPARISONS.test(by)) ? "a comparison only" : "a rule's test";
+}
+
+/** The rules' tests and the comparisons; the principles' file holds names and sizes, no rule. */
+function allTests(dir: string): string[] {
+  const files = readdirSync(join(dir, "tests")).filter((file) => /^lean-.*\.test\.ts$/.test(file) && file !== "lean-principles.test.ts");
+  return files.map((file) => `tests/${file}`);
+}
+
 /** What notices the break in this copy, in words; empty: nothing. */
-function noticing(dir: string): string[] {
+function noticing(dir: string, tests: readonly string[]): string[] {
   const run = (command: string, args: readonly string[]) => spawnSync(command, args, { cwd: dir, encoding: "utf8", timeout: LIMIT_MS });
   const built = run("node", ["scripts/lean.ts", "build"]);
   if (built.status !== 0) return [`Rust's compiler: ${/^error.*$/m.exec(built.stderr)?.[0] ?? built.stderr.trim()}`];
-  // The principles' file holds names and sizes, no rule.
-  const tests = readdirSync(join(dir, "tests")).filter((file) => /^lean-.*\.test\.ts$/.test(file) && file !== "lean-principles.test.ts");
   const report = join(dir, "scratch/lean-break.json");
-  const { signal } = run("npx", ["vitest", "run", ...tests.map((file) => `tests/${file}`), "--reporter=json", `--outputFile=${report}`]);
+  const { signal } = run("npx", ["vitest", "run", ...tests, "--reporter=json", `--outputFile=${report}`]);
   if (signal) return [`no end after ${LIMIT_MS / 60_000} minutes`];
-  return failedTests(JSON.parse(readFileSync(report, "utf8")) as Report);
+  const played = JSON.parse(readFileSync(report, "utf8")) as Report;
+  if (played.testResults.length !== tests.length) throw new Error(`vitest ran ${played.testResults.length} of ${tests.join(", ")}: npm test's files alone`);
+  return failedTests(played);
 }
 
-/** Breaks each place (<file.rs>:<line or text>) by itself; whether a test noticed every one. */
-export function breakRules(places: readonly string[], replacement: string, say: (line: string) => void): boolean {
+/** Breaks each place (<file.rs>:<line or text>) by itself and runs the tests named, or all; whether a rule's test holds every one. */
+export function breakRules(places: readonly string[], replacement: string, named: readonly string[], say: (line: string) => void): boolean {
   if (places.length === 0) throw new Error("break takes <file.rs>:<a line's number or a text of it>");
+  const missing = named.filter((file) => !existsSync(file));
+  if (missing.length > 0) throw new Error(`no such test file: ${missing.join(", ")}`);
   const { dir } = pinCopy("worktree", [], "lean-break");
+  const tests = named.length > 0 ? named : allTests(dir);
   try {
-    const noticed = places.map((at) => {
+    const held = places.map((at) => {
       const file = join(dir, "packages/lean/core/src", at.slice(0, at.indexOf(":")));
       const text = readFileSync(file, "utf8");
       const broken = brokenAt(text, at.slice(at.indexOf(":") + 1), replacement);
       writeFileSync(file, broken.text);
-      const by = noticing(dir);
+      const by = noticing(dir, tests);
       writeFileSync(file, text);
-      say(`${basename(file)}:${broken.line}  ${broken.was}  ->  ${replacement || "(left out)"}`);
-      say(by.length > 0 ? `  noticed by ${by.length}:\n    ${by.join("\n    ")}` : "  NO TEST NOTICES");
-      return by.length > 0;
+      say([`${basename(file)}:${broken.line}  ${broken.was}  ->  ${replacement || "(left out)"}`, ...by].join("\n    "));
+      say(`  held by ${heldBy(by)}`);
+      return heldBy(by) === "a rule's test";
     });
-    return noticed.every(Boolean);
+    return held.every(Boolean);
   } finally {
     removeAtCommit(dir);
   }

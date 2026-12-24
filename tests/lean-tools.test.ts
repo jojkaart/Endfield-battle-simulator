@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, mainCheckoutOf } from "@efsim/data";
 import { builtCore } from "@efsim/lean";
 import { dropOldest } from "../packages/lean/src/build.ts";
-import { brokenAt, failedTests } from "../scripts/lean-break.ts";
+import { brokenAt, failedTests, heldBy } from "../scripts/lean-break.ts";
 import { playRandom, randomTeams } from "../scripts/lean-random.ts";
 import { readFight } from "../scripts/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -59,6 +59,15 @@ describe("break", () => {
       { name: "/x/tests/lean-border.test.ts", message: "Cannot find it\n  at", assertionResults: [] },
     ];
     expect(failedTests({ testResults })).toEqual(["lean-rules.test.ts: a stop holds", "lean-border.test.ts: Cannot find it"]);
+  });
+
+  it("tells a rule's test from a comparison, whose hold hangs on what the example teams do", () => {
+    const example = "lean-comparison.test.ts: the lean core against the engine plays examples/ink-melt";
+    const inPart = "lean-contribution.test.ts: on a real team comes to its damage";
+    expect(heldBy([example, inPart])).toBe("a comparison only");
+    expect(heldBy([example, "lean-contribution.test.ts: the Stagger counts for whoever filled the bar"])).toBe("a rule's test");
+    expect(heldBy([])).toBe("nothing");
+    expect(heldBy(["Rust's compiler: error[E0425]: cannot find value `x`"])).toBe("no test: it didn't run to its end");
   });
 });
 

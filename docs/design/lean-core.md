@@ -266,7 +266,8 @@ whether the check's needs fit in a driver, or would bring back the complexity th
   and names, or the refusals, of both commits' compilers as text, for the examples, the census' teams, random teams and
   made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
 - What is missing? `census` by feature, `--with` for what a feature would free.
-- Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
+- Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy, names the tests that notice, and
+  says what holds it: a rule's test, a comparison only (an example list's next edit may drop that) or nothing.
 - `sizes` against the ceilings, `speed`, `build`, `lint`.
 
 | part | what |
