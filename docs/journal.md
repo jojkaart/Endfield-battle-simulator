@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 457 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 458 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -47,6 +47,46 @@ differs in the rollouts by the review of round 111. The census looked through 8 
 
 **Next.** The plan's review; then building it, by one agent. The owner should hear before that the search's table "Ideal
 combos" goes with it: the search began with their idea.
+
+## 2026-12-24: Round 114: the lean core's tools
+
+**Goal:** share 1 of the backlog after round 110, themes 1 to 7: what made work on the lean core slow, or let an error by.
+No rule of the core changes.
+
+**Done**, a commit a theme:
+
+- *A built core is kept once*, in the main checkout's cache, for every worktree and `--at` copy; before, each built its
+  own, some 40 s. No lock: whoever finds none builds in their own folder and renames the result into place, so two at
+  once cost one build twice and never a wait. Four builds at once from two copies ended with the same bytes.
+- *`lean.ts`'s long commands end with a done line*, after an error too.
+- *`break` says what holds a line*: a rule's test, a comparison only, or nothing. `--tests` asks some files alone.
+- *`random` plays on after a difference* and lists every seed; one that is meant to differ is known by its seed (`MEANT` in
+  lean-made-up.ts) and no failure; the last line says what the fights had, so that 100 equal ones without the thing they
+  were run for show it.
+- *`same --against <ref>`*: both commits' compiler, player and core over 546 fights, exactly equal, in about a minute.
+  *`speed --against <ref>,…`* does what the lean-cost probe did, which is gone.
+- *The mutation test names the fight* that has an entry nothing shows, and takes some entries alone: seconds in place of
+  five minutes.
+- *"To add a feature"* has the generator's line, the count of instructions, and a small grid over a rule's own numbers,
+  with a helper that names the first cell in which the engines part.
+
+**Found on the way:**
+
+- The probe that played the examples' rotations on both engines had stopped working in round 107: every example but one
+  "differed", since the comparison had begun to ask for what the probe didn't record. Nobody had run it since. As a test
+  it can't happen again. All the examples are equal, the three that differed in round 96 too.
+- A finisher can come again after a later Stagger (stagger.rs `take`, `finished = false`): only the example teams' whole
+  fights noticed when that line went. It has a test on a made-up kit now.
+- lean-core.md named three seeds that differ for a meant reason and were equal by now. It names the list instead.
+
+**The review** found three tools that said "proved" where nothing was, all fixed: `same` called a core equal that had lost
+a rule of Corrosion's (305 of 305: no example team has it; the made-up kits of `random` are in it now, and find it);
+`break` took a test that was red anyway, or a file that didn't load, for one that holds; a seed of `MEANT` passed
+whatever its difference was. And cargo, which goes by the files' times, could have kept another state's core under a key,
+now for every checkout: the key is a flag of the build.
+
+**Decided against:** a parameter for the advice in bench-noise.ts (bench and lean.ts have different options, a sentence each
+is less); a helper that finds a frame with a quick or slow draw (one test needed it).
 
 ## 2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped
 
@@ -341,45 +381,3 @@ Premerge would have skipped all three.
 **Left.** 81 of the 406 default test files read scripts/ whole, because the CLI they import does (packages/cli which.ts lists
 it, repair.ts, viewlock.ts and unaided.ts join a path from it), so an edit of any script runs them again, here and in
 premerge: tests/rules-cli.test.ts, over a minute, in the measurement above. Tests that need one command could import it alone.
-
-## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
-
-Goal: the friction reports' points on the lock's queue, whose waits summed
-to 6,600 min in 48 h.
-
-What changed:
-- A short job past its expected time (6 min at least) no longer holds the
-  side lane alone; it took 3 times that before. 72 h of the history
-  replayed: 6,980 → 5,460 min of waits.
-- A ticket that ends before its run (stopped for a fix, killed at the
-  2 h limit, its wait given up) leaves its place to the same job queued
-  again within 30 min. Round 70 did this for a restart only. It covers
-  what `measure --repoint` did for a measure alone, so that is deleted.
-- `with-lock --each` stops queueing before the 2 h limit, ends `partial`
-  and names the first line left; `--from <n>` goes on there.
-- An efsim command's wrong options are refused before the queue, by the
-  command itself, run as far as its first use of the game data.
-- with-lock ends with the code it ran, its seconds and its CPU seconds. The
-  waiting line is long once, then short every 5 min. `--at` copies both
-  files of a `<scenario>:<rules>` argument.
-
-Decisions:
-- The review found a second call of `--each` skipping 5 of 6 lines whose
-  inputs had changed (a file in a named folder, a list a spec names, an
-  imported module). No check of a line's files sees them all, and a search
-  wrongly skipped is worse than one run twice, so nothing is inferred.
-- Do jobs of seconds need the lock? No, but taking them out doesn't empty
-  the queue: without every run under a minute the 72 h replay gives 9%
-  less. The waits are runs of 1 to 10 minutes behind each other. What helps
-  is not declaring 3 workers for `efsim rules`, which has had one thread since
-  round 103: the hint and the docs said so and are corrected.
-- No side lane of two short jobs always, though the replay halves the
-  waits (3,250 min): it keeps each run's length, and the machine already
-  runs at a load of 11 to 15 on 4 cores.
-- No `with-lock --first`, no type for a resolved rule list: trying a
-  script's inputs before queueing it is the author's one command.
-- `--at worktree` is not the default: each copy builds the lean core again
-  (40 s), and its relative outputs are the copy's.
-
-The places are in a new folder (`<queue>.places`): a process on older
-scripts empties the old one (`.pruned`) once the machine is up 30 min.

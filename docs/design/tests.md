@@ -943,7 +943,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   lines, none under a wrapper that sets EFSIM_PROGRESS_DONE=0, round 44;
   with-lock
   `EFSIM-DONE <name> exit <n>`, name from `--name`, on stderr since round
-  9, so a redirected stdout is the command's own output) and `EFSIM-DONE <job>
+  9, so a redirected stdout is the command's own output;
+  `node scripts/lean.ts match`, `builds`, `random`, `models`, `same`, `speed`, `break`:
+  `EFSIM-DONE lean-<what> pass|fail`) and `EFSIM-DONE <job>
   killed` when a signal stops measure, snapshots, premerge, team-ab or
   with-lock (waiting included). premerge's "pass" comes only from its own
   end with every step passed (scripts/done-line.ts; round 5, after a

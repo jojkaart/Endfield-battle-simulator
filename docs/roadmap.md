@@ -142,7 +142,7 @@ only where it hides such a mechanism.
   round 110 (2026-12-24, [summary](friction-done/2026-12-24-round-110.md):
   all 192 points sorted, the lock's queue and the checks before a commit
   done); next: [its backlog](friction/2026-12-24-backlog-after-round-110.md),
-  six shares, the second done (round 112), the lean core's tools first;
+  six shares, the first two done (rounds 114 and 112);
   the accuracy list ([after round 84](friction-done/2026-12-22-backlog-after-round-84.md))
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain; both built in part, held back),

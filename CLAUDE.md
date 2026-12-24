@@ -124,9 +124,11 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
-  scripts/lean.ts match|builds|census|models|speed|build|lint` (a change of
-  the kit compiler that is to change nothing: `models --against <base>
-  --lists 200`, every model, name and refusal the same text; round 109); `npm run lint`
+  scripts/lean.ts match|builds|random|census|models|same|speed|break|build|lint`
+  (a change of the kit compiler that is to change nothing: `models --against
+  <base> --lists 200`, every model, name and refusal the same text; round
+  109; of the core or the player: `same --against <base>`, every landing and
+  press; does a test hold this rule: `break`; round 114); `npm run lint`
   and lint:changed run rustfmt and clippy on it. A new feature: refused
   by name until the compiler (src/compiler/) and the core both know it,
   with a rule's test on a made-up kit (tests/lean-rules.test.ts) and the
@@ -134,8 +136,8 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   cue or a button has its moment in noticing.rs `next_change`; the
   comparison and the made-up kits play on the build that checks it
   (`builtCore("checked")` at a test's top level). A speed claim:
-  scripts/probes/speed/lean-cost.ts under the lock, a run and a landing
-  (round 100). An engine rule changed while
+  `node scripts/lean.ts speed --against <ref>` under the lock, a run and a
+  landing (round 114). An engine rule changed while
   both live goes into both in the same round (tests/lean-comparison.test.ts
   fails otherwise).
 - `packages/cli`: one module per command in `src/commands/<name>.ts`
