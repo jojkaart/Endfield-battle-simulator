@@ -465,10 +465,10 @@ The old engine's check did neither and is gone since round 105: of the
 lists of the example teams and their variants with the guards taken
 out, 52 fights, it named 114 cuts, the core's names 134. With their
 guards, over 208 fights at the usual delay, only
-examples/variants/typhoeus-arcane-int has any, on both: in 10 of its 16
-fights Arcane's battle skill or combo cuts her `int_amp_ult2`
-(tests/policy-checks.test.ts holds the variants' lists to the check,
-with this one as the known failure).
+examples/variants/typhoeus-arcane-int had any, on both: in 10 of its 16
+fights Arcane's battle skill or combo cut her `int_amp_ult2`. Its list of
+round 106 waits with the combo for that Amp's end
+(tests/policy-checks.test.ts holds the variants' lists to the check).
 
 Since round 71 (the si-mimino-rossi-endmin-team report point 1: a
 guided search confirmed a list whose Rossi combo cut his own Crit DMG

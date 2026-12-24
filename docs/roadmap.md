@@ -181,7 +181,7 @@ only where it hides such a mechanism.
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
   decides its own questions: the objective across starts, rule sets,
   setups, new cues): for the owner only gear to farm (the owner's team's
-  +8.0%; Arcane in INT mode is decided: −1.9% rules against rules, not worth
+  +8.0%; Arcane in INT mode is decided: −1.5% rules against rules, not worth
   the Hot Work loadout) and in-game tests 106, 108 (dives); round 61: the
   lists re-searched under round 59's cue (Ink Melt +3.3%, Kay +0.9–1.2%,
   Perlica +2.6%, Estella kept), the owner's gear ascent on its new list
@@ -254,21 +254,19 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  lists for both players since round 98 (58,717 casual, 76,279 precise); for Mimino's slot
-  Gilberta is first (+18.3% casual, +32.4% precise), then Pogranichnik and Perlica. Si is the
-  one to control (Akekuri −2.2% ± 1.1 casual, −9.7% ± 0.6 precise). Next Laevatain
+  lists for both players, round 106's (58,297 casual, 74,683 precise); for Mimino's slot
+  Gilberta is first (+17.4% casual, +30.9% precise), then Pogranichnik and Perlica. Si is the
+  one to control (Akekuri −1.1% ± 1.1 casual, −3.7% ± 0.4 precise). Next Laevatain
   in Mimino's slot (its row predates round 97). New gear for both teams since round 104
-  (+8.0% casual, +5.0% precise with Gilberta; +6.8% and +6.0% with Mimino).
+  (+8.0% casual, +5.0% precise with Gilberta; +6.8% and +6.0% with Mimino, before round 106's rule).
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish, and three weaknesses of the scheme for round 108's new one.
-- **The Typhoeus teams** (docs/teams/): new lists in round 98 under round
-  99's icon rule: Kay's 65,700 casual and 86,746 precise, Perlica's 71,306
-  precise. Next their gear, last measured in November and December, and the
-  INT list (examples/variants/typhoeus-arcane-int.rules.json): in 10 of 16
-  fights Arcane's battle skill cuts her own ultimate's Amp (round 103), so
-  the INT build may be compared a little too low; the known failure of
-  tests/policy-checks.test.ts.
+- **The Typhoeus teams** (docs/teams/): lists of round 106: Kay's 63,877
+  casual and 81,514 precise, Perlica's 55,573 and 74,168 with one list. Next
+  their gear, last measured in November and December. Arcane in INT mode
+  beside Perlica, with a list searched again that passes the checks: −1.5% ±
+  0.3 precise, +0.1% ± 0.6 casual, not worth the loadout.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The
