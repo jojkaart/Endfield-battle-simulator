@@ -231,11 +231,18 @@ hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimi
   Temp zone after MOVE 2 at 26.10 s ×0.94 on her and the Endministrator (the log shows no Amp there; in 2523 and 9238
   the Temp zone's few hits fit), ×1.10 on the teammates' hits without a zone at 64.6–65.8 and 114.5–118.5 s. One
   fight: the zone reach (who stands in it: mimino-zone-reach) or a stage factor; not followed further.
-- **Open, a stage's (not hers): Tower 22's ×0.1 windows** (eny_0133_inklion_tower022: every operator's hits ×0.091 at
-  2523 10.00 s, 12.87–12.99 s, 67.93 s, 72.6–73.7 s; 9238 96.46–97.64 s ×0.146), the stage's unread params (`zmdlogs
-  screen`: poise 5, cd 0.05). A stage round's (`efsim gamedata enemy 2523`). 2523's Endministrator (the virtual id,
-  chr_0002_endminm) ×0.86 on every hit, no build fits (`zmdlogs fit-build 2523 --operator Endministrator --levels`:
-  best ×0.95), not hers.
+- **Open, a stage's (not hers): Tower 22's ×0.1 hits are its boss's jade orbs** (round 120; before it, "windows").
+  The stage's text (`efsim gamedata enemy 2523`): "When Maned Measure becomes Staggered, the jade orb hemispheres on
+  its sides no longer provide DMG Reduction." 140 hits of 2523 and 117 of 9238 are logged at 0.08 to 0.15 of the
+  counted value (median 0.098; `zmdlogs totals <fixture> --parts --top 2000`), and every one lies outside the boss's
+  logged Staggers (`zmdlogs stagger`: 2523 30.2–61.8 and 86.4–121.6 s, 9238 39.5–75.4 and from 102.1 s); Tower 19's
+  4aa7, 9238's team, has none. They are nearly all of both fights' error: Mimino 17.7 of 18.1 points and
+  9.7 of 10.5, Lifeng 17.4 of 17.0, Pogranichnik 11.2 of 11.7 and 15.1 of 14.9, 2523's Endministrator 23.4 of 27.5
+  matched. Outside a Stagger other hits land in full: which side a hit reaches seems to decide it, and no log records that. **Not modelled**, so a simulation there reads too high: the reduction (the boss's
+  BuffData, `buff_eny_0133*`, isn't fetched) and the stage's extra Stagger per skill hit (`zmdlogs screen`: poise 5, cd
+  0.05). **Still possible:** the share of hits an orb takes per operator, as a kit's reach share; 2523's Endministrator
+  (the virtual id, chr_0002_endminm), whose build the orbs' hits had kept from fitting (`zmdlogs fit-build 2523
+  --operator Endministrator --levels`: best ×0.95), fitted without them.
 - **Open: the explosion's Vulnerable stacks** (one, as the text; the data's combo_skill_frozen adds its own
   `buff_physical_no_guard` too): the Crush and Breach after an explosion read the replay's level in 5 cases (2523
   36.84, 93.81, 116.99 s; 9238 27.35, 102.86 s) and +50% over the log in 2 (9238 53.07, 73.58 s, `assumed`), a cap
@@ -1054,7 +1061,8 @@ replacedAtTheHit), the kit's own count was right (`hits --layers chr_0033_camill
 trigger kind (23 hits, −2.41%: 9847's two airborne/physuit hits), medians +0.00% in every kind. The fights beyond ±2%
 are single hits: 40d9 12.95 s ultimate ×1.200 (Link: the log gives Camille's stack to Gilberta's ultimate, the replay
 to Si's 86 ms away, undecided by design: tests/batch4-logs.test.ts), 4e5e 63.11 s ultimate (the replay's Link the log
-doesn't give), 9847 80.98 s (Liino's Medicant listing, +9 layers: mismatch-causes' "listing layers", round 49's
+doesn't give: Rossi's, pressed 2 s before, has two stacks by the values of its stabs and slashes, ×1.0833 = 1.3 / 1.2
+over the replay's one, which is Rossi's −6.0% there; round 120), 9847 80.98 s (Liino's Medicant listing, +9 layers: mismatch-causes' "listing layers", round 49's
 class), 25db 46.81 s combo (Stagger ending within 500 ms), 9a80 31.60 / 32.51 s (Arcane's Will burst at the
 boundary, a teammate's), 00ae 60.10 s ultimate (Perlica's wpn_funnel_0005 ATK starting at the hit's ms). Her
 Susceptibility as her teammates read it: **values** 34 of 35 fields agree with the replay's Vulnerable count
@@ -2193,6 +2201,12 @@ Journal: docs/journal/2026-12-04-08-round-41-tangtang-a-detached-series-remainde
   (round 31's notes) stay undecided by the whiff rule (their only effect, the spout Susceptibility, a lane running
   from before); the battle-skill shots the replay lands with no bar step in the log (2495 1.43, 6271 83.36, 7910
   26.63, c627 4.70 and 54.96, c703 12.06 s) are whiffs by the rule.
+- **4aa7 (Tower 19), Pogranichnik −23.3%, Lifeng −7.3%** (round 120, not followed further). Pogranichnik's is the
+  ultimate's: three Decisive Assaults logged (23.54, 74.35, 131.22 s: 218,305 of the 1,010,350), one in the replay (74.97
+  s), and four harasses fewer than logged, so its count of Steel Oath seems to run behind, the last point spent late
+  or never. Lifeng's is 19.9–24.5 s, every hit logged ×1.12 to ×1.35 over the replay's and the second slam at 20.37 s ×2.0
+  (78,906 against 38,990); Mimino's ×1.31 of 19.70–20.61 s is the same stretch. **Still possible:** a stage factor or a
+  buff the replay lacks there.
 - **Pogranichnik's Decisive Assault** (twin like, the replay 0.4–0.7 s late: a9d7 26.70 / 211.07, c4f3 74.33, d4fb
   90.43 s): as "The placement cases the one-sided rounds left" says; nothing new in the data. A frame of 11 or 18 on
   the world's clock (scratch variants of the three oath_final triggers) is a fit with no mechanism, not measured as a

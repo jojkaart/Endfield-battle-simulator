@@ -169,18 +169,19 @@ class RuleCompiler {
 
   private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
+    const seen = { delays: [this.delay(cls), this.delay(cls === "gauge" ? "icon" : cls)], buttonOf };
     // The attack button is always lit.
-    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
+    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, ...seen };
     if ("finalStrikes" in sight) {
       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
-      return { cue, delays: this.delay(cls), buttonOf };
+      return { cue, ...seen };
     }
     if (count) {
       const { operator: _operator, cast: _cast, atLeast: _atLeast, ...rest } = "since" in sight ? sight.since : {};
       this.gaps.rest(rest, "cue since", this.where);
-      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, delays: null, buttonOf };
+      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, ...seen, delays: null };
     }
-    return { cue: this.cue(sight), delays: this.delay(cls), buttonOf };
+    return { cue: this.cue(sight), ...seen };
   }
 
   /** Its place among the delays. */

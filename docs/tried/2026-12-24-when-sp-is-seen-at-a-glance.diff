@@ -1,0 +1,277 @@
+Which moments the player sees SP at a glance in (2026-12-24, round 119): the prototype behind the plan, the lean core
+alone, several versions in one, chosen by a profile's field "attention": { "mode": n, "delay": a cue class or a class's
+numbers, "strict": true (only what SP completes, not another skill on the button), "anyOrder": true (a combo or ultimate
+anywhere in the list is something else to do, not only above), "whole": true (the whole gauge class) }. A profile file:
+{ "extends": "casual", "name": "x", "attention": { "mode": 2, "strict": true, "delay": "icon" } }.
+Base: 6d7d4784
+The modes, 18 example and variant lists, 48 seeds from 4001, both starts, against the version built:
+  1, 2  SP is the last thing missing from a battle rule and nothing above it is wanted, at the crossing (1) or from
+        whenever that is so (2): the same but for the noise, two states more and a second reading of every rule;
+  4     as built, but what was looked at once stays seen (a frame for each thing): -2 to +4%;
+  5     as 4, without the gauge's own delay as the longest: some lists -30 to -55%, a press held for long stops them;
+  6     one frame since when the player looks there, for all gauges: the version built (an ultimate counted still).
+Mode 3 (always at a glance) is the upper bound.
+Dropped as longer and no better, 5 as worse. To make 1 or 2 worth it: a list whose player is seen to miss SP they
+weren't waiting for though nothing else was up.
+
+diff --git a/packages/cli/src/player.ts b/packages/cli/src/player.ts
+index b7340d81..c54f6137 100644
+--- a/packages/cli/src/player.ts
++++ b/packages/cli/src/player.ts
+@@ -38,7 +38,8 @@ export function readPlayer(spec: string | undefined): PlayerProfile | undefined
+     timerError: f.timerError ?? base?.timerError ?? 0,
+     ...(ringMiss === undefined ? {} : { ringMiss }),
+     maxSeconds: f.maxSeconds ?? base?.maxSeconds ?? 15,
+-  });
++    ...((f as any).attention ? { attention: (f as any).attention } : {}),
++  } as any);
+ }
+ 
+ /** The profile in a report's words. */
+diff --git a/packages/lean/core/src/gates.rs b/packages/lean/core/src/gates.rs
+index 7e2260f6..a5603832 100644
+--- a/packages/lean/core/src/gates.rs
++++ b/packages/lean/core/src/gates.rs
+@@ -39,10 +39,14 @@ pub fn swaps_back(model: &Model, fight: &Fight) -> bool {
+ /// What lights a skill's button up: off its cooldown, a combo's window open, its SP and energy there. Whether its
+ /// operator is busy isn't on the button.
+ fn usable(model: &Model, fight: &Fight, id: SkillId) -> bool {
++    let cost = amount(fight, &model.skills[id.0].sp_cost, Moment::with_count(1));
++    usable_but_for_sp(model, fight, id) && fight.sp.enough(&model.sp, fight.now, cost)
++}
++
++pub fn usable_but_for_sp(model: &Model, fight: &Fight, id: SkillId) -> bool {
+     let skill = &model.skills[id.0];
+     fight.cooldowns.over(id) <= fight.now
+         && skill.window.is_none_or(|window| is_open(fight, window))
+-        && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
+         && fight.energy.enough(skill.operator, skill.energy_cost)
+ }
+ 
+diff --git a/packages/lean/core/src/noticing.rs b/packages/lean/core/src/noticing.rs
+index 487cdf29..1450fb7a 100644
+--- a/packages/lean/core/src/noticing.rs
++++ b/packages/lean/core/src/noticing.rs
+@@ -3,7 +3,7 @@
+ 
+ use crate::conditions::{Moment, amount, met};
+ use crate::fight::Fight;
+-use crate::gates::{combo_cooled, lit, older_icon};
++use crate::gates::{combo_cooled, lit, older_icon, shown, usable_but_for_sp};
+ use crate::kinds::SkillKind;
+ use crate::model::Model;
+ use crate::random::{CALLS, keyed};
+@@ -19,10 +19,13 @@ pub struct Noticing {
+     presses: Vec<Awaited>,
+     /// The player has used a skill since the last look, or the fight begins: what that changed is no news.
+     acted: bool,
++    free_since: Option<Frame>,
+ }
+ 
+ #[derive(Clone, Copy)]
+ struct Watched {
++    looked: Option<Frame>,
++    by_sp: bool,
+     seen: Seen,
+     /// The frame of its last change; None: there is nothing left to notice.
+     changed: Option<Frame>,
+@@ -31,6 +34,8 @@ struct Watched {
+ #[derive(Clone, Copy, PartialEq, Eq)]
+ enum Seen {
+     No,
++    /// Only SP is missing.
++    Short,
+     /// A combo's icon is up, behind an older one.
+     Queued,
+     Yes,
+@@ -57,9 +62,10 @@ impl Noticing {
+     pub fn new(list: &RuleList, seed: u32) -> Noticing {
+         Noticing {
+             seed,
+-            things: vec![Watched { seen: Seen::No, changed: None }; list.things.len()],
++            things: vec![Watched { seen: Seen::No, changed: None, looked: None, by_sp: false }; list.things.len()],
+             presses: vec![Awaited { draw: None, last: None, strikes: 0 }; list.presses.len()],
+             acted: true,
++            free_since: None,
+         }
+     }
+ 
+@@ -68,9 +74,12 @@ impl Noticing {
+         for (index, thing) in list.things.iter().enumerate() {
+             let seen = self.see(model, list, fight, &thing.cue);
+             let watched = &mut self.things[index];
+-            if (seen == Seen::No) != (watched.seen == Seen::No) {
++            let away = |x| matches!(x, Seen::No | Seen::Short);
++            if away(seen) != away(watched.seen) {
+                 let is_news = !self.acted || thing.button_of.is_some();
+                 watched.changed = is_news.then_some(fight.now);
++                watched.looked = None;
++                watched.by_sp = watched.seen == Seen::Short;
+             }
+             watched.seen = seen;
+         }
+@@ -80,6 +89,37 @@ impl Noticing {
+             let draw = self.presses[index].draw;
+             self.presses[index].draw = is_called_for.then(|| draw.unwrap_or_else(|| self.draw(fight.now)));
+         }
++        let Some(attention) = &list.attention else { return };
++        let is_free = match attention.mode {
++            3 => true,
++            4.. => !list.rules.iter().any(|rule| {
++                matches!(&rule.steps[0].input, Input::Button(button) if button.kind != SkillKind::Battle) && self.holds(rule, false)
++            }),
++            _ => self.watches_sp(list, attention.any_order),
++        };
++        self.free_since = is_free.then(|| self.free_since.unwrap_or(fight.now));
++        if !is_free || attention.mode == 6 {
++            return;
++        }
++        for (watched, thing) in self.things.iter_mut().zip(&list.things) {
++            let is_battle = matches!(&thing.cue, Cue::Usable(button) if button.kind == SkillKind::Battle);
++            let is_sp = matches!(thing.cue, Cue::Sp(_)) || is_battle || thing.whole;
++            let in_time = attention.mode != 1 || watched.changed == Some(fight.now);
++            if is_sp && watched.looked.is_none() && in_time && (watched.by_sp || !attention.strict) {
++                watched.looked = watched.changed.map(|_| fight.now);
++            }
++        }
++    }
++
++    /// Whether what the player wants next is a press that waits for SP alone, or a battle skill.
++    fn watches_sp(&self, list: &RuleList, any_order: bool) -> bool {
++        let lacks_sp_alone = |rule: &&Rule| {
++            meets(rule, |need| need.is && self.things[need.thing].seen == Seen::Short || is_met(need, self.things[need.thing].seen, true))
++        };
++        let is_battle = |rule: &Rule| matches!(&rule.steps[0].input, Input::Button(button) if button.kind == SkillKind::Battle);
++        let waits = |rule: &Rule| is_battle(rule) || self.presses[rule.steps[0].press].draw.is_none();
++        let mut wanted = list.rules.iter().filter(lacks_sp_alone).filter(|rule| !any_order || matches!(rule.steps[0].input, Input::Button(_)));
++        if any_order { wanted.clone().next().is_some() && wanted.all(waits) } else { wanted.next().is_some_and(waits) }
+     }
+ 
+     /// How slow the player is over a press that a rule begins to call for on a frame.
+@@ -88,6 +128,7 @@ impl Noticing {
+     }
+ 
+     fn see(&self, model: &Model, list: &RuleList, fight: &Fight, cue: &Cue) -> Seen {
++        let short = |is_so: bool| if is_so { Seen::Yes } else { Seen::Short };
+         let is_so = match cue {
+             Cue::Combo(operator) => {
+                 let icon = lit(model, fight, *operator, SkillKind::Combo);
+@@ -103,10 +144,14 @@ impl Noticing {
+             Cue::Since { press, delays } => self.presses[*press]
+                 .last
+                 .is_none_or(|last| is_over(&list.delays[*delays], fight.now - last.frame, last.draw)),
+-            Cue::Sp(amount) => fight.sp.enough(&model.sp, fight.now, *amount),
++            Cue::Sp(amount) => return short(fight.sp.enough(&model.sp, fight.now, *amount)),
+             Cue::StaggerBar(percent) => fight.stagger.filled(&model.enemy) >= *percent,
+             Cue::Usable(button) => {
+-                lit(model, fight, button.operator, button.kind).is_some_and(|skill| button.wants(skill))
++                let there = shown(model, fight, button.operator, button.kind).filter(|&skill| button.wants(skill));
++                if there.is_none_or(|skill| !usable_but_for_sp(model, fight, skill)) {
++                    return Seen::No;
++                }
++                return short(lit(model, fight, button.operator, button.kind).is_some());
+             }
+         };
+         if is_so { Seen::Yes } else { Seen::No }
+@@ -158,14 +203,23 @@ impl Noticing {
+     pub fn is_noticed(&self, list: &RuleList, press: usize, now: Frame) -> bool {
+         let Some(draw) = self.presses[press].draw else { return false };
+         let taken_for = |need: &Need| {
+-            let Watched { seen, changed } = self.things[need.thing];
++            let Watched { seen, changed, looked, .. } = self.things[need.thing];
+             let Thing { delays, button_of, .. } = &list.things[need.thing];
+             let delays = delays.map(|delays| &list.delays[delays]);
+-            let is_known = changed.zip(delays).is_none_or(|(changed, delays)| is_over(delays, now - changed, draw));
++            let cue = &list.things[need.thing].cue;
++            let is_battle = matches!(cue, Cue::Usable(button) if button.kind == SkillKind::Battle);
++            let is_alone = list.attention.as_ref().is_some_and(|x| x.mode == 5) && (matches!(cue, Cue::Sp(_)) || is_battle || list.things[need.thing].whole);
++            let looked = if list.attention.as_ref().is_some_and(|x| x.mode == 6) && (matches!(cue, Cue::Sp(_)) || is_battle || list.things[need.thing].whole) {
++                changed.zip(self.free_since).map(|(changed, free)| changed.max(free))
++            } else {
++                looked
++            };
++            let is_known = changed.zip(delays).is_none_or(|(changed, delays)| !is_alone && is_over(delays, now - changed, draw))
++                || looked.zip(list.attention.as_ref()).is_some_and(|(looked, x)| is_over(&list.delays[x.delays], now - looked, draw));
+             match (is_known, seen) {
+                 (true, seen) => seen,
+                 // A button not looked at yet is never taken for lit.
+-                (false, Seen::No) if button_of.is_none() => Seen::Yes,
++                (false, Seen::No | Seen::Short) if button_of.is_none() => Seen::Yes,
+                 (false, _) => Seen::No,
+             }
+         };
+@@ -194,6 +248,8 @@ impl Noticing {
+         for (watched, thing) in self.things.iter_mut().zip(&list.things) {
+             if thing.button_of == Some(step.press) {
+                 watched.changed = Some(now + 1);
++                watched.looked = None;
++                watched.by_sp = true;
+             }
+         }
+         self.presses[step.press].draw = None;
+@@ -206,7 +262,7 @@ fn meets(rule: &Rule, is_met: impl Fn(&Need) -> bool) -> bool {
+ 
+ fn is_met(need: &Need, seen: Seen, counts_queued: bool) -> bool {
+     match seen {
+-        Seen::No => !need.is,
++        Seen::No | Seen::Short => !need.is,
+         Seen::Queued => !need.is || counts_queued,
+         Seen::Yes => need.is,
+     }
+diff --git a/packages/lean/core/src/rules.rs b/packages/lean/core/src/rules.rs
+index c70e799b..900858ca 100644
+--- a/packages/lean/core/src/rules.rs
++++ b/packages/lean/core/src/rules.rs
+@@ -24,6 +24,19 @@ pub struct RuleList {
+     pub missed_rings: Option<MissedRings>,
+     /// Frames a step is waited for before it is given up.
+     pub patience: Frame,
++    pub attention: Option<Attention>,
++}
++
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields, rename_all = "camelCase")]
++pub struct Attention {
++    pub delays: usize,
++    /// 1 at the crossing, 2 as he turns to it, 3 always.
++    pub mode: u32,
++    /// Any press called for, wherever it is in the list, is something else to do.
++    pub any_order: bool,
++    /// Only SP is quick, not another skill on the button.
++    pub strict: bool,
+ }
+ 
+ #[derive(Deserialize)]
+@@ -49,6 +62,7 @@ pub struct Thing {
+     pub cue: Cue,
+     /// From its change to the player's noticing it; None: known at once.
+     pub delays: Option<usize>,
++    pub whole: bool,
+     /// The press whose button it is: looked at anew after each.
+     pub button_of: Option<usize>,
+ }
+diff --git a/packages/lean/src/compiler/rules.ts b/packages/lean/src/compiler/rules.ts
+index 76c8cdf5..8df443cb 100644
+--- a/packages/lean/src/compiler/rules.ts
++++ b/packages/lean/src/compiler/rules.ts
+@@ -84,11 +84,19 @@ class RuleCompiler {
+     const needs = read.rules.map(({ need }, i) => this.waysToMeet(`rule ${i + 1}`, need));
+     const things = read.things.map((thing, i) => {
+       this.where = `rule ${1 + read.rules.findIndex(({ need }) => reads(need, i))}`;
+-      return this.thing(thing, read.presses);
++      return { whole: !!(this.player as any)?.attention?.whole && thing.thing.cls === "gauge", ...this.thing(thing, read.presses) };
+     });
+     const beginning = (press: string) => read.rules.flatMap((rule, i) => (read.presses[rule.press]?.name === press ? [i] : []));
+     const ringMiss = this.player?.ringMiss ?? 0;
++    const attention = (this.player as any)?.attention;
++    let watched = null;
++    if (attention) {
++      const { mode, anyOrder = false, strict = false, delay } = attention;
++      this.delays.set("attention" as CueClass, delay === "once" ? [] : noticeShares({ ...this.player, delays: { ...this.player?.delays, attention: typeof delay === "string" ? (this.player as any).delays[delay] : delay } } as any, "attention" as CueClass));
++      watched = { mode, anyOrder, strict, delays: [...this.delays.keys()].indexOf("attention" as CueClass) };
++    }
+     return {
++      attention: watched,
+       opener: planned,
+       rules: needs.map((ways, i) => ({ needs: ways, steps: steps[i] })),
+       things,

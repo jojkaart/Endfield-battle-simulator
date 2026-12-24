@@ -56,15 +56,15 @@ describe("what a rule waits for", () => {
     const { at } = watching([{ when: { all: [sp, vulnerable] } }]);
     expect(at(0, "vulnerable")).toEqual([Infinity]);
     // The enemy's icon was there from the start: the gauge alone is waited for.
-    expect(at(1000, "vulnerable", "sp", "button")).toEqual([1000 + SLOW.gauge]);
+    expect(at(1000, "vulnerable", "sp", "button")).toEqual([1000 + SLOW.icon]);
     // The button can't be used any more; once it can, the button alone.
     expect(at(1100, "vulnerable", "sp")).toEqual([Infinity]);
-    expect(at(1200, "vulnerable", "sp", "button")).toEqual([1200 + SLOW.gauge]);
+    expect(at(1200, "vulnerable", "sp", "button")).toEqual([1200 + SLOW.icon]);
     // What came up a while before the press is called for has been on its way since then.
     at(1300, "sp", "button");
     at(1400, "sp");
     at(1410, "sp", "vulnerable");
-    expect(at(1430, "sp", "vulnerable", "button")).toEqual([1430 + SLOW.gauge]);
+    expect(at(1430, "sp", "vulnerable", "button")).toEqual([1430 + SLOW.icon]);
     at(1500, "vulnerable", "button");
     at(1590, "button");
     at(1595, "sp", "button");
@@ -99,7 +99,7 @@ describe("what a rule waits for", () => {
     const since: PolicyCue = { since: { operator: "B", cast: "ultimate", atLeast: 10 } };
     const { at, noticing } = watching([{ when: since }, { when: { not: since } }, { when: since, first: other }]);
     // Never pressed: long over.
-    expect(at(0, "button")).toEqual([SLOW.gauge, Infinity, SLOW.gauge]);
+    expect(at(0, "button")).toEqual([SLOW.icon, Infinity, SLOW.icon]);
     at(40, "button");
     noticing.pressed({ operator: "B", cast: "ultimate" }, 50);
     // Half as long again (the draw at the frame 50), from the press on.
@@ -154,10 +154,26 @@ describe("what a rule waits for", () => {
     expect(noticing.stateOf(0)).toBe("waiting");
     noticing.look(108, sp(251));
     expect(noticing.stateOf(0)).toBe("waiting");
-    expect(noticing.next()).toBe(100 + SLOW.gauge);
-    noticing.look(100 + SLOW.gauge, sp(256));
+    expect(noticing.next()).toBe(100 + SLOW.icon);
+    noticing.look(100 + SLOW.icon, sp(256));
     expect(noticing.stateOf(0)).toBe("seen");
   });
+});
+
+it("a gauge is noticed as fast as an icon from when no combo is called for, and by its own delay else", () => {
+  const combo = { when: { combo: "B" } as PolicyCue, first: { operator: "B", cast: "combo" } as PolicyStep };
+  const { at } = watching([{ when: sp }, combo]);
+  at(0, "combo");
+  // The combo's button: called for from the frame 100 on.
+  expect(at(100, "combo", "sp", "button")).toEqual([100 + SLOW.gauge, 100 + SLOW.icon]);
+  expect(at(115, "sp")).toEqual([Infinity, Infinity]);
+  at(200, "combo", "sp", "button");
+  // Gone or behind an older icon, it leaves the player free: a glance from then on, or the gauge's own delay where that is over sooner.
+  expect(at(205, "sp", "button")[0]).toBe(205 + SLOW.icon);
+  at(206, "combo", "sp", "button");
+  expect(at(212, "combo queued", "sp", "button")[0]).toBe(212 + SLOW.icon);
+  at(213, "combo", "sp", "button");
+  expect(at(225, "sp", "button")[0]).toBe(200 + SLOW.gauge);
 });
 
 describe("one draw from when a press is called for", () => {
@@ -166,21 +182,21 @@ describe("one draw from when a press is called for", () => {
     // The one press's enemy icon comes first; both are called for with the SP.
     at(0);
     at(200, "vulnerable");
-    expect(at(300, "vulnerable", "sp", "button")).toEqual([300 + 3 * SLOW.gauge, 300 + 3 * SLOW.gauge]);
+    expect(at(300, "vulnerable", "sp", "button")).toEqual([300 + 3 * SLOW.icon, 300 + 3 * SLOW.icon]);
   });
 
   it("kept while a rule calls for the press, a condition that comes up meanwhile included; a new one after", () => {
     const { at, noticing } = watching([{ when: sp }, { when: vulnerable }], (frame) => frame / 100);
     at(0);
     at(100, "sp", "button");
-    expect(at(110, "sp", "button", "vulnerable")).toEqual([100 + SLOW.gauge, 100 + SLOW.gauge]);
+    expect(at(105, "sp", "button", "vulnerable")).toEqual([100 + SLOW.icon, 100 + SLOW.icon]);
     at(130, "sp", "button", "vulnerable");
     // Wanted by one of its rules: another that comes to hold is followed at once.
     expect(at(300, "sp", "button")).toEqual([300, Infinity]);
     expect(at(310, "sp", "button", "vulnerable")).toEqual([310, 310]);
     at(400, "sp");
     expect(noticing.next()).toBe(Infinity);
-    expect(at(500, "sp", "button")).toEqual([500 + 5 * SLOW.gauge, Infinity]);
+    expect(at(500, "sp", "button")).toEqual([500 + 5 * SLOW.icon, Infinity]);
   });
 
   it("a press has its own button looked at anew from the next frame; an opener's, planned, doesn't", () => {
@@ -190,7 +206,7 @@ describe("one draw from when a press is called for", () => {
     noticing.pressed(first, 60, true);
     expect(at(61, "sp", "button", "vulnerable")).toEqual([61, 61, 61]);
     noticing.pressed(first, 61);
-    expect(at(62, "sp", "button", "vulnerable")).toEqual([62 + 2 * SLOW.gauge, 62 + 2 * SLOW.gauge, 62]);
+    expect(at(62, "sp", "button", "vulnerable")).toEqual([62 + 2 * SLOW.icon, 62 + 2 * SLOW.icon, 62]);
   });
 
   it("a button that shows another skill now is looked at for it: a rule for each of its skills gains nothing", () => {
@@ -199,7 +215,7 @@ describe("one draw from when a press is called for", () => {
     at(0, "sp", "one");
     expect(at(60, "sp", "one")).toEqual([60, Infinity]);
     noticing.pressed(shows("one").first, 60);
-    expect(at(61, "sp", "two")).toEqual([Infinity, 61 + SLOW.gauge]);
+    expect(at(61, "sp", "two")).toEqual([Infinity, 61 + SLOW.icon]);
   });
 
   it("two halves of a rule: the press stays called for as the condition between them changes", () => {
@@ -207,8 +223,8 @@ describe("one draw from when a press is called for", () => {
     at(0);
     at(100, "sp", "button");
     // Flipping while the SP is being noticed, or after: the press is made when it would have been.
-    at(110, "sp", "button", "vulnerable");
-    expect(at(120, "sp", "button")).toEqual([Infinity, 100 + SLOW.gauge]);
+    at(104, "sp", "button", "vulnerable");
+    expect(at(107, "sp", "button")).toEqual([Infinity, 100 + SLOW.icon]);
     at(130, "sp", "button");
     expect(at(140, "sp", "button", "vulnerable")).toEqual([140, Infinity]);
   });
@@ -235,6 +251,9 @@ describe("a fight played by a list worded otherwise", () => {
   const played = (list: RuleList, who: PlayerProfile | undefined, seed: number) => playRules(data, scenario, list, { seed, ...(who ? { player: who } : {}) }).rotation;
   /** Each class at its median. */
   const steady: PlayerProfile = { ...casual, name: "steady", ringMiss: 0, delays: Object.fromEntries(Object.entries(casual.delays).map(([c, d]) => [c, { ...d, sigma: 0, miss: 0 }])) as PlayerProfile["delays"] };
+
+  /** One whose glance is as slow as a gauge noticed by the way: slower than a skill is long. */
+  const slow: PlayerProfile = { ...steady, delays: { ...steady.delays, icon: steady.delays.gauge } };
 
   describe.each([["tight", undefined], ["logs", PLAYER_PROFILES["logs"] as PlayerProfile], ["casual", casual]])("the same play, the delays random (%s)", (_name, who) => {
     const list = listed(rules);
@@ -278,7 +297,7 @@ describe("a fight played by a list worded otherwise", () => {
     const press: PolicyStep = { operator: ROSSI, cast: "battle" };
     const list = listed([{ when: { sp: { atLeast: 100 } }, do: press }]);
     const gauge = Math.round(30 * casual.delays.gauge.median);
-    const { rotation } = playRules(data, scenario, { ...list, opener: [press] }, { seed: 3, player: steady });
+    const { rotation } = playRules(data, scenario, { ...list, opener: [press] }, { seed: 3, player: slow });
     expect(rotation.flatMap((a) => (a.operator === ROSSI ? [a.at] : [])).slice(0, 2)).toEqual([0, gauge]);
   });
 
@@ -289,7 +308,7 @@ describe("a fight played by a list worded otherwise", () => {
     const first = (options: PolicyOptions) => playRules(data, scenario, list, { seed: 3, ...options }).rotation.filter((a) => a.operator === ROSSI)[2]?.at as number;
     const bot = first({ reactionSeconds: 0 });
     expect(first({ reactionSeconds: 0.3, jitter: 0 }) - bot).toBe(9);
-    expect(first({ player: steady }) - bot).toBe(Math.round(30 * casual.delays.gauge.median));
+    expect(first({ player: slow }) - bot).toBe(Math.round(30 * casual.delays.gauge.median));
   });
 
   it("a rule's own press of a button named in another rule's sequence is one press: no second one without a look", () => {
@@ -304,7 +323,7 @@ describe("a fight played by a list worded otherwise", () => {
       if (rule === 1) waits.push(frame - last);
       last = frame;
     };
-    playRules(data, scenario, listed(pair), { seed: 3, player: steady, observer: { press } });
+    playRules(data, scenario, listed(pair), { seed: 3, player: slow, observer: { press } });
     expect(waits.length).toBeGreaterThan(3);
     expect(Math.min(...waits)).toBeGreaterThan(30 * casual.delays.gauge.median);
   });

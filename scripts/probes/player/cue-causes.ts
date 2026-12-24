@@ -11,10 +11,12 @@
 //     for it: a timing error of a few frames, or a press on the opener's own frame), absent for a press nothing explains;
 //   - `atOnce`: of a press that couldn't have started a frame before, whether it could on its own frame, and what held it;
 //   - `busy`: the player's other presses between the cue and this press; `after`: frames since the last one before it;
-//   - `older`: combo icons that were up before this one; `stopped`: the frames of an ultimate's stop in the delay.
+//   - `older`: combo icons that were up before this one; `stopped`: the frames of an ultimate's stop in the delay;
+//   - `ready`: of a press that waited for SP, the combos and ultimates that could start as its SP was there (round 119).
 // --from prints the comparisons, each inside one log and then over the logs, with the presses that say something else
 // left out in steps (docs/design/rules.md "Expected cues"; round 117's answer: the same player presses an icon as fast
-// whether that skill always lights it or seldom does).
+// whether that skill always lights it or seldom does); and the presses SP held up, by whether the player waited for it
+// ("Where the player looks" there; round 119).
 // Usage: node scripts/probes/player/cue-causes.ts --rows <file.jsonl> [ids…]     (about 15 min of one thread for all:
 //          node scripts/with-lock.ts --kind single --name cue-causes node scripts/probes/player/cue-causes.ts --rows …)
 //        node scripts/probes/player/cue-causes.ts --from <file.jsonl>[,<file.jsonl>…]
@@ -44,6 +46,7 @@ export interface CueRow extends EarliestRow {
   readonly after?: number;
   readonly older: number;
   readonly stopped: number;
+  readonly ready?: readonly string[];
   /** A press with a ring to wait for (KitSkill.pressRing). */
   readonly ring?: true;
   /** The logged press against the replay's (frames), where the log has its event. */
@@ -153,13 +156,16 @@ function rowsOf(raw: GameData, { short, fx }: DevFixture): CueRow[] {
     const stops = replay.appliedStops.filter((s) => s.ultimate);
     const stopped = stops.reduce((sum, s) => sum + Math.max(0, Math.min(frame, s.start + s.scales.length) - Math.max(cue, s.start)), 0);
     const older = new Set((replay.windowHistory ?? []).filter((w) => w.operator !== operator && w.first.frame < cue && w.end.frame >= cue && w.end.how !== "ran out").map((w) => w.operator)).size;
+    const there = cls === "gauge" ? replay.stateAt(cue) : null;
+    const others = [...ctx.kits].flatMap(([owner, kit]) => kit.skills.filter((s) => s.kind === "combo" || s.kind === "ultimate").map((s) => ({ operator: owner, skill: s.skillId })));
+    const ready = there && others.filter((s) => startsNow(ctx, there, s)).map((s) => s.skill);
     const event = press?.cast.pressedAt;
     const { cast: _cast, ...told } = found;
     return {
       ...row, cls, ...told, ...(signed !== undefined ? { signed } : {}), ...(atOnce ? { atOnce } : {}),
       busy: mine.filter((f) => f >= cue && f < frame).length,
       ...(lastBefore !== undefined ? { after: frame - lastBefore } : {}),
-      older, stopped,
+      older, stopped, ...(ready ? { ready } : {}),
       ...(skill?.pressRing !== undefined ? { ring: true as const } : {}),
       ...(event !== undefined ? { logged: Math.round((event * FPS) / 1000) - frame } : {}),
     };
@@ -236,6 +242,16 @@ function report(rows: readonly CueRow[]): string {
   const locks = rows.filter((r) => r.busy === 0 && (r.cls === "lock" || (r.atOnce?.starts && r.atOnce.held.join() === "lock")));
   lines.push(spread("no icon: an own action's end", locks.map((r) => r.signed ?? 0)));
   for (const cls of ["ultimate", "gauge", "stagger"]) lines.push(spread(`no icon: ${cls}`, delays(rows.filter((r) => r.cls === cls && r.busy === 0 && r.signed !== undefined))));
+  const spent = rows.filter((r) => r.cls === "gauge");
+  const somethingElse = (r: CueRow) => (r.ready?.length ?? 0) + r.older > 0;
+  const waits = [
+    ["SP was the last gate", spent],
+    ["  nothing pressed since, nothing else ready", spent.filter((r) => !r.busy && !somethingElse(r))],
+    ["  a combo or ultimate ready, and left", spent.filter((r) => !r.busy && somethingElse(r))],
+    ["  something else pressed since", spent.filter((r) => r.busy)],
+  ] as const;
+  lines.push("", head, ...waits.map(([name, of]) => spread(name, of.map((r) => r.signed ?? r.delay))));
+  lines.push(spread("    from that last press", spent.flatMap((r) => (r.busy ? (r.after ?? []) : []))));
   lines.push("", "Inside one log                                    logs   presses  first quicker   by (s)          slower by");
   for (const [name, kept] of [["every icon press", icons], ["no ring, no press between, older icon or stop", plain], ["those within 2 s", plain.filter((r) => (r.signed as number) <= 2 * FPS)]] as const) {
     lines.push(name, within("lit by an own skill / by an own attack", kept, isSkill, isAttack), within("own skill / anything else", kept, isSkill, (r) => !isSkill(r)));

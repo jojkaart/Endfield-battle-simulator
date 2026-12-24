@@ -479,7 +479,9 @@ async function regenerate(q: QueuedRun, run: Runner, onKill: (f: () => void) => 
 
 /** The run's end, after the files are written (or put back from a kept run): what changed against `ref`, and the tests a changed log's fixture reaches. */
 async function regenerated(ref: string, run: Runner, locked = false): Promise<number> {
-  await run(["git", "--no-pager", "diff", "--stat", ref, "--", "tests/snapshots", "docs/accuracy.md", "tests/slow/pending-costs.json"]);
+  // README.md's two tables, from the same snapshots (round 120); not a kept file: the rest of it is prose.
+  if ((await run(["node", "scripts/readme-accuracy.ts", "--write"])) !== 0) return 1;
+  await run(["git", "--no-pager", "diff", "--stat", ref, "--", "tests/snapshots", "docs/accuracy.md", "README.md", "tests/slow/pending-costs.json"]);
   await run(["node", "scripts/accuracy.ts", "--compare", ref]);
 
   const [before, after] = [snapshotsAt(ref), readSnapshots()];

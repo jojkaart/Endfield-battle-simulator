@@ -1,0 +1,225 @@
+The player sees SP at a glance while they look at the gauges (2026-12-24, round 119): the plan's version, both engines,
+dropped for the one built (docs/design/rules.md "Where the player looks"). Two differences: SP alone (a rule's `sp` and
+a battle skill's button) is seen at a glance, a visible buff and the stacks by the gauge's own delay as before; and an
+ultimate that is ready and wanted takes the player's attention as a combo does.
+Base: 6d7d4784
+Measured by its review: "while Artful Intent isn't up" and "if the button shows the plain battle skill", one sign said
+two ways (scripts/probes/player/wordings.ts), up to 2.4% +- 0.7 apart; and an ultimate ready but not noticed yet kept the
+player from the gauges for about a fifth of the fight on three lists. At a glance of 0.5 s in place of the icon's delay
+(the profile's number) casual lists -2 to +4% against this version, only teams within 1% changing places.
+Dropped because a wording must be worth nothing, and an ultimate's icon sits in a corner. To make it work: nothing left,
+the built version is this one with both undone.
+
+diff --git a/packages/engine/src/planning/noticing.ts b/packages/engine/src/planning/noticing.ts
+index 4726f71a..775bf243 100644
+--- a/packages/engine/src/planning/noticing.ts
++++ b/packages/engine/src/planning/noticing.ts
+@@ -12,6 +12,8 @@ export interface Thing {
+   /** A condition without `all`, `any` or `not` in it, or a button: whether it can be used and shows what the step wants. */
+   readonly sight: PolicyCue | { readonly button: PolicyStep };
+   readonly cls: CueClass;
++  /** How it is noticed from when the player has no combo or ultimate to press: as this class is, if that is sooner. */
++  readonly whenFree?: CueClass;
+   /** One press's own, looked at anew after each press of it: a button. */
+   readonly anew?: true;
+   /** A wait counted in the head: since which press (pressName), and how long it should be. */
+@@ -42,6 +44,8 @@ export interface Draws {
+ /** One press (an operator's button), for every rule whose first press it is. */
+ interface ReadPress {
+   readonly name: string;
++  /** A combo or an ultimate, whose icon lights up. */
++  readonly hasIcon: boolean;
+   /** What its rules need, and the things they read. */
+   readonly needs: Need[];
+   readonly things: Set<number>;
+@@ -64,10 +68,13 @@ export interface Read {
+ 
+ export const pressName = (s: { readonly operator: string; readonly cast: string }) => `${s.operator}:${s.cast}`;
+ 
++/** The gauge is where the player looks while no icon asks for a press (docs/design/rules.md "Where the player looks"). */
++const SP = { cls: "gauge", whenFree: "icon" } as const;
++
+ /** The button a step presses, as a thing to notice. The attack input can always be used: only a press of it makes it new. */
+ function buttonOf({ operator, cast, shows }: PolicyStep): Thing {
+-  const cls = cast === "battle" ? "gauge" : cast === "ultimate" ? "ultimate" : "icon";
+-  return { sight: { button: { operator, cast, ...(shows === undefined ? {} : { shows }) } }, cls, anew: true };
++  const seen = cast === "battle" ? SP : { cls: cast === "ultimate" ? "ultimate" : "icon" } as const;
++  return { sight: { button: { operator, cast, ...(shows === undefined ? {} : { shows }) } }, ...seen, anew: true };
+ }
+ 
+ export function readThings(rules: readonly { readonly when: PolicyCue; readonly first: PolicyStep }[]): Read {
+@@ -96,12 +103,12 @@ export function readThings(rules: readonly { readonly when: PolicyCue; readonly
+       return needOf(press, { all: [...(atLeast === undefined ? [] : [from(atLeast)]), { not: from(below) }] }, absent);
+     }
+     const count = "since" in cue ? { count: { press: pressName(cue.since), seconds: cue.since.atLeast } } : {};
+-    return place(press, { sight: cue, cls: leafClass(cue), ...count }, absent);
++    return place(press, { sight: cue, ...("sp" in cue ? SP : { cls: leafClass(cue) }), ...count }, absent);
+   };
+   const read = rules.map(({ when, first }) => {
+     const name = pressName(first);
+     const known = presses.findIndex((p) => p.name === name);
+-    const number = known < 0 ? presses.push({ name, needs: [], things: new Set() }) - 1 : known;
++    const number = known < 0 ? presses.push({ name, hasIcon: first.cast === "combo" || first.cast === "ultimate", needs: [], things: new Set() }) - 1 : known;
+     const press = presses[number] as ReadPress;
+     const need: Need = { all: [needOf(press, when, false), place(press, buttonOf(first), false)] };
+     press.needs.push(need);
+@@ -116,6 +123,8 @@ export class Noticing {
+   private readonly rules: Read["rules"];
+   /** The player has just used a skill (or the fight starts): what that changed needs no noticing. */
+   private acted = true;
++  /** Since when no combo or ultimate is called for, so that the player looks at the SP; Infinity: one is. */
++  private freeSince = Infinity;
+   /** By thing: what it is, the frame it last changed at (−Infinity: nothing left to notice), and the frame its count ends at. */
+   private readonly seen: Seen[];
+   private readonly since: number[];
+@@ -150,6 +159,8 @@ export class Noticing {
+       if (!p.needs.some((n) => this.holds(n, true))) p.draw = null;
+       else p.draw ??= this.draws.called(frame);
+     }
++    const isBusy = this.presses.some((p) => p.hasIcon && p.needs.some((n) => this.holds(n, false)));
++    this.freeSince = isBusy ? Infinity : Math.min(this.freeSince, frame);
+   }
+ 
+   /**
+@@ -189,7 +200,9 @@ export class Noticing {
+   /** The frame at which a thing's last change is noticed. */
+   private noticedAt(of: number, draw: number): number {
+     const since = this.since[of] as number;
+-    return since === -Infinity ? since : since + this.player.notices((this.things[of] as { thing: Thing }).thing.cls, draw);
++    const { cls, whenFree } = (this.things[of] as { thing: Thing }).thing;
++    const noticed = since + this.player.notices(cls, draw);
++    return whenFree === undefined ? noticed : Math.min(noticed, Math.max(since, this.freeSince) + this.player.notices(whenFree, draw));
+   }
+ 
+   /** Whether a rule may be followed: `off` while it doesn't hold (or its combo waits behind another), `waiting` until the player takes its press to be called for. */
+diff --git a/packages/lean/core/src/noticing.rs b/packages/lean/core/src/noticing.rs
+index 487cdf29..84adfb7c 100644
+--- a/packages/lean/core/src/noticing.rs
++++ b/packages/lean/core/src/noticing.rs
+@@ -19,6 +19,8 @@ pub struct Noticing {
+     presses: Vec<Awaited>,
+     /// The player has used a skill since the last look, or the fight begins: what that changed is no news.
+     acted: bool,
++    /// Since when no combo or ultimate is called for, so that the player looks at the SP; None: one is.
++    free_since: Option<Frame>,
+ }
+ 
+ #[derive(Clone, Copy)]
+@@ -60,6 +62,7 @@ impl Noticing {
+             things: vec![Watched { seen: Seen::No, changed: None }; list.things.len()],
+             presses: vec![Awaited { draw: None, last: None, strikes: 0 }; list.presses.len()],
+             acted: true,
++            free_since: None,
+         }
+     }
+ 
+@@ -80,6 +83,9 @@ impl Noticing {
+             let draw = self.presses[index].draw;
+             self.presses[index].draw = is_called_for.then(|| draw.unwrap_or_else(|| self.draw(fight.now)));
+         }
++        let has_icon = |step: &Step| matches!(&step.input, Input::Button(button) if button.kind != SkillKind::Battle);
++        let is_busy = list.rules.iter().any(|rule| has_icon(&rule.steps[0]) && self.holds(rule, false));
++        self.free_since = (!is_busy).then(|| self.free_since.unwrap_or(fight.now));
+     }
+ 
+     /// How slow the player is over a press that a rule begins to call for on a frame.
+@@ -159,9 +165,12 @@ impl Noticing {
+         let Some(draw) = self.presses[press].draw else { return false };
+         let taken_for = |need: &Need| {
+             let Watched { seen, changed } = self.things[need.thing];
+-            let Thing { delays, button_of, .. } = &list.things[need.thing];
+-            let delays = delays.map(|delays| &list.delays[delays]);
+-            let is_known = changed.zip(delays).is_none_or(|(changed, delays)| is_over(delays, now - changed, draw));
++            let Thing { delays, delays_when_free, button_of, .. } = &list.things[need.thing];
++            let is_past = |delays: usize, since: Frame| is_over(&list.delays[delays], now - since, draw);
++            let looks = delays_when_free.zip(self.free_since);
++            let is_known = changed.zip(*delays).is_none_or(|(changed, delays)| {
++                is_past(delays, changed) || looks.is_some_and(|(delays, free)| is_past(delays, free.max(changed)))
++            });
+             match (is_known, seen) {
+                 (true, seen) => seen,
+                 // A button not looked at yet is never taken for lit.
+diff --git a/packages/lean/core/src/rules.rs b/packages/lean/core/src/rules.rs
+index c70e799b..b64f7708 100644
+--- a/packages/lean/core/src/rules.rs
++++ b/packages/lean/core/src/rules.rs
+@@ -49,6 +49,8 @@ pub struct Thing {
+     pub cue: Cue,
+     /// From its change to the player's noticing it; None: known at once.
+     pub delays: Option<usize>,
++    /// Shorter ones, from when the player has no combo or ultimate to press; None: it makes no difference.
++    pub delays_when_free: Option<usize>,
+     /// The press whose button it is: looked at anew after each.
+     pub button_of: Option<usize>,
+ }
+diff --git a/packages/lean/src/compiler/rules.ts b/packages/lean/src/compiler/rules.ts
+index 76c8cdf5..036fa0c0 100644
+--- a/packages/lean/src/compiler/rules.ts
++++ b/packages/lean/src/compiler/rules.ts
+@@ -167,20 +167,21 @@ class RuleCompiler {
+     }, [[]]);
+   }
+ 
+-  private thing({ thing: { sight, cls, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
++  private thing({ thing: { sight, cls, whenFree, count, anew }, press }: Read["things"][number], presses: Read["presses"]): object {
+     const buttonOf = anew ? this.press(presses[press as number]?.name as string) : null;
++    const seen = { delays: this.delay(cls), delaysWhenFree: whenFree === undefined ? null : this.delay(whenFree), buttonOf };
+     // The attack button is always lit.
+-    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, delays: this.delay(cls), buttonOf };
++    if ("button" in sight) return { cue: isAttack(sight.button) ? ALWAYS : { usable: this.button(sight.button) }, ...seen };
+     if ("finalStrikes" in sight) {
+       const cue = this.atLeast("finalStrikes", sight.finalStrikes, (atLeast) => ({ finalStrikes: { press: this.press(presses[press as number]?.name as string), atLeast } }));
+-      return { cue, delays: this.delay(cls), buttonOf };
++      return { cue, ...seen };
+     }
+     if (count) {
+       const { operator: _operator, cast: _cast, atLeast: _atLeast, ...rest } = "since" in sight ? sight.since : {};
+       this.gaps.rest(rest, "cue since", this.where);
+-      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, delays: null, buttonOf };
++      return { cue: { since: { press: this.press(count.press), delays: this.delay(count.seconds) } }, ...seen, delays: null };
+     }
+-    return { cue: this.cue(sight), delays: this.delay(cls), buttonOf };
++    return { cue: this.cue(sight), ...seen };
+   }
+ 
+   /** Its place among the delays. */
+diff --git a/scripts/probes/player/cue-causes.ts b/scripts/probes/player/cue-causes.ts
+index b4dbcf7d..ddf1d6eb 100644
+--- a/scripts/probes/player/cue-causes.ts
++++ b/scripts/probes/player/cue-causes.ts
+@@ -11,7 +11,8 @@
+ //     for it: a timing error of a few frames, or a press on the opener's own frame), absent for a press nothing explains;
+ //   - `atOnce`: of a press that couldn't have started a frame before, whether it could on its own frame, and what held it;
+ //   - `busy`: the player's other presses between the cue and this press; `after`: frames since the last one before it;
+-//   - `older`: combo icons that were up before this one; `stopped`: the frames of an ultimate's stop in the delay.
++//   - `older`: combo icons that were up before this one; `stopped`: the frames of an ultimate's stop in the delay;
++//   - `ready`: of a press that waited for SP, the combos and ultimates that could start as its SP was there (round 119).
+ // --from prints the comparisons, each inside one log and then over the logs, with the presses that say something else
+ // left out in steps (docs/design/rules.md "Expected cues"; round 117's answer: the same player presses an icon as fast
+ // whether that skill always lights it or seldom does).
+@@ -44,6 +45,7 @@ export interface CueRow extends EarliestRow {
+   readonly after?: number;
+   readonly older: number;
+   readonly stopped: number;
++  readonly ready?: readonly string[];
+   /** A press with a ring to wait for (KitSkill.pressRing). */
+   readonly ring?: true;
+   /** The logged press against the replay's (frames), where the log has its event. */
+@@ -153,13 +155,16 @@ function rowsOf(raw: GameData, { short, fx }: DevFixture): CueRow[] {
+     const stops = replay.appliedStops.filter((s) => s.ultimate);
+     const stopped = stops.reduce((sum, s) => sum + Math.max(0, Math.min(frame, s.start + s.scales.length) - Math.max(cue, s.start)), 0);
+     const older = new Set((replay.windowHistory ?? []).filter((w) => w.operator !== operator && w.first.frame < cue && w.end.frame >= cue && w.end.how !== "ran out").map((w) => w.operator)).size;
++    const there = cls === "gauge" ? replay.stateAt(cue) : null;
++    const others = [...ctx.kits].flatMap(([owner, kit]) => kit.skills.filter((s) => s.kind === "combo" || s.kind === "ultimate").map((s) => ({ operator: owner, skill: s.skillId })));
++    const ready = there && others.filter((s) => startsNow(ctx, there, s)).map((s) => s.skill);
+     const event = press?.cast.pressedAt;
+     const { cast: _cast, ...told } = found;
+     return {
+       ...row, cls, ...told, ...(signed !== undefined ? { signed } : {}), ...(atOnce ? { atOnce } : {}),
+       busy: mine.filter((f) => f >= cue && f < frame).length,
+       ...(lastBefore !== undefined ? { after: frame - lastBefore } : {}),
+-      older, stopped,
++      older, stopped, ...(ready ? { ready } : {}),
+       ...(skill?.pressRing !== undefined ? { ring: true as const } : {}),
+       ...(event !== undefined ? { logged: Math.round((event * FPS) / 1000) - frame } : {}),
+     };

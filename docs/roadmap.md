@@ -28,9 +28,12 @@ only where it hides such a mechanism.
   <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
   starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
   under both players. On the lean core.
-- **How fast a player sees SP cross a cost** (round 117: anticipation measured and not built, the logs' players press
-  an expected icon no sooner): the gauge class rests on 53 presses, mostly saving, and decides which list wins
-  (docs/design/rules.md "Expected cues").
+- **The casual lists again** under the player of round 119, who sees a gauge at a glance while no combo is wanted
+  (docs/design/rules.md "Where the player looks"): lists made for a precise player gained most, so the searches' and the
+  gear's answers under `casual` and `logs` are to be redone.
+- **The README's rows without a cause** (round 120, its tables by operator and stage): Tower 22's jade orbs
+  (open-problems "Mimino"; the boss's BuffData first), Pogranichnik's Shieldguards, Tower 19's 4aa7, Tangtang's late
+  spouts after a dive, 1a77's Heat Burst of Akekuri's.
 - **Time gates** (rounds 43, 45, 47, 49, 50): the chain windows match the logs; Si's
   Final Stroke runs beside her action, startCdFrame starts cooldowns; a
   combo trigger during the cooldown is lost (the logs, round 94; the default since round 97),

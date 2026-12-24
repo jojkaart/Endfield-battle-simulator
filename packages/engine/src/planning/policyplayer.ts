@@ -21,7 +21,8 @@ import type { PolicyCue } from "./policy.ts";
  * player model"): `icon` a combo icon lighting up where the player looks; `ultimate` an ultimate's icon lighting up;
  * `gauge` the SP gauge just below it, the HUD's own stacks (Typhoeus's arrows) and a buff the rules may read
  * (visibleBuffs: each has a sign besides its small buff icon, which the player can't read: a skill button that changes,
- * Si's Initial Stroke, "comparable to the SP bar", the owner; Typhoeus in the air); `corner` the small bars in the
+ * Si's Initial Stroke, "comparable to the SP bar", the owner; Typhoeus in the air), noticed like an icon while no rule
+ * calls for a combo (noticing.ts); `corner` the small bars in the
  * bottom-left corner (a combo's cooldown, an ultimate gauge read partway), mostly not watched; `stagger` the enemy's
  * Stagger bar and its Staggered state; `status` the enemy's status icons (inflictions, Vulnerable, reactions), which
  * this player still partly counts in their head; `mental` a count kept in mind (Final Strikes); `timer` a wait timed
