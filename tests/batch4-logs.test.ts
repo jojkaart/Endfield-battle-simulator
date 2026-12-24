@@ -239,10 +239,11 @@ describe("L3: what the log never lists", () => {
     expect(v.map(assumed)).toEqual([["Link 1 (the replay can't say: Link stacks change within 500 ms of the cast)"]]);
     // The engine's own reading fits it with Link 1 (since 2026-10-26, the controlled operator from the log's Stagger:
     // before, no engine reading fit, and the hit fell back on the log's listing). Since 2026-11-25 her ultimate is placed
-    // in turn before Si's (9.30 s, logcasts.ts inTurn), 60 ms after Camille's combo hit at 9.24 s: still undecided.
+    // in turn before Si's (9.30 s, logcasts.ts inTurn), 60 ms after Camille's combo hit at 9.24 s. Since round 121 the
+    // hit's Link comes at that logged frame too, not at the placed cast's own: the replay's cast has it, nothing assumed.
     const e = checkLog(data, fx).filter((x) => x.hit.t === 12951 && x.hit.operator === "chr_0013_aglina");
     expect(e.map((x) => x.kind)).toEqual(["match"]);
-    expect(e.map(assumed)).toEqual([["Link 1 (the replay can't say: Link stacks change within 500 ms of the cast)"]]);
+    expect(e.map(assumed)).toEqual([[]]);
     // One hit out of the log: no casts to replay, the log's listing alone.
     const one = checkLog(data, { ...fx, hits: fx.hits.filter((h) => h.t === 12951 && h.operator === "chr_0013_aglina") }, { buffs: "log" });
     expect(one.map(assumed)).toEqual([["Link 1 (the replay can't say: no replay)"]]);

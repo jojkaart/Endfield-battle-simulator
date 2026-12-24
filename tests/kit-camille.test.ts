@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { advance, apply, computeStats, createContext, earliestStart, init, skillParam, type Build, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { type LogFixture } from "@efsim/logs";
+import { logBuffReplay, type LogFixture } from "@efsim/logs";
 import { checkLog, readScenario } from "@efsim/cli";
 import { devFixture } from "./helpers/fixtures.ts";
 import { withoutHitStops } from "./helpers/rotation.ts";
@@ -210,6 +210,14 @@ describe("Camille's logs", () => {
     // (The fallback's readings: the engine's reading there has a Corrosion the log doesn't list, tests/batch4-logs.test.ts.)
     const g = checkLog(logData, fx, { engine: false }).filter((v) => v.hit.t === 12951 && v.hit.operator === G);
     expect(g.map((v) => (v.kind === "match" ? v.assumed : v.kind))).toEqual([["Link 1 (the replay can't say: Link stacks change within 500 ms of the cast)"]]);
+  });
+
+  it("4e5e: her combo's Link, pressed for between its logged hit and the cast's own later frame, is Rossi's, whose ultimate comes first", () => {
+    // Her combo's hit is logged at 58.88 s, where the placed cast's frames put it at 59.10 s; Rossi's ultimate is at
+    // 59.07 s and Gilberta's at 61.10 s (round 121: the Link waited for the cast's own frame, past Rossi's stop).
+    const { made } = logBuffReplay(logData, fixture("4e5e1390085e")).replay;
+    const near = made.filter((m) => m.cast.kind === "ultimate" && m.frame > 58 * 30 && m.frame < 62 * 30).map((m) => [m.cast.operator, m.link ?? 0]);
+    expect(near).toEqual([["chr_0028_wulfa", 2], [G, 0]]);
   });
 
   it("4e5e: all 85 match, Lustrous Carmine's ATK after 49418 ms (which the log stops listing) from the kit-buff replay or written in as a logged effect", () => {
