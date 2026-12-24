@@ -1,6 +1,5 @@
 // Rule-list runs on the old engine, for what the lean core has no answer to yet (docs/design/lean-core-stage3.md): the
-// guided search's analysis, and a report on a list or team the core lacks something for. Many runs go to
-// worker threads, each loading the game data once.
+// guided search's analysis. Many runs go to worker threads, each loading the game data once.
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
@@ -13,8 +12,6 @@ export interface RulesJob {
   readonly options: Omit<PolicyOptions, "observer">;
   /** The guided search's analysis of the run (engine policyguide.ts guideRules). */
   readonly guide?: boolean;
-  /** The run's details for a report (RulesResult.detail). */
-  readonly detail?: boolean;
 }
 
 export interface RulesResult {
@@ -28,8 +25,6 @@ export interface RulesResult {
   readonly byKind: PolicyRun["byKind"];
   readonly fired: readonly number[];
   readonly guide?: GuideRun;
-  /** The run's details for a report (RulesJob.detail). */
-  readonly detail?: Pick<PolicyRun, "byMinute" | "givenUp" | "openerEnd" | "durationFrames">;
 }
 
 /** One run, here. */
@@ -42,8 +37,6 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     perOperator: run.perOperator,
     byKind: run.byKind,
     fired: run.fired,
-    ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
-
   });
   if (job.guide) {
     const { run, guide } = guideRules(data, job.scenario, job.list, job.options);
@@ -75,10 +68,9 @@ export function setWorkerKitFiles(files: readonly string[]): void {
 let sharedData: GameData | null = null;
 
 /**
- * The command's worker pool (one per command, whatever runs rules: efsim rules, diagnose, gear --rules, the guided
- * search's analysis): started on first use with `workers` threads, each loading the game data once, and kept for the command's
- * later batches. Its threads hold the process only while a batch runs, so a command ends without closing it. A later
- * call asking for another size gets the same pool.
+ * The command's worker pool (one per command, for the guided search's analysis): started on first use with `workers`
+ * threads, each loading the game data once, and kept for the command's later batches. Its threads hold the process only
+ * while a batch runs, so a command ends without closing it. A later call asking for another size gets the same pool.
  */
 export function commandPool(data: GameData, workers = defaultWorkers()): RulesPool {
   if (!shared || sharedData !== data) {

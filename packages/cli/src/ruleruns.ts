@@ -1,14 +1,11 @@
-// Rule lists played for a report or a table: every one of them on the lean core (docs/design/lean-core.md), or every one on
-// the old engine where the core can't play one, so that no two numbers beside each other come from two engines. A search
-// has the core alone, and is refused what that can't play.
+// Rule lists played on the lean core (docs/design/lean-core.md), for a report, a table or a search. What it can't play is
+// refused in one line before the first fight, with what to do instead.
 
 import {
   POLICY_REACTION_SECONDS,
   distributionCritMode,
   replayStates,
   rulesFight,
-  simulate,
-
   type CutUltimate,
   type GameData,
   type PlayerProfile,
@@ -17,9 +14,6 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { LeanCore, RuleFight, Unsupported, compileFight, energyAtStart, pressesOf, type Gap, type RuleRun, type Tried } from "@efsim/lean";
-import { runRulesJobs } from "./rulespool.ts";
-
-export type Engine = "lean core" | "old engine";
 
 /** Fights of a list, one a seed. */
 export interface Asked {
@@ -33,53 +27,64 @@ export interface Asked {
   readonly player?: PlayerProfile | undefined;
   /** With the damage by minute and its spread by crits (ListRun.recorded). */
   readonly record?: boolean;
-  /** With what the list leaves on the table (ListRun.diagnosis), where the core plays. */
+  /** With what the list leaves on the table (ListRun.diagnosis). */
   readonly diagnose?: boolean;
-  /** With who is responsible for the damage (ListRun.contribution), where the core plays. */
+  /** With who is responsible for the damage (ListRun.contribution). */
   readonly contribution?: boolean;
-  /** How many of the first runs are looked through for ListRun.cuts, where the core plays. */
+  /** How many of the first runs are looked through for ListRun.cuts. */
   readonly checked?: number;
 }
 
 export interface ListRun extends Omit<RuleRun, "seed" | "energy" | "presses"> {
-  /** The example checks: what its presses cut short (docs/design/rules.md "Checks on a run"). Not on the old engine. */
+  /** The example checks of a run that was looked through: what its presses cut short (docs/design/rules.md "Checks on a run"). */
   readonly cuts?: readonly CutUltimate[];
 }
 
-/** Whoever plays every list of a report. */
-export interface ListPlayer {
-  readonly engine: Engine;
-  /** What the core lacks for them; empty where it plays. */
-  readonly lacks: readonly string[];
-  /** Each asked list's runs, in the order of its seeds. */
-  play(asked: readonly Asked[]): Promise<ListRun[][]>;
-  /** The damage of a scenario's own rotation. */
-  rotationDamage(scenario: TimelineScenario): number;
-}
-
-/** What a report will play: each scenario with its lists. */
+/** A list that will be played on a scenario. */
 export interface Planned {
   readonly scenario: TimelineScenario;
-  readonly lists: readonly RuleList[];
+  readonly list: RuleList;
+  /** Which of several it is, for a refusal. */
+  readonly named?: string;
 }
 
-export interface PlayerOptions {
-  readonly player?: PlayerProfile | undefined;
-  /** Worker threads of the old engine; the core plays in the command's own. */
-  readonly workers: number;
+/** What to do about something the core lacks. */
+function instead({ feature, where }: Gap, scenario: TimelineScenario): string {
+  if (where === scenario.target.enemy) return "fight another enemy";
+  if (feature.startsWith("engine reading")) return "leave it out (whoever reopens that reading builds it for rule lists)";
+  if (feature.startsWith("food")) return "play a shorter fight (--duration), or leave the food out";
+  if (where === "the scenario") return "leave it out, or play the scenario's rotation with efsim simulate";
+  if (/^(?:rule \d|the opener|the rule list)/.test(where)) return "change it";
+  return "take another operator, weapon or gear set";
 }
 
-/** Compiles everything a report will play, before its first fight. */
-export function listPlayer(data: GameData, planned: readonly Planned[], options: PlayerOptions): ListPlayer {
-  const core = new CorePlayer(data);
-  const lacks = new Set<string>();
-  for (const { scenario, lists } of planned) {
-    for (const list of lists) core.gaps(scenario, list, options.player).forEach((gap) => lacks.add(gapWords(gap)));
-  }
-  return lacks.size === 0 ? new CoreReport(core) : new OldPlayer(data, [...lacks], options);
+/** The compiler's words with the game's names for its ids: "chr_… buff wpn_….dream" is Arclight's Farsight. */
+function named(data: GameData, words: string): string {
+  const gear = (id: string) => (data.weapons[id] ?? data.gearSets[id])?.name;
+  const skill = (id: string) => Object.values(data.kits.operators).flatMap((kit) => kit.skills).find(({ skillId }) => skillId === id)?.label;
+  const partOf = (operator: string, kind: string, id: string) => {
+    const worn = gear(id.split(".")[0] as string);
+    const { buffs = [], stacks = [] } = data.kits.operators[operator] ?? {};
+    const label = kind === "skill" ? skill(id) : [...buffs, ...stacks].find((part) => part.id === id)?.label;
+    // Up to what it does: "Cosmovoice Stance (ultimate): team ATK".
+    return worn ?? label?.split(":")[0] ?? "kit";
+  };
+  return words
+    .replace(/\b(chr_\w+) (skill|buff|stack|trigger) (\S+)(?: hit \S+)?/g, (_all, operator: string, kind: string, id: string) => `${data.operators[operator]?.name ?? operator}'s ${partOf(operator, kind, id)}`)
+    .replace(/\b(?:chr|wpn|suit)_\w+/g, (id) => data.operators[id]?.name ?? gear(id) ?? skill(id) ?? id);
 }
 
-const gapWords = ({ feature, where }: Gap): string => `${feature} (${where})`;
+/** Something the core lacks, in the words of whoever asked for it. */
+function inWords(data: GameData, { feature }: Gap): string {
+  return named(data, feature.replace(/^(enemy|scenario)\./, "the $1's ").replace(/^option\./, "the option ").replace(/^engine/, "the engine").replace(/,$/, ""));
+}
+
+/** Where it is; none for the scenario itself. Some enemies have no name but their id. */
+function placeOf(data: GameData, { where }: Gap): readonly string[] {
+  const enemy = data.enemies[where];
+  if (enemy) return [enemy.name.startsWith("eny_") ? where : `${enemy.name}, ${where}`];
+  return where === "the scenario" ? [] : [named(data, where)];
+}
 
 export type Fight = Omit<TimelineScenario, "rotation">;
 
@@ -95,22 +100,23 @@ export class SearchRuns {
   /** Fights so far. */
   count = 0;
   readonly settings: SearchSettings;
+  private readonly data: GameData;
   private readonly core: CorePlayer;
 
   constructor(data: GameData, settings: SearchSettings) {
+    this.data = data;
     this.core = new CorePlayer(data);
     this.settings = settings;
   }
 
   /** What the core lacks to play a list there. */
   lacks(scenario: Fight, list: RuleList): string[] {
-    return this.core.gaps(this.fightFrom(scenario), list, this.settings.player).map(({ feature }) => feature);
+    return this.core.gaps(this.fightFrom(scenario), list, this.settings.player).map((gap) => inWords(this.data, gap));
   }
 
-  /** Throws what the core lacks for a list, by name: a search has no other engine to go on with. */
+  /** Throws what of a list can't be played on one of the scenarios. */
   refuse(scenarios: readonly Fight[], list: RuleList): void {
-    const lacks = new Set(scenarios.flatMap((scenario) => this.core.gaps(this.fightFrom(scenario), list, this.settings.player)).map(gapWords));
-    if (lacks.size > 0) throw new Error(`searches play on the lean core alone, which lacks ${[...lacks].join(", ")}; efsim rules reports on the list all the same`);
+    this.core.refuse(scenarios.map((scenario) => ({ scenario: this.fightFrom(scenario), list })), this.settings.player);
   }
 
   /** Seeds first, first + 1, … */
@@ -158,20 +164,21 @@ export function cutsOf({ cuts }: ListRun): readonly CutUltimate[] {
   return cuts;
 }
 
-/** "played on the lean core", as a report's first line has it. */
-export const playedOn = ({ engine, lacks }: Pick<ListPlayer, "engine" | "lacks">): string =>
-  `played on the ${engine}${lacks.length > 0 ? `: the core lacks ${lacks.join(", ")}` : ""}`;
+/** One fight's rolled crits are a rotation's: over a list's seeds they come to the expected ones. */
+const overSeeds = (scenario: TimelineScenario): TimelineScenario =>
+  scenario.options.crit === "rolled" ? { ...scenario, options: { ...scenario.options, crit: "expected" } } : scenario;
 
 /** The scenario as a rule list's report plays it: crits decided by chance alone where a kit reads them. */
-const withReportCrits = (data: GameData, scenario: TimelineScenario): TimelineScenario => ({
-  ...scenario,
-  options: { ...scenario.options, crit: distributionCritMode(data, scenario) },
-});
+function withReportCrits(data: GameData, asked: TimelineScenario): TimelineScenario {
+  const scenario = overSeeds(asked);
+  return { ...scenario, options: { ...scenario.options, crit: distributionCritMode(data, scenario) } };
+}
 
 /** Compiled fights kept, some 2 MB each: a gear search has hundreds of teams, and plays one at a time. */
 const MOST_FIGHTS = 50;
 
-class CorePlayer {
+/** Plays lists on the core, each team compiled once. */
+export class CorePlayer {
   private readonly data: GameData;
   /** By what a scenario says but for its start: the cases of a table have many alike. The one asked for longest ago comes first. */
   private readonly fights = new Map<string, RuleFight>();
@@ -201,6 +208,30 @@ class CorePlayer {
     }
   }
 
+  /**
+   * Throws, in one line, what of all that will be played the core can't, and what to do instead. What of a list it can't
+   * shows only once its scenario and team can be played.
+   */
+  refuse(planned: readonly Planned[], player: PlayerProfile | undefined): void {
+    /** What to do instead: what for with its places, and in which of the planned. */
+    const refused = new Map<string, { readonly what: Map<string, Set<string>>; readonly of: Set<Planned> }>();
+    for (const one of planned) {
+      for (const gap of this.gaps(one.scenario, one.list, player)) {
+        const [remedy, words] = [instead(gap, one.scenario), inWords(this.data, gap)];
+        const { what, of } = refused.get(remedy) ?? { what: new Map<string, Set<string>>(), of: new Set() };
+        what.set(words, new Set([...(what.get(words) ?? []), ...placeOf(this.data, gap)]));
+        refused.set(remedy, { what, of: of.add(one) });
+      }
+    }
+    if (refused.size === 0) return;
+    const each = [...refused].map(([remedy, { what, of }]) => {
+      const names = new Set(of.size < planned.length ? [...of].flatMap(({ named }) => named ?? []) : []);
+      const things = [...what].map(([words, places]) => `${words}${places.size > 0 ? ` (${[...places].join(", ")})` : ""}`);
+      return `with ${things.join(", ")}${names.size > 0 ? ` [${[...names].join(", ")}]` : ""}: ${remedy}`;
+    });
+    throw new Error(`a rule list can't be played ${each.join("; nor ")}`);
+  }
+
   runs({ scenario, list, seeds, firstSeed, reactionSeconds, player, record = false, diagnose = false, contribution = false, checked = 0 }: Asked): ListRun[] {
     const fight = this.fightOf(scenario);
     const played = fight.list(list, player ?? null, reactionSeconds);
@@ -210,64 +241,12 @@ class CorePlayer {
     });
   }
 
-  rotationDamage(scenario: TimelineScenario): number {
+  rotationDamage(asked: TimelineScenario): number {
+    const scenario = overSeeds(asked);
     // The old engine says when each press of a rotation starts; what they come to is the core's.
     const rotation = replayStates(this.data, scenario).presses.map(({ action, after }) => ({ ...action, at: after.frame }));
     const { model, names } = compileFight(this.data, { ...scenario, rotation: [] });
     const seed = scenario.options.seed ?? 1;
     return new LeanCore(model).playOne(seed, { presses: pressesOf(names, rotation) }, { energy: energyAtStart(names, scenario) }).statistics.damage;
-  }
-}
-
-class CoreReport implements ListPlayer {
-  readonly engine = "lean core";
-  readonly lacks: readonly string[] = [];
-  private readonly core: CorePlayer;
-
-  constructor(core: CorePlayer) {
-    this.core = core;
-  }
-
-  play(asked: readonly Asked[]): Promise<ListRun[][]> {
-    return Promise.resolve(asked.map((one) => this.core.runs(one)));
-  }
-
-  rotationDamage(scenario: TimelineScenario): number {
-    return this.core.rotationDamage(scenario);
-  }
-}
-
-class OldPlayer implements ListPlayer {
-  readonly engine = "old engine";
-  readonly lacks: readonly string[];
-  private readonly data: GameData;
-  private readonly options: PlayerOptions;
-
-  constructor(data: GameData, lacks: readonly string[], options: PlayerOptions) {
-    this.data = data;
-    this.lacks = lacks;
-    this.options = options;
-  }
-
-  async play(asked: readonly Asked[]): Promise<ListRun[][]> {
-    const jobs = asked.map(({ scenario, list, seeds, firstSeed, reactionSeconds, player }) => {
-      const fight = withReportCrits(this.data, scenario);
-      return Array.from({ length: seeds }, (_, i) => {
-        const seed = firstSeed + i;
-        const options = { reactionSeconds, seed, ...(player && { player }) };
-        return { scenario: { ...fight, options: { ...fight.options, seed } }, list, options, detail: true };
-      });
-    });
-    const results = await runRulesJobs(this.data, jobs.flat(), this.options.workers);
-    const runs = results.map(({ first60, moments, detail, ...run }): ListRun => {
-      const { byMinute, givenUp, openerEnd } = detail as NonNullable<typeof detail>;
-      return { ...run, givenUp, openerEnd, recorded: { first60, byMinute, moments } };
-    });
-    let from = 0;
-    return jobs.map(({ length }) => runs.slice(from, (from += length)));
-  }
-
-  rotationDamage(scenario: TimelineScenario): number {
-    return simulate(this.data, scenario).total;
   }
 }

@@ -106,7 +106,8 @@ export class Applications {
         rest(others);
         const lasts = durationKey ? this.skillsOwn(durationKey, reader) : (seconds ?? 0);
         const buff = team.buffOfControl(status);
-        team.gaps.lackIf(freezes && team.endsControl(status), reader.where, "a control that stops the enemy and can end early");
+        const enders = team.endersOf(status);
+        team.gaps.lackIf(freezes && enders.length > 0, reader.where, `a control that stops the enemy and that ${enders.join(" and ")} can end early`);
         team.gaps.lackIf(freezes && buff !== undefined, reader.where, "a condition on a control that stops the enemy");
         return { control: { control: this.control(status), frames: Math.round(lasts * FPS), freezes: freezes === true, buff: buff ?? null } };
       }

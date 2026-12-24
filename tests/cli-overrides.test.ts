@@ -50,7 +50,7 @@ describe("--kit", () => {
     expect(() => withKitFiles(data, [file])).toThrow(/a status's key .*forcedBurst/);
   });
 
-  it("reaches the worker threads of the commands that play rules in them (diagnose, gear --rules, --guided, rules)", async () => {
+  it("reaches the worker threads that play rules for the guided search's analysis", async () => {
     // Perlica without her kit's triggers: a what-if that changes how Typhoeus's team plays.
     const whatIf = join(dir, "perlica-no-triggers.json");
     writeFileSync(whatIf, JSON.stringify({ ...JSON.parse(readFileSync(kitFile, "utf8")), triggers: [] }));

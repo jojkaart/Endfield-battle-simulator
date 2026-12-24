@@ -4,8 +4,8 @@
 // -zero companion where there is one); a row is the wording's paired change of sustained DPS against the list as
 // written ± its standard error, the mean of the starts per seed.
 //
-// Usage: node scripts/with-lock.ts --name wordings --workers 3 node scripts/probes/player/wordings.ts [--player tight,casual]
-//          [--list <scenario.json>:<rules.json>]… [--wording <name>]… [--seeds 32] [--first-seed 1001] [--workers 3]
+// Usage: node scripts/with-lock.ts --name wordings --kind single node scripts/probes/player/wordings.ts [--player tight,casual]
+//          [--list <scenario.json>:<rules.json>]… [--wording <name>]… [--seeds 32] [--first-seed 1001]
 //          [--json <file>] [--against <file>]
 //   --list      default: every examples/ team with a rules file and the variants with one
 //   --wording   default all of WORDINGS; "none": the lists as written alone
@@ -17,12 +17,12 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { resolveRuleList, rulesScenario, stepsOf, type GameData, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
+import { POLICY_REACTION_SECONDS, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyStep, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
-import { readRuleList } from "../../../packages/cli/src/rules.ts";
+import { RULES_SECONDS, readRuleList } from "../../../packages/cli/src/rules.ts";
+import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
 import { printHelp } from "../../usage.ts";
-import { runRulesJobs, type RulesJob } from "../../../packages/cli/src/rulespool.ts";
 
 type Rule = RuleList["rules"][number];
 
@@ -98,29 +98,26 @@ function everyList(root: string): string[] {
   );
 }
 
-async function main() {
+function main() {
   const { values } = parseArgs({
-    options: { player: { type: "string", default: "tight,casual" }, list: { type: "string", multiple: true }, wording: { type: "string", multiple: true }, seeds: { type: "string", default: "32" }, "first-seed": { type: "string", default: "1001" }, workers: { type: "string", default: "3" }, json: { type: "string" }, against: { type: "string" } },
+    options: { player: { type: "string", default: "tight,casual" }, list: { type: "string", multiple: true }, wording: { type: "string", multiple: true }, seeds: { type: "string", default: "32" }, "first-seed": { type: "string", default: "1001" }, json: { type: "string" }, against: { type: "string" } },
   });
   const wordings = values.wording === undefined ? Object.keys(WORDINGS) : values.wording.filter((w) => w !== "none");
   const unknown = wordings.find((w) => !(w in WORDINGS));
   if (unknown !== undefined) throw new Error(`--wording ${unknown}: one of ${Object.keys(WORDINGS).join(" | ")} | none`);
   const data = loadGameData();
-  const first = Number(values["first-seed"]);
-  const seeds = Array.from({ length: Number(values.seeds) }, (_, i) => first + i);
+  const [first, seeds] = [Number(values["first-seed"]), Number(values.seeds)];
   const before = values.against === undefined ? undefined : (JSON.parse(readFileSync(values.against, "utf8")) as Record<string, number[]>);
   const rows: Record<string, number[]> = {};
   for (const player of (values.player as string).split(",")) {
-    const profile = readPlayer(player);
+    const runs = new SearchRuns(data, { seconds: RULES_SECONDS, reaction: POLICY_REACTION_SECONDS, player: readPlayer(player) });
     for (const spec of values.list ?? everyList(resolve("."))) {
       const [file, rules] = spec.split(":") as [string, string];
-      const starts = [file, file.replace(".scenario.json", "-zero.scenario.json")].filter((f) => existsSync(f)).map((f) => rulesScenario(data, readScenario(resolve(f))));
+      const starts = [file, file.replace(".scenario.json", "-zero.scenario.json")].filter((f) => existsSync(f)).map((f) => readScenario(resolve(f)));
       const written = resolveRuleList(data, (starts[0] as (typeof starts)[number]).team.map((b) => b.operator), readRuleList(resolve(rules)));
       const { controlled, team } = starts[0] as (typeof starts)[number];
       const lists = [written, ...wordings.map((w) => (WORDINGS[w] as (typeof WORDINGS)[string])(written, controlled ?? (team[0] as (typeof team)[number]).operator, data))];
-      const jobs = lists.flatMap((list) => starts.flatMap((s) => seeds.map((seed): RulesJob => ({ scenario: { ...s, options: { ...s.options, seed } }, list, options: { seed, ...(profile ? { player: profile } : {}) } }))));
-      const dps = (await runRulesJobs(data, jobs, Number(values.workers))).map((r) => r.sustainedDps);
-      const bySeed = lists.map((_, l) => seeds.map((_, k) => mean(starts.map((_, s) => dps[(l * starts.length + s) * seeds.length + k] as number))));
+      const bySeed = lists.map((list) => startsObjective(starts.map((start) => runs.dps(start, list, seeds, first))));
       const name = `${player} ${rules.replace(/^.*\//, "").replace(".rules.json", "")}`;
       const asWritten = bySeed[0] as number[];
       rows[name] = asWritten;
@@ -135,5 +132,5 @@ async function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
-  await main();
+  main();
 }

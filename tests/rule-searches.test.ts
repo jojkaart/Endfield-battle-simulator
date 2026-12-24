@@ -96,8 +96,8 @@ describe("a search the core can't play", () => {
   };
   it.each(Object.entries(everySearch))("is refused before its first fight, by what is lacking: %s", async (_name, run) => {
     const played = vi.spyOn(SearchRuns.prototype, "play");
-    await expect(run(withFiller)).rejects.toThrow("searches play on the lean core alone, which lacks filler dive (the rule list); efsim rules reports on the list all the same");
-    await expect(run(ultimateAlone, nobodys)).rejects.toThrow("which lacks an enemy action attack at a time of its own (the scenario)");
+    await expect(run(withFiller)).rejects.toThrow("a rule list can't be played with filler dive (the rule list): change it");
+    await expect(run(ultimateAlone, nobodys)).rejects.toThrow("can't be played with an enemy action attack at a time of its own: leave it out");
     expect(played).not.toHaveBeenCalled();
   });
 
@@ -108,7 +108,7 @@ describe("a search the core can't play", () => {
       files.forEach((file, i) => writeFileSync(file, JSON.stringify([ultimateAlone, withFiller][i])));
       const { status, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "rules", join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json"), ...files, "--guided", "--duration", "20"], { encoding: "utf8" });
       expect(status).not.toBe(0);
-      expect(stderr).toContain("lacks filler dive");
+      expect(stderr).toContain("can't be played with filler dive");
       expect(stderr).not.toContain("search 1 of 2");
     } finally {
       rmSync(folder, { recursive: true, force: true });

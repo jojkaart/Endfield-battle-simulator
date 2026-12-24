@@ -277,7 +277,8 @@ class LazyContext implements EvalContext {
     this.skillId = skillId;
     this.team = ctx.scenario.team;
     this.controlled = st.controlled;
-    if (ctx.enemy.rank !== undefined) this.enemyRank = ctx.enemy.rank;
+    const rank = rankOf(ctx);
+    if (rank !== undefined) this.enemyRank = rank;
   }
 
   get enemy(): EnemyStatus {
@@ -383,12 +384,22 @@ function currentActionOf(ctx: TimelineContext, st: TimelineState, operator: stri
   return { kind, beforeExclusive: frame < actionFrame(cur, t.exclusiveFrames) };
 }
 
-/** The enemy's super armor (its Staggered value while Staggered) and rank, where the data has them. */
+/**
+ * The enemy's rank. One the tables give none (26 of 451: summons, a few stages' versions of a boss or a slime) is of none
+ * a kit asks for, as the lean core has it; a replay stops there instead, and names what the data lacks (packages/logs
+ * enemyfacts.ts).
+ */
+function rankOf({ enemy, replayed }: TimelineContext): number | undefined {
+  return enemy.rank ?? (replayed ? undefined : -1);
+}
+
+/** The enemy's super armor (its Staggered value while Staggered), where the data has it, and rank. */
 function enemyStanding(ctx: TimelineContext, staggered: boolean): Situation {
-  const e = ctx.enemy;
+  const { superArmor } = ctx.enemy;
+  const rank = rankOf(ctx);
   return {
-    ...(e.superArmor ? { enemySuperArmor: staggered ? e.superArmor.staggered : e.superArmor.initial } : {}),
-    ...(e.rank !== undefined ? { enemyRank: e.rank } : {}),
+    ...(superArmor ? { enemySuperArmor: staggered ? superArmor.staggered : superArmor.initial } : {}),
+    ...(rank !== undefined ? { enemyRank: rank } : {}),
   };
 }
 

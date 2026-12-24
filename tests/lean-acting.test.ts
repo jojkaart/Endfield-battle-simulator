@@ -352,6 +352,8 @@ describe("whom the player controls", () => {
     expect(play({ b: { skills: { follows } } }, [[0, "b.follows"]]).landed).toEqual([[5, "b.follows 1", 0.5]]);
     // As it lands, not as it was cast.
     expect(play({ a: { skills: { follows } }, b: { skills: { takes } } }, [[0, "a.follows"], [3, "b.takes"]]).landed).toEqual([[5, "a.follows 1", 0.5]]);
+    // The scenario's own share, in place of the kit's.
+    expect(play({ b: { skills: { follows } } }, [[0, "b.follows"]], { options: { reachShare: 0.2 } }).landed).toEqual([[5, "b.follows 1", 0.2]]);
   });
 });
 

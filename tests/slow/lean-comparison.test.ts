@@ -19,6 +19,14 @@ describe("the lean core against the engine", () => {
     expect(fight.compareAt(2001, EVERY_10_SECONDS)).toEqual([]);
   });
 
+  it("plays an enemy the data gives no rank as the engine does", () => {
+    const { data, scenario, list } = readFight();
+    const enemy = "eny_0090_wgabyss_hdg010";
+    expect(data.enemies[enemy]?.rank).toBeUndefined();
+    const fight = new ComparedFight(data, { ...scenario, target: { enemy, level: 90 } }, list);
+    expect([1, 2].flatMap((seed) => fight.compare(seed).problems)).toEqual([]);
+  });
+
   it.each([["akekuri-laevatain", "Akekuri", "Laevatain"], ["si-laevatain", "Si", "Laevatain"], ["yvonne-fluorite", "Fluorite", "Yvonne"]])("plays %s, whose ultimate takes control, as the engine does", (team, controlled, takes) => {
     const data = loadGameData();
     const read = readScenario(`examples/${team}.scenario.json`);

@@ -557,7 +557,7 @@ the delays' 550–2,900: the delays dominate.
 
 **The report**: sustained DPS after the opener over a long fight (300 s
 default, `--duration`), its mean with its standard error over 48
-reaction-delay seeds (`REPORT_SEEDS`; 5 where the old engine plays), and
+reaction-delay seeds (`REPORT_SEEDS`), and
 the distribution over delays and crits; beside it the same from the other
 start, where the scenario has a companion, and the mean of both, which is
 what the team pages quote (everything else is from the given start); the whole fight's total, damage per minute, the first 60 s
@@ -566,27 +566,27 @@ sustained DPS as a bot (delay 0), at the default delay and at twice it;
 which rules fired how often; presses given up; shares; and the
 scenario's own rotation simulated as the reference.
 
-**Which engine plays it** (round 103; cli ruleruns.ts): the report, `--compare`,
-`--assumptions` and the table of several lists play on
+**What can't be played** (cli ruleruns.ts): the report, `--compare`,
+`--assumptions`, `--contribution`, the table of several lists and the
+searches (the guided one, `gear --rules`, `gear-loop`, `diagnose`) play on
 [the lean core](lean-core.md), in the command's own thread: no workers, no
-lock. Everything they will play is compiled before the first fight. If the
-core refuses any of it, all of it plays on the old engine, so that no two
-numbers beside each other come from two engines; the first line says which
-one plays and what the core lacks, and every `--json` record has it
-(`engine`, `lacks`). The old engine's runs get no example checks ("not
-checked"). `--contribution` plays the whole report there. The reference
-line is the core's too: the old engine only says on which frame each press
-of the rotation starts.
+lock. Everything a command will play is compiled before its first fight.
+What the core can't play ([the table](lean-core.md), "What is refused") is
+refused in one line that names it and says what to do instead:
 
-The searches play on the core as well (round 105): the guided search,
-`gear --rules`, `gear-loop` and `diagnose`, its tables too since round 107. They
-have nothing to fall back on. A team or an input list the core can't play
-is refused before the first fight, naming what it lacks; an edit or a
-loadout it can't play is left out, and the report says which and why
-("Not tried, …"): so far only a dive, which matters to Tangtang alone. The old engine, on its workers, still plays what the
-core has no answer to: the fights a guided search looks through for what
-the kept list misses (`guideRules`). No number a search compares comes
-from those. Its rollouts are the core's since round 111.
+    efsim: a rule list can't be played with the stage's buff on the team (Bonekrusher Ballista, eny_0048_hvybow_tower025): fight another enemy
+
+An edit or a loadout of a search is left out, and the report says which and
+why ("Not tried, …"): so far only a dive, which matters to Tangtang alone.
+Until round 116 a report fell back on the old engine and said so. Attacks
+at given times (`--attack-every`) and dodging them (`--dodge`) are options
+of a rotation (`simulate`, `search`); an enemy with a table of attacks makes
+them by itself in a list's fight. The reference line is the core's too: the
+old engine only says on which frame each press of the rotation starts.
+
+The old engine, on its workers, still plays the fights a guided search
+looks through for what the kept list misses (`guideRules`). No number a
+search compares comes from those.
 
 Only `diagnose` has the core write down what a fight looked like (what
 was on, lit and called for, and what raised each hit): that takes 52 ms a
@@ -1104,8 +1104,8 @@ example changed) and +5.9% for Arcane in INT mode (on the old list; rules agains
 60-list rule search on the owner's new gear found no better list. Runs go to worker
 threads (rulespool.ts; each loads the game data once). Since 2026-11-16 a
 command has one pool (`commandPool`: started on first use, kept for all
-its batches; idle threads don't hold the process), only for what still
-plays on the old engine ("Which engine plays it"), and each long command's output starts with the commit
+its batches; idle threads don't hold the process), since round 116 only for
+the guided search's analysis, and each long command's output starts with the commit
 it ran on and whether the code had uncommitted changes (`codeProvenance`).
 `gear --rules` takes a change only if it isn't worse on the team's
 zero-energy start (`examples/<team>-zero.scenario.json`, by default when
