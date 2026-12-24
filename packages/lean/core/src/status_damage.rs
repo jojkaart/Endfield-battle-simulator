@@ -43,6 +43,7 @@ pub fn afflict(
         }
     }
     let events = fight.events.since(start);
+    fight.statistics.noted_statuses(fight.events.those(events.clone()));
     act_on(model, fight, events.clone(), Phase::Infliction, Some(by));
     let mut before_triggers = None;
     for index in events.clone() {

@@ -9,11 +9,11 @@ What still runs on the old engine, in "Code layout":
 ```
 @@@ CLAUDE.md
 <<<<<<<
-  naming what it lacks; what a kept list misses, the rollouts and
-  `rules --contribution` are still the old engine's; a table of `diagnose`
+  naming what it lacks; what a kept list misses and the rollouts are still
+  the old engine's; a table of `diagnose` or of `rules --contribution`
 =======
-  naming what it lacks; what a kept list misses and
-  `rules --contribution` are still the old engine's; a table of `diagnose`
+  naming what it lacks; what a kept list misses is still
+  the old engine's; a table of `diagnose` or of `rules --contribution`
 >>>>>>>
 ```
 

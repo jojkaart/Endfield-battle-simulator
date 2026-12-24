@@ -118,7 +118,7 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
 - **A test of the real tree** (a source scan, a closure, a header rule) reads the working tree, never the commit alone
   (round 73, the round-72-lint-guard report point 2: a helper-header test that read `treeAt("HEAD")` failed in
   lint:changed while the headers were only on disk, and the commit guard wants that pass before the commit that makes
-  it pass): files from the disk, or test-inputs.ts `treeWithDisk(treeAt("HEAD"))` for a Tree. Only a test of
+  it pass): files from the disk, or `treeAt(snapshotCommit(ROOT, { quiet: true }).commit)` for a Tree. Only a test of
   test-inputs' own rules on a fixed tree (an edit the test makes to it) reads `treeAt("HEAD")` (tests/test-inputs.test.ts
   "the log check's reach", its `onDisk()` and `head`).
 - **Test output:** vitest 5 shows a file's `console.*` output only when
@@ -133,12 +133,12 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   `node scripts/snapshot-keys.ts <file> --rename <regex> <to>` renames
   keys after a file move without running the tests, printing counts only.
 - **Record fields and exact shapes** (2026-11-16): fields the engine keeps
-  only as records for analyses (an infliction's `by`, a reaction's
-  `inflictionBy`, a landing's `facts`) aren't part of behaviour. Behaviour
+  only as records for analyses (an infliction's `by`, a landing's
+  `facts`) aren't part of behaviour. Behaviour
   tests match the fields they mean with `toMatchObject` (element, stacks,
   expiresAt; kind, level, consumed); one test per record pins its exact
   shape (packages/engine/test/status.test.ts "pins the record-only
-  fields"). Adding a record then touches that one test.
+  field's"). Adding a record then touches that one test.
 - **The pending shards** (tests/slow/logs-pending-*.test.ts) are balanced
   by each log's check time in the last snapshot update
   (tests/slow/pending-costs.json, written by scripts/pending-costs.ts from
@@ -316,7 +316,10 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `with-lock --each <file> --name <prefix>`: a command a line, each its
   own ticket and log, the next queued when the one before has its turn
   (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
-  27 one-minute searches were 27 calls paced by hand). A plain with-lock command says at queue time, when a wait
+  27 one-minute searches were 27 calls paced by hand); past 110 min it queues
+  no further line, ends `partial` and names the first line left, where the
+  same call with `--from <n>` goes on (round 110, the round-88-casual-lists report point 4: the Bash tool's
+  2 h limit killed chains with a half-hour search running). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
   two commits' code in one exclusive ticket (its copies made before it
@@ -646,10 +649,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   never beside a premerge, a test suite, another short job or a
   `--exclusive` job (timing runs: `with-lock --exclusive npm run bench`).
   Round 33 (a probe queued as short held the side lane 15 min, expected
-  2): a short job running past 3× its expected time (and 6 min) lets the
+  2): a short job running past its expected time (and 6 min) lets the
   next short job start beside it in a second slot (`<lock>.short2`, which
   premerge, test suites and exclusive jobs take too; a worktree on older
-  scripts doesn't), never a third; `--status` names the overrun.
+  scripts doesn't), never a third; `--status` names it. Until round 110
+  that took 3× its expected time (the round-83-allocations report point 2:
+  27 min behind a measure expected to take 8): 72 h of the history replayed
+  give 6980 → 5460 min of waits, with two short jobs at once for 200 min
+  instead of 70 (the replay keeps each run's length, whatever runs beside it).
   Round 42 (the round-41-si-record report point 2: three single jobs and
   a measure of one worktree waited 45–60 min behind a `--workers 3` probe
   wrapped as a plain job, 20 min past its estimate, while `--status` said
@@ -677,15 +684,24 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   job of several workers, always has; beside a running single job only
   while the cores cover both (lockqueue.ts coresCover). A plain job whose
   record is under 10 min says that `--workers <n>` would send it there.
+  `efsim rules` without `--guided`, and `diagnose`, play on the lean core
+  in the command's own thread since round 103: seconds to a minute, no
+  lock (`rules` says so in its first line where it plays on the old
+  engine for a team or list the core refuses: that needs it). Declared as 3 workers they held all of the single slots: of the
+  first 37 locked rule jobs after it, 10 ran under 2 min and waited 99
+  min, and a replay without those ten gives 484 → 407 min of waits for
+  everyone (round 110).
   The rule was measured on the history before it was lived with:
   `with-lock --history 72 --what-if` plays the last 72 h's arrivals and
   run times through the queue's rules twice (lockqueue.ts
   replayArrivals): the 12 plain or single runs under 10 min waited 460 →
   90 min, premerges 488 → 454, test suites 433 → 427, short jobs 95 →
-  170 (the side lane's turns). A queued measure whose code a
-  fix overtook keeps its place: `npm run measure -- --repoint [<pid>]`
-  points it at a new snapshot of the tree before its run starts
-  (refused after; the round-41-tangtang report point 1).
+  170 (the side lane's turns). A queued job whose code or arguments a
+  fix overtook keeps its place: stop it and queue it again within 30 min
+  (testlock.ts claimPlace: the first new ticket of the same worktree, kind
+  and label takes a stopped one's arrival; a measure's label names its
+  options, so with others it queues from the back; round 110, the
+  round-85-rollouts report point 1).
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job
@@ -698,9 +714,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   staging directory and replaces tests/snapshots/ by renames at the end,
   so a job reading the tree meanwhile (a snapshot commit, accuracy
   --compare) never sees an emptied file.
-  Waiting lines go to stderr: at the start and once a minute, who holds
-  it, what is ahead and the estimated wait (the queue played forward from
-  earlier runs' durations); `node scripts/with-lock.ts --status` lists the
+  Waiting lines go to stderr: at the start who holds it, what is ahead and
+  the estimated wait (the queue played forward from earlier runs'
+  durations), then every 5 min the wait and its estimate alone (round 110,
+  the round-85-rollouts report point 6: 61 long lines before the 6 that
+  mattered); `node scripts/with-lock.ts --status` lists the
   tickets in the order the lanes are expected to start them, then what a
   measure queued now would wait and run, and this worktree's own tickets
   (round 31, the round-32-kay report point 4: four measures queued at once

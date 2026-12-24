@@ -2,16 +2,17 @@
 // doesn't know, a compiled fight the core reads otherwise than it was written, and a stop in the middle of a fight.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { LeanCore, USUAL_PLAYER, amountOf, builtCore, compileFight, compileRules, type Part } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules } from "@efsim/lean";
 import { Attr, FPS, type AttrType, type EnemyData, type FoodData, type GameData, type KitApplication, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario, type ValueExpr } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
-import { gives, hitOf, inflict, play, raises, strike, when, type Act } from "./helpers/lean-rules.ts";
-import { leavesOf, objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
+import { fightOf } from "../scripts/lean-kits.ts";
+import { IDS, gives, hitOf, inflict, play, raises, strike, when, type Act } from "./helpers/lean-rules.ts";
+import { objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore();
 const fight = readFight();
-const { model, names, folded } = compileFight(fight.data, fight.scenario);
+const { model, names } = compileFight(fight.data, fight.scenario);
 const rules = compileRules(names, fight.list, USUAL_PLAYER);
 const load = (changed: object) => new LeanCore(changed).play([1], { rules });
 const changed = (path: (string | number)[], value: unknown) => withLeaf(model, path, value) as object;
@@ -221,18 +222,22 @@ describe("the border", () => {
   });
 });
 
-describe("the parts of a folded number", () => {
-  it("make the number the core gets, for every damage class and every hit", () => {
-    const { classes, hits } = model as { readonly classes: readonly { readonly start: Record<string, number> }[]; readonly hits: readonly { readonly damage: { readonly strength?: { readonly fixed?: number } } }[] };
-    expect(folded.classes.map((zones) => Object.fromEntries(Object.entries(zones).map(([zone, of]) => [zone, amountOf(of)])))).toEqual(classes.map(({ start }) => start));
-    const fixed = hits.flatMap(({ damage }, i) => (damage.strength?.fixed === undefined ? [] : [[damage.strength.fixed, amountOf(folded.hits[i]?.strength as Part)]]));
-    expect(fixed.length).toBeGreaterThan(20);
-    expect(fixed.map(([sent]) => sent)).toEqual(fixed.map(([, parts]) => parts));
-  });
-
-  it("have a name each", () => {
-    const words = leavesOf(folded).filter(({ path }) => path.at(-1) === "what");
-    expect(words.length).toBeGreaterThan(100);
-    expect(words.filter(({ value }) => typeof value !== "string" || value === "")).toEqual([]);
+describe("the numbers an operator's hits start from", () => {
+  it("have nothing of a teammate's in them, for the whole fight either: that raises the hits, by its name", () => {
+    const zones = ["damageBonus", "amp", "critRate", "critDamage", "damageTaken", "ignoreResistance", "multiplicative", "atk"] as const;
+    const { duration: _, ...lasting } = raises("lasting", 0, { target: "team", modifiers: zones.map((zone) => ({ zone, value: 0.2 })) });
+    const played = (buffs: readonly KitBuff[]) => {
+      const { data, scenario } = fightOf({ a: { skills: { strike } }, b: { buffs, triggers: buffs.map(({ id }) => when(id, { event: "fightStart" }, gives(id))) } }, { durationFrames: 89 });
+      const compiled = compileFight(data, scenario);
+      const { classes, hits } = compiled.model as { readonly classes: readonly { readonly operator: number; readonly start: object; readonly againstStaggered: number }[]; readonly hits: readonly { readonly operator: number; readonly damage: object }[] };
+      const starts = { classes: classes.filter((x) => x.operator === 0).map((x) => [x.start, x.againstStaggered]), hits: hits.filter((x) => x.operator === 0).map((x) => x.damage) };
+      const { landings = [] } = new LeanCore(compiled.model).playOne(1, { presses: [[0, 0]] }, { record: true, looks: true }).statistics.record ?? {};
+      return { starts, givers: landings.map(({ raises: of }) => [...new Set(of.map(({ by }) => (typeof by === "object" ? `${compiled.names.buffs[by.buff]?.owner} ${compiled.names.buffs[by.buff]?.id}, ${of.length} raises` : by)))]) };
+    };
+    const [without, under] = [played([]), played([lasting])];
+    expect(without.starts.classes.length * without.starts.hits.length).toBeGreaterThan(0);
+    expect(under.starts).toEqual(without.starts);
+    expect(without.givers).toEqual([[]]);
+    expect(under.givers).toEqual([[`${IDS.b} lasting, ${zones.length} raises`]]);
   });
 });

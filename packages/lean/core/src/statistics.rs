@@ -1,6 +1,7 @@
 //! What a fight comes to. The rules tell it what happened; no rule reads it, so a fight is the same whatever is counted
 //! here.
 
+use crate::events::Event;
 use crate::ids::{CastId, ClassId, HitId, OperatorId, SpSourceId, TriggerId};
 use crate::model::Model;
 use crate::time::Frame;
@@ -19,7 +20,7 @@ pub struct Landing {
     /// For any other the chance of a crit, which `damage` has the mean of, and the damage without one.
     pub crit_chance: f64,
     pub without_crit: f64,
-    /// What each buff did for it, where the caller asked for that.
+    /// What raised it, where the caller asked for that.
     pub raises: Vec<Raise>,
 }
 
@@ -62,14 +63,28 @@ pub struct GivenEnergy {
 pub enum EnergyFrom {
     SpentSp,
     Hit,
-    Trigger(TriggerId),
+    Trigger { id: TriggerId, raised: bool },
+}
+
+/// What happened to the enemy besides damage.
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Suffered {
+    /// An event of a status.
+    Status(Event),
+    /// What a hit took off the Stagger bar.
+    Stagger { by: OperatorId, taken: f64, broke: bool },
 }
 
 /// Everything that landed or was given.
-#[derive(Clone, Serialize)]
+#[derive(Clone, Default, Serialize)]
 pub struct Record {
     landings: Vec<Landing>,
+    /// Each with the number of landings before it.
+    suffered: Vec<(usize, Suffered)>,
     sp: Vec<GivenSp>,
+    /// By all casts.
+    sp_spent: f64,
     energy: Vec<GivenEnergy>,
     #[serde(skip)]
     with_raises: bool,
@@ -80,7 +95,7 @@ pub struct Record {
 
 impl Record {
     pub fn new(with_raises: bool) -> Record {
-        Record { landings: Vec::new(), sp: Vec::new(), energy: Vec::new(), with_raises, atks: Vec::new() }
+        Record { with_raises, ..Record::default() }
     }
 }
 
@@ -136,6 +151,25 @@ impl Statistics {
         self.damage += landing.damage;
         if let Some(record) = &mut self.record {
             record.landings.push(landing);
+        }
+    }
+
+    pub fn noted_statuses(&mut self, events: &[Event]) {
+        if let Some(record) = &mut self.record {
+            let landings = record.landings.len();
+            record.suffered.extend(events.iter().map(|&event| (landings, Suffered::Status(event))));
+        }
+    }
+
+    pub fn noted_stagger(&mut self, by: OperatorId, taken: f64, broke: bool) {
+        if let Some(record) = &mut self.record {
+            record.suffered.push((record.landings.len(), Suffered::Stagger { by, taken, broke }));
+        }
+    }
+
+    pub fn noted_spent_sp(&mut self, amount: f64) {
+        if let Some(record) = &mut self.record {
+            record.sp_spent += amount;
         }
     }
 

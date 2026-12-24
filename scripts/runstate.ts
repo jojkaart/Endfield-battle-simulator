@@ -36,10 +36,10 @@
 //                                                mode with the 2 h limit and Monitor its EFSIM-DONE line (round 30, the
 //                                                round-31 Liino report point 3: re-queuing two measures, team-ab and
 //                                                smoke after a restart meant finding each one's options again); then
-//                                                the test lock's queue places this worktree's restarted tickets left,
-//                                                which the first new ticket of the same job takes within 30 min of
-//                                                the boot (testlock.ts claimPlace; round 70, the round-68-engine
-//                                                report point 1)
+//                                                the test lock's queue places this worktree's stopped tickets left,
+//                                                which the first new ticket of the same job takes within 30 min
+//                                                (testlock.ts claimPlace; round 70, the round-68-engine report
+//                                                point 1)
 //        node scripts/runstate.ts --holdout-reach <ref> [base]   a branch's reach into the hold-outs as counts: the
 //                                                hold-out fixtures it changed since its merge base with base, and
 //                                                whether it changed their verdict file (round 26: the documented
@@ -669,7 +669,7 @@ async function main(argv: string[]): Promise<number> {
   if (cmd === "--rerun") {
     const lines = rerunLines();
     process.stdout.write(lines.length ? `${lines.join("\n")}\n` : "no interrupted run (scratch/runs/): nothing to start again\n");
-    // The queue places this worktree's restarted tickets left (testlock.ts claimPlace, round 70): started again soon, a run takes its place.
+    // The queue places this worktree's stopped tickets left (testlock.ts claimPlace, round 70): started again soon, a run takes its place.
     for (const l of ownKeptPlaces()) process.stdout.write(`# ${l.trim()}\n`);
     return 0;
   }

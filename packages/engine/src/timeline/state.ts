@@ -172,12 +172,7 @@ export interface TimelineScenario {
    * modifiers (landing.ts recomputeHit). Costs memory per hit; off unless asked (a replayed fight keeps them anyway).
    */
   readonly keepInputs?: boolean;
-  /**
-   * The contribution report's records (timeline/contribution.ts contributionOf): every landing keeps its inputs (as
-   * keepInputs), a status event's landing the event behind it (LandedHit.status), and the state the Stagger each
-   * operator dealt (TimelineState.poiseDealt). Record only: nothing decides by them, so a run's hits are the same.
-   */
-  readonly attribution?: boolean;
+
   /**
    * A logged fight's arts reaction levels (the log check's replay only, where the log shows a level its replay doesn't
    * have): an infliction of `element` by `operator` at `frame` (±1) that meets another element's infliction consumes
@@ -592,8 +587,7 @@ export interface LandedHit extends HitDamage {
   readonly landed?: { readonly cast: number; readonly of: number; readonly counts: readonly number[]; readonly scale: number };
   /** With TimelineScenario.landingTargets: the target it landed on (record only). */
   readonly target?: number;
-  /** With TimelineScenario.attribution: a status event's landing's event (its record in TimelineState.reactions; record only). */
-  readonly status?: ReactionRecord;
+
   /** With TimelineScenario.landingTargets: a kit hit's other targets (a landing logged on several), each with its own facts (TargetLanding). */
   readonly otherTargets?: readonly TargetLanding[];
 }
@@ -966,12 +960,7 @@ export interface TimelineState {
   readonly hits: HitLog;
   /** Bursts, reactions, consumptions and Combustion ticks, in order. */
   readonly reactions: readonly ReactionRecord[];
-  /**
-   * With TimelineScenario.attribution: the Stagger each operator dealt, in order (resources.ts takePoise: after the
-   * enemy's scalars, at most what was left of the bar), `broke` on the one that broke it. Record only (the contribution
-   * report credits Stagger's damage multiplier to the operators who dealt the Stagger toward its break).
-   */
-  readonly poiseDealt?: readonly { readonly frame: number; readonly operator: string; readonly dealt: number; readonly broke?: true }[];
+
 }
 
 /** Precomputed per scenario: the build stage of docs/design/timeline.md#simulation-model. */
@@ -1017,8 +1006,7 @@ export interface TimelineContext {
   readonly landingTargets?: { readonly byRef: ReadonlyMap<string, readonly number[]>; readonly byKey: ReadonlyMap<string, readonly LandingTarget[]> };
   /** Landings keep their inputs (TimelineScenario.keepInputs, or a replayed fight). */
   readonly keepInputs?: true;
-  /** TimelineScenario.attribution: the contribution report's records (LandedHit.status, TimelineState.poiseDealt). */
-  readonly attribution?: true;
+
   /**
    * A replayed fight (the log check's: TimelineScenario.loggedCrits or `replayed`): the one condition every
    * record-only field reads (LandedHit.facts, PendingHit.fired, keepInputs) and the replay's own rules (landedCounts

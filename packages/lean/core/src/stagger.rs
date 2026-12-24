@@ -17,6 +17,7 @@ pub struct Stagger {
 /// What a hit did to the bar.
 pub struct Blow {
     pub nodes: usize,
+    pub taken: f64,
     pub broke: bool,
 }
 
@@ -50,7 +51,7 @@ impl Stagger {
     /// Takes a hit's Stagger off the bar; a Staggered enemy takes none.
     pub fn take(&mut self, rules: &EnemyRules, now: Frame, amount: f64) -> Blow {
         if amount <= 0.0 || self.staggered(now) {
-            return Blow { nodes: 0, broke: false };
+            return Blow { nodes: 0, taken: 0.0, broke: false };
         }
         let before = if self.staggered_until.is_some() { rules.stagger_bar } else { self.bar };
         self.bar = (before - amount).max(0.0);
@@ -58,7 +59,7 @@ impl Stagger {
         let broke = self.bar == 0.0;
         self.staggered_until = broke.then_some(now + rules.staggered_frames);
         let passed = rules.stagger_nodes.iter().filter(|&&node| before > node && self.bar <= node);
-        Blow { nodes: passed.count(), broke }
+        Blow { nodes: passed.count(), taken: before - self.bar, broke }
     }
 
     /// The enemy's clock stands still.

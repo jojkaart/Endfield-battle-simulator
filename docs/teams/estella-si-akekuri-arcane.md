@@ -1,9 +1,10 @@
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
-**In short** (round 98, 2026-12-23, the engine's rules since round 97): one
-rule list for everybody, [below](#what-to-play), worth 50,432 DPS over
-300 s to a player who reacts to everything in 0.3 s and 40,118 to a
-simulated casual one.
+**In short** (round 106, 2026-12-23, the rules since that round: pressing a
+combo uses its icon up): one rule list for everybody,
+[below](#what-to-play), worth 51,240 DPS over 300 s to a player who reacts
+to everything in 0.3 s and 39,634 to a simulated casual one. It has two
+rules less than the one here before.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -27,63 +28,63 @@ in round 57 (none of the 24 combo priorities beat it) and not since.
 Start with **Si's battle skill**. Then at every moment play the first of
 these that applies and can start; when none does, Estella's basic attacks.
 
-1. The enemy has 4 Heat stacks and no full-strength Corrosion (level 4):
-   Arcane's battle skill. Her Nature on 4 stacks makes one. This comes up
-   a few times a fight.
-2. Si's ultimate when it's ready, then Estella's, Arcane's (her second
-   part too, when the button lights up) and Akekuri's.
-3. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's (hers
+1. The ultimates as they are ready: Si's; **Estella's, but only while the
+   enemy is Staggered**; Arcane's (her second part too, when the button
+   lights up); Akekuri's.
+2. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's (hers
    not during her own ultimate). **Right after Arcane's combo: Estella's
    battle skill**, as one movement; that is the only time Estella's is
    pressed.
-4. Si's battle skill at 115 SP when her button offers it. Leave Initial
+3. Si's battle skill at 115 SP when her button offers it. Leave Initial
    and Final Stroke alone: Artful Intent runs its 20 s and bursts by
    itself.
-5. Akekuri's battle skill at 200 SP, not during her ultimate. As long as
-   the enemy has no full-strength Corrosion this comes before everything
-   but the first line: her Heat builds the four stacks.
+4. Akekuri's battle skill at 200 SP, not during her ultimate.
 
-12 rules, complexity 65, nothing to count in the head.
+Never pressed: Arcane's battle skill. 10 rules, complexity 52, nothing to
+count in the head and no stacks to watch.
 
 ## Numbers
 
-Sustained DPS over 300 s, 48 seeds from 10001, ± against the example's
-list until round 98 (round 85's), on the same seeds and the same rules:
+Sustained DPS over 300 s, 128 seeds from 40001 on which no list was
+chosen, ± against the list before (round 98's), on the same seeds and the
+same rules:
 
 | Player | List | Both starts | Full energy | From zero |
 |---|---|---|---|---|
-| precise | round 85's | 49,906 | 50,915 | 48,897 |
-| **precise** | **the list** | **50,432** (+1.1% ± 0.5) | 51,851 (+1.8% ± 0.8) | 49,012 (+0.2% ± 0.6) |
-| precise | with the condition below | 50,935 (+2.1% ± 0.4) | 51,761 (+1.7% ± 0.6) | 50,108 (+2.5% ± 0.6) |
-| casual | round 85's | 40,048 | 40,560 | 39,537 |
-| **casual** | **the list** | **40,118** (+0.2% ± 0.9) | 41,422 (+2.1% ± 1.4) | 38,815 (−1.8% ± 1.0) |
-| casual | with the condition below | 39,341 (−1.8% ± 1.0) | 39,207 (−3.3% ± 1.5) | 39,474 (−0.2% ± 1.4) |
+| precise (0.3 s) | the one before | 48,955 | 49,037 | 48,873 |
+| **precise** | **the list** | **51,240** (+4.7% ± 0.2) | 53,377 (+8.9% ± 0.4) | 49,102 (+0.5% ± 0.3) |
+| casual | the one before | 40,092 | 40,775 | 39,409 |
+| **casual** | **the list** | **39,634** (−1.1% ± 0.5) | 40,407 (−0.9% ± 0.7) | 38,862 (−1.4% ± 0.7) |
 
-The list was the casual player's before; round 85's asked for two timers
-in the head and a look at Si's combo's cooldown (complexity 125) and is no
-better any more for either player. The guided search (rollouts every round,
-the precise player) found one more condition: Si's battle skill only while
-the enemy has an Arts infliction or its Stagger bar is below half. It adds
-about 1% for the precise player (+1.5% ± 0.5 and +0.4% ± 0.6 on two other
-sets of seeds) and costs the casual one more than that, so it stays out.
+The whole change is Estella's ultimate waiting for a Staggered enemy: +4.4%
+± 0.3 for the precise player, and what the casual one loses (−1.1% ± 0.5
+here, +0.2% ± 0.6 on the seeds it was confirmed on). The other thing the
+list before had, setting up a full-strength Corrosion with Arcane's battle
+skill at 4 Heat stacks, is worth nothing to either player, so its two rules
+are gone.
 
-The 60 s timelines in the scenario files (3,683,900 full, 2,998,299 from
+On the same seeds the list before had played 50,091 (precise) and 40,373
+(casual) while a pressed combo's icon still stayed up: 2.3% and 0.7% too
+much.
+
+The 60 s timelines in the scenario files (3,878,864 full, 2,998,299 from
 zero) are written down from runs of the lists, not searched.
 
 ## Who contributes what
 
 `efsim rules --contribution --by-kind` of the list, the precise player,
-8 seeds from 1001, full energy, 51,752 DPS ("credited": the damage an
+8 seeds from 1001, full energy, 53,079 DPS ("credited": the damage an
 operator is responsible for, its buffs on the others' hits included):
 
 | Operator | Own hits | Credited | Mostly |
 |---|---|---|---|
-| Si | 44.4% | 36.1% | the combo, 23.9% of the team's damage; Jade Vessel's debuff 6.3% |
-| Estella | 38.8% | 22.5% | basic attacks 13.0% |
-| Akekuri | 8.7% | 21.9% | team ATK and SP (3.3%) on her teammates' hits |
-| Arcane | 8.1% | 19.5% | three quarters of it on her teammates' hits |
+| Si | 43.4% | 38.0% | the combo, 24.0% of the team's damage; Jade Vessel's debuff 6.4% |
+| Estella | 41.0% | 23.7% | basic attacks 12.3% |
+| Akekuri | 8.2% | 19.5% | team ATK 6.5%, her set's team DMG 4.6%, SP 1.6% |
+| Arcane | 7.4% | 18.8% | three quarters of it on her teammates' hits |
 
-SP: 14.6 a second.
+SP: 14.7 a second. Artful Intent's burst is Si's alone since round 107:
+Akekuri's SP has no part in it (before, Si 36.2% and Akekuri 21.2%).
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
 

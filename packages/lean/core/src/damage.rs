@@ -7,7 +7,7 @@ use crate::ids::{BuffId, CastId, ClassId, OperatorId};
 use crate::model::{DamageClass, Model, StatusHit};
 use crate::statistics::{Landing, Source};
 use crate::time::Frame;
-use crate::zones::{AtkOfThen, Raise, Zone, Zones};
+use crate::zones::{AtkOfThen, Raise, Raiser, Zone, Zones};
 
 /// Who asks for the zones: which of the active buffs count.
 #[derive(Clone, Copy)]
@@ -41,7 +41,7 @@ fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, 
         if !outranked(model, fight, index, class.operator) {
             let moment = Moment { controlled: asking.controlled, ..Moment::with_count(1) };
             let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), moment));
-            hold.for_each(|x| zones.add(Raise { buff: active.buff, zone: x.zone, amount: x.amount * active.value }));
+            hold.for_each(|x| zones.add(Raiser::Buff(active.buff), x.zone, x.amount * active.value));
         }
     }
 }
@@ -95,7 +95,7 @@ pub struct Strike {
     pub crit_damage: f64,
     /// Its crit is rolled; else the damage is the mean of both.
     pub rolls: bool,
-    /// What the buffs did for it, where a report asks.
+    /// What raised it, where a report asks.
     pub raises: Vec<Raise>,
 }
 
@@ -137,12 +137,13 @@ pub fn land_fixed(fight: &mut Fight, source: Source, damage: f64) {
 /// What the zones make of a hit of this class; against a Staggered enemy they grow.
 pub fn factor(model: &Model, class: ClassId, zones: &mut Zones, staggered: bool) -> f64 {
     let class = &model.classes[class.0];
-    let intensity = if class.of_status { zones.of(Zone::ArtsIntensity) } else { 1.0 };
-    if !staggered {
-        return zones.factor() * intensity;
+    if staggered {
+        zones.add(Raiser::Stagger, Zone::DamageBonus, class.against_staggered);
+        zones.add(Raiser::Stagger, Zone::Multiplicative, model.enemy.staggered_more_damage);
     }
-    zones.raise(Zone::DamageBonus, class.against_staggered);
-    zones.factor() * intensity * model.enemy.staggered_damage
+    debug_assert!(!zones.keeps_raises || zones.came_from(&class.start), "a landing's raises aren't all that raised it");
+    let intensity = if class.of_status { zones.of(Zone::ArtsIntensity) } else { 1.0 };
+    zones.factor() * intensity
 }
 
 /// A status's own damage: never raised by what a cast used up.

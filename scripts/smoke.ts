@@ -68,12 +68,11 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, doneLine, type Runner } from "./done-line.ts";
-import { timeoutOnlyFiles, type VitestReport } from "./premerge.ts";
-import { RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
+import { readRun, RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
 import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
@@ -266,31 +265,28 @@ export function keptMovedLines(commit: string, base: string, root = ROOT, depth 
  * One vitest run of smoke's inside its hold, with premerge's timeout re-run (round 56, the round-55-rule-driver report
  * point 6): its exit status, and the files that timed out and passed alone on the re-run (with a 300 s timeout).
  */
-async function vitestRun(run: Runner, cwd: string, args: readonly string[], reporters: readonly string[]): Promise<{ readonly status: number; readonly rerun: readonly string[]; readonly failed: readonly string[] }> {
+async function vitestRun(run: Runner, cwd: string, args: readonly string[]): Promise<{ readonly status: number; readonly rerun: readonly string[]; readonly failed: readonly string[] }> {
   const dir = mkdtempSync(join(tmpdir(), "efsim-smoke-"));
   try {
-    const out = join(dir, "report.json");
+    const record = join(dir, "run.jsonl");
+    const env = { ...process.env, EFSIM_RUN_RECORD: record };
+    // This checkout's reporter: another commit's (--at) may write no record.
+    const reporters = ["--reporter=default", `--reporter=${fileURLToPath(new URL("./vitest-progress.ts", import.meta.url))}`];
     const logs = args.includes("vitest.logs.config.ts") ? ["--config", "vitest.logs.config.ts"] : [];
-    const status = await run(["npx", "vitest", "run", ...reporters, "--reporter=json", `--outputFile.json=${out}`, ...args], { cwd });
-    if (status === 0 || !existsSync(out)) return { status, rerun: [], failed: [] };
-    const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
-    const failed = failedFiles(report).map((f) => relative(cwd, f));
-    const files = timeoutOnlyFiles(report);
-    if (!files) return { status, rerun: [], failed };
-    const names = files.map((f) => relative(cwd, f));
+    const status = await run(["npx", "vitest", "run", ...reporters, ...args], { cwd, env });
+    if (status === 0) return { status, rerun: [], failed: [] };
+    const { failed, timedOut: names } = readRun(record);
+    if (!names.length) return { status, rerun: [], failed };
     process.stdout.write(`smoke: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)\n`);
     // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
-    const again = await run(["npx", "vitest", "run", ...logs, ...reporters, ...RERUN_ARGS, ...names], { cwd, env: { ...process.env, ...RERUN_ENV } });
+    const again = await run(["npx", "vitest", "run", ...logs, ...reporters, ...RERUN_ARGS, ...names], { cwd, env: { ...env, ...RERUN_ENV } });
     return { status: again, rerun: again === 0 ? names : [], failed: again === 0 ? [] : names };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-/** The files of a vitest report with a failure (a test's, or the file's own: an import error, a hook). */
-export function failedFiles(report: VitestReport): string[] {
-  return report.testResults.filter((f) => f.status === "failed" || f.assertionResults.some((a) => a.status === "failed")).map((f) => f.name);
-}
+
 
 /**
  * The test files naming the development logs a measure moved (its folder's moved.json, measure.ts MovedRecord: never a
@@ -421,7 +417,7 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
   // --only-named (measure --with-named-tests): the named files alone, smoke's own and the examples' readers left out.
   const onlyNamed = argv.includes("--only-named");
   const withNamed = onlyNamed || argv.includes("--named");
-  const reporters = process.stdout.isTTY ? ["--reporter=default"] : ["--reporter=default", "--reporter=./scripts/vitest-progress.ts"];
+
   // The progress reporter's `EFSIM-DONE vitest …` line stays out of smoke's output: its last EFSIM-DONE line is its own.
   process.env["EFSIM_PROGRESS_DONE"] = "0";
   const start = performance.now();
@@ -464,7 +460,7 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
   // `always`: the named files run after a failure too, so the failing ones are all named (--failed-out).
   const step = async (args: readonly string[], always = false) => {
     if (status !== 0 && !always) return;
-    const r = await vitestRun(run, cwd, args, reporters);
+    const r = await vitestRun(run, cwd, args);
     if (r.status !== 0) status = r.status;
     rerun.push(...r.rerun);
     failed.push(...r.failed);

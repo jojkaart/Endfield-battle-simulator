@@ -1,11 +1,10 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Typhoeus, Arcane, Liino, Kay (the owner's team), for the precise player (0.3 s); the casual player's is examples/variants/typhoeus-arcane-liino-kay-casual.rules.json. Round 98 (2026-12-23), the rules since rounds 97 and 99; DPS over 300 s on 48 seeds from 10001, both starts, no list chosen on them: 86,746, +3.8% ± 0.5 against the list before (round 61's). The guided search's list with one rule for Typhoeus's combo instead of three and one for Kay's battle skill instead of two. docs/teams/typhoeus-arcane-liino-kay.md.",
+  "description": "Typhoeus, Arcane, Liino, Kay (the owner's team), for the precise player (0.3 s); the casual player's is examples/variants/typhoeus-arcane-liino-kay-casual.rules.json, which this one was made from: Arcane's ultimate waits for a Nature infliction, both parts under one rule, no longer for Typhoeus to hover. Round 106 (2026-12-23), a combo's press uses its icon up; DPS over 300 s, the mean of both starts, on 128 seeds from 40001 no list was chosen on, against the list before: 78,543 -> 81,514, +3.8% ± 0.2. The example checks pass. docs/teams/typhoeus-arcane-liino-kay.md.",
   "opener": [{"operator": "Liino", "cast": "battle"}],
   "rules": [
-    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate", "shows": "Ultimate sequence 2 (Gloompurge Arcana)"}},
-    {"when": {"all": [{"ultimate": "Liino"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}, {"stagger": {"atLeast": 85}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Arcane"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}, {"infliction": {"element": "nature"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"infliction": {"element": "nature"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Kay"}, {"staggered": true}]}, "do": {"operator": "Kay", "cast": "ultimate"}},
     {"when": {"combo": "Typhoeus"}, "do": {"operator": "Typhoeus", "cast": "combo"}},
     {"when": {"all": [{"ultimate": "Typhoeus"}, {"status": "electrification"}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
@@ -14,7 +13,7 @@
     {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, "do": {"operator": "Kay", "cast": "battle"}},
     {"when": {"stagger": {"below": 50}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, "do": {"operator": "Typhoeus", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Arcane", "cast": "battle"}}
   ]
 }

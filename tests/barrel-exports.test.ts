@@ -1,9 +1,8 @@
 // The packages' barrels keep every export of the modules they re-export whole (round 71, the round-70-unaided-views
 // report point 4): two `export *` lines exporting one name (two bindings) make it ambiguous, and the barrel leaves it
 // out without a word (Node; vitest's runner keeps the first module's), so a new unaided.ts `placementWords`
-// (resourcesview.ts has one) failed a test with a TypeError. tsc names the clash (TS2308) where it checks the barrel, and
-// lint:changed's typecheck takes a changed module's barrel as a direct importer (tests/lint-changed.test.ts); this
-// test names it at run time too, with both modules, for any run that loads the barrels.
+// (resourcesview.ts has one) failed a test with a TypeError. tsc names the clash (TS2308), in lint:changed too; this
+// test names it at run time, with both modules, for any run that loads the barrels.
 
 import { readFileSync } from "node:fs";
 import { dirname, join, posix } from "node:path";

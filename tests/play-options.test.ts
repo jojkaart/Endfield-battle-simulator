@@ -7,9 +7,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadGameData } from "@efsim/data";
 import { PLAYER_PROFILES, type PlayerProfile } from "@efsim/engine";
-import { PLAY_OPTION_KEYS, playOptionsOf, type PlayOptions } from "../packages/cli/src/diagnose.ts";
+import { builtCore } from "@efsim/lean";
+import diagnoseCommand from "../packages/cli/src/commands/diagnose.ts";
+import { PLAY_OPTION_KEYS, playOptionsOf, type Diagnosed, type PlayOptions } from "../packages/cli/src/diagnose.ts";
 
+// Built here, where no time limit of a test counts it.
+builtCore();
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLI = "packages/cli/src";
 
@@ -51,5 +56,19 @@ describe("play options", () => {
     expect(Object.keys(playOptionsOf({ ...full, seeds: 3 } as PlayOptions)).sort()).toEqual([...PLAY_OPTION_KEYS].sort());
     expect(playOptionsOf({ ...full, seeds: 3 } as PlayOptions)).toEqual(full);
     expect(playOptionsOf({ seconds: 30 })).toEqual({ seconds: 30 });
+  });
+
+  it("diagnose plays the list as the player asked for", async () => {
+    const data = loadGameData();
+    const args = ["scenario", "rules"].map((x) => join(ROOT, `examples/estella-si-akekuri-arcane.${x}.json`));
+    const told = async (player?: string) => {
+      const values = { player, duration: "60", seeds: "1", "marginal-seeds": "0", operator: [], assume: [], json: true, assumptions: false };
+      return JSON.parse(await diagnoseCommand.run({ command: "diagnose", args, values, data: () => data, usage: "", need: () => {} })) as Diagnosed;
+    };
+    const [plain, tight, casual] = [await told(), await told("tight"), await told("casual")];
+    expect(plain.settings.player).toBeUndefined();
+    expect(tight.dps).toEqual(plain.dps);
+    expect(casual.settings.player?.name).toBe("casual");
+    expect(casual.dps).not.toEqual(plain.dps);
   });
 });

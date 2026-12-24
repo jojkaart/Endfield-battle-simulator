@@ -39,7 +39,8 @@ The project's own principles ([design.md](../design.md#architectural-principles)
    all fixed is the compiler's; one with some fixed inputs has them folded together first. The prototype still
    multiplied fixed numbers at every hit: an operator's base ATK, ATK % and flat ATK; the enemy's defence and
    resistance; Stagger strength with the enemy's Stagger taken; the SP rate over the frame rate. *(The fresh reader of a
-   branch looks for these by name.)* How a folded number came about stays known: the auxiliary data of principle 7.
+   branch looks for these by name.)* What a teammate gives is never folded in, for the whole fight or not: it is a buff the
+   core has, so that a raise can name them (principle 7).
 4. **No switches in the core.** The core plays one set of rules. An open reading is supported only where a simulation is
    compared under it, and then as other table values, not as a second path through the code. Any other is refused by name.
 5. **One mechanism for one kind of thing.** One schedule, one buff store, one condition language, one place that sums a
@@ -61,8 +62,9 @@ The project's own principles ([design.md](../design.md#architectural-principles)
      presses, for uptimes ([looks](lean-core-stage3.md#3-statistics)); and
      with each hit every bonus that counted in it, its size and whose it was. That the core can give this is a requirement
      (the owner, 2026-12-22): it is what an operator's contribution is worked out from. The working out is a report's,
-     outside the core, and no ordinary fight pays for it. What the compiler folded into one number, it records beside the
-     compiled fight as auxiliary data (each part, its size, whose, from what): the report reads it, the core never gets it.
+     outside the core, and no ordinary fight pays for it. What the compiler folds into one number is all the hitter's own
+     (their build, the hit, the enemy), the base of their damage, so no credit needs its parts *(test: a made-up teammate's
+     permanent buff)*.
    A statistic goes in when a report shows it, and out with the last report that did.
 8. **A kept sum is a debt.** Something the core remembers instead of working out again is the likeliest place for a silent
    wrong number. Each is listed in one table with what makes it stale, is there because a measurement paid for it, and
@@ -265,7 +267,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 
 | part | what |
 |---|---|
-| `src/compiler/` | the kit compiler: a team → the compiled fight and its auxiliary data (`folded.ts`); refuses by name (`gaps.ts`) |
+| `src/compiler/` | the kit compiler: a team → the compiled fight; refuses by name (`gaps.ts`) |
 | `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
 | `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
 | `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept in node_modules/.cache/efsim/lean, never committed |
@@ -320,15 +322,19 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5081 | 112 | 129 | 300 |
+| 5173 | 117 | 129 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
-every rule that makes one ([why](lean-core-stage3.md#3-statistics)). They were 4977 until the guided search's rollouts came
-(round 111, [how](rules.md#rollouts-on-the-lean-core-round-111)): 104 lines, of which the moments' cues are 13 that
-go once the analysis is the core's. Tried instead: a branch played from the fight's start, which needs as many lines and four
-times the CPU; the cues from what the list's own run notes before each press, which has no rule that is looked at and never
-followed.
+every rule that makes one ([why](lean-core-stage3.md#3-statistics)). From 4977 and 112 kinds they went up for contribution
+(round 107): the kinds are the five things that raise a hit (a buff, three statuses, the Stagger), the lines what the enemy
+suffered and by whom. Less was tried: without the names the report would tell a Breach from an Electrification by the zone
+and the hit's element, a rule of the core written a second time; and who made each stack is worked out in the report, not
+kept by the core. The last line says of an energy gain whether the efficiency is in it: Arcane's Cluster Strike gives some
+of either kind in one trigger. They were 5069 until the guided search's rollouts came (round 111,
+[how](rules.md#rollouts-on-the-lean-core-round-111)): 104 lines, of which the moments' cues are 13 that go once the analysis
+is the core's. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
+cues from what the list's own run notes before each press, which has no rule that is looked at and never followed.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -384,7 +390,7 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
 | tests/lean-tries.test.ts | other decisions tried along a fight, on made-up kits counted by hand; on two example fights, a branch with nothing else done is the fight itself, and a try alone the same as among others |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
-| tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; the auxiliary data's parts give the numbers sent |
+| tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; that nothing a teammate gives is in an operator's own numbers |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest |
 
 
@@ -671,10 +677,8 @@ refused, by that name: there is no fight to compare.
 ## Stage 3's map: statistics
 
 `statistics.rs` has damage, landings and crits by hit and by status, and on request each landing with what raised it and each
-gain of SP and energy; `looks.rs` what there was to see. `diagnose`'s tables come from these
-([how](lean-core-stage3.md#3-statistics)). What contribution needs to be told besides: what a status (Electrification, Breach,
-Corrosion) raised a landing by, and whether the enemy was Staggered for it; who made each stack of a status; and who dealt
-each blow to the Stagger bar.
+gain of SP and energy, what the enemy suffered and by whom, and each blow to the Stagger bar; `looks.rs` what there was to
+see. `diagnose`'s tables and the contribution report come from these ([how](lean-core-stage3.md#3-statistics)).
 
 Two numbers to quote with every change there, since many copies multiply them (principle 16): the memory a process costs
 and the time to its first fight. Before stage 3, on a loaded machine: 169 MB, of which the core with its fight 1.5 and the
@@ -682,9 +686,6 @@ game's data most; and 1.6 s, of which 0.9 load the code, 0.4 the data, 0.1 compi
 team in the same process costs 1.5 MB and its compiling, so workers and processes are for the machine's threads, not for
 teams.
 
-For contribution the working out stays with contribution.ts. Its base (the panel, a hit's own bonuses, Links, finishers,
-the enemy) is exactly what the compiler folds, so `folded.ts` gives those parts and the core only the ones above. It is a
-list a landing, filled only when asked for, like the landings.
 
 ## The prototype (round 87)
 
