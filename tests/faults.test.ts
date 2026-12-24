@@ -33,9 +33,9 @@ describe("scripts/faults.ts", () => {
   it("tells a failed test, no failed test and tests that couldn't run apart", () => {
     const file = (message: string, ...statuses: string[]) => ({ name: "/x/tests/a.test.ts", message, assertionResults: statuses.map((status, i) => ({ status, fullName: `test ${i}` })) });
     const broken = file("Transform failed\n  at");
-    expect(outcomeOf(1, { testResults: [file("", "passed", "failed"), broken] })).toEqual({ kind: "noticed", why: ["a.test.ts: test 1", "a.test.ts: Transform failed"] });
+    expect(outcomeOf(1, { testResults: [file("", "passed", "failed"), broken] })).toEqual({ kind: "noticed", why: ["a.test.ts: test 1", "a.test.ts didn't load: Transform failed"] });
     expect(outcomeOf(0, { testResults: [file("", "passed")] })).toEqual({ kind: "nothing", why: [] });
-    expect(outcomeOf(1, { testResults: [file("", "passed"), broken] })).toEqual({ kind: "unrun", why: ["a.test.ts: Transform failed"] });
+    expect(outcomeOf(1, { testResults: [file("", "passed"), broken] })).toEqual({ kind: "unrun", why: ["a.test.ts didn't load: Transform failed"] });
     expect(outcomeOf(1, { testResults: [] }).kind).toBe("unrun");
     expect(outcomeOf(1, undefined)).toEqual({ kind: "unrun", why: ["vitest ended with 1 and no failed test"] });
   });

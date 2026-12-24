@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Element, KitTrigger, SkillType } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, grid, hitOf, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
 
@@ -206,6 +206,13 @@ describe("a skill's way into another", () => {
     const third = (from: number, first: Act) => press({ a: { skills: { one: jumps("combo", from), next } }, b: { skills: { first } } }, [["b", "battle"], ["a", "combo"], ["a", "battle"]], {}, "frames")[2];
     expect([4, 10, 15, 17].map((from) => third(from, breaks))).toEqual(["18 a.next", "18 a.next", "18 a.next", "20 a.next"]);
     expect([4, 10, 15, 17].map((from) => third(from, none))).toEqual(["4 a.next", "4 a.next", "4 a.next", "6 a.next"]);
+  });
+
+  it("opens the same whether the stop begins before the jump, on it or after it", () => {
+    grid({ from: [4, 5, 10, 14, 15, 16, 17], stop: [2, 3, 4, 5, 6] }, ({ from, stop }) => {
+      const first = { ...breaks, hits: [{ at: stop, poise: 100_000 }] };
+      press({ a: { skills: { one: jumps("combo", from), next: strike } }, b: { skills: { first } } }, [["b", "battle"], ["a", "combo"], ["a", "battle"]], {}, "frames");
+    });
   });
 
   /** A chain of two, whose first goes over into the second only under a condition, and into it from frame 25 on anyway. */
