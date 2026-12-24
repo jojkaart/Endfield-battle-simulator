@@ -4,13 +4,14 @@
 // what is left in it, so lists it has more to do on are among them (round 84: weakened ones; round 113: bare ones).
 //
 // Usage: node scripts/probes/planning/guided-ab.ts --out <file.jsonl> --cases <name part>,… [--label tree]
-//          [--player tight|casual] [--rounds n] [--random n] [--lists <folder>]
+//          [--player tight|casual] [--rounds n] [--lists <folder>] [--first 40001]
 //        node scripts/probes/planning/guided-ab.ts --read <file.jsonl> [<file.jsonl>…]
 //        node scripts/probes/planning/guided-ab.ts --list
 //   --cases   lists whose name has one of these parts (`=<name>`: that one alone): <team>, "<team> weak" (its example list with
 //             a rule weakened, scripts/probes/planning/weak), "<team> bare" (with each press's own cue alone) or a variant's
 //             file name; --list prints them all
 //   --lists   a folder of rule lists to search from instead (an earlier commit's; each named as its team's is)
+//   --first   the first of the 96 seeds both lists are scored on
 //   --label   what --read calls these rows
 //   --read    each label's searches against the first label's
 // Half a minute to three minutes a list, one thread: under node scripts/with-lock.ts --kind single. The other commit's code:
@@ -21,13 +22,13 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
-import { learnability, pairedGain, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, pairedGain, plainerBy, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
 import { printHelp } from "../../usage.ts";
 
-const FRESH = { first: 40_001, seeds: 96 };
+const FRESH_SEEDS = 96;
 const WEAK = "scripts/probes/planning/weak";
 const RULES = ".rules.json";
 
@@ -92,7 +93,7 @@ interface Row {
 
 const cpuSeconds = () => process.cpuUsage().user / 1e6 + process.cpuUsage().system / 1e6;
 
-async function search(data: GameData, one: Case, playerName: string, side: string, options: Partial<Record<"rounds" | "random", number>>): Promise<Row> {
+async function search(data: GameData, one: Case, playerName: string, side: string, options: { readonly rounds?: number }, first: number): Promise<Row> {
   const player = readPlayer(playerName);
   const [scenario, zero] = [readScenario(`${one.scenario}.scenario.json`), readScenario(`${one.scenario}-zero.scenario.json`)];
   const before = cpuSeconds();
@@ -101,7 +102,7 @@ async function search(data: GameData, one: Case, playerName: string, side: strin
   const cpu = cpuSeconds() - before;
   const runs = new SearchRuns(data, result.settings);
   // A commit before round 123 counts the DPS from the opener's end.
-  const dps = (list: RuleList) => startsObjective([scenario, zero].map((start) => runs.play(start, list, FRESH.seeds, FRESH.first).map(({ total }) => total / result.settings.seconds)));
+  const dps = (list: RuleList) => startsObjective([scenario, zero].map((start) => runs.play(start, list, FRESH_SEEDS, first).map(({ total }) => total / result.settings.seconds)));
   const list = guidedOutList(result);
   const kept = result.rounds.flatMap((round) => (round.kept ? [`${round.kept.kind}: ${round.kept.text}`] : []));
   return { case: one.name, player: playerName, side, cpu, fights: result.runs, kept, input: dps(result.start.list), final: dps(list), given: result.start.list, list };
@@ -109,15 +110,17 @@ async function search(data: GameData, one: Case, playerName: string, side: strin
 
 const percent = ({ gain, se }: { readonly gain: number; readonly se: number }) => `${(100 * gain).toFixed(2)} ± ${(100 * se).toFixed(2)}`;
 
-/** Each other side against the first. */
+/** Each other side against the first; "worth": the difference and the price of the points it is plainer by. */
 export function tableLines(rows: readonly Row[]): string[] {
   const [base, ...others] = [...new Set(rows.map((row) => row.side))];
   const lines: string[] = [];
   for (const side of others) {
     const pairs = rows.filter((row) => row.side === base).flatMap((a) => rows.filter((b) => b.side === side && b.case === a.case && b.player === a.player).map((b) => ({ a, b, apart: pairedGain(a.final, b.final) })));
-    lines.push(`${side} against ${base}; gains on ${FRESH.seeds} fresh seeds of both starts, %`, `${"list, player".padEnd(52)}${(base ?? "").padStart(15)}${side.padStart(15)}${"difference".padStart(15)}  complexity: input, ${base}, ${side}; CPU s: ${base}, ${side}`);
+    lines.push(`${side} against ${base}; gains on ${FRESH_SEEDS} fresh seeds of both starts, %`, `${"list, player".padEnd(52)}${(base ?? "").padStart(15)}${side.padStart(15)}${"difference".padStart(15)}${"points".padStart(8)}${"worth".padStart(8)}  complexity: input, ${base}, ${side}; CPU s: ${base}, ${side}`);
     const hard = (list: RuleList) => learnability(list).complexity;
-    for (const { a, b, apart } of pairs) lines.push(`${`${a.case}, ${a.player}`.padEnd(52)}${percent(pairedGain(a.input, a.final)).padStart(15)}${percent(pairedGain(b.input, b.final)).padStart(15)}${percent(apart).padStart(15)}  ${hard(a.given)}, ${hard(a.list)}, ${hard(b.list)}; ${a.cpu.toFixed(0)}, ${b.cpu.toFixed(0)}`);
+    const points = (a: RuleList, b: RuleList) => (100 * plainerBy(a, b)).toFixed(1);
+    const worth = (gain: number, a: RuleList, b: RuleList) => (100 * (gain + plainerBy(a, b))).toFixed(1);
+    for (const { a, b, apart } of pairs) lines.push(`${`${a.case}, ${a.player}`.padEnd(52)}${percent(pairedGain(a.input, a.final)).padStart(15)}${percent(pairedGain(b.input, b.final)).padStart(15)}${percent(apart).padStart(15)}${points(a.list, b.list).padStart(8)}${worth(apart.gain, a.list, b.list).padStart(8)}  ${hard(a.given)}, ${hard(a.list)}, ${hard(b.list)}; ${a.cpu.toFixed(0)}, ${b.cpu.toFixed(0)}`);
     const gains = pairs.map(({ apart }) => apart.gain);
     const mean = gains.reduce((sum, x) => sum + x, 0) / gains.length;
     const se = Math.sqrt(gains.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, gains.length - 1) / gains.length);
@@ -131,7 +134,7 @@ export function tableLines(rows: readonly Row[]): string[] {
 
 async function main(): Promise<void> {
   const text = (value: string) => ({ type: "string", default: value }) as const;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, read: { type: "string" }, list: { type: "boolean" }, cases: text(""), lists: { type: "string" }, player: text("tight"), label: text("tree"), rounds: { type: "string" }, random: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, read: { type: "string" }, list: { type: "boolean" }, cases: text(""), lists: { type: "string" }, player: text("tight"), label: text("tree"), rounds: { type: "string" }, first: text("40001") } });
   const print = (line: string) => process.stdout.write(`${line}\n`);
   if (values.list) return allCases().forEach(({ name }) => print(name));
   if (values.read !== undefined) return tableLines([values.read, ...positionals].flatMap((file) => readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Row))).forEach(print);
@@ -139,7 +142,7 @@ async function main(): Promise<void> {
   const named = allCases(values.lists).filter(({ name }) => values.cases.split(",").some((part) => (part.startsWith("=") ? name === part.slice(1) : name.includes(part))));
   const data = loadGameData();
   for (const one of named) {
-    const row = await search(data, one, values.player, values.label, { ...(values.rounds && { rounds: Number(values.rounds) }), ...(values.random && { random: Number(values.random) }) });
+    const row = await search(data, one, values.player, values.label, values.rounds === undefined ? {} : { rounds: Number(values.rounds) }, Number(values.first));
     appendFileSync(values.out, `${JSON.stringify(row)}\n`);
     print(`${one.name}, ${values.player}, ${values.label}: ${percent(pairedGain(row.input, row.final))}, complexity ${learnability(row.given).complexity} to ${learnability(row.list).complexity}, ${row.kept.length} kept, ${row.cpu.toFixed(0)} s`);
   }

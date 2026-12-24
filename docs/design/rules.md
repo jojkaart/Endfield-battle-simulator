@@ -622,15 +622,8 @@ fight instead of 11. Nothing that only wants a DPS does: the searches' candidate
 `gear --rules`, `gear-loop`, the marginal values.
 
 **The random rule search** (`rules --search`) is gone since round 103: the
-guided search (below) finds what it couldn't. What is left of it are the
-few random edits that one tries beside its own (policysearch.ts): add a
-rule (mostly the natural ones: a lit combo cast, a ready ultimate cast, a
-lit combo pre-empted by a battle skill; else a random cue and press),
-remove one, swap two neighbours, change a cue, add or drop a condition
-(`all`), negate a cue, move a threshold (SP by 50, stacks by 1), add, drop
-or change a pre-empting battle skill, change a rule's first press, change
-the opener, toggle the filler; cues from what the team's UI shows, no
-timers.
+guided search (below) finds what it couldn't. Its last four random edits a
+round went in round 123 ("What a point is worth", below).
 
 **Noise.** The fight is chaotic for the driver too: a different
 reaction-delay draw moves where Stagger windows, combo triggers and
@@ -1171,8 +1164,7 @@ structured change, and a random walk over cues and presses rarely makes it.
    *spare SP*, a last rule that spends 200 SP on a battle skill, for each
    operator; the reactions' *setup sets* and rules moved between sets
    ("Rule sets", below).
-2. **Four of the random search's edits**, as a complement.
-3. **What the list's own fights speak for**: other decisions tried along
+2. **What the list's own fights speak for**: other decisions tried along
    three fights a start, other ones each round ("Rollouts from the list's
    own fight", below).
    Tried and dropped (round 98): a combo's opener held until that combo is
@@ -1182,7 +1174,7 @@ structured change, and a random walk over cues and presses rarely makes it.
    Until round 113 the search began with *ideal combos*: what each window's
    hits would gain with every multiplier the team has, and edits aimed at the
    biggest losses. Why they went: "What a guided search tries", below.
-4. **Judged by play** (`judgeEdit`), by what it is *worth*: its gain, and
+3. **Judged by play** (`judgeEdit`), by what it is *worth*: its gain, and
    0.2% for each point of complexity it saves, or less that for each it
    adds ("What a point is worth", below). Every candidate on seeds 1–6
    (300 s), the best four on 1–32, close calls (over 1.2
@@ -1832,6 +1824,11 @@ with a rule taken away.
 *Dropped*: a search for damage alone, its ladder, then a search again. It
 ended no better on six lists (+1.8 against +1.9%) for over twice the CPU.
 
+*Deleted*: the four random edits a round. Of 20 whole searches with and
+without them 17 ended in the same list, and the other three better without
+(+0.4 to +10.6%). They were the only edits that could
+add a press to the opener, so a search now drops an opener and never writes one.
+
 ### What a second rule for one press buys (round 88)
 
 Nothing, since round 93 ("Noticing" below). Until then the player model
@@ -1988,10 +1985,7 @@ presses of the applier moved into a set read while the reaction is up (so
 they don't spend the stacks early). Corrosion's come first, then
 Electrification's, Combustion's and Solidification's; at most 8 a round. **Rules moved between sets**
 (`setMoveEdits`): each set rule out of its set, each always-read
-battle-skill rule into each set. The rule search's random moves gain a
-set move (`editSets`): a new set on a status condition with one rule in
-it, a rule moved between sets, a set's condition changed, a set
-dissolved. Every one is judged by play under the objective across starts,
+battle-skill rule into each set. Every one is judged by play under the objective across starts,
 so a setup that costs damage early and pays later is judged over the
 whole 300 s of both starts.
 

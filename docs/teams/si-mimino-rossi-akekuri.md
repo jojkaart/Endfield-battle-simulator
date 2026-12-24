@@ -13,6 +13,24 @@ for a person,
 [si-mimino-rossi-akekuri.rules.json](../../examples/si-mimino-rossi-akekuri.rules.json)
 for the precise player (the example the tests play).
 
+**Since round 124** a Lift and a Knock Down deal Stagger of their own, which
+moves these teams by up to 13%, and since round 123 every number counts the
+whole fight. The lists are the same; what they deal now, both starts, 128 seeds
+from 70001:
+
+| In the slot | the casual list, casual player | the precise list, precise player | the casual list, precise player |
+|---|---|---|---|
+| **Gilberta** | **77,777** (+17.5% ± 0.6 on Mimino) | **92,947** (+18.5% ± 0.4) | 88,974 |
+| Pogranichnik | 71,419 (+7.9% ± 0.7) | 86,507 (+10.3% ± 0.3) | 84,172 |
+| Perlica | 69,336 (+4.7% ± 0.5) | 81,526 (+3.9% ± 0.4) | **86,963** |
+| Arcane | 64,980 (−1.9% ± 0.6) | 76,618 (−2.3% ± 0.3) | **78,191** |
+| Mimino | 66,205 | 78,453 | |
+
+So the order stands and the advice below too. The precise lists were
+searched under the old rule and have lost much of their lead: beside Perlica and
+Arcane the casual list is now the better one for a fast player too, by 6.7% ± 0.4
+and 2.1% ± 0.3. They are to be searched again. Every number below is from before.
+
 **In short** (round 118, 2026-12-24): new lists for a casual player,
 [9 rules beside Mimino](#with-mimino) (65,057 DPS, 8.2% more than the list
 before) and [9 beside Gilberta](#with-gilberta) (75,947, 7.5% more). They

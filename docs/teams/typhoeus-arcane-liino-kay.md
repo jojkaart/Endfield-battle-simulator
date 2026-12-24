@@ -251,7 +251,7 @@ tried.
 
 ### The casual list
 
-Sustained DPS over 300 s for the casual player (round 119's: an icon and,
+DPS over 300 s for the casual player (round 119's: an icon and,
 while no combo is wanted, a gauge noticed at a glance), the mean of a full
 and an empty start, 128 seeds from 70001 on which no list was chosen; ±
 paired: 66,982 → **72,575, +8.4% ± 0.5** against the casual list before
@@ -293,7 +293,7 @@ waits while Typhoeus's combo is lit. Not worth a second list.
 
 ### The precise list
 
-Sustained DPS over 300 s for the precise player (0.3 s), the mean of a full
+DPS over 300 s for the precise player (0.3 s), the mean of a full
 and an empty start, 128 seeds from 70001 on which no list was chosen;
 ± paired, against the precise list before (round 106's):
 

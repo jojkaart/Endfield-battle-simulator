@@ -3,7 +3,7 @@
 **In short** (round 118, 2026-12-24): two new lists. For a casual player
 [10 plain rules](#for-a-casual-player), 65,025 DPS over 300 s, 9.7% more than
 the one before. For a player who reacts to everything in 0.3 s
-[another](#with-fast-reactions), 81,325 DPS, 9.5% more than the one before.
+[another](#with-fast-reactions), 80,573 DPS, 9.5% more than the one before.
 Control Typhoeus: [nobody else comes near](#who-to-control). Kay in Perlica's
 place plays 72,575 casually, 11.6% more
 ([that team](typhoeus-arcane-liino-kay.md)).
