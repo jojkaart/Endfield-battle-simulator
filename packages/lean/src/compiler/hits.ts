@@ -29,7 +29,6 @@ import type { Applications } from "./applies.ts";
 import type { Buffs } from "./buffs.ts";
 import { classOfHit, type Classes, type DamageClass, type OwnNumbers } from "./classes.ts";
 import { NEVER, NUMBERS_OF_A_HIT, isFixed, productOf, times, type Condition, type Expressions, type Reader, type Value } from "./expressions.ts";
-
 import { healOf } from "./giving.ts";
 import { levelCoefficient } from "./statuses.ts";
 import type { Owned, Team } from "./team.ts";
@@ -82,7 +81,7 @@ export interface Jump {
   readonly condition: unknown;
 }
 
-/** The fields of a kit's hit that something here reads. */
+/** The fields of a kit's hit that something here reads: one listed here that nothing reads would be passed over without a word. */
 const OF_A_HIT: ReadonlySet<string> = new Set<keyof KitHit>([
   ...(["applies", "atkSnapshot", "base", "bonuses", "branch", "buffs", "count", "damageType", "detached", "dive", "element", "energy", "extraScale"] as const),
   ...(["factor", "finalStrike", "fixedDamage", "followsControlled", "frames", "framesEvery", "world", "gains", "heals", "id", "if", "landedCount"] as const),
@@ -174,7 +173,6 @@ export class Hits {
     team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
     const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
     const share = byChance?.scale ?? 1;
-
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
@@ -210,7 +208,6 @@ export class Hits {
       stagger: poise === undefined ? null : productOf([expressions.value(poiseControlledOnly ? { if: { controlled: true }, then: poise } : poise, reader), this.staggerFactor(ofClass), { fixed: share }]),
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
-
     this.events.push(event);
     this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, withoutAtk: hit.base !== undefined, ...(byChance && { byChance }) }) - 1;

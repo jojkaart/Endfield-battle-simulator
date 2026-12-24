@@ -69,7 +69,6 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   sum: [],
 };
 
-
 /** What an expression is read for. */
 export interface Reader {
   readonly operator: number;
@@ -137,10 +136,8 @@ export class Expressions {
   /** Per operator, the panel attributes a buff of theirs or a teammate's may change: a value of one isn't the build's alone. */
   private readonly buffed: readonly ReadonlySet<number>[];
 
-
   constructor(team: Team) {
     this.team = team;
-
     this.buffed = team.kits.map((_, operator) => {
       const theirs = team.buffs.filter((buff) => buff.operator === operator || buff.part.target === "team");
       return new Set(theirs.flatMap(({ part }) => part.modifiers.flatMap((m) => (m.zone === undefined && m.attr !== undefined ? [m.attr] : []))));

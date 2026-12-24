@@ -9,7 +9,7 @@ commits' kit compilers, and when to run it.
 scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
 =======
 scripts/lean.ts match|builds|census|models|speed|build|lint` (a change of
-  the kit compiler that is to change nothing: `models --against <base>`,
-  every model, name and refusal the same text, about a minute; round 109); `npm run lint`
+  the kit compiler that is to change nothing: `models --against <base>
+  --lists 200`, every model, name and refusal the same text; round 109); `npm run lint`
 >>>>>>>
 ```

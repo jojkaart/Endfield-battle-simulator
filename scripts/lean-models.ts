@@ -17,17 +17,18 @@ interface Team extends NamedBuild {
 
 type Compiler = Pick<typeof Lean, "compileFight">;
 
-/** What a compiler makes of a team, as text; a field left undefined is seen too. */
-function modelOf({ compileFight }: Compiler, { data, scenario }: Team): { readonly text: string; readonly refused: boolean } {
+/** What a compiler makes of a team, as text; a field left undefined is seen too. Refused by name, or did the compiler stop? */
+function modelOf({ compileFight }: Compiler, { data, scenario }: Team): { readonly text: string; readonly how: "compiled" | "refused" | "stopped" } {
   try {
     const { model, names } = compileFight(data, scenario);
-    return { text: JSON.stringify({ model, names }, (_, value: unknown) => (value === undefined || Number.isNaN(value) ? String(value) : value)), refused: false };
+    return { text: JSON.stringify({ model, names }, (_, value: unknown) => (value === undefined || Number.isNaN(value) ? String(value) : value)), how: "compiled" };
   } catch (error) {
-    return { text: String(error), refused: true };
+    // Each commit has its own class of refusal.
+    return { text: String(error), how: error instanceof Error && "gaps" in error ? "refused" : "stopped" };
   }
 }
 
-export function* examples(data: GameData): Generator<Team> {
+function* examples(data: GameData): Generator<Team> {
   for (const file of readdirSync("examples", { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".scenario.json")).sort()) {
     const scenario = rulesScenario(data, readScenario(join("examples", file)));
     yield { name: file, data, scenario };
@@ -49,7 +50,7 @@ function* randomTeams(fight: Fight, count: number): Generator<Team> {
   }
 }
 
-export function* madeUpKits(count: number): Generator<Team> {
+function* madeUpKits(count: number): Generator<Team> {
   for (const about of ["hits", "applying", "paths", "control"] satisfies About[]) {
     for (let seed = 1; seed <= count; seed++) {
       const { kits, frames, controlImmune } = madeUp(seed, about);
@@ -89,14 +90,15 @@ export function sameModels(fight: Fight, [theirs, ours]: readonly [Compiler, Com
     ["odd kits", oddKits(fight, count)],
   ];
   return sorts.map(([sort, teams]) => {
-    let [same, refused, different] = [0, 0, 0];
+    let [same, different] = [0, 0];
+    const how = { compiled: 0, refused: 0, stopped: 0 };
     for (const team of teams) {
       const [then, now] = [theirs, ours].map((compiler) => modelOf(compiler, { data, ...team })) as [ReturnType<typeof modelOf>, ReturnType<typeof modelOf>];
-      if (now.refused) refused++;
+      how[now.how]++;
       if (then.text === now.text) same++;
       else if (different++ < 3) say(`  ${team.name} DIFFERS: ${firstDifference(then.text, now.text)}`);
     }
-    say(`${sort}: ${same} the same (${refused} refused), ${different} different`);
+    say(`${sort}: ${same} the same (${how.refused} refused by name, ${how.stopped} stopped by an error), ${different} different`);
     return different === 0;
   }).every(Boolean);
 }

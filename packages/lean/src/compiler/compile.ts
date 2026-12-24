@@ -27,7 +27,6 @@ import { Buffs, type FasterCooldowns } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions, times } from "./expressions.ts";
-
 import { Gaps } from "./gaps.ts";
 import { Hits, type HitName, type SpSource } from "./hits.ts";
 import { rhythms } from "./enemy.ts";
@@ -144,7 +143,6 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     })),
   };
 }
-
 
 function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;

@@ -30,7 +30,6 @@ interface CompiledBuff {
 /** What gives a buff: the skill whose levels its numbers are read with, and the numbers of the event it is given on. */
 type Source = Pick<Reader, "skillId" | "event">;
 
-
 export class Buffs {
   readonly list: readonly CompiledBuff[];
   /** By operator: the buff that carries what Links do for a cast. */
@@ -288,4 +287,3 @@ function sourcesOf({ operator, skills, triggers }: OperatorKit): ReadonlyMap<str
   }
   return sources;
 }
-

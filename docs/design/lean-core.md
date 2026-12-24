@@ -263,7 +263,7 @@ whether the check's needs fit in a driver, or would bring back the complexity th
   `--control`, whom the player controls and what their attack button is).
 - Does a change of the kit compiler that is to change nothing change nothing? `models --against <ref>`: the compiled fights
   and names, or the refusals, of both commits' compilers as text, for the examples, the census' teams, random teams and
-  made-up kits.
+  made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
 - What is missing? `census` by feature, `--with` for what a feature would free.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
 - `sizes` against the ceilings, `speed`, `build`, `lint`.
@@ -305,10 +305,10 @@ action is one function, listed in triggers.ts: those that give or take in giving
 looks for a part where it was filed, not through all of them; everything is filed anew for each compile, and nothing is
 kept from one to the next.
 
-- *Who hears an event* (listeners.ts `Hearing`): each trigger is filed under its event's type and what its `on` names: a
-  skill, a buff, a stack, a kind of status. An event asks those of its own name and those that name nothing. The answer
-  is still the engine's (`eventMatches`, `causeMatches`); a test asks every trigger about every event and must find the
-  same ones (tests/lean-compiler.test.ts). A new event that can name something needs its line in `namesOf` and `nameOf`.
+- *Who hears an event* (listeners.ts): an event asks the triggers that wait for its type, by the engine's own list of
+  those (`onEventTypes`), not all of them. The answer is the engine's (`eventMatches`, `causeMatches`). Filing them by the
+  skill, buff or status they name as well saved half a millisecond more and was taken out: the names are a second copy of
+  what the engine matches, and a trigger filed under a wrong one is missed without a word.
 - *A damage class* (classes.ts): an equal one is found by its text, and an operator's panel is read once for all of theirs.
 - *What gives a buff* (buffs.ts) comes from one walk over the kit.
 
