@@ -175,6 +175,34 @@ describe("the kit compiler", () => {
     expect(against({ levels: [] })).toThrow(`${id}: an enemy without attributes at level 90 isn't supported`);
   });
 
+  it("plays an enemy with a shield or a break phase of a stage's as one without: no simulation of a rule list has them", () => {
+    const { data, scenario } = fight;
+    const compiled = (enemy: string, without: Partial<EnemyData> = {}) =>
+      compileFight({ ...data, enemies: { ...data.enemies, [enemy]: { ...(data.enemies[enemy] as EnemyData), ...without } } }, { ...scenario, target: { enemy, level: 90 } }).model;
+    for (const [enemy, field] of [["eny_0127_bigents", "openingShield"], ["eny_0129_slwood_hdg033", "numberShield"], ["eny_0090_wgabyss_hdg011", "breakPhases"]] as const) {
+      expect(data.enemies[enemy]?.[field]).toBeDefined();
+      expect(compiled(enemy)).toEqual(compiled(enemy, { [field]: undefined } as object));
+    }
+  });
+
+  it("refuses by its name each thing of a fight it has no rule for", () => {
+    const { data, scenario } = fight;
+    const { options, target } = scenario;
+    const refused: readonly (readonly [change: object, lacks: string])[] = [
+      [{ target: { ...target, enemy: "eny_0048_hvybow_tower025" } }, "eny_0048_hvybow_tower025: enemy.teamBuff"],
+      [{ target: { ...target, enemy: "eny_0075_lbroshan_tower024" } }, "eny_0075_lbroshan_tower024: enemy.statusRules"],
+      [{ options: { ...options, dodge: { chance: 1 } } }, "the scenario: option.dodge"],
+      [{ options: { ...options, landedCounts: "most" } }, "the scenario: option.landedCounts"],
+      [{ options: { ...options, crit: "rolled" } }, "the scenario: crit mode rolled"],
+      [{ options: { ...options, teammateAttacks: false } }, "the scenario: teammates that don't attack"],
+      [{ options: { ...options, modifiers: [{ zone: "amp", value: 1, source: "test" }] } }, "the scenario: fight-wide modifiers"],
+      [{ options: { ...options, assume: { "sp-start": "full" } } }, "the scenario: engine reading sp-start=full"],
+      ...["attack", "charge", "enrage", "revival", "breakPhase", "recover"].map((kind) => [{ enemyActions: [{ kind, at: [30] }] }, `the scenario: an enemy action ${kind} at a time of its own`] as const),
+      ...["startStacks", "enemyHp", "enemyAway", "clockHolds", "damageFactors", "stageSp", "keepInputs"].map((field) => [{ [field]: [] }, `the scenario: scenario.${field}`] as const),
+    ];
+    for (const [change, lacks] of refused) expect(() => compileFight(data, { ...scenario, ...change })).toThrow(`${lacks} isn't supported`);
+  });
+
   it("refuses what it doesn't know of a rule list, in the list, a rule or a step", () => {
     const [si] = names.operators as [string];
     const other = names.operators.find((_, i) => i !== names.controlled) as string;
@@ -186,6 +214,11 @@ describe("the kit compiler", () => {
     expect(list({ staggered: true }, { ...press, madeUp: 1 } as PolicyStep)).toThrow("rule 1: step.madeUp");
     expect(list({ staggered: true }, { operator: other, cast: "basic" })).toThrow(`rule 1: a basic attack of ${other}, whom the player doesn't control`);
     expect(list({ staggered: true }, { ...press, shows: "Made up" })).toThrow("that shows Made up, no skill of theirs");
+    expect(list({ staggered: true }, { operator: names.operators[names.controlled] as string, cast: "dive" })).toThrow("rule 1: a dive press isn't supported");
+    expect(list({ attack: { within: 1 } }, press)).toThrow("rule 1: cue attack isn't supported");
+    expect(list({ rhythm: { within: 1 } }, press)).toThrow("rule 1: cue rhythm isn't supported");
+    for (const status of ["lift", "knockdown", "crush"] as const) expect(list({ status }, press)).toThrow(`rule 1: cue status ${status} isn't supported`);
+    expect(list({ statusLevel: { status: "breach", atLeast: 2 } }, press)).toThrow("rule 1: cue status breach isn't supported");
     expect(list({ buff: { operator: si, buff: "made_up" } }, press)).toThrow("rule 1: buff made_up of");
     expect(list({ stacks: { operator: si, stack: "made_up", atLeast: 1 } }, press)).toThrow("rule 1: stacks made_up of");
     const either: PolicyCue = { any: [{ staggered: true }, { sp: { atLeast: 100 } }] };

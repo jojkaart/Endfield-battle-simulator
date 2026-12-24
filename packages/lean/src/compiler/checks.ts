@@ -76,7 +76,8 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
   const { enemy: _enemy, level: _level, controlImmune: _immune, ...ofTarget } = target;
   gaps.rest(ofTarget, "target", where);
-  const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, ...ofOptions } = options;
+  // The engine says a follower's share, whoever sets it (hits.ts).
+  const { crit, seed: _seed, teammateAttacks, modifiers, assume: _assume, reachShare: _share, ...ofOptions } = options;
   gaps.rest(ofOptions, "option", where);
   gaps.lackIf(crit !== "distribution" && crit !== "expected", where, `crit mode ${crit}`);
   gaps.lackIf(!teammateAttacks, where, "teammates that don't attack");
@@ -85,7 +86,9 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
 
 function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
   const { id, controlImmune: _immune, name: _name, levels: _levels, staticAttrs: _attributes, resistance: _resistance, finisherSp: _sp, staggerNodes: _nodes, ...more } = enemy;
-  // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above).
-  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, enrage: _enrage, revival: _revival, attacks: _attacks, ...rest } = more;
+  // The first two only conditions of a kit read; the next only an enemy action the scenario would name (above); the
+  // shields only a log's check: no simulation has them.
+  const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, enrage: _enrage, revival: _revival, attacks: _attacks, breakPhases: _phases, ...others } = more;
+  const { openingShield: _opening, numberShield: _number, ...rest } = others;
   gaps.rest(rest, "enemy", id);
 }
