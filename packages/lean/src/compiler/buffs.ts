@@ -42,7 +42,6 @@ export class Buffs {
   /** By operator, what gives each of their buffs. */
   private readonly sources: readonly ReadonlyMap<string, readonly Source[]>[];
 
-
   constructor(team: Team, expressions: Expressions, classes: Classes) {
     this.team = team;
     this.gaps = team.gaps;

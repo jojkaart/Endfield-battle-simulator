@@ -261,6 +261,9 @@ whether the check's needs fit in a driver, or would bring back the complexity th
   a team by rule lists nobody wrote; with `--teams` the teams are made too, of whatever plays, `--kits <name>,…` those
   with a new kit in them; with `--made-up` the kits themselves are made, and what their hits do to the enemy (with
   `--control`, whom the player controls and what their attack button is).
+- Does a change of the kit compiler that is to change nothing change nothing? `models --against <ref>`: the compiled fights
+  and names, or the refusals, of both commits' compilers as text, for the examples, the census' teams, random teams and
+  made-up kits.
 - What is missing? `census` by feature, `--with` for what a feature would free.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy and names the tests that notice.
 - `sizes` against the ceilings, `speed`, `build`, `lint`.
@@ -297,6 +300,19 @@ A rule is a function `(model: &Model, fight: &mut Fight, …)`, and `fight.now` 
 comes in (a condition, a value, a deed, an event, an application), it is a variant of its enum, in its place by the
 alphabet, and the compiler of Rust names every place that must know it. In the kit compiler each kind of a trigger's
 action is one function, listed in triggers.ts: those that give or take in giving.ts, the others in acting.ts.
+
+**What the kit compiler asks only once** (round 109). A gear search compiles a team for every candidate, so the compiler
+looks for a part where it was filed, not through all of them; everything is filed anew for each compile, and nothing is
+kept from one to the next.
+
+- *Who hears an event* (listeners.ts `Hearing`): each trigger is filed under its event's type and what its `on` names: a
+  skill, a buff, a stack, a kind of status. An event asks those of its own name and those that name nothing. The answer
+  is still the engine's (`eventMatches`, `causeMatches`); a test asks every trigger about every event and must find the
+  same ones (tests/lean-compiler.test.ts). A new event that can name something needs its line in `namesOf` and `nameOf`.
+- *A damage class* (classes.ts): an equal one is found by its text, and an operator's panel is read once for all of theirs.
+- *What gives a buff* (buffs.ts) comes from one walk over the kit.
+
+What it takes now, and what is left of it: "Speed" below.
 
 **To add a feature**, in one commit with its test:
 
@@ -361,8 +377,30 @@ interval; the first commit's rules gave 3014 landings a fight, the others' 2763)
 Only numbers of one table compare: another hour's load moves them all. A cost of each frame shows in a run's time, whatever
 the fights' landings, so a landing's alone misleads where the rules gave fewer of them.
 
-One core serves any number of teams at one team's speed. It has no warm-up; what a new team costs is its compiling, 50 to
-150 ms from scenario to the end of its first fight. `efsim rules` with one list (15 runs, 5 of them checked) takes 1.9 s
+One core serves any number of teams at one team's speed. It has no warm-up; what a new team costs is its compiling and the
+handing over. Compiling, CPU of one process, before round 109 (e0d030ed) and after, in turn under the lock (medians; in
+brackets the 95% interval of the pairs' ratio):
+
+| | si-gilberta-rossi-akekuri | typhoeus-arcane-liino-kay |
+|---|---|---|
+| the same team again | 17.1 → 4.5 ms, ×0.27 (0.25 to 0.29) | 23.3 → 6.2 ms, ×0.27 (0.26 to 0.29) |
+| another piece of gear each time | 15.2 → 3.9 ms, ×0.27 (0.25 to 0.29) | 27.3 → 8.3 ms, ×0.29 (0.27 to 0.32) |
+| the first in a process | 81 → 25 ms, ×0.32 (0.31 to 0.34) | 115 → 34 ms, ×0.30 (0.29 to 0.32) |
+
+What is left has no one cause: some 80 hits, 50 skills, 50 buffs and 100 triggers at 4 to 10 µs each, the 950 events' tables
+half a millisecond, garbage collection a tenth. Reading the finished fight back from its JSON takes 0.8 ms, so an object
+of this size isn't made in much less. A new team also hands its fight to the core, which costs 3 ms or more by the same
+measure. Together they are 2% of a rules report (48 seeds), 5% of a gear candidate's 16 seeds and 13 to 19% of its 6.
+
+*Two stages, not built* (round 109): the kits first, a candidate's gear after. A piece of the same set changes only the
+panel and what reads it, by estimate 0.7 to 1 ms in place of 4; round 108 counted what that saves a gear step: 0.7 of 17 s.
+A piece of another set, or a weapon, changes triggers and buffs. The skills with their hits, the listeners and the other
+operators' triggers and buffs, about half of a compile by its steps, say the same then, but by other numbers: parts
+are numbered through the team, and an operator's gear stands with their kit. Numbering a changed item's parts last would
+keep the numbers, but the number is also the order in which triggers act on one event and the hits' classes are found, so
+fights would change; and a value that reads the panel is folded into hits and triggers alike.
+
+`efsim rules` with one list (15 runs, 5 of them checked) takes 1.9 s
 where it took 10, and 32 seeds (96 runs) 2.6 s; 0.9 of both is loading the code, before anything is played. Loading only the
 modules of the command that was asked for would save 0.1 of that, so nothing does (round 103).
 

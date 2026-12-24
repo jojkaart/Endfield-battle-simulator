@@ -124,7 +124,8 @@ only where it hides such a mechanism.
   before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
-  `diagnose`, its tables too (round 107). Next its step 4, contribution;
+  `diagnose`, its tables too (round 107). Compiling a team takes a quarter
+  of what it did (round 109). Next its step 4, contribution;
   what makes a search with rollouts slow now are the rollouts, on the old
   engine until stage 4.
 - **Friction rounds** ([friction/](friction/README.md)): the last one

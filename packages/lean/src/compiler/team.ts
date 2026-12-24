@@ -51,7 +51,6 @@ export class Team {
   readonly actions: readonly (readonly TriggerAction[])[];
   private readonly skillsBy: readonly (readonly number[])[];
 
-
   constructor(ctx: TimelineContext, gaps: Gaps) {
     this.ctx = ctx;
     this.data = ctx.data;
@@ -68,7 +67,6 @@ export class Team {
     const forOne = this.actions.map(givenToOne);
     this.buffs = this.owned((kit) => kit.buffs).flatMap((buff) => (forOne[buff.operator]?.has(buff.part.id) ? this.builds.map((_, only) => ({ ...buff, only })) : [buff]));
     this.stacks = this.owned((kit) => kit.stacks);
-
     const actions = this.actions.flat();
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
     this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
