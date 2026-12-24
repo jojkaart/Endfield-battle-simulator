@@ -4,9 +4,41 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 459 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 460 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: The lean core or nothing for a rule list (round 116)
+
+Goal: the second half of the round: `efsim rules` without its fallback to the
+old engine, which no list of ours met any more.
+
+- **What can't be played is refused before the first fight, in one line that
+  says what to do instead**, by the report, the table and every search alike
+  (cli ruleruns.ts `CorePlayer.refuse`; docs/design/rules.md "What can't be
+  played"): another enemy, leave the reading or option out, `efsim simulate`
+  for the scenario's rotation, change the list, another weapon. Of several
+  lists or variants it names those it is about. That line is all the owner
+  sees of a refusal, so the core's own field names come with the enemy's or
+  the operator's name.
+- **Gone with the fallback**: its worker jobs, its 5 seeds, "not checked", the
+  engine in every record and first line, `rules --per-seed` (nobody but
+  scripts/team-ab.ts read it, for trees before round 62), and `--dodge` and
+  `--attack-every` of `rules`, which only ever meant the fallback; the refusal
+  names `simulate` and `search`, which have them. 139 lines of code and tests
+  fewer.
+- **scripts/team-ab.ts** reads records alone. A `--base` before round 103 is
+  refused before the queue; a team that a commit of rounds 103 to 115 played on
+  the old engine is a row that says so. A `--variant` under a reading the core
+  lacks fails its row with the same line.
+- The test that a report's numbers are both engines' went with the fallback:
+  tests/lean-rulefight.test.ts holds the core to the old engine's `playRules`
+  number by number, from the same run a report reads.
+
+Left for whoever ends the guided search's analysis on the old engine (stage 4):
+the worker pool (cli rulespool.ts, `--workers`), which nothing else asks now.
+The plain report still takes `--workers` and does nothing with it, since the
+option is `--guided`'s and scripts/profile.ts passes it.
 
 ## 2026-12-24: Round 115: a team compiled once for both starts
 
@@ -317,44 +349,3 @@ method propose no edit in the same words. So whether the new rollouts are as goo
 the plan makes the condition for going on.
 
 **Next.** The plan's review, then the code.
-
-## 2026-12-23: Round 108: a gear search that plays less, planned
-
-Goal: the owner finds the gear search too much like brute force and named
-two types of gear switches, those that move the rotation and those that
-don't. Find out what is true of that, then plan
-([gear.md](design/gear.md#a-gear-search-that-plays-less-round-108)).
-No simulator code changed.
-
-Found (scripts/probes/gear: frozen-presses, loop-phases; designed on the two
-Si teams, judged on Kay and Ink Melt too):
-
-- Main's loop spent 83% of its CPU on the old engine: the list search's
-  rollouts 66%, analyses 17%. The whole gear step was 11%.
-- Damage-only switches: of the set builds hardly any (nearly every one has
-  another amount of Ultimate Gain Efficiency), of the swaps 11 of 48 to 45
-  of 45 a team.
-- The presses of a fight made again in other gear give the played damage to
-  the last bit where the list presses the same (161 loadouts). Times a curve
-  over efficiency they shortlist as well as 6 to 16 played seeds do.
-- That lead is lost in the final pick, whose noise is most of what every way
-  falls short by: 0.30 points for the scheme, 0.29 for 2 seeds of every
-  loadout, 1.04 for doing nothing.
-
-Decided after the plan's review: the rollouts first (round 111), then 2 seeds
-of everything and the best eight into round 104's race; the presses and
-the curve only if the gear step is still worth cutting after that. The
-review also found that predictions can't be compared with the gear worn, and
-that a proof needs teams in poor gear: Ink Melt's has nothing to gain.
-
-Dropped:
-
-- Drawing the player's delays by the press's number instead of its frame: it
-  hardly lowers the noise of a paired gain (1.93 to 1.56, 1.19 to 1.26, 1.28
-  to 1.13 points at 16 seeds) and plays another player.
-- Adding up a fight's landings for another panel, no fight at all: up to 7
-  points wrong where a crit is rolled, damage recorded or ATK kept.
-- Compiling only the panel anew: 0.7 of 17 s a gear step at 4 ms a compile.
-
-Problem: a queue behind a premerge took 40 min of the round; a fifth team
-(Estella) was left out for it.
