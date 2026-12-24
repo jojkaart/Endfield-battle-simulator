@@ -114,11 +114,10 @@ impl Player {
 
     /// Plays on, up to and with a frame.
     pub fn play_to(&mut self, model: &Model, list: &RuleList, fight: &mut Fight, last: Frame) {
-        while self.next <= last {
-            let (frame, settled) = (self.next, self.settled);
-            if frame < settled {
+        for frame in self.next..=last {
+            if frame < self.settled {
                 pass_time(model, fight, frame);
-                debug_assert!(!self.noticing.sees_news(model, list, fight), "a cue changed before frame {settled}");
+                debug_assert!(!self.noticing.sees_news(model, list, fight), "a cue changed before {}", self.settled);
             } else {
                 let next = advance(model, fight, frame);
                 self.noticing.look(model, list, fight);
@@ -128,16 +127,20 @@ impl Player {
                 self.settled = frame;
             }
             self.count_the_opener(fight);
-            self.next += 1;
         }
+        self.next = last + 1;
     }
 
     /// Follows a rule now, whatever it needs; whether that can be: its first step could be pressed, be it before its ring,
     /// and nothing of another is still to come.
     pub fn turn_to(&mut self, model: &Model, list: &RuleList, fight: &Fight, rule: usize) -> bool {
         let is_free = steps_to_come(list, self.to_come).len() <= self.to_come.next;
-        self.to_come = ToCome { rule: Some(rule), next: 0, since: fight.now };
-        is_free && matches!(button_now(model, fight, &list.rules[rule].steps[0], Ring::None), ButtonNow::Starts(_))
+        let button = button_now(model, fight, &list.rules[rule].steps[0], Ring::None);
+        let is_begun = is_free && matches!(button, ButtonNow::Starts(_));
+        if is_begun {
+            self.to_come = ToCome { rule: Some(rule), next: 0, since: fight.now };
+        }
+        is_begun
     }
 
     /// Doesn't follow a rule before a frame.
@@ -202,6 +205,10 @@ impl Player {
             self.to_come = ToCome { rule, next: next + 1, since: fight.now };
             if let ButtonNow::Starts(skill) = button {
                 self.noticing.pressed(list, step, fight.now, rule.is_none());
+                // Begun by `turn_to`: a rule he follows by himself is past its first step here.
+                if rule.is_some() && next == 0 {
+                    self.noticing.followed(step.press);
+                }
                 return Next::Press(skill);
             }
             self.run.given_up.push(GivenUp { frame: fight.now, rule, step: next });

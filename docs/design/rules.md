@@ -1653,7 +1653,14 @@ rollout-draws.ts at commit 0851c17e):
   In the tenth (Ink Melt, usual player) 14 of 24 stand in the same place:
   two rules held back change nothing at all there, which the old engine's
   rounding made a gain of 1e-18 and so an edit. With the gains of both cut
-  to 9 decimals all 24 are the same.
+  to 9 decimals all 24 are the same. Of the single gains a handful differ.
+  Ink Melt, casual player: 2 of 2,545, by up to 1.3% of a fight, where the
+  old engine is wrong: after Ardelia's ultimate tried in Laevatain's its
+  player presses her next attack 40 frames late
+  ([open problems](../open-problems.md), "The rule player overlooks a way
+  on whose first frame a jump skipped"); with that entry's fix none
+  differs. The two Typhoeus teams: by up to 0.25% (with Kay, casual, 4 of
+  3,658, which that fix doesn't change); the cause wasn't looked for.
 - *The moments*, the one thing that is chosen differently now: the best of
   a draw's 24 edits gains 5.65 ± 0.80% of the list's DPS on fresh seeds,
   from the old moments 5.68 ± 0.82%, draw by draw −0.02 ± 0.15% (50 draws,

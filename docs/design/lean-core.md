@@ -338,7 +338,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5173 | 117 | 129 | 300 |
+| 5178 | 117 | 129 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -348,7 +348,7 @@ suffered and by whom. Less was tried: without the names the report would tell a 
 and the hit's element, a rule of the core written a second time; and who made each stack is worked out in the report, not
 kept by the core. The last line says of an energy gain whether the efficiency is in it: Arcane's Cluster Strike gives some
 of either kind in one trigger. They were 5069 until the guided search's rollouts came (round 111,
-[how](rules.md#rollouts-on-the-lean-core-round-111)): 104 lines, of which the moments' cues are 13 that go once the analysis
+[how](rules.md#rollouts-on-the-lean-core-round-111)): 109 lines, of which the moments' cues are 13 that go once the analysis
 is the core's. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
 cues from what the list's own run notes before each press, which has no rule that is looked at and never followed.
 

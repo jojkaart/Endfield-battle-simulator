@@ -188,9 +188,14 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    at 53, when the combo is over; frame by frame (`stepping: "frames"`)
    at 18. Kits with such a window: Laevatain's battle skill in her
    ultimate (33–75, its jump 24 → 75), Alesh's combo, Purrchena's looping
-   battle skill. **What it is worth:** nothing seen: Ink Melt, three
-   players, both starts, 16 seeds each, 300 s: the same presses both ways
-   in all 96 fights. **Fix:** wake.ts marks each skipped stretch's end too
+   battle skill. **What it is worth:** nothing in a list's own fights:
+   Ink Melt, three players, both starts, 16 seeds each, 300 s: the same
+   presses both ways in all 96. With another press tried in them it shows
+   (round 111): in 2 of 2,545 rollouts Ardelia's ultimate stops
+   Laevatain's attack in her ultimate, and the next press comes 40 frames
+   late, up to 1.3% of the fight's damage; with the fix none of them
+   differs from the core. Rollouts are the core's since, so what is left
+   of it goes with the old player. **Fix:** wake.ts marks each skipped stretch's end too
    (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".

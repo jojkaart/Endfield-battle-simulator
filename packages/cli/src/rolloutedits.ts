@@ -6,11 +6,11 @@ import { sampledShare } from "@efsim/lean";
 import type { Fight, SearchRuns } from "./ruleruns.ts";
 
 /** The first seed of these fights: none a search, a check or a comparison plays (1…, 1001…, 2001…, 3001…), so no edit is judged on the futures it was read from. */
-const FIRST_SEED = 5001;
+export const FIRST_SEED = 5001;
 /** Fights a start: some 800 rollouts and a second or two on a team with both starts. */
-const FIGHTS = 3;
+export const FIGHTS = 3;
 /** Edits proposed: judging one takes six fights and more, so not all there are. */
-const MOST_EDITS = 24;
+export const MOST_EDITS = 24;
 
 export interface RolloutEdits {
   readonly proposals: readonly RuleProposal[];

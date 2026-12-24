@@ -52,13 +52,13 @@ pub fn play_tries(model: &Model, tries: &Tries, fight: &mut Fight) -> Vec<Moment
     let mut told = Vec::new();
     for (frame, others) in moments {
         player.play_to(model, list, fight, frame - 1);
-        let mut before_presses = fight.clone();
-        advance(model, &mut before_presses, *frame);
+        // The branches begin before anything is pressed on this frame.
+        advance(model, fight, *frame);
         let mut damages = Vec::new();
         for other in others {
             let mut other_player = player.clone();
             let is_begun = match other {
-                Other::Follow(rule) => other_player.turn_to(model, list, &before_presses, *rule),
+                Other::Follow(rule) => other_player.turn_to(model, list, fight, *rule),
                 Other::HoldBack(rule, frames) => {
                     other_player.hold_back(*rule, frame + frames);
                     true
@@ -66,7 +66,7 @@ pub fn play_tries(model: &Model, tries: &Tries, fight: &mut Fight) -> Vec<Moment
             };
             damages.push(is_begun.then(|| damages_after(model, tries, fight.clone(), other_player, *frame)));
         }
-        told.push(Moment { cues: seen(model, cues, &before_presses), damages });
+        told.push(Moment { cues: seen(model, cues, fight), damages });
     }
     told
 }

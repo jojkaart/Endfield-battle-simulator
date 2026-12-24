@@ -19,11 +19,9 @@ import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
 import { RuleFight, sampledShare } from "@efsim/lean";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
+import { FIGHTS, FIRST_SEED, MOST_EDITS } from "../../../packages/cli/src/rolloutedits.ts";
 import { printHelp } from "../../usage.ts";
 
-const FIGHTS = 3;
-const FIRST_SEED = 5001;
-const MOST_EDITS = 24;
 const JUDGED_ON = 8;
 const FRESH = { first: 1001, seeds: 24 };
 const WEAK = "scripts/probes/planning/weak";

@@ -74,6 +74,15 @@ describe("another decision", () => {
     expect(damagesOf(kits, rules, { moments: [[19, [{ follow: 0 }]], [20, [{ follow: 0 }]]], horizons: [5] })).toEqual([[null], [[2]]]);
   });
 
+  it("counts as following a rule: the Final Strikes for that press are counted from it", () => {
+    // Attacks every 20 frames, each a Final Strike; the rule strikes, for 100 hits, 111 frames after the last time.
+    const strikes: Kit = { skills: { attack: { kind: "basic", group: "basic", values: { atb: 10 } }, strike: { kind: "battle", values: { atk_scale: 100 } } } };
+    const rules: Rules = { rules: [{ when: { finalStrikes: { atLeast: 3 } }, do: mine }, { when: never, do: mine }] };
+    const [own, other] = damagesOf({ a: strikes }, rules, { moments: [[60, [{ holdBack: [0, 0] }, { follow: 1 }]]], horizons: [4, 5, 35, 36, 115, 116] })[0] as number[][];
+    const struck = (damages: readonly number[] = []) => damages.map((damage) => Math.floor(damage / 100));
+    expect([struck(own), struck(other)]).toEqual([[0, 0, 0, 1, 1, 1], [0, 1, 1, 1, 1, 2]]);
+  });
+
   it("waits for its button's ring", () => {
     const rings: Kit = {
       skills: { strike, combo: { kind: "combo", pressRing: "ring", hits: [{ at: 1 }] } },
