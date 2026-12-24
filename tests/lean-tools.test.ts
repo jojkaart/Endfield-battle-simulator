@@ -84,7 +84,8 @@ describe("break", () => {
   it("tells a rule's test from a comparison, whose hold hangs on what the example teams do", () => {
     const example = "lean-comparison.test.ts: the lean core against the engine plays examples/ink-melt";
     const inPart = "lean-contribution.test.ts: on a real team comes to its damage";
-    expect(heldBy([example, inPart])).toBe("a comparison only");
+    const branch = "lean-tries.test.ts: a branch of examples/si-mimino-rossi-akekuri is the same alone as beside others";
+    expect(heldBy([example, inPart, branch])).toBe("a comparison only");
     expect(heldBy([example, "lean-contribution.test.ts: the Stagger counts for whoever filled the bar"])).toBe("a rule's test");
     expect(heldBy([])).toBe("nothing");
     expect(heldBy(["Rust's compiler: error[E0425]: cannot find value `x`"])).toBe("no test: it didn't run to its end");

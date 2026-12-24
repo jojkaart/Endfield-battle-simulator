@@ -41,7 +41,7 @@ export function failedTests({ testResults }: Report): string[] {
 }
 
 /** Tests that play whole teams: what they notice hangs on what the example lists happen to do, which the searches change. */
-const COMPARISONS = /^lean-(comparison|rulefight|tools)\.test\.ts: |^lean-contribution\.test\.ts: on a real team /;
+const COMPARISONS = /^lean-(comparison|rulefight|tools)\.test\.ts: |^lean-contribution\.test\.ts: on a real team |^lean-tries\.test\.ts: (a branch of |.* know every cue )/;
 
 /** What holds a broken place, by the failed tests or whatever else stopped it. */
 export function heldBy(noticed: readonly string[]): "a rule's test" | "a comparison only" | "nothing" | "no test: it didn't run to its end" {
