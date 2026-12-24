@@ -1,12 +1,11 @@
-// How the gear ascent chooses on few fights (gearrace.ts), on made-up numbers: who gets more seeds, and which loadout is
-// taken on seeds it wasn't chosen by.
+// How the gear ascent chooses on few fights (gearrace.ts), on made-up numbers: who gets more seeds, which loadout is
+// taken on seeds it wasn't chosen by, and which set builds go on.
 import { describe, expect, it } from "vitest";
-import { finalists, freshSeeds, holdsAfresh, race, TAKE_SEED, type RaceOptions } from "../packages/cli/src/gearrace.ts";
+import { freshSeeds, holdsAfresh, race, screen, TAKE_SEED, type RaceOptions } from "../packages/cli/src/gearrace.ts";
 
-/** A loadout's gain over the current gear and its spread from seed to seed, on the choosing seeds (`second`: the second start's) and on the deciding ones of each start. */
+/** A loadout's gain over the current gear and its spread from seed to seed, on the choosing seeds and on the deciding ones of each start. */
 interface MadeUp {
   readonly chosen: readonly [gain: number, spread: number];
-  readonly second?: readonly [gain: number, spread: number];
   readonly fresh?: readonly (readonly [gain: number, spread: number])[];
 }
 const flat = (gain: number, spread = 0): MadeUp => ({ chosen: [gain, spread], fresh: [[gain, spread], [gain, spread]] });
@@ -14,26 +13,16 @@ const flat = (gain: number, spread = 0): MadeUp => ({ chosen: [gain, spread], fr
 /** The race over made-up loadouts (the current gear first), and what it asked to be played. */
 function raceOf(loadouts: readonly MadeUp[], o: Partial<RaceOptions> = {}) {
   const asked: { loadout: number; seeds: number; first: number; start: number }[] = [];
-  const result = race([flat(0), ...loadouts].length, { fights: 6, most: 128, starts: 1, ...o }, (loadout, seeds, first, start) => {
+  const result = race([flat(0), ...loadouts].length, { seeds: 6, maxSeeds: 128, starts: 1, ...o }, (loadout, seeds, first, start) => {
     asked.push({ loadout, seeds, first, start });
     const made = [flat(0), ...loadouts][loadout] as MadeUp;
-    const [gain, spread] = first === TAKE_SEED ? (made.fresh?.[start] ?? made.chosen) : ((start === 1 && made.second) || made.chosen);
+    const [gain, spread] = first === TAKE_SEED ? (made.fresh?.[start] ?? made.chosen) : made.chosen;
     // Seed by seed above and below the gain, so any even number of seeds has it exactly.
     return Array.from({ length: seeds }, (_, s) => 100 * (1 + gain + (s % 2 ? spread : -spread)));
   });
-  return { ...result, chose: asked.filter((x) => x.first === 1), decided: asked.filter((x) => x.first === TAKE_SEED) };
+  return { ...result, decided: asked.filter((x) => x.first === TAKE_SEED) };
 }
 const names = (x: readonly { loadout: number }[]) => x.map((v) => v.loadout);
-
-describe("the loadouts that go on to the race", () => {
-  it("are the best, best first, without those a better one is known to beat", () => {
-    const steady = (dps: number) => [dps, dps + 10, dps - 10, dps];
-    const early = (dps: number) => [dps + 8, dps + 8, dps - 8, dps - 8];
-    const late = (dps: number) => [dps - 8, dps - 8, dps + 8, dps + 8];
-    const dps = [steady(105), steady(104.5), early(104), late(90), steady(103), late(110)];
-    expect([1, 2, 3, 9].map((keep) => finalists(dps, keep))).toEqual([[5], [5, 0], [5, 0, 2], [5, 0, 2]]);
-  });
-});
 
 describe("the race between an operator's loadouts", () => {
   it("goes on when the deciding seeds refuse the best: one behind it gets more seeds and is taken", () => {
@@ -75,14 +64,6 @@ describe("the race between an operator's loadouts", () => {
     expect([bad?.taken, bad?.refused[0]?.also?.gain]).toEqual([undefined, expect.closeTo(-0.01)]);
   });
 
-  it("chooses by both starts' mean, half the fights from each", () => {
-    const firstOnly: MadeUp = { chosen: [0.05, 0], second: [-0.03, 0], fresh: [[0.05, 0], [0.05, 0]] };
-    const r = raceOf([firstOnly, flat(0.02), { chosen: [0, 0.5] }], { starts: 2 });
-    expect(r.rows.slice(1, 3).map((x) => x.gain)).toEqual([expect.closeTo(0.01), expect.closeTo(0.02)]);
-    expect(r.taken).toMatchObject({ loadout: 2, seeds: 16 });
-    expect([0, 1].map((start) => Math.max(...raceOf([{ chosen: [0, 0.5] }], { starts: 2 }).chose.filter((x) => x.start === start).map((x) => x.seeds)))).toEqual([64, 64]);
-  });
-
   it("doesn't ask again for a loadout refused before", () => {
     const r = raceOf([{ chosen: [0.09, 0], fresh: [[0, 0]] }, flat(0.04)], { refused: new Set([1]) });
     expect([r.taken?.loadout, r.refused]).toEqual([2, []]);
@@ -98,5 +79,29 @@ describe("the race between an operator's loadouts", () => {
   it("never plays more deciding seeds than the most a loadout gets", () => {
     expect([4, 128].map((most) => freshSeeds(most, () => [{ gain: 0.1, se: 0.1 }]))).toEqual([4, 128]);
     expect(freshSeeds(4, () => [{ gain: 0.1, se: 0 }])).toBe(4);
+  });
+});
+
+describe("the set builds' screen", () => {
+  /** Each build's mean DPS on the first six seeds and on those after. */
+  const screened = (builds: readonly (readonly [first: number, later: number])[]) => {
+    const seeds = builds.map(() => 0);
+    const { best, finalists } = screen(builds.length, 2, 6, 16, (j, n) => {
+      seeds[j] = Math.max(seeds[j] ?? 0, n);
+      return Array.from({ length: n }, (_, s) => (builds[j]?.[s < 6 ? 0 : 1] ?? 0) + (s % 2 ? j + 1 : -j - 1));
+    });
+    return { best, finalists, seeds };
+  };
+
+  it("keeps the best, best first, and plays only those not clearly behind the last kept on more seeds", () => {
+    expect(screened([[50, 50], [103, 103], [60, 60], [108, 108]])).toEqual({ best: [3, 1], finalists: [1, 3], seeds: [6, 16, 6, 16] });
+  });
+
+  it("a build close behind on the first seeds can still be kept", () => {
+    expect(screened([[100, 100], [101, 101], [99, 120]]).best).toEqual([2, 1]);
+  });
+
+  it("fewer builds than it keeps: all of them", () => {
+    expect(screened([[100, 100]])).toMatchObject({ best: [0], finalists: [0] });
   });
 });

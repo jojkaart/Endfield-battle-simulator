@@ -1,14 +1,14 @@
 // efsim gear --rules: gear scored by playing a rule list over a long fight (sustained DPS over reaction-delay seeds,
-// common random numbers), with candidates proposed by the diagnosis' marginal values: each set's best loadouts and
-// single-piece swaps that keep the active sets, and with the logs' and a candidates file's loadouts (gear.ts
-// gearCandidates): all played on a few seeds, the best raced. Coordinate ascent across operators, a change taken only
+// common random numbers), with candidates proposed by the diagnosis' marginal values: single-piece swaps that keep
+// the active sets (ranked by the lines' predicted worth), each set's best loadout (screened by play), plus the logs'
+// and a candidates file's loadouts (gear.ts gearCandidates). Coordinate ascent across operators, a change taken only
 // when its gain is beyond the seeds' spread of the difference (docs/design/rules.md "Rule-based rotations", gear on rules).
 
 import { activeGearSets, Attr, attrLabel, computeStats, resolveRuleList, Target, type AttrType, type Build, type GameData, type GearData, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { beyondNoise, diagnose, findings, formatDiagnosis, gearProbes, mvText, paired, playOptionsOf, playSettings, type Diagnosed, type DiagnoseOptions, type MarginalValue, type PlaySettings } from "./diagnose.ts";
 import { modePair } from "./edge.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
-import { finalists, freshSeeds, perSeed, race } from "./gearrace.ts";
+import { freshSeeds, race, screen } from "./gearrace.ts";
 import { num, pct, table } from "./format.ts";
 import { SearchRuns, type ListRun } from "./ruleruns.ts";
 import { playerWords } from "./player.ts";
@@ -16,11 +16,8 @@ import { alternatives, holds, underAssume } from "./assume.ts";
 
 /** The first of the seeds the chosen gear is told on against the start: no choice is made on them. */
 export const CONFIRM_SEED = 1001;
-/** Screened loadouts the report shows per operator. */
+/** Set builds the report shows per operator. */
 const SHOWN_BUILDS = 5;
-
-/** Fights every loadout of a race plays first, the starts together: on 6 (three seeds of two starts) too many good ones fell out by luck. */
-const FIRST_FIGHTS = 16;
 
 const FULL = [3, 3, 3] as const;
 const key = (gear: readonly string[]) => [...gear].sort().join("+");
@@ -81,7 +78,7 @@ export function swapProposals(data: GameData, build: Build, mv: ReadonlyMap<stri
       if (seen.has(k)) continue;
       seen.add(k);
       const predicted = pieceWorth(data, build.operator, g, mv) - w0;
-      if (predicted > 0) out.push({ gear, predicted, why: `swap: ${old.name} → ${g.name} (lines: predicted ${predicted >= 0 ? "+" : ""}${(predicted * 100).toFixed(2)}%)` });
+      if (predicted > 0) out.push({ gear, predicted, why: `${old.name} → ${g.name} (lines: predicted ${predicted >= 0 ? "+" : ""}${(predicted * 100).toFixed(2)}%)` });
     }
   });
   return out.sort((a, b) => b.predicted - a.predicted).slice(0, top);
@@ -139,14 +136,15 @@ export function setProposals(data: GameData, operator: string, mv: ReadonlyMap<s
 }
 
 /**
- * A loadout screened against the scenario's gear (gearOnRules' screening): its played gain split into the wearer's
+ * A set build screened against the scenario's gear (gearOnRules' screening): its played gain split into the wearer's
  * own damage and the teammates' (each over the team's whole-fight damage), what its lines predict (the marginal
  * values, against the scenario's loadout), and the set effect's estimate (the played gain less the lines').
  */
 export interface SetScreen {
   readonly gear: readonly string[];
-  /** The set, and what tells the build from the set's others (setProposals); or the swap, or the logs that have it. */
+  /** The set, and what tells the build from the set's others (setProposals). */
   readonly set: string;
+  /** Seeds it was played on: fewer for one clearly behind on the first. */
   readonly seeds: number;
   readonly predicted: number;
   readonly gain: number;
@@ -203,7 +201,7 @@ export interface RuleGearResult {
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
   /** The code the run used (provenance.ts codeProvenance). */
   readonly code: string;
-  /** Each varied operator's loadouts as screened (SetScreen), best played gain first. */
+  /** Each varied operator's set builds as screened (SetScreen), best played gain first. */
   readonly screens: ReadonlyMap<string, readonly SetScreen[]>;
   /** Each operator's best pieces per slot by their lines (SlotPick). */
   readonly slots: ReadonlyMap<string, readonly SlotPick[]>;
@@ -223,23 +221,20 @@ export interface RuleGearOptions extends DiagnoseOptions {
   /** Passes of the ascent at most (default 3). */
   readonly passes?: number;
   readonly keep?: ReadonlySet<string>;
-  /** Swaps by their lines alone for an operator whose gear isn't the one screened (default 4; 0: no swaps in the screen either). */
+  /** Swaps proposed per operator per pass (default 4). */
   readonly generated?: number;
-  /** Loadouts that go on to the race, per operator, of all that are screened: set builds, swaps, the logs' (default 8; 0: no screen, the logs' and `generated` swaps raced). */
+  /** Set builds kept per operator after screening (default 2; 0: none). */
   readonly sets?: number;
-  /**
-   * Seeds of the screen, from the first start (default 4). With eight that go on, more seeds or the second start end in
-   * no better gear, 2 seeds in slightly worse (docs/design/gear.md, round 108).
-   */
+  /** Seeds of the set builds' screening: every build's first (default 6), and those of the builds not clearly behind there (default 16: on 2 its best two lost up to three points to luck, round 104). */
+  readonly screenFirst?: number;
   readonly screenSeeds?: number;
   /** Pieces per slot in the report's per-slot shortlist (default 3). */
   readonly slotTop?: number;
   /**
-   * The most fights a loadout is played in to choose, the starts together (default 128): those with a large noise
-   * (standard error over MARGINAL_NOISY) go on by twice as many while they may still be the best (gearrace.ts race).
-   * Gear that changes the ultimates' timing
+   * The most seeds a loadout is played on (default 128): those with a large noise (standard error over MARGINAL_NOISY)
+   * go on by twice as many while they may still be the best (gearrace.ts race). Gear that changes the ultimates' timing
    * has an error of 2% on 16 seeds, the most until round 104: no gain under 4% was taken. A change with such a noise is
-   * decided, and the chosen gear told against the start, on as many fresh seeds from each start.
+   * decided, and the chosen gear told against the start, on as many fresh seeds.
    */
   readonly maxSeeds?: number;
   /** Skip the diagnosis with the chosen gear. */
@@ -274,11 +269,10 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   const teamKey = (team: readonly Build[]) => team.map((b) => key(b.gear.map((g) => `${g.id}:${g.artifice.join("")}`))).join("|");
   const wearing = (team: readonly Build[], op: string, gear: readonly string[]) => team.map((b) => (b.operator === op ? { ...b, gear: gearOf(op, gear) } : b));
   const maxSeeds = Math.max(seeds, o.maxSeeds ?? 128);
-  const firstFights = Math.min(maxSeeds, Math.max(seeds, FIRST_FIGHTS));
   const lacks = new Map<string, RuleGearResult["lacks"][number]>();
-  /** Whether the core can play a loadout; what it lacks for one it can't is kept for the report. */
-  const playable = (op: string, gear: readonly string[]) => {
-    const features = core.lacks({ ...scenario, team: wearing(scenario.team, op, gear) }, list);
+  /** Whether the core can play a loadout in a team; what it lacks for one it can't is kept for the report. It compiles that team, so ask right before playing it (the player keeps the last teams alone). */
+  const playable = (team: readonly Build[], op: string, gear: readonly string[]) => {
+    const features = core.lacks({ ...scenario, team: wearing(team, op, gear) }, list);
     if (features.length > 0) lacks.set(`${op}#${key(gear)}`, { operator: op, gear, features: [...new Set(features)] });
     return features.length === 0;
   };
@@ -294,51 +288,47 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
     cache.set(k, have);
     return have.slice(0, n);
   };
-  // Set builds, swaps and the logs' loadouts per operator, screened once on a few seeds against the scenario's gear: each one's played gain
-  // split into the wearer's own damage and the teammates' (a set that buffs the team shows there), and the set effect's
-  // estimate, the played gain less what the lines predict.
-  const picks = new Map<string, readonly Proposal[]>();
+  // Set builds per operator, screened once on a few seeds against the scenario's gear: each set's played gain split
+  // into the wearer's own damage and the teammates' (a set that buffs the team shows there), and its effect's
+  // estimate, the played gain less what its lines predict.
+  const setPicks = new Map<string, { gear: readonly string[]; why: string; predicted: number }[]>();
   const screens = new Map<string, SetScreen[]>();
   const worthOf = (op: string, gear: readonly string[]) => gear.reduce((a, id) => a + (data.gear[id] ? pieceWorth(data, op, data.gear[id] as GearData, mvFor(op)) : 0), 0);
-  /** The logs' and a file's loadouts. */
-  const given = (op: string, gear: readonly string[]): Proposal[] => (candidates.get(op) ?? []).map((c) => ({
-    gear: c.gear,
-    why: c.sources.map((x) => (x.kind === "log" ? `logs (${x.label})` : x.kind === "scenario" ? "scenario" : x.label)).join("; "),
-    predicted: worthOf(op, c.gear) - worthOf(op, gear),
-  }));
-  const kept = o.sets ?? 8;
-  const swaps = o.generated ?? 4;
-  if (kept > 0) {
-    const n = o.screenSeeds ?? 4;
-    const plan = scenario.team.filter((b) => !o.keep?.has(b.operator)).map((b) => {
-      const op = b.operator;
-      const now = b.gear.map((g) => g.id);
-      const made = [...setProposals(data, op, mvFor(op)).map((p) => ({ ...p, predicted: p.predicted - worthOf(op, now) })), ...(swaps > 0 ? swapProposals(data, b, mvFor(op), Infinity) : []), ...given(op, now)];
-      const proposals = new Map<string, Proposal>();
-      for (const p of made) proposals.set(key(p.gear), { ...p, why: [proposals.get(key(p.gear))?.why, p.why].filter(Boolean).join("; ") });
-      return { op, proposals: [...proposals.values()].filter((p) => key(p.gear) !== own.get(op) && playable(op, p.gear)) };
-    });
-    o.progress?.(`screening ${plan.flatMap((x) => x.proposals).length} set builds, swaps and the logs' loadouts on ${n} seeds`);
-    // Whose damage a gain is takes the runs; their DPS is what the race goes on from.
-    const runsOf = (team: readonly Build[]): ListRun[] => {
-      const runs = core.play({ ...scenario, team }, list, n, 1);
+  if ((o.sets ?? 2) > 0) {
+    const most = o.screenSeeds ?? 16;
+    const few = Math.min(o.screenFirst ?? 6, most);
+    const plan = new Map(team0.filter((op) => !o.keep?.has(op)).map((op) => [op, setProposals(data, op, mvFor(op))]));
+    o.progress?.(`screening ${[...plan.values()].flat().length} set builds on ${few} seeds, those not clearly behind on ${most}`);
+    // The runs as played, for whose damage a gain is; their DPS is what the ascent starts from.
+    const played = new Map<string, ListRun[]>();
+    const runsOf = (team: readonly Build[], n: number): ListRun[] => {
+      const have = played.get(teamKey(team)) ?? [];
+      if (have.length < n) have.push(...core.play({ ...scenario, team }, list, n - have.length, have.length + 1));
+      played.set(teamKey(team), have);
       const k = cacheKey(team, 1, 0);
-      if ((cache.get(k)?.length ?? 0) < n) cache.set(k, runs.map((r) => r.sustainedDps));
-      return runs;
+      if ((cache.get(k)?.length ?? 0) < have.length) cache.set(k, have.map((r) => r.sustainedDps));
+      return have.slice(0, n);
     };
     const total = (rs: readonly ListRun[], ops: (op: string) => boolean) => rs.reduce((a, r) => a + Object.entries(r.perOperator).reduce((x, [k, v]) => x + (ops(k) ? v : 0), 0), 0) / rs.length;
-    const base = runsOf(scenario.team);
-    for (const { op, proposals } of plan) {
-      const screened = proposals.map((proposal) => {
-        const rs = runsOf(wearing(scenario.team, op, proposal.gear));
-        const { gain } = paired(base.map((r) => r.sustainedDps), rs.map((r) => r.sustainedDps));
-        const more = (ops: (k: string) => boolean) => (total(rs, ops) - total(base, ops)) / total(base, () => true);
-        const { gear, why, predicted } = proposal;
-        const row: SetScreen = { gear, set: why.replace(" set: its best pieces by the marginal values", ""), seeds: n, predicted, gain, own: more((k) => k === op), team: more((k) => k !== op), effect: gain - predicted };
-        return { dps: rs.map((r) => r.sustainedDps), row };
-      });
-      picks.set(op, finalists(screened.map((x) => x.dps), kept).map((j) => proposals[j] as Proposal));
-      screens.set(op, screened.map((x) => x.row).sort((a, b) => b.gain - a.gain));
+    for (const [op, proposals] of plan) {
+      const builds = proposals.filter((p) => playable(scenario.team, op, p.gear));
+      const wears = builds.map((p) => wearing(scenario.team, op, p.gear));
+      const { best, finalists } = screen(builds.length, o.sets ?? 2, few, most, (j, n) => runsOf(wears[j] as Build[], n).map((r) => r.sustainedDps));
+      setPicks.set(op, best.map((j) => builds[j] as (typeof builds)[number]));
+      const cur = worthOf(op, scenario.team.find((b) => b.operator === op)?.gear.map((g) => g.id) ?? []);
+      screens.set(
+        op,
+        builds
+          .map((p, j): SetScreen => {
+            const n = finalists.includes(j) ? most : few;
+            const [rs, base] = [wears[j] as Build[], scenario.team].map((team) => runsOf(team, n)) as [ListRun[], ListRun[]];
+            const baseTotal = total(base, () => true);
+            const gain = paired(base.map((r) => r.sustainedDps), rs.map((r) => r.sustainedDps)).gain;
+            const predicted = p.predicted - cur;
+            return { gear: p.gear, set: p.why.replace(" set: its best pieces by the marginal values", ""), seeds: n, predicted, gain, own: (total(rs, (k) => k === op) - total(base, (k) => k === op)) / baseTotal, team: (total(rs, (k) => k !== op) - total(base, (k) => k !== op)) / baseTotal, effect: gain - predicted };
+          })
+          .sort((a, b) => b.seeds - a.seeds || b.gain - a.gain),
+      );
     }
   }
   const slots = new Map(team0.map((op) => [op, slotPicks(data, op, mvFor(op), o.slotTop ?? 3)]));
@@ -367,15 +357,13 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
         rows.set(k, e);
       };
       add(cur.gear.map((g) => g.id), "current");
-      const ids = cur.gear.map((g) => g.id);
-      if (kept === 0) for (const p of given(op, ids)) add(p.gear, p.why, p.predicted);
-      // The scenario's gear had its swaps screened.
-      if (kept === 0 || key(ids) !== own.get(op)) for (const p of swapProposals(data, cur, mvFor(op), swaps)) add(p.gear, p.why, p.predicted);
-      const [then, now] = [worthOf(op, (scenario.team[i] as Build).gear.map((g) => g.id)), worthOf(op, ids)];
-      for (const p of picks.get(op) ?? []) add(p.gear, p.why, p.predicted + then - now);
-      const list2 = [...rows.values()].filter((r) => playable(op, r.gear));
+      for (const c of candidates.get(op) ?? []) add(c.gear, c.sources.map((x) => (x.kind === "log" ? `logs (${x.label})` : x.kind === "scenario" ? "scenario" : x.label)).join("; "));
+      for (const p of swapProposals(data, cur, mvFor(op), o.generated ?? 4)) add(p.gear, `swap: ${p.why}`, p.predicted);
+      const curWorth = cur.gear.reduce((a, g) => a + (data.gear[g.id] ? pieceWorth(data, op, data.gear[g.id] as GearData, mvFor(op)) : 0), 0);
+      for (const p of setPicks.get(op) ?? []) add(p.gear, p.why, p.predicted - curWorth);
+      const list2 = [...rows.values()].filter((r) => playable(team, op, r.gear));
       const teams = list2.map((r) => wearing(team, op, r.gear));
-      o.progress?.(`pass ${pass}: ${data.operators[op]?.name ?? op}, ${list2.length} loadouts × ${firstFights} fights`);
+      o.progress?.(`pass ${pass}: ${data.operators[op]?.name ?? op}, ${list2.length} loadouts × ${seeds} seeds`);
       // An operator whose mode two attributes decide (Arcane's Intellect / Will): a loadout that flips it is flagged.
       const pair = (() => {
         try {
@@ -401,10 +389,10 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
       };
       const { rows: raced, taken, refused } = race(
         teams.length,
-        { fights: firstFights, most: maxSeeds, starts: starts.length, refused: new Set(teams.map((_, j) => j).filter((j) => refusals.has(refusal(team, teams[j] as Build[])))), ...(o.progress ? { progress: o.progress } : {}) },
+        { seeds, maxSeeds, starts: starts.length, refused: new Set(teams.map((_, j) => j).filter((j) => refusals.has(refusal(team, teams[j] as Build[])))), ...(o.progress ? { progress: o.progress } : {}) },
         (j, n, first, start) => score(teams[j] as Build[], n, first, start),
       );
-      tables.set(op, list2.map((r, j) => rowOf(r, ...([team, teams[j] as Build[]].map((worn) => perSeed(starts.map((_, start) => score(worn, raced[j]?.seeds, 1, start)))) as [number[], number[]]))).sort((a, b) => b.gain - a.gain));
+      tables.set(op, list2.map((r, j) => rowOf(r, ...([team, teams[j] as Build[]].map((worn) => score(worn, raced[j]?.seeds)) as [number[], number[]]))).sort((a, b) => b.gain - a.gain));
       const chosenBy = (j: number) => ({ gain: raced[j]?.gain ?? 0, se: raced[j]?.se ?? 0 });
       for (const { loadout: j, seeds: n, gain, se, also } of refused) {
         const { gear } = list2[j] as (typeof list2)[number];
@@ -466,7 +454,7 @@ export function formatShortlists(data: GameData, r: Pick<RuleGearResult, "screen
     for (const s of slots) lines.push(`- ${PARTS[s.part] ?? s.part}: ${s.pieces.map((p) => `${piece(p.id)} ${signed(p.worth)}`).join(", ")}`);
     const sc = r.screens.get(op);
     if (sc?.length) {
-      lines.push(`  ${sc.length > SHOWN_BUILDS ? `the best ${SHOWN_BUILDS} of ${sc.length} loadouts` : "loadouts"} played (${sc[0]?.seeds} seeds, so roughly; against the scenario's loadout): set, played gain = the wearer's own damage + the teammates', the lines' prediction, the set effect's estimate (played less lines):`);
+      lines.push(`  ${sc.length > SHOWN_BUILDS ? `the best ${SHOWN_BUILDS} of ${sc.length} set builds` : "set builds"} played (${[...new Set(sc.map((x) => x.seeds))].sort((a, b) => a - b).join(" to ")} seeds; against the scenario's loadout): set, played gain = the wearer's own damage + the teammates', the lines' prediction, the set effect's estimate (played less lines):`);
       for (const x of sc.slice(0, SHOWN_BUILDS)) lines.push(`  - ${x.set}: ${signed(x.gain)} = ${signed(x.own)} own + ${signed(x.team)} team; lines ${signed(x.predicted)}; effect ${signed(x.effect)} (${describeGear(data, x.gear)})`);
     }
   }
