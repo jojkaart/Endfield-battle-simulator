@@ -82,6 +82,13 @@ would be left, above the 0.25 the try was to reach. So nothing was built.
 --lists 200`), none different: 131 of them are the same refusal by name, 3 the
 same error of the compiler, on kits changed at random.
 
+**The hand-over,** a second small change: one running core for all fights of a
+process, loaded again when another plays, and the place of a misfit looked for
+only after a plain read failed. A load went from 3.4 to 2.1 and from 5.2 to 3.2
+ms, a new team to ×0.90 and ×0.91; of a candidate on 6 seeds that is ×0.97 on
+one team and inside the noise on the other. A test holds that the shared core's
+memory stays level over 200 fights handed over.
+
 **For a gear step:** a third of its compiles are a team at its other start. For
 all 107 example fights that compile, both starts give the same fight but for
 the operators' `energyAtStart`, so one compile can serve both.
