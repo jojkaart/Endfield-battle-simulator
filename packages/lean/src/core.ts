@@ -136,6 +136,9 @@ function compiledCore(build: Build): WebAssembly.Module {
   return core;
 }
 
+/** The core that runs, by build, and whose fight it holds: making one for each fight costs more than handing the fight over. */
+const running = new Map<Build, { readonly exports: Exports; readonly holds: LeanCore }>();
+
 /** JSON leaves out what is undefined and writes a number that isn't finite as null; the core would take both for "none". */
 function refuseHoles(field: string, value: unknown): unknown {
   if (value === undefined || (typeof value === "number" && !Number.isFinite(value))) {
@@ -145,7 +148,6 @@ function refuseHoles(field: string, value: unknown): unknown {
 }
 
 export class LeanCore {
-  private exports: Exports | undefined;
   private readonly model: string;
   private readonly build: Build;
 
@@ -168,12 +170,14 @@ export class LeanCore {
     return this.loaded().memory.buffer.byteLength;
   }
 
-  /** The core with its fight loaded: one is made for the first call, and after an error. */
+  /** The core with this fight loaded, in place of the one it held: it is made for the first call, and after an error. */
   private loaded(): Exports {
-    if (this.exports) return this.exports;
-    const exports = new WebAssembly.Instance(compiledCore(this.build)).exports as unknown as Exports;
+    const now = running.get(this.build);
+    if (now?.holds === this) return now.exports;
+    const exports = now?.exports ?? (new WebAssembly.Instance(compiledCore(this.build)).exports as unknown as Exports);
+    running.delete(this.build);
     call(exports, "load", this.model);
-    this.exports = exports;
+    running.set(this.build, { exports, holds: this });
     return exports;
   }
 
@@ -183,7 +187,7 @@ export class LeanCore {
       return call(core, what, text);
     } catch (error) {
       // What stopped in the middle of a fight can't play another.
-      this.exports = undefined;
+      running.delete(this.build);
       throw error;
     }
   }
