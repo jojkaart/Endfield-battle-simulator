@@ -191,6 +191,8 @@ pub enum Deed {
         amount: Value,
         /// A buff that blocks its operator's energy doesn't block this.
         unblocked: bool,
+        /// Whether the operator's efficiency is in the amount.
+        raised: bool,
     },
     /// By the kind of the owner's skill that set it off (none: something else did), which the triggers on SP tell
     /// apart.

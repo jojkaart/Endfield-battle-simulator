@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 449 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 452 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -43,6 +43,75 @@ Gilberta: the best eight were one build in eight armours.
 Also tried: the race on both starts in round 104's step (level), another
 condition for the rule after three givers' ultimates (level), Akekuri's and
 Rossi's ultimates in one rule for Gilberta precise (0.00%).
+
+## 2026-12-24: Friction round 110: the paperwork
+
+Goal: close friction round 110 after its triage and its two agents had merged, from main at a0cdf703.
+
+- **The new backlog** (docs/friction/2026-12-24-backlog-after-round-110.md) is the triage's text cut into 38 numbered themes
+  in six shares, so that `friction.ts size` and `--split` read it. Each theme got the files its reports name, held to the
+  share's own list. The triage's text wasn't judged again.
+- **Against what A and B did**: one theme fell away (the slow lean tests are named as not run, 8738e2c0), and B's leftover
+  came in (81 of 406 test files read scripts/ whole through the CLI; its weight, 2, is this entry's guess). The three points
+  waiting for round 106's icon rule wait for nothing any more: it is merged, and it left the reading `ready` of
+  combo-window-cooldown as it was.
+- **Every one of the 192 points has its outcome**, written by a script from the triage's lists: 26 done, 80 in the backlog,
+  14 waiting or just freed, 8 in the roadmap or the open problems, 64 closed.
+- **The old lists stay where they are.** The backlog after round 84 keeps "Parked" and the accuracy list, and the new one
+  links them: copying some 200 lines from round to round is what let them go stale. A theme of the fifth share checks the
+  accuracy list once and moves the rest to the open problems.
+
+**Problem.** The brief left round 107's lean-diagnosis report out as not triaged, but the triage has a verdict for each of its
+three points, so it was closed with the others. As in rounds 73 and 84 the final checks weren't in the brief; premerge's
+step records had them (a theme of the second share is about that).
+
+Documents alone: no code changed, no snapshots:update was needed.
+
+## 2026-12-23: Contribution on the lean core, and what passes on ultimate energy
+
+Round 107, stage 3's step 4 ([plan](design/lean-core-stage3.md#step-4-what-contribution-reads)).
+
+**Goal.** `rules --contribution` played the whole report on the old engine. It should come from the core's fights without
+making a fight that doesn't ask slower, with the same numbers. Then two changes the owner had decided.
+
+**What was done.**
+
+- A landing's raises name a status or the Stagger as well as a buff, and the record has what the enemy suffered and by whom.
+  packages/lean contribution.ts works the report out from that; who made each stack is counted there, not in the core.
+- The old engine's report is deleted, with the five things it kept for it alone. A team or list the core can't play gets the
+  rest of the report, and a line saying what is lacking.
+- *A recorded burst isn't SP-funded* (Si's Artful Intent): the hits it replays have been through the SP share already. The
+  SP-funded damage of her teams is a quarter to a half less. It moves credit where a teammate gives SP: from Akekuri to Si,
+  1.5 points on their team's page and 1.7 on Estella's.
+- *The energy share* (rules.md): an ultimate's damage goes in part to the teammate whose buff raised the energy it was paid
+  with. Today that is Gilberta's Messenger's Song alone, 5.7% of Rossi's ultimates from empty gauges.
+- The compiler's list of what each folded number was made of (folded.ts) is gone: no kit folds anything into a teammate's.
+
+**Decisions.** Credit is passed on one step only (the owner): the SP share and the energy share both read the per-landing
+split, neither reads the other. Battle skills' energy stays the receiver's, for any operator's would have given the same. The
+energy share takes for granted that an efficiency buff lasts all fight, and a test over every kit fails when one doesn't.
+
+**Proof.** 104 fights saved from the old engine before it went, 11,103 numbers: all equal but 11 credits, by at most 0.07% of
+a fight's damage. There the old report was wrong, by asking for the makers of a status by frame and not by order. After main's
+new combo rule 52 fresh fights on both engines, one seed: the same DPS, and no difference but these credits (at most 0.04%)
+and the burst's. A rule run takes as long as before steps 3 and 4 (×1.000, 0.973 to 1.027).
+
+**The review** found no wrong number. It asked for the report in a player's words, for a stricter test of what the energy
+share takes for granted, and for a test each of two rules nothing held (the order of bursts, two multiplying buffs).
+
+**Found on the way.**
+
+- "The same fight on the old engine" can't be had with `--dodge`: it gives the enemy attacks. `keepInputs` is the one option
+  the core refuses that changes nothing.
+- Faults put in one by one showed four lines of the port that did nothing, now gone, and tests that were missing: whose a
+  forced reaction is, a buff that reaches its owner alone, another operator's energy.
+- Arcane's Cluster Strike gives energy with and without her efficiency in one trigger, so an energy gain has to say which.
+- **A small lead for speed, not followed here:** damage.rs `outranked` asks, for each buff of a stack group that would raise a
+  landing, whether another of its group counts instead, and walks over all active buffs each time. It is about 5.5% of a rule
+  run's instructions: 23.0 of some 417 million over five fights (lean-instructions.ts, the Akekuri team), in a trial build
+  where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
+
+**Next.** Step 5: what the core still refuses.
 
 ## 2026-12-23: Round 108: a gear search that plays less, planned
 
@@ -84,6 +153,57 @@ Dropped:
 
 Problem: a queue behind a premerge took 40 min of the round; a fifth team
 (Estella) was left out for it.
+
+## 2026-12-23: The checks before a commit run once per state of their inputs
+
+Round 110 (friction), agent B: ten points about `lint:changed`, the commit guard and premerge's reuse.
+
+**Goal.** Every point's commit ran the same slow tests again, and the commit guard let some commits past the checks
+or refused a good one. The owner's measure: complexity has to have a useful purpose.
+
+**What was done.**
+
+- `lint:changed` keys a test file by its inputs, as premerge does, and both use one file of passes. A second run of the same
+  tree takes 12 s, where it took 153. Two points one after the other, the second an edit of a script no test of the first
+  imports: 239 and 174 s before, 174 and 134 after (one run each, load 13 to 15). The typecheck is tsc's own incremental one
+  over the whole project: 6 to 11 s where no other file sees the edit, about 40 where one does.
+- `test-inputs.ts --related` takes 4 to 6 s, 59 to 65 before: a file's imports, folders and snapshots are read once a run.
+  All test files' keys: 6 s, 28 before (the commit message of 06718b3e says 23, which was CPU time).
+- A failed step names the tests that failed. `--expect "<words>"` says beforehand which failure a later commit mends, so that
+  another one still shows; nothing is kept between runs.
+- The guard judges each `git commit` it can read in a call, by its paths, `--all` or the index; one inside `$(…)`, an alias
+  or a script it doesn't. An amend without a path is refused while
+  another point's files are staged. A message file is judged by its text alone, no longer by when it was written. A shift
+  operator in a one-line command is no heredoc.
+- A describe's hook that times out counts as a timeout, so its file runs again alone.
+- A row in scripts/probes/README.md runs the documentation's tests, not every test. This moves every test's key once: the
+  first premerge after the merge runs both suites whole.
+
+**What the review changed.** The first version kept passes it had no right to: of a run with an unhandled error, of a
+tests/slow/ file the default config leaves out, and of a test that read the last commit while its key was the disk's.
+Premerge would have skipped all three.
+
+- The reporter (vitest-progress.ts `readRun`) writes what happened in a run: which files passed, which tests, hooks or files
+  failed, which only timed out, how many errors no test owns. `lint:changed`, premerge, smoke and `npm run merge -- --tests`
+  read that; each had guessed it from vitest's JSON or output in its own way. A run with an error no test owns keeps no pass,
+  and no `--expect` covers it. 17 lines more in all.
+- Tests of this checkout read the files on the disk (tests/helpers/disk.ts); a source check in tests/test-inputs.test.ts
+  keeps it so.
+- `lint:changed` names the logs suite's files at its end, to run before premerge, and doesn't start them.
+
+**Decisions.**
+
+- `EFSIM_SNAPSHOTS_STRICT` stays unset in `lint:changed`: with it no new kit could be committed before `snapshots:update`.
+  The passes of the one test that reads it keep a key of their own.
+- Gone: `treeWithDisk` (a snapshot commit's tree says the same, with keys premerge knows), the typecheck of changed files and
+  their importers with its two helpers, the pass record's list of re-run files, the message file's time.
+- No `lint:changed --snapshot` (the round-84-d-unaided report's wish to edit on during the run). The wait it was for is
+  mostly gone, and its commit would need the tree put back or the hunks picked.
+- No `hookTimeout` in vitest.config.ts: the one long hook has a limit of its own.
+
+**Left.** 81 of the 406 default test files read scripts/ whole, because the CLI they import does (packages/cli which.ts lists
+it, repair.ts, viewlock.ts and unaided.ts join a path from it), so an edit of any script runs them again, here and in
+premerge: tests/rules-cli.test.ts, over a minute, in the measurement above. Tests that need one command could import it alone.
 
 ## 2026-12-23: Jobs waiting behind the test lock (round 110, agent A)
 
@@ -410,138 +530,3 @@ printouts weren't kept.
 **Seen on the way.** On three example teams both engines' searches still find
 a little (48 fresh seeds: the owner's team +0.9% ± 0.5, Ink Melt +0.9% ± 0.4,
 Typhoeus with Perlica +2.1% ± 0.6). No list was changed here.
-
-## 2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up
-
-**Goal:** (1) a short summary, always printed, of what a log's replay or
-simulation skipped or played though it wasn't possible (principle 7); (2)
-why Typhoeus loses aerial shots when logged fights are played as
-simulations.
-
-**1. The account.** Every played log now accounts for all its presses and
-hits: played as logged, late, not played, played as another attack, or
-played against the simulator's rules, each with its reasons and its share
-of the damage (packages/logs account.ts, accountfill.ts). It must add up to
-the log's own counts, and a press or hit without a reason is "unexplained".
-Over the 103 development logs both the check's and the unaided run's add
-up, with nothing unexplained.
-
-**2. Typhoeus's loss** is 22.3 M of 86.1 M over 22 fights. The table by
-kind and cause is in [open-problems.md](open-problems.md), "The unaided
-simulation of the logs"; `scripts/probes/unaided/typhoeus-loss.ts` prints
-it. What came of its causes:
-
-- *A press tied with her hover's end* by 1–2 frames was dropped. The
-  unaided run now makes a press up to 3 frames after its kit's last frame,
-  and the account calls it late. One fight of 97 moved: a1aa −33.3 → −5.2%.
-- *Icons that had run out:* the icon's 6 s are right. Of 1570 presses on a
-  fresh icon there is no edge past its end, only our own placing's blur of
-  up to 5 frames (`scripts/probes/timing/icon-life.ts`).
-- *An already pressed icon holding the queue:* this led to the plan below.
-
-**A plan, no code yet:** a press uses its icon up, and an operator's own
-combo may light it again ([assumptions.md](design/assumptions.md),
-combo-window-press). A used window is pressed again in 5 of 185 cases. What
-round 49 kept it open for were other triggers: Kay's own burst, which the
-engine refused on an assumption nobody had checked, Wulfgard's own grenade
-after his ultimate's reset, and cooldowns that end late in the replay.
-Against it stood the hold-outs: 17 more presses find no icon there, where
-the development logs' rate gives 4. One count, its criterion committed
-first, asked whether used icons come back there: 2 of 75, the same rate. So
-the plan stands, and the 17 are errors of the replay that the open window
-hid. What it hid in the development logs is in open-problems "Time gates"
-11 to 13. The rule is a round of its own, its plan reviewed first: both
-engines change, and the example lists are searched again (the precise
-Typhoeus and Kay list loses 8.8% as it is).
-
-**Dead ends:** playing the log's hitless skill presses as casts (240 of 312
-can't start; the owner is asked in test 141 whether a button pressed in her
-hover does anything), and a tolerance of 5 frames for a run-out icon (two
-fights moved). Both diffs are in docs/tried.
-
-## 2026-12-23: Round 103: the first command on the lean core, efsim rules
-
-Goal: stage 3 of the lean core's migration. Its plan
-([lean-core-stage3.md](design/lean-core-stage3.md)), reviewed before any
-code, and its first step: `efsim rules`' report and tables play on the core.
-
-**Done.**
-
-- What a report asks of a list's fights comes from the core
-  (packages/lean `RuleFight`): each run's sums, the presses with their rules,
-  the damage by minute and its spread by crits, and which presses cut an
-  ultimate's buff short.
-- `efsim rules` compiles all it will play first (cli ruleruns.ts
-  `listPlayer`). If the core refuses any of it, all of it plays on the old
-  engine, unchecked, and the first line and the `--json` record say so.
-- team-ab puts a variant and the plain run into one table and doesn't compare
-  two sides that played on different engines.
-- `rules --search` is gone: `--guided` finds what it couldn't.
-
-**Numbers.** One list's report takes 1.9 s where it took 10 (0.9 of it is
-loading the code); 32 seeds of it 2.6 s. Every number a report has of a fight
-is the old engine's in all 208 compared (the example teams and their variants,
-both starts, 8 seeds), since round 101 made the two engines agree on a
-Corrosion that two overlapping stops hold; before it, in 186.
-
-**Seen on the way.** The list of examples/variants/typhoeus-arcane-int fails
-the example checks on both engines: in 10 of 16 fights Arcane's battle skill
-or combo cuts her ultimate's buff `int_amp_ult2`. The variants' lists are held
-to those checks now, with this one as the known failure.
-
-**Decisions.**
-
-- One engine for everything in a report, never two numbers from two engines
-  beside each other. The searches will refuse what the core refuses instead of
-  falling back: on the old engine they couldn't check their lists once the old
-  checks are deleted.
-- The check for a cut ultimate leaves out a later press that can't start on
-  its frame. The old one makes it as soon as it can, up to seconds later, and
-  looks only then. It leaves out the operator's own next battle skill and
-  combo too, which would have ended the buff as well (the review). On the
-  example teams' lists without their guards (52 fights) the old check names
-  114 cuts, the core's 134.
-- No loading of commands one by one: it would save 0.09 of 0.67 s.
-
-**The code review** found the numbers and the choice of engine right, and the
-cut check hardly tested: five ways to break it passed every test. Each fails
-one now. It also found an old error: `rules --compare --first-seed n` played
-the first list from seed n and the other from 1, since `--first-seed` came
-(1de265e3, 2026-11-16), so a list against itself gained +3.12% ± 2.55; the
-fresh seeds' line and the tables of several lists were right. `--assumptions`
-had the same. No command quoted in the docs has both options.
-
-**Dead ends.** The cut check first replayed whole fights; it needs only the
-presses until the buff's end. A reference rotation that hands control to
-another operator was first read as the player taking control back; it is
-refused now, and the report goes without that line.
-
-**A mistake.** I had written into rules.md that the old check misses "a third
-more" of the cuts, without a count behind it; the count said one in eight.
-Its correction said that no list with its guards has a cut, from two seeds a
-start; eight a start found those of the INT variant.
-
-**Next.** Step 2 of the plan: whatever only asks for a list's DPS.
-
-## 2026-12-23: Round 98's end: Si stays controlled, the fourth slot's casual table again
-
-**Goal.** The owner's open question, who to control in the Si team; then a
-rule less in the casual lists.
-
-**Done** (± paired, both starts, 48 seeds; docs/teams/si-mimino-rossi-akekuri.md
-"Who to control"):
-
-- The same list under Akekuri against under Si: with Mimino −2.2% ± 1.1 casual,
-  −9.7% ± 0.6 precise; with Gilberta −6.9% ± 1.0 and −8.0% ± 0.4. Two casual
-  searches under Akekuri kept nothing. Played precisely she had no search of
-  her own.
-- Akekuri's battle skill leaves the casual lists of Mimino, Pogranichnik and
-  Perlica; Gilberta's and Arcane's lose by it and keep it. The casual slot
-  table on fresh seeds: Gilberta +18.3% ± 1.2, Pogranichnik +7.2% ± 1.1,
-  Perlica +6.7% ± 1.1, Arcane +1.2% ± 1.1 over Mimino (58,717).
-
-**Problems.** The list without that rule showed +3.2% ± 1.0 where it was first
-noticed, on 48 seeds that had chosen nothing, and +0.3% ± 1.0 on 48 others.
-Picking it out of a table for its number was itself a choice; it is kept for
-being plainer. The owner's casual list is worth +1.9% ± 1.2 over round 88's on
-the last seeds, +3.1% ± 1.1 (with the rule) on the first.

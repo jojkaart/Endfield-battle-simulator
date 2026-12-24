@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitTrigger, PolicyDiagnosis } from "@efsim/engine";
-import { LeanCore, RuleFight, builtCore, compileFight, compileRules } from "@efsim/lean";
+import { LeanCore, RuleFight, builtCore, compileFight, compileRules, type Raise } from "@efsim/lean";
 import { fightOf, type More } from "../scripts/lean-kits.ts";
 import { IDS, STEADY, gives, inflict, listOf, onCast, raises, strike, when, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
@@ -190,7 +190,8 @@ describe("what raises the main damage dealer's hits", () => {
     const { model, names } = compileFight(data, scenario);
     const [landing] = new LeanCore(model).playOne(1, { rules: compileRules(names, listOf({ opener: steps(["a", "battle"]) }), STEADY) }, { record: true, looks: true }).statistics.record?.landings ?? [];
     const { classes } = model as { readonly classes: readonly { readonly start: Readonly<Record<string, number>> }[] };
-    expect(landing?.raises.map(({ buff, zone, amount }) => [names.buffs[buff]?.owner, names.buffs[buff]?.id, zone, amount])).toEqual([
+    const nameOf = (by: Raise["by"]) => (typeof by === "object" ? names.buffs[by.buff] : undefined);
+    expect(landing?.raises.map(({ by, zone, amount }) => [nameOf(by)?.owner, nameOf(by)?.id, zone, amount])).toEqual([
       [IDS.b, "many", "amp", 0.1],
       [IDS.b, "many", "critRate", 0.2],
       [IDS.b, "many", "damageTaken", near(0.3)],
@@ -287,7 +288,7 @@ describe("the damage", () => {
     expect(tick).toBeGreaterThan(0);
     // The combo's 2 and the tick against a Staggered enemy, who takes 1.3 times as much.
     expect([units(a.byElement), units(a.byKind), units(b.byKind)]).toEqual([{ physical: 6.6, fire: tick }, { battle: 4, combo: 2.6, other: tick }, { battle: 1 }]);
-    expect(units({ staggered: a.whileStaggered })).toEqual({ staggered: near(3.6 + tick) });
+    expect(units({ staggered: a.whileStaggered })).toEqual({ staggered: near(2.6 + tick) });
     expect([a.share, told.enemy.find(({ label }) => label === "Staggered")?.onMain]).toEqual([a.damage / (a.damage + b.damage), a.whileStaggered / a.damage]);
   });
 });

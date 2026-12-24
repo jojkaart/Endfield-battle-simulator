@@ -11,8 +11,8 @@
 //   reaches the whole file. Type-only imports are left out (vitest strips them). Every test file's closure starts with
 //   the suites' setup file (tests/setup-shared-data.ts) and the vitest configs.
 // - Shared inputs (every key): package-lock.json, package.json, tsconfig.json, the data gitlinks (data/: the game data
-//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript (tables, configs,
-//   tests/slow/pending-costs.json), tests/snapshots/ aside.
+//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
+//   configs, tests/slow/pending-costs.json), tests/snapshots/ aside.
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
@@ -91,16 +91,14 @@
 //          and worktree, or "no kept run": the step runs). Round 68 (the round-66-friction-tools report points 1 and
 //          2): a .ts file of the closures enters by its code without comments (codeIds), so a comment-only change
 //          reaches nothing; lint:changed prints the reach of the branch, its uncommitted changes included
-//          (treeWithDisk)
 //        node scripts/test-inputs.ts --keys [--at <ref>] [--suite test|logs]   each test file's key (JSON lines)
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, readFileSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { headerScans, REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
@@ -443,6 +441,8 @@ function packageEntries(tree: Tree): Map<string, string> {
 /** The import graph of a tree, name by name through re-exports. */
 export class ImportGraph {
   private readonly mods = new Map<string, ModuleInfo>();
+  /** What the tree's files gave, by file (the tree never changes): their imports by both readings, the folders and the snapshot files they name. */
+  private readonly kept = { named: new Map<string, readonly string[]>(), barrels: new Map<string, readonly string[]>(), folders: new Map<string, ReadonlySet<string>>(), snapshots: new Map<string, ReadonlySet<string> | "folder">() };
   private readonly entries: Map<string, string>;
   readonly tree: Tree;
   constructor(tree: Tree) {
@@ -503,7 +503,13 @@ export class ImportGraph {
     return found;
   }
   /** The files a file needs at run time, one step (names followed to their declaring files). */
-  deps(file: string, named = true): string[] {
+  deps(file: string, named = true): readonly string[] {
+    const kept = this.kept[named ? "named" : "barrels"];
+    let deps = kept.get(file);
+    if (!deps) kept.set(file, (deps = this.readDeps(file, named)));
+    return deps;
+  }
+  private readDeps(file: string, named: boolean): string[] {
     const m = this.info(file);
     const out = new Set<string>();
     for (const n of m.needs) {
@@ -559,19 +565,32 @@ export class ImportGraph {
   folders(files: Iterable<string>): string[] {
     const named = new Set<string>();
     for (const f of files) {
-      for (const lit of this.info(f).literals) {
-        if (/\.ts$/.test(lit) && (this.resolve(f, lit) ?? this.resolve(f, `@root/${lit}`))) continue;
-        for (const folder of FOLDERS) {
-          const last = folder.split("/").pop() as string;
-          if (lit.startsWith(`${folder}/`)) {
-            // One file named whole ("docs/accuracy.md"): that file, not its folder.
-            const rest = lit.slice(folder.length + 1);
-            named.add(!rest.includes("$") && /\.\w+$/.test(rest) ? lit : folder);
-          } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
-        }
-      }
+      let own = this.kept.folders.get(f);
+      if (!own) this.kept.folders.set(f, (own = this.foldersOf(f)));
+      for (const d of own) named.add(d);
     }
     return [...named].sort();
+  }
+  private foldersOf(f: string): Set<string> {
+    const named = new Set<string>();
+    for (const lit of this.info(f).literals) {
+      if (/\.ts$/.test(lit) && (this.resolve(f, lit) ?? this.resolve(f, `@root/${lit}`))) continue;
+      for (const folder of FOLDERS) {
+        const last = folder.split("/").pop() as string;
+        if (lit.startsWith(`${folder}/`)) {
+          // One file named whole ("docs/accuracy.md"): that file, not its folder.
+          const rest = lit.slice(folder.length + 1);
+          named.add(!rest.includes("$") && /\.\w+$/.test(rest) ? lit : folder);
+        } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
+      }
+    }
+    return named;
+  }
+  /** What one file reads of tests/snapshots (snapshotReadsOf), kept as its imports are. */
+  snapshotReads(f: string): ReadonlySet<string> | "folder" {
+    let own = this.kept.snapshots.get(f);
+    if (!own) this.kept.snapshots.set(f, (own = snapshotReadsOf(this, f)));
+    return own;
   }
 }
 
@@ -610,23 +629,32 @@ const SNAPSHOT_MODULE = "tests/snapshot.ts";
  * LOG_CHECK_READS) reads this rule.
  */
 export function snapshotReads(graph: ImportGraph, closure: Iterable<string>): readonly string[] | "folder" {
-  const files = [...graph.tree.blobs.keys()].filter((p) => p.startsWith(`${SNAPSHOT_DIR}/`));
-  const names = files.map((p) => p.slice(SNAPSHOT_DIR.length + 1));
   const named = new Set<string>();
   for (const f of closure) {
-    const text = graph.tree.text(f);
-    if (snapshotListing(text)) return "folder";
-    if (graph.info(f).templates.some((t) => /(?:^|\/)snapshots\/.*\$\{\}/.test(t))) return "folder";
-    if (f !== SNAPSHOT_MODULE && /\b(?:new\s+Snapshot(?:<[^()]*>)?|snapshotPath|writeSnapshotFile|readStored(?:<[^()]*>)?)\(\s*(?!["'`])/.test(text)) return "folder";
-    for (const lit of graph.info(f).literals) {
-      names.forEach((s, i) => {
-        const piece = lit.endsWith(".json") && lit.length > ".json".length && (s.endsWith(`-${lit}`) || s.endsWith(`/${lit}`));
-        const prefix = lit.includes("snapshots/") && files[i]?.startsWith(lit.replace(/^.*?(tests\/)?snapshots\//, `${SNAPSHOT_DIR}/`)) && !lit.endsWith("/");
-        if (lit === s || lit.endsWith(`/${s}`) || piece || prefix) named.add(files[i] as string);
-      });
-    }
+    const own = graph.snapshotReads(f);
+    if (own === "folder") return "folder";
+    for (const s of own) named.add(s);
   }
   return named.size ? [...named].sort() : "folder";
+}
+
+/** One closure file's part of snapshotReads: the snapshot files its literals name (none: empty), or the folder whole. */
+function snapshotReadsOf(graph: ImportGraph, f: string): ReadonlySet<string> | "folder" {
+  const named = new Set<string>();
+  const text = graph.tree.text(f);
+  if (snapshotListing(text)) return "folder";
+  if (graph.info(f).templates.some((t) => /(?:^|\/)snapshots\/.*\$\{\}/.test(t))) return "folder";
+  if (f !== SNAPSHOT_MODULE && /\b(?:new\s+Snapshot(?:<[^()]*>)?|snapshotPath|writeSnapshotFile|readStored(?:<[^()]*>)?)\(\s*(?!["'`])/.test(text)) return "folder";
+  const files = [...graph.tree.blobs.keys()].filter((p) => p.startsWith(`${SNAPSHOT_DIR}/`));
+  for (const lit of graph.info(f).literals) {
+    for (const file of files) {
+      const s = file.slice(SNAPSHOT_DIR.length + 1);
+      const piece = lit.endsWith(".json") && lit.length > ".json".length && (s.endsWith(`-${lit}`) || s.endsWith(`/${lit}`));
+      const prefix = lit.includes("snapshots/") && file.startsWith(lit.replace(/^.*?(tests\/)?snapshots\//, `${SNAPSHOT_DIR}/`)) && !lit.endsWith("/");
+      if (lit === s || lit.endsWith(`/${s}`) || piece || prefix) named.add(file);
+    }
+  }
+  return named;
 }
 
 /**
@@ -639,13 +667,16 @@ export function snapshotListing(text: string): boolean {
   return text.split("\n").some((l) => /\b(?:readdirSync|globSync|readdir)\(/.test(l) && (/\bsnapshots\b/.test(l) || (varUse?.test(l) ?? false)));
 }
 
-/** Every shared input as path:id lines. */
+/**
+ * Every shared input as path:id lines. A Markdown file is none: its reader names it or its folder (round 110, the
+ * round-84-b-speed-tools-lock-copies report point 1: a new row in scripts/probes/README.md ran every test file again).
+ */
 function sharedLines(tree: Tree): string[] {
   const lines: string[] = [];
   for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
   for (const [p, id] of tree.blobs) {
     if (p.startsWith("data/")) lines.push(`${p}:${id}`);
-    else if (/^(packages|tests|scripts)\//.test(p) && !p.endsWith(".ts") && !p.startsWith("tests/snapshots/") && !p.startsWith(`${CRATE}/`)) lines.push(`${p}:${id}`);
+    else if (/^(packages|tests|scripts)\//.test(p) && !/\.(?:ts|md)$/.test(p) && !p.startsWith("tests/snapshots/") && !p.startsWith(`${CRATE}/`)) lines.push(`${p}:${id}`);
   }
   return lines.sort();
 }
@@ -1231,10 +1262,10 @@ export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readon
 }
 
 /**
- * The shared inputs (non-TypeScript files under packages/, tests/, scripts/) the log-check key leaves out: Markdown and
- * the probes, which snapshots.ts codeKey already leaves out as read by no snapshot (NOT_READ).
+ * The shared inputs (sharedLines) the log-check key leaves out: the probes', which snapshots.ts codeKey already leaves
+ * out as read by no snapshot (NOT_READ).
  */
-export const notReadByLogCheck = (path: string) => path.endsWith(".md") || path.startsWith("scripts/probes/");
+export const notReadByLogCheck = (path: string) => path.startsWith("scripts/probes/");
 
 /**
  * Why test files' keys differ between two trees (round 62, the round-60-test-reach report point 1: why premerge ran a
@@ -1274,45 +1305,6 @@ function keptLogCheckKey(tree: Tree): ReturnType<typeof logCheckKey> {
     LOG_CHECK_KEYS.set(tree, k);
   }
   return k;
-}
-
-/**
- * `tree` with the working tree's changes over it (round 68, the round-66-friction-tools report point 2: lint:changed
- * runs before the commit, and logReach reads trees): each file `git status` names changed or untracked under the
- * paths a Tree lists by blob takes the id `git hash-object` gives its content (its text from the disk), a deleted one
- * leaves; a change under a top folder (or tests/snapshots) moves that folder's id, as a commit would.
- */
-export function treeWithDisk(tree: Tree, cwd = ROOT): Tree {
-  const lines = git(["status", "--porcelain=v1", "-z", "--untracked-files=all", "--", ".", ...HOLDOUT_PATHSPECS], cwd).split("\0");
-  const paths: string[] = [];
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i] as string;
-    if (l.length < 4) continue;
-    paths.push(l.slice(3));
-    if (/^[RC]/.test(l)) i++; // a rename's or copy's source follows
-  }
-  if (!paths.length) return tree;
-  const blobs = new Map(tree.blobs);
-  const folders = new Map(tree.folders);
-  const texts = new Map<string, string>();
-  const listed = (p: string) => !p.includes("/") || /^(packages|tests|scripts|data)\//.test(p);
-  const present = paths.filter((p) => existsSync(join(cwd, p)) && statSync(join(cwd, p)).isFile());
-  const ids = present.length ? git(["hash-object", "--", ...present], cwd).trim().split("\n") : [];
-  const idOf = new Map(present.map((p, i) => [p, ids[i] as string]));
-  const moved = new Map<string, string[]>();
-  for (const p of paths) {
-    const id = idOf.get(p);
-    const tops = p.includes("/") ? [p.split("/")[0] as string, ...(p.startsWith("tests/snapshots/") ? ["tests/snapshots"] : [])] : [];
-    for (const top of tops) if (folders.has(top)) moved.set(top, [...(moved.get(top) ?? []), `${p}:${id ?? "gone"}`]);
-    if (!listed(p)) continue;
-    if (id === undefined) blobs.delete(p);
-    else {
-      blobs.set(p, id);
-      if (p.endsWith(".ts")) texts.set(p, readFileSync(join(cwd, p), "utf8"));
-    }
-  }
-  for (const [d, ps] of moved) folders.set(d, `worktree:${createHash("sha256").update(`${folders.get(d)}\n${ps.sort().join("\n")}`).digest("hex").slice(0, 32)}`);
-  return { commit: `${tree.commit}+worktree`, blobs, folders, text: (p) => texts.get(p) ?? (blobs.get(p) === tree.blobs.get(p) ? tree.text(p) : ""), blobOf: (p) => blobs.get(p) ?? (idOf.has(p) ? (idOf.get(p) as string) : tree.blobOf(p)) };
 }
 
 /**

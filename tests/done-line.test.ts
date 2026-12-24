@@ -8,6 +8,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { HOLDOUT_PATHSPECS } from "../scripts/holdout-paths.ts";
 import { runRecordFile } from "../scripts/runstate.ts";
 
 const LIB = resolve(import.meta.dirname, "../scripts/done-line.ts");
@@ -80,7 +81,7 @@ describe("the EFSIM-DONE line (scripts/done-line.ts)", () => {
 
   it("leaves no logic in a shell file: each tracked .sh is one `exec node <script>.ts` line (round 10, the owner)", () => {
     const root = resolve(import.meta.dirname, "..");
-    const files = spawnSync("git", ["ls-files", "*.sh", "*.bash", ":!fixtures/holdout"], { cwd: root, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
+    const files = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.sh", "*.bash", ...HOLDOUT_PATHSPECS], { cwd: root, encoding: "utf8" }).stdout.split("\n").filter(Boolean);
     expect(files.length).toBeGreaterThan(0);
     for (const f of files) {
       const code = readFileSync(join(root, f), "utf8").split("\n").filter((l) => l.trim() && !l.trim().startsWith("#"));

@@ -115,10 +115,12 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (docs/design/rules.md "Which engine plays it"); the guided search, `gear
   --rules`, `gear-loop` and `diagnose` play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses, the rollouts and
-  `rules --contribution` are still the old engine's; a table of `diagnose`
-  comes from what the core recorded (packages/lean diagnosis.ts), its test
-  on a fight small enough to count by hand (tests/lean-diagnosis.test.ts);
+  naming what it lacks; what a kept list misses and the rollouts are still
+  the old engine's; a table of `diagnose` or of `rules --contribution`
+  comes from what the core recorded (packages/lean diagnosis.ts,
+  contribution.ts), its test on a fight small enough to count by hand
+  (tests/lean-diagnosis.test.ts, tests/lean-contribution.test.ts); a team
+  the core refuses has no contribution report, which says so;
   a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
@@ -427,11 +429,11 @@ by which files, a .ts file by its code without comments (test-inputs.ts
 codeIds: a comment alone reaches nothing), and whether snapshots:update
 finds a kept run of its inputs (it says why it runs that step); round
 68), and `npm run
-lint:changed` (ESLint on the files changed since `main`, seconds, its
+lint:changed` (ESLint on the files changed since `main` and the
+project's typecheck, incremental; its
 last line `EFSIM-DONE lint-changed pass|fail` after a `FAIL:` line per
-failed step, the
-typecheck of the changed files and their direct importers when the
-whole one doesn't run, the test files naming a declaration a changed
+failed step, which names the failing tests; the test files naming a
+declaration a changed
 script or package changed (test-inputs.ts namedTestsOf: by its code
 uses, comments and prose left out; a name more than eight files use
 without importing it, "too common", by its importers, `--related
@@ -439,11 +441,14 @@ without importing it, "too common", by its importers, `--related
 changed function, one hop, callersOf, round 84) within 30 s of their
 premerge times, a changed source's
 own test file (tests/<base>.test.ts) beside that budget, the rest named
-(`--named-budget <s>`, 0 names them only; a vitest step whose only
-failures are timeouts re-runs those files alone with a 300 s timeout, as
-premerge does, and a pass there is a pass the commit guard takes,
-lint-changed.ts vitestWithRerun, round 72; a changed file whose code an
-added file took runs the tests quoting its path, moveSources), a line at
+(`--named-budget <s>`, 0 names them only); a test file that passed at
+the same inputs, here or in premerge, isn't run again, nor by premerge
+after a pass here (round 110); files that only timed out re-run alone
+with a 300 s timeout, as in premerge; a tests/slow/ file is named, never
+run; a failure a later commit mends:
+`-- --expect "<words of its line>"`, never `--no-verify`, which hides
+the next one too (round 110); a changed file whose code an
+added file took runs the tests quoting its path, moveSources; a line at
 its start when the branch, its uncommitted changes included, reaches the
 pending logs' check (round 68; each tests/ or scripts/ file of it with
 the import path from the pending test that holds it: a test-only flag
@@ -467,7 +472,7 @@ for a change to accuracy.ts, measure.ts or identity.ts,
 landing-value-readers for an added `.exact` line, the WORKER_FILES check
 for a change to a worker module (scripts/measure-worker.ts,
 scripts/measure-jobs/), the fakeReplay tests
-and the typecheck when BuffReplay or tests/helpers/replay.ts changed, and
+when BuffReplay or tests/helpers/replay.ts changed, and
 a changed kit file's game buffs whose applying hits or triggers changed
 (scripts/kit-appliers.ts: the log check reads a game buff's appliers, so
 a log-only correction takes a kit buff of its own)).
@@ -549,7 +554,7 @@ on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
 tight|logs|casual|<profile.json>` on `rules`, `gear
---rules` and `gear-loop` (`diagnose` has none yet); `efsim player [<rules.json>…]` prints the profiles and a
+--rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
@@ -1630,16 +1635,17 @@ complex to verify"):
   needs a file; tests/done-line.test.ts checks). Commit messages: write a
   new `scratch/msg-<n>.txt` per commit with the Write tool (a new file
   needs no Read first), then `git commit -F scratch/msg-<n>.txt -- <paths>`
-  (a new file `git add`ed first; the guard refuses a commit by pathspec
+  (a new file `git add`ed first; the guard refuses a commit
   of a path git doesn't know, or of TypeScript `npm run lint:changed`
   didn't pass at those contents, scratch/lint-changed.json, a file
   restored to the merge base's text counted as passed; beside another
   change's failure, `npm run lint:changed -- --paths <files>` checks
   those alone and adds their pass to the record, round 73; `--no-verify`
   overrides; and a message file holding the last commit's message after
-  git's cleanup, the subject of one of the branch's last ten commits, or
-  written before HEAD was committed: a Write refused in the same batch,
-  round 70; `--amend` passes)
+  git's cleanup or the subject of one of the branch's last ten commits,
+  round 70, `--amend` aside; rewording alone: `git commit --amend --only
+  -F <file>`: without `--only` or paths an amend takes all that is
+  staged, refused where the last commit didn't touch it, round 110)
   (one function's hunks of a file alone: `node scripts/commit-hunks.ts
   <file> --function <name> -F scratch/msg.txt`, `--with-imports`: the
   import hunks the function's hunks need: it applies the hunks by
@@ -1651,8 +1657,8 @@ complex to verify"):
   round 68) (by pathspec; `git mv` / `git rm` stage on their own, but only the
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
-  call of its own once the checks passed, never chained after them (`…
-  | head && git commit` commits on head's exit status). The words
+  call of its own once the checks passed, never chained after them (the
+  guard refuses TypeScript so). The words
   `source`, `eval` and `exec` are refused anywhere in a command, as an
   argument too (`node scratch/x.ts source` was): name things otherwise.
 - Never a heredoc or a multi-line `python3 -c`, even where one has worked
@@ -1770,8 +1776,8 @@ complex to verify"):
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
-  `diagnose`, take seconds to a minute of one thread: no lock, unless it
-  plays on the old engine (`--contribution`). Minutes of
+  `diagnose`, take seconds to a minute of one thread: no lock, unless its
+  first line says it played on the old engine. Minutes of
   CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs

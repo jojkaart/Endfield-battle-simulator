@@ -82,7 +82,7 @@ export function follow(kits: Partial<Record<Name, Kit>>, { opener = [], rules = 
 }
 
 /** What a hit of 100% ATK does without a modifier. */
-const UNIT = 312.58810258171377;
+export const UNIT = 312.58810258171377;
 
 function hitName(hit: { readonly operator: string; readonly skillId: string; readonly hitId: string } | undefined): string {
   if (!hit) return "nothing";

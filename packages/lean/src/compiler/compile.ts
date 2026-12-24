@@ -23,11 +23,11 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { Applications } from "./applies.ts";
-import { Buffs, type FasterCooldowns } from "./buffs.ts";
+import { Buffs, type EnergyEfficiency, type FasterCooldowns } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
 import { Classes, type DamageClass } from "./classes.ts";
 import { Expressions, times } from "./expressions.ts";
-import type { FoldedHit, Part } from "./folded.ts";
+
 import { Gaps } from "./gaps.ts";
 import { Hits, type HitName, type SpSource } from "./hits.ts";
 import { rhythms } from "./enemy.ts";
@@ -44,6 +44,7 @@ export interface Names {
   readonly operators: readonly string[];
   /** By operator, a full gauge of their ultimate. */
   readonly energyMax: readonly number[];
+  readonly energyEfficiency: readonly EnergyEfficiency[];
   readonly controlled: number;
   /** Whether the controlled operator has a finisher. */
   readonly finisher: boolean;
@@ -66,15 +67,7 @@ export interface CompiledFight {
   /** The core's Model: all that crosses the border. */
   readonly model: object;
   readonly names: Names;
-  readonly folded: Folded;
   readonly ctx: TimelineContext;
-}
-
-/** What the numbers of a landing's hit and damage class were made of. */
-export interface Folded {
-  /** By class, then zone. */
-  readonly classes: readonly Readonly<Record<string, Part>>[];
-  readonly hits: readonly FoldedHit[];
 }
 
 export function compileFight(data: GameData, scenario: TimelineScenario): CompiledFight {
@@ -113,8 +106,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
     links: { battle: links("battle"), ultimate: links("ultimate"), buffs: buffs.links },
   };
   gaps.refuse();
-  const folded = { classes: classes.starts, hits: hits.folded };
-  return { model, names: namesOf(team, { buffs, classes, hits, skills }), folded, ctx };
+  return { model, names: namesOf(team, { buffs, classes, hits, skills }), ctx };
 }
 
 function compileStack(team: Team, expressions: Expressions, { operator, part }: Owned<StackDef>): object {
@@ -138,6 +130,7 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     finalStrikes: team.skills.flatMap(({ operator, part }, i) => (isChainAttack(team, part) && skillSpGain(team.ctx, team.id(operator), part.skillId) > 0 ? [i] : [])),
     operators: team.builds.map((build) => build.operator),
     energyMax: team.builds.map((build) => maxEnergy(team.ctx, build.operator)),
+    energyEfficiency: team.builds.map((_, operator) => parts.buffs.energyEfficiency(operator)),
     skills: team.skills.map(({ operator, part }) => ({ operator, id: part.skillId, label: part.label ?? part.skillId })),
     hits: parts.hits.names,
     buffs: [...ids, ...carried],
@@ -153,7 +146,6 @@ function namesOf(team: Team, parts: { readonly buffs: Buffs; readonly classes: C
     })),
   };
 }
-
 
 function compileOperator(team: Team, { applications, classes, expressions, hits }: { readonly applications: Applications; readonly classes: Classes; readonly expressions: Expressions; readonly hits: Hits }, operator: number): object {
   const { ctx } = team;
@@ -183,7 +175,7 @@ function enemyRules(team: Team, skills: Skills): object {
     staggerBar: bar,
     staggerNodes: ctx.enemy.staggerNodes.map((share) => share * bar),
     staggeredFrames: staggerFrames(ctx),
-    staggeredDamage: 1 + data.constants.staggerDamageTaken,
+    staggeredMoreDamage: data.constants.staggerDamageTaken,
     breakCurve: skills.curve(new Array<number>(breakHoldFrames(ctx.scenario.options.assume)).fill(0)),
     inflictionFrames: INFLICTION_FRAMES,
     vulnerableFrames: VULNERABLE_FRAMES,

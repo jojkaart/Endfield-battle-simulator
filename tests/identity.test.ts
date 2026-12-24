@@ -5,6 +5,7 @@ import { canonicalJson, comparable, dataPartsLine, engineSourcesLine, entryPart,
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { PENDING_WRITERS } from "../scripts/snapshots.ts";
 import { ImportGraph, treeAt } from "../scripts/test-inputs.ts";
+import { diskCommit } from "./helpers/disk.ts";
 
 describe("identity's data parts", () => {
   it("names the sections and, per kit, its fields, saying where only the notes moved", () => {
@@ -147,7 +148,7 @@ describe("identity's entry part", () => {
       "vitest.shared.ts": "both configs' shared part",
     };
     const writer = (p: string) => PENDING_WRITERS.some((w) => (w.endsWith("*") ? p.startsWith(w.slice(0, -1)) : p === w));
-    const closure = [...new ImportGraph(treeAt("HEAD")).closure("tests/slow/logs-pending-1.test.ts", false)].filter((p) => !p.startsWith("packages/"));
+    const closure = [...new ImportGraph(treeAt(diskCommit())).closure("tests/slow/logs-pending-1.test.ts", false)].filter((p) => !p.startsWith("packages/"));
     expect(closure.filter((p) => !writer(p) && !(p in notWriters)), "a file new in the pending step's closure: a PENDING_WRITERS pathspec (scripts/snapshots.ts) or a notWriters line here").toEqual([]);
     expect(Object.keys(notWriters).filter((p) => !closure.includes(p)), "a notWriters line for a file the closure no longer reads").toEqual([]);
   });

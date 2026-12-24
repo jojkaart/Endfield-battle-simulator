@@ -9,7 +9,10 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped](2026-12-24-02-round-108-the-build-the-gear-step-that-plays-less-ends.md)
+- [2026-12-24: Friction round 110: the paperwork](2026-12-24-01-friction-round-110-the-paperwork.md)
+- [2026-12-23: Contribution on the lean core, and what passes on ultimate energy](2026-12-23-22-contribution-on-the-lean-core-and-what-passes-on-ultimate.md)
 - [2026-12-23: Round 108: a gear search that plays less, planned](2026-12-23-20-round-108-a-gear-search-that-plays-less-planned.md)
+- [2026-12-23: The checks before a commit run once per state of their inputs](2026-12-23-19-the-checks-before-a-commit-run-once-per-state-of-their.md)
 - [2026-12-23: Jobs waiting behind the test lock (round 110, agent A)](2026-12-23-18-jobs-waiting-behind-the-test-lock-round-110-agent-a.md)
 - [2026-12-23: Round 104: ultimates ready together](2026-12-23-16-round-104-ultimates-ready-together.md)
 - [2026-12-23: The diagnosis comes from the lean core](2026-12-23-15-the-diagnosis-comes-from-the-lean-core.md)

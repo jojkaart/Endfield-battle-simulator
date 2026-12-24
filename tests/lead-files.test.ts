@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { sharedCliLines, sharedCliModules, briefFiles, checkFilesLine, commandModule, commandSources, exportedDeclarations, filesLineFlags, holderFields, holderPattern, KINDS, kindsFor, mayTouchLine, namedImports, profileSourceFiles, RECORD_PATHS, recordPath, writerPattern } from "../scripts/lead-files.ts";
 import { execFileSync } from "node:child_process";
 import { changedFunctions, declaredIn, FAMILIES, FAMILY_DIRS, NO_FAMILY, withDefaults, withFamilyMembers, familyCounts, isCode, leadFiles, parseSplit, splitSpans, unclaimedFiles, unheldFamilyFiles } from "../scripts/lead-files.ts";
+import { HOLDOUT_PATHSPECS } from "../scripts/holdout-paths.ts";
 import { ROOT } from "./logverdicts.ts";
 import { declaredNames } from "../scripts/check-links.ts";
 
@@ -75,7 +76,7 @@ describe("lead-files --files-line", () => {
 });
 
 describe("lead-files --record", () => {
-  const grep = (pattern: string, word: boolean, under: readonly string[] = ["packages"]) => (execFileSync("git", ["grep", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean).sort();
+  const grep = (pattern: string, word: boolean, under: readonly string[] = ["packages"]) => (execFileSync("git", ["grep", "--untracked", "-l", word ? "-w" : "-E", word ? "-F" : "-e", pattern, "--", ...under, ":!scripts/lead-files.ts", ...HOLDOUT_PATHSPECS], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean).sort();
   it("finds every step's file in this checkout (a declaration that moves keeps its step right; none may go missing)", () => {
     for (const kind of Object.keys(RECORD_PATHS)) {
       const r = recordPath(kind, grep);
@@ -149,7 +150,7 @@ describe("lead-files --record", () => {
   // Round 73 (the round-72-enemy-clock report point 1): context.ts enemyActionsOf reads `scenario.enemyActions` and
   // never names EnemyActionSpec, so the type's files left it out of the brief.
   it("adds the files reading a holder's field (type:<Name> with lines)", () => {
-    const lines = (pattern: string, under: readonly string[]) => (execFileSync("git", ["grep", "-h", "-E", "-e", pattern, "--", ...under, ":!scripts/lead-files.ts"], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean);
+    const lines = (pattern: string, under: readonly string[]) => (execFileSync("git", ["grep", "--untracked", "-h", "-E", "-e", pattern, "--", ...under, ":!scripts/lead-files.ts", ...HOLDOUT_PATHSPECS], { cwd: ROOT, encoding: "utf8" }) || "").split("\n").filter(Boolean);
     const spec = recordPath("type:EnemyActionSpec", grep, lines);
     const readers = spec.steps.find((s) => s.what.startsWith("the files reading a holder's field"));
     expect(readers?.what).toContain(".enemyActions");

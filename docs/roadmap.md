@@ -124,27 +124,19 @@ only where it hides such a mechanism.
   before stage 2. Stage 3 ([plan](design/lean-core-stage3.md)) has begun:
   `efsim rules` plays on it (round 103), and so does whatever only asks
   for a list's DPS (round 105): guided search, gear on rules, `gear-loop`,
-  `diagnose`, its tables too (round 107). Next its step 4, contribution;
+  `diagnose`, its tables too, and `rules --contribution` (round 107).
+  Next its step 5, what the core still refuses;
   what makes a search with rollouts slow now are the rollouts, on the old
   engine until stage 4; they are two thirds of a gear loop's time, so they come
   over next (round 111). The gear step itself stays as round 104 left it, 11%
   cheaper: a screen of every loadout ended behind it
   ([round 108](design/gear.md#a-gear-search-that-plays-less-round-108)).
 - **Friction rounds** ([friction/](friction/README.md)): the last one
-  round 84 (2026-12-22, four agents and a fresh paperwork agent; 69
-  points of rounds 73 to 81: 44 done, 24 carried, 1 already so; summary
-  [2026-12-22-round-84.md](friction-done/2026-12-22-round-84.md): A: a
-  changed function's callers' tests in lint:changed, `journal.ts round`;
-  B: bench's `decided`, the CLI's young generation measured,
-  repeat-bound.ts, `with-lock --each` and `--at`'s outputs kept; C: the
-  example checks' false cuts, `efsim rules` over different teams,
-  guided-ab `--weak`; D: `zmdlogs unaided --by-hit`, `--stagger`,
-  `--windows --summary`); next: the backlog
-  ([2026-12-22-backlog-after-round-84.md](friction/2026-12-22-backlog-after-round-84.md):
-  20 points, many in the engine's records and the log replay) and the
-  reports of rounds 82, 83, 84 and 87, more than one round (`node
-  scripts/friction.ts size`);
-  its accuracy list
+  round 110 (2026-12-24, [summary](friction-done/2026-12-24-round-110.md):
+  all 192 points sorted, the lock's queue and the checks before a commit
+  done); next: [its backlog](friction/2026-12-24-backlog-after-round-110.md),
+  six shares, the lean core's tools first;
+  the accuracy list ([after round 84](friction-done/2026-12-22-backlog-after-round-84.md))
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain; both built in part, held back),
   Typhoeus's slot-named cast events read by slot,
@@ -278,8 +270,9 @@ only where it hides such a mechanism.
 - **Contribution:** `efsim rules --contribution` (round 75) credits
   buffs, debuffs, statuses and Stagger, and (round 76) the SP-funded
   damage by the team's skill SP, with the SP rate and the controlled
-  operator's effect; next Si's recorded burst passing on its recorded
-  hits' credit.
+  operator's effect, and (round 107, on the lean core) an ultimate's by
+  the energy a teammate's buff gave. One step only, a recorded burst its
+  recorder's: settled.
 - **Planning after phase 3:** cheaper macros, a setup value that doesn't
   overvalue held pieces, skeletons that aren't greedy; the owner's opener
   and loop with Arcane in WILL; Ink Melt next to the owner's team.
