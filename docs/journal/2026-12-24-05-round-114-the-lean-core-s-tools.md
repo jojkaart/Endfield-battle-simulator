@@ -13,7 +13,7 @@ No rule of the core changes.
 - *`random` plays on after a difference* and lists every seed; one that is meant to differ is known by its seed (`MEANT` in
   lean-made-up.ts) and no failure; the last line says what the fights had, so that 100 equal ones without the thing they
   were run for show it.
-- *`same --against <ref>`*: both commits' compiler, player and core over 305 fights, exactly equal, in about a minute.
+- *`same --against <ref>`*: both commits' compiler, player and core over 546 fights, exactly equal, in about a minute.
   *`speed --against <ref>,…`* does what the lean-cost probe did, which is gone.
 - *The mutation test names the fight* that has an entry nothing shows, and takes some entries alone: seconds in place of
   five minutes.
@@ -26,8 +26,14 @@ No rule of the core changes.
   "differed", since the comparison had begun to ask for what the probe didn't record. Nobody had run it since. As a test
   it can't happen again. All the examples are equal, the three that differed in round 96 too.
 - A finisher can come again after a later Stagger (stagger.rs `take`, `finished = false`): only the example teams' whole
-  fights notice when that line goes, no rule's own test. Open; it wants a small test on a made-up kit.
+  fights noticed when that line went. It has a test on a made-up kit now.
 - lean-core.md named three seeds that differ for a meant reason and were equal by now. It names the list instead.
+
+**The review** found three tools that said "proved" where nothing was, all fixed: `same` called a core equal that had lost
+a rule of Corrosion's (305 of 305: no example team has it; the made-up kits of `random` are in it now, and find it);
+`break` took a test that was red anyway, or a file that didn't load, for one that holds; a seed of `MEANT` passed
+whatever its difference was. And cargo, which goes by the files' times, could have kept another state's core under a key,
+now for every checkout: the key is a flag of the build.
 
 **Decided against:** a parameter for the advice in bench-noise.ts (bench and lean.ts have different options, a sentence each
 is less); a helper that finds a frame with a quick or slow draw (one test needed it).
