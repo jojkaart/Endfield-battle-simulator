@@ -38,6 +38,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
 import ts from "typescript";
 import { applyEdits, editStatus, parseEdits, type FileEdits } from "./edit.ts";
 import { printHelp } from "./usage.ts";
@@ -219,17 +220,14 @@ export function editsStaging(editsTexts: readonly string[], readIndex: (path: st
   return { stages: [...texts].map(([path, text]) => ({ path, text, create: created.has(path) })), errors: [] };
 }
 
+interface Options {
+  readonly message: string | undefined;
+  readonly dry: boolean;
+  readonly typecheck: boolean;
+}
+
 /** commit-hunks --edits: stage (and with -F commit) the edits files' blocks alone. */
-function editsMain(argv: string[]): number {
-  const at = argv.indexOf("--edits");
-  const editsFiles: string[] = [];
-  for (let i = at + 1; i < argv.length && !(argv[i] as string).startsWith("-"); i++) editsFiles.push(argv[i] as string);
-  const msgAt = argv.indexOf("-F");
-  const message = msgAt >= 0 ? argv[msgAt + 1] : undefined;
-  if (!editsFiles.length || (msgAt >= 0 && !message)) {
-    process.stderr.write("usage: node scripts/commit-hunks.ts --edits <edits file>… [-F <message file>] [--dry-run] [--no-typecheck]\n");
-    return 2;
-  }
+function editsMain(editsFiles: readonly string[], { message, dry, typecheck }: Options): number {
   const readIndex = (p: string) => {
     const r = git(["show", `:${p}`]);
     return r.status === 0 ? r.stdout : undefined;
@@ -246,14 +244,14 @@ function editsMain(argv: string[]): number {
     return 1;
   }
   for (const s of stages) process.stdout.write(`commit-hunks --edits: ${s.path}: ${s.create ? "a new file, staged whole" : readIndex(s.path) === s.text ? "no change against the index" : "the blocks' changes"}\n`);
-  if (argv.includes("--dry-run")) return 0;
+  if (dry) return 0;
   const paths = new Set(stages.map((s) => s.path));
   const others = git(["diff", "--cached", "--name-only"]).stdout.split("\n").filter((f) => f && !paths.has(f));
   if (message && others.length) {
     process.stderr.write(`commit-hunks --edits: other files are staged (${others.length}): -F would commit them too; unstage them first\n`);
     return 1;
   }
-  if (!argv.includes("--no-typecheck")) {
+  if (typecheck) {
     for (const s of stages.filter((x) => /\.tsx?$/.test(x.path))) {
       const work = readWork(s.path) ?? "";
       const before = new Set(fileErrors(ROOT, s.path, work).map((l) => l.replace(/:\d+:/, ":")));
@@ -284,16 +282,37 @@ function editsMain(argv: string[]): number {
   return 0;
 }
 
+const USAGE = `usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [--with-imports] [-F <message file>] [--dry-run] [--no-typecheck]
+       node scripts/commit-hunks.ts --edits <edits file>… [-F <message file>] [--dry-run] [--no-typecheck]
+`;
+
+/** The command line's words; throws on an option it doesn't know. */
+function parsed(argv: string[]) {
+  const options = {
+    edits: { type: "string", multiple: true },
+    function: { type: "string", multiple: true },
+    "with-imports": { type: "boolean", default: false },
+    message: { type: "string", short: "F" },
+    "dry-run": { type: "boolean", default: false },
+    "no-typecheck": { type: "boolean", default: false },
+  } as const;
+  const { values, positionals } = parseArgs({ args: argv, allowPositionals: true, options });
+  return { edits: values.edits ?? [], names: (values.function ?? []).flatMap((n) => n.split(",")).filter(Boolean), withImports: values["with-imports"], files: positionals, message: values.message, dry: values["dry-run"], typecheck: !values["no-typecheck"] };
+}
+
 function main(argv: string[]): number {
-  if (argv.includes("--edits")) return editsMain(argv);
-  const file = argv.find((a, i) => !a.startsWith("-") && !["--function", "-F"].includes(argv[i - 1] ?? ""));
-  const names = argv.flatMap((a, i) => (argv[i - 1] === "--function" ? a.split(",") : [])).filter(Boolean);
-  const msgAt = argv.indexOf("-F");
-  const message = msgAt >= 0 ? argv[msgAt + 1] : undefined;
-  const dry = argv.includes("--dry-run");
-  const typecheck = !argv.includes("--no-typecheck");
-  if (!file || !names.length || (msgAt >= 0 && !message)) {
-    process.stderr.write("usage: node scripts/commit-hunks.ts <file.ts> --function <name>[,<name>…] [--with-imports] [-F <message file>] [--dry-run]\n");
+  let given: ReturnType<typeof parsed>;
+  try {
+    given = parsed(argv);
+  } catch (e) {
+    process.stderr.write(`commit-hunks: ${(e as Error).message}\n${USAGE}`);
+    return 2;
+  }
+  const { edits, names, withImports, files, message, dry, typecheck } = given;
+  const [file, ...more] = files;
+  if (edits.length && !names.length && !withImports) return editsMain([...edits, ...files], given);
+  if (edits.length || !file || more.length || !names.length) {
+    process.stderr.write(USAGE);
     return 2;
   }
   const rel = relative(ROOT, resolve(file));
@@ -311,7 +330,7 @@ function main(argv: string[]): number {
   }
   const { hunks } = zeroContextHunks(diff.stdout);
   const inside = hunksIn(hunks, [...spans.values()]);
-  const imports = argv.includes("--with-imports") ? importHunksFor(source, hunks, inside.map((c) => c.hunk), rel) : [];
+  const imports = withImports ? importHunksFor(source, hunks, inside.map((c) => c.hunk), rel) : [];
   const chosen = [...inside, ...imports.map((hunk) => ({ hunk, straddles: false, import: true }))];
   process.stdout.write(`commit-hunks: ${rel}: ${inside.length} of ${hunks.length} hunk(s) inside ${names.map((n) => `${n} (lines ${spans.get(n)?.from}–${spans.get(n)?.to})`).join(", ")}${imports.length ? `, and ${imports.length} import hunk(s) they need` : ""}\n`);
   for (const c of chosen) process.stdout.write(`  ${c.hunk.header}${c.straddles ? "  (straddles the edge: taken whole)" : ""}${"import" in c ? "  (an import they need: --with-imports)" : ""}\n`);
@@ -343,7 +362,7 @@ function main(argv: string[]): number {
     const before = new Set(fileErrors(ROOT, rel, source).map((l) => l.replace(/:\d+:/, ":")));
     const fresh = fileErrors(ROOT, rel, staged).filter((l) => !before.has(l.replace(/:\d+:/, ":")));
     if (fresh.length) {
-      process.stderr.write(`commit-hunks: the staged ${rel} has typecheck errors the working file doesn't (a hunk it needs left out?${argv.includes("--with-imports") ? "" : " an import: --with-imports"}): nothing staged\n${fresh.map((l) => `  ${l}`).join("\n")}\n`);
+      process.stderr.write(`commit-hunks: the staged ${rel} has typecheck errors the working file doesn't (a hunk it needs left out?${withImports ? "" : " an import: --with-imports"}): nothing staged\n${fresh.map((l) => `  ${l}`).join("\n")}\n`);
       return 1;
     }
   }
