@@ -26,7 +26,7 @@ const LISTS = [
   "examples/si-mimino-rossi-akekuri.scenario.json:examples/si-mimino-rossi-akekuri.rules.json",
   "examples/variants/si-mimino-rossi-akekuri-new-gear.scenario.json:examples/variants/si-mimino-rossi-akekuri-new-gear-casual.rules.json",
   ...["gilberta", "perlica", "pogranichnik", "arcane"].flatMap((x) => [si(x, `${x}-rossi-akekuri`), si(x, `${x}-rossi-akekuri-precise`)]),
-  ...["new-gear", "embers"].map((x) => `examples/variants/si-gilberta-rossi-akekuri-${x}.scenario.json:examples/variants/si-gilberta-rossi-akekuri-${x}.rules.json`),
+  "examples/variants/si-gilberta-rossi-akekuri-new-gear.scenario.json:examples/variants/si-gilberta-rossi-akekuri.rules.json",
   "examples/typhoeus-arcane-liino-kay.scenario.json:examples/variants/typhoeus-arcane-liino-kay-casual.rules.json",
   "examples/typhoeus-arcane-liino-kay.scenario.json:examples/typhoeus-arcane-liino-kay.rules.json",
   ...["typhoeus-arcane-liino-perlica", "estella-si-akekuri-arcane", "ink-melt"].map((x) => `examples/${x}.scenario.json:examples/${x}.rules.json`),

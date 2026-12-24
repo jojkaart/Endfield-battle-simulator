@@ -259,11 +259,12 @@ only where it hides such a mechanism.
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
   casual lists of round 106 (58,297), a new precise one of round 118 (79,212, +6.0%; new gear 87,257,
-  +6.2%); for Mimino's slot Gilberta is first (+17.4% casual, +23.3% precise), then Pogranichnik and
+  +6.2%); for Mimino's slot Gilberta is first (+26.3% casual with round 118's list, 75,947; +23.3%
+  precise), then Pogranichnik and
   Perlica. Si is the one to control (Akekuri −1.1% ± 1.1 casual, −5.2% ± 0.2 precise with her own list).
-  Next the casual lists under round 119's player, the other candidates' precise ones, and Laevatain
+  Next Mimino's casual list under round 119's player, the other candidates' lists, and Laevatain
   in Mimino's slot (its row predates round 97). New gear for both teams since round 104
-  (+7.0% casual, +3.3% precise with Gilberta; +7.0% and +10.2% with Mimino). Estella's team has a second
+  (+5.2% casual, +3.3% precise with Gilberta; +7.0% and +10.2% with Mimino). Estella's team has a second
   list for fast reactions (+6.9%); Ink Melt's stays (+2.5% was the most, harder to play).
 - **The search stops early, and sustained DPS flatters some openers** (round 118; docs/design/rules.md
   "It stops early", "The report"): a walk on from its result gave +4.7 to +10.9%; count the opener's
