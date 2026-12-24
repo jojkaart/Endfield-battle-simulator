@@ -5,7 +5,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { Attr, type KitBuff, type KitTrigger, type PolicyRule, type RuleList } from "@efsim/engine";
-import { LeanCore, builtCore, compileFight } from "@efsim/lean";
+import { LeanCore, builtCore, compileFight, energyAtStart } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { CASUAL, IDS, STEADY, follow, play, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
@@ -278,20 +278,21 @@ describe("a rule", () => {
 describe("presses known before the fight", () => {
   const glows: Kit = { skills: { strike }, buffs: [buff("on", 1)], triggers: [onStrike("on", { kind: "buff", buff: "on" }, { by: "self" })] };
   const { data, scenario } = fightOf({ a: glows, b: { skills: { strike } } }, upTo(100));
-  const { model } = compileFight(data, scenario);
+  const { model, names } = compileFight(data, scenario);
   const core = new LeanCore(model, "checked");
+  const energy = energyAtStart(names, scenario);
   const [first, second] = [0, 1];
 
   it("are made whatever a press waits for, or left out where they couldn't start", () => {
     // The second one comes before the first landed, and cuts it off if it is made.
     const presses = [[0, first], [1, first], [1, second], [50, first]] as const;
-    const landed = (onlyWhatStarts: boolean) => core.playOne(1, { presses, onlyWhatStarts }, { record: true }).statistics.record?.landings.map(({ frame }) => frame);
+    const landed = (onlyWhatStarts: boolean) => core.playOne(1, { presses, onlyWhatStarts }, { energy, record: true }).statistics.record?.landings.map(({ frame }) => frame);
     expect([landed(false), landed(true)]).toEqual([[6, 6, 55], [5, 6, 55]]);
   });
 
   it("show the buffs at the end of each frame asked for, a press on it already made", () => {
     const presses = [[10, first]] as const;
-    const { buffs } = core.playOne(1, { presses, buffsAt: [9, 10, 39, 40, 100] });
+    const { buffs } = core.playOne(1, { presses, buffsAt: [9, 10, 39, 40, 100] }, { energy });
     expect(buffs.map((on) => on.map(({ given, ends, kept_by }) => [given, ends, kept_by]))).toEqual([[], [[10, 40, null]], [[10, 40, null]], [], []]);
   });
 });

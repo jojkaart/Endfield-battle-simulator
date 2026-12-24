@@ -2,7 +2,7 @@
 // the same rule list, and every landing, the state at the end and the run's own numbers are compared. Frames, hits and
 // crits must be equal; damage may differ by the order in which sums are added.
 import { ATK_SNAPSHOT_ZONES, FPS, PLAYER_PROFILES, advance, applyNow, comboReadyFrame, createContext, hitAt, hitCount, init, playRules, type GameData, type LandedHit, type PlayerProfile, type PolicyRun, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
-import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
+import { compileFight, energyAtStart, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { CARRIED_LINK, LINK, isOnlyOurs } from "./compiler/team.ts";
 import { Unsupported } from "./compiler/gaps.ts";
@@ -61,9 +61,9 @@ export class ComparedFight {
     const { names } = this.compiled;
     const { run, ctx } = this.engineRun(seed);
     const engine = engineReplay(ctx, run.rotation);
-    const also = { record: true, looks: true, endState: true };
-    const byPresses = compareFight(engine, this.core.playOne(seed, { presses: pressesOf(names, run.rotation) }, also), names);
-    const own = this.core.playOne(seed, { rules: compileRules(names, this.list, this.player) }, also);
+    const how = { energy: energyAtStart(names, this.scenario), record: true, looks: true, endState: true };
+    const byPresses = compareFight(engine, this.core.playOne(seed, { presses: pressesOf(names, run.rotation) }, how), names);
+    const own = this.core.playOne(seed, { rules: compileRules(names, this.list, this.player) }, how);
     const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
     return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)] };
   }
@@ -100,7 +100,7 @@ export class ComparedFight {
     const { model, names } = this.compiled;
     const rotation = run.rotation.filter(({ at }) => (at as number) <= frame);
     const core = new LeanCore({ ...model, fightFrames: frame }, "checked");
-    const report = core.playOne(seed, { presses: pressesOf(names, rotation) }, { record: true, endState: true });
+    const report = core.playOne(seed, { presses: pressesOf(names, rotation) }, { energy: energyAtStart(names, this.scenario), record: true, endState: true });
     const state = engineReplay(ctx, rotation, frame);
     return { state, problems: compareStates(state, report, names) };
   }
@@ -142,7 +142,7 @@ interface CoreState {
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
   readonly sp: { readonly amount: number; readonly returned: number; readonly counted_at: number; readonly paused_until: number };
-  readonly energy: { readonly amounts: readonly number[] };
+  readonly energy: readonly number[];
   readonly stacks: { readonly counts: readonly number[] };
   readonly cooldowns: { readonly over: readonly number[] };
   readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly on: "Anything" | { readonly By: number } | { readonly Of: number } }[] };
@@ -450,7 +450,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     casts: state.casts,
     controlled: state.acts.controlled,
     cooldowns: state.cooldowns.over.map((over, skill) => cooldownOver(names, state, over, skill)),
-    energy: state.energy.amounts,
+    energy: state.energy,
     energyGiven: together(energy.map(({ to, from, amount }) => [`${names.operators[to]} ${energySource(from)}`, amount])),
     energyLost: together(energy.map(({ to, lost }) => [names.operators[to] as string, lost])),
     frozenUntil: Math.max(...statuses.frozen_until, now),

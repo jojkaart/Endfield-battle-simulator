@@ -68,22 +68,24 @@ function build(tree: string, at: string): string {
 }
 
 async function pressesOf({ data, scenario, list }: Fight): Promise<Presses> {
-  const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = await import("@efsim/lean");
+  const { LeanCore, USUAL_PLAYER, compileFight, compileRules, energyAtStart } = await import("@efsim/lean");
   const { model, names } = compileFight(data, scenario);
-  return new LeanCore(model).playOne(SEEDS[0] as number, { rules: compileRules(names, list, USUAL_PLAYER) }).run?.presses.map(([frame, skill]) => [frame, skill]) as Presses;
+  return new LeanCore(model).playOne(SEEDS[0] as number, { rules: compileRules(names, list, USUAL_PLAYER) }, { energy: energyAtStart(names, scenario) }).run?.presses.map(([frame, skill]) => [frame, skill]) as Presses;
 }
 
 /** By these presses, or by the rules. */
 async function count({ data, scenario, list }: Fight, tree: string, at: string, presses: Presses | undefined): Promise<Counted> {
   const program = build(tree, at);
+  const { energyAtStart } = await import("@efsim/lean");
   const { USUAL_PLAYER, compileFight, compileRules, orderOf } = (await import(join(tree, "packages/lean/src/index.ts"))) as typeof import("@efsim/lean");
   const { model, names } = compileFight(data, scenario);
   const [modelFile, orderFile] = [join(at, "model.json"), join(at, "order.json")];
   writeFileSync(modelFile, JSON.stringify(model));
   const by = presses ? { presses } : { rules: compileRules(names, list, USUAL_PLAYER) };
   const play = (seeds: readonly number[]) => {
-    // Before round 103 a core took the presses alone, and answered with all its fights together.
-    const order = (orderOf as typeof orderOf | undefined)?.(seeds, by, {}) ?? { seeds, by, landings: false, endState: false };
+    // Before round 103 a core took the presses alone, and answered with all its fights together. One whose compiled
+    // fight still has the energy leaves it out of its order.
+    const order = (orderOf as typeof orderOf | undefined)?.(seeds, by, { energy: energyAtStart(names, scenario) }) ?? { seeds, by, landings: false, endState: false };
     writeFileSync(orderFile, JSON.stringify(order));
     const counts = join(at, `callgrind.${seeds.length}`);
     const { stdout, stderr } = run("valgrind", ["--tool=callgrind", `--callgrind-out-file=${counts}`, program, modelFile, orderFile]);

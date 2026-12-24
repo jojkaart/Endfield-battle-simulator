@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { readScenario } from "@efsim/cli";
 import { loadGameData } from "@efsim/data";
 import { createContext, replayStates, type GameData, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, compareFight, compileFight, engineReplay, pressesOf } from "@efsim/lean";
+import { LeanCore, compareFight, compileFight, energyAtStart, engineReplay, pressesOf } from "@efsim/lean";
 import { printHelp } from "../../usage.ts";
 
 const NOT_PLAYED_BY_THE_CORE = /plunging|^swap$/;
@@ -31,7 +31,7 @@ function compareRotation(data: GameData, example: TimelineScenario): { problems:
     });
   const bare = { ...scenario, rotation: [] };
   const { model, names } = compileFight(data, bare);
-  const report = new LeanCore(model).playOne(1, { presses: pressesOf(names, rotation) }, { record: true, endState: true });
+  const report = new LeanCore(model).playOne(1, { presses: pressesOf(names, rotation) }, { energy: energyAtStart(names, scenario), record: true, endState: true });
   return { problems: compareFight(engineReplay(createContext(data, bare), rotation), report, names).problems, presses: rotation.length };
 }
 

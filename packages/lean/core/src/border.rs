@@ -8,6 +8,7 @@ use crate::fight::Fight;
 use crate::model::Model;
 use crate::play::{Planned, play_presses};
 use crate::player::{Run, play_rules};
+use crate::resources::Energy;
 use crate::rules::RuleList;
 use crate::statistics::{Record, Statistics};
 use crate::tries::{Tries, play_tries};
@@ -27,6 +28,8 @@ thread_local! {
 struct Order {
     /// One fight with each.
     seeds: Vec<u32>,
+    /// What the operators start with.
+    energy: Energy,
     by: Player,
     /// Everything that landed or was given.
     record: bool,
@@ -110,14 +113,14 @@ extern "C" fn branch() {
     let tries: Tries = asked();
     MODEL.with_borrow(|model| {
         let model = model.as_ref().expect("no compiled fight is loaded");
-        let mut fight = Fight::new(model, tries.seed, Statistics::new(model, None));
+        let mut fight = Fight::new(model, tries.seed, tries.energy.clone(), Statistics::new(model, None));
         TEXT.set(serde_json::to_vec(&play_tries(model, &tries, &mut fight)).expect("an answer can't be written"));
     });
 }
 
 fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
     let record = order.record.then(|| Record::new(order.looks));
-    let mut fight = Fight::new(model, seed, Statistics::new(model, record));
+    let mut fight = Fight::new(model, seed, order.energy.clone(), Statistics::new(model, record));
     let (run, buffs) = match &order.by {
         Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
         Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed, order.looks)), Vec::new()),

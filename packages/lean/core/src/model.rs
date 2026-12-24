@@ -49,7 +49,6 @@ pub struct Model {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Operator {
-    pub energy_at_start: f64,
     pub energy_max: f64,
     /// Ultimate energy for each natural SP the team spends.
     pub energy_per_sp: Value,

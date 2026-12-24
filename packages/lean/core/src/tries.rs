@@ -6,6 +6,7 @@ use crate::model::Model;
 use crate::noticing::Noticing;
 use crate::play::{advance, start};
 use crate::player::Player;
+use crate::resources::Energy;
 use crate::rules::RuleList;
 use crate::time::Frame;
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,8 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Tries {
     pub seed: u32,
+    /// What the operators start with.
+    pub energy: Energy,
     list: RuleList,
     /// Which of its rules' needs are there is told of each moment. Nobody follows it, so nothing in it may count what
     /// the player has pressed. Only until the searches' analysis is the core's, which tells what was so.
@@ -42,7 +45,7 @@ pub struct Moment {
 }
 
 pub fn play_tries(model: &Model, tries: &Tries, fight: &mut Fight) -> Vec<Moment> {
-    let Tries { seed, list, cues, moments, horizons } = tries;
+    let Tries { seed, list, cues, moments, horizons, .. } = tries;
     let past_the_end = |frame: Frame| frame + horizons.last().unwrap_or(&0) > model.fight_frames;
     assert!(moments.is_sorted_by_key(|moment| moment.0), "the moments aren't in their order");
     assert!(horizons.is_sorted(), "the horizons aren't in their order");

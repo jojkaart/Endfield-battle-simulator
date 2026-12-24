@@ -2,7 +2,7 @@
 // doesn't know, a compiled fight the core reads otherwise than it was written, and a stop in the middle of a fight.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, energyAtStart } from "@efsim/lean";
 import { Attr, FPS, type AttrType, type EnemyData, type FoodData, type GameData, type KitApplication, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario, type ValueExpr } from "@efsim/engine";
 import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
 import { fightOf } from "../scripts/lean-kits.ts";
@@ -14,7 +14,8 @@ builtCore();
 const fight = readFight();
 const { model, names } = compileFight(fight.data, fight.scenario);
 const rules = compileRules(names, fight.list, USUAL_PLAYER);
-const load = (changed: object) => new LeanCore(changed).play([1], { rules });
+const energy = energyAtStart(names, fight.scenario);
+const load = (changed: object) => new LeanCore(changed).play([1], { rules }, { energy });
 const changed = (path: (string | number)[], value: unknown) => withLeaf(model, path, value) as object;
 
 /** An object of a kind that is refused nowhere is tried in so many kits. */
@@ -215,10 +216,10 @@ describe("the border", () => {
 
   it("says why a fight stopped, and plays the next one as if nothing had happened", () => {
     const core = new LeanCore(model);
-    const before = core.play([1], { rules });
-    expect(() => core.play([1], { presses: [[0, 9999]] })).toThrow(/the lean core stopped: .*out of bounds/s);
-    expect(core.play([1], { rules })).toEqual(before);
-    expect(() => core.play([1], { presses: [[9, 0], [3, 0]] })).toThrow("a press at frame 3 comes after frame 9 or the fight's end");
+    const before = core.play([1], { rules }, { energy });
+    expect(() => core.play([1], { presses: [[0, 9999]] }, { energy })).toThrow(/the lean core stopped: .*out of bounds/s);
+    expect(core.play([1], { rules }, { energy })).toEqual(before);
+    expect(() => core.play([1], { presses: [[9, 0], [3, 0]] }, { energy })).toThrow("a press at frame 3 comes after frame 9 or the fight's end");
   });
 });
 
@@ -231,7 +232,7 @@ describe("the numbers an operator's hits start from", () => {
       const compiled = compileFight(data, scenario);
       const { classes, hits } = compiled.model as { readonly classes: readonly { readonly operator: number; readonly start: object; readonly againstStaggered: number }[]; readonly hits: readonly { readonly operator: number; readonly damage: object }[] };
       const starts = { classes: classes.filter((x) => x.operator === 0).map((x) => [x.start, x.againstStaggered]), hits: hits.filter((x) => x.operator === 0).map((x) => x.damage) };
-      const { landings = [] } = new LeanCore(compiled.model).playOne(1, { presses: [[0, 0]] }, { record: true, looks: true }).statistics.record ?? {};
+      const { landings = [] } = new LeanCore(compiled.model).playOne(1, { presses: [[0, 0]] }, { energy: energyAtStart(compiled.names, scenario), record: true, looks: true }).statistics.record ?? {};
       return { starts, givers: landings.map(({ raises: of }) => [...new Set(of.map(({ by }) => (typeof by === "object" ? `${compiled.names.buffs[by.buff]?.owner} ${compiled.names.buffs[by.buff]?.id}, ${of.length} raises` : by)))]) };
     };
     const [without, under] = [played([]), played([lasting])];

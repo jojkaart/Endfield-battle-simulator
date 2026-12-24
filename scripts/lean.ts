@@ -41,7 +41,7 @@ import { readRules, readScenario } from "@efsim/cli";
 import { loadGameData } from "@efsim/data";
 import { PLAYER_PROFILES, rulesScenario, type Build, type GameData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import * as lean from "@efsim/lean";
-import { ComparedFight, USUAL_PLAYER, Unsupported, builtCore, compileFight, lintCore, type Gap, type Statistics } from "@efsim/lean";
+import { ComparedFight, USUAL_PLAYER, Unsupported, builtCore, compileFight, energyAtStart, lintCore, type Gap, type Statistics } from "@efsim/lean";
 import { atCommit, atDir } from "./at-commit.ts";
 import { pairWords, pairedRatio, verdictWords } from "./bench-noise.ts";
 import { breakRules } from "./lean-break.ts";
@@ -206,10 +206,10 @@ const TIMED_SEEDS = Array.from({ length: 16 }, (_, i) => 1001 + i);
 /** Plays the timed fights each time it is called; how many landings they had. Its first fight is behind it. */
 function timed({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof lean, player: PlayerProfile | null): () => number {
   const { model, names } = compileFight(data, scenario);
-  const [core, rules] = [new LeanCore(model), compileRules(names, list, player)];
-  core.play([1000], { rules });
+  const [core, rules, energy] = [new LeanCore(model), compileRules(names, list, player), energyAtStart(names, scenario)];
+  core.play([1000], { rules }, { energy });
   const landings = ({ hits, statuses }: Statistics) => [...hits, ...statuses].reduce((sum, x) => sum + x.landings, 0);
-  return () => core.play(TIMED_SEEDS, { rules }).reduce((sum, { statistics }) => sum + landings(statistics), 0);
+  return () => core.play(TIMED_SEEDS, { rules }, { energy }).reduce((sum, { statistics }) => sum + landings(statistics), 0);
 }
 
 function usALanding(play: () => number): number {

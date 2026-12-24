@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readScenario } from "@efsim/cli";
 import { FPS, rulesScenario, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules } from "@efsim/lean";
+import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, energyAtStart } from "@efsim/lean";
 import { readFight } from "../scripts/lean.ts";
 import { CEILINGS, coreFiles, kindsOf, sizesOf, stateFieldsOf } from "../scripts/lean-sizes.ts";
 import { supportedFights } from "./helpers/lean.ts";
@@ -93,6 +93,7 @@ describe("what the kits use of it", () => {
 describe("playing", () => {
   const { model, names } = compileFight(fight.data, fight.scenario);
   const rules = compileRules(names, fight.list, USUAL_PLAYER);
+  const energy = energyAtStart(names, fight.scenario);
   const seeds = Array.from({ length: 8 }, (_, i) => 1001 + i);
 
   it("takes no more memory for the second thousand fights than for the first", () => {
@@ -102,7 +103,7 @@ describe("playing", () => {
     // Few at a time: the room a long report leaves free would hide what they keep.
     const some = Array.from({ length: 50 }, (_, i) => i);
     const memoryAfterThem = () => {
-      for (let i = 0; i < 20; i++) core.play(some, { rules: played });
+      for (let i = 0; i < 20; i++) core.play(some, { rules: played }, { energy });
       return core.memoryBytes();
     };
     const before = memoryAfterThem();
@@ -111,13 +112,13 @@ describe("playing", () => {
 
   it("plays the same fight whatever is counted of it", () => {
     const core = new LeanCore(model);
-    const [plain, all] = [core.play(seeds, { rules }), core.play(seeds, { rules }, { record: true, looks: true, endState: true })];
+    const [plain, all] = [core.play(seeds, { rules }, { energy }), core.play(seeds, { rules }, { energy, record: true, looks: true, endState: true })];
     const withoutThem = all.map(({ run, statistics }) => ({ run: { ...run, looks: null }, statistics: { ...statistics, record: null } }));
     expect(withoutThem).toEqual(plain.map(({ run, statistics }) => ({ run, statistics })));
   });
 
   it("counts every landing in its hit's and in the whole damage", () => {
-    const { statistics } = new LeanCore(model).playOne(1001, { rules }, { record: true });
+    const { statistics } = new LeanCore(model).playOne(1001, { rules }, { energy, record: true });
     const landings = statistics.record?.landings ?? [];
     const tallies = [...statistics.hits, ...statistics.statuses];
     const sum = (list: readonly { readonly damage: number }[]) => list.reduce((all, x) => all + x.damage, 0);
@@ -128,11 +129,11 @@ describe("playing", () => {
 
   it("plays the same in four processes at once, and waits for none", async () => {
     const plays = `
-      import { LeanCore, USUAL_PLAYER, compileFight, compileRules } from "@efsim/lean";
+      import { LeanCore, USUAL_PLAYER, compileFight, compileRules, energyAtStart } from "@efsim/lean";
       import { readFight } from "./scripts/lean.ts";
       const { data, scenario, list } = readFight();
       const { model, names } = compileFight(data, { ...scenario, durationFrames: 900 });
-      console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list, USUAL_PLAYER) })));`;
+      console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list, USUAL_PLAYER) }, { energy: energyAtStart(names, scenario) })));`;
     const answers = await Promise.all([1, 2, 3, 4].map(() => promisify(execFile)("node", ["--input-type=module", "-e", plays])));
     expect(JSON.parse(answers[0]?.stdout as string)).toMatchObject([{ statistics: { damage: expect.any(Number) } }]);
     expect(new Set(answers.map(({ stdout }) => stdout)).size).toBe(1);
@@ -143,8 +144,8 @@ describe("playing", () => {
   it("plays a seed the same beside other seeds and after other teams", () => {
     const core = new LeanCore(model);
     const other = compileFight(fight.data, { ...fight.scenario, controlled: fight.scenario.team[2]?.operator as string });
-    const alone = core.playOne(1003, { rules });
-    new LeanCore(other.model).play([1003], { rules: compileRules(other.names, { ...fight.list, rules: [] }, USUAL_PLAYER) });
-    expect(core.play(seeds, { rules })[2]).toEqual(alone);
+    const alone = core.playOne(1003, { rules }, { energy });
+    new LeanCore(other.model).play([1003], { rules: compileRules(other.names, { ...fight.list, rules: [] }, USUAL_PLAYER) }, { energy });
+    expect(core.play(seeds, { rules }, { energy })[2]).toEqual(alone);
   });
 });

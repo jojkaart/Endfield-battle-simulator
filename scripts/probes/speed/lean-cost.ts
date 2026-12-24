@@ -47,26 +47,27 @@ function cpu(play: () => number): Played {
   return { ms: (user + system) / 1000, landings };
 }
 
-/** By the rules, and by the presses this tree's player made of them: the same for every core. */
-async function waysToPlay({ data, scenario, list }: Fight, tree: string, presses: readonly Presses[]): Promise<Play[]> {
+/** By the rules, and by the presses this tree's player made of them: the same for every core. One whose compiled fight still has the energy takes no notice of `energy`. */
+async function waysToPlay({ data, scenario, list }: Fight, tree: string, presses: readonly Presses[], energy: readonly number[]): Promise<Play[]> {
   const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = (await import(join(tree, "packages/lean/src/index.ts"))) as Lean;
   const { model, names } = compileFight(data, scenario);
   const [core, rules] = [new LeanCore(model), compileRules(names, list, USUAL_PLAYER)];
   // Before round 103 a core answered with all its fights together.
   const landings = (reports: Report | readonly Report[]) => [reports].flat().reduce((sum, { statistics }) => sum + landingsOf(statistics), 0);
-  const byRules = () => cpu(() => landings(core.play(SEEDS, { rules })));
-  const byPresses = () => cpu(() => SEEDS.reduce((sum, seed, i) => sum + landings(core.play([seed], { presses: presses[i] as Presses })), 0));
+  const byRules = () => cpu(() => landings(core.play(SEEDS, { rules }, { energy })));
+  const byPresses = () => cpu(() => SEEDS.reduce((sum, seed, i) => sum + landings(core.play([seed], { presses: presses[i] as Presses }, { energy })), 0));
   return [byRules, byPresses];
 }
 
 async function main(): Promise<void> {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { team: { type: "string", default: TEAM }, rounds: { type: "string", default: "30" } } });
   const fight = readFight(values.team);
-  const { LeanCore, USUAL_PLAYER, compileFight, compileRules } = await import("@efsim/lean");
+  const { LeanCore, USUAL_PLAYER, compileFight, compileRules, energyAtStart } = await import("@efsim/lean");
   const { model, names } = compileFight(fight.data, fight.scenario);
-  const presses = new LeanCore(model).play(SEEDS, { rules: compileRules(names, fight.list, USUAL_PLAYER) }).map(({ run }) => (run as Run).presses.map(([frame, skill]) => [frame, skill] as const));
+  const energy = energyAtStart(names, fight.scenario);
+  const presses = new LeanCore(model).play(SEEDS, { rules: compileRules(names, fight.list, USUAL_PLAYER) }, { energy }).map(({ run }) => (run as Run).presses.map(([frame, skill]) => [frame, skill] as const));
   const named = [...positionals, "this tree"];
-  const ways = await Promise.all(named.map((name) => waysToPlay(fight, name === "this tree" ? resolve(".") : treeOf(name), presses)));
+  const ways = await Promise.all(named.map((name) => waysToPlay(fight, name === "this tree" ? resolve(".") : treeOf(name), presses, energy)));
   const middle = (numbers: readonly number[]) => [...numbers].sort((a, b) => a - b)[numbers.length >> 1] as number;
   for (const [way, what] of ["a rule run", "its presses alone"].entries()) {
     ways.forEach((plays) => plays[way]?.());
