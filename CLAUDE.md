@@ -52,7 +52,13 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   be useful for me?" (the owner, 2026-12-01): purpose, current state and
   capabilities, what it isn't for yet, concise. After a milestone (a merged
   round that moves the scoreboard, a new capability, a game version) update
-  its Status and the Accuracy table (from docs/accuracy.md's groups).
+  its Status and the Accuracy table (from docs/accuracy.md's groups). Its
+  tables by operator and by stage are written by `npm run accuracy` and
+  snapshots:update (scripts/readme-accuracy.ts), never by hand; where the
+  error comes from is docs/accuracy-causes.json's words, for a player who
+  never saw the code: a round that finds or fixes a cause changes its entry
+  (with the link that backs it and the new `at`), and one whose run says
+  "read these explanations again" does (round 120).
 
 ## Code layout
 

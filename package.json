@@ -22,7 +22,7 @@
     "journal:new": "node scripts/journal.ts new",
     "journal:adopt": "node scripts/journal.ts adopt",
     "snapshots:update": "node scripts/snapshots.ts",
-    "accuracy": "node scripts/accuracy.ts --write",
+    "accuracy": "node scripts/accuracy.ts --write && node scripts/readme-accuracy.ts --write",
     "measure": "node scripts/measure.ts",
     "smoke": "node scripts/smoke.ts",
     "bench": "node scripts/bench.ts",

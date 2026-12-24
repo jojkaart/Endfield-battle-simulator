@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-24: The simulated player notices a gauge by where they look (round 119)](2026-12-24-13-the-simulated-player-notices-a-gauge-by-where-they-look.md)
+- [2026-12-24: Round 120: the README says how accurate each operator and stage is, and why not](2026-12-24-12-round-120-the-readme-says-how-accurate-each-operator-and.md)
 - [2026-12-24: Anticipation in the player model: measured, not built (round 117)](2026-12-24-11-anticipation-in-the-player-model-measured-not-built-round.md)
 - [2026-12-24: Round 113, the build: no search needs the old engine](2026-12-24-10-round-113-the-build-no-search-needs-the-old-engine.md)
 - [2026-12-24: The lean core or nothing for a rule list (round 116)](2026-12-24-09-the-lean-core-or-nothing-for-a-rule-list-round-116.md)
