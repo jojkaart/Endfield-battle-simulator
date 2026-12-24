@@ -567,6 +567,16 @@ sustained DPS as a bot (delay 0), at the default delay and at twice it;
 which rules fired how often; presses given up; shares; and the
 scenario's own rotation simulated as the reference.
 
+*An opener that can't start flatters a list* (round 118, open). From empty
+bars an opener with an ultimate waits its 6 s with basic attacks and is
+given up, and those weak seconds, before the opener's end, aren't in the
+sustained DPS: up to 2% of the zero start's number, 1% of the objective, for
+a list that does nothing better. Every list that opens with an ultimate
+has it, and a search can take such an opener for it. Between a list with
+such an opener and one without, compare the whole fight's total too (the
+report's "Whole fight" line): Typhoeus with Perlica +9.5% → +9.1%, Si with
+Mimino +6.0% → +7.1%, Estella's fast list +6.9% → +5.3%.
+
 **What can't be played** (cli ruleruns.ts): the report, `--compare`,
 `--assumptions`, `--contribution`, the table of several lists and the
 searches (the guided one, `gear --rules`, `gear-loop`, `diagnose`) play on
@@ -1686,6 +1696,30 @@ Gilberta, Rossi, Akekuri, casual player: worth +4.07 ± 0.75%, found +1.12 ±
 0.19% at twelve, for 8% more CPU: four searches end elsewhere, by +4.7, +3.8,
 +1.6 and −2.6% (+1.89 ± 1.62% together). For the Gilberta team it is worth trying
 by hand: "when both are ready: Si's ultimate, then Akekuri's" (usual player).
+
+**It stops early** (round 118). A probe goes on where it ends: it plays every
+list one step away (a rule or condition dropped, swapped or added, a rule
+moved, a press joined to a rule), takes the best, again and again (a walk),
+then searches again (scripts/probes/planning/neighbour-walk.ts). The usual
+player, from the lists of before the round, one thread, on 96 seeds from
+30001; se 0.2 to 0.4 points:
+
+| Team | search alone, until it keeps nothing | and one walk | by turns | more turns, or another start |
+|---|---|---|---|---|
+| Typhoeus, Kay | +2.5% (1 min) | +6.9% (14 min, not at its end) | | +10.9% (36 min) |
+| Typhoeus, Perlica | 0 (1 min) | +6.7% (12 min) | +8.9% (13 min) | |
+| Si, Mimino | +4.6% (1 min; the first search +3.4%) | +3.5% (6 min) | +4.7% (9 min) | +6.0% from a bare list |
+| Si, Gilberta | 0 (0.3 min) | +1.2% (13 min) | +1.2% | +5.0% from the casual list |
+
+- **The start matters as much as the search**: both Si teams' best lists at
+  0.3 s came from another start than their finished list.
+- **At one reaction time it finds a rhythm.** Gilberta's +5.0% at 0.3 s is
+  −0.6% on average over 0.1 to 0.6 s: it wins at 0.3 and 0.4 s and loses
+  9% at 0.1 s. Walked at 0.2, 0.3, 0.4 and 0.5 s together, Mimino's team
+  kept +4.3% over that range and Gilberta's nothing (−0.3 ± 0.2%). The
+  Typhoeus teams' gains hold at every reaction.
+- A step tries 1,300 to 2,300 lists on 2 seeds, the better ones on 6 and 24
+  more: 2 to 4 min.
 
 **What it lost on**: the example list with the Endministrator, −2.01 ± 0.35%
 (−1.20 of it since the split by start is gone, the one search of 105 that

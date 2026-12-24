@@ -198,7 +198,9 @@ from 70001:
 At every reaction from 0.1 to 0.6 s the fast list leads, by 12.6% at 0.1 s
 and 6.0% at 0.6 s (48 seeds from 56001): what costs the casual player is
 noticing things late or not at all. The casual row is the player model's of
-before its next change.
+before its next change. A little of the +9.5% is the measure's: from empty
+bars the new list's opener can't be pressed, and the 6 s it waits aren't
+counted. Over the whole 300 s it is +9.1% ± 0.3 (64 seeds from 80001).
 
 ### With fast reactions
 
