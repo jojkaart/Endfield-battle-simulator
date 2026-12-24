@@ -272,8 +272,8 @@ only where it hides such a mechanism.
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.
 - **The Typhoeus teams** (docs/teams/): precise lists of round 118, Kay's
-  89,321 (+9.3%) and Perlica's 81,325 (+9.5%); casual ones of round 106,
-  63,877 and 55,573, to be searched again after round 119. Next
+  89,321 (+9.3%) and Perlica's 81,325 (+9.5%); casual ones after round 119:
+  Kay's 72,575 (+8.4%), Perlica's still round 106's. Next
   their gear, last measured in November and December. Arcane in INT mode
   beside Perlica, with a list searched again that passes the checks: −1.5% ±
   0.3 precise, +0.1% ± 0.6 casual, not worth the loadout.

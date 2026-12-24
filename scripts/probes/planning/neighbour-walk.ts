@@ -5,7 +5,7 @@
 //
 // Usage: node scripts/probes/planning/neighbour-walk.ts <x.scenario.json> <start.rules.json> --out <y.rules.json>
 //          [--player tight|logs|casual|<profile.json>] [--controlled <operator>] [--minutes 14] [--turns 8]
-//          [--no-guided] [--no-walk] [--hard] [--reactions 0.2,0.3,0.4,0.5]
+//          [--no-guided] [--no-walk] [--hard] [--reactions 0.2,0.3,0.4,0.5] [--seeds-times 1]
 //   both starts where the scenario has its -zero.scenario.json; --out: the best list so far, after every step kept
 //   --player     tight by default (0.3 s, every cue alike)
 //   --no-guided  the walk alone; --no-walk: the guided search alone, again and again until it keeps nothing
@@ -14,6 +14,7 @@
 //   --reactions  a plain player's lists judged at several reactions, the seeds shared out among them (0.3 s alone by
 //                default). At one reaction a search finds lists tuned to its rhythm: on the Si teams +4 to +5% at 0.3 s
 //                was −1 to +2% over 0.1 to 0.6 s (the Typhoeus teams' gains held). The guided search stays at 0.3 s.
+//   --seeds-times 2  so many times the seeds in every comparison of the walk (casual fights scatter twice as much)
 // It ends with what each stage reached on 96 seeds from 30001, which chose nothing, and the CPU and lists it had taken.
 // A step from a finished list tries 1,300 to 2,300 lists and takes 2 to 4 min of one thread, so a run of 14 min gets
 // about four: go on from --out. Under the lock: node scripts/with-lock.ts --kind single --at worktree --expect 15
@@ -34,7 +35,7 @@ import { printHelp } from "../../usage.ts";
 /** A neighbour is judged on 2 seeds, the better ones on 6 more, the best on 24: the share kept each time. */
 const SCREEN = [[2, 0.12], [6, 0.2], [24, 0.25]] as const;
 /** The last few of a step on fresh seeds. */
-const CONFIRM_SEEDS = 96;
+const CONFIRM = 96;
 const REPORT = { first: 30001, seeds: 96 };
 /** What a point of complexity must gain, %: engine RULE_SEARCH_PENALTY is the guided search's own. */
 const PENALTY = 0.2;
@@ -160,7 +161,7 @@ function main(): void {
     options: {
       out: { type: "string" }, player: { type: "string", default: "tight" }, controlled: { type: "string" },
       minutes: { type: "string", default: "14" }, turns: { type: "string", default: "8" },
-      "no-guided": { type: "boolean" }, "no-walk": { type: "boolean" }, hard: { type: "boolean" }, reactions: { type: "string", default: "0.3" },
+      "no-guided": { type: "boolean" }, "no-walk": { type: "boolean" }, hard: { type: "boolean" }, reactions: { type: "string", default: "0.3" }, "seeds-times": { type: "string", default: "1" },
     },
   });
   const [scenarioFile, startFile] = positionals;
@@ -181,6 +182,8 @@ function main(): void {
   const starts = [scenario, ...(zero ? [zero] : [])];
   const team = scenario.team.map((b) => b.operator);
   const player = readPlayer(values.player);
+  const times = Number(values["seeds-times"]);
+  const CONFIRM_SEEDS = CONFIRM * times;
   const played = values.reactions.split(",").map((reaction) => new SearchRuns(data, { seconds: 300, reaction: Number(reaction), ...(player ? { player } : {}) }));
   const runs = new SearchRuns(data, { seconds: 300, reaction: 0.3, ...(player ? { player } : {}) });
   /** So many seeds from the first, or a few more: as many at each reaction. */
@@ -228,11 +231,12 @@ function main(): void {
     compared += all.length;
     const worth = (l: RuleList, g: Gain): number => g.gain - PENALTY * (complexity(l) - complexity(current));
     let pool = all.map((edit) => ({ edit, worth: 0 }));
-    for (const [n, share] of SCREEN) {
+    for (const [few, share] of SCREEN) {
+      const n = few * times;
       const first = nextSeeds(n);
       const base = dps(current, n, first);
       pool = pool.map(({ edit }) => ({ edit, worth: worth(edit.list, pairedGain(base, dps(edit.list, n, first))) })).sort((a, b) => b.worth - a.worth);
-      const last = n === 24;
+      const last = few === SCREEN[SCREEN.length - 1]?.[0];
       pool = pool.slice(0, Math.max(last ? 6 : 24, Math.ceil(pool.length * share))).filter((p) => p.worth > (last ? 0 : -1));
       if (late()) return false;
     }
