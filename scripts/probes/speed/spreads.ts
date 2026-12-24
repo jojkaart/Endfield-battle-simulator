@@ -1,7 +1,7 @@
 // Round 79 (the state-sharing census): how often the engine and the log check copy records by object spread, and what
 // those copies cost. A loader hook rewrites every `...x` / `...x.y` spread in an object literal of packages/engine/src
 // and packages/logs/src (destructuring rests left alone) into `...__efsimSpread(x, "<file>:<line>")`, then runs one
-// efsim command in that process (its pool off: pass `--workers 1` to a rules command).
+// efsim command in that process.
 //   node scripts/probes/speed/spreads.ts [--top n] -- <efsim args>
 //       per site: spreads, keys copied, keys per spread, STATE where the spread value is a TimelineState (an object
 //       with `scheduled` and `triggerState`); per file; the totals (round 79: 4 seeds of the Si team's rules run, 1.47 M
@@ -11,8 +11,8 @@
 //   node scripts/probes/speed/spreads.ts --double <min keys> [--repeat k] [--runs n] -- <efsim args>
 //       the cost: the command's CPU seconds plain (spreads counted, none added) and with every spread of an object of
 //       at least <min keys> keys made k more times (default 10) at its site, alternating, n runs each (default 2): the
-//       added CPU ÷ k is what those spreads cost the run (round 79, under the lock, 4 seeds of the Si rules run with
-//       --workers 1: ≥ 26 keys 0.25 s of 12.0 s, every spread at most 0.43 s; c77c: 0.23 s and 0.33 s of 17.7 s). The
+//       added CPU ÷ k is what those spreads cost the run (round 79, under the lock, 4 seeds of the Si rules run:
+//       ≥ 26 keys 0.25 s of 12.0 s, every spread at most 0.43 s; c77c: 0.23 s and 0.33 s of 17.7 s). The
 //       added copies run at one megamorphic site, so a bound: the small objects' share most of all.
 // Writes nothing; the command's own output is dropped.
 import { resolve } from "node:path";

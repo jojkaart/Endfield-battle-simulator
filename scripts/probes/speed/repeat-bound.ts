@@ -4,8 +4,8 @@
 // (hook.ts wrapHook) puts a wrapper in each function's place.
 //   node scripts/probes/speed/repeat-bound.ts --fn <file>:<function>[,<function>…] [--fn …] [--repeat k] [--runs n] -- <efsim args>
 //       e.g. --fn expr.ts:test,evaluate --fn timeline/context.ts:kitSkill; the file from packages/engine/src, or a
-//       repository path (packages/logs/src/clock.ts); --repeat default 10, --runs default 3 a side; a rules command
-//       with `--workers 1`; under the lock: `node scripts/with-lock.ts --kind single node scripts/probes/speed/…`
+//       repository path (packages/logs/src/clock.ts); --repeat default 10, --runs default 3 a side;
+//       under the lock: `node scripts/with-lock.ts --kind single node scripts/probes/speed/…`
 //   node scripts/probes/speed/repeat-bound.ts --fn … --count -- <efsim args>
 //       the calls instead (all, and outermost: inside none of the others), with the run's landings (landHit's calls)
 //   --cached-ok   a function that writes a binding of its module (a ring, a cache: situation.ts buffPartsOf) is refused:

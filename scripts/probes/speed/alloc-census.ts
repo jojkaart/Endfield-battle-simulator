@@ -1,8 +1,8 @@
 // Round 83 (speed: "80 KB per hit", the owner: "definitely look deeper into what that is"): how many bytes a run
 // allocates, counted from V8's own GC accounting rather than the sampling heap profiler's extrapolation, how many
 // landings it makes, and which functions allocate them, counted exactly. A loader hook marks landing.ts landHit's
-// entry and wraps policy.ts playRules, then runs one efsim command in this process (its pool off: pass `--workers 1` to
-// a rules command, which must be on a list or scenario the lean core refuses, or that plays the report).
+// entry and wraps policy.ts playRules, then runs one efsim command in this process (one
+// that plays the old engine: no rules command does since round 116).
 //   node scripts/probes/speed/alloc-census.ts -- <efsim args>
 //       bytes allocated: V8's GCProfiler (each GC's used heap before it against the last GC's after, plus the heap's
 //       growth since the last GC), summed per phase: start-up (before the first landing), the rule driver's runs

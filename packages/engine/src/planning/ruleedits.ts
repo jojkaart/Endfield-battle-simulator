@@ -7,7 +7,7 @@ import { describeStep, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep
 
 export interface ListEdit {
   readonly list: RuleList;
-  readonly kind: "shows" | "spare-sp" | "pair" | "setup" | "move-set";
+  readonly kind: "shows" | "spare-sp" | "setup" | "move-set";
   /** The edit in plain words. */
   readonly text: string;
 }
@@ -47,30 +47,13 @@ function spareSpEdits(data: GameData, list: RuleList): ListEdit[] {
   });
 }
 
-/** Ultimates that wait for each other: of two rules, one that presses both once both are ready. No single decision tells of it, since one of them that waits alone gains nothing. */
-export function pairEdits(data: GameData, list: RuleList): ListEdit[] {
-  const pressed = (rule: PolicyRule) => stepsOf(rule).map(({ operator }) => operator);
-  const alone = list.rules.filter((rule) => rule.set === undefined && stepsOf(rule).every(({ cast }) => cast === "ultimate"));
-  const first = alone.filter((rule, i) => alone.findIndex((other) => pressed(other).join() === pressed(rule).join()) === i);
-  return first.flatMap((a) =>
-    first.filter((b) => !pressed(b).some((operator) => pressed(a).includes(operator))).map((b): ListEdit => {
-      const operators = [...pressed(a), ...pressed(b)];
-      const others = ("all" in b.when ? b.when.all : [b.when]).filter((cue) => !("ultimate" in cue));
-      const both: PolicyRule = { when: { all: [...operators.map((ultimate) => ({ ultimate })), ...others] }, do: [...stepsOf(a), ...stepsOf(b)] };
-      const replaced = alone.filter((rule) => pressed(rule).every((operator) => operators.includes(operator)));
-      const rules = list.rules.flatMap((rule) => (rule === replaced[0] ? [both] : replaced.includes(rule) ? [] : [rule]));
-      return { list: { ...list, rules }, kind: "pair", text: `Together, once all are ready: ${stepsOf(both).map((step) => describeStep(data, step)).join(", then ")}` };
-    }),
-  );
-}
-
 const pressesFirst = (rule: PolicyRule, operator: string, cast: PolicyStep["cast"]) => stepsOf(rule)[0]?.operator === operator && stepsOf(rule)[0]?.cast === cast;
 
 const REACTION_ELEMENT: Readonly<Record<string, string>> = { corrosion: "natural", electrification: "pulse", combustion: "fire", solidification: "cryst" };
 const CUE_ELEMENT: Readonly<Record<string, string>> = { natural: "nature", pulse: "electric", fire: "heat", cryst: "cryo" };
 
 /** The concrete elements a button's skills inflict (kit hits' `applies`), by operator and button. */
-export function buttonInflictions(data: GameData, op: string, cast: "battle" | "combo" | "ultimate"): string[] {
+function buttonInflictions(data: GameData, op: string, cast: "battle" | "combo" | "ultimate"): string[] {
   const els = new Set<string>();
   for (const k of data.kits.operators[op]?.skills ?? []) {
     if (k.kind !== cast || k.followUpOnly) continue;

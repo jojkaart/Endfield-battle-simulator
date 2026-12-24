@@ -767,9 +767,9 @@ function ultimateReady(env: CueEnv, op: string): boolean {
 type CueTest = (env: CueEnv) => boolean;
 
 /**
- * Each cue's test, built once per cue object (round 78: the guided search's analysis reads every guide cue at every
- * frame, and the kind dispatch, a chain of `in` checks on cues of many shapes, was most of its time). A cue is never
- * changed once read (lists and the guide's cues are read-only), so its object keys its test; nothing invalidates it.
+ * Each cue's test, built once per cue object (round 78: a cue is read at every frame, and the kind dispatch, a chain of
+ * `in` checks on cues of many shapes, was most of that time). A cue is never changed once read (lists are read-only), so
+ * its object keys its test; nothing invalidates it.
  */
 const cueTests = new WeakMap<PolicyCue, CueTest>();
 

@@ -16,7 +16,7 @@ import { gearOnRules } from "../packages/cli/src/gearrules.ts";
 import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
 import { formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
-import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
+import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -31,7 +31,6 @@ const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0
 
 /** Its search adds Liino's battle skill. */
 const ultimateAlone = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { ultimate: LIINO }, do: { operator: LIINO, cast: "ultimate" } }] });
-const twoUltimates: RuleList = { ...ultimateAlone, rules: [LIINO, ARCANE].map((operator) => ({ when: { ultimate: operator }, do: { operator, cast: "ultimate" } })) };
 const whole = resolveRuleList(data, TEAM, readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json")));
 const withFiller: RuleList = { ...ultimateAlone, filler: "dive" };
 const given = { ...liinos, startEnergy: {} };
@@ -78,11 +77,8 @@ describe("the guided search", () => {
     expect(asked.mock.calls.map(([, , , fights, first]) => [fights, first])).toEqual([[3, 5001], [3, 5001], [3, 5004], [3, 5004]]);
   });
 
-  it("presses ultimates together only of a list that a round didn't improve, and tries as many random edits as asked, each new", () => {
-    const g = guidedSearch(data, given, twoUltimates, { ...search, random: 15, confirmSeeds: 2, maxSeeds: 2, extend: 0, rounds: 2, checkSeeds: 0, verifySeeds: 0 });
-    expect(g.rounds[0]?.kept).toBeNull();
-    const kinds = g.rounds.map(({ tried }) => ["pair", "spare-sp"].map((kind) => tried.filter((t) => t.kind === kind).length));
-    expect(kinds).toEqual([[0, 2], [2, 0]]);
+  it("tries as many random edits as asked, each new", () => {
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, random: 15, confirmSeeds: 2, maxSeeds: 2, extend: 0, rounds: 2, checkSeeds: 0, verifySeeds: 0 });
     const random = g.rounds.flatMap(({ tried }) => tried).filter((t) => t.kind === "random");
     expect(random.length + g.lacks.edits).toBe(2 * 15);
   });
@@ -98,6 +94,64 @@ describe("the guided search", () => {
     const g = guidedSearch(data, lateUltimate, ultimateAlone, search);
     expect([g.verify?.confirmed, g.screenChecks.final, g.checks?.verify?.final]).toEqual([true, 0, 0]);
     expect([g.checks?.example.input, g.checks?.example.final, g.checks?.pass]).toEqual([0, 3, false]);
+  });
+});
+
+describe("what the guided search keeps", () => {
+  interface Edit {
+    /** Over the input list, by seed. */
+    readonly gain: (seed: number) => number;
+    readonly cuts?: boolean;
+  }
+  const flat: Edit = { gain: () => 0 };
+  const cut: CutUltimate = { frame: 1, operator: LIINO, skill: "x", buff: "x", rule: null, ultimate: 0, ends: 2 };
+  /** A search of fights nobody plays: what a list is worth is said by the round it is first seen in and its place there. */
+  const searchOf = (worth: (round: number, place: number) => Edit | undefined, options: GuidedOptions) => {
+    const edits = new Map([[JSON.stringify(ultimateAlone), flat]]);
+    const asked: RuleList[] = [];
+    let place = 0;
+    vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, list, __, fights) => {
+      asked.push(list);
+      place = 0;
+      return Array.from({ length: fights }, () => []);
+    });
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds, first = 1) => {
+      const key = JSON.stringify(list);
+      const edit = edits.get(key) ?? worth(asked.length, place++) ?? flat;
+      edits.set(key, edit);
+      return Array.from({ length: seeds }, (__, i) => ({ sustainedDps: 100 * (1 + edit.gain(first + i)), fired: list.rules.map(() => 1), cuts: edit.cuts ? [cut] : [] }) as unknown as ListRun);
+    });
+    const g = guidedSearch(data, given, ultimateAlone, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, random: 4, checkSeeds: 0, verifySeeds: 0, ...options });
+    return { g, asked, gains: g.rounds.map(({ kept }) => kept && Math.round(100 * (kept.judged?.gain ?? 0))) };
+  };
+
+  it("is no edit that only the seeds it was picked on speak for", () => {
+    const pickedLucky: Edit[] = [{ gain: (seed) => (seed <= 6 ? 0.1 : -0.4) }, { gain: (seed) => (seed <= 6 ? 0.1 : -0.01) }];
+    expect(searchOf((round, place) => (round === 1 ? pickedLucky[place] : flat), { screenSeeds: 6, confirmSeeds: 8, maxSeeds: 8, rounds: 1 }).gains).toEqual([null]);
+  });
+
+  it("is the best edit that cuts no more ultimates than the list does, and the report says why a better one isn't", () => {
+    const first: Edit[] = [{ gain: () => 0.1 }, { gain: () => 0.2, cuts: true }, { gain: () => 0.15 }];
+    const { g, gains } = searchOf((round, place) => (round === 1 ? first[place] : place === 0 ? { gain: () => 0.5, cuts: true } : flat), { rounds: 2 });
+    expect(gains).toEqual([15, null]);
+    expect(g.rounds.map(({ refused }) => refused.length)).toEqual([1, 1]);
+    const [, one, two] = formatGuided(data, g, "t", "in").split(/\nRound \d/) as [string, string, string];
+    expect([one, two].map((text) => ["Kept: ", "Nothing kept.", "Nothing clears", "  Refused ", "  Also passed "].map((words) => text.split(`\n${words}`).length - 1))).toEqual([[1, 0, 0, 1, 1], [0, 1, 0, 1, 0]]);
+  });
+
+  it("is an edit that more seeds decide for, where the first ones nearly do", () => {
+    const { g } = searchOf((round, place) => (round === 1 && place === 0 ? { gain: (seed) => [0.1, 0.1, -0.02, 0.02][seed - 1] ?? 0.05 } : flat), { maxSeeds: 8, rounds: 1 });
+    expect(g.rounds[0]?.kept?.judged?.seeds).toBe(8);
+  });
+
+  it("is searched on from: its rollouts are the kept list's, and two more rounds may keep nothing", () => {
+    const { g, asked, gains } = searchOf((round, place) => (round === 2 && place === 0 ? { gain: () => 0.1 } : round > 2 ? { gain: () => 0.1 } : flat), {});
+    expect(gains).toEqual([null, 10, null, null]);
+    expect(asked).toEqual([ultimateAlone, ultimateAlone, g.final.list, g.final.list]);
+  });
+
+  it("is searched on from twelve times at most", () => {
+    expect(searchOf((round) => ({ gain: () => round }), {}).gains).toHaveLength(12);
   });
 });
 
@@ -237,7 +291,7 @@ describe("the gear loop from waiting lists", () => {
     const operators = fight.team.map((build) => build.operator);
     const list = resolveRuleList(data, operators, { opener: [], rules: operators.map((operator) => ({ when: { ultimate: operator }, do: { operator, cast: "ultimate" as const } })) });
     // Every list that presses Akekuri's together with another is said to cut something, no other one.
-    const cut: CutUltimate = { frame: 1, operator: "chr_0019_karin", skill: "x", buff: "x", rule: 0, ultimate: 0, ends: 2 };
+    const cut: CutUltimate = { frame: 1, operator: LIINO, skill: "x", buff: "x", rule: null, ultimate: 0, ends: 2 };
     const play = SearchRuns.prototype.play;
     const played = vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, l, seeds, first, more) {
       const runs = play.call(this, scenario, l, seeds, first, more);

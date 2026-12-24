@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, readHeapProfile, readLines, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
+import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, readHeapProfile, readLines, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -137,13 +137,10 @@ describe("profile.ts --alloc and --lines", () => {
     expect(allocCompareLines(a, base, 5, "base").find((l) => l.includes("addHits"))).toMatch(/5\.0\s+9\.0\s+-4\.0\s+addHits/);
   });
 
-  // Round 84 (the round-78-c-per-landing-core report point 2): a rules command's table was the main thread's module loading.
-  it("runs a pool command's allocations on one thread, and says when threads are missing", () => {
-    expect(allocWords(["rules", "a.json", "b.json"])).toEqual(["rules", "a.json", "b.json", "--workers", "1"]);
-    for (const words of [["rules", "a.json", "--workers", "2"], ["rules", "--workers=2"], ["gear", "a.json"], ["zmdlogs", "totals", "c77c"], ["scripts/probes/p.ts"]]) expect(allocWords(words)).toBe(words);
-    expect(allocNote(["rules", "a.json"], 4, 1)).toMatch(/with --workers 1/);
-    expect(allocNote(["rules", "a.json", "--workers", "3"], 4, 1)).toMatch(/1 heap profile\(s\) against 4 thread\(s\)/);
-    expect(allocNote(["zmdlogs", "totals", "c77c"], 1, 1)).toBeUndefined();
+  // Round 84 (the round-78-c-per-landing-core report point 2): a table was the main thread's module loading alone.
+  it("says when threads' allocations are missing", () => {
+    expect(allocNote(4, 1)).toMatch(/1 heap profile\(s\) against 4 thread\(s\)/);
+    expect(allocNote(1, 1)).toBeUndefined();
   });
 
   it("samples a command's allocations in its own process through the preload, collected objects included", () => {

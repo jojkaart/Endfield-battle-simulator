@@ -33,12 +33,8 @@
 //          --no-lock        run without the test lock (a quick command; the timings then carry the machine's load)
 //          --alloc          also the allocations (what feeds GC, memory): the command run again under the sampling heap profiler (slower; its
 //                           .heapprofile files beside the CPU ones, in <time>/tree-alloc), MB per allocating function,
-//                           and with --base both trees side by side (the base's kept as its CPU profiles are). The rules
-//                           command runs that second time with --workers 1
-//                           unless it names a number: its pool's threads end with the process, their heap profile
-//                           unwritten, and the table was the main thread's module loading (round 84, the
-//                           round-78-c-per-landing-core report point 2). A run whose heap profiles cover fewer threads
-//                           than its CPU ones says so
+//                           and with --base both trees side by side (the base's kept as its CPU profiles are). A run
+//                           whose heap profiles cover fewer threads than its CPU ones says so
 //          --lines <f>      function f's self time by source line (several functions of that name summed per file:line)
 //        node scripts/profile.ts --read <file.cpuprofile|.heapprofile|dir> [--top <n>] [--children <f>[:<d>]] [--lines <f>] [--alloc] [--tables]
 //          read profiles made earlier (node --cpu-prof, or --alloc's .heapprofile files), nothing run: every table, or
@@ -330,17 +326,8 @@ export const heapProfileFiles = (path: string): string[] => profileFiles(path, "
 
 export const readHeapProfile = (file: string): HeapProfile => JSON.parse(readFileSync(file, "utf8")) as HeapProfile;
 
-/**
- * The words --alloc runs: the rules command's with `--workers 1` where they name no number. Its pool's threads are
- * unref'ed and never closed, so they die with the process and allocPreload's exit handler never runs in them.
- */
-export function allocWords(words: readonly string[]): readonly string[] {
-  return words[0] === "rules" && !words.some((w) => w === "--workers" || w.startsWith("--workers=")) ? [...words, "--workers", "1"] : words;
-}
-
-/** What the allocation table leaves out: the words changed for it, or CPU profiles of more threads than wrote a heap one. */
-export function allocNote(words: readonly string[], cpuProfiles: number, heapProfiles: number): string | undefined {
-  if (allocWords(words) !== words) return "(allocations: the command with --workers 1, its runs on the main thread; a pool's threads write no heap profile)";
+/** What the allocation table leaves out: CPU profiles of more threads than wrote a heap one (a thread that dies with the process runs no exit handler of allocPreload's). */
+export function allocNote(cpuProfiles: number, heapProfiles: number): string | undefined {
   return heapProfiles < cpuProfiles ? `(allocations: ${heapProfiles} heap profile(s) against ${cpuProfiles} thread(s) in the CPU profiles: a thread the process ended with wrote none, so its allocations are missing here; run the command on one thread)` : undefined;
 }
 
@@ -466,10 +453,10 @@ async function main(argv: string[]): Promise<number> {
     ...(children ? ["", ...childLines(tree, children, top)] : []),
     ...(fnLines !== undefined ? ["", ...lineTickLines(tree, fnLines, top)] : []),
   ];
-  const heaps = alloc ? await allocRun(allocWords(words), ROOT, join(dir, "tree-alloc"), lock, "this tree") : undefined;
+  const heaps = alloc ? await allocRun(words, ROOT, join(dir, "tree-alloc"), lock, "this tree") : undefined;
   const treeAlloc = heaps ? allocations(heaps) : undefined;
   if (heaps && treeAlloc) {
-    const note = allocNote(words, tree.length, heaps.length);
+    const note = allocNote(tree.length, heaps.length);
     lines.push("", ...allocLines(treeAlloc, top, `this tree, in ${relative(ROOT, join(dir, "tree-alloc"))}`), ...(note !== undefined ? [note] : []));
   }
   const base = opt("--base");
@@ -499,14 +486,14 @@ async function main(argv: string[]): Promise<number> {
     if (fnLines !== undefined) lines.push("", ...lineTickLines(b, fnLines, top).map((l, i) => (i ? l : `${l.replace(/:$/, "")} at ${base}:`)));
     if (treeAlloc) {
       // The base's allocations, kept beside its CPU profiles by the same key (`base-alloc`).
-      const allocKey = baseKey(treeHash, ["--alloc", ...allocWords(words)]);
+      const allocKey = baseKey(treeHash, ["--alloc", ...words]);
       const kept = opts.includes("--fresh") ? undefined : keptBase(profilesDir, allocKey, "base-alloc", ".heapprofile");
       let hb: HeapProfile[];
       if (kept !== undefined) {
         hb = heapProfileFiles(kept).map(readHeapProfile);
         process.stderr.write(`profile: ${base}: the base's allocations from ${relative(ROOT, kept) || kept} (kept; --fresh profiles them again)\n`);
       } else {
-        hb = await allocRun(allocWords(words), atReady(), join(dir, "base-alloc"), lock, `${base} (${relative(ROOT, at)})`);
+        hb = await allocRun(words, atReady(), join(dir, "base-alloc"), lock, `${base} (${relative(ROOT, at)})`);
         writeFileSync(join(dir, "base-alloc", BASE_KEY_FILE), allocKey + "\n");
       }
       lines.push("", ...allocCompareLines(treeAlloc, allocations(hb), top, base));

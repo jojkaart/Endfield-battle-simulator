@@ -39,7 +39,7 @@ import {
   editRuleList,
   judgeEdit,
   listEdits,
-  pairEdits,
+ 
   mergeEdits,
   learnability,
   pairedGain,
@@ -428,13 +428,11 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       else leftOut++;
       return true;
     };
-    // Of a list that nothing improved the others are tried already.
-    (stuck ? pairEdits : listEdits)(data, cur).forEach(add);
+    listEdits(data, cur).forEach(add);
     for (let i = 0, random = 0; i < 40 && random < (o.random ?? 4); i++) if (add({ list: editRuleList(randomRng, randomPool, cur, 12), kind: "random", text: "A random edit" })) random++;
     const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round);
     o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
     e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
-    if (cands.length === 0) break;
     o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
     /** More seeds of a list, after those it has. */
     const playOn = (list: RuleList, have: Played, to: number): Played => {
@@ -675,9 +673,10 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
       ),
     );
     if (rd.kept) lines.push(`Kept: ${rd.kept.text}: ${pm(rd.kept.judged as EditJudgement)} over ${(rd.kept.judged as EditJudgement).seeds} seeds (${signed((rd.kept.judged as EditJudgement).freshGain)} on the seeds after the screening ones${rd.kept.perStart ? `; by start ${byStart(r, rd.kept.perStart.map(pm))}` : ""}); ${learnWords(rd.kept.learn)}.`);
-    else lines.push("Nothing clears the bar.");
+    else lines.push(rd.refused.length > 0 ? "Nothing kept." : "Nothing clears the bar.");
     for (const x of rd.refused) lines.push(`  Refused (it fails the example checks more often than the list it edits; ${x.guards ? `${x.guards} guarded version${x.guards === 1 ? "" : "s"} tried` : "no guard to try"}): ${x.text}: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}.`);
-    for (const a of rd.alternatives) lines.push(`  Also passed (not chosen: the penalised score preferred the kept one): ${a.text}: ${pm(a.judged as EditJudgement)}; ${learnWords(a.learn)}.`);
+    const isRefused = (text: string) => rd.refused.some((x) => x.text === text);
+    for (const a of rd.alternatives) if (!isRefused(a.text)) lines.push(`  Also passed (not chosen: the penalised score preferred the kept one): ${a.text}: ${pm(a.judged as EditJudgement)}; ${learnWords(a.learn)}.`);
   }
   lines.push("", `Final: ${n0(mean(r.final.dps))} sustained DPS over ${r.confirmSeeds} seeds (start ${n0(mean(r.start.dps))})${r.starts.length > 1 ? `; by start ${byStart(r, r.final.perStart.map(n0))}` : ""}; ${learnWords(r.final.learn)}.`);
   if (r.check) {

@@ -2,7 +2,7 @@
 // ruleedits.ts; docs/design/rules.md "The guided rule search").
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { judgeEdit, listEdits, mergeEdits, pairedGain, pairEdits, type RuleList } from "@efsim/engine";
+import { judgeEdit, listEdits, mergeEdits, pairedGain, type RuleList } from "@efsim/engine";
 
 const data = loadGameData();
 const SI = "chr_0036_jsspsi";
@@ -22,19 +22,6 @@ describe("what a search tries of any list", () => {
   it("spends spare SP by a last rule of each operator's battle skill", () => {
     const last = tried("spare-sp").map(({ list: { rules } }) => rules.slice(list.rules.length));
     expect(last).toEqual([LAEVATAIN, SI].map((operator) => [{ when: { sp: { atLeast: 200 } }, do: { operator, cast: "battle" } }]));
-  });
-
-  it("presses two ultimates together in place of every rule that presses one of them alone", () => {
-    const press = (operator: string) => ({ operator, cast: "ultimate" as const });
-    const calm = { not: { staggered: true } } as const;
-    const [laevatains, sis, combo] = list.rules as [RuleList["rules"][number], RuleList["rules"][number], RuleList["rules"][number]];
-    const guarded = { when: { all: [{ ultimate: SI }, calm] }, do: press(SI) };
-    const pairs = pairEdits(data, { ...list, rules: [combo, laevatains, guarded, sis] });
-    expect(pairs.map((edit) => edit.list.rules)).toEqual([
-      [combo, { when: { all: [{ ultimate: LAEVATAIN }, { ultimate: SI }, calm] }, do: [press(LAEVATAIN), press(SI)] }],
-      [combo, { when: { all: [{ ultimate: SI }, { ultimate: LAEVATAIN }] }, do: [press(SI), press(LAEVATAIN)] }],
-    ]);
-    expect(pairEdits(data, { ...list, rules: [{ ...laevatains, set: "opening" }, sis], sets: [{ name: "opening", when: calm }] })).toEqual([]);
   });
 
   it("presses a button that changes only for what the press is for: in a sequence the n-th press for its n-th skill", () => {

@@ -5,7 +5,7 @@ import { FPS, proposeRules, type GameData, type PolicyCue, type RuleList, type R
 import { sampledShare } from "@efsim/lean";
 import type { Fight, SearchRuns } from "./ruleruns.ts";
 
-/** The first round's first seed: none a search, a check or a comparison plays (1…, 1001…, 2001…, 3001…), so no edit is judged on the futures it was read from. */
+/** The first round's first seed: none a search, a check or a comparison plays (1…, 1001…, 2001…, 3001…, 4001…), so no edit is judged on the futures it was read from. */
 export const FIRST_SEED = 5001;
 /** Fights a start: some 800 rollouts and a second or two on a team with both starts. */
 export const FIGHTS = 3;
