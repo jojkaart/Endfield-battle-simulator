@@ -31,8 +31,9 @@ two probes about them.
 **The review** found the port right and made it simpler: the branches begin from the fight itself, brought to the moment's
 frame, not from a copy. A tried press now counts as following its rule, for the Final Strikes counted since. It also found why
 two gains of Ink Melt differed by up to 1.3% of a fight: the old player's known error, which overlooks a way on after a jump
-([open problems](../open-problems.md)). Four of 3,658 gains of the Typhoeus team with Kay differ by up to 0.2% for another
-reason, not looked for.
+([open problems](../open-problems.md)). The Typhoeus teams' gains differed by up to 0.25% for another reason, found after the
+merge: the old gain left out the damage landing on the moment's own frame, which the core counts. With both errors put right
+in a copy of the old engine all 25,688 gains of the five teams and two players agree within 1e-6.
 
 **Found on the way.** `node scripts/lean.ts break` showed a line no test held: that a button is tried as it is on the moment's
 own frame, not the one before. It has a test now.
