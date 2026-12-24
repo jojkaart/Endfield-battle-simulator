@@ -25,13 +25,14 @@ import { logBuffReplay } from "./logcheck.ts";
 import type { LogFixture } from "./zmdlogs.ts";
 import type { CastChoice, LoggedCast } from "./logcasts.ts";
 import { fixtureData } from "./fixturedata.ts";
-import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, landedStaggerByMoment, loggedInterrupts, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
-import { loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
+import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy, landedStaggerByMoment, loggedInterrupts, loggedRefills, stageBreakPhaseStarts, stageDamageFactors } from "./stage.ts";
+import { heldPress, loggedEnemyHp, withCastBeforeLog } from "./replayrun.ts";
 import { enemyAwaySpans, engineCheck, killGaps, KILL_EDGE_MS, landingCheckValue, openingAway } from "./enginecheck.ts";
 import { frameOf } from "./castassembly.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
 import { BIAS_KINDS, biasKindOf, type BiasKind } from "./bias.ts";
 import { logClockHolds, type LogClockHold } from "./replaysteps.ts";
+import { loggedComboPriority, tiedPresses } from "./comboorder.ts";
 import { openerWords, stretchAt } from "./windowhistory.ts";
 import { shortSkill } from "./labels.ts";
 import { landedHits } from "@efsim/engine/core";
@@ -436,9 +437,12 @@ export function unaidedScenario(data: GameData, fx: LogFixture, controlled: stri
   const factors = stageDamageFactors(fx);
   // A break phase (Hard 11's ×0.1) from its logged start to the simulation's own Stagger break, not the log's.
   const phases = stageBreakPhaseStarts(fx);
+  const refills = loggedRefills(data, fx);
   // Both at the log's frames (EnemyActionSpec.logTimed), which no stop of the simulation's holds (the
   // round-71-versions-casts-leadfiles report point 1: on the enemy's clock the team's stops opened the phase late).
-  const enemyActions = [...(revivals.length ? [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)), logTimed: true as const }] : []), ...(phases.length ? [{ kind: "breakPhase" as const, at: phases, logTimed: true as const }] : [])];
+  const enemyActions = [...(revivals.length ? [{ kind: "revival" as const, at: revivals.map((r) => frameOf(r.lifeEnd)), logTimed: true as const }] : []), ...(phases.length ? [{ kind: "breakPhase" as const, at: phases, logTimed: true as const }] : []),
+    // The enemy's own refills of its Stagger bar (stage.ts loggedRefills), the frame before the hit that shows each.
+    ...(refills.length ? [{ kind: "recover" as const, at: refills.map((t) => Math.max(0, frameOf(t) - 1)), logTimed: true as const }] : [])];
   const scenario: TimelineScenario = {
     team: fx.team,
     target: { enemy: fx.enemy.id, level: fx.enemy.level },
@@ -774,7 +778,9 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
   // interrupting hit are in neither the data nor the log.
   const base = unaidedScenario(data, fx, firstBasic?.cast.operator, opts.assume);
   const interrupts = loggedInterrupts(data, fx, landedStaggerByMoment(data, replay.replay.hits)).flatMap((x) => Array.from({ length: x.count }, () => ({ kind: "interrupt" as const, at: [Math.max(0, frameOf(x.t) - 1)], poise: x.poise, logTimed: true as const })));
-  const scenario: TimelineScenario = { ...base, ...(interrupts.length ? { enemyActions: [...(base.enemyActions ?? []), ...interrupts] } : {}), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), recordWindows: true };
+  // The player's combo priority setting, as the log's tied icons show it (comboorder.ts; round 124).
+  const comboPriority = loggedComboPriority(fx.team.map((b) => b.operator), tiedPresses(replay.replay.windowHistory ?? []));
+  const scenario: TimelineScenario = { ...base, ...(comboPriority ? { comboPriority } : {}), ...(interrupts.length ? { enemyActions: [...(base.enemyActions ?? []), ...interrupts] } : {}), ...(clockHolds.length ? { clockHolds } : {}), ...(opts.watchTriggers?.length ? { watchTriggers: opts.watchTriggers } : {}), ...(opts.keepInputs ? { keepInputs: true } : {}), recordWindows: true };
   const ctx = createContext(data, scenario);
   const heldFrames = { pause: 0, hidden: 0 };
   for (const h of holds) heldFrames[h.kind] += h.frames;
@@ -924,7 +930,9 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     if (best.start === null || best.start > end) continue;
     const at = advance(ctx, best.pre, best.start);
     opts.atPress?.(at, presses.length - 1);
-    state = applyNow(ctx, at, { operator: p.operator, skill: best.as ?? p.skillId });
+    // A combo placed inside a teammate's ultimate stop was pressed earlier in it, where its cooldown began.
+    const cooldownFrom = heldPress(ctx, at, p, best.as ?? p.skillId, best.start);
+    state = applyNow(ctx, at, { operator: p.operator, skill: best.as ?? p.skillId }, cooldownFrom !== undefined ? { cooldownFrom } : {});
     opts.afterPress?.(state, presses.length - 1, ctx);
   }
   const final = advance(ctx, state, Math.max(state.frame, end));

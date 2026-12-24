@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { advance, createContext, FPS, init, setPoise, type Build, type EnemyActionSpec, type LandedHit, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { fixtureData, landedStaggerByMoment, landingStatusStagger, logBuffReplay, loggedInterrupts, stageFactorsOf, type LogFixture } from "@efsim/logs";
+import { fixtureData, landedStaggerByMoment, landingStatusStagger, logBuffReplay, loggedInterrupts, loggedRefills, stageFactorsOf, type LogFixture } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
 const data = loadGameData();
@@ -59,6 +59,30 @@ describe("an enemy action `interrupt`", () => {
     expect(st.stagger.until).not.toBeNull();
     expect(st.breakPhase?.[0]?.until).toBe(10);
     expect(st.stagger.poise).toBe(0);
+  });
+});
+
+describe("loggedRefills", () => {
+  const hit = (t: number, bar: number, dealt = 10, staggered = false) => ({ t, poise: { bar, dealt }, effects: staggered ? [{ buff: "buff_common_poise_break_damage_taken_scale" }] : [] }) as unknown as LogFixture["hits"][number];
+  const refills = (hits: LogFixture["hits"], id = "7e19") => loggedRefills(data, { ...devFixture(id), hits });
+
+  it("are the bar full again from above empty, or out of a Stagger shorter than the enemy's, not one that ran its length", () => {
+    const start = hit(1000, 270);
+    expect(refills([start, hit(5000, 100), hit(9000, 270)])).toEqual([9000]);
+    expect(refills([start, hit(5000, 0), hit(8000, 270)])).toEqual([8000]);
+    expect(refills([start, hit(5000, 0), hit(20000, 270)])).toEqual([]);
+  });
+
+  it("aren't the end of a Stagger that no line's bar shows, as a Lift's own breaks it", () => {
+    const listing = { ...hit(5000, 0, 0, true), poise: undefined } as unknown as LogFixture["hits"][number];
+    expect(refills([hit(1000, 270), hit(4000, 5), listing, hit(20000, 270)])).toEqual([]);
+  });
+
+  it("are Rhodagn's, a Stagger cut and his phase change (4e5e: both), and none where the simulation plays a revival", () => {
+    const of = (id: string) => loggedRefills(data, devFixture(id)).map((t) => Math.round(t / 100) / 10);
+    expect(of("7e19")).toEqual([33.2]);
+    expect(of("4e5e")).toEqual([29.5, 42.2]);
+    expect(of("3f78")).toEqual([]);
   });
 });
 

@@ -4,9 +4,31 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 469 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 470 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 124: the unaided run takes the player's icon order, the first press and the logged refills
+
+Goal: count the first causes of the unaided gap again after the Stagger
+rule, without the run's own errors among them.
+
+- Three of them were the run's, not the engine's: tied icons went by team
+  slot where the player has a priority setting; a combo placed inside a
+  teammate's ultimate stop started its cooldown late; Rhodagn's refills
+  that the log shows weren't made. 97 fights −23.9 → −23.0%, the log
+  check unchanged (docs/open-problems.md "The unaided simulation of the
+  logs", with the table of first causes).
+- The mean is the measure, never one fight: 802e went −51.2 → −16.5% and
+  b7b3 −0.9 → −19.8% by the same corrections.
+- Rhodagn stays out of the simulations: his two parts and what a refill
+  is worth to each example team are docs/engine-rules.md S10a.
+- The replay's missing Arts Intensity in 4aa7 and a9d7 is an ultimate of
+  Pogranichnik's that hit nothing and that the replay therefore never
+  makes: a gap of the reconstruction, not a build.
+- The Stagger bar as a check of the kits (the drop between two logged
+  bars against the replay's Stagger there) found two values our kits have
+  wrong: the next entry.
 
 ## 2026-12-24: Round 124: a Lift and a Knock Down deal Stagger of their own
 
@@ -72,9 +94,10 @@ fights:
   fights instead of 5 never break a bar the log broke.
 - Two got worse. 4e5e (−16.5 → −29.3%): its bar now breaks at 29.5 s, as
   the log's does, which had looked like Rhodagn refilling it (21.12 left,
-  a Lift's 10 and the Swordmancer hit's 12). But below 70% HP any damage
-  ends his Stagger at once (in-game test 100, his data), which the engine
-  hasn't: the simulation's lasts 11.7 s with few hits in it. 00ae (−31.6 →
+  a Lift's 10 and the Swordmancer hit's 12). But from 70% HP until his
+  phase change any damage ends his Stagger at once (in-game test 100, his
+  data), which the engine hasn't: the simulation's lasts 11.7 s with few
+  hits in it. 00ae (−31.6 →
   −40.6%): its bar, ahead of the log's before too, breaks at 47.2 instead
   of 53.5 s, the log's at 56.0; its Lifts themselves are exact.
 - Example teams (32 seeds, both starts): the Estella team −1.2% ± 0.5, the
@@ -400,44 +423,3 @@ Left for whoever ends the guided search's analysis on the old engine (stage 4):
 the worker pool (cli rulespool.ts, `--workers`), which nothing else asks now.
 The plain report still takes `--workers` and does nothing with it, since the
 option is `--guided`'s and scripts/profile.ts passes it.
-
-## 2026-12-24: Round 115: a team compiled once for both starts
-
-**Goal:** the energy a fight starts with is an argument of a play on the lean core, so that a team is compiled and handed
-over once for full bars and empty ones.
-
-**Plan** (written by the brief, no plan review; the code review is asked for):
-
-- The compiled fight says nothing of the start; each play brings the energy by operator. Owners: compile.ts `energyAtStart` turns a scenario's start into numbers, border.rs takes
-  them with the order, ruleruns.ts keeps a fight by its scenario without the start.
-- It replaces `energyAtStart` in the model. A second scenario that differs in more is another fight, by
-  the key alone: no rule for it. All 16 `-zero` companions under examples/ are the same fight as their scenario.
-- Not taken: the energy as an option of a play, which would start from empty bars wherever a caller forgot it; it is
-  asked for by type instead. A "fight from this start" object between the fight and its plays: a second thing to hold
-  with one use.
-
-**Done.** The core has one state field fewer (128) and as many lines as before (5178). The lead's reading found that a
-start with more numbers than operators was taken in silence, and one with fewer stopped the fight only at the first gain
-or cost of who had none: the count is checked now where the fight is made (resources.rs `Energy::new`).
-
-**Proof**, against f4ed7407:
-
-- `lean.ts same`: example teams, other builds, random lists and made-up kits, 545 fights the same, none different.
-- One compiled fight for four starts (empty, full, some, the scenario's own) against one compiled for each: 59 scenarios,
-  the example's and two random lists, with and without the casual player, each with record, `diagnose` and `contribution`,
-  the cut ultimates and 120 fights' rollouts: 2488 answers the same, none different.
-- `rules`, `--contribution`, `--by-kind`, `--json`, `--controlled-variant`, `diagnose` and `simulate` on two teams: the
-  same text but for the commit and the seconds. A gear step on both and a guided search on one, the same: same runs, same
-  gear, same list.
-
-**What it is worth.** Before: compiling and handing over were 9 and 10% of a gear step, 3% of a rules report, 0.6% of a
-guided search's main thread. A new team from both starts now takes ×0.83, but the commands seldom ask for one: a gear step
-plays the second start only to decide on a finalist, 4 or 5 fights fewer of 350, which can't be measured in its time
-([table](design/lean-core.md)). It stays because the code is simpler, not because it is faster.
-
-**Dead end:** one running core for all fights, round 109's idea, whose reason against it was the reload at each change of
-start. Without that reason it still saves less than the 3% asked for: a gear step ×0.97 (0.95 to 1.00) and ×0.99, undecided, a
-guided search undecided. Its diff is kept in docs/tried/.
-
-**For the next round on speed:** three quarters of a gear step is playing. What the shares of a "gear candidate" promise is
-to be checked with how often a command does that: a quarter of a candidate was a tenth of the step.
