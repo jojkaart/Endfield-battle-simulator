@@ -13,7 +13,7 @@ import { dropOldest } from "../packages/lean/src/build.ts";
 import { brokenAt, failedTests, heldBy } from "../scripts/lean-break.ts";
 import { playBoth, strike } from "../scripts/lean-kits.ts";
 import { kindOf } from "../scripts/lean-made-up.ts";
-import { playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
+import { keyOf, playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
 import { sameFights, type Player } from "../scripts/lean-same.ts";
 import { speedAgainst } from "../scripts/lean-speed.ts";
 import { readFight, type Fight } from "../scripts/lean.ts";
@@ -21,6 +21,7 @@ import { grid } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore("checked");
+builtCore();
 
 describe("the built core", () => {
   it("is kept in the main checkout, for all its worktrees and copies", () => {
@@ -36,6 +37,10 @@ describe("the built core", () => {
     }
     dropOldest(dir, 2);
     expect(readdirSync(dir).sort()).toEqual(["a", "c", "target"]);
+    // One that somebody used just now stays, however many there are.
+    writeFileSync(join(dir, "new"), "");
+    dropOldest(dir, 0);
+    expect(readdirSync(dir).sort()).toEqual(["new", "target"]);
   });
 });
 
@@ -44,6 +49,14 @@ describe("a command that may take minutes", () => {
     const lastLine = (...args: string[]) => spawnSync(process.execPath, ["scripts/lean.ts", ...args], { cwd: REPO_ROOT, encoding: "utf8" }).stdout.trim().split("\n").at(-1);
     expect(lastLine("random", "--made-up", "--lists", "1")).toBe("EFSIM-DONE lean-random pass");
     expect(lastLine("match", "--player", "nobody")).toBe("EFSIM-DONE lean-match fail");
+  }, testTimeout(30_000));
+
+  it("is refused where it would compare nothing", () => {
+    const run = (...args: string[]) => spawnSync(process.execPath, ["scripts/lean.ts", ...args], { cwd: REPO_ROOT, encoding: "utf8" });
+    for (const [option, count] of [["seeds", "0"], ["seeds", "many"], ["lists", "2.5"], ["seed", "3,"], ["pairs", "0"]] as const) {
+      const { status, stderr } = run("match", `--${option}`, count);
+      expect([status, stderr]).toEqual([1, expect.stringContaining("a whole number from 1 on")]);
+    }
   }, testTimeout(30_000));
 });
 
@@ -65,7 +78,7 @@ describe("break", () => {
       { name: "/x/tests/lean-rules.test.ts", message: "", assertionResults: [{ status: "passed", fullName: "a" }, { status: "failed", fullName: "a stop holds" }] },
       { name: "/x/tests/lean-border.test.ts", message: "Cannot find it\n  at", assertionResults: [] },
     ];
-    expect(failedTests({ testResults })).toEqual(["lean-rules.test.ts: a stop holds", "lean-border.test.ts: Cannot find it"]);
+    expect(failedTests({ testResults })).toEqual(["lean-rules.test.ts: a stop holds", "lean-border.test.ts didn't load: Cannot find it"]);
   });
 
   it("tells a rule's test from a comparison, whose hold hangs on what the example teams do", () => {
@@ -75,6 +88,8 @@ describe("break", () => {
     expect(heldBy([example, "lean-contribution.test.ts: the Stagger counts for whoever filled the bar"])).toBe("a rule's test");
     expect(heldBy([])).toBe("nothing");
     expect(heldBy(["Rust's compiler: error[E0425]: cannot find value `x`"])).toBe("no test: it didn't run to its end");
+    expect(heldBy(["lean-rules.test.ts didn't load: it stops"])).toBe("no test: it didn't run to its end");
+    expect(heldBy(["lean-rules.test.ts didn't load: it stops", example])).toBe("a comparison only");
   });
 });
 
@@ -115,14 +130,34 @@ describe("same --against", () => {
     }
     const { isSame, said } = against({ ...lean, LeanCore: Telling });
     expect(isSame, said).toBe(true);
-    expect(said).toMatch(/other builds: \d\d+ the same, 0 refused by both, 0 different\nrandom lists: 2 the same.*\nnot compared: more \(there alone\)/);
+    expect(said).toMatch(/other builds: \d\d+ the same, 0 different;.*\nrandom lists: 2 the same.*\nmade-up kits: 8 the same.*\nnot compared: more \(there alone\)\nthey had: /);
+  }, testTimeout(30_000));
+
+  it("isn't for one that doesn't tell the landings, or calls them something else", () => {
+    class Renaming extends lean.LeanCore {
+      override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+        const { statistics, ...report } = super.playOne(...args);
+        const { landings, ...record } = statistics.record as lean.FightRecord;
+        return { ...report, statistics: { ...statistics, record: { ...record, landed: landings } as unknown as lean.FightRecord } };
+      }
+    }
+    const { isSame, said } = against({ ...lean, LeanCore: Renaming });
+    expect(isSame).toBe(false);
+    expect(said).toMatch(/made-up kits: 0 the same, 8 different \(landings in 8\)/);
+  }, testTimeout(30_000));
+
+  it("isn't where both refuse every fight", () => {
+    const refusing = { ...lean, compileFight: () => { throw new lean.Unsupported([{ feature: "anything", where: "here" }]); } };
+    const said: string[] = [];
+    expect(sameFights(shortFight(), [refusing, { ...refusing }], { seeds: 1, lists: 1, player: null }, (line) => said.push(line))).toBe(false);
+    expect(said).toContain("nothing was compared");
   }, testTimeout(30_000));
 
   it("names the fights that differ and in what", () => {
     const { isSame, said } = against({ ...lean, compileRules: (names, list) => lean.compileRules(names, list, null) });
     expect(isSame).toBe(false);
     expect(said).toMatch(/random list \d DIFFERS in .*presses/);
-    expect(said).toMatch(/random lists: 0 the same, 0 refused by both, 2 different \(.*presses in 2/);
+    expect(said).toMatch(/random lists: 0 the same, 2 different \(.*presses in 2/);
   }, testTimeout(30_000));
 });
 
@@ -132,7 +167,7 @@ describe("speed --against", () => {
     const sides = ["one", "two", "this tree"].map((name) => ({ name, lean }));
     speedAgainst(shortFight(), sides, USUAL_PLAYER, 3, (line) => said.push(line));
     expect(said.filter((line) => /ms.* this tree$/.test(line))).toHaveLength(3);
-    expect(said.filter((line) => /^ +×[\d.]+ \([\d.]+ to [\d.]+\) against (one|two)(: undecided)?$/.test(line))).toHaveLength(9);
+    expect(said.filter((line) => /^ +×[\d.]+ \([\d.]+ to [\d.]+\)( undecided)? against (one|two)$/.test(line))).toHaveLength(9);
     expect(said.find((line) => line.startsWith("a rule run"))).toContain("median of 3 times 8");
   }, testTimeout(30_000));
 });
@@ -165,13 +200,20 @@ describe("random fights", () => {
     expect(said).toContain("7 fights, seeds 1 to 7: 3 equal, 0 refused, 4 different (again: --seed 1,2,5,6)");
   });
 
-  it("may differ where that is meant, and must", () => {
+  it("may differ where and as that is meant, and must", () => {
     const fights = { play: play({ 2: "landing 4: x" }), show: () => undefined };
     const said: string[] = [];
-    expect(playSeeds(seeds, { ...fights, meant: { 2: "why" } }, (line) => said.push(line))).toBe(true);
+    const as = keyOf(["landing 4: x"]);
+    expect(playSeeds(seeds, { ...fights, meant: { 2: ["why", as] } }, (line) => said.push(line))).toBe(true);
     expect(said[0]).toBe("seed 2 differs as meant: why");
-    expect(playSeeds(seeds, { ...fights, meant: { 2: "why", 3: "gone" } }, (line) => said.push(line))).toBe(false);
+    expect(playSeeds(seeds, { ...fights, meant: { 2: ["why", as], 3: ["gone", as] } }, (line) => said.push(line))).toBe(false);
     expect(said.at(-1)).toBe("equal though meant to differ, a list to shorten: 3");
+    expect(playSeeds([2], { ...fights, meant: { 2: ["why", "another"] } }, (line) => said.push(line))).toBe(false);
+    expect(said).toContain(`seed 2 DIFFERS, and not as meant (why): another is ${as} now`);
+  });
+
+  it("prove nothing where every one is refused", () => {
+    expect(playSeeds(seeds, { play: () => undefined, show: () => undefined }, () => undefined)).toBe(false);
   });
 
   it("are made smaller by what they differ in first, whatever its numbers", () => {

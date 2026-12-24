@@ -108,6 +108,8 @@ export function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonl
 /** Skills by the frame each is pressed on ("a.strike"). */
 export type Presses = readonly (readonly [frame: number, skill: string])[];
 
+export const rotationOf = (presses: Presses) => presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
+
 export interface PlayedByBoth {
   readonly data: GameData;
   readonly model: object;
@@ -122,7 +124,7 @@ export interface PlayedByBoth {
 export function playBoth(kits: Partial<Record<Name, Kit>>, presses: Presses, more: More = {}): PlayedByBoth {
   const { data, scenario } = fightOf(kits, more);
   const { model, names } = compileFight(data, scenario);
-  const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
+  const rotation = rotationOf(presses);
   const by = { presses: pressesOf(names, rotation) };
   const report = new LeanCore(model, "checked").playOne(1, by, { record: true, looks: true, endState: true });
   return { data, model, by, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };

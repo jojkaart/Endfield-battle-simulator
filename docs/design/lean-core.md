@@ -200,8 +200,8 @@ Things of the old engine that were left out as they have no meaning in the game;
   on the fight's last frame, where a hit can still land; `random` plays shorter fights. A fight longer than a food is
   refused.
 
-Moments the core reads otherwise, found by fights of made-up kits (`random --made-up`; the seeds that differ by them, with
-which, are scripts/lean-made-up.ts `MEANT`, and no failure):
+Moments the core reads otherwise, found by fights of made-up kits (`random --made-up`; the seeds that differ by them are
+scripts/lean-made-up.ts `MEANT`, each with the hash of its differences, and no failure as long as they stay those):
 
 - **What a hit gives before its damage** counts for its Lift, Knock Down or Crush on a Solidified enemy as on any other. The
   old engine leaves it out there, with what the Shatter's triggers give the attacker. Those come after the status in the
@@ -268,11 +268,13 @@ whether the check's needs fit in a driver, or would bring back the complexity th
   and names, or the refusals, of both commits' compilers as text, for the examples, the census' teams, random teams and
   made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
 - Does a change of the core or the player that is to change nothing change nothing? `same --against <ref>`: every landing,
-  gain and press of both commits' fights, exactly equal, over the example teams, `builds`' ones and random lists (305
-  fights, a minute); a changed rule sees which fights it reaches and in what.
+  gain and press of both commits' fights, exactly equal, over the example teams, `builds`' ones, random lists and made-up
+  kits (546 fights, a minute); a changed rule sees which fights it reaches and in what. The made-up kits are the ones that
+  notice a rule no example team has: tests/slow/lean-same.test.ts takes one out.
 - What is missing? `census` by feature, `--with` for what a feature would free.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy, names the tests that notice, and
-  says what holds it: a rule's test, a comparison only (an example list's next edit may drop that) or nothing.
+  says what holds it: a rule's test, a comparison only (an example list's next edit may drop that) or nothing. The tests
+  have to pass with nothing broken first.
 - What does it cost? `speed --against <ref>,…`: compiling a team, a rule run and its presses alone, a run and a landing,
   each commit against all before it. `sizes` against the ceilings, `build`, `lint`.
 
@@ -328,7 +330,8 @@ What it takes now, and what is left of it: "Speed" below.
    Every kind, field and flag needs a kit of the game that uses it (tests/lean-principles.test.ts).
 2. The rule in the core: its variant or field in `model/`, its function in the subsystem's file. Only what the fight
    changes; the compiler works out the rest. What a cue, a gate or a condition reads and time alone changes has its moment
-   in noticing.rs `next_change` too ("Kept values" below).
+   in noticing.rs `next_change` too ("Kept values" below). A new field of the state has its words in comparison.ts
+   (`engineWords`, `coreWords`), or no comparison sees it.
 3. The kit compiler: a line in its table (`DEEDS` in triggers.ts, `FIELDS` in expressions.ts) or in place of its refusal.
    Whatever a kit writes and nothing reads stays refused: an object is taken apart with `gaps.rest` for what is left.
 4. A small test on a made-up kit whose title is the rule (`play`, `press` or `follow`), in tests/lean-rules.test.ts or a
@@ -337,11 +340,14 @@ What it takes now, and what is left of it: "Speed" below.
    fights had an error that 10,509 random ones missed.
 5. Its line in the kits made up at random (`Maker` in scripts/lean-made-up.ts, or lean-made-up-paths.ts), so that it meets
    the others: `random --made-up`, which says at its end what the fights had.
-6. `node scripts/lean.ts break` on each line of the new rule that decides something, then `lint`, `match`, `builds`, and
-   once a kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a
-   file's place in the order is its group.
-7. What it costs a fight without it: `node scripts/probes/speed/lean-instructions.ts <base>`, exact, a minute or two, after
-   each feature and not once at a stage's end.
+6. `node scripts/lean.ts break` on each line of the new rule that decides something, and the mutation test on its new
+   entries (`EFSIM_LEAN_PLACES`, in tests/slow/lean-mutations.test.ts's header). Then `lint`, `match`, `builds`, and once a
+   kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a file's
+   place in the order is its group.
+7. `same --against <base>`: no fight without the feature is another.
+8. What it costs a fight without it: `node scripts/probes/speed/lean-instructions.ts <base>`, exact, a minute or two, after
+   each feature and not once at a stage's end. And `sizes`: a ceiling it passes is raised in the same commit, with what was
+   tried instead ("Sizes" below).
 
 Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
 
@@ -443,9 +449,10 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them; and each example written as a rotation, by its presses |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
+| tests/slow/lean-same.test.ts | that `same --against` notices a rule taken out of the core in a copy |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; that nothing a teammate gives is in an operator's own numbers |
-| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest. An entry no fight shows is told with the first test whose fight has it; `EFSIM_LEAN_PLACES` asks for some places alone |
+| tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest. An entry no fight shows is told with the first test whose fight has it; `EFSIM_LEAN_PLACES` asks for some places alone, the listed ones too, and names those with no other value to try |
 
 
 What they can't hold: that a rule both engines have is the game's (the logs, from stage 2 on), and the rules only a

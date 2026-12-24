@@ -2,6 +2,7 @@
 // (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.
+import { createHash } from "node:crypto";
 import { Attr, nextRandom, rulePool, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type SkillType, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, USUAL_PLAYER, Unsupported, compileFight, compileRules, type FightRecord, type Names, type Report, type Run } from "@efsim/lean";
 import { everyKit, supported, type Fight } from "./lean.ts";
@@ -124,21 +125,30 @@ export interface PlayedFight {
 const PRESSES: Readonly<Record<SkillType, string>> = { basic: "attacks", battle: "battle skills", combo: "combos", ultimate: "ultimates" };
 const TAKEN_BACK = "control taken back";
 
-/** What fights had, however seldom, and what of it never came: equal fights that never met a rule say nothing of it. */
-function countsOf({ data, names, presses, report: { statistics } }: PlayedFight): (readonly [what: string, times: number])[] {
+/** Counts what a fight had, and what of it never came: equal fights that never met a rule say nothing of it. */
+export function countIn(counts: Map<string, number>, { data, names, presses, report: { statistics } }: Omit<PlayedFight, "problems">): void {
   const wordOf = (skill: number) => {
     const { operator, id } = names.skills[skill] as Names["skills"][number];
     const kind = data.kits.operators[names.operators[operator] as string]?.skills.find((x) => x.skillId === id)?.kind;
     return PRESSES[kind as SkillType];
   };
   const { suffered } = statistics.record as FightRecord;
-  return [
+  const had = [
     ...[...Object.values(PRESSES), TAKEN_BACK].map((what) => [what, 0] as const),
     ...presses.map(([, skill]) => [skill === null ? TAKEN_BACK : wordOf(skill), 1] as const),
     ["Staggers", suffered.filter(([, what]) => "stagger" in what && what.stagger.broke).length],
     ...names.classes.flatMap(({ ofStatus, kind }, i) => (ofStatus ? [[`${kind} damage`, statistics.statuses[i]?.landings ?? 0] as const] : [])),
-  ];
+  ] as const;
+  for (const [what, times] of had) counts.set(what, (counts.get(what) ?? 0) + times);
 }
+
+export const hadWords = (counts: ReadonlyMap<string, number>) => `they had: ${[...counts].map(([what, times]) => `${what} ${times}`).join(", ")}`;
+
+/** By seed, why it differs, and `keyOf` how. */
+export type Meant = Readonly<Record<number, readonly [why: string, key: string]>>;
+
+/** Names a fight's differences. */
+export const keyOf = (problems: readonly string[]) => createHash("sha256").update(problems.join("\n")).digest("hex").slice(0, 8);
 
 /** Of the fights that differ, those shown whole; the others with their first difference. */
 const MOST_SHOWN = 3;
@@ -148,14 +158,13 @@ interface ManyFights {
   readonly play: (seed: number) => PlayedFight | undefined;
   /** What a fight that differs is made of. */
   readonly show: (seed: number) => void;
-  /** The seeds that differ as they are meant to, with why. */
-  readonly meant?: Readonly<Record<number, string>> | undefined;
+  readonly meant?: Meant | undefined;
 }
 
-/** Plays each seed, and says at the end which differ and what the fights had; whether only the meant ones do, and all of them. */
+/** Plays each seed, and says at the end which differ and what the fights had; whether only the meant ones do, as meant, and all of them. */
 export function playSeeds(seeds: readonly number[], { play, show, meant = {} }: ManyFights, say: (line: string) => void): boolean {
   const counts = new Map<string, number>();
-  const differing: number[] = [];
+  const [differing, unmeant]: [number[], number[]] = [[], []];
   let refused = 0;
   for (const seed of seeds) {
     const played = play(seed);
@@ -163,20 +172,25 @@ export function playSeeds(seeds: readonly number[], { play, show, meant = {} }: 
       refused++;
       continue;
     }
-    for (const [what, times] of countsOf(played)) counts.set(what, (counts.get(what) ?? 0) + times);
+    countIn(counts, played);
     const [first] = played.problems;
     if (first === undefined) continue;
-    const isShown = !(seed in meant) && differing.filter((x) => !(x in meant)).length < MOST_SHOWN;
     differing.push(seed);
-    say(`seed ${seed} ${seed in meant ? `differs as meant: ${meant[seed]}` : `DIFFERS${isShown ? "" : `: ${first.slice(0, 200)}`}`}`);
+    const [why, key] = meant[seed] ?? [];
+    const now = keyOf(played.problems);
+    if (key === now) {
+      say(`seed ${seed} differs as meant: ${why}`);
+      continue;
+    }
+    const isShown = unmeant.push(seed) <= MOST_SHOWN;
+    say(`seed ${seed} DIFFERS${why ? `, and not as meant (${why}): ${key} is ${now} now` : ""}${isShown ? "" : `: ${first.slice(0, 200)}`}`);
     if (isShown) show(seed);
   }
-  const unmeant = differing.filter((seed) => !(seed in meant));
   const equalNow = seeds.filter((seed) => seed in meant && !differing.includes(seed));
   say(`${seeds.length} fights, seeds ${seeds[0]} to ${seeds.at(-1)}: ${seeds.length - refused - differing.length} equal, ${refused} refused, ${differing.length} different${unmeant.length > 0 ? ` (again: --seed ${unmeant.join(",")})` : ""}`);
-  say(`they had: ${[...counts].map(([what, times]) => `${what} ${times}`).join(", ")}`);
+  say(hadWords(counts));
   if (equalNow.length > 0) say(`equal though meant to differ, a list to shorten: ${equalNow.join(", ")}`);
-  return unmeant.length === 0 && equalNow.length === 0;
+  return refused < seeds.length && unmeant.length === 0 && equalNow.length === 0;
 }
 
 /** Plays a random list or team by each seed; one that differs in words, its team and list with it. */

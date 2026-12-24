@@ -24,20 +24,20 @@
 //   models   --against <ref>: whether that commit's compiler makes the same of every team, byte by byte: the examples, the
 //            census' teams, `builds`' ones, and --lists n random teams, kits with one thing changed and made-up kits
 //   same     --against <ref>: whether that commit's compiler, player and core play the same fights, every landing, gain and
-//            press exactly: the example teams (--seeds n), `builds`' ones and --lists n random lists; else which fights
-//            differ and in what
+//            press exactly: the example teams (--seeds n), `builds`' ones, --lists n random lists and n made-up kits of
+//            each kind; else which fights differ and in what. It ends with what the fights had, as `random`
 //   sizes    the core's lines, kinds and state fields, each against its ceiling
 //   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
 //            place broken by itself, on a copy of the working tree (the line or text left out, or the new one there), the
 //            tests/lean-*.test.ts that notice, and what holds it: a rule's test, a comparison only (what the example teams
-//            happen to do) or nothing; exit 0 where a rule's test holds each
+//            happen to do) or nothing; exit 0 where a rule's test holds each. The tests run once with nothing broken first,
+//            and have to pass
 //   --tests <file>,…   break: only these test files, seconds a place in place of a minute or two
-//   build    the core's WebAssembly; whatever loads the core builds it too when its files changed
+//   build    the core's WebAssembly (--checked: with its own checks on); whatever loads the core builds it too when its
+//            files changed
 //   lint     rustfmt and clippy on the core (npm run lint runs it)
-//   speed    CPU of a rule run: ms a run and µs a landing for one team and for four builds of it in turn, and what a
-//            team costs before its first fight
-//   --against <ref>,…   speed: instead of that, compiling the team, a rule run and its presses alone at those commits and in
-//            this tree, in turn, each against all before it with the 95% interval, and what each played (a copy of each in
+//   speed    --against <ref>,…: CPU of compiling the team, a rule run and its presses alone at those commits and in this
+//            tree, in turn, each against all before it with the 95% interval, and what each played (a copy of each in
 //            scratch/at/); a copy's folder does too (node scripts/at-commit.ts <ref> --patch <diff> prints it). Like `same` it
 //            takes a commit since round 103 (c247ab4d). To quote it: node scripts/with-lock.ts --kind single --expect 3
 //            node scripts/lean.ts speed --against <ref>
@@ -59,9 +59,8 @@ import { atCommit, atDir } from "./at-commit.ts";
 import { doneLine } from "./done-line.ts";
 import { breakRules } from "./lean-break.ts";
 import { playRandom, randomLists, randomTeams } from "./lean-random.ts";
-import { sameFights } from "./lean-same.ts";
 import { sizeLines } from "./lean-sizes.ts";
-import { speedAgainst, speedOfTeams, type Side } from "./lean-speed.ts";
+import { speedAgainst, type Side } from "./lean-speed.ts";
 import { printHelp } from "./usage.ts";
 
 export const TEAM = "examples/si-mimino-rossi-akekuri";
@@ -148,7 +147,7 @@ function builds({ data, scenario, list }: Fight, player: PlayerProfile | null): 
     }
   }
   say(`${counts.equal} builds equal, ${counts.refused} refused, of ${all.length}`);
-  return counts.equal + counts.refused === all.length;
+  return counts.equal > 0 && counts.equal + counts.refused === all.length;
 }
 
 /** What the compiler lacks for a team. */
@@ -218,11 +217,11 @@ async function leanAt(name: string | undefined): Promise<typeof lean> {
   return load(copy);
 }
 
-
 async function main(argv: readonly string[]): Promise<number> {
   const options = {
     against: { type: "string" },
     applying: { type: "boolean", default: false },
+    checked: { type: "boolean", default: false },
     control: { type: "boolean", default: false },
     kits: { type: "string", default: "" },
     lists: { type: "string", default: "60" },
@@ -242,7 +241,7 @@ async function main(argv: readonly string[]): Promise<number> {
     case "break":
       return ended("break", () => (breakRules(positionals.slice(1), values.with, named(values.tests), say) ? 0 : 1));
     case "build":
-      say(builtCore());
+      say(builtCore(values.checked ? "checked" : "release"));
       return 0;
     case "lint": {
       const found = lintCore();
@@ -301,18 +300,27 @@ interface Options {
 
 const named = (list: string) => list.split(",").map((name) => name.trim()).filter(Boolean);
 
-function seedsOf({ seed, lists }: Options): number[] {
-  const given = named(seed).map(Number);
-  return given.length > 1 ? given : Array.from({ length: Number(lists) }, (_, i) => (given[0] as number) + i);
+/** The options that count something. None of it, or a word, would compare nothing and find that equal. */
+function countsIn({ lists, pairs, seed, seeds }: Options) {
+  const whole = (option: string, text: string) => {
+    const count = Number(text);
+    if (!Number.isSafeInteger(count) || count < 1) throw new Error(`--${option} ${text}: a whole number from 1 on`);
+    return count;
+  };
+  const from = seed.split(",").map((text) => whole("seed", text));
+  const count = whole("lists", lists);
+  const each = from.length > 1 ? from : Array.from({ length: count }, (_, i) => (from[0] as number) + i);
+  return { lists: count, pairs: whole("pairs", pairs), seeds: whole("seeds", seeds), each };
 }
 
 async function onTeam(what: OnTeam, values: Options): Promise<number> {
+  const { lists, pairs, seeds, each } = countsIn(values);
   const fight = readFight(values.team);
   const player = values.player === "tight" ? null : PLAYER_PROFILES[values.player];
   if (player === undefined) throw new Error(`no player ${values.player}: tight, ${Object.keys(PLAYER_PROFILES).join(", ")}`);
   switch (what) {
     case "match":
-      return match(fight, Number(values.seeds), player) ? 0 : 1;
+      return match(fight, seeds, player) ? 0 : 1;
     case "builds":
       return builds(fight, player) ? 0 : 1;
     case "random": {
@@ -320,25 +328,24 @@ async function onTeam(what: OnTeam, values: Options): Promise<number> {
         // It reads the example fight as it loads, which this module has to be there for.
         const { playMadeUp } = await import("./lean-made-up.ts");
         const about = (["control", "paths", "applying"] as const).find((x) => values[x]) ?? "hits";
-        return playMadeUp(seedsOf(values), about, say) ? 0 : 1;
+        return playMadeUp(each, about, say) ? 0 : 1;
       }
       const make = values.teams || values.kits ? randomTeams(fight, named(values.kits), player) : randomLists(fight, player);
-      return playRandom(make, seedsOf(values), say) ? 0 : 1;
+      return playRandom(make, each, say) ? 0 : 1;
     }
     case "models": {
       // It reads the example fight as it loads, as lean-made-up.ts does.
       const { sameModels } = await import("./lean-models.ts");
-      return sameModels(fight, [await leanAt(values.against), lean], Number(values.lists), say) ? 0 : 1;
+      return sameModels(fight, [await leanAt(values.against), lean], lists, say) ? 0 : 1;
     }
-    case "same":
-      return sameFights(fight, [await leanAt(values.against), lean], { seeds: Number(values.seeds), lists: Number(values.lists), player }, say) ? 0 : 1;
+    case "same": {
+      const { sameFights } = await import("./lean-same.ts");
+      return sameFights(fight, [await leanAt(values.against), lean], { seeds, lists, player }, say) ? 0 : 1;
+    }
     case "speed": {
-      if (values.against === undefined) speedOfTeams(fight, lean, player, say);
-      else {
-        const sides: Side[] = [];
-        for (const name of named(values.against)) sides.push({ name, lean: await leanAt(name) });
-        speedAgainst(fight, [...sides, { name: "this tree", lean }], player, Number(values.pairs), say);
-      }
+      const sides: Side[] = [];
+      for (const name of (values.against ?? "").split(",")) sides.push({ name, lean: await leanAt(name.trim()) });
+      speedAgainst(fight, [...sides, { name: "this tree", lean }], player, pairs, say);
       return 0;
     }
   }

@@ -2,7 +2,7 @@
 // run and of the same fight by its presses alone, at several commits or in copies of them. A cost of each frame shows in a
 // run's time, whatever the fights' landings; a commit whose rules give fewer landings looks dearer in a landing's. All
 // cores load in one process and play the same seeds in turn, so that a busy machine slows them alike.
-import type { Build, PlayerProfile } from "@efsim/engine";
+import type { PlayerProfile } from "@efsim/engine";
 import type * as Lean from "@efsim/lean";
 import { pairedRatio, type PairedRatio } from "./bench-noise.ts";
 import type { Fight } from "./lean.ts";
@@ -87,7 +87,7 @@ export function speedAgainst(fight: Fight, sides: readonly Side[], player: Playe
         const ratio = pairedRatio(ms(j), ms(i));
         const others = (rounds[0]?.[j] as Played).landings;
         const ofALanding = others === landings ? "" : `, ${ratioWords(ratio, others / landings)} a landing`;
-        say(`         ${ratioWords(ratio)}${ofALanding} against ${before.name}${ratio.decided ? "" : ": undecided"}`);
+        say(`         ${ratioWords(ratio)}${ratio.decided ? "" : " undecided"}${ofALanding} against ${before.name}`);
         if (!ratio.decided) undecided.push(ratio);
       }
     }
@@ -104,29 +104,4 @@ function adviceOn(undecided: readonly PairedRatio[]): string {
   const need = Math.min(...undecided.map(({ pairsNeeded = Infinity }) => pairsNeeded));
   const more = Number.isFinite(need) ? `about ${need} pairs for the first of them (--pairs ${need})` : "more pairs (--pairs)";
   return `undecided: a change inside the noise. It takes ${more}, a quieter machine (node scripts/with-lock.ts --kind single …) or an exact count of instructions (node scripts/probes/speed/lean-instructions.ts)`;
-}
-
-/** One team, and four builds of it in turn: a core that plays several teams should be as fast at each. */
-export function speedOfTeams(fight: Fight, lean: typeof Lean, player: PlayerProfile | null, say: (line: string) => void): void {
-  const taught = (build: Build, less: number) => ({ ...build, weapon: { ...build.weapon as NonNullable<Build["weapon"]>, skillLevels: [9 - less, 9, 4] } });
-  const teams = [0, 1, 2, 3].map((less) => ({ ...fight, scenario: { ...fight.scenario, team: fight.scenario.team.map((build) => taught(build, less)) } }));
-  const cores = teams.map(({ data, scenario, list }, i) => {
-    let play: Way | undefined;
-    const first = cpuMs(() => {
-      const { model, names } = lean.compileFight(data, scenario);
-      const [core, rules] = [new lean.LeanCore(model), lean.compileRules(names, list, player)];
-      core.play([1000], { rules });
-      play = playing(() => core.play(SEEDS, { rules }));
-    });
-    say(`team ${i + 1}: ${first.toFixed(0)} ms from its scenario to the end of its first fight`);
-    return play as Way;
-  });
-  for (const [what, played] of [["one team", cores.slice(0, 1)], ["four teams in turn", cores]] as const) {
-    const costs = Array.from({ length: 40 }, () => {
-      const all = played.map((play) => play());
-      const [ms, landings] = [all.reduce((sum, x) => sum + x.ms, 0), all.reduce((sum, x) => sum + x.landings, 0)];
-      return { run: ms / played.length / SEEDS.length, landing: (ms * 1000) / landings };
-    });
-    say(`${what}: ${middle(costs.map((x) => x.run)).toFixed(2)} ms a rule run, ${middle(costs.map((x) => x.landing)).toFixed(2)} µs a landing (CPU, median of 40)`);
-  }
 }

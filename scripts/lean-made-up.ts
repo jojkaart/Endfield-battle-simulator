@@ -20,7 +20,7 @@ import { ComparedFight, USUAL_PLAYER, Unsupported, type Run } from "@efsim/lean"
 import { IDS, fightOf, gives, inflict, never, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
 import { controlFight } from "./lean-made-up-control.ts";
 import { pathsFight } from "./lean-made-up-paths.ts";
-import { drawsFrom, oneOf, playSeeds, type Draw, type PlayedFight } from "./lean-random.ts";
+import { drawsFrom, oneOf, playSeeds, type Draw, type Meant, type PlayedFight } from "./lean-random.ts";
 
 export interface MadeUp {
   readonly kits: Readonly<Record<Name, Kit>>;
@@ -32,7 +32,8 @@ export interface MadeUp {
 }
 
 /** What the fights are about: `applying`, also with triggers that apply something to the enemy; `paths`, casts' paths; `control`, whom the player controls. */
-export type About = "hits" | "applying" | "paths" | "control";
+export const ABOUTS = ["hits", "applying", "paths", "control"] as const;
+export type About = (typeof ABOUTS)[number];
 
 type Hit = NonNullable<Act["hits"]>[number];
 type Condition = NonNullable<KitHit["if"]>;
@@ -283,17 +284,20 @@ class Maker {
   }
 }
 
+const moreOf = ({ frames, controlImmune }: MadeUp) => ({ durationFrames: frames, target: { controlImmune } });
+export const fightIn = (made: MadeUp) => fightOf(made.kits, moreOf(made));
+/** Its presses as a rule list's opener, for those that come in turn. */
+export const openerOf = ({ kits, presses }: MadeUp) => presses.map(([, skill]) => ({ operator: IDS[skill.slice(0, 1) as Name], cast: buttonOf(kits, skill) }));
+
 /** Both engines' fight; undefined: the compiler refuses the kits. */
-function playedOf({ kits, presses, frames, controlImmune, inTurn }: MadeUp): PlayedFight | undefined {
-  const more = { durationFrames: frames, target: { controlImmune } };
+function playedOf(made: MadeUp): PlayedFight | undefined {
   try {
-    if (!inTurn) {
-      const both = playBoth(kits, presses, more);
+    if (!made.inTurn) {
+      const both = playBoth(made.kits, made.presses, moreOf(made));
       return { ...both, presses: both.by.presses };
     }
-    const { data, scenario } = fightOf(kits, more);
-    const opener = presses.map(([, skill]) => ({ operator: IDS[skill.slice(0, 1) as Name], cast: buttonOf(kits, skill) }));
-    const fight = new ComparedFight(data, scenario, { opener, rules: [] }, USUAL_PLAYER, "frames");
+    const { data, scenario } = fightIn(made);
+    const fight = new ComparedFight(data, scenario, { opener: openerOf(made), rules: [] }, USUAL_PLAYER, "frames");
     const { report, problems } = fight.compare(1);
     return { data, names: fight.compiled.names, presses: (report.run as Run).presses, report, problems };
   } catch (error) {
@@ -363,12 +367,16 @@ const WORTH = "what a buff is worth is read as it is given, after what the trigg
 const UNHELD = "a reaction made during a stop has by chance the times of the one it replaces, and the engine doesn't hold it";
 /**
  * The fights found so far that differ by something of docs/design/lean-core.md's "Meant differences" or "Changes on their
- * way". A change of what draws the fights deals the seeds anew, and the slow suite then asks for this list's change.
+ * way", each with `keyOf` its differences: any other is an error. A change of what draws the fights deals the seeds anew,
+ * and the slow suite then asks for this list's change.
  */
-const MEANT: Partial<Record<About, Readonly<Record<number, string>>>> = {
-  hits: { 738: UNHELD, 767: UNHELD, 2038: UNHELD },
-  applying: { 72: WORTH, 195: WORTH },
-  paths: { 4738: "when a teammate is free whose skill jumped past the frame that frees them, and is held only after that", 7509: "SP below nothing, which no gate lets through" },
+const MEANT: Partial<Record<About, Meant>> = {
+  hits: { 738: [UNHELD, "86ae14d8"], 767: [UNHELD, "ad403349"], 2038: [UNHELD, "0817f1de"] },
+  applying: { 72: [WORTH, "68ff74b3"], 195: [WORTH, "e00ea005"] },
+  paths: {
+    4738: ["when a teammate is free whose skill jumped past the frame that frees them, and is held only after that", "a9752cb8"],
+    7509: ["SP below nothing, which no gate lets through", "92efc444"],
+  },
 };
 
 /** Plays the fight of each seed; one that differs is shown as small as it can be. */

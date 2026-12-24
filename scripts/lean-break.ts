@@ -31,12 +31,12 @@ interface Report {
   readonly testResults: readonly { readonly name: string; readonly message: string; readonly assertionResults: readonly { readonly status: string; readonly fullName: string }[] }[];
 }
 
-/** The failed tests of vitest's report, each with its file; a file that failed as a whole with the first line of why. */
+/** The failed tests of vitest's report, each with its file; a file that didn't load with the first line of why. */
 export function failedTests({ testResults }: Report): string[] {
   return testResults.flatMap(({ name, message, assertionResults }) => {
     const failed = assertionResults.filter(({ status }) => status === "failed").map(({ fullName }) => fullName);
-    const whole = failed.length === 0 && message ? [message.split("\n")[0] as string] : [];
-    return [...failed, ...whole].map((title) => `${basename(name)}: ${title}`);
+    if (failed.length === 0 && message) return [`${basename(name)} didn't load: ${message.split("\n")[0]}`];
+    return failed.map((title) => `${basename(name)}: ${title}`);
   });
 }
 
@@ -46,8 +46,9 @@ const COMPARISONS = /^lean-(comparison|rulefight|tools)\.test\.ts: |^lean-contri
 /** What holds a broken place, by the failed tests or whatever else stopped it. */
 export function heldBy(noticed: readonly string[]): "a rule's test" | "a comparison only" | "nothing" | "no test: it didn't run to its end" {
   if (noticed.length === 0) return "nothing";
-  if (!noticed.some((by) => /^[\w-]+\.test\.ts: /.test(by))) return "no test: it didn't run to its end";
-  return noticed.every((by) => COMPARISONS.test(by)) ? "a comparison only" : "a rule's test";
+  const tests = noticed.filter((by) => /^[\w-]+\.test\.ts: /.test(by));
+  if (tests.length === 0) return "no test: it didn't run to its end";
+  return tests.every((by) => COMPARISONS.test(by)) ? "a comparison only" : "a rule's test";
 }
 
 /** The rules' tests and the comparisons; the principles' file holds names and sizes, no rule. */
@@ -59,7 +60,8 @@ function allTests(dir: string): string[] {
 /** What notices the break in this copy, in words; empty: nothing. */
 function noticing(dir: string, tests: readonly string[]): string[] {
   const run = (command: string, args: readonly string[]) => spawnSync(command, args, { cwd: dir, encoding: "utf8", timeout: LIMIT_MS });
-  const built = run("node", ["scripts/lean.ts", "build"]);
+  // The other build comes with the test files that load it.
+  const built = run("node", ["scripts/lean.ts", "build", "--checked"]);
   if (built.status !== 0) return [`Rust's compiler: ${/^error.*$/m.exec(built.stderr)?.[0] ?? built.stderr.trim()}`];
   const report = join(dir, "scratch/lean-break.json");
   const { signal } = run("npx", ["vitest", "run", ...tests, "--reporter=json", `--outputFile=${report}`]);
@@ -77,6 +79,8 @@ export function breakRules(places: readonly string[], replacement: string, named
   const { dir } = pinCopy("worktree", [], "lean-break");
   const tests = named.length > 0 ? named : allTests(dir);
   try {
+    const red = noticing(dir, tests);
+    if (red.length > 0) throw new Error(`with nothing broken yet:\n  ${red.join("\n  ")}`);
     const held = places.map((at) => {
       const file = join(dir, "packages/lean/core/src", at.slice(0, at.indexOf(":")));
       const text = readFileSync(file, "utf8");

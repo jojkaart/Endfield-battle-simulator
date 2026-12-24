@@ -167,6 +167,13 @@ describe("the player", () => {
     expect(() => follow({ a: { skills: { breaks: strike } }, b }, { opener: [strikes], rules: [finish] }, upTo(130))).toThrow(/rule 1: a finisher of \w+, who has none, isn't supported/);
   });
 
+  it("has a finisher again in the next Stagger, though it was used in the one before", () => {
+    const a: Kit = { skills: { breaks: { ...strike, hits: [{ poise: 100_000 }] }, finisher: { kind: "basic", timing: { specification: 8 } } } };
+    const rules: PolicyRule[] = [{ when: { staggered: true }, do: { operator: "a", cast: "finisher" } }, { when: { not: { staggered: true } }, do: strikes }];
+    const { presses } = follow({ a, b }, { opener: [strikes], rules }, upTo(800));
+    expect(presses.slice(0, 4)).toEqual(["0 a.breaks", "34 a.finisher", "394 a.breaks", "428 a.finisher"]);
+  });
+
   it("looks at a button anew after each press a rule made, not after the opener's", () => {
     const quick: Act = { kind: "battle", timing: { durationFrames: 1, exclusiveFrames: 1 }, hits: [{ at: 0 }] };
     const rules: PolicyRule[] = [{ when: always, do: strikes }];

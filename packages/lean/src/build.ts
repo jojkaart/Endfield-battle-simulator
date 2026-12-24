@@ -2,7 +2,7 @@
 // one its files say, and nobody has to remember a build step.
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { threadId } from "node:worker_threads";
@@ -14,8 +14,12 @@ const CACHE = "node_modules/.cache/efsim/lean";
 const TARGET = "wasm32-unknown-unknown";
 /** How many built cores are kept, those used last: every edit of the core makes two, 2 MB each. */
 const MOST_KEPT = 40;
+const HOUR_MS = 3_600_000;
 
-/** Where built cores are kept: the main checkout's cache, so that a new worktree or copy of the same core finds it there. */
+/**
+ * Where built cores are kept: the main checkout's cache, so that a new worktree or copy of the same core finds it there.
+ * packages/data's `mainCheckoutOf` says the same, but this package may import the engine alone.
+ */
 function keptIn(): string {
   const { stdout } = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: ROOT, encoding: "utf8" });
   return join(stdout ? dirname(stdout.trim()) : ROOT, CACHE);
@@ -48,9 +52,9 @@ export function lintCore(): string | undefined {
   return found.length > 0 ? found.join("\n") : undefined;
 }
 
-/** Names the crate's files as they are now. */
+/** Names the crate's files as they are now, and how this file builds them. */
 function state(): string {
-  const hash = createHash("sha256");
+  const hash = createHash("sha256").update(readFileSync(fileURLToPath(import.meta.url)));
   for (const file of sources()) hash.update(`${file}\n`).update(readFileSync(join(CRATE, file)));
   return hash.digest("hex").slice(0, 16);
 }
@@ -65,7 +69,8 @@ export function builtCore(build: Build = "release"): string {
   const kept = join(dir, `${now}-${build}.wasm`);
   if (isThere(kept)) return kept;
   process.stderr.write("building the lean core (once for the files packages/lean/core has now; some 40 s in a fresh checkout)\n");
-  const run = cargo("build", "--profile", build, "--locked", "--target", TARGET);
+  // Cargo goes by the files' times, and takes one put back with its old time for built: the name of the state tells it.
+  const run = cargo("rustc", "--profile", build, "--locked", "--target", TARGET, "--", "--cfg", `state="${now}"`);
   if (run.status !== 0) {
     const missing = `if the target ${TARGET} is missing: rustup target add ${TARGET}, in packages/lean/core`;
     throw new Error(`the lean core doesn't build (${missing}):\n${run.stderr}`);
@@ -91,14 +96,16 @@ function isThere(file: string): boolean {
     utimesSync(file, now, now);
     return true;
   } catch {
-    return false;
+    // Not there, or not ours to touch.
+    return existsSync(file);
   }
 }
 
-/** Removes a folder's files but for so many, the last ones used. */
+/** Removes a folder's files but for so many, the last ones used, and whatever somebody used in the last hour. */
 export function dropOldest(dir: string, most: number): void {
   const files = readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => join(dir, name));
   // Another process may drop one meanwhile.
   const used = files.map((file) => ({ file, at: statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0 }));
-  for (const { file } of used.sort((a, b) => b.at - a.at).slice(most)) rmSync(file, { force: true });
+  const old = used.sort((a, b) => b.at - a.at).slice(most).filter(({ at }) => at < Date.now() - HOUR_MS);
+  for (const { file } of old) rmSync(file, { force: true });
 }
