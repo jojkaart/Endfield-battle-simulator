@@ -17,6 +17,7 @@ import {
   type MomentsHit,
   type OperatorKit,
   type PlayerProfile,
+  type PolicyCue,
   type PolicyDiagnosis,
   type PolicyStep,
   type RuleList,
@@ -25,6 +26,7 @@ import {
 import { compileFight, type CompiledFight, type Names } from "./compiler/compile.ts";
 import { compileRules } from "./compiler/rules.ts";
 import { diagnosisOf } from "./diagnosis.ts";
+import { Rollouts } from "./rollouts.ts";
 import { LeanCore, NEVER, begins, type BuffOn, type FightRecord, type Landing, type MadePress, type Report, type Run, type Tally } from "./core.ts";
 
 /** How long after a press its effect on the presser's ultimate is looked for. */
@@ -79,6 +81,11 @@ export class RuleFight {
   /** Null: the player without a profile, who takes `reactionSeconds` to notice anything. Throws Unsupported as well. */
   list(list: RuleList, player: PlayerProfile | null, reactionSeconds?: number): PlayedList {
     return { list, rules: compileRules(this.names, list, player, reactionSeconds) };
+  }
+
+  /** The list's fights with other decisions tried along them, and which of these cues held there. */
+  rollouts(list: RuleList, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]): Rollouts {
+    return new Rollouts(this.core, this.fight, list, player, reactionSeconds, cues);
   }
 
   play({ list, rules }: PlayedList, seed: number, { record = false, diagnose = false }: AlsoTold = {}): RuleRun {

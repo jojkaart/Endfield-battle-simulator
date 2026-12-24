@@ -55,4 +55,6 @@ mod looks;
 
 mod player;
 
+mod tries;
+
 mod border;

@@ -58,7 +58,7 @@ import { ruleListText, variantSecondStart } from "../../../packages/cli/src/rule
 import { playOptionsOf, playSettings, seedJobs, type PlayOptions } from "../../../packages/cli/src/diagnose.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { runRulesJobs, type RulesJob } from "../../../packages/cli/src/rulespool.ts";
-import { exampleChecks } from "../../../packages/cli/src/ruleruns.ts";
+import { SearchRuns, exampleChecks } from "../../../packages/cli/src/ruleruns.ts";
 import { rolloutEdits } from "../../../packages/cli/src/rolloutedits.ts";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { printHelp } from "../../usage.ts";
@@ -592,7 +592,8 @@ async function search(argv: readonly string[]): Promise<void> {
     return;
   }
   for (let round = 1; round <= Number(v.rounds ?? 3); round++) {
-    const e = await rolloutEdits(s.data, s.starts, list, p.settings, (jobs) => p.jobs(jobs), { ...(v.fights ? { seeds: Number(v.fights) } : {}), ...(v.most ? { most: Number(v.most) } : {}) });
+    const scenarios = s.starts.map(({ scenario }) => scenario);
+    const e = rolloutEdits(s.data, new SearchRuns(s.data, p.settings), scenarios, list, rolloutCues(s.data, (scenarios[0] as TimelineScenario).team.map((b) => b.operator)));
     process.stdout.write(`\nRound ${round}: ${e.fights} fights, ${e.moments} moments, ${e.rollouts} rollouts (${cpuWords(p, c0)})\n`);
     printProposals(e.proposals);
     const best = e.proposals.length ? await judgeRound(p, list, e.proposals) : null;

@@ -19,7 +19,7 @@ const MOST_PRESSES: usize = 8;
 type RuleStep = (usize, usize);
 
 /// How a fight played by rules went.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
     /// When the last press of the opener started or was given up, and the damage up to then; None: never.
@@ -33,7 +33,7 @@ pub struct Run {
 }
 
 /// A step that couldn't start for too long, or whose button showed another skill.
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct GivenUp {
     pub frame: Frame,
     /// None: the opener's.
@@ -52,11 +52,19 @@ struct ToCome {
     since: Frame,
 }
 
-struct Player {
+/// A copy of it, with one of the fight, is a branch.
+#[derive(Clone)]
+pub struct Player {
     seed: u32,
     noticing: Noticing,
     to_come: ToCome,
     opener_over: bool,
+    /// A rule that isn't followed before a frame.
+    held_back: Option<(usize, Frame)>,
+    /// The first frame not played yet.
+    next: Frame,
+    /// Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
+    settled: Frame,
     run: Run,
 }
 
@@ -78,27 +86,12 @@ enum Next {
 pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32, looks: bool) -> Run {
     let mut player = Player::new(list, seed, looks);
     start(model, fight);
-    // Until then nothing happens and every cue stays as it is; looking all the same would cost a third of a run.
-    let mut settled = 0;
-    for frame in 0..=model.fight_frames {
-        if frame < settled {
-            pass_time(model, fight, frame);
-            debug_assert!(!player.noticing.sees_news(model, list, fight), "a cue changed before frame {settled}");
-        } else {
-            let next = advance(model, fight, frame);
-            player.noticing.look(model, list, fight);
-            settled = next.min(player.noticing.next_change(model, list, fight));
-        }
-        if player.press(model, list, fight) {
-            settled = frame;
-        }
-        player.count_the_opener(fight);
-    }
+    player.play_to(model, list, fight, model.fight_frames);
     player.run
 }
 
 impl Player {
-    fn new(list: &RuleList, seed: u32, looks: bool) -> Player {
+    pub fn new(list: &RuleList, seed: u32, looks: bool) -> Player {
         let run = Run {
             opener_end: None,
             damage_in_opener: 0.0,
@@ -112,8 +105,44 @@ impl Player {
             noticing: Noticing::new(list, seed),
             to_come: ToCome { rule: None, next: 0, since: 0 },
             opener_over: false,
+            held_back: None,
+            next: 0,
+            settled: 0,
             run,
         }
+    }
+
+    /// Plays on, up to and with a frame.
+    pub fn play_to(&mut self, model: &Model, list: &RuleList, fight: &mut Fight, last: Frame) {
+        while self.next <= last {
+            let (frame, settled) = (self.next, self.settled);
+            if frame < settled {
+                pass_time(model, fight, frame);
+                debug_assert!(!self.noticing.sees_news(model, list, fight), "a cue changed before frame {settled}");
+            } else {
+                let next = advance(model, fight, frame);
+                self.noticing.look(model, list, fight);
+                self.settled = next.min(self.noticing.next_change(model, list, fight));
+            }
+            if self.press(model, list, fight) {
+                self.settled = frame;
+            }
+            self.count_the_opener(fight);
+            self.next += 1;
+        }
+    }
+
+    /// Follows a rule now, whatever it needs; whether that can be: its first step could be pressed, be it before its ring,
+    /// and nothing of another is still to come.
+    pub fn turn_to(&mut self, model: &Model, list: &RuleList, fight: &Fight, rule: usize) -> bool {
+        let is_free = steps_to_come(list, self.to_come).len() <= self.to_come.next;
+        self.to_come = ToCome { rule: Some(rule), next: 0, since: fight.now };
+        is_free && matches!(button_now(model, fight, &list.rules[rule].steps[0], Ring::None), ButtonNow::Starts(_))
+    }
+
+    /// Doesn't follow a rule before a frame.
+    pub fn hold_back(&mut self, rule: usize, until: Frame) {
+        self.held_back = Some((rule, until));
     }
 
     /// Presses what there is to press on this frame; whether that was anything.
@@ -184,6 +213,9 @@ impl Player {
         // The operator whose ring a rule above waits for: no other rule presses anything of theirs until it is there.
         let mut awaited = None;
         for (index, rule) in list.rules.iter().enumerate().filter(|(_, rule)| self.noticing.holds(rule, false)) {
+            if self.held_back.is_some_and(|(held, until)| held == index && fight.now < until) {
+                continue;
+            }
             let step = &rule.steps[0];
             let ring = self.ring_of(model, list, fight, step);
             let operator = operator_of(model, step);

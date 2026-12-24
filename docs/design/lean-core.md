@@ -318,11 +318,15 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 4977 | 112 | 129 | 300 |
+| 5081 | 112 | 129 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
-every rule that makes one ([why](lean-core-stage3.md#3-statistics)).
+every rule that makes one ([why](lean-core-stage3.md#3-statistics)). They were 4977 until the guided search's rollouts came
+(round 111, [why so](rules.md#rollouts-on-the-lean-core-round-111-planned)): 104 lines, of which the moments' cues are 13 that
+go once the analysis is the core's. Tried instead: a branch played from the fight's start, which needs as many lines and four
+times the CPU; the cues from what the list's own run notes before each press, which has no rule that is looked at and never
+followed.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
