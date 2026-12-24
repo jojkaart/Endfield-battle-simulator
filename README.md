@@ -106,7 +106,8 @@ answer).
 ### By operator
 
 How far off each operator's own damage is in those replays, over the 103
-development logs (the hold-outs are never split up). Most operators are
+development logs (the hold-outs are never split by operator or by stage, or
+they would soon be debugged against too). Most operators are
 within 2%. Where one isn't, it is mostly something a log doesn't record
 (where people stand, which of several enemies a hit struck) or one boss,
 Maned Measure in Tower 22. "Average error" takes a fight 5% too high and one
