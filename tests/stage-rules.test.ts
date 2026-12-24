@@ -7,7 +7,7 @@
 // buff_tower_023_no_guard_on_consume_inflict), the text a cross-check: the data's SP is natural SP (atbGainMethod 0).
 import { describe, expect, it } from "vitest";
 import { applyStageRules, applyToEnemy, NO_STATUS, type EnemyStatus, type EnemyStatusRules, type StatusEvent } from "@efsim/engine";
-import { loadGameData, readTable } from "@efsim/data";
+import { loadBornStaggerScales, loadEnemyAliases, loadGameData, readTable } from "@efsim/data";
 import { logBuffReplay, readLogFixture } from "@efsim/cli";
 
 const data = loadGameData();
@@ -27,6 +27,16 @@ describe("the stage status rules in the data", () => {
     expect(e?.staticAttrs[31]).toBe(2);
     // Its template's own enemies keep the default.
     expect(data.enemies["eny_0075_lbroshan"]?.staticAttrs[31]).toBeUndefined();
+  });
+
+  it("every born buff's Stagger attributes are read: Tower 19's boss lies 16 s, Hard 10's and 11's 1.8 times its own (round 124)", () => {
+    // buff_eny_0127_bigents_showhp_tower019, attribute 31 +1: 489c's bar lies at 0 from 54.41 to 74.18 s, no stop between.
+    const { rules, notRead } = loadBornStaggerScales("rmxlinux", loadEnemyAliases("rmxlinux"));
+    expect(notRead).toEqual({});
+    expect(rules).toEqual({ eny_0127_bigents_tower019: { 31: 2 }, eny_0075_lbroshan_tower024: { 31: 2 }, eny_0090_wgabyss_hdg011: { 31: 1.8 }, eny_0091_wgshoal_hdg010: { 31: 1.8 } });
+    for (const [id, scales] of Object.entries(rules)) expect(data.enemies[id]?.staticAttrs[31]).toBeCloseTo(scales[31] as number, 6);
+    expect(data.enemies["eny_0127_bigents_tower019"]?.staticAttrs[21]).toBe(8);
+    expect(data.enemies["eny_0127_bigents"]?.staticAttrs[31]).toBeUndefined();
   });
 
   it("every stage listing it says so in its feature text", () => {

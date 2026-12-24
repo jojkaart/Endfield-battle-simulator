@@ -337,7 +337,22 @@ is the gate obeyed alone against every press made, −9.0%):
 check's 21.0 (16.3 before the refills cut it): the 19 kit fights 17.4
 against 19.8, and 19.2 with every press made, so late presses; the 16
 stage fights 13.3 against 22.3, 15.6 with every press made: 2523 and 9238
-carry 69 of the 144 s (Tower 22's rule below).
+carry 69 of the 144 s (Tower 22's rule below). Tower 19's boss lay down
+for half its time until its born buff was read (PoiseRecTimeScalar +1:
+16 s, not 8; 489c, 9847).
+
+**Open, the bosses' interrupted weaknesses (round 124,** `node
+scripts/probes/stagger/kit-stagger.ts --list`**).** What the logged bar
+loses beyond the kits' Stagger is mostly one constant per boss: 15 for the
+Si boss, 20 for the Rodin, 150 for Hard 11's (all three loaded,
+`EnemyData.weaknessPoise`), and 30 for klbear (Tower 15, nine drops, two
+of 20 and 10 beside), 20 for fdcentur and hvybow (Tower 25), 10 for
+jzmking (Tower 21), 10 and 20 for kltdcap: no value loaded, so no
+simulation of those logs deals it. klbear's skill03 gives 20, not the 30.
+The kits themselves are right: every Stagger parameter of the skill tables
+a logged hit uses is read (`--table`), and no hit is left with a steady
+error of its own but what a landing of Stagger alone gives (Last Rite's P1,
+which the engine deals).
 
 **Open, what a Lift's or Knock Down's bar shows (round 124,** `node
 scripts/probes/stagger/status-stagger.ts --list`**).** (1) *The replay's
