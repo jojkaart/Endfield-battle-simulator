@@ -71,13 +71,13 @@ export default command({
                 [--passes n] [--out file] Passes at most (default 4; 3 with --rules); save the scenario with the chosen gear (its rotation kept)
                 [--rules <rules.json>]    Score loadouts by playing this rule list instead (sustained DPS over reaction-delay
                                           seeds, common random numbers; a change only when its gain is beyond twice its
-                                          standard error); candidates also from the diagnosis' marginal values (piece swaps
-                                          that keep the active sets, each set's best loadout screened by play); prints the
+                                          standard error); candidates also from the diagnosis' marginal values (each set's
+                                          best loadouts and piece swaps that keep the active sets, screened by play); prints the
                                           diagnosis before and after (efsim diagnose)
                 [--seeds k] [--duration s] [--reaction s] [--marginal-seeds k] [--workers n]  With --rules (default 6 seeds,
                                           300 s, 0.3 s, 4, cores less one)
-                [--generated n] [--sets n]  With --rules: swaps per operator per pass (default 4), set builds kept after
-                                          screening (default 2)
+                [--generated n] [--sets n]  With --rules: swaps of a gear just changed (default 4; 0: none at all), set builds
+                                          and swaps kept after screening (default 8)
                 [--also <scenario.json> | none]  With --rules: a change is taken only if it isn't worse on this start (by
                                           more than one standard error); default the zero-energy companion if there is
                                           one; none: no second start

@@ -1,5 +1,5 @@
-// How the gear ascent (gearrules.ts) chooses on few fights: which set builds go on (screen), and which of an operator's
-// loadouts is taken (race). Both are given a way to score one, so what they choose can be tested on made-up numbers.
+// How the gear ascent (gearrules.ts) chooses one of an operator's loadouts on few fights. It is given a way to score
+// one, so what it chooses can be tested on made-up numbers.
 
 import { beyondNoise, dropped, MARGINAL_NOISY, paired } from "./diagnose.ts";
 
@@ -13,7 +13,8 @@ export interface Gain {
   readonly se: number;
 }
 
-const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+/** A loadout's DPS seed by seed, the mean of the starts. */
+export const perSeed = (starts: readonly (readonly number[])[]): number[] => (starts[0] ?? []).map((_, s) => starts.reduce((a, start) => a + (start[s] as number), 0) / starts.length);
 
 /**
  * The seeds a comparison on fresh seeds takes: few, unless a gain there has a large noise (MARGINAL_NOISY).
@@ -24,18 +25,6 @@ export function freshSeeds(maxSeeds: number, gains: (seeds: number) => readonly 
   return gains(few).some((g) => g.se > MARGINAL_NOISY) ? maxSeeds : few;
 }
 
-/**
- * The `keep` best of `count` builds, best first, and those played on `most` seeds: all on `first`, then only those not
- * clearly behind the last one that would be kept. `score`: a build's DPS on seeds 1…n.
- */
-export function screen(count: number, keep: number, first: number, most: number, score: (build: number, seeds: number) => readonly number[]): { readonly best: readonly number[]; readonly finalists: readonly number[] } {
-  const all = Array.from({ length: count }, (_, j) => j);
-  const ranked = (of: readonly number[], n: number) => [...of].sort((a, b) => mean(score(b, n)) - mean(score(a, n)));
-  const few = Math.min(first, most);
-  const last = ranked(all, few)[keep - 1];
-  const finalists = last === undefined ? all : all.filter((j) => !dropped(paired(score(last, few), score(j, few))));
-  return { best: ranked(finalists, most).slice(0, keep), finalists };
-}
 
 /** A loadout's gain on the deciding seeds: over the starts' mean, and on the second start alone. */
 export interface Verdict extends Gain {
@@ -55,10 +44,10 @@ export interface RaceResult {
 export const holdsAfresh = (gain: Gain, second?: Gain): boolean => gain.gain > 0 && beyondNoise(gain) && !(second && second.gain < -second.se);
 
 export interface RaceOptions {
-  /** Every loadout's first seeds, and the most one gets. */
-  readonly seeds: number;
-  readonly maxSeeds: number;
-  /** Starts of the fight: the choosing seeds play the first, the deciding ones all. */
+  /** The fights every loadout plays first, and the most one gets, to choose among them: the starts share them. */
+  readonly fights: number;
+  readonly most: number;
+  /** Starts of the fight. The deciding seeds play each as often as one alone would be chosen on (`most`), for the second has a say of its own there. */
   readonly starts: number;
   /** Loadouts refused before on the same team: not asked again. */
   readonly refused?: ReadonlySet<number>;
@@ -72,19 +61,21 @@ export interface RaceOptions {
  * `score`: a loadout's DPS on seeds first, first + 1, … from one of the starts.
  */
 export function race(count: number, o: RaceOptions, score: (loadout: number, seeds: number, first: number, start: number) => readonly number[]): RaceResult {
-  const on = (j: number, n: number) => ({ ...paired(score(0, n, 1, 0), score(j, n, 1, 0)), seeds: n });
-  const rows = Array.from({ length: count }, (_, j) => on(j, o.seeds));
+  const [seeds, most] = [o.fights, o.most].map((n) => Math.ceil(n / o.starts)) as [number, number];
+  const played = (j: number, n: number, first: number) => Array.from({ length: o.starts }, (_, start) => score(j, n, first, start));
+  const chosen = (j: number, n: number) => perSeed(played(j, n, 1));
+  const on = (j: number, n: number) => ({ ...paired(chosen(0, n), chosen(j, n)), seeds: n });
+  const rows = Array.from({ length: count }, (_, j) => on(j, seeds));
   const row = (j: number) => rows[j] as RaceResult["rows"][number];
   const aside = new Set(o.refused);
   const refused: Verdict[] = [];
 
   const decide = (j: number): Verdict => {
     const gains = (n: number) => {
-      const per = Array.from({ length: o.starts }, (_, start) => [0, j].map((x) => score(x, n, TAKE_SEED, start)) as [readonly number[], readonly number[]]);
-      const both = (side: 0 | 1) => Array.from({ length: n }, (_, s) => mean(per.map((start) => start[side][s] as number)));
-      return [paired(both(0), both(1)), ...per.slice(1).map(([now, then]) => paired(now, then))] as const;
+      const [now, then] = [played(0, n, TAKE_SEED), played(j, n, TAKE_SEED)];
+      return [paired(perSeed(now), perSeed(then)), ...now.slice(1).map((x, k) => paired(x, then[k + 1] as readonly number[]))] as const;
     };
-    const n = freshSeeds(o.maxSeeds, gains);
+    const n = freshSeeds(o.most, gains);
     const [gain, also] = gains(n);
     return { loadout: j, seeds: n, ...gain, ...(also ? { also } : {}) };
   };
@@ -100,7 +91,7 @@ export function race(count: number, o: RaceOptions, score: (loadout: number, see
     return undefined;
   };
 
-  for (let n = o.seeds; ; ) {
+  for (let n = seeds; ; ) {
     const left = rows.map((_, j) => j).filter((j) => !aside.has(j)).sort((a, b) => row(b).gain - row(a).gain);
     const best = left[0] as number;
     if (row(best).gain > 0 && beyondNoise(row(best))) {
@@ -111,14 +102,14 @@ export function race(count: number, o: RaceOptions, score: (loadout: number, see
     // Asked anew every time: one that was behind a loadout since refused may be the best of those left.
     const open = left.filter((j) => {
       const both = Math.min(row(j).seeds, row(best).seeds);
-      return row(j).se > MARGINAL_NOISY && row(j).seeds < o.maxSeeds && !dropped(row(j)) && !dropped(paired(score(best, both, 1, 0), score(j, both, 1, 0)));
+      return row(j).se > MARGINAL_NOISY && row(j).seeds < most && !dropped(row(j)) && !dropped(paired(chosen(best, both), chosen(j, both)));
     });
     if (open.length === 0) {
       // The best stayed within its noise: one behind it may still be better than the current gear beyond doubt.
       const taken = firstToHold(left);
       return { rows, ...(taken ? { taken } : {}), refused };
     }
-    if (open.every((j) => row(j).seeds >= n)) n = Math.min(2 * n, o.maxSeeds);
+    if (open.every((j) => row(j).seeds >= n)) n = Math.min(2 * n, most);
     o.progress?.(`  ${open.length} may still be the best: ${n} seeds`);
     for (const j of open) if (row(j).seeds < n) rows[j] = on(j, n);
   }

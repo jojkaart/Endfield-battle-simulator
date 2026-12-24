@@ -38,7 +38,7 @@ export default command({
                                           the main damage dealer's wait for it, the best end kept: gear that brings
                                           ultimates ready together pays only with such a list (default 0: the given
                                           list alone; n more loops take about n times as long again)
-                [--seeds k] [--passes n] [--sets n] [--generated n]  The gear ascent's (default 6, 2, 2, 4)
+                [--seeds k] [--passes n] [--sets n] [--generated n]  The gear ascent's (default 6, 2, 8, 4)
                 [--guided-rounds n] [--candidates n] [--confirm-seeds k] [--verify-seeds k]  The list search's
                                           (default 3, 16, 24, 32; --guided-rounds 0: gear only)
                 [--final-seeds k] [--ties n]  Seeds of the end against the start (default 128), runner-ups per operator (default 2)
