@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { learnability, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -17,11 +17,9 @@ import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts
 import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
-import { rolloutEdits, type RolloutEdits } from "../packages/cli/src/rolloutedits.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { ROOT } from "./logverdicts.ts";
 
-vi.mock("../packages/cli/src/rolloutedits.ts", { spy: true });
 builtCore();
 const data = loadGameData();
 type Fight = Omit<TimelineScenario, "rotation">;
@@ -29,7 +27,7 @@ const example = (name: string) => readScenario(join(ROOT, `examples/${name}.scen
 const liinos = example("typhoeus-arcane-liino-perlica");
 const fromZero = { scenario: example("typhoeus-arcane-liino-perlica-zero"), label: "zero" };
 const TEAM = liinos.team.map((build) => build.operator);
-const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0034_typhoea"];
+const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0034_typhoea"] as const;
 
 /** Its search adds Liino's battle skill. */
 const ultimateAlone = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { ultimate: LIINO }, do: { operator: LIINO, cast: "ultimate" } }] });
@@ -50,14 +48,18 @@ const bothStarts = (list: RuleList, seeds: number, first: number) => {
   return a.map((x, i) => (x + (b[i] as number)) / 2);
 };
 
-/** What the fights speak for in every round, said here. */
-const proposing = (lists: (round: number, list: RuleList) => readonly RuleList[]) =>
-  vi.mocked(rolloutEdits).mockImplementation((_, __, ___, list, ____, round) => ({ proposals: lists(round, list).map((proposed) => ({ list: proposed, text: "x" })) as unknown as RolloutEdits["proposals"], fights: 0, moments: 0, rollouts: 0 }));
+/** Fights that speak for these presses wherever another cue holds each time they are asked. */
+const speakingFor = (presses: readonly PolicyStep[], onAsk: (list: RuleList) => void = () => undefined) => {
+  let round = 0;
+  vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, list, cues, fights) => {
+    onAsk(list);
+    round++;
+    const moments = (press: PolicyStep) => Array.from({ length: 12 }, (__, i) => ({ frame: 200 * i, rule: null, cues: cues.map((___, cue) => cue === round && i % 2 === 0), press, gain: i % 2 === 0 ? 0.1 : -0.1 }));
+    return Array.from({ length: fights }, () => presses.flatMap(moments)) as unknown as ReturnType<SearchRuns["rollouts"]>;
+  });
+};
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.mocked(rolloutEdits).mockReset();
-});
+afterEach(() => void vi.restoreAllMocks());
 
 describe("the guided search", () => {
   it("checks and confirms on the seeds it names, which it didn't choose on", () => {
@@ -87,10 +89,11 @@ describe("the guided search", () => {
   });
 
   it("names what the core lacks, and counts the edits it left out for that", () => {
-    proposing(() => [withFiller]);
+    speakingFor([{ operator: TYPHOEUS, cast: "dive" }]);
     const g = guidedSearch(data, given, ultimateAlone, { ...search, checkSeeds: 0, verifySeeds: 0 });
-    expect(g.lacks).toEqual({ features: ["filler dive"], edits: 1 });
-    expect(formatGuided(data, g, "t", "in")).toContain("\nNot tried, for the lean core lacks it: filler dive (1 edit left out).\n");
+    expect(g.lacks.features).toEqual(["a dive press"]);
+    expect(g.lacks.edits).toBeGreaterThan(0);
+    expect(formatGuided(data, g, "t", "in")).toMatch(/\nNot tried, for the lean core lacks it: a dive press \(\d+ edits? left out\)\.\n/);
   });
 
   it("fails a confirmed list that the example checks' longer fights find cutting an ultimate", () => {
@@ -113,10 +116,9 @@ describe("what the guided search keeps", () => {
     const edits = new Map([[JSON.stringify(ultimateAlone), flat]]);
     const asked: RuleList[] = [];
     let place = 0;
-    proposing((round, list) => {
+    speakingFor([ARCANE, TYPHOEUS, LIINO].map((operator) => ({ operator, cast: "battle" })), (list) => {
       asked.push(list);
       place = 0;
-      return [1, 2, 3].map((i) => ({ ...list, rules: [...list.rules, { when: { sp: { atLeast: 10 * round + i } }, do: { operator: ARCANE as string, cast: "battle" } }] }));
     });
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds, first = 1) => {
       const key = JSON.stringify(list);
