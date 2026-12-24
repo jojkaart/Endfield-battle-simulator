@@ -17,6 +17,7 @@ import { playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
 import { sameFights, type Player } from "../scripts/lean-same.ts";
 import { speedAgainst } from "../scripts/lean-speed.ts";
 import { readFight, type Fight } from "../scripts/lean.ts";
+import { grid } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore("checked");
@@ -83,6 +84,19 @@ function shortFight(): Fight {
   const [build] = scenario.team as readonly [Build];
   return { data, scenario: { ...scenario, team: [build], controlled: build.operator, durationFrames: 300 }, list: { opener: [], rules: [] } };
 }
+
+describe("a grid of made-up fights", () => {
+  it("plays every choice of its numbers and names the first that fails", () => {
+    const seen: string[] = [];
+    const parts = () =>
+      grid({ from: [1, 2], stop: [3, 4] }, ({ from, stop }) => {
+        seen.push(`${from} ${stop}`);
+        if (from === 2 && stop === 4) throw new Error("they part");
+      });
+    expect(parts).toThrow('in the cell {"from":2,"stop":4}: they part');
+    expect(seen).toEqual(["1 3", "1 4", "2 3", "2 4"]);
+  });
+});
 
 describe("same --against", () => {
   /** What it says of a version against this one. */

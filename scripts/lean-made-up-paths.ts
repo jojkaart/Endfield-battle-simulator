@@ -7,7 +7,7 @@
 // Refused, one in some forty: a trigger that waits for SP where nothing in the fight gives any, a skill of more than three
 // jumps.
 import type { KitBuff, KitHit, KitTrigger, ValueExpr } from "@efsim/engine";
-import { gives, hitOf, raises, when, type Act, type Kit, type Name } from "./lean-kits.ts";
+import { gives, hitOf, never, raises, when, type Act, type Kit, type Name } from "./lean-kits.ts";
 import type { MadeUp } from "./lean-made-up.ts";
 import { oneOf, type Draw } from "./lean-random.ts";
 
@@ -150,12 +150,12 @@ export function pathsFight(draw: Draw): MadeUp {
     const triggers = ["t0", "t1", "t2", "t3"].map((id) => trigger(name, id));
     // Nor is an operator whose combo's cooldown is waited for without a window for it.
     const waits = triggers.some(({ on: { event } }) => event === "comboCooldownEnded");
-    const never = (id: string, action: Action) => when(`never ${id}`, { event: "fightStart" }, action, { if: { enemyVulnerable: 4 } });
+
     return {
       skills: skills(name),
       buffs: BUFFS.map(buff),
       stacks: [{ id: STACK, label: STACK, max: 4 }],
-      // One that never acts gives each buff, so that none is refused as one nothing gives.
+
       triggers: [...BUFFS.map((id) => never(id, gives(id))), ...(waits ? [never("light", { kind: "openCombo" })] : []), ...triggers],
     };
   };

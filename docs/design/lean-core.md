@@ -332,10 +332,16 @@ What it takes now, and what is left of it: "Speed" below.
 3. The kit compiler: a line in its table (`DEEDS` in triggers.ts, `FIELDS` in expressions.ts) or in place of its refusal.
    Whatever a kit writes and nothing reads stays refused: an object is taken apart with `gaps.rest` for what is left.
 4. A small test on a made-up kit whose title is the rule (`play`, `press` or `follow`), in tests/lean-rules.test.ts or a
-   file beside it, with its import in tests/slow/lean-mutations.test.ts and `builtCore("checked")` at its top level.
-5. `node scripts/lean.ts break` on each line of the new rule that decides something, then `lint`, `match`, `builds`, and
+   file beside it, with its import in tests/slow/lean-mutations.test.ts and `builtCore("checked")` at its top level. A rule
+   of frames is played over a small `grid` of its own numbers too, each before, at, inside and after the others: 180 such
+   fights had an error that 10,509 random ones missed.
+5. Its line in the kits made up at random (`Maker` in scripts/lean-made-up.ts, or lean-made-up-paths.ts), so that it meets
+   the others: `random --made-up`, which says at its end what the fights had.
+6. `node scripts/lean.ts break` on each line of the new rule that decides something, then `lint`, `match`, `builds`, and
    once a kit plays with it `random --kits "<the kit>"`. rustfmt sorts a new `mod` line of lib.rs inside its group, so a
    file's place in the order is its group.
+7. What it costs a fight without it: `node scripts/probes/speed/lean-instructions.ts <base>`, exact, a minute or two, after
+   each feature and not once at a stage's end.
 
 Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
 
@@ -434,7 +440,7 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | test | what it holds |
 |---|---|
 | tests/lean-principles.test.ts | no ids of kits in the core; uses go one way; no rule reads the statistics, and a fight is the same with and without them; the ceilings; every kind, optional field and flag used by a kept kit; every state field read; memory level over hundreds of fights; seeds, teams and processes don't touch each other |
-| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them |
+| tests/lean-comparison.test.ts, tests/slow/lean-comparison.test.ts, tests/slow/lean-builds.test.ts | whole fights against the engine: each landing's frame, hit, cast and crit exactly, its damage within 1e-9 (the worst so far 7e-16: the order of sums), the state at the end and at frames between, the player's presses and report; the example team from both starts, and its about 125 other builds, every weapon and set that plays among them; and each example written as a rotation, by its presses |
 | tests/lean-rules.test.ts, tests/lean-player.test.ts | a rule each, of the fight and of the player, on made-up kits both engines play (`play`, `press`, `follow` in tests/helpers/lean-rules.ts) |
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
 | tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |

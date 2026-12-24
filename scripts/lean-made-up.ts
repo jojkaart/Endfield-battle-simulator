@@ -17,7 +17,7 @@
 // section). `MEANT` has the seeds found so far.
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { ComparedFight, USUAL_PLAYER, Unsupported, type Run } from "@efsim/lean";
-import { IDS, fightOf, gives, inflict, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
+import { IDS, fightOf, gives, inflict, never, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
 import { controlFight } from "./lean-made-up-control.ts";
 import { pathsFight } from "./lean-made-up-paths.ts";
 import { drawsFrom, oneOf, playSeeds, type Draw, type PlayedFight } from "./lean-random.ts";
@@ -75,13 +75,12 @@ class Maker {
   /** Two operators with buffs and triggers alike and skills of their own. */
   private kits(): Record<Name, Kit> {
     const buffs = BUFFS.map((id) => this.buff(id));
-    // One that never acts gives each buff, so that none is refused as one nothing gives.
-    const never = BUFFS.map((id) => when(`never ${id}`, { event: "fightStart" }, gives(id), { if: { enemyVulnerable: 4 } }));
+
     const links = [
       when("links", onCast("battle"), { kind: "link", count: this.one([1, 2]), seconds: this.one([1, 20]) }, { cooldown: 3 }),
       when("linked", { event: "linkGained" }, gives(this.one(BUFFS))),
     ];
-    const triggers = [...BUFFS.map((id) => this.trigger(id)), ...BUFFS.map((_, i) => this.giving(`gives ${i}`)), ...(this.often(50) ? links : []), ...never];
+    const triggers = [...BUFFS.map((id) => this.trigger(id)), ...BUFFS.map((_, i) => this.giving(`gives ${i}`)), ...(this.often(50) ? links : []), ...BUFFS.map((id) => never(id, gives(id)))];
     const slowed = (scale: number, frames: number) => ({ slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(scale) }] });
     const kit = (): Kit => ({
       skills: {

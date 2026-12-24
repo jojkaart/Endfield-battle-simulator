@@ -49,6 +49,22 @@ export function press(kits: Partial<Record<Name, Kit>>, steps: readonly (readonl
   return follow(kits, { opener: steps.map(([operator, cast]) => ({ operator, cast })) }, more, STEADY, stepping).presses;
 }
 
+/**
+ * Plays a cell for every choice of these numbers, and names the first in which the engines part. A rule of frames goes
+ * wrong where two of its numbers meet, which chance seldom draws: give each before, at, inside and after the others.
+ */
+export function grid<Axis extends string>(axes: Readonly<Record<Axis, readonly number[]>>, plays: (cell: Readonly<Record<Axis, number>>) => unknown): void {
+  let cells = [{}] as Readonly<Record<Axis, number>>[];
+  for (const [axis, values] of Object.entries<readonly number[]>(axes)) cells = cells.flatMap((cell) => values.map((value) => ({ ...cell, [axis]: value })));
+  for (const cell of cells) {
+    try {
+      plays(cell);
+    } catch (error) {
+      throw new Error(`in the cell ${JSON.stringify(cell)}: ${(error as Error).message}`, { cause: error });
+    }
+  }
+}
+
 /** A rule list for made-up kits: its operators are "a" and "b", a skill's label is its id. */
 export interface Rules {
   readonly opener?: readonly PolicyStep[];

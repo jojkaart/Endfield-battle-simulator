@@ -1,10 +1,12 @@
 // The lean core against the engine (docs/design/lean-core.md, principle 11): every example team it can play, landing by
-// landing, at the end and in the middle of a fight. More seeds and other builds: tests/slow/lean-comparison.test.ts and
-// `node scripts/lean.ts match | builds`.
+// landing, at the end and in the middle of a fight; and every example written as a rotation, each made for what its kit has
+// of its own. More seeds and other builds: tests/slow/lean-comparison.test.ts and `node scripts/lean.ts match | builds`.
 // scans: packages/lean/
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import type { RuleList } from "@efsim/engine";
-import { ComparedFight, USUAL_PLAYER, Unsupported, builtCore, compileFight, compileRules } from "@efsim/lean";
+import { readScenario } from "@efsim/cli";
+import { createContext, replayStates, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { ComparedFight, LeanCore, USUAL_PLAYER, Unsupported, builtCore, compareFight, compileFight, compileRules, engineReplay, pressesOf } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { readFight } from "../scripts/lean.ts";
 
@@ -70,5 +72,26 @@ describe("the lean core against the engine", () => {
     expect(landings).toBeGreaterThan(1500);
     expect(worst).toBeLessThan(1e-14);
     expect(fight.compareAt(1002, [500, 1234, 2750, 4321, 6010, 7777])).toEqual([]);
+  });
+
+  const { data } = readFight();
+  const rotations = readdirSync("examples")
+    .filter((file) => file.endsWith(".scenario.json"))
+    .map((file) => ({ file, example: readScenario(`examples/${file}`) }))
+    .filter(({ example }) => example.rotation.length > 0);
+
+  it.each(rotations)("plays the rotation of $file as the engine does", ({ example }) => {
+    const { enemyActions: _attacks, enemyHp: _hp, ...rest } = example;
+    const scenario: TimelineScenario = { ...rest, rotation: [], options: { ...example.options, crit: "distribution", seed: 1 } };
+    // Each press on the frame the engine starts it, but dives and swaps, which the core has none of; nor has it the
+    // example's own enemy attacks, so without them both play a combo that only they would light.
+    const rotation = replayStates(data, { ...example, options: scenario.options }).presses.flatMap(({ action, after }) => {
+      if (/plunging|^swap$/.test(action.skill)) return [];
+      return [{ ...action, at: after.casts.findLast(({ operator }) => operator === action.operator)?.frame as number }];
+    });
+    expect(rotation.length).toBeGreaterThan(5);
+    const { model, names } = compileFight(data, scenario);
+    const report = new LeanCore(model, "checked").playOne(1, { presses: pressesOf(names, rotation) }, { record: true, looks: true, endState: true });
+    expect(compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems).toEqual([]);
   });
 });

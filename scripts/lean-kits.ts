@@ -1,6 +1,9 @@
 // Made-up kits for the lean core beside the engine: two operators without weapon, gear or potentials, "a" whom the player
 // controls and "b" beside them, whose skills, buffs and triggers whoever makes them writes: a rule's test
 // (tests/helpers/lean-rules.ts) or chance (lean-made-up.ts).
+//
+// A skill whose test says nothing else lasts 30 frames, lets the next press in after 20 and hits on 5 (`plain`); a combo's
+// icon is up for 6 s. The kit compiler refuses a buff nothing gives and a stack nothing gains, here too: `never` gives it.
 import { createContext, type ArtsElement, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type SkillData, type SkillTiming, type SkillType, type StackDef, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, compareFight, compileFight, engineReplay, pressesOf, type Names, type Presses as CorePresses, type Report } from "@efsim/lean";
 import { readFight } from "./lean.ts";
@@ -39,6 +42,8 @@ export const strike: Act = { kind: "battle" };
 export const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
 /** A trigger on what its operator does. */
 export const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
+/** A trigger that is there and never acts. */
+export const never = (id: string, action: KitTrigger["do"][number]): KitTrigger => when(`never ${id}`, { event: "fightStart" }, action, { if: { enemyVulnerable: 4 } });
 export const gives = (buff: string) => ({ kind: "buff", buff }) as const;
 export const inflict = (element: ArtsElement, stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
 export const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
