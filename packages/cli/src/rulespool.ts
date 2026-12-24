@@ -1,11 +1,11 @@
 // Rule-list runs on the old engine, for what the lean core has no answer to yet (docs/design/lean-core-stage3.md): the
-// guided search's analysis and rollouts, and a report on a list or team the core lacks something for. Many runs go to
+// guided search's analysis, and a report on a list or team the core lacks something for. Many runs go to
 // worker threads, each loading the game data once.
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
-import { guideRules, playRules, sampleDeviations, type DeviationSample, type PolicyCue, type SampleOptions, type ContributionReport, type DamageMoments, type GameData, type GuideRun, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { guideRules, playRules, type ContributionReport, type DamageMoments, type GameData, type GuideRun, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
@@ -15,12 +15,6 @@ export interface RulesJob {
   readonly guide?: boolean;
   /** The run's details for a report (RulesResult.detail). */
   readonly detail?: boolean;
-
-  /**
-   * What other decisions along the run gain (engine planning/rollout.ts sampleDeviations, round 85) instead of the run's
-   * numbers: hundreds of rollouts, about 80 runs' time (docs/design/rules.md "Rollouts from the list's own fight").
-   */
-  readonly rollouts?: { readonly cues: readonly PolicyCue[]; readonly fight: string; readonly options?: SampleOptions };
 }
 
 export interface RulesResult {
@@ -39,8 +33,6 @@ export interface RulesResult {
 
   /** The contribution report (PolicyOptions.contribution: PolicyRun.contribution). */
   readonly contribution?: ContributionReport;
-  /** The run's deviations and how many rollouts they took (RulesJob.rollouts). */
-  readonly rollouts?: { readonly samples: readonly DeviationSample[]; readonly rollouts: number };
 }
 
 /** One run, here. */
@@ -60,8 +52,7 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     const { run, guide } = guideRules(data, job.scenario, job.list, job.options);
     return { ...of(run), guide };
   }
-  const run = of(playRules(data, job.scenario, job.list, job.options));
-  return job.rollouts ? { ...run, rollouts: sampleDeviations(data, job.scenario, job.list, job.options, job.rollouts.cues, job.rollouts.fight, job.rollouts.options) } : run;
+  return of(playRules(data, job.scenario, job.list, job.options));
 }
 
 /** Worker threads for rule runs (default: the machine's cores less one, at least 1; 1: every run here, no threads). */

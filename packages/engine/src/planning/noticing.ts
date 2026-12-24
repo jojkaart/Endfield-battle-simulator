@@ -38,17 +38,6 @@ export interface Draws {
   readonly count: (press: string, at: number) => number;
 }
 
-/** What the player has noticed, kept from frame to frame (a fork of a run carries it: policy.ts PolicyFork). */
-export interface Noticed {
-  /** The player has just used a skill (or the fight starts): what that changed needs no noticing. */
-  readonly acted: boolean;
-  /** By thing: what it is, the frame it last changed at (−Infinity: nothing left to notice), and the frame its count ends at. */
-  readonly seen: readonly Seen[];
-  readonly since: readonly number[];
-  readonly ends: readonly number[];
-  /** By press, the draw taken as it began to be called for; null while no rule calls for it. */
-  readonly draws: readonly (number | null)[];
-}
 
 /** One press (an operator's button), for every rule whose first press it is. */
 interface ReadPress {
@@ -59,7 +48,7 @@ interface ReadPress {
 }
 
 interface Press extends ReadPress {
-  /** Noticed.draws. */
+  /** Taken as it began to be called for; null while no rule calls for it. */
   draw: number | null;
 }
 
@@ -125,10 +114,12 @@ export class Noticing {
   readonly things: Read["things"];
   private readonly presses: readonly Press[];
   private readonly rules: Read["rules"];
+  /** The player has just used a skill (or the fight starts): what that changed needs no noticing. */
   private acted = true;
-  private seen: Seen[];
-  private since: number[];
-  private ends: number[];
+  /** By thing: what it is, the frame it last changed at (−Infinity: nothing left to notice), and the frame its count ends at. */
+  private readonly seen: Seen[];
+  private readonly since: number[];
+  private readonly ends: number[];
   private frame = 0;
   private readonly player: Reactions;
   private readonly draws: Draws;
@@ -223,17 +214,5 @@ export class Noticing {
   /** The place of the press a rule starts with. */
   pressOf(rule: number): number {
     return (this.rules[rule] as Read["rules"][number]).press;
-  }
-
-  take(): Noticed {
-    return { acted: this.acted, seen: [...this.seen], since: [...this.since], ends: [...this.ends], draws: this.presses.map((p) => p.draw) };
-  }
-
-  goOn({ acted, seen, since, ends, draws }: Noticed): void {
-    this.acted = acted;
-    this.seen = [...seen];
-    this.since = [...since];
-    this.ends = [...ends];
-    this.presses.forEach((p, i) => (p.draw = draws[i] as number | null));
   }
 }

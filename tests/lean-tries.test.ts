@@ -40,6 +40,12 @@ describe("another decision", () => {
     expect(damagesOf(kits, rules, { moments: [[80, [{ follow: 1 }]]], horizons: [4, 5, 40] })).toEqual([[[3, 5, 6]]]);
   });
 
+  it("is a press of the player's: its button has to be looked at anew", () => {
+    // The list's own next strike would be pressed on frame 92; this one is on 85, and the next 31 after it.
+    const rules: Rules = { opener: [mine], rules: [{ when: always, do: mine }, { when: never, do: mine }] };
+    expect(damagesOf(kits, rules, { moments: [[85, [{ follow: 1 }]]], horizons: [4, 5, 35, 36] })).toEqual([[[3, 4, 4, 5]]]);
+  });
+
   it("holds a rule back for so long, and the rules below aren't", () => {
     const rules: Rules = { opener: [], rules: [{ when: always, do: mine }] };
     const both: Rules = { opener: [], rules: [{ when: always, do: mine }, { when: always, do: others }] };
@@ -60,6 +66,12 @@ describe("another decision", () => {
     // b's strikes are pressed on frames 30 and 60.
     const twice: Rules = { opener: [mine], rules: [...press, { when: always, do: [others, others] }] };
     expect([at(29, twice), at(45, twice)]).toEqual([[[3]], [null]]);
+  });
+
+  it("finds its button as it is on its frame, not on the one before", () => {
+    // The strike of frame 0 keeps a busy for 20 frames.
+    const rules: Rules = { opener: [mine], rules: [{ when: never, do: mine }] };
+    expect(damagesOf(kits, rules, { moments: [[19, [{ follow: 0 }]], [20, [{ follow: 0 }]]], horizons: [5] })).toEqual([[null], [[2]]]);
   });
 
   it("waits for its button's ring", () => {
@@ -166,6 +178,10 @@ describe("the samples of a list's fight", () => {
     const [first, second] = sampled({ opener: [mine], rules: [{ when: { sp: { atLeast: 0 } }, do: mine }] }, 50).filter(({ rule }) => rule === 0);
     expect([first?.hold, first?.press, second?.hold, second?.press]).toEqual([10, undefined, undefined, { operator: IDS.b, cast: "battle" }]);
     expect(first?.gain).toBeLessThan(0);
+  });
+
+  it("are none in a fight too short for them", () => {
+    expect(sampled({ opener: [mine] }, 40)).toEqual([]);
   });
 
   it("refuse a cue that counts what the player has pressed", () => {

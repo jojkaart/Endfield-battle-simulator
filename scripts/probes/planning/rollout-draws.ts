@@ -1,25 +1,23 @@
-// What a way of sampling a list's fights with other decisions tried along them is worth to a rule search (round 111,
+// What the sampling of a list's fights with other decisions tried along them is worth to a rule search (round 111,
 // docs/design/rules.md "Rollouts from the list's own fight"): per draw of three fights a start, the 24 edits read from
-// them, each played on 8 seeds of every start, and what the best of them gains on 24 others. Ways are compared
-// draw by draw, on the same fights.
+// them, each played on 8 seeds of every start, and what the best of them gains on 24 others. Another sampling is a
+// change to packages/lean/src/rollouts.ts, drawn under a name of its own and read beside this one's, draw by draw.
 //
-// Usage: node scripts/probes/planning/rollout-draws.ts [--teams a,b] [--lists example|weak|both] [--player tight|logs|casual]
-//          [--draws 10] [--first 0] [--ways grid,long] [--exact] --out <file.jsonl>
-//        node scripts/probes/planning/rollout-draws.ts --read <file.jsonl>…
+// Usage: node scripts/probes/planning/rollout-draws.ts --name <word> --out <file.jsonl> [--teams a,b]
+//          [--lists example|weak|both] [--player tight|logs|casual] [--draws 10] [--first 0]
+//        node scripts/probes/planning/rollout-draws.ts --read <file.jsonl> [<file.jsonl>…]
 //   --teams   the examples with a rules file by default; --lists weak: their weakened lists (scripts/probes/planning/weak)
-//   --ways    grid: the search's own moments; old: the old engine's, played on the lean core; long: one horizon of 90 s
-//             instead of 20, 30 and 45, at half the moments
-//   --exact   instead: the old engine's rollouts and the core's at the old one's moments, and whether both propose the
-//             same edits in the same order (some minutes a team)
-//   --read    the table again, from kept rows
+//   --read    the table from kept rows, each name against the first
+// About 10 s a draw and list. Another sampling's: node scripts/with-lock.ts --kind single --at worktree --set
+//   'packages/lean/src/rollouts.ts:<CONST>=<value>' --name draws node scripts/probes/planning/rollout-draws.ts …
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { FPS, proposeRules, resolveRuleList, rolloutCues, rulesScenario, sampleDeviations, SAMPLE_DEFAULTS, POLICY_REACTION_SECONDS, traceList, type DeviationSample, type GameData, type PlayerProfile, type PolicyCue, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { proposeRules, resolveRuleList, rolloutCues, rulesScenario, POLICY_REACTION_SECONDS, type DeviationSample, type GameData, type PlayerProfile, type PolicyCue, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
-import { decisionsOf, RuleFight, type Decision } from "@efsim/lean";
+import { RuleFight, sampledShare } from "@efsim/lean";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { printHelp } from "../../usage.ts";
 
@@ -29,46 +27,6 @@ const MOST_EDITS = 24;
 const JUDGED_ON = 8;
 const FRESH = { first: 1001, seeds: 24 };
 const WEAK = "scripts/probes/planning/weak";
-
-/** One way to sample a fight. */
-interface Way {
-  readonly horizons: readonly number[];
-  /** `trace`: the old engine's own fight of the same seed. */
-  readonly decide: (trace: () => Decision[]) => typeof decisionsOf | undefined;
-}
-
-const TAPER = SAMPLE_DEFAULTS.horizons.map((seconds) => seconds * FPS);
-const LONG = 90 * FPS;
-const WAYS: Readonly<Record<string, Way>> = {
-  grid: { horizons: TAPER, decide: () => undefined },
-  old: { horizons: TAPER, decide: (trace) => trace },
-  long: { horizons: [LONG], decide: () => (run, frames) => everySecond(decisionsOf(run, frames).filter(({ frame }) => frame <= frames - LONG)) },
-};
-
-/** Of each rule's moments, and of those between them, every second. */
-function everySecond(decisions: readonly Decision[]): Decision[] {
-  const nth = new Map<number | null, number>();
-  return decisions.flatMap((decision) => {
-    const i = nth.get(decision.rule) ?? 0;
-    nth.set(decision.rule, i + 1);
-    return i % 2 === 0 ? [{ ...decision, weight: 2 * decision.weight }] : [];
-  });
-}
-
-/** The moments sampleDeviations takes, thinned as it thins them, without its rollouts. */
-function oldDecisions(data: GameData, scenario: TimelineScenario, list: RuleList, player: PlayerProfile | undefined, seed: number): Decision[] {
-  const seeded = { ...scenario, options: { ...scenario.options, seed } };
-  const options = { reactionSeconds: POLICY_REACTION_SECONDS, seed, ...(player && { player }) };
-  const { decisions } = traceList(data, seeded, list, options, { sampleEvery: SAMPLE_DEFAULTS.sample * FPS, before: scenario.durationFrames - (TAPER.at(-1) as number) });
-  const nth = new Map<number | null, number>();
-  return decisions.flatMap(({ frame, rule }) => {
-    const n = decisions.filter((other) => other.rule === rule).length;
-    const keep = rule === null ? n : Math.min(n, SAMPLE_DEFAULTS.perRule);
-    const i = nth.get(rule) ?? 0;
-    nth.set(rule, i + 1);
-    return Math.floor(((i + 1) * keep) / n) === Math.floor((i * keep) / n) ? [] : [{ frame, rule, weight: n / keep }];
-  });
-}
 
 interface Start {
   readonly scenario: TimelineScenario;
@@ -97,20 +55,15 @@ class Case {
     this.cues = rolloutCues(data, operators);
   }
 
-  edits(samples: readonly DeviationSample[], horizon: number): readonly { readonly list: RuleList; readonly text: string }[] {
-    const { durationFrames } = (this.starts[0] as Start).scenario;
-    return proposeRules(this.data, this.list, this.cues, samples, { weight: durationFrames / (durationFrames - horizon), most: MOST_EDITS });
-  }
-
-  /** The draw's fights, by a way. */
-  samples({ horizons, decide }: Way, draw: number): DeviationSample[] {
-    return this.starts.flatMap(({ scenario, fight }, s) => {
+  /** The edits of a draw. */
+  edits(draw: number): { readonly rollouts: number; readonly edits: readonly { readonly list: RuleList; readonly text: string }[] } {
+    const samples = this.starts.flatMap(({ fight }, s) => {
       const rollouts = fight.rollouts(this.list, this.player ?? null, POLICY_REACTION_SECONDS, this.cues);
-      return Array.from({ length: FIGHTS }, (_, i) => FIRST_SEED + draw * FIGHTS + i).flatMap((seed) => {
-        const got = rollouts.sample(seed, decide(() => oldDecisions(this.data, scenario, this.list, this.player, seed)), horizons);
-        return got.map((sample) => ({ ...sample, fight: `${s}:${seed}` }));
-      });
+      const seeds = Array.from({ length: FIGHTS }, (_, i) => FIRST_SEED + draw * FIGHTS + i);
+      return seeds.flatMap((seed) => rollouts.sample(seed).map((sample): DeviationSample => ({ ...sample, fight: `${s}:${seed}` })));
     });
+    const { durationFrames } = (this.starts[0] as Start).scenario;
+    return { rollouts: samples.length, edits: proposeRules(this.data, this.list, this.cues, samples, { weight: 1 / sampledShare(durationFrames), most: MOST_EDITS }) };
   }
 
   /** What a list deals more than the case's, as a share: the mean of its starts. */
@@ -131,22 +84,9 @@ class Case {
     this.dps.set(key, dps);
     return dps;
   }
-
-  /** The old engine's rollouts of a draw and the core's at the same moments; whether both propose the same. */
-  exact(draw: number): string {
-    const old = this.starts.flatMap(({ scenario }, s) => Array.from({ length: FIGHTS }, (_, i) => FIRST_SEED + draw * FIGHTS + i).flatMap((seed) => {
-      const seeded = { ...scenario, options: { ...scenario.options, seed } };
-      return sampleDeviations(this.data, seeded, this.list, { reactionSeconds: POLICY_REACTION_SECONDS, seed, ...(this.player && { player: this.player }) }, this.cues, `${s}:${seed}`).samples;
-    }));
-    const core = this.samples(WAYS["old"] as Way, draw);
-    const [a, b] = [old, core].map((samples) => this.edits(samples, TAPER.at(-1) as number).map(({ text }) => text)) as [string[], string[]];
-    const off = old.map((x) => core.find((y) => y.fight === x.fight && y.frame === x.frame && y.hold === x.hold && JSON.stringify(y.press) === JSON.stringify(x.press))?.gain ?? Infinity).map((gain, i) => Math.abs(gain - (old[i] as DeviationSample).gain));
-    const same = a.filter((text, i) => text === b[i]).length;
-    return `${old.length} and ${core.length} rollouts, the furthest apart by ${(100 * off.reduce((most, x) => Math.max(most, x), 0)).toFixed(4)}% of a fight; ${same} of ${a.length} and ${b.length} edits the same in the same place, ${a.filter((text) => b.includes(text)).length} in both`;
-  }
 }
 
-/** What a way brought in a draw. */
+/** What a draw brought. */
 interface Row {
   readonly list: string;
   readonly player: string;
@@ -164,15 +104,13 @@ interface Row {
 }
 
 function drawn(one: Case, player: string, draw: number, name: string): Row {
-  const way = WAYS[name] as Way;
   const before = process.cpuUsage();
-  const samples = one.samples(way, draw);
-  const edits = one.edits(samples, way.horizons.at(-1) as number);
+  const { rollouts, edits } = one.edits(draw);
   const { user, system } = process.cpuUsage(before);
   const judged = edits.map(({ list, text }) => ({ list, text, gain: 100 * one.gain(list, JUDGED_ON, 1 + draw * JUDGED_ON) })).sort((a, b) => b.gain - a.gain);
   const [best] = judged;
   return {
-    list: one.name, player, draw, way: name, rollouts: samples.length, ms: Math.round((user + system) / 1000), edits: edits.length,
+    list: one.name, player, draw, way: name, rollouts, ms: Math.round((user + system) / 1000), edits: edits.length,
     gaining: judged.filter(({ gain }) => gain > 0).length, best: best?.text ?? "", judged: best?.gain ?? 0, fresh: best ? 100 * one.gain(best.list, FRESH.seeds, FRESH.first + draw * FRESH.seeds) : 0,
   };
 }
@@ -206,9 +144,10 @@ function table(rows: readonly Row[]): void {
 
 function main(): void {
   const text = (value: string) => ({ type: "string", default: value }) as const;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { teams: { type: "string" }, lists: text("both"), player: text("tight"), draws: text("10"), first: text("0"), ways: text("grid,long"), exact: { type: "boolean", default: false }, out: { type: "string" }, read: { type: "string" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { teams: { type: "string" }, lists: text("both"), player: text("tight"), draws: text("10"), first: text("0"), name: { type: "string" }, out: { type: "string" }, read: { type: "string" } } });
   if (values.read !== undefined) return table([values.read, ...positionals].flatMap((file) => readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as Row)));
-  if (values.out === undefined && !values.exact) throw new Error("rollout-draws: --out <file.jsonl>, for the rows");
+  const { name, out } = values;
+  if (name === undefined || out === undefined) throw new Error("rollout-draws: --name <word> and --out <file.jsonl>, for the rows");
   const data = loadGameData();
   const player = readPlayer(values.player);
   const teams = values.teams?.split(",") ?? readdirSync("examples").flatMap((file) => (file.endsWith(".rules.json") ? [file.slice(0, -".rules.json".length)] : []));
@@ -220,18 +159,12 @@ function main(): void {
   const rows: Row[] = [];
   for (const draw of draws) {
     for (const one of cases) {
-      if (values.exact) {
-        process.stdout.write(`${one.name}, ${values.player}, draw ${draw}: ${one.exact(draw)}\n`);
-        continue;
-      }
-      for (const way of values.ways.split(",")) {
-        const row = drawn(one, values.player, draw, way);
-        rows.push(row);
-        appendFileSync(values.out as string, `${JSON.stringify(row)}\n`);
-      }
+      const row = drawn(one, values.player, draw, name);
+      rows.push(row);
+      appendFileSync(out, `${JSON.stringify(row)}\n`);
     }
   }
-  if (rows.length > 0) table(rows);
+  table(rows);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

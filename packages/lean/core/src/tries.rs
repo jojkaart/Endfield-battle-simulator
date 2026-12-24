@@ -43,10 +43,10 @@ pub struct Moment {
 
 pub fn play_tries(model: &Model, tries: &Tries, fight: &mut Fight) -> Vec<Moment> {
     let Tries { seed, list, cues, moments, horizons } = tries;
-    let last = moments.last().map_or(0, |moment| moment.0) + horizons.last().unwrap_or(&0);
+    let past_the_end = |frame: Frame| frame + horizons.last().unwrap_or(&0) > model.fight_frames;
     assert!(moments.is_sorted_by_key(|moment| moment.0), "the moments aren't in their order");
     assert!(horizons.is_sorted(), "the horizons aren't in their order");
-    assert!(last <= model.fight_frames, "a horizon is past the fight's end");
+    assert!(!moments.last().is_some_and(|moment| past_the_end(moment.0)), "a horizon is past the fight's end");
     let mut player = Player::new(list, *seed, false);
     start(model, fight);
     let mut told = Vec::new();

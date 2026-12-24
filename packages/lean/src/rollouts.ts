@@ -54,15 +54,14 @@ export class Rollouts {
 
   constructor(core: LeanCore, { names, ctx }: CompiledFight, list: RuleList, player: PlayerProfile | null, reactionSeconds: number, cues: readonly PolicyCue[]) {
     const buttons = names.operators.flatMap((operator) => (["battle", "combo", "ultimate"] as const).map((cast) => ({ operator, cast, skills: buttonSkills(ctx, operator, cast) })));
+    const labelOf = (skill: { readonly label?: string; readonly skillId: string }) => skill.label ?? skill.skillId;
     const shown = buttons.flatMap(({ operator, cast, skills }) => {
-      const labels = [...new Set(skills.map((skill) => skill.label ?? skill.skillId))];
-      return labels.map((shows) => ({
-        step: { operator, cast, ...(labels.length > 1 && { shows }) },
-        skills: names.skills.flatMap((x, i) => (names.operators[x.operator] === operator && skills.some((skill) => skill.skillId === x.id && (skill.label ?? skill.skillId) === shows) ? [i] : [])),
-      }));
+      const labels = [...new Set(skills.map(labelOf))];
+      return labels.map((shows) => ({ step: { operator, cast, ...(labels.length > 1 && { shows }) }, ids: skills.filter((skill) => labelOf(skill) === shows).map(({ skillId }) => skillId) }));
     });
+    const placeOf = (operator: string, id: string) => names.skills.findIndex((skill) => names.operators[skill.operator] === operator && skill.id === id);
     this.steps = shown.map(({ step }) => step);
-    this.stepOf = new Map(shown.flatMap(({ step, skills }) => skills.map((skill) => [skill, step] as const)));
+    this.stepOf = new Map(shown.flatMap(({ step, ids }) => ids.map((id) => [placeOf(step.operator, id), step] as const)));
     this.core = core;
     this.frames = ctx.scenario.durationFrames;
     this.list = list;
@@ -75,21 +74,21 @@ export class Rollouts {
   }
 
   /** What came of each other decision of one fight. */
-  sample(seed: number, decide = decisionsOf, horizons: readonly number[] = HORIZONS): Tried[] {
+  sample(seed: number): Tried[] {
     const { statistics, run } = this.core.playOne(seed, { rules: this.rules }, { record: true });
     const { landings } = statistics.record as FightRecord;
     const { presses } = run as Run;
-    const decisions = decide(run as Run, this.frames);
+    const decisions = decisionsOf(run as Run, this.frames);
     const insteads = decisions.map(({ rule }) => this.insteadOf(rule));
     const moments = decisions.map(({ frame }, i) => [frame, (insteads[i] as Instead[]).map(({ other }) => other)] as const);
-    const told = this.core.branch({ seed, list: this.longer, cues: this.cues, moments, horizons });
+    const told = this.core.branch({ seed, list: this.longer, cues: this.cues, moments, horizons: HORIZONS });
     return decisions.flatMap(({ frame, rule, weight }, i): Tried[] => {
       const { cues, damages } = told[i] as Moment;
       const recent = this.recentTo(presses, frame);
-      const undone = sum(horizons.map((horizon) => sum(landings.filter((landing) => landing.frame <= frame + horizon).map(({ damage }) => damage))));
+      const undone = sum(HORIZONS.map((horizon) => sum(landings.filter((landing) => landing.frame <= frame + horizon).map(({ damage }) => damage))));
       return (insteads[i] as Instead[]).flatMap(({ said }, k) => {
         const done = damages[k];
-        return done ? [{ frame, rule, cues, recent, ...said, gain: (sum(done) - undone) / horizons.length / statistics.damage, weight }] : [];
+        return done ? [{ frame, rule, cues, recent, ...said, gain: (sum(done) - undone) / HORIZONS.length / statistics.damage, weight }] : [];
       });
     });
   }
