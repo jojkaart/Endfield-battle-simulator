@@ -454,8 +454,8 @@ isn't extracted, and the stat hint's numbers are computed in C#).
   Estella (AI 0) of Deepfin's Solidification (AI 70) sit at exactly the
   ratio of her Lift at the same ms. Combustion ticks keep the applier's
   AI from the application (§3.3).
-- Lift and Knock Down's Stagger term: the logs show no Stagger of their
-  own (§4), so it has nothing to scale. [OPEN] for the one exception.
+- Lift and Knock Down's Stagger: × (1 + AI / 200) of their applier's then
+  (§5). [SETTLED] (round 124: the bar's fall at AI 0 to 107.6)
 
 ### 3.8 What a status event's own hit sees of its status
 
@@ -494,12 +494,8 @@ reaction has no initial hit.
   it, fires "Vulnerable" combo triggers: [OPEN] (test 64; schema `vulnerable`
   event: `rising`, `fromNone`).
 - **Lift** (`buff_physical_airborne`, 3 s) and **Knock Down** (10 s): +1
-  Vulnerable, which isn't consumed, and a 120% Physical hit. **They deal no
-  Stagger of their own.** The log lists one Stagger event shared by the hit
-  and its Lift (155 of 156 Lifts, 69 of 69 reactions). The data's `poise 10`
-  and the old 10 × (1 + AI/200) formula are not used. [SETTLED]
-  (accuracy plan "screened logs" item 3). The one exception, 4e5e at
-  12219 ms: [OPEN].
+  Vulnerable, which isn't consumed, and a 120% Physical hit. **They deal
+  Stagger of their own**, the buff's `poise 10` (§5 "Lift and Knock Down").
 - **Crush** (`buff_physical_do_crushed`, mask 16384) consumes all n stacks.
   Its hit is 150% + 150% × n (3 / 4.5 / 6 / 7.5) × the action's
   `damageMultiplier` (`multiplierKey`). [DATA]. A "Crush DMG" skill hit
@@ -534,9 +530,39 @@ reaction has no initial hit.
   It comes only from damage units of damageAttributeType 1. A unit without
   one deals none, so Arcane's lasers deal no Stagger. [SETTLED] (29 logs'
   bars match hit for hit; 012a)
-- A hit and the Lift, Knock Down or reaction it causes are **one** Stagger
-  event. The log credits a reaction the triggering hit's poise a second
-  time, but the bar drops once. [SETTLED] (screened logs, item 3)
+- A hit and the reaction it causes are **one** Stagger event. The log
+  credits a reaction the triggering hit's poise a second time, but the bar
+  drops once. [SETTLED] (screened logs, item 3) Crush, Breach and Shatter
+  alike: no Stagger unit in their buffs, and nothing beyond the hit's on
+  the bar (round 124).
+- **Lift and Knock Down** deal Stagger of their own, beside the hit's: the
+  `poise` of their buff's second damage unit (10 for both) × (1 + the
+  applier's AI / 200) × their attribute 26 × the enemy's attribute 24.
+  [SETTLED] (round 124, scripts/probes/stagger/status-stagger.ts:
+  205 of 236 on 73 one-target fights leave nothing on the bar, at AI 0
+  to 107.6, 86 of 91 forced ones, 27 of 31 that Shatter; 24 of the 31
+  others have a cause of their own, named in the round's journal entry:
+  Tower 22's 5 more per Skill DMG, an Arts Intensity the replay has wrong,
+  Ember's guard, an interrupted weakness; no log
+  has one on an enemy with a Stagger resistance; 4e5e 12.219 s: 169.043 → 112.123 = 24 + 5 + two operators'
+  Lifts of 10.00 and 17.92). The 10 is the data's; the AI's share comes
+  from a settings table the sources lack, so its ÷ 200 is the bar's (and
+  five web sources': docs/web-review).
+  - *Why it was settled the other way* from 2026-11-11 to round 124: the
+    check read the Stagger each log line lists. A Lift's line repeats the
+    applying hit's, so it "was the hit's" in 155 of 156 cases, and a Lift
+    by a hit without Stagger was read as the hit's too (Chen's combo lists
+    10: that is the Lift's). The bar on the same lines falls by both.
+    Settle a Stagger question by the bar from one line to the next, never
+    by `dealt`.
+  - *The order* ([DATA], the buff's actions; [SETTLED] by the logs):
+    the status's damage, its Stagger, the Shatter and what the status sets
+    off (the Swordmancer hit with its own 10), the applying hit's damage,
+    its Stagger. A Lift that breaks the bar raises the hit behind it
+    by the ×1.3 and not its own damage (10 of the 11 seen; in the
+    eleventh, 0c14 80.48 s, both are × 1.3).
+  - A refused one (no Vulnerable yet) deals none: it only adds a stack
+    (26 of 31 leave nothing).
 - **Final Strikes' Stagger counts only while their operator is
   controlled** (`onlyEnableForMainChar`; `poiseControlledOnly`).
   Teammates' Final Strikes deal none. [SETTLED] (one operator per fight has
@@ -1030,7 +1056,8 @@ reaction has no initial hit.
   Liino has "presses" in her stance that launch nothing [OPEN, test 103].
   Liino's combo's second hit is logged only under Corrosion. [SETTLED]
 - **Stagger in the log:** `poiseDamage` is on damage events only. A
-  reaction is credited its trigger's poise, though the bar drops once. Some
+  reaction is credited its trigger's poise, though the bar drops once; a
+  Lift or Knock Down too, though the bar drops by its own as well (§5). Some
   bar drops aren't attributed. The Stagger buff lane's `durationMs` is real
   time; the buff's own data lasts 0.1 s and is renewed. [SETTLED]
 - **The Endministrator:** the log may name her `chr_9000_endmin`, without
@@ -1050,9 +1077,6 @@ reaction has no initial hit.
   the logs count 10 ticks (B5).
 - Breach: the buff file's default is 15 s, the code 12–30 s by level (Talos;
   c4f3's level 3 listed 20.9 s, more than the file's 15 s).
-- data-sources "Physical state" and its AI list still credit Lift and Knock
-  Down with 10 × (1 + AI/200) Stagger. The engine and the logs give them
-  none.
 - The glossary calls `power_attack` the Final Strike. It is the finisher;
   Final Strike is the decorate bit (§2.1).
 - Electrification: the reaction is logged for "all" elements, while the

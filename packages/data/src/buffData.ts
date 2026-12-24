@@ -571,6 +571,34 @@ export function staggerDamageTaken(): number {
   return value;
 }
 
+/**
+ * The Stagger a Lift and a Knock Down deal of their own (BuffData buff_physical_airborne, buff_physical_knockdown): the
+ * Stagger unit (damageAttributeType 1) beside the damage unit of the one DamageAction the buff runs as it starts, whose
+ * value is its blackboard's `poise` (10). A ReadSkillSettingData before it stores the setting 击飞失衡 / 倒地失衡 into
+ * that key, raised by the applier's Arts Intensity; the settings' table isn't in the sources, the logs give the raise
+ * (reactions.ts artsIntensityStagger). Crush and Breach have no such unit: one that gains it is an error here.
+ */
+export function statusStagger(): Readonly<Record<"lift" | "knockdown", number>> {
+  const unitsOf = (id: string) => {
+    const read = buffActions(id, "Core.DamageAction+");
+    if (!read) throw new DataError("rmxlinux", `BuffData/${id}`, "not fetched (what the status does to the Stagger bar comes from it)");
+    const units = read.actions.flatMap(({ action }) => ((action["damageUnits"] ?? []) as Record<string, unknown>[]).filter((unit) => unit["damageAttributeType"] === 1));
+    return { json: read.json, units };
+  };
+  for (const id of ["buff_physical_do_crushed", "buff_physical_do_fracture"]) {
+    if (unitsOf(id).units.length > 0) throw new DataError("rmxlinux", `BuffData/${id}`, "a Stagger unit, which the engine doesn't deal for this status");
+  }
+  const poiseOf = (id: string) => {
+    const { json, units } = unitsOf(id);
+    const value = (units[0]?.["poiseCalculation"] as { readonly value?: { readonly useBlackboardKey?: boolean; readonly blackboardKey?: string } } | undefined)?.value;
+    if (units.length !== 1 || value?.useBlackboardKey !== true) throw new DataError("rmxlinux", `BuffData/${id}`, "expected one Stagger unit that reads a blackboard key");
+    const poise = ((json["blackboard"] ?? []) as { readonly key?: unknown; readonly valueDouble?: unknown }[]).find(({ key }) => key === value.blackboardKey)?.valueDouble;
+    if (typeof poise !== "number" || !(poise > 0)) throw new DataError("rmxlinux", `BuffData/${id}`, `no positive value for ${value.blackboardKey ?? "its Stagger"}`);
+    return poise;
+  };
+  return { lift: poiseOf("buff_physical_airborne"), knockdown: poiseOf("buff_physical_knockdown") };
+}
+
 /** Frames the perfect-dodge skill holds the dodger (common_character_perfect_dodge: durationFrame 15, exclusiveFrame 15; its SkillData isn't fetched). */
 const PERFECT_DODGE_SKILL_FRAMES = 15;
 

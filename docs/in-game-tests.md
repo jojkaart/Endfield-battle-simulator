@@ -3009,7 +3009,11 @@ eny_0051_rodin_changemodel, a move of his (the model swap to his second
 phase, BattlePhase2): it refills the bar to full (RecoverPoiseAction) and
 ends recoverpoise, so the snap back is that move. When he starts it is
 his AI's choice (aiconf_eny_0051: in neither data source), which matches
-the logs' 0–9 s. His other buffs change no damage on either side. **Still
+the logs' 0–9 s. His other buffs change no damage on either side. (Round 124:
+4e5e's jump at 29.52 s is the first rule, not the move, which is its
+second one at 42.2 s: 21.12 on the bar, a Lift's 10 and its Swordmancer
+hit's 12 empty it as his HP passes 70%, and the hit behind takes its 12
+off a full bar, 268.) **Still
 for the game, if you fight him:** does the snap back come with his
 change of look (the model swap)? A reply like `100: yes, at the model
 change` would confirm it; the delay itself stays the AI's.

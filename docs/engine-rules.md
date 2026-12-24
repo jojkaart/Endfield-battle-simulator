@@ -105,7 +105,7 @@ are at 30 FPS.
 - A36. Solidification lasts 5.75 / 6.75 / 7.75 / 8.75 s by level (native settings say 6–9 s). [OPEN]
 - A37. Solidification has no damage modifier and does not freeze or control the enemy in the engine.
 - A38. Shatter: a physical status, a Vulnerable stack added directly, or a physical status's stack-only add on a Solidified enemy consumes the Solidification: (120% + 120% × its level) Physical (2.4 / 3.6 / 4.8 / 6.0) × attribute 49 × (1 + AI/100), after the status's own hit; Vulnerable is unaffected. [DATA]
-- A39. Every damage-dealing status event's attacker is its applier (the operator whose hit triggers the reaction or applies the physical status; for Shatter, the physical status's, not the Solidification's), with its Arts Intensity then; status-dealt damage deals no Stagger (S8). [SETTLED] for whose AI (combat-mechanics §3.7)
+- A39. Every damage-dealing status event's attacker is its applier (the operator whose hit triggers the reaction or applies the physical status; for Shatter, the physical status's, not the Solidification's), with its Arts Intensity then; status-dealt damage deals no Stagger but a Lift's and a Knock Down's (P6). [SETTLED] for whose AI (combat-mechanics §3.7)
 
 ## P. Physical statuses
 
@@ -114,7 +114,7 @@ are at 30 FPS.
 - P3. A physical status on an enemy without Vulnerable only adds 1 stack (no status, no hit), unless it is a forced Lift or Knock Down. Crush and Breach have no forced form. [DATA]
 - P4. Lift: +1 Vulnerable (not consumed), status 3 s, hit 120% ATK Physical × attribute 25 × (1 + AI/100), level 1 regardless of stacks. [DATA]
 - P5. Knock Down: same as Lift with a 10 s status. [DATA]
-- P6. Lift and Knock Down deal no Stagger of their own. [SETTLED]; one exception in logs [OPEN]
+- P6. A Lift or Knock Down that lands deals Stagger of its own beside the hit's: its buff's `poise` (10 for both) × (1 + its applier's AI/200) × their attribute 26 × the enemy's attribute 24; none for a refused one (P3), none on a Staggered enemy. [SETTLED] by the bar (round 124: 205 of 236 on 73 one-target fights leave nothing on the bar, at AI 0 to 107.6; 24 of the 31 others have a cause of their own, a stage's rule or an AI the replay has wrong first, 7 are open). Until then "none", settled 2026-11-11 from what the log's lines list: a line shows the applying hit's Stagger on the status too, so "the Lift's is the hit's" in 155 of 156 cases said nothing of a second amount. Only the bar's fall from line to line does (combat-mechanics §5).
 - P7. Crush: consumes all n Vulnerable stacks (n ≥ 1), hit (150% + 150% × n) (3 / 4.5 / 6 / 7.5) × the action's `damageMultiplier` × attribute 25 × (1 + AI/100); status 3 s. [DATA]
 - P8. Breach: consumes all n stacks, hit (50% + 50% × n) (1 / 1.5 / 2 / 2.5) × attribute 25 × (1 + AI/100); the hit sees no Breach, neither its own nor the one it replaces. [SETTLED] (combat-mechanics §4)
 - P9. Breach debuff: Physical damage taken +12 / 16 / 20 / 24% by n × (1 + 2·AI / (AI + 300)) × `extra_scaling`; lasts 12 / 18 / 24 / 30 s by n (buff file default 15 s); a new Breach replaces the old. [DATA]; AI scaling [SETTLED]; duration [ASSUMED]
@@ -127,8 +127,8 @@ are at 30 FPS.
 
 - S1. Stagger HP = enemy attribute 20; an enemy with 0 can't be Staggered. [DATA]
 - S2. Stagger per hit = the kit hit's `poise` × attacker attribute 26 (default 1, min 0, buff filters judged per landing) × enemy attribute 24 (default 1). [SETTLED]
-- S3. Only kit hits with `poise` deal Stagger; bursts, reactions, Combustion, physical-status hits and Shatter deal none. [SETTLED]
-- S4. A hit and the Lift, Knock Down or reaction it causes are one Stagger event (the hit's). [SETTLED]
+- S3. Kit hits with `poise`, Lift and Knock Down (P6) deal Stagger; bursts, reactions, Combustion, Crush, Breach and Shatter deal none (their buffs have no Stagger unit, and the bar falls by the hit's alone). [SETTLED]
+- S4. A hit and the reaction it causes are one Stagger event (the hit's), though the log lists it on both lines. A Lift or Knock Down is an event of its own (P6), before the hit's: its damage, its Stagger, what it sets off, the hit's damage, the hit's Stagger. A bar it breaks raises the hit's damage by S7, not its own. [SETTLED] (round 124: the hit behind is × 1.3 in 10 of the 11 Lifts seen to break a bar, in the eleventh, 0c14 80.48 s, both are × 1.3)
 - S5. Final Strikes marked `poiseControlledOnly` deal Stagger only if their operator was controlled at the cast. [SETTLED]
 - S6. Stagger is dealt after the hit's damage: the hit that breaks the bar doesn't get the ×1.3.
 - S7. At 0 the enemy is Staggered: multiplicative × (1 + 0.3) on every hit (`buff_common_poise_break_damage_taken_scale` dmg_up 0.3), separate from "DMG vs Staggered" bonuses (damage-bonus zone). [SETTLED]

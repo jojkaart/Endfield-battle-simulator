@@ -60,6 +60,11 @@ export function artsIntensityDamage(ai: number): number {
   return 1 + ai / 100;
 }
 
+/** Arts Intensity on the Stagger of a Lift or Knock Down: × (1 + AI / 200) (docs/combat-mechanics.md §5, "Lift and Knock Down"). */
+export function artsIntensityStagger(ai: number): number {
+  return 1 + ai / 200;
+}
+
 /** Arts Intensity on Corrosion, Breach and Electrification strength: × (1 + 2·AI / (AI + 300)), approaching ×3. */
 export function artsIntensityEffect(ai: number): number {
   return 1 + (2 * ai) / (ai + 300);

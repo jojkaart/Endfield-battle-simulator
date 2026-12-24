@@ -36,13 +36,18 @@ export function loggedRecoveries(fx: Pick<LogFixture, "hits">): number[] {
  * replay sets its bar to it a frame before, so each hit finds the bar the game had: the enemy's own recovery, which
  * some enemies' AI makes, isn't in the timeline (7b54dc249bcd's Woodcraft Slug: 27 → 42 in 1.9 s, never Staggered in
  * 26 s, where a bar that only falls broke twice), nor Stagger from hits the log doesn't show. A full bar is a
- * recovery (loggedRecoveries), a Stagger's end refills it.
+ * recovery (loggedRecoveries), a Stagger's end refills it. A Lift's or Knock Down's own Stagger isn't in what its line
+ * lists (the applying hit's, docs/combat-mechanics.md §5), only in the bar: a group with one starts from the bar the
+ * group before left, where that is higher (round 124).
  */
 export function loggedPoiseBars(fx: Pick<LogFixture, "hits">): { readonly t: number; readonly bar: number; readonly notStaggered: boolean }[] {
   const shown = fx.hits.filter((h): h is LogHit & { poise: NonNullable<LogHit["poise"]> } => h.poise !== undefined).sort((a, b) => a.t - b.t);
   const out: { t: number; bar: number; notStaggered: boolean }[] = [];
   // Not Staggered: the hit lists no Stagger and leaves the bar above 0 (a Stagger the replay has there isn't the game's).
   const calm = (h: LogHit & { poise: NonNullable<LogHit["poise"]> }) => h.poise.bar > 0 && !h.effects.some((e) => /poise_break/.test(e.buff));
+  /** The bar the group before the last one left, its lowest, and the last one's so far. */
+  let left = 0;
+  let lowest = 0;
   for (const [i, h] of shown.entries()) {
     const prev = shown[i - 1];
     const before = h.poise.bar + h.poise.dealt;
@@ -50,7 +55,13 @@ export function loggedPoiseBars(fx: Pick<LogFixture, "hits">): { readonly t: num
     if (prev && last && h.t - prev.t < POISE_ORDER_MS) {
       last.bar = Math.max(last.bar, before);
       last.notStaggered = last.notStaggered && calm(h);
-    } else out.push({ t: h.t, bar: before, notStaggered: calm(h) });
+      lowest = Math.min(lowest, h.poise.bar);
+    } else {
+      left = lowest;
+      lowest = h.poise.bar;
+      out.push({ t: h.t, bar: before, notStaggered: calm(h) });
+    }
+    if (OWN_STAGGER.test(h.event)) (out.at(-1) as { bar: number }).bar = Math.max((out.at(-1) as { bar: number }).bar, left);
   }
   return out;
 }
@@ -89,6 +100,8 @@ export function loggedStaggerSteps(fx: Pick<LogFixture, "hits">): { readonly t: 
 }
 
 const STAGGER_LISTING = /poise_break/;
+/** The statuses that deal Stagger of their own (engine BattleConstants.statusStagger). */
+const OWN_STAGGER = /^buff_physical_(airborne|knockdown)$/;
 
 /** How far apart two logged hits must be for their bars' order to be theirs (ms; loggedPoiseGains). */
 const POISE_ORDER_MS = 50;

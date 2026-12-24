@@ -242,6 +242,45 @@ describe("Stagger", () => {
     expect(state.stagger).toMatchObject({ bar: 0 });
     expect(state.stagger.staggered_until).toBeGreaterThan(120);
   });
+
+  const status = (status: "lift" | "knockdown" | "crush" | "breach", forced = false, poise?: number): Act => ({
+    kind: "battle",
+    hits: [{ ...(poise === undefined ? {} : { poise }), applies: [{ kind: "physicalStatus", status, ...(forced ? { forced } : {}) }] }],
+  });
+
+  it("falls by 10 more at each Lift and Knock Down that lands, not at a Crush, a Breach or one the enemy refuses", () => {
+    const skills = { lift: status("lift", true), knock: status("knockdown", true, 5), refused: status("lift"), crush: status("crush"), breach: status("breach") };
+    const bar = (...pressed: string[]) => play({ a: { skills } }, pressed.map((skill, n) => [n * 40, `a.${skill}`]), { durationFrames: 160 }).state.stagger.bar;
+    expect([bar("lift"), bar("knock"), bar("refused"), bar("refused", "lift")]).toEqual([270, 265, 280, 270]);
+    expect([bar("refused", "refused"), bar("lift", "crush"), bar("lift", "breach")]).toEqual([270, 270, 270]);
+  });
+
+  it("falls by a Lift's 10 raised half a percent for each point of its operator's Arts Intensity", () => {
+    const buffs = [raises("arts", 0, { modifiers: [{ zone: "artsIntensity", value: 100 }] })];
+    const kit = { skills: { lift: status("lift", true, 20) }, buffs, triggers: [when("arts", onCast("battle"), gives("arts"))] };
+    expect(play({ a: kit }, [[0, "a.lift"]], { durationFrames: 30 }).state.stagger.bar).toBe(280 - 15 - 20);
+  });
+
+  it("falls by a Lift's 10 × its operator's Stagger efficiency, but not one for Final Strikes alone", () => {
+    const bar = (more: { decorations?: "finalStrike"[] }) => {
+      const buffs = [raises("force", 0, { modifiers: [{ attr: 26, value: 0.5, ...more }] })];
+      const kit = { skills: { lift: status("lift", true, 20) }, buffs, triggers: [when("force", onCast("battle"), gives("force"))] };
+      return play({ a: kit }, [[0, "a.lift"]], { durationFrames: 30 }).state.stagger.bar;
+    };
+    expect([bar({}), bar({ decorations: ["finalStrike"] })]).toEqual([280 - 15 - 30, 280 - 10 - 20]);
+  });
+
+  it("breaks at a Lift before the hit that made it, which the Stagger raises and the Lift's own damage misses", () => {
+    const skills = { heavy: { kind: "battle", hits: [{ poise: 275 }] }, lift: status("lift", true), strike } as const;
+    const { landed } = play({ a: { skills } }, [[0, "a.heavy"], [40, "a.strike"], [80, "a.lift"]]);
+    const unbroken = play({ a: { skills } }, [[80, "a.lift"]]).landed;
+    expect(landed.slice(1)).toEqual([[45, "a.strike 1", 1], unbroken[0], [85, "a.lift 1", 1.3]]);
+  });
+
+  it("tells the triggers on a Stagger of a Lift's before the hit behind it lands", () => {
+    const kit = { skills: { lift: status("lift", true), heavy: { kind: "battle", hits: [{ poise: 275 }] } }, buffs: [raises("after", 0.5)], triggers: [when("after", { event: "staggered" }, gives("after"))] } as const;
+    expect(play({ a: kit }, [[0, "a.heavy"], [40, "a.lift"]]).landed.at(-1)).toEqual([45, "a.lift 1", 1.95]);
+  });
 });
 
 describe("SP, energy and cooldowns", () => {
