@@ -115,10 +115,12 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   (docs/design/rules.md "Which engine plays it"); the guided search, `gear
   --rules`, `gear-loop` and `diagnose` play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses, the rollouts and
-  `rules --contribution` are still the old engine's; a table of `diagnose`
-  comes from what the core recorded (packages/lean diagnosis.ts), its test
-  on a fight small enough to count by hand (tests/lean-diagnosis.test.ts);
+  naming what it lacks; what a kept list misses and the rollouts are still
+  the old engine's; a table of `diagnose` or of `rules --contribution`
+  comes from what the core recorded (packages/lean diagnosis.ts,
+  contribution.ts), its test on a fight small enough to count by hand
+  (tests/lean-diagnosis.test.ts, tests/lean-contribution.test.ts); a team
+  the core refuses has no contribution report, which says so;
   a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
@@ -552,7 +554,7 @@ on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
 tight|logs|casual|<profile.json>` on `rules`, `gear
---rules` and `gear-loop` (`diagnose` has none yet); `efsim player [<rules.json>…]` prints the profiles and a
+--rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
@@ -1774,8 +1776,8 @@ complex to verify"):
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
-  `diagnose`, take seconds to a minute of one thread: no lock, unless it
-  plays on the old engine (`--contribution`). Minutes of
+  `diagnose`, take seconds to a minute of one thread: no lock, unless its
+  first line says it played on the old engine. Minutes of
   CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs
