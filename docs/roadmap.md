@@ -132,7 +132,10 @@ only where it hides such a mechanism.
   the start is an argument of a play, since the two differ in nothing else
   (border.rs `Order`, model.rs and resources.rs in the core, compile.ts,
   core.ts, rulefight.ts, diagnosis.ts, contribution.ts, ruleruns.ts `fightOf`).
-  Next its step 5, what the core still refuses. The gear step itself stays
+  Its step 5 (round 116) sorted what the core still refuses
+  ([table](design/lean-core.md), "What is refused"): every example's list
+  plays, so next `rules` loses its fallback to the old engine. A dodge
+  (`--dodge`) doesn't play on the core. The gear step itself stays
   as round 104 left it, 11% cheaper: a screen of every loadout ended behind it
   ([round 108](design/gear.md#a-gear-search-that-plays-less-round-108)).
 - **Friction rounds** ([friction/](friction/README.md)): the last one

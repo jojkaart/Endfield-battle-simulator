@@ -733,14 +733,32 @@ some amounts have the sign the fight gives them.
 Staggered enemy before the chain's next step whoever presses it, a rule or the player who has nothing else to press; the
 press of a rule only says that it comes before the skills of the rules below. No list has had one yet, the rule search tries it.
 
-**What is refused**: dives, dodges and the cues no list has, until the first list that needs them. A dive comes with the
-first list for Tangtang, whose ultimate a dive ends with a bigger bang than going without: only her teams plausibly need one
-(the owner, 2026-12-23). That is stage 3 or later; until then a report on a list with a dive falls back to the old engine by name.
+**What is refused**, by name, and until when (round 116; tests/lean-border.test.ts holds each). All 23 lists under
+examples/ and examples/variants/ play, from both starts, tight and as `logs` and `casual` do.
 
-Against 409 of the 451 enemies an example team plays at level 90. What some stages' enemies have of their own is refused by
-its field's name: `openingShield` 3, `breakPhases` 2, `numberShield`, `teamBuff` and `statusRules` 1 each. They are one round
-of their own, stage 3's last step. An enemy without a Stagger bar (14) or without attributes at the fight's level (20) stays
-refused, by that name: there is no fight to compare.
+| Refused | Who meets it | Until |
+|---|---|---|
+| Enemy without attributes at the fight's level (20 of 451), without a Stagger bar (14) | nobody: no log fights one | never: there is no fight to compare |
+| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24) | 6 and 7 logs | stage 5 |
+| Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
+| `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | the round on what a dodge and a failed one cost |
+| An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
+| A crit mode but `expected` and `distribution`, start stacks, landed counts, fight-wide modifiers, teammates who don't attack | one example, a rotation; tests | never |
+| Food that ends before the fight does | a `--duration` over 300 s | never |
+| Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23) | her first list |
+| Cues `attack` and `rhythm` | no list | with dodges |
+| Cues Lift, Knock Down, Crush, Breach of level 2 | no list; the first three are over at once | never |
+| A list's mistakes: a basic attack or finisher of someone not controlled, an unknown skill, buff or stack, a cue with more than 32 ways to meet it | whoever writes one | never |
+| Si beside Tangtang: a control that can end early | 5 logs | Tangtang's first list |
+| Thunderberge beside Laevatain or Yvonne: a shield for whoever is controlled as control changes | nobody | someone wants that team |
+| Liino with Mountain Bearer: a value of an attribute her own buff changes | nobody; its passive never acts on her | never |
+
+The last three are what changing gear or teammates can meet: 200 of 9,000 random teams in random weapons and sets (2.2%).
+
+**Neither engine models three things of a stage's enemy in a simulation of a list**: an opening shield (Gloomwald's Rage's,
+also in Hard 32 and Tower 19), a shield that counts hits (Hard 33's slug) and a break phase (Hard 10's and Hard 11's
+bosses). The shields are read by a log's check alone, a break phase by an enemy action timed from a log. Such an enemy plays
+as one without, on the core as before on the old engine, so its DPS is too high by what the shield or the phase costs.
 
 ## Stage 3's map: statistics
 
