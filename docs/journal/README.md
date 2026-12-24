@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-23: Jobs waiting behind the test lock (round 110, agent A)](2026-12-23-18-jobs-waiting-behind-the-test-lock-round-110-agent-a.md)
+- [2026-12-23: Round 104: ultimates ready together](2026-12-23-16-round-104-ultimates-ready-together.md)
 - [2026-12-23: The diagnosis comes from the lean core](2026-12-23-15-the-diagnosis-comes-from-the-lean-core.md)
 - [2026-12-23: Round 106: a combo press uses its icon up, in both engines](2026-12-23-14-round-106-a-combo-press-uses-its-icon-up-in-both-engines.md)
 - [2026-12-23: Round 105: the rule searches play on the lean core](2026-12-23-13-round-105-the-rule-searches-play-on-the-lean-core.md)

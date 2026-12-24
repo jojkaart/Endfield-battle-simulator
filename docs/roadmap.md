@@ -257,8 +257,11 @@ only where it hides such a mechanism.
   lists for both players, round 106's (58,297 casual, 74,683 precise); for Mimino's slot
   Gilberta is first (+17.4% casual, +30.9% precise), then Pogranichnik and Perlica. Si is the
   one to control (Akekuri −1.1% ± 1.1 casual, −3.7% ± 0.4 precise). Next Laevatain
-  in Mimino's slot (its row predates round 97), then `efsim gear-loop` on that team
-  with ultimates matched across the team (roadmap-details.md "Ultimates ready together").
+  in Mimino's slot (its row predates round 97). New gear for both teams since round 104
+  (+8.0% casual, +5.0% precise with Gilberta; +6.8% and +6.0% with Mimino, before round 106's rule).
+- **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
+  lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
+  team's to finish, and three weaknesses of the scheme for round 108's new one.
 - **The Typhoeus teams** (docs/teams/): lists of round 106: Kay's 63,877
   casual and 81,514 precise, Perlica's 55,573 and 74,168 with one list. Next
   their gear, last measured in November and December. Arcane in INT mode

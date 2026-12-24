@@ -64,7 +64,7 @@ class Diagnosis {
     const ofMain = this.landed.filter((x) => x.operator === main);
     return {
       seconds: (this.seen.length - 1) / FPS,
-      operators: damage.map((own, operator) => this.operator(operator, own, own / Math.max(1, damage.reduce((a, b) => a + b, 0)))),
+      operators: damage.map((own, operator) => this.operator(operator, main, own, own / Math.max(1, damage.reduce((a, b) => a + b, 0)))),
       sp: {
         atCapSeconds: this.seconds((look) => look.spFull),
         wastedRegen: this.seconds((look) => look.spFull && look.spRegenerates) * SP.perSecond,
@@ -78,14 +78,14 @@ class Diagnosis {
     };
   }
 
-  private operator(operator: number, damage: number, share: number): OperatorDiagnosis {
+  private operator(operator: number, main: number, damage: number, share: number): OperatorDiagnosis {
     const own = this.landed.filter((x) => x.operator === operator);
     return {
       operator: this.id(operator),
       damage,
       share,
       energy: this.energy(operator),
-      ultimate: this.ultimate(operator),
+      ultimate: this.ultimate(operator, main),
       combo: this.combo(operator),
       battlePerMinute: this.perMinute(this.casts(operator, "battle")),
       byElement: added(own.map((x) => [x.element, x.damage])),
@@ -115,7 +115,7 @@ class Diagnosis {
     };
   }
 
-  private ultimate(operator: number): OperatorDiagnosis["ultimate"] {
+  private ultimate(operator: number, main: number): OperatorDiagnosis["ultimate"] {
     if (!this.has(operator, "ultimate")) return null;
     const casts = this.casts(operator, "ultimate");
     const isIt = (step: PolicyStep | undefined) => step?.operator === this.id(operator) && step.cast === "ultimate";
@@ -129,7 +129,19 @@ class Diagnosis {
     };
     const seconds = (reason: string) => this.seconds((look) => why(look) === reason);
     const held = { reaction: seconds("reaction"), priority: seconds("priority"), condition: seconds("condition"), noRule: seconds("noRule") };
-    return { casts, perMinute: this.perMinute(casts), heldSeconds: held.reaction + held.priority + held.condition + held.noRule, held };
+    return { casts, perMinute: this.perMinute(casts), heldSeconds: held.reaction + held.priority + held.condition + held.noRule, held, readyEvery: meanGap(this.ultimateReady(operator)), fromMain: meanDistance(this.ultimateReady(main), this.ultimateReady(operator)) };
+  }
+
+  /** The frames an operator's ultimate came ready: the first it was, since the fight's start or its cast before. */
+  private ultimateReady(operator: number): number[] {
+    const ready = this.seen.map(({ ultimates }) => ultimates.includes(operator));
+    const casts = this.pressesOf(operator, "ultimate").map(([frame]) => frame);
+    return [0, ...casts.map((frame) => frame + 1)].flatMap((from, i) => {
+      const first = ready.indexOf(true, from);
+      const cast = casts[i];
+      if (cast === undefined) return first < 0 ? [] : [first];
+      return [first < 0 ? cast : Math.min(first, cast)];
+    });
   }
 
   private combo(operator: number): OperatorDiagnosis["combo"] {
@@ -203,8 +215,11 @@ class Diagnosis {
 
   /** The player's casts. */
   private casts(operator: number, kind: string): number {
-    const pressed = this.run.presses.map(([, skill]) => (skill === null ? undefined : this.names.skills[skill]?.id));
-    return pressed.filter((skill) => this.kindOf(this.id(operator), skill) === kind).length;
+    return this.pressesOf(operator, kind).length;
+  }
+
+  private pressesOf(operator: number, kind: string): Run["presses"] {
+    return this.run.presses.filter(([, skill]) => this.kindOf(this.id(operator), skill === null ? undefined : this.names.skills[skill]?.id) === kind);
   }
 
   private lookOf({ frame }: Landed): Look {
@@ -240,6 +255,17 @@ function shares(landed: readonly Landed[], have: (landed: Landed) => boolean): P
 }
 
 const sum = (landed: readonly Landed[]) => landed.reduce((all, { damage }) => all + damage, 0);
+
+/** The mean gap between frames in order, in seconds (null: fewer than two). */
+function meanGap(frames: readonly number[]): number | null {
+  return frames.length < 2 ? null : ((frames.at(-1) as number) - (frames[0] as number)) / (frames.length - 1) / FPS;
+}
+
+/** From each of `to`, how far the nearest of `frames` is, on average, in seconds (null: none of either). */
+function meanDistance(to: readonly number[], frames: readonly number[]): number | null {
+  if (to.length === 0 || frames.length === 0) return null;
+  return to.reduce((all, t) => all + Math.min(...frames.map((frame) => Math.abs(frame - t))), 0) / to.length / FPS;
+}
 
 /** Amounts by name, those of one name added up. */
 function added(amounts: readonly (readonly [name: string, amount: number])[]): Record<string, number> {

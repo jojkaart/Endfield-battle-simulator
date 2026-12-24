@@ -5,12 +5,12 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { activeGearSets, playRules, policyDelay, policyDistribution, resolveRuleList, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { activeGearSets, Attr, playRules, policyDelay, policyDistribution, resolveRuleList, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { RuleFight, builtCore } from "@efsim/lean";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
-import { gearOnRules, swapProposals } from "../packages/cli/src/gearrules.ts";
+import { gearOnRules, setProposals, swapProposals, type Proposal } from "../packages/cli/src/gearrules.ts";
 import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
 
 // Built here, where no time limit of a test counts it.
@@ -129,6 +129,38 @@ describe("marginal values", () => {
       const id = `probe:${agi.key}`;
       expect(paired(base, play(wearing(sc, ESTELLA, [id]), { [id]: probePiece(agi) })).gain).toBe(0);
     }
+  });
+});
+
+describe("a set's builds to screen", () => {
+  const line = gearProbes(data).find((p) => p.attr === Attr.UltimateSpGainScalar) as ReturnType<typeof gearProbes>[number];
+  /** Every gear line is worth 1%, one of Ultimate Gain Efficiency as given. */
+  const worth = (efficiency: number) => new Map(gearProbes(data).map((probe) => [probe.key, { operator: AKEKURI, probe, gain: probe === line ? efficiency : 0.01, se: 0, seeds: 1 }]));
+  const linesOf = ({ gear }: Pick<Proposal, "gear">) => gear.flatMap((id) => (data.gear[id]?.lines ?? []).filter((l) => l.line > 0 && l.attr === line.attr)).reduce((a, l) => a + (l.values.at(-1) as number), 0) / line.value;
+  const akekuri = owner.team.find((b) => b.operator === AKEKURI) as Build;
+  const setOf = ({ gear }: Pick<Proposal, "gear">) => activeGearSets(data, { ...akekuri, gear: gear.map((id) => ({ id, artifice: [3, 3, 3] as const })) }).map(({ set }) => set.name).join();
+  const bySet = (efficiency: number) => {
+    const sets = new Map<string, Proposal[]>();
+    for (const p of setProposals(data, AKEKURI, worth(efficiency))) sets.set(setOf(p), [...(sets.get(setOf(p)) ?? []), p]);
+    return sets;
+  };
+
+  it("are its best by the lines' worth, and others at least a line of efficiency from it and from each other", () => {
+    const sets = bySet(0.01);
+    const ofTopTier = new Set(Object.values(data.gear).flatMap((g) => (g.id.includes("_t4_") && g.setId ? [g.setId] : [])));
+    expect(sets.size).toBe(ofTopTier.size);
+    for (const builds of sets.values()) {
+      expect(builds[0]?.predicted).toBe(Math.max(...builds.map((b) => b.predicted)));
+      const lines = builds.map(linesOf).sort((a, b) => a - b);
+      lines.slice(1).forEach((l, i) => expect(l - (lines[i] as number)).toBeGreaterThanOrEqual(0.999));
+    }
+    expect([...sets.values()].some((builds) => builds.length > 2)).toBe(true);
+  });
+
+  it("reach as much efficiency where a line of it is worth nothing on the list as it is", () => {
+    const most = (efficiency: number) => new Map([...bySet(efficiency)].map(([set, builds]) => [set, Math.max(...builds.map(linesOf))]));
+    const wanted = most(0.05);
+    for (const [set, lines] of most(0)) expect(lines).toBeGreaterThan((wanted.get(set) as number) - 1);
   });
 });
 

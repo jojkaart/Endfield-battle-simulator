@@ -29,8 +29,12 @@ export interface OperatorDiagnosis {
    * `efficiency`: its Ultimate Gain Efficiency at the start (panel; buffs aside). `cost`: its ultimate's.
    */
   readonly energy: { readonly start: number; readonly gained: number; readonly bySource: Readonly<Record<string, number>>; readonly spent: number; readonly wasted: number; readonly end: number; readonly efficiency: number; readonly cost: number };
-  /** Its ultimate (null without one): casts, per minute, seconds ready but not cast and why. */
-  readonly ultimate: { readonly casts: number; readonly perMinute: number; readonly heldSeconds: number; readonly held: UltimateHeld } | null;
+  /**
+   * Its ultimate (null without one): casts, per minute, seconds ready but not cast and why. `readyEvery`: the mean time
+   * from one coming ready to the next (null: fewer than two did). `fromMain`: how far from each time the main damage
+   * dealer's comes ready this one's nearest does, on average (null where either never does).
+   */
+  readonly ultimate: { readonly casts: number; readonly perMinute: number; readonly heldSeconds: number; readonly held: UltimateHeld; readonly readyEvery: number | null; readonly fromMain: number | null } | null;
   /**
    * Its combo (null without one): casts, per minute, seconds lit (its icon up: window open, off cooldown) but not cast;
    * under combo-queue `queue` (none under `free`), seconds its icon waited behind an older one (`behindSeconds`; by the
@@ -102,6 +106,10 @@ export function averageDiagnoses(list: readonly PolicyDiagnosis[]): PolicyDiagno
     const os = list.map((d) => d.operators[j] as OperatorDiagnosis);
     const m = (f: (o: OperatorDiagnosis) => number) => avg(os.map(f));
     const sources = [...new Set(os.flatMap((o) => Object.keys(o.energy.bySource)))];
+    const known = (xs: readonly (number | null | undefined)[]) => {
+      const ys = xs.filter((x) => typeof x === "number");
+      return ys.length > 0 ? avg(ys) : null;
+    };
     return {
       operator: o0.operator,
       damage: m((o) => o.damage),
@@ -122,6 +130,8 @@ export function averageDiagnoses(list: readonly PolicyDiagnosis[]): PolicyDiagno
             perMinute: m((o) => o.ultimate?.perMinute ?? 0),
             heldSeconds: m((o) => o.ultimate?.heldSeconds ?? 0),
             held: { reaction: m((o) => o.ultimate?.held.reaction ?? 0), priority: m((o) => o.ultimate?.held.priority ?? 0), condition: m((o) => o.ultimate?.held.condition ?? 0), noRule: m((o) => o.ultimate?.held.noRule ?? 0) },
+            readyEvery: known(os.map((o) => o.ultimate?.readyEvery)),
+            fromMain: known(sameMain.map((d) => d.operators[j]?.ultimate?.fromMain)),
           }
         : null,
       combo: o0.combo

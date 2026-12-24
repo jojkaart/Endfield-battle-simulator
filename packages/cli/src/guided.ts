@@ -69,7 +69,7 @@ import {
   type TimelineScenario,
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
-import { playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySettings } from "./diagnose.ts";
+import { DROP_Z, dropped, playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
 import { commandPool, type RulesPool } from "./rulespool.ts";
 import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
@@ -259,13 +259,6 @@ export interface GuidedResult {
 
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 
-/**
- * The staged screen's bar (GuidedOptions.screenFirst): a candidate whose paired gain is below zero by more than this
- * many standard errors on its first seeds isn't played on the rest.
- */
-export const DROP_Z = 2;
-/** Below the bar (DROP_Z): `g`'s gain is under zero by more than DROP_Z standard errors. */
-const dropped = (g: Gain) => g.gain + DROP_Z * g.se < 0;
 
 /** A small seeded generator (mulberry32) for the random complement. */
 function stream(seed: number): () => number {
