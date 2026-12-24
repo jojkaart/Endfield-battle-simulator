@@ -1,9 +1,9 @@
-// Fights nobody wrote, for the lean core against the engine: rule lists made of what the random edits pick from
-// (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
+// Fights nobody wrote, for the lean core against the engine: rule lists made of a team's cues and
+// presses (rulePool), and teams made of the kits that play, each as far as the core knows them. A feature that lets it read
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.
 import { createHash } from "node:crypto";
-import { Attr, nextRandom, rulePool, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { Attr, nextRandom, readsEnemyAttacks, visibleBuffs, visibleStacks, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type SkillType, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, USUAL_PLAYER, Unsupported, compileFight, compileRules, type FightRecord, type Names, type Report, type Run } from "@efsim/lean";
 import { everyKit, supported, type Fight } from "./lean.ts";
 
@@ -37,6 +37,38 @@ function knows(names: Names, rule: PolicyRule): boolean {
   }
 }
 
+/** The cues and presses a made-up rule draws from: each operator's buttons, what the UI shows, no timers. */
+function rulePool(data: GameData, team: readonly string[], controlled: string): { readonly cues: readonly PolicyCue[]; readonly steps: readonly PolicyStep[] } {
+  const has = (op: string, kind: string) => (data.kits.operators[op]?.skills ?? []).some((s) => s.kind === kind && !s.followUpOnly);
+  const cues: PolicyCue[] = [];
+  const steps: PolicyStep[] = [];
+  for (const op of team) {
+    if (has(op, "combo")) cues.push({ combo: op }, { comboCooldown: op });
+    if (has(op, "ultimate")) cues.push({ ultimate: op }, { energy: { operator: op, atLeast: 50 } }, { energy: { operator: op, below: 50 } });
+    for (const stack of visibleStacks(data, op)) {
+      const max = data.kits.operators[op]?.stacks?.find((s) => s.id === stack)?.max ?? 1;
+      for (const n of new Set([1, Math.ceil(max / 2), max])) cues.push({ stacks: { operator: op, stack, atLeast: n } });
+    }
+    for (const buff of visibleBuffs(data, op)) cues.push({ buff: { operator: op, buff } }, { not: { buff: { operator: op, buff } } });
+    for (const cast of ["battle", "combo", "ultimate"] as const) if (has(op, cast)) steps.push({ operator: op, cast });
+  }
+  if (data.operators[controlled]?.dive?.end !== undefined) steps.push({ operator: controlled, cast: "dive" });
+  steps.push({ operator: controlled, cast: "basic" });
+  if ((data.kits.operators[controlled]?.skills ?? []).some((s) => s.kind === "basic" && data.skills[s.skillId]?.timing?.specification === 8)) steps.push({ operator: controlled, cast: "finisher" });
+  for (const n of [100, 200, 300]) cues.push({ sp: { atLeast: n } });
+  cues.push({ sp: { below: 100 } });
+  for (const element of ["heat", "electric", "cryo", "nature"]) cues.push({ infliction: { element } });
+  cues.push({ infliction: {} }, { not: { infliction: {} } });
+  for (const status of ["solidification", "corrosion", "combustion", "electrification", "breach"]) cues.push({ status });
+  cues.push({ vulnerable: { atLeast: 1 } }, { staggered: true }, { staggered: false }, { finalStrikes: { atLeast: 1 } }, { finalStrikes: { atLeast: 2 } });
+  for (const n of [50, 70, 85]) cues.push({ stagger: { atLeast: n } });
+  cues.push({ stagger: { below: 50 } });
+  cues.push({ ultimates: { atLeast: 2 } }, { ultimates: { below: 2 } });
+  // An enemy attack coming (round 82): only in a team whose kits read one (a shield to raise for its bash).
+  if (team.some((op) => readsEnemyAttacks(data.kits.operators[op]))) cues.push({ attack: { within: 1 } }, { attack: { within: 2 } }, { rhythm: { within: 2 } });
+  return { cues, steps };
+}
+
 /** Lists for a team, each of up to eight rules, a rule of one to three cues and presses. */
 function listsFor(data: GameData, scenario: TimelineScenario): (draw: Draw) => RuleList {
   const { names } = compileFight(data, scenario);
@@ -45,7 +77,7 @@ function listsFor(data: GameData, scenario: TimelineScenario): (draw: Draw) => R
   const sinces = steps.map((step): PolicyCue => ({ since: { operator: step.operator, cast: step.cast, atLeast: 4 } }));
   const cues = [...pool.cues.filter((cue) => knows(names, { when: cue, do: steps[0] as PolicyStep })), ...sinces];
   return (draw) => {
-    /** The search's own steps are coarse; the player's lists ask for any percent. */
+    /** The pool's steps are coarse; the player's lists ask for any percent. */
     const anyPercent = (cue: PolicyCue): PolicyCue => {
       const range = draw(2) === 0 ? { atLeast: 5 * draw(21) } : { below: 5 * draw(21) };
       if ("stagger" in cue) return { stagger: range };

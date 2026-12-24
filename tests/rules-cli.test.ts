@@ -404,7 +404,7 @@ describe("the rules searches' --out", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     // A cue that never holds (five ultimates ready in a team of four): the rule can't fire, and changes no run.
     const never = { when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" as const } };
-    const g = guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0 });
+    const g = guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0 });
     const i = g.final.list.rules.findIndex((r) => JSON.stringify(r.when) === JSON.stringify(never.when));
     expect(g.final.fired[i]).toBe(0);
     expect(g.unfired).toContainEqual({ index: i, same: true });
@@ -431,7 +431,7 @@ describe("the guided search over scenario variants and several start lists", () 
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const also = { scenario: zero, label: "zero" };
     const variants = [controlledVariant(data, owner, zero, "Si")];
-    const g = guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, also, label: "owner", variants });
+    const g = guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0, also, label: "owner", variants });
     expect(g.starts).toEqual(["owner", "zero", "Si controlled", "Si controlled, zero"]);
     expect(g.start.perStart).toHaveLength(4);
     expect(() => guidedSearch(data, owner, l, { seconds: 20, also, objective: "first", variants })).toThrow(/not with --objective first/);
@@ -453,7 +453,7 @@ describe("the guided search over scenario variants and several start lists", () 
 describe("the guided search's staged seeds", () => {
   it("drops only candidates below the bar on the first seeds, keeps the others' gains, and plays the same twice", async () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
-    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, random: 1, extend: 2, checkSeeds: 0, verifySeeds: 0 };
+    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, extend: 2, checkSeeds: 0, verifySeeds: 0 };
     const staged = guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const whole = guidedSearch(data, owner, l, { ...base, screenFirst: 4 });
     const tried = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried);
@@ -513,7 +513,7 @@ describe("the guided search from a list that cuts its operator's own ultimate st
   it("guards the input list's cuts before the first round and says so", async () => {
     const sc = { ...readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json")), startEnergy: { chr_0035_liino: "full" as const } };
     const cuts: RuleList = { opener: [{ operator: "Liino", cast: "ultimate" }], rules: [{ when: { buff: { operator: "Liino", buff: "cosmovoice_amp" } }, do: { operator: "Liino", cast: "battle" } }] };
-    const g = guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0 });
+    const g = guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0 });
     expect(g.screenChecks).toEqual({ runs: 2, input: 2, final: 0, problems: [] });
     const zero = g.rounds[0];
     expect([zero?.round, zero?.kept?.kind]).toEqual([0, "guard"]);

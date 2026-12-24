@@ -87,15 +87,13 @@ export default command({
                                           fights speak for, other decisions tried along them (docs/design/rules.md
                                           "Rollouts from the list's own fight"), those the list and the kits suggest
                                           alone (each thing the list could do without, two ultimates together, spare
-                                          SP, "shows", a reaction's setup set) and a few random ones, screened on
-                                          common seeds, the best played on more, one kept a round when it is worth it:
+                                          SP, "shows", a reaction's setup set), screened on common seeds, the best played on more, one kept a round when it is worth it:
                                           its gain, with --price for each point of complexity saved or less that for
                                           each added, over twice its standard error; the final list to --out
                 [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
                                           keeps 97% of its DPS (without: four rungs at most); each rung is told on
                                           fresh seeds, and goes to <out>.rung1, <out>.rung2, … beside --out
-                [--rounds n] [--random n] Rounds at most (default 12; 0: only the ladder), random edits a round
-                                          (default 4)
+                [--rounds n]              Rounds at most (default 12; 0: only the ladder)
                 [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
                                           0.002: a list harder by 5 points must gain 1%, one plainer by 5 may lose it)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
@@ -157,7 +155,6 @@ export default command({
     guided: { type: "boolean", default: false },
     ladder: { type: "boolean", default: false },
     rounds: { type: "string" },
-    random: { type: "string" },
     "screen-seeds": { type: "string" },
     "confirm-seeds": { type: "string" },
     "screen-first": { type: "string" },
@@ -293,7 +290,6 @@ export default command({
         ...opt("extend", count(values.extend, "extend", 1)),
         ladder: values.ladder ? Infinity : 4,
         ...opt("rounds", count(values.rounds, "rounds", 0)),
-        ...opt("random", count(values.random, "random", 0)),
         ...opt("price", price),
         progress: (line) => process.stderr.write(line + "\n"),
       };

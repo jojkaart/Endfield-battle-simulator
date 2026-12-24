@@ -1392,7 +1392,7 @@ export function enemyOnlyOpener(kit: Pick<OperatorKit, "triggers"> | undefined):
 /**
  * Whether a kit has a trigger on an enemy's attack on someone (`attacked`: Ember's, Purrchena's and Snowshine's combo
  * windows, the shields' bashes and blocks, Fluorite's and Antal's talents; round 82): the rules' attack cues are worth
- * a search's try only in a team with one (planning/policysearch.ts rulePool).
+ * a made-up list's try only in a team with one (scripts/lean-random.ts rulePool).
  */
 export function readsEnemyAttacks(kit: Pick<OperatorKit, "triggers"> | undefined): boolean {
   return (kit?.triggers ?? []).some((t) => t.on.event === "attacked");

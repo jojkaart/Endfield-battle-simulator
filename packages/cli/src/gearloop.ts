@@ -36,7 +36,7 @@ export interface GearLoopOptions extends PlayOptions {
   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes; no diagnosis after, its gain not told apart). */
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
   /** The guided search's settings (guidedSearch; default 3 rounds, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
-  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "random" | "extend" | "verifySeeds">;
+  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "extend" | "verifySeeds">;
   /** Seeds of the end against the start (default 128); the runner-ups play the first TIE_SEEDS of them. */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
@@ -107,7 +107,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const rounds: GearLoopRound[] = [];
   // The guided searches by their gear and list (round 81 C: a loop whose first round's list isn't confirmed and whose
   // second round's ascent keeps the gear searched the same list on the same gear twice). guidedSearch is deterministic
-  // (its seeds, its random edits' stream), so a search on a setup seen before is that one's result.
+  // (its seeds), so a search on a setup seen before is that one's result.
   const searched = new Map<string, { round: number; guided: GuidedResult }>();
   let runs = 0;
   let stop: GearLoopResult["stop"] = "rounds";

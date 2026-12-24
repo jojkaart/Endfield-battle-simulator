@@ -2,7 +2,7 @@
 // owner, 2026-11-16: "seek to change the rules in directions that can get closer to achieving the optimal damage
 // output"). Every round the edits the current list's own fights speak for, other decisions tried along them
 // (rolloutedits.ts), those that come of the list and the kits alone (engine ruleedits.ts listEdits: what could be taken
-// away from it among them) and a few random ones are screened on a few seeds, the best few played on more, and one is
+// away from it among them) are screened on a few seeds, the best few played on more, and one is
 // kept when its worth clears the bar (judgeEdit): its gain and 0.2% for each point of complexity it saves, or less that
 // for each it adds. The same bar holds for the list as a whole against the input list (GuidedResult.verify). A round that
 // keeps nothing is followed by one that reads other fights; the second in a row ends the search.
@@ -38,7 +38,6 @@ import {
   describeCue,
   describeRule,
   describeStep,
-  editRuleList,
   judgeEdit,
   listEdits,
   mergeEdits,
@@ -49,14 +48,12 @@ import {
   COMPLEXITY_PRICE,
   commonPairs,
   plainerBy,
-  rulePool,
   startsObjective,
   EngineError,
   checkProblems,
   guardEdits,
   type CutUltimate,
   type PolicyCue,
-  type PolicyStep,
   type EditJudgement,
   type GameData,
   type Learnability,
@@ -106,8 +103,6 @@ export interface GuidedOptions extends PlayOptions {
   readonly extend?: number;
   /** Rounds at most (default 12; the second in a row that keeps nothing is the last anyway). */
   readonly rounds?: number;
-  /** Random edits a round (default 4). */
-  readonly random?: number;
   /** What a point of complexity is worth, as a share of the DPS (default COMPLEXITY_PRICE, 0.2%). */
   readonly price?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
@@ -153,7 +148,7 @@ type Played = readonly (readonly ListRun[])[];
 /** An edit of the current list to try. */
 interface Candidate {
   readonly text: string;
-  readonly kind: ListEdit["kind"] | "random" | "rollout" | "merge" | "guard";
+  readonly kind: ListEdit["kind"] | "rollout" | "merge" | "guard";
   readonly list: RuleList;
 }
 
@@ -257,18 +252,6 @@ export interface GuidedResult {
 const mean = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 /** A gain with the credit for a plainer list. */
 const credited = ({ gain, se }: Gain, credit: number): Gain => ({ gain: gain + credit, se });
-
-/** A small seeded generator (mulberry32) for the random complement. */
-function stream(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** The objective's per-seed values of a list's runs on the starts (startsObjective), the first n seeds. */
 export function objectiveOf(p: Played, n = Infinity): number[] {
@@ -375,11 +358,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     gaps.forEach((gap) => lacking.add(gap));
     return gaps.length === 0;
   };
-  const randomRng = stream(1);
-  const wholePool = rulePool(data, team, controlled);
-  const [anyStep] = wholePool.steps as readonly [PolicyStep];
-  const knownCue = (when: PolicyCue) => playable({ opener: [], rules: [{ when, do: anyStep }] });
-  const randomPool = { ...wholePool, cues: wholePool.cues.filter(knownCue), setCues: wholePool.setCues.filter(knownCue), steps: wholePool.steps.filter((step) => playable({ opener: [step], rules: [] })) };
+  const knownCue = (when: PolicyCue) => playable({ opener: [], rules: [{ when, do: { operator: controlled, cast: "basic" } }] });
   const seenCues = rolloutCues(data, team).filter(knownCue);
   let cur = resolveRuleList(data, team, rawList);
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
@@ -446,7 +425,6 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       return true;
     };
     listEdits(data, cur).forEach(add);
-    for (let i = 0, random = 0; i < 40 && random < (o.random ?? 4); i++) if (add({ list: editRuleList(randomRng, randomPool, cur, 12), kind: "random", text: "A random edit" })) random++;
     const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round);
     o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
     e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));

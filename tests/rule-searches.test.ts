@@ -17,9 +17,11 @@ import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts
 import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import { rolloutEdits, type RolloutEdits } from "../packages/cli/src/rolloutedits.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { ROOT } from "./logverdicts.ts";
 
+vi.mock("../packages/cli/src/rolloutedits.ts", { spy: true });
 builtCore();
 const data = loadGameData();
 type Fight = Omit<TimelineScenario, "rotation">;
@@ -38,7 +40,7 @@ const given = { ...liinos, startEnergy: {} };
 const lateUltimate = { ...liinos, startEnergy: { [LIINO]: 154 } };
 
 const short = { seconds: 20 };
-const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, rounds: 1, random: 0, extend: 2, checkSeeds: 2, verifySeeds: 3 };
+const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, rounds: 1, extend: 2, checkSeeds: 2, verifySeeds: 3 };
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** The DPS of seeds first, first + 1, …, by what no search has a hand in. */
@@ -48,7 +50,14 @@ const bothStarts = (list: RuleList, seeds: number, first: number) => {
   return a.map((x, i) => (x + (b[i] as number)) / 2);
 };
 
-afterEach(() => void vi.restoreAllMocks());
+/** What the fights speak for in every round, said here. */
+const proposing = (lists: (round: number, list: RuleList) => readonly RuleList[]) =>
+  vi.mocked(rolloutEdits).mockImplementation((_, __, ___, list, ____, round) => ({ proposals: lists(round, list).map((proposed) => ({ list: proposed, text: "x" })) as unknown as RolloutEdits["proposals"], fights: 0, moments: 0, rollouts: 0 }));
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.mocked(rolloutEdits).mockReset();
+});
 
 describe("the guided search", () => {
   it("checks and confirms on the seeds it names, which it didn't choose on", () => {
@@ -71,23 +80,17 @@ describe("the guided search", () => {
 
   it("asks other fights in every round what other decisions would have brought, and stops after two rounds that keep nothing", () => {
     const asked = vi.spyOn(SearchRuns.prototype, "rollouts");
-    const none = { ...search, random: 1, confirmSeeds: 2, maxSeeds: 2, extend: 0, also: fromZero };
+    const none = { ...search, confirmSeeds: 2, maxSeeds: 2, extend: 0, also: fromZero };
     const g = guidedSearch(data, given, ultimateAlone, { ...none, rounds: 5 });
     expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null]);
     expect(asked.mock.calls.map(([, , , fights, first]) => [fights, first])).toEqual([[3, 5001], [3, 5001], [3, 5004], [3, 5004]]);
   });
 
-  it("tries as many random edits as asked, each new", () => {
-    const g = guidedSearch(data, given, ultimateAlone, { ...search, random: 15, confirmSeeds: 2, maxSeeds: 2, extend: 0, rounds: 2, checkSeeds: 0, verifySeeds: 0 });
-    const random = g.rounds.flatMap(({ tried }) => tried).filter((t) => t.kind === "random");
-    expect(random.length + g.lacks.edits).toBe(2 * 15);
-  });
-
   it("names what the core lacks, and counts the edits it left out for that", () => {
-    const g = guidedSearch(data, given, ultimateAlone, { ...search, random: 30, checkSeeds: 0, verifySeeds: 0 });
-    expect(g.lacks.features).toEqual(["a dive press", "filler dive"]);
-    expect(g.lacks.edits).toBeGreaterThan(0);
-    expect(formatGuided(data, g, "t", "in")).toMatch(/\nNot tried, for the lean core lacks it: a dive press; filler dive \(\d+ edits? left out\)\.\n/);
+    proposing(() => [withFiller]);
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, checkSeeds: 0, verifySeeds: 0 });
+    expect(g.lacks).toEqual({ features: ["filler dive"], edits: 1 });
+    expect(formatGuided(data, g, "t", "in")).toContain("\nNot tried, for the lean core lacks it: filler dive (1 edit left out).\n");
   });
 
   it("fails a confirmed list that the example checks' longer fights find cutting an ultimate", () => {
@@ -110,10 +113,10 @@ describe("what the guided search keeps", () => {
     const edits = new Map([[JSON.stringify(ultimateAlone), flat]]);
     const asked: RuleList[] = [];
     let place = 0;
-    vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, list, __, fights) => {
+    proposing((round, list) => {
       asked.push(list);
       place = 0;
-      return Array.from({ length: fights }, () => []);
+      return [1, 2, 3].map((i) => ({ ...list, rules: [...list.rules, { when: { sp: { atLeast: 10 * round + i } }, do: { operator: ARCANE as string, cast: "battle" } }] }));
     });
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds, first = 1) => {
       const key = JSON.stringify(list);
@@ -121,7 +124,7 @@ describe("what the guided search keeps", () => {
       edits.set(key, edit);
       return Array.from({ length: seeds }, (__, i) => ({ dps: 100 * (1 + edit.gain(first + i)), fired: list.rules.map(() => 1), cuts: edit.cuts ? [cut] : [] }) as unknown as ListRun);
     });
-    const g = guidedSearch(data, given, ultimateAlone, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, random: 4, checkSeeds: 0, verifySeeds: 0, ...options });
+    const g = guidedSearch(data, given, ultimateAlone, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, checkSeeds: 0, verifySeeds: 0, ...options });
     return { g, asked, gains: g.rounds.map(({ kept }) => kept && Math.round(100 * (kept.judged?.gain ?? 0))) };
   };
 
@@ -145,7 +148,7 @@ describe("what the guided search keeps", () => {
   });
 
   it("is searched on from: its rollouts are the kept list's, and two more rounds may keep nothing", () => {
-    const { g, asked, gains } = searchOf((round, place) => (round === 2 && place === 0 ? { gain: () => 0.1 } : round > 2 ? { gain: () => 0.1 } : flat), {});
+    const { g, asked, gains } = searchOf((round, place) => (round === 2 && place === 0 ? { gain: () => 0.1 } : round > 2 ? { gain: () => 0.05 } : flat), {});
     expect(gains).toEqual([null, 10, null, null]);
     expect(asked).toEqual([ultimateAlone, ultimateAlone, g.final.list, g.final.list]);
   });
@@ -163,7 +166,7 @@ describe("what the guided search keeps", () => {
       Array.from({ length: seeds }, (__, i) => ({ dps: 100 * (1 + of(list, first + i)), fired: list.rules.map(() => 1), cuts: cutsOf(list) }) as unknown as ListRun),
     );
   };
-  const few: GuidedOptions = { ...short, screenSeeds: 3, screenFirst: 2, confirmSeeds: 5, maxSeeds: 5, random: 0, checkSeeds: 0, verifySeeds: 2, ladder: 1 };
+  const few: GuidedOptions = { ...short, screenSeeds: 3, screenFirst: 2, confirmSeeds: 5, maxSeeds: 5, checkSeeds: 0, verifySeeds: 2, ladder: 1 };
   const byComplexity = (of: (complexity: number) => number) => {
     dealing((list) => of(learnability(list).complexity));
     return { given: guarded, g: guidedSearch(data, given, guarded, few) };
