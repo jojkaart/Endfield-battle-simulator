@@ -184,10 +184,10 @@ are at 30 FPS.
 - K15. Combo cooldowns run at attribute 93's recovery rate (default 1) when a kit buff changes it; progress is kept across rate changes. [DATA]
 - K16. A `cooldownGroup` puts every member on its own cooldown when one is cast. [DATA]
 - K17. Cooldown cuts by fraction are of the skill's full cooldown, applied only to a running cooldown. [OPEN]
-- K18. Combo window: opened by the kit's trigger (`openCombo`) for 6 s (180 frames), per operator, on the world clock; casting the combo closes it; a new trigger while open restarts the 6 s. [ASSUMED]
+- K18. Combo window: opened by the kit's trigger (`openCombo`) for 6 s (180 frames), per operator, on the world clock; a new trigger while open restarts the 6 s. [ASSUMED] Casting the combo uses it up: the next press needs a new trigger. [SETTLED] by the logs (rounds 102, 106)
 - K19. A trigger while every combo the window is for is on cooldown doesn't open it (what it saw is still recorded). [ASSUMED]
 - K19a. The end of a combo's cooldown is an event of its operator's kit (`comboCooldownEnded`), once for each cooldown and after everything else of its frame; Typhoeus's window opens there while she holds 8 Signs. [SETTLED] for her by the logs (round 99, 22 of 22 cooldown ends)
-- K20. An operator's own combo doesn't open its own window, except a window for named skills (its next sequence). [ASSUMED]
+- K20. An operator's own combo opens its window like any other event, where its cooldown lets it (K19). [SETTLED] by the logs (rounds 102, 106)
 - K21. A kit with no `openCombo` trigger allows its combo whenever it is off cooldown. [ASSUMED]
 - K22. Action gates: a skill may start after the current action's duration, inside a window (`AllowNextSkillAction`) that lists it, from the current action's exclusive frame, or at once if it outranks it. [DATA]
 - K23. Priorities by skillSpecification: basic 1, battle 2, finisher 2, combo 5, ultimate 7, dive always; others 2. [ASSUMED]

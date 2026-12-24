@@ -148,6 +148,7 @@ describe("runstate --where", () => {
     expect(waitProgress(queued)).toBe("in the lock's queue for 12 min, estimated ~20 min more");
     expect(waitProgress(`${queued}\n[295/348] pass tests/a.test.ts 1.2 s (at 400 s, load 3.0)\n  ✗ x`)).toBe("tests: 295 of 348 files done");
     expect(waitProgress("nothing yet")).toBeUndefined();
+    expect(waitProgress("with-lock x: waiting 35 min for the test lock, estimated ~8 min more")).toBe("in the lock's queue for 35 min, estimated ~8 min more");
     // Round 72 (the round-71-measure-queue report point 4): behind an overdue holder the estimate is no estimate.
     const late = `${queued.replace("(node scripts", "; behind p3measure.ts (w1) overdue by 27 min: the estimate is a floor (node scripts")}`;
     expect(waitProgress(late)).toMatch(/^in the lock's queue for 12 min, behind p3measure\.ts \(w1\) \(overdue by 27 min; no estimate/);

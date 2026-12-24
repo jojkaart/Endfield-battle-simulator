@@ -24,6 +24,10 @@ only where it hides such a mechanism.
   teams, once her combo's icon follows round 99's rule.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
+- **"Who in this slot?" as one command** (by hand in rounds 80, 82, 86, 88 and 98, most of a day each): `efsim slot
+  <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
+  starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
+  under both players. On the lean core.
 - **Anticipation in the player model** (the owner, 2026-12-22; after round 93's delay per press): experienced
   players press at once because they expect the cue, not because they react faster. A cue the player's own press
   sets off, or a cooldown they know is ending, is expected; one a teammate's autos or the enemy sets off is a
@@ -73,10 +77,9 @@ only where it hides such a mechanism.
   what's left is the simulation's own chains (Melting Flame, Kay's Naives, held openers).
   Round 67: Typhoeus's unaided error (−44.7%) is mostly her aerial combo dropped behind older icons, her
   hover lost with it (−31.8% with the controlled operator's own combo outside the queue, held back): test 131.
-  Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Next: the plan in
-  docs/design/assumptions.md combo-window-press (a press uses its icon up; an own combo may light it again): its
-  review, both engines, a new search of the lists; then "Time gates" 11, Wulfgard's combo placed after the ultimate
-  that resets it.
+  Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Round 106: a press uses its
+  icon up and an own combo may light it again, in both engines (docs/design/timeline.md). Next: an
+  ultimate's stop holds what its own operator has thrown, which both engines let land ("Time gates" 11); 12 and 13.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss
@@ -178,7 +181,7 @@ only where it hides such a mechanism.
 - **Rule-based rotations** (phases 1 and 2 done; 2026-11-22 the search
   decides its own questions: the objective across starts, rule sets,
   setups, new cues): for the owner only gear to farm (the owner's team's
-  +8.0%; Arcane in INT mode is decided: −1.9% rules against rules, not worth
+  +8.0%; Arcane in INT mode is decided: −1.5% rules against rules, not worth
   the Hot Work loadout) and in-game tests 106, 108 (dives); round 61: the
   lists re-searched under round 59's cue (Ink Melt +3.3%, Kay +0.9–1.2%,
   Perlica +2.6%, Estella kept), the owner's gear ascent on its new list
@@ -251,18 +254,16 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  lists for both players since round 98 (58,717 casual, 76,279 precise); for Mimino's slot
-  Gilberta is first (+18.3% casual, +32.4% precise), then Pogranichnik and Perlica. Si is the
-  one to control (Akekuri −2.2% ± 1.1 casual, −9.7% ± 0.6 precise). Next Laevatain
+  lists for both players, round 106's (58,297 casual, 74,683 precise); for Mimino's slot
+  Gilberta is first (+17.4% casual, +30.9% precise), then Pogranichnik and Perlica. Si is the
+  one to control (Akekuri −1.1% ± 1.1 casual, −3.7% ± 0.4 precise). Next Laevatain
   in Mimino's slot (its row predates round 97), then `efsim gear-loop` on that team
   with ultimates matched across the team (roadmap-details.md "Ultimates ready together").
-- **The Typhoeus teams** (docs/teams/): new lists in round 98 under round
-  99's icon rule: Kay's 65,700 casual and 86,746 precise, Perlica's 71,306
-  precise. Next their gear, last measured in November and December, and the
-  INT list (examples/variants/typhoeus-arcane-int.rules.json): in 10 of 16
-  fights Arcane's battle skill cuts her own ultimate's Amp (round 103), so
-  the INT build may be compared a little too low; the known failure of
-  tests/policy-checks.test.ts.
+- **The Typhoeus teams** (docs/teams/): lists of round 106: Kay's 63,877
+  casual and 81,514 precise, Perlica's 55,573 and 74,168 with one list. Next
+  their gear, last measured in November and December. Arcane in INT mode
+  beside Perlica, with a list searched again that passes the checks: −1.5% ±
+  0.3 precise, +0.1% ± 0.6 casual, not worth the loadout.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The

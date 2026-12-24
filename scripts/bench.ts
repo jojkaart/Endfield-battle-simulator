@@ -52,18 +52,11 @@ import { commandMs, type Past } from "./lockqueue.ts";
 import { commandWords } from "./shell-words.ts";
 import { holdLock, lockHistory } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
-import { commandFiles, copyIntoCopy, gitFileFacts } from "./with-lock.ts";
+import { childCpu, commandFiles, copyIntoCopy, gitFileFacts } from "./with-lock.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 
-/** CPU seconds this process's waited-for children have used (/proc/self/stat cutime + cstime; Linux). */
-function childCpu(): number {
-  const stat = readFileSync("/proc/self/stat", "utf8");
-  const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
-  // After the ")": state is field 3, so cutime (16) and cstime (17) are at 13 and 14.
-  return (Number(fields[13]) + Number(fields[14])) / 100;
-}
 
 export function median(xs: readonly number[]): number {
   const s = [...xs].sort((a, b) => a - b);

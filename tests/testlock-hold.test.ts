@@ -10,9 +10,9 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { pastBudget, stepExpectedMs, table, verdictOf, holdLabel, type Outcome, type StepPlan, STEPS } from "../scripts/premerge.ts";
 import { PARTIAL } from "../scripts/done-line.ts";
-import { eachCommands } from "../scripts/lock-each.ts";
+import { eachCommands, runEach } from "../scripts/lock-each.ts";
 import { expectedMs, type Past } from "../scripts/lockqueue.ts";
-import { holdLock, queueDir } from "../scripts/testlock.ts";
+import { holdLock, keptPlaces, queueDir } from "../scripts/testlock.ts";
 import { optionWords, parseOptions } from "../scripts/with-lock.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -108,6 +108,7 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect(lockedNow()).toBe(false);
     expect(process.env.EFSIM_TEST_LOCK_HELD).toBeUndefined();
     expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(0);
+    expect(keptPlaces(queueDir(lock))).toEqual([]); // it ran: no place for another
     const history = readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n").map((l) => JSON.parse(l) as Past);
     expect(history.map((p) => p.key)).toEqual(["premerge:suites test+logs"]);
     await hold.release(); // a second release (a signal's cleanup after the end) adds nothing
@@ -118,15 +119,43 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
   it("with-lock --each runs a file's commands, a ticket and a log each, and ends with one done line", () => {
     const file = join(dir, "sweep.txt");
     writeFileSync(file, `# a sweep\n${process.execPath} -p "'one ' + 1"\n\n${process.execPath} -e "process.exit(4)"\n${process.execPath} -p 3\n`);
-    const r = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/with-lock.ts"), "--name", "sweep", "--kind", "single", "--each", file, "--out-dir", join(dir, "logs")], { encoding: "utf8", env: process.env, timeout: 60_000 });
+    const args = [join(import.meta.dirname, "../scripts/with-lock.ts"), "--name", "sweep", "--kind", "single", "--each", file, "--out-dir", join(dir, "logs")];
+    const r = spawnSync(process.execPath, args, { encoding: "utf8", env: process.env, timeout: 60_000 });
     expect(r.status).toBe(1);
     expect(r.stderr.trim().split("\n").at(-1)).toBe("EFSIM-DONE sweep exit 1");
     expect(r.stderr).toMatch(/2 of 3 passed in [\d.]+ min; failed: sweep-2; logs in/);
     const log = (n: number) => readFileSync(join(dir, `logs/sweep-${n}.log`), "utf8");
     expect(log(1)).toMatch(/^one 1$/m);
-    expect(log(2)).toContain("EFSIM-DONE sweep-2 exit 4");
+    expect(log(1)).toMatch(/^with-lock: .* -p 'one ' \+ 1: exit 0 at [0-9a-f]{9}/m);
+    expect(log(2)).toMatch(/^EFSIM-DONE sweep-2 exit 4 after \d+ s, \d+ s of CPU$/m);
     expect(log(3)).toMatch(/^3$/m);
     expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(3);
+    // From a line on (round 110): the lines before it aren't run.
+    const again = spawnSync(process.execPath, [args[0] as string, "--from", "3", ...args.slice(1)], { encoding: "utf8", env: process.env, timeout: 60_000 });
+    expect(again.status).toBe(0);
+    expect(again.stderr.match(/\[\d\/3\] queued/g)).toEqual(["[3/3] queued"]);
+    expect(again.stderr).toMatch(/1 of 1 passed/);
+  }, testTimeout(60_000));
+
+  // Round 110 (the round-88-casual-lists report point 4): the 2 h limit killed the chain, a running search with it.
+  it("with-lock --each stops queueing when a line no longer fits its budget, lets the running one end, and goes on when called again", async () => {
+    const other = await holdLock(["other"], { kind: "premerge", who: "other", say: () => {} });
+    if (!other || "gaveUp" in other) throw new Error("no first hold");
+    delete process.env.EFSIM_TEST_LOCK_HELD;
+    const commands = [1, 2].map((n) => [process.execPath, "-p", `${n}`]);
+    const each = { commands, name: "chain", options: [], outDir: join(dir, "logs"), pollMs: 100 };
+    // Its first line waits behind the holder until nothing fits: taken back, its ticket out of the queue.
+    expect(await runEach({ ...each, budgetMs: 1500 })).toEqual({ failed: 0, left: 2 });
+    expect(readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json"))).toHaveLength(1);
+    await other.release();
+    expect(await runEach(each)).toEqual({ failed: 0, left: 0 });
+    expect(readFileSync(join(dir, "logs/chain-1.log"), "utf8")).toMatch(/takes the place its stopped ticket left/);
+    // A line expected longer than the budget left isn't queued: by --expect, else by its label's recorded runs.
+    expect(await runEach({ ...each, name: "long", expected: 5000, budgetMs: 4000 })).toEqual({ failed: 0, left: 2 });
+    writeFileSync(`${lock}.history.jsonl`, JSON.stringify({ key: "job:slow.ts", ms: 30 * MIN }) + "\n");
+    expect(await runEach({ ...each, commands: [commands[0] as string[], ["node", "slow.ts"]], from: 2, name: "recorded", budgetMs: 20 * MIN })).toEqual({ failed: 0, left: 1 });
+    expect(existsSync(join(dir, "logs/recorded-2.log"))).toBe(false);
+    await expect(runEach({ ...each, from: 3 })).rejects.toThrow(/--from 3: the file holds 2/);
   }, testTimeout(60_000));
 
   it("with-lock --each refuses a line that needs a shell, and gives each line the options but the name", () => {
@@ -139,6 +168,8 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect([o.each, optionWords(o), optionWords(o, "abc").slice(4, 6)]).toEqual(["f.txt", words, ["--at", "abc"]]);
     expect(() => parseOptions(["--each", "f.txt", "node", "x.ts"])).toThrow(/not with a command/);
     expect(() => parseOptions(["--out-dir", "d", "node", "x.ts"])).toThrow(/goes with --each/);
+    expect(() => parseOptions(["--from", "2", "node", "x.ts"])).toThrow(/--from goes with --each/);
+    expect(() => parseOptions(["--from", "0", "--each", "f.txt"])).toThrow(/1 or more/);
   });
 
   it("gives up the wait when its check says so, nothing held and its ticket gone", async () => {

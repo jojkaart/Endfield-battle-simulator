@@ -9,7 +9,9 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-23: The checks before a commit run once per state of their inputs](2026-12-23-19-the-checks-before-a-commit-run-once-per-state-of-their.md)
+- [2026-12-23: Jobs waiting behind the test lock (round 110, agent A)](2026-12-23-18-jobs-waiting-behind-the-test-lock-round-110-agent-a.md)
 - [2026-12-23: The diagnosis comes from the lean core](2026-12-23-15-the-diagnosis-comes-from-the-lean-core.md)
+- [2026-12-23: Round 106: a combo press uses its icon up, in both engines](2026-12-23-14-round-106-a-combo-press-uses-its-icon-up-in-both-engines.md)
 - [2026-12-23: Round 105: the rule searches play on the lean core](2026-12-23-13-round-105-the-rule-searches-play-on-the-lean-core.md)
 - [2026-12-23: Round 102: a replay says what it skipped, and a combo's press uses its icon up](2026-12-23-12-round-102-a-replay-says-what-it-skipped-and-a-combo-s-press.md)
 - [2026-12-23: Round 103: the first command on the lean core, efsim rules](2026-12-23-11-the-first-command-on-the-lean-core-efsim-rules.md)

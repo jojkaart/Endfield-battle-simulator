@@ -103,17 +103,13 @@ describe("S1: a combo opening its own next sequence (openCombo skills, whileBuff
     const { s } = states(sequence(6), scenario(rotation));
     const c = castAt(s, "combo_skill");
     expect(castAt(s, "combo_skill_2")).toBeGreaterThanOrEqual(c + 37);
-    // The named skill doesn't use the operator's window, and its own is used: gone, or (combo-window-press `kept`,
-    // the default since round 49) open on with its count used.
-    const own = s.comboWindow[`${op}>${L}combo_skill_2`];
-    expect(own === undefined || own.pressed === true).toBe(true);
+    // The named skill doesn't use the operator's window, and its own is used up.
+    expect(s.comboWindow[`${op}>${L}combo_skill_2`]).toBeUndefined();
   });
 
-  it("the regular window doesn't serve it, nor does a combo-opened regular window open", () => {
-    const g = withKit({ drop: ["combo_window"], copies: { combo_skill_2: { of: "combo_skill", group: "combo" } }, buffs: [self("seq2", 6)], triggers: [openOnAttack1, onCast("seq", "combo_skill", [{ kind: "openCombo" }], { delay: 37 })] });
-    // Under combo-window-press `used`: under `kept` (the default since round 49) the regular window combo_skill ran in
-    // stays open, so combo_skill_2 (its own cooldown) is pressed from it, the window's second press.
-    expect(() => states(g, scenario(rotation, { options: { crit: "never", assume: { "combo-window-press": "used" } } }))).toThrow(/combo trigger hasn't happened/);
+  it("the regular window, used up by the first combo, doesn't serve it", () => {
+    const g = withKit({ drop: ["combo_window"], copies: { combo_skill_2: { of: "combo_skill", group: "combo" } }, buffs: [self("seq2", 6)], triggers: [openOnAttack1] });
+    expect(() => states(g, scenario(rotation))).toThrow(/combo trigger hasn't happened/);
   });
 
   it("whileBuff: the window closes when the buff ends; extending the buff extends it; a later instance doesn't reopen it", () => {
@@ -236,8 +232,7 @@ describe("S7: a combo-kind skill cast without the combo window (comboWindow: fal
 
   it("an openCombo doesn't look at its cooldown: the regular combo on cooldown keeps the window shut", () => {
     const rotation = [act("attack1"), act("combo_skill"), act("attack1")];
-    // Under combo-window-press `used`: under `kept` the window combo_skill ran in stays open to its end.
-    const shut = states(g, scenario(rotation, { options: { crit: "never", assume: { "combo-window-press": "used" } } })).s;
+    const shut = states(g, scenario(rotation)).s;
     expect(shut.comboWindow[op]).toBeUndefined();
     const { s } = states(g, scenario(rotation, { options: { crit: "never", assume: { "combo-window-cooldown": "trigger" } } }));
     expect(s.comboWindow[op]).toMatchObject({ count: 1 });

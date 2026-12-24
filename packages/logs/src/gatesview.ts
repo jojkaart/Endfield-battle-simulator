@@ -81,7 +81,7 @@ export interface GateWindow {
   /**
    * What opened it: the event's element source (an infliction, the infliction a reaction consumed), else the kit
    * trigger whose openCombo did (`trigger <id>`: WindowEvent.by), else `forced` (the log replay's window for a press
-   * that found it shut: TimelineState.comboWindow `forced`), else "?".
+   * that found it shut: WindowEvent.kind `forced`), else "?".
    */
   readonly source: string;
   /** The kit trigger whose openCombo made it, where one did. */
@@ -130,15 +130,12 @@ export interface PressIcons {
 }
 
 /**
- * Why an older icon was up at a press (PressIcons.why; combo-order.ts's round-57 classes): `pressed`, its window is one
- * a press already ran in (combo-window-press `kept`: the engine's queue counts it once its combo is ready) or a forced
- * one, or no stretch of the window history is open there: combo-order.ts counts no icon there; `slow-down`, its combo
+ * Why an older icon was up at a press (PressIcons.why; combo-order.ts's round-57 classes): `slow-down`, its combo
  * pressed within SAME_SLOWDOWN world frames after this press (both presses inside one combo's slow-down, which the
  * placement can't order); `cooldown`, its window's latest opening came while its combo was on cooldown (its icon placed
- * at the cooldown's end: combo-window-cooldown `trigger`); `other`, none of these. The order is "least explained" last,
- * so a press whose older icons are all `pressed` is one combo-order.ts doesn't count.
+ * at the cooldown's end: combo-window-cooldown `trigger`); `other`, none of these. The order is "least explained" last.
  */
-export const OLDER_WHY = ["pressed", "slow-down", "cooldown", "other"] as const;
+export const OLDER_WHY = ["slow-down", "cooldown", "other"] as const;
 export type OlderWhy = (typeof OLDER_WHY)[number];
 
 /** Two presses at most this many world frames apart are inside one combo's slow-down (its plateau runs at 0.01). */
@@ -172,7 +169,7 @@ export function skillOrders(presses: readonly Pick<GateRow, "operator" | "skillI
   const by = new Map<string, { operator: string; skillId: string; presses: number; older: number; why: Record<OlderWhy | "unclassed", number> }>();
   for (const p of presses) {
     const k = `${p.operator}\0${p.skillId}`;
-    const o = by.get(k) ?? { operator: p.operator, skillId: p.skillId, presses: 0, older: 0, why: { pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unclassed: 0 } };
+    const o = by.get(k) ?? { operator: p.operator, skillId: p.skillId, presses: 0, older: 0, why: { "slow-down": 0, cooldown: 0, other: 0, unclassed: 0 } };
     o.presses++;
     if (p.icons?.older.length) {
       o.older++;
@@ -225,8 +222,7 @@ function olderWhy(replay: Partial<Pick<BuffReplay, "windowHistory" | "appliedSto
   const stops = replay.appliedStops;
   if (!history || !stops) return undefined;
   const stretch = history.find((w) => w.key === x.key && w.first.frame <= frame - 1 && w.end.frame >= frame - 1);
-  if (!stretch || stretch.first.kind === "forced" || stretch.presses.some((p) => p.frame < frame)) return "pressed";
-  const later = stretch.presses.find((p) => p.frame >= frame)?.frame;
+  const later = stretch?.press?.frame;
   if (later !== undefined && worldFramesBetween({ appliedStops: stops }, frame, later) <= SAME_SLOWDOWN) return "slow-down";
   // Its icon's availability (engine queueFrame) past its latest opening: the opening came inside the cooldown.
   const from = st.comboWindow[x.key]?.from;
@@ -461,7 +457,7 @@ export function pressOpeners(data: GameData, log: string, fx: LogFixture, operat
       if (w.operator !== op || w.first.kind === "forced") continue;
       if (inSpan(w.first.frame)) lines.push(`      window: opened at ${s(w.first.frame)} (${w.first.kind}${w.first.by !== undefined ? `, trigger ${w.first.by}` : ""}${eventOf(w.first, op)})`);
       for (const e of w.refreshes) if (inSpan(e.frame)) lines.push(`      window: refreshed at ${s(e.frame)}${e.by !== undefined || e.event ? ` (${[...(e.by !== undefined ? [`trigger ${e.by}`] : []), ...(e.event ? [`event: ${openerWords(e, name, op)}`] : [])].join(", ")})` : ""}`);
-      for (const e of w.presses) if (inSpan(e.frame)) lines.push(`      window: pressed at ${s(e.frame)} (${short(e.skillId ?? "?")})`);
+      if (w.press && inSpan(w.press.frame)) lines.push(`      window: pressed at ${s(w.press.frame)} (${short(w.press.skillId ?? "?")})`);
       if (inSpan(w.end.frame) || (w.end.frame >= m.frame && w.first.frame < m.frame)) lines.push(`      window: the one from ${s(w.end.from)} ${w.end.how === "open" ? "still open" : w.end.how} at ${s(w.end.frame)}`);
     }
     for (const e of replay.windowEvents ?? []) if (e.kind === "shut" && windowOperator(e.key) === op && inSpan(e.frame)) lines.push(`      window: an event at ${s(e.frame)} kept shut by the cooldown (ready at ${s(e.ready ?? e.frame)}; trigger ${e.by ?? "?"}${eventOf(e, op)})`);
@@ -558,7 +554,7 @@ export function gateSummary(rows: readonly GateRow[]): GateSummary {
   }
   const cds = rows.filter((r) => r.cooldown);
   const combos = rows.filter((r) => r.window !== undefined);
-  const older = { n: 0, pressed: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 };
+  const older = { n: 0, "slow-down": 0, cooldown: 0, other: 0, unknown: 0 };
   for (const r of rows) {
     if (!r.icons?.older.length) continue;
     older.n++;

@@ -80,12 +80,12 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
     .filter((m) => m.window !== undefined && !m.cast.unlogged && m.cast.operator !== op)
     .map((m) => {
       const o = m.cast.operator;
-      const w = history.find((x) => opOf(x.key) === o && x.presses.some((p) => p.frame === m.frame));
+      const w = history.find((x) => opOf(x.key) === o && x.press?.frame === m.frame);
       const latest = w && w.first.kind !== "forced" ? openingsOf(w).filter((e) => e.frame <= m.frame).at(-1) : undefined;
       return { frame: m.frame, operator: o, since: latest ? Math.max(latest.frame, readyOf(o, m.frame - 1)) : null };
     });
   const iconsUp = (f: number) =>
-    history.filter((w) => opOf(w.key) !== op && w.first.kind !== "forced" && w.first.frame < f && w.end.frame >= f && !w.presses.some((p) => p.frame < f) && readyOf(opOf(w.key), f - 1) <= f).length;
+    history.filter((w) => opOf(w.key) !== op && w.first.kind !== "forced" && w.first.frame < f && w.end.frame >= f && readyOf(opOf(w.key), f - 1) <= f).length;
   const stateWords = (f: number) => {
     if (!stateBuffs.length) return "";
     const on = (replay.stateAt(f)?.buffs ?? []).filter((b) => b.owner === op && stateBuffs.includes(b.id)).map((b) => b.id);
@@ -100,7 +100,7 @@ for (const { short, fx } of devFixtures(ids.length ? { ids } : {})) {
   };
   for (const w of history.filter((x) => opOf(x.key) === op)) {
     const openings = openingsOf(w);
-    const firstPress = w.presses[0]?.frame;
+    const firstPress = w.press?.frame;
     const ready = readyOf(op, w.first.frame);
     openings.forEach((e, i) => {
       if (firstPress !== undefined && e.frame > firstPress) return;

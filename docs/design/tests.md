@@ -316,7 +316,10 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `with-lock --each <file> --name <prefix>`: a command a line, each its
   own ticket and log, the next queued when the one before has its turn
   (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
-  27 one-minute searches were 27 calls paced by hand). A plain with-lock command says at queue time, when a wait
+  27 one-minute searches were 27 calls paced by hand); past 110 min it queues
+  no further line, ends `partial` and names the first line left, where the
+  same call with `--from <n>` goes on (round 110, the round-88-casual-lists report point 4: the Bash tool's
+  2 h limit killed chains with a half-hour search running). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
   two commits' code in one exclusive ticket (its copies made before it
@@ -646,10 +649,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   never beside a premerge, a test suite, another short job or a
   `--exclusive` job (timing runs: `with-lock --exclusive npm run bench`).
   Round 33 (a probe queued as short held the side lane 15 min, expected
-  2): a short job running past 3× its expected time (and 6 min) lets the
+  2): a short job running past its expected time (and 6 min) lets the
   next short job start beside it in a second slot (`<lock>.short2`, which
   premerge, test suites and exclusive jobs take too; a worktree on older
-  scripts doesn't), never a third; `--status` names the overrun.
+  scripts doesn't), never a third; `--status` names it. Until round 110
+  that took 3× its expected time (the round-83-allocations report point 2:
+  27 min behind a measure expected to take 8): 72 h of the history replayed
+  give 6980 → 5460 min of waits, with two short jobs at once for 200 min
+  instead of 70 (the replay keeps each run's length, whatever runs beside it).
   Round 42 (the round-41-si-record report point 2: three single jobs and
   a measure of one worktree waited 45–60 min behind a `--workers 3` probe
   wrapped as a plain job, 20 min past its estimate, while `--status` said
@@ -677,15 +684,24 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   job of several workers, always has; beside a running single job only
   while the cores cover both (lockqueue.ts coresCover). A plain job whose
   record is under 10 min says that `--workers <n>` would send it there.
+  `efsim rules` without `--guided`, and `diagnose`, play on the lean core
+  in the command's own thread since round 103: seconds to a minute, no
+  lock (`rules` says so in its first line where it plays on the old
+  engine, as `--contribution` does: that needs it). Declared as 3 workers they held all of the single slots: of the
+  first 37 locked rule jobs after it, 10 ran under 2 min and waited 99
+  min, and a replay without those ten gives 484 → 407 min of waits for
+  everyone (round 110).
   The rule was measured on the history before it was lived with:
   `with-lock --history 72 --what-if` plays the last 72 h's arrivals and
   run times through the queue's rules twice (lockqueue.ts
   replayArrivals): the 12 plain or single runs under 10 min waited 460 →
   90 min, premerges 488 → 454, test suites 433 → 427, short jobs 95 →
-  170 (the side lane's turns). A queued measure whose code a
-  fix overtook keeps its place: `npm run measure -- --repoint [<pid>]`
-  points it at a new snapshot of the tree before its run starts
-  (refused after; the round-41-tangtang report point 1).
+  170 (the side lane's turns). A queued job whose code or arguments a
+  fix overtook keeps its place: stop it and queue it again within 30 min
+  (testlock.ts claimPlace: the first new ticket of the same worktree, kind
+  and label takes a stopped one's arrival; a measure's label names its
+  options, so with others it queues from the back; round 110, the
+  round-85-rollouts report point 1).
   Round 28 (half a day's waits were short jobs behind short jobs, and a
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job
@@ -698,9 +714,11 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   staging directory and replaces tests/snapshots/ by renames at the end,
   so a job reading the tree meanwhile (a snapshot commit, accuracy
   --compare) never sees an emptied file.
-  Waiting lines go to stderr: at the start and once a minute, who holds
-  it, what is ahead and the estimated wait (the queue played forward from
-  earlier runs' durations); `node scripts/with-lock.ts --status` lists the
+  Waiting lines go to stderr: at the start who holds it, what is ahead and
+  the estimated wait (the queue played forward from earlier runs'
+  durations), then every 5 min the wait and its estimate alone (round 110,
+  the round-85-rollouts report point 6: 61 long lines before the 6 that
+  mattered); `node scripts/with-lock.ts --status` lists the
   tickets in the order the lanes are expected to start them, then what a
   measure queued now would wait and run, and this worktree's own tickets
   (round 31, the round-32-kay report point 4: four measures queued at once
@@ -910,7 +928,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   |---|---|---|---|---|
   | cooldown early | measure's "Time gates" line (gatesview.ts gateSummary over the gate rows) | a logged cast before its row's ready frame (GateRow.cooldown, less than −1 frame) | the entry's Shares.gates, every log (hold-outs a group sum) | 30 of 1048 (development) |
   | combo window shut | the same line | a logged combo press whose window the replay had shut (GateRow.window false) | the same | 20 of 1202 |
-  | older icon up | the same line (round 60); scripts/probes/timing/combo-order.ts | a press with another operator's older icon up, by its least explained one (`pressed`, `slow-down`, `cooldown`, `other`) | the same; the development rows' classes by operator in the gate rows | round 60 at 18b8eb0: `--fresh` 230 (80 slow-down, 85 cooldown, 65 other); the kept rows 240, of them 37 `pressed` and 203 classed (73, 73, 57); round 62 (the round-60-measure-records report point 2): `--fresh` reads the engine's icon queue too (gatesview.ts pressIcons), so both count one definition, and the old `--fresh`'s own-skill windows (Rossi's 9 "cooldown" presses) are gone |
+  | older icon up | the same line (round 60); scripts/probes/timing/combo-order.ts | a press with another operator's older icon up, by its least explained one (`slow-down`, `cooldown`, `other`) | the same; the development rows' classes by operator in the gate rows | round 60 at 18b8eb0: `--fresh` 230 (80 slow-down, 85 cooldown, 65 other); the kept rows 240, of them 37 `pressed` and 203 classed (73, 73, 57); round 62 (the round-60-measure-records report point 2): `--fresh` reads the engine's icon queue too (gatesview.ts pressIcons), so both count one definition, and the old `--fresh`'s own-skill windows (Rossi's 9 "cooldown" presses) are gone |
   | stretches opened inside the cooldown | `zmdlogs gates --all --windows-in-cooldown --assume combo-window-cooldown=trigger` | a window stretch whose every opening came inside its combo's cooldown, pressed or not, before or after the ready frame | the gate windows (GateWindow.ready), development logs | 21 pressed before the ready frame |
   | presses `shut` turns | scripts/probes/timing/shut-presses.ts `--from <ref>` | a press shut by default and open under combo-window-cooldown `trigger` | the gate rows of both measures (the plain one and the `trigger` variant) | 14 of 56 before the ready frame |
   | COOLDOWN decisions | `zmdlogs decisions --all --kind COOLDOWN` | a decision line: a cast (any kind, ultimates and battle skills too) the replay made before its own cooldown had it ready | the decision lines (round 60: `--kept-from`) | 31 |
