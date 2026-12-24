@@ -1,5 +1,6 @@
-// How the gear ascent (gearrules.ts) chooses one of an operator's loadouts on few fights. It is given a way to score
-// one, so what it chooses can be tested on made-up numbers.
+// How the gear ascent (gearrules.ts) chooses one of an operator's loadouts on few fights: which go on to the race
+// (finalists), and which of those is taken (race). Both read scores alone, so what they choose can be tested on made-up
+// numbers.
 
 import { beyondNoise, dropped, MARGINAL_NOISY, paired } from "./diagnose.ts";
 
@@ -25,6 +26,21 @@ export function freshSeeds(maxSeeds: number, gains: (seeds: number) => readonly 
   return gains(few).some((g) => g.se > MARGINAL_NOISY) ? maxSeeds : few;
 }
 
+
+/**
+ * The `keep` best loadouts by their DPS on the same few seeds, best first, but none that a better one kept is known to
+ * beat: gear that moves no press differs from seed to seed by almost nothing, so a few seeds settle which of two is
+ * better, and a dozen armours whose lines do little for an operator would else fill every place.
+ */
+export function finalists(dps: readonly (readonly number[])[], keep: number): number[] {
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const settled = (better: number, j: number) => paired(dps[better] as readonly number[], dps[j] as readonly number[]).se <= MARGINAL_NOISY;
+  const best: number[] = [];
+  for (const j of dps.map((_, i) => i).sort((a, b) => mean(dps[b] as readonly number[]) - mean(dps[a] as readonly number[]))) {
+    if (best.length < keep && !best.some((k) => settled(k, j))) best.push(j);
+  }
+  return best;
+}
 
 /** A loadout's gain on the deciding seeds: over the starts' mean, and on the second start alone. */
 export interface Verdict extends Gain {

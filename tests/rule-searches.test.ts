@@ -154,7 +154,7 @@ describe("gear on rules", () => {
 
 describe("the screen of set builds and swaps", () => {
   it("plays every one on the first seeds, and the best go on to the race", async () => {
-    const r = await gearOnRules(data, inHealingGear, whole, new Map(), { ...onlyHers, seeds: 2, marginalSeeds: 1, operators: [TYPHOEUS], passes: 1, sets: 3, maxSeeds: 2, noAfter: true, noConfirm: true });
+    const r = await gearOnRules(data, inHealingGear, whole, new Map(), { ...onlyHers, seeds: 2, marginalSeeds: 1, operators: [TYPHOEUS], passes: 1, screenSeeds: 2, sets: 3, maxSeeds: 2, noAfter: true, noConfirm: true });
     const screened = r.screens.get(TYPHOEUS) ?? [];
     expect([screened.some((x) => x.set.startsWith("swap: ")), screened.some((x) => !x.set.startsWith("swap: "))]).toEqual([true, true]);
     const [best] = screened;
@@ -162,7 +162,8 @@ describe("the screen of set builds and swaps", () => {
     expect(best).toMatchObject({ seeds: 2, gain: Math.max(...screened.map((x) => x.gain)) });
     expect(best?.gain).toBe(paired(dps(inHealingGear, whole, 2, 1), dps({ ...inHealingGear, team: full }, whole, 2, 1)).gain);
     const raced = (r.tables.get(TYPHOEUS) ?? []).filter((x) => !x.sources.includes("current")).map((x) => [...x.gear].sort().join());
-    expect(raced.sort()).toEqual(screened.slice(0, 3).map((x) => [...x.gear].sort().join()).sort());
+    expect(raced).toHaveLength(3);
+    expect(raced).toContain([...(best?.gear ?? [])].sort().join());
   });
 });
 

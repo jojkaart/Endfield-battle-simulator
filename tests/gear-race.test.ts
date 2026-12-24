@@ -1,7 +1,7 @@
 // How the gear ascent chooses on few fights (gearrace.ts), on made-up numbers: who gets more seeds, and which loadout is
 // taken on seeds it wasn't chosen by.
 import { describe, expect, it } from "vitest";
-import { freshSeeds, holdsAfresh, race, TAKE_SEED, type RaceOptions } from "../packages/cli/src/gearrace.ts";
+import { finalists, freshSeeds, holdsAfresh, race, TAKE_SEED, type RaceOptions } from "../packages/cli/src/gearrace.ts";
 
 /** A loadout's gain over the current gear and its spread from seed to seed, on the choosing seeds (`second`: the second start's) and on the deciding ones of each start. */
 interface MadeUp {
@@ -24,6 +24,16 @@ function raceOf(loadouts: readonly MadeUp[], o: Partial<RaceOptions> = {}) {
   return { ...result, chose: asked.filter((x) => x.first === 1), decided: asked.filter((x) => x.first === TAKE_SEED) };
 }
 const names = (x: readonly { loadout: number }[]) => x.map((v) => v.loadout);
+
+describe("the loadouts that go on to the race", () => {
+  it("are the best, best first, without those a better one is known to beat", () => {
+    const steady = (dps: number) => [dps, dps + 10, dps - 10, dps];
+    const early = (dps: number) => [dps + 8, dps + 8, dps - 8, dps - 8];
+    const late = (dps: number) => [dps - 8, dps - 8, dps + 8, dps + 8];
+    const dps = [steady(105), steady(104.5), early(104), late(90), steady(103), late(110)];
+    expect([1, 2, 3, 9].map((keep) => finalists(dps, keep))).toEqual([[5], [5, 0], [5, 0, 2], [5, 0, 2]]);
+  });
+});
 
 describe("the race between an operator's loadouts", () => {
   it("goes on when the deciding seeds refuse the best: one behind it gets more seeds and is taken", () => {
