@@ -41,11 +41,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
 
         Applied::Physical { status, forced } => apply_physical(model, fight, *status, *forced, by.operator),
         Applied::Reaction(forced) => force_reaction(model, fight, forced, by.operator, moment),
-        Applied::Repeat { physical, again } => {
-            let last = || fight.windows.opened((*again)?).map(|window| window.by.repeated(false));
-            let opener = moment.opener.or_else(last);
-            repeat(model, fight, *physical, opener, by);
-        }
+        Applied::Repeat { physical } => repeat(model, fight, *physical, moment.opener, by),
         Applied::Vulnerable(stacks) => {
             let first = make_vulnerable(model, fight, *stacks, by.operator);
             shatter(fight, first);

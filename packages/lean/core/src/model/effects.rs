@@ -276,8 +276,6 @@ pub struct ComboOpening {
     /// None: for as long as `while_buff`.
     pub frames: Option<Frame>,
     pub while_buff: Option<BuffId>,
-    /// The operator's own combo can't open it.
-    pub not_by_own_combo: bool,
 }
 
 #[derive(Deserialize)]

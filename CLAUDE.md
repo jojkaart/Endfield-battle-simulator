@@ -113,10 +113,13 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   ruleruns.ts `listPlayer`, packages/lean `RuleFight`), or all of them on
   the old engine where it refuses one, as their first line says
   (docs/design/rules.md "Which engine plays it"); the guided search, `gear
-  --rules`, `gear-loop` and `diagnose`'s DPS and marginal values play on it
+  --rules`, `gear-loop` and `diagnose` play on it
   alone (ruleruns.ts `SearchRuns`) and refuse a team or list it can't play,
-  naming what it lacks; what a kept list misses, the rollouts and the
-  diagnosis' tables are still the old engine's; a search's new number gets
+  naming what it lacks; what a kept list misses, the rollouts and
+  `rules --contribution` are still the old engine's; a table of `diagnose`
+  comes from what the core recorded (packages/lean diagnosis.ts), its test
+  on a fight small enough to count by hand (tests/lean-diagnosis.test.ts);
+  a search's new number gets
   its place in tests/rule-searches.test.ts, compared with the same lists and
   seeds played apart from it. `node
   scripts/lean.ts match|builds|census|speed|build|lint`; `npm run lint`
@@ -546,7 +549,7 @@ on the objective; the fight a list plays is engine `rulesFight` (300 s,
 no rotation), never an example's 60 s; a list's player is engine
 planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
 tight|logs|casual|<profile.json>` on `rules`, `gear
---rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
+--rules` and `gear-loop` (`diagnose` has none yet); `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
 cue alike, stays every command's default (the examples', tests' and
 team-ab's numbers), and a new delay rule is a profile class, never a
@@ -898,9 +901,8 @@ window: 13 of 14 pairs put the older press first; the order inside one
 ms is the export's own sort, docs/design/data.md "Cast events of one
 ms", round 99), opened inside its
 cooldown, or other, each class by the older icon's operator; from
-measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY,
-which adds `pressed`: an older window a press ran in, no icon in
-`--fresh`'s count), `--fresh` replays every log with the full tally; a
+measure's kept gate rows (GateRow.icons `why`, gatesview.ts OLDER_WHY),
+`--fresh` replays every log with the full tally; a
 combo-window rule is judged on the second class only; measure's Time
 gates line sums the classes per group, "older icon up", and lists the
 development older icons by class and operator that moved),
@@ -940,9 +942,9 @@ ms; `replay <fixture…|--all> --windows <op> --json`: each press as a
 record; it and `gates` name a source-less window's opener by its kit
 trigger, WindowTrace.fired; a combo trigger during the cooldown is
 lost: `combo-window-cooldown`, default `shut`, round 97; a
-press leaves its window open, count 1, `pressed`, which replayrun.ts
-openerAhead counts as shut: `combo-window-press`, default `kept`, round
-49; a window-timing reading's first check: `node
+press uses its window up, and an operator's own combo may light it again:
+docs/design/timeline.md "A press uses its icon up", round
+106; a window-timing reading's first check: `node
 scripts/probes/timing/kept-triggers.ts`, each press after a kept trigger
 that ran out inside the cooldown, against a fresh trigger; round 49
 ruled out `ready`),
@@ -995,8 +997,8 @@ operator, forced; on its WindowEvent too; windowhistory.ts openerWords;
 STATE_KEY leaves it out; printed as "event: …" by `replay --windows`,
 `gates` (per operator "windows by opening event", `--windows-in-cooldown`)
 and `decisions`' OPENER lines);
-a window replayCast opened for a press that found it shut carries
-TimelineState.comboWindow.forced, a mark STATE_KEY leaves out) and used, judged at print time;
+a window replayCast opened for a press that found it shut has the
+WindowEvent kind `forced`) and used, judged at print time;
 `--kept-from` says when a record module differs from the tree;
 scripts/probes/timing/unused-windows.ts lists the stretches: does
 an operator act as soon as the game lets it? measure's "Time gates"
@@ -1761,13 +1763,16 @@ complex to verify"):
   over `--all` or several fixtures says its replays' minutes first, and
   the guard refuses one over 2 min in the foreground.
   measure and team-ab fix the code when queued: keep editing meanwhile;
-  a fix found while a measure waits: `npm run measure -- --repoint`
-  points the waiting ticket at the tree now, its place kept; a measure
+  a fix found while a locked job waits: stop it and queue the same job
+  again within 30 min, its place is kept (testlock.ts claimPlace; a measure
+  with other options is another job); a measure
   whose plain entries a live ticket's whole measure of the same commit
   and readings is computing waits for it, then reads the answer cache
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
-  replays at once; round 64). Minutes of CPU (seed
-  tables, `gear --rules`): `node scripts/with-lock.ts --name <job>
+  replays at once; round 64). `efsim rules` without `--guided`, and
+  `diagnose`, take seconds to a minute of one thread: no lock, unless it
+  plays on the old engine (`--contribution`). Minutes of
+  CPU (`rules --guided`, `gear-loop`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs
   the command in an at-commit copy
@@ -1781,7 +1786,8 @@ complex to verify"):
   another file (copy-outputs.ts bringBack, round 84); many short jobs from
   one call: `with-lock --each <file> --name <prefix>`, a command a line,
   each its own ticket and log, the next queued when the one before has its
-  turn (lock-each.ts, round 84); `--history [hours]`: what the queue's waits were spent
+  turn; it ends `partial` before the 2 h limit, and `--from <n>` runs what is
+  left (lock-each.ts); `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
   side by side, and one of one thread expected under 10 min (`--expect
@@ -1789,13 +1795,13 @@ complex to verify"):
   beside a long job (round 62); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it, and one expected under 10 min goes in
   the side lane too (round 72: `with-lock --workers 3 --expect 3 npm run -s
-  efsim -- diagnose …`; a plain job says so; `--history 72 --what-if` plays the
+  efsim -- gear-loop …`; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
   "overdue" in `--status`; a short job runs beside one other short job only once
-  that one is past 3× its estimate), one job per wrap, never a batch script, never inside
+  that one is past its estimate), one job per wrap, never a batch script, never inside
   `timeout`: a queue behind premerges and test suites (measure and
-  `--kind short` jobs run beside long ones), an estimated wait and a
-  heartbeat on stderr, `--status` shows it (and what a measure queued
+  `--kind short` jobs run beside long ones), an estimated wait on stderr
+  and at the end the code it ran, its seconds and CPU seconds, `--status` shows it (and what a measure queued
   now waits, and how many tickets this worktree holds: one `--split
   commits` waits once; each measure ticket's commits; a measure with
   `--with-*` jobs queues as a long job, their recorded runs in its
@@ -1810,10 +1816,8 @@ complex to verify"):
   branch, the commits beyond main, the uncommitted paths and each run's
   output tail and EFSIM-DONE line, in one call; `--rerun` prints each
   interrupted run's command line with a new output file, to start again
-  in background mode; a restart's queued ticket leaves its place, which
-  the same job queued again from the worktree within 30 min of the boot
-  takes (testlock.ts claimPlace; `with-lock --status` lists the places,
-  round 70).
+  in background mode, their queue places kept as any stopped ticket's
+  (`with-lock --status` lists them).
 - Timing claims: `npm run bench -- "<cmd A>" "<cmd B>"` (alternating runs,
   CPU seconds and load; `--lock --at <A> "<cmd>" --at <B> "<cmd>"`: two
   commits' code in one exclusive ticket, a git-ignored script it names

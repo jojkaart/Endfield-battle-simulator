@@ -60,7 +60,11 @@ async function main(argv: string[]): Promise<number> {
     command,
     args,
     values: tracked.values,
-    data: () => (loaded ??= withKitFiles(loadGameData(), kits)),
+    data: () => {
+      // with-lock.ts optionProblem: a run up to here before the job queues, so a wrong option fails then.
+      if (process.env["EFSIM_CHECK_ONLY"] === "1") throw new CommandDone(0);
+      return (loaded ??= withKitFiles(loadGameData(), kits));
+    },
     usage: USAGE,
     need: (n, opts) => {
       const refused = needRefusal(command, args.length, n, opts);

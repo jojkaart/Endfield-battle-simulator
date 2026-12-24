@@ -137,6 +137,14 @@ describe("the combos' icons", () => {
     expect([frames(atOnce?.litSeconds), atOnce?.casts]).toEqual([0, 1]);
   });
 
+  it("neither light up again nor hold another once pressed, whose cooldown is over before their time", () => {
+    const quick = { a: { ...kits.a, skills: { combo: { ...combo, cooldown: 0.5 } } }, b: { ...kits.b, triggers: [lights(5)] } };
+    const told = diagnosed(quick, { rules: [{ when: { combo: "a" }, do: steps(["a", "combo"]) }] });
+    const [a, b] = (["a", "b"] as const).map((name) => ofOperator(told, name).combo);
+    // a's is pressed on frame 10; b's is lit from frame 5 to 65.
+    expect([a, b].map((x) => [frames(x?.litSeconds), frames(x?.behindSeconds), frames(x?.holdingSeconds), x?.casts])).toEqual([[10, 0, 5, 1], [61, 5, 0, 0]]);
+  });
+
   it("count a rule begun while its later combo waits behind an older icon", () => {
     const begun = (first: "a" | "b") => {
       const later = { a: "b", b: "a" }[first] as "a" | "b";

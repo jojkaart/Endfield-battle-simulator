@@ -46,7 +46,7 @@ export default subcommand({
                                           (an infliction, Vulnerable...) (a replay per log)
                 [--by skill]              Per operator, the combo presses with their window open by pressing
                                           skill: how many, how many with an older icon up, and those by the
-                                          least explained older icon's class (pressed, slow-down, cooldown,
+                                          least explained older icon's class (slow-down, cooldown,
                                           other: gatesview.ts OLDER_WHY), as combo-order.ts --by skill counts them
                 [--windows-in-cooldown]  The combo window stretches whose every opening up to its press came
                                           inside the combo's cooldown (each opening's ready frame, GateWindow.ready;

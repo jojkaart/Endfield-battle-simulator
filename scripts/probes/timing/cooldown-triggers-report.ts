@@ -9,8 +9,7 @@
 //   4. whether the presses after a trigger inside the cooldown follow the trigger (the cooldown was over in the game: an
 //      ordinary icon) or our cooldown's end (a kept icon), at the ordinary icons' delays;
 //   5. an icon under its operator's own ultimate (combo-window-ultimate, in-game test 140);
-//   6. a window a press ran in, its combo ready again before the window's 6 s are over: is it pressed (round 102,
-//      combo-window-press)?
+//   6. an icon a press used up, its combo ready again before the icon's 6 s are over: is it pressed again (round 102)?
 // Run: node scripts/probes/timing/cooldown-triggers-report.ts <rows.jsonl> [--cases] [--again] [--operator <name>]
 //   --again     section 6's windows, a line each
 //   --cases     the disputed presses, a line each: shut (no icon under `shut`) and passed (an older icon only `trigger` has)
@@ -330,8 +329,8 @@ function ultimates(logs: readonly LogRow[], opt: Option): string {
   return `${opt.name}: ${ults} ultimates, ${lit} with their operator's icon up; it ran out before she was free in ${gone.length}${gone.length ? `: ${gone.join("; ")}` : ""}`;
 }
 
-/** 6. A window a press ran in, its combo ready again while the window's 6 s last (combo-window-press `kept`): is it
- * pressed? `tally`: [pressed, windows] of those up under 2 s, then of the rest. */
+/** 6. An icon a press used up, its combo ready again while the icon's 6 s would last: is it pressed again? `tally`:
+ * [pressed, icons] of those with under 2 s left, then of the rest. */
 export function pressedAgain(logs: readonly LogRow[], list: boolean): { readonly tally: readonly (readonly [number, number])[]; readonly lines: readonly string[] } {
   const tally: [number, number][] = [[0, 0], [0, 0]], out: string[] = [];
   for (const row of logs) {

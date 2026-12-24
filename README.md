@@ -51,15 +51,15 @@ the 2026-12-16 update that added Mimino).
   Mimino's first four). The
   current numbers are in [docs/accuracy.md](docs/accuracy.md) (Accuracy below),
   split into kit fights (the kits' own error) and stage fights (December
-  2026: the hold-outs' kit fights 1.6% off on average, their stage fights
+  2026: the hold-outs' kit fights 1.7% off on average, their stage fights
   3.3%; the 5.6% before round 53 counted replay-only shots in the last
   0.15 s before a boss leaves, which the log can't place).
-- **Team numbers were redone** (2026-12-23) after two rules changed: a
-  controlled melee operator's attacks take as long as in the logs, and a
-  combo trigger during its cooldown is lost. The five example teams and the
-  Si team's five fourth-slot candidates have new lists, compared under the
-  same rules; what the pages under docs/teams/ still hold from before says
-  of which day it is.
+- **Team numbers were redone** (2026-12-23) after three rules changed: a
+  controlled melee operator's attacks take as long as in the logs, a combo
+  trigger during its cooldown is lost, and pressing a combo uses its icon
+  up. The last one cost a list written before it up to 9% of its damage, so
+  most example lists were searched again; what the pages under docs/teams/
+  still hold from before says of which day it is.
 - **A faster core** (`packages/lean`, Rust) is replacing the simulation
   engine step by step, checked against it fight by fight. Reports on rule
   lists, the search for better ones and gear for them play on it: ten
@@ -79,7 +79,7 @@ compared with the engine's.
 | … stage fights | 45 | 90.7% | 1.5% | 42 |
 | … several enemies under one id | 6 | 93.0% | 3.8% | 4 |
 | Hold-out (only ever measured) | 30 | 86.8% | 2.5% | 26 |
-| … kit fights | 15 | 95.3% | 1.6% | 14 |
+| … kit fights | 15 | 95.3% | 1.7% | 14 |
 | … stage fights | 15 | 81.4% | 3.3% | 12 |
 
 - **Hold-outs:** these logs are never debugged, so their row is the honest
