@@ -38,6 +38,11 @@ describe("the ladder", () => {
     expect(ends).toMatch(/^the next, "Without rule [12] .*", would cost 4\.5%$/);
   });
 
+  it("ends where the cheapest thing to go next costs over 3% on the seeds it is told on, whatever the others cost there", () => {
+    const heatCosts = (l: RuleList, seeds: number, first: number) => dps(l, seeds, first).map((x) => x - (first === LADDER_SEED && !has(l, heat as PolicyCue) ? 2 : 0));
+    expect(climb(9, { dps: heatCosts })).toMatchObject({ rungs: [], ends: expect.stringMatching(/^the next, ".* without "the enemy has a Heat infliction"", would cost 3\.2%$/) as string });
+  });
+
   it("has as many rungs as asked for at most", () => {
     expect(climb(2)).toMatchObject({ rungs: { length: 2 }, ends: null });
   });

@@ -48,13 +48,13 @@ const bothStarts = (list: RuleList, seeds: number, first: number) => {
   return a.map((x, i) => (x + (b[i] as number)) / 2);
 };
 
-/** Fights that speak for these presses wherever another cue holds each time they are asked. */
+/** Fights that speak for these presses wherever another cue holds each time they are asked: the first after every rule, the others before them. */
 const speakingFor = (presses: readonly PolicyStep[], onAsk: (list: RuleList) => void = () => undefined) => {
   let round = 0;
   vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, list, cues, fights) => {
     onAsk(list);
     round++;
-    const moments = (press: PolicyStep) => Array.from({ length: 12 }, (__, i) => ({ frame: 200 * i, rule: null, cues: cues.map((___, cue) => cue === round && i % 2 === 0), press, gain: i % 2 === 0 ? 0.1 : -0.1 }));
+    const moments = (press: PolicyStep, place: number) => Array.from({ length: 12 }, (__, i) => ({ frame: 200 * i, rule: place === 0 ? null : 0, cues: cues.map((___, cue) => cue === round && i % 2 === 0), press, gain: i % 2 === 0 ? 0.1 : -0.1 }));
     return Array.from({ length: fights }, () => presses.flatMap(moments)) as unknown as ReturnType<SearchRuns["rollouts"]>;
   });
 };
@@ -218,12 +218,50 @@ describe("what the guided search keeps", () => {
     expect(g.rounds[0]?.kept).toBeNull();
   });
 
-  it("isn't held to the points of a guard the input list couldn't do without", () => {
-    const cuts = (list: RuleList) => (JSON.stringify(list).includes('"since"') ? [] : [{ ...cut, rule: 0 }]);
-    dealing((list) => (list.rules[0]?.when !== undefined && "all" in list.rules[0].when ? 0.01 : 0), cuts);
+  it("is held against the list with the guard it couldn't do without, by DPS and points alike, also where that guard goes again", () => {
+    const has = (list: RuleList, cue: string) => JSON.stringify(list).includes(`"${cue}"`);
+    // The guard costs 5%, and only the list with both conditions needs it.
+    dealing((list) => (JSON.stringify(list) === JSON.stringify(guarded) ? 0 : has(list, "since") && has(list, "sp") ? -0.05 : -0.045), (list) => (has(list, "sp") && !has(list, "since") ? [{ ...cut, rule: 0 }] : []));
+    const g = guidedSearch(data, given, guarded, { ...few, checkSeeds: 2 });
+    expect(g.final.list).toEqual(ultimateAlone);
+    const withGuard = g.rounds[0]?.kept?.list as RuleList;
+    expect([has(withGuard, "since"), g.rounds[0]?.round]).toEqual([true, 0]);
+    const gain = expect.closeTo(0.955 / 0.95 - 1, 9) as number;
+    expect(g.verify).toMatchObject({ start: expect.closeTo(95, 9) as number, gain, credit: expect.closeTo(0.002 * (learnability(withGuard).complexity - learnability(ultimateAlone).complexity), 9) as number });
+    expect(g.check).toMatchObject({ start: expect.closeTo(95, 9) as number, gain });
+    expect(formatGuided(data, g, "t", "in")).toMatch(/\nConfirmed on 2 seeds .* the list --out writes against the input list with its cuts guarded: 95 → 96: /);
+  });
+
+  it("is no better than its input where only that guard was kept", () => {
+    dealing(() => 0, (list) => (JSON.stringify(list).includes('"since"') ? [] : [{ ...cut, rule: 0 }]));
     const g = guidedSearch(data, given, ultimateAlone, { ...few, rounds: 1 });
     expect(g.rounds.map(({ round, kept }) => [round, kept !== null])).toEqual([[0, true], [1, false]]);
-    expect(g.verify).toMatchObject({ gain: expect.closeTo(0.01, 9) as number, credit: 0, confirmed: true });
+    expect(g.verify).toMatchObject({ gain: 0, credit: 0, confirmed: false });
+  });
+
+  /** A list with more to take away, at no loss, than there are places. */
+  const wordy: RuleList = { ...ultimateAlone, rules: [{ ...ultimate, when: { all: [ultimate.when, ...[0, 1, 2, 3, 4].map((atLeast) => ({ sp: { atLeast } }))] } }] };
+  const battles = (list: RuleList) => JSON.stringify(list.rules).split('"cast":"battle"').length - 1;
+
+  it("is two edits that are worth their points only together, however many take something away", () => {
+    dealing((list) => [0, 0.004, 0.06][battles(list)] ?? 0.06);
+    speakingFor([ARCANE, TYPHOEUS].map((operator) => ({ operator, cast: "battle" })));
+    const { kept, tried } = guidedSearch(data, given, wordy, { ...few, rounds: 1 }).rounds[0] as NonNullable<ReturnType<typeof guidedSearch>["rounds"][number]>;
+    expect(kept?.kind).toBe("merge");
+    expect(battles(kept?.list as RuleList)).toBe(2);
+    // Neither alone is worth its points, and the four best of each kind were judged.
+    const adds = tried.filter((edit) => edit.kind === "rollout");
+    expect(adds.every((edit) => edit.screen.gain + edit.credit < 0 && edit.screened === 3)).toBe(true);
+    expect([true, false].map((asksMore) => tried.filter((edit) => edit.judged && edit.credit < 0 === asksMore).length)).toEqual([expect.any(Number), 4]);
+  });
+
+  it("is an edit of any gain at no price", () => {
+    const by = (price: number) => {
+      dealing((list) => (battles(list) > 0 ? 0.001 : 0));
+      speakingFor([{ operator: ARCANE, cast: "battle" }]);
+      return guidedSearch(data, given, ultimateAlone, { ...few, rounds: 1, price }).rounds[0]?.kept?.judged?.gain ?? null;
+    };
+    expect([by(0), by(0.002)]).toEqual([expect.closeTo(0.001, 9), null]);
   });
 
   it("has a ladder only where it is written, else the input list has", () => {
@@ -352,7 +390,7 @@ describe("the gear loop", () => {
     const r = await loop(lateUltimate);
     expect([r.rounds[0]?.guided?.verify?.confirmed, r.rounds[0]?.listChanged]).toEqual([true, false]);
     expect(r.list).toEqual(ultimateAlone);
-    expect(formatGearLoop(data, r, "t")).toMatch(/ confirmed on 3 seeds from 2001 \([^)]*\), but failing the example checks more often than the list before, so not taken\./);
+    expect(formatGearLoop(data, r, "t")).toMatch(/ confirmed on 3 seeds from 2001 \([^)]*, -[\d.]+% for a harder list\), but failing the example checks more often than the list before, so not taken\./);
   });
 
   it("says of a runner-up whether it is better, tied or worse", () => {

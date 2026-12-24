@@ -3,7 +3,7 @@
 // edits a list's own fights speak for are ruleproposals.ts'.
 
 import { EngineError, type GameData } from "../core.ts";
-import { describeCue, describeStep, learnability, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
+import { allOf, describeCue, describeStep, learnability, partsOf, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type RuleSet } from "./policy.ts";
 
 export interface ListEdit {
   readonly list: RuleList;
@@ -25,8 +25,6 @@ export const listEdits = (data: GameData, list: RuleList): ListEdit[] => [
   ...togetherEdits(data, list),
 ];
 
-const partsOf = (cue: PolicyCue): readonly PolicyCue[] => ("all" in cue ? cue.all : [cue]);
-const allOf = (cues: readonly PolicyCue[]): PolicyCue => (cues.length === 1 ? (cues[0] as PolicyCue) : { all: cues });
 const without = <T>(xs: readonly T[], i: number): T[] => xs.filter((_, j) => j !== i);
 
 /** The list with one thing taken away, each a list that asks less of a player: the opener or a press of it, a rule, a condition, one of two signs, a press, what a press must show, a set's condition. */
@@ -237,7 +235,7 @@ function changesOf(base: readonly PolicyRule[], edited: readonly PolicyRule[]): 
   });
 }
 
-/** Two edits of `base` together; null where they change the same rule, the same place between two rules, or both the opener, the sets or the filler, or where one is all there is to it. */
+/** Two edits of `base` together; null where they change the same rule, the same place between two rules, or both the opener, the sets or the filler, or where one is all there is to it, or no rule is left. */
 export function mergeEdits(base: RuleList, a: RuleList, b: RuleList): RuleList | null {
   const changes = [a, b].flatMap((edit) => changesOf(base.rules, edit.rules)).sort((x, y) => x.at - y.at || x.end - y.end);
   if (changes.some((change, i) => i > 0 && (change.at < (changes[i - 1] as Change).end || change.at === (changes[i - 1] as Change).at))) return null;
@@ -251,6 +249,7 @@ export function mergeEdits(base: RuleList, a: RuleList, b: RuleList): RuleList |
     ...changes.flatMap((change) => (change.at === i ? change.rules : [])),
     ...(rule === null || changes.some(({ at, end }) => at <= i && i < end) ? [] : [rule]),
   ]);
+  if (rules.length === 0) return null;
   const { sets: _sets, filler: _filler, ...rest } = base;
   return { ...rest, opener: from("opener").opener, rules, ...(sets && { sets }), ...(filler && { filler }) };
 }

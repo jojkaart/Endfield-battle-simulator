@@ -202,6 +202,10 @@ export interface Learnability {
   readonly complexity: number;
 }
 
+/** The conditions that all must hold. */
+export const partsOf = (cue: PolicyCue): readonly PolicyCue[] => ("all" in cue ? cue.all : [cue]);
+export const allOf = (cues: readonly PolicyCue[]): PolicyCue => (cues.length === 1 ? (cues[0] as PolicyCue) : { all: cues });
+
 /**
  * What a rule asks a player to watch: its cue's parts, and the sign its first button comes ready by (the ultimate's icon,
  * the combo's, the SP bar for a battle skill), once, whether the rule says it or not, for the button can't be pressed
@@ -212,7 +216,7 @@ export function ruleCost(rule: PolicyRule): { readonly cost: number; readonly ra
   const [first] = steps;
   const own: PolicyCue | null = first?.cast === "ultimate" ? { ultimate: first.operator } : first?.cast === "combo" ? { combo: first.operator } : first?.cast === "battle" ? { sp: { atLeast: 100 } } : null;
   const saysOwn = (cue: PolicyCue) => (first?.cast === "battle" ? "sp" in cue : JSON.stringify(cue) === JSON.stringify(own));
-  const asked = ("all" in rule.when ? rule.when.all : [rule.when]).filter((cue) => !saysOwn(cue));
+  const asked = partsOf(rule.when).filter((cue) => !saysOwn(cue));
   const costs = [...(own ? [own] : []), ...asked].map(cueCost);
   const shown = steps.filter((step) => step.shows !== undefined).length;
   return { cost: costs.reduce((sum, { cost }) => sum + cost, shown * (POLICY_RANK_COST[SHOWS_RANK] as number)), rank: Math.max(shown ? SHOWS_RANK : 0, ...costs.map(({ rank }) => rank)) };

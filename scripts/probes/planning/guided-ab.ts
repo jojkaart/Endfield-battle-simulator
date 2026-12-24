@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
+import * as engine from "@efsim/engine";
 import { learnability, pairedGain, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
@@ -29,8 +30,10 @@ import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
 import { printHelp } from "../../usage.ts";
 
 const FRESH_SEEDS = 96;
-/** A point's price, in % (ruleedits.ts COMPLEXITY_PRICE, which a commit before round 123 hasn't). */
-const POINT = 0.2;
+/** A point's price, in %; a commit before round 123, where a search but not a table is made, has none. */
+const POINT = 100 * ((engine as Partial<typeof engine>).COMPLEXITY_PRICE ?? NaN);
+/** What a list may lose beyond its price before it is counted, clear of twice the standard error. */
+const MOST_LOST = 0.03;
 const WEAK = "scripts/probes/planning/weak";
 const RULES = ".rules.json";
 
@@ -122,13 +125,17 @@ export function tableLines(rows: readonly Row[]): string[] {
     const hard = (list: RuleList) => learnability(list).complexity;
     const saved = (a: RuleList, b: RuleList) => POINT * (hard(a) - hard(b));
     for (const { a, b, apart } of pairs) lines.push(`${`${a.case}, ${a.player}`.padEnd(52)}${percent(pairedGain(a.input, a.final)).padStart(15)}${percent(pairedGain(b.input, b.final)).padStart(15)}${percent(apart).padStart(15)}${saved(a.list, b.list).toFixed(1).padStart(8)}${(100 * apart.gain + saved(a.list, b.list)).toFixed(1).padStart(8)}  ${hard(a.given)}, ${hard(a.list)}, ${hard(b.list)}; ${a.cpu.toFixed(0)}, ${b.cpu.toFixed(0)}`);
-    const gains = pairs.map(({ apart }) => apart.gain);
-    const mean = gains.reduce((sum, x) => sum + x, 0) / gains.length;
-    const se = Math.sqrt(gains.reduce((sum, x) => sum + (x - mean) ** 2, 0) / Math.max(1, gains.length - 1) / gains.length);
+    /** The mean over the lists and the standard error of their spread. */
+    const over = (xs: readonly number[]) => {
+      const gain = xs.reduce((sum, x) => sum + x, 0) / xs.length;
+      return { gain, se: Math.sqrt(xs.reduce((sum, x) => sum + (x - gain) ** 2, 0) / Math.max(1, xs.length - 1) / xs.length) };
+    };
+    const worths = pairs.map(({ a, b, apart }) => ({ gain: apart.gain + saved(a.list, b.list) / 100, se: apart.se }));
+    const dear = worths.filter(({ gain, se }) => gain + 2 * se < -MOST_LOST).length;
     const cpu = (of: (pair: (typeof pairs)[number]) => Row) => pairs.reduce((sum, pair) => sum + of(pair).cpu, 0).toFixed(0);
     const meanHard = (of: (pair: (typeof pairs)[number]) => RuleList) => (pairs.reduce((sum, pair) => sum + hard(of(pair)), 0) / pairs.length).toFixed(1);
     const worst = pairs.map(({ apart }) => apart).sort((x, y) => x.gain - y.gain)[0];
-    lines.push(`mean of ${pairs.length}: ${percent({ gain: mean, se })}${worst ? `; worst ${percent(worst)}` : ""}; complexity ${meanHard(({ a }) => a.given)}, ${meanHard(({ a }) => a.list)}, ${meanHard(({ b }) => b.list)}; CPU ${cpu(({ a }) => a)} s against ${cpu(({ b }) => b)} s`, "");
+    lines.push(`mean of ${pairs.length}: ${percent(over(pairs.map(({ apart }) => apart.gain)))}${worst ? `; worst ${percent(worst)}` : ""}; worth ${percent(over(worths.map(({ gain }) => gain)))}, ${dear} worse by over ${100 * MOST_LOST}% beyond the price; complexity ${meanHard(({ a }) => a.given)}, ${meanHard(({ a }) => a.list)}, ${meanHard(({ b }) => b.list)}; CPU ${cpu(({ a }) => a)} s against ${cpu(({ b }) => b)} s`, "");
   }
   return [...lines, "Kept:", ...rows.map((row) => `  ${row.case}, ${row.player}, ${row.side}: ${row.kept.map((text) => text.slice(0, 110)).join(" | ") || "nothing"}`)];
 }

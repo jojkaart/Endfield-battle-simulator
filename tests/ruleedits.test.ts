@@ -117,6 +117,8 @@ describe("two edits together", () => {
     // The same place, or a rule one changes and the other takes out.
     expect(mergeEdits(base, between, without)).toBeNull();
     expect(mergeEdits(base, shows, { ...base, rules: [first, second] })).toBeNull();
+    // Every rule taken out between them.
+    expect(mergeEdits({ ...base, rules: [first, second] }, { ...base, rules: [first] }, { ...base, rules: [second] })).toBeNull();
   });
 
   it("merges a change of the opener, the filler or the sets with one of the rules, not two of the same", () => {

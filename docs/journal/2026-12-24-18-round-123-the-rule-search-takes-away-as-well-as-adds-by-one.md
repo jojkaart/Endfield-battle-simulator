@@ -116,15 +116,50 @@ those two it was wrong.** Of Pogranichnik's two edits one is now played on:
 +1.55 ± 0.75%, at four points more not worth it clearly. The other, +2.48
 ± 0.65 on 32 seeds when the search before played it, still isn't: its +1.20
 ± 1.56 on 6 seeds, less 1.0 for its five points, is near nothing and the eighth
-place is above it. So it isn't the places: the price is taken off a gain known to ± 1.5 to 2%,
+place is above it. The price is taken off a gain known to ± 1.5 to 2%,
 and an edit that adds five points starts 1% behind. Mimino's wasn't looked into.
+*The code review found the rest*: it is the places after all, but those four edits
+are tried in pairs from, which eight on the 32 seeds never touched. Edits that take
+away filled them, so the pair of additions wasn't formed.
 
 **The two Si teams' casual lists searched again** on round 124's Stagger (the
 committed search, four places): nothing clears the bar on either, so both stay,
 with 77,777 (Gilberta) and 66,205 DPS (Mimino). Their ladders are on
 [the team's page](../teams/si-mimino-rossi-akekuri.md#easier-still).
 
-**Open.** Whether to take the search as it is: the limits as set say no, twice;
-the price says yes (+3.2 and +4.4% worth on average, two lists of forty lost
-more than 1% beyond their points). Whether a point is worth 0.2% is the
-owner's to say.
+**After the review**, two changes:
+
+- *Two pools*: the four best edits that ask more of a player, by their gain
+  alone, beside the four best others, by worth; both for the pairs and for the 32
+  seeds. The price of an addition is charged by the judge only.
+- *One yardstick*: where the input list fails the example checks, the search
+  first guards it. The final list's gain was taken against the list as given, its
+  points against the guarded one, so a search that dropped the guard later was
+  paid 4% for points the input never had. Both are against the guarded one now.
+
+**The limits were changed after the two tables, and why.** Both tables above stay
+failed under the limits they were run for. But no list worse than −3% in raw DPS
+can't be asked of a search that sells DPS for points at 0.2%: five of the seven that
+broke it were level once priced. The third A/B's, set before it runs, against
+the search before this round on the same game rules (main at 4ea1092e):
+
+- mean worth (the gain and 0.2% a point saved) above zero by more than twice its
+  standard error;
+- mean DPS at least −1.5%;
+- at most 1 list of 24 worse by over 3% beyond its price, clear of twice its
+  standard error;
+- CPU at most twice.
+
+24 lists, none in either table, on 96 seeds from 80001. The examples' lists of
+today are all in the tables, so these are earlier ones (`@` the commit) and bare ones:
+
+- casual: Estella @3b474d58; Ink Melt @de90b8d8; Si, Mimino casual @02e4f728; Typhoeus,
+  Kay casual @30f1265d; Si, Gilberta @02e4f728; Si, Arcane @5ced1c1e; Si, Perlica
+  @32a2b737; bare: Typhoeus, Perlica casual; Si, Pogranichnik; Si, Mimino, the
+  Endministrator; Si, Mimino, Arcane; Typhoeus, Arcane INT;
+- precise: Estella @28514f9c; Ink Melt @9f307dd4; Si, Mimino @98f96193; Typhoeus,
+  Kay @98f96193; Typhoeus, Perlica @98f96193; Si with Gilberta @32a2b737, Perlica
+  @5ced1c1e and Pogranichnik @5ced1c1e, precise; Si, Mimino, the Endministrator
+  @d5b156b6; Typhoeus, Arcane INT @c5a4d092; bare: Si, Arcane precise; Si, Mimino, Perlica.
+
+If it fails, no further remedy is tried.

@@ -61,23 +61,13 @@ export function ladderFrom(data: GameData, team: readonly string[], top: RuleLis
       return [...edits].sort((a, b) => (lost.get(a) as number) - (lost.get(b) as number));
     };
     const few = byPrice(plainer.filter(({ list }) => playable(list)), CHOICE.all).slice(0, CHOICE.few);
-    let next: Rung | null = null;
-    let tooMuch: Rung | null = null;
-    for (const { list, text } of byPrice(few, CHOICE.seeds)) {
-      if (failing(list) > mayFail) continue;
-      const played = dps(list, FRESH_SEEDS, LADDER_SEED);
-      const rung = { text, list, complexity: learnability(list).complexity, ...pairedGain(fresh, played), dps: mean(played) };
-      if (rung.gain >= -MOST_LOST) {
-        next = rung;
-        break;
-      }
-      tooMuch ??= rung;
-    }
-    if (next === null) {
-      const why = few.length === 0 ? "there is nothing left to take away" : tooMuch === null ? "whatever goes next, an ultimate is cut short" : `the next, "${tooMuch.text}", would cost ${(-100 * tooMuch.gain).toFixed(1)}%`;
-      return said(why);
-    }
-    rungs.push(next);
+    const next = byPrice(few, CHOICE.seeds).find(({ list }) => failing(list) <= mayFail);
+    if (next === undefined) return said(few.length === 0 ? "there is nothing left to take away" : "whatever goes next, an ultimate is cut short");
+    const played = dps(next.list, FRESH_SEEDS, LADDER_SEED);
+    const rung: Rung = { ...next, complexity: learnability(next.list).complexity, ...pairedGain(fresh, played), dps: mean(played) };
+    // The next cheapest isn't tried instead: which rung it is would be chosen on the seeds it is told on.
+    if (rung.gain < -MOST_LOST) return said(`the next, "${rung.text}", would cost ${(-100 * rung.gain).toFixed(1)}%`);
+    rungs.push(rung);
   }
   return said(null);
 }

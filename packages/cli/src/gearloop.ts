@@ -14,7 +14,7 @@ import { resolveRuleList, type Build, type GameData, type PlayerProfile, type Ru
 import { beyondNoise, mvText, paired, playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { formatShortlists, gearOnRules, type RuleGearOptions, type RuleGearResult, type RuleGearRow } from "./gearrules.ts";
-import { guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
+import { creditWords, guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
 import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
 import { ruleListText } from "./rules.ts";
@@ -203,7 +203,7 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
       const v = rd.guided.verify;
       const kept = rd.guided.rounds.filter((x) => x.kept).map((x) => x.kept?.text ?? "");
       if (rd.guidedFrom !== undefined) lines.push(`  list: the same gear and list as round ${rd.guidedFrom}, so its search's result (not played again):`);
-      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}${v?.confirmed && !rd.guided.checks?.pass ? ", but failing the example checks more often than the list before, so not taken" : ""}.`);
+      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)}${creditWords(v.credit)})` : ""}${v?.confirmed && !rd.guided.checks?.pass ? ", but failing the example checks more often than the list before, so not taken" : ""}.`);
     }
   }
   lines.push("", { settled: "Settled: the last list search changed nothing, nor did the last pass over the gear before it.", cycle: "Stopped on a cycle: the last round came back to an earlier round's gear and list.", rounds: "Stopped at the round limit: the last round still changed something (more rounds may move it further)." }[r.stop]);

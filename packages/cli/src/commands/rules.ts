@@ -2,7 +2,7 @@
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
+import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
@@ -95,9 +95,10 @@ export default command({
                                           fresh seeds, and goes to <out>.rung1, <out>.rung2, … beside --out
                 [--rounds n]              Rounds at most (default 12; 0: only the ladder)
                 [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
-                                          0.002: a list harder by 5 points must gain 1%, one plainer by 5 may lose it)
+                                          ${COMPLEXITY_PRICE}: a list harder by 5 points must gain ${500 * COMPLEXITY_PRICE}%, one plainer by 5 may lose it)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
-                                          the best n (default 4) are played on (default 32)
+                                          the best n (default 4) of those that ask more of a player and the best n of
+                                          the others are played on (default 32)
                 [--screen-first k]        The seeds every edit is screened on first (default 3): one below zero
                                           there by over twice its standard error isn't played on the other screen
                                           seeds (--screen-seeds' count: none dropped early)

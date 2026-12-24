@@ -1177,9 +1177,10 @@ structured change, and a random walk over cues and presses rarely makes it.
 3. **Judged by play** (`judgeEdit`), by what it is *worth*: its gain, and
    0.2% for each point of complexity it saves, or less that for each it
    adds ("What a point is worth", below). Every candidate on seeds 1–6
-   (300 s), the best four on 1–32, close calls (over 1.2
+   (300 s), the best four of those that add and of the others on 1–32
+   ("Two pools", below), close calls (over 1.2
    standard errors, not 2) on 1–64 with the base; kept when the worth
-   is over twice the paired gain's standard error and 0.2%, and positive on
+   is over twice the paired gain's standard error and a point's price, and positive on
    the seeds after the screening six alone (picking the best screened edit
    biases those six up); among several, the one worth most (the
    others are reported beside it).
@@ -1803,7 +1804,17 @@ complexity saved, or less that for each added (`COMPLEXITY_PRICE`, `--price`,
 points and gains 0.3% isn't added, and a list as good and five points plainer
 is written to `--out`. What the example checks refuse is refused at any price.
 `gear-loop` goes by the same worth. Whether 0.2% is right is for the player
-to say: the owner has the last word.
+to say: the owner has the last word. A list that fails the example checks is
+guarded first (round 0), and what the search makes of it is held against the
+guarded one, DPS and points both.
+
+**Two pools.** The price is charged where an edit is judged, on the 32 seeds. On
+the 6 seeds before, where a gain is known to ± 2%, it would settle most
+places: an edit that takes away starts ahead by its points, one that adds
+starts behind. So of each round's edits the four best that ask more of a
+player, by gain alone, are taken on beside the four best others, by worth;
+each four gives up to three pairs, and all are judged. The pair is
+how two additions that each gain too little for their points get in.
 
 **The ladder** (packages/cli/src/ladder.ts). One price can't tell which list
 to play, so a search ends with a ladder: from the list it writes, the thing
@@ -1812,7 +1823,9 @@ it can do without at the least loss a point, again and again, four times
 the edits the search itself tries (`plainerEdits`). Each rung is chosen on the search's seeds and *told* on 96 others, from 7001: the best of thirty
 looks better than it is, and four in a row add up (the plan's review: a
 rung said to lose 2.1% lost 4.3%, one said to lose 1.5% lost 3.0%). A rung
-that fails the example checks more often than the top one is passed over.
+that fails the example checks more often than the top one is passed over; one
+that loses over 3% where it is told ends the ladder, or the next would be
+chosen on those seeds.
 With `--out` the rungs go to `<out>.rung1` and on; `--rounds 0` is the
 ladder of a list as it is.
 
