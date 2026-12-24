@@ -60,6 +60,8 @@ describe("compileSkill", () => {
     // One path per distance: frame 0 (no jump), 185 and 414; each a delay buff, then the projectile's hit.
     expect([...new Set(c.landings.map((l) => `${l.frame} ${l.file}`))]).toEqual(["16 chr_0040_sweetpie_combo_skill_projhit", "209 chr_0040_sweetpie_combo_skill_projhit_2", "436 chr_0040_sweetpie_combo_skill_projhit_3"]);
     expect(c.sp.some((s) => s.frame === 16 && formatCompiledValue(s.value) === "atb")).toBe(true);
+    // The payload reads the skill's values, though its buff is assigned none (round 124: its Stagger was 0).
+    expect(new Set(c.landings.map((l) => (l.poise ? formatCompiledValue(l.poise.value) : null)))).toEqual(new Set(["poise"]));
     // The payload's own wrapper isn't a branch of its own.
     expect(c.landings.every((l) => !l.branch.some((b) => b.includes("ExecuteDelayTriggerBuffActions")))).toBe(true);
   });

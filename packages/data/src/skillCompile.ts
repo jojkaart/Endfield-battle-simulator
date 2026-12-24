@@ -880,7 +880,10 @@ class Compiler {
       }
       // A DelayTriggerAction creates its buff (buff_delay_trigger_*: a timed buff whose buffEvent 1 runs
       // ExecuteDelayTriggerBuffActions once, after its triggerInterval) as CreateBuffAction does (Kay's combo, game 1.7).
+      // Its payload is the skill's own actions, so it reads the skill's blackboard though the buff is assigned none
+      // (round 124: her combo's `poise` read 0 there; with its 5 the logged Stagger bar fits in 67 of about 85 intervals).
       case "DelayTriggerAction":
+        return this.createBuffs(((a["buffs"] ?? []) as Obj[]).map((b) => ({ ...b, assignBlackboard: true, assignItems: [...ctx.bb.keys()].map((k) => ({ targetKey: k, inputValueKey: k })) })), start, ctx, this.buffTarget(a, ctx), `CreateBuff@${start}`, this.value(a["count"], ctx.bb));
       case "CreateBuffAction":
         // autoFinishByAction in the skill's own timeline: the buff ends with its clip (frames of an entity's or a buff's timeline aren't the cast's).
         return this.createBuffs((a["buffs"] ?? []) as Obj[], start, ctx, this.buffTarget(a, ctx), `CreateBuff@${start}`, this.value(a["count"], ctx.bb), undefined, a["autoFinishByAction"] === true && ctx.file === this.root && !ctx.buffSpan && !ctx.repeated ? end : undefined);
