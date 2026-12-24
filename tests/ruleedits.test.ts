@@ -35,12 +35,15 @@ describe("what a search tries of any list", () => {
   it("presses two ultimates one after the other once both are ready, whatever else their rules ask, in the first one's place", () => {
     const staggered = { staggered: true };
     const [hers, sis, combo] = list.rules as [PolicyRule, PolicyRule, PolicyRule];
-    const rules = [combo, { ...hers, when: { all: [hers.when, staggered] } }, sis];
+    const rules = [{ ...hers, when: { all: [hers.when, staggered] } }, combo, sis];
     const [ready, sisReady] = [{ ultimate: LAEVATAIN }, { ultimate: SI }];
     expect(tried("together", { ...list, rules }).map((edit) => edit.list.rules)).toEqual([
-      [combo, { when: { all: [ready, sisReady, staggered] }, do: [hers.do, sis.do] }],
-      [combo, { when: { all: [sisReady, ready, staggered] }, do: [sis.do, hers.do] }],
+      [{ when: { all: [ready, sisReady, staggered] }, do: [hers.do, sis.do] }, combo],
+      [{ when: { all: [sisReady, ready, staggered] }, do: [sis.do, hers.do] }, combo],
     ]);
+    // Not two that are read at different times, nor one operator's two.
+    expect(tried("together", { ...list, rules: [hers, { ...sis, set: "s" }], sets: [{ name: "s", when: staggered }] })).toEqual([]);
+    expect(tried("together", { ...list, rules: [hers, { ...hers, when: staggered }] })).toEqual([]);
   });
 });
 

@@ -17,7 +17,7 @@ import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, paire
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
-import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, rungPath, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -573,14 +573,14 @@ describe("the guided search's effective change", () => {
       const out = join(dir, "out.rules.json");
       writeFileSync(out, "the input\n");
       writeFileSync(partialPath(out), "a round's list\n");
-      const no = { ...base, verify: { seeds: 4, first: 2001, gain: 0.001, se: 0.002, start: 1, final: 1, confirmed: false } } as unknown as GuidedResult;
+      const no = { ...base, verify: { seeds: 4, first: 2001, gain: 0.001, se: 0.002, credit: 0, start: 1, final: 1, confirmed: false } } as unknown as GuidedResult;
       expect(writeGuided(data, no, out, "in")).toBe(unconfirmedPath(out));
       expect(readFileSync(out, "utf8")).toBe("the input\n");
       expect(readRuleList(unconfirmedPath(out)).description).toMatch(/not confirmed on 4 seeds from 2001 \+0\.10% ± 0\.20/);
       expect(existsSync(partialPath(out))).toBe(false);
-      const yes = { ...base, verify: { seeds: 4, first: 2001, gain: 0.03, se: 0.002, start: 1, final: 1, confirmed: true } } as unknown as GuidedResult;
+      const yes = { ...base, verify: { seeds: 4, first: 2001, gain: 0.03, se: 0.002, credit: -0.01, start: 1, final: 1, confirmed: true } } as unknown as GuidedResult;
       expect(writeGuided(data, yes, out, "in")).toBe(out);
-      expect(readRuleList(out).description).toMatch(/; confirmed on 4 seeds from 2001 \+3\.00% ± 0\.20/);
+      expect(readRuleList(out).description).toMatch(/; confirmed on 4 seeds from 2001 \+3\.00% ± 0\.20, -1\.0% for a harder list/);
       // Round 71 (the si-mimino-rossi-endmin-team report point 1): a confirmed gain that fails the example checks more
       // often than the input list goes beside --out too.
       const problems = [{ text: "Rossi's combo (rule 4) cut ult_crit_damage, a state of Rossi's own ultimate", runs: 3 }];
@@ -591,7 +591,10 @@ describe("the guided search's effective change", () => {
       expect(readFileSync(out, "utf8")).toBe("the input\n");
       expect(readRuleList(unconfirmedPath(out)).description).toMatch(/; fails the example checks more often than the input list;/);
       expect(checksLines(checks).join("\n")).toMatch(/so --out is not written[\s\S]*the verify runs: the list --out writes fails 3 of 8 runs, the input list 0: Rossi's combo \(rule 4\) cut ult_crit_damage, a state of Rossi's own ultimate \(3 runs\)$/);
-      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true } } as unknown as GuidedResult, out, "in")).toBe(out);
+      const rung = { text: "Without x", list: { ...list, rules: list.rules.slice(1) }, complexity: 7, gain: -0.012, se: 0.003, dps: 98 };
+      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true }, ladder: { of: "final", seeds: 96, top: { complexity: 9, dps: 100 }, rungs: [rung], ends: null } } as unknown as GuidedResult, out, "in")).toBe(out);
+      const written = readRuleList(rungPath(out, 1));
+      expect([written.rules.length, written.description]).toEqual([list.rules.length - 1, expect.stringMatching(/^Rung 1 .* complexity 7, 98 DPS \(-1\.20% ± 0\.30 against the search's list on 96 seeds from 7001\)\. Without x\.$/)]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

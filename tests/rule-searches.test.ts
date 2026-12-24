@@ -14,7 +14,7 @@ import { formatGearLoop, gearLoop, type GearLoopResult, type LoopAlternative } f
 import { TAKE_SEED } from "../packages/cli/src/gearrace.ts";
 import { gearOnRules } from "../packages/cli/src/gearrules.ts";
 import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
-import { formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
+import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -154,16 +154,19 @@ describe("what the guided search keeps", () => {
     expect(searchOf((round) => ({ gain: () => round }), {}).gains).toHaveLength(12);
   });
 
-  /** A search of fights nobody plays: what a list deals is said by its complexity. */
-  const byComplexity = (of: (complexity: number) => number) => {
-    const sp = { sp: { atLeast: 0 } };
-    const [ultimate] = ultimateAlone.rules as [RuleList["rules"][number]];
-    const guarded: RuleList = { ...ultimateAlone, rules: [{ ...ultimate, when: { all: [ultimate.when, sp] } }] };
+  const [ultimate] = ultimateAlone.rules as [RuleList["rules"][number]];
+  const guarded: RuleList = { ...ultimateAlone, rules: [{ ...ultimate, when: { all: [ultimate.when, { sp: { atLeast: 0 } }] } }] };
+  /** Fights nobody plays: what a list deals over 100 DPS, by seed, and what it cuts. */
+  const dealing = (of: (list: RuleList, seed: number) => number, cutsOf: (list: RuleList) => readonly CutUltimate[] = () => []) => {
     vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, ___, fights) => Array.from({ length: fights }, () => []));
-    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds) =>
-      Array.from({ length: seeds }, () => ({ dps: 100 * (1 + of(learnability(list).complexity)), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun),
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds, first = 1) =>
+      Array.from({ length: seeds }, (__, i) => ({ dps: 100 * (1 + of(list, first + i)), fired: list.rules.map(() => 1), cuts: cutsOf(list) }) as unknown as ListRun),
     );
-    return { given: guarded, g: guidedSearch(data, given, guarded, { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, random: 0, checkSeeds: 0, verifySeeds: 2, ladder: 1 }) };
+  };
+  const few: GuidedOptions = { ...short, screenSeeds: 3, screenFirst: 2, confirmSeeds: 5, maxSeeds: 5, random: 0, checkSeeds: 0, verifySeeds: 2, ladder: 1 };
+  const byComplexity = (of: (complexity: number) => number) => {
+    dealing((list) => of(learnability(list).complexity));
+    return { given: guarded, g: guidedSearch(data, given, guarded, few) };
   };
 
   it("is a list that deals as much and asks less, and is written", () => {
@@ -180,6 +183,8 @@ describe("what the guided search keeps", () => {
     expect(guidedOutList(g)).toEqual(ultimateAlone);
     expect(g.verify?.gain).toBeLessThan(0);
     expect(g.verify?.confirmed).toBe(true);
+    // Its first seeds don't rule it out either.
+    expect(g.rounds[0]?.tried.find(({ kind }) => kind === "plainer")?.screened).toBe(3);
   });
 
   it("is a harder list that deals more than its points are worth", () => {
@@ -187,6 +192,46 @@ describe("what the guided search keeps", () => {
     expect(learnability(g.final.list).complexity).toBeGreaterThan(learnability(guarded).complexity);
     expect(g.verify?.credit).toBeLessThan(0);
     expect(g.verify?.confirmed).toBe(true);
+  });
+
+  it("is the edit worth most, not the one that gains most", () => {
+    dealing((list) => {
+      const more = learnability(list).complexity - learnability(guarded).complexity;
+      return more === 0 ? 0 : more > 0 ? 0.002 * more + 0.003 : 0.0025;
+    });
+    const { kept, alternatives } = guidedSearch(data, given, guarded, { ...few, rounds: 1 }).rounds[0] as NonNullable<ReturnType<typeof guidedSearch>["rounds"][number]>;
+    expect(kept?.list).toEqual(ultimateAlone);
+    expect(Math.max(...alternatives.map((other) => other.judged?.gain ?? 0))).toBeGreaterThan(kept?.judged?.gain as number);
+  });
+
+  it("is no list whose guard asks more than it brings", () => {
+    const isGuarded = (list: RuleList) => JSON.stringify(list).includes('"since"');
+    const cuts = (list: RuleList) => (list.rules.length > 1 && !isGuarded(list) ? [{ ...cut, rule: 1 }] : []);
+    dealing((list) => (list.rules.length > 1 ? 0.03 : 0), cuts);
+    const g = guidedSearch(data, given, ultimateAlone, { ...few, rounds: 1 });
+    expect(g.rounds[0]?.refused[0]?.guards).toBeGreaterThan(0);
+    expect(g.rounds[0]?.kept).toBeNull();
+  });
+
+  it("isn't held to the points of a guard the input list couldn't do without", () => {
+    const cuts = (list: RuleList) => (JSON.stringify(list).includes('"since"') ? [] : [{ ...cut, rule: 0 }]);
+    dealing((list) => (list.rules[0]?.when !== undefined && "all" in list.rules[0].when ? 0.01 : 0), cuts);
+    const g = guidedSearch(data, given, ultimateAlone, { ...few, rounds: 1 });
+    expect(g.rounds.map(({ round, kept }) => [round, kept !== null])).toEqual([[0, true], [1, false]]);
+    expect(g.verify).toMatchObject({ gain: expect.closeTo(0.01, 9) as number, credit: 0, confirmed: true });
+  });
+
+  it("has a ladder only where it is written, else the input list has", () => {
+    dealing((list, seed) => (list.rules.length > 1 && seed < 2001 ? 0.1 : 0));
+    const g = guidedSearch(data, given, guarded, few);
+    expect([g.verify?.confirmed, g.ladder?.of]).toEqual([false, "input"]);
+    expect(g.ladder?.rungs[0]?.list).toEqual(ultimateAlone);
+  });
+
+  it("is, of several lists compared, the one worth most", () => {
+    dealing((list) => (learnability(list).complexity > learnability(ultimateAlone).complexity ? 0.003 : 0));
+    const files = [{ file: "guarded", list: guarded }, { file: "alone", list: ultimateAlone }];
+    expect([undefined, 0].map((price) => compareGuided(data, given, files, { ...short, seeds: 2, ...(price === undefined ? {} : { price }) }).best)).toEqual([1, 0]);
   });
 });
 

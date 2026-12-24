@@ -424,6 +424,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
     }
   }
+  /** What the search's list is held against for its complexity: the guards an input list can't do without aren't held against it. */
+  const asGiven = cur;
   for (let round = 1; round <= (o.rounds ?? 12); round++) {
     let curDps = objectiveOf(curRuns);
     const cands: Candidate[] = [];
@@ -596,7 +598,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
     const [a, b] = [play(start.list, V, VERIFY_SEED, true), play(outList, V, VERIFY_SEED, true)];
     const g = pairedGain(objectiveOf(a), objectiveOf(b));
-    const credit = plainerBy(start.list, outList, price);
+    const credit = plainerBy(asGiven, outList, price);
     verify = { seeds: V, first: VERIFY_SEED, ...g, credit, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(credited(g, credit)) === "gain" };
     const [input, final] = [checksIn(a.flat()), checksIn(b.flat())];
     verifyChecks = { runs: a.flat().length, input: input.fails, final: final.fails, problems: checkProblems(data, final.cuts) };
@@ -621,7 +623,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       o.progress?.(`assumption ${alt.id}=${alt.reading}: start and final on ${K} fresh seeds (${elapsed()})`);
       const under = (l: RuleList) => objectiveOf(starts.map((st) => core.play(underAssume(st.scenario, alt.assume), l, K, 1001)));
       const g = pairedGain(under(start.list), under(cur));
-      const credit = plainerBy(start.list, cur, price);
+      const credit = plainerBy(asGiven, cur, price);
       assumptions.push({ label: alt.label, ...g, holds: holds(credited(check, credit), credited(g, credit)) });
     }
   }
@@ -857,7 +859,7 @@ export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
 export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
   const v = r.verify;
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
   const path = (v && !v.confirmed) || (r.checks && !r.checks.pass) ? unconfirmedPath(out) : out;
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
   r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : "the input list"} on ${r.ladder?.seeds} seeds from ${LADDER_SEED}). ${rung.text}.`)));

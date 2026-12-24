@@ -19,7 +19,7 @@ const has = (l: RuleList, cue: PolicyCue) => JSON.stringify(l.rules).includes(JS
 const pressesSi = (l: RuleList) => JSON.stringify(l.rules).includes('"ultimate":"chr_0036_jsspsi"');
 
 /** Of 100 DPS, what a list loses for each thing it lacks: on the seeds it is chosen on, and on the others. */
-const LOST = { staggered: [0.6, 0.9], heat: [0.3, 1.2], combo: [0.5, 0.4], other: [9, 9] } as const;
+const LOST = { staggered: [0.6, 0.9], heat: [0.3, 1.2], combo: [0.5, 0.4], other: [9, 2] } as const;
 const lost = (l: RuleList, on: 0 | 1) =>
   (l.rules.length < 2 || !pressesSi(l) ? LOST.other[on] : 0) + (has(l, staggered as PolicyCue) ? 0 : LOST.staggered[on]) + (has(l, heat as PolicyCue) ? 0 : LOST.heat[on]) + (has(l, combo as PolicyCue) ? 0 : LOST.combo[on]);
 const dps = (l: RuleList, seeds: number, first: number) => Array.from({ length: seeds }, () => 100 - lost(l, first === LADDER_SEED ? 1 : 0));
@@ -35,7 +35,7 @@ describe("the ladder", () => {
     expect(rungs.map(({ complexity }) => top.complexity - complexity)).toEqual([3, 6, 7]);
     expect(rungs.map(({ gain }) => Math.round(1000 * gain))).toEqual([-12, -21, -25]);
     expect(rungs.map((rung) => rung.dps)).toEqual([98.8, 97.9, 97.5].map((x) => expect.closeTo(x, 6) as number));
-    expect(ends).toMatch(/^the next, "Without rule [12] .*", would cost 11\.5%$/);
+    expect(ends).toMatch(/^the next, "Without rule [12] .*", would cost 4\.5%$/);
   });
 
   it("has as many rungs as asked for at most", () => {
@@ -45,6 +45,10 @@ describe("the ladder", () => {
   it("has none that cuts more ultimates short than the top does, but the next cheapest", () => {
     const failing = (l: RuleList) => (has(l, heat as PolicyCue) ? 1 : 2);
     expect(climb(9, { failing }).rungs.map(({ text }) => without(text))).toEqual(["the enemy is Staggered", "Si's combo lights up"]);
+  });
+
+  it("has none that can't be played", () => {
+    expect(climb(9, { playable: (l) => has(l, heat as PolicyCue) }).rungs.map(({ text }) => without(text))).toEqual(["the enemy is Staggered", "Si's combo lights up"]);
   });
 
   it("says so where nothing is left to take away", () => {
