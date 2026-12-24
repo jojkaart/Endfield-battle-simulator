@@ -468,11 +468,10 @@ export const TYPICAL_ENEMY_ACTIONS: readonly EnemyActionSpec[] = [
 /**
  * A rules run's enemy attacks and charges as the logs show (round 82, the owner: "add enemy attacks so those combos
  * light"; EnemyActionSpec.typical, engine assumption enemy-attacks): TYPICAL_ENEMY_ACTIONS added, unless the scenario
- * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. rulesFight
- * adds them, and so does the CLI's seedJobs (the guided search's, the gear loop's and the diagnosis' runs, which skip
- * rulesFight). playRules plays the scenario it is given.
+ * times attacks or charges of its own (an example's `at` list, a kit test's) or already asks for them. playRules plays
+ * the scenario it is given.
  */
-export function withEnemyAttacks<S extends Pick<TimelineScenario, "enemyActions">>(scenario: S): S {
+function withEnemyAttacks<S extends Pick<TimelineScenario, "enemyActions">>(scenario: S): S {
   const own = scenario.enemyActions ?? [];
   if (own.some((a) => a.kind === "attack" || a.kind === "charge")) return scenario;
   return { ...scenario, enemyActions: [...own, ...TYPICAL_ENEMY_ACTIONS] };
@@ -503,7 +502,7 @@ export interface PolicyOptions {
    * delays wherever those line up.
    */
   readonly seed?: number;
-  /** Watches the run frame by frame (the guided search's analysis: policyguide.ts); never changes it. */
+  /** Watches the run; never changes it. */
   readonly observer?: PolicyObserver;
   /** A press of the opener or of a rule's sequence that can't start within this many seconds is given up (default 6). */
   readonly waitSeconds?: number;
@@ -565,24 +564,12 @@ export interface PolicyRun {
   readonly sustainedMoments: DamageMoments;
 }
 
-/** What an observer sees at the end of each frame (after that frame's presses). */
-export interface PolicyFrameView {
-  readonly ctx: TimelineContext;
-  readonly st: TimelineState;
-  readonly frame: number;
-  readonly list: RuleList;
-  /** Whether a cue holds now (a Final Strikes count as reached: the observer has no rule to count since). */
-  readonly cueHolds: (cue: PolicyCue) => boolean;
-}
-
 /**
- * Watches a rule run; never changes it. Each hook is optional: `frame` sees every frame visited (the guided search's
- * analysis: policyguide.ts), `check` every start check the driver makes and its answer (why a press started where it did, or
- * didn't: a disagreement between the shortcut and the reference shows without instrumenting the engine), `press`
- * every press made.
+ * Watches a rule run; never changes it. Each hook is optional: `check` sees every start check the driver makes and its
+ * answer (why a press started where it did, or didn't: a disagreement between the shortcut and the reference shows without
+ * instrumenting the engine), `press` every press made. The states between: replayStates of the run's rotation.
  */
 export interface PolicyObserver {
-  readonly frame?: (view: PolicyFrameView) => void;
   readonly check?: (check: PolicyStartCheck) => void;
   readonly press?: (action: RotationAction, frame: number, step: PolicyStep | null, rule: number | null, at: PolicyPressView) => void;
 }
@@ -1162,19 +1149,6 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
     if (queue.length > 0) mark((queue[0] as (typeof queue)[number]).since + wait);
     return w;
   };
-  const observe = (f: number) => {
-    if (!observer?.frame) return;
-    const view = f === st.frame ? st : stateAt(f);
-    // One view for every cue the observer reads at this frame (cueHolds reads an env and keeps nothing in this one).
-    const env: CueEnv = { ctx, st: view, frame: f, strikes: Infinity, lastPress };
-    observer.frame({
-      ctx,
-      st: view,
-      frame: f,
-      list,
-      cueHolds: (cue) => cueHolds(env, cue),
-    });
-  };
 
   for (let frame = 0; frame <= end; ) {
     st = stateAt(frame);
@@ -1237,11 +1211,8 @@ export function playRules(data: GameData, scenario: Omit<TimelineScenario, "rota
       press(action, frame, by.step, by.rule);
       pressedNow = true;
     }
-    observe(frame);
     if (frame === end) break;
-    const next = everyFrame || pressedNow ? frame + 1 : nextWake(frame);
-    for (let g = frame + 1; g < next; g++) observe(g);
-    frame = next;
+    frame = everyFrame || pressedNow ? frame + 1 : nextWake(frame);
   }
 
   const perOperator: Record<string, number> = Object.fromEntries(scenario.team.map((b) => [b.operator, 0]));

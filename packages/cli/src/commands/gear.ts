@@ -74,8 +74,8 @@ export default command({
                                           standard error); candidates also from the diagnosis' marginal values (piece swaps
                                           that keep the active sets, each set's best loadout screened by play); prints the
                                           diagnosis before and after (efsim diagnose)
-                [--seeds k] [--duration s] [--reaction s] [--marginal-seeds k] [--workers n]  With --rules (default 6 seeds,
-                                          300 s, 0.3 s, 4, cores less one)
+                [--seeds k] [--duration s] [--reaction s] [--marginal-seeds k]  With --rules (default 6 seeds,
+                                          300 s, 0.3 s, 4)
                 [--generated n] [--sets n]  With --rules: swaps per operator per pass (default 4), set builds kept after
                                           screening (default 2)
                 [--also <scenario.json> | none]  With --rules: a change is taken only if it isn't worse on this start (by
@@ -100,7 +100,6 @@ export default command({
     duration: { type: "string" },
     reaction: { type: "string" },
     "marginal-seeds": { type: "string" },
-    workers: { type: "string" },
     generated: { type: "string" },
     sets: { type: "string" },
     also: { type: "string" },
@@ -142,7 +141,6 @@ export default command({
         ...opt("reaction", reaction),
         ...opt("seeds", whole(values.seeds, "seeds", 2)),
         ...opt("marginalSeeds", whole(values["marginal-seeds"], "marginal-seeds", 0)),
-        ...opt("workers", whole(values.workers, "workers", 1)),
         ...opt("passes", passes),
         ...opt("generated", whole(values.generated, "generated", 0)),
         ...opt("sets", whole(values.sets, "sets", 0)),

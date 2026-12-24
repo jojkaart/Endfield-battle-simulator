@@ -1,6 +1,6 @@
 {
   "$schema": "../../../../schemas/rules.schema.json",
-  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/estella-si-akekuri-arcane.rules.json as of round 88, weakened: Arcane's combo no longer followed by Estella's battle skill. Not a list to play.",
+  "description": "scripts/probes/planning/guided-ab.ts (weak): examples/estella-si-akekuri-arcane.rules.json as of round 88, weakened: Arcane's combo no longer followed by Estella's battle skill. Not a list to play.",
   "sets": [{"name": "corrosion setup", "when": {"statusLevel": {"status": "corrosion", "below": 4}}}],
   "opener": [{"operator": "Si", "cast": "battle"}],
   "rules": [

@@ -182,7 +182,7 @@ describe("efsim gear --rules", () => {
     const keep = new Set(team.filter((op) => op !== ESTELLA));
     const logs = ["item_equip_t4_suit_atk02_body_01", "item_equip_t4_suit_atk02_edc_01", "item_equip_t4_suit_atk02_hand_02", "item_equip_t4_suit_heal01_edc_03"];
     const candidates = new Map([[ESTELLA, [{ operator: ESTELLA, gear: logs, sources: [{ kind: "file" as const, label: "test" }] }]]]);
-    const r = await gearOnRules(data, fight(20), ownerList, candidates, { keep, seeds: 2, marginalSeeds: 1, operators: [ESTELLA], seconds: 20, workers: 1, passes: 1, generated: 2, sets: 0, noAfter: true });
+    const r = await gearOnRules(data, fight(20), ownerList, candidates, { keep, seeds: 2, marginalSeeds: 1, operators: [ESTELLA], seconds: 20, passes: 1, generated: 2, sets: 0, noAfter: true });
     const rows = r.tables.get(ESTELLA) ?? [];
     expect(rows.some((x) => x.sources.includes("test"))).toBe(true);
     expect(rows.some((x) => x.sources.some((s) => s.startsWith("swap:")))).toBe(true);

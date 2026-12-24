@@ -2,11 +2,11 @@
 // per function, recursion counted once per stack, a function's callees, two trees side by side.
 // scans: packages/cli/src/commands/
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, POOL_COMMANDS, readHeapProfile, readLines, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
+import { allocations, allocCompareLines, allocLines, allocNote, allocPreload, allocWords, BASE_KEY_FILE, baseKey, childrenOf, commandOf, compareLines, fileOfUrl, heapProfileFiles, keptBase, lineTickLines, lineTicks, readHeapProfile, readLines, summarize, type CpuProfile, type HeapProfile } from "../scripts/profile.ts";
 
 const url = (f: string) => `file:///home/u/repo/.claude/worktrees/w/packages/engine/src/${f}`;
 const node = (id: number, functionName: string, file: string, children: number[] = []) => ({ id, callFrame: { functionName, url: file ? url(file) : "", lineNumber: id * 10 }, children });
@@ -144,7 +144,6 @@ describe("profile.ts --alloc and --lines", () => {
     expect(allocNote(["rules", "a.json"], 4, 1)).toMatch(/with --workers 1/);
     expect(allocNote(["rules", "a.json", "--workers", "3"], 4, 1)).toMatch(/1 heap profile\(s\) against 4 thread\(s\)/);
     expect(allocNote(["zmdlogs", "totals", "c77c"], 1, 1)).toBeUndefined();
-    for (const c of POOL_COMMANDS) expect(readFileSync(join(import.meta.dirname, `../packages/cli/src/commands/${c}.ts`), "utf8"), c).toMatch(/\bworkers: \{ type: "string" \}/);
   });
 
   it("samples a command's allocations in its own process through the preload, collected objects included", () => {

@@ -1,7 +1,7 @@
 // Whom the rule driver's player controls (engine policy.ts playRules): an ultimate that takes control (KitSkill.takesControl)
 // puts the attack button on its caster, and the player swaps back once what it gave her own attacks is over.
 import { describe, expect, it } from "vitest";
-import { enhancedBasic, playRules, resolveRuleList, simulate, type RotationAction, type RuleList, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
+import { enhancedBasic, playRules, replayStates, resolveRuleList, simulate, type RotationAction, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -17,14 +17,11 @@ const basicsOf = (rotation: readonly RotationAction[], operator: string) => rota
 const at = (a: RotationAction | undefined) => a?.at ?? NaN;
 
 describe("the attack button after a teammate's ultimate that takes control", () => {
-  /** The run, and per visited frame who was controlled and whether her ultimate's attacks were on. */
+  /** The run, and the last frame on which she was controlled and her ultimate's attacks were on. */
   const played = (scenario: TimelineScenario, list: RuleList, operator: string) => {
-    let last = -1;
-    const frame = ({ ctx, st, frame }: { ctx: TimelineContext; st: TimelineState; frame: number }) => {
-      if (st.controlled === operator && enhancedBasic(ctx, st, operator, frame) !== undefined) last = frame;
-    };
-    const run = playRules(data, scenario, list, { seed: 1, observer: { frame } });
-    return { run, last };
+    const run = playRules(data, scenario, list, { seed: 1 });
+    const { ctx, samples } = replayStates(data, { ...scenario, rotation: run.rotation }, { every: 1 });
+    return { run, last: samples.findLastIndex((st, frame) => st.controlled === operator && enhancedBasic(ctx, st, operator, frame) !== undefined) };
   };
 
   it("Laevatain's: the player makes her Twilight attacks, then swaps back to Si at once and goes on", () => {

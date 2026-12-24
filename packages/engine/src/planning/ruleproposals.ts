@@ -15,17 +15,36 @@
 // at a time, where the edited list deviates again and again and reaches other states.
 
 import { type GameData } from "../core.ts";
-import { guideCues } from "./policyguide.ts";
-import { cueCost, describeCue, describeStep, learnability, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "./policy.ts";
+import { cueCost, describeCue, describeStep, learnability, stepsOf, visibleBuffs, visibleStacks, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "./policy.ts";
 
-/** The cues a guard may read: the guided search's (policyguide.ts guideCues) and finer SP, Stagger, gauge and stack levels, and the combos' cooldowns. */
+/** The visible cues a guard may read, for a team. */
 export function rolloutCues(data: GameData, team: readonly string[]): PolicyCue[] {
-  const more: PolicyCue[] = [{ sp: { atLeast: 150 } }, { sp: { atLeast: 250 } }, { stagger: { atLeast: 30 } }];
-  for (const n of [2, 3, 4]) more.push({ vulnerable: { atLeast: n } });
-  for (const n of [1, 2, 3, 4]) more.push({ infliction: { atLeast: n } });
-  for (const op of team) for (const n of [25, 75]) more.push({ energy: { operator: op, atLeast: n } });
-  for (const op of team) more.push({ comboCooldown: op });
-  return [...guideCues(data, team), ...more];
+  const cues: PolicyCue[] = [];
+  const has = (op: string, kind: string) => (data.kits.operators[op]?.skills ?? []).some((s) => s.kind === kind && !s.followUpOnly);
+  for (const op of team) {
+    if (has(op, "ultimate")) cues.push({ ultimate: op });
+    if (has(op, "combo")) cues.push({ combo: op });
+    for (const buff of visibleBuffs(data, op)) cues.push({ buff: { operator: op, buff } });
+    for (const stack of visibleStacks(data, op)) {
+      const max = data.kits.operators[op]?.stacks?.find((s) => s.id === stack)?.max ?? 1;
+      for (const n of new Set([1, max])) cues.push({ stacks: { operator: op, stack, atLeast: n } });
+    }
+  }
+  cues.push({ staggered: true });
+  for (const n of [50, 70, 85]) cues.push({ stagger: { atLeast: n } });
+  for (const status of ["solidification", "corrosion", "combustion", "electrification", "breach"]) cues.push({ status });
+  for (const element of ["heat", "electric", "cryo", "nature"]) cues.push({ infliction: { element } });
+  cues.push({ vulnerable: { atLeast: 1 } }, { sp: { atLeast: 100 } }, { sp: { atLeast: 200 } });
+  // What tells the fight's starts apart (2026-11-22): ultimates piling up, how full each gauge is; and the reactions' full strength.
+  cues.push({ ultimates: { atLeast: 2 } });
+  for (const op of team) if (has(op, "ultimate")) cues.push({ energy: { operator: op, atLeast: 50 } });
+  for (const status of ["corrosion", "electrification"]) cues.push({ statusLevel: { status, atLeast: 4 } });
+  cues.push({ sp: { atLeast: 150 } }, { sp: { atLeast: 250 } }, { stagger: { atLeast: 30 } });
+  for (const n of [2, 3, 4]) cues.push({ vulnerable: { atLeast: n } });
+  for (const n of [1, 2, 3, 4]) cues.push({ infliction: { atLeast: n } });
+  for (const op of team) for (const n of [25, 75]) cues.push({ energy: { operator: op, atLeast: n } });
+  for (const op of team) cues.push({ comboCooldown: op });
+  return cues;
 }
 
 /** One deviation played: where, what, and its gain. */

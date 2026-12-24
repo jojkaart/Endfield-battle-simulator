@@ -52,7 +52,7 @@ describe("play options", () => {
   });
 
   it("playOptionsOf copies every play option and leaves the rest and the absent ones out", () => {
-    const full: Required<PlayOptions> = { seconds: 60, reaction: 0.5, player: PLAYER_PROFILES["casual"] as PlayerProfile, workers: 2 };
+    const full: Required<PlayOptions> = { seconds: 60, reaction: 0.5, player: PLAYER_PROFILES["casual"] as PlayerProfile };
     expect(Object.keys(playOptionsOf({ ...full, seeds: 3 } as PlayOptions)).sort()).toEqual([...PLAY_OPTION_KEYS].sort());
     expect(playOptionsOf({ ...full, seeds: 3 } as PlayOptions)).toEqual(full);
     expect(playOptionsOf({ seconds: 30 })).toEqual({ seconds: 30 });

@@ -1,6 +1,6 @@
 {
   "$schema": "../../../../schemas/rules.schema.json",
-  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/typhoeus-arcane-liino-perlica.rules.json as of round 84, weakened: the corrosion setup set and its two rules removed. Not a list to play.",
+  "description": "scripts/probes/planning/guided-ab.ts (weak): examples/typhoeus-arcane-liino-perlica.rules.json as of round 84, weakened: the corrosion setup set and its two rules removed. Not a list to play.",
   "opener": [{"operator": "Liino", "cast": "battle"}],
   "rules": [
     {"when": {"all": [{"ultimate": "Liino"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},

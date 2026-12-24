@@ -1,18 +1,15 @@
-// Rule-list runs on the old engine, for what the lean core has no answer to yet (docs/design/lean-core-stage3.md): the
-// guided search's analysis, and a report on a list or team the core lacks something for. Many runs go to
-// worker threads, each loading the game data once.
+// Rule-list runs on the old engine: a report on a list or team the lean core lacks something for
+// (docs/design/lean-core-stage3.md). Many runs go to worker threads, each loading the game data once.
 
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 import { WORKER_RESOURCE_LIMITS } from "@efsim/data";
-import { guideRules, playRules, type DamageMoments, type GameData, type GuideRun, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { playRules, type DamageMoments, type GameData, type PolicyOptions, type PolicyRun, type RuleList, type TimelineScenario } from "@efsim/engine";
 
 export interface RulesJob {
   readonly scenario: Omit<TimelineScenario, "rotation">;
   readonly list: RuleList;
   readonly options: Omit<PolicyOptions, "observer">;
-  /** The guided search's analysis of the run (engine policyguide.ts guideRules). */
-  readonly guide?: boolean;
   /** The run's details for a report (RulesResult.detail). */
   readonly detail?: boolean;
 }
@@ -27,14 +24,14 @@ export interface RulesResult {
   /** Per operator and skill kind (PolicyRun.byKind). */
   readonly byKind: PolicyRun["byKind"];
   readonly fired: readonly number[];
-  readonly guide?: GuideRun;
   /** The run's details for a report (RulesJob.detail). */
   readonly detail?: Pick<PolicyRun, "byMinute" | "givenUp" | "openerEnd" | "durationFrames">;
 }
 
 /** One run, here. */
 export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
-  const of = (run: PolicyRun): RulesResult => ({
+  const run = playRules(data, job.scenario, job.list, job.options);
+  return {
     sustainedDps: run.sustainedDps,
     total: run.total,
     first60: run.first60,
@@ -43,13 +40,7 @@ export function runRulesJob(data: GameData, job: RulesJob): RulesResult {
     byKind: run.byKind,
     fired: run.fired,
     ...(job.detail ? { detail: { byMinute: run.byMinute, givenUp: run.givenUp, openerEnd: run.openerEnd, durationFrames: run.durationFrames } } : {}),
-
-  });
-  if (job.guide) {
-    const { run, guide } = guideRules(data, job.scenario, job.list, job.options);
-    return { ...of(run), guide };
-  }
-  return of(playRules(data, job.scenario, job.list, job.options));
+  };
 }
 
 /** Worker threads for rule runs (default: the machine's cores less one, at least 1; 1: every run here, no threads). */
@@ -75,9 +66,8 @@ export function setWorkerKitFiles(files: readonly string[]): void {
 let sharedData: GameData | null = null;
 
 /**
- * The command's worker pool (one per command, whatever runs rules: efsim rules, diagnose, gear --rules, the guided
- * search's analysis): started on first use with `workers` threads, each loading the game data once, and kept for the command's
- * later batches. Its threads hold the process only while a batch runs, so a command ends without closing it. A later
+ * The command's worker pool: started on first use with `workers` threads, each loading the game data once, and kept for
+ * the command's later batches. Its threads hold the process only while a batch runs, so a command ends without closing it. A later
  * call asking for another size gets the same pool.
  */
 export function commandPool(data: GameData, workers = defaultWorkers()): RulesPool {
@@ -88,7 +78,7 @@ export function commandPool(data: GameData, workers = defaultWorkers()): RulesPo
   return shared;
 }
 
-/** Worker threads kept alive across batches of runs (each loads the game data once): the guided search's many small batches. */
+/** Worker threads kept alive across batches of runs (each loads the game data once). */
 export interface RulesPool {
   readonly workers: number;
   readonly run: (jobs: readonly RulesJob[]) => Promise<RulesResult[]>;

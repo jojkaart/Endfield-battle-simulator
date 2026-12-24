@@ -1,13 +1,9 @@
-// efsim rules --guided: the payoff-guided rule search (docs/design/rules.md "Rule-based rotations", the guided search; the
-// owner, 2026-11-16: "put together ideal combos and seek to change the rules in directions that can get closer to
-// achieving the optimal damage output"). From the list's runs (common random numbers), each damage window's ideal
-// combo (every multiplier the team puts on it, on every hit) and what each missing multiplier costs (engine
-// policyguide.ts); edits aimed at the biggest losses (hold the giver for the window's cue, chain the presses, start
-// the window when the multiplier is up, save SP, `shows`, spare SP, the same edit only when a cue that tells the starts
-// apart holds; a few random moves as a complement), screened on a few seeds, the best few played on more, one kept per
-// round when its gain clears the bar (judgeEdit); then the analysis again on the new list, until nothing clears it.
-// In a round after one that kept nothing also the edits the list's own fights speak for, other decisions tried along
-// them (GuidedOptions.rollouts; rolloutedits.ts, round 85): they see gains no missing multiplier names.
+// efsim rules --guided: the guided rule search (docs/design/rules.md "Rule-based rotations", the guided search; the
+// owner, 2026-11-16: "seek to change the rules in directions that can get closer to achieving the optimal damage
+// output"). Every round the edits the current list's own fights speak for, other decisions tried along them
+// (rolloutedits.ts), those that come of the list and the kits alone (engine ruleedits.ts listEdits) and a few random
+// ones are screened on a few seeds, the best few played on more, and one is kept when its gain clears the bar
+// (judgeEdit). A round that keeps nothing is followed by one that reads other fights; the second in a row ends the search.
 //
 // The objective (docs/design/rules.md "The objective across starts", 2026-11-22): with a second start of the fight
 // (the team's zero-energy companion), every list is played on both starts and scored per seed by the mean of the
@@ -15,8 +11,7 @@
 // old objective (the given start only, the second a veto) is `objective: "first"`.
 //
 // Every DPS and every check is the lean core's (ruleruns.ts SearchRuns), which refuses a team or an input list it can't
-// play; an edit it can't play is left out and said so (GuidedResult.lacks). What other decisions along the current list's
-// fights would have brought is the core's too (rolloutedits.ts); the old engine only looks at what they miss (guideRules).
+// play; an edit it can't play is left out and said so (GuidedResult.lacks).
 //
 // The example checks (round 71, the si-mimino-rossi-endmin-team report point 1: a confirmed list cut Rossi's own
 // ultimate buff, which the example checks refused only after every number had been measured on it): a
@@ -43,6 +38,7 @@ import {
   describeStep,
   editRuleList,
   judgeEdit,
+  listEdits,
   mergeEdits,
   learnability,
   pairedGain,
@@ -51,9 +47,6 @@ import {
   RULE_SEARCH_PENALTY,
   rulePool,
   startsObjective,
-  summariseGuide,
-  guidedEdits,
-  splitEdit,
   EngineError,
   checkProblems,
   guardEdits,
@@ -62,17 +55,14 @@ import {
   type PolicyStep,
   type EditJudgement,
   type GameData,
-  type GuideRun,
-  type GuideSummary,
-  type GuidedEditKind,
   type Learnability,
+  type ListEdit,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
-import { num, pct, table } from "./format.ts";
-import { DROP_Z, dropped, playOptionsOf, playSettings, seedJobs, type PlayOptions, type PlaySettings } from "./diagnose.ts";
+import { num, table } from "./format.ts";
+import { DROP_Z, dropped, playOptionsOf, playSettings, type PlayOptions, type PlaySettings } from "./diagnose.ts";
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
-import { commandPool, type RulesPool } from "./rulespool.ts";
 import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { rolloutEdits } from "./rolloutedits.ts";
@@ -92,7 +82,7 @@ export const VERIFY_SEEDS = 48;
  */
 export type GuidedObjective = "mean" | "first";
 
-/** The search's options; its PlayOptions (seconds, reaction, player, workers) are what every list is played under. */
+/** The search's options; its PlayOptions (seconds, reaction, player) are what every list is played under. */
 export interface GuidedOptions extends PlayOptions {
   /** Seeds every candidate is screened on (default 6). */
   readonly screenSeeds?: number;
@@ -109,17 +99,10 @@ export interface GuidedOptions extends PlayOptions {
   readonly maxSeeds?: number;
   /** Screened candidates played on the confirm seeds each round (default 4). */
   readonly extend?: number;
-  /** Rounds at most (default 6; a round that keeps nothing is followed by one aimed at more losses, then the search stops). */
+  /** Rounds at most (default 6; the second in a row that keeps nothing is the last anyway). */
   readonly rounds?: number;
-  /** Directed candidates a round at most (default 28), and random ones added (default 4). */
-  readonly candidates?: number;
+  /** Random edits a round (default 4). */
   readonly random?: number;
-  /**
-   * Edits read from the list's own fights with other decisions tried along them (rolloutedits.ts, round 85): `stuck`
-   * (default) in the round after one that kept nothing, beside its wider aim; `every` in every round; `none`. They see
-   * what no loss names (Rossi's ultimate waiting for their own combo: +8.7%, where the losses' edits kept nothing).
-   */
-  readonly rollouts?: "stuck" | "every" | "none";
   /** DPS less this a complexity point when choosing among kept candidates (default RULE_SEARCH_PENALTY, 0.2%). */
   readonly penalty?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
@@ -160,13 +143,14 @@ interface Gain {
 /** A list's runs on each start scored (the given one first), seeds 1…n on each. */
 type Played = readonly (readonly ListRun[])[];
 
-/** The old engine's analysis of a list's fights: per start (as Played), a record a seed. */
-type Guides = readonly (readonly GuideRun[])[];
-
-interface Tried {
+/** An edit of the current list to try. */
+interface Candidate {
   readonly text: string;
-  readonly kind: GuidedEditKind | "merge" | "guard";
+  readonly kind: ListEdit["kind"] | "random" | "rollout" | "merge" | "guard";
   readonly list: RuleList;
+}
+
+interface Tried extends Candidate {
   readonly learn: Learnability;
   /** On the screening seeds (the objective). */
   readonly screen: Gain;
@@ -210,8 +194,8 @@ export interface GuidedResult {
   /** The starts scored (the given one first); with the `first` objective only the given one. */
   readonly starts: readonly string[];
   /** The objective's per-seed values (startsObjective over `starts`), and each start's mean. */
-  readonly start: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly summary: GuideSummary; readonly learn: Learnability };
-  readonly final: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly summary: GuideSummary; readonly learn: Learnability; readonly fired: readonly number[] };
+  readonly start: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability };
+  readonly final: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability; readonly fired: readonly number[] };
   /**
    * The final list's rules that fired on no seed of any start (round 60, the round-57-teams report point 2: Ink Melt's
    * guided list kept a rule whose "shows" never holds, which read as a real hold), each with whether the list without
@@ -250,9 +234,8 @@ export interface GuidedResult {
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
   /** What the lean core lacks for some of the cues and presses edits are made of, and how many edits were left out for it. */
   readonly lacks: { readonly features: readonly string[]; readonly edits: number };
-  /** Fights on the lean core, and those the old engine played for its analysis. */
+  /** Fights played, a rollout (a part of one) not counted. */
   readonly runs: number;
-  readonly analysed: number;
   readonly secondsTaken: number;
   /** The code the run used (provenance.ts codeProvenance). */
   readonly code: string;
@@ -283,31 +266,12 @@ function perStartGains(a: Played, b: Played, n = Infinity): Gain[] {
   return a.map((rs, s) => pairedGain(rs.slice(0, n).map((r) => r.sustainedDps), (b[s] as readonly ListRun[]).slice(0, n).map((r) => r.sustainedDps)));
 }
 
-/**
- * Cues that tell the starts apart in play (the first start against the second): the team's visible cues by how much
- * more of the fight each holds from one start than the other (the guide's cue shares), the top three, and "two or
- * more ultimates ready" (a full-energy start's opening) always.
- */
-function startCues([first = [], second = []]: Guides): PolicyCue[] {
-  const a = summariseGuide(first).cueShare;
-  const b = summariseGuide(second).cueShare;
-  const diffs = a.map((x, i) => ({ cue: x.cue, d: x.share - (b[i]?.share ?? 0) })).filter((x) => Math.abs(x.d) >= 0.01 && !("sp" in x.cue) && !("combo" in x.cue));
-  diffs.sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
-  const out: PolicyCue[] = [{ ultimates: { atLeast: 2 } }];
-  for (const x of diffs) {
-    if (out.length >= 4) break;
-    const c = x.d > 0 ? x.cue : { not: x.cue };
-    if (!out.some((y) => JSON.stringify(y) === JSON.stringify(c))) out.push(c);
-  }
-  return out;
-}
-
 /** A start a list is played on: a scenario and its label. */
 type GuidedStart = { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
 
 /**
  * The starts a list is scored on: the given one, its second start (the `mean` objective), then each scenario variant's
- * scenario and second start (GuidedOptions.variants). startCues reads the first two.
+ * scenario and second start (GuidedOptions.variants).
  */
 function guidedStarts(scenario: Omit<TimelineScenario, "rotation">, o: GuidedOptions, objective: GuidedObjective): GuidedStart[] {
   if (o.variants?.length && objective !== "mean") throw new Error("scenario variants score a list by the mean over every start: not with --objective first");
@@ -360,7 +324,7 @@ export function refuseSearch(data: GameData, scenario: Omit<TimelineScenario, "r
 }
 
 /** The guided search (module comment). */
-export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "rotation">, rawList: RuleList, o: GuidedOptions = {}): Promise<GuidedResult> {
+export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "rotation">, rawList: RuleList, o: GuidedOptions = {}): GuidedResult {
   const t0 = performance.now();
   const team = scenario.team.map((b) => b.operator);
   const controlled = scenario.controlled ?? (team[0] as string);
@@ -377,18 +341,9 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   refuseSearch(data, scenario, rawList, o);
   const core = new SearchRuns(data, settings);
   const readings = o.assumptions ? alternatives(data, scenario) : [];
-  // The command's pool, kept for its other batches (rulespool.ts commandPool).
-  const pool: RulesPool = commandPool(data, settings.workers);
-  let analysed = 0;
   const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
   /** A list on every start, seeds first…first + n − 1; `checked`: with the example checks. */
   const play = (list: RuleList, n: number, first = 1, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
-  /** What the current list's fights on the confirm seeds miss. They are the old engine's own, so no number a list is judged by is read from them. */
-  const analyse = async (list: RuleList): Promise<Guides> => {
-    const res = await pool.run(starts.flatMap((st) => seedJobs(st.scenario, list, settings, C, { guide: true })));
-    analysed += res.length;
-    return starts.map((_, s) => res.slice(s * C, (s + 1) * C).map((r) => r.guide as GuideRun));
-  };
   /** A list's example checks on the screening seeds' runs (every start), kept per list. */
   const checked = new Map<string, ListChecks>();
   const checksOf = (list: RuleList): ListChecks => {
@@ -414,25 +369,12 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
   const seenCues = rolloutCues(data, team).filter(knownCue);
   let cur = resolveRuleList(data, team, rawList);
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
-  const t1 = performance.now();
   let curRuns: Played = play(cur, C);
-  const t2 = performance.now();
-  let guides = await analyse(cur);
-  const start = { list: cur, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), summary: summariseGuide(guides.flat()), learn: learnability(cur) };
-  // What a round takes, from the start's times (round 60, the round-57-teams report point 2: a search queued under the
-  // lock had to be stopped and queued again with fewer rounds, its wait plus its run past the Bash tool's 2 h).
-  const roundRuns = ((o.candidates ?? 28) + (o.random ?? 4) + 3) * S * starts.length + (o.extend ?? 4) * Math.max(0, C - S) * starts.length;
-  const [playing, analysing] = [((t2 - t1) / 1000 / (C * starts.length)) * roundRuns, (performance.now() - t2) / 1000];
-  o.progress?.(`estimate: a round of about ${roundRuns} fights ${guidedMinutes(playing)}, the analysis of the list it keeps ${guidedMinutes(analysing)}; ${o.rounds ?? 6} rounds at most about ${guidedMinutes((o.rounds ?? 6) * (playing + analysing))} (a widened round, its rollouts and close calls take more; --rounds n caps it)`);
+  const start = { list: cur, dps: objectiveOf(curRuns), perStart: meanPerStart(curRuns), learn: learnability(cur) };
   const tried = new Set<string>([JSON.stringify(cur)]);
   const rounds: GuidedRound[] = [];
-  let widen = false;
+  let stuck = false;
   let alsoBase: number[] | null = null;
-  // Edits that gained from one start and lost from the other (each beyond one standard error), with the list they
-  // edited: the next round tries each read only while a cue that tells the starts apart holds (splitEdit; rules.md
-  // "The objective across starts"). After a round that kept nothing, its disagreeing edits of the current list; after
-  // one that kept a disagreeing edit, that edit (the split of it is then an edit of the new list too).
-  let split: { readonly base: RuleList; readonly t: Tried }[] = [];
   /** A guarded list's runs on the confirm seeds as an edit of the current list. */
   const guardTry = (list: RuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Tried => {
     const runs = play(list, C);
@@ -462,40 +404,21 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       rounds.push({ round: 0, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
       cur = kept.list;
       curRuns = kept.runs as Played;
-      guides = await analyse(cur);
       o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${inputChecks.cuts.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
       if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
     }
   }
-  const disagrees = (t: Tried) => t.perStart !== undefined && t.perStart.length > 1 && t.perStart.some((g) => g.gain > g.se) && t.perStart.some((g) => g.gain < -g.se);
   for (let round = 1; round <= (o.rounds ?? 6); round++) {
     let curDps = objectiveOf(curRuns);
-    const summary = summariseGuide(guides.flat());
-    const raw = guidedEdits(data, cur, summary, {
-      tried,
-      targets: widen ? 14 : 6,
-      max: (o.candidates ?? 28) + (widen ? 16 : 0),
-      random: o.random ?? 4,
-      rng: randomRng,
-      randomEdit: (rng, l) => editRuleList(rng, randomPool, l, 12),
-    });
-    const cands: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[] = [];
-    if (split.length && objective === "mean" && o.also) {
-      const cues = startCues(guides);
-      for (const { base, t } of split.slice(0, 2))
-        for (const c of cues) {
-          const l = splitEdit(base, t.list, c, describeCue(data, c));
-          if (l) raw.push({ list: l, kind: "by-start", text: `${t.text}, only while ${describeCue(data, c)}` });
-        }
+    const random: Candidate[] = [];
+    for (let i = 0; i < 40 && random.length < (o.random ?? 4); i++) {
+      const list = editRuleList(randomRng, randomPool, cur, 12);
+      if (!tried.has(JSON.stringify(list))) random.push({ list, kind: "random", text: "A random edit" });
     }
-    split = [];
-    const rolloutsWhen = o.rollouts ?? "stuck";
-    if (rolloutsWhen === "every" || (rolloutsWhen === "stuck" && widen)) {
-      const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues);
-      o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
-      raw.push(...e.proposals.map((p) => ({ list: p.list, kind: "rollout" as const, text: p.text })));
-    }
-    for (const c of raw) {
+    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round);
+    o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
+    const cands: Candidate[] = [];
+    for (const c of [...listEdits(data, cur), ...random, ...e.proposals.map(({ list, text }): Candidate => ({ list, kind: "rollout", text }))]) {
       let list: RuleList;
       try {
         list = resolveRuleList(data, team, c.list);
@@ -510,7 +433,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
       else leftOut++;
     }
     if (cands.length === 0) break;
-    o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""}${widen ? " (widened)" : ""} (${elapsed()})`);
+    o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
     /** More seeds of a list, after those it has. */
     const playOn = (list: RuleList, have: Played, to: number): Played => {
       const from = (have[0] as readonly ListRun[]).length;
@@ -521,7 +444,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     // below the bar there (DROP_Z) on the rest. A dropped one's gain is negative, so neither the merges (a gain over
     // 0.2%) nor the confirm seeds (the best positive gains) would have taken it on its first seeds' numbers; on the
     // full screen it could have (a false drop: round 81's census found none).
-    const screen = (cs: readonly { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[]): Tried[] =>
+    const screen = (cs: readonly Candidate[]): Tried[] =>
       cs.map((c) => {
         const gainOf = (p: Played) => pairedGain(curDps.slice(0, S), objectiveOf(p));
         const first = play(c.list, F);
@@ -531,7 +454,7 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     const triedRound: Tried[] = screen(cands);
     // Two edits that each gained on the screening seeds and change different rules, together.
     const good = [...triedRound].filter((t) => t.screen.gain > 0.002).sort((a, b) => b.screen.gain - a.screen.gain).slice(0, 4);
-    const merges: { text: string; kind: GuidedEditKind | "merge"; list: RuleList }[] = [];
+    const merges: Candidate[] = [];
     for (let i = 0; i < good.length; i++)
       for (let j = i + 1; j < good.length; j++) {
         const a = good[i] as Tried;
@@ -605,26 +528,23 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     }
     rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
     if (!kept) {
-      split = triedRound.filter(disagrees).sort((a, b) => b.screen.gain - a.screen.gain).map((t) => ({ base: cur, t }));
-      o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})${split.length ? `; ${split.length} edit${split.length === 1 ? "" : "s"} split by the start next` : ""}`);
-      // Once more with more losses aimed at, then stop.
-      if (widen) break;
-      widen = true;
+      o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})`);
+      // Once more with what other fights speak for, then stop.
+      if (stuck) break;
+      stuck = true;
       continue;
     }
-    widen = false;
+    stuck = false;
     o.progress?.(`round ${round}: kept "${kept.text}" ${signed((kept.judged as EditJudgement).gain)} ± ${((kept.judged as EditJudgement).se * 100).toFixed(2)}${kept.perStart ? ` (${kept.perStart.map(pm).join(" / ")} by start)` : ""} (${elapsed()})`);
-    if (disagrees(kept)) split = [{ base: cur, t: kept }];
     cur = kept.list;
     curRuns = kept.runs as Played;
-    guides = await analyse(cur);
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
     // A long run's partial result: the list kept so far, saved as it goes beside --out (round 62: --out itself takes only
     // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
     if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
-  const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), summary: summariseGuide(guides.flat()), learn: learnability(cur), fired };
+  const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), learn: learnability(cur), fired };
   // Each rule that fired on no seed: the list without it on the same seeds and starts, the same run on every one?
   const unfired: { index: number; same: boolean }[] = [];
   const never = fired.flatMap((f, i) => (f === 0 ? [i] : []));
@@ -694,7 +614,6 @@ export async function guidedSearch(data: GameData, scenario: Omit<TimelineScenar
     checks,
     lacks: { features: [...lacking].sort(), edits: leftOut },
     runs: core.count,
-    analysed,
     secondsTaken: (performance.now() - t0) / 1000,
     code: codeProvenance(),
     ...(o.also ? { also: o.also.label } : {}),
@@ -710,49 +629,6 @@ const pm = gainText;
 const RANK_WORDS: Readonly<Record<number, string>> = { 0: "none", 1: "a combo lighting up", 2: "SP or Typhoeus's arrows / Signs", 3: "the enemy's state or an operator's visible state", 4: "an ultimate ready (or how many are)", 5: "counting Final Strikes or reading an ultimate's gauge", 6: "a combo's cooldown", 7: "a timer" };
 const learnWords = (l: Learnability) => `complexity ${l.complexity} (${l.rules} rules, ${l.ruleSteps} presses, cue cost ${l.cueCost}; hardest cue: rank ${l.hardestRank}, ${RANK_WORDS[l.hardestRank]})`;
 
-/** The ideal combos: each window, what it deals, its ideal's gain, the multipliers it misses most and the cues that come with it. */
-export function formatIdeal(data: GameData, s: GuideSummary, top = 6): string[] {
-  const name = (op: string) => data.operators[op]?.name ?? op;
-  const giverWords = (g: string | null) => {
-    if (!g) return "";
-    const [op, kind] = g.split(":") as [string, string];
-    return kind === "passive" ? `${name(op)}, passive` : `${name(op)}'s ${kind === "battle" ? "battle skill" : kind}`;
-  };
-  const lines = [
-    `Team DPS over the whole fight ${n0(s.totalDps)}; the windows' ideal combos (every multiplier the team puts on a window, on every hit of it: an upper bound) would add ${n0(s.idealDps)}: achieved ${pct(s.achievement)}.${s.spAtCapShare > 0.01 ? ` Team SP at the cap ${pct(s.spAtCapShare)} of the fight.` : ""}`,
-    table(
-      ["window", "DPS", "per min", "ideal +DPS", "achieved", "missing most (on: share of its damage; ×factor when on; DPS lost; given by)"],
-      s.windows.slice(0, top).map((w) => [
-        w.label,
-        n0(w.dps),
-        w.perMinute.toFixed(1),
-        n0(w.idealDps),
-        pct(w.achievement, 0),
-        w.losses.slice(0, 3).map((l) => `${l.label} (on ${pct(l.presence, 0)}, ×${l.factor.toFixed(2)}, −${n0(l.lossDps)}${l.giver ? `; ${giverWords(l.giver)}` : ""})`).join("; "),
-      ]),
-      ["l", "r", "r", "r", "r", "l"],
-    ),
-  ];
-  for (const w of s.windows.slice(0, top)) {
-    const cues = w.cues.filter((c) => c.atStart >= 0.5 && c.lift >= 1.3 && !("sp" in c.cue)).slice(0, 3);
-    if (cues.length) lines.push(`  ${w.label} comes with: ${cues.map((c) => `${describeCue(data, c.cue)} (${pct(c.atStart, 0)} of its starts, ${pct(c.base, 0)} of the fight)`).join("; ")}`);
-  }
-  return lines;
-}
-
-/** Achievement per window, start against final. */
-function formatAchievement(data: GameData, a: GuideSummary, b: GuideSummary, top = 6): string[] {
-  const keys = [...new Set([...a.windows.slice(0, top), ...b.windows.slice(0, top)].map((w) => w.key))];
-  const rows = keys.map((k) => {
-    const x = a.windows.find((w) => w.key === k);
-    const y = b.windows.find((w) => w.key === k);
-    const lab = (x ?? y)?.label ?? k;
-    return [lab, x ? n0(x.dps) : "–", y ? n0(y.dps) : "–", x ? pct(x.achievement, 0) : "–", y ? pct(y.achievement, 0) : "–"];
-  });
-  rows.push(["team (whole fight)", n0(a.totalDps), n0(b.totalDps), pct(a.achievement, 0), pct(b.achievement, 0)]);
-  return [table(["window", "DPS before", "after", "achieved before", "after"], rows, ["l", "r", "r", "r", "r"])];
-}
-
 /** Values per start, labelled ("a on the given start / b on …-zero"). */
 const byStart = (r: GuidedResult, xs: readonly string[]) => xs.map((x, s) => `${x} on ${r.starts[s]}`).join(" / ");
 
@@ -761,7 +637,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights on the lean core and ${r.analysed} on the old engine to see what the kept lists miss (${r.settings.workers} worker${r.settings.workers === 1 ? "" : "s"}), in ${r.secondsTaken.toFixed(0)} s.`,
+    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain is over twice its standard error (and 0.2%) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights in ${r.secondsTaken.toFixed(0)} s.`,
     ...(r.lacks.features.length > 0 ? [`Not tried, for the lean core lacks it: ${r.lacks.features.join("; ")}${r.lacks.edits > 0 ? ` (${r.lacks.edits} edit${r.lacks.edits === 1 ? "" : "s"} left out)` : ""}.`] : []),
     r.objective === "mean"
       ? `Objective: the mean sustained DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
@@ -770,9 +646,6 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
         : "Objective: the given start only (no second start).",
     "",
     `Start (${file}): ${n0(mean(r.start.dps))} sustained DPS over ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` (${byStart(r, r.start.perStart.map(n0))})` : ""}; ${learnWords(r.start.learn)}.`,
-    "",
-    "Ideal combos (the start list's fights as the old engine plays them, whose DPS isn't the search's):",
-    ...formatIdeal(data, r.start.summary),
   ];
   for (const rd of r.rounds) {
     if (rd.round === 0 && rd.kept) {
@@ -800,7 +673,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
       ),
     );
     if (rd.kept) lines.push(`Kept: ${rd.kept.text}: ${pm(rd.kept.judged as EditJudgement)} over ${(rd.kept.judged as EditJudgement).seeds} seeds (${signed((rd.kept.judged as EditJudgement).freshGain)} on the seeds after the screening ones${rd.kept.perStart ? `; by start ${byStart(r, rd.kept.perStart.map(pm))}` : ""}); ${learnWords(rd.kept.learn)}.`);
-    else lines.push("Nothing clears the bar: the search stops.");
+    else lines.push("Nothing clears the bar.");
     for (const x of rd.refused) lines.push(`  Refused (it fails the example checks more often than the list it edits; ${x.guards ? `${x.guards} guarded version${x.guards === 1 ? "" : "s"} tried` : "no guard to try"}): ${x.text}: ${x.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}.`);
     for (const a of rd.alternatives) lines.push(`  Also passed (not chosen: the penalised score preferred the kept one): ${a.text}: ${pm(a.judged as EditJudgement)}; ${learnWords(a.learn)}.`);
   }
@@ -833,7 +706,6 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
       ),
     );
   }
-  lines.push("", "Achievement of the ideal combos, start against final (in the old engine's fights):", ...formatAchievement(data, r.start.summary, r.final.summary));
   lines.push("", `Final list (fired: over the ${r.confirmSeeds} seeds${r.starts.length > 1 ? ` of each of the ${r.starts.length} starts` : ""}):`, ...describeRuleList(data, r.final.list, r.final.fired));
   for (const u of r.unfired)
     lines.push(`Never fired: rule ${u.index + 1} (${describeRule(data, r.final.list.rules[u.index] as RuleList["rules"][number], r.final.list.sets)}): ${u.same ? "the same list without it plays every run the same: left out of --out" : "without it the runs differ (it holds the others back while its cue is up): kept"}.`);
@@ -851,9 +723,6 @@ export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
     ...(c.verify ? [part("the verify runs", c.verify)] : []),
   ];
 }
-
-/** Minutes as the estimate says them. */
-const guidedMinutes = (seconds: number) => (seconds < 90 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`);
 
 /** The list --out writes: the final one without the never-fired rules that change no run (GuidedResult.unfired). */
 export function guidedOutList(r: GuidedResult): RuleList {

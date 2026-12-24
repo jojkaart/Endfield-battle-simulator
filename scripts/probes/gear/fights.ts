@@ -6,9 +6,9 @@
 //   A library: ultimate-window.ts and team-gear.ts beside it run it.
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Attr, FPS, resolveRuleList, type Build, type GameData, type GearData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, FPS, resolveRuleList, rulesScenario, type Build, type GameData, type GearData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, compileFight, compileRules, type CompiledFight, type Report, type Run } from "@efsim/lean";
-import { gearProbes, playSettings, probePiece, seedJobs } from "../../../packages/cli/src/diagnose.ts";
+import { gearProbes, probePiece } from "../../../packages/cli/src/diagnose.ts";
 import { printHelp } from "../../usage.ts";
 
 export type Fight = Omit<TimelineScenario, "rotation">;
@@ -66,10 +66,7 @@ export class Setup {
   constructor(data: GameData, starts: readonly Fight[], team: readonly Build[]) {
     this.team = team;
     this.starts = starts.map((s) => {
-      const scenario = { ...s, team } as Fight;
-      const { settings } = playSettings(data, scenario, { seconds: SECONDS });
-      const job = seedJobs(scenario, { opener: [], rules: [] }, settings, 1)[0] as { readonly scenario: Fight };
-      const fight = compileFight(data, { ...job.scenario, rotation: [] });
+      const fight = compileFight(data, rulesScenario(data, { ...s, team, rotation: [] }, SECONDS));
       return { fight, core: new LeanCore(fight.model) };
     });
   }

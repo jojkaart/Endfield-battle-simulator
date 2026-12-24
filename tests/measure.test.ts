@@ -626,7 +626,7 @@ describe("measure: smoke and team-ab in its ticket, a variant gated by a view", 
     const proof = extraJobsOf(["--with-identity", "abc123", "--with-rule-runs", "abc123", "--snapshot", "def456"]);
     expect(proof.map((j) => j.name)).toEqual(["identity", "rule-runs"]);
     expect(proof[0]?.argv.slice(1).join(" ")).toMatch(/scripts\/identity\.ts --base abc123 --tree def456$/);
-    expect(proof[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/with-lock\.ts --name rule-runs --at def456 \S+ scripts\/probes\/planning\/rule-runs\.ts --base abc123 --all --zero --check --guide --quiet$/);
+    expect(proof[1]?.argv.slice(1).join(" ")).toMatch(/scripts\/with-lock\.ts --name rule-runs --at def456 \S+ scripts\/probes\/planning\/rule-runs\.ts --base abc123 --all --zero --check --quiet$/);
     expect(smallMeasure(["--logs", "4e5e", "--with-identity", "abc123"])).toBeNull();
     expect(smallMeasure(["--logs", "4e5e", "--with-rule-runs=abc123"])).toBeNull();
   });

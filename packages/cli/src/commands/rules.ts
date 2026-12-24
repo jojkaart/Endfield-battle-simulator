@@ -87,21 +87,16 @@ export default command({
                 [--format] [--out file]   Only the list rewritten in the examples' form (operators by name, a bare
                                           do for one press, one rule a line; checked against the team), to stdout or
                                           --out; --guided's --out writes it so too
-                [--guided] [--out file]   The payoff-guided search instead: each damage window's ideal combo (every
-                                          multiplier the team puts on it, on every hit) and what each missing one
-                                          costs; edits aimed at the biggest losses (hold the giver for the window's
-                                          visible cue, chain the presses, start the window when the multiplier is up,
-                                          save SP, "shows", spare SP; a few random moves), screened on common seeds,
-                                          the best played on more, one kept a round when its gain clears twice its
-                                          standard error; achievement before / after; the final list to --out
-                [--rounds n] [--edits n] [--random n]  Rounds at most (default 6), directed edits a round
-                                          (default 28), random ones added (default 4)
+                [--guided] [--out file]   A search for a better list instead: each round the edits the list's own
+                                          fights speak for, other decisions tried along them (docs/design/rules.md
+                                          "Rollouts from the list's own fight"), those the list and the kits suggest
+                                          alone (spare SP, "shows", a reaction's setup set) and a few random ones,
+                                          screened on common seeds, the best played on more, one kept a round when its
+                                          gain clears twice its standard error; the final list to --out
+                [--rounds n] [--random n] Rounds at most (default 6), random edits a round (default 4)
                 [--penalty p]             What a point of a list's complexity costs its score (default 0.002)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
                                           the best n (default 4) are played on (default 32)
-                [--rollouts stuck|every|none]  Also edits read from the list's own fights with other decisions tried
-                                          along them (docs/design/rules.md "Rollouts from the list's own fight"): in
-                                          the round after one that kept nothing (default), in every round, or never
                 [--screen-first k]        The seeds every edit is screened on first (default 3): one below zero
                                           there by over twice its standard error isn't played on the other screen
                                           seeds (--screen-seeds' count: none dropped early)
@@ -115,10 +110,8 @@ export default command({
                                           error). --assume, --assumptions (the final check under each other reading)
                                           and --out (the rounds' kept lists in <out>.partial, then the final one) as
                                           above
-                [--check-seeds k] [--workers n]  The final list against the start on k fresh seeds (default the
-                                          confirm seeds; 0: none); worker threads for the old engine's part, what the
-                                          kept lists' fights miss (default: cores less one). The fights themselves are
-                                          the lean core's: a list or team it can't play is refused, by what it lacks
+                [--check-seeds k]         The final list against the start on k fresh seeds (default the confirm seeds;
+                                          0: none). A list or team the lean core can't play is refused, by what it lacks
                 [--verify-seeds k]        The list --out writes against the input list on k seeds from 2001, which
                                           neither the search nor the check plays (default 48; 0: none): --out is
                                           written only when the gain clears twice its standard error, else the list
@@ -162,13 +155,10 @@ export default command({
     priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
     rounds: { type: "string" },
-    edits: { type: "string" },
     random: { type: "string" },
     "screen-seeds": { type: "string" },
     "confirm-seeds": { type: "string" },
     "screen-first": { type: "string" },
-    rollouts: { type: "string" },
-
     extend: { type: "string" },
     "max-seeds": { type: "string" },
     also: { type: "string" },
@@ -196,8 +186,6 @@ export default command({
     if (penalty !== undefined && !(penalty >= 0)) throw new Error("--penalty must be ≥ 0");
     const objective = values.objective;
     if (objective !== undefined && objective !== "mean" && objective !== "first") throw new Error("--objective is mean or first");
-    const rollouts = values.rollouts;
-    if (rollouts !== undefined && rollouts !== "stuck" && rollouts !== "every" && rollouts !== "none") throw new Error("--rollouts is stuck, every or none");
     // The second start: --also, else the zero-energy companion; "none" for none.
     const also = values.also === "none" ? undefined : (values.also ?? zeroCompanion(args[0] as string));
     const alsoScenario = () => underAssume(withBattleOptions(values, readScenario(also as string)), parseAssume(data(), values.assume));
@@ -292,7 +280,6 @@ export default command({
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
         ...opt("screenFirst", count(values["screen-first"], "screen-first", 2)),
-        ...(rollouts ? { rollouts } : {}),
         ...opt("checkSeeds", count(values["check-seeds"], "check-seeds", 0)),
         ...opt("verifySeeds", count(values["verify-seeds"], "verify-seeds", 0)),
         ...opt("maxSeeds", count(values["max-seeds"], "max-seeds", 2)),
@@ -304,10 +291,8 @@ export default command({
         ...(scenarios.length ? { variants: scenarios } : {}),
         ...opt("extend", count(values.extend, "extend", 1)),
         ...opt("rounds", count(values.rounds, "rounds", 1)),
-        ...opt("candidates", count(values.edits, "edits", 1)),
         ...opt("random", count(values.random, "random", 0)),
         ...opt("penalty", penalty),
-        ...opt("workers", count(values.workers, "workers", 1)),
         progress: (line) => process.stderr.write(line + "\n"),
       };
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
@@ -320,7 +305,7 @@ export default command({
       for (const { list } of lists) refuseSearch(data(), scenario, list, options);
       for (const [i, { file, list }] of lists.entries()) {
         if (files.length > 1) process.stderr.write(`search ${i + 1} of ${files.length}: from ${file}\n`);
-        searched.push({ file, g: await guidedSearch(data(), scenario, list, options) });
+        searched.push({ file, g: guidedSearch(data(), scenario, list, options) });
       }
       const texts = searched.map(({ file, g }) => formatGuided(data(), g, files.length > 1 ? `${title} (from ${file})` : title, file));
       let best = searched[0] as { file: string; g: GuidedResult };

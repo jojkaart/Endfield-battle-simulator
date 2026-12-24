@@ -39,13 +39,13 @@ export default command({
                                           ultimates ready together pays only with such a list (default 0: the given
                                           list alone; n more loops take about n times as long again)
                 [--seeds k] [--passes n] [--sets n] [--generated n]  The gear ascent's (default 6, 2, 2, 4)
-                [--guided-rounds n] [--candidates n] [--confirm-seeds k] [--verify-seeds k]  The list search's
-                                          (default 3, 16, 24, 32; --guided-rounds 0: gear only)
+                [--guided-rounds n] [--confirm-seeds k] [--verify-seeds k]  The list search's
+                                          (default 3, 24, 32; --guided-rounds 0: gear only)
                 [--final-seeds k] [--ties n]  Seeds of the end against the start (default 128), runner-ups per operator (default 2)
                 [--keep <operator>]       Don't vary this operator's gear (repeatable)
                 [--also <scenario.json> | none]  The second start (default the zero-energy companion)
                 [--gear-file <file>]      More loadouts to try (gear's --candidates format)
-                [--duration s] [--workers n] [--assume <id>=<reading>]
+                [--duration s] [--assume <id>=<reading>]
                 [--out <rules.json>]      Write the final list (never inside examples/)
                 [--gear-out <scenario.json>]  Write the scenario with the chosen gear (never inside examples/)
 `,
@@ -58,7 +58,6 @@ export default command({
     sets: { type: "string" },
     generated: { type: "string" },
     "guided-rounds": { type: "string" },
-    candidates: { type: "string" },
     "confirm-seeds": { type: "string" },
     "verify-seeds": { type: "string" },
     "final-seeds": { type: "string" },
@@ -67,7 +66,6 @@ export default command({
     also: { type: "string" },
     "gear-file": { type: "string" },
     duration: { type: "string" },
-    workers: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
     out: { type: "string" },
     "gear-out": { type: "string" },
@@ -90,7 +88,6 @@ export default command({
     const starts = await gearLoopFromStarts(data(), scenario, readRuleList(rulesFile), candidates, {
       ...(player ? { player } : {}),
       ...opt("seconds", seconds),
-      ...opt("workers", whole(values.workers, "workers", 1)),
       ...opt("rounds", whole(values.rounds, "rounds", 1)),
       ...opt("waiting", whole(values["waiting-starts"], "waiting-starts", 0)),
       ...opt("finalSeeds", whole(values["final-seeds"], "final-seeds", 2)),
@@ -98,7 +95,7 @@ export default command({
       keep: keptOperators(data(), values.keep, scenario.team.map((b) => b.operator)),
       ...(alsoFile ? { also: { scenario: underAssume(readScenario(alsoFile), assume), label: alsoFile } } : {}),
       gear: { ...opt("seeds", whole(values.seeds, "seeds", 2)), ...opt("passes", whole(values.passes, "passes", 1)), ...opt("sets", whole(values.sets, "sets", 0)), ...opt("generated", whole(values.generated, "generated", 0)) },
-      guided: { ...opt("rounds", whole(values["guided-rounds"], "guided-rounds", 0)), ...opt("candidates", whole(values.candidates, "candidates", 1)), ...opt("confirmSeeds", whole(values["confirm-seeds"], "confirm-seeds", 2)), ...opt("verifySeeds", whole(values["verify-seeds"], "verify-seeds", 0)) },
+      guided: { ...opt("rounds", whole(values["guided-rounds"], "guided-rounds", 0)), ...opt("confirmSeeds", whole(values["confirm-seeds"], "confirm-seeds", 2)), ...opt("verifySeeds", whole(values["verify-seeds"], "verify-seeds", 0)) },
       progress: (line) => process.stderr.write(line + "\n"),
     });
     const r = starts.result;

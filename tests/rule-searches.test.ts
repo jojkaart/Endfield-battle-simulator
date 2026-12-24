@@ -37,8 +37,8 @@ const given = { ...liinos, startEnergy: {} };
 /** So much energy that her ultimate comes too late in 20 s for a battle skill to cut it, and in the checks' 300 s one does. */
 const lateUltimate = { ...liinos, startEnergy: { [LIINO]: 154 } };
 
-const short = { seconds: 20, workers: 1 };
-const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, rounds: 1, candidates: 4, random: 0, extend: 2, checkSeeds: 2, verifySeeds: 3 };
+const short = { seconds: 20 };
+const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSeeds: 4, rounds: 1, random: 0, extend: 2, checkSeeds: 2, verifySeeds: 3 };
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** The sustained DPS of seeds first, first + 1, …, by what no search has a hand in. */
@@ -51,8 +51,8 @@ const bothStarts = (list: RuleList, seeds: number, first: number) => {
 afterEach(() => void vi.restoreAllMocks());
 
 describe("the guided search", () => {
-  it("checks and confirms on the seeds it names, which it didn't choose on", async () => {
-    const g = await guidedSearch(data, given, ultimateAlone, { ...search, also: fromZero });
+  it("checks and confirms on the seeds it names, which it didn't choose on", () => {
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, also: fromZero });
     const written = guidedOutList(g);
     expect(g.rounds[0]?.kept?.text).toContain("Liino's battle skill");
     expect(new Set([1, 1001, 2001].map((first) => mean(bothStarts(written, 2, first)))).size).toBe(3);
@@ -62,25 +62,30 @@ describe("the guided search", () => {
     expect(g.checks).toEqual({ example: { runs: 3, input: 0, final: 0, problems: [] }, verify: { runs: 6, input: 0, final: 0, problems: [] }, pass: true });
   });
 
-  it("counts its fights by the engine that played them", async () => {
+  it("counts its fights", () => {
     const played = vi.spyOn(SearchRuns.prototype, "play");
-    const g = await guidedSearch(data, given, ultimateAlone, search);
-    const ofChecks = 6;
-    expect(g.runs + ofChecks).toBe(played.mock.calls.reduce((all, [, , seeds]) => all + seeds, 0));
-    // The list it starts from and the one it keeps, on the confirm seeds.
-    expect(g.analysed).toBe(8);
+    const g = guidedSearch(data, given, ultimateAlone, search);
+    const [ofChecks, ofRollouts] = [6, 3];
+    expect(g.runs + ofChecks - ofRollouts).toBe(played.mock.calls.reduce((all, [, , seeds]) => all + seeds, 0));
   });
 
-  it("names what the core lacks, and counts the edits it left out for that", async () => {
-    const candidates = 1;
-    const g = await guidedSearch(data, given, ultimateAlone, { ...search, candidates, random: 30, checkSeeds: 0, verifySeeds: 0 });
+  it("asks other fights in every round what other decisions would have brought, and stops after two rounds that keep nothing", () => {
+    const asked = vi.spyOn(SearchRuns.prototype, "rollouts");
+    const none = { ...search, random: 1, confirmSeeds: 2, maxSeeds: 2, extend: 0, also: fromZero };
+    const g = guidedSearch(data, given, ultimateAlone, { ...none, rounds: 5 });
+    expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null]);
+    expect(asked.mock.calls.map(([, , , fights, first]) => [fights, first])).toEqual([[3, 5001], [3, 5001], [3, 5004], [3, 5004]]);
+  });
+
+  it("names what the core lacks, and counts the edits it left out for that", () => {
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, random: 30, checkSeeds: 0, verifySeeds: 0 });
     expect(g.lacks.features).toEqual(["a dive press", "filler dive"]);
     expect(g.lacks.edits).toBeGreaterThan(0);
     expect(formatGuided(data, g, "t", "in")).toMatch(/\nNot tried, for the lean core lacks it: a dive press; filler dive \(\d+ edits? left out\)\.\n/);
   });
 
-  it("fails a confirmed list that the example checks' longer fights find cutting an ultimate", async () => {
-    const g = await guidedSearch(data, lateUltimate, ultimateAlone, search);
+  it("fails a confirmed list that the example checks' longer fights find cutting an ultimate", () => {
+    const g = guidedSearch(data, lateUltimate, ultimateAlone, search);
     expect([g.verify?.confirmed, g.screenChecks.final, g.checks?.verify?.final]).toEqual([true, 0, 0]);
     expect([g.checks?.example.input, g.checks?.example.final, g.checks?.pass]).toEqual([0, 3, false]);
   });
@@ -89,7 +94,7 @@ describe("the guided search", () => {
 describe("a search the core can't play", () => {
   const nobodys = { scenario: { ...given, enemyActions: [{ kind: "attack", at: [30] }] } satisfies Fight, label: "attacked" };
   const everySearch: Readonly<Record<string, (list: RuleList, also?: typeof nobodys) => Promise<unknown>>> = {
-    guided: (list, also) => guidedSearch(data, given, list, { ...search, ...(also && { also }) }),
+    guided: async (list, also) => guidedSearch(data, given, list, { ...search, ...(also && { also }) }),
     diagnose: (list, also) => diagnose(data, also?.scenario ?? given, list, short),
     "gear on rules": (list, also) => gearOnRules(data, given, list, new Map(), { ...short, ...(also && { also }) }),
     "gear loop": (list, also) => gearLoop(data, given, list, new Map(), { ...short, ...(also && { also }) }),
