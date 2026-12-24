@@ -23,6 +23,19 @@ describe("unaidedRun", () => {
     }
   });
 
+  it("makes each refused press at its logged frame under `waive`, saying what refused it", () => {
+    const f = devFixture("5082");
+    const plain = unaidedRun(data, "5082", { ...f });
+    const waived = unaidedRun(data, "5082", { ...f }, { waive: () => true });
+    expect(plain.presses.some((p) => p.start === null || p.start > p.logged)).toBe(true);
+    expect(waived.presses.map((p) => p.start)).toEqual(waived.presses.map((p) => p.logged));
+    expect(waived.presses.filter((p) => p.waived).every((p) => p.gate)).toBe(true);
+    // Only the gate it names: the others refuse as before.
+    const window = unaidedRun(data, "5082", { ...f }, { waive: (p) => p.gate === "window" });
+    expect(new Set(window.presses.filter((p) => p.waived).map((p) => p.gate))).toEqual(new Set(["window"]));
+    expect(window.presses.some((p) => p.start !== p.logged)).toBe(true);
+  });
+
   it("tops up an ultimate the simulation's energy can't pay by default, and drops it under topUp false", () => {
     // 5082: Yvonne's ultimate at 36.13 s, 141.8 of its 220 energy then (her combos never lit: no Final Strike on a
     // Solidified enemy in time).
