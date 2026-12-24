@@ -270,9 +270,9 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   const wearing = (team: readonly Build[], op: string, gear: readonly string[]) => team.map((b) => (b.operator === op ? { ...b, gear: gearOf(op, gear) } : b));
   const maxSeeds = Math.max(seeds, o.maxSeeds ?? 128);
   const lacks = new Map<string, RuleGearResult["lacks"][number]>();
-  /** Whether the core can play a loadout; what it lacks for one it can't is kept for the report. */
-  const playable = (op: string, gear: readonly string[]) => {
-    const features = core.lacks({ ...scenario, team: wearing(scenario.team, op, gear) }, list);
+  /** Whether the core can play a loadout in a team; what it lacks for one it can't is kept for the report. It compiles that team, so ask right before playing it (the player keeps the last teams alone). */
+  const playable = (team: readonly Build[], op: string, gear: readonly string[]) => {
+    const features = core.lacks({ ...scenario, team: wearing(team, op, gear) }, list);
     if (features.length > 0) lacks.set(`${op}#${key(gear)}`, { operator: op, gear, features: [...new Set(features)] });
     return features.length === 0;
   };
@@ -297,7 +297,7 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
   if ((o.sets ?? 2) > 0) {
     const most = o.screenSeeds ?? 16;
     const few = Math.min(o.screenFirst ?? 6, most);
-    const plan = new Map(team0.filter((op) => !o.keep?.has(op)).map((op) => [op, setProposals(data, op, mvFor(op)).filter((p) => playable(op, p.gear))]));
+    const plan = new Map(team0.filter((op) => !o.keep?.has(op)).map((op) => [op, setProposals(data, op, mvFor(op))]));
     o.progress?.(`screening ${[...plan.values()].flat().length} set builds on ${few} seeds, those not clearly behind on ${most}`);
     // The runs as played, for whose damage a gain is; their DPS is what the ascent starts from.
     const played = new Map<string, ListRun[]>();
@@ -310,7 +310,8 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
       return have.slice(0, n);
     };
     const total = (rs: readonly ListRun[], ops: (op: string) => boolean) => rs.reduce((a, r) => a + Object.entries(r.perOperator).reduce((x, [k, v]) => x + (ops(k) ? v : 0), 0), 0) / rs.length;
-    for (const [op, builds] of plan) {
+    for (const [op, proposals] of plan) {
+      const builds = proposals.filter((p) => playable(scenario.team, op, p.gear));
       const wears = builds.map((p) => wearing(scenario.team, op, p.gear));
       const { best, finalists } = screen(builds.length, o.sets ?? 2, few, most, (j, n) => runsOf(wears[j] as Build[], n).map((r) => r.sustainedDps));
       setPicks.set(op, best.map((j) => builds[j] as (typeof builds)[number]));
@@ -360,7 +361,7 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
       for (const p of swapProposals(data, cur, mvFor(op), o.generated ?? 4)) add(p.gear, `swap: ${p.why}`, p.predicted);
       const curWorth = cur.gear.reduce((a, g) => a + (data.gear[g.id] ? pieceWorth(data, op, data.gear[g.id] as GearData, mvFor(op)) : 0), 0);
       for (const p of setPicks.get(op) ?? []) add(p.gear, p.why, p.predicted - curWorth);
-      const list2 = [...rows.values()].filter((r) => playable(op, r.gear));
+      const list2 = [...rows.values()].filter((r) => playable(team, op, r.gear));
       const teams = list2.map((r) => wearing(team, op, r.gear));
       o.progress?.(`pass ${pass}: ${data.operators[op]?.name ?? op}, ${list2.length} loadouts × ${seeds} seeds`);
       // An operator whose mode two attributes decide (Arcane's Intellect / Will): a loadout that flips it is flagged.

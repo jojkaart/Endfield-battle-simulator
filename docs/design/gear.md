@@ -199,9 +199,10 @@ with free efficiency first, then with real pieces:
 - **A list that waits loses in gear that isn't matched.** It puts the main
   damage dealer's ultimate under its teammates' buffs, and costs casts.
 - **Both together pay, where the overlap wasn't there already**: with
-  Gilberta, casually, new gear +5.5%, waiting −0.5%, both +8.0%. Her
-  precise list already covers 88% of the ultimate with Si's Amp: there
-  waiting loses 11%.
+  Gilberta, casually, new gear +6.1%, waiting −1.8%, both +7.0% (under
+  round 106's rule; +5.5, −0.5 and +8.0% before it). Her precise list
+  already covers 70% of the ultimate with Si's Amp: there waiting loses
+  18%.
 - **No search over pairs of operators' gear is needed**: every combination
   of a few real loadouts each ended level with one operator at a time
   (+5.76% ± 0.22 against +5.61% ± 0.02 precise, +8.50% ± 0.43 against
@@ -221,7 +222,11 @@ read, not what they did in a fight: where the ultimates never overlap, a
 fight shows nothing. For each set of givers there is one list: the
 givers' and the main damage dealer's ultimates in one rule, once all are
 ready and what the list asks for the main damage dealer's holds; every
-other rule stays.
+other rule stays. One that fails the example checks more often than the given
+list isn't tried (round 108; of the ten for the owner's team with Gilberta and
+the Kay team, none does). With three givers the main damage dealer's ultimate
+follows in a rule of its own, once the last giver's gauge is under 50%: asking
+for "at most 15 s since its press" instead plays the same (+0.04% ± 0.06).
 
 **Which to start from** (gearstarts.ts): each list is played with one
 line of efficiency more on every giver. On the gear as it is the order
@@ -250,39 +255,59 @@ main damage dealer's nearest.
 Probes: scripts/probes/gear (ultimate-window, team-gear, farm-order,
 piece-order).
 
-## A gear search that plays less (round 108, planned)
+## A gear search that plays less (round 108)
 
 The owner, 2026-12-23: the search feels like brute force, and there are two
 types of gear switches, those that change the rotation and those that don't,
-which "should be much cheaper to estimate". Both hold. But the plain cut,
-fewer seeds before the finalists, gets nearly all of what the cheaper
-estimate gets, so it comes first (reviewed; the lead's decision).
+which "should be much cheaper to estimate". Both hold. But no cheaper way to
+choose the gear has passed its proof yet, and the brute force is mostly
+elsewhere.
 
-**1. The rollouts on the lean core** (round 111 plans them). On main 93b22be5
-the list search's rollouts were 66% of a loop's CPU and the whole gear step
-11% (Gilberta casual, `gear/loop-phases.ts`). They can't just go: in 5 of
-13 list searches they found an edit worth +0.8 to +5.2%.
+**1. Where a loop's time goes.** On main 93b22be5 the list search's rollouts
+were 66% of a loop's CPU and the whole gear step 11% (Gilberta casual,
+`gear/loop-phases.ts`). They can't just go: in 5 of 13 list searches they
+found an edit worth +0.8 to +5.2%. Round 111 plans them on the lean core.
 
-**2. The gear step**, once round 104 is on main:
+**2. The gear step.** Counted on round 104's code (`gear/gear-step.ts`, five
+teams and players): 3,100 to 6,200 fights and some 500 compiled teams, 39 to
+70 s of CPU. A compiled team costs about 31 ms, a fight 9 ms. A quarter less
+was wanted, without gear that is behind.
 
-- First the recount there, with `loop-phases.ts`: fights, compiles and CPU of
-  the marginal values, the screen and the race. No cost is given here: round
-  104's review changed the code the first plan had counted.
-- Every proposal, set build or swap, is played on 2 seeds from both starts,
-  and the best eight go into round 104's race (gearrace.ts), whose choosing
-  seeds score both starts too. That is mostly constants of `screen` (now 6
-  seeds, then 16, of one start, the best two kept).
-- The race, not a flat 16 seeds: those were 1,020 of the 1,360 fights of the
-  cheapest way below.
-- One compile for both starts, which differ only in the start's energy, if
-  round 109 says the core can take that as a field.
+- **Built and dropped: every loadout screened.** Every set build, every
+  single-piece swap and the logs' loadouts on 4 seeds, the best eight into the
+  race, whose choosing fights came half from each start. From the same gear
+  and list it ended in the same gear on three teams and behind on two: Gilberta
+  casual −0.76% ± 0.43, Estella casual −2.19% ± 0.76. The limits set before
+  were twice the error on any team and 0.3 points on the mean (it was 0.6). It
+  also cost 1.1 to 1.5 times the CPU: with every swap there are up to 2.2 times
+  as many loadouts, each a team to compile (twice, the next point)
+  ([diff](../tried/2026-12-24-gear-screen-every-proposal.diff)).
+- **Kept: each team compiled once.** The step asked the core whether it can
+  play a loadout, which compiles the team, long before it played it, and
+  compiled it again then. The same fights and the same gear on all five, 40%
+  fewer compiles, 11% less CPU (272 → 241 s for the five steps).
+- **The race on both starts** isn't worth a change: it chooses on one start
+  while the decision reads both, but half the choosing fights from each start
+  ends the same (0.64 against 0.65 points short of the best a team).
+- One compile for both starts would now save under a second a step, for the
+  second start is played only to decide. A cheaper compile would save more:
+  they are still about a fifth of the step.
 
-**3. The scheme**, only if the gear step is then still a cost worth cutting,
-and only if with it the whole gear step takes at least a quarter less CPU at
-level results. It says what a loadout is worth without playing the list in it:
-(the damage of the present gear's presses, made again in that loadout) × (what
-its lines of Ultimate Gain Efficiency do to the timing, one curve per
-operator). For a builder:
+**Two lessons about judging such a change.** Replaying the choice on kept
+fights (`gear/race-ways.ts`: four teams, each way 400 times on seeds drawn
+anew) had put the dropped screen level at a fifth less cost. It had few of the
+swaps, one pass of the race and no compile made twice, so only a whole gear
+step says what a step costs. And a gear step is one draw: on Estella both ways
+saw the change worth 1% that only one took. The error above is that of
+comparing the two ends, not of the luck in reaching them; what a way is worth
+on average takes several steps on other seeds.
+
+**3. The scheme, not built.** It is worth the work only if the gear step
+becomes a large part of a loop, and only if with it the whole step takes at
+least a quarter less CPU at level results. It says what a loadout is worth
+without playing the list in it: (the damage of the present gear's presses,
+made again in that loadout) × (what its lines of Ultimate Gain Efficiency do
+to the timing, one curve per operator). For a builder:
 
 - The core already plays given presses (`by: { presses }`), in about half a
   fight's time and without the delays' noise, so one seed is enough. Where the
@@ -318,15 +343,10 @@ what every way falls short by. By team, doing nothing is 1.78 short with
 Gilberta, 1.53 with Mimino, 0.80 with Kay and 0.05 on Ink Melt, which so tests
 little.
 
-**Proof**, for whichever is built:
-
-- *The gear*: against round 104's code from the same gear and list, the ends
-  on 256 fresh seeds from both starts, with a "do nothing" row. At least two
-  of the teams start from poor gear, and one is a team no round tuned on. Not
-  behind by more than twice the error on any team, nor by 0.3 points on their
-  mean.
-- *The cost*: fights and CPU of a gear step and of a loop, against a target
-  set from the recount before the first change.
-
-**Stop** if the gear ends behind. A set's own effect on time is left to the
+**Proof**, for whichever is built next: against the present code from the same
+gear and list, at least two of the teams from poor gear and one no round tuned
+on, each way several times on other choosing seeds, the ends on 256 fresh
+seeds from both starts, with a "do nothing" row; not behind by more than twice
+the error on any team, nor by 0.3 points on their mean. Fights, compiles and
+CPU of the whole gear step. A set's own effect on time is left to the
 finalists' fights; weapons and Artificing below full aren't covered.

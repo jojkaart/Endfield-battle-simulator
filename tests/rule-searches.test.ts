@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { resolveRuleList, type Build, type EquipmentKit, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -217,6 +217,24 @@ describe("the gear loop", () => {
 });
 
 describe("the gear loop from waiting lists", () => {
+  it("tries none that fails the example checks more often than the given list", async () => {
+    const fight = example("variants/si-gilberta-rossi-akekuri");
+    const operators = fight.team.map((build) => build.operator);
+    const list = resolveRuleList(data, operators, { opener: [], rules: operators.map((operator) => ({ when: { ultimate: operator }, do: { operator, cast: "ultimate" as const } })) });
+    // Every list that presses Akekuri's together with another is said to cut something, no other one.
+    const cut: CutUltimate = { frame: 1, operator: "chr_0019_karin", skill: "x", buff: "x", rule: 0, ultimate: 0, ends: 2 };
+    const play = SearchRuns.prototype.play;
+    const played = vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, l, seeds, first, more) {
+      const runs = play.call(this, scenario, l, seeds, first, more);
+      const withHers = l.rules.some((rule) => Array.isArray(rule.do) && rule.do.length > 1 && rule.do.some((step) => step.operator === "chr_0019_karin"));
+      return more?.checked ? runs.map((run) => ({ ...run, cuts: withHers ? [cut] : [] })) : runs;
+    });
+    const r = await gearLoopFromStarts(data, fight, list, new Map(), { ...short, keep: new Set(operators), rounds: 1, gear: ascent, guided: { rounds: 0 }, finalSeeds: 2, ties: 0, waiting: 1, startSeeds: 2, choiceSeeds: 2 });
+    played.mockRestore();
+    expect(r.screened.map((x) => x.text).sort()).toEqual(["Gilberta waits for Rossi's ultimate", "Si and Gilberta wait for Rossi's ultimate", "Si waits for Rossi's ultimate"]);
+    expect(r.left.filter((x) => /^.*Akekuri.*: it cuts an operator's own ultimate short/.test(x))).toHaveLength(4);
+  });
+
   it("starts from the best one and comes back with that loop's gear and list, its gain told over the given list", async () => {
     const fight = example("variants/si-gilberta-rossi-akekuri");
     const operators = fight.team.map((build) => build.operator);
