@@ -1,11 +1,12 @@
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
-**In short** (round 98, 2026-12-23, the rules since rounds 97 and 99: a
-combo lit during its own cooldown is lost, but Typhoeus's lights up when
-hers ends if she holds 8 Signs): 65,700 DPS over 300 s to a casual player,
-[13.9% more than the example's list before](#numbers), and 86,746 to one
-who reacts to everything in 0.3 s. Two lists that differ in two rules:
-[what to play](#what-to-play).
+**In short** (round 106, 2026-12-23, the rules since that round: pressing a
+combo uses its icon up): 63,877 DPS over 300 s to a casual player and
+81,514 to one who reacts to everything in 0.3 s. Two lists that differ in
+one thing, when to press Arcane's ultimate: [what to play](#what-to-play).
+The numbers are lower than on this page before because the simulator had
+let Kay's and Liino's combos be pressed twice for one icon
+([by how much](#numbers)).
 
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
 Arcane, Liino and Kay", 2026-11-28; game 1.7). The Perlica team
@@ -178,21 +179,13 @@ can start; when none does, Typhoeus's basic attacks.
 13. Arcane's battle skill at 200 SP.
 
 That is the casual list: 13 rules, complexity 68, the plainest of those
-that were level. **A player with fast reactions** changes two rules
-(complexity 73):
+that were level. **A player with fast reactions** has one rule less
+(complexity 59): rules 1 and 3 become **Arcane's ultimate, whichever part
+her button shows, whenever the enemy has a Nature infliction**, in the
+place of rule 3. Whether Typhoeus hovers no longer matters.
 
-- 2: Liino's ultimate waits for a Stagger bar at 85%, and for Typhoeus to
-  hover.
-- 12: Typhoeus takes off with her battle skill only while she has a Hunting
-  Arrow left. Without one she stays on the ground until her combo lights
-  up, which turns her Signs into arrows.
-
-Done slowly these two lose what the casual list gains, and the casual list
-costs the fast player 1.3%: a small price for one list to remember.
-
-What the lists have that the one before hadn't: rule 1 in its place at the
-top, Typhoeus's ultimate on Electrification instead of while hovering,
-rule 13, and one rule for her combo.
+A casual player loses about 1% with that list, and a fast one 1.5% with
+the casual list: either is a small price for one list to remember.
 
 **No press needs to be held back so that a combo lights up later.** A
 trigger during a combo's cooldown is lost, so holding the press that caused
@@ -203,25 +196,27 @@ beyond the noise, up to 13.6% ± 1.8. Other pairs weren't tried.
 
 ## Numbers
 
-Sustained DPS over 300 s, the mean of a full and an empty start, 48 seeds
-from 10001 on which no list was chosen; ± paired, against the example's
-list before (round 61's) under the same rules:
+Sustained DPS over 300 s, the mean of a full and an empty start, 128 seeds
+from 40001 on which no list was chosen; ± paired, against the precise list
+before (round 98's) under the same rules:
 
 | List | casual | full / from zero | precise (0.3 s) | full / from zero |
 |---|---|---|---|---|
-| the example's before | 57,660 | 57,491 / 57,828 | 83,612 | 84,253 / 82,971 |
-| the casual one before (round 71) | 64,055 (+11.1% ± 0.8) | +12.6% ± 1.2 / +9.6% ± 1.0 | 82,610 (−1.2% ± 0.6) | −2.9% ± 0.9 / +0.5% ± 0.7 |
-| **the casual list** | **65,700 (+13.9% ± 1.0)** | +16.4% ± 1.5 / +11.5% ± 1.1 | 85,601 (+2.4% ± 0.6) | +3.3% ± 0.9 / +1.4% ± 0.8 |
-| **the precise list** | 64,110 (+11.2% ± 0.9) | +13.0% ± 1.2 / +9.4% ± 1.5 | **86,746 (+3.8% ± 0.5)** | +4.6% ± 0.9 / +2.9% ± 1.0 |
-| the precise search's own (complexity 90) | 66,018 (+14.5% ± 0.8) | +14.6% ± 1.3 / +14.4% ± 1.1 | 86,474 (+3.4% ± 0.6) | +4.3% ± 0.8 / +2.5% ± 1.0 |
+| the precise one before | 62,847 | 64,044 / 61,649 | 78,543 | 79,677 / 77,409 |
+| **the casual list** (as before) | **63,877 (+1.6% ± 0.5)** | +0.9% ± 0.7 / +2.5% ± 0.8 | 80,345 (+2.3% ± 0.3) | +1.7% ± 0.4 / +3.0% ± 0.4 |
+| **the precise list** | 63,566 (+1.1% ± 0.6) | +0.9% ± 0.7 / +1.4% ± 0.8 | **81,514 (+3.8% ± 0.2)** | +2.3% ± 0.4 / +5.3% ± 0.3 |
 
-Against each other: the casual list is +2.6% ± 0.7 over the casual one
-before; for the precise player the precise list is +1.3% ± 0.6 over the
-casual one.
+**What the rule cost.** Until round 106 a pressed combo's icon stayed up,
+so a player quick enough could press it again. On the same seeds the lists
+of round 98 had played 65,518 (casual) and 86,716 (precise) that way: 2.5%
+and 9.4% too much. With the precise one, Kay's combo was pressed 42 times a
+fight then and 31 times under the rule, Liino's 12 and 8.
 
-Each player had a guided search with rollouts in every round. The casual
-one kept nothing that held on fresh seeds; the precise one kept three
-edits, of which the two rules above were worth keeping.
+The search under the casual player kept nothing. The precise list is the
+casual one with rules 1 and 3 made one, the plainest of those that
+were level at the top, by the search and by hand. Letting Arcane's battle skill light
+Kay's combo early was tried in several forms: it loses 3 to 10% to the
+precise player and is worth nothing to the casual one.
 
 ## Who contributes what
 
@@ -232,15 +227,15 @@ others' hits included;
 
 | Operator | casual: own hits | credited | precise: own hits | credited |
 |---|---|---|---|---|
-| Typhoeus | 76.2% | 40.8% | 72.8% | 36.3% |
-| Liino | 4.3% | 22.1% | 4.3% | 23.3% |
-| Arcane | 6.4% | 19.0% | 6.7% | 21.3% |
-| Kay | 13.2% | 18.1% | 16.1% | 19.1% |
+| Typhoeus | 78.1% | 42.3% | 75.5% | 39.0% |
+| Liino | 3.9% | 21.5% | 4.2% | 22.4% |
+| Arcane | 6.2% | 18.6% | 5.8% | 19.4% |
+| Kay | 11.8% | 17.6% | 14.4% | 19.1% |
 
-The team is three buffers around Typhoeus: her basic attacks are 71% of the
+The team is three buffers around Typhoeus: her basic attacks are 73% of the
 casual player's damage, and nearly half of what her hits deal is her
 teammates'. Kay's own damage is mostly the Arts Bursts her battle skill
 sets off.
 
-SP: 13.8 a second for the casual player (Typhoeus's attacks 4.9 of it,
-skills 1.7), 0.3 a second lost at the cap.
+SP: 13.8 a second for the casual player (Typhoeus's attacks 5.1 of it,
+skills 1.5).

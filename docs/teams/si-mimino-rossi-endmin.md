@@ -6,8 +6,9 @@ sweep of Mimino's slot. This page keeps this team's history; "the example"
 below is this team's list, in examples/variants/ since round 86. Its
 numbers are those of their day: on the engine since round 91 and with the
 casual player since round 93 the list plays 69,218 precisely and 54,430
-casually (32 seeds from 1001). Neither it nor the sweep was played again
-under the rules since round 97, which cost other teams' lists 6 to 14%.
+casually (32 seeds from 1001). Under the rules since round 106 the list,
+unchanged, plays 60,506 and 49,609 (128 seeds from 40001); the sweep wasn't
+played again.
 
 The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
 with full ultimate energy at the start and from zero, as the
