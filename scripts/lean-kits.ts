@@ -1,8 +1,11 @@
 // Made-up kits for the lean core beside the engine: two operators without weapon, gear or potentials, "a" whom the player
 // controls and "b" beside them, whose skills, buffs and triggers whoever makes them writes: a rule's test
 // (tests/helpers/lean-rules.ts) or chance (lean-made-up.ts).
+//
+// A skill whose test says nothing else lasts 30 frames, lets the next press in after 20 and hits on 5 (`plain`); a combo's
+// icon is up for 6 s. The kit compiler refuses a buff nothing gives and a stack nothing gains, here too: `never` gives it.
 import { createContext, type ArtsElement, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type SkillData, type SkillTiming, type SkillType, type StackDef, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, compareFight, compileFight, energyAtStart, engineReplay, pressesOf, type Names, type Player } from "@efsim/lean";
+import { LeanCore, compareFight, compileFight, energyAtStart, engineReplay, pressesOf, type Names, type Presses as CorePresses, type Report } from "@efsim/lean";
 import { readFight } from "./lean.ts";
 
 export type Name = "a" | "b";
@@ -39,6 +42,8 @@ export const strike: Act = { kind: "battle" };
 export const raises = (id: string, value: number, more: Partial<KitBuff> = {}): KitBuff => ({ id, label: id, target: "self", duration: 2, modifiers: [{ zone: "damageBonus", value }], ...more });
 /** A trigger on what its operator does. */
 export const when = (id: string, on: KitTrigger["on"], action: KitTrigger["do"][number], more: Partial<KitTrigger> = {}): KitTrigger => ({ id, on, by: "self", do: [action], ...more });
+/** A trigger that is there and never acts. */
+export const never = (id: string, action: KitTrigger["do"][number]): KitTrigger => when(`never ${id}`, { event: "fightStart" }, action, { if: { enemyVulnerable: 4 } });
 export const gives = (buff: string) => ({ kind: "buff", buff }) as const;
 export const inflict = (element: ArtsElement, stacks = 1): KitApplication => ({ kind: "infliction", element, stacks });
 export const onCast = (kind: "battle" | "combo" | "ultimate"): KitTrigger["on"] => ({ event: "cast", kinds: [kind] });
@@ -103,13 +108,16 @@ export function fightOf(kits: Partial<Record<Name, Kit>>, more: More): { readonl
 /** Skills by the frame each is pressed on ("a.strike"). */
 export type Presses = readonly (readonly [frame: number, skill: string])[];
 
+export const rotationOf = (presses: Presses) => presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
+
 export interface PlayedByBoth {
+  readonly data: GameData;
   readonly model: object;
-  readonly by: Player;
+  readonly by: { readonly presses: CorePresses };
   /** What the operators start with. */
   readonly energy: readonly number[];
   readonly names: Names;
-  readonly report: ReturnType<LeanCore["playOne"]>;
+  readonly report: Report;
   /** Where the engine and the core come to something else. */
   readonly problems: readonly string[];
 }
@@ -118,9 +126,9 @@ export interface PlayedByBoth {
 export function playBoth(kits: Partial<Record<Name, Kit>>, presses: Presses, more: More = {}): PlayedByBoth {
   const { data, scenario } = fightOf(kits, more);
   const { model, names } = compileFight(data, scenario);
-  const rotation = presses.map(([at, skill]) => ({ at, skill, operator: IDS[skill.slice(0, 1) as Name] }));
+  const rotation = rotationOf(presses);
   const by = { presses: pressesOf(names, rotation) };
   const energy = energyAtStart(names, scenario);
   const report = new LeanCore(model, "checked").playOne(1, by, { energy, record: true, looks: true, endState: true });
-  return { model, by, energy, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
+  return { data, model, by, energy, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
 }

@@ -56,8 +56,8 @@ export class ComparedFight {
     this.core = new LeanCore(this.compiled.model, "checked");
   }
 
-  /** The engine's run by the rules against the core's: by the engine's presses, and by the list itself. */
-  compare(seed: number): Comparison {
+  /** The engine's run by the rules against the core's: by the engine's presses, and by the list itself, whose report comes along. */
+  compare(seed: number): Comparison & { readonly report: Report } {
     const { names } = this.compiled;
     const { run, ctx } = this.engineRun(seed);
     const engine = engineReplay(ctx, run.rotation);
@@ -65,7 +65,7 @@ export class ComparedFight {
     const byPresses = compareFight(engine, this.core.playOne(seed, { presses: pressesOf(names, run.rotation) }, how), names);
     const own = this.core.playOne(seed, { rules: compileRules(names, this.list, this.player) }, how);
     const byRules = [...compareRun(run, own, names), ...compareFight(engine, own, names).problems];
-    return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)] };
+    return { ...byPresses, problems: [...byPresses.problems, ...byRules.map((x) => `by its rules, ${x}`)], report: own };
   }
 
   /** What differs between the two states in the middle of a fight, at each of some frames. */

@@ -1,6 +1,11 @@
 // Every number and word the lean core is handed must matter: one of them changed, and the fight that shows it is another
 // (docs/design/lean-core.md, principle 11). Changed are the made-up fights of the rules' own tests, which run here first,
 // and in the example team's fight what no made-up one shows. What none shows is listed here with why.
+//
+// Five minutes and more, in background mode:
+//   npx vitest run --config vitest.logs.config.ts tests/slow/lean-mutations.test.ts --reporter=default --reporter=./scripts/vitest-progress.ts
+// and with EFSIM_LEAN_PLACES='<regexp>' before it, some seconds: only the places it matches, as `triggers\[\]\.cooldown`,
+// those listed below too, and which of them have no other value to try.
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
@@ -31,7 +36,12 @@ const UNSEEN: readonly (readonly [place: RegExp, why: string])[] = [
   [/^\.model\.triggers\[\]\.actions\[\]\.what\.giveSp\.(basic|combo|none)/, "the SP comes with battle skills and ultimates"],
 ];
 
+/** Only these places are tried, where someone asks for some. */
+const ASKED = process.env["EFSIM_LEAN_PLACES"];
+const asked = new RegExp(ASKED ?? "");
+
 interface Played {
+  readonly test: string;
   readonly model: object;
   readonly by: Player;
   readonly energy: readonly number[];
@@ -42,23 +52,32 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
   const { model, names } = compileFight(data, scenario);
   // Not the example's own list, which the searches keep changing.
   const list = resolveRuleList(data, scenario.team.map((build) => build.operator), fixedRules("akekuri"));
-  const fights: Played[] = [...madeUpFights, { model, by: { rules: compileRules(names, list, USUAL_PLAYER) }, energy: energyAtStart(names, scenario) }];
-  const places = fights.map((fight) => byPlace(leavesOf(fight)));
+  const fights: Played[] = [...madeUpFights, { test: "the example team's fight", model, by: { rules: compileRules(names, list, USUAL_PLAYER) }, energy: energyAtStart(names, scenario) }];
+  const places = fights.map((fight) => byPlace(leavesOf({ model: fight.model, by: fight.by, energy: fight.energy })));
   const seen = new Set<string>();
-  const tried = new Set<string>();
+  /** With the first fight that has it and what it is there. */
+  const tried = new Map<string, string>();
   for (const [i, fight] of fights.entries()) {
     const plain = played(fight);
     for (const [place, leaves] of places[i] ?? []) {
       if (seen.has(place)) continue;
       const tries = i < madeUpFights.length || isListed(place) ? FEW_TRIES : TRIES;
       const others = changesOf(tries, leaves, new Set(places.flatMap((x) => x.get(place)?.map(({ value }) => value) ?? [])));
-      if (others.length > 0) tried.add(place);
+      const [first] = others;
+      if (first && !tried.has(place)) tried.set(place, `${place}: ${JSON.stringify(first[0].value)} in "${fight.test}", as ${JSON.stringify(first[1])} the same fight`);
       if (others.some(([{ path }, other]) => played(withLeaf(fight, path, other) as Played) !== plain)) seen.add(place);
     }
   }
-  const unseen = [...tried].filter((place) => !seen.has(place));
+  const unseen = [...tried.keys()].filter((place) => !seen.has(place));
+  const told = (of: readonly string[]) => of.map((place) => tried.get(place));
+  if (ASKED !== undefined) {
+    const all = new Set(places.flatMap((x) => [...x.keys()]));
+    expect(all.size, `places that ${ASKED} matches`).toBeGreaterThan(0);
+    expect({ unseen: told(unseen), untried: [...all].filter((place) => !tried.has(place)) }).toEqual({ unseen: [], untried: [] });
+    return;
+  }
   expect(tried.size).toBeGreaterThan(250);
-  expect(unseen.filter((place) => !isListed(place))).toEqual([]);
+  expect(told(unseen.filter((place) => !isListed(place)))).toEqual([]);
   expect(UNSEEN.filter(([known]) => !unseen.some((place) => known.test(place)))).toEqual([]);
 });
 
@@ -75,10 +94,10 @@ function played({ model, by, energy }: Played): string {
   }
 }
 
-/** The leaves of each place; without a test's own presses. */
+/** The leaves of each place that is asked for; without a test's own presses. */
 function byPlace(leaves: readonly Leaf[]): Map<string, Leaf[]> {
   const places = new Map<string, Leaf[]>();
-  for (const leaf of leaves) if (!leaf.place.startsWith(".by.presses")) places.set(leaf.place, [...(places.get(leaf.place) ?? []), leaf]);
+  for (const leaf of leaves) if (!leaf.place.startsWith(".by.presses") && asked.test(leaf.place)) places.set(leaf.place, [...(places.get(leaf.place) ?? []), leaf]);
   return places;
 }
 

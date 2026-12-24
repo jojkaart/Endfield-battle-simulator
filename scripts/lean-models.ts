@@ -6,9 +6,8 @@ import { join } from "node:path";
 import { readScenario } from "@efsim/cli";
 import { rulesScenario, type Build, type GameData } from "@efsim/engine";
 import type * as Lean from "@efsim/lean";
-import { fightOf } from "./lean-kits.ts";
-import { madeUp, type About } from "./lean-made-up.ts";
 import { drawsFrom, oneOf } from "./lean-random.ts";
+import { compareSorts, madeUpFights, told } from "./lean-same.ts";
 import { everyKit, otherBuilds, type Fight, type NamedBuild } from "./lean.ts";
 
 interface Team extends NamedBuild {
@@ -17,16 +16,6 @@ interface Team extends NamedBuild {
 
 type Compiler = Pick<typeof Lean, "compileFight">;
 
-/** What a compiler makes of a team, as text; a field left undefined is seen too. Refused by name, or did the compiler stop? */
-function modelOf({ compileFight }: Compiler, { data, scenario }: Team): { readonly text: string; readonly how: "compiled" | "refused" | "stopped" } {
-  try {
-    const { model, names } = compileFight(data, scenario);
-    return { text: JSON.stringify({ model, names }, (_, value: unknown) => (value === undefined || Number.isNaN(value) ? String(value) : value)), how: "compiled" };
-  } catch (error) {
-    // Each commit has its own class of refusal.
-    return { text: String(error), how: error instanceof Error && "gaps" in error ? "refused" : "stopped" };
-  }
-}
 
 function* examples(data: GameData): Generator<Team> {
   for (const file of readdirSync("examples", { recursive: true, encoding: "utf8" }).filter((x) => x.endsWith(".scenario.json")).sort()) {
@@ -50,14 +39,6 @@ function* randomTeams(fight: Fight, count: number): Generator<Team> {
   }
 }
 
-function* madeUpKits(count: number): Generator<Team> {
-  for (const about of ["hits", "applying", "paths", "control"] satisfies About[]) {
-    for (let seed = 1; seed <= count; seed++) {
-      const { kits, frames, controlImmune } = madeUp(seed, about);
-      yield { name: `made-up kits (${about}) ${seed}`, ...fightOf(kits, { durationFrames: frames, target: { controlImmune } }) };
-    }
-  }
-}
 
 /** One thing changed at random in a random team's kits: most often something the compiler refuses. */
 function* oddKits(fight: Fight, count: number): Generator<Team> {
@@ -81,31 +62,14 @@ function objectsIn(value: unknown): object[] {
 /** Says how many teams of each sort are the same; the first that differ, with the first place where they do. */
 export function sameModels(fight: Fight, [theirs, ours]: readonly [Compiler, Compiler], count: number, say: (line: string) => void): boolean {
   const { data, scenario } = fight;
-  const sorts: readonly (readonly [string, Iterable<Omit<Team, "data"> & { readonly data?: GameData }>])[] = [
+  const sorts: readonly (readonly [string, Iterable<NamedBuild & Partial<Team>>])[] = [
     ["example scenarios", examples(data)],
     ["the census' teams", everyKit(fight)],
     ["other builds", otherBuilds(data, scenario)],
     ["random teams", randomTeams(fight, count)],
-    ["made-up kits", madeUpKits(count)],
+    ["made-up kits", madeUpFights(count)],
     ["odd kits", oddKits(fight, count)],
   ];
-  return sorts.map(([sort, teams]) => {
-    let [same, different] = [0, 0];
-    const how = { compiled: 0, refused: 0, stopped: 0 };
-    for (const team of teams) {
-      const [then, now] = [theirs, ours].map((compiler) => modelOf(compiler, { data, ...team })) as [ReturnType<typeof modelOf>, ReturnType<typeof modelOf>];
-      how[now.how]++;
-      if (then.text === now.text) same++;
-      else if (different++ < 3) say(`  ${team.name} DIFFERS: ${firstDifference(then.text, now.text)}`);
-    }
-    say(`${sort}: ${same} the same (${how.refused} refused by name, ${how.stopped} stopped by an error), ${different} different`);
-    return different === 0;
-  }).every(Boolean);
-}
-
-function firstDifference(then: string, now: string): string {
-  let at = 0;
-  while (then[at] === now[at]) at++;
-  const around = (text: string) => text.slice(Math.max(0, at - 80), at + 80);
-  return `\n    then …${around(then)}…\n    now  …${around(now)}…`;
+  const compiling = ({ compileFight }: Compiler) => (team: NamedBuild & Partial<Team>) => told(() => compileFight(team.data ?? data, team.scenario));
+  return compareSorts(sorts, [compiling(theirs), compiling(ours)], say);
 }

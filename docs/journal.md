@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 456 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 457 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 114: the lean core's tools
+
+**Goal:** share 1 of the backlog after round 110, themes 1 to 7: what made work on the lean core slow, or let an error by.
+No rule of the core changes.
+
+**Done**, a commit a theme:
+
+- *A built core is kept once*, in the main checkout's cache, for every worktree and `--at` copy; before, each built its
+  own, some 40 s. No lock: whoever finds none builds in their own folder and renames the result into place, so two at
+  once cost one build twice and never a wait. Four builds at once from two copies ended with the same bytes.
+- *`lean.ts`'s long commands end with a done line*, after an error too.
+- *`break` says what holds a line*: a rule's test, a comparison only, or nothing. `--tests` asks some files alone.
+- *`random` plays on after a difference* and lists every seed; one that is meant to differ is known by its seed (`MEANT` in
+  lean-made-up.ts) and no failure; the last line says what the fights had, so that 100 equal ones without the thing they
+  were run for show it.
+- *`same --against <ref>`*: both commits' compiler, player and core over 546 fights, exactly equal, in about a minute.
+  *`speed --against <ref>,…`* does what the lean-cost probe did, which is gone.
+- *The mutation test names the fight* that has an entry nothing shows, and takes some entries alone: seconds in place of
+  five minutes.
+- *"To add a feature"* has the generator's line, the count of instructions, and a small grid over a rule's own numbers,
+  with a helper that names the first cell in which the engines part.
+
+**Found on the way:**
+
+- The probe that played the examples' rotations on both engines had stopped working in round 107: every example but one
+  "differed", since the comparison had begun to ask for what the probe didn't record. Nobody had run it since. As a test
+  it can't happen again. All the examples are equal, the three that differed in round 96 too.
+- A finisher can come again after a later Stagger (stagger.rs `take`, `finished = false`): only the example teams' whole
+  fights noticed when that line went. It has a test on a made-up kit now.
+- lean-core.md named three seeds that differ for a meant reason and were equal by now. It names the list instead.
+
+**The review** found three tools that said "proved" where nothing was, all fixed: `same` called a core equal that had lost
+a rule of Corrosion's (305 of 305: no example team has it; the made-up kits of `random` are in it now, and find it);
+`break` took a test that was red anyway, or a file that didn't load, for one that holds; a seed of `MEANT` passed
+whatever its difference was. And cargo, which goes by the files' times, could have kept another state's core under a key,
+now for every checkout: the key is a flag of the build.
+
+**Decided against:** a parameter for the advice in bench-noise.ts (bench and lean.ts have different options, a sentence each
+is less); a helper that finds a frame with a quick or slow draw (one test needed it).
 
 ## 2026-12-24: Round 108, the build: the gear step that plays less ends behind, and is dropped
 
@@ -343,91 +383,3 @@ Decisions:
 
 The places are in a new folder (`<queue>.places`): a process on older
 scripts empties the old one (`.pruned`) once the machine is up 30 min.
-
-## 2026-12-23: Round 109: the kit compiler at a third of the time
-
-Goal: the gear search compiles a team for each candidate, and compiling one
-costs more than two fights. The owner expects an order of magnitude: 2.3 ms
-where it takes about 20, on examples/variants/si-gilberta-rossi-akekuri and
-examples/typhoeus-arcane-liino-kay, the compiled fight the same to the byte.
-
-**Plan.** The compiler's shape stays: the same files, the same parts, each
-function still said once. Only how a part finds what it needs changes:
-
-1. *Who hears an event* (listeners.ts, a third of the time): `hear` asks each
-   of the team's triggers about each of about a thousand events, and copies
-   the trigger's `on` each time. Instead the triggers are sorted once by the
-   event types they can match (the engine's `onEventTypes`, which its own
-   `runTriggers` uses and a test holds), and `hear` asks those of the event's
-   type.
-2. *Damage classes* (classes.ts, a quarter): what a panel gives each zone is
-   worked out once per operator, not per class and zone; the buffs that reach
-   an operator with some modifier are picked once per operator; an equal class
-   is found by its text in a Map, not by deep equality.
-3. *What is left* after those, by profile: a value worked out twice in one
-   compile is worked out once, a list walked for each entry gets a Map where it
-   is made.
-
-Proof: `node scripts/lean.ts models --against <ref>` (new) compiles the
-examples, the census' teams, other builds, random teams, made-up kits and kits
-with one thing changed at random by both commits' compilers, and compares the
-model, the names or the refusal as text. `speed --against`
-times both compilers in turn.
-
-*The simplest version considered* is steps 1 and 2 alone; step 3 only as far
-as the target asks. *Not planned:* two stages, kits first and gear after. It
-would give the compiler a second value to hand around and every function a side
-to be on. If the steps end above the target, what it would buy is measured
-before it is built.
-
-**What came of it.** ×0.30 of the CPU on both teams (95% 0.28 to 0.32; 17.7 →
-5.2 ms and 24.5 → 7.4 ms, medians), ×0.38 for the first compile in a process
-(78 → 31 and 108 → 41 ms): 3.3 times faster, not ten. The best of 40 say 15.1 →
-4.0 and 23.0 → 5.8 ms. The target of 2.3 ms isn't reached; lean-core.md "Speed"
-has the table and what is left.
-
-- *The listeners* ask by the event's type: 55,167 questions became 7,590 and
-  94,900 became 14,923, of which 560 and 638 are answered yes. The largest gain.
-  Filing them by the skill, buff or status they name too, the owner's idea,
-  left 2,187 and 2,943 and took the compile to ×0.27. The code review found
-  that the names are a second copy of part of the engine's `eventMatches`: a
-  made-up trigger on a heal that names a buff was missed without a word, and
-  one filed under a wrong name passed the test and `models`. 46 lines for a
-  tenth of what is left: out.
-- *Damage classes*: the panel read once per operator, an equal class found by
-  its text.
-- *A hit's fields*: taking forty fields out of each hit to see whether one is
-  unknown was 0.14 ms; a set of the known names does it, in 21 lines fewer.
-- *Taken out again*: numbers of parts by name, the buffs by the attribute they
-  raise, the engine's contexts kept, and the engine's rule of what needs a
-  fight said a second time. Each bought 3 or 4%, together a tenth, for 45
-  lines.
-- The compiler is 37 lines longer: the class for a panel's attributes as
-  modifiers (classes.ts), the one walk for a buff's givers (buffs.ts), the walk
-  that finds the controls a kit asks for (team.ts), which was a search in the
-  kit's JSON, and the triggers by type (listeners.ts); the hits are 31 shorter.
-
-**Fewer questions still?** The owner asked whether 2,000 aren't far too many.
-Tried on the Typhoeus team while the names were in, its listeners at 0.50 ms: making the events and
-the tables with nobody asked takes 0.21; passing over the kinds of event nobody
-listens to gains nothing (0.50); and if every status and heal event, the only
-ones with a dimension an answer could be shared over, cost nothing at all, 0.32
-would be left, above the 0.25 the try was to reach. So nothing was built.
-
-**Proof:** 1,674 teams the same against e0d030ed (`models --against e0d030ed
---lists 200`), none different: 131 of them are the same refusal by name, 3 the
-same error of the compiler, on kits changed at random. After the merge of round
-107's contribution, 1,686 the same against main 4a9b071d, none different.
-
-**The hand-over,** a second small change: the core looks for the place of a
-misfit only after a plain read failed (a load ×0.70 on the Typhoeus team,
-inside the noise on the Gilberta team). One running core for all fights, loaded
-again when another plays, was built and taken out: the two together were ×0.97
-of a candidate on 6 seeds on one team and inside the noise on the other, and
-every change of fight cost 2 to 3 ms, which a search on two starts in turn pays
-each time.
-
-**For a gear step:** a third of its compiles are a team at its other start. For
-all 107 example fights that compile, both starts give the same fight but for
-the operators' `energyAtStart`, so one compile can serve both. The place for it
-is a play's arguments: the roadmap has it as the lean core's next step.
