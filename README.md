@@ -54,7 +54,9 @@ the 2026-12-16 update that added Mimino).
   trigger during its cooldown is lost, and pressing a combo uses its icon
   up. The last one cost a list written before it up to 9% of its damage, so
   most example lists were searched again; what the pages under docs/teams/
-  still hold from before says of which day it is.
+  still hold from before says of which day it is. Four of the teams there have
+  new lists since (2026-12-24), one for a casual player and one for fast
+  reactions: +7.5 to +9.7% for the casual player, with fewer rules.
 - **A faster core** (`packages/lean`, Rust) plays every rule list, the
   search for better lists and gear for them, checked fight by fight against
   the first engine; a search takes a third of the time it took. The first
