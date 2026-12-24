@@ -983,12 +983,12 @@ Xaihi's and Antal's only buff the team; it reaches them, but no share of
 that buff's credit goes to Gilberta.
 
 *Worked example*: Si, Gilberta, Rossi and Akekuri from empty gauges (the
-casual list, seed 1001). Rossi's efficiency is 116.0% and 7 points of
-Gilberta's: 7 / 123.0 = 5.7% of her energy, 43.8 of 770. Her ultimates'
-landings deal 6.11 million of the team's 21.46, so Gilberta gets 0.35
-million, 1.6 points. The landings' credits give it up as they stand:
-Rossi herself 0.19, Gilberta 0.08, Si 0.05, Akekuri 0.03. With full
-gauges at the start it is 4.9%, for the first ultimate was nobody's gift.
+casual list of round 118, seed 1001). Rossi's efficiency is 116.0% and 7
+points of Gilberta's: 7 / 123.0 = 5.7% of her energy. Her ultimates'
+landings deal 7.07 million of the team's 23.30, so Gilberta gets 0.40
+million, 1.7 points. The landings' credits give it up as they stand:
+Rossi herself 0.23, Gilberta 0.09, Si 0.05, Akekuri 0.03. With full
+gauges at the start it is 5.1%, for the first ultimate was nobody's gift.
 
 The report prints the energy share beside the SP share, and one line of
 where the team's energy came from (cli rules.ts `EnergyRecord`).
