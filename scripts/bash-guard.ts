@@ -135,7 +135,8 @@ export function refusal(command: string): string | undefined {
 export function mergeStatRefusal(command: string): string | undefined {
   // Quoted text (a commit message, a search pattern) is no merge: each quoted part becomes one placeholder word.
   const unquoted = command.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''");
-  for (const m of unquoted.matchAll(/(?:^|[\s;&|(])git\s+merge(?=\s|$)([^;&|\n]*)/g)) {
+  // git's own options may stand before its command (`git -C . merge`; round 110).
+  for (const m of unquoted.matchAll(/(?:^|[\s;&|(])git\s+(?:(?:-[Cc]\s+\S+|-(?![Cc]\s)\S+)\s+)*merge(?=\s|$)([^;&|\n]*)/g)) {
     const words = (m[1] ?? "").trim().split(/\s+/).filter(Boolean);
     // -n alone or among short flags (-qn).
     if (words.some((w) => w === "--no-stat" || w === "--abort" || w === "--continue" || w === "--quit" || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(w))) continue;

@@ -508,6 +508,8 @@ describe("scripts/bash-guard.ts", () => {
     expect(refusal("git merge --ff-only 75a0885")).toMatch(/git merge that prints its diffstat/);
     expect(refusal("git status && git merge --stat main")).toMatch(/git merge that prints its diffstat/);
     expect(refusalText("git status && git merge main", refusal("git status && git merge main") ?? "")).toMatch(/Nothing in this call ran/);
+    for (const c of ["git -C . merge main", "git -c user.name='x y' --no-pager merge -q main", "git -C --no-stat merge main"]) expect(refusal(c), c).toMatch(/git merge that prints its diffstat/);
+    for (const c of ["git -C . merge --no-stat main", "git --no-pager log merge", "git -C . merge-base a b"]) expect(refusal(c), c).toBeUndefined();
     expect(refusal("git merge --no-stat main")).toBeUndefined();
     expect(refusal("git merge -n --ff-only 75a0885")).toBeUndefined();
     expect(refusal("git merge -qn main")).toBeUndefined();
