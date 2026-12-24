@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 461 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 463 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -39,6 +39,46 @@ the one to count from; and a third of the icon delays hold another press, which
 makes them long without anybody being slow.
 
 New probes: scripts/probes/player/cue-causes.ts and lists-by-player.ts.
+
+## 2026-12-24: Round 113, the build: no search needs the old engine
+
+**Goal.** Build the plan of the entry before last with its review's changes: the guided search's analysis on the old engine
+goes, the rollouts run in every round. Not more code than the plan said.
+
+**What was done** ([rules.md](design/rules.md#what-a-guided-search-tries-round-113) has the tables).
+
+- policyguide.ts (935 lines) became ruleedits.ts (about 210): the edits read from the list and the kits, and how an edit
+  is judged. guided.ts plays on the core alone, in one thread. Gone with the analysis: `--rollouts`, `--edits`, gear-loop's
+  `--candidates`, `--workers` on `gear`, `gear-loop` and `rules --guided`, the old driver's `frame` hook, rule-runs' and measure's
+  `--guide`, three probes of the plan (at c245b12a). Code, scripts and tests are some 1,200 lines shorter.
+- Against the search before, from 35 lists: **+4.05 ± 1.04%** on fresh seeds, worst −2.01 ± 0.35%, CPU 5,923 → 1,941 s. The
+  limits fixed for the plan (−1% on average, −3% on one list) hold. Reading other fights each round and the twelve rounds
+  were chosen on these same lists.
+- *Two ultimates pressed together* in place of their own rules (the plan review's finding): built, then dropped. As an edit of
+  the 35 final lists it repeats (+0.28 ± 0.15%, with other seeds throughout +0.32 ± 0.15%), and the Gilberta team's rule for
+  three ultimates, split into three, is found again (+4.96 ± 0.71%, without it +1.12). But the four whole searches that
+  kept one end +1.89 ± 1.62% apart from the same searches without it (+4.7, +3.8, +1.6, −2.6%), all 35 +0.22 ± 0.19%, for
+  8% more CPU. The code review had fixed the limit: over 2 standard errors, or it goes
+  ([diff](tried/2026-12-24-guided-ultimate-pairs.diff)).
+- *Twelve rounds* instead of six: +0.38 ± 0.21% on average, all of it from the 4 of 35 searches that six had cut short
+  (+3.3 ± 1.0% there). Kept: it is one number, and the other searches end as before.
+- *Spare SP at 150 beside 200*: −0.40 ± 0.28% in whole searches. Dropped.
+- One `gear-loop`, two rounds, Gilberta team, casual: 147 → 81 s of CPU, its end the same +6.8% over the start.
+
+**Decisions.**
+
+- The gain is the rollouts', not the deletion's: with the analysis left in beside the rest twelve searches end +0.11 ± 0.22%
+  better, at twice the CPU. The doc says so now.
+- What a search keeps is tested on fights nobody plays: the test says what each edit is worth by seed (tests/rule-searches.test.ts
+  "what the guided search keeps"). The review had broken the search in 17 ways, and no test noticed nine.
+- The tables "Ideal combos" and "Achievement" are gone; whether something replaces them is asked of the owner.
+
+**Problems.** The first build wasn't the plan's search on one list: a random edit that was one of the round's own used to be
+drawn again, and wasn't any more. Playing the plan's lists again and comparing the final lists rule by rule found it; the tests
+hadn't.
+
+**After the merge of round 116**, which took the report's fallback out, nothing used the pool of old-engine workers
+(rulespool.ts, rulesworker.ts, `rules --workers`): deleted.
 
 ## 2026-12-24: The lean core or nothing for a rule list (round 116)
 
@@ -129,6 +169,46 @@ guided search undecided. Its diff is kept in docs/tried/.
 
 **For the next round on speed:** three quarters of a gear step is playing. What the shares of a "gear candidate" promise is
 to be checked with how often a command does that: a quarter of a candidate was a tenth of the step.
+
+## 2026-12-24: Round 113: the guided search without the old engine, planned
+
+**Goal.** Plan how the guided search's analysis (`guideRules`), the last thing in a search that needs the old engine, moves to
+the lean core, and try the riskiest part of the plan. No finished code; the plan is to be reviewed first.
+
+**The plan** ([rules.md](design/rules.md#what-a-guided-search-tries-round-113), as built; the plan's own text is at c245b12a): it doesn't move, it goes. The
+rollouts, 3 to 6 s a round since round 111, run in every round, each time from other fights. A last rule that spends spare SP
+is the one of its findings worth keeping, and it needs no look at the fight. The core gets no line, kind or field; some 640
+lines of policyguide.ts and 110 of guided.ts go.
+
+**What was measured.**
+
+- *Where the CPU goes*, two rounds, casual player: the analysis is 41 of 63 s (Typhoeus, Arcane, Liino, Kay) and 78 of 105 s
+  (Si, Gilberta, Rossi, Akekuri). Compiling and handing over is half a second.
+- *What each kind of edit is worth*: one round's edits of every source on 33 lists, for both players, two draws: 132 rounds, 8,225
+  edits. Without the analysis' six kinds a round's kept edit gains 0.11 ± 0.10% less, without the
+  rollouts 3.94 ± 0.89% less. On the 92 rounds from finished lists: 0.02 ± 0.08 and 1.66 ± 0.29%.
+- *The kept logs of rounds 98 to 111* say the same less sharply: of the kept edits 6 were the analysis' (four times a giver
+  held, one chain, one spare SP), some 15 the rollouts', which until now ran only after a round that had kept nothing. None was
+  split by the start.
+- *Whole searches*, from 35 lists: the plan's final lists are 3.67 ± 0.93% better than today's on 96 fresh seeds, at 30% of the
+  CPU (1,761 against 5,923 s). The worst is −1.37 ± 0.41%.
+
+**Decisions.**
+
+- The limits were written down before the searches' first table: at most 1% worse on average, no list worse by over 3%.
+- The first form of the plan played the same three fights' rollouts each round. It was 2.58 ± 0.89% better on average but broke
+  the second limit (−4.41 ± 0.70% on Si, Perlica, Rossi, Akekuri): after a round that kept nothing the next one asked the same
+  again. With other fights each round it holds. This was changed after 18 searches; the 18 finished lists not among them
+  give +1.91 ± 0.81%, worst −1.37%.
+- The rollouts' cues at a moment stay in the core (tries.rs, 13 lines), though round 111 meant them to go now: the core
+  answers what held, by the same code the player looks with.
+
+**What the numbers don't say.** The bare and weakened lists' searches as they are ran at 72fefa0a, all others at f4ed7407, which
+differs in the rollouts by the review of round 111. The census looked through 8 fights a start for the analysis, the search
+32. Each list was searched once a side, so one row of the table is mostly chance; only the averages and the limit are read.
+
+**Next.** The plan's review; then building it, by one agent. The owner should hear before that the search's table "Ideal
+combos" goes with it: the search began with their idea.
 
 ## 2026-12-24: What the lean core refuses of a fight, and that no list meets it
 
@@ -305,72 +385,3 @@ in a copy of the old engine all 25,688 gains of the five teams and two players a
 own frame, not the one before. It has a test now.
 
 **Next.** What a guided search still needs the old engine for is `guideRules` (stage 4).
-
-## 2026-12-24: Friction round 110: the paperwork
-
-Goal: close friction round 110 after its triage and its two agents had merged, from main at a0cdf703.
-
-- **The new backlog** (docs/friction/2026-12-24-backlog-after-round-110.md) is the triage's text cut into 38 numbered themes
-  in six shares, so that `friction.ts size` and `--split` read it. Each theme got the files its reports name, held to the
-  share's own list. The triage's text wasn't judged again.
-- **Against what A and B did**: one theme fell away (the slow lean tests are named as not run, 8738e2c0), and B's leftover
-  came in (81 of 406 test files read scripts/ whole through the CLI; its weight, 2, is this entry's guess). The three points
-  waiting for round 106's icon rule wait for nothing any more: it is merged, and it left the reading `ready` of
-  combo-window-cooldown as it was.
-- **Every one of the 192 points has its outcome**, written by a script from the triage's lists: 26 done, 80 in the backlog,
-  14 waiting or just freed, 8 in the roadmap or the open problems, 64 closed.
-- **The old lists stay where they are.** The backlog after round 84 keeps "Parked" and the accuracy list, and the new one
-  links them: copying some 200 lines from round to round is what let them go stale. A theme of the fifth share checks the
-  accuracy list once and moves the rest to the open problems.
-
-**Problem.** The brief left round 107's lean-diagnosis report out as not triaged, but the triage has a verdict for each of its
-three points, so it was closed with the others. As in rounds 73 and 84 the final checks weren't in the brief; premerge's
-step records had them (a theme of the second share is about that).
-
-Documents alone: no code changed, no snapshots:update was needed.
-
-## 2026-12-23: Contribution on the lean core, and what passes on ultimate energy
-
-Round 107, stage 3's step 4 ([plan](design/lean-core-stage3.md#step-4-what-contribution-reads)).
-
-**Goal.** `rules --contribution` played the whole report on the old engine. It should come from the core's fights without
-making a fight that doesn't ask slower, with the same numbers. Then two changes the owner had decided.
-
-**What was done.**
-
-- A landing's raises name a status or the Stagger as well as a buff, and the record has what the enemy suffered and by whom.
-  packages/lean contribution.ts works the report out from that; who made each stack is counted there, not in the core.
-- The old engine's report is deleted, with the five things it kept for it alone. A team or list the core can't play gets the
-  rest of the report, and a line saying what is lacking.
-- *A recorded burst isn't SP-funded* (Si's Artful Intent): the hits it replays have been through the SP share already. The
-  SP-funded damage of her teams is a quarter to a half less. It moves credit where a teammate gives SP: from Akekuri to Si,
-  1.5 points on their team's page and 1.7 on Estella's.
-- *The energy share* (rules.md): an ultimate's damage goes in part to the teammate whose buff raised the energy it was paid
-  with. Today that is Gilberta's Messenger's Song alone, 5.7% of Rossi's ultimates from empty gauges.
-- The compiler's list of what each folded number was made of (folded.ts) is gone: no kit folds anything into a teammate's.
-
-**Decisions.** Credit is passed on one step only (the owner): the SP share and the energy share both read the per-landing
-split, neither reads the other. Battle skills' energy stays the receiver's, for any operator's would have given the same. The
-energy share takes for granted that an efficiency buff lasts all fight, and a test over every kit fails when one doesn't.
-
-**Proof.** 104 fights saved from the old engine before it went, 11,103 numbers: all equal but 11 credits, by at most 0.07% of
-a fight's damage. There the old report was wrong, by asking for the makers of a status by frame and not by order. After main's
-new combo rule 52 fresh fights on both engines, one seed: the same DPS, and no difference but these credits (at most 0.04%)
-and the burst's. A rule run takes as long as before steps 3 and 4 (×1.000, 0.973 to 1.027).
-
-**The review** found no wrong number. It asked for the report in a player's words, for a stricter test of what the energy
-share takes for granted, and for a test each of two rules nothing held (the order of bursts, two multiplying buffs).
-
-**Found on the way.**
-
-- "The same fight on the old engine" can't be had with `--dodge`: it gives the enemy attacks. `keepInputs` is the one option
-  the core refuses that changes nothing.
-- Faults put in one by one showed four lines of the port that did nothing, now gone, and tests that were missing: whose a
-  forced reaction is, a buff that reaches its owner alone, another operator's energy.
-- Arcane's Cluster Strike gives energy with and without her efficiency in one trigger, so an energy gain has to say which.
-- **A small lead for speed, not followed here:** damage.rs `outranked` asks, for each buff of a stack group that would raise a
-  landing, whether another of its group counts instead, and walks over all active buffs each time. It is about 5.5% of a rule
-  run's instructions: 23.0 of some 417 million over five fights (lean-instructions.ts, the Akekuri team), in a trial build
-  where the compiler had not inlined it. In the build we use it is inside `zones`, which is 41.4 million with all it does.
-
-**Next.** Step 5: what the core still refuses.

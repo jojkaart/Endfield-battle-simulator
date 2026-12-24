@@ -2,7 +2,7 @@
 // bound on the CPU it costs. A loader hook rewrites five call sites of packages/engine/src (buffs.ts buffModifiers'
 // call of buffModifiersOf; damage.ts computeDamage's hitModifiers / scaleZones / zoneTotals; situation.ts
 // damageOptions and buffPartsOf's miss; landing.ts landHit's entry) to go through counters in this process, then runs
-// one efsim command there (its pool off: pass `--workers 1` to a rules command).
+// one efsim command there.
 //   node scripts/probes/speed/buff-scans.ts -- <efsim args>
 //       the census: landings (landHit); per damage computation (computeDamage) the buffs in the state's list, those
 //       active and reaching the hitter, those whose modifiers reached the hit with a nonzero value (the buffs that

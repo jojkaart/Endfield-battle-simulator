@@ -19,6 +19,7 @@ import {
   init,
   learnability,
   playRules,
+  replayStates,
   SKILL_BUTTONS,
   visibleBuffs,
   visibleStacks,
@@ -275,17 +276,13 @@ describe("the skill buttons (engine buttons.ts)", () => {
   it.each(EXAMPLE_TEAMS)("%s: at every frame of a rules run, each button shows at most one skill", (t) => {
     const { sc, list: l } = example(t);
     const ambiguous = new Set<string>();
-    playRules(data, { ...sc, durationFrames: 60 * 30 }, l, {
-      seed: 1,
-      observer: {
-        frame: (v) => {
-          for (const b of sc.team) for (const k of SKILL_BUTTONS) {
-            const shows = buttonShows(v.ctx, v.st, b.operator, k, v.frame);
-            if (shows.length > 1) ambiguous.add(`${b.operator} ${k}: ${shows.join(", ")}`);
-          }
-        },
-      },
-    });
+    const run = playRules(data, { ...sc, durationFrames: 60 * 30 }, l, { seed: 1 });
+    const { ctx, samples } = replayStates(data, { ...sc, durationFrames: 60 * 30, rotation: run.rotation }, { every: 1 });
+    for (const [frame, st] of samples.entries())
+      for (const b of sc.team) for (const k of SKILL_BUTTONS) {
+        const shows = buttonShows(ctx, st, b.operator, k, frame);
+        if (shows.length > 1) ambiguous.add(`${b.operator} ${k}: ${shows.join(", ")}`);
+      }
     expect([...ambiguous]).toEqual([]);
   });
   it("a button casts what its kit's conditions say: Si's battle button is Artful Intent, then Initial Stroke while it's up", () => {

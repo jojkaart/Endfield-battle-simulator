@@ -495,7 +495,7 @@ Laevatain's enhanced attacks in Twilight) to its Final Strike, taken as one
 step. They're measured in a planning fight (`planContext`): the scenario's
 team and enemy, every ultimate charged, no enemy actions.
 
-*Probes* (`probeStep`, `observe`): a step cast at its earliest from a
+*Probes* (`observe`): a step cast at its earliest from a
 state, against the same fight without it, watched for 20 s. Buffs, combo
 windows, enemy statuses and pieces are sampled every 8 frames and compared
 by **counts** (instances of each buff, openings of each window, enemy

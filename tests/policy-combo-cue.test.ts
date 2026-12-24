@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { advance, comboIcon, createContext, init, playRules, resolveRuleList, withSeconds, type RuleList, type TimelineState } from "@efsim/engine";
+import { advance, comboIcon, createContext, init, playRules, replayStates, resolveRuleList, withSeconds, type PolicyObserver, type RuleList, type TimelineState } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { RuleFight, builtCore } from "@efsim/lean";
 import { fixedRules } from "./helpers/rule-lists.ts";
@@ -51,50 +51,38 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     return core.play(core.list(resolved(l), null), fight, 1, { diagnose: true }).diagnosis;
   };
 
-  it("the `combo` cue holds exactly while the icon is up with nothing ahead of it", () => {
-    let behind = 0;
-    let next = 0;
-    playRules(data, fight, resolved(noLiino), {
-      seed: 1,
-      observer: {
-        frame: (v) => {
-          const icon = comboIcon(v.ctx, v.st, KAY, v.frame);
-          const cue = v.cueHolds({ combo: "chr_0040_sweetpie" });
-          expect(cue).toBe(icon !== null && icon.ahead.length === 0);
-          if (icon && icon.ahead.length) behind++;
-          else if (icon) next++;
-        },
-      },
-    });
-    expect(behind).toBeGreaterThan(30);
-    expect(next).toBeGreaterThan(0);
+  /** A run's combo presses with the icon each was made on, and an operator's icon at the end of every frame. */
+  const played = () => {
+    const combos: { readonly operator: string; readonly frame: number; readonly ahead: readonly string[] | undefined }[] = [];
+    const press: NonNullable<PolicyObserver["press"]> = ({ operator, skill }, frame, _step, _rule, { ctx, st }) => {
+      // Typhoeus's has two forms (combo_skillfloating).
+      if (skill.startsWith(`${operator}_combo_skill`)) combos.push({ operator, frame, ahead: comboIcon(ctx, st, operator, frame)?.ahead });
+    };
+    const { rotation } = playRules(data, fight, resolved(noLiino), { seed: 1, observer: { press } });
+    const { ctx, samples } = replayStates(data, { ...fight, rotation }, { every: 1 });
+    return { combos, waiting: (operator: string) => samples.map((st, frame) => comboIcon(ctx, st, operator, frame)?.ahead ?? []) };
+  };
+
+  it("a combo's rule fires only once nothing is ahead of its icon", () => {
+    const { combos, waiting } = played();
+    expect(waiting(KAY).filter((ahead) => ahead.length > 0).length).toBeGreaterThan(30);
+    const kays = combos.filter(({ operator }) => operator === KAY);
+    expect(kays.length).toBeGreaterThan(0);
+    for (const { ahead } of kays) expect(ahead).toEqual([]);
   });
 
   it("a combo rule's reaction delay runs from its icon's coming up: it fires as its combo becomes next, no second delay", () => {
-    // A press of Kay's or Typhoeus's combo at once after her icon still waited (the frame hook sees the state after the frame's
-    // presses, the cues the one before them): 1 frame after where the icon ahead ran out, 2 where it was pressed (gone
-    // from the hook's state on its own frame, from the cue's on the next). With the delay drawn when she became next
-    // (0.15–0.45 s, 5 frames at least) neither could be.
-    const atOnce: { readonly pressed: boolean; readonly frames: number }[] = [];
-    const waited = new Map<string, { readonly at: number; readonly ahead: readonly string[] }>();
-    const comboAt = new Map<string, number>();
-    playRules(data, fight, resolved(noLiino), {
-      seed: 1,
-      observer: {
-        frame: (v) => {
-          for (const op of [KAY, "chr_0034_typhoea"]) {
-            const icon = comboIcon(v.ctx, v.st, op, v.frame);
-            if (icon?.ahead.length) waited.set(op, { at: v.frame, ahead: icon.ahead });
-          }
-        },
-        press: (a, frame) => {
-          // Typhoeus's has two forms (combo_skillfloating).
-          if (!a.skill.startsWith(`${a.operator}_combo_skill`)) return;
-          comboAt.set(a.operator, frame);
-          const w = waited.get(a.operator);
-          if (w && frame - w.at < 5) atOnce.push({ pressed: w.ahead.some((o) => comboAt.get(o) === w.at + 1), frames: frame - w.at });
-        },
-      },
+    // A press of Kay's or Typhoeus's combo at once after her icon still waited (`waiting` is after the frame's presses, the
+    // cues read the state before them): 1 frame after where the icon ahead ran out, 2 where it was pressed (gone from
+    // `waiting` on its own frame, for the cue on the next). With the delay drawn when she became next (0.15–0.45 s,
+    // 5 frames at least) neither could be.
+    const { combos, waiting } = played();
+    const atOnce = [KAY, "chr_0034_typhoea"].flatMap((operator) => {
+      const waits = waiting(operator);
+      return combos.filter((press) => press.operator === operator).flatMap(({ frame }) => {
+        const at = waits.slice(0, frame).findLastIndex((ahead) => ahead.length > 0);
+        return at >= 0 && frame - at < 5 ? [{ pressed: combos.some((press) => waits[at]?.includes(press.operator) && press.frame === at + 1), frames: frame - at }] : [];
+      });
     });
     for (const a of atOnce) expect(a.frames).toBe(a.pressed ? 2 : 1);
     expect(new Set(atOnce.map((a) => a.pressed))).toEqual(new Set([true, false]));

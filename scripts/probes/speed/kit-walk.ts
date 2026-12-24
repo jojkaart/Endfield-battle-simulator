@@ -2,7 +2,7 @@
 // (a condition's or value's node kinds dispatched by chains of `in` checks, a trigger's `on` matched field by field,
 // skill values and kit facts looked up by id) rather than the work the kit asks for. A loader hook renames each of the
 // interpreter's functions below in packages/engine/src and puts a wrapper in its place, then runs one efsim command in
-// that process (its pool off: pass `--workers 1` to a rules command).
+// that process.
 //   node scripts/probes/speed/kit-walk.ts [--top n] -- <efsim args>
 //       the census: calls per function (all, and outermost: not inside another wrapped call), per landing (landHit's
 //       calls), and the node kinds test and evaluate visited

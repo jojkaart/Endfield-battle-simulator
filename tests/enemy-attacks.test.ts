@@ -25,7 +25,6 @@ import {
 } from "@efsim/engine";
 import { castSkill } from "../packages/engine/src/timeline/casting.ts";
 import { readScenario } from "@efsim/cli";
-import { seedJobs } from "../packages/cli/src/diagnose.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -163,17 +162,6 @@ describe("the attacks light what an attack lights", () => {
     };
     expect(run()).toBeGreaterThan(0);
     expect(run("none")).toBe(0);
-  });
-
-  it("the CLI's seedJobs adds them too (the guided search's, the gear loop's and the diagnosis' runs skip rulesFight: round 82)", () => {
-    const list: RuleList = { opener: [], rules: [] } as unknown as RuleList;
-    const [job] = seedJobs({ ...ember, enemyActions: [] }, list, { seconds: 60, reaction: 0.3, workers: 1, crit: "expected" }, 1, {}, 1001);
-    expect(job?.scenario.enemyActions?.map((s) => [s.kind, s.typical])).toEqual([
-      ["attack", true],
-      ["charge", true],
-    ]);
-    // A scenario timing its own attacks keeps them alone.
-    expect(seedJobs(ember, list, { seconds: 60, reaction: 0.3, workers: 1, crit: "expected" }, 1)[0]?.scenario.enemyActions).toEqual(ember.enemyActions);
   });
 
   it("Snowshine's battle skill on the `attack` cue (wind-up seen) meets attacks inside its listener: her bash lands", () => {

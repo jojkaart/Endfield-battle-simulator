@@ -244,7 +244,7 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 | 1. Foundation (round 90: done) | the package (`packages/lean`): the compiler in TypeScript, the core and the player that follows a rule list in Rust, split by subsystem, one core playing any team it is given at full speed, the comparison and the tests of the principles above | the prototype's folder is gone, and the example teams it supports compare equal in the suite |
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
 | 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; what it can't play is refused by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
-| 4. The searches | the guided search's analysis, the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
+| 4. The searches | the guided search's analysis (gone in [round 113](rules.md#what-a-guided-search-tries-round-113), nothing of it moved), the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
 | 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
 
 From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
@@ -369,8 +369,8 @@ suffered and by whom. Less was tried: without the names the report would tell a 
 and the hit's element, a rule of the core written a second time; and who made each stack is worked out in the report, not
 kept by the core. The last line says of an energy gain whether the efficiency is in it: Arcane's Cluster Strike gives some
 of either kind in one trigger. They were 5069 until the guided search's rollouts came (round 111,
-[how](rules.md#rollouts-on-the-lean-core-round-111)): 109 lines, of which the moments' cues are 13 that go once the analysis
-is the core's. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
+[how](rules.md#rollouts-on-the-lean-core-round-111)): 109 lines, of which 13 tell the cues of each
+moment: the rollouts' edits are made of them. Tried instead: a branch played from the fight's start, which needs as many lines and four times the CPU; the
 cues from what the list's own run notes before each press, which has no rule that is looked at and never followed.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler

@@ -1,0 +1,77 @@
+guided ultimate pairs (2026-12-24): the guided search tries, for each ordered pair of ultimates, one rule that presses both once both are ready.
+
+Base: eaae6226e0e1d918d35576404fc79ab45c6042ee
+
+What it does: ruleedits.ts pairEdits; in the round after one that kept nothing (guided.ts), "all ready: A, then B" in place of
+the always-read rules that press only these. The second rule's other cues stay and then bind A too, the first one's go, and its
+text doesn't say so: describeRule of the new rule would.
+
+Measured (round 113; docs/design/rules.md "What a guided search tries"): as an edit of 35 final lists +0.28 ± 0.15%, with other
+seeds throughout +0.32 ± 0.15%. Whole searches with it against without, 96 fresh seeds: 35 lists −0.00 ± 0.07% at six rounds,
++0.22 ± 0.19% at twelve, CPU +8%; the four that kept one +1.89 ± 1.62% (+4.7, +3.8, +1.6, −2.6). In every round instead: +0.01 ±
+0.29%, worst −3.3% against the search before round 113. From a list whose rule for three ultimates was split into three
+(Si, Gilberta, Rossi, Akekuri, casual): +4.96 ± 0.71% instead of +1.12.
+
+Why dropped: the limit fixed beforehand was over 2 standard errors on the searches that keep one. What would make it work: more
+teams whose ultimates wait for each other, or a rollout that holds two rules back at once and so finds which pair, not all of them.
+
+diff --git a/packages/cli/src/guided.ts b/packages/cli/src/guided.ts
+index b72a1b0f..8eb729b1 100644
+--- a/packages/cli/src/guided.ts
++++ b/packages/cli/src/guided.ts
+@@ -39,7 +39,7 @@ import {
+   editRuleList,
+   judgeEdit,
+   listEdits,
+-  mergeEdits,
++  mergeEdits, pairEdits,
+   learnability,
+   pairedGain,
+   resolveRuleList,
+@@ -427,7 +427,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
+       else leftOut++;
+       return true;
+     };
+-    listEdits(data, cur).forEach(add);
++    // Of a list that nothing improved the others are tried already.
++    (stuck ? pairEdits : listEdits)(data, cur).forEach(add);
+     for (let i = 0, random = 0; i < 40 && random < (o.random ?? 4); i++) if (add({ list: editRuleList(randomRng, randomPool, cur, 12), kind: "random", text: "A random edit" })) random++;
+     const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round);
+     o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
+diff --git a/packages/engine/src/planning/ruleedits.ts b/packages/engine/src/planning/ruleedits.ts
+index 94d9ea75..18f1f9c0 100644
+--- a/packages/engine/src/planning/ruleedits.ts
++++ b/packages/engine/src/planning/ruleedits.ts
+@@ -7,7 +7,7 @@ import { describeStep, stepsOf, type PolicyCue, type PolicyRule, type PolicyStep
+ 
+ export interface ListEdit {
+   readonly list: RuleList;
+-  readonly kind: "shows" | "spare-sp" | "setup" | "move-set";
++  readonly kind: "shows" | "spare-sp" | "pair" | "setup" | "move-set";
+   /** The edit in plain words. */
+   readonly text: string;
+ }
+@@ -47,6 +47,23 @@ function spareSpEdits(data: GameData, list: RuleList): ListEdit[] {
+   });
+ }
+ 
++/** Ultimates that wait for each other: of two rules, one that presses both once both are ready. No single decision tells of it, since one of them that waits alone gains nothing. */
++export function pairEdits(data: GameData, list: RuleList): ListEdit[] {
++  const pressed = (rule: PolicyRule) => stepsOf(rule).map(({ operator }) => operator);
++  const alone = list.rules.filter((rule) => rule.set === undefined && stepsOf(rule).every(({ cast }) => cast === "ultimate"));
++  const first = alone.filter((rule, i) => alone.findIndex((other) => pressed(other).join() === pressed(rule).join()) === i);
++  return first.flatMap((a) =>
++    first.filter((b) => !pressed(b).some((operator) => pressed(a).includes(operator))).map((b): ListEdit => {
++      const operators = [...pressed(a), ...pressed(b)];
++      const others = ("all" in b.when ? b.when.all : [b.when]).filter((cue) => !("ultimate" in cue));
++      const both: PolicyRule = { when: { all: [...operators.map((ultimate) => ({ ultimate })), ...others] }, do: [...stepsOf(a), ...stepsOf(b)] };
++      const replaced = alone.filter((rule) => pressed(rule).every((operator) => operators.includes(operator)));
++      const rules = list.rules.flatMap((rule) => (rule === replaced[0] ? [both] : replaced.includes(rule) ? [] : [rule]));
++      return { list: { ...list, rules }, kind: "pair", text: `Together, once all are ready: ${stepsOf(both).map((step) => describeStep(data, step)).join(", then ")}` };
++    }),
++  );
++}
++
+ const pressesFirst = (rule: PolicyRule, operator: string, cast: PolicyStep["cast"]) => stepsOf(rule)[0]?.operator === operator && stepsOf(rule)[0]?.cast === cast;
+ 
+ const REACTION_ELEMENT: Readonly<Record<string, string>> = { corrosion: "natural", electrification: "pulse", combustion: "fire", solidification: "cryst" };

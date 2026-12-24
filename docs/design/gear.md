@@ -116,8 +116,8 @@ docs/design/rules.md "The player model"), each round
 
 1. the gear on the current list (`gearOnRules`, above: 6 seeds, 2 passes,
    the zero-energy start's veto);
-2. the list re-searched with that gear (`guidedSearch`: 3 rounds, 16
-   candidates, 24 confirm seeds; kept only when confirmed on 32 seeds
+2. the list re-searched with that gear (`guidedSearch`: 3 rounds at most, where
+   `rules --guided` has 12, and 24 confirm seeds; kept only when confirmed on 32 seeds
    from 2001, both starts' mean);
 
 until the list search changes nothing after an ascent whose last pass
@@ -160,15 +160,11 @@ list, and level with the farm set with its list (+0.48% ± 0.68); it is
 took 47 min before the cuts, so it is off by default.
 
 Cost before: each round was a gear ascent (about 1,000–1,500 runs) and a guided
-search (about 1,500), the end 32 seeds × 2 starts per setup. The runs
-play on the lean core in one thread, the list search's rollouts too since
-round 111; its analysis still takes the old engine and its workers, so run it under `node
-scripts/with-lock.ts --workers <n>` in background mode. Measured (round
-105, 3 workers, a machine others used too): two rounds for
-Si–Mimino–Rossi–Endministrator, 4,456 runs, in 4 and in 6 min (three
-rounds took 19 min on the old engine). A smoke run (`--duration 40
---seeds 2 --passes 1 --guided-rounds 1 --candidates 4 --confirm-seeds 4
---verify-seeds 4 --final-seeds 4 --rounds 2 --workers 1`) takes 1 min.
+search (about 1,500), the end 32 seeds × 2 starts per setup. Since round
+113 all of it plays on the lean core in one thread, so run it under `node
+scripts/with-lock.ts --kind single` in background mode. Two rounds for
+the Gilberta team (casual) took 147 s of CPU before that round and take 81 s
+now, with the same end (+6.8 ± 0.6% over the start).
 
 **First results** (player `casual`; the teams' pages): the Kay team kept
 the round-61 gear advice (Typhoeus's second Deep Rampart Comms and Rift

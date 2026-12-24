@@ -1,8 +1,8 @@
-// Rule sets, the cues of 2026-11-22 and the objective across starts (engine policy.ts, policysearch.ts, policyguide.ts;
+// Rule sets, the cues of 2026-11-22 and the objective across starts (engine policy.ts, policysearch.ts, ruleedits.ts;
 // docs/design/rules.md "Rule sets", "The objective across starts"): a set's rules are read only while its condition
 // holds (the same run as the condition written into each rule), its condition counts once in the learnability, flat
 // lists are unchanged; the ultimates-ready count, the ultimate gauge and a status's level read the state; the search's
-// set moves, Corrosion setups and the split of an edit by a cue give valid lists; the objective is the starts' mean.
+// set moves and Corrosion setups give valid lists; the objective is the starts' mean.
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -21,9 +21,8 @@ import {
   resolveRuleList,
   rulePool,
   setMoveEdits,
-  splitEdit,
   startsObjective,
-  type PolicyFrameView,
+  type PolicyCue,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
@@ -93,9 +92,10 @@ describe("rule sets", () => {
   });
 });
 
-describe("setups and splits in the guided search", () => {
+describe("setups in the guided search", () => {
+  const corrosion = (l: RuleList) => reactionSetupEdits(data, l).filter((c) => c.list.sets?.some((s) => s.name === "corrosion setup"));
   it("proposes a Corrosion setup set for Arcane with a non-Nature inflicter (Akekuri's Heat, Perlica's Electric)", () => {
-    const own = reactionSetupEdits(data, ownerList).filter((c) => c.target?.multiplier === "status:corrosion");
+    const own = corrosion(ownerList);
     expect(own.some((c) => /Akekuri's battle skill/.test(c.text) && /Arcane's battle skill/.test(c.text))).toBe(true);
     for (const c of own) {
       const l = list(c.list);
@@ -104,7 +104,7 @@ describe("setups and splits in the guided search", () => {
     const tTeam = typhoeus.team.map((b) => b.operator);
     // The list without its own Corrosion setup (round 57's guided search added it to the example): a fixed copy.
     const tList = resolveRuleList(data, tTeam, fixedRules("perlica-flat"));
-    const t = reactionSetupEdits(data, tList).filter((c) => c.target?.multiplier === "status:corrosion");
+    const t = corrosion(tList);
     expect(t.some((c) => /Perlica's battle skill/.test(c.text))).toBe(true);
     // The list's own guard on Akekuri's battle skill (not in her ultimate, which it would end) stays on the setup's press.
     const ake = own.find((c) => /Akekuri's battle skill/.test(c.text));
@@ -112,35 +112,24 @@ describe("setups and splits in the guided search", () => {
     // The variant holding the list's own Arcane battle skills for the "up" set.
     expect(t.some((c) => c.list.rules.some((r) => r.set === "corrosion up"))).toBe(true);
   });
-
-  it("splits an in-place edit into the edited rule while a cue holds and the old one while it doesn't", () => {
-    const edited: RuleList = { ...ownerList, rules: ownerList.rules.map((r, i) => (i === 1 ? { ...r, when: { all: [r.when, { staggered: true }] } } : r)) };
-    const cue = { ultimates: { atLeast: 2 } } as const;
-    const s = splitEdit(ownerList, edited, cue, "opening") as RuleList;
-    expect(s.rules).toHaveLength(ownerList.rules.length + 1);
-    expect(s.rules[1]?.set).toBe("opening");
-    expect(s.rules[2]).toEqual({ ...ownerList.rules[1], set: "not opening" });
-    expect(s.sets).toEqual([{ name: "opening", when: cue }, { name: "not opening", when: { not: cue } }]);
-    list(s);
-    expect(splitEdit(ownerList, { ...ownerList, rules: ownerList.rules.slice(1) }, cue, "x")).toBeNull();
-  });
 });
 
 describe("the cues of 2026-11-22", () => {
-  const watch = (sc: TimelineScenario, cues: readonly Parameters<PolicyFrameView["cueHolds"]>[0][], at: number) => {
-    let seen: boolean[] = [];
-    playRules(data, fight(sc, 2), { opener: [], rules: [] }, { observer: { frame: (v) => (v.frame === at ? (seen = cues.map((c) => v.cueHolds(c))) : undefined) } });
-    return seen;
-  };
+  /** Whether a player without a delay presses on each cue as the fight begins. */
+  const atTheStart = (sc: TimelineScenario, cues: readonly PolicyCue[]) =>
+    cues.map((when) => {
+      const [first] = playRules(data, fight(sc, 1), list({ opener: [], rules: [{ when, do: { operator: "Si", cast: "battle" } }] }), { reactionSeconds: 0 }).rotation;
+      return first?.at === 0 && first.skill === "chr_0036_jsspsi_normal_skill";
+    });
   it("counts the ultimates ready and reads the gauge: all four full at a full-energy start, none from zero", () => {
     const cues = [{ ultimates: { atLeast: 4 } }, { ultimates: { below: 1 } }, { energy: { operator: "chr_0036_jsspsi", atLeast: 100 } }, { energy: { operator: "chr_0036_jsspsi", below: 1 } }] as const;
-    expect(watch(owner, cues, 0)).toEqual([true, false, true, false]);
-    expect(watch(zero, cues, 0)).toEqual([false, true, false, true]);
+    expect(atTheStart(owner, cues)).toEqual([true, false, true, false]);
+    expect(atTheStart(zero, cues)).toEqual([false, true, false, true]);
     expect(describeCue(data, { ultimates: { atLeast: 2 } })).toBe("2 or more ultimates are ready");
     expect(describeCue(data, { energy: { operator: "chr_0036_jsspsi", below: 50 } })).toBe("Si's ultimate gauge is below 50% full");
   });
   it("reads a status's level, 0 while it isn't on, and ranks the new cues", () => {
-    expect(watch(owner, [{ statusLevel: { status: "corrosion", below: 1 } }, { statusLevel: { status: "corrosion", atLeast: 1 } }], 0)).toEqual([true, false]);
+    expect(atTheStart(owner, [{ statusLevel: { status: "corrosion", below: 1 } }, { statusLevel: { status: "corrosion", atLeast: 1 } }])).toEqual([true, false]);
     expect(cueCost({ statusLevel: { status: "corrosion", atLeast: 4 } }).rank).toBe(3);
     expect(cueCost({ ultimates: { atLeast: 2 } }).rank).toBe(4);
     expect(cueCost({ energy: { operator: "x", atLeast: 50 } }).rank).toBe(5);

@@ -11,7 +11,7 @@
 //   else if (…the entry guard) main();   // reads commandArgs(), prints from measured<T>(import.meta.url, "count", args)
 //
 // The probe is loaded in the measured process before the engine (`--import`), so it imports nothing of @efsim/*: that
-// would load the engine before the hook. A pool's worker threads count apart: pass `--workers 1` to a rules command.
+// would load the engine before the hook. A pool's worker threads count apart.
 //
 // Usage: a library of the probes in this folder; no command of its own (this text is its --help).
 import { spawnSync } from "node:child_process";

@@ -1,6 +1,6 @@
 // The young generation every long replay or rule run gets (packages/data/src/heap.ts, round 78): the test forks
 // (vitest configs' execArgv), the CLI (package.json's efsim script and main.ts's shebang) and every worker that replays
-// or plays rules (resourceLimits: WORKER_RESOURCE_LIMITS) take it from one constant, and these checks keep the copies
+// (resourceLimits: WORKER_RESOURCE_LIMITS) take it from one constant, and these checks keep the copies
 // that can't import it (the script line, the shebang) in step with it. A probe's own worker (scripts/probes/) is left
 // out: a one-off's speed is its own.
 // scans: packages/, scripts/

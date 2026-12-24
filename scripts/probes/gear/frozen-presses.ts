@@ -17,9 +17,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules } from "@efsim/cli";
-import { Attr, FPS, resolveRuleList, type Build, type GameData, type GearData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, FPS, resolveRuleList, rulesScenario, type Build, type GameData, type GearData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, compileFight, compileRules, energyAtStart, type Run } from "@efsim/lean";
-import { beyondNoise, diagnose, gearProbes, playSettings, probePiece, seedJobs } from "../../../packages/cli/src/diagnose.ts";
+import { beyondNoise, diagnose, gearProbes, probePiece } from "../../../packages/cli/src/diagnose.ts";
 import { describeGear } from "../../../packages/cli/src/gear.ts";
 import { pieceWorth, setProposals, swapProposals } from "../../../packages/cli/src/gearrules.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
@@ -73,9 +73,7 @@ export class Setup {
   private readonly energy;
 
   constructor(data: GameData, scenario: Fight) {
-    const { settings } = playSettings(data, scenario, { seconds: SECONDS });
-    const [job] = seedJobs(scenario, { opener: [], rules: [] }, settings, 1);
-    this.fight = compileFight(data, { ...(job as { scenario: Fight }).scenario, rotation: [] });
+    this.fight = compileFight(data, rulesScenario(data, { ...scenario, rotation: [] }, SECONDS));
     this.core = new LeanCore(this.fight.model);
     this.energy = energyAtStart(this.fight.names, scenario);
   }
@@ -112,7 +110,7 @@ async function collect([file, zero, rules, playerName, out]: readonly [string, s
   const steps = Array.from({ length: 21 }, (_, i) => (i - 8) / 2).filter((n) => n !== 0);
   const pieces = steps.map((n) => probePiece({ ...line, key: `lines:${n}`, value: n * line.value }));
   const data: GameData = { ...plain, gear: { ...plain.gear, ...Object.fromEntries(pieces.map((p) => [p.id, p])) } };
-  const { marginal } = await diagnose(plain, starts[0] as Fight, list, { seeds: 6, marginalSeeds: 4, workers: 1, ...(player ? { player } : {}) });
+  const { marginal } = await diagnose(plain, starts[0] as Fight, list, { seeds: 6, marginalSeeds: 4, ...(player ? { player } : {}) });
   const base = starts.map((start) => new Setup(data, { ...start, team }).play(list, player, seeds));
   const held = base.map(({ presses }) => presses.slice(0, frozenSeeds));
   const operators = team.map((b) => b.operator);

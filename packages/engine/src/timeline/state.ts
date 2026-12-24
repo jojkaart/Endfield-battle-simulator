@@ -298,7 +298,7 @@ export interface EnemyActionSpec {
   /**
    * An `attack` or `charge` schedule drawn from the enemy's typical attacks (EnemyData.attacks; timeline/enemyattacks.ts,
    * round 82): its skills' hits on the logs' rhythm, its charges, per the scenario's seed; `at`, `every` and `target` are
-   * not read (the enemy's own target: its data's). planning/policy.ts withEnemyAttacks (rulesFight, the CLI's seedJobs)
+   * not read (the enemy's own target: its data's). planning/policy.ts rulesFight
    * adds both kinds to a fight without an attack or charge of its own.
    */
   readonly typical?: true;

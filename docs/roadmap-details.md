@@ -86,12 +86,9 @@ combos per window, losses per missing multiplier, directed edits:
 `shows`, holds for a window's visible cue, chains) now makes the moves
 found by hand; its limit is the noise (a paired difference's standard
 error 0.5–1.2% at 32 seeds, most structured edits gain 0–2%). Next
-there: cheaper variance (more, shorter fights; or a control variate
-from the ideal-combo losses: a run's achievement explains much of its
-DPS spread), the ideal combos with uptimes and cooldowns (Stagger on
-every hit can't happen), inflictions a hit consumes and SP for
-empowered skills as multipliers (they sit in a hit's scale, not its
-modifiers). Done 2026-11-22 (design/rules.md "The objective across
+there: cheaper variance (more, shorter fights). The ideal combos went in
+round 113 (design/rules.md "What a guided search tries": rollouts find
+nearly all they found). Done 2026-11-22 (design/rules.md "The objective across
 starts", "Rule sets", "The search decides"): every list scored by the
 mean of the two starts per seed; cues for what tells the starts apart
 (ultimates ready at once, an ultimate's gauge) and for setups (a

@@ -1,6 +1,6 @@
 {
   "$schema": "../../../../schemas/rules.schema.json",
-  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/si-mimino-rossi-akekuri.rules.json as of round 88, weakened: Rossi's combo rule removed. Not a list to play.",
+  "description": "scripts/probes/planning/guided-ab.ts (weak): examples/si-mimino-rossi-akekuri.rules.json as of round 88, weakened: Rossi's combo rule removed. Not a list to play.",
   "opener": [{"operator": "Si", "cast": "ultimate"}],
   "rules": [
     {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},

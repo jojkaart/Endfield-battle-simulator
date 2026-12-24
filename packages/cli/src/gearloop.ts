@@ -35,8 +35,8 @@ export interface GearLoopOptions extends PlayOptions {
   readonly also?: { readonly scenario: Omit<TimelineScenario, "rotation">; readonly label: string };
   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes; no diagnosis after, its gain not told apart). */
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
-  /** The guided search's settings (guidedSearch; default 3 rounds, 16 candidates, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
-  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "candidates" | "random" | "extend" | "verifySeeds">;
+  /** The guided search's settings (guidedSearch; default 3 rounds, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
+  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "random" | "extend" | "verifySeeds">;
   /** Seeds of the end against the start (default 128); the runner-ups play the first TIE_SEEDS of them. */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
@@ -129,7 +129,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
         guidedFrom = seenSearch.round;
       } else {
         o.progress?.(`gear-loop round ${round}: the list re-searched with that gear`);
-        guided = await guidedSearch(data, withTeam(team), list, { rounds: 3, candidates: 16, confirmSeeds: 24, verifySeeds: 32, checkSeeds: 0, ...o.guided, ...common, ...alsoWith(team), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
+        guided = guidedSearch(data, withTeam(team), list, { rounds: 3, confirmSeeds: 24, verifySeeds: 32, checkSeeds: 0, ...o.guided, ...common, ...alsoWith(team), ...(o.progress ? { progress: (l: string) => o.progress?.(`  ${l}`) } : {}) });
         runs += guided.runs;
         searched.set(setup, { round, guided });
       }

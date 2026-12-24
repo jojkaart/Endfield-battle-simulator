@@ -48,7 +48,7 @@ async function main(argv: readonly string[]): Promise<number> {
     const [file, rules] = pair.split(":") as [string, string];
     const scenario = readScenario(file);
     const list = readRules(rules, data, scenario.team);
-    const o = { seeds: 6, marginalSeeds: 4, workers: 1, ...(player ? { player } : {}) };
+    const o = { seeds: 6, marginalSeeds: 4, ...(player ? { player } : {}) };
     const { marginal } = await diagnose(data, scenario, list, o);
     const core = new SearchRuns(data, playSettings(data, scenario, o).settings);
     const base = core.dps(scenario, list, PLAYED);

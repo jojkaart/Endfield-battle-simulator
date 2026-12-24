@@ -361,6 +361,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-23-guided-wait-combo.diff](2026-12-23-guided-wait-combo.diff): round 98: a guided-search edit that lets a
   press wait for a combo whose window its trigger loses to the cooldown (`shut`): of 22 on six lists none gained beyond
   the noise, eight lost by over twice it, up to 18%.
+- [2026-12-24-guided-ultimate-pairs.diff](2026-12-24-guided-ultimate-pairs.diff): round 113: a guided-search edit that
+  presses two ultimates together once both are ready, in place of their own rules. The four of 35 searches that kept one end
+  +1.89 ± 1.62% better than without it.
 - [2026-12-23-hitless-presses-played.diff](2026-12-23-hitless-presses-played.diff): round 102: a logged battle skill, combo or
   ultimate with no hit is played unless the log contradicts it: 240 of 312 can't start, and of the rest two logs got better,
   three worse, the hold-outs 0 against 2; the SP the replay lacks at logged casts 65 → 166 (development).

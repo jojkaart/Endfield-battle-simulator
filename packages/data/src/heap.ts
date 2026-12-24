@@ -11,7 +11,7 @@
 // A V8 flag sizes a heap when its isolate starts: set at run time (v8.setFlagsFromString) it reaches only isolates
 // made later, never the running one. So a process takes YOUNG_GENERATION_FLAG on its command line (package.json's
 // `efsim` script and packages/cli/src/main.ts's shebang; the vitest configs' `execArgv` for their forks), and a worker
-// thread takes WORKER_RESOURCE_LIMITS (its own heap's limits: measure's, the rule pool's, the hits workers'), whatever
+// thread takes WORKER_RESOURCE_LIMITS (its own heap's limits: measure's, the hits workers'), whatever
 // its parent's flags were. tests/young-generation.test.ts keeps each place in step with SEMI_SPACE_MB.
 
 /** The young generation's semi-space size, in MB (V8's `--max-semi-space-size`; Node 22's default 16). */

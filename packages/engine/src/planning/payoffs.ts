@@ -533,22 +533,6 @@ function newPieces(w: Held, wo: Held, gates: ReadonlySet<string>): Piece[] {
 }
 
 /**
- * Probe a step from a state (after `prefix` steps from it): the fight with the step against the fight without it,
- * watched for `horizon` frames from its start. Why, when it can't be cast.
- */
-export function probeStep(ctx: TimelineContext, from: TimelineState, step: PlanStep, horizon: number, label: string, prefix: readonly PlanStep[] = []): ActionEffect | { error: string } {
-  let s = from;
-  for (const p of prefix) {
-    const r = runStep(ctx, s, p);
-    if ("error" in r) return { error: `${p.id} (before it): ${r.error}` };
-    s = r.state;
-  }
-  const r = runStep(ctx, s, step);
-  if ("error" in r) return r;
-  return observe(ctx, s, r, step, horizon, label, prefix.map((p) => p.id));
-}
-
-/**
  * What a step did: the fight after it (`r`) against the fight from `s` without it, for `horizon` frames from its
  * start (sampleBoth: compared by counts, as time stops move frames). Damage is the difference of the hits from its
  * start to the horizon; its own hits' offsets are those of the skills it cast.

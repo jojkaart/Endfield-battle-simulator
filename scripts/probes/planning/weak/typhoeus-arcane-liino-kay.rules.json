@@ -1,6 +1,6 @@
 {
   "$schema": "../../../../schemas/rules.schema.json",
-  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/typhoeus-arcane-liino-kay.rules.json as of round 84, weakened: Typhoeus's ultimate when ready without its hover cue. Not a list to play.",
+  "description": "scripts/probes/planning/guided-ab.ts (weak): examples/typhoeus-arcane-liino-kay.rules.json as of round 84, weakened: Typhoeus's ultimate when ready without its hover cue. Not a list to play.",
   "opener": [{"operator": "Liino", "cast": "battle"}],
   "rules": [
     {"when": {"all": [{"ultimate": "Liino"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},

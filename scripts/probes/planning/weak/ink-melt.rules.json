@@ -1,6 +1,6 @@
 {
   "$schema": "../../../../schemas/rules.schema.json",
-  "description": "scripts/probes/planning/guided-ab.ts --weak: examples/ink-melt.rules.json as of round 84, weakened: Si's battle skill before Laevatain's combo without its `shows` (Artful Intent). Not a list to play.",
+  "description": "scripts/probes/planning/guided-ab.ts (weak): examples/ink-melt.rules.json as of round 84, weakened: Si's battle skill before Laevatain's combo without its `shows` (Artful Intent). Not a list to play.",
   "opener": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Si", "cast": "battle"}, {"operator": "Laevatain", "cast": "battle"}],
   "rules": [
     {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
