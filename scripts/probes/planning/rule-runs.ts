@@ -218,7 +218,7 @@ function runHere(args: readonly string[]): string {
         const r = guided?.run ?? plain.r;
         // A base older than PolicyRun.landings: its rotation simulated, untimed, for the count.
         landings += (r as Partial<typeof r>).landings ?? simulate(data, { ...fight, rotation: r.rotation }).hits.length;
-        const checks = core && onCore ? timed("check", () => core.cutsOwnUltimate(core.play(onCore, seed))).r : undefined;
+        const checks = core && onCore ? timed("check", () => core.cutsOwnUltimate(core.play(onCore, sc, seed))).r : undefined;
         const play = { rotation: r.rotation, fired: r.fired, givenUp: r.givenUp, total: r.total, perOperator: r.perOperator, moments: r.sustainedMoments };
         const digest = createHash("sha256")
           .update(JSON.stringify({ ...play, ...(guided ? { guide: guided.guide } : {}), ...(checks ? { checks } : {}) }))

@@ -5,7 +5,7 @@
 // A skill whose test says nothing else lasts 30 frames, lets the next press in after 20 and hits on 5 (`plain`); a combo's
 // icon is up for 6 s. The kit compiler refuses a buff nothing gives and a stack nothing gains, here too: `never` gives it.
 import { createContext, type ArtsElement, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type SkillData, type SkillTiming, type SkillType, type StackDef, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, compareFight, compileFight, engineReplay, pressesOf, type Names, type Presses as CorePresses, type Report } from "@efsim/lean";
+import { LeanCore, compareFight, compileFight, energyAtStart, engineReplay, pressesOf, type Names, type Presses as CorePresses, type Report } from "@efsim/lean";
 import { readFight } from "./lean.ts";
 
 export type Name = "a" | "b";
@@ -114,6 +114,8 @@ export interface PlayedByBoth {
   readonly data: GameData;
   readonly model: object;
   readonly by: { readonly presses: CorePresses };
+  /** What the operators start with. */
+  readonly energy: readonly number[];
   readonly names: Names;
   readonly report: Report;
   /** Where the engine and the core come to something else. */
@@ -126,6 +128,7 @@ export function playBoth(kits: Partial<Record<Name, Kit>>, presses: Presses, mor
   const { model, names } = compileFight(data, scenario);
   const rotation = rotationOf(presses);
   const by = { presses: pressesOf(names, rotation) };
-  const report = new LeanCore(model, "checked").playOne(1, by, { record: true, looks: true, endState: true });
-  return { data, model, by, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
+  const energy = energyAtStart(names, scenario);
+  const report = new LeanCore(model, "checked").playOne(1, by, { energy, record: true, looks: true, endState: true });
+  return { data, model, by, energy, names, report, problems: compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems };
 }

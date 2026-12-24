@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitTrigger, PolicyDiagnosis } from "@efsim/engine";
-import { LeanCore, RuleFight, builtCore, compileFight, compileRules, type Raise } from "@efsim/lean";
+import { LeanCore, RuleFight, builtCore, compileFight, compileRules, energyAtStart, type Raise } from "@efsim/lean";
 import { fightOf, type More } from "../scripts/lean-kits.ts";
 import { IDS, STEADY, gives, inflict, listOf, onCast, raises, strike, when, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
@@ -14,7 +14,7 @@ type Kits = Parameters<typeof fightOf>[0];
 function diagnosed(kits: Kits, rules: Rules, more: More = {}): PolicyDiagnosis {
   const { data, scenario } = fightOf(kits, { durationFrames: 89, ...more });
   const fight = new RuleFight(data, scenario);
-  return fight.play(fight.list(listOf(rules), STEADY), 1, { diagnose: true }).diagnosis as PolicyDiagnosis;
+  return fight.play(fight.list(listOf(rules), STEADY), scenario, 1, { diagnose: true }).diagnosis as PolicyDiagnosis;
 }
 
 const ofOperator = ({ operators }: PolicyDiagnosis, name: "a" | "b") => operators.find(({ operator }) => operator === IDS[name]) as PolicyDiagnosis["operators"][number];
@@ -188,7 +188,7 @@ describe("what raises the main damage dealer's hits", () => {
     const modifiers = (["amp", "critRate", "damageTaken", "ignoreResistance", "multiplicative", "atk"] as const).map((zone, i) => ({ zone, value: zone === "ignoreResistance" ? 20 : (i + 1) / 10 }));
     const { data, scenario } = fightOf({ a: { skills: { strike } }, b: { buffs: [raises("many", 0, { target: "team", modifiers })], triggers: [when("many", { event: "fightStart" }, gives("many"))] } }, { durationFrames: 89 });
     const { model, names } = compileFight(data, scenario);
-    const [landing] = new LeanCore(model).playOne(1, { rules: compileRules(names, listOf({ opener: steps(["a", "battle"]) }), STEADY) }, { record: true, looks: true }).statistics.record?.landings ?? [];
+    const [landing] = new LeanCore(model).playOne(1, { rules: compileRules(names, listOf({ opener: steps(["a", "battle"]) }), STEADY) }, { energy: energyAtStart(names, scenario), record: true, looks: true }).statistics.record?.landings ?? [];
     const { classes } = model as { readonly classes: readonly { readonly start: Readonly<Record<string, number>> }[] };
     const nameOf = (by: Raise["by"]) => (typeof by === "object" ? names.buffs[by.buff] : undefined);
     expect(landing?.raises.map(({ by, zone, amount }) => [nameOf(by)?.owner, nameOf(by)?.id, zone, amount])).toEqual([

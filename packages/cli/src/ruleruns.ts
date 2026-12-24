@@ -16,7 +16,7 @@ import {
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
-import { LeanCore, RuleFight, Unsupported, compileFight, pressesOf, type Gap, type RuleRun, type Tried } from "@efsim/lean";
+import { LeanCore, RuleFight, Unsupported, compileFight, energyAtStart, pressesOf, type Gap, type RuleRun, type Tried } from "@efsim/lean";
 import { runRulesJobs } from "./rulespool.ts";
 
 export type Engine = "lean core" | "old engine";
@@ -41,7 +41,7 @@ export interface Asked {
   readonly checked?: number;
 }
 
-export interface ListRun extends Omit<RuleRun, "seed" | "presses"> {
+export interface ListRun extends Omit<RuleRun, "seed" | "energy" | "presses"> {
   /** The example checks: what its presses cut short (docs/design/rules.md "Checks on a run"). Not on the old engine. */
   readonly cuts?: readonly CutUltimate[];
 }
@@ -128,7 +128,7 @@ export class SearchRuns {
   rollouts(scenario: Fight, list: RuleList, cues: readonly PolicyCue[], seeds: number, first: number): Tried[][] {
     const { reaction, player } = this.settings;
     this.count += seeds;
-    const rollouts = this.core.fightOf(this.fightFrom(scenario)).rollouts(list, player ?? null, reaction, cues);
+    const rollouts = this.core.fightOf(this.fightFrom(scenario)).rollouts(list, scenario, player ?? null, reaction, cues);
     return Array.from({ length: seeds }, (_, i) => rollouts.sample(first + i));
   }
 
@@ -173,14 +173,14 @@ const MOST_FIGHTS = 50;
 
 class CorePlayer {
   private readonly data: GameData;
-  /** By what a scenario says: the cases of a table have many alike. The one asked for longest ago comes first. */
+  /** By what a scenario says but for its start: the cases of a table have many alike. The one asked for longest ago comes first. */
   private readonly fights = new Map<string, RuleFight>();
 
   constructor(data: GameData) {
     this.data = data;
   }
 
-  fightOf(scenario: TimelineScenario): RuleFight {
+  fightOf({ startEnergy: _start, ...scenario }: TimelineScenario): RuleFight {
     const key = JSON.stringify(scenario);
     const fight = this.fights.get(key) ?? new RuleFight(this.data, withReportCrits(this.data, scenario));
     this.fights.delete(key);
@@ -205,7 +205,7 @@ class CorePlayer {
     const fight = this.fightOf(scenario);
     const played = fight.list(list, player ?? null, reactionSeconds);
     return Array.from({ length: seeds }, (_, i): ListRun => {
-      const run = fight.play(played, firstSeed + i, { record, diagnose, contribution });
+      const run = fight.play(played, scenario, firstSeed + i, { record, diagnose, contribution });
       return i < checked ? { ...run, cuts: fight.cutsOwnUltimate(run) } : run;
     });
   }
@@ -215,7 +215,7 @@ class CorePlayer {
     const rotation = replayStates(this.data, scenario).presses.map(({ action, after }) => ({ ...action, at: after.frame }));
     const { model, names } = compileFight(this.data, { ...scenario, rotation: [] });
     const seed = scenario.options.seed ?? 1;
-    return new LeanCore(model).playOne(seed, { presses: pressesOf(names, rotation) }).statistics.damage;
+    return new LeanCore(model).playOne(seed, { presses: pressesOf(names, rotation) }, { energy: energyAtStart(names, scenario) }).statistics.damage;
   }
 }
 

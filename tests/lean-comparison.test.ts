@@ -6,7 +6,7 @@ import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readScenario } from "@efsim/cli";
 import { createContext, replayStates, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { ComparedFight, LeanCore, USUAL_PLAYER, Unsupported, builtCore, compareFight, compileFight, compileRules, engineReplay, pressesOf } from "@efsim/lean";
+import { ComparedFight, LeanCore, USUAL_PLAYER, Unsupported, builtCore, compareFight, compileFight, compileRules, energyAtStart, engineReplay, pressesOf } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { readFight } from "../scripts/lean.ts";
 
@@ -91,7 +91,7 @@ describe("the lean core against the engine", () => {
     });
     expect(rotation.length).toBeGreaterThan(5);
     const { model, names } = compileFight(data, scenario);
-    const report = new LeanCore(model, "checked").playOne(1, { presses: pressesOf(names, rotation) }, { record: true, looks: true, endState: true });
+    const report = new LeanCore(model, "checked").playOne(1, { presses: pressesOf(names, rotation) }, { energy: energyAtStart(names, scenario), record: true, looks: true, endState: true });
     expect(compareFight(engineReplay(createContext(data, scenario), rotation), report, names).problems).toEqual([]);
   });
 });

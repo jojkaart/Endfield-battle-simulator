@@ -27,6 +27,8 @@ thread_local! {
 struct Order {
     /// One fight with each.
     seeds: Vec<u32>,
+    /// By operator, what they start with.
+    energy: Vec<f64>,
     by: Player,
     /// Everything that landed or was given.
     record: bool,
@@ -110,14 +112,14 @@ extern "C" fn branch() {
     let tries: Tries = asked();
     MODEL.with_borrow(|model| {
         let model = model.as_ref().expect("no compiled fight is loaded");
-        let mut fight = Fight::new(model, tries.seed, Statistics::new(model, None));
+        let mut fight = Fight::new(model, tries.seed, &tries.energy, Statistics::new(model, None));
         TEXT.set(serde_json::to_vec(&play_tries(model, &tries, &mut fight)).expect("an answer can't be written"));
     });
 }
 
 fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
     let record = order.record.then(|| Record::new(order.looks));
-    let mut fight = Fight::new(model, seed, Statistics::new(model, record));
+    let mut fight = Fight::new(model, seed, &order.energy, Statistics::new(model, record));
     let (run, buffs) = match &order.by {
         Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
         Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed, order.looks)), Vec::new()),

@@ -123,7 +123,7 @@ describe("rules runs: what a player of the list would do", () => {
     const kinds = new Map(data.kits.operators.chr_0028_wulfa?.skills.map((s) => [s.skillId, s.kind]));
     let shaped = 0;
     for (let seed = 1001; seed <= 1048 && shaped < 2; seed++) {
-      const run = fight.play(played, seed);
+      const run = fight.play(played, sc, seed);
       const frames = (kind: string) => run.presses.flatMap(([at, skill]) => (skill !== null && kinds.get(fight.names.skills[skill]?.id as string) === kind ? [at] : []));
       // Her combo and its second stage inside the buff's own time after her ultimate: the shape of the false cuts.
       if (!frames("ultimate").some((u) => frames("combo").filter((c) => c > u && c < u + 222).length >= 2)) continue;

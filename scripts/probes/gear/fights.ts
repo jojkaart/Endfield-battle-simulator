@@ -7,7 +7,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Attr, FPS, resolveRuleList, type Build, type GameData, type GearData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { LeanCore, compileFight, compileRules, type CompiledFight, type Report, type Run } from "@efsim/lean";
+import { LeanCore, compileFight, compileRules, energyAtStart, type CompiledFight, type Report, type Run } from "@efsim/lean";
 import { gearProbes, playSettings, probePiece, seedJobs } from "../../../packages/cli/src/diagnose.ts";
 import { printHelp } from "../../usage.ts";
 
@@ -61,7 +61,7 @@ export interface Watched {
 /** A team in one gear: a compiled fight per start. */
 export class Setup {
   readonly team: readonly Build[];
-  private readonly starts: readonly { readonly fight: CompiledFight; readonly core: LeanCore }[];
+  private readonly starts: readonly { readonly fight: CompiledFight; readonly core: LeanCore; readonly energy: readonly number[] }[];
 
   constructor(data: GameData, starts: readonly Fight[], team: readonly Build[]) {
     this.team = team;
@@ -70,7 +70,7 @@ export class Setup {
       const { settings } = playSettings(data, scenario, { seconds: SECONDS });
       const job = seedJobs(scenario, { opener: [], rules: [] }, settings, 1)[0] as { readonly scenario: Fight };
       const fight = compileFight(data, { ...job.scenario, rotation: [] });
-      return { fight, core: new LeanCore(fight.model) };
+      return { fight, core: new LeanCore(fight.model), energy: energyAtStart(fight.names, scenario) };
     });
   }
 
@@ -80,9 +80,9 @@ export class Setup {
     const frames = SECONDS * FPS;
     const names = (this.starts[0] as (typeof this.starts)[number]).fight.names;
     const all: { readonly report: Report; readonly start: number; readonly seed: number }[] = [];
-    const perStart = this.starts.map(({ fight, core }, start) => {
+    const perStart = this.starts.map(({ fight, core, energy }, start) => {
       const rules = compileRules(fight.names, list, player ?? null);
-      return core.play(at, { rules }, { record: true }).map((report, i) => {
+      return core.play(at, { rules }, { energy, record: true }).map((report, i) => {
         all.push({ report, start, seed: at[i] as number });
         const run = report.run as Run;
         const from = run.openerEnd ?? 0;
@@ -102,11 +102,11 @@ export class Setup {
       if (buff < 0) throw new Error(`no buff ${watched.owner}:${watched.buff}`);
       mainUltimate = mean(all.map(({ report }) => report.statistics.hits.reduce((a, t, i) => a + (own[i] ? t.damage : 0), 0))) / SECONDS;
       for (const { report, start, seed } of all.filter((x) => x.seed < first + watch)) {
-        const { core } = this.starts[start] as (typeof this.starts)[number];
+        const { core, energy } = this.starts[start] as (typeof this.starts)[number];
         const { presses } = report.run as Run;
-        const landings = (core.playOne(seed, { presses }, { record: true }).statistics.record?.landings ?? []).filter((l) => "hit" in l.source && own[l.source.hit]);
+        const landings = (core.playOne(seed, { presses }, { energy, record: true }).statistics.record?.landings ?? []).filter((l) => "hit" in l.source && own[l.source.hit]);
         const look = [...new Set(landings.map((l) => Math.max(0, l.frame - 1)))].sort((a, b) => a - b);
-        const { buffs } = core.playOne(seed, { presses, buffsAt: look });
+        const { buffs } = core.playOne(seed, { presses, buffsAt: look }, { energy });
         for (const l of landings) {
           seen += l.damage;
           if (buffs[look.indexOf(Math.max(0, l.frame - 1))]?.some((b) => b.buff === buff && b.kept_by === null && b.ends >= l.frame)) under += l.damage;

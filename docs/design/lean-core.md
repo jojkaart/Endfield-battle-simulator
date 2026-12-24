@@ -282,9 +282,9 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 |---|---|
 | `src/compiler/` | the kit compiler: a team → the compiled fight; refuses by name (`gaps.ts`) |
 | `core/` | the core, a Rust crate: the rules, the gates of a press, the player |
-| `src/core.ts` | loads a compiled fight and plays seeds of it, by a rule list or a list of presses |
+| `src/core.ts` | loads a compiled fight and plays seeds of it from a given energy, by a rule list or a list of presses |
 | `src/build.ts` | builds the core when its files changed, as it plays or with its own checks on; kept by its files' hash in the main checkout's node_modules/.cache/efsim/lean, where every worktree and copy finds it, never committed |
-| `src/rulefight.ts` | a team's fights by rule lists, as a report asks for them: compiled once, each run's numbers with names in place of the core's, and the check for a cut ultimate |
+| `src/rulefight.ts` | a team's fights by rule lists, as a report asks for them: compiled once for whatever energy its runs start with, each run's numbers with names in place of the core's, and the check for a cut ultimate |
 | `src/rollouts.ts` | what other decisions along a list's own fight would have brought, for the guided search |
 | `src/comparison.ts` | the same fight on both engines, every difference in words |
 
@@ -359,7 +359,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5178 | 117 | 129 | 300 |
+| 5178 | 117 | 128 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -426,10 +426,25 @@ before), 11 and 12% on 16 seeds and 5 and 6% of a rules report's 48.
 
 *The hand-over* (round 109): the core reads plainly, keeping track of the place only for a text that didn't fit (border.rs
 `asked`): a load of the Typhoeus team takes ×0.70 (0.57 to 0.87; 3.3 to 2.1 ms), the Gilberta team's change (2.5 to 2.1) is
-inside the noise. *One core for all fights of a process*, loaded anew when another plays, was tried and taken out: with the plain
-reading it made a gear candidate on 6 seeds ×0.97 (0.96 to 0.99) on one team and nothing measurable on the other, and cost 2
-to 3 ms at every change of fight, which a search that plays a list on both starts in turn pays each time. Worth another look
-once the start is an argument of a play: the two starts are one fight then.
+inside the noise.
+
+*Both starts are one compiled fight* (round 115), which gains no measurable time in today's commands: it is there because a
+team's fight is one thing then, and says less. The energy a fight starts with goes with each play (border.rs `Order`,
+compile.ts `energyAtStart`), not with the team. A new team played on 6 seeds from both starts takes ×0.83 (0.77 to 0.90;
+Typhoeus team, 194 to 169 ms) and ×0.84 (0.79 to 0.89; Gilberta team, 146 to 130 ms); only there does it save time, and the
+commands of today hardly do that:
+
+| casual | compiling and handing over, of all CPU before | compiled fights, before → after | CPU of the command |
+|---|---|---|---|
+| `gear --rules --passes 1` | 9 and 10% | 348 → 344, 354 → 349 | ×0.98 (0.96 to 1.01), ×1.00 (0.96 to 1.05): undecided |
+| `rules` report | 3% | 3 → 2 | not measured: at most 1.5% |
+| `rules --guided --rounds 2` | 0.6% of the main thread | | ×1.01 (0.96 to 1.07): undecided |
+
+A gear step plays the other start only to decide on a finalist; the guided search keeps its team.
+
+*One core for all fights of a process*, loaded anew when another plays, isn't worth it either (rounds 109 and 115,
+[diff](../tried/2026-12-24-one-running-core.diff)): a gear step ×0.97 (0.95 to 1.00) and ×0.99 (0.96 to 1.02), a guided
+search ×0.98 (0.90 to 1.07), a candidate from both starts ×0.99 (0.95 to 1.03) and ×1.01 (0.97 to 1.05).
 
 *Two stages, not built* (round 109): the kits first, a candidate's gear after. A piece of the same set changes only the
 panel and what reads it, by estimate 0.7 to 1 ms in place of 4; round 108 counted what that saves a gear step: 0.7 of 17 s.

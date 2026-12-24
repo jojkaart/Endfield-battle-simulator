@@ -3,6 +3,7 @@
 // run's time, whatever the fights' landings; a commit whose rules give fewer landings looks dearer in a landing's. All
 // cores load in one process and play the same seeds in turn, so that a busy machine slows them alike.
 import type { PlayerProfile } from "@efsim/engine";
+import { energyAtStart } from "@efsim/lean";
 import type * as Lean from "@efsim/lean";
 import { pairedRatio, type PairedRatio } from "./bench-noise.ts";
 import type { Fight } from "./lean.ts";
@@ -54,19 +55,19 @@ function playing(play: () => readonly Lean.Report[]): Way {
 /** A side's ways, in the order of `WAYS`; the presses are the same for every side, whatever its own player would do. */
 function waysOf({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof Lean, player: PlayerProfile | null, presses: readonly (readonly Press[])[]): Way[] {
   const { model, names } = compileFight(data, scenario);
-  const [core, rules] = [new LeanCore(model), compileRules(names, list, player)];
+  const [core, rules, energy] = [new LeanCore(model), compileRules(names, list, player), energyAtStart(names, scenario)];
   const numbered = presses.map((ofSeed) => ofSeed.map(([frame, id]) => [frame, id === null ? null : names.skills.findIndex((x) => x.id === id)] as const));
   return [
     () => ({ ms: cpuMs(() => SEEDS.forEach(() => compileFight(data, scenario))), landings: 0, presses: 0 }),
-    playing(() => core.play(SEEDS, { rules })),
-    playing(() => SEEDS.map((seed, i) => core.playOne(seed, { presses: numbered[i] as Lean.Presses }))),
+    playing(() => core.play(SEEDS, { rules }, { energy })),
+    playing(() => SEEDS.map((seed, i) => core.playOne(seed, { presses: numbered[i] as Lean.Presses }, { energy }))),
   ];
 }
 
 /** What the last side's player presses. */
 function pressesIn({ data, scenario, list }: Fight, { LeanCore, compileFight, compileRules }: typeof Lean, player: PlayerProfile | null): Press[][] {
   const { model, names } = compileFight(data, scenario);
-  const reports = new LeanCore(model).play(SEEDS, { rules: compileRules(names, list, player) });
+  const reports = new LeanCore(model).play(SEEDS, { rules: compileRules(names, list, player) }, { energy: energyAtStart(names, scenario) });
   return reports.map(({ run }) => (run as Lean.Run).presses.map(([frame, skill]) => [frame, skill === null ? null : (names.skills[skill]?.id as string)] as const));
 }
 

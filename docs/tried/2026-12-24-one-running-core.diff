@@ -1,0 +1,62 @@
+one running core (2026-12-24): a process keeps one running lean core and loads each fight into it, instead of one for each.
+
+Base: 1213650f31b9ad6b7825a29a513d997f9d177966
+
+What it does: core.ts `loaded` takes the core that runs, whatever fight it holds, and loads this one's in its place.
+
+Measured (round 115, CPU against the same code without it, casual): a gear step x0.972 (0.948 to 0.997) for the Typhoeus team,
+x0.989 (0.962 to 1.017) for the Gilberta team; a guided search x0.982 (0.902 to 1.069); a new team on 6 seeds from both starts
+x0.988 (0.948 to 1.030) and x1.009 (0.972 to 1.047). The same fights.
+
+Why dropped: under the 3% it was to bring, for a kept value shared by all fights of a process. What would make it work: many
+teams played for a few seeds each, so that making a core is a larger part.
+
+diff --git a/packages/lean/src/core.ts b/packages/lean/src/core.ts
+--- a/packages/lean/src/core.ts
++++ b/packages/lean/src/core.ts
+@@ -186,6 +186,9 @@ function compiledCore(build: Build): WebAssembly.Module {
+   return core;
+ }
+ 
++/** The core that runs, by build, and whose fight it holds: making one for each fight costs more than handing the fight over. */
++const running = new Map<Build, { readonly exports: Exports; readonly holds: LeanCore }>();
++
+ /** The team's SP in a state; the core counts what regenerated only when something asks for it. */
+ export function spAtEnd(state: unknown): number {
+   const { now, sp } = state as { readonly now: number; readonly sp: { readonly amount: number; readonly counted_at: number; readonly paused_until: number } };
+@@ -207,7 +210,6 @@ function refuseHoles(field: string, value: unknown): unknown {
+ }
+ 
+ export class LeanCore {
+-  private exports: Exports | undefined;
+   private readonly model: string;
+   private readonly build: Build;
+ 
+@@ -235,12 +237,14 @@ export class LeanCore {
+     return this.loaded().memory.buffer.byteLength;
+   }
+ 
+-  /** The core with its fight loaded: one is made for the first call, and after an error. */
++  /** The core with this fight loaded, in place of the one it held: it is made for the first call, and after an error. */
+   private loaded(): Exports {
+-    if (this.exports) return this.exports;
+-    const exports = new WebAssembly.Instance(compiledCore(this.build)).exports as unknown as Exports;
++    const now = running.get(this.build);
++    if (now?.holds === this) return now.exports;
++    const exports = now?.exports ?? (new WebAssembly.Instance(compiledCore(this.build)).exports as unknown as Exports);
++    running.delete(this.build);
+     call(exports, "load", this.model);
+-    this.exports = exports;
++    running.set(this.build, { exports, holds: this });
+     return exports;
+   }
+ 
+@@ -250,7 +254,7 @@ export class LeanCore {
+       return call(core, what, text);
+     } catch (error) {
+       // What stopped in the middle of a fight can't play another.
+-      this.exports = undefined;
++      running.delete(this.build);
+       throw error;
+     }
+   }
