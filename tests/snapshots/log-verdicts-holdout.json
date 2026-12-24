@@ -178,8 +178,8 @@
   "chr_0003_endminf": {"plain":67,"assumed":9,"fallback":0,"mismatch":45,"unvalued":0,"unquantified":0,"uncovered":0},
   "chr_0005_chen": {"plain":50,"assumed":15,"fallback":0,"mismatch":32,"unvalued":0,"unquantified":1,"uncovered":0},
   "chr_0039_mimino": {"plain":0,"assumed":0,"fallback":2,"mismatch":226,"unvalued":0,"unquantified":0,"uncovered":0},
-  "chr_0029_pograni": {"plain":78,"assumed":5,"fallback":0,"mismatch":32,"unvalued":0,"unquantified":0,"uncovered":0},
-  "totals": {"damage":1.8,"operator chr_0003_endminf":-4.6,"operator chr_0005_chen":5.2,"operator chr_0029_pograni":10.9,"operator chr_0039_mimino":23.9,"kind basic":3.4,"kind battle":8.4,"kind combo":23.1,"kind status":-2.7,"kind ultimate":-4.2,"hits":0,"status hits":0,"staggered hits":-0.4,"last hit":0,"time to kill":-4.7,"crit share (points)":0,"share matched":1.9,"share replay-only":0.4,"share log-only":-0.5,"share operator chr_0003_endminf":50,"share operator chr_0005_chen":33.6,"share operator chr_0029_pograni":12.2,"share operator chr_0039_mimino":4.2,"category stage":1}
+  "chr_0029_pograni": {"plain":77,"assumed":8,"fallback":0,"mismatch":30,"unvalued":0,"unquantified":0,"uncovered":0},
+  "totals": {"damage":2,"operator chr_0003_endminf":-4.6,"operator chr_0005_chen":5.2,"operator chr_0029_pograni":13.1,"operator chr_0039_mimino":23.9,"kind basic":3.5,"kind battle":8.4,"kind combo":23.1,"kind status":-2.7,"kind ultimate":-3.5,"hits":0,"status hits":0,"staggered hits":-0.4,"last hit":0,"time to kill":-5.3,"crit share (points)":0,"share matched":2.2,"share replay-only":0.4,"share log-only":-0.5,"share operator chr_0003_endminf":50,"share operator chr_0005_chen":33.6,"share operator chr_0029_pograni":12.2,"share operator chr_0039_mimino":4.2,"category stage":1}
  },
  "holdout/zmdlogs-d4a82e6a8363.json": {
   "chr_0036_jsspsi": {"plain":97,"assumed":18,"fallback":0,"mismatch":2,"unvalued":0,"unquantified":4,"uncovered":0},
