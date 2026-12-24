@@ -196,23 +196,23 @@
   ]
  },
  "estella-si-akekuri-arcane.scenario.json": {
-  "total": 3779103.734,
-  "hits": 317,
-  "casts": 135,
+  "total": 3786363.8,
+  "hits": 318,
+  "casts": 134,
   "perOperator": {
    "chr_0019_karin": 306874.869,
    "chr_0036_jsspsi": 1716597.06,
-   "chr_0021_whiten": 1484661.85,
+   "chr_0021_whiten": 1491921.917,
    "chr_0032_lizhiyan": 270969.955
   },
-  "digest": "591c8eee404c",
+  "digest": "ab7db417b60e",
   "windows": [
    "996fac2135f7",
    "ce400450f5ae",
    "68ba7239e011",
    "a9d878790df2",
    "f3f3d0ef4faa",
-   "9e1f3c13a14e"
+   "ee7fdcff3a00"
   ]
  },
  "estella-solidification.scenario.json": {
