@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Round 111: the guided search's rollouts play on the lean core](2026-12-24-02-round-111-the-guided-search-s-rollouts-play-on-the-lean-core.md)
 - [2026-12-24: Friction round 110: the paperwork](2026-12-24-01-friction-round-110-the-paperwork.md)
 - [2026-12-23: Contribution on the lean core, and what passes on ultimate energy](2026-12-23-22-contribution-on-the-lean-core-and-what-passes-on-ultimate.md)
 - [2026-12-23: Round 111: a rollout on the lean core costs 2 ms, and the plan for them](2026-12-23-21-round-111-a-rollout-on-the-lean-core-costs-2-ms-and-the-plan.md)

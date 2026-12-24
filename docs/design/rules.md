@@ -1639,9 +1639,10 @@ decisions, both starts (CPU, a busy machine; rollout-cost.ts at commit
 | Typhoeus, Arcane, Liino, Kay, casual | 65, 55 ms | 1.7, 1.7 ms | 7.0, 7.9 ms |
 
 A round's 2,249 rollouts and 24 edits (the Gilberta team) take 3.7 s of
-CPU. In a guided search of the Typhoeus, Arcane, Liino, Kay team (casual
-player, 3 workers) its 3,600 rollouts took 118 s on the clock before and
-7 s now.
+CPU. A whole guided search of two rounds (Typhoeus, Arcane, Liino, Kay,
+casual player, 3 workers; one run each at 4a9b071d and with the core's
+rollouts) took 358 s of CPU before and 179 s now, its 3,400 rollouts 87 s
+on the clock before and 7 s now, and both kept the same edit.
 
 **The proof** (made before the old engine's rollouts were deleted;
 rollout-draws.ts at commit 0851c17e):
