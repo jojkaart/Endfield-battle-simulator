@@ -104,7 +104,7 @@ callers; a type for each of the two would have doubled nearly the whole fight.
 A fight that doesn't ask pays for all of steps 3 and 4 with 0.6% more instructions (29,843 to 30,036 a landing): half is the
 flag, asked at each raise, the rest the empty list that goes along and a branch wherever something would be recorded. Asking the
 flag once a landing, with the walk compiled once for each answer, cost 1.2% more instead: the same loss of folding.
-Timed (lean-cost.ts under the lock, against 93b22be5): a rule run ×1.000 (0.973 to 1.027), its presses alone ×1.009
+Timed (`lean.ts speed` under the lock, against 93b22be5): a rule run ×1.000 (0.973 to 1.027), its presses alone ×1.009
 (1.003 to 1.015).
 
 **Step 3 against the old engine**: every number of `diagnose`'s tables, 23,574 of them, on the five example teams and the

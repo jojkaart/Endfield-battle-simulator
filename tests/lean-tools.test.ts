@@ -6,13 +6,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, mainCheckoutOf } from "@efsim/data";
-import { builtCore } from "@efsim/lean";
+import type { Build } from "@efsim/engine";
+import * as lean from "@efsim/lean";
+import { USUAL_PLAYER, builtCore } from "@efsim/lean";
 import { dropOldest } from "../packages/lean/src/build.ts";
 import { brokenAt, failedTests, heldBy } from "../scripts/lean-break.ts";
 import { playBoth, strike } from "../scripts/lean-kits.ts";
 import { kindOf } from "../scripts/lean-made-up.ts";
 import { playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
-import { readFight } from "../scripts/lean.ts";
+import { sameFights, type Player } from "../scripts/lean-same.ts";
+import { speedAgainst } from "../scripts/lean-speed.ts";
+import { readFight, type Fight } from "../scripts/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
 builtCore("checked");
@@ -71,6 +75,52 @@ describe("break", () => {
     expect(heldBy([])).toBe("nothing");
     expect(heldBy(["Rust's compiler: error[E0425]: cannot find value `x`"])).toBe("no test: it didn't run to its end");
   });
+});
+
+/** Ten seconds of one operator nobody gives orders. */
+function shortFight(): Fight {
+  const { data, scenario } = readFight();
+  const [build] = scenario.team as readonly [Build];
+  return { data, scenario: { ...scenario, team: [build], controlled: build.operator, durationFrames: 300 }, list: { opener: [], rules: [] } };
+}
+
+describe("same --against", () => {
+  /** What it says of a version against this one. */
+  const against = (version: Player) => {
+    const said: string[] = [];
+    const isSame = sameFights(shortFight(), [version, lean], { seeds: 0, lists: 2, player: USUAL_PLAYER }, (line) => said.push(line));
+    return { isSame, said: said.join("\n") };
+  };
+
+  it("is so for a version that plays the same, whatever else it tells", () => {
+    class Telling extends lean.LeanCore {
+      override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+        const report = super.playOne(...args);
+        return { ...report, run: { ...report.run, more: 1 } as unknown as lean.Run };
+      }
+    }
+    const { isSame, said } = against({ ...lean, LeanCore: Telling });
+    expect(isSame, said).toBe(true);
+    expect(said).toMatch(/other builds: \d\d+ the same, 0 refused by both, 0 different\nrandom lists: 2 the same.*\nnot compared: more \(there alone\)/);
+  }, testTimeout(30_000));
+
+  it("names the fights that differ and in what", () => {
+    const { isSame, said } = against({ ...lean, compileRules: (names, list) => lean.compileRules(names, list, null) });
+    expect(isSame).toBe(false);
+    expect(said).toMatch(/random list \d DIFFERS in .*presses/);
+    expect(said).toMatch(/random lists: 0 the same, 0 refused by both, 2 different \(.*presses in 2/);
+  }, testTimeout(30_000));
+});
+
+describe("speed --against", () => {
+  it("has a line for each way to play and side, a ratio with its interval against each side before", () => {
+    const said: string[] = [];
+    const sides = ["one", "two", "this tree"].map((name) => ({ name, lean }));
+    speedAgainst(shortFight(), sides, USUAL_PLAYER, 3, (line) => said.push(line));
+    expect(said.filter((line) => /ms.* this tree$/.test(line))).toHaveLength(3);
+    expect(said.filter((line) => /^ +×[\d.]+ \([\d.]+ to [\d.]+\) against (one|two)(: undecided)?$/.test(line))).toHaveLength(9);
+    expect(said.find((line) => line.startsWith("a rule run"))).toContain("median of 3 times 8");
+  }, testTimeout(30_000));
 });
 
 describe("random --teams", () => {

@@ -14,9 +14,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { atCommit, atDir } from "../../at-commit.ts";
 import type { Presses, Report } from "@efsim/lean";
+import { landingsOf } from "../../lean-speed.ts";
 import { TEAM, readFight, type Fight } from "../../lean.ts";
 import { printHelp } from "../../usage.ts";
-import { landingsOf } from "./lean-cost.ts";
 
 const SEEDS = [1001, 1002, 1003, 1004, 1005];
 const DIFFERING = 15;

@@ -267,10 +267,14 @@ whether the check's needs fit in a driver, or would bring back the complexity th
 - Does a change of the kit compiler that is to change nothing change nothing? `models --against <ref>`: the compiled fights
   and names, or the refusals, of both commits' compilers as text, for the examples, the census' teams, random teams and
   made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
+- Does a change of the core or the player that is to change nothing change nothing? `same --against <ref>`: every landing,
+  gain and press of both commits' fights, exactly equal, over the example teams, `builds`' ones and random lists (305
+  fights, a minute); a changed rule sees which fights it reaches and in what.
 - What is missing? `census` by feature, `--with` for what a feature would free.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy, names the tests that notice, and
   says what holds it: a rule's test, a comparison only (an example list's next edit may drop that) or nothing.
-- `sizes` against the ceilings, `speed`, `build`, `lint`.
+- What does it cost? `speed --against <ref>,…`: compiling a team, a rule run and its presses alone, a run and a landing,
+  each commit against all before it. `sizes` against the ceilings, `build`, `lint`.
 
 | part | what |
 |---|---|
@@ -371,9 +375,9 @@ a rule's test. Speed is measured on the other build.
 
 A damage class's zones are not kept but summed at every landing: keeping them is worth less than a tenth of a rule run.
 
-**Speed** (`node scripts/lean.ts speed`; `--against <ref>` for a step's ratio). 300 s of examples/si-mimino-rossi-akekuri, the
-machine loaded, the three in turn (`node scripts/probes/speed/lean-cost.ts`, 30 rounds of 8 seeds; in brackets the 95%
-interval; the first commit's rules gave 3014 landings a fight, the others' 2763):
+**Speed** (`node scripts/lean.ts speed --against <ref>,…`). 300 s of examples/si-mimino-rossi-akekuri, the machine loaded,
+the three in turn (30 rounds of 8 seeds; in brackets the 95% interval; the first commit's rules gave 3014 landings a fight,
+the others' 2763):
 
 | | a rule run | a landing of it | its presses alone |
 |---|---|---|---|
