@@ -29,6 +29,9 @@ only while writing this, in the round's own logs; the round should have found it
 - **Why it helps:** nearly every branch ends with a commit of docs. Risk of (a): a file that builds a path from such a
   string by adding to it; the rule for "docs/x.md" has the same one.
 
+Closed by round 132, 03838036: both, for docs/ alone; an example, which names other files, is always its folder now (six
+tests had kept a pass past a changed build).
+
 ## 2. Which files failed in past premerges is kept nowhere
 
 - **What happened:** the brief asked whether the round's change would have shown the failures the reports name.
@@ -43,6 +46,8 @@ only while writing this, in the round's own logs; the round should have found it
 - **Files:** scripts/premerge.ts, tests/premerge.test.ts
 - **Why it helps:** rounds 124, 128, 129 and 132 all argued about which failures come late, each from its own few.
 
+Closed by round 132, 77eb54ff: `StepRun.failed`, printed by `friction.ts summary`'s checks line.
+
 ## 3. The made-up kits' count says nothing of what a mode is there to try
 
 - **What happened:** I wrote into docs/design/lean-core.md that the made-up fights try channels, since round 129's fault
@@ -56,6 +61,9 @@ only while writing this, in the round's own logs; the round should have found it
 - **Files:** scripts/lean-random.ts, scripts/lean-made-up-paths.ts, scripts/lean-made-up-control.ts, tests/lean-made-up-fights.test.ts
 - **Why it helps:** "1,000 fights, equal" is only worth what the fights had in them; a generator that stops making
   something would stay green.
+
+Closed by round 132, 791327ec, more simply: every mode's line counts the presses with a jump, a channel and a stop, and
+the test asks it of `--paths`.
 
 ## What worked well
 

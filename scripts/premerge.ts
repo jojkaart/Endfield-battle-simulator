@@ -108,7 +108,7 @@ import { recordedMs, type Past } from "./lockqueue.ts";
 import { holdLock, lockHistory, queueEstimate, type LockHold } from "./testlock.ts";
 import { inputKeys, logCheckFileKeys, mainMoved, mainMovedLine, readFilePasses, recordFilePasses, stopForMain, suiteFiles, testFilePassesFile, treeAt, type FilePass, type InputKey, type SuiteName } from "./test-inputs.ts";
 import { latestTimes, premergeFlag, readTimes, timesFile, type Suite, type TimesRecord } from "./test-times.ts";
-import { readRun, RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
+import { readRun, RERUN_ARGS, RERUN_ENV, type RunRecord } from "./vitest-progress.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -347,8 +347,16 @@ export interface StepRun {
   readonly ok?: boolean;
   /** Since round 58: how many files failed by a timeout alone (re-run in a row of their own). */
   readonly timeouts?: number;
+  /** The files that failed (since round 132), those of `timeouts` too; none where only an error no test caught failed the run. */
+  readonly failed?: readonly string[];
   /** Since round 58: the timeout re-run's row. */
   readonly rerun?: true;
+}
+
+/** A run's row as its record tells it (vitest-progress.ts readRun). */
+export function stepRunOf(run: Pick<StepRun, "step" | "files" | "ms" | "at" | "commit" | "rerun">, ok: boolean, { failed, timedOut }: Pick<RunRecord, "failed" | "timedOut">): StepRun {
+  if (ok) return { ...run, ok };
+  return { ...run, ok, ...(timedOut.length && !run.rerun ? { timeouts: timedOut.length } : {}), ...(failed.length ? { failed } : {}) };
 }
 
 /** The step runs file beside the test lock (every worktree's), or undefined outside git. */
@@ -443,9 +451,9 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
   } else {
     const out = join(scratch, `${step.name}.json`);
     ok = (await run(locked([...step.command, ...REPORTERS, "--reporter=json", `--outputFile.json=${out}`, ...named]), { env })) === 0;
-    const row: StepRun = { step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now(), commit: headCommit(), ok };
-    const names = ok ? [] : readRun(record).timedOut;
-    recordStepRun(names.length ? { ...row, timeouts: names.length } : row);
+    const told = readRun(record);
+    const names = ok ? [] : told.timedOut;
+    recordStepRun(stepRunOf({ step: step.name, files: named.length ? named.length : "all", ms: performance.now() - start, at: Date.now(), commit: headCommit() }, ok, told));
     if (existsSync(out)) {
       const report = JSON.parse(readFileSync(out, "utf8")) as VitestReport;
       process.stdout.write(`\npremerge: ${step.name}: ${slowest(report, ROOT)}\n`);
@@ -463,7 +471,7 @@ async function runStep(plan: Exclude<StepPlan, { done: Outcome }>, ctx: StepCont
         const rerun = performance.now();
         // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
         ok = (await run(locked(["npx", "vitest", "run", ...(step.vitest.config ? ["--config", step.vitest.config] : []), ...REPORTERS, ...RERUN_ARGS, ...names]), { env: { ...env, ...RERUN_ENV } })) === 0;
-        recordStepRun({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), ok, rerun: true });
+        recordStepRun(stepRunOf({ step: step.name, files: names.length, ms: performance.now() - rerun, at: Date.now(), commit: headCommit(), rerun: true }, ok, readRun(record)));
         const s = ((performance.now() - rerun) / 1000).toFixed(0);
         note = [note, ok ? `timeouts under load, passed on re-run (${s} s): ${names.join(", ")}` : `timed out, and failed again alone: ${names.join(", ")}`].filter(Boolean).join("; ");
       }

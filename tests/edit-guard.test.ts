@@ -1,6 +1,6 @@
 // The safe path for text edits and its guards (improvement round 9: a multi-line `python3 -c` or a heredoc slipped
 // through in three agent rounds of four, once writing a shell's empty command substitutions into a doc):
-// scripts/edit.ts (exact replacements from an edits file), scripts/check-links.ts damagedText (the damage's shapes in
+// scripts/edit.ts (exact replacements from an edits file), scripts/damaged-text.ts damagedText (the damage's shapes in
 // a doc) and scripts/bash-guard.ts (the hook that refuses the forms).
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { amendRefusal, chained, cleanMessage, commitParts, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
-import { damagedDocs, damagedText } from "../scripts/check-links.ts";
+import { damagedDocs } from "../scripts/check-links.ts";
+import { damagedText } from "../scripts/damaged-text.ts";
 import { applyEdits, editStatus, editsDiff, isEditsText, parseEdits, reverseEdits } from "../scripts/edit.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 import { testTimeout } from "./helpers/timeout.ts";

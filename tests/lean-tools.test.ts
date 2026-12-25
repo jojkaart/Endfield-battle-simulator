@@ -183,7 +183,7 @@ describe("random --teams", () => {
     expect(names).toEqual(expect.arrayContaining(["Rossi", "Long Heritage"]));
     const said: string[] = [];
     expect(playRandom(make, [3], (line) => said.push(line)), said.join("\n")).toBe(true);
-    expect(said.at(-1)).toMatch(/^they had: attacks [1-9]\d*, battle skills \d+, combos \d+, ultimates \d+, control taken back 0, Staggers \d+, burst damage \d+/);
+    expect(said.at(-1)).toMatch(/^they had: attacks [1-9]\d*, battle skills \d+, combos \d+, ultimates \d+, control taken back 0, presses with a jump \d+, with a channel \d+, with a stop \d+, Staggers \d+, burst damage \d+/);
   }, testTimeout(60_000));
 });
 

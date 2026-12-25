@@ -3,7 +3,7 @@
 // another cue, press another button or play another kit is in them from then on. tests/slow/lean-random-lists.test.ts
 // plays lists of them, `node scripts/lean.ts random` as many as wanted, and teams.
 import { createHash } from "node:crypto";
-import { Attr, nextRandom, readsEnemyAttacks, visibleBuffs, visibleStacks, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type SkillType, type TimelineScenario } from "@efsim/engine";
+import { Attr, nextRandom, readsEnemyAttacks, visibleBuffs, visibleStacks, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, USUAL_PLAYER, Unsupported, compileFight, compileRules, type FightRecord, type Names, type Report, type Run } from "@efsim/lean";
 import { everyKit, supported, type Fight } from "./lean.ts";
 
@@ -156,6 +156,12 @@ export interface PlayedFight {
 
 const PRESSES: Readonly<Record<SkillType, string>> = { basic: "attacks", battle: "battle skills", combo: "combos", ultimate: "ultimates" };
 const TAKEN_BACK = "control taken back";
+/** What a pressed skill's course has, which a fight about who acts when is there to try. */
+const COURSES: Readonly<Record<string, (timing: SkillTiming | null | undefined) => boolean>> = {
+  "presses with a jump": (timing) => (timing?.jumps.length ?? 0) > 0,
+  "with a channel": (timing) => timing?.channels.some((c) => c.cantCastSkill) ?? false,
+  "with a stop": (timing) => (timing?.slowdowns.length ?? 0) > 0,
+};
 
 /** Counts what a fight had, and what of it never came: equal fights that never met a rule say nothing of it. */
 export function countIn(counts: Map<string, number>, { data, names, presses, report: { statistics } }: Omit<PlayedFight, "problems">): void {
@@ -168,6 +174,7 @@ export function countIn(counts: Map<string, number>, { data, names, presses, rep
   const had = [
     ...[...Object.values(PRESSES), TAKEN_BACK].map((what) => [what, 0] as const),
     ...presses.map(([, skill]) => [skill === null ? TAKEN_BACK : wordOf(skill), 1] as const),
+    ...Object.entries(COURSES).map(([what, has]) => [what, presses.filter(([, skill]) => skill !== null && has(data.skills[names.skills[skill]?.id ?? ""]?.timing)).length] as const),
     ["Staggers", suffered.filter(([, what]) => "stagger" in what && what.stagger.broke).length],
     ...names.classes.flatMap(({ ofStatus, kind }, i) => (ofStatus ? [[`${kind} damage`, statistics.statuses[i]?.landings ?? 0] as const] : [])),
   ] as const;
