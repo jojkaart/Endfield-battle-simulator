@@ -6,10 +6,12 @@
 // damage is shared out (the credit gives all of a raise to who raised, joining half of it to who dealt the hit), and
 // "recorded to real joining" is what the report doesn't see: presses made possible, SP and time others use instead.
 //
-// Usage: node scripts/probes/planning/joining.ts <parts.json>… [--seeds 3] [--parts]
+// Usage: node scripts/probes/planning/joining.ts <parts.json>… [--seeds 3] [--parts] [--trim]
 //   --seeds  fights a start for the credit and the recorded joining (some 20 s of one thread each)
 //   --parts  every part of the team too: its lists, who is controlled, what the SP went to
-import { readFileSync } from "node:fs";
+//   --trim   the files are written back with the lists used here alone, the others' numbers kept: what these files
+//            together need to give the same again
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -120,6 +122,10 @@ function sharesOf(fight: CompiledFight, energy: readonly number[], report: Repor
   return { credited: share(credited), recorded: share(recorded), recordedBurst: share(recordedBurst), own: share(own), burst: burst / total };
 }
 
+/** A list of team-parts.ts, or after --trim its numbers alone. */
+type Found = Omit<FoundList, "list"> & { readonly list: RuleList | null };
+const hasList = (x: Found): x is FoundList => x.list !== null;
+
 /** The best of a part's lists, told on seeds the value isn't taken from. */
 interface Valued {
   readonly best: FoundList;
@@ -129,12 +135,13 @@ interface Valued {
 
 function main(): void {
   if (printHelp(process.argv.slice(2), import.meta.url)) return;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { seeds: { type: "string", default: "3" }, parts: { type: "boolean" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { seeds: { type: "string", default: "3" }, parts: { type: "boolean" }, trim: { type: "boolean" } } });
   const data = loadGameData();
   // A part several teams have in the same builds has the lists found in all of them.
   const read = positionals.map((file) => JSON.parse(readFileSync(file, "utf8")) as TeamParts);
   const keyOf = (scenario: TimelineScenario, part: readonly string[]) => JSON.stringify(fightOf(scenario, part).team);
-  const pool = new Map<string, FoundList[]>();
+  const pool = new Map<string, Found[]>();
+  const used = new Set<Found>();
   const scenarios = read.map(({ scenario }) => [scenario, scenario.replace(".scenario.json", "-zero.scenario.json")].map((file) => readScenario(file)) as [TimelineScenario, TimelineScenario]);
   read.forEach(({ parts }, i) => {
     for (const [key, found] of Object.entries(parts)) {
@@ -142,13 +149,19 @@ function main(): void {
       pool.set(its, [...(pool.get(its) ?? []), ...found]);
     }
   });
-  read.forEach((one, i) => report(data, one, scenarios[i] as [TimelineScenario, TimelineScenario], (part) => pool.get(keyOf((scenarios[i] as [TimelineScenario, TimelineScenario])[0], part)) ?? [], Number(values.seeds), values.parts ?? false));
+  read.forEach((one, i) => report(data, one, scenarios[i] as [TimelineScenario, TimelineScenario], (part) => pool.get(keyOf((scenarios[i] as [TimelineScenario, TimelineScenario])[0], part)) ?? [], used, Number(values.seeds), values.parts ?? false));
+  if (values.trim) {
+    read.forEach((one, i) => {
+      const parts = Object.fromEntries(Object.entries(one.parts).map(([key, found]) => [key, found.map((x) => (used.has(x) ? x : { ...x, list: null }))]));
+      writeFileSync(positionals[i] as string, `${JSON.stringify({ ...one, parts })}\n`);
+    });
+  }
   console.log("EFSIM-DONE joining pass");
 }
 
 const percent = (x: number, digits = 1) => `${(100 * x).toFixed(digits)}`;
 
-function report(data: GameData, one: TeamParts, starts: readonly [TimelineScenario, TimelineScenario], listsOf: (part: readonly string[]) => readonly FoundList[], seeds: number, showParts: boolean): void {
+function report(data: GameData, one: TeamParts, starts: readonly [TimelineScenario, TimelineScenario], listsOf: (part: readonly string[]) => readonly Found[], used: Set<Found>, seeds: number, showParts: boolean): void {
   const team = starts[0].team.map(({ operator }) => operator);
   const nameOf = (id: string) => data.operators[id]?.name ?? id;
   const core = new SearchRuns(data, { seconds: 300, reaction: 0.3, player: readPlayer(one.player) });
@@ -157,8 +170,9 @@ function report(data: GameData, one: TeamParts, starts: readonly [TimelineScenar
   const said: string[] = [];
   for (const part of partsOf(team)) {
     const found = listsOf(part);
-    const chosen = found.map((x) => ({ x, dps: mean(objectiveOf(play(part, x, 32, 3001))) })).sort((a, b) => b.dps - a.dps)[0];
+    const chosen = found.filter(hasList).map((x) => ({ x, dps: mean(objectiveOf(play(part, x, 32, 3001))) })).sort((a, b) => b.dps - a.dps)[0];
     if (!chosen) throw new Error(`no list for ${part.map(nameOf).join("+")} yet`);
+    used.add(chosen.x);
     const dps = mean(objectiveOf(play(part, chosen.x, 128, 70001)));
     const bySearch: Partial<Record<StartName, number>> = {};
     for (const { from, dps: its } of found) bySearch[from] = Math.max(bySearch[from] ?? 0, its);
@@ -198,7 +212,9 @@ function report(data: GameData, one: TeamParts, starts: readonly [TimelineScenar
     const by = (what: "credited" | "recorded" | "recordedBurst" | "own") => Object.fromEntries(team.map((id) => [id, mean(fights.map((x) => x[what][id] as number))]));
     return { credited: by("credited"), recorded: by("recorded"), recordedBurst: by("recordedBurst"), own: by("own"), burst: mean(fights.map((x) => x.burst)) };
   };
-  const given = sharesFor(whole.find(({ from }) => from === "given") as FoundList);
+  const givenList = whole.find(({ from }) => from === "given") as FoundList;
+  used.add(givenList);
+  const given = sharesFor(givenList);
   const best = sharesFor((valued.get(team.join("+")) as Valued).best);
 
   console.log(`\n${one.scenario}, ${one.player}: ${Math.round(all)} DPS; Artful Intent's bursts ${percent(given.burst)}% of the damage`);

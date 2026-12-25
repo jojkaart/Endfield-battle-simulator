@@ -163,7 +163,9 @@ the 14% it loses.
 
 **Tools:** scripts/probes/planning/ team-parts.ts (the parts' lists),
 joining.ts (the three shares), effects-off.ts, enabled-credit.ts (the rules
-against joining); lists and outputs in scripts/probes/planning/joining-round-131/.
+against joining); the lists and one output a table in
+scripts/probes/planning/joining-round-131/. All numbers are of the code and
+builds at efcb95a4.
 No product code changed.
 
 **Dead ends:** the unchanged list alone misleads for effects its rules wait
