@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-25: Round 125, the plan: efsim slot, who fits this slot of the team](2026-12-25-04-round-125-the-plan-efsim-slot-who-fits-this-slot-of-the-team.md)
 - [2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs](2026-12-24-20-round-124-stagger-read-from-the-skill-tables-and-the-bosses.md)
 - [2026-12-24: Round 124: the unaided run takes the player's icon order, the first press and the logged refills](2026-12-24-19-round-124-the-unaided-run-takes-the-player-s-icon-order-the.md)
 - [2026-12-24: Round 123: the rule search takes away as well as adds, by one price](2026-12-24-18-round-123-the-rule-search-takes-away-as-well-as-adds-by-one.md)

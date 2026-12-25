@@ -4,9 +4,84 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 472 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 473 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Round 125, the plan: efsim slot, who fits this slot of the team
+
+**For whom.** The owner asks "who would be better here?" about a team; by hand each answer took most of a day. `efsim
+slot <scenario> <rules> --slot Wulfgard [--with Liino,Akekuri] [--player casual|tight] [--out <dir>]` prints, per
+player (both by default), who, DPS, against the incumbent ± its error, the places it could hold, complexity, the list's file.
+
+**Parts.** Nothing is replaced; `guidedSearch`, `SearchRuns`, `compareGuided` and `teamCases` are used as they are.
+- packages/cli/src/commands/slot.ts: options, usage, refusals.
+- packages/cli/src/slot.ts: `inSlot` (the team), `carried` (the list), the run, the table.
+- examples/roster.json: the owner's 30 operators, `{"Akekuri": {"whose": "owner", "build": {…}}, …}`, the build as in
+  schemas/build.schema.json. `whose` is `owner`, `example` (a committed team's build) or `default` (`note` says of what: the
+  `-p5.json` file, a 6★ at P0; five whose files have no T4 gear take a loadout from the development logs). The table marks a
+  default. The incumbent's and the teammates' builds are the scenario's.
+
+**The team.** The build put in place; start energy, control, combo priority and an enemy action's target go from the
+incumbent to the newcomer. With nobody there they go, and control passes to the first who is left.
+
+**The list** (`carried(list, from, to, battle)`). The incumbent's cues and presses become the newcomer's; what only the
+incumbent has (a state, a stack, what a button shows) reads as never there and the condition is simplified. Added if
+missing: the newcomer's ultimate when ready, and every combo of the team when lit. The battle skill four ways: as the
+incumbent's, never, at 200 SP, once in 20 s. The best on 16 seeds and both starts is searched.
+
+**The run**, the same for everyone, the incumbent and nobody too:
+1. A guided search from the best start.
+2. A second one from the best of the *others'* found lists, carried over.
+3. Of the two lists the better one on seeds neither searched on (`compareGuided`, from 3001).
+4. All of them on 64 seeds from 9001, which chose nothing, both starts, paired against the incumbent.
+
+**The error** is the seeds' and the search's. Two searches for one operator end apart; the root mean square of that over
+all rows is one search's error. Rows closer than twice the sum can't be told apart, and each says its places ("1–3").
+
+**Measured with a prototype** (scratch, code of 635e9ae3, 64 seeds, DPS). It took step 2's start from two searches a row,
+not one, so the command may do a little worse. "By hand" is the team page's, on other seeds and earlier code.
+
+| Ink Melt, tight | step 1 | step 2 | by hand | Si team, casual | step 1 | step 2 | by hand |
+|---|---|---|---|---|---|---|---|
+| Liino | 71,349 | 76,979 | 73,436 | Gilberta | 77,537 | 77,489 | 76,322 |
+| Perlica | 69,736 | 71,983 | 63,235 | Pogranichnik | 68,543 | 70,323 | 72,142 |
+| Akekuri | 64,769 | 70,440 | 71,156 | Perlica | 68,336 | 68,336 | 69,054 |
+| Gilberta | 67,257 | 62,337 | 67,053 | *Mimino* | 65,173 | 66,315 | 65,628 |
+| *Wulfgard* | 60,055 | 63,591 | 62,829 | Arcane | 62,591 | 62,591 | 65,088 |
+| Antal | 54,608 | 61,941 | 59,745 | nobody | 56,812 | 57,318 | |
+| Arcane | 57,750 | 58,061 | 58,470 | | | | |
+| nobody | 53,836 | 52,160 | 55,422 | | | | |
+
+- One search's error is 5.0% on Ink Melt and 0.9% on the Si team (where some searches ended on the same list, so that is
+  a lower bound). The hand tables' ± 0.6 was the seeds' alone.
+- **No cheap first pass.** Before any search Liino was level with Wulfgard, and Gilberta behind Rossi: the starts would
+  drop good ones. Nor does step 1 alone settle it: Antal gained 13% in step 2, Wulfgard 6%.
+- **Time**: 12 to 95 s of one thread a search, 50 s on average (tight, Ink Melt) and 36 s (casual, Si team). So `--with`
+  two names is about 12 minutes for both players, and the whole roster (28 rows, two searches each) about 50 minutes tight
+  and 35 casual: an extrapolation, the 20 others weren't searched.
+
+**Long runs.** One thread, no lock. Each found list is a file in `--out` at once; run again, only what is missing is
+searched, and every DPS is played afresh. A folder of another question (`asked.json`: scenario, list, builds) is refused.
+Progress and the time left go to stderr.
+
+**The simplest version considered**: a name swap and one search each. Half the time, but it leaves the 5% above, and a
+swapped name fails on a list that reads the incumbent's state or button. Left out: a ladder a row (the output names the
+command for the chosen one), gear searches for the stand-ins, worker threads.
+
+**Proof.** Tests: `carried` on made-up lists (states, `not`, `any`, sets, sequences, nobody, a missing combo), `inSlot`,
+the roster (schema, four gear pieces, the owner's potentials, the six they lack), the error and places on made-up numbers, a
+stopped run taken up again giving the same table. Against both hand-made answers: each list beside the committed hand-made
+one on the same 64 seeds, behind by no more than twice the search's error; and the same order wherever the hand table's gap
+is over twice the combined error. Then the whole roster once on Ink Melt, for the time.
+
+**The prototype wouldn't pass that yet.** On the Si team Arcane ends 3.8% behind her hand-made list and Pogranichnik 2.5%,
+more than twice 0.9%: there two searches agree with each other and both miss, so the error as defined is too small. On Ink
+Melt Perlica is ahead of Akekuri, by hand 11% behind (hers by hand was one search). The reviewer's view is wanted: a floor
+under the error from such misses, or a third start for everyone, half as much time again.
+
+**Open.** Mimino is a 5★, so P5 by "every 4- and 5-star at P5", but the committed team says the owner's is P0. The roster
+takes P0 until told otherwise.
 
 ## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
 
@@ -580,35 +655,3 @@ with where the error comes from when that is understood.
 - **Not understood**, above 3%: Pogranichnik's late Shieldguards, Lifeng in 4aa7,
   Tangtang's spouts after a dive, Akekuri's one Heat Burst (on the roadmap).
 - README.md lost its dated list of past accuracy fixes: they are in this journal.
-
-## 2026-12-24: Anticipation in the player model: measured, not built (round 117)
-
-Goal: do the logs' players press sooner on cues they expect, would that change
-which team, list or gear the simulator names, and what is the smallest design
-if so. A plan and a measurement, no code for the engines.
-
-- **No** to the first: of 1090 combo icons 3 came from a teammate's own attack,
-  so nearly every icon is one the player lit (the enemy's attacks no log
-  records), and inside one log a skill that
-  usually lights an icon gets its combo 0.03 ± 0.06 s later than one that seldom
-  does. An own skill's icon is pressed 0.24 ± 0.05 s sooner than an own
-  attack's, which the certainty of the cue doesn't explain. Players differ more
-  than cues do. All of it: docs/design/rules.md "Expected cues".
-- **No** to the second: with that difference in a prototype of the lean core, the
-  average delay kept, 18 fixed lists move by −2 to +2%, each about its own error.
-  Even with every own skill's icon at the quickest players' 0.30 s only
-  neighbours up to 3.5% apart change places. The prototype is
-  docs/tried/2026-12-24-expected-combo-icons.diff.
-- So nothing is built, and the third question has a price only: about 55
-  lines and three numbers a profile.
-- **What came out instead**: how fast a player sees SP cross a cost decides
-  between lists (a precise list gains 5 to 17% where that is as fast as an icon,
-  a casual one 1 to 8%), and it is the class the logs say least about: 53 presses,
-  mostly SP saved on purpose. The roadmap has it now.
-
-Beware, for the next one who reads delays: a combo's logged cast event comes
-0.3 to 0.7 s after its first frame (its own slow-down), so the placement's frame is
-the one to count from; and a third of the icon delays hold another press, which
-makes them long without anybody being slow.
-
-New probes: scripts/probes/player/cue-causes.ts and lists-by-player.ts.
