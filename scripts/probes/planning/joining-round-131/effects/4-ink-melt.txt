@@ -1,0 +1,39 @@
+examples/ink-melt.scenario.json, casual: 59122 DPS, 48 seeds a start; credited: Laevatain 41.5, Si 32.4, Wulfgard 6.0, Ardelia 20.0
+operator | without | the team's damage | of it their own credit | the others' on their hits | the others' on the others' | whose
+Laevatain | statuses | -17.1 ± 0.5 | -11.2 | -3.8 | -2.2 | Si -2.5, Wulfgard -0.3, Ardelia 0.6
+Laevatain | statuses, searched again | -17.1 ± 0.5 | -11.2 | -3.8 | -2.2 | Si -2.5, Wulfgard -0.3, Ardelia 0.6
+Laevatain | lights | -37.1 ± 0.4 | -3.3 | -11.5 | -22.4 | Si -12.7, Wulfgard -1.7, Ardelia -7.9
+Laevatain | lights, searched again | -31.9 ± 0.5 | -1.4 | -11.7 | -18.8 | Si -12.4, Wulfgard 1.5, Ardelia -8.0
+Laevatain | stagger | -9.6 ± 0.7 | -6.9 | -1.4 | -1.2 | Si -1.2, Wulfgard 0.0, Ardelia -0.1
+Laevatain | stagger, searched again | -9.6 ± 0.7 | -6.9 | -1.4 | -1.2 | Si -1.2, Wulfgard 0.0, Ardelia -0.1
+Laevatain | battle | -58.7 ± 0.5 | -26.5 | -13.0 | -19.3 | Si -14.1, Wulfgard -1.0, Ardelia -4.1
+Laevatain | combo | -12.4 ± 0.7 | -7.5 | -3.5 | -1.4 | Si -1.5, Wulfgard -0.4, Ardelia 0.5
+Laevatain | ultimate | -21.7 ± 0.6 | -14.4 | -5.8 | -1.6 | Si -2.2, Wulfgard -0.2, Ardelia 0.8
+Laevatain | presses | -60.6 ± 0.4 | -28.4 | -13.6 | -18.6 | Si -13.7, Wulfgard -1.1, Ardelia -3.8
+Si | statuses | -20.4 ± 0.6 | -9.0 | -1.1 | -10.3 | Laevatain -7.9, Wulfgard -1.8, Ardelia -0.7
+Si | statuses, searched again | -9.2 ± 0.6 | -4.4 | -0.5 | -4.2 | Laevatain -3.6, Wulfgard 1.1, Ardelia -1.7
+Si | lights | -6.8 ± 0.7 | -2.1 | -0.2 | -4.5 | Laevatain -2.2, Wulfgard -1.7, Ardelia -0.6
+Si | lights, searched again | -6.8 ± 0.7 | -2.1 | -0.2 | -4.5 | Laevatain -2.2, Wulfgard -1.7, Ardelia -0.6
+Si | stagger | -1.5 ± 0.6 | -1.1 | 0.0 | -0.4 | Laevatain -0.1, Wulfgard 0.1, Ardelia -0.3
+Si | control | -11.3 ± 0.5 | -8.6 | -0.3 | -2.4 | Laevatain -1.3, Wulfgard -0.1, Ardelia -1.0
+Si | control, searched again | -11.3 ± 0.5 | -8.6 | -0.3 | -2.4 | Laevatain -1.3, Wulfgard -0.1, Ardelia -1.0
+Si | cooldowns | -0.0 ± 0.1 | -0.0 | -0.0 | 0.0 | Laevatain 0.0, Wulfgard 0.0, Ardelia -0.0
+Si | battle | -30.2 ± 0.7 | -22.1 | -1.1 | -7.0 | Laevatain -4.9, Wulfgard -1.9, Ardelia -0.1
+Si | combo | -22.3 ± 0.6 | -12.4 | -2.4 | -7.5 | Laevatain -3.6, Wulfgard -0.2, Ardelia -3.7
+Si | ultimate | -7.9 ± 0.6 | -6.5 | -0.4 | -1.1 | Laevatain -0.4, Wulfgard -0.1, Ardelia -0.5
+Si | presses | -40.0 ± 0.5 | -29.1 | -2.5 | -8.3 | Laevatain -4.3, Wulfgard -1.6, Ardelia -2.4
+Wulfgard | statuses | -10.7 ± 0.6 | -3.1 | -1.8 | -5.8 | Laevatain -3.5, Si -2.5, Ardelia 0.2
+Wulfgard | statuses, searched again | -10.7 ± 0.6 | -3.1 | -1.8 | -5.8 | Laevatain -3.5, Si -2.5, Ardelia 0.2
+Wulfgard | lights | -0.3 ± 0.5 | 0.1 | 0.0 | -0.4 | Laevatain -0.2, Si -0.0, Ardelia -0.2
+Wulfgard | stagger | -1.4 ± 0.6 | -0.4 | -0.1 | -0.9 | Laevatain -0.1, Si -0.3, Ardelia -0.6
+Wulfgard | combo | -10.5 ± 0.6 | -2.9 | -1.6 | -6.0 | Laevatain -3.4, Si -2.3, Ardelia -0.3
+Wulfgard | ultimate | -2.8 ± 0.6 | -1.8 | -0.8 | -0.1 | Laevatain 0.0, Si -0.4, Ardelia 0.2
+Wulfgard | presses | -12.6 ± 0.5 | -3.8 | -2.0 | -6.8 | Laevatain -3.7, Si -2.5, Ardelia -0.6
+Ardelia | statuses | -20.8 ± 0.5 | -16.6 | -0.2 | -4.1 | Laevatain -0.6, Si -3.1, Wulfgard -0.4
+Ardelia | statuses, searched again | -19.5 ± 0.5 | -16.7 | -0.3 | -2.6 | Laevatain -1.6, Si -2.6, Wulfgard 1.7
+Ardelia | lights | -1.5 ± 0.6 | -0.7 | 0.0 | -0.8 | Laevatain -0.5, Si -0.2, Wulfgard -0.1
+Ardelia | stagger | -1.3 ± 0.7 | -0.9 | 0.0 | -0.4 | Laevatain -0.1, Si -0.3, Wulfgard 0.0
+Ardelia | battle | -17.2 ± 0.5 | -14.9 | -0.2 | -2.0 | Laevatain 0.7, Si -2.4, Wulfgard -0.4
+Ardelia | combo | -23.4 ± 0.6 | -17.7 | -0.4 | -5.3 | Laevatain -0.8, Si -3.5, Wulfgard -1.1
+Ardelia | presses | -23.4 ± 0.6 | -17.7 | -0.4 | -5.3 | Laevatain -0.8, Si -3.5, Wulfgard -1.1
+EFSIM-DONE effects-off pass

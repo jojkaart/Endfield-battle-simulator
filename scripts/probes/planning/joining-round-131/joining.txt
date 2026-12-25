@@ -1,0 +1,133 @@
+
+examples/variants/si-gilberta-rossi-akekuri.scenario.json, casual: 75734 DPS; Artful Intent's bursts 10.3% of the damage
+ | own hits | credited | recorded joining | the same, burst shared | joining | before the walks | ± of the searches | by one search each | best list: credited | recorded | burst shared | without them | alone
+Si | 31.3 | 31.7 | 33.0 | 29.2 | 24.1 | 24.7 | 0.5 | 24.2 24.6 24.8 | 31.7 | 33.0 | 29.2 | -35.9% | 8316
+Gilberta | 4.2 | 16.9 | 13.9 | 14.7 | 15.3 | 15.2 | 0.4 | 14.5 14.8 15.0 | 16.9 | 13.9 | 14.7 | -24.9% | 4526
+Rossi | 62.1 | 37.2 | 42.6 | 45.1 | 44.7 | 44.1 | 0.8 | 48.7 44.5 44.4 | 37.2 | 42.6 | 45.1 | -57.0% | 24541
+Akekuri | 2.4 | 14.2 | 10.5 | 11.0 | 15.9 | 16.0 | 0.4 | 12.6 16.1 15.7 | 14.2 | 10.5 | 11.0 | -25.5% | 5826
+  Si+Gilberta+Rossi+Akekuri: 75734, Si controlled (given 75661.75197084568, larger 75662, any 74807, plain 71042, walked 75662); SP a second: 12.0 anyone's, 2.2 of skills, 1.2 lost, 13.3 spent
+  Si+Gilberta+Rossi: 56424, Si controlled (larger 56824, any 55810, plain 56759, walked 56538); SP a second: 12.9 anyone's, 0.0 of skills, 0.1 lost, 13.3 spent
+  Si+Gilberta+Akekuri: 32542, Si controlled (larger 22480, any 31879, plain 32874, walked 32874); SP a second: 12.7 anyone's, 2.5 of skills, 0.3 lost, 15.0 spent
+  Si+Rossi+Akekuri: 56854, Si controlled (larger 56111, any 56711, plain 55155, walked 56711); SP a second: 12.6 anyone's, 3.0 of skills, 0.3 lost, 15.7 spent
+  Gilberta+Rossi+Akekuri: 48564, Gilberta controlled (larger 43922, any 47753, plain 45499, walked 48335); SP a second: 12.6 anyone's, 2.6 of skills, 0.1 lost, 15.3 spent
+  Si+Gilberta: 22344, Si controlled (larger 20012, any 22227, plain 18826, walked 22303); SP a second: 11.6 anyone's, 0.0 of skills, 0.4 lost, 11.2 spent
+  Si+Rossi: 42351, Si controlled (larger 42450, any 42151, plain 39034, walked 42381); SP a second: 13.3 anyone's, 0.0 of skills, 0.1 lost, 13.3 spent
+  Gilberta+Rossi: 35122, Rossi controlled (larger 30974, any 33076, plain 31301, walked 34806); SP a second: 11.6 anyone's, 0.0 of skills, 0.0 lost, 12.0 spent
+  Si+Akekuri: 20475, Si controlled (larger 9476, any 20448, plain 19427, walked 20239); SP a second: 12.7 anyone's, 1.9 of skills, 0.5 lost, 14.7 spent
+  Gilberta+Akekuri: 11582, Gilberta controlled (larger 8713, any 10885, plain 11680, walked 11698); SP a second: 12.6 anyone's, 2.5 of skills, 0.1 lost, 15.3 spent
+  Rossi+Akekuri: 36379, Akekuri controlled (larger 35469, any 36227, plain 34449, walked 35831); SP a second: 12.4 anyone's, 2.6 of skills, 0.5 lost, 15.0 spent
+  Si: 8316, Si controlled (larger 7958, any 8134, plain 7930, walked 8321); SP a second: 12.3 anyone's, 0.0 of skills, 0.2 lost, 12.1 spent
+  Gilberta: 4526, Gilberta controlled (larger 4439, any 4439, plain 4471, walked 4531); SP a second: 10.9 anyone's, 0.0 of skills, 0.0 lost, 11.0 spent
+  Rossi: 24541, Rossi controlled (larger 23779, any 23741, plain 23264, walked 24541); SP a second: 11.4 anyone's, 0.0 of skills, 0.0 lost, 12.0 spent
+  Akekuri: 5826, Akekuri controlled (larger 3685, any 5810, plain 5716, walked 5810); SP a second: 12.1 anyone's, 1.9 of skills, 0.0 lost, 14.3 spent
+
+examples/si-mimino-rossi-akekuri.scenario.json, casual: 66645 DPS; Artful Intent's bursts 9.9% of the damage
+ | own hits | credited | recorded joining | the same, burst shared | joining | before the walks | ± of the searches | by one search each | best list: credited | recorded | burst shared | without them | alone
+Si | 33.1 | 35.5 | 36.3 | 32.8 | 24.1 | 24.4 | 0.9 | 24.2 24.3 25.3 | 35.5 | 36.3 | 32.8 | -34.2% | 8316
+Mimino | 4.4 | 11.5 | 9.9 | 10.5 | 8.8 | 9.1 | 0.5 | 8.0 8.9 9.7 | 11.5 | 9.9 | 10.5 | -14.7% | 3431
+Rossi | 59.1 | 36.0 | 40.8 | 43.2 | 49.6 | 49.0 | 1.1 | 55.4 49.5 47.5 | 36.0 | 40.8 | 43.2 | -61.4% | 24541
+Akekuri | 3.5 | 17.1 | 13.0 | 13.6 | 17.6 | 17.4 | 0.5 | 12.5 17.3 17.5 | 17.1 | 13.0 | 13.6 | -25.1% | 5826
+  Si+Mimino+Rossi+Akekuri: 66645, Si controlled (given 66957.92487130778, larger 66958, any 67436, plain 67396, walked 67436); SP a second: 12.5 anyone's, 2.6 of skills, 0.2 lost, 16.7 spent
+  Si+Mimino+Rossi: 49930, Si controlled (larger 50073, any 50713, plain 48952, walked 50697); SP a second: 13.1 anyone's, 0.0 of skills, 0.0 lost, 15.0 spent
+  Si+Mimino+Akekuri: 25758, Si controlled (larger 12768, any 24591, plain 25966, walked 25966); SP a second: 12.5 anyone's, 2.2 of skills, 0.1 lost, 16.7 spent
+  Si+Rossi+Akekuri: 56854, Si controlled (larger 56111, any 56711, plain 55155, walked 56711); SP a second: 12.6 anyone's, 3.0 of skills, 0.3 lost, 15.7 spent
+  Mimino+Rossi+Akekuri: 43881, Rossi controlled (larger 37767, any 43556, plain 39151, walked 43556); SP a second: 11.2 anyone's, 2.6 of skills, 0.0 lost, 16.0 spent
+  Si+Mimino: 11507, Si controlled (larger 11316, any 11504, plain 11175, walked 11464); SP a second: 12.0 anyone's, 0.0 of skills, 0.1 lost, 14.2 spent
+  Si+Rossi: 42351, Si controlled (larger 42450, any 42151, plain 39034, walked 42381); SP a second: 13.3 anyone's, 0.0 of skills, 0.1 lost, 13.3 spent
+  Mimino+Rossi: 28747, Rossi controlled (larger 28780, any 28866, plain 28760, walked 28866); SP a second: 11.4 anyone's, 0.0 of skills, 0.0 lost, 14.5 spent
+  Si+Akekuri: 20475, Si controlled (larger 9476, any 20448, plain 19427, walked 20239); SP a second: 12.7 anyone's, 1.9 of skills, 0.5 lost, 14.7 spent
+  Mimino+Akekuri: 8381, Akekuri controlled (larger 4172, any 8047, plain 8400, walked 8400); SP a second: 11.8 anyone's, 2.4 of skills, 0.1 lost, 16.2 spent
+  Rossi+Akekuri: 36379, Akekuri controlled (larger 35469, any 36227, plain 34449, walked 35831); SP a second: 12.4 anyone's, 2.6 of skills, 0.5 lost, 15.0 spent
+  Si: 8316, Si controlled (larger 7958, any 8134, plain 7930, walked 8321); SP a second: 12.3 anyone's, 0.0 of skills, 0.2 lost, 12.1 spent
+  Mimino: 3431, Mimino controlled (larger 3154, any 3154, plain 3081, walked 3433); SP a second: 12.3 anyone's, 0.0 of skills, 0.0 lost, 18.8 spent
+  Rossi: 24541, Rossi controlled (larger 23779, any 23741, plain 23264, walked 24541); SP a second: 11.4 anyone's, 0.0 of skills, 0.0 lost, 12.0 spent
+  Akekuri: 5826, Akekuri controlled (larger 3685, any 5810, plain 5716, walked 5810); SP a second: 12.1 anyone's, 1.9 of skills, 0.0 lost, 14.3 spent
+
+examples/typhoeus-arcane-liino-kay.scenario.json, casual: 74146 DPS; Artful Intent's bursts 0.0% of the damage
+ | own hits | credited | recorded joining | the same, burst shared | joining | before the walks | ± of the searches | by one search each | best list: credited | recorded | burst shared | without them | alone
+Typhoeus | 75.5 | 38.9 | 51.3 | 51.3 | 45.7 | 44.5 | 1.0 | 45.0 46.0 43.2 | 38.9 | 51.3 | 51.3 | -63.8% | 24353
+Arcane | 8.2 | 22.9 | 18.1 | 18.1 | 19.0 | 20.1 | 0.6 | 20.3 20.0 19.9 | 22.9 | 18.1 | 18.1 | -34.1% | 6750
+Liino | 3.5 | 20.2 | 14.3 | 14.3 | 14.1 | 14.3 | 0.6 | 14.1 13.2 13.5 | 20.2 | 14.3 | 14.3 | -27.8% | 4019
+Kay | 12.8 | 18.0 | 16.4 | 16.4 | 21.2 | 21.2 | 0.7 | 20.6 20.7 23.4 | 18.0 | 16.4 | 16.4 | -33.4% | 10312
+  Typhoeus+Arcane+Liino+Kay: 74146, Typhoeus controlled (given 74419.80564735629, larger 74420, any 68841, plain 67909, walked 74420); SP a second: 12.6 anyone's, 1.5 of skills, 0.0 lost, 14.8 spent
+  Typhoeus+Arcane+Liino: 49403, Typhoeus controlled (larger 49341, any 49341, plain 44594, walked 49303); SP a second: 12.3 anyone's, 0.0 of skills, 0.0 lost, 13.4 spent
+  Typhoeus+Arcane+Kay: 53553, Typhoeus controlled (larger 52287, any 52451, plain 49858, walked 53501); SP a second: 12.6 anyone's, 1.7 of skills, 0.3 lost, 14.3 spent
+  Typhoeus+Liino+Kay: 48895, Typhoeus controlled (larger 47320, any 46291, plain 45258, walked 49163); SP a second: 12.3 anyone's, 1.7 of skills, 0.0 lost, 15.4 spent
+  Arcane+Liino+Kay: 26832, Arcane controlled (larger 26622, any 26668, plain 26754, walked 26811); SP a second: 12.3 anyone's, 1.6 of skills, 0.2 lost, 14.0 spent
+  Typhoeus+Arcane: 38620, Typhoeus controlled (larger 37903, any 38193, plain 34170, walked 38689); SP a second: 12.4 anyone's, 0.0 of skills, 0.0 lost, 13.7 spent
+  Typhoeus+Liino: 33356, Typhoeus controlled (larger 30453, any 30453, plain 24977, walked 33509); SP a second: 12.4 anyone's, 0.0 of skills, 0.2 lost, 13.4 spent
+  Arcane+Liino: 10677, Liino controlled (larger 9994, any 10604, plain 10476, walked 10677); SP a second: 13.3 anyone's, 0.0 of skills, 0.0 lost, 13.3 spent
+  Typhoeus+Kay: 35433, Typhoeus controlled (larger 34395, any 34395, plain 34025, walked 35374); SP a second: 12.3 anyone's, 1.3 of skills, 0.1 lost, 15.0 spent
+  Arcane+Kay: 18929, Arcane controlled (larger 18648, any 18721, plain 18699, walked 18966); SP a second: 12.4 anyone's, 1.6 of skills, 0.1 lost, 14.3 spent
+  Liino+Kay: 17278, Liino controlled (larger 13610, any 16005, plain 15903, walked 17268); SP a second: 13.0 anyone's, 1.8 of skills, 0.0 lost, 15.0 spent
+  Typhoeus: 24353, Typhoeus controlled (larger 22746, any 22797, plain 20410, walked 24324); SP a second: 11.8 anyone's, 0.0 of skills, 1.0 lost, 12.0 spent
+  Arcane: 6750, Arcane controlled (larger 6562, any 6562, plain 6348, walked 6749); SP a second: 12.6 anyone's, 0.0 of skills, 0.0 lost, 12.7 spent
+  Liino: 4019, Liino controlled (larger 3941, any 3935, plain 4009, walked 4022); SP a second: 6.7 anyone's, 0.0 of skills, 5.8 lost, 0.6 spent
+  Kay: 10312, Kay controlled (larger 9053, any 10291, plain 10251, walked 10284); SP a second: 11.4 anyone's, 1.8 of skills, 0.0 lost, 13.7 spent
+
+examples/ink-melt.scenario.json, casual: 58789 DPS; Artful Intent's bursts 9.9% of the damage
+ | own hits | credited | recorded joining | the same, burst shared | joining | before the walks | ± of the searches | by one search each | best list: credited | recorded | burst shared | without them | alone
+Laevatain | 57.8 | 41.9 | 47.3 | 49.9 | 40.1 | 40.8 | 0.5 | 40.2 41.9 42.0 | 41.9 | 47.3 | 49.9 | -36.4% | 24081
+Si | 26.3 | 32.9 | 31.2 | 27.4 | 26.7 | 26.7 | 0.3 | 26.3 26.4 26.9 | 32.9 | 31.2 | 27.4 | -36.5% | 9338
+Wulfgard | 9.3 | 6.3 | 7.2 | 7.6 | 16.4 | 16.0 | 0.3 | 15.9 15.5 16.1 | 6.3 | 7.2 | 7.6 | -14.4% | 11792
+Ardelia | 6.7 | 18.8 | 14.4 | 15.1 | 16.7 | 16.5 | 0.3 | 17.5 16.2 14.9 | 18.8 | 14.4 | 15.1 | -22.2% | 10369
+  Laevatain+Si+Wulfgard+Ardelia: 58789, Laevatain controlled (given 58667.26726214151, larger 58667, any 57971, plain 54473, walked 58966); SP a second: 12.0 anyone's, 0.0 of skills, 0.2 lost, 12.0 spent
+  Laevatain+Si+Wulfgard: 45743, Laevatain controlled (larger 43695, any 45462, plain 45759, walked 45759); SP a second: 12.1 anyone's, 0.0 of skills, 0.2 lost, 12.3 spent
+  Laevatain+Si+Ardelia: 50346, Laevatain controlled (larger 50199, any 50260, plain 48219, walked 51545); SP a second: 12.5 anyone's, 0.0 of skills, 0.0 lost, 13.0 spent
+  Laevatain+Wulfgard+Ardelia: 37314, Laevatain controlled (larger 36749, any 36743, plain 35134, walked 37745); SP a second: 12.2 anyone's, 0.0 of skills, 0.3 lost, 12.3 spent
+  Si+Wulfgard+Ardelia: 37410, Si controlled (larger 33978, any 31869, plain 31840, walked 37344); SP a second: 13.2 anyone's, 0.0 of skills, 0.2 lost, 14.3 spent
+  Laevatain+Si: 40321, Laevatain controlled (larger 37713, any 38926, plain 38426, walked 39999); SP a second: 12.2 anyone's, 0.0 of skills, 0.1 lost, 12.7 spent
+  Laevatain+Wulfgard: 30598, Laevatain controlled (larger 28610, any 29526, plain 29552, walked 30650); SP a second: 13.0 anyone's, 0.0 of skills, 0.0 lost, 13.3 spent
+  Si+Wulfgard: 25764, Wulfgard controlled (larger 25352, any 25377, plain 25420, walked 25715); SP a second: 12.1 anyone's, 0.0 of skills, 0.2 lost, 12.2 spent
+  Laevatain+Ardelia: 32068, Laevatain controlled (larger 30964, any 31358, plain 30443, walked 32282); SP a second: 12.5 anyone's, 0.0 of skills, 0.1 lost, 12.7 spent
+  Si+Ardelia: 18847, Si controlled (larger 17978, any 18488, plain 17964, walked 18838); SP a second: 13.3 anyone's, 0.0 of skills, 0.1 lost, 13.7 spent
+  Wulfgard+Ardelia: 13534, Ardelia controlled (larger 13157, any 13166, plain 12991, walked 13571); SP a second: 12.5 anyone's, 0.0 of skills, 0.0 lost, 13.3 spent
+  Laevatain: 24081, Laevatain controlled (larger 22827, any 22947, plain 22178, walked 24035); SP a second: 12.7 anyone's, 0.0 of skills, 0.7 lost, 12.0 spent
+  Si: 9338, Si controlled (larger 9265, any 9339, plain 9096, walked 9319); SP a second: 12.1 anyone's, 0.0 of skills, 0.2 lost, 11.8 spent
+  Wulfgard: 11792, Wulfgard controlled (larger 11288, any 11273, plain 11440, walked 11769); SP a second: 11.9 anyone's, 0.0 of skills, 0.0 lost, 12.7 spent
+  Ardelia: 10369, Ardelia controlled (larger 10142, any 10293, plain 10274, walked 10365); SP a second: 11.8 anyone's, 0.0 of skills, 0.0 lost, 12.0 spent
+
+examples/variants/ink-melt-liino.scenario.json, casual: 66111 DPS; Artful Intent's bursts 10.0% of the damage
+ | own hits | credited | recorded joining | the same, burst shared | joining | before the walks | ± of the searches | by one search each | best list: credited | recorded | burst shared | without them | alone
+Laevatain | 58.2 | 34.8 | 42.6 | 45.0 | 45.7 | 45.3 | 0.3 | 45.0 45.7 46.1 | 34.8 | 42.6 | 45.0 | -58.0% | 24081
+Si | 27.4 | 29.7 | 29.3 | 25.4 | 22.3 | 22.0 | 0.3 | 21.7 22.0 22.5 | 29.7 | 29.3 | 25.4 | -34.4% | 9338
+Liino | 4.8 | 16.1 | 12.2 | 12.8 | 13.8 | 13.4 | 0.3 | 13.0 13.2 12.9 | 16.1 | 12.2 | 12.8 | -23.8% | 4019
+Ardelia | 9.5 | 19.5 | 15.9 | 16.8 | 18.3 | 19.2 | 0.3 | 20.4 19.1 18.5 | 19.5 | 15.9 | 16.8 | -22.8% | 10369
+  Laevatain+Si+Liino+Ardelia: 66111, Laevatain controlled (given 66032.27036935752, larger 66391, any 65284, plain 62402, walked 66391); SP a second: 12.3 anyone's, 0.2 of skills, 0.0 lost, 13.1 spent
+  Laevatain+Si+Liino: 51013, Laevatain controlled (larger 46447, any 48937, plain 48905, walked 51422); SP a second: 12.6 anyone's, 0.1 of skills, 0.2 lost, 12.4 spent
+  Laevatain+Si+Ardelia: 50346, Laevatain controlled (larger 50199, any 50260, plain 48219, walked 51545); SP a second: 12.5 anyone's, 0.0 of skills, 0.0 lost, 13.0 spent
+  Laevatain+Liino+Ardelia: 43351, Laevatain controlled (larger 42713, any 43583, plain 41996, walked 43718); SP a second: 12.2 anyone's, 0.2 of skills, 0.5 lost, 12.1 spent
+  Si+Liino+Ardelia: 27795, Si controlled (larger 25629, any 25860, plain 24106, walked 27818); SP a second: 13.0 anyone's, 0.3 of skills, 0.1 lost, 13.8 spent
+  Laevatain+Si: 40321, Laevatain controlled (larger 37713, any 38926, plain 38426, walked 39999); SP a second: 12.2 anyone's, 0.0 of skills, 0.1 lost, 12.7 spent
+  Laevatain+Liino: 31605, Laevatain controlled (larger 28832, any 29511, plain 26182, walked 31712); SP a second: 12.5 anyone's, 0.1 of skills, 0.3 lost, 12.5 spent
+  Si+Liino: 12674, Si controlled (larger 10439, any 12458, plain 12142, walked 12604); SP a second: 12.1 anyone's, 0.0 of skills, 0.1 lost, 12.1 spent
+  Laevatain+Ardelia: 32068, Laevatain controlled (larger 30964, any 31358, plain 30443, walked 32282); SP a second: 12.5 anyone's, 0.0 of skills, 0.1 lost, 12.7 spent
+  Si+Ardelia: 18847, Si controlled (larger 17978, any 18488, plain 17964, walked 18838); SP a second: 13.3 anyone's, 0.0 of skills, 0.1 lost, 13.7 spent
+  Liino+Ardelia: 18379, Ardelia controlled (larger 17605, any 17527, plain 16818, walked 18396); SP a second: 11.5 anyone's, 0.3 of skills, 0.2 lost, 11.4 spent
+  Laevatain: 24081, Laevatain controlled (larger 22827, any 22947, plain 22178, walked 24035); SP a second: 12.7 anyone's, 0.0 of skills, 0.7 lost, 12.0 spent
+  Si: 9338, Si controlled (larger 9265, any 9339, plain 9096, walked 9319); SP a second: 12.1 anyone's, 0.0 of skills, 0.2 lost, 11.8 spent
+  Liino: 4019, Liino controlled (larger 3941, any 3935, plain 4009, walked 4022); SP a second: 6.7 anyone's, 0.0 of skills, 5.8 lost, 0.6 spent
+  Ardelia: 10369, Ardelia controlled (larger 10142, any 10293, plain 10274, walked 10365); SP a second: 11.8 anyone's, 0.0 of skills, 0.0 lost, 12.0 spent
+
+examples/estella-si-akekuri-arcane.scenario.json, casual: 43883 DPS; Artful Intent's bursts 9.3% of the damage
+ | own hits | credited | recorded joining | the same, burst shared | joining | before the walks | ± of the searches | by one search each | best list: credited | recorded | burst shared | without them | alone
+Akekuri | 9.3 | 19.4 | 16.8 | 17.7 | 18.0 | 18.7 | 0.7 | 16.6 17.6 16.6 | 18.8 | 16.4 | 17.2 | -17.0% | 6378
+Si | 41.6 | 36.0 | 38.5 | 35.4 | 33.9 | 33.5 | 0.8 | 33.1 33.6 33.5 | 36.3 | 38.8 | 35.6 | -46.5% | 8349
+Estella | 41.8 | 26.0 | 29.8 | 31.3 | 21.1 | 21.0 | 1.5 | 19.2 22.3 26.4 | 26.4 | 30.0 | 31.5 | -13.1% | 9416
+Arcane | 7.3 | 18.5 | 14.9 | 15.7 | 27.0 | 26.8 | 1.0 | 31.2 26.5 23.5 | 18.5 | 14.8 | 15.6 | -27.2% | 6750
+  Akekuri+Si+Estella+Arcane: 43883, Estella controlled (given 43333.05408296173, larger 43034, any 40434, plain 42649, walked 43868); SP a second: 11.6 anyone's, 2.1 of skills, 0.5 lost, 14.0 spent
+  Akekuri+Si+Estella: 31962, Si controlled (larger 24190, any 31039, plain 31169, walked 32159); SP a second: 13.0 anyone's, 2.4 of skills, 0.0 lost, 16.0 spent
+  Akekuri+Si+Arcane: 38150, Si controlled (larger 38394, any 35843, plain 25919, walked 38647); SP a second: 12.6 anyone's, 2.1 of skills, 0.2 lost, 14.7 spent
+  Akekuri+Estella+Arcane: 23464, Estella controlled (larger 23120, any 23500, plain 19755, walked 23500); SP a second: 11.9 anyone's, 2.2 of skills, 0.2 lost, 14.7 spent
+  Si+Estella+Arcane: 36444, Si controlled (larger 35191, any 35813, plain 32821, walked 36700); SP a second: 13.0 anyone's, 0.0 of skills, 0.0 lost, 13.3 spent
+  Akekuri+Si: 14405, Si controlled (larger 13978, any 14452, plain 14233, walked 14452); SP a second: 13.0 anyone's, 2.1 of skills, 0.3 lost, 15.0 spent
+  Akekuri+Estella: 16712, Estella controlled (larger 13518, any 16778, plain 13625, walked 16778); SP a second: 12.4 anyone's, 2.1 of skills, 0.0 lost, 15.0 spent
+  Si+Estella: 15599, Si controlled (larger 15213, any 15518, plain 15401, walked 15575); SP a second: 13.5 anyone's, 0.0 of skills, 0.0 lost, 13.7 spent
+  Akekuri+Arcane: 13760, Arcane controlled (larger 11815, any 13369, plain 13025, walked 13827); SP a second: 12.4 anyone's, 2.0 of skills, 0.1 lost, 14.0 spent
+  Si+Arcane: 26909, Si controlled (larger 25154, any 25154, plain 25108, walked 27150); SP a second: 12.4 anyone's, 0.0 of skills, 0.2 lost, 12.2 spent
+  Estella+Arcane: 18191, Estella controlled (larger 17462, any 17462, plain 17080, walked 18311); SP a second: 12.5 anyone's, 0.0 of skills, 0.1 lost, 13.3 spent
+  Akekuri: 6378, Akekuri controlled (larger 6289, any 6294, plain 6411, walked 6411); SP a second: 12.0 anyone's, 1.9 of skills, 0.1 lost, 14.3 spent
+  Si: 8349, Si controlled (larger 8020, any 8020, plain 7930, walked 8334); SP a second: 12.1 anyone's, 0.0 of skills, 0.8 lost, 11.2 spent
+  Estella: 9416, Estella controlled (larger 9392, any 9392, plain 9436, walked 9436); SP a second: 12.4 anyone's, 0.0 of skills, 0.0 lost, 13.0 spent
+  Arcane: 6750, Arcane controlled (larger 6562, any 6562, plain 6348, walked 6749); SP a second: 12.6 anyone's, 0.0 of skills, 0.0 lost, 12.7 spent
+EFSIM-DONE joining pass

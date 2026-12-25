@@ -1,0 +1,43 @@
+examples/si-mimino-rossi-akekuri.scenario.json, casual: 67476 DPS, 48 seeds a start; credited: Si 35.3, Mimino 11.9, Rossi 35.6, Akekuri 17.1
+operator | without | the team's damage | of it their own credit | the others' on their hits | the others' on the others' | whose
+Si | statuses | -23.6 ± 0.8 | -8.2 | -1.1 | -14.4 | Mimino -1.4, Rossi -10.1, Akekuri -2.9
+Si | statuses, searched again | -23.6 ± 0.8 | -8.2 | -1.1 | -14.4 | Mimino -1.4, Rossi -10.1, Akekuri -2.9
+Si | lights | -14.0 ± 0.9 | -3.3 | -1.6 | -9.1 | Mimino -2.4, Rossi -3.1, Akekuri -3.6
+Si | lights, searched again | -9.5 ± 1.0 | -2.5 | -0.9 | -6.0 | Mimino -0.4, Rossi -2.2, Akekuri -3.4
+Si | stagger | -17.4 ± 0.9 | -6.9 | -1.5 | -9.0 | Mimino -2.0, Rossi -3.6, Akekuri -3.3
+Si | stagger, searched again | -11.6 ± 1.1 | -6.6 | -0.8 | -4.2 | Mimino -0.1, Rossi -0.3, Akekuri -3.8
+Si | control | -11.6 ± 1.0 | -7.3 | -0.5 | -3.8 | Mimino -0.9, Rossi -1.8, Akekuri -1.1
+Si | control, searched again | -11.6 ± 1.0 | -7.3 | -0.5 | -3.8 | Mimino -0.9, Rossi -1.8, Akekuri -1.1
+Si | cooldowns | -0.8 ± 0.4 | -0.4 | -0.1 | -0.4 | Mimino -0.0, Rossi -0.3, Akekuri -0.1
+Si | battle | -81.0 ± 0.8 | -26.7 | -5.2 | -49.0 | Mimino -8.3, Rossi -29.6, Akekuri -11.1
+Si | combo | -19.4 ± 0.9 | -10.1 | -1.9 | -7.4 | Mimino -0.8, Rossi -4.4, Akekuri -2.2
+Si | ultimate | -10.8 ± 0.9 | -8.0 | -0.7 | -2.2 | Mimino -0.0, Rossi -1.6, Akekuri -0.6
+Si | presses | -81.6 ± 0.8 | -27.2 | -5.3 | -49.1 | Mimino -8.3, Rossi -29.6, Akekuri -11.1
+Mimino | statuses | -9.9 ± 0.9 | -4.7 | -0.2 | -4.9 | Si -2.0, Rossi -1.9, Akekuri -1.1
+Mimino | statuses, searched again | -9.9 ± 0.9 | -4.7 | -0.2 | -4.9 | Si -2.0, Rossi -1.9, Akekuri -1.1
+Mimino | lights | -2.5 ± 0.8 | -0.5 | -0.1 | -2.0 | Si -0.7, Rossi -0.6, Akekuri -0.7
+Mimino | stagger | -3.0 ± 1.0 | -0.6 | -0.0 | -2.3 | Si -0.8, Rossi -1.0, Akekuri -0.6
+Mimino | battle | -9.1 ± 1.0 | -6.2 | -0.7 | -2.1 | Si -1.3, Rossi -0.2, Akekuri -0.6
+Mimino | combo | -13.2 ± 0.9 | -4.5 | -0.6 | -8.1 | Si -3.0, Rossi -3.5, Akekuri -1.6
+Mimino | ultimate | -6.5 ± 1.0 | -3.8 | -0.9 | -1.8 | Si -0.6, Rossi -0.7, Akekuri -0.5
+Mimino | presses | -17.8 ± 0.9 | -11.2 | -1.3 | -5.2 | Si -2.5, Rossi -1.5, Akekuri -1.3
+Rossi | statuses | -25.5 ± 1.1 | -10.8 | -7.0 | -7.6 | Si -5.6, Mimino -1.2, Akekuri -0.9
+Rossi | statuses, searched again | -14.8 ± 0.8 | -6.8 | -4.2 | -3.8 | Si -3.0, Mimino -0.2, Akekuri -0.7
+Rossi | lights | -23.0 ± 0.9 | -3.6 | -6.3 | -13.1 | Si -9.0, Mimino -2.0, Akekuri -2.1
+Rossi | lights, searched again | -17.2 ± 1.0 | 0.1 | -5.6 | -11.7 | Si -8.3, Mimino -1.4, Akekuri -2.0
+Rossi | stagger | -4.5 ± 1.2 | -2.4 | -0.2 | -1.8 | Si -1.2, Mimino -0.2, Akekuri -0.4
+Rossi | stagger, searched again | -4.5 ± 1.2 | -2.4 | -0.2 | -1.8 | Si -1.2, Mimino -0.2, Akekuri -0.4
+Rossi | control | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Si 0.0, Mimino 0.0, Akekuri 0.0
+Rossi | battle | -54.3 ± 0.8 | -24.7 | -17.6 | -12.0 | Si -8.6, Mimino -1.9, Akekuri -1.5
+Rossi | combo | -28.9 ± 0.9 | -13.4 | -7.8 | -7.6 | Si -6.1, Mimino -0.7, Akekuri -0.7
+Rossi | ultimate | -27.8 ± 0.9 | -13.8 | -10.4 | -3.6 | Si -3.7, Mimino 0.1, Akekuri -0.0
+Rossi | presses | -73.5 ± 0.8 | -31.1 | -22.5 | -19.9 | Si -15.1, Mimino -2.5, Akekuri -2.4
+Akekuri | statuses | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Si 0.0, Mimino 0.0, Rossi 0.0
+Akekuri | lights | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Si 0.0, Mimino 0.0, Rossi 0.0
+Akekuri | stagger | -2.2 ± 1.0 | -0.5 | 0.0 | -1.7 | Si -0.7, Mimino -0.1, Rossi -0.9
+Akekuri | sp | -23.6 ± 1.0 | -13.4 | -0.3 | -10.0 | Si -4.9, Mimino -1.1, Rossi -4.0
+Akekuri | sp, searched again | -19.2 ± 0.9 | -13.2 | -0.2 | -5.7 | Si -3.3, Mimino -0.8, Rossi -1.6
+Akekuri | combo | -22.4 ± 0.9 | -8.3 | -0.6 | -13.5 | Si -5.0, Mimino -2.8, Rossi -5.7
+Akekuri | ultimate | -9.7 ± 0.9 | -6.1 | 0.2 | -3.7 | Si -1.8, Mimino -0.1, Rossi -1.8
+Akekuri | presses | -31.2 ± 0.8 | -16.0 | -0.5 | -14.7 | Si -6.1, Mimino -2.5, Rossi -6.1
+EFSIM-DONE effects-off pass

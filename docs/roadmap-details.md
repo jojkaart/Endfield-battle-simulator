@@ -55,35 +55,32 @@ landings, not the statuses, stacks or ultimate energy the SP buys (on
 the Typhoeus, Kay team 5% of the damage is SP-funded, so Kay's 21% of
 the SP moves under 1%): one step only, the owner's rule.
 
-**What the credit leaves out (planned, 2026-12-25):** the owner: "What this
-approach of calculating the damage without a specific operator could do,
-however, is suggest how to value the contribution for things that do not
-directly affect the damage output of others in a measurable way." The
-measure to hold beside the credit is not the loss without an operator
-(the losses add up to more than 100%) but each one's average gain over
-every order of joining, from the DPS of every part of the team with a list
-searched for it, which adds up to the team's damage. A first draft (casual,
-before the rule on overlapping ultimates, one search a part, so a few points
-uncertain; credited / by joining):
+**What the credit leaves out (round 131: measured, no rule):** the owner:
+"What this approach of calculating the damage without a specific operator
+could do, however, is suggest how to value the contribution for things that
+do not directly affect the damage output of others in a measurable way." The
+measure held beside the credit is each operator's average gain over every
+order of joining, from the DPS of every part of the team with lists searched
+for it: it adds up to the team's damage, as the losses without each don't.
+Six teams, casual player
+(docs/journal/2026-12-25-14-round-131-is-the-contribution-report-s-credit-the-damage-a.md):
 
-| Operator | beside Gilberta | beside Mimino |
-|---|---|---|
-| Rossi | 36.7 / 46.5% | 36.4 / 52.7% |
-| Si | 31.4 / 24.0% | 36.1 / 24.7% |
-| Gilberta, Mimino | 16.9 / 16.0% | 9.8 / 7.4% |
-| Akekuri | 15.1 / 13.5% | 17.8 / 15.3% |
+- Supports with buffs, SP or energy: credited and joining mostly within 3
+  points (Gilberta 16.9 / 15.3%, Akekuri 17.1 / 17.6%).
+- Rossi (37 / 45% beside Gilberta, 36 / 50% beside Mimino): mostly how a raised
+  hit is shared between who deals it and who raises it, a convention. Si (32 /
+  24%, 36 / 24%): a third of it at most; the rest is partly Akekuri's SP and
+  beside Mimino unexplained.
+- Whose inflictions others use up is credited too little: Wulfgard 6.3 / 16.4%
+  (the team loses 14% without Wulfgard), Arcane beside Estella 18.5 / 27.0%.
+- Giving an operator what their inflictions, the combos they light, their
+  Stagger, SP or heals made possible brings the credit no nearer over the six
+  teams (6.5 to 10.8 points off, the credit 6.4): combos lit are mostly the
+  carries' own, and one step only stops before Wulfgard.
 
-So the two supports' credit is about right there, and Rossi and Si differ
-most, by 7 to 16 points: how a hit's damage is split between who deals it and
-who raises it. Ink Melt's Wulfgard is the other kind: credited 5.1%, the team
-10.3% worse without him, for his Heat Infliction and Combustion make others'
-presses possible. The steps: (1) both numbers for five or six teams that
-differ in what their supports do; (2) where they part, one effect switched
-off at a time (an infliction that enables a press, a combo window another
-opens, Stagger, SP, energy), which says what that effect is worth; (3) a rule
-the report can apply from what a fight records, one step only as before,
-tested on teams that weren't used to find it. Every report stays as cheap as
-now.
+So the credit stays as it is, and Ink Melt's and Estella's pages say in a
+sentence that Wulfgard and Arcane are worth more than theirs. Not measured:
+other players than the casual one.
 
 **Rule-based rotations (2026-11-16, phases 1 and 2 done: design/rules.md
 "Rule-based rotations", `efsim rules`, `efsim diagnose`, `efsim gear

@@ -1,0 +1,44 @@
+examples/variants/si-gilberta-rossi-akekuri.scenario.json, casual: 74742 DPS, 48 seeds a start; credited: Si 32.2, Gilberta 16.7, Rossi 36.5, Akekuri 14.6
+operator | without | the team's damage | of it their own credit | the others' on their hits | the others' on the others' | whose
+Si | statuses | -23.4 ± 0.8 | -10.2 | -2.9 | -10.3 | Gilberta -2.0, Rossi -7.3, Akekuri -1.1
+Si | statuses, searched again | -23.4 ± 0.8 | -10.2 | -2.9 | -10.3 | Gilberta -2.0, Rossi -7.3, Akekuri -1.1
+Si | lights | -7.4 ± 1.0 | -1.0 | -0.6 | -5.8 | Gilberta -0.8, Rossi -2.0, Akekuri -3.0
+Si | lights, searched again | -7.2 ± 1.0 | -0.9 | -0.4 | -5.9 | Gilberta -0.7, Rossi -2.0, Akekuri -3.2
+Si | stagger | -10.3 ± 1.0 | -5.0 | -0.9 | -4.4 | Gilberta -0.7, Rossi -1.5, Akekuri -2.3
+Si | stagger, searched again | -10.3 ± 1.0 | -5.0 | -0.9 | -4.4 | Gilberta -0.7, Rossi -1.5, Akekuri -2.3
+Si | control | -10.2 ± 1.0 | -6.7 | -0.4 | -3.1 | Gilberta -0.7, Rossi -1.6, Akekuri -0.8
+Si | control, searched again | -8.3 ± 0.9 | -6.4 | -0.2 | -1.7 | Gilberta -0.3, Rossi -0.8, Akekuri -0.6
+Si | cooldowns | -0.1 ± 0.2 | -0.1 | -0.0 | 0.0 | Gilberta 0.0, Rossi 0.0, Akekuri 0.0
+Si | battle | -82.2 ± 0.7 | -24.6 | -6.4 | -51.2 | Gilberta -11.1, Rossi -31.1, Akekuri -9.0
+Si | combo | -15.3 ± 1.0 | -8.3 | -3.0 | -4.0 | Gilberta -1.6, Rossi -1.5, Akekuri -0.9
+Si | ultimate | -7.1 ± 0.9 | -5.3 | -0.7 | -1.2 | Gilberta -0.4, Rossi -0.5, Akekuri -0.2
+Si | presses | -82.7 ± 0.8 | -24.9 | -6.5 | -51.3 | Gilberta -11.2, Rossi -31.1, Akekuri -9.1
+Gilberta | statuses | -7.1 ± 0.9 | -3.9 | -0.4 | -2.8 | Si -1.2, Rossi -1.2, Akekuri -0.4
+Gilberta | statuses, searched again | -7.1 ± 0.9 | -3.9 | -0.4 | -2.8 | Si -1.2, Rossi -1.2, Akekuri -0.4
+Gilberta | lights | -3.2 ± 1.0 | -0.8 | -0.0 | -2.3 | Si -1.5, Rossi -0.2, Akekuri -0.6
+Gilberta | lights, searched again | -1.4 ± 0.9 | -0.2 | 0.0 | -1.2 | Si -1.0, Rossi 0.4, Akekuri -0.6
+Gilberta | stagger | -0.7 ± 0.8 | -0.3 | 0.1 | -0.5 | Si -0.0, Rossi -0.5, Akekuri 0.0
+Gilberta | efficiency | -2.1 ± 0.9 | -1.7 | -0.0 | -0.4 | Si -0.5, Rossi 0.1, Akekuri -0.0
+Gilberta | combo | -8.1 ± 1.0 | -3.6 | -0.3 | -4.2 | Si -0.9, Rossi -2.6, Akekuri -0.8
+Gilberta | ultimate | -21.1 ± 0.9 | -13.2 | -0.7 | -7.2 | Si -3.2, Rossi -3.1, Akekuri -1.0
+Gilberta | presses | -25.6 ± 0.9 | -14.5 | -0.9 | -10.2 | Si -4.0, Rossi -4.6, Akekuri -1.6
+Rossi | statuses | -47.6 ± 0.9 | -21.4 | -15.3 | -10.9 | Si -7.9, Gilberta -2.0, Akekuri -0.9
+Rossi | statuses, searched again | -47.6 ± 0.9 | -21.4 | -15.3 | -10.9 | Si -7.9, Gilberta -2.0, Akekuri -0.9
+Rossi | lights | -11.7 ± 1.0 | -1.1 | -3.7 | -6.9 | Si -4.6, Gilberta -0.9, Akekuri -1.5
+Rossi | lights, searched again | -11.7 ± 1.0 | -1.1 | -3.7 | -6.9 | Si -4.6, Gilberta -0.9, Akekuri -1.5
+Rossi | stagger | -4.2 ± 1.0 | -2.0 | -0.7 | -1.4 | Si -0.8, Gilberta -0.2, Akekuri -0.4
+Rossi | stagger, searched again | -3.6 ± 0.8 | -2.3 | -0.4 | -0.9 | Si -0.6, Gilberta 0.0, Akekuri -0.4
+Rossi | control | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Si 0.0, Gilberta 0.0, Akekuri 0.0
+Rossi | battle | -75.0 ± 0.8 | -31.0 | -23.5 | -20.4 | Si -13.7, Gilberta -4.6, Akekuri -2.1
+Rossi | combo | -31.9 ± 0.9 | -15.3 | -9.7 | -6.9 | Si -5.5, Gilberta -0.8, Akekuri -0.5
+Rossi | ultimate | -34.4 ± 0.9 | -16.1 | -14.2 | -4.1 | Si -4.1, Gilberta -0.1, Akekuri 0.1
+Rossi | presses | -76.6 ± 0.7 | -32.4 | -24.6 | -19.7 | Si -13.5, Gilberta -4.1, Akekuri -2.0
+Akekuri | statuses | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Si 0.0, Gilberta 0.0, Rossi 0.0
+Akekuri | lights | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Si 0.0, Gilberta 0.0, Rossi 0.0
+Akekuri | stagger | 0.1 ± 0.9 | -0.1 | 0.0 | 0.2 | Si 0.2, Gilberta 0.1, Rossi -0.1
+Akekuri | sp | -22.9 ± 0.9 | -12.7 | -0.1 | -10.1 | Si -4.4, Gilberta -2.6, Rossi -3.1
+Akekuri | sp, searched again | -22.9 ± 0.9 | -12.7 | -0.1 | -10.1 | Si -4.4, Gilberta -2.6, Rossi -3.1
+Akekuri | combo | -13.8 ± 1.0 | -8.2 | -0.2 | -5.4 | Si -2.4, Gilberta -1.2, Rossi -1.8
+Akekuri | ultimate | -7.5 ± 0.9 | -4.2 | 0.1 | -3.4 | Si -1.5, Gilberta -0.9, Rossi -1.1
+Akekuri | presses | -24.3 ± 0.8 | -13.6 | -0.2 | -10.5 | Si -4.3, Gilberta -2.7, Rossi -3.4
+EFSIM-DONE effects-off pass

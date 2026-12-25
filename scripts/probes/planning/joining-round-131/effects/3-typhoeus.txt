@@ -1,0 +1,44 @@
+examples/typhoeus-arcane-liino-kay.scenario.json, casual: 74888 DPS, 48 seeds a start; credited: Typhoeus 39.0, Arcane 22.8, Liino 20.3, Kay 17.9
+operator | without | the team's damage | of it their own credit | the others' on their hits | the others' on the others' | whose
+Typhoeus | lights | -5.7 ± 0.7 | -0.5 | -2.2 | -3.0 | Arcane -0.4, Liino -0.8, Kay -1.8
+Typhoeus | lights, searched again | -5.7 ± 0.7 | -0.5 | -2.2 | -3.0 | Arcane -0.4, Liino -0.8, Kay -1.8
+Typhoeus | stagger | -10.7 ± 0.6 | -5.4 | -3.8 | -1.5 | Arcane -0.4, Liino -0.7, Kay -0.4
+Typhoeus | stagger, searched again | -9.9 ± 0.6 | -5.6 | -3.3 | -1.0 | Arcane -0.3, Liino -0.3, Kay -0.4
+Typhoeus | battle | -54.5 ± 0.5 | -29.4 | -26.5 | 1.4 | Arcane 1.4, Liino 0.3, Kay -0.2
+Typhoeus | combo | -68.2 ± 0.5 | -27.3 | -30.1 | -10.9 | Arcane -2.3, Liino -3.0, Kay -5.6
+Typhoeus | ultimate | -6.8 ± 0.5 | -3.2 | -3.3 | -0.2 | Arcane 0.0, Liino -0.1, Kay -0.2
+Typhoeus | presses | -72.6 ± 0.5 | -29.7 | -31.9 | -11.0 | Arcane -2.3, Liino -3.0, Kay -5.7
+Arcane | statuses | -63.9 ± 0.6 | -16.2 | -2.4 | -45.3 | Typhoeus -22.8, Liino -11.1, Kay -11.4
+Arcane | statuses, searched again | -19.8 ± 0.5 | -10.3 | -2.1 | -7.4 | Typhoeus -3.1, Liino -3.1, Kay -1.3
+Arcane | lights | -18.1 ± 1.3 | -3.2 | -0.7 | -14.2 | Typhoeus -5.2, Liino -3.5, Kay -5.5
+Arcane | lights, searched again | -7.0 ± 0.7 | -1.7 | -0.5 | -4.7 | Typhoeus -0.9, Liino -2.6, Kay -1.2
+Arcane | stagger | -5.7 ± 0.5 | -2.1 | -0.1 | -3.5 | Typhoeus -1.1, Liino -1.8, Kay -0.6
+Arcane | stagger, searched again | -5.7 ± 0.5 | -2.1 | -0.1 | -3.5 | Typhoeus -1.1, Liino -1.8, Kay -0.6
+Arcane | sp | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Typhoeus 0.0, Liino 0.0, Kay 0.0
+Arcane | battle | -71.9 ± 0.9 | -19.4 | -3.3 | -49.3 | Typhoeus -23.7, Liino -13.2, Kay -12.4
+Arcane | combo | -32.9 ± 0.5 | -11.6 | -1.7 | -19.6 | Typhoeus -5.9, Liino -6.8, Kay -6.8
+Arcane | ultimate | -7.2 ± 0.6 | -4.4 | -0.8 | -2.0 | Typhoeus -0.7, Liino -0.8, Kay -0.5
+Arcane | presses | -79.6 ± 0.5 | -21.5 | -3.5 | -54.6 | Typhoeus -26.3, Liino -14.7, Kay -13.6
+Liino | statuses | -2.5 ± 0.0 | -1.8 | -0.0 | -0.7 | Typhoeus -0.3, Arcane -0.2, Kay -0.2
+Liino | lights | 0.0 ± 0.0 | 0.0 | 0.0 | 0.0 | Typhoeus 0.0, Arcane 0.0, Kay 0.0
+Liino | stagger | -2.1 ± 0.5 | -0.8 | 0.0 | -1.2 | Typhoeus -0.7, Arcane -0.3, Kay -0.2
+Liino | sp | -0.1 ± 0.5 | 0.2 | -0.0 | -0.3 | Typhoeus -0.1, Arcane -0.1, Kay -0.1
+Liino | heals | -11.4 ± 0.1 | -7.8 | 0.0 | -3.6 | Typhoeus -1.4, Arcane -1.4, Kay -0.8
+Liino | heals, searched again | -11.4 ± 0.1 | -7.8 | 0.0 | -3.6 | Typhoeus -1.4, Arcane -1.4, Kay -0.8
+Liino | battle | -16.2 ± 0.6 | -10.9 | 0.1 | -5.4 | Typhoeus -2.0, Arcane -2.1, Kay -1.3
+Liino | combo | -7.8 ± 0.7 | -4.2 | -0.5 | -3.1 | Typhoeus -1.0, Arcane -0.9, Kay -1.2
+Liino | ultimate | -13.8 ± 0.5 | -9.6 | -0.5 | -3.7 | Typhoeus -1.4, Arcane -1.3, Kay -0.9
+Liino | presses | -27.6 ± 0.5 | -18.9 | -0.2 | -8.5 | Typhoeus -3.4, Arcane -3.2, Kay -1.8
+Kay | statuses | -26.3 ± 0.7 | -8.3 | -4.6 | -13.4 | Typhoeus -4.9, Arcane -3.1, Liino -5.4
+Kay | statuses, searched again | -26.3 ± 0.7 | -8.3 | -4.6 | -13.4 | Typhoeus -4.9, Arcane -3.1, Liino -5.4
+Kay | lights | -6.2 ± 0.5 | -0.7 | -0.7 | -4.8 | Typhoeus -0.6, Arcane -0.7, Liino -3.5
+Kay | lights, searched again | -6.2 ± 0.5 | -0.7 | -0.7 | -4.8 | Typhoeus -0.6, Arcane -0.7, Liino -3.5
+Kay | stagger | -6.1 ± 0.7 | -1.4 | -0.4 | -4.3 | Typhoeus -1.5, Arcane -0.9, Liino -1.8
+Kay | stagger, searched again | -6.1 ± 0.7 | -1.4 | -0.4 | -4.3 | Typhoeus -1.5, Arcane -0.9, Liino -1.8
+Kay | sp | -12.0 ± 0.5 | -7.3 | -0.4 | -4.4 | Typhoeus -1.9, Arcane -1.5, Liino -0.9
+Kay | sp, searched again | -12.0 ± 0.5 | -7.3 | -0.4 | -4.4 | Typhoeus -1.9, Arcane -1.5, Liino -0.9
+Kay | battle | -28.4 ± 0.6 | -14.1 | -5.0 | -9.3 | Typhoeus -2.5, Arcane -2.1, Liino -4.7
+Kay | combo | -32.2 ± 0.5 | -15.5 | -5.2 | -11.5 | Typhoeus -3.7, Arcane -2.6, Liino -5.2
+Kay | ultimate | -3.4 ± 0.6 | -0.7 | -0.8 | -1.9 | Typhoeus -0.6, Arcane -0.4, Liino -1.0
+Kay | presses | -36.8 ± 0.5 | -16.9 | -5.6 | -14.3 | Typhoeus -4.5, Arcane -3.3, Liino -6.5
+EFSIM-DONE effects-off pass
