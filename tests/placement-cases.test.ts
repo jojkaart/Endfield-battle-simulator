@@ -146,7 +146,8 @@ describe("a combo pressed just before its operator's own ultimate (beforeOwnUlti
     ["Wulfgard's grenade, his event 0.7 s before", "8056", "chr_0006_wolfgd", ["combo 111.05", "ultimate 111.77"]],
     ["Wulfgard's grenade, his event batched at the stop's end", "1a77", "chr_0006_wolfgd", ["combo 9.28", "ultimate 9.68"]],
     ["Arcane's seal", "db87", "chr_0032_lizhiyan", ["combo 11.29", "ultimate 11.52"]],
-    ["Si's slashes, both events in one ms", "cb92", "chr_0036_jsspsi", ["combo 116.63", "ultimate 117.42"]],
+    // Both events are written as her stop ends (116.63 s): Last Rite's and Tangtang's stops fill the 5.86 s after it.
+    ["Si's slashes, both events in one ms at her stop's end", "cb92", "chr_0036_jsspsi", ["combo 114.33", "ultimate 114.79"]],
   ])("%s", (_name, id, operator, expected) => {
     const at = Number(expected[1]?.split(" ")[1]);
     expect(starts(id, operator, at - 1, at + 2).sort()).toEqual(expected);

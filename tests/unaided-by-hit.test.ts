@@ -13,7 +13,8 @@ describe("a dive that hit nothing", () => {
   it("is made where the log shows what it set off (94e2 38.17 s: Tangtang's early rogue wave and its Riot Bringer Waterspouts), before a press held past it", () => {
     const landings = unaidedRun(data, "94e2", { ...devFixture("94e2") }, { landings: true }).landings ?? [];
     const of = (hit: string) => landings.filter((h) => h.operator === "chr_0027_tangtang" && h.hitId === hit).map((h) => h.frame);
-    expect(of("early_rogue_wave")).toEqual([Math.round(38.33 * 30)]);
+    // As late as her ultimate, which waits 1.4 s for Last Rite's; the log's is at 38.33 s.
+    expect(of("early_rogue_wave")).toEqual([Math.round((38.33 + 1.4) * 30)]);
     expect(of("rogue_wave")).toEqual([]);
     expect(of("riot_spout2").length).toBeGreaterThan(20);
   });

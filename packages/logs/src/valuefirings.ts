@@ -140,7 +140,8 @@ export function valueFiringEvents(data: GameData, fx: LogFixture, assume?: Readi
       operators: [f.owner],
       make: (st): BattleEvent => {
         const by = f.trigger.by === "controlled" || f.trigger.by === "anyone" ? st.controlled : f.owner;
-        return { type: "hit", frame, operator: by, skillId: `${by}_plunging_attack_end`, kind: "basic", element: "physical", finalStrike: decorations.includes("finalStrike"), finisher: decorations.includes("finisher"), dive: decorations.includes("dive"), controlled: by === st.controlled };
+        // At the frame it is made: the unaided run makes it as late as its ultimate, where a stare begun since counts.
+        return { type: "hit", frame: st.frame, operator: by, skillId: `${by}_plunging_attack_end`, kind: "basic", element: "physical", finalStrike: decorations.includes("finalStrike"), finisher: decorations.includes("finisher"), dive: decorations.includes("dive"), controlled: by === st.controlled };
       },
       landings: placedLandings(fx, placement, f),
       only: (t) => t === f.trigger || t.id === f.trigger.id,

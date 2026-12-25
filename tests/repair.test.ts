@@ -131,7 +131,8 @@ describe("efsim repair", () => {
     expect(priorityView(data, file, { out: join(dir, "prioritized.scenario.json") })).toMatch(/Nothing written: no order plays better/);
     // An order that plays better than the file's own is written as its comboPriority: round 55's case, Gilberta's and
     // Laevatain's icons up on one frame (the team of si-laevatain-liino-gilberta; the steps are the test's own, so a
-    // new search of the example can't take the tie away).
+    // new search of the example can't take the tie away). Since the four ultimates' stops play in turn (round 124),
+    // Laevatain first is the better one.
     const si = JSON.parse(readFileSync(join(ROOT, "examples/si-laevatain-liino-gilberta.scenario.json"), "utf8"));
     const step = (skill: string, at: number) => ({ operator: /^chr_\d+_[a-z]+/.exec(skill)?.[0], skill, at });
     const rotation = [
@@ -148,14 +149,14 @@ describe("efsim repair", () => {
       writeFileSync(f, JSON.stringify(scenario).replace(/"([a-z0-9-]+\.json)"/g, (_m, b: string) => JSON.stringify(join(ROOT, "examples", b))));
       return f;
     };
-    const siFile = written("si.scenario.json", { ...si, comboPriority: undefined, rotation });
+    const siFile = written("si.scenario.json", { ...si, rotation });
     const siOut = join(dir, "si-prioritized.scenario.json");
     const siView = priorityView(data, siFile, { out: siOut });
-    const siTotal = simulate(data, readScenario(written("si-own.scenario.json", { ...si, rotation }))).total;
+    const siTotal = simulate(data, readScenario(written("si-team-order.scenario.json", { ...si, comboPriority: undefined, rotation }))).total;
     expect(siTotal).toBeGreaterThan(simulate(data, readScenario(siFile)).total);
     const words = Math.round(siTotal).toLocaleString("en-US");
-    expect(siView).toContain(`\n  Si > Gilberta > Laevatain > Liino: ${words}\n`);
-    expect(siView).toMatch(new RegExp(`Wrote .* with comboPriority \\["chr_0036_jsspsi",(?:"chr_0035_liino",)?"chr_0013_aglina","chr_0016_laevat"[^\\]]*\\]; it plays: total ${words}\\.`));
+    expect(siView).toContain(`\n  Si > Laevatain > Gilberta > Liino: ${words}\n`);
+    expect(siView).toMatch(new RegExp(`Wrote .* with comboPriority \\["chr_0036_jsspsi",(?:"chr_0035_liino",)?"chr_0016_laevat",(?:"chr_0035_liino",)?"chr_0013_aglina"[^\\]]*\\]; it plays: total ${words}\\.`));
     expect(simulate(data, readScenario(siOut)).total).toBeCloseTo(siTotal, 3);
   });
 
