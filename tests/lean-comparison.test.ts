@@ -67,9 +67,10 @@ describe("the lean core against the engine", () => {
   it.each(played)("plays %s as the engine does, by its presses and by its rules", (team) => {
     const { data, scenario, list } = readFight(team);
     const fight = new ComparedFight(data, scenario, list);
-    const { landings, worst, problems } = fight.compare(1001);
+    const { end, worst, problems } = fight.compare(1001);
     expect(problems).toEqual([]);
-    expect(landings).toBeGreaterThan(1500);
+    // The whole fight was compared: hits land up to its end.
+    expect(end).toBeGreaterThan(scenario.durationFrames - 300);
     expect(worst).toBeLessThan(1e-14);
     expect(fight.compareAt(1002, [500, 1234, 2750, 4321, 6010, 7777])).toEqual([]);
   });

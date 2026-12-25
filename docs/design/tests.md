@@ -39,7 +39,10 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   snapshots:update` (scripts/snapshots.ts: every snapshot emptied and
   written again with `EFSIM_UPDATE_SNAPSHOTS=1`, so the result depends only
   on the code), and the file's diff goes in the commit with the reason.
-  At its end it runs the other test files that read a changed log's
+  The examples' or the kits' file alone, for a commit in the middle of a
+  branch: `EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/examples.test.ts`
+  (or tests/kits.test.ts), seconds and no lock; the test's failure names it.
+  At its end snapshots:update runs the other test files that read a changed log's
   fixture (round 10: a feature test pinning one log's total failed only
   at premerge); a failure there makes the run "fail" with the snapshots
   kept.
@@ -60,7 +63,7 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   reader takes, a stage enemy: the error may be the stage's), decided from
   the fixture's stage and enemy only (packages/logs fightcategory.ts, the
   entries' describing `category stage` key), never from an error.
-- **A kit test and the examples** (round 62, the round-61-teams report
+- **A test and the examples** (round 62, the round-61-teams report
   point 6: replacing the Perlica team's searched rotation broke
   tests/kit-camille.test.ts, whose Golden Age test read Liino's buff at
   `30 * 20` frames, a moment the old rotation happened to give): a kit's
@@ -74,6 +77,16 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   rotation, not of the kit. Round 62's check found the other reads at a
   fixed frame on kit-specific solo examples only, after a slice of their
   first casts (kit-antal now reads relative to the cast).
+  A rule list likewise: a test that needs one takes a list of its own or
+  tests/helpers/rule-lists.ts `fixedRules`, a run's rotation is
+  `playRules` of one, and only a test about the examples (they play, their
+  checks, their snapshot, both engines alike) reads theirs. A test of a
+  played fight asserts its claim's bound and names it, never the frame or
+  number one seed gave: any engine change deals the fight again (round 99:
+  a press "exactly one frame after" came two after at all of eight seeds,
+  the claim still true). Round 127 gave all five teams another list and
+  seven examples another rotation: beside the snapshot five tests failed,
+  which now read a fixed list, so nothing registers the readers.
 - **A state's copy and its fields** (round 68, the round-66-engine report
   point 5: making TimelineState.hits a class, HitLog, broke every test that
   forked a state with `structuredClone(s)`, which keeps an instance's data
@@ -469,8 +482,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   one queue wait for the three; `--with-team-ab-variant <id>=<r>[,…]`
   (repeatable) adds team-ab `--variant` there, a reading's team cost
   (round 54, the round-53-combo-windows report point 6: five tickets of
-  one worktree waited one after another). `team-ab --identity-only`
-  stops after the identity rows (round 54). `with-lock --status` names this
+  one worktree waited one after another). `with-lock --status` names this
   worktree's waiting measure or team-ab a later ticket of its own makes
   redundant, and a smoke or team-ab a later `measure --with-*` runs.
 - **A variant patch measured on the logs a view moves** (round 50, the
@@ -602,10 +614,19 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   files put back, when the code changed by the time the lock came or the
   suites ended, naming the paths: edit docs while it waits, or commit
   and run it in a worktree of its own.
-- **Timing changes:** `npm run smoke` (scripts/smoke.ts, under 2 min: every
+- **Timing changes:** `npm run smoke` (scripts/smoke.ts, about 2 min: every
   kit test, the loop and beam searches, the owner's rules check, the
   timeline and examples tests: what engine timing changes broke far from
-  their own tests) between the change's tests and premerge; `efsim repair
+  their own tests) before the first measure, team table or search with the
+  change: `npm run lint:changed` asks for it while a timing rule
+  (timeline/, assumptions.ts) changed and some of smoke's files have no
+  pass at this code; premerge takes smoke's passes. `smoke -- --examples`
+  runs none of them and ends `EFSIM-DONE smoke-examples` (round 127).
+  lint:changed also gives the logs suite's files a change reaches by their
+  seconds, and one command for the quick ones: they decide in a minute what
+  premerge says after twenty. Premerge's own order stays: short files first
+  would cost nothing (9.2 min either way by the recorded times), but its
+  verdict comes at the end anyway. `efsim repair
   <scenario> --write` for an example that stops playing. Since round 48
   (the round-47-combo-windows report point 6) it also names the engine
   and data files changed since the merge base with main, the test files
@@ -624,19 +645,22 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
 - **Team numbers:** `node scripts/team-ab.ts --base <ref>` compares each team
   page's example (by default every examples/ team with a rules file, the
   owner's Typhoeus-Arcane-Liino-Kay among them, round 56; a `--team` list
-  leaving out one whose kits changed says so) (every hit of its timeline, one 300 s rules seed, full
-  energy and from zero) at the base code and here, as a short job (the
-  side lane); identical means the 32-seed runs can't move and are skipped,
-  otherwise (or `--force`) it runs them at both codes as a long job, only
-  for the teams whose fight moved, and prints the table. A reading's team
+  leaving out one whose kits changed says so) at the base code and here:
+  every hit of its scenario's timeline and its list on 32 seeds, full
+  energy and from zero. The table says how many of the seeds differ at
+  all; a team with none and the same timeline is an "unchanged" row. One
+  thread for two to four minutes, so no lock (until round 127 one seed decided
+  which teams' 32 ran, in tickets of their own, and missed a rare change).
+  A reading's team
   cost on one tree: `--variant <id>=<r>` (repeatable, instead of
   `--base`; a comma joins readings into one variant) compares the tree
   plain against each variant's `--assume`, a column per variant with its
   change against plain (round 52, the round-51-combo-queue report point
   1: a new reading whose default keeps the old behaviour is a no-op for
-  `--base`). An example that stops playing on one side is an identity row
-  ("stops playing under …" with the error), never a failed run; its
-  team's seeds still run.
+  `--base`). An example that stops playing on one side is said in its row
+  ("stops playing under …" with the error), never a failed run. A patch or
+  an edits file on HEAD, the tree untouched: `node scripts/at-commit.ts
+  HEAD --patch <file> --run scripts/team-ab.ts -- --base HEAD`.
 - **Verifying a commit while editing:** `node scripts/verify-at.ts [<ref>]
   [--steps typecheck,lint,test]` runs premerge's steps in the commit's
   worktree.
@@ -706,7 +730,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   short job waited out every premerge step queued since): a short job
   queued ahead of a waiting premerge step, test suite or exclusive job
   goes first (each premerge step took the lock again until round 56), and a quick one
-  (3 min or less by its history: team-ab's identity check, smoke, a
+  (3 min or less by its history: smoke, a
   merge's related tests) counts as arriving 15 min earlier. A premerge
   suite step that passed at the same clean tree before (any worktree's
   premerge or verify-at: the git directory's efsim-premerge-passes.jsonl)
@@ -752,7 +776,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   --status` prints "test lock: free; 0 ticket(s)".
 - **Limits** (round 5: runs killed in the queue before doing any work):
   the Bash tool's background limit starts with the command, so the queue's
-  wait counts. Start every locked job (measure, smoke, snapshots, team-ab,
+  wait counts. Start every locked job (measure, smoke, snapshots,
   premerge, with-lock) in background mode from the start, never in the
   foreground, with the maximum limit (2 h, 7200000 ms) unless you know the
   queue is empty; the first waiting line gives the estimated wait plus run
@@ -946,7 +970,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   9, so a redirected stdout is the command's own output;
   `node scripts/lean.ts match`, `builds`, `random`, `models`, `same`, `speed`, `break`:
   `EFSIM-DONE lean-<what> pass|fail`) and `EFSIM-DONE <job>
-  killed` when a signal stops measure, snapshots, premerge, team-ab or
+  killed` when a signal stops measure, snapshots, premerge or
   with-lock (waiting included). premerge's "pass" comes only from its own
   end with every step passed (scripts/done-line.ts; round 5, after a
   premerge killed by its limit printed "pass" over a failed test step).

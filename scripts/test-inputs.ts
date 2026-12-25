@@ -11,7 +11,7 @@
 //   reaches the whole file. Type-only imports are left out (vitest strips them). Every test file's closure starts with
 //   the suites' setup file (tests/setup-shared-data.ts) and the vitest configs.
 // - Shared inputs (every key): package-lock.json, package.json, tsconfig.json, the data gitlinks (data/: the game data
-//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
+//   every load reads) with what tables.json lists and no fetch has brought yet, and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
 //   configs, tests/slow/pending-costs.json), tests/snapshots/ aside.
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
@@ -99,6 +99,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { listedNotFetched, readAtCommit } from "../packages/logs/src/answercache.ts";
 import { headerScans, REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
@@ -272,6 +273,9 @@ export function treeAt(ref: string, cwd = ROOT): Tree {
     const m = /^\d+ (\w+) (\w+)\t(.+)$/.exec(line);
     if (m) blobs.set(m[3] as string, m[2] as string);
   }
+  // A pass or a kept step from before a listed data file was fetched isn't one after (round 127; answercache.ts).
+  const missing = listedNotFetched(readAtCommit(commit, cwd), cwd);
+  if (missing.length) blobs.set("data/ not fetched", createHash("sha1").update(missing.join("\n")).digest("hex"));
   const snap = spawnSync("git", ["rev-parse", `${commit}:tests/snapshots`], { cwd, encoding: "utf8" });
   if (snap.status === 0) folders.set("tests/snapshots", snap.stdout.trim());
   const ids = [...blobs].filter(([p]) => p.endsWith(".ts")).map(([, id]) => id);
@@ -673,6 +677,9 @@ export function snapshotListing(text: string): boolean {
  */
 function sharedLines(tree: Tree): string[] {
   const lines: string[] = [];
+  // Another data folder is other data; without one the keys are what they were before round 127.
+  const dir = process.env["EFSIM_DATA_DIR"];
+  if (dir) lines.push(`data/ EFSIM_DATA_DIR:${createHash("sha1").update(dir).digest("hex")}`);
   for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
   for (const [p, id] of tree.blobs) {
     if (p.startsWith("data/")) lines.push(`${p}:${id}`);
@@ -685,6 +692,12 @@ function sharedLines(tree: Tree): string[] {
 function folderId(tree: Tree, folder: string): string {
   const files = () => [...tree.blobs].filter(([p]) => p.startsWith(`${folder}/`)).map(([p, id]) => `${p}:${id}`);
   return tree.folders.get(folder) ?? (files().sort().join(" ") || "none");
+}
+
+/** The files whose inputs were the same before a run and after it: nothing they read changed while they ran. */
+export function sameInputs<K extends Pick<InputKey, "file" | "key">>(before: readonly K[], after: readonly Pick<InputKey, "file" | "key">[]): K[] {
+  const now = new Map(after.map((k) => [k.file, k.key]));
+  return before.filter((k) => now.get(k.file) === k.key);
 }
 
 /** A closure file's id in a key: its blob id (inputKeys' default). */
@@ -781,6 +794,20 @@ export function recordFilePasses(file: string | undefined, passes: readonly File
   } catch {
     // only a shortcut for the next run
   }
+}
+
+/**
+ * The key a test file's pass is kept at by lint:changed and smoke: its inputs' (inputKeys), premerge's own, so each
+ * takes the others' pass; apart from premerge's for a run of some of its tests (`names`, vitest's -t) and for a file
+ * that is stricter under premerge (its text reads EFSIM_SNAPSHOTS_STRICT).
+ */
+export function passKey(key: string, names: string, text: string): string {
+  return `${key}${names === "." ? "" : ` -t ${names}`}${text.includes("EFSIM_SNAPSHOTS_STRICT") ? " not strict" : ""}`;
+}
+
+/** Whether a test file has a pass at its inputs for `names`' tests: premerge's, one of the whole file by passKey, or one of these tests. */
+export function passedBefore(passes: ReadonlyMap<string, ReadonlyMap<string, unknown>>, k: Pick<InputKey, "file" | "key">, names: string, text: string): boolean {
+  return [k.key, passKey(k.key, ".", text), passKey(k.key, names, text)].some((key) => passes.get(k.file)?.has(key));
 }
 
 /** The printer declarations compares by: a node's code as printed, every comment left out. */
@@ -1213,27 +1240,30 @@ export const logIdsOf = (keys: readonly string[]): string[] => [...new Set(keys.
 
 /**
  * fixtureTests' lines for a summary (measure's moved logs, test-inputs --fixtures): the test files naming the logs, each
- * with the short ids it names, and the command to run them; one line when none names them.
+ * with the short ids it names, and the command to run them (`command`, else vitest's per suite); one line when none
+ * names them.
  */
-export function fixtureTestLines(byId: ReadonlyMap<string, readonly string[]>, lead: string): string[] {
+export function fixtureTestLines(byId: ReadonlyMap<string, readonly string[]>, lead: string, command?: string): string[] {
   const byTest = new Map<string, string[]>();
   for (const [id, ts] of byId) for (const t of ts) byTest.set(t, [...(byTest.get(t) ?? []), id.slice(0, 4)]);
   if (!byTest.size) return [`${lead}: no test file names ${[...byId.keys()].map((id) => id.slice(0, 4)).join(", ") || "them"}`];
   const tests = [...byTest.keys()].sort();
-  return [`${lead}: ${tests.length} test file(s) name them (run them before premerge):`, ...tests.map((t) => `  ${t} (${(byTest.get(t) as string[]).join(", ")})`), ...runCommands(tests).map((l) => `  ${l}`)];
+  return [`${lead}: ${tests.length} test file(s) name them (run them before premerge):`, ...tests.map((t) => `  ${t} (${(byTest.get(t) as string[]).join(", ")})`), ...(command !== undefined ? [`run: ${command}`] : runCommands(tests)).map((l) => `  ${l}`)];
 }
 
 /**
  * measure's lines for the development logs a run moved (any snapshot entry, a describing key too: round 56, the
  * round-55-typhoeus-team report point 3): the test files at `root` (the working tree's text) that replay them. Keys of
- * hold-outs must not be passed (measure passes MovedRecord.moved, development logs only).
+ * hold-outs must not be passed (measure passes MovedRecord.moved, development logs only). `dir`: the measure's folder,
+ * whose tests of both suites one command runs (round 127, backlog theme 18: of two printed commands the second, the
+ * logs suite's, wasn't run, and its file failed in premerge).
  */
-export function movedLogTestLines(keys: readonly string[], root = ROOT): string[] {
+export function movedLogTestLines(keys: readonly string[], dir: string, root = ROOT): string[] {
   const ids = logIdsOf(keys);
   if (!ids.length) return [];
   const tests = suiteFiles(treeAt("HEAD", root));
   const text = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : "");
-  return fixtureTestLines(fixtureTests(tests, ids, text), `Test files naming the ${ids.length} development log(s) this run moved (a describing key counts; test-inputs.ts --fixtures)`);
+  return fixtureTestLines(fixtureTests(tests, ids, text), `Test files naming the ${ids.length} development log(s) this run moved (a describing key counts; test-inputs.ts --fixtures)`, `npm run smoke -- --only-named --moved-from ${dir}   (these, and those naming what the change changed)`);
 }
 
 /**

@@ -1,7 +1,7 @@
 // measure.ts pool with several jobs of one log (round 71, the round-70-tests-reach-lock report point 2): each answer
 // goes to the cache and to `done` under the job its worker was given, never a job looked up by the log's key, which
 // kept one kind's answer under another kind's cache key.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { pool } from "../scripts/measure.ts";
 import type { MeasureJob } from "../scripts/measure-worker.ts";
 import type { AnswerCache } from "../scripts/answer-cache.ts";
@@ -32,5 +32,17 @@ describe("pool", () => {
     ]);
     // Each new answer kept under its own job; the kept one not again; an error never.
     expect(puts.sort()).toEqual([["entry:a", "entry"], ["entry:b", "entry"], ["identity:a", "identity"]]);
+  });
+
+  // Round 127 (the round-89-ring-hit-stops report point 1): a fight that never ended held the lock without a word.
+  it("names a job that runs long while it runs, and no other", async () => {
+    const err = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      await pool("/nowhere", [{ key: "a", what: "entry" }, { key: "slow-b", what: "entry" }], 1, () => {}, {}, undefined, WORKER, 250);
+      const said = err.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith("measure:"));
+      expect(new Set(said)).toEqual(new Set(["measure: slow-b (entry) has run for 0 min, where the longest take one or two: a fight that never ends?\n"]));
+    } finally {
+      err.mockRestore();
+    }
   });
 });

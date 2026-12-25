@@ -53,8 +53,9 @@
 // double space or "()" in prose, a space before a comma or full stop), which `npm test` checks over every doc too.
 //
 // An edits file never applied to the tree (round 35, the round-37-stage report point 2: a held-back change in another
-// agent's files): `npm run measure -- --variant-edits <file>` (or `--patch-edits <file>`) measures it as a diff over the
-// code measured, and `node scripts/tried.ts new <slug> --edits <file>` keeps it as a diff over HEAD (editsDiff).
+// agent's files): every --patch, --variant-patch and --against-patch (at-commit, with-lock, measure, `zmdlogs unaided`)
+// takes an edits file as it takes a diff, made one over the code it goes on (editsDiff; round 127: one file for all of
+// them), and `node scripts/tried.ts new <slug> --edits <file>` keeps it as a diff over HEAD.
 //
 // After a restart or a summary-continued session (round 40, the round-36-friction-b report point 3: which edits files
 // were applied took a diff read):
@@ -296,9 +297,15 @@ export function applyEdits(files: readonly FileEdits[], read: (path: string) => 
 }
 
 /**
+ * Whether a patch file's text is an edits file (a line names a file, `@@@ <path>`, words may stand above it) rather
+ * than a diff (its lines start with a space, + or - or name a hunk or a file; a diff of an edits file too).
+ */
+export const isEditsText = (text: string): boolean => /^@@@ /m.test(text);
+
+/**
  * An edits file as a unified diff over some code, nothing written to the tree (round 35, the round-37-stage report
- * point 2: a variant in another agent's files was built from hand copies and `diff -u`): `measure --variant-edits` /
- * `--patch-edits` and `tried.ts new --edits` take it. `read(path)` gives a file's text in the code the diff goes on (a
+ * point 2: a variant in another agent's files was built from hand copies and `diff -u`): what a patch option makes of
+ * one (at-commit.ts applyPatch, measure.ts editsArgs) and `tried.ts new --edits`. `read(path)` gives a file's text in the code the diff goes on (a
  * path relative to the repository root; undefined: no such file); an absolute path in the edits file is taken relative
  * to `root`. The diff is git's (`git diff --no-index` per file, its headers rewritten to `a/<path>` / `b/<path>`), so
  * `git apply` takes it. `errors`: applyEdits' misses (no diff then).

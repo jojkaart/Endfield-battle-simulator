@@ -1,16 +1,21 @@
 // Round 25: the measure workers' answers kept by code, job, fixture and readings (scripts/answer-cache.ts), and a
 // kit variant measured on the logs whose team has the kit (scripts/measure.ts kitReach, teamReaches).
+import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, snapshotsAgainstKept, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { answerCache, commitCodeKey, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, listedNotFetched, readOnDisk, snapshotsAgainstKept, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { pinsKey } from "../packages/data/src/versions.ts";
+import { patternsOf, SUBMODULES } from "../scripts/fetch-data.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { unaidedJob } from "../scripts/measure-jobs/unaided.ts";
+import { cleanTree } from "../scripts/premerge.ts";
+import { inputKeys, treeAt } from "../scripts/test-inputs.ts";
 import * as measuredRecords from "../packages/logs/src/measuredrecords.ts";
 import { lastMovedLogs, LONG_WAIT_MS, narrowerLines, smallMeasure } from "../scripts/measure-queue.ts";
 import { costLine, decidedIn, decidedReachLine, enemyMatches, enemyReach, kitBaseEligible, kitReach, kitReachKeys, kitReachLine, kitReachOfFiles, namedLogs, readingReachLine, readVariantLines, readVariants, teamReaches } from "../scripts/measure.ts";
@@ -22,6 +27,7 @@ const temp = (tag: string) => {
   return d;
 };
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -68,6 +74,70 @@ describe("the answer cache", () => {
     expect(answerCache(moved, {}, dir)?.get({ ...job, fixtures: join(t, "fixtures") })).toBeDefined();
     // File names are hashes: a listing names no log.
     for (const code of readdirSync(dir)) expect(readdirSync(join(dir, code)).every((f) => /^[0-9a-f]{40}\.json$/.test(f))).toBe(true);
+  });
+
+  // Round 127 (the round-124-ultimates-in-turn report point 6): the loaders skip a listed file that isn't there, so
+  // the compiled data of the same code changes when a fetch brings it, and the answer kept before must not come back.
+  it("keys a tree, its commit and a test's pass apart while a data file it lists isn't fetched", () => {
+    vi.stubEnv("EFSIM_DATA_DIR", "");
+    const t = tree("export const A = 1;\n");
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd: t });
+    const pinsOf = (a: string, b: string) => ({ rmxlinux: a.repeat(40), "555me": b.repeat(40) });
+    const [newest, older] = [pinsOf("a", "b"), pinsOf("c", "d")];
+    const listed = { tables: ["CharacterTable"], json: { SkillData: ["wpn_*", "eny_0120_klbear_*"], BuffData: ["buff_wpn_*"] } };
+    mkdirSync(join(t, "packages/data"), { recursive: true });
+    writeFileSync(join(t, "packages/data/versions.json"), JSON.stringify({ newest: "9.9", versions: [{ id: "9.8", pins: older }, { id: "9.9", released: { after: "2026-01-01T00:00:00Z", by: "2026-01-02T00:00:00Z" }, pins: newest }] }));
+    writeFileSync(join(t, "packages/data/tables.json"), JSON.stringify(listed));
+    writeFileSync(join(t, ".gitignore"), "/data/\nnode_modules/\n");
+    git("init", "-q");
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    // The patterns fetch-data.ts sets, as it sets them, in a version's folder.
+    const fetched = (folder: string, pins: typeof newest, l: typeof listed) => {
+      for (const s of SUBMODULES) {
+        const repo = join(t, folder, s.path.replace("data/", ""));
+        mkdirSync(join(repo, ".git/info"), { recursive: true });
+        mkdirSync(join(repo, s.tableDir), { recursive: true });
+        writeFileSync(join(repo, ".git/HEAD"), `${pins[s.source]}\n`);
+        const { files, globs } = patternsOf(l, s.tableDir, s.jsonDir);
+        writeFileSync(join(repo, ".git/info/sparse-checkout"), [...files, ...globs].join("\n") + "\n");
+      }
+    };
+    const [data, pins] = ["data", `node_modules/.cache/efsim/pins/${pinsKey(older)}`];
+    const without = (glob: string) => ({ ...listed, json: Object.fromEntries(Object.entries(listed.json).map(([d, globs]) => [d, globs.filter((g) => g !== glob)])) as typeof listed.json });
+    /** What isn't fetched, and every key that must tell: the tree's and its commit's (one key), a test file's, whether a premerge's pass is kept. */
+    const keys = () => {
+      const code = treeCodeKey(t);
+      expect(commitCodeKey("HEAD", t)).toBe(code);
+      return { missing: listedNotFetched(readOnDisk(t), t), code, pass: inputKeys(treeAt("HEAD", t), ["packages/x/src/a.ts"])[0]?.key, clean: cleanTree(t) !== undefined };
+    };
+    const none = keys();
+    expect(none).toMatchObject({ missing: [], clean: true });
+    // With every pattern there the keys are the ones of before round 127.
+    fetched(data, newest, listed);
+    fetched(pins, older, listed);
+    expect(keys()).toEqual(none);
+    const states = [
+      [data, newest, "eny_0120_klbear_*", "9.9 /Json/SkillData/eny_0120_klbear_*.json"],
+      [data, newest, "buff_wpn_*", "9.9 /Json/BuffData/buff_wpn_*.json"],
+      [pins, older, "eny_0120_klbear_*", "9.8 /Json/SkillData/eny_0120_klbear_*.json"],
+    ] as const;
+    const seen = states.map(([folder, at, glob, missing]) => {
+      fetched(folder, at, without(glob));
+      const now = keys();
+      expect(now).toMatchObject({ missing: [missing], clean: false });
+      fetched(folder, at, listed);
+      return now;
+    });
+    expect(keys()).toEqual(none);
+    for (const key of ["code", "pass"] as const) expect(new Set([none, ...seen].map((k) => k[key])).size).toBe(4);
+    // A checkout without sparse patterns is a whole one.
+    for (const s of SUBMODULES) rmSync(join(t, s.path, ".git/info/sparse-checkout"));
+    expect(keys()).toEqual(none);
+    // Another data folder is other data.
+    vi.stubEnv("EFSIM_DATA_DIR", join(t, "elsewhere"));
+    const elsewhere = keys();
+    expect([elsewhere.code === none.code, elsewhere.pass === none.pass]).toEqual([false, false]);
   });
 
   // Round 30 (round 29's own report point 1): the key reads the worker's answer format, not its text. Round 46 (the

@@ -33,6 +33,7 @@ import {
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { readRuleList } from "../packages/cli/src/rules.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -197,7 +198,7 @@ describe("the rule driver", () => {
 
   it("records a rotation that `simulate` replays to the same hits", () => {
     const sc = fight(30, { options: { ...owner.options, crit: "rolled", seed: 3 } });
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const r = playRules(data, sc, list(l), { seed: 2 });
     const replay = simulate(data, { ...sc, rotation: r.rotation });
     expect(replay.total).toBe(r.total);

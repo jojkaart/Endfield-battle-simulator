@@ -1,15 +1,16 @@
 // How a team's ultimates come ready beside each other: the diagnosis's line (docs/design/gear.md "Ultimates ready
 // together") and the choices of the gear probes that asked whether it pays (scripts/probes/gear/).
 import { describe, expect, it } from "vitest";
-import { FPS, playRules, type PolicyDiagnosis } from "@efsim/engine";
+import { FPS, playRules, resolveRuleList, type PolicyDiagnosis } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
-import { readRules, readScenario } from "@efsim/cli";
+import { readScenario } from "@efsim/cli";
 import { builtCore, RuleFight } from "@efsim/lean";
 import { ultimatesReadyLine } from "../packages/cli/src/ultimateready.ts";
 import { newPieces, slotPieces } from "../scripts/probes/gear/farm-order.ts";
 import { bestOrder, swapsBetween } from "../scripts/probes/gear/piece-order.ts";
 import { loadouts, undominated, type PricedPiece } from "../scripts/probes/gear/team-gear.ts";
 import { targetOf } from "../scripts/probes/gear/ultimate-window.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -17,7 +18,7 @@ const data = loadGameData();
 
 describe("the ultimates' coming ready in a diagnosis", () => {
   const fight = { ...readScenario("examples/si-mimino-rossi-akekuri.scenario.json"), durationFrames: 120 * FPS };
-  const list = readRules("examples/si-mimino-rossi-akekuri.rules.json", data, fight.team);
+  const list = resolveRuleList(data, fight.team.map((b) => b.operator), fixedRules("akekuri"));
   const core = new RuleFight(data, fight);
   const { diagnosis } = core.play(core.list(list, null), fight, 3, { diagnose: true });
   if (!diagnosis) throw new Error("no diagnosis");

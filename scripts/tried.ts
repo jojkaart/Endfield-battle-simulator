@@ -29,7 +29,7 @@
 //     background jobs read the tree).
 //   node scripts/tried.ts new <slug> --edits <scratch/edits-n.txt>… [--at <ref>]
 //     the diff a scripts/edit.ts edits file makes on <ref>'s files (default HEAD), `Base: <ref>`, the tree untouched:
-//     a held-back change in another agent's files, as `measure --variant-edits` measured it (round 35, the
+//     a held-back change in another agent's files, as `measure --variant-patch` measured it (round 35, the
 //     round-37-stage report point 2).
 //   node scripts/tried.ts new <slug> --kit-edit '<kit.json> <path> (--set <json> | --delete | --insert <json>)'… [--at <ref>]
 //     the diff scripts/kit-edit.ts's edit makes on <ref>'s kit file (default HEAD), `Base: <ref>`, the tree untouched
@@ -210,7 +210,7 @@ export function setsDiff(sets: readonly string[], ref: string, root = ROOT): str
 }
 
 /**
- * The diff of scripts/edit.ts edits files on `ref`'s files (edit.ts editsDiff, as `measure --variant-edits` makes it),
+ * The diff of scripts/edit.ts edits files on `ref`'s files (edit.ts editsDiff, as `measure --variant-patch` makes it),
  * the files applied one after another (round 35, the round-37-stage report point 2).
  */
 export function editsAt(files: readonly string[], ref: string, root = ROOT): string {

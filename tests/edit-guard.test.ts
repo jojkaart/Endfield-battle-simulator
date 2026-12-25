@@ -11,7 +11,7 @@ import { amendRefusal, chained, cleanMessage, commitParts, contentHash, droppedE
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
 import { damagedDocs, damagedText } from "../scripts/check-links.ts";
-import { applyEdits, editStatus, editsDiff, parseEdits, reverseEdits } from "../scripts/edit.ts";
+import { applyEdits, editStatus, editsDiff, isEditsText, parseEdits, reverseEdits } from "../scripts/edit.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { editsArgs } from "../scripts/measure.ts";
@@ -157,14 +157,18 @@ describe("scripts/edit.ts", () => {
     expect(spawnSync("git", ["apply", "x.diff"], { cwd: dir, encoding: "utf8" }).stderr).toBe("");
     expect([readFileSync(join(dir, "src/a.ts"), "utf8"), readFileSync(join(dir, "src/n.ts"), "utf8")]).toEqual(["const A = 1;\nconst B = `y`;\nconst C = 3;\n", "new file\n"]);
     expect(editsDiff("@@@ src/a.ts\n<<<<<<<\nnot there\n=======\ny\n>>>>>>>\n", read, dir).errors[0]).toMatch(/doesn't match/);
-    // measure --variant-edits / --patch-edits: the option becomes --variant-patch / --patch with the diff's path.
-    const ef = join(dir, "edits-1.txt");
+    // A docs/for-the-lead file has words above its blocks; a diff of an edits file is a diff.
+    expect([edits, `Why.\n\n${edits}`, r.diff, `diff --git a/e.txt b/e.txt\n--- a/e.txt\n+++ b/e.txt\n@@ -1 +1 @@\n @@@ src/a.ts\n-x\n+@@@ src/b.ts\n`].map(isEditsText)).toEqual([true, true, false, false]);
+    // measure's --variant-patch and --patch: an edits file becomes its diff's path, a diff stays.
+    const [ef, bad, diff] = ["edits-1.txt", "bad.txt", "x.diff"].map((n) => join(dir, n)) as [string, string, string];
     writeFileSync(ef, edits);
-    const out = editsArgs(["--logs", "c28e", "--variant-edits", ef, `--patch-edits=${ef}`], read, join(dir, "patches"));
+    const out = editsArgs(["--logs", "c28e", "--variant-patch", ef, `--patch=${ef}`, "--variant-patch", diff], read, join(dir, "patches"));
     expect(out.slice(0, 3)).toEqual(["--logs", "c28e", "--variant-patch"]);
     expect(out[4]).toBe("--patch");
-    expect(readFileSync(out[3] as string, "utf8")).toBe(r.diff);
-    expect(() => editsArgs(["--patch-edits"], read, dir)).toThrow(/takes an edits file/);
+    expect([out[3], out[5]].map((f) => readFileSync(f as string, "utf8"))).toEqual([r.diff, r.diff]);
+    expect(out.slice(6)).toEqual(["--variant-patch", diff]);
+    writeFileSync(bad, "@@@ src/a.ts\n<<<<<<<\nnot there\n=======\ny\n>>>>>>>\n");
+    expect(() => editsArgs(["--patch", bad], read, dir)).toThrow(/--patch .*bad\.txt: .*doesn't match/);
   });
 });
 

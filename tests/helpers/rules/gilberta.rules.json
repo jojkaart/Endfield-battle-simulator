@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "A fixed-shape list for tests: examples/variants/si-gilberta-rossi-akekuri.rules.json as round 123 left it, whose rule for Akekuri's combo reads her ultimate.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"ultimate": "Gilberta"}]}, "do": [{"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

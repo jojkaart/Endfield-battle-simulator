@@ -651,6 +651,12 @@ describe("timeline: skills", () => {
   };
   const state: KitBuff = { id: "state", label: "state", target: "self", duration: 5, modifiers: [] };
 
+  // Round 127 (the round-89-ring-hit-stops report point 1): a gate without an end answered frame Infinity, and advance
+  // played the teammates' attacks towards it for an hour.
+  it("refuses to advance to a frame that never comes", () => {
+    for (const frame of [Infinity, NaN]) expect(() => run(data, scenario([skill("normal_skill")]), frame)).toThrow(/can't advance from frame 0 to (Infinity|NaN)/);
+  });
+
   it("a hitless skill changes state at a frame through a delayed trigger on its own cast", () => {
     const d = withKit({
       buffs: [...kit.buffs, state],

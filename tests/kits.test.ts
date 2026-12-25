@@ -2,10 +2,9 @@
 // from the game data) against a committed snapshot of their digests (tests/snapshots/kits.json). A REGRESSION
 // BASELINE, not values with provenance (docs/design.md principle 11): it says a change to the kit files or the
 // loader left what the engine gets unchanged, e.g. when a hand-written value equal to the compiled one is removed.
-// A deliberate change is written with `npm run snapshots:update`. EFSIM_KITS_DUMP=<dir> writes each loaded kit as
+// A deliberate change is written with UPDATE below, this file alone. EFSIM_KITS_DUMP=<dir> writes each loaded kit as
 // canonical JSON there, to diff two versions. A new kit without an entry passes with a note outside premerge (round
-// 71, the batch-6-mimino report point 5: STRICT below), so its commits pass lint:changed before the end's
-// snapshots:update; a changed digest fails always.
+// 71, the batch-6-mimino report point 5: STRICT below); a changed digest fails always.
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,7 +12,11 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { compileSkill, loadGameData, matchSkill, rawKitFile } from "@efsim/data";
 import { canonicalJson as canonical } from "@efsim/cli";
-import { Snapshot, UPDATE_HINT, UPDATING } from "./snapshot.ts";
+import { Snapshot, UPDATING } from "./snapshot.ts";
+
+/** Round 127 (theme 20): the narrow update, named by the failure itself; round 99 had found it by reading the code. */
+const UPDATE = "EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/kits.test.ts";
+const UPDATE_HINT = `if the change is deliberate, \`${UPDATE}\` writes this snapshot alone, in seconds: commit its diff with the reason`;
 
 /**
  * Whether a kit the snapshot lacks fails (round 71, the batch-6-mimino report point 5: every commit of a new kit failed
@@ -25,7 +28,7 @@ const STRICT = process.env["EFSIM_SNAPSHOTS_STRICT"] === "1";
 
 /** The note a lenient run prints for the kits the snapshot lacks. */
 function newEntryNote(keys: readonly string[]): string {
-  return `tests/snapshots/kits.json: no entry yet for ${keys.slice(0, 4).join(", ")}${keys.length > 4 ? `, … ${keys.length - 4} more` : ""} (a new kit: npm run snapshots:update writes it; premerge fails without it)\n`;
+  return `tests/snapshots/kits.json: no entry yet for ${keys.slice(0, 4).join(", ")}${keys.length > 4 ? `, … ${keys.length - 4} more` : ""} (a new kit: ${UPDATE} writes it; premerge fails without it)\n`;
 }
 
 const data = loadGameData();
@@ -56,7 +59,7 @@ describe("loaded kits against their snapshot (a regression baseline, not values 
   });
 
   it("fails on a kit without an entry only under premerge, which sets EFSIM_SNAPSHOTS_STRICT in its main", () => {
-    expect(newEntryNote(["operator chr_0039_mimino", "equipment wpn_pistol_0013"])).toBe("tests/snapshots/kits.json: no entry yet for operator chr_0039_mimino, equipment wpn_pistol_0013 (a new kit: npm run snapshots:update writes it; premerge fails without it)\n");
+    expect(newEntryNote(["operator chr_0039_mimino", "equipment wpn_pistol_0013"])).toBe("tests/snapshots/kits.json: no entry yet for operator chr_0039_mimino, equipment wpn_pistol_0013 (a new kit: EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/kits.test.ts writes it; premerge fails without it)\n");
     expect(newEntryNote(["a", "b", "c", "d", "e", "f"])).toMatch(/for a, b, c, d, … 2 more \(a new kit/);
     const premerge = readFileSync(join(import.meta.dirname, "..", "scripts/premerge.ts"), "utf8");
     expect(premerge.slice(premerge.indexOf("async function main(")), "premerge's main turns the check on").toMatch(/process\.env\["EFSIM_SNAPSHOTS_STRICT"\] = "1"/);

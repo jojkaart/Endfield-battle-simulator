@@ -1,6 +1,6 @@
 // Two unaided simulations of the same fights paired (round 70, the round-69-team-chains report point 1): packages/logs
-// unaidedab.ts unaidedAb / unaidedAbLines, which `zmdlogs unaided <fixture…> --against <id>=<r> | --against-patch <diff>
-// | --against-edits <file> | --against-set <file>:<CONST>=<v>` prints, and scripts/unaided-at.ts, which runs the code
+// unaidedab.ts unaidedAb / unaidedAbLines, which `zmdlogs unaided <fixture…> --against <id>=<r> | --against-patch <file>
+// | --against-set <file>:<CONST>=<v>` prints, and scripts/unaided-at.ts, which runs the code
 // variant's side in a copy of the working tree.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
@@ -59,8 +59,8 @@ describe("unaidedAb", () => {
 
 describe("scripts/unaided-at.ts", () => {
   it("parses the variant's options before `--` and refuses a run without a variant or args", () => {
-    expect(parseArgs(["--patch", "a.diff", "--edits", "e.txt", "--set", "x.ts:A=1", "--keep", "--", "40d9", "--assume", "q=r"])).toEqual({ patches: ["a.diff"], edits: ["e.txt"], sets: ["x.ts:A=1"], keep: true, rest: ["40d9", "--assume", "q=r"] });
-    expect(() => parseArgs(["--", "40d9"])).toThrow(/needs --patch, --edits or --set/);
+    expect(parseArgs(["--patch", "a.diff", "--patch", "e.txt", "--set", "x.ts:A=1", "--keep", "--", "40d9", "--assume", "q=r"])).toEqual({ patches: ["a.diff", "e.txt"], sets: ["x.ts:A=1"], keep: true, rest: ["40d9", "--assume", "q=r"] });
+    expect(() => parseArgs(["--", "40d9"])).toThrow(/needs --patch or --set/);
     expect(() => parseArgs(["--patch", "a.diff"])).toThrow(/after `--`/);
     expect(() => parseArgs(["--patch", "a.diff", "--"])).toThrow(/no zmdlogs unaided args/);
     expect(() => parseArgs(["--bogus", "--", "x"])).toThrow(/unknown option/);

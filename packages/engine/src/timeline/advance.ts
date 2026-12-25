@@ -249,6 +249,8 @@ function advanceHeld(ctx: TimelineContext, state: TimelineState, frame: number):
 /** Runs everything due up to (and including) a frame, in order (nextDue). */
 function advanceFrom(ctx: TimelineContext, state: TimelineState, frame: number): TimelineState {
   if (frame < state.frame) throw new EngineError(`can't go back from frame ${state.frame} to ${frame}`);
+  // Round 89: a gate without an end gave Infinity, and the teammates' attacks towards it never ended.
+  if (!Number.isFinite(frame)) throw new EngineError(`can't advance from frame ${state.frame} to ${frame}: a start or an end that never comes`);
   let st = state;
   const orderAt = ctx.scenario.orderAt;
   for (let due = nextDue(ctx, st, frame, orderAt); due; due = nextDue(ctx, st, frame, orderAt)) {

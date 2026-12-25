@@ -47,6 +47,13 @@ describe("at-commit --patch", () => {
     writeFileSync(diff, ["diff --git a/src/view.ts b/src/view.ts", "--- a/src/view.ts", "+++ b/src/view.ts", "@@ -1,3 +1,3 @@", " one", "-TWO", "+2", " three", ""].join("\n"));
     expect(() => applyPatch(diff, repo, "HEAD", "0123456789abcdef")).toThrow(/the hunk\(s\) at src\/view\.ts at line 1 failed.*The diff touches src\/view\.ts/s);
     expect(readFileSync(join(repo, "src/view.ts"), "utf8")).toBe("one\ntwo\nthree\n");
+    // An edits file (scripts/edit.ts) goes on like a diff (round 127, backlog theme 22: a variant needed three formats).
+    const edits = join(dir, "edits.txt");
+    writeFileSync(edits, "@@@ src/view.ts\n<<<<<<<\nTWO\n=======\n2\n>>>>>>>\n");
+    expect(() => applyPatch(edits, repo, "HEAD", "0123456789abcdef")).toThrow(/edits\.txt doesn't apply on HEAD \(012345678\): .*doesn't match/);
+    writeFileSync(edits, "@@@ src/view.ts\n<<<<<<<\ntwo\n=======\n2\n>>>>>>>\n");
+    applyPatch(edits, repo, "HEAD", "0123456789abcdef");
+    expect(readFileSync(join(repo, "src/view.ts"), "utf8")).toBe("one\n2\nthree\n");
   });
 });
 
