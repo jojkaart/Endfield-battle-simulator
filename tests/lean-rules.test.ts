@@ -515,6 +515,45 @@ describe("a cast", () => {
     expect([next(false, "battle"), next(false, "ultimate"), next(true, "ultimate")]).toEqual(["28 a.holds", "28 a.ultimate", "12 a.ultimate"]);
   });
 
+  // Round 129: a stop moves a running skill's start at once by all it holds. Channel 0–20 in a skill of 120 frames, a
+  // teammate's stop of 30.
+  it("holds a skill off on a channel's frames as the stop found them: before it, inside it and after it", () => {
+    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 0, to: 20, cantCastSkill: true, cantSwitch: false }], exclusiveFrames: 100, durationFrames: 120 } };
+    const combo: Act = { kind: "combo", comboWindow: false, hits: [] };
+    const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }] } };
+    const starts = (stop: number) => {
+      const wait: Act = { kind: "battle", hits: [{ at: stop }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
+      const presses = [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "combo"]] as const;
+      return press({ a: { skills: { holds, combo } }, b: { skills: { wait, burst } } }, presses, { durationFrames: 200 }, "frames").at(-1);
+    };
+    expect([5, 15, 19].map(starts)).toEqual(["50 a.combo", "50 a.combo", "50 a.combo"]);
+    expect([20, 21, 30, 45, 60].map(starts)).toEqual(["20 a.combo", "21 a.combo", "30 a.combo", "45 a.combo", "60 a.combo"]);
+  });
+
+  it("ends a channel in a slow-down where the skill gets to its end, whether every frame is asked or only those that change something", () => {
+    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 0, to: 20, cantCastSkill: true, cantSwitch: false }], exclusiveFrames: 100, durationFrames: 120 } };
+    const combo: Act = { kind: "combo", comboWindow: false, hits: [] };
+    const slow: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(40).fill(0.5) }] } };
+    const wait: Act = { kind: "battle", hits: [{ at: 10 }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
+    const last = (...how: ["frames"] | []) => press({ a: { skills: { holds, combo } }, b: { skills: { wait, slow } } }, [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "combo"]], { durationFrames: 200 }, ...how).at(-1);
+    // Ten frames of the skill at half speed from frame 10 on, to the nearest frame.
+    expect([last("frames"), last()]).toEqual(["29 a.combo", "29 a.combo"]);
+  });
+
+  it("doesn't hold a skill off again on a channel it had passed before two stops, or one a jump took it past in a stop", () => {
+    const channel = (from: number, to: number) => ({ channels: [{ from, to, cantCastSkill: true, cantSwitch: false }], exclusiveFrames: 100, durationFrames: 120 });
+    const combo: Act = { kind: "combo", comboWindow: false, hits: [] };
+    const stops: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }], exclusiveFrames: 1, durationFrames: 2 } };
+    const breaking: Act = { kind: "battle", hits: [{ at: 25, poise: 100_000 }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
+    const holds: Act = { kind: "battle", hits: [], timing: channel(0, 20) };
+    const twice = press({ a: { skills: { holds, combo } }, b: { skills: { breaking, stops } } }, [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "combo"]], { durationFrames: 300 }, "frames");
+    expect(twice.slice(2)).toEqual(["25 b.stops", "25 a.combo"]);
+    // On frame 4 the stop begins and the skill jumps past its channel (0–14).
+    const jumps: Act = { kind: "battle", hits: [], timing: { ...channel(0, 14), jumps: [{ at: 4, to: 15, conditional: false }] } };
+    const breaks: Act = { kind: "battle", hits: [{ at: 4, poise: 100_000 }] };
+    expect(press({ a: { skills: { jumps, combo } }, b: { skills: { breaks } } }, [["b", "battle"], ["a", "battle"], ["a", "combo"]], {}, "frames").at(-1)).toBe("4 a.combo");
+  });
+
   it("goes on with the attack chain in the next step's window, and else starts it anew", () => {
     const window = { from: 10, to: 25, skills: ["a.two"] };
     const skills = {

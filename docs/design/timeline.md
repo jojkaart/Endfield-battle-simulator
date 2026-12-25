@@ -413,7 +413,7 @@ When an operator may act again after casting a skill (engine
   first next step (`ComboCacheAction`) from before the attack is free, so
   that step holds attack1 off from the cast on, before its window too
   (Perlica's attack 1 is free on frame 15, its window opens on 16;
-  round 129, tests/chain-cache.test.ts); a second choice of step does only
+  round 129, tests/skill-timing-data.test.ts); a second choice of step does only
   in its own window. A skill with `dontInterruptCombo`
   keeps the chain for 1 s after its exclusive time; other skills clear it.
 - Starting a skill ends the operator's current one: its hits still to land
@@ -431,7 +431,13 @@ When an operator may act again after casting a skill (engine
   frames the logs say they are: an ultimate starts at once and cuts the
   finisher (SkillTiming channels' `finisher`, timing.ts afterCantCast,
   engine assumption `finisher-ultimate`). Follow-up casts (CastSkill)
-  aren't held.
+  aren't held. A stop moves the action's start by all it takes at once, so
+  its playhead falls back and climbs again; whether it is in such a channel
+  is asked of the frame it really is on, the playhead plus what the running
+  stops are still to take (timing.ts `pastChannel`; round 129: a stop on the
+  channel's first frames had let a combo in, one after the channel had shut
+  it again). Jumps and windows still go by the playhead (open-problems
+  "Jumps and windows read a stopped skill's frame too low").
 - Dive attacks (`skillSpecification` 6, `canCastInAir`): a rotation action
   `{operator, skill: "<op>_plunging_attack_end"}` of the controlled
   operator is a jump, the fall (`plunging_attack_start`, no damage) and the

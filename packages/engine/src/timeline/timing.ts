@@ -14,6 +14,7 @@ import { comboReadyFrame, kitSkill, panelAt, type QueueContext, skillCosts, timi
 import { isStaggered, spAt, spCostAt, spReachedAt } from "./resources.ts";
 import { decideAt, failedPart, predicateWords, situationAt } from "./situation.ts";
 import { advance, nextEventAfter } from "./advance.ts";
+import { stillToTake } from "./clock.ts";
 import { castBound, ofCast, ofKind } from "./schedule.ts";
 import { engineReading } from "../assumptions.ts";
 
@@ -231,7 +232,7 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
     } else {
       // An attack input in one of the chain's windows becomes that window's step: a chain head waits for the window's
       // end, not for the chain's (ChainStep.windowEnd). The first step's input is kept from the cast on: every attack's
-      // ComboCacheAction for it begins before its skill is free (tests/chain-cache.test.ts; Perlica's attack 1 is free a
+      // ComboCacheAction for it begins before its skill is free (tests/skill-timing-data.test.ts; Perlica's attack 1 is free a
       // frame before its window: round 129). A later one's from its window.
       const inWindow = steps.find((c, i) => c.skill !== skillId && (i === 0 || c.from <= frame) && frame <= (c.windowEnd ?? c.until));
       if (inWindow) return actionGate(ctx, st, operator, skillId, (inWindow.windowEnd ?? inWindow.until) + 1, mapped);
@@ -386,7 +387,7 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
   const best = options.reduce((a, b) => (b.frame < a.frame ? b : a));
   const kind = kitSkill(ctx, operator, skillId).kind;
   const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
-  const channel = [...ct.channels].sort((a, b) => a.from - b.from).filter((c) => c.cantCastSkill && !(through && c.finisher) && at(c.from) <= best.frame && best.frame < at(c.to));
+  const channel = [...ct.channels].sort((a, b) => a.from - b.from).filter((c) => c.cantCastSkill && !(through && c.finisher) && pastChannel(state, operator, cur, c, best.frame) > best.frame);
   const last = channel.at(-1);
   const after = afterCantCast(ctx, state, operator, best.frame, kind);
   const windows = ct.windows.some((w) => w.skills.includes(skillId)) ? "" : "; no window of it lists the skill";
@@ -491,14 +492,32 @@ function ownSlowdownWords(t: SkillTiming, late: number): string {
   return `; that is ${late} frame(s) into its own slow-down (${own.scales.length} frames), ${world.toFixed(2)} frame(s) of the world's time: an opener logged inside it, landed at the press`;
 }
 
+/**
+ * The first frame from `frame` on outside a channel of an operator's action. A stop moves the action's start by all it
+ * takes at once, so its playhead falls back and climbs again: where the action really is adds what the stops are still
+ * to take (round 129). An action's own hit-stop isn't among them, which only an ultimate cuts short: of the skills with
+ * such a channel only ultimates have one (tests/skill-timing-data.test.ts).
+ */
+export function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: { readonly from: number; readonly to: number }, frame: number): number {
+  for (let f = frame; ; f++) {
+    const still = Math.round(stillToTake(st.slowdowns, operator, cur.cast ?? -1, f));
+    const at = playheadOf(cur, f) + still;
+    if (at < channel.from || at >= channel.to) return f;
+    if (still === 0) return actionFrame(cur, channel.to);
+  }
+}
+
+/**
+ * The first frame at or after `frame` outside the operator's current skill's cantCastSkill channels that hold a cast of
+ * this kind. A finisher's disable-cast buff doesn't hold an ultimate (engine assumption finisher-ultimate, `cuts`): the
+ * ultimate cuts the finisher, its hits still to come with it.
+ */
 export function afterCantCast(ctx: TimelineContext, state: TimelineState, operator: string, frame: number, kind?: SkillType): number {
   const cur = state.acting[operator];
   if (!cur || cur.auto) return frame;
   const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
   let f = frame;
-  // Channels are in skill frames; a hasted cast plays them faster.
-  const at = (x: number) => actionFrame(cur, x);
-  for (const c of [...timingOf(ctx, cur.skill).channels].sort((a, b) => a.from - b.from)) if (c.cantCastSkill && !(through && c.finisher) && at(c.from) <= f && f < at(c.to)) f = at(c.to);
+  for (const c of [...timingOf(ctx, cur.skill).channels].sort((a, b) => a.from - b.from)) if (c.cantCastSkill && !(through && c.finisher)) f = pastChannel(state, operator, cur, c, f);
   return f;
 }
 
@@ -605,7 +624,7 @@ export function startFrom(ctx: TimelineContext, state: TimelineState, action: Ro
     if (action.operator === state.controlled) return { error: `${action.operator} is already the controlled operator` };
     // Swapping doesn't stop the current action, but a channel that forbids switching does stop the swap.
     const cur = state.acting[state.controlled];
-    if (cur) for (const c of timingOf(ctx, cur.skill).channels) if (c.cantSwitch && actionFrame(cur, c.from) <= frame && frame < actionFrame(cur, c.to)) frame = actionFrame(cur, c.to);
+    if (cur) for (const c of timingOf(ctx, cur.skill).channels) if (c.cantSwitch) frame = pastChannel(state, state.controlled, cur, c, frame);
     return { frame };
   }
   let costs;

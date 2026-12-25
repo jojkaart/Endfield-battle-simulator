@@ -211,6 +211,16 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    frame where the kit writes none (skillData.ts knows it), the others each by
    their kit's spawn frame; one measure, as it moves every such kit. No test
    pins it.
+9. **Jumps and windows read a stopped skill's frame too low** (round 129).
+   A stop moves a cast's start by all it takes at once, so inside it the
+   skill's frame falls back by that much and climbs again. The channels that
+   let no skill start add what the stop is still to take (timing.ts
+   `pastChannel`, the core's gates.rs `lets_go`); a counter's range
+   (`counters`), a jump or an end between two frames (actions.ts, the core's
+   triggers.rs) and a window's last frame (gates.rs `goes_over`) still go by
+   the fallen-back one: a press that would come too late for a window in the
+   game can still have it inside the stop. **Fix:** the same term there, in both engines, measured
+   alone. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 

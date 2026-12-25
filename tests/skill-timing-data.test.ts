@@ -1,6 +1,4 @@
-// What the engine rests on where an attack holds the chain's first next step from its cast on (timing.ts actionGate, the
-// core's gates.rs fits_the_chain; round 129): the game keeps an attack input for the next step (ComboCacheAction, the
-// attack button) from a frame at or before the one the attack is free on.
+// What the engine's rules of when a skill may start rest on in the kits' SkillData (round 129).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -24,6 +22,8 @@ function cacheFrom(skill: string): number | null {
   return frames.length > 0 ? Math.min(...frames) : null;
 }
 
+// timing.ts actionGate and the core's gates.rs fits_the_chain: an attack holds the chain's first step off from its cast on.
+// The game keeps an attack input for the next step (ComboCacheAction, the attack button).
 describe("the attack input kept for the chain's next step", () => {
   const attacks = Object.values(data.kits.operators).flatMap((kit) => {
     const isStep = (id: string) => kit.skills.some((x) => x.skillId === id && x.chainStep);
@@ -43,5 +43,19 @@ describe("the attack input kept for the chain's next step", () => {
   it("is what Perlica's attack 1 needs: free a frame before its next step's window", () => {
     const attack1 = data.skills["chr_0004_pelica_attack1"]?.timing;
     expect([attack1?.exclusiveFrames, attack1?.windows[0]?.from]).toEqual([15, 16]);
+  });
+});
+
+// timing.ts pastChannel and the core's gates.rs lets_go: where a skill is in a stop leaves its own hit-stops out. In one,
+// only an ultimate may start, and an ultimate's own doesn't come again before its skill is over.
+describe("a channel that lets no skill start, but in a finisher", () => {
+  it("shares a skill with a hit-stop of its operator's only in ultimates", () => {
+    const both = Object.values(data.kits.operators).flatMap((kit) =>
+      kit.skills.filter(({ skillId }) => {
+        const holds = (data.skills[skillId]?.timing?.channels ?? []).some((x) => x.cantCastSkill && !x.finisher);
+        const stops = kit.triggers.some((x) => x.do.some((a) => a.kind === "timeDilation") && (x.on.event === "hit" ? (x.on.skills ?? [skillId]).includes(skillId) : x.id.includes(skillId)));
+        return holds && stops;
+      }).map((x) => x.kind));
+    expect([...new Set(both)]).toEqual(["ultimate"]);
   });
 });
