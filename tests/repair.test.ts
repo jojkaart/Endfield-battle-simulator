@@ -84,7 +84,7 @@ describe("efsim repair", () => {
     expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 780, from: 768 });
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, assume, against: { ref: "there", starts: there.starts } });
-    expect(report).toMatch(/repaired against there: one step set to its start there; total 1,339,656\./);
+    expect(report).toMatch(/repaired against there: one step set to its start there; total 1,340,100\./);
     expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26 s \(here it started at 25\.6 s\)$/m);
     expect(simulate(data, read(out)).total).toBeCloseTo(simulate(data, read(zero)).total, 3);
     // No start there that plays: the usual repair, said so.

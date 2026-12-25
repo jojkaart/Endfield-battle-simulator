@@ -61,10 +61,11 @@
           "value": {
             "talent": 0,
             "key": "dmg_up"
-          }
+          },
+          "decorations": ["finalStrike"]
         }
       ],
-      "note": "buff_chr_0017_yvonne_talent_1_valid: 15 s (literal duration), stackingType 4. Its buffEvent 5 ComboCacheAction maps the basic-attack input to attack5 while it's enabled (the loader sets basicAttack from it: S8); abilityEvent 30 + CheckSkillId attack5 -> CreateBuffAttachingSkill _talent_1_valid_up (DamageScaleProcessor NormalCalcZone +dmg_up) for that cast; attack5 ends it at frame 21 (FinishBuffAction). Kit: consumed by the next basic cast, which the mapping makes attack5 (a finisher, also of kind basic and not mapped, would consume it too: an edge case, noted in the report). How long the mapping holds (the whole buff, or the ComboCacheAction's cacheTime 0.5 s): in-game test 79; the kit takes the whole buff."
+      "note": "The DMG is attack5's alone (its cast's own buff, below), a Final Strike: said here for the log check, which near the buff's change tries a hit of any basic cast with it (5082ceaffad1 31.32 s: attack 3's shot, still flying as the bomb hits, 6639 without; round 128). buff_chr_0017_yvonne_talent_1_valid: 15 s (literal duration), stackingType 4. Its buffEvent 5 ComboCacheAction maps the basic-attack input to attack5 while it's enabled (the loader sets basicAttack from it: S8); abilityEvent 30 + CheckSkillId attack5 -> CreateBuffAttachingSkill _talent_1_valid_up (DamageScaleProcessor NormalCalcZone +dmg_up) for that cast; attack5 ends it at frame 21 (FinishBuffAction). Kit: consumed by the next basic cast, which the mapping makes attack5 (a finisher, also of kind basic and not mapped, would consume it too: an edge case, noted in the report). How long the mapping holds (the whole buff, or the ComboCacheAction's cacheTime 0.5 s): in-game test 79; the kit takes the whole buff."
     },
     {
       "id": "ult_state",
