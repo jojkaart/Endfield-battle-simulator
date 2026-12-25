@@ -200,6 +200,14 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
 
+7. **An ultimate logged at another stop's end ends later than its event** (round 124, its code review). Where another
+   operator's stop that covers half of an ultimate's own ends within 0.1 s of its cast event, packages/logs
+   ultimateevent.ts `ultimateEventRead` starts it a frame after that stop, though the event is its own stop's end: with
+   the longer own stop, the replay's runs on past the event, over the hits that proved the world ran (made up: 47 frames
+   covering 2.6 s, 1.0 s past it). One development cast: 4d60's Zhuang Fangyi at 157.42 s, 0.15 s. **Fix:**
+   docs/tried/2026-12-25-ultimate-event-at-end-clamp.diff (its start is the event less its stop's length); 4d60 plain
+   989 → 991, damage +1.7 → +1.5%, no other log. Pinned: tests/query.test.ts.
+
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
 Four logs with her (the only usable ones among 20 screened exports: ZMDLogs has no profile list of her yet),
@@ -7888,14 +7896,13 @@ duration lies in every bracket (f00d's upper 13.93 s against 9c0b's lower 19.30 
 the round-53 scatter, on Twilight's own clock as the gating view reads it. The kit stays as it is (the data's 15 s
 on Twilight's own clock, about 17 s from the press).
 
-**Open, f00d's Stagger, 65.6–77.7 s, holds about 1.8 s more than the replay (round 124).** Laevatain's ultimate read
-at its press took away the 2 s stop the replay had made after it, which had hidden this: Si's Artful Intent of 44.67 s
-now ends 1.8 s before the log's (its burst at 78.12 s −7%), and four buff runs that start at 62.40 s or 65.60 s and end
-after 83 s ask 0.67 to 1.89 s more (`zmdlogs holds f00d --dropped --verbose`). The Combustion ticks at 67.54 and
-69.47 s ask 0.64 s of it, under either reading. **Ruled out:** a stop of its own (no gap in the hits long enough
-outside Arcane's ultimate, which is placed on its hits) and the two overlapping ultimates counted twice (62.40 s is
-after both). **Still possible:** slow-downs of the many combos and swings there that hold the enemy's and the team's
-clocks longer than their curves say, only while it is Staggered; assumption `stagger-holds` places no hidden hold there.
+**Open, f00d's clocks lose about 2 s before 65.6 s (round 124).** Laevatain's ultimate read at its press (58.73 s,
+inside Camille's stop 58.37–60.67 s) took away the 2 s stop the replay had made after it, which had hidden this: Si's
+Artful Intent of 44.67 s now ends 1.8 s before the log's (its burst at 78.12 s −7%), Camille's wpn_lance_0015 Heat buff
+from 44.34 s is 3.04 s late (1.13 s before) and her ATK one from 49.22 s ends 4.49 s early (0.42 s before). It isn't
+in the Stagger after it: the log's runs 65.60 → 83.41 s allow at most 1.08 s more hold and Laevatain's 72.93 → 85.26 s
+at most 0.46 s. **Still possible:** the two ultimates' stops overlap for 1.93 s, and a buff already running may be held
+for both in full rather than for their union.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 

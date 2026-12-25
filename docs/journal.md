@@ -4,9 +4,39 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 472 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 473 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Round 124: an ultimate logged after another operator's stop
+
+Goal: f00d's unaided run was −30.9%; its first cause was Laevatain's
+ultimate, placed 2 s late.
+
+- **The rule** (packages/logs ultimateevent.ts `ultimateEventRead`): a
+  hitless ultimate's cast event is its press or its stop's end. Where
+  another's stop covers half of its own, it was always read as the press.
+  Now, where that other stop has ended and a teammate's hit comes well
+  inside the stop a start at the event would make, it is the stop's end.
+- **Against round 41's dropped diff**
+  (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff): that one
+  read events still inside the other stop the same way (dbae's Xaihi).
+  They show the same evidence and are read wrongly still; the placement
+  then moves Liino's stop to where her beats refute it, so they stay out.
+- **Moved, 2 casts of the development logs:** f00d 60.78 s, plain 855 →
+  870, unaided −30.9 → −7.3%, an ultimate 140 energy short no longer is,
+  Twilight on its own clock now has the kit's 15 s inside. 04d4 139.87 s,
+  plain 919 → 920, but landings of triggers, statuses and teammates' own
+  that the log lacks 13 → 15, and Snowshine's hit at 140.06 s reads 603
+  for 507, as Purrchena's projectile now lands 0.3 s early (at 358.52 s
+  too). The hold-outs unchanged.
+- **What it uncovered:** f00d's damage 0.1 → −0.5%, one burst of Si's.
+  About 2 s of hold is missing before 65.6 s, near the 1.93 s during which
+  the two ultimates' stops overlap (docs/open-problems.md "f00d's clocks").
+- The review (another agent) found that a start clamped to the other
+  stop's start let the new stop run past the event; fixed with a made-up
+  case as a test. The older branch beside it does the same: known model
+  error 7, its fix kept in docs/tried/.
 
 ## 2026-12-25: Round 124: the bosses' interrupted weaknesses, read from the data
 
@@ -366,35 +396,3 @@ with where the error comes from when that is understood.
 - **Not understood**, above 3%: Pogranichnik's late Shieldguards, Lifeng in 4aa7,
   Tangtang's spouts after a dive, Akekuri's one Heat Burst (on the roadmap).
 - README.md lost its dated list of past accuracy fixes: they are in this journal.
-
-## 2026-12-24: Anticipation in the player model: measured, not built (round 117)
-
-Goal: do the logs' players press sooner on cues they expect, would that change
-which team, list or gear the simulator names, and what is the smallest design
-if so. A plan and a measurement, no code for the engines.
-
-- **No** to the first: of 1090 combo icons 3 came from a teammate's own attack,
-  so nearly every icon is one the player lit (the enemy's attacks no log
-  records), and inside one log a skill that
-  usually lights an icon gets its combo 0.03 ± 0.06 s later than one that seldom
-  does. An own skill's icon is pressed 0.24 ± 0.05 s sooner than an own
-  attack's, which the certainty of the cue doesn't explain. Players differ more
-  than cues do. All of it: docs/design/rules.md "Expected cues".
-- **No** to the second: with that difference in a prototype of the lean core, the
-  average delay kept, 18 fixed lists move by −2 to +2%, each about its own error.
-  Even with every own skill's icon at the quickest players' 0.30 s only
-  neighbours up to 3.5% apart change places. The prototype is
-  docs/tried/2026-12-24-expected-combo-icons.diff.
-- So nothing is built, and the third question has a price only: about 55
-  lines and three numbers a profile.
-- **What came out instead**: how fast a player sees SP cross a cost decides
-  between lists (a precise list gains 5 to 17% where that is as fast as an icon,
-  a casual one 1 to 8%), and it is the class the logs say least about: 53 presses,
-  mostly SP saved on purpose. The roadmap has it now.
-
-Beware, for the next one who reads delays: a combo's logged cast event comes
-0.3 to 0.7 s after its first frame (its own slow-down), so the placement's frame is
-the one to count from; and a third of the icon delays hold another press, which
-makes them long without anybody being slow.
-
-New probes: scripts/probes/player/cue-causes.ts and lists-by-player.ts.

@@ -384,6 +384,8 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-24-when-sp-is-seen-at-a-glance.diff](2026-12-24-when-sp-is-seen-at-a-glance.diff): round 119's prototype, a
   mode each: only where SP is the last thing missing (no better), what was seen stays seen (−2 to +4%), no delay of the
   gauge's own as the longest (some lists −30 to −55%).
+- [2026-12-25-ultimate-event-at-end-clamp.diff](2026-12-25-ultimate-event-at-end-clamp.diff): an ultimate logged at the
+  end of another's stop starts its own stop's length before its event; held back: 4d60 plain 989 → 991, no other log.
 - [2026-12-24-one-running-core.diff](2026-12-24-one-running-core.diff): rounds 109 and 115: one running lean core for all
   fights of a process, loaded anew when another plays: a gear step ×0.97 and ×0.99, a guided search and a candidate
   undecided.
