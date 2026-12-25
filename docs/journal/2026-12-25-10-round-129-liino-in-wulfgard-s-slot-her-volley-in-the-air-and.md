@@ -29,59 +29,83 @@ fresh ones, by leaving out Liino's ultimate and holding Laevatain's battle
 skill while Liino's combo is lit. It gains 11.8% on the full start and loses
 5.5% on the empty one.
 
-### Plan (for review; no code of it is written)
+### What changed
 
-**1. Liino's volley (known model error 7), in the kit alone.** The game ends
-the buffs that launch (`…_animation_hitl` / `hitr`), and nothing in the combo's
-or the battle skill's file ends a projectile. In the logs a volley in the air
-comes: five combos and one end of her stance fell between launch and landing (2495
+The plan was reviewed before the code; what became of each finding is said
+with its part.
+
+**1. Liino's volley (known model error 7).** The game ends the buffs that
+launch (`…_animation_hitl` / `hitr`), and nothing in the combo's or the battle
+skill's file ends a projectile. In the logs a volley in the air comes: five
+combos and one end of her stance fell between launch and landing (2495
 44.60 s, 9c6e 46.85, a1aa 50.00, d774 97.88, d7fb 14.01; 2ca3 50.60), and 19 or
-20 hits landed after the press. a1aa's volley has four of six, as if two
-weren't launched yet. No volley whose tick a logged hit fixes speaks against.
+20 hits landed after the press.
 
-- The kit says what the game does: the tick gives Liino a buff
-  `volley_launching`; the volley's trigger waits 28 frames (the middle of the
-  launches at 24 to 33) and lands its six hits only while that buff is on; her
-  combo and the stance's end end the buff.
-- `cancelHits` goes from both engines, the compiler and the schema: Liino is
-  its only user.
-- The log check reads a volley's tick from its first hit's frame; it has to
-  add the trigger's delay (packages/logs holdinputs.ts loggedTickLandings,
-  loggedJoinedTicks; castassembly.ts castsBeforeLog, to check).
-- *Instead of* the `launch` on a trigger's hits that open-problems proposed: a
-  new field through both engines for one kit. *Not chosen:* one trigger for
-  each pair of launches, right for a press inside those nine frames. Tried in
-  copies, the two forms give the same on every list with Liino, and neither
-  moves one by 0.05%: this error costs no team anything, so the smallest form
-  that is right wins.
-- Proof: the made-up kits' delayed trigger with a condition, cut before and
-  after; a kit test for Liino's volley both ways; the logs with Liino.
+- Each tick now gives her a buff `volley_launching`; 28 frames later (the
+  middle of the launches at 24 to 33) the six hits leave if it is still on. Her
+  combo and the stance's end end it. `cancelHits` is gone from both engines, the
+  compiler and the schema: she was its only user. The log check reads a tick
+  from its first hit less the trigger's delay.
+- *Finding: let the buff end with the cast (`endsWithCast`), without her combo's
+  trigger.* Not done: it would also drop the volley of a tick inside her combo,
+  when the stance resumes at the combo's frame 67. The logs have those: first
+  hits 86 to 99 frames after the combo's start, where a tick at the resume can't
+  hit before 106 (bdf2 10.87 s, 4bfc 38.90 and 124.97, 9847 99.03, a7a7 20.87).
+- A pre-fight press leaves out its delayed hits too (replayrun.ts
+  `withCastBeforeLog`): five logs had a volley in their first two seconds, from
+  a tick before the fight, that none of them shows.
+- The log check: seven volleys land that didn't before. One is in its log (2ca3
+  50.60 s, all six hits). The other six aren't: 4d60's tick is some 16 frames
+  early in the replay, 9847's log lacks the hits before the cut too, 4360's has
+  one hit of the six before it; 9c6e 29.60 s, af7c 24.50 and 8bca 68.40 are
+  unexplained. Four of the six are at her ultimate: whether a shot in the air
+  outlives her own ultimate is open for her (open-problems).
 
-**2. A channel from a cast's first frame holds in a stop too.** gates.rs
-`held_off` and timing.ts `afterCantCast` read the skill's frame as at least 0.
-One line each; a test on a made-up kit (a stop on the cast's first frame, a
-skill the channel forbids). With it, 17 of the 44 team-page numbers move, the
-largest by -1.1% ± 0.5 (si-gilberta-rossi-akekuri-precise), the others by at
-most 0.4%.
+**2. A channel that lets no skill start, in a stop.** The cause was wider than
+the plan's "below 0" (the review): a stop moves the running skill's start by all
+it takes at once, so its frame falls back and climbs again. A channel just begun
+let a skill in, one long over shut again. Both engines now add what the running
+stops are still to take: no field stored, exact inside a slow-down too. An
+operator's own hit-stop isn't among those; only an ultimate starts inside one,
+and of the skills with such a channel only ultimates have one
+(tests/skill-timing-data.test.ts). Alone it moves no log and no unaided fight,
+and the example teams by at most 0.08%, within their noise. Jumps and windows
+still read the fallen-back frame: known model error 9.
 
-**3. Perlica's chain (known model error 3): the attack button is the next step
-as soon as the data says so.** On the lean core too, 60 s of attacks alone
-give her 121 first steps; every other operator's chain completes. The data
-has the rule: attack 1's ComboCacheAction makes the button attack 2 from
-frame 5, AllowNextSkillAction lets it start from 16, and the skill is free at
-15. The engines keep the first step back only from 16. The logs: after her
-attack 1 comes attack 2 178 times, attack 1 four times (17 later than 2 s).
-- The compiler reads the cache's first frame beside each window (it reads the
-  mapped skills already); the chain keeps the first step back from there
-  instead of from the window's start. Both engines, one field.
-- *Simpler, and wrong:* any step still to come keeps the first one back.
-  Rossi's attack 4 has a second window at 225 to 250, which her data maps
-  from 207 only.
-- Whom it reaches (a window that opens after the skill is free): Perlica, and
-  late windows of Rossi's attack 4 and Mi Fu's battle skill, where the next
-  step can start anyway.
+**3. Perlica's chain (known model error 3).** The plan's field is not needed (the
+review): no attack is free before the game keeps its next step's input
+(ComboCacheAction), which a test holds over every kit. So the chain's first next
+step holds attack 1 off from the cast on, a later choice of step from its window
+as before. Perlica alone in 60 s: 121 first attacks before, 18 chains now; every
+other operator's chain is unchanged to the frame.
 
-**Left out:** 101 kit hits are `detached` with no launch, so no cut drops them
-before they leave (an entry in open-problems, no change here); the logs' late
-hits after a combo (0.6 to 1.2 s) look like the export's batches in a stop,
-which nothing here decides.
+**4. Projectiles that landed on their launch frame.** `efsim kit-census` lists
+them; docs/kit-process.md has the step; each flight is from
+scripts/probes/timing/flight-times.ts.
+
+| kit hit | launch | flight in the logs (frames) | casts, logs | |
+|---|---|---|---|---|
+| Rossi's wolves | 230 | 12 to 13 | 34, 15 | changed |
+| Laevatain's attack 4 | 12, 19 | 3 | 86, 15 | changed |
+| Estella's battle skill | 21 | 1 | 23, 6 | within the grain, noted |
+| Wulfgard's battle shots | 6, 23 | 4, 3 | 15 and 16, 5 | within the grain, noted |
+| Ardelia's attack 3 | | at least 4 | 41, 9 | not settled |
+| Mimino's ultimate | | about 4 | 5, 3 | not settled |
+| Xaihi's attack 4 | | at least 3 | 62, 12 | not settled |
+
+The attack chains of Perlica, Gilberta, Mimino and Wulfgard can't be measured:
+every step flies, so nothing marks the cast. Akekuri, Si and Arcane have no such
+hit. Zhuang Fangyi's attack 2 stays held back. Each change alone in the log
+check: Rossi, 2 hold-outs better and none worse, their stage fights' mean error
+4.1 → 3.9%, the unaided mean −20.5 → −20.6%; Laevatain, no verdict moved,
+unaided −20.6 → −20.7%.
+
+**Parts 1 to 3 together in the log check:** one development log better, two
+worse, one mixed, one hold-out worse, the development ones by 0.1 to 0.3 points;
+every group's mean the same but the several-targets one, 3.3 → 3.2%; the unaided
+mean −20.7 → −20.6%.
+
+**Found and left:** 100 kit hits are `detached` with no launch, so no cut drops
+them before they leave (known model error 8). The logs' late hits after a combo
+(0.6 to 1.2 s) look like the export's batches in a stop, which nothing here
+decides.

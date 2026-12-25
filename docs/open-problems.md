@@ -515,6 +515,13 @@ and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
 stance ATK's logged start, 25 casts in 18 logs).
+**Still possible:** her ultimate drops what of the volley is in the air. The
+data has nothing that would, and an ultimate's stop holds what its operator
+threw ("Time gates" 11); but the four volleys the replay has in the air as her ultimate
+starts aren't logged after it (4360 52.73 s, one hit of six before it; 4d60
+157.63 s, whose tick the replay has some 16 frames early; 8bca 68.40 s; 9847
+129.40 s, none before it either). Two at a combo aren't either (9c6e 29.60 s,
+af7c 24.50 s), against five that are (round 129's journal entry).
 **Can't be measured:** Perlica's, Gilberta's, Mimino's and Wulfgard's
 chains and most of Tangtang's, where every step flies: no hit says when the
 cast began; a combo's projectiles inside its own slow-down, where the
