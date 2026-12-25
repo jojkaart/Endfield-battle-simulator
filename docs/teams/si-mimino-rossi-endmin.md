@@ -9,7 +9,11 @@ casual player since round 93 the list plays 69,218 precisely and 54,430
 casually (32 seeds from 1001). Under the rules since round 106 the list,
 unchanged, plays 60,506 and 49,609 (128 seeds from 40001), and since round 124
 (over the whole fight) 60,662 and 53,158 (from 70001); the sweep wasn't
-played again.
+played again. This list and those of the sweep were found when two operators'
+ultimates could overlap, and nobody searched them again when round 126 did
+the other teams' (2026-12-25): with lists of their own for one ultimate at a
+time they would deal more. For what the team deals, who contributes what and
+whom to control today, see the Akekuri page.
 
 **Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
 her at P0, and every number on this page was played so. In the team with Akekuri
