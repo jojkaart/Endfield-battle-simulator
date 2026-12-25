@@ -199,19 +199,14 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
-7. **Liino's volley lands as it is launched** (round 128). Her stance's
-   volley of six flies about 15 frames, as her soundwaves do: counted from
-   her stance ATK's logged start (frame 15) its hits land at 86, 86, 88, 88,
-   92 and 92 on the median (25 casts in 18 logs, quarters 82–90 for the first),
-   launched at 69 to 78 (`node scripts/probes/timing/flight-times.ts`).
-   The kit lands them at launch, and since her stance starts at its own
-   frame each cast's first volley comes that much before the log's; 0eef's
-   (4187 ms) finds none of its hits. The later ones are moved to the log's
-   (ticksShownByHits). **Fix:** frames 39 to 48 after the tick with their
-   launch; but a trigger's hits take no `launch`, and `cancelHits` (her combo,
-   the stance's end) would drop the ones already in the air, so it needs that
-   in both engines first. A simulation lands them half a second early, the
-   damage nearly the same. Named in tests/buffreplay.test.ts.
+7. **Liino's volley is dropped in the air** (round 128). Her stance's
+   volley of six flies about 15 frames, as her soundwaves do, and the kit has
+   it so since. Her combo and the stance's end stop what isn't launched yet
+   (`cancelHits`: the game ends the buffs that launch), but a trigger's
+   hits carry no launch, so the engines drop what is already flying too:
+   a volley of ten seconds for a combo pressed in the half second between.
+   **Fix:** a `launch` on a trigger's hits, and cancelHits sparing what is past
+   it, in both engines. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -501,7 +496,9 @@ for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58 casts).
 **Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
 and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
-Liino's volley flies too (15 frames) and isn't fixed: "Known model errors" 7.
+Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
+stance ATK's logged start, 25 casts in 18 logs); what is left of it:
+"Known model errors" 7.
 **Can't be measured:** Perlica's and Gilberta's chains and most of
 Tangtang's, where every step flies: no hit says when the cast began.
 

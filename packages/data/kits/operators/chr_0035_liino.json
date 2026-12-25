@@ -357,18 +357,11 @@
                 "atk_scale_2"
               ],
               "count": 6,
-              "frames": [
-                24,
-                25,
-                28,
-                29,
-                32,
-                33
-              ],
+              "frames": [41, 41, 43, 43, 47, 47],
               "events": [
                 "chr_0035_liino_normal_skill_projhit_hit"
               ],
-              "note": "Launched by buff normalskill_music_animation_hitl / hitr at its frames 24–33 (projhit_hit, atk_scale_2); logs: pairs at +0 / +107 / +234 ms."
+              "note": "Launched by buff normalskill_music_animation_hitl / hitr at its frames 24, 25, 28, 29, 32 and 33 (projhit_hit, atk_scale_2); these are the landings, a flight of about 15 frames later by the logs (round 128: the data has no speed): 25 casts in 18 logs, counted from the logged start of the stance's own ATK buff (frame 15): medians 85.6, 85.8, 88.0, 88.2, 91.9 and 91.9 frames after the cast's start (quarters 81.9–90.0 for the first, 86.6–96.0 for the last), her first tick at 45. Logs: pairs at +0 / +107 / +234 ms. A trigger's hits take no launch, so combo_cancels_volley and stance_end also drop one already in the air (docs/open-problems.md, \"Known model errors\")."
             }
           ]
         }

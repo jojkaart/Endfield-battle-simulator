@@ -59,7 +59,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
   });
 
   // Round 21: a tail is kept where the log shows what it set off. c4f3: Pogranichnik's battle skill at 108.08 s, its
-  // hit_2 at 109.33 s the Breach the log has at 109.01 s (`status`); 9847: Liino's battle skill at 75.44 s, the volley
+  // hit_2 at 109.33 s the Breach the log has at 109.01 s (`status`); 9847: Liino's battle skill at 74.88 s, the volley
   // timer it opens at its frame 45, after its last logged projectile: cut, the replay loses the volley logged at 78.36 s
   // (`needed`).
   it("keeps a tail whose status or later landings the log has (c4f3's Pogranichnik, 9847's Liino)", () => {
@@ -68,7 +68,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
     expect(pog?.guard).toBe("status");
     expect(pog?.cites?.hit.event).toBe("buff_physical_do_fracture");
     const liino = one("9847");
-    const stance = liino.tailsKept.find((x) => x.cast.skillId === "chr_0035_liino_normal_skill" && Math.abs(x.cast.start - 75440) < 50);
+    const stance = liino.tailsKept.find((x) => x.cast.skillId === "chr_0035_liino_normal_skill" && Math.abs(x.cast.start - 74880) < 50);
     expect(stance?.guard).toBe("needed");
     expect(stance?.cites?.hit.event).toBe("chr_0035_liino_normal_skill_projhit_hit");
     // Round 22 (the needed-pairing report point 1): the line says what the lost hit had paired with, and after the cut.
@@ -76,7 +76,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
     expect(lost?.before).toMatchObject({ skillId: "chr_0035_liino_normal_skill", pinned: false, paired: lost?.index });
     expect(lost?.after).toBeNull();
     expect(stance?.why).toMatch(/\(paired with normal_skill \S+ @78\.\d\d s, unpinned, a trigger's; with the cut: no landing of its operator with its event near it\)/);
-    expect(liino.tailCuts.some((x) => x.cast.skillId === "chr_0035_liino_normal_skill" && Math.abs(x.cast.start - 75440) < 50)).toBe(false);
+    expect(liino.tailCuts.some((x) => x.cast.skillId === "chr_0035_liino_normal_skill" && Math.abs(x.cast.start - 74880) < 50)).toBe(false);
   });
 
   // Round 22: `needed` reads the check's own pairing (landingpairs.ts pairKitLandings), and only a logged hit after the
