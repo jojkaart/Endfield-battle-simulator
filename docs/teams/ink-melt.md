@@ -157,6 +157,43 @@ wear the gear of the teams they came from, not gear chosen for this one;
 Xaihi and Pogranichnik were only played on Wulfgard's list (17 to 18%
 behind it), the other operators not at all.
 
+### Akekuri against Liino, searched further (2026-12-25)
+
+The owner expected Akekuri to fit better, as her battle skill applies Heat
+Infliction and Laevatain feeds on it. The list above never pressed that
+skill, so both were searched again: Akekuri from five starts that press it
+(27 more places of the press played unsearched), Liino from four. 64 seeds
+from 110001, against Wulfgard's 62,829:
+
+| In the slot | Precise | Casual |
+|---|---|---|
+| Liino, the plainer list | 73,205 (+16.5% ± 0.5) | +17.3% ± 0.8 |
+| Liino, the longer list | 73,436 (+16.9% ± 0.6) | +21.1% ± 0.7 |
+| Akekuri | 71,156 (+13.3% ± 0.5) | +16.3% ± 0.9 (example checks fail in 1 of 6 fights) |
+
+- **They are 3% apart, and Liino's lead is her weapon**: with JET her list
+  deals 9.4% less, below Akekuri's.
+- **Akekuri's Heat Infliction adds nothing here.** The best list pressed her
+  battle skill about twice a fight; without that rule it deals the same
+  (+0.5% ± 0.4, 64 seeds from 120001), so the kept list leaves it out. In
+  the 27 other places the press never gained; it lost 8 to 50% where it was
+  pressed often.
+- **Laevatain's Heat stacks do matter, and she fills them herself.** Four
+  Melting Flame give Scorching Heart (×1.2 on her hits against this enemy)
+  and arm the empowered battle skill. Scorching Heart is up about 80% of
+  the fight with Akekuri, Liino or Wulfgard, 72% with nobody; it is on 84%
+  of her damage, so worth about 8% of the team's, and the empowered hit is
+  another 9%. Her own battle skill and her combo give a stack each, whoever
+  stands in the slot. A press of Akekuri's costs the same 100 SP as one of
+  hers for the same one stack, and deals about 20,000 against about 50,000
+  (150,000 in Twilight), the empowered hit not counted.
+- What Akekuri does give: team ATK (her weapon, her ultimate), Frontiers'
+  damage bonus and SP.
+
+Lists: [ink-melt-akekuri.rules.json](../../examples/variants/ink-melt-akekuri.rules.json)
+([scenario](../../examples/variants/ink-melt-akekuri.scenario.json)); Liino's
+above is the plainer one of this table.
+
 ## Gear played by the rules (2026-11-16; the example keeps its gear)
 
 *Both gear sections are of November 2026, before the rules of rounds 91 to
