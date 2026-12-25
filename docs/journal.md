@@ -84,6 +84,27 @@ under the error from such misses, or a third start for everyone, half as much ti
 rows and the hand-made ones were played with her at P0; P5 is worth 1.55% ± 0.52 to her casual list (66,051 → 67,075, 128
 seeds) and 2.15% ± 0.19 to her precise one (78,570 → 80,257).
 
+**The plan's review: go, in a simpler shape.** What changed, a line a finding; these replace what is said above.
+- **One step done twice, all rows at the same point**, in place of steps 1 to 4. A pool: the given list, others handed in
+  (`--lists`), those found so far, each in the four battle-skill ways. A guided search from the best start on 16 seeds
+  that this row hasn't searched. What it finds joins the pool, and once more. Then the best list that passes the example
+  checks, on fresh seeds, through `rulesTable`.
+- **No start is searched twice.** A search that keeps nothing gives back its start: two of the Si team's rows had an
+  "error" of 0 that way, and with `--with Liino,Akekuri` Akekuri would have got her first start again (64,769 for 70,440).
+- **`carried` crosses a condition out and keeps the press.** Dropping the rule lost Rossi's ultimate from the Si list when
+  Akekuri leaves (Gilberta there: 38,418 against 55,461 at the start), Rossi's battle skill when Si does, Arcane's
+  ultimate when Kay does. A press that asks for what the button shows is kept too, without asking.
+- **No error of the run's own.** Two searches that agree can both miss. One measured margin, 5%, a constant with its
+  evidence: below it "can't tell". The output says that found lists fell up to 5% short of the best known.
+- **A refused or unconfirmed list** gives way to its input, as `writeGuided` has it.
+- **The proof** is each row's shortfall against the best list known for it on the same seeds, not the hand table's order
+  (Perlica's hand-made list was the miss there); the committed variants stay out of the pool.
+- Settled: one player a run (`--player`, as `rules`); rows and lists by DPS, complexity beside it, the search's price as
+  ever; roster.json points at the file that has a build and writes one out only where none does, with a `note` for a
+  default; a controlled incumbent's place is tried with each of the new team controlled; Laevatain's row says why it is
+  odd. No third start and no battle skill after a combo: the review measured both, neither is worth it.
+- `carried` and the search from a list are plain functions, for a table of what each operator is worth.
+
 ## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
 
 Goal: every kit hit's Stagger right, not only the two values the logged bar
