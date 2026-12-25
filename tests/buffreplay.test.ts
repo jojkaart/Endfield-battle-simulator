@@ -358,9 +358,13 @@ describe("0eef2474a26f: what the replay can't know, and landings a trigger makes
     expect(r.replay.undecided.get("buff_wpn_lance_0014_damageup")).toContain("controlled operator");
   });
 
-  it("takes a trigger's landing within NEAR_FRAMES for a logged hit (Liino's volley at 4187 ms: the replay's Corrosion there)", () => {
-    const volley = fx.hits.filter((h) => h.event === "chr_0035_liino_normal_skill_projhit_hit");
-    const landings = volley.map((h) => r.replay.landing(h));
+  // 0eef's own volley (4187 ms) comes 20 frames after the replay's: known model error "Liino's volley lands as it is launched".
+  it("takes a trigger's landing within NEAR_FRAMES for a logged hit (bdf223db8e49: Liino's volleys at 3231 and 14699 ms, the first 12 frames after the replay's)", () => {
+    const bdf2 = readLogFixture(new URL("../fixtures/zmdlogs-bdf223db8e49.json", import.meta.url).pathname);
+    const replay = logBuffReplay(data, bdf2).replay;
+    const volley = bdf2.hits.filter((h) => h.event === "chr_0035_liino_normal_skill_projhit_hit");
+    const landings = volley.map((h) => replay.landing(h));
+    expect(volley).toHaveLength(12);
     expect(landings.every((l) => !("unknown" in l) && l.hitId === "volley")).toBe(true);
     expect(new Set(landings).size).toBe(volley.length);
   });

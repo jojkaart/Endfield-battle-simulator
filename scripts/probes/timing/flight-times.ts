@@ -30,6 +30,8 @@ interface Flight {
   /** The step before (`gap`: the first frame this cast can follow it) and the step after (`gap`: the first it can follow this one). */
   readonly between?: readonly [Anchor, Anchor];
   readonly buff?: { readonly id: RegExp; readonly frame: number };
+  /** The last frame after the cast's start a hit of it is looked for (60 by default). */
+  readonly until?: number;
 }
 const FLIGHTS: readonly Flight[] = [
   { operator: "Zhuang Fangyi", what: "attack 2's swords", event: /_attack2_sword_projhit$/, hits: 2, own: { event: /_attack2_abilityrange$/, frame: 15, gap: 0 } },
@@ -64,6 +66,8 @@ const FLIGHTS: readonly Flight[] = [
     ],
   },
   { operator: "Liino", what: "battle skill", event: /_normal_skill_projhit(_02)?$/, hits: 6, buff: { id: /_liino_atkup_owner$/, frame: 15 } },
+  // The cast's first volley: launched at frames 69, 70, 73, 74, 77 and 78 of it (its window's first tick at 45, the launchers' 24 to 33).
+  { operator: "Liino", what: "first volley", event: /_normal_skill_projhit_hit$/, hits: 6, buff: { id: /_liino_atkup_owner$/, frame: 15 }, until: 150 },
 ];
 
 const quantile = (xs: readonly number[], p: number) => [...xs].sort((a, b) => a - b)[Math.floor(p * (xs.length - 1))]!;
@@ -102,7 +106,7 @@ function main(argv: readonly string[]): void {
       }
       const first: number[] = [];
       for (const s of starts) {
-        const landed = mine.filter((h) => flight.event.test(h.event) && h.t > s.t - 700 && h.t < s.t + 3500).map((h) => frames(s.t, h.t) + s.shift).filter((f) => f >= 0 && f < 60).slice(0, flight.hits);
+        const landed = mine.filter((h) => flight.event.test(h.event) && h.t > s.t - 700 && h.t < s.t + 3500 + ((flight.until ?? 60) - 60) * 100).map((h) => frames(s.t, h.t) + s.shift).filter((f) => f >= 0 && f < (flight.until ?? 60)).slice(0, flight.hits);
         if (landed.length < flight.hits) continue;
         casts++;
         landed.forEach((f, i) => nth[i]!.push(f));

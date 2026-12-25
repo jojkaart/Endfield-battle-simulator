@@ -1296,6 +1296,13 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
   return listedCasts ? castsFromSpBuffs(kits, fx, castsFromHitBuffs(kits, fx, paths)) : paths;
 }
 
+/** The buffs a cast of the skill gives by itself, not by its hits (a trigger on this skill's cast alone), and how many frames after its start. */
+export function castBuffs(kit: OperatorKit, skillId: string): { readonly buff: string; readonly frame: number }[] {
+  return kit.triggers
+    .filter((t) => t.on.event === "cast" && t.by === "self" && t.on.skills?.length === 1 && t.on.skills[0] === skillId)
+    .flatMap((t) => allActions(t.do).flatMap((a) => (a.kind === "buff" ? [{ buff: a.buff, frame: t.delay ?? 0 }] : [])));
+}
+
 /**
  * Casts made before the log began: a buff a cast opens (a trigger on the cast's skill, `delay` frames on, with a `buff`
  * action) whose ticks the log shows by their hits (KitBuff.ticksShownByHits), its first shown tick before any cast of
@@ -1324,7 +1331,7 @@ export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture
       // an ultimate's cast, whose bar is filled in the fight: Liino's gives the ATK her stance is listed by, too.
       const givers = [
         ...skill.hits.flatMap((h) => (h.buffs ?? []).map((b) => ({ buff: b.buff, frame: Math.min(...(loggedFrames(h) ?? [0])) }))),
-        ...(skill.kind === "ultimate" ? [] : kit.triggers.filter((t) => t.on.event === "cast" && t.by === "self" && t.on.skills?.length === 1 && t.on.skills[0] === skillId)).flatMap((t) => allActions(t.do).flatMap((a) => (a.kind === "buff" ? [{ buff: a.buff, frame: t.delay ?? 0 }] : []))),
+        ...(skill.kind === "ultimate" ? [] : castBuffs(kit, skill.skillId)),
       ];
       const fromListing = givers.flatMap(({ buff, frame }) => {
         const d = kit.buffs.find((x) => x.id === buff);

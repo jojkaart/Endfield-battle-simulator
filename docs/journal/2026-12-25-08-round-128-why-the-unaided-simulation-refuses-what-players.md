@@ -55,6 +55,14 @@ follows). Team comparisons suffer from the first only.
   controlled separates them, so no kit change: in-game-tests.md "Oddities to
   think about with the owner" 5.
 
+- Liino's volley flies 15 frames as her waves do, found when her change made
+  0eef lose it. Not fixed: a trigger's hits need a launch in both engines first
+  (open-problems "Known model errors" 7).
+
+**A test that was right:** Liino's change had cost 8915 a press, for the replay
+recognised a press by its first hit only; it now reads what the cast itself
+gives, too.
+
 **A lesson:** a landing frame taken from the placement confirms itself, for the
 placement puts the cast where the kit's frame says. A flight can only be measured from
 a cast whose start something else gives.
