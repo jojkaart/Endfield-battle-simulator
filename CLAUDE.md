@@ -447,12 +447,12 @@ without importing it, "too common", by its importers, `--related
 --named` too; after them the test files naming an exported caller of a
 changed function, one hop, callersOf, round 84) within 30 s of their
 premerge times, a changed source's
-own test file (tests/<base>.test.ts) beside that budget, the rest named
-(`--named-budget <s>`, 0 names them only); a test file that passed at
+own test file (tests/<base>.test.ts) beside that budget
+(`--named-budget <s>`); its last lines: the commands still to run
+(lint-changed.ts restLines); a test file that passed at
 the same inputs, here or in premerge, isn't run again, nor by premerge
 after a pass here (round 110); files that only timed out re-run alone
-with a 300 s timeout, as in premerge; a tests/slow/ file is named, never
-run; a failure a later commit mends:
+with a 300 s timeout, as in premerge; a failure a later commit mends:
 `-- --expect "<words of its line>"`, never `--no-verify`, which hides
 the next one too (round 110); a changed file whose code an
 added file took runs the tests quoting its path, moveSources; a line at
@@ -483,27 +483,25 @@ when BuffReplay or tests/helpers/replay.ts changed, and
 a changed kit file's game buffs whose applying hits or triggers changed
 (scripts/kit-appliers.ts: the log check reads a game buff's appliers, so
 a log-only correction takes a kit buff of its own)).
-After a
-change to the engine's timing rules (packages/engine/src/timeline/, kit
-timing): smoke --examples before the first measure of a timeline/ change
-(measure runs it itself before it queues one and refuses a broken
-example, `--no-smoke-first` queues anyway; round 70); `npm run smoke`
+A change to a timing rule, a kit or the lean core takes two runs, which
+lint:changed names: once the behaviour is final and committed, before
+the last measure, `node scripts/premerge.ts --only test,logs` (every
+failure in one run, its passes premerge's; round 132), and before the
+first measure, table or search `npm run smoke`
 (`npm run smoke -- --examples`: every example
 played outside the lock, seconds, the tests reading a failing one;
 `--examples --assume <id>=<r>`: each example's total under the readings
-beside its default, and the readings' readers; under
-2 min: kit tests, loop searches, the
-owner's rules check, the examples; it prints the test files outside its
+beside its default, and the readings' readers; 2 to
+3 min: the tests that play whole fights; it prints the test files outside its
 own that name what the change touched, and, from a kept measure of its
 code (else of the nearest first-parent ancestor's within 30 commits, said
 so) against the merge base (the answer cache, nothing replayed), the
 logs the change moved with the tests replaying them, `--named` runs
 both, and says
 when a timeline/ or assumptions.ts change reaches the whole suite, at
-queue time: then stop it and run premerge; it also runs the tests that
+queue time; it also runs the tests that
 read a changed example by path, test-inputs.ts `--related`'s "by path"
-group: tests/team-order, tests/repair)
-before premerge; an example that stops
+group: tests/team-order); an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`simulate` and `repair` read `<ref>:examples/<file>`, its builds at
 that commit, under scratch/at-files/: an example's earlier version)
@@ -1685,7 +1683,8 @@ complex to verify"):
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
   call of its own once the checks passed, never chained after them (the
-  guard refuses TypeScript so). The words
+  guard refuses TypeScript so), and read its answer before the next call:
+  a refused commit doesn't stop a measure sent with it. The words
   `source`, `eval` and `exec` are refused anywhere in a command, as an
   argument too (`node scratch/x.ts source` was): name things otherwise.
 - Never a heredoc or a multi-line `python3 -c`, even where one has worked
@@ -1754,8 +1753,8 @@ complex to verify"):
   lists, round 73); a probe is typechecked
   and linted and answers `--help` from its header before any work
   (tests/script-help.test.ts).
-- Long runs: start them with the Bash tool's background mode (never `&` or
-  `nohup`: such a job can't be stopped, and `pkill` is off limits; the
+- Long runs: start them with the Bash tool's background mode (never `&`,
+  which the guard refuses, or `nohup`; `pkill` is off limits; the
   bash guard refuses a foreground zmdlogs view that takes the lock,
   `--all` or more than ten fixtures, naming the background form; a view
   reading measure's kept records, `resources|decisions|gates|unaided --all
