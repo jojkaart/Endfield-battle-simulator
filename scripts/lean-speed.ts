@@ -6,7 +6,7 @@ import type { PlayerProfile } from "@efsim/engine";
 import { energyAtStart } from "@efsim/lean";
 import type * as Lean from "@efsim/lean";
 import { pairedRatio, type PairedRatio } from "./bench-noise.ts";
-import type { Fight } from "./lean.ts";
+import type { Fight } from "./lean-fights.ts";
 
 const SEEDS = Array.from({ length: 8 }, (_, i) => 1001 + i);
 /** Rounds that don't count, while the code is still being compiled itself. */

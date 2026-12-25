@@ -52,8 +52,8 @@ export function stepStarts(data: GameData, scenario: TimelineScenario): { readon
 
 /** Each step's start at `ref`'s code (step-starts.ts run there by scripts/at-commit.ts --run; its tree under scratch/at/). */
 export function startsAt(ref: string, file: string, assume: readonly string[] = []): readonly (number | null)[] {
-  const probe = join(ROOT, "scripts", "probes", "timing", "step-starts.ts");
-  const args = [join(ROOT, "scripts", "at-commit.ts"), ref, "--run", probe, "--", resolve(file), ...assume.flatMap((a) => ["--assume", a])];
+  const probe = join(ROOT, "scripts/probes/timing/step-starts.ts");
+  const args = [join(ROOT, "scripts/at-commit.ts"), ref, "--run", probe, "--", resolve(file), ...assume.flatMap((a) => ["--assume", a])];
   const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
   const line = (r.stdout ?? "").split("\n").filter((l) => l.startsWith('{"starts"')).at(-1);
   if (r.status !== 0 || !line) throw new Error(`repair --against ${ref}: step-starts.ts failed there: ${(r.stderr || r.stdout || "").trim().split("\n").slice(-4).join("\n")}`);

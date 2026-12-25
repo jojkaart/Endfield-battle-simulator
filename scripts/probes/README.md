@@ -26,6 +26,17 @@ scratch/. If one no longer runs, fix it or delete it with its line here (a
 probe a committed view replaces is deleted). A question several agents ask
 belongs in a view (`efsim zmdlogs …`), not here.
 
+A study's data stays beside its script only where making it again takes
+longer than about ten minutes: what the script reads to make its table (of a
+search the lists it chose, of the others their numbers) and one output for
+each table. The script writes that form from the start, and the journal entry
+names the commit the numbers are of (round 133, the
+round-131-joining-study report point 4: 448 KB committed, 192 needed, and ten
+minutes of plays to show the table still came out the same). A change to such
+a file runs the tests again that reach a script of its topic
+(scripts/test-inputs.ts `probeData`), so a probe reads another topic's data
+by its path in the code, `scripts/probes/<topic>/<file>`.
+
 A probe keeps its work in a `main` behind the entry guard, its pure helpers
 exported (scripts/scratch-template.ts's shape since round 60, the
 round-58-lock-and-test-tools report point 3: rule-runs.ts ran every rule

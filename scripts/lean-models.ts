@@ -8,7 +8,7 @@ import { rulesScenario, type Build, type GameData } from "@efsim/engine";
 import type * as Lean from "@efsim/lean";
 import { drawsFrom, oneOf } from "./lean-random.ts";
 import { compareSorts, madeUpFights, told } from "./lean-same.ts";
-import { everyKit, otherBuilds, type Fight, type NamedBuild } from "./lean.ts";
+import { everyKit, otherBuilds, type Fight, type NamedBuild } from "./lean-fights.ts";
 
 interface Team extends NamedBuild {
   readonly data: GameData;

@@ -16,7 +16,7 @@ import { kindOf } from "../scripts/lean-made-up.ts";
 import { keyOf, playRandom, playSeeds, randomTeams } from "../scripts/lean-random.ts";
 import { sameFights, type Player } from "../scripts/lean-same.ts";
 import { speedAgainst } from "../scripts/lean-speed.ts";
-import { readFight, type Fight } from "../scripts/lean.ts";
+import { readFight, type Fight } from "../scripts/lean-fights.ts";
 import { grid } from "./helpers/lean-rules.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 

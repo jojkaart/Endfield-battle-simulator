@@ -21,7 +21,7 @@ import {
 import { operatorId } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { RuleFight, builtCore } from "@efsim/lean";
-import { readFight } from "../scripts/lean.ts";
+import { readFight } from "../scripts/lean-fights.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 // Built here, where no time limit of a test counts it.

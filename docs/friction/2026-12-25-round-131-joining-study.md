@@ -56,6 +56,11 @@ to the first hand-back, searches running for nearly all of it.
 - **Why it helps:** any probe added runs those 93 today, and with a data file all of them. Risk: a test that builds such
   a path from pieces keeps an old pass; hence (a) asks for a folder it is in, not the file's whole name alone.
 
+Closed by round 133: between the two commits 72 test files run again, 185 s of file time, instead of all 448, none of the
+lean core's. A probe's data counts for a test that reaches its topic or names its place, the three CLI modules name their
+one script whole, and the lean tests take their fights from scripts/lean-fights.ts, which reaches no CLI. which.ts still
+reads scripts/ whole, and the tests of the CLI with it: no line exempts it.
+
 ## 3. A list with names and a list with ids are the same type
 
 - **What happened:** team-parts.ts kept its lists as the files write them, with names ("Akekuri"), and gave them on to
@@ -89,6 +94,8 @@ to the first hand-back, searches running for nearly all of it.
   table; the script that writes it writes that form from the start; the journal names the commit the numbers are of.
 - **Files:** scripts/probes/README.md
 - **Why it helps:** the next study writes its data once in the right form.
+
+Closed by round 133: the paragraph is in scripts/probes/README.md.
 
 ## What worked well
 

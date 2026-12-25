@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { builtCore } from "@efsim/lean";
 import { playMadeUp } from "../../scripts/lean-made-up.ts";
 import { randomLists } from "../../scripts/lean-random.ts";
-import { readFight } from "../../scripts/lean.ts";
+import { readFight } from "../../scripts/lean-fights.ts";
 
 const LISTS = 60;
 

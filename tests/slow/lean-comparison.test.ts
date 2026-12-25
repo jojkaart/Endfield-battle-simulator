@@ -6,7 +6,7 @@ import { PLAYER_PROFILES, resolveRuleList, rulesScenario, type PlayerProfile } f
 import { readScenario } from "@efsim/cli";
 import { loadGameData } from "@efsim/data";
 import { ComparedFight } from "@efsim/lean";
-import { TEAM, readFight } from "../../scripts/lean.ts";
+import { TEAM, readFight } from "../../scripts/lean-fights.ts";
 
 const EVERY_10_SECONDS = Array.from({ length: 29 }, (_, i) => (i + 1) * 300);
 
