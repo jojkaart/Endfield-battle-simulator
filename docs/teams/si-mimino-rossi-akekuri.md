@@ -208,7 +208,7 @@ basic attacks:
 
 1. A combo lights up: press it. Gilberta's, Rossi's (both parts), Si's and
    Akekuri's. Don't press Akekuri's combo while she fires her flares: it ends
-   her ultimate early (0.8% ± 0.3).
+   her ultimate early. (If it happens to a casual player, nothing is lost.)
 2. Akekuri's ultimate is ready: press it. Si's the same.
 3. Rossi's ultimate is ready and Rossi's combo isn't lit: **Rossi's finish**. If
    it is lit, the combo first. Cryo on the enemy doesn't matter.
@@ -234,12 +234,12 @@ time: press the next as soon as the one before is over.
 | no ultimate of Si's | −7.9% ± 0.4<!--gilberta.no-si-ult/gilberta casual--> |
 | no ultimate of Akekuri's | −7.4% ± 0.4<!--gilberta.no-ake-ult/gilberta casual--> |
 | Gilberta's ultimate as soon as it is ready | −4.7% ± 0.5<!--gilberta.gil-when-ready/gilberta casual--> |
-| Rossi's battle skill at every 100 SP | −0.8% ± 0.4<!--gilberta.rossi-every-100/gilberta casual--> |
 | Rossi's finish over a lit combo | −1.2% ± 0.4<!--gilberta.finish-over-combo/gilberta casual--> |
+| Rossi's battle skill at every 100 SP | −0.8% ± 0.4<!--gilberta.rossi-every-100/gilberta casual--> |
 | Si's ultimate only together with Akekuri's, the habit beside Mimino | −0.7% ± 0.4<!--gilberta.si-with-ake/gilberta casual--> |
-| Akekuri's combo also during her ultimate | +0.2% ± 0.3<!--gilberta.ake-in-her-ult/gilberta casual--> |
 | the finish before the other two ultimates | −0.3% ± 0.3<!--gilberta.finish-first/gilberta casual--> |
 | ultimates before combos | +0.1% ± 0.1<!--gilberta.ults-before-combos/gilberta casual--> |
+| Akekuri's combo also during her ultimate | +0.2% ± 0.3<!--gilberta.ake-in-her-ult/gilberta casual--> |
 
 *Is there a better one?* Three searches from three starts (11,000 lists), one of
 them the list for fast reactions below, and some 50 by hand: none beats it by
@@ -286,16 +286,16 @@ casual player: 512):
 A casual player gains +0.4% ± 0.3<!--gilberta-fast/gilberta casual--> with it, which isn't worth learning it for.
 
 **Is it luck of the timing?** Partly, for the very fastest player, and only from
-empty bars. From full bars the list deals the same at every reaction up to
-0.45 s: 107,410<!--gilberta-fast 0.1 full-->, 105,078<!--gilberta-fast 0.2 full-->, 106,056<!--gilberta-fast tight full-->, 99,351<!--gilberta-fast 0.45 full-->. That takes the Combustion condition of
-rule 3: without it a player at 0.1 s loses 5.7%, one at 0.3 s nothing. From empty
-bars it deals 91,434<!--gilberta-fast 0.1 zero--> at 0.1 s and 97,214<!--gilberta-fast tight zero--> at 0.3 s. There the player at 0.1 s
-squeezes one more battle skill of Rossi's in at 24 s, just before Si's button
-comes back, has no SP for Si's until 32 s, and the combos stay behind for the
-rest of the fight. Twelve rules against it (Rossi's battle skill not after so
+empty bars. From full bars the list deals much the same at 0.1, 0.2 and 0.3 s, and
+less at 0.45 s: 107,410<!--gilberta-fast 0.1 full-->, 105,078<!--gilberta-fast 0.2 full-->, 106,056<!--gilberta-fast tight full-->, 99,351<!--gilberta-fast 0.45 full-->. (In round 126 a player
+at 0.1 s needed the Combustion condition of rule 3 for that; today, round 130, the list
+deals the same without it.) From empty bars it deals 91,434<!--gilberta-fast 0.1 zero--> at 0.1 s and 97,214<!--gilberta-fast tight zero--> at 0.3 s. Round 126 looked for
+the reason: there the player at 0.1 s squeezed one more battle skill of Rossi's in at
+24 s, just before Si's button came back, had no SP for Si's until 32 s, and the combos
+stayed behind for the rest of the fight. Twelve rules against it (Rossi's battle skill not after so
 many seconds, or only from 150 or 200 SP; Si's likewise) and a search made for
 0.1 to 0.45 s cost more elsewhere than they gave. The casual list has no such step: it
-deals 88,000 to 89,000 up to 0.3 s and 2% less at 0.45 s, as lists do.
+deals about 90,000 up to 0.3 s and 2% less at 0.45 s, as lists do.
 
 *What each part is worth* (at 0.3 s, 128 seeds from 31001):
 
@@ -304,14 +304,14 @@ deals 88,000 to 89,000 up to 0.3 s and 2% less at 0.45 s, as lists do.
 | Akekuri's battle skill after Gilberta's combo, not before it | −13.9% ± 0.4<!--gilberta-fast.akekuri-battle-after/gilberta-fast tight--> |
 | Gilberta's ultimate as soon as it is ready | −12.0% ± 0.4<!--gilberta-fast.gil-when-ready/gilberta-fast tight--> |
 | Si's ultimate as soon as it is ready | −6.8% ± 0.3<!--gilberta-fast.si-ult-when-ready/gilberta-fast tight--> |
-| Akekuri's ultimate as soon as it is ready | −3.9% ± 0.3<!--gilberta-fast.akekuri-ult-when-ready/gilberta-fast tight--> |
 | no battle skill of Akekuri's | −6.1% ± 0.3<!--gilberta-fast.no-akekuri-battle/gilberta-fast tight--> |
-| Akekuri's battle skill at 100 SP already | −0.9% ± 0.2<!--gilberta-fast.akekuri-battle-100/gilberta-fast tight--> |
 | no battle skill of Rossi's at 250 SP | −5.9% ± 0.2<!--gilberta-fast.no-rossi-250/gilberta-fast tight--> |
+| Akekuri's ultimate as soon as it is ready | −3.9% ± 0.3<!--gilberta-fast.akekuri-ult-when-ready/gilberta-fast tight--> |
+| Akekuri's battle skill at 100 SP already | −0.9% ± 0.2<!--gilberta-fast.akekuri-battle-100/gilberta-fast tight--> |
 | the finish over Rossi's combo | −0.2% ± 0.2<!--gilberta-fast.finish-over-combo/gilberta-fast tight--> |
 
-*Why it is so far ahead* (0.3 s, from full energy, 64 seeds; played before round 128's
-rule on an operator's own projectiles, which moves this list by −0.1% ± 0.0). The list before,
+*Why it is so far ahead* (played in round 126, on the rules of that round, and not since:
+0.3 s, from full energy, 64 seeds). The list before,
 92,819 DPS until round 124, fell to 77,039 with that rule: Rossi's ultimate came
 first and Gilberta's then had to wait until it was over, so Gilberta's came 3.6
 times a fight instead of 10 and her field lay under less than half of what
@@ -498,7 +498,7 @@ The precise player reacts to everything in about 0.3 s; the casual player
 | Gilberta or Mimino | −2.7% ± 0.6<!--gilberta.gilberta-controlled/gilberta casual--> | −12.4% ± 0.3<!--gilberta-fast.gilberta-controlled/gilberta-fast tight--> | −7.6% ± 0.8<!--mimino.mimino-controlled/mimino casual--> | −13.8% ± 0.3<!--mimino-fast.mimino-controlled/mimino-fast tight--> |
 | Rossi | −10.4% ± 0.6<!--gilberta.rossi-controlled/gilberta casual--> | −24.0% ± 0.3<!--gilberta-fast.rossi-controlled/gilberta-fast tight--> | −3.5% ± 0.6<!--mimino.rossi-controlled/mimino casual--> | −11.7% ± 0.3<!--mimino-fast.rossi-controlled/mimino-fast tight--> |
 
-So casually beside Gilberta, Akekuri or Gilberta costs about 4%: take whichever feels
+So casually beside Gilberta, Akekuri or Gilberta costs 3 to 5%: take whichever feels
 better. The fast lists are made for Si controlled.
 
 Lists searched for the others in round 118, before the rule, brought Akekuri to −2.8%
@@ -558,8 +558,9 @@ DPS over 300 s, both starts, 512 seeds from 400001, against Mimino's:
   SP. Holding the field for Rossi's ultimate is what helps both players.
 - **Gilberta has been first with every list tried**, in rounds 86, 98, 106,
   118 and 126. How far first depends on the lists.
-- **Pogranichnik and Perlica** are both ahead of Mimino: Pogranichnik more for a casual
-  player, Perlica more for a fast one. Pogranichnik's fast list is the hardest of the five
+- **Pogranichnik and Perlica** are both ahead of Mimino for a casual player,
+  Pogranichnik by more; for a fast one Perlica is, and Pogranichnik is level with her.
+  Pogranichnik's fast list is the hardest of the five
   (complexity 72<!--pogranichnik-fast complexity-->, the others at most 64<!--gilberta-fast complexity-->). His build has Thermite Cutter without
   dupes.
 - **Arcane** is behind Mimino for both players.

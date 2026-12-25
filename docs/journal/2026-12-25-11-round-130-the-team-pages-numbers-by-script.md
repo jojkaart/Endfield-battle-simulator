@@ -38,8 +38,22 @@ entries.
 **What the script doesn't write**, because it isn't a list played on a team, or was made for one question and stays as old
 as it says: the gear sections and gear tables (`efsim gear`, gear-loop, the logs' roster), the sweep of 26 operators and "Everyone else
 in the slot" (`efsim slot`'s forerunners), "In which order" to farm, "Why it is so far ahead" (64 seeds before round 128),
-payoffs, chains and kit checks of November, the controlled lists of round 118, Mimino's potentials, the known error's size, and ranges and
+payoffs, chains and kit checks of November, the controlled lists of round 118, Mimino's potentials, and ranges and
 round figures in sentences.
+
+**The pages on round 129's rules** (its merge defd59c8, and 0327fa2d's new fast list for Liino in Ink Melt), the first
+real use: the script printed 47 numbers whose words might no longer fit, and some fifteen sentences and three tables' row orders
+were put right by hand. No team, slot or list changed places, but:
+- *Ink Melt:* Liino's lead for a fast player +17.7 → +19.7% with her new list (80,344 → 81,809), Akekuri's +10.3 → +9.4%.
+  Pressing Wulfgard's ultimate at once now costs a casual player 1.2% ± 0.4, before nothing measurable.
+- *Beside Gilberta:* the fast list stays at 0.3 s (101,635) but loses 4% at 0.45 s (101,469 → 97,469; from full bars
+  107,198 → 99,351), and three of its rules are worth less: the finish waiting for Rossi's combo (−1.6 → −0.2% ± 0.2), 150 SP
+  for Akekuri's battle skill (−3.9 → −0.9%), and no Combustion at 250 SP (nothing at 0.1 to 0.6 s, 128 seeds from 31001).
+- *Pogranichnik* is level with Mimino for a fast player (+0.2% ± 0.2), ahead only casually.
+- *Perlica controlled* beside Typhoeus: −72.8 → −21.4%, her attack chain put right. The controlled lists of round 118 for
+  her and Arcane are no better than the plain one any more.
+- Estella's page and Kay's: nothing beyond a few tenths of a percent.
+The paragraph on the known error of round 126 is out of all five pages: round 129 fixed it.
 
 **Cost.** All five pages: 27 min in one thread, 15 min as two processes (Si-Mimino-Rossi-Akekuri 10.5, the other four 2.3 to 5.2).
 The check: about 5 s.

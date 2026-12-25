@@ -338,10 +338,11 @@ SP: 13.0<!--casual casual SP--> a second (casual), 13.1<!--fast tight SP--> (fas
 player with the casual list, both starts, 128 seeds from 400001: Arcane −28.2% ± 0.4<!--casual.arcane-controlled/casual casual-->, Liino
 −78.4% ± 0.3<!--casual.liino-controlled/casual casual-->, Perlica −21.4% ± 0.4<!--casual.perlica-controlled/casual casual-->.
 
-The list isn't made for Liino or Perlica controlled: Typhoeus then has
-arrows left and never gets to the ultimate. Lists searched for each in round 118,
-before the rule, brought them to −28% (Arcane), −37% (Liino) and −49% (Perlica); they are
-in [examples/variants/controlled](../../examples/variants/controlled/), for the
+(Perlica was at −73% until round 129, which put her attack chain right.) The list
+isn't made for Liino controlled: Typhoeus then has arrows left and never gets to the
+ultimate. A list searched for her in round 118 brings her to −36%; those of that round
+for Arcane and Perlica no longer help (−27% and −28%; all three played again in round
+130). They are in [examples/variants/controlled](../../examples/variants/controlled/), for the
 comparison, not to play: they fail the example checks (Typhoeus's combo ends
 the hovering of her own ultimate).
 

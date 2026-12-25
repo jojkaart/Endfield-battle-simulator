@@ -319,8 +319,8 @@ The list for fast reactions at 0.3 s, 128 seeds from 31001:
 |---|---|
 | Kay's battle skill in the song too | −6.4% ± 0.2<!--fast.kay-any-stance/fast tight--> |
 | Liino's ultimate from a 70% Stagger bar, as in the casual list | −6.1% ± 0.2<!--fast.L-70/fast tight--> |
-| Arcane's ultimate whenever it's ready | −3.1% ± 0.3<!--fast.arcane-when-ready/fast tight--> |
 | Typhoeus's ultimate also outside the song | −3.2% ± 0.2<!--fast.T-not-in-song/fast tight--> |
+| Arcane's ultimate whenever it's ready | −3.1% ± 0.3<!--fast.arcane-when-ready/fast tight--> |
 | Liino's ultimate without looking at Typhoeus's arrows | −3.0% ± 0.3<!--fast.L-when-ready/fast tight--> |
 | Arcane's battle skill at 250 SP | −1.9% ± 0.2<!--fast.arcane-250/fast tight--> |
 | no battle skill of Liino's at the start | −1.7% ± 0.3<!--fast.no-opener/fast tight--> |
