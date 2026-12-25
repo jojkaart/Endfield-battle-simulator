@@ -448,19 +448,19 @@
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
-  "total": 1487477.397,
-  "hits": 104,
-  "casts": 31,
+  "total": 2364562.903,
+  "hits": 121,
+  "casts": 36,
   "perOperator": {
-   "chr_0036_jsspsi": 453113.363,
-   "chr_0016_laevat": 806738.33,
-   "chr_0035_liino": 145394.815,
-   "chr_0013_aglina": 82230.888
+   "chr_0036_jsspsi": 1109699.036,
+   "chr_0016_laevat": 1008650.565,
+   "chr_0035_liino": 124871.829,
+   "chr_0013_aglina": 121341.474
   },
-  "digest": "c3756431ccfd",
+  "digest": "e3c7b748ae37",
   "windows": [
-   "82902a5c004f",
-   "2f0e1ecc0f1c"
+   "876af709b07e",
+   "758135adc883"
   ]
  },
  "si-laevatain.scenario.json": {
