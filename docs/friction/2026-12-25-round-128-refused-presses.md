@@ -30,8 +30,8 @@ c0ff2190, merged in 1632d556. Times are from the run's own record (08:10 to
   (Yvonne's flight had its own at 12:20; premerge ended at 13:48). The new record is one more
   describing extra: kept answers don't have it until `--fresh`.
 
-Closed by round 132, 0fad5859: an early `premerge --only test,logs`, which lint:changed's last line names, finds them in one
-run; (a) and (b) declined for that, one episode each.
+Closed by round 132, 0fad5859: an early `premerge --only test,logs`, which lint:changed's last lines name after a changed
+timing rule, kit or lean core, finds them in one run; (a) and (b) declined for that, one episode each.
 
 ## 2. A projectile's landing frame can't be checked with the views we have: they give back what the kit says
 

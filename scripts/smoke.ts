@@ -12,7 +12,7 @@
 // loop-search CLI tests (tens of seconds more); the loop searches themselves,
 // in the same tests/slow/ files since round 65, run without it too. Every part runs to its end, whatever failed before
 // it. The files that pass are kept at their inputs, as lint:changed's: premerge doesn't run them again, and lint:changed
-// asks for a smoke while a change moves fights (movesFights) and some have no pass (round 127, backlog theme 18).
+// asks for a smoke after a change that moves fights (movesFights; round 127, backlog theme 18).
 //
 // Beside its own files it names the tests a change's engine and data code reaches that it doesn't run (round 48, the
 // round-47-combo-windows report point 6: smoke passed a combo-window rule, then premerge failed six files of both
@@ -149,22 +149,25 @@ export const reachesAll = (f: string) => f.startsWith("packages/engine/src/timel
 /** Whether a changed file moves whole fights, which smoke's files play: a timing rule, a kit, or the lean core and its compiler. */
 export const movesFights = (f: string) => reachesAll(f) || (f.startsWith("packages/data/kits/") && f.endsWith(".json")) || f.startsWith("packages/lean/src/compiler/") || f.startsWith("packages/lean/core/src/");
 
+/** Both suites before the last measure: under the lock, to the end whatever fails, and premerge takes the passes. */
+export const BOTH_SUITES = "node scripts/premerge.ts --only test,logs";
+
 /** The "reaches the whole suite" line, or undefined when no timeline/ file or assumptions.ts changed. */
 function wholeSuiteLine(o: Pick<Parameters<typeof relatedLines>[0], "changed" | "related" | "suites">): string | undefined {
   if (!o.changed.some(reachesAll)) return undefined;
-  return `smoke: a timeline/ file or assumptions.ts changed: ${o.related.test} of ${o.suites.test} default-suite and ${o.related.logs} of ${o.suites.logs} logs-suite test files reach it through the barrels, and a timing rule or a default reading can move any of them without naming it (round 47: six files pinned a combo window shut by its cooldown); before premerge, in the background: npx vitest run --reporter=default --reporter=./scripts/vitest-progress.ts, then npx vitest run --config vitest.logs.config.ts`;
+  return `smoke: a timeline/ file or assumptions.ts changed: ${o.related.test} of ${o.suites.test} default-suite and ${o.related.logs} of ${o.suites.logs} logs-suite test files reach it through the barrels, and a timing rule or a default reading can move any of them without naming it (round 47: six files pinned a combo window shut by its cooldown); once the behaviour is final and committed, before the last measure, in background mode: ${BOTH_SUITES}`;
 }
 
 /**
  * What smoke says before it queues (round 52, the round-51-combo-queue report point 4: the whole-suite line came after
  * 35 minutes in the queue): for a timeline/ or assumptions.ts change, that it can't narrow the related tests, so an
- * agent whose change keeps the old behaviour at the default reading can stop it and go to premerge, which runs both
- * suites anyway. Nothing for any other change.
+ * agent whose change keeps the old behaviour at the default reading can stop it and run both suites. Nothing for any
+ * other change.
  */
 export function queueLines(o: Pick<Parameters<typeof relatedLines>[0], "changed" | "related" | "suites">): string[] {
   const whole = wholeSuiteLine(o);
   if (!whole) return [];
-  return [whole.replace(/^smoke: /, "smoke (at queue time): "), "smoke (at queue time): smoke can't narrow this change; a new reading whose default keeps the old behaviour can skip it: stop this run and start premerge (node scripts/premerge.ts, background mode), which runs both suites"];
+  return [whole.replace(/^smoke: /, "smoke (at queue time): "), "smoke (at queue time): smoke can't narrow this change; a new reading whose default keeps the old behaviour can skip smoke: stop this run and start that one"];
 }
 
 /** relatedLines' facts at the snapshot `commit`: the source files changed since main's merge base, and the tests they reach. */

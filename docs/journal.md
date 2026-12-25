@@ -16,16 +16,21 @@ failure at a time, 15 to 30 minutes each.
 **Two causes underneath.** What was at risk was only named, in lines of up to 319 test files in the middle of
 lint:changed's output, and smoke, the tests that play whole fights, was asked for after a timing rule but not after a
 kit or the lean core. And tests of the tools pinned what one fight of today's kits happens to deal, so a right change
-turned them red.
+turned them red. Of these the ladder's test (tests/rule-searches.test.ts, "has no rung on which its own player cuts an
+ultimate short") still depends on today's kits: another change can take its cut away, and it then says so and asks for
+another list.
 
 **What was done**
 
 - smoke runs the slot, rule-list and repair tests too, each part to its end whatever failed before (50 → 53 files,
-  179 s here at a load of 5), and lint:changed asks for it after a changed kit or lean core as after a timing rule.
-- The files lint:changed leaves are its last line: how many, how long, one command. Where they are much of the suites,
-  that is `premerge --only test,logs` before the last measure: every failure in one run, its passes premerge's.
+  179 s here at a load of 5).
+- lint:changed ends with what is still to run. For a change that moves fights (a timing rule, a kit, the lean core) these are
+  always two commands in order: smoke, then `premerge --only test,logs` before the last measure, every failure in one
+  run, its passes premerge's. For any other change, the files it reaches without a pass: a few by name, more by that run.
+  smoke names the same command, in place of two without the lock.
 - The made-up kits' fights about who acts when (600) run at lint:changed for a changed timing rule, compiler or core
   (tests/lean-made-up-fights.test.ts). The file fails at 21c6cb75, the commit round 129 had to undo, and passes at 62a59c1f.
+  A quarter of their skills have a channel now, round 129's case: 1,000 fights, one different, as meant.
 - repair's test compares with the total of the same code; the ladder's test says when its fight no longer shows the cut.
 - ESLint refuses `vi.mock`, whose module stays mocked for the worker's later files; the guard refuses a job started with `&`.
 - What a taken jump's frame says stands at the field in both engines, no more: only a teammate's pause reads it as "how
@@ -36,7 +41,12 @@ now has 5 of them (search-beams, repair, rule-searches, slot, the synchronized l
 (rule-searches again). Four of the eight runs would have been green, 30 min. The other 6 (account, policy-combo-cue,
 unaided, a pending log, the core's mutations and its random lists) only the early run of both suites finds, all at once.
 **Added to an ordinary lint:changed:** nothing; for a changed timing rule, compiler or core about 20 s (32 at a load of 6.5).
-Smoke would not have been asked for by name alone: it still has to be run.
+Both runs still have to be started by whoever makes the change.
+
+**The code review** found that the last line said nothing of the early run for a kit alone, where nothing names a test,
+though six of the twelve files are found by it only; that smoke named other commands for it; that repair's second test took any total;
+that no made-up kit had a channel though a doc said so; and `&` in arithmetic and a `case` refused. All fixed. Four faults
+put in (a channel's frame in a stop, no channels in the core, the two others) are each noticed.
 
 **Declined**
 

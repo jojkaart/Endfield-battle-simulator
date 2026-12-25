@@ -385,7 +385,9 @@ describe("the tests that name a change", () => {
     // Round 52: the whole-suite line before the queue wait, nothing for a change smoke can narrow.
     const queued = queueLines(o);
     expect(queued[0]).toMatch(/^smoke \(at queue time\): a timeline\/ file or assumptions.ts changed: 298 of 298/);
-    expect(queued[1]).toMatch(/can't narrow this change.*premerge/);
+    expect(queued[1]).toMatch(/can't narrow this change.*stop this run and start that one/);
+    // The command lint:changed names for the same step.
+    for (const line of [lines[4], queued[0]]) expect(line).toMatch(/: node scripts\/premerge\.ts --only test,logs$/);
     expect(queueLines({ ...o, changed: ["packages/data/src/tables/x.ts"] })).toEqual([]);
   });
 });

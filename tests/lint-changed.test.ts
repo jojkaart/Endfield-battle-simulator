@@ -183,20 +183,21 @@ describe("lint:changed's expected failures (--expect)", () => {
 describe("lint:changed's closing lines for what has no pass", () => {
   const times = new Map([["tests/slow/a.test.ts", 24], ["tests/slow/b.test.ts", 377], ["tests/c.test.ts", 45]]);
   it("gives a few quick files' commands, and one run of both suites for more", () => {
-    expect(restLines(0, ["tests/slow/a.test.ts", "tests/c.test.ts"], times)).toEqual([
-      "lint:changed: 2 test file(s) it reaches have no pass at this code, ~69 s in one thread: run: npx vitest run tests/c.test.ts; and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/a.test.ts",
+    expect(restLines(false, ["tests/slow/a.test.ts", "tests/c.test.ts"], times)).toEqual([
+      "lint:changed: 2 test file(s) the change reaches have no pass at this code, ~69 s in one thread:",
+      "  npx vitest run tests/c.test.ts",
+      "  npx vitest run --config vitest.logs.config.ts tests/slow/a.test.ts",
     ]);
-    const [line, ...more] = restLines(0, ["tests/slow/a.test.ts", "tests/slow/b.test.ts"], times);
-    expect(line).toMatch(/^lint:changed: 2 test file\(s\) it reaches .* ~7 min .*: node scripts\/premerge\.ts --only test,logs/);
-    expect([line].join()).not.toContain("tests/slow/");
+    const [line, command, ...more] = restLines(false, ["tests/slow/a.test.ts", "tests/slow/b.test.ts"], times);
+    expect(line).toMatch(/^lint:changed: 2 test file\(s\) .* ~7 min /);
+    expect(command).toMatch(/^ {2}node scripts\/premerge\.ts --only test,logs {3}\(/);
     expect(more).toEqual([]);
-    expect(restLines(0, [], times)).toEqual([]);
+    expect(restLines(false, [], times)).toEqual([]);
   });
 
-  it("asks for smoke first where the change moves fights: a timing rule, a kit, the lean core", () => {
-    const [first, second] = restLines(51, ["tests/c.test.ts"], times);
-    expect(first).toMatch(/moves fights, and 51 of smoke's test files have no pass at this code: npm run smoke/);
-    expect(second).toMatch(/^lint:changed: 1 more test file/);
+  it("asks for smoke, then both suites, where the change moves fights: a timing rule, a kit, the lean core", () => {
+    // Also where no test it names is left: those it can turn are the ones it doesn't name.
+    for (const rest of [[], ["tests/c.test.ts"]]) expect(restLines(true, rest, times).slice(1).map((l) => l.trim().split("   ")[0])).toEqual(["npm run smoke", "node scripts/premerge.ts --only test,logs"]);
     expect(["packages/engine/src/timeline/clock.ts", "packages/data/kits/operators/chr_0016_laevat.json", "packages/lean/src/compiler/acting.ts", "packages/lean/core/src/gates.rs", "packages/lean/src/contribution.ts", "packages/engine/src/planning/policy.ts", "docs/a.md"].map(movesFights)).toEqual([true, true, true, true, false, false, false]);
     // The searches over lists and slots, which a kit's change broke unseen (round 129).
     expect(["tests/slot.test.ts", "tests/rule-searches.test.ts", "tests/repair.test.ts", "tests/unaided.test.ts"].map((t) => inSmoke(t))).toEqual([true, true, true, false]);

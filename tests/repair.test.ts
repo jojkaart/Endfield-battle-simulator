@@ -117,7 +117,7 @@ describe("efsim repair", () => {
     expect(total).toBeGreaterThan(fixed.repairOnly);
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, reorder: {} });
-    expect(report).toMatch(/reordered: 1 reorder\(s\), then 0 step\(s\) moved, 0 dropped; total [\d,]+ \(the usual repair [\d,]+\)\./);
+    expect(report).toContain(`reordered: 1 reorder(s), then 0 step(s) moved, 0 dropped; total ${Math.round(total).toLocaleString("en-US")} (the usual repair ${Math.round(fixed.repairOnly).toLocaleString("en-US")}).`);
     expect(report).toMatch(/^ {2}before {2}step 6 \(Estella chr_0021_whiten_combo_skill at 6\.3 s\) → before step 3 \(Gilberta chr_0013_aglina_combo_skill\), untimed: at 2\.8 s$/m);
     expect(simulate(data, readScenario(out)).total).toBeCloseTo(total, 3);
     // Without --reorder, the usual repair, as before.

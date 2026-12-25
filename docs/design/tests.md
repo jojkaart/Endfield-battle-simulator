@@ -621,17 +621,16 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   of each:
   1. `npm run lint:changed`, at each commit: what names the change, within
      30 s; for a timing rule or the lean core also 600 fights of made-up kits
-     (tests/lean-made-up-fights.test.ts). Its last lines say how much of
-     what the change reaches has no pass yet, and the one command for it.
+     (tests/lean-made-up-fights.test.ts). Its last lines name what is still
+     to run: steps 2 and 3 for a change that moves fights (a timing rule, a
+     kit, the lean core), for any other the files it reaches without a pass.
   2. `npm run smoke` (scripts/smoke.ts, 2 to 3 min), before the first
      measure, team table or search with the change: the tests that play whole
      fights (every kit's, the searches over rotations, lists and slots, the
-     examples), which nothing else names. lint:changed asks for it while a
-     timing rule, a kit or the lean core changed.
+     examples), which nothing else names.
   3. `node scripts/premerge.ts --only test,logs`, once the behaviour is final
-     and committed and before the last measure, for a change that reaches
-     most of both suites: premerge's own finds before the closing sequence,
-     not after it.
+     and committed and before the last measure: premerge's own finds before
+     the closing sequence, not after it.
 
   A test of the tools that needs a fight to show something (a cut only one
   player makes) reads the number it compares with from the same code, or

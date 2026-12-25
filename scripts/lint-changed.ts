@@ -15,7 +15,7 @@
 //   - the test files quoting the path of a file whose code an added file took (moveSources);
 //   - the typecheck (vitest strips types), incremental;
 //   - notes: no journal entry yet, a new test file another live worktree adds too;
-//   - what the change reaches that has no pass at this code yet, and the one command that runs it (restLines).
+//   - what is still to run before the last measure, and its commands (restLines).
 //
 // A test file that passed at the same inputs isn't run again (round 110, the round-84-c-rules report point 5): the key
 // is premerge's (test-inputs.ts inputKeys), at the working tree, and the passes are kept in one file
@@ -46,8 +46,8 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { inSmoke, movesFights, reachesAll } from "./smoke.ts";
-import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, runCommands, sameInputs, suiteFiles, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan } from "./test-inputs.ts";
+import { BOTH_SUITES, movesFights, reachesAll } from "./smoke.ts";
+import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, sameInputs, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { failingWords, readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, SLOW_FILE_S, type Failing, type RunRecord } from "./vitest-progress.ts";
 import { printHelp } from "./usage.ts";
@@ -129,17 +129,20 @@ export function examplesDue(changed: readonly string[]): string | undefined {
 const REST_BY_NAME_S = 120;
 
 /**
- * What the change reaches and no run has passed at this code: `fights`, how many of smoke's files, where the change moves
- * fights, and `rest`, the other test files a run left (`times`: their premerge seconds). Round 132: the names stood in
- * lines of up to 300 files in the middle of the output, nobody ran them, and premerge found the failures one a run.
+ * What is still to run, each command on a line of its own. A change that moves fights can turn a test nothing names:
+ * smoke, then both suites. For any other, `rest`, the test files it reaches that a run left without a pass at this code
+ * (`times`: their premerge seconds). Round 132: the names stood in lines of up to 300 files in the middle of the output,
+ * nobody ran them, and premerge found the failures one a run.
  */
-export function restLines(fights: number, rest: readonly string[], times: ReadonlyMap<string, number>): string[] {
-  const seconds = rest.reduce((sum, f) => sum + (times.get(f) ?? (f.startsWith("tests/slow/") ? SLOW_FILE_S : UNTIMED_S)), 0);
-  const run = seconds <= REST_BY_NAME_S ? runCommands(rest).join("; ") : "once the behaviour is final and committed, before the last measure: node scripts/premerge.ts --only test,logs (background mode): one run names every failure, and premerge takes its passes";
-  return [
-    ...(fights ? [`lint:changed: the change moves fights, and ${fights} of smoke's test files have no pass at this code: npm run smoke (2 to 3 min), before a measure, a table or a search is played with it`] : []),
-    ...(rest.length ? [`lint:changed: ${rest.length} ${fights ? "more " : ""}test file(s) it reaches have no pass at this code, ~${seconds < 90 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`} in one thread: ${run}`] : []),
-  ];
+export function restLines(fights: boolean, rest: readonly string[], times: ReadonlyMap<string, number>): string[] {
+  const early = `  ${BOTH_SUITES}   (background mode, once the behaviour is final and committed, before the last measure: one run names every failure, and premerge takes its passes)`;
+  if (fights) return ["lint:changed: the change moves fights, which can turn tests that nothing here names. Still to run, in this order:", "  npm run smoke   (2 to 3 min, before a measure, a table or a search is played with it)", early];
+  if (!rest.length) return [];
+  const isSlow = (f: string) => f.startsWith("tests/slow/");
+  const seconds = rest.reduce((sum, f) => sum + (times.get(f) ?? (isSlow(f) ? SLOW_FILE_S : UNTIMED_S)), 0);
+  const [fast, slow] = [rest.filter((f) => !isSlow(f)), rest.filter(isSlow)];
+  const byName = [...(fast.length ? [`  npx vitest run ${fast.join(" ")}`] : []), ...(slow.length ? [`  npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}`] : [])];
+  return [`lint:changed: ${rest.length} test file(s) the change reaches have no pass at this code, ~${seconds < 90 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`} in one thread:`, ...(seconds <= REST_BY_NAME_S ? byName : [early])];
 }
 
 /**
@@ -634,11 +637,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}\n`);
     runTests("the tests quoting a moved source's path", todo);
   }
-  // Round 127 (backlog theme 18, the round-91-melee-hit-stops report point 1: a timing rule's premerge failed on
-  // smoke's own files after a team table and the searches had been played with it; --examples had passed six times),
-  // and round 132 for a kit and the lean core.
-  const fights = changed.some(movesFights) ? notPassed(suiteFiles(graph.tree).filter((t) => inSmoke(t))) : [];
-  const unrun = notPassed([...rest].filter((f) => !ran.has(f) && !fights.includes(f)));
+  const unrun = notPassed([...rest].filter((f) => !ran.has(f)));
 
   // Vitest strips types: a type error passes every test above.
   if (changedCode.some((f) => f.endsWith(".ts"))) {
@@ -656,7 +655,7 @@ async function main(argv: string[]): Promise<number> {
   // Round 70 (the round-68-unaided report point 3, agent D's): a new test file another live worktree adds too.
   for (const l of sameNewTests(base)) process.stdout.write(`${l}\n`);
   const suiteTimes = (suite: "test" | "logs") => latestTimes(readTimes(timesFile()), suite, "files").map((t) => [t.name, t.s] as const);
-  for (const l of restLines(fights.length, unrun, new Map([...suiteTimes("test"), ...suiteTimes("logs")]))) process.stdout.write(`${l}\n`);
+  for (const l of restLines(changed.some(movesFights), unrun, new Map([...suiteTimes("test"), ...suiteTimes("logs")]))) process.stdout.write(`${l}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
   return failed.length ? 1 : 0;
 }

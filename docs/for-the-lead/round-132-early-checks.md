@@ -1,7 +1,7 @@
 # For the lead: round-132-early-checks
 
-"Code layout", the tests' paragraph: what lint:changed leaves is one closing
-line now, not lists of names.
+"Code layout", the tests' paragraph: lint:changed ends with the commands
+still to run now, not with lists of names.
 
 ```
 @@@ CLAUDE.md
@@ -10,9 +10,8 @@ own test file (tests/<base>.test.ts) beside that budget, the rest named
 (`--named-budget <s>`, 0 names them only); a test file that passed at
 =======
 own test file (tests/<base>.test.ts) beside that budget
-(`--named-budget <s>`); its last lines: how much of what the change
-reaches has no pass yet, and the one command that runs it (lint-changed.ts
-restLines); a test file that passed at
+(`--named-budget <s>`); its last lines: the commands still to run
+(lint-changed.ts restLines); a test file that passed at
 >>>>>>>
 <<<<<<<
 with a 300 s timeout, as in premerge; a tests/slow/ file is named, never
@@ -22,8 +21,9 @@ with a 300 s timeout, as in premerge; a failure a later commit mends:
 >>>>>>>
 ```
 
-The same section: when to run smoke, and the early run of both suites (docs/design/tests.md
-"What a change breaks far from its own tests").
+The same section: smoke, then both suites early (docs/design/tests.md "What a
+change breaks far from its own tests"). lint:changed and measure play the
+examples by themselves, so the sentence asking for `smoke --examples` goes.
 
 ```
 @@@ CLAUDE.md
@@ -31,13 +31,16 @@ The same section: when to run smoke, and the early run of both suites (docs/desi
 After a
 change to the engine's timing rules (packages/engine/src/timeline/, kit
 timing): smoke --examples before the first measure of a timeline/ change
+(measure runs it itself before it queues one and refuses a broken
+example, `--no-smoke-first` queues anyway; round 70); `npm run smoke`
+(`npm run smoke -- --examples`: every example
 =======
-After a
-change to a timing rule, a kit or the lean core (lint:changed asks for
-it): `npm run smoke` before the first measure, table or search; once the
-behaviour is final and committed, before the last measure, `node
-scripts/premerge.ts --only test,logs`: every failure in one run, its
-passes premerge's (round 132); smoke --examples before the first measure of a timeline/ change
+A change to a timing rule, a kit or the lean core takes two runs, which
+lint:changed names: once the behaviour is final and committed, before
+the last measure, `node scripts/premerge.ts --only test,logs` (every
+failure in one run, its passes premerge's; round 132), and before the
+first measure, table or search `npm run smoke`
+(`npm run smoke -- --examples`: every example
 >>>>>>>
 <<<<<<<
 beside its default, and the readings' readers; under
@@ -46,6 +49,13 @@ owner's rules check, the examples; it prints
 =======
 beside its default, and the readings' readers; 2 to
 3 min: the tests that play whole fights; it prints
+>>>>>>>
+<<<<<<<
+when a timeline/ or assumptions.ts change reaches the whole suite, at
+queue time: then stop it and run premerge; it also runs the tests that
+=======
+when a timeline/ or assumptions.ts change reaches the whole suite, at
+queue time; it also runs the tests that
 >>>>>>>
 <<<<<<<
 group: tests/team-order, tests/repair)
