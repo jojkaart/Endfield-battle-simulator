@@ -118,6 +118,8 @@ file: examples/variants/si-gilberta-rossi-akekuri.rules.json
 # gilberta-stronger
 file: examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json
 # gilberta-fast
+file: examples/variants/si-gilberta-rossi-akekuri-precise-stronger.rules.json
+# gilberta-plain
 file: examples/variants/si-gilberta-rossi-akekuri-precise.rules.json
 # gilberta-old
 file: d263f94e:examples/variants/si-gilberta-rossi-akekuri.rules.json
@@ -188,6 +190,19 @@ mv 7 5 Gilberta.u Rossi.u
 # gilberta-fast.finish-over-combo
 = gilberta-fast
 10 Gilberta.u Rossi.u: u:Gilberta & u:Rossi > Gilberta.u Rossi.u
+# gilberta-plain.from-150
+= gilberta-plain
+8 Rossi.b: bf:Si.artful_intent & sp>=150 > Rossi.b
+# gilberta-plain.si-ult-with-akekuri
+= gilberta-plain
+-6 Si.u
+# gilberta-plain.akekuri-ult-alone
+= gilberta-plain
+4 Akekuri.u Si.u: u:Akekuri > Akekuri.u
+# gilberta-plain.rossi-ult-alone
+= gilberta-plain
+5 Gilberta.u Rossi.u: u:Gilberta > Gilberta.u
++6 Si.u: u:Rossi > Rossi.u
 # gilberta-fast.gil-when-ready
 = gilberta-fast
 10 Gilberta.u Rossi.u: u:Gilberta & !c:Rossi > Gilberta.u
@@ -234,7 +249,7 @@ file: examples/variants/si-gilberta-rossi-akekuri.rules.json
 # gilberta-geared-stronger
 file: examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json
 # gilberta-geared-fast
-file: examples/variants/si-gilberta-rossi-akekuri-precise.rules.json
+file: examples/variants/si-gilberta-rossi-akekuri-precise-stronger.rules.json
 
 // Who else in her slot
 @scenario examples/variants/si-pogranichnik-rossi-akekuri

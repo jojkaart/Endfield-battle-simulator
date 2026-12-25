@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 483 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 484 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Fast lists again after round 129: Liino's, and a plain one beside Gilberta
+
+**Goal:** the two fast lists that round 129's rules had weakened: Liino's in Ink
+Melt (−4.1% at 0.3 s) and Gilberta's (nothing at 0.3 s, −4% at 0.45 s).
+
+**Liino in Ink Melt** (0327fa2d): two walks (`neighbour-walk.ts --reactions
+0.2,0.3,0.4,0.5`), from the old fast list and from the casual one. The first
+one's list is taken: on 96 seeds from 700001, both starts, against the old one
++6.1% at 0.2 s, +5.8% at 0.3, +1.8% at 0.4 and +1.5% at 0.5, complexity 59 → 61.
+The other's is stronger from full energy and weaker from none, −2.8% at 0.3 s
+over both. For a casual player it deals 2.1% ± 0.7 more than the casual list, at
+complexity 66 against 56: under the price of a version to play (0.4% a point),
+so not kept.
+
+**Beside Gilberta:** three walks. From the fast list itself: none of 1,370
+neighbours kept. From the casual list: 2.3% behind the fast one over the four
+reactions. From `-stronger`: 3.6% behind, but **nine rules at complexity 40**
+against 64. By the price of a version to play that one wins at every reaction
+tried, so it is `-precise` now and the list before it `-precise-stronger`, as the
+other lists are named. By hand on it (`efsim rules --forms`): Akekuri's combo
+not while her ultimate lasts (complexity 43; without it one check in six failed
+at 0.3 s); saving SP for Rossi's battle skill costs 14%. It is worse than the
+casual list for a casual player (−4.7%) and as in the logs (−4.8%). With Mimino
+in Gilberta's place the same rules deal 34% less than her own list, so they
+aren't a rule for the slot.
+
+**The fast list's Combustion condition went** (rule 3; `--guided --rounds 0`
+named it): the same DPS at 0.2 to 0.6 s, complexity 64 → 61. The ladder's next
+rung, the finish over Rossi's combo, is even at 0.3 s but costs 1.0 to 1.2% at 0.4
+and 0.5 s: kept.
+
+**Learned:** a ladder judged at 0.3 s alone passes over what a condition is for at
+other reactions; and a walk from the plainest list there is found what none from
+the strong ones did.
+
+**Next:** nothing here; the pages stand on today's rules.
 
 ## 2026-12-25: Round 130: the team pages' numbers by script
 
@@ -656,35 +693,3 @@ Liino), and the Finishers' count.
 - **Dead end that led on:** the overlapping ultimates' stops, "held for
   both or for their union?": the logs say they don't overlap at all; the
   rule is the round's second part.
-
-## 2026-12-25: Round 124: an ultimate logged after another operator's stop
-
-Goal: f00d's unaided run was −30.9%; its first cause was Laevatain's
-ultimate, placed 2 s late.
-
-- **The rule** (packages/logs ultimateevent.ts `ultimateEventRead`): a
-  hitless ultimate's cast event is its press or its stop's end. Where
-  another's stop covers half of its own, it was always read as the press.
-  Now, where that other stop has ended and a teammate's hit comes well
-  inside the stop a start at the event would make, it is the stop's end.
-- **Against round 41's dropped diff**
-  (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff): that one
-  read events still inside the other stop the same way (dbae's Xaihi).
-  They show the same evidence and are read wrongly still; the placement
-  then moves Liino's stop to where her beats refute it, so they stay out.
-- **Moved, 2 casts of the development logs:** f00d 60.78 s, plain 855 →
-  870, unaided −30.9 → −7.3%, an ultimate 140 energy short no longer is,
-  Twilight on its own clock now has the kit's 15 s inside. 04d4 139.87 s,
-  plain 919 → 920, but landings of triggers, statuses and teammates' own
-  that the log lacks 13 → 15, and Snowshine's hit at 140.06 s reads 603
-  for 507, as Purrchena's projectile now lands 0.3 s early (at 358.52 s
-  too). The hold-outs unchanged.
-- **What it uncovered:** f00d's damage 0.1 → −0.5%, one burst of Si's.
-  About 2 s of hold is missing before 65.6 s, near the 1.93 s during which
-  the two ultimates' stops overlap (docs/open-problems.md "f00d's clocks").
-- The review (another agent) found that a start clamped to the other
-  stop's start let the new stop run past the event; fixed with a made-up
-  case as a test. The older branch beside it (logged at the other stop's
-  end) did the same and takes the same fix: one cast, 4d60's Zhuang Fangyi
-  at 157.42 s, plain 989 → 991, damage +1.7 → +1.5%; no other development
-  log and no hold-out moves.

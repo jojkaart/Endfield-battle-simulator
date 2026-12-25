@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-25: Fast lists again after round 129: Liino's, and a plain one beside Gilberta](2026-12-25-13-fast-lists-again-after-round-129-liino-s-and-a-plain-one.md)
 - [2026-12-25: Round 130: the team pages' numbers by script](2026-12-25-11-round-130-the-team-pages-numbers-by-script.md)
 - [2026-12-25: Round 129: Liino in Wulfgard's slot, her volley in the air, and what an attack press casts](2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md)
 - [2026-12-25: Round 126: every team's list again, for one ultimate at a time](2026-12-25-09-round-126-every-team-s-list-again-for-one-ultimate-at-a-time.md)
