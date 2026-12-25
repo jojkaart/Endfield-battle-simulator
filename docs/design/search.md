@@ -172,7 +172,13 @@ the guided widths make sure a wider beam at least keeps what a narrower
 one found. Ratchets
 (tests/slow/search-beams.test.ts): the best of w/2, w, 2w at 2w within 1%
 of that at w; one width alone, 2w within 2% of w (duo and si-laevatain's
-first 10 s at w = 4).
+first 10 s at w = 4, the latter with two ultimates' stops over each other,
+as when the bound was set). Since round 124 ultimates follow each other,
+and one width alone does worse on that fight: 564,877 / 825,618 / 748,915 /
+860,756 at 2 / 4 / 8 / 16 (its own bound: 10%), and over 20 s 1,891,047 at
+24 against 1,751,614 at 32. The beam drops the better order of the two
+ultimates ([open-problems](../open-problems.md), "The timeline search").
+Rule lists don't use this search.
 
 **A full team** (si-laevatain-liino-gilberta, 20 s): beams 6 / 12 / 24
 took 36 / 85 / 172 s (1,306 / 3,050 / 5,283 states, heap under 400 MB),

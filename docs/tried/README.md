@@ -383,3 +383,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-24-one-running-core.diff](2026-12-24-one-running-core.diff): rounds 109 and 115: one running lean core for all
   fights of a process, loaded anew when another plays: a gear step ×0.97 and ×0.99, a guided search and a candidate
   undecided.
+- [2026-12-25-search-waiting-ultimate.diff](2026-12-25-search-waiting-ultimate.diff): round 124: the timeline search
+  offers an ultimate that waits for another's cinematic beside what can start now: a single width moves both ways, the
+  10 s case it was for doesn't.

@@ -200,6 +200,32 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
 
+## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
+
+`efsim search` only (engine planning/search.ts); rule lists and their guided search don't use it. Since an ultimate
+waits for another's cinematic (`ultimate-in-stop`), one beam width alone can find much less than a narrower one. Si and
+Laevatain, both ultimates ready at the start:
+
+| Fight | reading | width 2 | 4 | 8 | 12 | 16 | 24 | 32 |
+|---|---|---|---|---|---|---|---|---|
+| 10 s | `overlaps` | 959,521 | 971,540 | 1,053,826 | 1,058,210 | 1,055,475 | 1,058,210 | 1,058,210 |
+| 10 s | `waits` | 564,877 | 825,618 | **748,915** | 855,845 | 860,756 | 860,756 | 860,756 |
+| 20 s | `overlaps` | 1,568,748 | 1,750,803 | 1,834,540 | 1,873,479 | 1,873,479 | 1,838,923 | 1,838,923 |
+| 20 s | `waits` | 1,326,101 | 1,421,792 | 1,523,069 | 1,518,394 | 1,595,298 | 1,891,047 | **1,751,614** |
+
+At 10 s width 4 begins with Si's ultimate and Laevatain's right after, width 8 with Laevatain's and Si's 4 s later. What
+`efsim search` returns is safer: each of its three widths is guided by the best so far, and it keeps the best (within
+1%, tests/slow/search-beams.test.ts, which also holds the 10 s fight's own bound).
+
+- **Ruled out:** a change of the search's code (`overlaps` gives the old numbers at every width); states taken for equal
+  (the cinematic's end is in the state's key as long as it lies ahead); an order that isn't offered (both are, at frame
+  0, and what the others can do meanwhile is). While something else can start, the waiting ultimate itself isn't offered;
+  offering it leaves the 10 s fight as it is up to width 24 and moves the 20 s one both ways (width 8 1,523,069 →
+  1,654,082, width 24 1,891,047 → 1,667,340: docs/tried/2026-12-25-search-waiting-ultimate.diff).
+- **Still possible:** the ranking. The beam ranks by the damage so far and a small price on what a state holds, and the
+  line that spends 4 s on two cinematics first is behind for as long. A running ultimate's worth, or a rollout, would
+  see it (docs/design/search.md "How far to trust a result").
+
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
 Four logs with her (the only usable ones among 20 screened exports: ZMDLogs has no profile list of her yet),

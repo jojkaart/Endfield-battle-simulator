@@ -65,6 +65,12 @@ Melt −5.5% ± 0.6, Si-Mimino-Rossi-Akekuri −4.7% ± 0.4, Typhoeus-Kay −3.6
 0.5, Estella −2.2% ± 0.4, Typhoeus-Perlica +0.1% ± 0.3. They were searched
 when ultimates could overlap; new searches come next.
 
+**The timeline search** (`efsim search`, not the rule lists) finds the better
+order of two ultimates less reliably now; what it returns, the best of three
+widths, still holds. Its strict bound stays on the old reading, the new case
+has a bound of its own ([open-problems](open-problems.md), "The timeline
+search").
+
 **A finding that didn't hold:** three tight chains with Arcane seemed to fit
 only by her cinematic. In one she plays her second ultimate, whose cinematic
 is as long as its stop, and one fits both ways; e82d is the only one left.
