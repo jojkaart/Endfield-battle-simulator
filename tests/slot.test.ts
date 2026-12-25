@@ -215,7 +215,7 @@ describe("the run", () => {
   const question: SlotQuestion = {
     scenario,
     second: readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri-zero.scenario.json")),
-    list: readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json")),
+    list: fixedRules("akekuri-precise"),
     lists: [],
     slot: id("Mimino"),
     candidates: [id("Perlica")],
@@ -283,7 +283,7 @@ describe("the run", () => {
 
   it("the second search has everyone's lists to begin with, the first only the given ones; the better list is played", () => {
     // Perlica's searches find nothing good, the others' first does.
-    const good = readRuleList(join(ROOT, "examples/variants/si-mimino-rossi-akekuri-casual.rules.json"));
+    const good = fixedRules("akekuri-casual");
     search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(good, team) : forTeam(weak, team)));
     const casual = PLAYER_PROFILES.casual;
     const team = scenario.team.map((build) => (build.operator === id("Mimino") ? { ...build, potential: 3 } : build));

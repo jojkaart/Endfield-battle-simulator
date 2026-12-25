@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Akekuri, Ardelia: Ink Melt with Akekuri in Wulfgard's place, for the player with fast reactions (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). Round 126 (2026-12-25), searched with one ultimate at a time, judged at reactions of 0.2 to 0.5 s. The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Si", "cast": "battle"}],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Akekuri"}, "do": [{"operator": "Akekuri", "cast": "battle"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "battle"}]},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Laevatain", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"all": [{"infliction": {"element": "heat"}}, {"sp": {"below": 150}}]}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}}
+  ]
+}

@@ -20,6 +20,9 @@ export const FIXED_RULES = {
   akekuri: "examples/si-mimino-rossi-akekuri",
   /** The Akekuri team's list of round 98 without its guards: presses cut their operator's own ultimate short. */
   "akekuri-unguarded": "examples/si-mimino-rossi-akekuri",
+  /** The Akekuri team's two lists of round 118, the precise and the casual one: other damage than each other. */
+  "akekuri-precise": "examples/si-mimino-rossi-akekuri",
+  "akekuri-casual": "examples/si-mimino-rossi-akekuri",
   /** The Gilberta team's list of round 123: without the condition on Akekuri's combo a casual player cuts her ultimate short. */
   gilberta: "examples/variants/si-gilberta-rossi-akekuri",
 } as const;

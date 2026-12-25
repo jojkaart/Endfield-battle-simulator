@@ -1,23 +1,17 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Laevatain, Si, Akekuri, Ardelia for the precise player: guided searches, then without the rule pressing Akekuri's battle skill, which gained nothing (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). 71,401 DPS over 300 s, the mean of both starts, 64 seeds from 120001 (2026-12-25).",
-  "opener": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Si", "cast": "battle"}, {"operator": "Laevatain", "cast": "battle"}],
+  "description": "Laevatain, Si, Akekuri, Ardelia: Ink Melt with Akekuri in Wulfgard's place, for the casual player (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). Round 126 (2026-12-25), searched with one ultimate at a time from a plain form by hand. The numbers are on the page. The example checks pass.",
+  "opener": [],
   "rules": [
-    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
-    {"when": {"all": [{"status": "corrosion"}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
-    {"when": {"all": [{"ultimate": "Laevatain"}, {"not": {"combo": "Akekuri"}}]}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Ardelia"}, {"combo": "Laevatain"}, {"sp": {"atLeast": 100}}]}, "do": {"operator": "Ardelia", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Laevatain", "cast": "battle"}},
     {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
-    {"when": {"all": [{"combo": "Akekuri"}, {"sp": {"below": 100}}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 11}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"ultimate": "Laevatain"}, {"status": "corrosion"}]}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
     {"when": {"ultimate": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Si"}, {"status": "combustion"}]}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"not": {"all": [{"staggered": true}, {"any": [{"sp": {"atLeast": 200}}, {"combo": "Akekuri"}]}]}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
-    {"when": {"all": [{"status": "corrosion"}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
     {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
-    {"when": {"all": [{"combo": "Akekuri"}, {"since": {"operator": "Akekuri", "cast": "ultimate", "atLeast": 10}}]}, "do": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Akekuri", "cast": "combo"}]},
-    {"when": {"combo": "Ardelia"}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Ardelia", "cast": "combo"}]},
-    {"when": {"all": [{"sp": {"atLeast": 150}}, {"infliction": {"element": "heat"}}, {"buff": {"operator": "Si", "buff": "artful_intent"}}, {"not": {"status": "combustion"}}]}, "do": {"operator": "Laevatain", "cast": "battle"}},
-    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Laevatain", "cast": "battle"}}
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"all": [{"not": {"combo": "Akekuri"}}, {"infliction": {"element": "heat"}}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]}
   ]
 }

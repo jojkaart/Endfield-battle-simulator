@@ -1,0 +1,16 @@
+{
+  "$schema": "../../../schemas/rules.schema.json",
+  "description": "A fixed-shape list for tests: examples/variants/si-mimino-rossi-akekuri-casual.rules.json as round 123 left it.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": [{"operator": "Akekuri", "cast": "combo"}, {"operator": "Mimino", "cast": "battle"}]},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Akekuri"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Rossi"}, {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}
