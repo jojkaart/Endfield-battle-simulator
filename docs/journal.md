@@ -59,8 +59,17 @@ The check: about 5 s.
 have been spared, 43%; over the last 18 merges 116 of 252, 46%. Under the half the point asks for, and nothing in a
 round that changes the core, the usual one.
 
+**The code review** found five real errors, all fixed. The first would have cost the most: 128 lines of the .forms files
+named a rule by its number alone, so with another list in the example all 22 ablations of two pages still parsed and
+`-8` dropped Akekuri's combo under the name `no-akekuri-battle`. Such a line names the rule's presses now
+(`-8 Akekuri.b`) and is refused when they differ, and so is a case that plays what its base plays. Then: a page could get the hash of a core
+changed while it was played; words edited during a fill were overwritten; `-3.0%` with a keyboard's minus became
+`-−3.0%`; a scenario without its start from zero was compared over other starts. A fill also prints the numbers whose
+words may no longer fit (another sign, across two standard errors, by more than a point or 1% of a DPS).
+
 **Would a test notice?** Of 20 faults put into the two files, five passed at first (own and credited swapped, the full
-start alone, the shares' seeds, a changed start from zero, what the lists compile to). Each has its test now.
+start alone, the shares' seeds, a changed start from zero, what the lists compile to). Each has its test now, and so have the review's findings, but for three about what the hashes are made of: the core's
+files read once before the first fight and without tries.rs, and the model's names among the kits.
 
 **Dead ends.** Keeping old means in the .forms file so that a gain over an older engine's number could still move with
 the new list: machinery for numbers that only grow older. The page's head first called the code uncommitted when only

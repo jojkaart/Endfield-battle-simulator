@@ -2,8 +2,9 @@
 // a rule changed (docs/design/rules.md "Many lists in one file"). `efsim rules --forms` plays them as a table, and
 // scripts/team-pages.ts the ones a team page's numbers ask for.
 import { readFileSync } from "node:fs";
-import { type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { zeroCompanion } from "./assume.ts";
+import { PLAYER_NAMES } from "./player.ts";
 import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
 import { scenarioFile } from "./simulate.ts";
 import { inSlot } from "./slot.ts";
@@ -16,6 +17,8 @@ export interface Seeds {
 /** A case of a forms file: a list, and what it is played on. */
 export interface Form {
   readonly name: string;
+  /** Where it stands, for a refusal: "x.forms: line 12, case no-combo". */
+  readonly at: string;
   readonly list: RuleList;
   /** The case it was copied from. */
   readonly copyOf?: string;
@@ -100,7 +103,7 @@ function cue(text: string): PolicyCue {
     if (kind === "inf") return { infliction: bound };
   }
   const colon = text.indexOf(":");
-  const named = CUES[text.slice(0, colon)];
+  const named = Object.hasOwn(CUES, text.slice(0, Math.max(colon, 0))) ? CUES[text.slice(0, colon)] : undefined;
   if (!named) throw new Error(`no condition is written "${text}"`);
   return named(text.slice(colon + 1));
 }
@@ -122,11 +125,21 @@ function rule(text: string): PolicyRule {
   return { when: cue(text.slice(0, arrow)), do: steps.length === 1 ? (steps[0] as PolicyStep) : steps };
 }
 
+/** A rule's presses as a numbered line names them, whatever the button shows: "Arcane.b Arcane.c". */
+const pressesOf = ({ do: steps }: PolicyRule): string => [steps].flat().map(({ operator, cast }) => `${operator}.${Object.keys(CASTS).find((key) => CASTS[key] === cast) ?? cast}`).join(" ");
+
+/** The player who takes so many seconds for everything: "0.45". */
+export const isReaction = (name: string): boolean => /^\d\.\d+$/.test(name) && String(Number(name)) === name;
+
 /** `512 from 400001`, then the players it is for. */
 function seedsLine(text: string): { readonly seeds: Seeds; readonly players: readonly string[] } {
   const [, count, first, players] = /^(\d+) from (\d+)(?: for (.+))?$/.exec(text) ?? [];
   if (!count) throw new Error("seeds are written: @seeds 512 from 400001, or … for <player> <player>");
-  return { seeds: { count: Number(count), first: Number(first) }, players: players?.split(/\s+/) ?? [] };
+  const named = players?.split(/\s+/) ?? [];
+  const known: readonly string[] = [...PLAYER_NAMES, "shares"];
+  const unknown = named.find((name) => !known.includes(name) && !isReaction(name));
+  if (unknown !== undefined) throw new Error(`nobody plays as ${unknown} (${known.join(", ")}, or a reaction as 0.45)`);
+  return { seeds: { count: Number(count), first: Number(first) }, players: named };
 }
 
 type Draft = { -readonly [K in keyof Form]: Form[K] } & { list: RuleList & { rules: PolicyRule[] } };
@@ -139,8 +152,22 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
     if (Number(n) < 1 || Number(n) > most) throw new Error(`there is no rule ${n} of ${rules.length}`);
     return Number(n) - 1;
   };
-  const take = (list: RuleList) => (form.list = { ...list, rules: [...list.rules] });
+  /**
+   * The place of the rule a line means. It names the rule's presses too: another list under the same numbers would
+   * otherwise make another experiment of the line without a word.
+   */
+  const meant = (n: string | undefined, named: string | undefined): number => {
+    const at = place(n);
+    const is = pressesOf(rules[at] as PolicyRule);
+    if (named?.trim() !== is) throw new Error(`rule ${n} is ${is}, ${named ? `not ${named.trim()}` : "which the line has to name"}`);
+    return at;
+  };
+  const take = (list: RuleList) => {
+    if (rules.length > 0 || form.list.opener.length > 0) throw new Error("the list a case starts from stands above its other lines");
+    form.list = { ...list, rules: [...list.rules] };
+  };
   const [, key, value = ""] = /^(=|file:|opener:|controlled:|without:|build:)(?:\s+(.*))?$/.exec(line) ?? [];
+  if (key && key !== "opener:" && !value) throw new Error(`${key} what?`);
   if (key === "=") {
     take(find(value).list);
     form.copyOf = value;
@@ -150,16 +177,16 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
   else if (key === "without:") form.without = value;
   else if (key === "build:") form.builds = [...form.builds, value];
   else {
-    const [, dropped] = /^-(\d+)$/.exec(line) ?? [];
-    const [, from, to] = /^mv (\d+) (\d+)$/.exec(line) ?? [];
-    const [, added, before, text = line] = /^(\+?)(\d+) (.*)$/.exec(line) ?? [];
-    if (dropped) rules.splice(place(dropped), 1);
+    const [, dropped, gone] = /^-(\d+)(?: (.*))?$/.exec(line) ?? [];
+    const [, from, to, moving] = /^mv (\d+) (\d+)(?: (.*))?$/.exec(line) ?? [];
+    const [, added, n, rest = ""] = /^(\+?)(\d+) (.*)$/.exec(line) ?? [];
+    const [, named, text = rest] = /^((?:[A-Z][\w ]*?\.[a-z]+ ?)+): (.*)$/.exec(rest) ?? [];
+    if (dropped) rules.splice(meant(dropped, gone), 1);
     else if (from) {
-      const [moved] = rules.splice(place(from), 1);
+      const [moved] = rules.splice(meant(from, moving), 1);
       rules.splice(place(to, rules.length + 1), 0, moved as PolicyRule);
-    } else if (added) rules.splice(place(before, rules.length + 1), 0, rule(text));
-    else if (before) rules[place(before)] = rule(text);
-    else rules.push(rule(text));
+    } else if (n) rules.splice(meant(n, named), added ? 0 : 1, rule(text));
+    else rules.push(rule(line));
   }
 }
 
@@ -184,17 +211,23 @@ export function parseForms(text: string): Form[] {
       } else if (line.startsWith("# ")) {
         const name = line.slice(2).trim();
         if (/[\s/]/.test(name) || forms.some((form) => form.name === name)) throw new Error(`a case's name is one word without a slash, and its own: ${name}`);
-        forms.push({ name, list: { opener: [], rules: [] }, builds: [], seeds, ...(scenario && { scenario }) });
+        forms.push({ name, at: `line ${i + 1}, case ${name}`, list: { opener: [], rules: [] }, builds: [], seeds, ...(scenario && { scenario }) });
       } else {
         const form = forms.at(-1);
         if (!form) throw new Error("a case starts with its name: # name");
         apply(form, line, find);
       }
     } catch (error) {
-      throw new Error(`line ${i + 1}, ${line}: ${(error as Error).message}`, { cause: error });
+      const inCase = forms.length > 0 ? `, case ${forms.at(-1)?.name}` : "";
+      throw new Error(`line ${i + 1}${inCase}, ${line}: ${(error as Error).message}`, { cause: error });
     }
   });
-  return forms.map((form) => ({ ...form, list: checkedRuleList(form.list, form.name) }));
+  const plays = ({ list, scenario, controlled, without, builds }: Form) => JSON.stringify([list, scenario, controlled, without, builds]);
+  for (const form of forms) {
+    const base = forms.find(({ name }) => name === form.copyOf);
+    if (base && plays(base) === plays(form)) throw new Error(`${form.at}: plays what ${base.name} plays`);
+  }
+  return forms.map((form) => ({ ...form, list: checkedRuleList(form.list, form.at) }));
 }
 
 /** A forms file's cases; `<file>:<name>,<name>` those alone. */
@@ -202,7 +235,7 @@ export function readForms(spec: string): Form[] {
   const [, file = spec, names] = /^(.+\.forms):(.+)$/.exec(spec) ?? [];
   let forms: Form[];
   try {
-    forms = parseForms(readFileSync(file, "utf8"));
+    forms = parseForms(readFileSync(file, "utf8")).map((form) => ({ ...form, at: `${file}: ${form.at}` }));
   } catch (error) {
     throw new Error(`${file}: ${(error as Error).message}`, { cause: error });
   }
@@ -215,8 +248,16 @@ export function readForms(spec: string): Form[] {
 
 /** The case as a row of `rules`' table: its list, its scenario and that from zero energy. `read`: a scenario file as the command plays it. */
 export function formRow(data: GameData, form: Form, read: (file: string) => TimelineScenario, given?: string): TableRow & { readonly scenario: TimelineScenario } {
+  try {
+    return rowOf(data, form, read, given);
+  } catch (error) {
+    throw new Error(`${form.at}: ${(error as Error).message}`, { cause: error });
+  }
+}
+
+function rowOf(data: GameData, form: Form, read: (file: string) => TimelineScenario, given?: string): TableRow & { readonly scenario: TimelineScenario } {
   const file = form.scenario === undefined ? given : `${form.scenario}.scenario.json`;
-  if (file === undefined) throw new Error(`${form.name}: no scenario (@scenario <path> above it)`);
+  if (file === undefined) throw new Error("no scenario (@scenario <path> above it)");
   const zero = zeroCompanion(file);
   const { without } = form;
   const readTeam = (one: string): TimelineScenario => {
@@ -224,8 +265,14 @@ export function formRow(data: GameData, form: Form, read: (file: string) => Time
     return without === undefined ? fight : inSlot(fight, teamOperator(data, fight.team.map(({ operator }) => operator), without), null);
   };
   let starts: Pick<ScenarioVariant, "scenario" | "alsoScenario"> = { scenario: readTeam(file), ...(zero && { alsoScenario: readTeam(zero) }) };
-  if (form.controlled) starts = controlledVariant(data, starts.scenario, starts.alsoScenario, form.controlled);
-  for (const build of form.builds) starts = buildVariant(data, starts.scenario, starts.alsoScenario, build);
+  const fightOf = ({ scenario }: typeof starts) => JSON.stringify({ ...scenario, controlled: scenario.controlled ?? scenario.team[0]?.operator });
+  const change = (now: typeof starts, what: string) => {
+    if (fightOf(now) === fightOf(starts)) throw new Error(`${what} changes nothing`);
+    starts = now;
+  };
+  if (form.controlled) change(controlledVariant(data, starts.scenario, starts.alsoScenario, form.controlled), `controlled: ${form.controlled}`);
+  for (const build of form.builds) change(buildVariant(data, starts.scenario, starts.alsoScenario, build), `build: ${build}`);
   const { scenario, alsoScenario } = starts;
-  return { label: form.name, list: form.list, scenario, ...(alsoScenario && { alsoScenario }), parts: { list: form.name, scenario: file } };
+  const list = resolveRuleList(data, scenario.team.map(({ operator }) => operator), form.list);
+  return { label: form.name, list, scenario, ...(alsoScenario && { alsoScenario }), parts: { list: form.name, scenario: file } };
 }

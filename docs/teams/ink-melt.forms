@@ -27,37 +27,37 @@ c:Si > Si.c
 @seeds 160 from 31001
 # wulf-ready
 = list
-4 u:Wulfgard > Wulfgard.u
+4 Wulfgard.u: u:Wulfgard > Wulfgard.u
 # no-wulf-ult
 = list
--4
+-4 Wulfgard.u
 # apart
 = list
-3 u:Laevatain > Laevatain.u
-+3 u:Si > Si.u
+3 Si.u Laevatain.u: u:Laevatain > Laevatain.u
++3 Laevatain.u: u:Si > Si.u
 # heat
 = list
-10 inf:heat > Laevatain.b Laevatain.c
+10 Laevatain.b Laevatain.c: inf:heat > Laevatain.b Laevatain.c
 # no-ardelia-b
 = list
--2
+-2 Ardelia.b
 # ardelia-u
 = list
-+5 u:Ardelia > Ardelia.u
++5 Laevatain.b: u:Ardelia > Ardelia.u
 # no200
 = list
--5
+-5 Laevatain.b
 # no10
 = list
--10
+-10 Laevatain.b Laevatain.c
 # opener-old
 = list
 opener: Ardelia.b Si.b Laevatain.b
 # combos-first
 = list
-mv 7 2
-mv 8 3
-mv 9 4
+mv 7 2 Laevatain.c
+mv 8 3 Si.c
+mv 9 4 Wulfgard.c
 
 @seeds 128 from 400001
 # list.star-of-tomorrow
@@ -100,4 +100,4 @@ file: examples/variants/ink-melt-akekuri-precise.rules.json
 @seeds 128 from 31001
 # akekuri-fast.no-akekuri-battle
 = akekuri-fast
-2 u:Akekuri > Akekuri.u Laevatain.b
+2 Akekuri.b Akekuri.u Laevatain.b: u:Akekuri > Akekuri.u Laevatain.b

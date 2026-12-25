@@ -54,15 +54,33 @@ describe("a list in the short notation", () => {
 
   it("changes a rule of the case it copies, by its number as the lines above left it", () => {
     const changed = (...lines: string[]) => presses(caseOf(`${FOUR}# x\n= four\n${lines.join("\n")}`));
-    expect(changed()).toEqual(["Si combo", "Rossi combo", "Si ultimate", "Rossi battle"]);
-    expect(changed("2 c:Akekuri > Akekuri.c Si.b")).toEqual(["Si combo", "Akekuri combo, Si battle", "Si ultimate", "Rossi battle"]);
-    expect(changed("-1", "-1")).toEqual(["Si ultimate", "Rossi battle"]);
-    expect(changed("+1 u:Rossi > Rossi.u")).toEqual(["Rossi ultimate", "Si combo", "Rossi combo", "Si ultimate", "Rossi battle"]);
-    expect(changed("+5 u:Rossi > Rossi.u").at(-1)).toBe("Rossi ultimate");
-    expect(changed("mv 4 1")).toEqual(["Rossi battle", "Si combo", "Rossi combo", "Si ultimate"]);
-    expect(changed("mv 1 4")).toEqual(["Rossi combo", "Si ultimate", "Rossi battle", "Si combo"]);
+    expect(presses(caseOf(FOUR))).toEqual(["Si combo", "Rossi combo", "Si ultimate", "Rossi battle"]);
+    expect(changed("2 Rossi.c: c:Akekuri > Akekuri.c Si.b")).toEqual(["Si combo", "Akekuri combo, Si battle", "Si ultimate", "Rossi battle"]);
+    expect(changed("-1 Si.c", "-1 Rossi.c")).toEqual(["Si ultimate", "Rossi battle"]);
+    expect(changed("+1 Si.c: u:Rossi > Rossi.u")).toEqual(["Rossi ultimate", "Si combo", "Rossi combo", "Si ultimate", "Rossi battle"]);
+    expect(changed("u:Rossi > Rossi.u").at(-1)).toBe("Rossi ultimate");
+    expect(changed("mv 4 1 Rossi.b")).toEqual(["Rossi battle", "Si combo", "Rossi combo", "Si ultimate"]);
+    expect(changed("mv 1 4 Si.c")).toEqual(["Rossi combo", "Si ultimate", "Rossi battle", "Si combo"]);
+    expect(changed("2 Rossi.c: c:Akekuri > Akekuri.c Si.b[Move: 1]", "2 Akekuri.c Si.b: sp>=100 > Si.b")[1]).toBe("Si battle");
     // The case it is made from stays as it was.
-    expect(presses(caseOf(`${FOUR}# x\n= four\n-1`, "four"))).toHaveLength(4);
+    expect(presses(caseOf(`${FOUR}# x\n= four\n-1 Si.c`, "four"))).toHaveLength(4);
+  });
+
+  it("is refused where another list has put another rule under the number", () => {
+    const refused = (line: string) => () => parseForms(`${FOUR}# x\n= four\n${line}`);
+    expect(refused("-1 Rossi.c")).toThrow(/line 8, .*rule 1 is Si\.c, not Rossi\.c/);
+    expect(refused("-1")).toThrow(/rule 1 is Si\.c, which the line has to name/);
+    expect(refused("2 Si.c: c:Rossi > Rossi.c")).toThrow(/rule 2 is Rossi\.c, not Si\.c/);
+    expect(refused("+2 c:Rossi > Rossi.c")).toThrow(/rule 2 is Rossi\.c, which/);
+    expect(refused("mv 3 1 Si.b")).toThrow(/rule 3 is Si\.u, not Si\.b/);
+  });
+
+  it("is refused where it plays what the case it copies plays", () => {
+    expect(() => parseForms(`${FOUR}# x\n= four\n1 Si.c: c:Si > Si.c`)).toThrow(/line 6, case x: plays what four plays/);
+    expect(() => parseForms(`${FOUR}# x\n= four\ncontrolled: Si`)).not.toThrow();
+    const row = (line: string) => () => formRow(data, caseOf(`@scenario ${SCENARIO}\n${FOUR}# x\n= four\n${line}`), readScenario);
+    expect(row("controlled: Si")).toThrow(/controlled: Si changes nothing/);
+    expect(row("build: Si.level=90")).toThrow(/build: Si\.level=90 changes nothing/);
   });
 
   it("refuses a line it can't read whole, by its number", () => {
@@ -70,8 +88,12 @@ describe("a list in the short notation", () => {
     expect(refused("c:Si > Si.c Rossi")).toThrow(/line 8, .*no press is written "Rossi"/);
     expect(refused("combo Si > Si.c")).toThrow(/no condition is written "combo Si"/);
     expect(refused("c:Si, Si.c")).toThrow(/a rule is written/);
-    expect(refused("-5")).toThrow(/there is no rule 5 of 4/);
-    expect(refused("mv 5 1")).toThrow(/there is no rule 5 of 4/);
+    expect(refused("constructor:x > Si.c")).toThrow(/no condition is written "constructor:x"/);
+    expect(refused("-5 Si.c")).toThrow(/there is no rule 5 of 4/);
+    expect(refused("mv 5 1 Si.c")).toThrow(/there is no rule 5 of 4/);
+    expect(refused("mv 1 5 Si.c")).toThrow(/there is no rule 5 of 3/);
+    expect(refused("controlled:")).toThrow(/line 8, .*controlled: what\?/);
+    expect(refused("-1 Si.c\n= four")).toThrow(/line 9, .*stands above its other lines/);
     expect(refused("= later")).toThrow(/no case later above/);
     expect(refused("s:burning > Si.c")).toThrow(/x: .*status/);
     expect(() => parseForms("# a\n# a")).toThrow(/a case's name/);
@@ -86,6 +108,17 @@ describe("a case's fight", () => {
     const both = "@seeds 512 from 400001\n@seeds 128 from 1 for 0.1 0.2";
     expect(seedsOf(both)).toEqual({ "": { count: 512, first: 400001 }, "0.1": { count: 128, first: 1 }, "0.2": { count: 128, first: 1 } });
     expect(seedsOf(`${both}\n@seeds 16 from 7`)).toEqual({ "": { count: 16, first: 7 } });
+  });
+
+  it("has no seeds for a player there isn't", () => {
+    expect(() => seedsOf("@seeds 16 from 7 for casual casul")).toThrow(/line 1, .*nobody plays as casul \(tight, /);
+    expect(() => seedsOf("@seeds 16 from 7 for 0.10")).toThrow(/nobody plays as 0\.10/);
+    expect(Object.keys(seedsOf("@seeds 16 from 7 for casual tight shares"))).toEqual(["casual", "tight", "shares"]);
+  });
+
+  it("is refused with a name nobody of the team or no button has, by its case", () => {
+    const row = (line: string) => () => formRow(data, caseOf(`@scenario ${SCENARIO}\n# x\n${line}`), readScenario);
+    for (const wrong of ["c:Rosi > Si.c", "c:Si > Rosi.c", "bf:Si.artful_intnt > Si.b", "sp>=100 > Si.b[Nope]", "controlled: Rosi", "without: Rosi", "build: Rosi.level=1"]) expect(row(wrong), wrong).toThrow(/^line 2, case x: /);
   });
 
   it("is on both starts of its scenario, with the operator controlled, the build changed or the slot empty", () => {
@@ -120,23 +153,24 @@ describe("efsim rules --forms", () => {
 
   it("plays the cases against the first, each on its own scenario or else the given one", async () => {
     const own = `@scenario examples/ink-melt\n# ink\nc:Si > Si.c\n`;
-    const { said } = await run(`${FOUR}# no-combo\n= four\n-1\n${own}`, SHORT, [`${SCENARIO}.scenario.json`]);
+    const { said } = await run(`${FOUR}# no-combo\n= four\n-1 Si.c\n${own}`, SHORT, [`${SCENARIO}.scenario.json`]);
     expect(said).toMatch(/^ *1 +four /m);
     expect(said).toMatch(/#2 no-combo: the objective/);
     expect(said).toMatch(/#3 ink: Laevatain, /);
-    await expect(run(`${FOUR}# b\n= four`, SHORT)).rejects.toThrow(/four: no scenario/);
+    await expect(run(`${FOUR}# b\n= four\n-1 Si.c`, SHORT)).rejects.toThrow(/four: no scenario/);
   });
 
   it("writes one case as a rules file", async () => {
-    const { list, said } = await run(`@scenario ${SCENARIO}\n${FOUR}# b\n= four\n-1`, { out: "" }, [], ":four");
+    const { list, said } = await run(`@scenario ${SCENARIO}\n${FOUR}# b\n= four\n-1 Si.c`, { out: "" }, [], ":four");
     expect(said).toMatch(/the case four/);
     const team = readScenario(`${SCENARIO}.scenario.json`).team.map(({ operator }) => operator);
     expect(resolveRuleList(data, team, list as RuleList).rules).toEqual(resolveRuleList(data, team, caseOf(FOUR).list).rules);
   });
 
   it("says what it doesn't take", async () => {
-    const both = `@scenario ${SCENARIO}\n${FOUR}# b\n= four`;
+    const both = `@scenario ${SCENARIO}\n${FOUR}# b\n= four\n-1 Si.c`;
     await expect(run(both, { "by-kind": true })).rejects.toThrow(/not with --by-kind/);
+    await expect(run(both, { also: "x.scenario.json" })).rejects.toThrow(/not with --also/);
     await expect(run(both, {}, ["a", "b"])).rejects.toThrow(/not with a rules file/);
     await expect(run(both, { out: "" })).rejects.toThrow(/--out writes one case/);
     await expect(run(both, {}, [], ":four")).rejects.toThrow(/name two at least/);

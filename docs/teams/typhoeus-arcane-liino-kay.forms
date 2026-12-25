@@ -23,91 +23,91 @@ file: d263f94e:examples/typhoeus-arcane-liino-kay.rules.json
 @seeds 256 from 31001
 # casual.L-when-ready
 = casual
-5 u:Liino > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino > Liino.u Kay.u
 # casual.arcane200
 = casual
-11 sp>=200 > Arcane.b
+11 Arcane.b: sp>=200 > Arcane.b
 # casual.arcane300
 = casual
-11 sp>=300 > Arcane.b
+11 Arcane.b: sp>=300 > Arcane.b
 # casual.no-arcane-battle
 = casual
--11
+-11 Arcane.b
 # casual.kay-when-ready
 = casual
-5 u:Liino & stg>=70 > Liino.u
-+6 u:Kay > Kay.u
+5 Liino.u Kay.u: u:Liino & stg>=70 > Liino.u
++6 Arcane.u: u:Kay > Kay.u
 # casual.T-when-ready
 = casual
-7 u:Typhoeus > Typhoeus.u
+7 Typhoeus.u: u:Typhoeus > Typhoeus.u
 # casual.T-combo-alone
 = casual
-1 c:Typhoeus > Typhoeus.c
+1 Typhoeus.c Arcane.b Arcane.c: c:Typhoeus > Typhoeus.c
 # casual.no-liino-battle
 = casual
--8
+-8 Liino.b
 # casual.kay-1weapon
 = casual
-9 stk:Kay.weapons<2 > Kay.b
+9 Kay.b: stk:Kay.weapons<2 > Kay.b
 # casual.tb-no-arrows
 = casual
-10 !bf:Typhoeus.hovering > Typhoeus.b
+10 Typhoeus.b: !bf:Typhoeus.hovering > Typhoeus.b
 # casual.tb-air
 = casual
-10 stk:Typhoeus.arrows>=1 > Typhoeus.b
+10 Typhoeus.b: stk:Typhoeus.arrows>=1 > Typhoeus.b
 # casual.ults-first
 = casual
-mv 5 1
-mv 6 2
-mv 7 3
+mv 5 1 Liino.u Kay.u
+mv 6 2 Arcane.u
+mv 7 3 Typhoeus.u
 # casual.no-arcane-combo-alone
 = casual
--2
+-2 Arcane.c
 # casual.bar-60
 = casual
-5 u:Liino & (stag|stg>=60) > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino & (stag|stg>=60) > Liino.u Kay.u
 # casual.bar-65
 = casual
-5 u:Liino & (stag|stg>=65) > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino & (stag|stg>=65) > Liino.u Kay.u
 # casual.bar-75
 = casual
-5 u:Liino & (stag|stg>=75) > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino & (stag|stg>=75) > Liino.u Kay.u
 # casual.bar-80
 = casual
-5 u:Liino & (stag|stg>=80) > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino & (stag|stg>=80) > Liino.u Kay.u
 # casual.bar-90
 = casual
-5 u:Liino & (stag|stg>=90) > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino & (stag|stg>=90) > Liino.u Kay.u
 
 @seeds 128 from 31001
 # fast.L-when-ready
 = fast
-5 u:Liino > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino > Liino.u Kay.u
 # fast.L-70
 = fast
-5 u:Liino & (stag|stg>=70) > Liino.u Kay.u
+5 Liino.u Kay.u: u:Liino & (stag|stg>=70) > Liino.u Kay.u
 # fast.kay-later-in-song
 = fast
-5 u:Liino & stk:Typhoeus.arrows>=1 > Liino.u
-+6 u:Kay & bf:Liino.cosmovoice_amp > Kay.u
+5 Liino.u Kay.u: u:Liino & stk:Typhoeus.arrows>=1 > Liino.u
++6 Arcane.u: u:Kay & bf:Liino.cosmovoice_amp > Kay.u
 # fast.arcane-when-ready
 = fast
-6 u:Arcane > Arcane.u
+6 Arcane.u: u:Arcane > Arcane.u
 # fast.T-not-in-song
 = fast
-7 u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+7 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
 # fast.T-air
 = fast
-7 u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp > Typhoeus.u
+7 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp > Typhoeus.u
 # fast.kay-any-stance
 = fast
-3 stk:Kay.weapons<1 > Kay.b
+3 Kay.b: stk:Kay.weapons<1 > Kay.b
 # fast.arcane-250
 = fast
-11 sp>=250 > Arcane.b
+11 Arcane.b: sp>=250 > Arcane.b
 # fast.no-arcane-300
 = fast
--11
+-11 Arcane.b
 # fast.no-opener
 = fast
 opener:

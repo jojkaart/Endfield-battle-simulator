@@ -1023,7 +1023,7 @@ one paired table against the first:
 file: examples/ink-melt.rules.json
 # no-ardelia-battle
 = list
--2
+-2 Ardelia.b
 # by-hand
 opener: Ardelia.b Si.b
 u:Si & u:Laevatain > Si.u Laevatain.u
@@ -1035,14 +1035,23 @@ c:Si|c:Laevatain > Si.c
 |---|---|
 | `# <name>` | starts a case |
 | `file: <x.rules.json>` | its list from a file; `<ref>:<path>`: as it was at a commit |
-| `= <case>` | the list of a case above |
+| `= <case>` | the list of a case above, and only that: not its scenario, seeds, build or controlled operator |
 | `opener: <presses>` | the opener; without presses none |
 | `<conditions> > <presses>` | one more rule at the end |
-| `<n> <rule>`, `-<n>`, `+<n> <rule>`, `mv <n> <m>` | rule n replaced; dropped; put in before n; moved to place m. The numbers are the list's as the lines above left it |
+| `<n> <its presses>: <rule>` | rule n replaced: `7 Si.b: sp>=200 > Si.b` |
+| `-<n> <its presses>` | rule n dropped: `-8 Akekuri.b` |
+| `+<n> <its presses>: <rule>` | a rule put in before rule n |
+| `mv <n> <m> <its presses>` | rule n moved to place m: `mv 4 1 Rossi.b` |
 | `controlled: <operator>`, `build: <operator>.<path>=<value>` | as `--controlled-variant` and `--build-variant` |
 | `without: <operator>` | nobody in the operator's slot |
 | `@scenario <path>` | the scenario of the cases below, without `.scenario.json` |
 | `@seeds <n> from <first> [for <player>…]` | the seeds of the cases below on a team page ("The team pages' numbers"); the table takes the command's |
+
+A line that means a rule by its number names its presses as well, and is
+refused when another rule stands there: a searched list put into the file
+would otherwise turn an ablation into another experiment under its old
+name. The numbers are the list's as the lines above left it. A case that
+plays what the case it copies plays is refused too.
 
 A press is `Si.b`, `Si.c` or `Si.u`, with `Si.b[<name>]` where the button
 has to show a certain skill. Conditions: `c:Si` the combo is lit, `u:Si`
@@ -1162,7 +1171,8 @@ wrote them. Three pieces:
   sentence.
 - **`<page>.forms`** beside the page ("Many lists in one file"): every case
   the markers name, with its seeds. A marker without its case fails, and so
-  does a case nobody asks for.
+  does a case nobody asks for, or one whose scenario has no start from zero
+  energy: every number is of both starts.
 - **The page's first line**, a comment as well: the commit, the seeds, and
   what the numbers are made of, a hash each: the lists, the builds with the
   enemy, the players, what the kits compile to, and the core. `--check` makes
@@ -1170,8 +1180,13 @@ wrote them. Three pieces:
   premerge prints it. Without a page's name the script plays only the pages
   that are behind.
 
+After a fill it prints the numbers whose words may no longer fit: a gain
+with another sign or on the other side of two standard errors, a share or
+gain moved by more than a point, a DPS by more than 1%. The words, the bold
+and a table's order are for whoever fills the page to put right.
+
 The check doesn't see everything: how the script itself sums runs up isn't
-in it, and a changed comment in the core's Rust behind code on the same line
+in it, nor a number changed by hand, and a changed comment in the core's Rust behind code on the same line
 counts as a change.
 
 ### Diagnosis, marginal values, gear on rules (phase 2, 2026-11-16)

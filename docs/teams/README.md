@@ -12,5 +12,12 @@ contributes what and whom to control. All against Rhodagn Lv90 over 300 s.
 | [Estella, Si, Akekuri, Arcane](estella-si-akekuri-arcane.md) | [the rotation](estella-si-akekuri-arcane.md#what-to-play), [with fast reactions](estella-si-akekuri-arcane.md#if-you-react-fast) |
 | [Ink Melt: Laevatain, Si, Wulfgard, Ardelia](ink-melt.md) | [the rotation](ink-melt.md#what-to-play), [who could replace Wulfgard](ink-melt.md#is-wulfgard-replaceable-2026-12-25) |
 
+A number on a page with a comment behind it in the source is written by
+`node scripts/team-pages.ts` from the lists in the `.forms` file beside
+the page, never by hand; the words are ours. After a fill, read each line
+the script prints: does the sentence still say what its number says? Then
+the bold in the tables and the order of their rows
+([more](../design/rules.md#the-team-pages-numbers-round-130)).
+
 Replaced: [Si, Mimino, Rossi, the Endministrator](si-mimino-rossi-endmin.md),
 the Si team before Akekuri.

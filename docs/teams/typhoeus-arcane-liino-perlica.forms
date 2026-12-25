@@ -21,75 +21,75 @@ file: d263f94e:examples/typhoeus-arcane-liino-perlica.rules.json
 @seeds 256 from 31001
 # casual.perlica-combo-alone
 = casual
-3 c:Perlica > Perlica.c
+3 Perlica.c Typhoeus.b: c:Perlica > Perlica.c
 # casual.no-arcane-200
 = casual
--9
+-9 Arcane.b
 # casual.arcane-100
 = casual
-9 sp>=100 > Arcane.b
+9 Arcane.b: sp>=100 > Arcane.b
 # casual.arcane-250
 = casual
-9 sp>=250 > Arcane.b
+9 Arcane.b: sp>=250 > Arcane.b
 # casual.no-liino-battle
 = casual
--10
+-10 Liino.b
 # casual.typhoeus-ult-with-arrows
 = casual
-8 u:Typhoeus > Typhoeus.u
+8 Typhoeus.u: u:Typhoeus > Typhoeus.u
 # casual.typhoeus-combo-alone
 = casual
-1 c:Typhoeus > Typhoeus.c
+1 Typhoeus.c Arcane.b: c:Typhoeus > Typhoeus.c
 # casual.liino-ult-70
 = casual
-5 u:Liino & (stag|stg>=70) > Liino.u
+5 Liino.u: u:Liino & (stag|stg>=70) > Liino.u
 # casual.ults-first
 = casual
-mv 5 1
-mv 6 2
-mv 7 3
-mv 8 4
+mv 5 1 Liino.u
+mv 6 2 Perlica.u
+mv 7 3 Arcane.u
+mv 8 4 Typhoeus.u
 # casual.opener
 = casual
 opener: Perlica.b
 # casual.hover
 = casual
-6 u:Perlica & bf:Typhoeus.hovering > Perlica.u
+6 Perlica.u: u:Perlica & bf:Typhoeus.hovering > Perlica.u
 # casual.ground
 = casual
-8 u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+8 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
 
 @seeds 128 from 31001
 # fast.liino-ult-ready
 = fast
-7 u:Liino > Liino.u
+7 Liino.u: u:Liino > Liino.u
 # fast.perlica-ult-ready
 = fast
-1 u:Perlica > Perlica.u
+1 Perlica.u: u:Perlica > Perlica.u
 # fast.typhoeus-no-elec
 = fast
-9 u:Typhoeus & !bf:Typhoeus.hovering > Typhoeus.u
+9 Typhoeus.u: u:Typhoeus & !bf:Typhoeus.hovering > Typhoeus.u
 # fast.typhoeus-in-air
 = fast
-9 u:Typhoeus & s:electrification > Typhoeus.u
+9 Typhoeus.u: u:Typhoeus & s:electrification > Typhoeus.u
 # fast.typhoeus-song
 = fast
-9 u:Typhoeus & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
+9 Typhoeus.u: u:Typhoeus & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
 # fast.typhoeus-no-arrows
 = fast
-9 u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+9 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
 # fast.typhoeus-combo-lit
 = fast
-2 c:Typhoeus > Typhoeus.c Arcane.b
+2 Typhoeus.c Arcane.b: c:Typhoeus > Typhoeus.c Arcane.b
 # fast.arcane-200
 = fast
-3 sp>=200 > Arcane.b
+3 Arcane.b: sp>=200 > Arcane.b
 # fast.arcane-300
 = fast
-3 sp>=300 > Arcane.b
+3 Arcane.b: sp>=300 > Arcane.b
 # fast.perlica-combo-alone
 = fast
-5 c:Perlica > Perlica.c
+5 Perlica.c Typhoeus.b: c:Perlica > Perlica.c
 
 @seeds 128 from 400001
 # casual.arcane-controlled

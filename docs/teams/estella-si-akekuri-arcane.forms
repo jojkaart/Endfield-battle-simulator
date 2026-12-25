@@ -19,35 +19,35 @@ file: d263f94e:examples/variants/estella-si-akekuri-arcane-precise.rules.json
 @seeds 160 from 31001
 # si-ult-ready
 = list
-1 u:Si > Si.u
-+2 stag > Estella.u
+1 Si.u Estella.u: u:Si > Si.u
++2 Akekuri.u: stag > Estella.u
 # estella-first
 = list
-1 stag > Estella.u Si.u
+1 Si.u Estella.u: stag > Estella.u Si.u
 # bar-90
 = list
-1 stag|stg>=90 > Si.u Estella.u
+1 Si.u Estella.u: stag|stg>=90 > Si.u Estella.u
 # akekuri-ult-staggered
 = list
-2 u:Akekuri & stag > Akekuri.u
+2 Akekuri.u: u:Akekuri & stag > Akekuri.u
 # arcane-ult-staggered
 = list
-9 u:Arcane & stag > Arcane.u
+9 Arcane.u: u:Arcane & stag > Arcane.u
 # arcane-combo-alone
 = list
-5 c:Arcane > Arcane.c
+5 Arcane.c Estella.b: c:Arcane > Arcane.c
 # si-battle-100
 = list
-7 !bf:Si.artful_intent > Si.b
+7 Si.b: !bf:Si.artful_intent > Si.b
 # si-battle-200
 = list
-7 sp>=200 & !bf:Si.artful_intent > Si.b
+7 Si.b: sp>=200 & !bf:Si.artful_intent > Si.b
 # akekuri-battle-150
 = list
-8 sp>=150 & !bf:Akekuri.zone_hold > Akekuri.b
+8 Akekuri.b: sp>=150 & !bf:Akekuri.zone_hold > Akekuri.b
 # akekuri-battle-250
 = list
-8 sp>=250 & !bf:Akekuri.zone_hold > Akekuri.b
+8 Akekuri.b: sp>=250 & !bf:Akekuri.zone_hold > Akekuri.b
 # no-akekuri-battle
 = list
--8
+-8 Akekuri.b

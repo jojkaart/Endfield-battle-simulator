@@ -14,7 +14,7 @@ import { readScenario } from "../simulate.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
 
 /** What the table of a forms file's cases takes. */
-const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "also", "player", "duration", "reaction", "seeds", "first-seed", "assume", "json"]);
+const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "player", "duration", "reaction", "seeds", "first-seed", "assume", "json"]);
 
 export default command({
   name: "rules",
@@ -211,11 +211,11 @@ export default command({
       if (!first) throw new Error(`${values.forms}: no case in it`);
       if (values.out !== undefined) {
         if (rows.length > 1) throw new Error("--out writes one case: --forms <file>:<case>");
-        writeFileSync(values.out, ruleListText(data(), resolveRuleList(data(), first.scenario.team.map((b) => b.operator), first.list)));
+        writeFileSync(values.out, ruleListText(data(), first.list));
         return `Wrote ${values.out} (the case ${first.label}).`;
       }
       if (rows.length < 2) throw new Error("--forms plays cases against the first: name two at least, or one with --out");
-      const second = values.also !== "none" && rows.every(({ alsoScenario }) => alsoScenario);
+      const second = rows.every(({ alsoScenario }) => alsoScenario);
       return playTable(first.scenario, rows, second ? { scenario: first.alsoScenario as TimelineScenario, label: "each scenario from zero energy" } : undefined);
     }
     // Cases on teams of their own, `<scenario.json>:<rules.json>` each; one alone is the plain two arguments.

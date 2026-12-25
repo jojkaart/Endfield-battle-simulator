@@ -29,8 +29,10 @@ numbers of a page of docs/teams/ with a comment behind them are written by
 one thread, no lock) from the page's cases in `<page>.forms`, never by hand;
 `--check` (seconds, premerge prints it) says which pages a changed list,
 build, kit, player or core left behind; after a round that changes one they
-are filled once, at its merge (docs/design/rules.md "The team pages'
-numbers", round 130). A
+are filled once, at its merge, and whoever fills them reads again the words
+around each number the fill prints (docs/design/rules.md "The team pages'
+numbers", round 130). A list put into an example goes on with its page: a
+.forms line whose rule number now means another rule is refused. A
 background test run: add
 >>>>>>>
 ```

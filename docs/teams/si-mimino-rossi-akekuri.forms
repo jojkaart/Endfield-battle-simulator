@@ -23,63 +23,63 @@ file: d263f94e:examples/si-mimino-rossi-akekuri.rules.json
 @seeds 256 from 31001
 # mimino.no-mimino-battle
 = mimino
-4 c:Akekuri & !bf:Akekuri.zone_hold > Akekuri.c
+4 Akekuri.c Mimino.b: c:Akekuri & !bf:Akekuri.zone_hold > Akekuri.c
 # mimino.no-mimino-ult
 = mimino
--6
+-6 Mimino.u
 # mimino.akekuri-combo-in-her-ult
 = mimino
-4 c:Akekuri > Akekuri.c Mimino.b
+4 Akekuri.c Mimino.b: c:Akekuri > Akekuri.c Mimino.b
 # mimino.si-ult-ready
 = mimino
-5 u:Si > Si.u Akekuri.u Rossi.u
+5 Si.u Akekuri.u Rossi.u: u:Si > Si.u Akekuri.u Rossi.u
 # mimino.each-when-ready
 = mimino
-5 u:Si > Si.u
-+6 u:Akekuri > Akekuri.u
-+7 u:Rossi > Rossi.u
+5 Si.u Akekuri.u Rossi.u: u:Si > Si.u
++6 Mimino.u: u:Akekuri > Akekuri.u
++7 Mimino.u: u:Rossi > Rossi.u
 # mimino.akekuri-first
 = mimino
-5 u:Si & u:Akekuri > Akekuri.u Si.u Rossi.u
+5 Si.u Akekuri.u Rossi.u: u:Si & u:Akekuri > Akekuri.u Si.u Rossi.u
 # mimino.rossi-not-behind
 = mimino
-5 u:Si & u:Akekuri > Si.u Akekuri.u
-+6 u:Rossi & bf:Akekuri.zone_hold > Rossi.u
+5 Si.u Akekuri.u Rossi.u: u:Si & u:Akekuri > Si.u Akekuri.u
++6 Mimino.u: u:Rossi & bf:Akekuri.zone_hold > Rossi.u
 # mimino.rossi-battle-every-100
 = mimino
-8 sp>=100 > Rossi.b
+8 Rossi.b: sp>=100 > Rossi.b
 # mimino.ults-first
 = mimino
-mv 5 1
-mv 6 2
+mv 5 1 Si.u Akekuri.u Rossi.u
+mv 6 2 Mimino.u
 
 @seeds 128 from 31001
 # mimino-fast.stg40
 = mimino-fast
-2 stg<40 > Rossi.b
+2 Rossi.b: stg<40 > Rossi.b
 # mimino-fast.stg60
 = mimino-fast
-2 stg<60 > Rossi.b
+2 Rossi.b: stg<60 > Rossi.b
 # mimino-fast.no-rossi-below-half
 = mimino-fast
--2
+-2 Rossi.b
 # mimino-fast.si-battle-always
 = mimino-fast
-9 !bf:Si.artful_intent > Si.b
+9 Si.b: !bf:Si.artful_intent > Si.b
 # mimino-fast.no-mimino-battle
 = mimino-fast
-6 c:Akekuri > Akekuri.c
+6 Akekuri.c Mimino.b: c:Akekuri > Akekuri.c
 # mimino-fast.ult-staggered
 = mimino-fast
-8 u:Si & stag > Si.u Akekuri.u Rossi.u
+8 Si.u Akekuri.u Rossi.u: u:Si & stag > Si.u Akekuri.u Rossi.u
 # mimino-fast.each-when-ready
 = mimino-fast
-8 u:Si > Si.u
-+9 u:Akekuri > Akekuri.u
-+10 u:Rossi > Rossi.u
+8 Si.u Akekuri.u Rossi.u: u:Si > Si.u
++9 Si.b: u:Akekuri > Akekuri.u
++10 Si.b: u:Rossi > Rossi.u
 # mimino-fast.no-mimino-ult
 = mimino-fast
--7
+-7 Mimino.u
 
 @seeds 128 from 400001
 # mimino.weapon-4
@@ -129,69 +129,69 @@ file: d263f94e:examples/variants/si-gilberta-rossi-akekuri-precise.rules.json
 @seeds 256 from 31001
 # gilberta.finish-over-combo
 = gilberta
-7 u:Rossi & u:Gilberta > Gilberta.u Rossi.u
+7 Gilberta.u Rossi.u: u:Rossi & u:Gilberta > Gilberta.u Rossi.u
 # gilberta.ults-before-combos
 = gilberta
-mv 5 1
-mv 6 2
-mv 7 3
+mv 5 1 Akekuri.u
+mv 6 2 Si.u
+mv 7 3 Gilberta.u Rossi.u
 # gilberta.finish-first
 = gilberta
-mv 7 5
+mv 7 5 Gilberta.u Rossi.u
 # gilberta.gil-when-ready
 = gilberta
-7 u:Gilberta & !c:Rossi > Gilberta.u
-+8 u:Rossi & !c:Rossi > Rossi.u
+7 Gilberta.u Rossi.u: u:Gilberta & !c:Rossi > Gilberta.u
++8 Si.b: u:Rossi & !c:Rossi > Rossi.u
 # gilberta.ake-in-her-ult
 = gilberta
-4 c:Akekuri > Akekuri.c
+4 Akekuri.c: c:Akekuri > Akekuri.c
 # gilberta.no-ake-ult
 = gilberta
--5
+-5 Akekuri.u
 # gilberta.no-si-ult
 = gilberta
--6
+-6 Si.u
 # gilberta.rossi-every-100
 = gilberta
-9 sp>=100 > Rossi.b
+9 Rossi.b: sp>=100 > Rossi.b
 # gilberta.no-gil-ult
 = gilberta
-7 u:Rossi & !c:Rossi > Rossi.u
+7 Gilberta.u Rossi.u: u:Rossi & !c:Rossi > Rossi.u
 # gilberta.si-with-ake
 = gilberta
-5 u:Akekuri & u:Si > Si.u Akekuri.u
--6
+5 Akekuri.u: u:Akekuri & u:Si > Si.u Akekuri.u
+-6 Si.u
 # gilberta.rossi-waits-ake
 = gilberta
-7 u:Rossi & u:Gilberta & bf:Akekuri.zone_hold & !c:Rossi > Gilberta.u Rossi.u
+7 Gilberta.u Rossi.u: u:Rossi & u:Gilberta & bf:Akekuri.zone_hold & !c:Rossi > Gilberta.u Rossi.u
 
 @seeds 128 from 31001
 # gilberta-fast.no-akekuri-battle
 = gilberta-fast
--1
+-1 Akekuri.b
 # gilberta-fast.akekuri-battle-after
 = gilberta-fast
-1 c:Gilberta > Gilberta.c Akekuri.b
--2
+1 Akekuri.b: c:Gilberta > Gilberta.c Akekuri.b
+-2 Gilberta.c
 # gilberta-fast.akekuri-battle-100
 = gilberta-fast
-1 c:Gilberta & sp>=100 > Akekuri.b
+1 Akekuri.b: c:Gilberta & sp>=100 > Akekuri.b
 # gilberta-fast.si-ult-when-ready
 = gilberta-fast
-8 u:Si > Si.u
+8 Si.u: u:Si > Si.u
 # gilberta-fast.akekuri-ult-when-ready
 = gilberta-fast
-7 u:Akekuri > Akekuri.u
+7 Akekuri.u: u:Akekuri > Akekuri.u
 # gilberta-fast.no-rossi-250
 = gilberta-fast
--3
+-3 Rossi.b
 # gilberta-fast.finish-over-combo
 = gilberta-fast
-10 u:Gilberta & u:Rossi > Gilberta.u Rossi.u
+10 Gilberta.u Rossi.u: u:Gilberta & u:Rossi > Gilberta.u Rossi.u
 # gilberta-fast.gil-when-ready
 = gilberta-fast
-10 u:Gilberta & !c:Rossi > Gilberta.u
-+11 u:Rossi & !c:Rossi > Rossi.u
+10 Gilberta.u Rossi.u: u:Gilberta & !c:Rossi > Gilberta.u
++11 Rossi.b: u:Rossi & !c:Rossi > Rossi.u
 
 @seeds 128 from 400001
 # gilberta.akekuri-controlled

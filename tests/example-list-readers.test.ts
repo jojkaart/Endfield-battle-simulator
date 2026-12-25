@@ -33,11 +33,12 @@ const READERS: Readonly<Record<string, string>> = {
   "tests/slow/lean-random-lists.test.ts": CORE,
   "tests/slow/lean-same.test.ts": CORE,
   "tests/team-ab.test.ts": NAMES,
+  "tests/team-pages.test.ts": "its pages are its own, with lists of the test's; of the real pages it reads the names of their cases",
   "tests/testlock.test.ts": NAMES,
 };
 
-/** A path to one, or a function that reads them: scripts/lean.ts readFight, rules.ts exampleTeams, guided-ab.ts allCases. */
-const READS = /\bexamples\b.*\.rules\.json|\b(?:readFight|exampleTeams|allCases)\(/;
+/** A path to one, or what reads them: scripts/lean.ts readFight, rules.ts exampleTeams, guided-ab.ts allCases, a team page. */
+const READS = /\bexamples\b.*\.rules\.json|\b(?:readFight|exampleTeams|allCases|TeamPage)\(/;
 
 it("each test that reads an example's rule list says why any list will do", () => {
   const root = new URL("..", import.meta.url).pathname;
