@@ -260,43 +260,43 @@
   ]
  },
  "ink-melt-zero.scenario.json": {
-  "total": 2155148.457,
+  "total": 2172884.725,
   "hits": 441,
   "casts": 164,
   "perOperator": {
    "chr_0016_laevat": 1088846.906,
-   "chr_0036_jsspsi": 657181.612,
-   "chr_0006_wolfgd": 143020.21,
+   "chr_0036_jsspsi": 659152.197,
+   "chr_0006_wolfgd": 158785.894,
    "chr_0025_ardelia": 266099.728
   },
-  "digest": "7e4cdcd05829",
+  "digest": "74b3607e72bf",
   "windows": [
-   "e65f1308a3cd",
-   "d83097173849",
-   "9b4d51a4c470",
-   "506b4d5b3709",
-   "38bb9090fe39",
-   "00fdcbb8ae28"
+   "b6f1fd33976e",
+   "4ad602b6b6b8",
+   "1343761d49c2",
+   "654f5eda8e2f",
+   "10325a068bef",
+   "9fde4876de2c"
   ]
  },
  "ink-melt.scenario.json": {
-  "total": 4463544.045,
+  "total": 4525748.528,
   "hits": 374,
   "casts": 138,
   "perOperator": {
    "chr_0016_laevat": 2588142.389,
-   "chr_0036_jsspsi": 1209830.757,
-   "chr_0006_wolfgd": 372118.945,
+   "chr_0036_jsspsi": 1216561.709,
+   "chr_0006_wolfgd": 427592.475,
    "chr_0025_ardelia": 293451.955
   },
-  "digest": "758d8a92f145",
+  "digest": "b7b2789b260b",
   "windows": [
-   "cdf4244400f0",
-   "405d7d664291",
-   "3d7c0be2b838",
-   "e4a188e69168",
-   "e01718929645",
-   "6e50e2b3240b"
+   "fd016a37f6aa",
+   "d829c567a8b8",
+   "527f9c6e5a3d",
+   "59a29f736e71",
+   "c19257b5556e",
+   "0411e68903f2"
   ]
  },
  "laevatain-solo.scenario.json": {
@@ -478,43 +478,43 @@
   ]
  },
  "si-mimino-rossi-akekuri-zero.scenario.json": {
-  "total": 201935.083,
+  "total": 202310.067,
   "hits": 181,
   "casts": 97,
   "perOperator": {
    "chr_0036_jsspsi": 0,
-   "chr_0039_mimino": 31931.28,
+   "chr_0039_mimino": 32306.263,
    "chr_0028_wulfa": 118622.539,
    "chr_0019_karin": 51381.264
   },
-  "digest": "212015efc9dd",
+  "digest": "6f9fca0aff1a",
   "windows": [
-   "a679f6313643",
-   "dfa21b489c32",
-   "065fe19940b9",
-   "53fd2d43c739",
-   "895991cea4ca",
-   "8476354e3804"
+   "ff01bbcfaf6e",
+   "e7469109869c",
+   "ca9bef9de41a",
+   "b9178c25467d",
+   "c8f2afb24d85",
+   "9e0682e6827c"
   ]
  },
  "si-mimino-rossi-akekuri.scenario.json": {
-  "total": 201935.083,
+  "total": 202310.067,
   "hits": 181,
   "casts": 97,
   "perOperator": {
    "chr_0036_jsspsi": 0,
-   "chr_0039_mimino": 31931.28,
+   "chr_0039_mimino": 32306.263,
    "chr_0028_wulfa": 118622.539,
    "chr_0019_karin": 51381.264
   },
-  "digest": "212015efc9dd",
+  "digest": "6f9fca0aff1a",
   "windows": [
-   "a679f6313643",
-   "dfa21b489c32",
-   "065fe19940b9",
-   "53fd2d43c739",
-   "895991cea4ca",
-   "8476354e3804"
+   "ff01bbcfaf6e",
+   "e7469109869c",
+   "ca9bef9de41a",
+   "b9178c25467d",
+   "c8f2afb24d85",
+   "9e0682e6827c"
   ]
  },
  "snowshine-counter.scenario.json": {

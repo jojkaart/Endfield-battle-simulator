@@ -22,8 +22,11 @@ zero. Files:
 
 ## Builds
 
-All P0, level 90, skills 12, signature weapons at level 90 with skills
-[9, 9, 4], full artifice; gear from `efsim gear` (below; base versions):
+The 6-stars P0 with their signature weapons at 9/9/4, Wulfgard P5 with his at
+9/9/9, as the owner has their 4- and 5-stars and every 5-star weapon (until
+2026-12-25 the example had him at P0 and 9/9/4; the numbers below that say
+nothing else are of that build). Level 90, skills 12, weapons at
+90, full artifice; gear from `efsim gear` (below; base versions):
 
 | Slot | Operator | Weapon | Gear |
 |---|---|---|---|

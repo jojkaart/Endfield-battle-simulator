@@ -18,6 +18,9 @@ for a person,
 [si-mimino-rossi-akekuri.rules.json](../../examples/si-mimino-rossi-akekuri.rules.json)
 for the precise player (the example the tests play).
 
+**Mimino's weapon is at full dupes**, 9/9/9 (the owner, 2026-12-25: every
+5-star weapon of theirs is). The numbers of this page are still with 9/9/4.
+
 **Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
 her at P0, and every table below was played so. P5 is worth +1.55% ± 0.52 to the
 casual list with the casual player (66,051 → 67,075) and +2.15% ± 0.19 to the
@@ -71,7 +74,7 @@ Level 90, promotion 4, weapons at level 90, all gear fully upgraded.
 | Slot | Operator | Potential | Skills | Weapon | Gear |
 |---|---|---|---|---|---|
 | 1 | Si | P0 | 12/12/12/12 | Jade Vessel 9/9/4 | Type 50 Yinglung Soft Armor, Beacon ×2, Rift Trekker Gloves |
-| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/4 | Eternal Xiranite Light Armor, HVY Gauntlets, Bracing Slab, Pulser Labs Armor Slab |
+| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/9 | Eternal Xiranite Light Armor, HVY Gauntlets, Bracing Slab, Pulser Labs Armor Slab |
 | 3 | Rossi | P0 | 12/12/12/12 | Lupine Scarlet 9/9/5 | MI Security Armor T1, Gloves T1, Scope T1, Type 50 Yinglung Radar T1 |
 | 4 | Akekuri | P5 | 12/12/12/12 | Thermite Cutter 9/9/5 | Frontiers Protection Suit, Fiber Gloves T1, Extra O2 Tube T1, Redeemer Seal |
 

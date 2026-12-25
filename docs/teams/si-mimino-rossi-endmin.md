@@ -38,12 +38,14 @@ Da Pan ties her, the other 21 of the owner's operators do worse:
 
 The owner's (2026-12-19): level 90, promotion 4, each operator on its
 signature weapon at level 90 with maxed essences ([9, 9, 4]; each dupe
-one more level on the third skill).
+one more level on the third skill). Mimino's was played at 9/9/4 for every
+number of this page; the owner's 5-star weapons are at full dupes
+(2026-12-25), and the example has it so now.
 
 | Slot | Operator | Potential | Skills | Weapon |
 |---|---|---|---|---|
 | 1 | Si | P0 | 12/12/12/12 | Jade Vessel 9/9/4 |
-| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/4 |
+| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/9 |
 | 3 | Rossi | P0 | 12/12/12/12 | Lupine Scarlet, one dupe: 9/9/5 |
 | 4 | Endministrator | P4 | 12/12/12/12 | Prominent Edge 9/9/4 |
 

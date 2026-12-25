@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Ink Melt (2026-11-15): Laevatain P0 (Forgeborn Scathe 9/9/4; Hot Work Exo-Rig, Gauntlets, Pyrometer + LYNX Slab), Si P0 (Jade Vessel 9/9/4; Type 50 Yinglung Soft Armor, Gloves, Beacon + LYNX Slab), Wulfgard P0 (Rational Farewell 9/9/4; Hot Work Exoskeleton, Power Bank ×2 + Bonekrusha Wristband), Ardelia P0 (Dreams of the Starry Beach 9/9/4; Hot Work Exo-Rig, Hands PPE, Insulation Slab + LYNX Slab): gear from efsim gear (the logs' loadouts and EndfieldHub's, scored on this rotation: docs/teams/ink-melt.md; base versions, full artifice, skills 12, weapons level 90). EndfieldHub's top-rated team, simulated under the owner's team's assumptions vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation (2026-12-23, round 98, the rules since round 97): the best of some hundred 60 s runs of the team's rule lists (reactions of 0 to 0.3 s), written down as a timeline: 4,463,544, against 4,154,315 for the old one repaired. An example, not a result: no search planned it.",
+  "description": "Ink Melt (2026-11-15): Laevatain P0 (Forgeborn Scathe 9/9/4; Hot Work Exo-Rig, Gauntlets, Pyrometer + LYNX Slab), Si P0 (Jade Vessel 9/9/4; Type 50 Yinglung Soft Armor, Gloves, Beacon + LYNX Slab), Wulfgard P5 (Rational Farewell 9/9/9; Hot Work Exoskeleton, Power Bank ×2 + Bonekrusha Wristband), Ardelia P0 (Dreams of the Starry Beach 9/9/4; Hot Work Exo-Rig, Hands PPE, Insulation Slab + LYNX Slab): gear from efsim gear (the logs' loadouts and EndfieldHub's, scored on this rotation: docs/teams/ink-melt.md; base versions, full artifice, skills 12, weapons level 90). EndfieldHub's top-rated team, simulated under the owner's team's assumptions vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation (2026-12-23, round 98, the rules since round 97): the best of some hundred 60 s runs of the team's rule lists (reactions of 0 to 0.3 s), written down as a timeline: 4,463,544, against 4,154,315 for the old one repaired. An example, not a result: no search planned it.",
   "team": [
     {
       "operator": "chr_0016_laevat",
@@ -116,7 +116,7 @@
       "operator": "chr_0006_wolfgd",
       "level": 90,
       "promotion": 4,
-      "potential": 0,
+      "potential": 5,
       "skillLevels": {
         "basic": 12,
         "battle": 12,
@@ -129,7 +129,7 @@
         "skillLevels": [
           9,
           9,
-          4
+          9
         ]
       },
       "gear": [
