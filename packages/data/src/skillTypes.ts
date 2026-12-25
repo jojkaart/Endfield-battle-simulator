@@ -47,6 +47,8 @@ export const UNDECIDED_CONDITIONS: readonly string[] = [
   "CheckTwoDirectionAngle", "CheckUsp", "CompareDeckAttr", "CompareString", "CheckSkillGameplayTag",
   // Hard 33's slug's shield (buff_eny_0129_slwood_*, fetched 2026-12-02): whether a damage's skill cast already hit it.
   "CheckHasDamageSkillCastId",
+  // The Centurion's shield skill (SkillData eny_0125_fdcentur_*, fetched 2026-12-25): the weapon a character carries.
+  "CheckWeaponTypeCondition",
 ];
 
 /** Walked without being interpreted (skillCompile.ts generic: their nested sequences are followed), by why. */
@@ -132,6 +134,10 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     // combos; read by stage rules only where named. (Its tick loop, TickIntervalActionV2, is interpreted since
     // Mimino's barrages, game 1.7.2: tickMode 1 only; the boss's tickMode 2 loops are walked once, as before.)
     "SetBattleShapeAction", "RemoveAllPendingComboSkill",
+    // The Centurion's and three other bosses' skills (SkillData eny_0125_fdcentur_*, eny_0124_kltdcap_*, fetched
+    // 2026-12-25 for the Stagger of their interrupted weaknesses, round 124): a volley's repeats, a part of the
+    // enemy's model with an HP of its own, and the team's miasma meter; the enemies' own attacks.
+    "RepeatAction", "EnablePartsAction", "BlightMiasmaToleranceZero",
     // Mimino's bomb (buff_chr_0039_mimino_bomb, game 1.7's 2026-12-16 update): water from a drone ends it early, an
     // exploration interaction outside a fight.
     "WaterDroneHitAction",

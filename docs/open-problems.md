@@ -348,7 +348,23 @@ Si boss, 20 for the Rodin, 150 for Hard 11's (all three loaded,
 `EnemyData.weaknessPoise`), and 30 for klbear (Tower 15, nine drops, two
 of 20 and 10 beside), 20 for fdcentur and hvybow (Tower 25), 10 for
 jzmking (Tower 21), 10 and 20 for kltdcap: no value loaded, so no
-simulation of those logs deals it. klbear's skill03 gives 20, not the 30.
+simulation of those logs deals it. Loaded since: the data deals it in two
+ways, by a common buff the interruption creates (its assigned value, or
+the buff's own: fdcentur's and kltdcap's 20) and by the weakness's own
+DamageAction (klbear's 30, in skill01_angry, 05_angry and 08; the
+buff's 20 is skill03's and 11's). `scripts/probes/stagger/interrupts.ts
+<enemy>` counts them: every drop it finds is one interruption at one of
+the boss's values: klbear one per 204 s (nine of 30, one of 20),
+fdcentur 84, jzmking 126, hvybow 139, kltdcap 250, the bear of Hard 18
+one of 30 in 110 s. Not seen on any bar: klbear's 40 and 80
+(skill05_angry_02), jzmking's 25, the bear's 20, 50 and 100.
+*Rhodagn's interrupts in a simulated fight, settled, no rule:* the logs
+show 4 in 518 s over 11 fights (20 each of his 280 bar), about 46 Stagger
+in 300 s. A simulation draws his charges, but they only light combos. A
+rule would need which hit interrupts inside a charge's window (frames
+134–188 of skill02_3, 42–134 of skill13), which no log names, and its
+Stagger dealt then in both engines; it would give every team the same
+sixth of a bar, but for who hits inside the charge.
 The kits themselves are right: every Stagger parameter of the skill tables
 a logged hit uses is read (`--table`), and no hit is left with a steady
 error of its own but what a landing of Stagger alone gives (Last Rite's P1,
