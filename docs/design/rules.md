@@ -1824,7 +1824,9 @@ question. The search keeps 0.2%, or it would lose the stronger versions; the
 0.4% only names the one to play. A rotation is presented the same way,
 in a search's report and on the team pages: the version to play first, then
 the stronger ones, each with what it has you watch for besides and what that
-gains. What gains nothing measurable is no version, it goes.
+gains. What gains nothing measurable for any player is no version, it goes. In
+examples/variants/ the version to play has the plain name, the one that asks more
+is `<name>-stronger`.
 
 **The ladder** (packages/cli/src/ladder.ts) is that family: from the list a
 search writes, the thing it can do without at the least loss a point, again

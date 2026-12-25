@@ -120,7 +120,7 @@ function everyList(root: string): string[] {
     readdirSync(join(root, dir))
       .filter((f) => f.endsWith(".rules.json"))
       .map((f) => {
-        const scenario = f.replace(/(-casual|-precise)?(-200sp)?\.rules\.json$/, ".scenario.json");
+        const scenario = f.replace(/(-casual|-precise)?(-stronger)?\.rules\.json$/, ".scenario.json");
         return `${[dir, "examples"].map((d) => join(d, scenario)).find((s) => existsSync(join(root, s)))}:${join(dir, f)}`;
       }),
   );

@@ -28,7 +28,7 @@ interface Row {
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /** The lists a player isn't said to be made for are for both. */
-const playersOf = (name: string) => (name.endsWith("-precise") ? ["tight"] : /-casual(-200sp)?$/.test(name) ? ["casual"] : ["tight", "casual"]);
+const playersOf = (name: string) => (name.endsWith("-precise") ? ["tight"] : /-casual(-stronger)?$/.test(name) ? ["casual"] : ["tight", "casual"]);
 
 function main(): void {
   const { values } = parseArgs({ options: { seeds: { type: "string", default: "128" }, first: { type: "string", default: "70001" }, cases: { type: "string", default: "" }, against: { type: "string" } } });

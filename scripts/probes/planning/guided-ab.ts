@@ -49,7 +49,7 @@ export function allCases(lists?: string): Case[] {
   const listsIn = (folder: string) => readdirSync(folder).flatMap((file) => (file.endsWith(RULES) ? [file.slice(0, -RULES.length)] : []));
   const inFolder = (folder: string, bare = false) =>
     listsIn(folder).flatMap((name): Case[] => {
-      const team = name.replace(/(-casual|-precise|-weak)?(-200sp)?$/, "");
+      const team = name.replace(/(-casual|-precise|-weak)?(-stronger)?$/, "");
       const scenario = [folder, "examples/variants", "examples"].map((at) => `${at}/${team}`).find((x) => existsSync(`${x}.scenario.json`) && existsSync(`${x}-zero.scenario.json`));
       return scenario ? [{ name: bare ? `${name} bare` : name, scenario, rules: `${folder}/${name}${RULES}`, bare }] : [];
     });

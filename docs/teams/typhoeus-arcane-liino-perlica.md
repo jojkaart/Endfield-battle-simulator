@@ -6,7 +6,11 @@ the one before. For a player who reacts to everything in 0.3 s
 [another](#with-fast-reactions), 80,573 DPS, 9.5% more than the one before.
 Control Typhoeus: [nobody else comes near](#who-to-control). Kay in Perlica's
 place plays 72,575 casually, 11.6% more
-([that team](typhoeus-arcane-liino-kay.md)).
+([that team](typhoeus-arcane-liino-kay.md)). Since round 123 (2026-12-25) the
+casual list to play is a plainer version of that one, 64,021 DPS;
+[the stronger one](#two-things-more-typhoeus-in-the-air-and-on-the-ground),
+64,909, is beside it. The tables below are of the stronger one, unless they say
+otherwise.
 
 The owner asked for this team next to the other two, under the same
 conditions: Rhodagn Lv90, 60 s, expected crits, with full ultimate energy at
@@ -249,8 +253,8 @@ before: 71).
 ### For a casual player
 
 [The list](../../examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json)
-(round 118), close to [the Kay team's](typhoeus-arcane-liino-kay.md). Two
-units:
+(round 118, plainer since round 123), close to
+[the Kay team's](typhoeus-arcane-liino-kay.md). Two units:
 
 - **Perlica's combo, then Typhoeus's battle skill**, one movement. This is
   the heart of the list and the only time Typhoeus's battle skill is pressed.
@@ -261,16 +265,31 @@ Typhoeus's basic attacks:
 
 1. A combo lights up: press it, Typhoeus's and Perlica's with **their battle
    skill right after**. It doesn't matter whether Typhoeus is in the air.
-2. Liino's ultimate is ready: press it. Arcane's the same (both parts).
-3. Perlica's ultimate is ready: press it **while Typhoeus is hovering**.
-4. Typhoeus's ultimate is ready: press it when she is **on the ground with no
-   Hunting Arrows left**.
-5. SP reaches 200: Arcane's battle skill.
-6. Liino's battle skill whenever the button shows it (never End Stance) and
+2. Liino's ultimate is ready: press it. Perlica's and Arcane's (both parts) the
+   same.
+3. Typhoeus's ultimate is ready: press it when she has **no Hunting Arrows
+   left**.
+4. SP reaches 200: Arcane's battle skill.
+5. Liino's battle skill whenever the button shows it (never End Stance) and
    there is SP for it.
 
 Never pressed: Perlica's battle skill. No opener: with full bars the
 ultimates go off one after another in the first seconds.
+
+#### Two things more: Typhoeus in the air and on the ground
+
+The list above is the plain version, to play first. The stronger one has you
+watch where Typhoeus is (round 123; both starts, 512 seeds from 300001, on which
+nothing was chosen):
+
+| What you watch for besides | Casual | As in the logs | If you react in 0.3 s | List |
+|---|---|---|---|---|
+| nothing: the version to play | **64,021** | 66,861 | 72,925 | [plain](../../examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json) |
+| Perlica's ultimate only while Typhoeus hovers | 64,576 (+0.9% ± 0.2) | 67,230 (+0.5% ± 0.2) | 73,295 (+0.5% ± 0.1) | |
+| and Typhoeus's only when she stands on the ground | 64,909 (**+1.4% ± 0.2**) | 67,744 (**+1.3% ± 0.2**) | 74,803 (**+2.6% ± 0.1**) | [-stronger](../../examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json) |
+
+A search from the stronger list on round 124's Stagger found nothing better. What
+follows is of the stronger list, in round 118.
 
 *What it is worth.* **9.7% ± 0.5 more than the list before** (65,025 against
 59,279 DPS, full and empty start alike), with 10 rules instead of 11 and no

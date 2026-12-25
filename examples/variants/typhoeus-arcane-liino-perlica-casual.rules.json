@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Typhoeus, Arcane, Liino, Perlica for the casual player (docs/teams/typhoeus-arcane-liino-perlica.md \"For a casual player\"). A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Combos as they light up, Perlica's with Typhoeus's battle skill right after it and Typhoeus's with Arcane's; ultimates as they are ready (Perlica's while Typhoeus hovers, Typhoeus's on the ground without arrows); Arcane's battle skill at 200 SP, Liino's whenever it shows. Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on: 65,025 under --player casual (+9.7% ± 0.5 on the list before), 74,774 under tight.",
+  "description": "Typhoeus, Arcane, Liino, Perlica for the casual player (docs/teams/typhoeus-arcane-liino-perlica.md \"For a casual player\"): the version to play. A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Combos as they light up, Perlica's with Typhoeus's battle skill right after it and Typhoeus's with Arcane's; ultimates as they are ready (Typhoeus's without Hunting Arrows); Arcane's battle skill at 200 SP, Liino's whenever it shows. 64,021 DPS under --player casual, 72,925 under tight (round 123, 2026-12-25, on round 124's Stagger; the mean of both starts over 300 s on 512 seeds from 300001 no list was chosen on). The stronger version is typhoeus-arcane-liino-perlica-casual-stronger.rules.json.",
   "opener": [],
   "rules": [
     {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
@@ -8,9 +8,9 @@
     {"when": {"combo": "Perlica"}, "do": [{"operator": "Perlica", "cast": "combo"}, {"operator": "Typhoeus", "cast": "battle"}]},
     {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
     {"when": {"ultimate": "Liino"}, "do": {"operator": "Liino", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Perlica"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}]}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"ultimate": "Perlica"}, "do": {"operator": "Perlica", "cast": "ultimate"}},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
     {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Arcane", "cast": "battle"}},
     {"when": {"not": {"combo": "Typhoeus"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}}
   ]

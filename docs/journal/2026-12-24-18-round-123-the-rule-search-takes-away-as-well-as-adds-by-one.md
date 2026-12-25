@@ -222,8 +222,17 @@ version to play at 0.4% and reads from the plainest up. What came of it:
   only that.
 - The casual lists beside Gilberta and Mimino are now those without the 200 SP
   (76,322 and 65,628 DPS on 512 seeds), the lists with it are beside them as
-  `-200sp` (+1.9 ± 0.3% and +0.9 ± 0.3%).
+  `-stronger` (+1.9 ± 0.3% and +0.9 ± 0.3%).
   [The team's page](../teams/si-mimino-rossi-akekuri.md#one-thing-more-the-200-sp) has both.
+
+**The two Typhoeus casual lists searched again** on round 124's second step (Kay's
+combo with its Stagger): nothing kept on either; the Kay team's list before round 118
+ended 4% lower. Both are now in two versions too, the plain one to play (Kay
+73,051, Perlica 64,021 DPS on 512 seeds) and today's as `-stronger`: +0.3 ± 0.2% and
++1.4 ± 0.2% for a casual player, +3.0% and +2.6% for one who reacts in 0.3 s. With
+Kay the ladder would also drop Arcane's combo by itself, two points for 0.7%: pressing
+every combo that lights up is the easier habit, which the count of points doesn't
+see, so it stays.
 
 **Open.** 0.4% is one "probably". At it the ladder would name the version *with* the
 200 SP beside Gilberta (1.9% for 2 points), which the owner chose against, on the

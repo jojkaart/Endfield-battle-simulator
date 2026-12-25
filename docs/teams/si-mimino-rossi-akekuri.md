@@ -275,9 +275,9 @@ nothing was chosen):
 | Beside | What you watch for besides | Casual | In the advised gear | If you react in 0.3 s | List |
 |---|---|---|---|---|---|
 | **Gilberta** | nothing: the version to play | **76,322** | 79,960 | **89,981** | [plain](../../examples/variants/si-gilberta-rossi-akekuri.rules.json) |
-| Gilberta | the SP: at 200 Rossi's battle skill too, whatever Si's button shows | 77,800 (**+1.9% ± 0.3**) | 81,261 (+1.6% ± 0.3) | 88,857 (−1.2% ± 0.1) | [-200sp](../../examples/variants/si-gilberta-rossi-akekuri-200sp.rules.json) |
+| Gilberta | the SP: at 200 Rossi's battle skill too, whatever Si's button shows | 77,800 (**+1.9% ± 0.3**) | 81,261 (+1.6% ± 0.3) | 88,857 (−1.2% ± 0.1) | [-stronger](../../examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json) |
 | **Mimino** | nothing: the version to play | **65,628** | 69,422 | **78,806** | [plain](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json) |
-| Mimino | the SP, the same | 66,197 (**+0.9% ± 0.3**) | 69,970 (+0.8% ± 0.3) | 78,592 (−0.3% ± 0.1) | [-200sp](../../examples/variants/si-mimino-rossi-akekuri-casual-200sp.rules.json) |
+| Mimino | the SP, the same | 66,197 (**+0.9% ± 0.3**) | 69,970 (+0.8% ± 0.3) | 78,592 (−0.3% ± 0.1) | [-stronger](../../examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json) |
 
 It catches the moments when you notice Si's button late and SP would spill; who
 notices at once has no use for it, and between the two players (`logs`) it is
