@@ -191,6 +191,7 @@ describe("the kit compiler", () => {
       ...([
         ["eny_0048_hvybow_tower025", "the stage's buff on the team"],
         ["eny_0075_lbroshan_tower024", "the stage's own rules on statuses"],
+        ["eny_0133_inklion_tower022", "the stage's own Stagger on the enemy"],
         ["eny_0082_hsbear_hdg018", "the enemy's shield that halves damage"],
         ["eny_0090_wgabyss_hdg011", "the enemy's break phase"],
         ["eny_0127_bigents", "the enemy's shield that lets no damage through"],

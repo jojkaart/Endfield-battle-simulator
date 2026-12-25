@@ -9,7 +9,7 @@
 // the rule was read from that text alone: the data confirms its shape and values and corrects its SP to natural SP.
 
 import { readFileSync } from "node:fs";
-import { Attr, ELEMENTS, FPS, Slot, type AttrType, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type RevivalLevelAnswer, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
+import { Attr, ELEMENTS, FPS, Slot, type AttrType, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type RevivalLevelAnswer, type StageStagger, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
 import { isNodeType, nodeType } from "./nodeType.ts";
@@ -213,18 +213,19 @@ export interface StageNotRead {
 
 /**
  * Every entry the stage loaders didn't read (StageLoad.notRead), each with the enemies it is for (an enemy's own
- * loaders: that id; a stage team buff: the enemies its stages list): loadStageBornBuffs, loadBreakPhases,
- * loadStageTeamBuffs and loadOpeningShields, run again (loadGameData keeps only their rules).
+ * loaders: that id; a stage's own buff: the enemies its stages list): loadStageBornBuffs, loadBreakPhases,
+ * loadStageTeamBuffs, loadStageStagger and loadOpeningShields, run again (loadGameData keeps only their rules).
  */
 export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageNotRead[] {
   const stages = stageParams(source);
   const own = (id: string) => [id];
-  const teamEnemies = (id: string) => [...new Set(stages.filter((s) => s.id.startsWith(STAGE_TEAM_BUFFS[id]?.stages ?? "\u0000")).flatMap((s) => s.enemies))];
+  const teamEnemies = (id: string) => [...new Set(stages.filter((s) => s.id.startsWith((STAGE_TEAM_BUFFS[id] ?? STAGE_STAGGER_BUFFS[id])?.stages ?? "\u0000")).flatMap((s) => s.enemies))];
   const loads: [string, StageLoad<unknown>, (id: string) => string[]][] = [
     ["loadStageBornBuffs", loadStageBornBuffs(source, aliases), own],
     ["loadBreakPhases", loadBreakPhases(source, aliases), own],
     ["loadBornStaggerScales", loadBornStaggerScales(source, aliases), own],
     ["loadStageTeamBuffs", loadStageTeamBuffs(source, aliases), teamEnemies],
+    ["loadStageStagger", loadStageStagger(source, aliases), teamEnemies],
     ["loadOpeningShields", loadOpeningShields(source, aliases), own],
     ["loadEnrageShields", loadEnrageShields(source, aliases), own],
     ["loadRevivals", loadRevivals(source, aliases), own],
@@ -505,8 +506,76 @@ export const STAGE_TEAM_BUFFS: Readonly<Record<string, StageTeamBuffSpec>> = {
   },
 };
 
+/**
+ * A stage's buff on its enemy that deals it Stagger of its own (engine StageStagger), by its BuffData id: as
+ * STAGE_TEAM_BUFFS, no table links it to its stages.
+ */
+export const STAGE_STAGGER_BUFFS: Readonly<Record<string, StageTeamBuffSpec>> = {
+  // Tower 22, the Codex File stages (indie_battletower022, _s, _ex: Maned Measure, eny_0133_inklion_tower022; round
+  // 128). Its attribute 31 +1.5 (how long the enemy lies Staggered) no line of the text says, and the logs show: 9 s
+  // × 2.5 = 22.5, with the 2 s every Stagger lasts longer (assumption stagger-linger) 24.5, against 25.4 and 26.9 s of
+  // world time in 2523 and 24.8 in 9238.
+  buff_tower_022_extra_poise_on_skill_dmg_hit: {
+    stages: "indie_battletower022",
+    text: ["For every instance of Skill DMG taken by Maned Measure, it suffers {poise:0} additional Stagger. Effect only triggers once every {cd}s."],
+  },
+};
+
 /** CheckSkillType's skillTypeList numbers (the kits' notes: [0] basic attack, [2] battle skill, [6] combo, [7] ultimate). */
 const CHECK_SKILL_TYPES: Readonly<Record<number, SkillType>> = { 0: "basic", 2: "battle", 6: "combo", 7: "ultimate" };
+
+/** What a stage's Stagger buff gives its enemy: the Stagger, and the factors on its Stagger attributes (as loadBornStaggerScales'). */
+export interface StageStaggerEffects {
+  readonly stageStagger: StageStagger;
+  readonly scales: Readonly<Record<number, number>>;
+}
+
+/**
+ * Every enemy id the stages of a STAGE_STAGGER_BUFFS entry list (and no other stage does) with its buff's Stagger
+ * (round 128, Tower 22): abilityEvent 12 (it takes damage) with CheckDamageDecorateMask (any of its bits), a timed marker of
+ * its own as the cooldown (a key), and one DamageAction with a Stagger of a key, on the holder. The keys' numbers are the
+ * stages' params, which must agree. Its Stagger attributes as loadBornStaggerScales reads a born buff's. The rest isn't
+ * the simulation's: the orbs it hides and shows (abilityEvents 21 and 22, buff_eny_0133_inklion_skill_passive_show, not
+ * fetched) and its damage modifier of side 0, the enemy's own damage.
+ */
+export function loadStageStagger(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<StageStaggerEffects> {
+  const stages = stageParams(source);
+  return readEach<StageTeamBuffSpec, StageStaggerEffects>(Object.entries(STAGE_STAGGER_BUFFS), (id, spec, out) => {
+    const b = readBuff(source, id);
+    if (!b) return;
+    const fail = (why: string, at = `BuffData/${id}`): never => {
+      throw new DataError(source, at, why);
+    };
+    const own = stages.filter((s) => s.id.startsWith(spec.stages));
+    const param = (key: string | null, what: string): number => {
+      const values = [...new Set(own.map((s) => s.params.get(key ?? "")))];
+      if (values.length !== 1 || values[0] === undefined) return fail(`${what}'s key ${String(key)}: ${values.join(" / ")} across ${own.map((s) => s.id).join(", ")}`, `DungeonTable.${spec.stages}*`);
+      return values[0];
+    };
+    const listeners = ((Array.isArray(b["abilityEventAction"]) ? b["abilityEventAction"] : []) as Obj[]).filter((e) => e["abilityEvent"] === DAMAGE_TAKEN_EVENT);
+    const acts = listeners.flatMap((e) => ((e["actions"] ?? []) as Obj[]).flatMap((a) => (a["actionData"] ?? []) as Obj[])).filter((a) => a["isEnable"] !== false);
+    const kinds = acts.map(typeOf);
+    const expected = ["CheckDamageDecorateMask", "CheckTimedMarkerCondition", "CreateTimedMarker", "DamageAction"];
+    if (kinds.join() !== expected.join()) fail(`its damage listener is ${kinds.join(", ")}: ${expected.join(", ")} is read`);
+    const [mask, , marker, damage] = acts as [Obj, Obj, Obj, Obj];
+    const bits = Number(mask["mask"]);
+    const skillTypes = (["battle", "combo", "ultimate", "basic"] as const).filter((t) => (bits & DECORATE_BITS[t]) !== 0);
+    if (mask["checkType"] !== 1 || bits !== skillTypes.reduce((s, t) => s + DECORATE_BITS[t], 0)) fail(`decorate mask ${bits}, checkType ${String(mask["checkType"])}: any of the skill types' bits is read`);
+    const units = (Array.isArray(damage["damageUnits"]) ? damage["damageUnits"] : []) as Obj[];
+    if (units.length !== 1) fail(`its DamageAction has ${units.length} units, one is read`);
+    const poise = param(keyOf(((units[0] as Obj)["poiseCalculation"] as Obj | undefined)?.["value"]), "the Stagger");
+    const cooldownFrames = Math.ceil(param(keyOf(marker["duration"]), "the cooldown") * FPS - 1e-6);
+    const scales = Object.fromEntries(attributeModifiersOf(source, id, b).map((m) => {
+      if (!STAGGER_ATTRS.includes(m.attr as AttrType) || m.slot !== 1) fail(`attribute ${m.attr} in formulaItem ${m.slot}: only formulaItem 1 on a Stagger attribute is read`);
+      return [m.attr, 1 + m.value];
+    }));
+    for (const e of new Set(own.flatMap((s) => s.enemies))) {
+      if (stages.some((s) => !s.id.startsWith(spec.stages) && s.enemies.includes(e)) || !(e in aliases)) continue;
+      if (out[e]) fail(`${e}: two stage Stagger buffs`);
+      out[e] = { stageStagger: { buff: id, skillTypes, poise, cooldownFrames }, scales };
+    }
+  });
+}
 
 /** Every stage's paramList (DungeonTable), with the enemy ids it lists: Float32 values (0.30000001192092896) to six places. */
 function stageParams(source: SourceName): { id: string; enemies: string[]; params: Map<string, number> }[] {

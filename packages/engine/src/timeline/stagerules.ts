@@ -19,7 +19,7 @@ import { ELEMENTS } from "../attributes.ts";
 import type { Modifier } from "../effects.ts";
 import { EngineError } from "../errors.ts";
 import type { TimelineContext, TimelineState } from "./state.ts";
-import { gainSp, inBreakPhase, rebaseCooldowns } from "./resources.ts";
+import { gainSp, inBreakPhase, isStaggered, rebaseCooldowns, takePoise } from "./resources.ts";
 
 /** Whether the scenario casts the enemy's enrage (an enemy action `enrage`): the calm shield holds from the start then. */
 function castsEnrage(ctx: TimelineContext): boolean {
@@ -111,6 +111,22 @@ export function withStageRules(
   let next: TimelineState = x.first !== st.stageElement ? { ...st, stageElement: x.first as ArtsElement } : st;
   if (x.sp > 0) next = gainSp(next, x.sp, frame, rules.spKind ?? "returned", { operator, source: STAGE_SP_SOURCE });
   return { st: next, r: { state: x.state, events: x.events } };
+}
+
+/**
+ * A stage's extra Stagger at a hit's damage (EnemyData.stageStagger; Tower 22, round 128): its enemy's buff listens to
+ * damage taken (abilityEvent 12) of its skill types and deals its own Stagger, once per cooldown whoever hits. It comes
+ * with the damage, whether or not the hit has Stagger of its own, a skill's own hits only: not a status's hit (a
+ * Lift's, a Solidification's), a burst's or a basic attack's. Credited to the hit's operator. Nothing while Staggered.
+ *
+ * The bars of the two development logs on the stage (2523, 9238): a single skill hit takes 5 more than its own Stagger,
+ * three hits 0.1 s apart 15 more, basic attacks none.
+ */
+export function withStageStagger(ctx: TimelineContext, st: TimelineState, frame: number, operator: string, skillType: string | null): { state: TimelineState; events: BattleEvent[] } {
+  const rule = ctx.enemy.stageStagger;
+  if (!rule || !rule.skillTypes.some((t) => t === skillType) || isStaggered(st, frame)) return { state: st, events: [] };
+  if (st.stageStaggerReadyAt !== undefined && frame < st.stageStaggerReadyAt) return { state: st, events: [] };
+  return takePoise(ctx, { ...st, stageStaggerReadyAt: frame + rule.cooldownFrames }, rule.poise, operator, frame);
 }
 
 /**

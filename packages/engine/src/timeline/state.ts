@@ -320,9 +320,10 @@ export interface EnemyAction {
  * The clock a scheduled item runs on (docs/design/timeline.md "Time"): a slow-down or freeze that stops that clock delays it
  * (clock.ts). `world`: everything but the operators (a trigger's `world` hits: a buff's or entity's timeline, held by every slow-down, the owner's own too); `enemy`: the enemy's own
  * (its actions, Arts Bursts), which a freeze stops too; an operator's: its casts' hits, delayed actions, team
- * energy and jumps.
+ * energy and jumps. `thrown`: what isn't on their body (a hit: KitHit.thrown; a delayed trigger once its launch is past),
+ * which their own ultimate's stop holds.
  */
-export type Clock = "world" | "enemy" | { readonly operator: string };
+export type Clock = "world" | "enemy" | { readonly operator: string; readonly thrown?: true };
 
 /** A cast: its operator and its index in the cast list (TimelineState.casts). */
 export interface CastRef {
@@ -876,6 +877,8 @@ export interface TimelineState {
    * (EnemyData.statusRules: a Vulnerable stack consumed applies an infliction of it; timeline/stagerules.ts).
    */
   readonly stageElement?: ArtsElement;
+  /** The first frame a stage's own Stagger can come again (EnemyData.stageStagger; timeline/stagerules.ts withStageStagger). Absent: it hasn't come yet, or no such stage. */
+  readonly stageStaggerReadyAt?: number;
   readonly controlled: string;
   /** Per operator: its current (last) action, which gates its next one (actionGate); `skips`: the jumps it took (actionFrame). */
   readonly acting: Readonly<Record<string, Acting>>;

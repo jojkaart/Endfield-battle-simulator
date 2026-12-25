@@ -521,6 +521,48 @@ export function projectileSkills(skillId: string): ReadonlySet<string> {
   return out;
 }
 
+const thrownCache = versionCache<string, ReadonlySet<string>>();
+
+/**
+ * What a skill's file, or a file it reaches (reachedFiles), deals its hits by away from its operator's body
+ * (KitHit.thrown): the skills of the projectiles it launches and of the ability entities it spawns, and the buffs it
+ * creates on others, with the skills those buffs cast (Arcane's seal explodes by one). Not a buff on the operator
+ * (CreateBuffAction's targetSource 1 or 4; one that any file gives them so: Arcane's combo, whose hit comes from a buff on
+ * her) and not a helper skill they cast. What the files say by another way, the kit says (its hit's own `thrown`).
+ */
+export function thrownFrom(skillId: string): ReadonlySet<string> {
+  const cached = thrownCache.get().get(skillId);
+  if (cached) return cached;
+  const out = new Set(projectileSkills(skillId));
+  const onBody = new Set<unknown>();
+  const castBy: { readonly buff: string; readonly skill: string }[] = [];
+  const own = isSkillFileListed(skillId) && existsSync(skillFilePath(skillId)) ? parseJsonExact(readFileSync(skillFilePath(skillId), "utf8")) : null;
+  const walk = (node: unknown, buff?: string): void => {
+    if (Array.isArray(node)) return node.forEach((x) => walk(x, buff));
+    if (typeof node !== "object" || node === null) return;
+    const o = node as Record<string, unknown>;
+    const type = typeof o["$type"] === "string" ? o["$type"] : "";
+    if (buff !== undefined && o["isEnable"] !== false && type.includes("CastSkill+Data")) {
+      const skill = (o["skillId"] as { value?: unknown } | undefined)?.value;
+      if (typeof skill === "string") castBy.push({ buff, skill });
+    }
+    if (o["isEnable"] !== false && type.includes("SpawnAbilityEntity") && typeof o["abilityEntitySkillId"] === "string") out.add(o["abilityEntitySkillId"]);
+    if (o["isEnable"] !== false && (type.includes("CreateBuffAction") || type.includes("AuraAction"))) {
+      const source = (o["targetSettings"] as { targetSource?: unknown } | undefined)?.targetSource;
+      for (const b of [...((o["buffs"] ?? []) as { buffId?: unknown }[]), ...((o["buffInput"] ?? []) as { buffId?: unknown }[])]) {
+        if (type.includes("CreateBuffAction") && (source === 1 || source === 4)) onBody.add(b.buffId);
+        else if (typeof b.buffId === "string") out.add(b.buffId);
+      }
+    }
+    for (const v of Object.values(o)) walk(v, buff);
+  };
+  if (own !== null) for (const f of [{ kind: "skill", id: skillId, json: own }, ...reachedFiles(skillId, () => false)]) walk(f.json, f.kind === "buff" ? f.id : undefined);
+  for (const buff of onBody) out.delete(buff as string);
+  for (const { buff, skill } of castBy) if (out.has(buff)) out.add(skill);
+  thrownCache.get().set(skillId, out);
+  return out;
+}
+
 /** One of the game's cooldown mechanisms in a source's files, with the blackboard key that sets its length or its literal seconds. */
 export interface CooldownTimer {
   /**

@@ -52,6 +52,7 @@ export function pathsFight(draw: Draw): MadeUp {
       at,
       ...maybe(20, () => ({ launch: one([0, Math.min(3, at), at]) })),
       ...maybe(10, () => ({ detached: true })),
+      ...maybe(25, () => ({ detached: true, thrown: true as const })),
       ...maybe(15, () => ({ if: condition() })),
       ...maybe(8, () => ({ count: number() })),
       ...maybe(20, () => ({ gains: [{ stack: STACK, amount: one([1, 2, -1]) }] })),
@@ -133,16 +134,18 @@ export function pathsFight(draw: Draw): MadeUp {
     ])();
   const trigger = (name: Name, id: string): KitTrigger => {
     const heard = on();
+    const delay = maybe(30, () => ({ delay: one([1, 5, 12]) }));
     return when(id, heard, action(name, id, heard.event), {
       by: isOfItsOwner(heard) ? "self" : one(["self", "self", "anyone", "controlled"] as const),
       skill: `${name}.x`,
       // Less often than what one trigger sets off in another could go on.
       cooldown: one([0.2, 0.5, 2]),
-      ...maybe(30, () => ({ delay: one([1, 5, 12]) })),
+      ...delay,
       ...maybe(20, () => ({ afterHits: true })),
       ...maybe(20, () => ({ if: condition() })),
       ...maybe(10, () => ({ maxCount: 1 })),
       ...maybe(10, () => ({ detached: true })),
+      ...(delay.delay !== undefined && heard.event === "cast" ? maybe(30, () => ({ detached: true, launch: one([0, 1, delay.delay as number]) })) : {}),
     });
   };
 

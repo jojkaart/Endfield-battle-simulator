@@ -274,6 +274,9 @@ export function enemyView(data: GameData, arg: string): string {
       ];
       out.push(`  stage team buff (modelled: packages/data stageRules.ts loadStageTeamBuffs): ${t.buff}: ${parts.join("; ")}`);
     }
+    // Round 128: a stage's Stagger on its enemy (stageRules.ts STAGE_STAGGER_BUFFS).
+    const g = e.stageStagger;
+    if (g) out.push(`  stage Stagger (modelled: packages/data stageRules.ts loadStageStagger): ${g.buff}: ${g.poise} Stagger per hit of ${g.skillTypes.join(", ")} damage, at most one in ${g.cooldownFrames} frames (timeline/stagerules.ts withStageStagger)`);
     // Round 32: the phases its born buff ends at the Stagger break, and a number shield's SP (stageRules.ts).
     for (const p of e.breakPhases ?? []) {
       const taken = Object.entries(p.damageTaken).filter(([, v]) => v !== 1).map(([k, v]) => `${k} ×${v}`).join(", ");

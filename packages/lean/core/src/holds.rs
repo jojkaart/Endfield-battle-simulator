@@ -67,9 +67,12 @@ fn add_stop(model: &Model, fight: &mut Fight, mut stop: Stop) {
             hold_operator(model, fight, operator, hold);
         }
     }
-    // An Arts Burst on its way is the enemy's by then: its operator's own ultimate holds it as every other clock.
+    // An Arts Burst on its way is the enemy's by then: its operator's own ultimate holds it as every other clock. It
+    // holds what they threw before it too, which no slow-down of their combos held.
     if let (Some(caster), SlowdownKind::Ultimate) = (stop.caster, stop.kind) {
         fight.schedule.hold_bursts(caster, world);
+        let hold = held_by(model, fight, &stop, Some(caster));
+        fight.schedule.hold_thrown(model, (caster, fight.acts.last_cast(caster)), hold);
     }
     fight.stops.add(stop);
 }

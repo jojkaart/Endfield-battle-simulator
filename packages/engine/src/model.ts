@@ -357,6 +357,12 @@ export interface EnemyData {
    */
   readonly teamBuff?: StageTeamBuff;
   /**
+   * A stage's extra Stagger on this enemy (packages/data stageRules.ts STAGE_STAGGER_BUFFS: Tower 22's 5 per instance of
+   * Skill DMG it takes; the engine's timeline/stagerules.ts withStageStagger). Its buff's other part, a longer
+   * Stagger, is in `staticAttrs`. Absent: none.
+   */
+  readonly stageStagger?: StageStagger;
+  /**
    * A boss skill that trades its calm shield for an enraged one (packages/data stageRules.ts loadEnrageShields, round
    * 39: Hard 18's Skydrummer, eny_0082_hsbear_skill06_hdg018). Its cast is the boss's AI's (not in the data): a log
    * fixture's stageFactors entry names the skill and gives the cast's ms and the enraged shield's end (packages/logs
@@ -499,6 +505,21 @@ export interface StageTeamBuff {
     /** A layer of a team buff that adds `value` to `attr`, each layer for the rest of the fight, at most `maxLayers` (the oldest goes). */
     readonly layer?: { readonly buff: string; readonly attr: AttrType; readonly value: number; readonly maxLayers: number };
   };
+}
+
+/**
+ * A stage's extra Stagger on its enemy (EnemyData.stageStagger): Tower 22's "For every instance of Skill DMG taken by
+ * Maned Measure, it suffers 5 [poise 5] additional Stagger. Effect only triggers once every 0.05 [cd 0.05]s."
+ */
+export interface StageStagger {
+  /** The enemy's buff's BuffData id. */
+  readonly buff: string;
+  /** The skill types whose damage sets it off (the buff's CheckDamageDecorateMask). */
+  readonly skillTypes: readonly SkillType[];
+  /** The Stagger it deals, with no attacker's scalar (the buff's own DamageAction, its attacker the enemy's buff). */
+  readonly poise: number;
+  /** The fewest frames between two (the buff's timed marker: 0.05 s, 1.5 frames, so 2). */
+  readonly cooldownFrames: number;
 }
 
 /** A phase buff an enemy's born buff ends at its Stagger break (EnemyData.breakPhases), with what it changes. */
@@ -761,6 +782,13 @@ export interface KitHit {
    * ability entity's hits (SpawnAbilityEntity) don't have it. The log placement reads it (logcasts.ts).
    */
   readonly travels?: true;
+  /**
+   * What deals it isn't on its operator's body: a projectile, an ability entity or a buff on the enemy, by the files its
+   * skill reaches (packages/data skillData.ts thrownFrom) or its kit. It is on its operator's clock as every hit of
+   * theirs, but their own ultimate's stop holds it (timeline/clock.ts slowDown; docs/design/timeline.md). A buff on
+   * the operator's own body runs on through it (Arcane's combo).
+   */
+  readonly thrown?: true;
   /**
    * A projectile its operator launches from where she stands, aimed by no press of hers (a buff's tick, a timer):
    * off the field she follows the controlled operator, so it reaches the enemy only as often as the controlled

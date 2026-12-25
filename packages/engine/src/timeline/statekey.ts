@@ -202,6 +202,8 @@ const STATE_KEY: KeyRules<TimelineState> = {
   spStage: "the same in every state of a search (the scenario's stageSp)",
   // Read by every later Vulnerable consumption against an enemy with a stage's status rules (timeline/stagerules.ts).
   stageElement: true,
+  // Read as "frame < it" by the next Skill DMG (timeline/stagerules.ts withStageStagger).
+  stageStaggerReadyAt: deadline,
   controlled: (c, env) => (env.loose ? undefined : c),
   acting: (a, env) => Object.fromEntries(Object.entries(a).map(([op, x]) => [op, x.cast !== undefined ? { ...x, cast: env.rel(x.cast) } : x])),
   chainNext: (c, env) => {

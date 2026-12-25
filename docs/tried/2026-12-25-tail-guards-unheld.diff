@@ -1,0 +1,42 @@
+tail guards unheld (2026-12-25): the replay's tail guards judge what an operator has thrown by its frame without their own ultimate's stop.
+
+Base: 4cdd3d0fc53c464c31d03f647bc6c2f45b96ed33
+
+What it does: replayrun.ts tailCuts' guards `fight-end`, `away` and `no-enemy` read the first landing of a cast's tail at the
+frame it would have had without the stops of its own operator's ultimates that hold it (round 128: an ultimate's stop holds
+what its caster has thrown, so such a landing comes 1.6 to 2.7 s later).
+
+Measured (round 128, on the own-stop rule): development 68 fights 1.2 -> 1.2% with two worse (8056 0.2 -> 0.3%, c703
+1.8 -> 1.9%), the hold-outs 2.9 -> 2.9% with one worse, nothing better.
+
+Why dropped: worse, and the held frame is the one the landing has in the game: whether the enemy is there, or the fight
+over, is asked for the frame it comes. What would make it work: a log where a tail's hit lands inside its own ultimate's stop.
+
+diff --git a/packages/logs/src/replayrun.ts b/packages/logs/src/replayrun.ts
+--- a/packages/logs/src/replayrun.ts
++++ b/packages/logs/src/replayrun.ts
+@@ -629,7 +629,14 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
+       continue;
+     }
+     if (!first) continue;
+-    const from = ms(first.frame);
++    // The frame it would have come at without the stops of its own operator's ultimates that held it on the way.
++    const unheld = (h: LandedHit) => {
++      if (hitDefs.get(`${h.operator}|${h.skillId}|${h.hitId}`)?.thrown !== true) return h.frame;
++      const own = run.st.casts.filter((x, i) => i !== m.index && x.operator === h.operator && x.frame > lastLogged - FPS * 10 && x.frame < h.frame && x.frame > (run.st.casts[m.index]?.frame ?? 0) && run.ctx.data.skills[x.skill]?.timing?.specification === 5);
++      return h.frame - own.reduce((sum, x) => sum + (run.ctx.data.skills[x.skill]?.timing?.slowdowns[0]?.scales.length ?? 0), 0);
++    };
++    const firstAt = unheld(first);
++    const from = ms(firstAt);
+     // Not at the fight's end (the kill drops what comes after it), nor in an away stretch (nothing lands there).
+     if (from > last - TAIL_END_MS) {
+       keep("fight-end", `its tail starts within ${TAIL_END_MS / 1000} s of the log's last hit (the kill drops what comes after it)`);
+@@ -647,7 +654,7 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
+     // 23.13 s), no logged hit 23.19–28.04 s; its bash at frame 48 kept its Hot Edgy Naives: the 30.02 s bash's value
+     // and Combustion need all three; until round 32 the tail was kept whole, TAILKEPT `no-enemy`, and its bash took them).
+     const there = (f: number) => fx.hits.some((h) => h.t >= ms(f) && h.t <= ms(f) + TAIL_NEAR_MS);
+-    const noEnemy = !there(first.frame);
++    const noEnemy = !there(firstAt);
+     // A tail landing a cut at its last logged landing wouldn't have stopped (TAIL_WHIFF `cast-bound`): detached, or
+     // launched by then (schedule.ts castBound, from the kit: KitHit.detached, KitHit.launch on the cast's start).
+     const castFrame = run.st.casts[m.index]?.frame ?? frameOf(c.start);

@@ -172,8 +172,18 @@ impl Entry {
     /// Whose time it is on.
     fn clock(&self, model: &Model, now: Frame) -> Clock {
         let Coming::Hit(coming) = self.due.what else { return Clock::Own };
-        let has_left = self.due.cast.is_none_or(|of| of.still_leaves(now).is_none());
-        if has_left { model.hits[coming.hit.0].clock } else { Clock::Own }
+        if self.has_left(now) { model.hits[coming.hit.0].clock } else { Clock::Own }
+    }
+
+    fn has_left(&self, now: Frame) -> bool {
+        self.due.cast.is_none_or(|of| of.still_leaves(now).is_none())
+    }
+
+    /// Its operator has thrown it by now. What a trigger waits to do is thrown where something of its cast's is to do it.
+    fn is_thrown(&self, model: &Model, now: Frame) -> bool {
+        let waits = matches!(self.due.what, Coming::Actions { .. }) && self.due.cast.is_some();
+        let hit = matches!(self.due.what, Coming::Hit(coming) if model.hits[coming.hit.0].thrown);
+        (waits || hit) && self.has_left(now)
     }
 }
 
@@ -252,6 +262,12 @@ impl Schedule {
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {
         self.hold_entries(hold, |x| x.due.clock == operator && x.step == Step::Burst);
+    }
+
+    /// What an operator has in the air stands still while they go on, but for what `cast` throws.
+    pub fn hold_thrown(&mut self, model: &Model, (operator, cast): (OperatorId, Option<CastId>), hold: Hold) {
+        let of_it = |x: &Entry| x.due.cast.is_some_and(|of| Some(of.cast) == cast);
+        self.hold_entries(hold, |x| x.due.clock == operator && !of_it(x) && x.is_thrown(model, hold.start));
     }
 
     /// A hit-stop slows an operator's cast: what hasn't left it by `now` comes at a `later` frame. A hit whose launch

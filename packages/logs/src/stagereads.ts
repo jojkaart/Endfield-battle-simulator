@@ -4,6 +4,7 @@
 // by what it compiled into the data for the fight's enemy and stage:
 //   - the stage team buff (packages/data stageRules.ts STAGE_TEAM_BUFFS → EnemyData.teamBuff): the keys whose values
 //     are its numbers (DMG bonus, SP per cast, the layer's value and maximum);
+//   - the stage's own Stagger (STAGE_STAGGER_BUFFS → EnemyData.stageStagger): the Stagger and its cooldown;
 //   - the stage's status rules (STAGE_STATUS_BUFFS → EnemyData.statusRules): the born buff's keys;
 //   - the stage's team SP (enemies.ts loadStageSp → GameData.stageSp: atb_max, get_atb_reduce) and its SP gain
 //     modifier (stageGainModifier → StageSp.filteredGain: the key whose 1 + value is the scale);
@@ -15,7 +16,7 @@
 // reader takes by its value is matched to six places (the table's Float32 as loaded). Nothing here moves a verdict.
 
 import { inDataVersion, readTableCached } from "@efsim/data";
-import type { EnemyData, GameData } from "@efsim/engine";
+import { FPS, type EnemyData, type GameData } from "@efsim/engine";
 
 /** One paramList key of a stage, with the reader that models it (null: none). */
 export interface StageParamRead {
@@ -61,6 +62,12 @@ export function stageParamReads(data: GameData, stage: string, enemy: string): S
   if (t) {
     const reader = `stage team buff ${t.buff} (stageRules.ts loadStageTeamBuffs)`;
     for (const v of [t.damage?.value, t.onCast?.sp, t.onCast?.layer?.value, t.onCast?.layer?.maxLayers]) if (v !== undefined) byValue(v, reader);
+  }
+  const g = e?.stageStagger;
+  if (g) {
+    const reader = `stage Stagger buff ${g.buff} (stageRules.ts loadStageStagger)`;
+    byValue(g.poise, reader);
+    for (const [k, v] of params) if (!readers.has(k) && Math.ceil(v * FPS - 1e-6) === g.cooldownFrames) readers.set(k, reader);
   }
   // A resistance key the enemy's own attributes already have (Tower 7's resist_enhance 50 is the stage variant's
   // attribute template, eny_0082_hsbear_race007: every element but ether at 50).

@@ -606,6 +606,17 @@ holder, the oldest going). Tower 25's Pierced File stages
 `ComboSkillCooldownReduction`, ours) +0.04, each ×0.96 on a combo
 cooldown's length (timeline `resources.ts` comboRate; the evidence:
 docs/open-problems.md "Time gates" 4).
+A stage's own Stagger on its enemy (round 128) is read the same way:
+a `STAGE_STAGGER_BUFFS` entry, `loadStageStagger`,
+`EnemyData.stageStagger`. Tower 22's Codex File stages
+(buff_tower_022_extra_poise_on_skill_dmg_hit): 5 Stagger per instance of
+battle skill, combo or ultimate damage the enemy takes, at most one in
+0.05 s (timeline `stagerules.ts` `withStageStagger`, after the hit's own
+Stagger, with no attacker's scalar), and by its attribute 31 +1.5, which no
+text says, a Stagger 2.5 times as long (22.5 s, not 9): the logs' three whole
+Staggers there last 24.8 to 26.9 s of world time (tests/stage-stagger.test.ts).
+The jade orbs it hides meanwhile aren't modelled (docs/open-problems.md).
+
 A fight against several enemies of one template, which the log names by one
 enemy id (so the import couldn't put it under fixtures/multi-target/), is
 the fixture's hand-written `severalTargets` with its evidence (2026-11-27,

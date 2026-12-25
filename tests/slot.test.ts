@@ -4,7 +4,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
 import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
@@ -17,8 +17,20 @@ import { readScenario } from "../packages/cli/src/simulate.ts";
 import { MARGIN, carried, inSlot, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
-vi.mock("../packages/cli/src/guided.ts", async (original) => ({ ...(await original<object>()), guidedSearch: vi.fn() }));
-vi.mock("../packages/cli/src/ruleruns.ts", async (original) => ({ ...(await original<object>()), exampleChecks: vi.fn() }));
+// The next test file runs in the same worker with the same modules (vitest.config.ts: isolate false), guided.ts holding
+// this file's exampleChecks: each stands for the real one, and does again once this file is through.
+vi.mock("../packages/cli/src/guided.ts", async (original) => {
+  const real = await original<{ guidedSearch: typeof guidedSearch }>();
+  return { ...real, guidedSearch: vi.fn(real.guidedSearch) };
+});
+vi.mock("../packages/cli/src/ruleruns.ts", async (original) => {
+  const real = await original<{ exampleChecks: typeof exampleChecks }>();
+  return { ...real, exampleChecks: vi.fn(real.exampleChecks) };
+});
+afterAll(() => {
+  vi.mocked(guidedSearch).mockReset();
+  vi.mocked(exampleChecks).mockReset();
+});
 const { exampleChecks: theChecks } = await vi.importActual<{ exampleChecks: typeof exampleChecks }>("../packages/cli/src/ruleruns.ts");
 
 // Built here, where no time limit of a test counts it.

@@ -2589,7 +2589,11 @@ function choose(candidates: readonly Group[], h: LogHit, starts: ReadonlyMap<str
       continue;
     }
     const listed = new Set(timing.windows.flatMap((w) => w.skills));
-    const next = candidates.find((g) => g.kind !== null && listed.has(g.skillId) && start(g) >= prev.cast.start && worldMs(prev.cast.start, start(g), held) <= msOf(timing.durationFrames) + CAST_SLACK_MS);
+    const fits = candidates.filter((g) => g.kind !== null && listed.has(g.skillId) && start(g) >= prev.cast.start && worldMs(prev.cast.start, start(g), held) <= msOf(timing.durationFrames) + CAST_SLACK_MS);
+    // One that keeps the chain and lists several of them goes on with whichever step the chain is at: the step before it
+    // decides (4d60e7fe92c2 58.95 s: Zhuang Fangyi's battle skill lists her whole chain; the attack 3 before it says 4).
+    if (fits.length > 1 && timing.keepsChain) continue;
+    const next = fits[0];
     if (next) return pick(next, { rule: "window", by: { skillId: prev.cast.skillId, start: prev.cast.start } });
     // A basic-attack step between whose keys the log lacks (its hits missed): a candidate its windows list, within both
     // actions, is the chain going on, not a restart (4d60e7fe92c2 148.72 s, 4bfc6f3e84b8 136.59 s: Zhuang Fangyi's attack
