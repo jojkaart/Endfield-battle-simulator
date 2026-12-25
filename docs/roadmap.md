@@ -29,7 +29,9 @@ only where it hides such a mechanism.
 - **"Who in this slot?" as one command** (by hand in rounds 80, 82, 86, 88 and 98, most of a day each): `efsim slot
   <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
   starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
-  under both players. On the lean core.
+  under both players. On the lean core. The empty slot as a row (Ink Melt: Wulfgard credited 5%, worth 10%), the
+  stand-in's start energy as the incumbent's (left empty by hand on 2026-12-25: up to 6% off), and whether a page's
+  contribution table shows "the team without them" beside the credit.
 - **The casual lists again** under the player of round 119, who sees a gauge at a glance while no combo is wanted
   (docs/design/rules.md "Where the player looks"): round 118 did the owner's four teams. Left: Estella's and Ink Melt,
   and the gear loop's answers under `casual` and `logs`.
