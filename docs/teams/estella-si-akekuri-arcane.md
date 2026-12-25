@@ -109,10 +109,6 @@ The 60 s timelines in the scenario files (3,529,716<!--estella-si-akekuri-arcane
 zero) are written down from runs of earlier lists, not searched (the full one
 again in round 124, whose ultimates no longer overlap, and in round 128).
 
-*A known error in these numbers* (round 129, not yet closed): a skill pressed on the first
-frame of a skill that forbids it, inside a combo's slow-down, still goes through. It
-moves them by at most about 0.4%.
-
 ## Who contributes what
 
 `efsim rules --contribution --by-kind` of the list for everybody, both starts, 32

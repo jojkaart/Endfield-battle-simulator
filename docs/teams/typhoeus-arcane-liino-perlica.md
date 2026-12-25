@@ -317,10 +317,6 @@ zero) are written down from runs of round 106's lists, not searched (again
 in round 124, whose ultimates no longer overlap; `node
 scripts/probes/planning/timeline-from-list.ts`).
 
-*A known error in these numbers* (round 129, not yet closed): a skill pressed on the first
-frame of a skill that forbids it, inside a combo's slow-down, still goes through. It
-moves them by at most about 0.4%.
-
 ## Who contributes what
 
 `efsim rules --contribution --by-kind`, both starts, each player's own list, 32 seeds

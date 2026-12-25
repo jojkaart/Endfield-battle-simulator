@@ -487,10 +487,6 @@ The precise player reacts to everything in about 0.3 s; the casual player
 (docs/design/rules.md "The player model") notices a combo icon in about
 1.2 s and an ultimate in about 2.6 s. All lists pass the example checks.
 
-*A known error in these numbers* (round 129, not yet closed): a skill pressed on the first
-frame of a skill that forbids it, inside a combo's slow-down, still goes through. It
-moves them by at most about 0.4%, Gilberta's fast list by 1.1%.
-
 ## Who to control
 
 **Si.** Both starts, 128 seeds from 400001, each with Si's list:

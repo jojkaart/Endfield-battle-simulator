@@ -113,10 +113,6 @@ who isn't in this team.
 The 60 s timelines in the scenario files are written down from runs of earlier lists,
 not searched.
 
-*A known error in these numbers* (round 129, not yet closed): a skill pressed on the first
-frame of a skill that forbids it, inside a combo's slow-down, still goes through. It
-moves them by at most about 0.4%.
-
 ## Who contributes what
 
 `efsim rules --contribution --by-kind`, both starts, 32 seeds from 500001
