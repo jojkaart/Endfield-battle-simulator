@@ -242,7 +242,7 @@ export interface GuidedResult {
     readonly verify: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] } | null;
     readonly pass: boolean;
   } | null;
-  /** The plainer lists under the one --out writes, or under the input list where that one isn't written (`of`); null: not asked for. */
+  /** The plainer lists under the one --out writes, or under the input list (with the guards of round 0, if any) where that one isn't written (`of`); null: not asked for. */
   readonly ladder: (Ladder & { readonly of: "final" | "input" }) | null;
   /** The check under each other reading of the team's kits' open assumptions (GuidedOptions.assumptions). */
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
@@ -597,12 +597,12 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   }
   let ladder: GuidedResult["ladder"] = null;
   if ((o.ladder ?? 0) > 0) {
-    const of = verify?.confirmed === false || checks?.pass === false ? "input" : "final";
+    const of = isRefused({ verify, checks }) ? "input" : "final";
     o.progress?.(`ladder: plainer lists under the ${of} one (${elapsed()})`);
     /** A slower player can cut an ultimate short that the 0.3 s one doesn't (Akekuri's, by her combo in it). */
     const failing = (l: RuleList) => [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
     const fights = { dps: (l: RuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
-    ladder = { ...ladderFrom(data, team, of === "final" ? outList : start.list, o.ladder ?? 0, fights), of };
+    ladder = { ...ladderFrom(data, team, of === "final" ? outList : asGiven, o.ladder ?? 0, fights), of };
   }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
   if (check) {
@@ -736,13 +736,13 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   for (const u of r.unfired)
     lines.push(`Never fired: rule ${u.index + 1} (${describeRule(data, r.final.list.rules[u.index] as RuleList["rules"][number], r.final.list.sets)}): ${u.same ? "the same list without it plays every run the same: left out of --out" : "without it the runs differ (it holds the others back while its cue is up): kept"}.`);
   lines.push(...outChangeLines(data, r));
-  if (r.ladder) lines.push(...ladderLines(r.ladder));
+  if (r.ladder) lines.push(...ladderLines(r.ladder, givenWords(r)));
   return lines.join("\n");
 }
 
-/** The ladder from its plainest list up: what each thing more to watch for buys, and which version to play. */
-export function ladderLines({ of, seeds, top, rungs, play, ends }: NonNullable<GuidedResult["ladder"]>): string[] {
-  const topWords = of === "final" ? "the list --out writes" : "the input list (the final one isn't written)";
+/** The ladder from its plainest list up: what each thing more to watch for buys, and which version to play. `given`: the input in words. */
+export function ladderLines({ of, seeds, top, rungs, play, ends }: NonNullable<GuidedResult["ladder"]>, given: string): string[] {
+  const topWords = of === "final" ? "the list --out writes" : `${given} (the final one isn't written)`;
   const versions = [{ name: topWords, ...top }, ...rungs.map((rung, i) => ({ name: `rung ${i + 1}`, ...rung }))];
   const row = (version: (typeof versions)[number], i: number) => {
     const below = rungs[i];
@@ -773,6 +773,15 @@ export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
 export function guidedOutList(r: GuidedResult): RuleList {
   const drop = new Set(r.unfired.filter((u) => u.same).map((u) => u.index));
   return drop.size ? { ...r.final.list, rules: r.final.list.rules.filter((_, i) => !drop.has(i)) } : r.final.list;
+}
+
+/** Whether what a search found isn't to be played: its gain wasn't confirmed, or it fails the example checks more often than its input. */
+const isRefused = ({ verify, checks }: Pick<GuidedResult, "verify" | "checks">): boolean => verify?.confirmed === false || checks?.pass === false;
+
+/** The list to go on with after a search: what it found, or where that is refused its input, with the guards the example checks ask of it. */
+export function keptList(r: GuidedResult): RuleList {
+  const guarded = r.rounds.find(({ round }) => round === 0)?.kept?.list;
+  return isRefused(r) ? (guarded ?? r.start.list) : guidedOutList(r);
 }
 
 /** A rule's identity in a diff: its JSON (both lists resolved for the team, as the search's are). */
@@ -858,9 +867,9 @@ export function writeGuided(data: GameData, r: GuidedResult, out: string, file: 
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
   const v = r.verify;
   const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
-  const path = (v && !v.confirmed) || (r.checks && !r.checks.pass) ? unconfirmedPath(out) : out;
+  const path = isRefused(r) ? unconfirmedPath(out) : out;
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
-  r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : "the input list"} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`)));
+  r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : givenWords(r)} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`)));
   for (let rung = (r.ladder?.rungs.length ?? 0) + 1; existsSync(rungPath(out, rung)); rung++) rmSync(rungPath(out, rung));
   rmSync(partialPath(out), { force: true });
   return path;

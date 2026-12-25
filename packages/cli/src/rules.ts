@@ -959,7 +959,7 @@ export function controlledVariant(data: GameData, scenario: TimelineScenario, al
 
 let buildCheck: ((b: unknown) => string | null) | null = null;
 /** A build checked against schemas/build.schema.json: null, or the schema's complaint. */
-function buildProblem(b: unknown): string | null {
+export function buildProblem(b: unknown): string | null {
   if (!buildCheck) {
     const ajv = new Ajv2020({ allErrors: true, strict: true });
     const validate = ajv.compile(JSON.parse(readFileSync(join(ROOT, "schemas", "build.schema.json"), "utf8")) as object);

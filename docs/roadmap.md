@@ -24,12 +24,10 @@ only where it hides such a mechanism.
   in round 118. The rest say of which day they are.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
-- **"Who in this slot?" as one command** (by hand in rounds 80, 82, 86, 88 and 98, most of a day each): `efsim slot
-  <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
-  starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
-  under both players. On the lean core. The empty slot as a row (Ink Melt: Wulfgard credited 5%, worth 10%), the
-  stand-in's start energy as the incumbent's (left empty by hand on 2026-12-25: up to 6% off), and whether a page's
-  contribution table shows "the team without them" beside the credit.
+- **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
+  answers it in 40 min a slot. **Next:** once the rule on overlapping ultimates is settled and the lists are searched
+  again, run it for the pages' slots; and whether a page's contribution table shows "the team without them" beside the
+  credit (asked, open).
 - **The casual lists again** under the player of round 119, who sees a gauge at a glance while no combo is wanted
   (docs/design/rules.md "Where the player looks"): round 118 did the owner's four teams. Left: Estella's and Ink Melt,
   and the gear loop's answers under `casual` and `logs`.

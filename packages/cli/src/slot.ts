@@ -1,0 +1,394 @@
+// efsim slot: who fits a slot of a team (docs/design/rules.md "Who fits this slot"). Everyone who could take it, the
+// incumbent and nobody among them, gets the same: starting lists made from the ones there are, a guided search from the
+// best of them, and once more when all have found a list. Then the lists on seeds that chose nothing.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import {
+  resolveRuleList,
+  stepsOf,
+  type Build,
+  type GameData,
+  type PlayerProfile,
+  type PolicyCue,
+  type PolicyRule,
+  type PolicyStep,
+  type RuleList,
+  type TimelineScenario,
+} from "@efsim/engine";
+import { readBuild } from "./commands.ts";
+import { playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
+import { num } from "./format.ts";
+import { COMPARE_SEED, guidedSearch, keptList, objectiveOf, type GuidedOptions } from "./guided.ts";
+import { codeProvenance } from "./provenance.ts";
+import { SearchRuns, exampleChecks, type Fight } from "./ruleruns.ts";
+import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from "./rules.ts";
+import { readScenario, scenarioDoc } from "./simulate.ts";
+
+/**
+ * What a gap between two rows has to exceed to say which is ahead. A row's list has fallen up to 3.5% short of the best one
+ * known for the same operator (docs/design/rules.md "Who fits this slot", its table), on 14 rows of two teams, and the best
+ * known isn't the best there is. The seeds' own error is a tenth of it.
+ */
+export const MARGIN = 0.05;
+
+/** Seeds a start is chosen on: the search's own, which plays its start again. */
+const START_SEEDS = 16;
+/** Seeds, from COMPARE_SEED, one of several found lists is chosen on. */
+const CHOICE_SEEDS = 32;
+/** Each row's searches: the first from the lists handed in, the second from everybody's. */
+const PASSES = [1, 2];
+/** The table's seeds, which nothing was chosen on. */
+const TABLE_SEEDS = 64;
+const TABLE_SEED = 9001;
+
+/** Whoever is in the slot: an operator's id, or nobody. */
+type Who = string | null;
+
+const mean = (xs: readonly number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
+
+// --- The roster ---------------------------------------------------------------------------------------------------
+
+export interface Owned {
+  readonly build: Build;
+  /** What a reader should know of the build: that it's a default, say. */
+  readonly note?: string;
+}
+
+/** The operators of a roster file by id: `{"<name>": {"from": "<scenario or build file beside it>"} | {"build": {…}}}`, each with a `note` or none. */
+export function readRoster(data: GameData, file: string): Map<string, Owned> {
+  const entries = Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, { from?: string; build?: Build; note?: string }>);
+  return new Map(
+    entries.map(([name, { from, build, note }]) => {
+      if ((from === undefined) === (build === undefined)) throw new Error(`${file}: ${name}: give "from" (a file with the build) or "build"`);
+      const problem = build && buildProblem(build);
+      if (problem) throw new Error(`${file}: ${name}: ${problem}`);
+      const there = from === undefined ? "" : resolve(dirname(file), from);
+      if (from !== undefined && !existsSync(there)) throw new Error(`${file}: ${name}: there is no file ${there}`);
+      const builds = build ? [build] : there.endsWith(".scenario.json") ? readScenario(there).team : [readBuild(there)];
+      const id = teamOperator(data, builds.map(({ operator }) => operator), name);
+      return [id, { build: builds.find(({ operator }) => operator === id) as Build, ...(note === undefined ? {} : { note }) }];
+    }),
+  );
+}
+
+// --- Another in the slot ------------------------------------------------------------------------------------------
+
+/** The fight with another build in an operator's slot, who has the start energy and the control the operator had; null: nobody, and the first who is left is controlled. */
+export function inSlot<S extends Fight>(fight: S, from: string, build: Build | null): S {
+  const swapped = (operator: string): string[] => (operator !== from ? [operator] : build ? [build.operator] : []);
+  const byOperator = <T>(of: Readonly<Record<string, T>>) => Object.fromEntries(Object.entries(of).flatMap(([operator, x]) => swapped(operator).map((id) => [id, x])));
+  const { startEnergy, startStacks, comboPriority, enemyActions } = fight;
+  const team = fight.team.flatMap((one) => (one.operator !== from ? [one] : build ? [build] : []));
+  const first = (team[0] as Build).operator;
+  return {
+    ...fight,
+    team,
+    controlled: swapped(fight.controlled ?? (fight.team[0] as Build).operator)[0] ?? first,
+    ...(startEnergy && { startEnergy: byOperator(startEnergy) }),
+    // A stack is its operator's own.
+    ...(startStacks && { startStacks: Object.fromEntries(Object.entries(startStacks).filter(([operator]) => operator !== from || build?.operator === from)) }),
+    ...(comboPriority && { comboPriority: comboPriority.flatMap(swapped) }),
+    ...(enemyActions && { enemyActions: enemyActions.map((action) => (action.target === from ? { ...action, target: build?.operator ?? first } : action)) }),
+  };
+}
+
+/** When the operator in the slot casts the battle skill. */
+export type BattleSkill = "as the list has it" | "never" | "at 200 SP" | "once in 20 s";
+const BATTLE_SKILL: readonly BattleSkill[] = ["as the list has it", "never", "at 200 SP", "once in 20 s"];
+
+/** A cue with `to` in `from`'s place; null: crossed out, for nobody has what it asks for. */
+function cueFor(cue: PolicyCue, from: string, to: Who): PolicyCue | null {
+  if ("all" in cue || "any" in cue) {
+    const parts = ("all" in cue ? cue.all : cue.any).flatMap((part) => cueFor(part, from, to) ?? []);
+    if (parts.length < 2) return parts[0] ?? null;
+    return "all" in cue ? { all: parts } : { any: parts };
+  }
+  if ("not" in cue) {
+    const not = cueFor(cue.not, from, to);
+    return not && { not };
+  }
+  const [[kind, asked]] = Object.entries(cue) as [[string, string | { readonly operator?: string }]];
+  const operator = typeof asked === "object" ? asked.operator : asked;
+  if (operator !== from) return cue;
+  if (to === null || kind === "buff" || kind === "stacks") return null;
+  return { [kind]: typeof asked === "object" ? { ...asked, operator: to } : to } as unknown as PolicyCue;
+}
+
+/** When a press is made that no condition is left for: as soon as its button is ready. */
+function whenReady({ operator, cast }: PolicyStep): PolicyCue {
+  if (cast === "ultimate") return { ultimate: operator };
+  if (cast === "combo") return { combo: operator };
+  return { sp: { atLeast: cast === "battle" ? 100 : 0 } };
+}
+
+/**
+ * A list for the team with `to` in `from`'s place, as a start for a search: `from`'s presses and conditions are `to`'s, but
+ * for what only `from` has, which is crossed out. With what every list needs added where it is missing: `to`'s ultimate,
+ * and each combo of the team, for one nobody presses blocks the newer ones.
+ */
+export function carried(list: RuleList, team: readonly string[], from: Who, to: Who, battle: BattleSkill = "as the list has it"): RuleList {
+  const cue = (when: PolicyCue) => (from === null || from === to ? when : cueFor(when, from, to));
+  const step = (press: PolicyStep): PolicyStep[] => {
+    const its = from === null || press.operator !== from || from === to ? press : to === null ? null : { operator: to, cast: press.cast };
+    return its === null || (its.operator === to && its.cast === "battle" && battle !== "as the list has it") ? [] : [its];
+  };
+  const rules = list.rules.flatMap((rule): PolicyRule[] => {
+    const steps = stepsOf(rule).flatMap(step);
+    const [first] = steps;
+    return first ? [{ ...rule, when: cue(rule.when) ?? whenReady(first), do: steps }] : [];
+  });
+  const casts = (cast: PolicyStep["cast"], operator?: string) => (rule: PolicyRule) => stepsOf(rule).some((press) => press.cast === cast && press.operator === (operator ?? press.operator));
+  const afterLast = (cast: PolicyStep["cast"]) => rules.findLastIndex(casts(cast)) + 1;
+  const press = (operator: string, cast: PolicyStep["cast"]): PolicyRule => ({ when: whenReady({ operator, cast }), do: { operator, cast } });
+  if (to !== null && !rules.some(casts("ultimate", to))) rules.splice(afterLast("ultimate"), 0, press(to, "ultimate"));
+  for (const operator of team) if (!rules.some(casts("combo", operator))) rules.splice(afterLast("combo") || afterLast("ultimate"), 0, press(operator, "combo"));
+  if (to !== null && battle === "at 200 SP") rules.push({ ...press(to, "battle"), when: { sp: { atLeast: 200 } } });
+  if (to !== null && battle === "once in 20 s") {
+    const first = rules.findIndex((rule) => stepsOf(rule)[0]?.cast === "battle");
+    rules.splice(first < 0 ? rules.length : first, 0, { ...press(to, "battle"), when: { since: { operator: to, cast: "battle", atLeast: 20 } } });
+  }
+  const { description: _ofAnotherTeam, ...its } = list;
+  return {
+    ...its,
+    opener: list.opener.flatMap(step),
+    rules,
+    ...(list.sets && { sets: list.sets.map((set) => ({ ...set, when: cue(set.when) ?? { sp: { atLeast: 0 } } })) }),
+  };
+}
+
+// --- The run ------------------------------------------------------------------------------------------------------
+
+/** What is asked; a folder of found lists is one question's. */
+export interface SlotQuestion {
+  readonly scenario: TimelineScenario;
+  /** The same team from its other start. */
+  readonly second?: TimelineScenario | undefined;
+  /** For the team as it is. */
+  readonly list: RuleList;
+  /** Others to start from, each for whoever of the roster it names in the slot. */
+  readonly lists: readonly RuleList[];
+  /** Whose slot, and who else could take it: ids. */
+  readonly slot: string;
+  readonly candidates: readonly string[];
+  readonly roster: ReadonlyMap<string, Owned>;
+  readonly player?: PlayerProfile | undefined;
+  /** The fights' length; not given, a list's own. */
+  readonly seconds?: number | undefined;
+}
+
+/** A list, and who was in the slot. */
+interface Known {
+  readonly list: RuleList;
+  readonly who: Who;
+  /** Whose list, in words. */
+  readonly words: string;
+}
+
+/** One who could take the slot. */
+interface Row {
+  readonly who: Who;
+  readonly name: string;
+  /** What the files are called. */
+  readonly file: string;
+  /** The fight from each start; several of them where who is controlled is to be chosen, until a start was. */
+  fights: readonly (readonly TimelineScenario[])[];
+  /** What its searches began with, guarded where it cut an ultimate short: it can deal more than what was found, which may be plainer instead. */
+  readonly starts: RuleList[];
+  /** What the lists a search began or ended with deal, seed by seed: one that deals the same is the same list in other words. */
+  readonly searched: Set<string>;
+}
+
+interface Start extends Omit<Known, "who"> {
+  readonly fights: readonly TimelineScenario[];
+  readonly dps: readonly number[];
+}
+
+/** A guided search from a list, on the fight's one or two starts; its input where what it found isn't to be played, or no rounds are asked for. */
+export function searchFrom(data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): RuleList {
+  return keptList(guidedSearch(data, scenario as TimelineScenario, list, { ...play, ...(second && { also: { scenario: second, label: SECOND_START } }) }));
+}
+
+const SECOND_START = "from zero energy";
+
+/** Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them. */
+export function slotTable(data: GameData, question: SlotQuestion, out: string, progress: (line: string) => void = () => {}): string {
+  const { scenario, second, slot, candidates, player, roster, seconds } = question;
+  const play: PlayOptions = { ...(player && { player }), ...(seconds !== undefined && { seconds }) };
+  const nameOf = (id: Who) => (id === null ? "empty slot" : (data.operators[id]?.name ?? id));
+  const controlled = scenario.controlled ?? (scenario.team[0] as Build).operator;
+  const others = scenario.team.map(({ operator }) => operator).filter((operator) => operator !== slot);
+  if (others.length === 0) throw new Error("a slot of a team: the scenario has one operator alone");
+  const teamWith = (who: Who) => (who === null ? others : [...others, who]);
+  const given = [scenario, ...(second ? [second] : [])];
+
+  const core = new SearchRuns(data, playSettings(data, scenario, playOptionsOf(play)).settings);
+  const dpsOf = (fights: readonly TimelineScenario[], list: RuleList, seeds: number, first: number) => objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first)));
+  const plays = ([fight]: readonly TimelineScenario[], list: RuleList) => core.lacks(fight as TimelineScenario, list).length === 0;
+
+  const known: Known[] = [question.list, ...question.lists].map((list, i) => {
+    const who = i === 0 ? slot : whoseList(data, others, [slot, ...roster.keys()], list);
+    return { list: resolveRuleList(data, teamWith(who), list), who, words: i === 0 ? "the given list" : `the list handed in for ${nameOf(who)}` };
+  });
+  core.refuse(given, (known[0] as Known).list);
+  openFolder(out, question);
+
+  const rows = [slot, ...candidates, null].map((who): Row => {
+    const build = who === null ? null : who === slot ? (scenario.team.find(({ operator }) => operator === who) as Build) : (roster.get(who) as Owned).build;
+    const fights = given.map((fight) => inSlot(fight, slot, build));
+    const chosenLater = controlled === slot && who !== slot;
+    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set() };
+  });
+  const foundIn = ({ file }: Row, pass: number) => join(out, `${file}.${pass}.rules.json`);
+  const earlier = earlierLists(out, rows.flatMap((row) => PASSES.map((pass) => foundIn(row, pass))));
+  earlier.forEach(progress);
+
+  /** A slower player can cut short what the one without a profile doesn't. */
+  const passes = ([first, other]: readonly TimelineScenario[], list: RuleList) =>
+    [undefined, player].every((one) => exampleChecks(data, first as TimelineScenario, other, list, one).every((cuts) => cuts.length === 0));
+
+  /** The best start no search of this row's began or ended with: every list there is, with the battle skill in each way. */
+  const bestStart = ({ who, name, fights, searched }: Row, lists: readonly Known[]): Start | null => {
+    const team = teamWith(who);
+    const seen = new Set<string>();
+    let best: Start | null = null;
+    for (const from of lists) {
+      for (const battle of BATTLE_SKILL) {
+        const list = resolveRuleList(data, team, carried(from.list, team, from.who, who, battle));
+        if (seen.has(JSON.stringify(list))) continue;
+        seen.add(JSON.stringify(list));
+        for (const one of fights.filter((each) => plays(each, list))) {
+          const dps = dpsOf(one, list, START_SEEDS, 1);
+          if (!searched.has(dps.join()) && (best === null || mean(dps) > mean(best.dps))) best = { fights: one, list, dps, words: `${from.words}${battle === BATTLE_SKILL[0] ? "" : `, ${name}'s battle skill ${battle}`}` };
+        }
+      }
+    }
+    return best;
+  };
+
+  const [began, searches, code] = [performance.now(), PASSES.length * rows.length, codeProvenance()];
+  let [done, found] = [0, 0];
+  for (const pass of PASSES) {
+    // Every row of a pass begins with the same lists: whose turn comes later has no more to choose from.
+    const lists = [...known];
+    for (const row of rows) {
+      done++;
+      const start = bestStart(row, lists);
+      if (start === null) continue;
+      const { fights, words } = start;
+      const path = foundIn(row, pass);
+      const isNew = !existsSync(path);
+      if (isNew) writeFileSync(path, ruleListText(data, searchFrom(data, fights, start.list, play), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
+      const list = readRules(path, data, teamWith(row.who));
+      const dps = dpsOf(fights, list, START_SEEDS, 1);
+      if (isNew) {
+        found++;
+        const minutes = ((performance.now() - began) / 60_000 / found) * (searches - done);
+        progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(mean(start.dps))} -> ${n0(mean(dps))} DPS; about ${Math.ceil(minutes)} min left`);
+      }
+      row.fights = [fights];
+      row.starts.push(passes(fights, start.list) ? start.list : searchFrom(data, fights, start.list, { ...play, rounds: 0 }));
+      row.searched.add(start.dps.join()).add(dps.join());
+      known.push({ list, who: row.who, words: `${row.name}'s list` });
+    }
+  }
+
+  const played = rows.filter(({ searched }) => searched.size > 0).map((row): Played => {
+    const fights = row.fights[0] as readonly TimelineScenario[];
+    const [first] = fights as readonly [TimelineScenario];
+    const its = [...row.starts, ...known.filter(({ who, list }) => who === row.who && plays(fights, list)).map(({ list }) => list)];
+    const own = its.map((list) => ({ list, passes: passes(fights, list), dps: mean(dpsOf(fights, list, CHOICE_SEEDS, COMPARE_SEED)) }));
+    const { list } = own.reduce((best, one) => ((one.passes === best.passes ? one.dps > best.dps : one.passes) ? one : best));
+    const label = controlled === slot && row.who !== slot ? `${row.name} (${nameOf(first.controlled ?? null)} controlled)` : row.name;
+    return { row, fights, list, label, dps: dpsOf(fights, list, TABLE_SEEDS, TABLE_SEED) };
+  });
+  const [incumbent, ...rest] = played as [Played, ...Played[]];
+  const ranked = [incumbent, ...rest.sort((a, b) => mean(b.dps) - mean(a.dps))];
+  for (const { row, fights, list } of ranked) {
+    const what = `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}`;
+    writeFileSync(join(out, `${row.file}.rules.json`), ruleListText(data, list, `${what}; for the ${player?.name ?? "tight"} player.`));
+    fights.forEach((fight, i) => {
+      const doc = scenarioDoc(fight, [], fight.options.crit, fight.durationFrames, `${what}${i === 0 ? "" : `; ${SECOND_START}`}.`);
+      writeFileSync(join(out, `${row.file}${i === 0 ? "" : "-zero"}.scenario.json`), JSON.stringify(doc, null, 2) + "\n");
+    });
+  }
+  const table = rulesTable(
+    data,
+    scenario,
+    ranked.map(({ label, list, fights: [one, two] }) => ({ label, list, scenario: one as TimelineScenario, ...(two && { alsoScenario: two }) })),
+    { ...play, seeds: TABLE_SEEDS, firstSeed: TABLE_SEED, ...(second && { also: { scenario: second, label: SECOND_START } }) },
+  );
+  const noted = new Map<string, string[]>();
+  for (const { who, name } of ranked.map(({ row }) => row)) {
+    const note = who === null || who === slot ? undefined : roster.get(who)?.note;
+    if (note !== undefined) noted.set(note, [...(noted.get(note) ?? []), name]);
+  }
+  const notes = [...noted].map(([note, names]) => `  ${names.join(", ")}: ${note}`);
+  const unplayed = rows.filter(({ searched }) => searched.size === 0).map(({ name }) => name);
+  return [
+    `Who fits ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}?`,
+    "",
+    ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps }))),
+    ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
+    ...earlier,
+    ...(notes.length > 0 ? ["", "What to know of a build:", ...notes] : []),
+    "",
+    table,
+    "",
+    `Each one's list and fight: ${out}/<who>.rules.json, <who>.scenario.json. Before playing one, efsim rules <who>.scenario.json <who>.rules.json --guided --rounds 0 --ladder with the same --player and --duration says it in words and finds its plainer versions.`,
+  ].join("\n");
+}
+
+/** A row's best list, played on seeds nothing was chosen on. */
+interface Played {
+  readonly row: Row;
+  readonly fights: readonly TimelineScenario[];
+  readonly list: RuleList;
+  /** The name, and who is controlled where that was chosen. */
+  readonly label: string;
+  readonly dps: readonly number[];
+}
+
+const n0 = (x: number) => num(Math.round(x), 0);
+
+/** Who is ahead of the first, the incumbent, and who could be the best, as far as MARGIN lets anyone say. */
+export function verdictLines(rows: readonly { readonly label: string; readonly dps: readonly number[] }[]): string[] {
+  const [first, ...others] = rows as [(typeof rows)[number], ...(typeof rows)[number][]];
+  const gains = others.map(({ label, dps }) => ({ label, gain: mean(dps) / mean(first.dps) - 1 }));
+  const line = (words: string, are: (gain: number) => boolean) => {
+    const some = gains.filter(({ gain }) => are(gain)).map(({ label, gain }) => `${label} ${gain < 0 ? "−" : "+"}${Math.abs(100 * gain).toFixed(1)}%`);
+    return some.length > 0 ? [`${words} ${first.label}: ${some.join(", ")}.`] : [];
+  };
+  const best = rows.reduce((a, b) => (mean(b.dps) > mean(a.dps) ? b : a));
+  const near = rows.filter((row) => row !== best && mean(row.dps) >= mean(best.dps) * (1 - MARGIN)).map(({ label }) => label);
+  return [
+    ...line("Ahead of", (gain) => gain > MARGIN),
+    ...line("Can't tell from", (gain) => Math.abs(gain) <= MARGIN),
+    ...line("Behind", (gain) => gain < -MARGIN),
+    `Best: ${best.label}${near.length > 0 ? `; can't tell from ${near.join(", ")}` : ""}.`,
+    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list, by up to 3.5% as measured on 14 rows whose best list was known, a floor. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
+  ];
+}
+
+/** Whom a list is for: the one operator it names who isn't of the rest of the team; nobody, if it names none. */
+function whoseList(data: GameData, others: readonly string[], known: readonly string[], list: RuleList): Who {
+  const words = (part: unknown): string[] => (typeof part === "string" ? [part.toLowerCase()] : typeof part === "object" && part !== null ? Object.values(part).flatMap(words) : []);
+  const all = new Set(words([list.opener, list.rules, list.sets]));
+  const named = [...new Set(known)].filter((id) => !others.includes(id) && (all.has(id) || all.has((data.operators[id]?.name ?? id).toLowerCase())));
+  if (named.length > 1) throw new Error(`a list handed in names ${named.map((id) => data.operators[id]?.name ?? id).join(" and ")}: only one of them can be in the slot`);
+  return named[0] ?? null;
+}
+
+/** What to say of the lists a run is to find that are there already: whatever changed in the code since, they aren't searched again. */
+function earlierLists(out: string, files: readonly string[]): string[] {
+  const codes = files.filter((file) => existsSync(file)).map((file) => /; (code at [^".]*)\."/.exec(readFileSync(file, "utf8"))?.[1] ?? "code not said");
+  return codes.length > 0 ? [`${codes.length} of ${files.length} lists are from an earlier run (${[...new Set(codes)].join(", ")}); delete ${out} to search again.`] : [];
+}
+
+/** The folder of a question's lists, made or gone on with. */
+function openFolder(out: string, question: SlotQuestion): void {
+  const asked = JSON.stringify({ ...question, roster: [...question.roster.values()] });
+  const path = join(out, "asked.json");
+  if (existsSync(path) && readFileSync(path, "utf8") !== asked) throw new Error(`${out} has the lists of another question (a file, an operator, a build or the player was another): delete it, or give another --out`);
+  mkdirSync(out, { recursive: true });
+  writeFileSync(path, asked);
+}

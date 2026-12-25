@@ -237,6 +237,10 @@ describe("what the guided search keeps", () => {
     const g = guidedSearch(data, given, ultimateAlone, { ...few, rounds: 1 });
     expect(g.rounds.map(({ round, kept }) => [round, kept !== null])).toEqual([[0, true], [1, false]]);
     expect(g.verify).toMatchObject({ gain: 0, credit: 0, confirmed: false });
+    // Its ladder goes down from the guarded one too, and says so.
+    const withGuard = g.rounds[0]?.kept?.list as RuleList;
+    expect(g.ladder).toMatchObject({ of: "input", top: { complexity: learnability(withGuard).complexity } });
+    expect(formatGuided(data, g, "t", "in")).toContain("the input list with its cuts guarded (the final one isn't written)");
   });
 
   /** A list with more to take away, at no loss, than there are places. */

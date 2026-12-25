@@ -9,7 +9,9 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-25: Round 127: tools for a timing change, and answers that know a file came later](2026-12-25-07-round-127-tools-for-a-timing-change-and-answers-that-know-a.md)
+- [2026-12-25: Round 125: efsim slot, who fits this slot of the team](2026-12-25-06-round-125-efsim-slot-who-fits-this-slot-of-the-team.md)
 - [2026-12-25: Round 124: a team's ultimates stop time one after the other](2026-12-25-05-round-124-a-team-s-ultimates-stop-time-one-after-the-other.md)
+- [2026-12-25: Round 125, the plan: efsim slot, who fits this slot of the team](2026-12-25-04-round-125-the-plan-efsim-slot-who-fits-this-slot-of-the-team.md)
 - [2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again](2026-12-25-03-round-124-liino-s-combo-lights-in-vocalist-stance-only-the.md)
 - [2026-12-25: Round 124: an ultimate logged after another operator's stop](2026-12-25-02-round-124-an-ultimate-logged-after-another-s-stop.md)
 - [2026-12-25: Round 124: the bosses' interrupted weaknesses, read from the data](2026-12-25-01-round-124-the-bosses-interrupted-weaknesses-read-from-the.md)
