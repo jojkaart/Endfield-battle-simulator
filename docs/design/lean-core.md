@@ -763,7 +763,7 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | Refused | Who meets it | Until |
 |---|---|---|
 | Enemy without attributes at the fight's level (20 of 451), without a Stagger bar (14) | nobody: no log fights one | never: there is no fight to compare |
-| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24) | 6 and 7 logs | stage 5 |
+| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24), `stageStagger` (Tower 22) | 6, 7 and 2 logs | stage 5 |
 | Enemy with a shield that takes whole hits, at the start (Gloomwald's Rage, also in Hard 32 and Tower 19) or by count (Hard 33's slug), one that halves damage (Hard 18's boss), or a break phase (Hard 10's and Hard 11's bosses) | 10, 3, 1 and 3 logs | someone wants a list for one: no simulation of a list has them |
 | Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
 | `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | the round on what a dodge and a failed one cost |

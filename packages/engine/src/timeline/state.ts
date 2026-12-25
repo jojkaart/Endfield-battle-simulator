@@ -877,6 +877,8 @@ export interface TimelineState {
    * (EnemyData.statusRules: a Vulnerable stack consumed applies an infliction of it; timeline/stagerules.ts).
    */
   readonly stageElement?: ArtsElement;
+  /** The first frame a stage's own Stagger can come again (EnemyData.stageStagger; timeline/stagerules.ts withStageStagger). Absent: it hasn't come yet, or no such stage. */
+  readonly stageStaggerReadyAt?: number;
   readonly controlled: string;
   /** Per operator: its current (last) action, which gates its next one (actionGate); `skips`: the jumps it took (actionFrame). */
   readonly acting: Readonly<Record<string, Acting>>;

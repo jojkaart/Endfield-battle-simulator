@@ -26,7 +26,7 @@ export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLande
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { hitSource, skillSource, sourceLabel, statusOfReaction } from "./timeline/sources.ts";
 export { TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES } from "./timeline/teammates.ts";
-export { breakPhaseModifiers, enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast } from "./timeline/stagerules.ts";
+export { breakPhaseModifiers, enrageModifiers, STAGE_CAST_SP_SOURCE, withStageCast, withStageStagger } from "./timeline/stagerules.ts";
 export { FAR_CAST_DISTANCE, followerShare, reachClass } from "./timeline/reach.ts";
 export { advance, memoised } from "./timeline/advance.ts";
 export { init, apply, applyNow, canStartAt, forceComboWindow, landedTotal, pinAt, pinLanding, replayCast, replayEvent, replayStates, replayWindowCount, simulate, simulateRuns, startsNow, targetDies, totalAt } from "./timeline/drivers.ts";
