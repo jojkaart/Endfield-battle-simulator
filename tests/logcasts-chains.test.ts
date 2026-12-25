@@ -6,6 +6,7 @@ import { loadGameData } from "@efsim/data";
 import { type LogHit } from "@efsim/logs";
 import { effectiveKit } from "@efsim/engine";
 import { readLogFixture } from "@efsim/cli";
+import { devFixture } from "./helpers/fixtures.ts";
 import { placeHits } from "../packages/logs/src/logcasts.ts";
 import { assembleCasts } from "../packages/logs/src/castassembly.ts";
 
@@ -21,6 +22,19 @@ describe("chain steps sharing a key (logcasts.ts choose)", () => {
     // 25785 ms attack 4, logged before attack 3's swords at its ms; 148723 ms attack 4, attack 3's swords unlogged;
     // 15708 and 58947 ms attack 4, a battle skill after attack 3 (it lists the whole chain and keeps it).
     expect([1655, 2804, 3103, 25785, 148723, 15708, 58947].map(step)).toEqual(["attack2", "attack4", "attack4", "attack4", "attack4", "attack4", "attack4"]);
+  });
+});
+
+describe("a stance from before the log (castassembly.ts castsBeforeLog)", () => {
+  it("starts where the buff a trigger on its cast gives is listed from: Liino's in af7b, her stance ATK at frame 15", () => {
+    const fx = devFixture("af7b");
+    const L = "chr_0035_liino";
+    const kits = fx.team.flatMap((m) => effectiveKit(data, m) ?? []);
+    const before = assembleCasts(data, fx, placeHits(data, fx), kits).filter((c) => c.beforeLog);
+    const since = Math.min(...fx.hits.flatMap((h) => h.effects.flatMap((e) => (e.buff.startsWith("buff_chr_0035_liino_atkup") ? [e.since ?? Infinity] : []))));
+    expect(since).toBeLessThan(0);
+    expect(before.map((c) => [c.operator, c.skillId])).toEqual([[L, `${L}_normal_skill`]]);
+    expect(before[0]?.start).toBeLessThanOrEqual(Math.round(since - 500));
   });
 });
 

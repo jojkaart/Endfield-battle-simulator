@@ -1300,7 +1300,8 @@ export function assembleCasts(data: GameData, logged: LogFixture, placement: Pla
  * Casts made before the log began: a buff a cast opens (a trigger on the cast's skill, `delay` frames on, with a `buff`
  * action) whose ticks the log shows by their hits (KitBuff.ticksShownByHits), its first shown tick before any cast of
  * that skill with landings could have opened it. The skill was cast before the log: at the earliest listing of a game
- * buff its hits apply (its `since`, less that hit's frame) when the log lists one from before its start, else at the
+ * buff its hits, or a trigger on its cast, apply (its `since`, less that hit's frame or the trigger's delay: Liino's
+ * stance ATK, her frame 15 since round 128) when the log lists one from before its start, else at the
  * first shown tick less the trigger's delay (and an interval more without KitBuff.tickOnApply); no later than its last
  * hit's frame before the log (the log has none of them). Not where a cast of the skill (its hits placed, or a logged
  * cast event that isn't the tick's own, at its first hit's ms) could have opened it (c6d80590f5ea: Liino's battle skill
@@ -1319,13 +1320,17 @@ export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture
       const skillId = opener && "skills" in opener.on ? opener.on.skills?.[0] : undefined;
       const skill = kit.skills.find((x) => x.skillId === skillId);
       if (!opener || !skill || ticks.length === 0) continue;
-      // Its hits' buffs listed from before the log (`since` < 0): the earliest, less the hit's frame.
-      const fromListing = skill.hits.flatMap((h) => (h.buffs ?? []).flatMap((b) => {
-        const d = kit.buffs.find((x) => x.id === b.buff);
+      // The buffs its hits or its cast give, listed from before the log (`since` < 0): the earliest, less the frame. Not
+      // an ultimate's cast, whose bar is filled in the fight: Liino's gives the ATK her stance is listed by, too.
+      const givers = [
+        ...skill.hits.flatMap((h) => (h.buffs ?? []).map((b) => ({ buff: b.buff, frame: Math.min(...(loggedFrames(h) ?? [0])) }))),
+        ...(skill.kind === "ultimate" ? [] : kit.triggers.filter((t) => t.on.event === "cast" && t.by === "self" && t.on.skills?.length === 1 && t.on.skills[0] === skillId)).flatMap((t) => allActions(t.do).flatMap((a) => (a.kind === "buff" ? [{ buff: a.buff, frame: t.delay ?? 0 }] : []))),
+      ];
+      const fromListing = givers.flatMap(({ buff, frame }) => {
+        const d = kit.buffs.find((x) => x.id === buff);
         const names = new Set(d ? loggedNames(fx, d) : []);
-        const frame = Math.min(...(loggedFrames(h) ?? [0]));
         return fx.hits.flatMap((x) => x.effects.flatMap((e) => (names.has(e.buff) && e.since !== undefined && e.since < 0 ? [e.since - (frame * 1000) / FPS] : [])));
-      }));
+      });
       const lastHit = Math.max(0, ...skill.hits.flatMap((h) => loggedFrames(h) ?? []));
       const before = -((lastHit + 1) * 1000) / FPS;
       let start: number;

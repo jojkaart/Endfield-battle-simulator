@@ -50,7 +50,7 @@
           "value": "atk_up"
         }
       ],
-      "note": "buff_chr_0035_liino_normalskill_music_tag (frame 15, music_duration 60 s): its aura gives the team buff_chr_0035_liino_atkup / _atkup_owner (ATK +atk_up; stacking key liino_atk_up, shared with cosmovoice_atk). Applied by the first projectile before its damage (the logs show atkup_owner on all six). Its ticks are the soundwave heals (normalskill_music_damage every music_trigger, first at once). The logs record each beat as a battle-skill cast event without damage (the owner, who plays her: presses in the stance are rare; logged gaps 3.0 s and up, and only a stance's first event has projectiles behind it): `ticksLoggedAs`. Ended by End Stance and by the ultimate (triggers end_stance, ult_replaces_vocalist). No linger: normalskill_buff_atkup's on-finish CreateBuffAction of buff_chr_0035_liino_atkup_finishtime is disabled (isEnable false; the kit had it as a 5 s team ATK until 2026-11-27, which 984748cfa662 30.11 s, 0eef2474a26f 8.74 s and 4d60e7fe92c2 73.65 s read against). The log check infers an unlogged end from her beats stopping before her basic attacks (castassembly.ts silentExits)."
+      "note": "buff_chr_0035_liino_normalskill_music_tag (frame 15, music_duration 60 s): its aura gives the team buff_chr_0035_liino_atkup / _atkup_owner (ATK +atk_up; stacking key liino_atk_up, shared with cosmovoice_atk). Given at its own frame 15 (trigger stance_start), before the six projectiles launched at 12–16 land (the logs show atkup_owner on all six). Its ticks are the soundwave heals (normalskill_music_damage every music_trigger, first at once). The logs record each beat as a battle-skill cast event without damage (the owner, who plays her: presses in the stance are rare; logged gaps 3.0 s and up, and only a stance's first event has projectiles behind it): `ticksLoggedAs`. Ended by End Stance and by the ultimate (triggers end_stance, ult_replaces_vocalist). No linger: normalskill_buff_atkup's on-finish CreateBuffAction of buff_chr_0035_liino_atkup_finishtime is disabled (isEnable false; the kit had it as a 5 s team ATK until 2026-11-27, which 984748cfa662 30.11 s, 0eef2474a26f 8.74 s and 4d60e7fe92c2 73.65 s read against). The log check infers an unlogged end from her beats stopping before her basic attacks (castassembly.ts silentExits)."
     },
     {
       "id": "stance_action",
@@ -296,6 +296,25 @@
           "buff": "stance_action"
         }
       ]
+    },
+    {
+      "id": "stance_start",
+      "skill": "chr_0035_liino_normal_skill",
+      "on": {
+        "event": "cast",
+        "skills": [
+          "chr_0035_liino_normal_skill"
+        ]
+      },
+      "by": "self",
+      "delay": 15,
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "vocalist_stance"
+        }
+      ],
+      "note": "Battle skill frame 15: CreateBuff normalskill_music_tag."
     },
     {
       "id": "volley_window_open",
@@ -790,6 +809,10 @@
   "skills": [
     {
       "skillId": "chr_0035_liino_normal_skill",
+      "dataOverride": {
+        "lands chr_0035_liino_normal_skill_projhit": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit.",
+        "lands chr_0035_liino_normal_skill_projhit_02": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit."
+      },
       "label": "Battle skill",
       "damageType": "battle",
       "available": {
@@ -815,13 +838,14 @@
           "events": [
             "chr_0035_liino_normal_skill_projhit"
           ],
-          "buffs": [
-            {
-              "buff": "vocalist_stance",
-              "beforeDamage": true
-            }
+          "frames": [
+            32
           ],
-          "note": "Launch frame of the first projhit_start pair. Verified: zmdlogs-0eef2474a26f and zmdlogs-bdf223db8e49 (with the 5 below, 6/6)."
+          "poise": "poise",
+          "launch": 12,
+          "detached": true,
+          "dataOverride": { "frames": "The landing, not the launch: the projectiles leave two each at frames 12, 14 and 16 and the data has no speed for them; the logs land them at frames 29 and 32 (see the first hit's note)." },
+          "note": "The six projectiles' flight from the logs (round 128): 21 casts in 15 logs, each start from the logged start of the stance's own ATK buff (frame 15), which doesn't fly: medians 28.6, 28.7, 28.9, 31.4, 31.6 and 32.1 frames after the cast's start (quarters 27.5–31.4 for the first three, 30.2–34.6 for the rest), this one nearly always in the second group. Her logged cast events as the start give the same within a frame. scripts/probes/timing/flight-times.ts."
         },
         {
           "id": "projhit_02",
@@ -831,7 +855,18 @@
           ],
           "events": [
             "chr_0035_liino_normal_skill_projhit_02"
-          ]
+          ],
+          "frames": [
+            29,
+            29,
+            29,
+            32,
+            32
+          ],
+          "poise": "poise",
+          "launch": 12,
+          "detached": true,
+          "dataOverride": { "frames": "The landing, not the launch: the projectiles leave two each at frames 12, 14 and 16 and the data has no speed for them; the logs land them at frames 29 and 32 (see the first hit's note)." }
         }
       ]
     },
