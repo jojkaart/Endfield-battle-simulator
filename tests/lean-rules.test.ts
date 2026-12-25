@@ -676,13 +676,14 @@ describe("the others", () => {
     expect(landed.filter(([frame]) => frame > 105 && frame < 125)).toEqual([]);
   });
 
-  // The jump is taken on 105 and the attack's pause counts from there; the stop holds 25 frames of it (round 129).
+  // The attack's pause counts from the jump, on the skill's frame 5; the stop holds 25 frames of it, whether the teammate
+  // looks for the skill's end before it or after (round 129).
   it("wait a stop's length longer after a skill that jumped, as without a jump", () => {
     const attack: Act = { kind: "basic", timing: { inputMap: ["b.attack"] } };
     const jumps: Act = { kind: "battle", hits: [], timing: { jumps: [{ at: 5, to: 24, conditional: false }], exclusiveFrames: 20, durationFrames: 40 } };
     const burst = (stop: number): Act => ({ kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(stop).fill(0) }] } });
-    const next = (stop: number) => play({ a: { skills: { burst: burst(stop) } }, b: { skills: { attack, jumps } } }, [[100, "b.jumps"], [117, "a.burst"]], { durationFrames: 300 }).landed.find(([frame]) => frame > 100)?.[0];
-    expect(next(25)).toBe((next(0) as number) + 25);
+    const next = (at: number, stop: number) => play({ a: { skills: { burst: burst(stop) } }, b: { skills: { attack, jumps } } }, [[at, "b.jumps"], [at + 17, "a.burst"]], { durationFrames: 500 }).landed.find(([frame]) => frame > at + 5)?.[0];
+    for (const at of [100, 130, 160, 190, 220, 250]) expect(next(at, 25), `pressed on ${at}`).toBe((next(at, 0) as number) + 25);
   });
 
   it("don't attack when the player controls them", () => {
