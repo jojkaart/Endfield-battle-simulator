@@ -414,14 +414,33 @@ function calmPoiseTaken(source: SourceName, where: string, events: readonly Obj[
   return factor;
 }
 
+const rounded = (value: number) => Math.round(value * 1e6) / 1e6;
+
+const blackboardOf = (file: Obj): ReadonlyMap<string, unknown> => new Map(((file["blackboard"] ?? []) as Obj[]).map((b) => [String(b["key"]), b["valueDouble"]]));
+
+/** The Stagger of each DamageAction in `node`, 0 left out: written there, or its file's blackboard's. */
+function staggerDealt(node: unknown, board: ReadonlyMap<string, unknown>, source: SourceName, where: string): number[] {
+  return findAll(node, "DamageAction").flatMap((d) => (d["damageUnits"] ?? []) as Obj[]).flatMap((unit) => {
+    const stagger = (unit["poiseCalculation"] as Obj | null | undefined)?.["value"] as Obj | undefined;
+    if (!stagger) return [];
+    const key = String(stagger["blackboardKey"]);
+    const value = stagger["useBlackboardKey"] === true ? board.get(key) : stagger["value"];
+    if (typeof value !== "number") throw new DataError(source, where, `its Stagger reads ${key}, which the blackboard lacks`);
+    return value === 0 ? [] : [rounded(value)];
+  });
+}
+
 /**
- * The Stagger an enemy's interrupted weaknesses deal (engine EnemyData.weaknessPoise; round 74): over the SkillData of
- * its display template (`<template>_*`: which of them a variant casts is its AI's, not fetched), each enabled
- * SetWeaknessAction's trigger creating a buff whose blackboard is assigned a `poise_value` (the buff's DamageAction
- * reads it: buff_eny_0090_wgabyss_interrupted_face_to_attacker, buff_common_interrupted_face_to_attacker,
- * buff_common_interrupted): a direct value (useDirectValue: the Rodin's 20) or the skill's blackboard key it names
- * (Hard 11's poise_damage 100: its numericValue 120 is a fallback the logs refuse, four drops of 150 = 100 × the phase's
- * 1.5 a fight). Each value once, ascending; none: no entry. A key the skill's blackboard lacks is refused.
+ * The Stagger an enemy's interrupted weaknesses deal (engine EnemyData.weaknessPoise; rounds 74 and 124): over the
+ * SkillData of its display template (`<template>_*`: which of them a variant casts is its AI's, not fetched), what each
+ * enabled SetWeaknessAction's trigger deals, in one of two ways:
+ *  - a buff whose DamageAction reads its blackboard's `poise_value` (buff_common_interrupted and its likes): the value
+ *    the skill assigns, direct (useDirectValue: the Rodin's 20) or the skill's blackboard key it names (Hard 11's
+ *    poise_damage 100: its numericValue 120 is a fallback the logs refuse, four drops of 150 = 100 × the phase's 1.5 a
+ *    fight), and the buff's own where nothing is assigned (buff_eny_0125_fdcentur_interrupt's 20);
+ *  - a DamageAction of the trigger's own (the angry klbear's 30, on nine logged bars; its skill05_angry_02 also has 40
+ *    and 80, which no logged bar has shown).
+ * Each value once, ascending; none: no entry. A key the skill's blackboard lacks is refused.
  */
 export function loadWeaknessPoise(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<readonly number[]> {
   const byTemplate = new Map<string, number[]>();
@@ -432,19 +451,23 @@ export function loadWeaknessPoise(source: SourceName, aliases: Readonly<Record<s
     for (const skillId of listedFiles("SkillData", `${template}_`)) {
       const skill = readSkill(source, skillId);
       if (!skill) continue;
-      const board = new Map(((skill["blackboard"] ?? []) as Obj[]).map((b) => [String(b["key"]), b["valueDouble"]]));
+      const board = blackboardOf(skill);
       for (const w of findAll(skill, "SetWeaknessAction")) {
         for (const c of findAll(w["triggerActions"], "CreateBuffAction")) {
           for (const made of (c["buffs"] ?? []) as Obj[]) {
-            for (const item of (made["assignItems"] ?? []) as Obj[]) {
-              if (item["targetKey"] !== "poise_value") continue;
-              const where = `SkillData/${skillId}: ${String(made["buffId"])}'s poise_value`;
-              const value = item["useDirectValue"] === true ? item["numericValue"] : board.get(String(item["inputValueKey"]));
-              if (typeof value !== "number") throw new DataError(source, where, `reads ${String(item["inputValueKey"])}, which the skill's blackboard lacks`);
-              values.add(Math.round(value * 1e6) / 1e6);
+            const id = String(made["buffId"]);
+            const item = ((made["assignItems"] ?? []) as Obj[]).find((i) => i["targetKey"] === "poise_value");
+            if (!item) {
+              const buff = readBuff(source, id);
+              if (buff) for (const v of staggerDealt(buff, blackboardOf(buff), source, `BuffData/${id}`)) values.add(v);
+              continue;
             }
+            const value = item["useDirectValue"] === true ? item["numericValue"] : board.get(String(item["inputValueKey"]));
+            if (typeof value !== "number") throw new DataError(source, `SkillData/${skillId}: ${id}'s poise_value`, `reads ${String(item["inputValueKey"])}, which the skill's blackboard lacks`);
+            values.add(rounded(value));
           }
         }
+        for (const v of staggerDealt(w["triggerActions"], board, source, `SkillData/${skillId}`)) values.add(v);
       }
     }
     const out = [...values].sort((a, b) => a - b);

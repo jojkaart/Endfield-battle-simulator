@@ -4,9 +4,98 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 472 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 475 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again
+
+Goal: the icon queue's refused presses in the unaided runs (Arclight,
+Liino), and the Finishers' count.
+
+- **A new sign of an icon that isn't there.** Two icons come up on one
+  frame, one is pressed and the other stays: the one that stays should be
+  the later in the order the fight's other such pairs show. Over the
+  development logs 8 do and 27 don't. Ten of the 27 are Liino's, 8 of them
+  in 4bfc and 9d9b; without her Cosmovoice windows those two have 2.
+- **Decided: kit assumption liino-combo-cosmovoice is `vocalist-only`**
+  (docs/in-game-tests.md test 129 says on what; the lead's decision). No
+  verdict of the log check or the hold-outs moves. The 28 unaided fights
+  with her −20.6 → −17.4%.
+- **What it costs the teams with her** (32 seeds, both starts): the Kay
+  team's list −1.56% ± 0.51 (92,414 → 90,976), the Perlica team's −1.41%
+  ± 0.27 (80,469 → 79,330); their casual lists −0.3 to −1.0% (128 seeds).
+  Every one of these lists has one rule for her combo, on its icon, so
+  none is broken by it. Their pages' tables are of before.
+- The Perlica team's 60 s example lost its one combo of hers in
+  Cosmovoice: 5,412,799 → 5,371,793.
+- **The Finishers on an enemy not Staggered yet: 22 → 14**, by the bosses'
+  weakness values: late Staggers, no rule of their own.
+- **Not explained:** the other 17, of them Tangtang's 6 and Perlica's 5.
+  Perlica's come from both of Zhuang Fangyi's attacks that light her
+  combo; the same attacks' windows are pressed elsewhere (36 of 45).
+  Arclight's queue-held presses have no such sign of their own.
+- **Dead end that led on:** the overlapping ultimates' stops, "held for
+  both or for their union?": the logs say they don't overlap at all; the
+  rule is the round's second part.
+
+## 2026-12-25: Round 124: an ultimate logged after another operator's stop
+
+Goal: f00d's unaided run was −30.9%; its first cause was Laevatain's
+ultimate, placed 2 s late.
+
+- **The rule** (packages/logs ultimateevent.ts `ultimateEventRead`): a
+  hitless ultimate's cast event is its press or its stop's end. Where
+  another's stop covers half of its own, it was always read as the press.
+  Now, where that other stop has ended and a teammate's hit comes well
+  inside the stop a start at the event would make, it is the stop's end.
+- **Against round 41's dropped diff**
+  (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff): that one
+  read events still inside the other stop the same way (dbae's Xaihi).
+  They show the same evidence and are read wrongly still; the placement
+  then moves Liino's stop to where her beats refute it, so they stay out.
+- **Moved, 2 casts of the development logs:** f00d 60.78 s, plain 855 →
+  870, unaided −30.9 → −7.3%, an ultimate 140 energy short no longer is,
+  Twilight on its own clock now has the kit's 15 s inside. 04d4 139.87 s,
+  plain 919 → 920, but landings of triggers, statuses and teammates' own
+  that the log lacks 13 → 15, and Snowshine's hit at 140.06 s reads 603
+  for 507, as Purrchena's projectile now lands 0.3 s early (at 358.52 s
+  too). The hold-outs unchanged.
+- **What it uncovered:** f00d's damage 0.1 → −0.5%, one burst of Si's.
+  About 2 s of hold is missing before 65.6 s, near the 1.93 s during which
+  the two ultimates' stops overlap (docs/open-problems.md "f00d's clocks").
+- The review (another agent) found that a start clamped to the other
+  stop's start let the new stop run past the event; fixed with a made-up
+  case as a test. The older branch beside it (logged at the other stop's
+  end) did the same and takes the same fix: one cast, 4d60's Zhuang Fangyi
+  at 157.42 s, plain 989 → 991, damage +1.7 → +1.5%; no other development
+  log and no hold-out moves.
+
+## 2026-12-25: Round 124: the bosses' interrupted weaknesses, read from the data
+
+Goal: the Stagger a logged bar loses when the team interrupts a boss's
+weakness, for the bosses whose value wasn't loaded.
+
+- **Two ways in the data.** The interruption creates a buff that deals
+  the Stagger (its value assigned by the skill, or the buff's own), or the
+  weakness has a DamageAction of its own. klbear has both: 20 by the
+  buff, 30 by the action, which is why a bar showed 30 beside the table's
+  20. No factor was needed.
+- **Loaded** (stageRules.ts `loadWeaknessPoise`): klbear 20 and 30 (and
+  40 and 80 of skill05_angry_02, on no bar so far), fdcentur, hvybow and
+  kltdcap 20, jzmking 10 and 25, the bear of Hard 18 also 30, 50 and 100.
+  Every drop the logs show is one interruption at one of these values
+  (new probe: scripts/probes/stagger/interrupts.ts).
+- **Files added to tables.json:** SkillData `eny_0120_klbear_*`,
+  `eny_0125_fdcentur_*`, `eny_0114_jzmking_*`, `eny_0048_hvybow_*`,
+  `eny_0124_kltdcap_*`; BuffData `buff_eny_0125_fdcentur_interrupt`,
+  `buff_eny_0124_kltdcap_interrupt`. With them those bosses' typical
+  attacks in a simulation come from their own skills.
+- **Measured:** the log check and the hold-outs unchanged; the unaided
+  runs −22.5 → −22.1%, 20 fights moved (beff −34.2 → −19.0%, 9090 −30.1
+  → −24.1%; 4d60 worse, −20.0 → −24.6%).
+- Rhodagn's interrupts get no rule in simulated fights (the lead's
+  decision); the numbers are in docs/open-problems.md.
 
 ## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
 
@@ -509,106 +598,3 @@ would repeat. One of them does; the other two were the log tools' own.
   ultimates that hit nothing; 9238 16.88 s, where a stack goes to an ultimate
   of the Endministrator's inferred from a Shatter at 13.63 s; de6a 106.74 s, a
   stack probably from a combo of Lifeng's the log lacks after an away stretch.
-
-## 2026-12-24: The simulated player notices a gauge by where they look (round 119)
-
-Goal: the owner's answer to how soon they notice that there is SP: almost at
-once where a battle skill is what they want next, seconds where it isn't. Until
-now a gauge took one delay (median 3.6 s for `casual`) whatever the player was
-doing, and round 117 found that this number decides between lists.
-
-- **The rule**: while no rule calls for a combo the player looks at the gauges and
-  notices a change after the icon's delay; while one does, after the gauge's own,
-  as before. What a combo itself waits for is always seen at a glance. No new number, one field, both engines. With both of the owner's
-  sentences, the evidence and what it changes: docs/design/rules.md "Where the
-  player looks".
-- **Two reviews of the plan's kind of thing paid off**: a fresh agent found that
-  with SP alone at a glance two wordings of one sign (Si's button) were up to
-  2.4% apart, and that a ready ultimate, unseen, kept the player busy for a
-  fifth of the fight. So the whole class is seen at a glance and only a combo
-  takes the attention.
-- **The code review** found the same rule in both engines, and two things of
-  weight: a combo that waits for a gauge had slowed that gauge by its own call,
-  and the probe behind "the logs fit it better than before" counted presses
-  that hadn't waited for SP.
-- **What it is worth**: casual lists +2 to +14%, `logs` +1 to +12%, the lists
-  made for a precise player most; Gilberta's precise list is now her best in
-  that gear under both. The three best teams stay. Lists searched under `casual` or `logs` before
-  this are to be searched again.
-- **The logs** (50 presses held up by SP) are nearer to the old player: a
-  median 2.4 s and 40% over 5 s, the `logs` player's 2.6 and 25% before, 1.0
-  and 10% now. They can't tell a wait from SP saved on purpose; the rule stands
-  on the owner's account of their own play.
-- **Sequences** (the owner's "single cohesive unit"): a rule's later presses
-  already need no look, the wait for SP included. The logs ask for no more:
-  a skill after the press it usually follows comes 0.53 s after it could, elsewhere
-  0.57 s (433 and 196 presses), and is the quicker in 55 ± 3% of the pairs inside
-  one log. Five presses as two rules (3 + 2, the second's cue `since` the third
-  press) came to 0.0 to +1.1% ± 0.8 against one rule of five on Gilberta's embers list,
-  so the limit of three presses a rule stays.
-- wordings.ts gained the wording by the button, and its "lower SP beside the
-  cost" is now lower than what the rule itself asks for: 99 beside a skill that
-  costs 25 had changed the list.
-
-Beware: the timing tests of the player are written against a glance (10 frames
-of the test's player) now. Where a real skill lasts longer than a glance a test
-needs a slower one to see it (tests/noticing.test.ts `slow`).
-
-## 2026-12-24: Round 120: the README says how accurate each operator and stage is, and why not
-
-Goal (the owner): the README's accuracy broken down by operator and by stage,
-with where the error comes from when that is understood.
-
-- **Two tables in README.md**, written by scripts/readme-accuracy.ts from the
-  verdict snapshots (`npm run accuracy` and snapshots:update run it), the words
-  from docs/accuracy-causes.json, each with the link that backs it and the error
-  it was written at. The script names the words to read again once the error has
-  moved by half and more than a point. A script of its own because the pending
-  logs' check imports accuracy.ts: every edit there replays those logs.
-- **Sorted by error**, the largest first: the reader asks what not to trust yet,
-  and a name is found by searching. The middle fight stands beside the average,
-  since one fight makes most of the large averages. The two Endministrators are
-  one row. A stage has its own row from five fights or 3%.
-- **Found on the way** (open-problems "Mimino", "Tangtang's and Pogranichnik's",
-  "Gilberta and Camille"): Tower 22's hits at a tenth of their value are its
-  boss's jade orbs, whose DMG Reduction the stage's text ends with a Stagger: all
-  257 such hits lie outside the logged Staggers. That is nearly all of Mimino's
-  error and much of Lifeng's and the Endministrator's. Rossi's worst fight and
-  one of Gilberta's worst are one stack of Link given to the wrong ultimate.
-- **The unaided simulation** isn't in the tables: its runs aren't in the
-  snapshots. One dated sentence instead (−25.3% on the mean fight).
-- **Not understood**, above 3%: Pogranichnik's late Shieldguards, Lifeng in 4aa7,
-  Tangtang's spouts after a dive, Akekuri's one Heat Burst (on the roadmap).
-- README.md lost its dated list of past accuracy fixes: they are in this journal.
-
-## 2026-12-24: Anticipation in the player model: measured, not built (round 117)
-
-Goal: do the logs' players press sooner on cues they expect, would that change
-which team, list or gear the simulator names, and what is the smallest design
-if so. A plan and a measurement, no code for the engines.
-
-- **No** to the first: of 1090 combo icons 3 came from a teammate's own attack,
-  so nearly every icon is one the player lit (the enemy's attacks no log
-  records), and inside one log a skill that
-  usually lights an icon gets its combo 0.03 ± 0.06 s later than one that seldom
-  does. An own skill's icon is pressed 0.24 ± 0.05 s sooner than an own
-  attack's, which the certainty of the cue doesn't explain. Players differ more
-  than cues do. All of it: docs/design/rules.md "Expected cues".
-- **No** to the second: with that difference in a prototype of the lean core, the
-  average delay kept, 18 fixed lists move by −2 to +2%, each about its own error.
-  Even with every own skill's icon at the quickest players' 0.30 s only
-  neighbours up to 3.5% apart change places. The prototype is
-  docs/tried/2026-12-24-expected-combo-icons.diff.
-- So nothing is built, and the third question has a price only: about 55
-  lines and three numbers a profile.
-- **What came out instead**: how fast a player sees SP cross a cost decides
-  between lists (a precise list gains 5 to 17% where that is as fast as an icon,
-  a casual one 1 to 8%), and it is the class the logs say least about: 53 presses,
-  mostly SP saved on purpose. The roadmap has it now.
-
-Beware, for the next one who reads delays: a combo's logged cast event comes
-0.3 to 0.7 s after its first frame (its own slow-down), so the placement's frame is
-the one to count from; and a third of the icon delays hold another press, which
-makes them long without anybody being slow.
-
-New probes: scripts/probes/player/cue-causes.ts and lists-by-player.ts.

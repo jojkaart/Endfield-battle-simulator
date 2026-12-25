@@ -322,16 +322,21 @@ number is no measure of a rule: a single press made or missed carries on,
 so 802e goes −51.2 → −16.5% and b7b3 −0.9 → −19.8%, 6271 −16.6 → −29.3%;
 read the mean. The first causes after them (52 kit fights; a refused
 press made at its logged frame, over 3 frames late or dropped; the cost
-is the gate obeyed alone against every press made, −9.0%):
+is the gate obeyed alone against every press made, −8.5%), counted again
+with the bosses' weaknesses and f00d's ultimate in its place, before
+Liino's Cosmovoice windows went ("Time gates" item 6), plain −21.6%:
 
 | class | first causes (the check shows the gate too) | fights | dropped | cost |
 |---|---|---|---|---|
-| shut window | 75 (27) | 25 | 59 | 4.5 points |
-| cast lock | 476 (353) | 51 | 14 | 3.0 |
-| icon queue | 86 (55) | 30 | 45 | 1.7 |
-| cooldown, energy | 10 (10), 2 | 9, 2 | 7, 1 | about 0, 0.3 |
+| shut window | 70 (27) | 24 | 54 | 4.7 points |
+| cast lock | 466 (350) | 51 | 13 | 2.7 |
+| icon queue | 84 (55) | 31 | 42 | 1.7 |
+| cooldown, energy | 10 (10), 2 | 9, 2 | 7, 1 | about 0 |
 | SP | 10 | 7 | 0 | not run alone |
-| other | 38 (0) | 19 | 27 | not run alone; 22 are Finishers on an enemy not Staggered yet |
+| other | 30 (0) | 15 | 19 | not run alone; 14 are Finishers on an enemy not Staggered yet (22 before) |
+
+Of the Finishers six are 04d4's, two each 458b's, 4d60's and c4f3's: a
+Stagger bar that fills later than the log's, no rule of their own.
 
 *The Staggered time* in the 35 fights with a Lift is 15.6 s against the
 check's 21.0 (16.3 before the refills cut it): the 19 kit fights 17.4
@@ -348,7 +353,23 @@ Si boss, 20 for the Rodin, 150 for Hard 11's (all three loaded,
 `EnemyData.weaknessPoise`), and 30 for klbear (Tower 15, nine drops, two
 of 20 and 10 beside), 20 for fdcentur and hvybow (Tower 25), 10 for
 jzmking (Tower 21), 10 and 20 for kltdcap: no value loaded, so no
-simulation of those logs deals it. klbear's skill03 gives 20, not the 30.
+simulation of those logs deals it. Loaded since: the data deals it in two
+ways, by a common buff the interruption creates (its assigned value, or
+the buff's own: fdcentur's and kltdcap's 20) and by the weakness's own
+DamageAction (klbear's 30, in skill01_angry, 05_angry and 08; the
+buff's 20 is skill03's and 11's). `scripts/probes/stagger/interrupts.ts
+<enemy>` counts them: every drop it finds is one interruption at one of
+the boss's values: klbear one per 204 s (nine of 30, one of 20),
+fdcentur 84, jzmking 126, hvybow 139, kltdcap 250, the bear of Hard 18
+one of 30 in 110 s. Not seen on any bar: klbear's 40 and 80
+(skill05_angry_02), jzmking's 25, the bear's 20, 50 and 100.
+*Rhodagn's interrupts in a simulated fight, settled, no rule:* the logs
+show 4 in 518 s over 11 fights (20 each of his 280 bar), about 46 Stagger
+in 300 s. A simulation draws his charges, but they only light combos. A
+rule would need which hit interrupts inside a charge's window (frames
+134–188 of skill02_3, 42–134 of skill13), which no log names, and its
+Stagger dealt then in both engines; it would give every team the same
+sixth of a bar, but for who hits inside the charge.
 The kits themselves are right: every Stagger parameter of the skill tables
 a logged hit uses is read (`--table`), and no hit is left with a steady
 error of its own but what a landing of Stagger alone gives (Last Rite's P1,
@@ -1913,13 +1934,14 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    checks the Vocalist tag −438154626, which only normalskill_music_tag applies (Cosmovoice's ultskill_music_tag
    carries −499637408). By kind in Vocalist, a teammate's reaction and a consumption are both pressed (Electrification
    forced 31 of 57, consumed 13 of 35, Corrosion 28 of 35, Combustion forced 14 of 15): no other kind stands out.
-   Kit assumption liino-combo-cosmovoice (`opens`, the default, and `vocalist-only`; tests/kit-liino-log.test.ts).
-   `vocalist-only` measured beside 1ce3b19: no verdict, total, bias or shut press moved (development 20 of 1202,
-   hold-outs 10 of 566); presses with an older icon up 228 → 215 (item 9). The teams: the Kay team −1.81% sustained
-   DPS full, −2.46% zero; the Perlica team −2.02%, −2.57% (team-ab --variant), and the Perlica team's example stops
-   playing (its Liino combo at 14.23 s in Cosmovoice; `efsim repair` drops 18 steps). Held back as
-   docs/tried/2026-12-07-liino-combo-vocalist-only.diff: [test 129](in-game-tests.md#test-129) decides, or the lead
-   takes it with the example rebuilt. **The scatter (same probe):** Gilberta's Combustion-opened segments 14, 1
+   **Decided in round 124: `vocalist-only`** is the default of kit assumption liino-combo-cosmovoice
+   ([test 129](in-game-tests.md#test-129); tests/kit-liino-log.test.ts). Beside the above, two icons lit on one frame
+   of which one was pressed and the other stayed up: hers was the earlier one by the order the fight's other such pairs
+   show in 8 cases of 4bfc and 9d9b, in 2 without her Cosmovoice windows. No verdict of the log check or the hold-outs
+   moves; development presses past an older icon of hers 19 → 1; the 28 unaided fights with her −20.6 → −17.4% on average
+   (af7b −28.4 → +1.7%, 2de9 −22.4 → 0.0%). d774 is worse, −1.1 → −1.4%: it holds the one Cosmovoice combo, whose
+   Vocalist window (the check's, from 8.90 s) the simulation never opens.
+   **The scatter (same probe):** Gilberta's Combustion-opened segments 14, 1
    pressed, 0 passed over (4 in the cooldown, the rest at fights' ends or resets: no evidence); Xaihi's
    crystal_used_up 25, 21 pressed, 3 passed over; Kay's burst windows 204, 59 pressed, 4 passed over (59 ran out in
    the cooldown), her Nature infliction 93, 49, 3: each kind is pressed, none a kind the game hides. **Ruled out:**
@@ -1977,8 +1999,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      scatter: most older icons were pressed 4–50 world frames after the newer press (2ca3, c627, d469, d9e5, fc63),
      a placement order past the slow-down bound, not one opener kind.
    **Ruled out:** a window kept up past its use: no class needs it; a refresh moving the
-   place (`--first` reads worse, round 51). **Still possible:** Liino's Cosmovoice windows as no
-   icon (round 59: the likely reading, held back for test 129; her Vocalist windows are icons).
+   place (`--first` reads worse, round 51). Liino's Cosmovoice windows are no icons (item 6, round 124).
    **Round 62: one definition of "an icon up".** combo-order.ts's `--fresh` replay now reads the engine's icon queue
    (timing.ts iconQueue through gatesview.ts pressIcons), as measure's kept gate rows do. Round 60's two counts at
    18b8eb0 differed by the definitions alone: `--fresh` 230 (80 slow-down, 85 cooldown, 65 other), the kept rows 240
@@ -7852,7 +7873,9 @@ order by it, `zmdlogs replay` STAGGER lines beside the windows). Forgeborn's 20 
 holds) now ends within 0.3 s of the replay in 17 of the 19 runs of those ten logs (`zmdlogs kit-lanes --kit-buff
 chr_0016_laevat:wpn_sword_0006.valid`); f00d's (60.78 s) and 8555's (86.56 s) the replay keeps ≥0.6 s past the
 log's listing: the clock there counts ≥0.6 s of holds the game doesn't, and f00d's Twilight is too long by 0.35–1.9 s
-beyond that, by its own holds (one combo, one battle skill). So the scatter is Twilight's own: c83c's window, with
+beyond that. (f00d's was its press, 2.03 s late until round 124: pressed at 58.73 s, inside Camille's stop, its own
+clock is (14.03, 15.17], the kit's 15 s inside; what is open there now is the item "f00d's Stagger" below.) So the
+scatter is Twilight's own: c83c's window, with
 one combo and no battle skill, still needs 1.6 s more. **Still possible:** Twilight's own holds varying
 by window (her combo's ult_end re-created every 0.1 s over frames 0–57, stacking type 5 read as adding time, as
 potential_5 uses it; her battle skill's pause by the path its jumps take), and the placement of her first plain
@@ -7869,6 +7892,14 @@ missing. Long side f00d 60.8 s (12.80, 13.93], f879 45.4 s (13.87, 14.93], 8056 
 duration lies in every bracket (f00d's upper 13.93 s against 9c0b's lower 19.30 s, 5.4 s apart), so no kit value:
 the round-53 scatter, on Twilight's own clock as the gating view reads it. The kit stays as it is (the data's 15 s
 on Twilight's own clock, about 17 s from the press).
+
+**Open, f00d's clocks lose about 2 s before 65.6 s (round 124).** Laevatain's ultimate read at its press (58.73 s,
+inside Camille's stop 58.37–60.67 s) took away the 2 s stop the replay had made after it, which had hidden this: Si's
+Artful Intent of 44.67 s now ends 1.8 s before the log's (its burst at 78.12 s −7%), Camille's wpn_lance_0015 Heat buff
+from 44.34 s is 3.04 s late (1.13 s before) and her ATK one from 49.22 s ends 4.49 s early (0.42 s before). It isn't
+in the Stagger after it: the log's runs 65.60 → 83.41 s allow at most 1.08 s more hold and Laevatain's 72.93 → 85.26 s
+at most 0.46 s. **Still possible:** the two ultimates' stops overlap for 1.93 s, and a buff already running may be held
+for both in full rather than for their union.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 

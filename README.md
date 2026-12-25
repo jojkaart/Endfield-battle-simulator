@@ -130,7 +130,7 @@ five fights the number means little, and one bad fight can make the average:
 | Lifeng | 5 | 5.1% | 0.7% |  | One fight against Maned Measure's jade orbs (17% too high, see Mimino). In a Tower 19 fight an ultimate and the hits around it are too low, after an ultimate of Pogranichnik's that the log doesn't show: perhaps what it gave the team. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
 | Pogranichnik | 11 | 4.4% | 1.1% |  | Two fights against Maned Measure's jade orbs (see Mimino). In a Tower 19 fight his first ultimate hit nothing, so the log doesn't show it, and the replay lacks its Shieldguards. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
 | Yvonne | 2 (few) | 3.8% | 3.8% |  | In one of the two fights the replay lands some shots of the ultimate that the log doesn't have. Whether they missed can't be told from the log. ([more](docs/open-problems.md#missed-hits-which-whiffs-the-totals-leave-out-round-49-2026-12-05)) |
-| Laevatain | 18 | 3.2% | 1.1% | 2.3% too high | Two fights against the slugs of Hard 33, eight enemies the log gives one name, so which slug a hit struck has to be guessed. Without them 1.2%, a different cause in each fight. ([more](docs/open-problems.md#laevatain-and-wulfgard-round-63-the-ink-melt-teams-kits-2026-12-08)) |
+| Laevatain | 18 | 3.2% | 1.1% | 2.2% too high | Two fights against the slugs of Hard 33, eight enemies the log gives one name, so which slug a hit struck has to be guessed. Without them 1.2%, a different cause in each fight. ([more](docs/open-problems.md#laevatain-and-wulfgard-round-63-the-ink-melt-teams-kits-2026-12-08)) |
 | Tangtang | 10 | 3.1% | 1.6% |  | Waterspouts and shots that miss an enemy on the move: positions aren't in the logs. And spouts that a teammate's combo holds longer in the game than in the replay. In one Tower 24 fight the boss's guard. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
 | Akekuri | 5 | 3.0% | 0.5% |  | One Heat Burst in one fight that the log doesn't have (not understood yet), and two combo hits among the slugs of Hard 33. The other three fights are within half a percent. ([more](docs/open-problems.md#estella-and-akekuri-round-63-estellas-bias-by-kind-akekuris-one-sided-landings-and-resources-2026-12-08)) |
 | Alesh | 5 | 2.7% | 0.6% |  | One hit in one fight: whether the combo hooks a Rare Fin is chance, and the log doesn't say what it hooked. ([more](docs/open-problems.md#missed-hits-which-whiffs-the-totals-leave-out-round-49-2026-12-05)) |
@@ -150,10 +150,10 @@ five fights the number means little, and one bad fight can make the average:
 | Xaihi | 12 | 0.8% | 0.5% |  | Noise; nothing known. |
 | Mi Fu | 6 | 0.8% | 0.4% |  | Noise; nothing known. |
 | Zhuang Fangyi | 7 | 0.7% | 0.3% |  | Noise; nothing known. |
+| Catcher | 1 (few) | 0.7% | 0.7% |  | Noise; nothing known. |
 | Gilberta | 22 | 0.7% | 0.3% |  | Single hits, a different cause in each fight. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
 | Chen Qianyu | 8 | 0.7% | 0.6% |  | One fight against the slugs of Hard 33; without it 0.6%. ([more](docs/open-problems.md#hard-33s-woodcraft-slugs-eight-targets-under-one-id-7b54-6339)) |
 | Rossi | 16 | 0.7% | 0.5% |  | Noise; nothing known. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
-| Catcher | 1 (few) | 0.6% | 0.6% |  | Noise; nothing known. |
 | Snowshine | 2 (few) | 0.6% | 0.6% |  | Noise; nothing known. |
 | Fluorite | 1 (few) | 0.5% | 0.5% |  | Noise; nothing known. |
 | Avywenna | 2 (few) | 0.5% | 0.5% |  | Noise; nothing known. |
@@ -192,7 +192,7 @@ Gloomwald's Rage in the boss rush
 | 24, Siege File: Heavy Armor-B (Bonekrusher Siegeknuckles) | 7 | 1.5% | 1.8% |  | no | The boss's guard cuts hits from one side to a fifth, and the log doesn't say from which side a hit came; one fight's bursts come at other moments. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
 | 25, Pierced File: Ballista-B (Bonekrusher Ballista) | 6 | 0.9% | 1.0% |  | no | Noise; nothing known. The replay knows the stage's team buff. |
 | 15, Blightshade File: Thunderclap - Brutal (Blitzcrash Blightshade) | 17 | 0.6% | 0.5% |  | yes | Noise; nothing known. |
-| 21, Dominance File: Howler-B (Craghowler) | 13 | 0.3% | 0.3% |  | yes | Noise; nothing known. |
+| 21, Dominance File: Howler-B (Craghowler) | 13 | 0.4% | 0.4% |  | yes | Noise; nothing known. |
 
 <!-- /accuracy:stages -->
 

@@ -606,22 +606,22 @@
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 5412798.999,
-  "hits": 436,
-  "casts": 130,
+  "total": 5371793.001,
+  "hits": 434,
+  "casts": 129,
   "perOperator": {
    "chr_0034_typhoea": 4228445.067,
    "chr_0032_lizhiyan": 368148.765,
-   "chr_0035_liino": 242185.973,
+   "chr_0035_liino": 201179.975,
    "chr_0004_pelica": 574019.194
   },
-  "digest": "1877c4cc2ccb",
+  "digest": "23b61850c275",
   "windows": [
    "8aa7fd9feb55",
    "d244fd01e67a",
    "19a902253b2f",
    "a988c4f07b8a",
-   "4ecb46542c81",
+   "df90b705cf70",
    "812164cb47c5"
   ]
  },

@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { effectiveKit } from "@efsim/engine";
+import type { LogHit } from "@efsim/logs";
 import {
   assembleCasts,
   buffLanes,
@@ -212,6 +213,24 @@ describe("a cast event's place in its stop (round 11, placement leads report poi
     expect(read.rule).toMatch(/^at its stop's end/);
     expect(read.start).toBeLessThan((lc as NonNullable<typeof lc>).t - 1700);
     expect(ultimateEventRead(data, lc as NonNullable<typeof lc>, "combo", fx.hits, []).start).toBe((lc as NonNullable<typeof lc>).t);
+  });
+
+  // Round 124, made up: Arcane's stop of 47 frames ends 150 ms before Zhuang Fangyi's event, whose own stop is 2.6 s.
+  // Teammates' hits after the event say the world ran, so the stop ended at the event, though it began before Arcane's.
+  it("reads an event after another's stop as its own stop's end where a teammate's hit comes well inside a stop from it", () => {
+    const skill = "chr_0030_zhuangfy_ultimate_skill";
+    const length = ((data.skills[skill]?.timing?.slowdowns.find((d) => d.from === 0)?.scales.length ?? 0) * 1000) / 30;
+    const t = 60_000;
+    const read = (after: readonly number[], gap = 150) =>
+      ultimateEventRead(data, { t, operator: "chr_0030_zhuangfy", skill }, "ultimate", after.map((d) => ({ t: t + d, operator: "chr_0004_pelica", event: "chr_0004_pelica_attack1_projhit" }) as LogHit),
+        [{ start: Math.round(((t - gap) * 30) / 1000) - 47, scales: new Array<number>(47).fill(0), operator: "chr_0032_lizhiyan", skillId: "chr_0032_lizhiyan_ultimate_skill", kind: "ultimate" }]);
+    expect(length).toBeGreaterThan(2000);
+    expect(read([400, 700]).start).toBe(Math.round(t - length));
+    // A hit up to 300 ms after a real press can be a late write; with nothing else inside, the event is the press.
+    expect(read([200, length + 100]).start).toBe(t);
+    expect(read([length + 100]).start).toBe(t);
+    // Within 0.1 s of Arcane's stop's end it is its own stop's end too.
+    expect(read([400, 700], 80).start).toBe(Math.round(t - length));
   });
 
   it("is in `zmdlogs instances` for a skill that stops the world, with the event's log time from the placed start", () => {

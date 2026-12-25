@@ -21,6 +21,16 @@ describe("EnemyData.weaknessPoise", () => {
     expect(data.enemies[RODIN]?.weaknessPoise).toEqual([20]);
     expect(data.enemies["eny_0134_jsspsi"]?.weaknessPoise).toEqual([15, 20]);
   });
+
+  // Round 124: the logged bars show klbear's 30 (nine times) and 20, hvybow's 20, jzmking's 10, the other two's 20.
+  it("reads what a weakness deals by itself or through a buff with a value of its own", () => {
+    const of = (id: string) => data.enemies[id]?.weaknessPoise;
+    expect(of("eny_0120_klbear_tower015")).toEqual([20, 30, 40, 80]);
+    expect(of("eny_0048_hvybow_tower025")).toEqual([20]);
+    expect(of("eny_0114_jzmking_tower021")).toEqual([10, 25]);
+    expect(of("eny_0125_fdcentur")).toEqual([20]);
+    expect(of("eny_0124_kltdcap")).toEqual([20]);
+  });
 });
 
 describe("an enemy action `interrupt`", () => {
