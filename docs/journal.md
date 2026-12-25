@@ -76,6 +76,10 @@ Last, the double-count screen found the check trying Yvonne's talent DMG on a
 shot already flying; the kit now names the Final Strike it belongs to, as the
 game's data does.
 
+**An older fault the premerge met:** tests/slot.test.ts left its stand-in for the
+example checks in its worker, and tests/rule-searches.test.ts failed six tests
+whenever it ran there next, at the base too. It gives them back now.
+
 **A lesson:** a landing frame taken from the placement confirms itself, for the
 placement puts the cast where the kit's frame says. A flight can only be measured from
 a cast whose start something else gives.
