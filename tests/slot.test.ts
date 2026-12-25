@@ -1,0 +1,297 @@
+// efsim slot, who fits a slot of a team (cli slot.ts; docs/design/rules.md "Who fits this slot"): a list for another in
+// the slot, the fight with them there, the roster, what is said of a gap, and which lists the searches begin with. The
+// searches themselves are stood in for here: tests/guided-search.test.ts and its like have those.
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadGameData, operatorId } from "@efsim/data";
+import { PLAYER_PROFILES, resolveRuleList, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { builtCore } from "@efsim/lean";
+import slotCommand from "../packages/cli/src/commands/slot.ts";
+import { guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { readRuleList } from "../packages/cli/src/rules.ts";
+import { readScenario } from "../packages/cli/src/simulate.ts";
+import { MARGIN, carried, inSlot, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
+
+vi.mock("../packages/cli/src/guided.ts", async (original) => ({ ...(await original<object>()), guidedSearch: vi.fn() }));
+
+// Built here, where no time limit of a test counts it.
+builtCore();
+const data = loadGameData();
+const ROOT = new URL("..", import.meta.url).pathname;
+const ROSTER = join(ROOT, "examples/roster.json");
+const id = (name: string) => operatorId(data, name);
+
+describe("a list for another in the slot", () => {
+  const list = (rules: PolicyRule[], more: Partial<RuleList> = {}): RuleList => ({ opener: [], rules, ...more });
+  /** Every button the two others have, so that nothing is missing. */
+  const rest: PolicyRule[] = [
+    { when: { ultimate: "new" }, do: { operator: "new", cast: "ultimate" } },
+    { when: { combo: "new" }, do: { operator: "new", cast: "combo" } },
+    { when: { combo: "mate" }, do: { operator: "mate", cast: "combo" } },
+  ];
+  const press = { operator: "mate", cast: "battle" } as const;
+  /** What a rule of the mate's asks for once another is in the slot. */
+  const asks = (when: PolicyCue, to: string | null = "new") => carried(list([{ when, do: press }, ...rest]), ["mate"], "old", to).rules[0]?.when;
+
+  it("the presses are the newcomer's, and so are the conditions on a button, a gauge or a timer", () => {
+    const rule: PolicyRule = { when: { all: [{ energy: { operator: "old", below: 75 } }, { since: { operator: "old", cast: "battle", atLeast: 5 } }, { comboCooldown: "old" }, { ultimate: "old" }, { combo: "old" }] }, do: [{ operator: "old", cast: "battle" }, { operator: "mate", cast: "combo" }] };
+    const { opener, rules } = carried(list([rule, ...rest], { opener: [{ operator: "old", cast: "ultimate" }] }), ["mate", "new"], "old", "new");
+    expect(rules[0]).toEqual({ when: { all: [{ energy: { operator: "new", below: 75 } }, { since: { operator: "new", cast: "battle", atLeast: 5 } }, { comboCooldown: "new" }, { ultimate: "new" }, { combo: "new" }] }, do: [{ operator: "new", cast: "battle" }, { operator: "mate", cast: "combo" }] });
+    expect(opener).toEqual([{ operator: "new", cast: "ultimate" }]);
+  });
+
+  it("a state or a stack of the old one's is crossed out, and the press stays", () => {
+    const state = { buff: { operator: "old", buff: "stance" } };
+    const sp = { sp: { atLeast: 100 } };
+    expect(asks({ all: [state, sp] })).toEqual(sp);
+    expect(asks({ all: [{ not: state }, sp, { staggered: true }] })).toEqual({ all: [sp, { staggered: true }] });
+    expect(asks({ any: [{ stacks: { operator: "old", stack: "arrows", atLeast: 1 } }, { all: [state, sp] }] })).toEqual(sp);
+    // Nothing is left to wait for but the button.
+    expect(asks(state)).toEqual({ sp: { atLeast: 100 } });
+    expect(asks({ buff: { operator: "mate", buff: "stance" } })).toEqual({ buff: { operator: "mate", buff: "stance" } });
+    const ultimate = carried(list([{ when: { not: state }, do: { operator: "mate", cast: "ultimate" } }, ...rest]), ["mate"], "old", "new");
+    expect(ultimate.rules[0]?.when).toEqual({ ultimate: "mate" });
+  });
+
+  it("what the old one's button shows isn't asked of the newcomer's", () => {
+    const shown = carried(list([{ when: { combo: "old" }, do: { operator: "old", cast: "battle", shows: "EX" } }, { when: { combo: "mate" }, do: { ...press, shows: "EX" } }, ...rest]), ["mate", "new"], "old", "new");
+    expect(shown.rules[0]?.do).toEqual([{ operator: "new", cast: "battle" }]);
+    expect(shown.rules[1]?.do).toEqual([{ ...press, shows: "EX" }]);
+  });
+
+  it("with nobody there the old one's presses are gone, and whatever was asked of them", () => {
+    const its = carried(list([{ when: { ultimate: "old" }, do: { operator: "old", cast: "ultimate" } }, { when: { all: [{ ultimate: "old" }, { staggered: true }] }, do: [{ operator: "old", cast: "ultimate" }, press] }, rest[2] as PolicyRule]), ["mate"], "old", null);
+    expect(its.rules).toEqual([{ when: { staggered: true }, do: [press] }, { ...rest[2], do: [rest[2]?.do] }]);
+  });
+
+  it("a set whose condition is crossed out is always read", () => {
+    const sets = [{ name: "in stance", when: { buff: { operator: "old", buff: "stance" } } }, { name: "ready", when: { ultimate: "old" } }];
+    expect(carried(list(rest, { sets }), ["mate", "new"], "old", "new").sets).toEqual([{ name: "in stance", when: { sp: { atLeast: 0 } } }, { name: "ready", when: { ultimate: "new" } }]);
+  });
+
+  it("the ultimate and each combo of the team are added where no rule presses them, and to the one who stays too", () => {
+    const [ultimate, own, mates] = rest as [PolicyRule, PolicyRule, PolicyRule];
+    const filler: PolicyRule = { when: { sp: { atLeast: 100 } }, do: press };
+    const bare = list([{ when: { ultimate: "mate" }, do: { operator: "mate", cast: "ultimate" } }, filler]);
+    expect(carried(bare, ["mate", "new"], "new", "new").rules.slice(1)).toEqual([ultimate, mates, own, { ...filler, do: [press] }]);
+    expect(carried(bare, ["mate"], "new", null).rules.slice(1)).toEqual([mates, { ...filler, do: [press] }]);
+  });
+
+  it("who stays keeps what only they have", () => {
+    const own = list([{ when: { buff: { operator: "new", buff: "stance" } }, do: { operator: "new", cast: "battle", shows: "EX" } }, ...rest]);
+    expect(carried(own, ["mate", "new"], "new", "new").rules[0]).toEqual({ ...own.rules[0], do: [own.rules[0]?.do] });
+  });
+
+  it("the battle skill in the other ways, in place of how the list has it", () => {
+    const whole = list([...rest, { when: { sp: { atLeast: 100 } }, do: press }, { when: { combo: "old" }, do: { operator: "old", cast: "battle" } }]);
+    const battles = (way: Parameters<typeof carried>[4]) => carried(whole, ["mate", "new"], "old", "new", way).rules.slice(3).map(({ when, do: steps }) => [when, [steps].flat()[0]?.operator]);
+    const mates = [{ sp: { atLeast: 100 } }, "mate"];
+    expect(battles("as the list has it")).toEqual([mates, [{ combo: "new" }, "new"]]);
+    expect(battles("never")).toEqual([mates]);
+    expect(battles("at 200 SP")).toEqual([mates, [{ sp: { atLeast: 200 } }, "new"]]);
+    expect(battles("once in 20 s")).toEqual([[{ since: { operator: "new", cast: "battle", atLeast: 20 } }, "new"], mates]);
+  });
+
+  it("every example list is one for anybody of the roster in any slot", () => {
+    const roster = [...readRoster(data, ROSTER).keys()];
+    for (const name of ["ink-melt", "si-mimino-rossi-akekuri", "typhoeus-arcane-liino-kay"]) {
+      const team = readScenario(join(ROOT, `examples/${name}.scenario.json`)).team.map(({ operator }) => operator);
+      const written = resolveRuleList(data, team, readRuleList(join(ROOT, `examples/${name}.rules.json`)));
+      for (const from of team) {
+        const others = team.filter((one) => one !== from);
+        for (const to of [null, ...roster.filter((one) => !others.includes(one))]) {
+          const now = to === null ? others : [...others, to];
+          // It throws for an operator, a state or a button the team hasn't.
+          expect(resolveRuleList(data, now, carried(written, now, from, to)).rules.length).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+});
+
+describe("the fight with another in the slot", () => {
+  const fight = {
+    ...readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json")),
+    startEnergy: { [id("Si")]: 30, [id("Mimino")]: "full" as const },
+    startStacks: { [id("Si")]: { a: 1 }, [id("Mimino")]: { b: 2 } },
+    comboPriority: [id("Mimino"), id("Si")],
+    enemyActions: [{ kind: "attack", target: id("Mimino") }] as unknown as NonNullable<TimelineScenario["enemyActions"]>,
+  };
+  const { build } = readRoster(data, ROSTER).get(id("Gilberta")) as { build: TimelineScenario["team"][number] };
+
+  it("the newcomer has the place, the start energy, the combo priority and the enemy's attention, not the stacks", () => {
+    const now = inSlot(fight, id("Mimino"), build);
+    expect(now.team.map(({ operator }) => operator)).toEqual(["Si", "Gilberta", "Rossi", "Akekuri"].map(id));
+    expect(now.team[1]).toEqual(build);
+    expect(now.startEnergy).toEqual({ [id("Si")]: 30, [id("Gilberta")]: "full" });
+    expect(now.startStacks).toEqual({ [id("Si")]: { a: 1 } });
+    expect(now.comboPriority).toEqual([id("Gilberta"), id("Si")]);
+    expect(now.enemyActions).toMatchObject([{ target: id("Gilberta") }]);
+    expect(now.controlled).toBe(id("Si"));
+  });
+
+  it("the control goes to who takes the controlled one's place, or to the first who is left", () => {
+    expect(inSlot({ ...fight, controlled: id("Mimino") }, id("Mimino"), build).controlled).toBe(id("Gilberta"));
+    const empty = inSlot({ ...fight, controlled: id("Mimino") }, id("Mimino"), null);
+    expect([empty.controlled, empty.team.length, empty.startEnergy]).toEqual([id("Si"), 3, { [id("Si")]: 30 }]);
+  });
+
+  it("the operator's own build back in the slot is the fight as it was", () => {
+    expect(inSlot(fight, id("Mimino"), fight.team[1] as typeof build)).toEqual({ ...fight, controlled: id("Si") });
+  });
+});
+
+describe("the roster", () => {
+  const roster = readRoster(data, ROSTER);
+
+  it("has everyone the owner has, and none of those they haven't", () => {
+    const lacking = ["Argent Flow", "Camille", "Mi Fu", "Tangtang", "Yvonne", "Zhuang Fangyi"];
+    const names = [...roster.keys()].map((one) => data.operators[one]?.name);
+    expect(names.filter((name) => lacking.includes(name ?? ""))).toEqual([]);
+    const all = new Set(Object.keys(data.kits.operators).map((one) => data.operators[one]?.name ?? one));
+    expect([...all].filter((name) => !lacking.includes(name) && !names.includes(name))).toEqual([]);
+  });
+
+  it("at the owner's potentials, level 90, four pieces of gear", () => {
+    for (const [one, { build }] of roster) {
+      const { name, rarity } = data.operators[one] as { name: string; rarity: number };
+      expect([name, build.potential]).toEqual([name, ({ Gilberta: 2, Endministrator: 4 } as Record<string, number>)[name] ?? (rarity === 6 ? 0 : 5)]);
+      expect([name, build.level, build.gear.length, build.weapon !== null]).toEqual([name, 90, 4, true]);
+      for (const piece of build.gear) expect(data.gear[piece.id], `${name}: ${piece.id}`).toBeDefined();
+    }
+  });
+
+  it("an entry gives a file or a build, a build that is one", () => {
+    const dir = mkdtempSync(join(tmpdir(), "roster-"));
+    const read = (entry: object) => () => {
+      writeFileSync(join(dir, "r.json"), JSON.stringify({ Si: entry }));
+      return readRoster(data, join(dir, "r.json"));
+    };
+    expect(read({})).toThrow(/Si: give "from"/);
+    expect(read({ build: { operator: id("Si") } })).toThrow(/Si: .*level/);
+    expect(read({ from: join(ROOT, "examples/ink-melt.scenario.json") })().get(id("Si"))?.build.operator).toBe(id("Si"));
+    expect(read({ from: join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json") })).toThrow(/Si isn't an operator/);
+    rmSync(dir, { recursive: true });
+  });
+});
+
+describe("what is said of the gaps", () => {
+  it("ahead and behind only beyond the margin, and everyone who could be the best", () => {
+    const rows = [["Old", 100], ["A", 100 * (1 + MARGIN) + 5], ["B", 100 * (1 + MARGIN) + 1], ["C", 100 * (1 + MARGIN) - 1], ["D", 100 * (1 - MARGIN) - 1]] as const;
+    expect(verdictLines(rows.map(([label, dps]) => ({ label, dps: [dps - 10, dps + 10] }))).slice(0, 4)).toEqual([
+      "Ahead of Old: A +10.0%, B +6.0%.",
+      "Can't tell from Old: C +4.0%.",
+      "Behind Old: D −6.0%.",
+      "Best: A; can't tell from B.",
+    ]);
+  });
+});
+
+describe("the list to go on with after a search", () => {
+  const result = (verify: boolean | null, checks: boolean | null) => ({ start: { list: "input" }, final: { list: "found" }, unfired: [], verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
+  it("is what it found, but its input where the gain isn't confirmed or the example checks fail", () => {
+    expect(keptList(result(true, true))).toBe("found");
+    expect(keptList(result(null, null))).toBe("found");
+    expect(keptList(result(false, true))).toBe("input");
+    expect(keptList(result(true, false))).toBe("input");
+  });
+});
+
+describe("the run", () => {
+  const scenario = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
+  const question: SlotQuestion = {
+    scenario,
+    second: readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri-zero.scenario.json")),
+    list: readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json")),
+    lists: [],
+    slot: id("Mimino"),
+    candidates: [id("Perlica")],
+    roster: readRoster(data, ROSTER),
+    seconds: 5,
+  };
+  /** Each search's team and the list it began with. */
+  let begun: { team: string; list: string }[] = [];
+  /** What the searches find: their start, but for a rule less where they are said to find something. */
+  const search = (finds: boolean, confirmed = true) =>
+    vi.mocked(guidedSearch).mockImplementation((_data, fight, list) => {
+      begun.push({ team: fight.team.map(({ operator }) => operator).join(), list: JSON.stringify(list.rules) });
+      return { start: { list }, final: { list: finds ? { ...list, rules: list.rules.slice(0, -1) } : list }, unfired: [], verify: { confirmed } } as unknown as GuidedResult;
+    });
+  const inFolder = (run: (out: string) => void) => {
+    const out = mkdtempSync(join(tmpdir(), "slot-"));
+    run(out);
+    rmSync(out, { recursive: true });
+  };
+  beforeEach(() => {
+    begun = [];
+  });
+
+  it("each of them is searched twice, never from a list one of its searches began or ended with: once, where there is no other", () => {
+    search(false);
+    inFolder((out) => {
+      const text = slotTable(data, question, out);
+      expect(begun.map(({ team }) => team.split(",").length)).toEqual([4, 4, 3, 4, 4]);
+      expect(new Set(begun.map(({ team, list }) => team + list)).size).toBe(5);
+      expect(text).toMatch(/^Who fits Mimino's slot, beside Si, Rossi, Akekuri\?/);
+      expect(text).toContain("  Perlica: the Typhoeus team's build");
+      for (const who of ["mimino", "perlica", "empty-slot"]) expect(readdirSync(out)).toEqual(expect.arrayContaining([`${who}.rules.json`, `${who}.scenario.json`, `${who}-zero.scenario.json`]));
+      const team = readScenario(join(out, "perlica-zero.scenario.json")).team.map(({ operator }) => operator);
+      expect(team).toEqual(["Si", "Perlica", "Rossi", "Akekuri"].map(id));
+      expect(resolveRuleList(data, team, readRuleList(join(out, "perlica.rules.json"))).rules.length).toBeGreaterThan(5);
+    });
+  });
+
+  it("a list that isn't confirmed is no better than its start", () => {
+    search(true, false);
+    inFolder((out) => {
+      slotTable(data, question, out);
+      const found = resolveRuleList(data, question.scenario.team.map(({ operator }) => operator), readRuleList(join(out, "mimino.1.rules.json")));
+      expect(JSON.stringify(found.rules)).toBe(begun[0]?.list);
+    });
+  });
+
+  it("one that was stopped goes on with the lists it has, to the same end", () => {
+    search(true);
+    inFolder((out) => {
+      const [whole, first] = [slotTable(data, question, out), begun];
+      for (const file of ["mimino.2.rules.json", "perlica.2.rules.json", "mimino.rules.json"]) rmSync(join(out, file));
+      begun = [];
+      expect(slotTable(data, question, out)).toBe(whole);
+      expect(begun).toEqual(first.slice(3, 5));
+      expect(() => slotTable(data, { ...question, player: PLAYER_PROFILES.casual }, out)).toThrow(/another question/);
+    });
+  });
+
+  it("a list handed in is a start for whoever it names", () => {
+    search(false);
+    inFolder((out) => {
+      const press = (operator: string): PolicyRule => ({ when: { sp: { atLeast: 300 } }, do: { operator, cast: "battle" } });
+      const good = JSON.parse(JSON.stringify(question.list).replaceAll("Mimino", "Perlica")) as RuleList;
+      slotTable(data, { ...question, list: { opener: [], rules: [press("Mimino")] }, lists: [good] }, out);
+      for (const file of ["mimino.1.rules.json", "perlica.1.rules.json"]) expect(readFileSync(join(out, file), "utf8")).toMatch(/found from the list handed in for Perlica/);
+      expect(() => slotTable(data, { ...question, lists: [{ opener: [], rules: [press("Perlica"), press("Liino")] }] }, out)).toThrow(/names (Perlica and Liino|Liino and Perlica)/);
+    });
+  });
+
+  it("in the controlled one's slot, whoever plays best controlled is, and the row says who", () => {
+    search(false);
+    inFolder((out) => {
+      const text = slotTable(data, { ...question, slot: id("Si") }, out);
+      expect(text).toMatch(/Perlica \((Mimino|Rossi|Akekuri|Perlica) controlled\)/);
+      expect(text).toMatch(/empty slot \((Mimino|Rossi|Akekuri) controlled\)/);
+      expect(text).not.toContain("Si (Si controlled)");
+      expect(scenario.team[0]?.operator).toBe(id("Si"));
+    });
+  });
+
+  it("the command refuses who isn't in the team, who isn't there to choose, and a folder of examples", () => {
+    const run = (values: object) => () => slotCommand.run({ values: { with: [], lists: [], ...values }, args: [join(ROOT, "examples/ink-melt.scenario.json"), join(ROOT, "examples/ink-melt.rules.json")], data: () => data, need: () => undefined } as unknown as Parameters<typeof slotCommand.run>[0]);
+    expect(run({})).toThrow(/--slot/);
+    expect(run({ slot: "Rossi" })).toThrow(/Rossi isn't an operator of the team/);
+    expect(run({ slot: "Wulfgard", with: ["Yvonne"] })).toThrow(/--with Yvonne/);
+    expect(run({ slot: "Wulfgard", with: ["Si"] })).toThrow(/--with Si/);
+    expect(run({ slot: "Wulfgard", out: join(ROOT, "examples/slot") })).toThrow(/inside examples/);
+  });
+});
