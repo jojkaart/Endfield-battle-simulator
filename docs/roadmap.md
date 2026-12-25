@@ -24,8 +24,6 @@ only where it hides such a mechanism.
   in round 118. The rest say of which day they are.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
-- **The guided search stops too early and never makes a list plainer** (round 118: walking every one-step change by
-  turns with it gained up to 10% more, and all four casual lists were cut down by hand). Round 123.
 - **"Who in this slot?" as one command** (by hand in rounds 80, 82, 86, 88 and 98, most of a day each): `efsim slot
   <scenario> <rules> --slot <operator>`: a roster file of the owner's operators and a default build each, with gear;
   starting lists made from the given one, the incumbent treated the same; a search each; the finalists on fresh seeds
