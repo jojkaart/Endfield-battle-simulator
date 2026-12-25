@@ -1937,13 +1937,14 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    checks the Vocalist tag −438154626, which only normalskill_music_tag applies (Cosmovoice's ultskill_music_tag
    carries −499637408). By kind in Vocalist, a teammate's reaction and a consumption are both pressed (Electrification
    forced 31 of 57, consumed 13 of 35, Corrosion 28 of 35, Combustion forced 14 of 15): no other kind stands out.
-   Kit assumption liino-combo-cosmovoice (`opens`, the default, and `vocalist-only`; tests/kit-liino-log.test.ts).
-   `vocalist-only` measured beside 1ce3b19: no verdict, total, bias or shut press moved (development 20 of 1202,
-   hold-outs 10 of 566); presses with an older icon up 228 → 215 (item 9). The teams: the Kay team −1.81% sustained
-   DPS full, −2.46% zero; the Perlica team −2.02%, −2.57% (team-ab --variant), and the Perlica team's example stops
-   playing (its Liino combo at 14.23 s in Cosmovoice; `efsim repair` drops 18 steps). Held back as
-   docs/tried/2026-12-07-liino-combo-vocalist-only.diff: [test 129](in-game-tests.md#test-129) decides, or the lead
-   takes it with the example rebuilt. **The scatter (same probe):** Gilberta's Combustion-opened segments 14, 1
+   **Decided in round 124: `vocalist-only`** is the default of kit assumption liino-combo-cosmovoice
+   ([test 129](in-game-tests.md#test-129); tests/kit-liino-log.test.ts). Beside the above, two icons lit on one frame
+   of which one was pressed and the other stayed up: hers was the earlier one by the order the fight's other such pairs
+   show in 8 cases of 4bfc and 9d9b, in 2 without her Cosmovoice windows. No verdict of the log check or the hold-outs
+   moves; development presses past an older icon of hers 19 → 1; the 28 unaided fights with her −20.6 → −17.4% on average
+   (af7b −28.4 → +1.7%, 2de9 −22.4 → 0.0%). d774 is worse, −1.1 → −1.4%: it holds the one Cosmovoice combo, whose
+   Vocalist window (the check's, from 8.90 s) the simulation never opens.
+   **The scatter (same probe):** Gilberta's Combustion-opened segments 14, 1
    pressed, 0 passed over (4 in the cooldown, the rest at fights' ends or resets: no evidence); Xaihi's
    crystal_used_up 25, 21 pressed, 3 passed over; Kay's burst windows 204, 59 pressed, 4 passed over (59 ran out in
    the cooldown), her Nature infliction 93, 49, 3: each kind is pressed, none a kind the game hides. **Ruled out:**
@@ -2001,8 +2002,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      scatter: most older icons were pressed 4–50 world frames after the newer press (2ca3, c627, d469, d9e5, fc63),
      a placement order past the slow-down bound, not one opener kind.
    **Ruled out:** a window kept up past its use: no class needs it; a refresh moving the
-   place (`--first` reads worse, round 51). **Still possible:** Liino's Cosmovoice windows as no
-   icon (round 59: the likely reading, held back for test 129; her Vocalist windows are icons).
+   place (`--first` reads worse, round 51). Liino's Cosmovoice windows are no icons (item 6, round 124).
    **Round 62: one definition of "an icon up".** combo-order.ts's `--fresh` replay now reads the engine's icon queue
    (timing.ts iconQueue through gatesview.ts pressIcons), as measure's kept gate rows do. Round 60's two counts at
    18b8eb0 differed by the definitions alone: `--fresh` 230 (80 slow-down, 85 cooldown, 65 other), the kept rows 240

@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/scenario.schema.json",
-  "description": "Typhoeus P0 (Umbra of Frigid Eventide 9/9/4; Deep Rampart Armor/Gauntlets/Comms + Qingbo Bamboo Cutter), Arcane P0 (the owner's build: Solemn Phalanx 9/9/4, Eternal Xiranite, accessories' Intellect line at 0: Intellect 472.44 / Will 473.50, WILL mode), Liino P0 (Bedazzling Night Debut 9/9/4; LYNX Gauntlets T1, Slab x2 + Eternal Xiranite Light Armor), Perlica P5 (Stanza of Memorials 9/9/9; Pulser Labs Disruptor Suit/Gloves/Calibrator + LYNX Slab: efsim gear --rules, 2026-11-16, was Probe + Hot Work Power Cartridge): Ink Melt's assumptions (level 90, skills 12, weapons at 90, full artifice), gear by efsim gear from the logs' loadouts and EndfieldHub's (docs/teams/typhoeus-arcane-liino-perlica.md). Typhoeus controlled; no kit reads team slots. Vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation (2026-12-23, round 106, a combo press uses its icon up): the best of 48 60 s runs of the team's rule list (reactions of 0 to 0.3 s), written down as a timeline: 5,412,799, against 4,994,780 for the old one. An example, not a result: no search planned it.",
+  "description": "Typhoeus P0 (Umbra of Frigid Eventide 9/9/4; Deep Rampart Armor/Gauntlets/Comms + Qingbo Bamboo Cutter), Arcane P0 (the owner's build: Solemn Phalanx 9/9/4, Eternal Xiranite, accessories' Intellect line at 0: Intellect 472.44 / Will 473.50, WILL mode), Liino P0 (Bedazzling Night Debut 9/9/4; LYNX Gauntlets T1, Slab x2 + Eternal Xiranite Light Armor), Perlica P5 (Stanza of Memorials 9/9/9; Pulser Labs Disruptor Suit/Gloves/Calibrator + LYNX Slab: efsim gear --rules, 2026-11-16, was Probe + Hot Work Power Cartridge): Ink Melt's assumptions (level 90, skills 12, weapons at 90, full artifice), gear by efsim gear from the logs' loadouts and EndfieldHub's (docs/teams/typhoeus-arcane-liino-perlica.md). Typhoeus controlled; no kit reads team slots. Vs Rhodagn Lv90, 60 s, full ultimate energy at the start. Rotation (2026-12-23, round 106, a combo press uses its icon up): the best of 48 60 s runs of the team's rule list (reactions of 0 to 0.3 s), written down as a timeline: 5,412,799, against 4,994,780 for the old one; since round 124 without Liino's combo at 46.3 s, which Cosmovoice doesn't light: 5,371,793. An example, not a result: no search planned it.",
   "team": [
     {
       "operator": "chr_0034_typhoea",
@@ -306,7 +306,6 @@
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_normal_skill", "at": 45.3667 },
     { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 45.3667 },
     { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_ultimate_skill", "at": 46.3333 },
-    { "operator": "chr_0035_liino", "skill": "chr_0035_liino_combo_skill", "at": 46.3333 },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_combo_skillfloating", "at": 46.7 },
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_ultimate_skill", "at": 48.5 },
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_combo_skill", "at": 50.1 },

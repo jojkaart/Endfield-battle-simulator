@@ -347,7 +347,7 @@ one made worse on purpose, one that presses every button as it comes),
 37,000 lists in all, and some 20 by hand; the last search found nothing
 better one step away.
 
-The 60 s timelines in the scenario files (5,412,799 full, 4,535,624 from
+The 60 s timelines in the scenario files (5,371,793 full, 4,535,624 from
 zero) are written down from runs of round 106's lists, not searched (`node
 scripts/probes/planning/timeline-from-list.ts`).
 
