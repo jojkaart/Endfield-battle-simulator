@@ -96,14 +96,14 @@ describe("cutting one's own ultimate short", () => {
     const pair = (["combo", "battle"] as const).map((cast) => ({ operator: "Akekuri", cast }));
     const during = { buff: { operator: "Akekuri", buff: "zone_hold" } };
     const paired = { ...unguarded, rules: unguarded.rules.map((rule, i) => (i === 7 ? { when: { all: [rule.when, during] }, do: pair } : rule)) };
-    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 2)))).toContainEqual({ frame: 2011, rule: 7, ultimate: 1882, ends: 2115 });
+    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 2)))).toContainEqual({ frame: 2016, rule: 7, ultimate: 1887, ends: 2120 });
   });
 
   it("names no press after which nothing would have read the buff, though it ends it", () => {
     const rossi = operatorId(data, "Rossi");
     const zero = { scenario: fromZero.scenario, core: new RuleFight(data, fromZero.scenario) };
     const seen = play(unguarded, 1, zero);
-    const pressed = seen.presses.find(([frame, skill]) => frame === 1386 && skill !== null && zero.core.names.skills[skill]?.id === `${rossi}_normal_skill`);
+    const pressed = seen.presses.find(([frame, skill]) => frame === 1395 && skill !== null && zero.core.names.skills[skill]?.id === `${rossi}_normal_skill`);
     expect(pressed).toBeDefined();
     expect(cutsOf("ult_crit_damage", zero.core.cutsOwnUltimate(seen))).toEqual([]);
   });

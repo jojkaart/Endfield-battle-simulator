@@ -80,8 +80,9 @@ more than twice 0.9%: there two searches agree with each other and both miss, so
 Melt Perlica is ahead of Akekuri, by hand 11% behind (hers by hand was one search). The reviewer's view is wanted: a floor
 under the error from such misses, or a third start for everyone, half as much time again.
 
-**Open.** Mimino is a 5★, so P5 by "every 4- and 5-star at P5", but the committed team says the owner's is P0. The roster
-takes P0 until told otherwise.
+**Mimino is P5** (the owner), in the roster and since this plan in the 11 scenarios that had her at P0. The prototype's Si
+rows and the hand-made ones were played with her at P0; P5 is worth 1.55% ± 0.52 to her casual list (66,051 → 67,075, 128
+seeds) and 2.15% ± 0.19 to her precise one (78,570 → 80,257).
 
 ## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
 
