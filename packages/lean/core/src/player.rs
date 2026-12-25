@@ -22,9 +22,8 @@ type RuleStep = (usize, usize);
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Run {
-    /// When the last press of the opener started or was given up, and the damage up to then; None: never.
+    /// When the last press of the opener started or was given up; None: never.
     pub opener_end: Option<Frame>,
-    pub damage_in_opener: f64,
     pub given_up: Vec<GivenUp>,
     /// With the step each was for, a rule's first where it was followed; None: the opener's, or an attack in between.
     pub presses: Vec<(Frame, Press, Option<RuleStep>)>,
@@ -92,14 +91,7 @@ pub fn play_rules(model: &Model, list: &RuleList, fight: &mut Fight, seed: u32, 
 
 impl Player {
     pub fn new(list: &RuleList, seed: u32, looks: bool) -> Player {
-        let run = Run {
-            opener_end: None,
-            damage_in_opener: 0.0,
-
-            given_up: Vec::new(),
-            presses: Vec::new(),
-            looks: looks.then(Vec::new),
-        };
+        let run = Run { opener_end: None, given_up: Vec::new(), presses: Vec::new(), looks: looks.then(Vec::new) };
         Player {
             seed,
             noticing: Noticing::new(list, seed),
@@ -126,7 +118,7 @@ impl Player {
             if self.press(model, list, fight) {
                 self.settled = frame;
             }
-            self.count_the_opener(fight);
+            self.note_the_openers_end(fight);
         }
         self.next = last + 1;
     }
@@ -255,10 +247,9 @@ impl Player {
         if ring != Ring::None && list.missed_rings.as_ref().is_some_and(is_missed) { Ring::None } else { ring }
     }
 
-    fn count_the_opener(&mut self, fight: &Fight) {
+    fn note_the_openers_end(&mut self, fight: &Fight) {
         if self.opener_over && self.run.opener_end.is_none() {
             self.run.opener_end = Some(fight.now);
-            self.run.damage_in_opener = fight.statistics.damage();
         }
     }
 }

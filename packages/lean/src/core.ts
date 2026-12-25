@@ -36,8 +36,6 @@ export type Player = { readonly presses: Presses; readonly onlyWhatStarts?: bool
 export interface Run {
   /** null: the opener never came to its end. */
   readonly openerEnd: number | null;
-  readonly damageInOpener: number;
-
   /** Steps that couldn't start for too long, or whose button showed another skill; `rule` null: the opener's. */
   readonly givenUp: readonly { readonly frame: number; readonly rule: number | null; readonly step: number }[];
   readonly presses: readonly MadePress[];

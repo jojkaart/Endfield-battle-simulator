@@ -14,7 +14,7 @@ import { resolveRuleList, type Build, type GameData, type PlayerProfile, type Ru
 import { beyondNoise, mvText, paired, playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { formatShortlists, gearOnRules, type RuleGearOptions, type RuleGearResult, type RuleGearRow } from "./gearrules.ts";
-import { guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
+import { creditWords, guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
 import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
 import { ruleListText } from "./rules.ts";
@@ -36,7 +36,7 @@ export interface GearLoopOptions extends PlayOptions {
   /** The gear ascent's settings (gearOnRules; default 6 seeds, 2 passes; no diagnosis after, its gain not told apart). */
   readonly gear?: Pick<RuleGearOptions, "seeds" | "passes" | "generated" | "sets" | "screenSeeds" | "maxSeeds" | "marginalSeeds" | "slotTop">;
   /** The guided search's settings (guidedSearch; default 3 rounds, 24 confirm seeds, 32 verify seeds; 0 rounds: no list search). */
-  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "random" | "extend" | "verifySeeds">;
+  readonly guided?: Pick<GuidedOptions, "rounds" | "screenSeeds" | "screenFirst" | "confirmSeeds" | "maxSeeds" | "extend" | "verifySeeds">;
   /** Seeds of the end against the start (default 128); the runner-ups play the first TIE_SEEDS of them. */
   readonly finalSeeds?: number;
   /** Runner-up loadouts per operator played against the chosen one at the end (default 2). */
@@ -107,7 +107,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const rounds: GearLoopRound[] = [];
   // The guided searches by their gear and list (round 81 C: a loop whose first round's list isn't confirmed and whose
   // second round's ascent keeps the gear searched the same list on the same gear twice). guidedSearch is deterministic
-  // (its seeds, its random edits' stream), so a search on a setup seen before is that one's result.
+  // (its seeds), so a search on a setup seen before is that one's result.
   const searched = new Map<string, { round: number; guided: GuidedResult }>();
   let runs = 0;
   let stop: GearLoopResult["stop"] = "rounds";
@@ -203,12 +203,12 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
       const v = rd.guided.verify;
       const kept = rd.guided.rounds.filter((x) => x.kept).map((x) => x.kept?.text ?? "");
       if (rd.guidedFrom !== undefined) lines.push(`  list: the same gear and list as round ${rd.guidedFrom}, so its search's result (not played again):`);
-      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)})` : ""}${v?.confirmed && !rd.guided.checks?.pass ? ", but failing the example checks more often than the list before, so not taken" : ""}.`);
+      lines.push(`  list: ${kept.length ? `${kept.length} edit${kept.length === 1 ? "" : "s"} kept (${kept.join("; ")})` : "no edit kept"}${v ? `, ${v.confirmed ? "confirmed" : "not confirmed, so not taken"} on ${v.seeds} seeds from ${v.first} (${pm(v)}${creditWords(v.credit)})` : ""}${v?.confirmed && !rd.guided.checks?.pass ? ", but failing the example checks more often than the list before, so not taken" : ""}.`);
     }
   }
   lines.push("", { settled: "Settled: the last list search changed nothing, nor did the last pass over the gear before it.", cycle: "Stopped on a cycle: the last round came back to an earlier round's gear and list.", rounds: "Stopped at the round limit: the last round still changed something (more rounds may move it further)." }[r.stop]);
   const g = r.gain;
-  lines.push("", `Against the start (the scenario's gear and the given list), ${g.seeds} seeds from ${FINAL_SEED} (no choice was made on them)${r.starts.length > 1 ? ", the mean of both starts per seed" : ""}: ${num(Math.round(g.start), 0)} → ${num(Math.round(g.final), 0)} sustained DPS, ${pm(g)}${beyondNoise(g) ? "" : " (within the noise)"}.`);
+  lines.push("", `Against the start (the scenario's gear and the given list), ${g.seeds} seeds from ${FINAL_SEED} (no choice was made on them)${r.starts.length > 1 ? ", the mean of both starts per seed" : ""}: ${num(Math.round(g.start), 0)} → ${num(Math.round(g.final), 0)} DPS, ${pm(g)}${beyondNoise(g) ? "" : " (within the noise)"}.`);
   for (const p of g.perStart) lines.push(`  ${p.label}: ${num(Math.round(p.start), 0)} → ${num(Math.round(p.final), 0)}, ${pm(p)}`);
   lines.push("", "The gear per operator (the chosen loadout, then each runner-up of the last ascent against it" + (r.alternatives.length ? ` on the first ${r.tieSeeds} of those seeds` : "") + "):");
   for (const b of r.team) {

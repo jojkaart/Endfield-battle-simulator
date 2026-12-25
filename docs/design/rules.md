@@ -13,7 +13,7 @@ of skills that get things started, then reacting to combo skills lighting
 up, either casting the combo at once or pre-empting it with an extra
 battle skill first. So a rotation here is a **short opener plus a
 priority list of rules "when cue X is visible, do Y"**, played by a
-simulated player with a reaction delay and measured by sustained DPS over
+simulated player with a reaction delay and measured by its DPS over
 a long fight. Rules adapt by themselves when gear changes timing (no
 repair needed), which later makes gear comparison cheap.
 
@@ -509,12 +509,33 @@ the noise; docs/teams/estella-si-akekuri-arcane.md). The policy-checks
 test file takes about 33 s so.
 
 **Learnability** (`learnability`): opener presses, rules, the rules'
-presses and their **cue cost**: each cue part costs by its rank (1, 2, 3,
-then 5, 6, 7 for ranks 4–6, and 20 for a timer), a combination the sum of
-its parts, and each rule set's condition once (when a rule uses the set);
+presses and their **cue cost** (`ruleCost`): each cue part costs by its
+rank (1, 2, 3, then 5, 6, 7 for ranks 4–6, and 20 for a timer), a
+combination the sum of its parts, and each rule set's condition once
+(when a rule uses the set);
 `complexity` = opener presses + rule presses + cue costs, the
 one number the search trades DPS against. The report gives each rule's
 cost and the hardest rank used.
+
+What a button shows is counted with its rule (round 123, 2026-12-24;
+every complexity written down before is by the older count):
+
+- The sign its first press comes ready by costs once, whether the rule
+  says it or not: an ultimate's icon 5, a combo's 1, the SP bar 2 for a
+  battle skill (whatever SP the rule asks for: the bar is read once).
+  "When the enemy is Staggered: Si's ultimate" is played like "when Si's
+  ultimate is ready and the enemy is Staggered", so leaving it out makes
+  no list plainer: in the 22 lists of examples/, each of the 41 such
+  conditions on an ultimate and the 6 "SP at least 100" beside another
+  condition could go without a press changing (6 seeds, tight and
+  casual). A combo's own icon left out moves some presses (Akekuri's
+  combo kept out of her ultimate), but asks for no less watching.
+- A press only for one of its button's skills (`shows`) costs 3, as the
+  same state written as a cue does (Si's button showing Initial Stroke is
+  how Artful Intent is seen).
+- Two ultimates' rules made one ("both ready: Rossi's, then Gilberta's")
+  save nothing: two icons to watch and two presses either way. A search
+  takes it for its damage.
 
 **Common random numbers** (2026-11-16): a delay's uniform draw is a
 function of (seed, the frame its press begins to be called for) only
@@ -543,9 +564,9 @@ difference: no clear gain (a chaotic response isn't additive in the
 draws).
 
 **Crits as a distribution** (2026-11-16): crits don't change the
-timeline (but crit-triggered effects, below), so each run's sustained
+timeline (but crit-triggered effects, below), so each run's
 DPS is a distribution over its hits' crits, from each hit's chance
-(`PolicyRun.sustainedMoments`, moments.ts as for `efsim simulate`); the
+(`PolicyRun.moments`, moments.ts as for `efsim simulate`); the
 runs (seeds) combine by the law of total variance (`policyDistribution`):
 mean of means, variance E[σ²] + Var[μ], and the 5th / 95th percentiles of
 the mixture of each run's normal approximation. The report splits the sd
@@ -556,26 +577,26 @@ reads rolled, seeded with the delay's seed) and says so. This replaces
 the rolled-crit runs. On the three teams the crits' sd is 350–380 DPS,
 the delays' 550–2,900: the delays dominate.
 
-**The report**: sustained DPS after the opener over a long fight (300 s
+**The report**: the DPS of a whole long fight (300 s
 default, `--duration`), its mean with its standard error over 48
 reaction-delay seeds (`REPORT_SEEDS`), and
 the distribution over delays and crits; beside it the same from the other
 start, where the scenario has a companion, and the mean of both, which is
-what the team pages quote (everything else is from the given start); the whole fight's total, damage per minute, the first 60 s
+what the team pages quote (everything else is from the given start); the damage, damage per minute, the first 60 s
 (comparable with a 60 s timeline under the same start); **robustness**:
-sustained DPS as a bot (delay 0), at the default delay and at twice it;
+the DPS as a bot (delay 0), at the default delay and at twice it;
 which rules fired how often; presses given up; shares; and the
 scenario's own rotation simulated as the reference.
 
-*An opener that can't start flatters a list* (round 118, open). From empty
-bars an opener with an ultimate waits its 6 s with basic attacks and is
-given up, and those weak seconds, before the opener's end, aren't in the
-sustained DPS: up to 2% of the zero start's number, 1% of the objective, for
-a list that does nothing better. Every list that opens with an ultimate
-has it, and a search can take such an opener for it. Between a list with
-such an opener and one without, compare the whole fight's total too (the
-report's "Whole fight" line): Typhoeus with Perlica +9.5% → +9.1%, Si with
-Mimino +6.0% → +7.1%, Estella's fast list +6.9% → +5.3%.
+*The whole fight counts* (since round 123, in every command, search, table and
+probe). Until then the DPS was "sustained": counted from the
+opener's end. From empty bars an opener with an ultimate waits its 6 s with
+basic attacks and is given up, and those weak seconds were in no number: a
+list that did nothing better read up to 2% better from empty bars, 1% over both
+starts, and searches took such openers for it. Only lists that wait for an
+opener from empty bars read less now, by about 1% (Ink Melt 1.7%); every
+other is the same. A table here or on a team page that says "sustained DPS" was
+measured before.
 
 **What can't be played** (cli ruleruns.ts): the report, `--compare`,
 `--assumptions`, `--contribution`, the table of several lists and the
@@ -601,19 +622,12 @@ fight instead of 11. Nothing that only wants a DPS does: the searches' candidate
 `gear --rules`, `gear-loop`, the marginal values.
 
 **The random rule search** (`rules --search`) is gone since round 103: the
-guided search (below) finds what it couldn't. What is left of it are the
-few random edits that one tries beside its own (policysearch.ts): add a
-rule (mostly the natural ones: a lit combo cast, a ready ultimate cast, a
-lit combo pre-empted by a battle skill; else a random cue and press),
-remove one, swap two neighbours, change a cue, add or drop a condition
-(`all`), negate a cue, move a threshold (SP by 50, stacks by 1), add, drop
-or change a pre-empting battle skill, change a rule's first press, change
-the opener, toggle the filler; cues from what the team's UI shows, no
-timers.
+guided search (below) finds what it couldn't. Its last four random edits a
+round went in round 123 ("What a point is worth", below).
 
 **Noise.** The fight is chaotic for the driver too: a different
 reaction-delay draw moves where Stagger windows, combo triggers and
-ultimates fall, and a list's sustained DPS has a standard deviation of
+ultimates fall, and a list's DPS has a standard deviation of
 1–5% over seeds (the owner's team 1,402 of 57,096 at 10 seeds). That is
 as much as most single edits gain, so at 2–3 seeds the search often
 kept a lucky list (before common random numbers: on the owner's team
@@ -626,7 +640,7 @@ the 0.3 s player. Gains that held: Ink Melt +28%, Typhoeus's team +16%.
 **How many seeds** (measured 2026-11-16, seeds 2000–2127, 300 s, 0.3 s,
 full energy): the standard error of a paired relative difference between
 two lists on common seeds, and in brackets the smallest gain it can show
-(twice that). A list's own sustained DPS has an sd of 2.5–4.6% a seed
+(twice that). A list's own DPS has an sd of 2.5–4.6% a seed
 (the owner's 2.9%, Ink Melt 4.4%, Typhoeus's 2.8%), so unpaired
 comparisons are hopeless; paired ones depend on how far the edit moves the
 timeline:
@@ -688,7 +702,7 @@ table and before a `--guided` search (`variantNotes`; round 72, the
 round-71-rules-searches report point 4: Ink Melt with Si controlled
 played 12,024 DPS against 74,497, Laevatain no longer basic-attacking).
 `--json` writes a header record and a `TableCaseRecord` per case (each
-start's per-seed sustained DPS, the objective's, the paired change), so
+start's per-seed DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
 variant, `--json` is the plain report's `RulesRecord`, which
 scripts/team-ab.ts reads (its text only for an older base). Since round
@@ -1057,9 +1071,9 @@ of the very fights the DPS is of: [lean-core-stage3.md](lean-core-stage3.md#3-st
   here and per operator, is what the Stagger raised, so not the hit that
   breaks the bar (until round 107 it counted: 1.3–5.6% of that damage on
   four example teams);
-- sustained DPS as a distribution (mean, sd split delays / crits, 5–95%).
+- the DPS as a distribution (mean, sd split delays / crits, 5–95%).
 
-**Marginal values**: per operator, the team's sustained DPS with one
+**Marginal values**: per operator, the team's DPS with one
 gear-line-sized step more of each stat gear offers, paired on common
 seeds (4, `--marginal-seeds`, 16 for noisy ones) with the diagnosis' runs: (probe − base) /
 base, ± the per-seed differences' sd / √n. The steps are the game's T4
@@ -1088,7 +1102,7 @@ does) and a rule that fired while its combo waited behind an older icon
 buff; each operator's best line.
 
 **`efsim gear <scenario> --rules <rules.json>`** (CLI gearrules.ts):
-loadouts scored by sustained DPS from playing the list (8 seeds by
+loadouts scored by the DPS of playing the list (8 seeds by
 default here, common random numbers, 300 s), coordinate ascent across
 operators as `efsim gear` does, a change taken only when its paired gain
 is over twice its standard error. Candidates per operator: the logs' and
@@ -1144,12 +1158,13 @@ structured change, and a random walk over cues and presses rarely makes it.
 `rules` because it takes the same inputs and gives a list). Each round:
 
 1. **Edits read from the list and the kits** (engine ruleedits.ts
-   `listEdits`): *`shows`* on each press of a button that changes; *spare
-   SP*, a last rule that spends 200 SP on a battle skill, for each
+   `listEdits`): what the list could do *without*, each thing alone (a
+   rule, a condition, a press; `plainerEdits`); *two ultimates together*,
+   once both are ready; *`shows`* on each press of a button that changes;
+   *spare SP*, a last rule that spends 200 SP on a battle skill, for each
    operator; the reactions' *setup sets* and rules moved between sets
    ("Rule sets", below).
-2. **Four of the random search's edits**, as a complement.
-3. **What the list's own fights speak for**: other decisions tried along
+2. **What the list's own fights speak for**: other decisions tried along
    three fights a start, other ones each round ("Rollouts from the list's
    own fight", below).
    Tried and dropped (round 98): a combo's opener held until that combo is
@@ -1159,16 +1174,19 @@ structured change, and a random walk over cues and presses rarely makes it.
    Until round 113 the search began with *ideal combos*: what each window's
    hits would gain with every multiplier the team has, and edits aimed at the
    biggest losses. Why they went: "What a guided search tries", below.
-4. **Judged by play** (`judgeEdit`): every candidate on seeds 1–6
-   (300 s), the best four by that gain on 1–32, close calls (over 1.2
-   standard errors, not 2) on 1–64 with the base; kept when the paired
-   gain is over twice its standard error and 0.2%, and positive on the
-   seeds after the screening six alone (picking the best screened edit
-   biases those six up); among several, the best by gain less 0.2% a
-   complexity point (the others are reported as Pareto alternatives).
+3. **Judged by play** (`judgeEdit`), by what it is *worth*: its gain, and
+   0.2% for each point of complexity it saves, or less that for each it
+   adds ("What a point is worth", below). Every candidate on seeds 1–6
+   (300 s), the best four of those that add and of the others on 1–32
+   ("Two pools", below), close calls (over 1.2
+   standard errors, not 2) on 1–64 with the base; kept when the worth
+   is over twice the paired gain's standard error and a point's price, and positive on
+   the seeds after the screening six alone (picking the best screened edit
+   biases those six up); among several, the one worth most (the
+   others are reported beside it).
    Then the next round from the kept list, until two rounds in a row
-   keep nothing; edits of a round that gained and change different rules are
-   also tried together; finally the start and final lists on
+   keep nothing; edits of a round that were worth it and change different
+   rules are also tried together; finally the start and final lists on
    32 fresh seeds (1001…). With `--also <scenario>` (the team's
    zero-energy start) the edits played on
    the confirm seeds are played there too, and one is kept only if it
@@ -1193,8 +1211,9 @@ fired as one that "acted as a deletion" (`deletionEdits`). The list
 2001 (`--verify-seeds k`, `VERIFY_SEED`: neither the search's 1… nor the
 check's 1001…; round 62, the round-61-teams report point 3: each keep
 had been confirmed by hand there, and Estella's lost −0.48% ± 0.19), the
-objective paired: `--out` is written only when the gain clears twice its
-standard error, else the list goes to `<out>.unconfirmed` and `--out`
+objective paired: `--out` is written only when the list's worth clears twice
+its standard error (since round 123 the worth, not the gain: a list as good
+and plainer is a better one), else the list goes to `<out>.unconfirmed` and `--out`
 stays as it was; the rounds' kept lists go to `<out>.partial`, removed
 at the end.
 
@@ -1703,16 +1722,16 @@ holds one rule back or follows one, and one ultimate alone that waits gains
 nothing while the other doesn't. So a rule that waits for three ultimates and
 presses them in turn, once split into one rule each, isn't found again (Si,
 Gilberta, Rossi, Akekuri, casual player: worth +4.07 ± 0.75%, found +1.12 ±
-0.75%). *Tried and dropped*: for each ordered pair of ultimates one rule
-"when both are ready: A, then B" in place of their own
-([diff](../tried/2026-12-24-guided-ultimate-pairs.diff)). It finds +4.96 ±
+0.75%). *Tried and dropped then, in the search since round 123*: for each ordered
+pair of ultimates one rule "when both are ready: A, then B" in place of their
+own ([diff](../tried/2026-12-24-guided-ultimate-pairs.diff)). It finds +4.96 ±
 0.71% on that list, and on the 35 final lists alone it is worth +0.28 ±
 0.15%. But whole searches gain −0.00 ± 0.07% with it at six rounds and +0.22 ±
 0.19% at twelve, for 8% more CPU: four searches end elsewhere, by +4.7, +3.8,
 +1.6 and −2.6% (+1.89 ± 1.62% together). For the Gilberta team it is worth trying
 by hand: "when both are ready: Si's ultimate, then Akekuri's" (usual player).
 
-**It stops early** (round 118). A probe goes on where it ends: it plays every
+**It stops early** (round 118; what became of it: the next section). A probe goes on where it ends: it plays every
 list one step away (a rule or condition dropped, swapped or added, a rule
 moved, a press joined to a rule), takes the best, again and again (a walk),
 then searches again (scripts/probes/planning/neighbour-walk.ts). The usual
@@ -1762,6 +1781,91 @@ come would shift in a branch as crits do, which is noise, unless each is
 drawn by its attack's number. An edit that waits for an attack to pass also needs the cue
 `attack` among `rolloutCues`, which aren't asked about it today.
 
+#### What a point is worth, and the ladder (round 123)
+
+The searches of round 118 gave precise lists only a probe's walk could
+finish, and casual ones cut down by hand, 60 to 130 forms a team. A
+search could hardly do anything but add: it tried few edits that take
+something *away*, and one had to gain DPS to be kept. At the ends of six
+searches, of the 62 lists with one condition less 21 played the
+same and 23 were worth it as said below; the searches had tried 7. On
+the Gilberta team's casual list one condition less gained 5.1 ± 0.7%, two
+ultimates pressed together 6.5 ± 0.7%, and neither was tried.
+The walk's other steps are nearly all a condition swapped for another or
+added, among some 2,000 there are; no cheap way to pick them was found
+(the rollouts rank the good ones 54th to 1,944th; 200 random ones, tried when
+stuck, helped one start in six at most; more patience cost 2 to 3 times the
+CPU for little), so the walk stays a probe.
+
+**One price.** An edit, a pair of them and the list as a whole are judged by
+one number, their *worth*: the gain in DPS and 0.2% for each point of
+complexity saved, or less that for each added (`COMPLEXITY_PRICE`, `--price`,
+`plainerBy`). So a condition that buys nothing goes, one that costs three
+points and gains 0.3% isn't added, and a list as good and five points plainer
+is written to `--out`. What the example checks refuse is refused at any price.
+`gear-loop` goes by the same worth. A list that fails the example checks is
+guarded first (round 0), and what the search makes of it is held against the
+guarded one, DPS and points both.
+
+**Two pools.** The price is charged where an edit is judged, on the 32 seeds. On
+the 6 seeds before, where a gain is known to ± 2%, it would settle most
+places: an edit that takes away starts ahead by its points, one that adds
+starts behind. So of each round's edits the four best that ask more of a
+player, by gain alone, are taken on beside the four best others, by worth;
+each four gives up to three pairs, and all are judged. The pair is
+how two additions that each gain too little for their points get in.
+
+**The player's price is higher than the search's.** Asked which version of
+the Gilberta team's casual list to play, 49 points or, 2.0% weaker, 44, the
+owner said (2026-12-25): "Probably the simpler version, but the more complex
+and higher damage versions are worth having in the file as alternatives to
+ponder about." So about 0.4% a point (`PLAY_PRICE`), a "probably" from one
+question. The search keeps 0.2%, or it would lose the stronger versions; the
+0.4% only names the one to play. A rotation is presented the same way,
+in a search's report and on the team pages: the version to play first, then
+the stronger ones, each with what it has you watch for besides and what that
+gains. What gains nothing measurable for any player is no version, it goes. In
+examples/variants/ the version to play has the plain name, the one that asks more
+is `<name>-stronger`.
+
+**The ladder** (packages/cli/src/ladder.ts) is that family: from the list a
+search writes, the thing it can do without at the least loss a point, again
+and again, four times (`--ladder`: as long as a rung keeps 97% of the DPS).
+They are the edits the search itself tries (`plainerEdits`). Each rung is
+chosen on the search's seeds and *told* on 384 others, from 7001: the best of
+thirty looks better than it is, and four in a row add up (the plan's review: a
+rung said to lose 2.1% lost 4.3%, one said to lose 1.5% lost 3.0%). It is
+printed from the plainest up, what each version gains on the one before
+beside what it has more; a gain within twice its standard error reads "not
+measurable". That needs the 384: on 96 the owner's 2.0% for 5 points read as
+0.75 ± 0.42% for three of them and 1.25% for two, and is 0.02 ± 0.24% and
+1.66 ± 0.34%. They cost about 40 s more a search. A rung that fails the
+example checks more often than the top one is passed over, and so is one that
+loses over 3% on these seeds (on the first 96 already, where it is clear):
+the one thing they choose. With `--out` the rungs go to `<out>.rung1` and on;
+`--rounds 0` is the ladder of a list as it is.
+
+**Two edits together** (`mergeEdits`) are merged as text is, by
+the rules each changed, took out or put in: before, only two edits that both
+left the number of rules alone could be tried together, so nothing went
+with a rule taken away.
+
+**Against the search before** (24 whole searches, on fresh seeds; tables in
+[the journal](../journal/2026-12-24-18-round-123-the-rule-search-takes-away-as-well-as-adds-by-one.md)):
+lists 27 points plainer with about the same DPS (−0.9 ± 0.8%), worth 4.5 ±
+1.2% more by the price, for 1.2 times the CPU. Single lists end up to 7.2%
+lower or 7.9% higher. Two batches of 20 before it, each with one pool of
+places for all edits, came to −0.7 ± 0.7 and −0.2 ± 0.7%, and failed the
+limits set for them.
+
+*Dropped*: a search for damage alone, its ladder, then a search again. It
+ended no better on six lists (+1.8 against +1.9%) for over twice the CPU.
+
+*Deleted*: the four random edits a round. Of 20 whole searches with and
+without them 17 ended in the same list, and the other three better without
+(+0.4 to +10.6%). They were the only edits that could
+add a press to the opener, so a search now drops an opener and never writes one.
+
 ### What a second rule for one press buys (round 88)
 
 Nothing, since round 93 ("Noticing" below). Until then the player model
@@ -1786,9 +1890,9 @@ two starts (full energy, and the zero-energy companion
 lose from zero, and the zero start was only a veto.
 
 **The objective:** every list is played on both starts on the same seeds,
-and each seed is scored by the **mean of the two starts' sustained DPS**
+and each seed is scored by the **mean of the two starts' DPS**
 (`startsObjective`, ruleedits.ts; equal weights, an option of the
-function). It is the team's expected sustained DPS when half its fights
+function). It is the team's expected DPS when half its fights
 start with full bars and half from zero. Why this rather than one long
 fight from zero in which the full-energy phase recurs: in play both starts
 happen (a boss after the room's trash, with bars charged; a fresh attempt
@@ -1797,8 +1901,7 @@ player plays one list in both; a fight from zero never returns to four
 full bars at once (the bars refill one by one as SP is spent), so a long
 fight from zero would only weigh the steady state and drop the charged
 opening, which is a situation of its own. Each start is still 300 s
-against the scenario's boss (Rhodagn, Lv 90), sustained DPS after the
-opener: long enough that a setup costing early damage is judged over the
+against the scenario's boss (Rhodagn, Lv 90): long enough that a setup costing early damage is judged over the
 whole fight (below). Pairing: the per-seed mean of list B minus that of
 list A, over A's mean (pairedGain on the objective's values), so the
 standard error includes both starts' noise and their correlation. The
@@ -1919,10 +2022,7 @@ presses of the applier moved into a set read while the reaction is up (so
 they don't spend the stacks early). Corrosion's come first, then
 Electrification's, Combustion's and Solidification's; at most 8 a round. **Rules moved between sets**
 (`setMoveEdits`): each set rule out of its set, each always-read
-battle-skill rule into each set. The rule search's random moves gain a
-set move (`editSets`): a new set on a status condition with one rule in
-it, a rule moved between sets, a set's condition changed, a set
-dissolved. Every one is judged by play under the objective across starts,
+battle-skill rule into each set. Every one is judged by play under the objective across starts,
 so a setup that costs damage early and pays later is judged over the
 whole 300 s of both starts.
 

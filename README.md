@@ -223,7 +223,7 @@ npm run efsim -- --help                                                   # ever
 
 - **Rule lists:** `rules` plays a rule list ("when cue X is visible, do Y")
   as a simulated player with a reaction delay over a long fight. It reports
-  sustained DPS, the spread over seeds and how hard the list is to learn;
+  its DPS, the spread over seeds and how hard the list is to learn;
   `--by-kind` splits the damage by operator and skill kind, and
   `--contribution` credits each operator with its own hits and the share
   of every hit its buffs, debuffs, statuses and Stagger made, then shares

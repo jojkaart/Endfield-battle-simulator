@@ -1,4 +1,4 @@
-// efsim gear --rules: gear scored by playing a rule list over a long fight (sustained DPS over reaction-delay seeds,
+// efsim gear --rules: gear scored by playing a rule list over a long fight (DPS over reaction-delay seeds,
 // common random numbers), with candidates proposed by the diagnosis' marginal values: single-piece swaps that keep
 // the active sets (ranked by the lines' predicted worth), each set's best loadout (screened by play), plus the logs'
 // and a candidates file's loadouts (gear.ts gearCandidates). Coordinate ascent across operators, a change taken only
@@ -172,7 +172,7 @@ export function slotPicks(data: GameData, operator: string, mv: ReadonlyMap<stri
 export interface RuleGearRow {
   readonly gear: readonly string[];
   readonly sources: readonly string[];
-  /** Mean sustained DPS over the seeds, and the paired change against the operator's loadout then current. */
+  /** Mean DPS over the seeds, and the paired change against the operator's loadout then current. */
   readonly dps: number;
   readonly gain: number;
   readonly se: number;
@@ -277,10 +277,10 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
     return features.length === 0;
   };
   const starts = [scenario, ...(o.also ? [o.also.scenario] : [])];
-  // Per team, start and first seed: sustained DPS as far as played; a longer request plays only the seeds after those.
+  // Per team, start and first seed: DPS as far as played; a longer request plays only the seeds after those.
   const cacheKey = (team: readonly Build[], first: number, start: number) => `${start}#${first}#${teamKey(team)}`;
   const cache = new Map<string, number[]>([[cacheKey(scenario.team, 1, 0), [...before.dps]]]);
-  /** Sustained DPS on n seeds from `first`. */
+  /** DPS on n seeds from `first`. */
   const score = (team: readonly Build[], n = seeds, first = 1, start = 0): number[] => {
     const k = cacheKey(team, first, start);
     const have = cache.get(k) ?? [];
@@ -306,14 +306,14 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
       if (have.length < n) have.push(...core.play({ ...scenario, team }, list, n - have.length, have.length + 1));
       played.set(teamKey(team), have);
       const k = cacheKey(team, 1, 0);
-      if ((cache.get(k)?.length ?? 0) < have.length) cache.set(k, have.map((r) => r.sustainedDps));
+      if ((cache.get(k)?.length ?? 0) < have.length) cache.set(k, have.map((r) => r.dps));
       return have.slice(0, n);
     };
     const total = (rs: readonly ListRun[], ops: (op: string) => boolean) => rs.reduce((a, r) => a + Object.entries(r.perOperator).reduce((x, [k, v]) => x + (ops(k) ? v : 0), 0), 0) / rs.length;
     for (const [op, proposals] of plan) {
       const builds = proposals.filter((p) => playable(scenario.team, op, p.gear));
       const wears = builds.map((p) => wearing(scenario.team, op, p.gear));
-      const { best, finalists } = screen(builds.length, o.sets ?? 2, few, most, (j, n) => runsOf(wears[j] as Build[], n).map((r) => r.sustainedDps));
+      const { best, finalists } = screen(builds.length, o.sets ?? 2, few, most, (j, n) => runsOf(wears[j] as Build[], n).map((r) => r.dps));
       setPicks.set(op, best.map((j) => builds[j] as (typeof builds)[number]));
       const cur = worthOf(op, scenario.team.find((b) => b.operator === op)?.gear.map((g) => g.id) ?? []);
       screens.set(
@@ -323,7 +323,7 @@ export async function gearOnRules(data: GameData, scenario: Omit<TimelineScenari
             const n = finalists.includes(j) ? most : few;
             const [rs, base] = [wears[j] as Build[], scenario.team].map((team) => runsOf(team, n)) as [ListRun[], ListRun[]];
             const baseTotal = total(base, () => true);
-            const gain = paired(base.map((r) => r.sustainedDps), rs.map((r) => r.sustainedDps)).gain;
+            const gain = paired(base.map((r) => r.dps), rs.map((r) => r.dps)).gain;
             const predicted = p.predicted - cur;
             return { gear: p.gear, set: p.why.replace(" set: its best pieces by the marginal values", ""), seeds: n, predicted, gain, own: (total(rs, (k) => k === op) - total(base, (k) => k === op)) / baseTotal, team: (total(rs, (k) => k !== op) - total(base, (k) => k !== op)) / baseTotal, effect: gain - predicted };
           })
@@ -469,13 +469,13 @@ export function formatRuleGear(data: GameData, r: RuleGearResult, title: string)
   const lines = [
     formatDiagnosis(data, r.before, `${title}\n\nBefore (the scenario's gear):`),
     "",
-    `Gear on rules (${playerWords(r.settings.player, r.settings.reaction)}): ${r.passes} pass${r.passes === 1 ? "" : "es"}, ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s; sustained DPS ${num(Math.round(mean(r.start)), 0)} → ${num(Math.round(mean(r.final)), 0)} (${mvText(total)} on ${r.start.length} common seeds${beyondNoise(total) ? "" : "; within the noise"}). A change is taken only when its gain is over twice its standard error (paired on common seeds), on seeds it wasn't chosen by too.`,
+    `Gear on rules (${playerWords(r.settings.player, r.settings.reaction)}): ${r.passes} pass${r.passes === 1 ? "" : "es"}, ${r.runs} runs in ${r.secondsTaken.toFixed(0)} s; DPS ${num(Math.round(mean(r.start)), 0)} → ${num(Math.round(mean(r.final)), 0)} (${mvText(total)} on ${r.start.length} common seeds${beyondNoise(total) ? "" : "; within the noise"}). A change is taken only when its gain is over twice its standard error (paired on common seeds), on seeds it wasn't chosen by too.`,
   ];
   if (r.lacks.length > 0) lines.push(`Not tried, for the lean core lacks something for them: ${r.lacks.map((x) => `${name(x.operator)}'s ${describeGear(data, x.gear)} (${x.features.join(", ")})`).join("; ")}.`);
   lines.push(...formatShortlists(data, r));
   for (const [op, rows] of r.tables) {
     lines.push("", `${name(op)} (last pass; against the loadout current then):`);
-    lines.push(table(["loadout", "sources", "predicted (lines)", "sustained DPS", "vs current"], rows.map((x) => [describeGear(data, x.gear), [...x.sources, ...(x.modeFlip ? [x.modeFlip] : [])].join("; "), x.predicted !== undefined ? `${x.predicted >= 0 ? "+" : ""}${(x.predicted * 100).toFixed(2)}%` : "", num(Math.round(x.dps), 0), `${mvText(x)}${x.seeds > r.start.length ? ` [${x.seeds} seeds]` : ""}${beyondNoise(x) ? "" : " (noise)"}`]), ["l", "l", "r", "r", "r"]));
+    lines.push(table(["loadout", "sources", "predicted (lines)", "DPS", "vs current"], rows.map((x) => [describeGear(data, x.gear), [...x.sources, ...(x.modeFlip ? [x.modeFlip] : [])].join("; "), x.predicted !== undefined ? `${x.predicted >= 0 ? "+" : ""}${(x.predicted * 100).toFixed(2)}%` : "", num(Math.round(x.dps), 0), `${mvText(x)}${x.seeds > r.start.length ? ` [${x.seeds} seeds]` : ""}${beyondNoise(x) ? "" : " (noise)"}`]), ["l", "l", "r", "r", "r"]));
   }
   if (r.confirm) lines.push("", `On ${r.confirm.start.length} fresh seeds (${CONFIRM_SEED}…, no choice made on them): ${num(Math.round(mean(r.confirm.start)), 0)} → ${num(Math.round(mean(r.confirm.final)), 0)}, ${mvText(r.confirm)}${beyondNoise(r.confirm) && r.confirm.gain > 0 ? "" : ": not confirmed (within the noise), so not a gain to rely on; more seeds decide it"}.`);
   if (r.confirmAlso) lines.push(`On ${r.also} (the second start), the same fresh seeds: ${mvText(r.confirmAlso)}${beyondNoise(r.confirmAlso) ? (r.confirmAlso.gain > 0 ? "" : ": worse from this start") : " (within the noise)"}.`);

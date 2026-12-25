@@ -7,7 +7,8 @@ below is this team's list, in examples/variants/ since round 86. Its
 numbers are those of their day: on the engine since round 91 and with the
 casual player since round 93 the list plays 69,218 precisely and 54,430
 casually (32 seeds from 1001). Under the rules since round 106 the list,
-unchanged, plays 60,506 and 49,609 (128 seeds from 40001); the sweep wasn't
+unchanged, plays 60,506 and 49,609 (128 seeds from 40001), and since round 124
+(over the whole fight) 60,662 and 53,158 (from 70001); the sweep wasn't
 played again.
 
 The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
@@ -118,7 +119,7 @@ Then:
 
 Never pressed: Si's Initial and Final Stroke, Mimino's MOVE 2, the
 Endministrator's battle skill. Learnability: 2 opener presses, 11
-rules, cue cost 31, complexity 44.
+rules, cue cost 51, complexity 64.
 
 **Initial Stroke** (Si's battle skill button while Artful Intent is
 up: 15 SP, no damage of its own, pulls the Inksoul out of the enemy)
@@ -145,7 +146,7 @@ combo cuts. The Crit DMG buff reaches only her ultimate's own hits, the
 last at frame 131, so the cut loses nothing: the check now leaves such a
 buff out, and the guard went. The list without it: −2.06% ± 1.28 (32
 seeds from 1001), −0.68% ± 1.05 (48 from 2001), noise, for complexity
-64 → 44. Whether the icon's countdown keeps running while it is greyed
+64 → 44 (as it was counted then). Whether the icon's countdown keeps running while it is greyed
 out the logs don't decide (engine assumption `combo-window-ultimate`,
 default `runs`; `held` moved the guarded list −0.00% ± 0.11, this one
 −1.88% instead of −2.06% against it): in-game test

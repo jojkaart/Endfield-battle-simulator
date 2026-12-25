@@ -2,9 +2,10 @@
 
 **In short** (round 106, 2026-12-23, the rules since that round: pressing a
 combo uses its icon up): one rule list for everybody,
-[below](#what-to-play), worth 51,240 DPS over 300 s to a player who reacts
-to everything in 0.3 s and 39,634 to a simulated casual one. It has two
-rules less than the one here before.
+[below](#what-to-play), worth 50,863 DPS over 300 s to a player who reacts
+to everything in 0.3 s and 43,484 to a simulated casual one (since round 124,
+over the whole fight, both starts, 128 seeds from 70001; the tables below are
+from before). It has two rules less than the one here before.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -65,8 +66,9 @@ What differs:
 
 128 seeds from 70001; 5,400 lists tried and some 30 plainer forms by hand, none
 as good and as easy as the list above. At every reaction from 0.1 to 0.6 s
-it leads, by 5 to 11%. A part is the measure's: the 6 s its opener waits from
-empty bars aren't counted; over the whole 300 s it is +5.3% ± 0.3.
+it leads, by 5 to 11%. A part was the measure's: the 6 s its opener waits from
+empty bars weren't counted; over the whole 300 s it was +5.3% ± 0.3, and since
+round 124 it is +3.7% ± 0.2 (52,723 DPS).
 
 ## Numbers
 

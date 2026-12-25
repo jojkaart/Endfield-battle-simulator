@@ -1,7 +1,7 @@
 // Probe (scripts/probes/README.md): round 93 (2026-12-22, docs/design/rules.md "Noticing"): what a rule list gains by
 // being worded otherwise, the play it stands for unchanged. A player who notices things and not rules makes every
 // wording worth 0, but BY_LABEL, which costs a look. Each list is played as written and in each wording, on common seeds and from both starts (the
-// -zero companion where there is one); a row is the wording's paired change of sustained DPS against the list as
+// -zero companion where there is one); a row is the wording's paired change of DPS against the list as
 // written ± its standard error, the mean of the starts per seed.
 //
 // Usage: node scripts/with-lock.ts --name wordings --kind single node scripts/probes/player/wordings.ts [--player tight,casual]
@@ -120,7 +120,7 @@ function everyList(root: string): string[] {
     readdirSync(join(root, dir))
       .filter((f) => f.endsWith(".rules.json"))
       .map((f) => {
-        const scenario = f.replace(/(-casual|-precise)?\.rules\.json$/, ".scenario.json");
+        const scenario = f.replace(/(-casual|-precise)?(-stronger)?\.rules\.json$/, ".scenario.json");
         return `${[dir, "examples"].map((d) => join(d, scenario)).find((s) => existsSync(join(root, s)))}:${join(dir, f)}`;
       }),
   );

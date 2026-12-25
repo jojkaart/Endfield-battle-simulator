@@ -2,11 +2,12 @@
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { resolveRuleList, type TimelineScenario } from "@efsim/engine";
+import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
@@ -15,7 +16,7 @@ export default command({
   name: "rules",
   usage: `  efsim rules <scenario.json> <rules.json> A rule-based rotation (opener, then "when cue X is visible, do Y";
                                           schemas/rules.schema.json) played by a simulated player with a
-                                          reaction delay over a long fight: sustained DPS after the opener,
+                                          reaction delay over a long fight: DPS over the whole of it,
                                           its spread over seeds, robustness to the delay, rules fired,
                                           learnability; the scenario's own rotation as the 60 s reference.
                                           What such a player can't play (a few stage enemies, an enemy action at a
@@ -65,10 +66,10 @@ export default command({
                                           list's DPS and whether --compare's verdict holds or flips there
                 [--reach-share s]         As for simulate
                 [--json]                  The plain report as one JSON line (rules.ts RulesRecord: each seed's
-                                          sustained DPS and whole-fight damage, the damage per operator and skill
+                                          DPS and damage, the damage per operator and skill
                                           kind, the bot and slow runs, the shares, the fired counts, the reference,
                                           the example checks); with several lists, a JSON line per case (each
-                                          start's per-seed sustained DPS and the paired change against the first)
+                                          start's per-seed DPS and the paired change against the first)
                 [--by-kind]               Also the damage per operator and skill kind (basic, battle, combo,
                                           ultimate, …; a hit no cast made under what made it: its kit trigger's
                                           skill kind, talent, weapon or gear set, or its status) over the seeds, as
@@ -86,13 +87,20 @@ export default command({
                 [--guided] [--out file]   A search for a better list instead: each round the edits the list's own
                                           fights speak for, other decisions tried along them (docs/design/rules.md
                                           "Rollouts from the list's own fight"), those the list and the kits suggest
-                                          alone (spare SP, "shows", a reaction's setup set) and a few random ones,
-                                          screened on common seeds, the best played on more, one kept a round when its
-                                          gain clears twice its standard error; the final list to --out
-                [--rounds n] [--random n] Rounds at most (default 12), random edits a round (default 4)
-                [--penalty p]             What a point of a list's complexity costs its score (default 0.002)
+                                          alone (each thing the list could do without, two ultimates together, spare
+                                          SP, "shows", a reaction's setup set), screened on common seeds, the best played on more, one kept a round when it is worth it:
+                                          its gain, with --price for each point of complexity saved or less that for
+                                          each added, over twice its standard error; the final list to --out
+                [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
+                                          keeps 97% of its DPS (without: four rungs at most); told on fresh seeds
+                                          from the plainest up, with the version to play (a point of complexity at
+                                          ${100 * PLAY_PRICE}%); they go to <out>.rung1, <out>.rung2, … beside --out
+                [--rounds n]              Rounds at most (default 12; 0: only the ladder)
+                [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
+                                          ${COMPLEXITY_PRICE}: a list harder by 5 points must gain ${500 * COMPLEXITY_PRICE}%, one plainer by 5 may lose it)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
-                                          the best n (default 4) are played on (default 32)
+                                          the best n (default 4) of those that ask more of a player and the best n of
+                                          the others are played on (default 32)
                 [--screen-first k]        The seeds every edit is screened on first (default 3): one below zero
                                           there by over twice its standard error isn't played on the other screen
                                           seeds (--screen-seeds' count: none dropped early)
@@ -100,7 +108,7 @@ export default command({
                 [--also <scenario.json>]  A second start of the fight (default: the zero-energy companion,
                                           <team>-zero.scenario.json, if there is one; "none": no second start)
                 [--objective mean|first]  How a list is scored over the starts: mean (default) plays every list on
-                                          both and scores each seed by their mean sustained DPS (docs/design/rules.md
+                                          both and scores each seed by their mean DPS (docs/design/rules.md
                                           "The objective across starts"); first scores the given start, the second a
                                           veto (an edit kept only if it isn't worse there by more than one standard
                                           error). --assume, --assumptions (the final check under each other reading)
@@ -110,8 +118,8 @@ export default command({
                                           0: none). A list or team the lean core can't play is refused, by what it lacks
                 [--verify-seeds k]        The list --out writes against the input list on k seeds from 2001, which
                                           neither the search nor the check plays (default 48; 0: none): --out is
-                                          written only when the gain clears twice its standard error, else the list
-                                          goes to <out>.unconfirmed and --out stays as it was
+                                          written only when the list is worth more (as above), else the list goes to
+                                          <out>.unconfirmed and --out stays as it was
                                           The example checks (no press cuts its operator's own ultimate short): a
                                           candidate failing them on more runs than the current list is refused (each
                                           rule whose presses cut its operator's own ultimate state tried with a
@@ -133,7 +141,7 @@ export default command({
     seeds: { type: "string" },
     "first-seed": { type: "string" },
     out: { type: "string" },
-    penalty: { type: "string" },
+    price: { type: "string" },
     compare: { type: "string" },
     fresh: { type: "string" },
     assume: { type: "string", multiple: true, default: [] },
@@ -148,8 +156,8 @@ export default command({
     format: { type: "boolean", default: false },
     priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
+    ladder: { type: "boolean", default: false },
     rounds: { type: "string" },
-    random: { type: "string" },
     "screen-seeds": { type: "string" },
     "confirm-seeds": { type: "string" },
     "screen-first": { type: "string" },
@@ -176,8 +184,8 @@ export default command({
     };
     const reaction = values.reaction === undefined ? undefined : Number(values.reaction);
     if (reaction !== undefined && !(reaction >= 0)) throw new Error("--reaction must be a number of seconds ≥ 0");
-    const penalty = values.penalty === undefined ? undefined : Number(values.penalty);
-    if (penalty !== undefined && !(penalty >= 0)) throw new Error("--penalty must be ≥ 0");
+    const price = values.price === undefined ? undefined : Number(values.price);
+    if (price !== undefined && !(price >= 0)) throw new Error("--price must be ≥ 0");
     const objective = values.objective;
     if (objective !== undefined && objective !== "mean" && objective !== "first") throw new Error("--objective is mean or first");
     // The second start: --also, else the zero-energy companion; "none" for none.
@@ -283,9 +291,9 @@ export default command({
         ...(values.out && files.length === 1 ? { out: values.out } : {}),
         ...(scenarios.length ? { variants: scenarios } : {}),
         ...opt("extend", count(values.extend, "extend", 1)),
-        ...opt("rounds", count(values.rounds, "rounds", 1)),
-        ...opt("random", count(values.random, "random", 0)),
-        ...opt("penalty", penalty),
+        ladder: values.ladder ? Infinity : 4,
+        ...opt("rounds", count(values.rounds, "rounds", 0)),
+        ...opt("price", price),
         progress: (line) => process.stderr.write(line + "\n"),
       };
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
@@ -313,14 +321,15 @@ export default command({
       if (values.out) {
         const wrote = writeGuided(data(), g, values.out, best.file);
         const why = [
-          ...(g.verify && !g.verify.confirmed ? [`the final list's gain didn't clear twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
+          ...(g.verify && !g.verify.confirmed ? [`the final list wasn't better beyond twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
           ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (the Example checks lines above)"] : []),
         ];
         text += wrote === values.out ? `\n\nWrote ${values.out} (the final list${g.verify ? `, confirmed on ${g.verify.seeds} seeds from ${g.verify.first}` : ""}${g.checks ? ", the example checks no worse than the input list's" : ""}).` : `\n\nDid not write ${values.out}: ${why.join("; and ")}; it is in ${wrote} (${values.out} as it was).`;
       }
       return text;
     }
-    for (const o of ["out", "penalty"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
+    if (values.ladder) throw new Error("--ladder goes with --guided");
+    for (const o of ["out", "price"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
     return rulesCommand(data(), underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume)), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),
       ...opt("reactionSeconds", reaction),

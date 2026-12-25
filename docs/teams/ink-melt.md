@@ -1,10 +1,12 @@
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 106, 2026-12-23, the rules since that round: pressing a
-combo uses its icon up): 60,729 DPS over 300 s to a player who reacts to
+combo uses its icon up): 59,686 DPS over 300 s to a player who reacts to
 everything in 0.3 s, with [the list below](#what-to-play), 1.6% more than
 the list here before and a rule less. There is no list for the casual
-player: this one plays 48,140, 2% less than the one before did.
+player: this one plays 50,118 (both numbers over the whole fight, 128 seeds
+from 70001, round 123; the tables below leave out the 6 s from empty bars in
+which Laevatain's opener waits for SP).
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -59,7 +61,7 @@ Laevatain's basic attacks.
     infliction (she takes it in); without Heat only outside Twilight, and
     not while Si's button shows Final Stroke.
 
-Ardelia's ultimate isn't cast. 12 rules, complexity 72: more than the
+Ardelia's ultimate isn't cast. 12 rules, complexity 86: more than the
 other teams' lists ask.
 
 ## Numbers

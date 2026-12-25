@@ -26,7 +26,7 @@ import {
   type PolicyDiagnosis,
   type RuleList,
   stepsOf,
-  type SustainedDistribution,
+  type DpsDistribution,
   type TimelineScenario,
 } from "@efsim/engine";
 import { num, pct, table } from "./format.ts";
@@ -132,7 +132,7 @@ export const paired = pairedGain;
 export interface MarginalValue {
   readonly operator: string;
   readonly probe: Probe;
-  /** Team sustained DPS change for one step (fraction), on common seeds, and its standard error. */
+  /** Team DPS change for one step (fraction), on common seeds, and its standard error. */
   readonly gain: number;
   readonly se: number;
   /** Seeds it's over (more for a noisy one: DiagnoseOptions.marginalMaxSeeds). */
@@ -145,8 +145,8 @@ export const MARGINAL_NOISY = 0.0025;
 export interface Diagnosed {
   readonly list: RuleList;
   readonly diagnosis: PolicyDiagnosis;
-  readonly distribution: SustainedDistribution;
-  /** Sustained DPS per seed (1…n). */
+  readonly distribution: DpsDistribution;
+  /** DPS per seed (1…n). */
   readonly dps: readonly number[];
   readonly marginal: readonly MarginalValue[];
   readonly settings: PlaySettings;
@@ -157,7 +157,7 @@ export interface Diagnosed {
   /** The code the run used (provenance.ts codeProvenance). */
   readonly code: string;
   /**
-   * Under each other reading of the team's kits' open assumptions (DiagnoseOptions.assumptions): sustained DPS on the
+   * Under each other reading of the team's kits' open assumptions (DiagnoseOptions.assumptions): DPS on the
    * same seeds, paired against the reading in use, and the findings that go away or come.
    */
   readonly assumptions?: readonly { readonly label: string; readonly dps: number; readonly gain: number; readonly se: number; readonly gone: readonly string[]; readonly came: readonly string[] }[];
@@ -234,7 +234,7 @@ export async function diagnose(data: GameData, scenario: Omit<TimelineScenario, 
     const played = core.play(under, list, seeds, 1, { record: true, diagnose: true });
     return {
       diagnosis: averageDiagnoses(played.map((r) => r.diagnosis as PolicyDiagnosis)),
-      dps: played.map((r) => r.sustainedDps),
+      dps: played.map((r) => r.dps),
       distribution: policyDistribution(played.map((r) => (r.recorded as NonNullable<typeof r.recorded>).moments)),
     };
   };
@@ -379,7 +379,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
     `${d.code}; ${d.settings.seconds} s fight, ${d.settings.player ? playerWords(d.settings.player) : `reaction ${d.settings.reaction} s ± 50%`}, ${s.runs} seeds (common random numbers: each rule's k-th cue onset draws the same delay in every run), crits ${d.critNote ? "rolled where an effect reads them, else expected" : "expected, their spread from each hit's chance"}; ${d.runs} fights on the lean core in ${d.secondsTaken.toFixed(0)} s.`,
     ...(d.critNote ? [`Note: ${d.critNote}.`] : []),
     "",
-    `Sustained DPS: ${n0(s.mean)} (sd ${n0(s.sd)}: reaction delays ${n0(s.sdDelays)}, crits ${n0(s.sdCrits)}; 5–95% ${n0(s.p5)}–${n0(s.p95)})`,
+    `DPS: ${n0(s.mean)} (sd ${n0(s.sd)}: reaction delays ${n0(s.sdDelays)}, crits ${n0(s.sdCrits)}; 5–95% ${n0(s.p5)}–${n0(s.p95)})`,
     "",
     "Per operator (averaged over the seeds; energy over the whole fight; held: seconds ready but not cast, by why):",
     table(
@@ -413,7 +413,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
     table(["enemy state", "uptime", "on its damage", "on its ultimate"], dg.enemy.map((e) => [e.label, pct(e.uptime), pct(e.onMain), pct(e.onMainUltimate)]), ["l", "r", "r", "r"]),
   ];
   if (d.marginal.length) {
-    lines.push("", `Marginal values: team sustained DPS for one gear-line-sized step more of a stat on one operator (median line of the game's T4 gear at full artifice), ${d.marginal.length ? "paired on common seeds" : ""}; ± one standard error:`);
+    lines.push("", `Marginal values: team DPS for one gear-line-sized step more of a stat on one operator (median line of the game's T4 gear at full artifice), ${d.marginal.length ? "paired on common seeds" : ""}; ± one standard error:`);
     const ops = [...new Set(d.marginal.map((m) => m.operator))];
     for (const op of ops) {
       const ms = d.marginal.filter((m) => m.operator === op).sort((a, b) => b.gain - a.gain);
@@ -425,7 +425,7 @@ export function formatDiagnosis(data: GameData, d: Diagnosed, title: string): st
   if (d.assumptions) {
     lines.push("", d.assumptions.length ? "Under the kits' open assumptions (each other reading of an in-game test the team's kits register; the same seeds):" : "The kits' open assumptions: none for this team.");
     for (const a of d.assumptions) {
-      lines.push(`- ${a.label}: sustained DPS ${n0(a.dps)} (${mvText(a)} against the reading in use)${a.gone.length || a.came.length ? "" : "; the same findings"}`);
+      lines.push(`- ${a.label}: DPS ${n0(a.dps)} (${mvText(a)} against the reading in use)${a.gone.length || a.came.length ? "" : "; the same findings"}`);
       for (const t of a.gone) lines.push(`    no longer: ${t}`);
       for (const t of a.came) lines.push(`    new: ${t}`);
     }

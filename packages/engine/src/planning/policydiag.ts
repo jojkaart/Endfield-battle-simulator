@@ -1,6 +1,6 @@
 // What a rule list leaves on the table (docs/design/rules.md "Rule-based rotations", diagnosis; the owner, 2026-11-16: find
 // inefficiencies in how a team plays, then gear that fixes them): what a diagnosis says of a fight, which the lean core's
-// record is made into (packages/lean/src/diagnosis.ts), several of them averaged, and the distribution of sustained DPS
+// record is made into (packages/lean/src/diagnosis.ts), several of them averaged, and the distribution of DPS
 // over reaction-delay seeds and crits (policyDistribution).
 
 import { Attr, EngineError, allActions, Z_95, FPS, type GameData, type OperatorKit, type DamageMoments, type Predicate } from "../core.ts";
@@ -172,9 +172,9 @@ export function averageDiagnoses(list: readonly PolicyDiagnosis[]): PolicyDiagno
   };
 }
 
-// --- Sustained DPS as a distribution over reaction delays and crits ------------------------------------
+// --- DPS as a distribution over reaction delays and crits ------------------------------------
 
-export interface SustainedDistribution {
+export interface DpsDistribution {
   readonly mean: number;
   readonly sd: number;
   /** The spread from the reaction delays alone (sd of the runs' means) and from crits alone (√ of the runs' mean crit variance): sd² = delays² + crits² (law of total variance). */
@@ -194,11 +194,11 @@ function normalCdf(z: number): number {
 }
 
 /**
- * Runs' sustained DPS distributions (PolicyRun.sustainedMoments: crits within a run) combined over the runs, each run
+ * Runs' DPS distributions (PolicyRun.moments: crits within a run) combined over the runs, each run
  * (a reaction-delay seed) equally likely: mean of means, variance E[σ²] + Var[μ] (law of total variance), and the
  * percentiles of the mixture of normals N(μᵢ, σᵢ²) by bisection.
  */
-export function policyDistribution(runs: readonly DamageMoments[]): SustainedDistribution {
+export function policyDistribution(runs: readonly DamageMoments[]): DpsDistribution {
   const n = runs.length;
   if (n === 0) throw new EngineError("no runs");
   const mean = avg(runs.map((r) => r.mean));
