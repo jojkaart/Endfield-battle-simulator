@@ -95,18 +95,15 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
     const pairs = devFixtures().flatMap(({ short, fx }) => ultimateOverlaps(fixtureData(data, fx), placeHits(data, fx)).map((o) => `${short} ${o.a.operator}@${(o.a.start / 1000).toFixed(1)} ${o.b.operator}@${(o.b.start / 1000).toFixed(1)}`));
     expect(pairs, "the ultimates whose stops overlap after the in-turn rule changed (efsim zmdlogs placement --all): update the list with the reason").toEqual([
       "04d4 chr_0009_azrila@135.9 chr_0014_aurora@137.4",
-      "04d4 chr_0014_aurora@46.9 chr_0009_azrila@47.9",
       // 2ca3 (game 1.7, a Kay log of the 2026-11-28 batch, added on merging it): its opening ultimates at 10–17 s overlap
       // as placed; not looked into yet (docs/open-problems.md "Kay (game 1.7)").
       "2ca3 chr_0035_liino@10.4 chr_0032_lizhiyan@12.8",
       "2ca3 chr_0035_liino@15.4 chr_0034_typhoea@16.2",
       "2ca3 chr_0035_liino@15.4 chr_0040_sweetpie@15.8",
       "2ca3 chr_0040_sweetpie@15.8 chr_0034_typhoea@16.2",
-      // 2ffa, b657, cb92 (game 1.7, the 2026-12-03 refresh, added at its first checks, round 36): ultimates 0.3–0.8 s
-      // apart overlap as placed; not looked into yet (docs/open-problems.md "The 2026-12-03 log refresh").
+      // Round 124 (turnsBefore) put 04d4's at 46.9 s, 3f78's chain, 7910's at 45 s, 94e2's, b657's and cb92's at 119.5 s
+      // in turn. The rest, each with what stands in the way: docs/open-problems.md "Ultimates still over each other".
       "2ffa chr_0032_lizhiyan@55.7 chr_0026_lastrite@56.4",
-      "3f78 chr_0036_jsspsi@15.0 chr_0028_wulfa@16.9",
-      "3f78 chr_0028_wulfa@16.9 chr_0013_aglina@17.2",
       "4a64 chr_0036_jsspsi@23.1 chr_0013_aglina@24.9",
       "4a64 chr_0036_jsspsi@67.1 chr_0028_wulfa@67.3",
       "4a64 chr_0032_lizhiyan@62.0 chr_0013_aglina@63.5",
@@ -116,24 +113,35 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
       // since the wave is the dive trigger's (valuefirings.ts). Without it the finale is 4.7 s of world time after the
       // cast against its frame's 3.87 s: about 0.6 s of hidden holds the placement doesn't have.
       "7910 chr_0025_ardelia@55.1 chr_0035_liino@55.2",
-      // 7910 45.1 s (round 31): Tangtang's ultimate at its press, 45.05 s (her first stare logged at the stop's end, 47.78
-      // s, with her event: ownStopLoggedFrame's world-clock stares; 45.25 s before, which a third pass would have moved to
-      // 45.05 s too). Arcane's Gloompurge Arcana (its frame-58 hit at 47.99 s, held by Tangtang's stop) then needs a
-      // start of 42.80 s to play before it, 2.77 s from its own: past inTurn's reach, so it stays at 46.06 s over the stop.
-      "7910 chr_0027_tangtang@45.1 chr_0032_lizhiyan@46.1",
-      // 94e2 (game 1.7, the 2026-12-01 refresh; Ruan Yi, ×0.05 stretches): Last Rite's and Si's ultimates 0.7 s apart
-      // overlap as placed; not looked into yet (docs/open-problems.md "The 1.7 log refresh").
-      "94e2 chr_0026_lastrite@30.9 chr_0036_jsspsi@31.6",
       "9c6e chr_0035_liino@71.2 chr_0032_lizhiyan@71.9",
       "a7a7 chr_0036_jsspsi@45.9 chr_0035_liino@46.9",
-      "b657 chr_0028_wulfa@30.8 chr_0013_aglina@31.2",
       "b6aa chr_0032_lizhiyan@35.4 chr_0036_jsspsi@35.5",
-      "cb92 chr_0026_lastrite@119.5 chr_0027_tangtang@119.8",
       "cb92 chr_0027_tangtang@60.4 chr_0032_lizhiyan@61.2",
       "d774 chr_0032_lizhiyan@120.7 chr_0004_pelica@121.1",
       "d9e5 chr_0034_typhoea@2.3 chr_0013_aglina@4.3",
       "d9e5 chr_0013_aglina@4.3 chr_0032_lizhiyan@4.5",
     ]);
+  });
+});
+
+describe("an ultimate as placed over another's stop, right before it (logcasts.ts turnsBefore, round 124)", () => {
+  const starts = (id: string, from: number, to: number) => {
+    const [d] = devFixtures({ ids: [id] });
+    const { fx } = d as NonNullable<typeof d>;
+    return placeHits(fixtureData(data, fx), fx).casts.filter((c) => c.kind === "ultimate" && c.start >= from && c.start < to).sort((a, b) => a.start - b.start).map((c) => `${c.operator} ${(c.start / 1000).toFixed(2)}`);
+  };
+
+  it("b657: Rossi's stop of 1.90 s before Gilberta's from 31.20 s, where the log has no hit", () => {
+    // 30.76 s before; her first hit at 32.86 s needs 6 frames after her stop, which passed before Gilberta's.
+    expect(starts("b657", 28_000, 32_000)).toEqual(["chr_0028_wulfa 29.03", "chr_0013_aglina 31.20"]);
+  });
+
+  it("3f78: a chain of three from its last back, each in its own quiet stretch (13.21, 15.20, 17.18 s)", () => {
+    expect(starts("3f78", 12_000, 18_000)).toEqual(["chr_0036_jsspsi 13.12", "chr_0028_wulfa 15.15", "chr_0013_aglina 17.16"]);
+  });
+
+  it("d9e5: none before the log's first hit (4.42 s), where every place is quiet", () => {
+    expect(starts("d9e5", 0, 5_000)).toEqual(["chr_0034_typhoea 2.35", "chr_0013_aglina 4.33", "chr_0032_lizhiyan 4.53"]);
   });
 });
 

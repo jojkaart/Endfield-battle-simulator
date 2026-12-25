@@ -3061,9 +3061,8 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    ("Tangtang, Last Rite and Kay: what round 31 left").
 7. **Arcane's 25db ultimate lasers** at 53.03 s replay-only against 54.83 s log-only (±0.4%), beff 120.27 s and c77c
    73.42 s combo seals log-only (−0.3, −0.7%): placements.
-8. **Four new overlapping ultimate pairs as placed** (tests/logcasts-stops.test.ts's list): 2ffa Arcane 55.7 s /
-   Last Rite 56.4 s, b657 Rossi 30.8 s / Gilberta 31.2 s, cb92 Last Rite 119.5 s / Tangtang 119.8 s and Tangtang
-   60.4 s / Arcane 61.2 s; not looked into (scripts/probes/placement/ult-overlap.ts prints each pair's evidence).
+8. **Four new overlapping ultimate pairs as placed:** two fixed in round 124 (b657, cb92 119.5 s), two left (2ffa,
+   cb92 60.4 s): "Ultimates still over each other" below.
 
 **For the error-kinds agent's question (listed, not sent):** replay-only **cast tails**: e2db 12.73 s Typhoeus
 floating_attack5 burst (+5.51%) and 21.60 s attack3 wave2 (+0.28%); c28e 21.00–23.87 s Tangtang's battle skill (spout1
@@ -3650,7 +3649,7 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   offsets af7c`: Liino +0.0%, 92% tight). Its OFFSETS_EXPLAINED entry is gone (none at e1ffdf5; round 27 moved the
   open ones to their fixtures' `openOffsets`).
 - **2ca3's opening ultimates** (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed (tests/logcasts-stops.test.ts
-  lists the four pairs); inside that episode the replay grants Kay's ultimate SP at its first landing (18.93 s), while
+  lists the four pairs; "Ultimates still over each other" below); inside that episode the replay grants Kay's ultimate SP at its first landing (18.93 s), while
   the log's Sweet Deal layer (which that natural SP makes) starts at its last, 24.5 s
   (docs/journal/2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md): `zmdlogs check 2ca3`
   shows Sweet Deal's ATK on every operator 22.9–24.4 s that the log doesn't list (fit the log 24 of 24). From 35.8 s on
@@ -7892,6 +7891,35 @@ missing. Long side f00d 60.8 s (12.80, 13.93], f879 45.4 s (13.87, 14.93], 8056 
 duration lies in every bracket (f00d's upper 13.93 s against 9c0b's lower 19.30 s, 5.4 s apart), so no kit value:
 the round-53 scatter, on Twilight's own clock as the gating view reads it. The kit stays as it is (the data's 15 s
 on Twilight's own clock, about 17 s from the press).
+
+## Ultimates still over each other (round 124)
+
+An ultimate starts only once no other's stop runs (engine assumption `ultimate-in-stop`, its evidence there), so every
+pair the placement leaves over each other (tests/logcasts-stops.test.ts's list) is misplaced. logcasts.ts turnsBefore put
+seven pairs in turn. What stands in the way of the rest (quiet: a stretch of the log without hits):
+
+- **Liino's late hits read as a second ultimate:** 11 of her 43 placed ultimates come 1.1 to 5.0 s after
+  her last one (2ca3 three times, 9d9b twice, 2de9, 7910, 8915, 9c6e, a7a7, d774), which no energy bar allows, and
+  Snowshine's twice in 04d4; no other operator's. Her soundwaves and her finale (frame 116) wait behind a teammate's
+  ultimate pressed right after hers; with the two teammates' stops placed over each other the wait is too long for her
+  running cast, and a new one is made whose stop stands where the teammate's should. d774: her finale comes 4.59 s after
+  her stop, 1.3 s by its frame, and Arcane's and Perlica's stops, each quiet by itself (119.13–120.85 and 120.95–122.67
+  s), take the other 3.34 s. So 7910 55.1 s, 9c6e, a7a7 and part of 2ca3's opening are pairs with an ultimate that never
+  was. The replay skips most of these casts for want of energy; their stops still hold the placement's clocks. **Fix, not
+  tried:** the turns before the joins, or no second ultimate of an operator within her energy's time.
+- **4a64 23.1 s:** Rossi's, Si's and Gilberta's stops (5.57 s) in 5.51 s of quiet, but Rossi's and Si's first hits come
+  a frame after the last stop's end, 5 and 6 of their frames early.
+- **4a64 67.1 s:** 3.83 s of stops in 3.70 s of quiet. **cb92 60.4 s:** Arcane's would fit 57.55–59.33 s, 0.8 s before
+  her hits say. **b6aa:** Si's fits 32.76–35.30 s (her event at 35.30 s, the stop's end) and Arcane's 35.30–36.98 s, but
+  Si's first hit comes 0.2 s later than that leaves, a combo of Arcane's between. **2ffa:** four ultimates, 7.9 s of
+  stops in the 7.0 s quiet before 57.53 s; the first's may be the 1.77 s from 48.76 s.
+- **d9e5's opening:** everything before the first hit (4.42 s) is quiet, so nothing decides it (moving Gilberta's to 0.69
+  s made it worse, docs/tried/2026-11-25-in-turn-chains.diff). 04d4 135.9 s and 4a64 62.0 s are 2–4 frames.
+
+**A combo can be pressed inside a stop:** 56 combos and 4 battle skills start before a teammate's ultimate stop has ended
+by their own frames, up to 1.3 s before, with their first landing well after the stop (`node
+scripts/probes/timing/ultimate-turns.ts --others --list`); 24 more land in the batch at its end, which says nothing. So
+only ultimates wait.
 
 **Open, f00d's clocks lose about 2 s before 65.6 s (round 124).** Laevatain's ultimate read at its press (58.73 s,
 inside Camille's stop 58.37–60.67 s) took away the 2 s stop the replay had made after it, which had hidden this: Si's
