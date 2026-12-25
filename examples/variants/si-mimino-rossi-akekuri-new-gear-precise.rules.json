@@ -1,19 +1,15 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Si, Mimino, Rossi, Akekuri for the precise player in the gear to farm (docs/teams/si-mimino-rossi-akekuri.md \"What to farm\"). Round 118 (2026-12-24); DPS over 300 s, the mean of both starts, on 128 seeds from 70001 no list was chosen on, against the list before: 82,204 -> 87,257, +6.2% ± 0.2, with 12 rules for 13. New: Si's ultimate as soon as it's ready, Rossi's right after it, Cryo or not; Si's battle skill waits for Rossi's combo to be off cooldown instead of Rossi's ultimate gauge; Mimino's battle skill outside Si's combo only in one stretch of the Stagger bar or at 250 SP. The example checks pass.",
-  "opener": [{"operator": "Si", "cast": "ultimate"}],
+  "description": "Si, Mimino, Rossi, Akekuri in the advised gear for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"A list of its own: Mimino, precise\"); in today's gear the list is examples/si-mimino-rossi-akekuri.rules.json. Round 126 (2026-12-25), searched from the casual list with one ultimate at a time and Mimino at P5, judged at reactions of 0.2 to 0.5 s: Mimino's battle skill first of all, Si's from 150 SP and not while the enemy's Stagger bar is between 30 and 50%, Rossi's also at 250 SP. The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Mimino", "cast": "battle"}],
   "rules": [
-    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
-    {"when": {"all": [{"ultimate": "Rossi"}, {"vulnerable": {"below": 4}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
-    {"when": {"all": [{"not": {"combo": "Si"}}, {"stagger": {"atLeast": 70}}, {"stagger": {"below": 85}}]}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
-    {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Akekuri"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
     {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
-    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
-    {"when": {"combo": "Si"}, "do": [{"operator": "Si", "cast": "combo"}, {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}]},
-    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Mimino", "cast": "battle", "shows": "Battle skill MOVE 1: \"Zone Marking\""}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"comboCooldown": "Rossi"}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"all": [{"not": {"combo": "Si"}}, {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"energy": {"operator": "Rossi", "below": 75}}]}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"stagger": {"atLeast": 50}}, {"stagger": {"below": 30}}]}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 250}}]}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": [{"operator": "Akekuri", "cast": "combo"}, {"operator": "Mimino", "cast": "battle"}]}
   ]
 }

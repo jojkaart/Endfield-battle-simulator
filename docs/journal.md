@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 481 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 482 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -122,6 +122,70 @@ mean −20.7 → −20.6%.
 them before they leave (known model error 8). The logs' late hits after a combo
 (0.6 to 1.2 s) look like the export's batches in a stop, which nothing here
 decides.
+
+## 2026-12-25: Round 126: every team's list again, for one ultimate at a time
+
+**Goal:** since round 124 an ultimate waits until another operator's is over.
+Every list was found when they could overlap, so no two teams could be
+compared fairly.
+
+**Done:** the six teams of docs/teams/ and the stand-ins for Mimino's and
+Wulfgard's slots have new lists; all numbers of the pages come from one
+commit, 512 seeds nothing was chosen on, today's builds. DPS over 300 s,
+both starts, before the rule → the old list under it → the new one:
+
+| Team | casual | fast (0.3 s) |
+|---|---|---|
+| Si, Gilberta, Rossi, Akekuri | 76,783 → 74,747 → 75,209 | 92,819 → 77,163 → 102,227 |
+| Typhoeus, Arcane, Liino, Kay | 72,548 → 72,199 → 74,527 | 91,015 → 87,533 → 93,452 |
+| Si, Mimino, Rossi, Akekuri | 69,146 → 67,032 → 66,791 | 82,698 → 78,082 → 88,276 |
+| Typhoeus, Arcane, Liino, Perlica | 63,499 → 63,162 → 63,162 | 79,585 → 79,226 → 79,281 |
+| Estella, Si, Akekuri, Arcane | 43,483 → 43,390 → 43,563 | 52,764 → 51,120 → 53,258 |
+| Ink Melt | 50,355 → 50,233 → 58,947 | 56,375 → 55,362 → 68,274 |
+
+**What the lists have in common.** The support's ultimate goes first and the
+damage dealer's waits for it: Gilberta's field before Rossi's, Si's before
+Laevatain's. Gilberta's precise list gained most, its field now lies over
+nearly all of Rossi's ultimate. Where ultimates chained freely before, the
+old lists let one fire into the other's stop and arrive late.
+
+**Decisions**
+
+- *Forms by hand first, then a search from the best.* A guided search from
+  the old list stayed near it; plain forms with an answer to the new rule,
+  and a walk over every small change from the best (neighbour-walk), went
+  further and ended simpler.
+- *Precise lists are judged at 0.2 to 0.5 s*, not at 0.3 s alone: some tuned
+  at 0.3 s fell apart at 0.45 s.
+- *The casual list where both do about as well.* Ink Melt keeps one list for
+  both players.
+- *Not searched again:* the Endministrator's team (replaced) and the INT
+  loadout, which plays the team's casual list.
+
+**On the way**
+
+- The owner's 5-star weapons are at full dupes and Wulfgard is P5: Star of
+  Tomorrow and Rational Farewell at 9/9/9 in the examples, a commit of its
+  own. No list lost to a small change by it (788 and 869 tried for Mimino).
+- Round 128 (what an operator has thrown stands still in their own ultimate's
+  stop) moved no list by more than 1.7%. Searched once more under it: Perlica's
+  fast list, and the four for Wulfgard's slot, each with the same walk (Rational
+  Farewell, Star of Tomorrow, Akekuri, Liino, casual and fast). Only Liino's
+  fast one gained enough to change (+3.8% at 0.3 s).
+- The 20 s rotation of Si, Laevatain, Liino and Gilberta, searched again:
+  2,364,563 against 1,487,477 for the repaired one.
+- A known error stays in the numbers (round 129: a press on the first frame of
+  a skill that forbids it, inside a combo's slow-down); the pages say how much
+  it moves. No list opens with such a press.
+- tests/slot.test.ts read the examples' lists and broke with them; it reads
+  fixed ones now.
+
+**Dead ends:** a mental timer of 20 s in Mimino's list (too much to ask of a
+player); a second casual walk for Ink Melt, no better; one more for its new
+builds, +1.4% casual but −3.5% at 0.3 s, left out.
+
+**Next:** the gear loop with these lists; `efsim slot` for the pages' other
+slots.
 
 ## 2026-12-25: Round 128: why the unaided simulation refuses what players pressed
 
@@ -544,41 +608,3 @@ weakness, for the bosses whose value wasn't loaded.
   → −24.1%; 4d60 worse, −20.0 → −24.6%).
 - Rhodagn's interrupts get no rule in simulated fights (the lead's
   decision); the numbers are in docs/open-problems.md.
-
-## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
-
-Goal: every kit hit's Stagger right, not only the two values the logged bar
-had shown wrong.
-
-- Two kit values were a buff file's default where its creator gives the
-  skill's: Arcane's last combo laser dealt 10 for the table's 0
-  (`poise_laser`), Kay's combo 0 for the table's 5 (the payload of a
-  DelayTriggerAction is the skill's own actions, so it reads the skill's
-  values though its buff is assigned none; only her three hits' `poise`
-  moved, and no other kit has such an action). The log check moved no
-  verdict; the unaided run −23.0 → −22.4%, Kay −21.8 → −16.9%.
-- The class, checked over every kit (`scripts/probes/stagger/kit-stagger.ts`:
-  the kits against the skill tables, and the replay against the logged
-  bars): nothing else is off. A test now refuses a Stagger number written
-  in a kit.
-- Tower 19's boss lies Staggered for 16 s, not 8: its born buff has the
-  same attribute as Tower 24's and Hard 11's, which were read one loader
-  each. One loader reads them all now (`loadBornStaggerScales`).
-- Together with the unaided run's three corrections (entry 19): the 97
-  fights −23.9 → −22.5%, held combos 390 → 297; log check and hold-outs
-  unchanged but one hit of 489c (its break comes 0.46 s late in the
-  replay, so its Stagger now ends just past the three hits at 74.18 s).
-- Of the example teams only Typhoeus-Arcane-Liino-Kay moves, by Kay's
-  combo: +3.3% ± 0.6 over both starts. Arcane's laser belongs to her
-  Intellect form, which no example plays.
-- The game data folder is every worktree's: five bosses' files fetched for
-  the next step reached every tree's `weaknessPoise` and attack skills at
-  once (hvybow, jzmking, klbear; kltdcap's attacks), because six loaders list the folder.
-  They read only what their own tables.json covers now
-  (sources.ts `listedFiles`, tests/listed-files.test.ts).
-- What the bar still loses beyond the kits is mostly the bosses'
-  interrupted weaknesses, one constant per boss; five bosses have none
-  loaded (docs/open-problems.md): the next step.
-- Dead end: the leftovers by the hit they fall on (Arcane's combo end, Si's
-  attack5, Mimino's, Pogranichnik's) looked like kit errors; by enemy and
-  by team they were the weaknesses, Last Rite's P1 and Tower 22's rule.
