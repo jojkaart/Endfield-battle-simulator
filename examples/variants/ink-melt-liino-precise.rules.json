@@ -1,18 +1,18 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Laevatain, Si, Liino, Ardelia: Ink Melt with Liino in Wulfgard's place, for the player with fast reactions (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). Round 126 (2026-12-25), searched with one ultimate at a time, judged at reactions of 0.2 to 0.5 s. The numbers are on the page. The example checks pass.",
+  "description": "Laevatain, Si, Liino, Ardelia: Ink Melt with Liino in Wulfgard's place, for the player with fast reactions (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). Round 126 (2026-12-25), searched with one ultimate at a time, judged at reactions of 0.2 to 0.5 s, and once more under round 128's rule (+3.8% at 0.3 s). The numbers are on the page. The example checks pass.",
   "opener": [],
   "rules": [
-    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"not": {"combo": "Liino"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
-    {"when": {"all": [{"ultimate": "Liino"}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
-    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"combo": "Si"}}]}, "do": {"operator": "Laevatain", "cast": "battle"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"sp": {"atLeast": 150}}]}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "battle"}]},
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Laevatain", "cast": "battle"}},
     {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
     {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
-    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
-    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "combo"}]},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}, {"not": {"combo": "Laevatain"}}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "combo"}]},
     {"when": {"combo": "Ardelia"}, "do": [{"operator": "Ardelia", "cast": "combo"}, {"operator": "Ardelia", "cast": "ultimate"}]},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
-    {"when": {"all": [{"sp": {"atLeast": 150}}, {"infliction": {"element": "heat"}}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]}
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"not": {"combo": "Si"}}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]}
   ]
 }

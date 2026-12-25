@@ -113,6 +113,10 @@ who isn't in this team.
 The 60 s timelines in the scenario files are written down from runs of earlier lists,
 not searched.
 
+*A known error in these numbers* (round 129, not yet closed): a skill pressed on the first
+frame of a skill that forbids it, inside a combo's slow-down, still goes through. It
+moves them by at most about 0.4%.
+
 ## Who contributes what
 
 `efsim rules --contribution --by-kind`, both starts, 32 seeds from 500001
@@ -136,7 +140,7 @@ for a fast one. Both searched again in round 126, one ultimate at a time. DPS ov
 
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
-| **Liino** (P0) | **65,962** (+11.9% ± 0.3) | 68,762 (+11.8% ± 0.2) | **77,331** (+13.3% ± 0.2) |
+| **Liino** (P0) | **66,009** (+12.0% ± 0.3) | 68,767 (+11.8% ± 0.2) | **80,344** (+17.7% ± 0.2) |
 | Akekuri (P5) | 64,320 (+9.1% ± 0.2) | 66,774 (+8.6% ± 0.2) | 75,293 (+10.3% ± 0.2) |
 | Wulfgard (P5) | 58,947 | 61,504 | 68,274 |
 
@@ -162,15 +166,17 @@ attacks:
 8. From 150 SP with a Heat infliction on the enemy: Laevatain's battle skill, then her
    combo if it is lit.
 
-The fast one puts Si's combo first of all, holds Liino's ultimate for 150 SP, and presses
-Ardelia's ultimate right behind her combo.
+The fast one holds Liino's ultimate for 150 SP, starts Si's and Laevatain's ultimates
+only while Laevatain's combo isn't lit (and presses it right behind them if it lights up),
+presses Ardelia's ultimate right behind her combo, and takes Liino's combo after all the
+others.
 
 **Why Liino, who boosts Nature and Electric.** That part does little here. Her ATK
 buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
-landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.6% ± 0.1
-(casual) and −9.1% ± 0.0 (at 0.3 s), with Valiant −13.0% ± 0.1 and −13.4% ± 0.0,
+landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.1
+(casual) and −9.3% ± 0.0 (at 0.3 s), with Valiant −13.0% ± 0.1 and −13.3% ± 0.0,
 the lists unchanged. No development log has Laevatain and
 Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat
 Resistance her lead grows a little (from 9% at 0 to 13% at 50, measured with other lists).

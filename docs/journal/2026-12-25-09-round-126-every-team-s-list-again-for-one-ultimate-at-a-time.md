@@ -12,9 +12,9 @@ both starts, before the rule → the old list under it → the new one:
 | Team | casual | fast (0.3 s) |
 |---|---|---|
 | Si, Gilberta, Rossi, Akekuri | 76,783 → 74,747 → 75,209 | 92,819 → 77,163 → 102,227 |
-| Typhoeus, Arcane, Liino, Kay | 72,548 → 72,196 → 74,528 | 91,015 → 88,368 → 93,507 |
+| Typhoeus, Arcane, Liino, Kay | 72,548 → 72,199 → 74,527 | 91,015 → 87,533 → 93,452 |
 | Si, Mimino, Rossi, Akekuri | 69,146 → 67,032 → 66,791 | 82,698 → 78,082 → 88,276 |
-| Typhoeus, Arcane, Liino, Perlica | 63,499 → 63,147 → 63,147 | 79,585 → 79,439 → 79,292 |
+| Typhoeus, Arcane, Liino, Perlica | 63,499 → 63,162 → 63,162 | 79,585 → 79,226 → 79,281 |
 | Estella, Si, Akekuri, Arcane | 43,483 → 43,390 → 43,563 | 52,764 → 51,120 → 53,258 |
 | Ink Melt | 50,355 → 50,233 → 58,947 | 56,375 → 55,362 → 68,274 |
 
@@ -43,8 +43,15 @@ old lists let one fire into the other's stop and arrive late.
   Tomorrow and Rational Farewell at 9/9/9 in the examples, a commit of its
   own. No list lost to a small change by it (788 and 869 tried for Mimino).
 - Round 128 (what an operator has thrown stands still in their own ultimate's
-  stop) moved no list by more than 1.6%; the one it cost most among the teams, Perlica's
-  fast one, was searched once more and has it back.
+  stop) moved no list by more than 1.7%. Searched once more under it: Perlica's
+  fast list, and the four for Wulfgard's slot, each with the same walk (Rational
+  Farewell, Star of Tomorrow, Akekuri, Liino, casual and fast). Only Liino's
+  fast one gained enough to change (+3.8% at 0.3 s).
+- The 20 s rotation of Si, Laevatain, Liino and Gilberta, searched again:
+  2,364,563 against 1,487,477 for the repaired one.
+- A known error stays in the numbers (round 129: a press on the first frame of
+  a skill that forbids it, inside a combo's slow-down); the pages say how much
+  it moves. No list opens with such a press.
 - tests/slot.test.ts read the examples' lists and broke with them; it reads
   fixed ones now.
 
