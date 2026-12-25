@@ -1,15 +1,14 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "si-mimino-rossi-akekuri-casual.rules.json with one thing more to watch for: Rossi's battle skill also whenever SP reaches 200 (docs/teams/si-mimino-rossi-akekuri.md \"With Mimino\"). 66,197 DPS under --player casual, +0.9% ± 0.3 on the main list, and -0.3% ± 0.1 under tight (round 123, 2026-12-25; the mean of both starts over 300 s on 512 seeds from 200001 no list was chosen on).",
+  "description": "si-mimino-rossi-akekuri-casual.rules.json with one thing more to watch for: Rossi's battle skill also whenever SP reaches 200 (docs/teams/si-mimino-rossi-akekuri.md \"One thing more: the 200 SP\"). Round 126 (2026-12-25); the numbers are on the page.",
   "opener": [],
   "rules": [
     {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": [{"operator": "Akekuri", "cast": "combo"}, {"operator": "Mimino", "cast": "battle"}]},
-    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Akekuri"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Akekuri"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
     {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Rossi"}, {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}]}, "do": {"operator": "Rossi", "cast": "ultimate"}},
     {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
