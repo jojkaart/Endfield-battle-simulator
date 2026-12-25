@@ -1,0 +1,103 @@
+// Ink Melt: Laevatain, Si, Wulfgard, Ardelia
+// What the page's numbers are of (scripts/team-pages.ts; the notation: docs/design/rules.md "Many lists in one file").
+
+@scenario examples/ink-melt
+@seeds 512 from 400001
+@seeds 128 from 400001 for 0.1 0.2 0.45 0.6
+@seeds 32 from 500001 for shares
+
+# list
+file: examples/ink-melt.rules.json
+# list-old
+file: d263f94e:examples/ink-melt.rules.json
+
+// efsim slot's list for the three who are left
+# empty-slot
+without: Wulfgard
+c:Ardelia > Ardelia.c
+s:corrosion > Ardelia.b
+u:Si & u:Laevatain > Si.u Laevatain.u
+sp>=200 > Laevatain.b
+sp>=100 > Si.b[Battle skill (Artful Intent)]
+c:Laevatain > Laevatain.c
+c:Si > Si.c
+!s:combustion & inf:heat > Laevatain.b
+
+// What each part is worth
+@seeds 160 from 31001
+# wulf-ready
+= list
+4 u:Wulfgard > Wulfgard.u
+# no-wulf-ult
+= list
+-4
+# apart
+= list
+3 u:Laevatain > Laevatain.u
++3 u:Si > Si.u
+# heat
+= list
+10 inf:heat > Laevatain.b Laevatain.c
+# no-ardelia-b
+= list
+-2
+# ardelia-u
+= list
++5 u:Ardelia > Ardelia.u
+# no200
+= list
+-5
+# no10
+= list
+-10
+# opener-old
+= list
+opener: Ardelia.b Si.b Laevatain.b
+# combos-first
+= list
+mv 7 2
+mv 8 3
+mv 9 4
+
+@seeds 128 from 400001
+# list.star-of-tomorrow
+= list
+build: Wulfgard.weapon.id=wpn_pistol_0013
+
+// Who could replace Wulfgard
+@scenario examples/variants/ink-melt-liino
+@seeds 512 from 400001
+@seeds 128 from 400001 for 0.1 0.2 0.45 0.6
+@seeds 32 from 500001 for shares
+# liino
+file: examples/variants/ink-melt-liino.rules.json
+# liino-fast
+file: examples/variants/ink-melt-liino-precise.rules.json
+
+@seeds 128 from 400001
+# liino.jet
+= liino
+build: Liino.weapon.id=wpn_lance_0011
+# liino.valiant
+= liino
+build: Liino.weapon.id=wpn_lance_0010
+# liino-fast.jet
+= liino-fast
+build: Liino.weapon.id=wpn_lance_0011
+# liino-fast.valiant
+= liino-fast
+build: Liino.weapon.id=wpn_lance_0010
+
+@scenario examples/variants/ink-melt-akekuri
+@seeds 512 from 400001
+@seeds 128 from 400001 for 0.1 0.2 0.45 0.6
+@seeds 32 from 500001 for shares
+# akekuri
+file: examples/variants/ink-melt-akekuri.rules.json
+# akekuri-fast
+file: examples/variants/ink-melt-akekuri-precise.rules.json
+
+@seeds 128 from 31001
+# akekuri-fast.no-akekuri-battle
+= akekuri-fast
+2 u:Akekuri > Akekuri.u Laevatain.b

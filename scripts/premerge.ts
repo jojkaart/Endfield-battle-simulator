@@ -11,7 +11,8 @@
 //   - a branch that changes code, kits or examples also adds a journal entry (a file under docs/journal/: CLAUDE.md
 //     "Journal and roadmap"); the journal step then checks that docs/journal.md is rebuilt from the entries.
 // Then every step of `npm run check`, one after another to the end even when one fails, each timed, then a pass/fail
-// table, then the branch's accuracy change (scripts/accuracy.ts --compare <merge base>) for the reviewer:
+// table, then the branch's accuracy change (scripts/accuracy.ts --compare <merge base>) for the reviewer, and which team
+// pages it leaves behind (scripts/team-pages.ts --check, no verdict):
 // - A vitest step whose only failures are timeouts ("Test timed out", "Hook timed out") re-runs just those files once,
 //   alone. If they pass, the step passes and the table says "timeouts under load, passed on re-run" with the files:
 //   on a machine shared with other agents, a 60 s test can take twice that without anything being wrong.
@@ -759,6 +760,8 @@ async function premerge(base: string, keepGoing: boolean, run: Runner, reuse: bo
   const status = await runSteps(STEPS, keepGoing, run, reuse, budget, onKill, stopIfMainMoved);
   // The branch's accuracy change (docs/accuracy.md, from the verdict snapshots) for the reviewer.
   await run(["node", "scripts/accuracy.ts", "--compare", mergeBase]);
+  // Which team pages the branch leaves behind: for whoever fills them, no verdict.
+  await run(["node", "scripts/team-pages.ts", "--check"]);
   if (status === PARTIAL) {
     process.stderr.write("premerge: not finished: the budget stopped a suite before it ran (the table above); run it again, what passed is reused\n");
     return PARTIAL;

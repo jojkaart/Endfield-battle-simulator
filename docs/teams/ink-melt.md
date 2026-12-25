@@ -2,10 +2,9 @@
 
 **In short** (round 126, 2026-12-25): one new list for every player,
 [10 rules](#what-to-play), found with one ultimate at a time. It deals
-58,947 DPS over 300 s to a casual player, +17.1% on
-what the list before dealt when ultimates could still overlap, and 68,274 to
-one who reacts to everything in 0.3 s, +21.1%. It is also far
-plainer: complexity 52, before 86.
+58,947<!--list casual--> DPS over 300 s to a casual player and 68,274<!--list tight--> to
+one who reacts to everything in 0.3 s. It is also far
+plainer: complexity 52<!--list complexity-->, before 86<!--list-old complexity-->.
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -70,16 +69,16 @@ the list before; now it follows every one of her combos.
 
 | Change | Casual player | At 0.3 s |
 |---|---|---|
-| no battle skill of Ardelia's | −16.6% ± 0.3 | −19.7% ± 0.2 |
-| no Laevatain battle skill at 200 SP | −4.9% ± 0.5 | −4.8% ± 0.3 |
-| no Laevatain battle skill on Heat (rule 10) | −2.7% ± 0.4 | −7.6% ± 0.3 |
-| … that one also while the enemy burns | −1.0% ± 0.4 | −3.3% ± 0.3 |
-| no ultimate of Wulfgard's | −2.0% ± 0.3 | −5.9% ± 0.3 |
-| Wulfgard's ultimate as soon as it's ready | −0.4% ± 0.4 | −3.9% ± 0.3 |
-| Si's and Laevatain's ultimates each when it's ready | +0.1% ± 0.4 | −0.6% ± 0.2 |
-| all combos first | 0.0% ± 0.3 | −2.0% ± 0.2 |
-| Ardelia's ultimate too, when it's ready | +0.7% ± 0.4 | −2.0% ± 0.2 |
-| the opener of before (Ardelia's, Si's, Laevatain's battle skill) | −0.6% ± 0.4 | −2.3% ± 0.3 |
+| no battle skill of Ardelia's | −16.6% ± 0.3<!--no-ardelia-b/list casual--> | −19.7% ± 0.2<!--no-ardelia-b/list tight--> |
+| no Laevatain battle skill at 200 SP | −4.9% ± 0.5<!--no200/list casual--> | −4.8% ± 0.3<!--no200/list tight--> |
+| no Laevatain battle skill on Heat (rule 10) | −2.7% ± 0.4<!--no10/list casual--> | −7.6% ± 0.3<!--no10/list tight--> |
+| … that one also while the enemy burns | −1.0% ± 0.4<!--heat/list casual--> | −3.3% ± 0.3<!--heat/list tight--> |
+| no ultimate of Wulfgard's | −2.0% ± 0.3<!--no-wulf-ult/list casual--> | −5.9% ± 0.3<!--no-wulf-ult/list tight--> |
+| Wulfgard's ultimate as soon as it's ready | −0.4% ± 0.4<!--wulf-ready/list casual--> | −3.9% ± 0.3<!--wulf-ready/list tight--> |
+| Si's and Laevatain's ultimates each when it's ready | +0.1% ± 0.4<!--apart/list casual--> | −0.6% ± 0.2<!--apart/list tight--> |
+| all combos first | 0.0% ± 0.3<!--combos-first/list casual--> | −2.0% ± 0.2<!--combos-first/list tight--> |
+| Ardelia's ultimate too, when it's ready | +0.7% ± 0.4<!--ardelia-u/list casual--> | −2.0% ± 0.2<!--ardelia-u/list tight--> |
+| the opener of before (Ardelia's, Si's, Laevatain's battle skill) | −0.6% ± 0.4<!--opener-old/list casual--> | −2.3% ± 0.3<!--opener-old/list tight--> |
 
 So a casual player may press Wulfgard's ultimate whenever it is ready, the two
 others each by itself and the combos in any order: rules 3, 4 and 1 matter to fast
@@ -87,26 +86,26 @@ players.
 
 ## Numbers
 
-DPS over 300 s, 512 seeds from 400001 on which nothing was chosen. "Before the rule":
-the list there was, while ultimates could overlap (until round 124); today's builds
+DPS over 300 s, 512 seeds from 400001 on which nothing was chosen. "The list before":
+the one there was until round 126, made while ultimates could overlap; today's builds
 throughout, which that list was not made for:
 
-| Player | before the rule | the same list with it | **the new list** | new against before the rule |
-|---|---|---|---|---|
-| casual | 50,355 | 50,233 | **58,947** | **+17.1% ± 0.3** |
-| as in the logs | | 51,992 | **61,504** | +18.3% ± 0.2 on the old list |
-| everything in 0.3 s | 56,375 | 55,362 | **68,274** | **+21.1% ± 0.2** |
+| Player | the list before | **the new list** | the new one against it |
+|---|---|---|---|
+| casual | 50,233<!--list-old casual--> | **58,947<!--list casual-->** | **+17.3% ± 0.3<!--list/list-old casual-->** |
+| as in the logs | 51,992<!--list-old logs--> | **61,504<!--list logs-->** | +18.3% ± 0.2<!--list/list-old logs--> |
+| everything in 0.3 s | 55,362<!--list-old tight--> | **68,274<!--list tight-->** | **+23.3% ± 0.2<!--list/list-old tight-->** |
 
-By start: casual 61,118 from full energy and 56,776 from
-zero, at 0.3 s 69,927 and 66,621. By reaction (128 seeds): 65,678
-at 0.1 s, 68,526 at 0.2 s, 66,303 at 0.45 s, 65,641 at 0.6 s.
+By start: casual 61,118<!--list casual full--> from full energy and 56,776<!--list casual zero--> from
+zero, at 0.3 s 69,927<!--list tight full--> and 66,621<!--list tight zero-->. By reaction (128 seeds): 65,678<!--list 0.1-->
+at 0.1 s, 68,526<!--list 0.2--> at 0.2 s, 66,303<!--list 0.45--> at 0.45 s, 65,641<!--list 0.6--> at 0.6 s.
 
 *How it was found.* Four searches (about 11,000 lists) from the list before, from a
 plain form by hand and from the best of those, for the casual player and at
 reactions of 0.2 to 0.5 s; some 40 by hand.
 
-**Star of Tomorrow suits Wulfgard better** than Rational Farewell: +3.5% ± 0.3 casual
-and +2.6% ± 0.3 at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
+**Star of Tomorrow suits Wulfgard better** than Rational Farewell: +3.5% ± 0.3<!--list.star-of-tomorrow/list casual--> casual
+and +2.6% ± 0.3<!--list.star-of-tomorrow/list tight--> at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
 example keeps his own weapon. The owner has a Star of Tomorrow at full dupes, on Mimino,
 who isn't in this team.
 
@@ -125,12 +124,12 @@ hits included):
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Laevatain | 58.4% | 42.0% | 55.8% | 38.7% |
-| Si | 26.1% | 32.7% | 27.6% | 32.9% |
-| Ardelia | 6.4% | 19.2% | 6.1% | 21.7% |
-| Wulfgard | 9.1% | 6.2% | 10.4% | 6.7% |
+| Laevatain | 58.4%<!--list casual Laevatain own--> | 42.0%<!--list casual Laevatain credited--> | 55.8%<!--list tight Laevatain own--> | 38.7%<!--list tight Laevatain credited--> |
+| Si | 26.1%<!--list casual Si own--> | 32.7%<!--list casual Si credited--> | 27.6%<!--list tight Si own--> | 32.9%<!--list tight Si credited--> |
+| Ardelia | 6.4%<!--list casual Ardelia own--> | 19.2%<!--list casual Ardelia credited--> | 6.1%<!--list tight Ardelia own--> | 21.7%<!--list tight Ardelia credited--> |
+| Wulfgard | 9.1%<!--list casual Wulfgard own--> | 6.2%<!--list casual Wulfgard credited--> | 10.4%<!--list tight Wulfgard own--> | 6.7%<!--list tight Wulfgard credited--> |
 
-SP: 12.3 a second (casual), 12.4 (fast).
+SP: 12.3<!--list casual SP--> a second (casual), 12.4<!--list tight SP--> (fast).
 
 ## Is Wulfgard replaceable? (2026-12-25)
 
@@ -140,16 +139,16 @@ for a fast one. Both searched again in round 126, one ultimate at a time. DPS ov
 
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
-| **Liino** (P0) | **66,009** (+12.0% ± 0.3) | 68,767 (+11.8% ± 0.2) | **80,344** (+17.7% ± 0.2) |
-| Akekuri (P5) | 64,320 (+9.1% ± 0.2) | 66,774 (+8.6% ± 0.2) | 75,293 (+10.3% ± 0.2) |
-| Wulfgard (P5) | 58,947 | 61,504 | 68,274 |
+| **Liino** (P0) | **66,009<!--liino casual-->** (+12.0% ± 0.3<!--liino/list casual-->) | 68,767<!--liino logs--> (+11.8% ± 0.2<!--liino/list logs-->) | **80,344<!--liino-fast tight-->** (+17.7% ± 0.2<!--liino-fast/list tight-->) |
+| Akekuri (P5) | 64,320<!--akekuri casual--> (+9.1% ± 0.2<!--akekuri/list casual-->) | 66,774<!--akekuri logs--> (+8.6% ± 0.2<!--akekuri/list logs-->) | 75,293<!--akekuri-fast tight--> (+10.3% ± 0.2<!--akekuri-fast/list tight-->) |
+| Wulfgard (P5) | 58,947<!--list casual--> | 61,504<!--list logs--> | 68,274<!--list tight--> |
 
 Each has a list for the casual player (played as in the logs too) and one for fast
 reactions: [Liino's](../../examples/variants/ink-melt-liino.rules.json) and
 [the fast one](../../examples/variants/ink-melt-liino-precise.rules.json),
 [Akekuri's](../../examples/variants/ink-melt-akekuri.rules.json) and
 [the fast one](../../examples/variants/ink-melt-akekuri-precise.rules.json). The slot left
-empty is −18.2% ± 0.1 at 0.3 s (`efsim slot`'s list, searched for the three who
+empty is −18.2% ± 0.1<!--empty-slot/list tight--> at 0.3 s (`efsim slot`'s list, searched for the three who
 are left).
 
 **Liino's list for a casual player**, the first that applies; else Laevatain's basic
@@ -175,8 +174,8 @@ others.
 buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
-landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.1
-(casual) and −9.3% ± 0.0 (at 0.3 s), with Valiant −13.0% ± 0.1 and −13.3% ± 0.0,
+landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.1<!--liino.jet/liino casual-->
+(casual) and −9.3% ± 0.0<!--liino-fast.jet/liino-fast tight--> (at 0.3 s), with Valiant −13.0% ± 0.1<!--liino.valiant/liino casual--> and −13.3% ± 0.0<!--liino-fast.valiant/liino-fast tight-->,
 the lists unchanged. No development log has Laevatain and
 Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat
 Resistance her lead grows a little (from 9% at 0 to 13% at 50, measured with other lists).
@@ -184,7 +183,7 @@ Resistance her lead grows a little (from 9% at 0 to 13% at 50, measured with oth
 **Akekuri's Heat Infliction adds little.** The owner expected her to fit, as her battle
 skill applies Heat Infliction and Laevatain feeds on it. A casual player never presses it.
 At 0.3 s one press pays, right before her ultimate with Laevatain's battle skill behind
-the two (−5.4% ± 0.3 without it); pressed often it lost 8 to 50% (27 places tried
+the two (−5.4% ± 0.3<!--akekuri-fast.no-akekuri-battle/akekuri-fast tight--> without it); pressed often it lost 8 to 50% (27 places tried
 in the list before round 126). Laevatain's Heat stacks matter, but she fills them herself: a press of
 Akekuri's costs the same 100 SP as one of hers for the same one stack, and deals
 about 20,000 against about 50,000. What Akekuri does give: team ATK (her weapon,

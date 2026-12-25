@@ -1,0 +1,112 @@
+// Typhoeus, Arcane, Liino, Perlica
+// What the page's numbers are of (scripts/team-pages.ts; the notation: docs/design/rules.md "Many lists in one file").
+
+@scenario examples/typhoeus-arcane-liino-perlica
+@seeds 512 from 400001
+@seeds 128 from 400001 for 0.1 0.2 0.45 0.6
+@seeds 32 from 500001 for shares
+
+# casual
+file: examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json
+# stronger
+file: examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json
+# fast
+file: examples/typhoeus-arcane-liino-perlica.rules.json
+# stronger-old
+file: d263f94e:examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json
+# fast-old
+file: d263f94e:examples/typhoeus-arcane-liino-perlica.rules.json
+
+// What each part is worth
+@seeds 256 from 31001
+# casual.perlica-combo-alone
+= casual
+3 c:Perlica > Perlica.c
+# casual.no-arcane-200
+= casual
+-9
+# casual.arcane-100
+= casual
+9 sp>=100 > Arcane.b
+# casual.arcane-250
+= casual
+9 sp>=250 > Arcane.b
+# casual.no-liino-battle
+= casual
+-10
+# casual.typhoeus-ult-with-arrows
+= casual
+8 u:Typhoeus > Typhoeus.u
+# casual.typhoeus-combo-alone
+= casual
+1 c:Typhoeus > Typhoeus.c
+# casual.liino-ult-70
+= casual
+5 u:Liino & (stag|stg>=70) > Liino.u
+# casual.ults-first
+= casual
+mv 5 1
+mv 6 2
+mv 7 3
+mv 8 4
+# casual.opener
+= casual
+opener: Perlica.b
+# casual.hover
+= casual
+6 u:Perlica & bf:Typhoeus.hovering > Perlica.u
+# casual.ground
+= casual
+8 u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+
+@seeds 128 from 31001
+# fast.liino-ult-ready
+= fast
+7 u:Liino > Liino.u
+# fast.perlica-ult-ready
+= fast
+1 u:Perlica > Perlica.u
+# fast.typhoeus-no-elec
+= fast
+9 u:Typhoeus & !bf:Typhoeus.hovering > Typhoeus.u
+# fast.typhoeus-in-air
+= fast
+9 u:Typhoeus & s:electrification > Typhoeus.u
+# fast.typhoeus-song
+= fast
+9 u:Typhoeus & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
+# fast.typhoeus-no-arrows
+= fast
+9 u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+# fast.typhoeus-combo-lit
+= fast
+2 c:Typhoeus > Typhoeus.c Arcane.b
+# fast.arcane-200
+= fast
+3 sp>=200 > Arcane.b
+# fast.arcane-300
+= fast
+3 sp>=300 > Arcane.b
+# fast.perlica-combo-alone
+= fast
+5 c:Perlica > Perlica.c
+
+@seeds 128 from 400001
+# casual.arcane-controlled
+= casual
+controlled: Arcane
+# casual.liino-controlled
+= casual
+controlled: Liino
+# casual.perlica-controlled
+= casual
+controlled: Perlica
+
+// Other teams
+@scenario examples/typhoeus-arcane-liino-kay
+@seeds 512 from 400001
+# kay
+file: examples/variants/typhoeus-arcane-liino-kay-casual.rules.json
+@scenario examples/variants/typhoeus-arcane-int
+# arcane-int
+file: examples/variants/typhoeus-arcane-int.rules.json
