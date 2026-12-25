@@ -866,7 +866,6 @@ function kitChecker(scope: KitScope) {
           break;
         case "heal":
         case "clearEnergy":
-        case "cancelHits":
         case "endAction":
           break;
         case "judgeJump": {
@@ -955,14 +954,7 @@ function kitChecker(scope: KitScope) {
       const consumedScope = b.consumedBy && b.consumedScope === undefined ? defaultConsumedScope(b, scope.castBuffSkills ?? []) : undefined;
       return withCategories(scope.file, withGameBuff(scope.file, consumedScope ? { ...b, consumedScope } : b, sites ? sites.every((x) => x) : undefined, withPriorityKey ? [...withPriorityKey].sort() : undefined));
     });
-  /** A kit's triggers, checked, with the triggers their actions name (cancelHits) among them. */
-  const checkTriggers = (list: readonly Omit<RawTrigger, "note">[]): KitTrigger[] => {
-    const out = list.map(checkTrigger);
-    const ids = new Set(out.map((t) => t.id));
-    for (const t of out) for (const a of allActions(t.do)) if (a.kind === "cancelHits" && !ids.has(a.trigger)) throw new Error(`${scope.file}: trigger ${t.id}: cancelHits names no trigger of this kit (${a.trigger})`);
-    return out;
-  };
-  return { checkValue, checkPredicate, checkBuff, normalizeHits, checkTrigger, checkTriggers, normalizeBuffs, isSource: scope.isSource };
+  return { checkValue, checkPredicate, checkBuff, normalizeHits, checkTrigger, normalizeBuffs, isSource: scope.isSource };
 }
 
 /**
@@ -1311,7 +1303,7 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
     };
   });
   // Triggers first: normalizeBuffs reads which skills apply each buff.
-  const written = c.checkTriggers((kit.triggers ?? []).map(({ note: _note, dataOverride: _d, ...t }) => t));
+  const written = (kit.triggers ?? []).map(({ note: _note, dataOverride: _d, ...t }) => t).map(c.checkTrigger);
   for (const check of dataChecks) check(written);
   const triggers = [...written, ...kit.skills.flatMap((s) => hitStopTriggers(compileOperatorSkill(data, kit.operator, s.skillId), written))];
   checkBuffDurations(data, kit, skills, triggers, where0, options);
@@ -1455,7 +1447,7 @@ function loadEquipmentKit(data: KitData, file: string, kit: RawEquipmentKit): Eq
   });
   idsOf(where0, "buff", kit.buffs ?? []);
   // Triggers first: normalizeBuffs reads which skills apply each buff.
-  const triggers = c.checkTriggers((kit.triggers ?? []).map(({ note: _note, ...t }) => t));
+  const triggers = (kit.triggers ?? []).map(({ note: _note, ...t }) => t).map(c.checkTrigger);
   const buffs = c.normalizeBuffs(kit.buffs ?? []);
   for (const b of buffs) if (b.basicAttack !== undefined) throw new Error(`${where0}: buff ${b.id}: equipment can't map its wearer's basic-attack input (${b.basicAttack})`);
   checkEquipmentData(data, kit, triggers, where0);

@@ -216,7 +216,8 @@
           "id": "shot1",
           "scale": ["atk_scale"],
           "frames": [6],
-          "launch": 6
+          "launch": 6,
+          "note": "Its flight is too short for the logs to tell from none: by the logged cast event (skills that don't fly read 0 to 3 frames late by it) 15 casts in 5 logs, median 10.0 (quarters 6.6–10.2); the final shot, launched at 23, 16 casts, 26.2 (24.3–28.1). Round 129, scripts/probes/timing/flight-times.ts."
         },
         {
           "id": "shot2",
@@ -242,7 +243,7 @@
           "launch": 23,
           "events": ["chr_0006_wolfgd_normal_skill_projhit_FireSpellInfiction"],
           "applies": [{ "kind": "infliction", "element": "fire" }],
-          "note": "\"The final shot also applies Heat Infliction\": the else branch, projhit_FireSpellInfiction (SpellInfliction Heat, then its DamageAction)."
+          "note": "\"The final shot also applies Heat Infliction\": the else branch, projhit_FireSpellInfiction (SpellInfliction Heat, then its DamageAction). Its flight: shot1's note (flight-times.ts)."
         },
         {
           "id": "extra_shot",

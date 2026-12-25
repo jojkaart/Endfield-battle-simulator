@@ -1332,15 +1332,6 @@ describe("timeline: what ends with a cast, cast blocks, mid-air, control immunit
     expect(marked(true, [a("attack1"), a("normal_skill", 5)])).toBe(true);
   });
 
-  it("cancelHits drops a trigger's hits on their way", () => {
-    const a1 = (kit.skills.find((s) => s.skillId === L + "attack1") as KitSkill).hits[0] as KitHit;
-    const volley: KitTrigger = { id: "volley", on: { event: "cast", skills: [L + "attack1"] }, by: "self", skill: L + "attack1", do: [{ kind: "hits", hits: [{ ...a1, id: "v", damageType: "basic", frames: [30], detached: true }] }] };
-    const stop: KitTrigger = { id: "stop", on: { event: "cast", kinds: ["battle"] }, by: "self", do: [{ kind: "cancelHits", trigger: "volley" }] };
-    const volleys = (triggers: KitTrigger[]) => landedHits(run(withKit({ triggers: [...kit.triggers, ...triggers] }), [a("attack1"), a("normal_skill", 12)], 60)).filter((h) => h.hitId === "v").length;
-    expect(volleys([volley])).toBe(1);
-    expect(volleys([volley, stop])).toBe(0);
-  });
-
   it("a buff that ends with its cast ends at the skill's end or the next cast; a buffEnded trigger reads the time it had left", () => {
     const pause: KitBuff = { id: "pause", label: "pause", target: "self", duration: 10, endsWithCast: true, modifiers: [] };
     const start: KitTrigger = { id: "start", on: { event: "cast", skills: [L + "normal_skill"] }, by: "self", do: [{ kind: "buff", buff: "pause" }] };

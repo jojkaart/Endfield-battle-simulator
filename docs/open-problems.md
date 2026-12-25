@@ -116,20 +116,10 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 2. **The Estella example list fails the example checks at 300 s**: fixed
    (the checks at the lists' 300 s, a 15 s guard on rule 10:
    docs/journal/2026-12-19-14-round-72-c-the-rules-tools.md).
-3. **Perlica's controlled chain restarts at its first step** (the lead,
-   2026-12-20). A rule run's basic-attack presses come every 15 frames
-   (the rotation's `at` 0, 15, 30…), and Perlica's attack1 is cuttable
-   from frame 15 but opens its attack2 window only at frame 16 (`efsim
-   kit Perlica`: windows 16–27), so every press casts attack1 again: 600
-   attack1 casts in 300 s of basic attacks, no Final Strike, no SP, no
-   finisher (the lead's every-operator SP table, Perlica controlled with
-   the Si team's three others; every other operator's chain completes).
-   It moves a rule run with Perlica controlled (no example team controls
-   her; as a teammate she follows teammates.ts). **Fix:** the basic press
-   waits for, or is buffered into, the chain's next window, as the game's
-   held attack input is (buttons.ts attackInputSkill and the rule
-   driver's filler press timing); check the other operators' chains with
-   the same table. No test pins it yet.
+3. **Perlica's controlled chain restarts at its first step**: fixed
+   (round 129: the chain's first next step holds the first attack off from
+   the cast on;
+   docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
 4. **A jump under a running hold skips too little**: fixed (casting.ts
    takeJump `held`; no log moved;
    docs/journal/2026-12-22-03-round-89-rossi-s-ring-and-hit-stops-jumps-under-a-hold-the.md).
@@ -199,14 +189,40 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
-7. **Liino's volley is dropped in the air** (round 128). Her stance's
-   volley of six flies about 15 frames, as her soundwaves do, and the kit has
-   it so since. Her combo and the stance's end stop what isn't launched yet
-   (`cancelHits`: the game ends the buffs that launch), but a trigger's
-   hits carry no launch, so the engines drop what is already flying too:
-   a volley of ten seconds for a combo pressed in the half second between.
-   **Fix:** a `launch` on a trigger's hits, and cancelHits sparing what is past
-   it, in both engines. No test pins it.
+7. **Liino's volley is dropped in the air**: fixed (round 129: a volley
+   launches only while its launchers are up, kit buff `volley_launching`;
+   docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
+8. **A shot not yet thrown survives its cast's cut** (round 129). A kit hit
+   that is `detached` and names no `launch` is kept by every cut, also one
+   before its projectile has left, and the operator's next cast doesn't wait
+   for it. 100 hits that land after frame 0 are so: Perlica's, Xaihi's,
+   Gilberta's, Fluorite's, Antal's, Mimino's and Typhoeus's shots, Ardelia's
+   and Zhuang Fangyi's (attacks 1 and 2) basics, Liino's attacks 3 and 4 and
+   her ultimate, Yvonne's bomb, Arcane's battle skill and combo touch, Si's
+   three skills, Laevatain's combo, Snowshine's, Catcher's and both
+   Endministrators' ultimates. What a cut would change: 91 land inside their
+   skill's exclusive frames, so only a skill of a higher priority (a combo, an
+   ultimate, a dodge) or a teammate's attack cut short by one can come before
+   them; the 9 past it (Snowshine's zone, Yvonne's bomb, Catcher's last
+   shockwave, Fluorite's explosion, Si's combo and ultimate) can be cut by any
+   next skill, but are an entity's or a buff's by their kits' notes, which
+   a cut leaves (Si's entities stand from frame 0: right as they are).
+   **Fix:** the loader gives a flying hit the data's launch
+   frame where the kit writes none (skillData.ts knows it), the others each by
+   their kit's spawn frame; one measure, as it moves every such kit. No test
+   pins it.
+9. **Jumps and windows read a stopped skill's frame too low** (round 129).
+   A stop moves a cast's start by all it takes at once, so inside it the
+   skill's frame falls back by that much and climbs again. The channels that
+   let no skill start add what the stop is still to take (timing.ts
+   `pastChannel`, the core's gates.rs `lets_go`); a counter's range
+   (`counters`), a jump or an end between two frames (actions.ts, the core's
+   triggers.rs) and a window's last frame (gates.rs `goes_over`) still go by
+   the fallen-back one: a press that would come too late for a window in the
+   game can still have it inside the stop. A jump due inside a slow-down that
+   isn't a full stop comes late for the same reason, and with it a channel
+   it jumps past. **Fix:** the same term there, in both engines, measured
+   alone. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -491,16 +507,31 @@ start half a second late, and the next step came too early for the chain.
 lost a whole chain by it: −71.0 → −41.8% with the flight. Measured from
 casts whose start another hit or a listed buff gives (`node
 scripts/probes/timing/flight-times.ts`): Zhuang Fangyi's, Kay's and
-Yvonne's attack 3, Liino's battle skill. The others are under 0.15 s but
-for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58 casts).
+Yvonne's attack 3, Liino's battle skill, Rossi's Wolven Ambrage (12 to 13
+frames) and Laevatain's attack 4 (3; both round 129). The others are under
+0.15 s but for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58
+casts). `efsim kit-census` lists every projectile that still lands on its
+launch frame without a measurement in its note.
 **Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
 and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
-stance ATK's logged start, 25 casts in 18 logs); what is left of it:
-"Known model errors" 7.
-**Can't be measured:** Perlica's and Gilberta's chains and most of
-Tangtang's, where every step flies: no hit says when the cast began.
+stance ATK's logged start, 25 casts in 18 logs).
+**Still possible:** her ultimate drops what of the volley is in the air. The
+data has nothing that would, and an ultimate's stop holds what its operator
+threw ("Time gates" 11); but the four volleys the replay has in the air as her ultimate
+starts aren't logged after it (4360 52.73 s, one hit of six before it; 4d60
+157.63 s, whose tick the replay has some 16 frames early; 8bca 68.40 s; 9847
+129.40 s, none before it either). Two at a combo aren't either (9c6e 29.60 s,
+af7c 24.50 s), against five that are (round 129's journal entry).
+**Can't be measured:** Perlica's, Gilberta's, Mimino's and Wulfgard's
+chains and most of Tangtang's, where every step flies: no hit says when the
+cast began; a combo's projectiles inside its own slow-down, where the
+world stands still. **Not settled:** Ardelia's basics (attack 3 flies at
+least 4 frames by attack 4's start, 41 casts, attack 1 at most 10 by the
+step before; no cast fixed from both sides), Xaihi's attack 4 (at least 3,
+62 casts), Mimino's ultimate (4 by the median, 5 casts, 3 to 6 apart) and
+Typhoeus's floating shots, whose burst may fly with the arrow.
 
 *Repeated chain steps:* the log check places the same step of a chain
 twice, or two steps at once, for Arcane (attack 3 or 4, 33), Si 26,

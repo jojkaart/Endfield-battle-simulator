@@ -516,9 +516,6 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         else if (taken && !has) st = schedule(st, [{ kind: "jump", frame: frame + (a.at - playhead), clock: { operator: owner }, cast: { operator: owner, index }, operator: owner, from: a.at, to: data.to }]);
         break;
       }
-      case "cancelHits":
-        st = { ...st, scheduled: st.scheduled.filter((h) => !(h.kind === "hit" && h.operator === owner && h.trigger?.id === a.trigger)) };
-        break;
       case "cooldown": {
         const who = a.who === "self" ? owner : a.who === "eventOperator" ? e.operator : ctx.scenario.team[a.who.slot]?.operator;
         if (!who) break;

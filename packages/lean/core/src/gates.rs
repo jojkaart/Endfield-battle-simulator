@@ -5,7 +5,7 @@ use crate::fight::Fight;
 use crate::ids::{OperatorId, SkillId, WindowId};
 use crate::kinds::SkillKind;
 use crate::model::{BasicAttack, Deed, Model};
-use crate::time::Frame;
+use crate::time::{Frame, rounded};
 
 /// Whether a press of the skill starts it on this frame. The attack button asks on every frame, so what is quick to
 /// ask and mostly says no comes first. No ultimate starts while another's cinematic runs: the logs have a team's stops
@@ -75,25 +75,31 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })
     };
-    let held_off = running
-        .held_off
-        .iter()
-        .any(|x| x.from <= playing && playing < x.until && !(x.but_ultimates && skill.kind == SkillKind::Ultimate));
+    // A stop moves the running skill's start and the jumps it took by all it takes at once: where the skill really is,
+    // it shows on the frame that adds what is still to take.
+    let still = || fight.stops.still_to_take(model, Some(skill.operator), Some(acting.cast), fight.now);
+    let held_off = running.held_off.iter().any(|x| {
+        let reached = acting.skill_frame(fight.now + rounded(still()));
+        x.from <= reached && reached < x.until && !(x.but_ultimates && skill.kind == SkillKind::Ultimate)
+    });
     let free = skill.priority > running.priority || acting.free_from(model) <= fight.now || goes_over();
     free && !held_off
 }
 
-/// A later step of the basic attacks comes in its window; the first one when no other step still can. While a buff
-/// makes the attack button something else, only that.
+/// A later step of the basic attacks comes in its window; the first one when no other step still can. The game keeps
+/// an attack input for the chain's next step from the cast on, so that step holds the first one off before its window
+/// too; another choice of step does only in its own. While a buff makes the attack button something else, only that.
 fn fits_the_chain(model: &Model, fight: &Fight, id: SkillId, basic: BasicAttack) -> bool {
     let operator = model.skills[id.0].operator;
     if let Some(button) = fight.buffs.attack_button(&model.operators[operator.0].buttons, fight.now) {
         return button == id;
     }
     let now = fight.now;
-    let mut steps = fight.acts.next_steps(operator);
     match basic {
-        BasicAttack::First => !steps.any(|step| step.skill != id && step.from <= now && now <= step.holds_off_first),
+        BasicAttack::First => {
+            let mut steps = fight.acts.next_steps(operator).enumerate();
+            !steps.any(|(i, step)| step.skill != id && (i == 0 || step.from <= now) && now <= step.holds_off_first)
+        }
         BasicAttack::Later => is_next_step(fight, operator, id),
     }
 }

@@ -278,7 +278,7 @@ added or substantially changed (also in CLAUDE.md). Checklist:
    field `durationFrames` was dead (the engine reads lock times from
    SkillData) and is removed from the format, the loader and two kits.
    Features used by one kit only are each that operator's mechanism
-   (`branch`, `scaleValue`, `beside`, `cancelHits`, `endAction`,
+   (`branch`, `scaleValue`, `beside`, `endAction`,
    `extendBuff`, `clearEnergy`, …) or a filter only one kit needs yet;
    none duplicates another field.
 2. **Requests from the kit agents**, each in an existing family:

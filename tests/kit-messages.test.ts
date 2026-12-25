@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { KitBuff } from "@efsim/engine";
 import { DATA_FIELDS, HIT_FACTS_ARE_DATA_FIELDS, loadGameData, loadKits, unloggedAttachedBuffs } from "@efsim/data";
-import { compiledCensus, kitTimers } from "../packages/cli/src/commands/kit-census.ts";
+import { compiledCensus, kitTimers, launchLandings, type LaunchLanding } from "../packages/cli/src/commands/kit-census.ts";
 import { treeKitProblem } from "../scripts/measure.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -111,6 +111,23 @@ describe("the likely-loggedAs screen from the data (kits.ts unloggedAttachedBuff
     expect(text).toMatch(/^ {4}Antal \(chr_0023_antal\): buffs [^\n]*\bfocus\b/m);
     expect(text).toMatch(/^ {4}Typhoeus \(chr_0034_typhoea\): hits [^\n]*floating_attack1:burst/m);
     expect(text.indexOf("Kit timers by clock")).toBeLessThan(text.indexOf("Kit buffs whose game buff only disabled actions create"));
+  });
+
+  // Round 129 (the round-128-refused-presses report point 2): a flight the kits had as none, read from the kit files' notes.
+  it("kit-census lists the projectiles that land on their launch frame, unless the hit's note names the measurement", () => {
+    const of = (hits: readonly LaunchLanding[], operator: string, skill: string) => hits.filter((x) => x.operator === operator && x.skill === `${operator}_${skill}`).map((x) => `${x.hit}@${x.frames.join(",")}`);
+    const listed = launchLandings(data);
+    // Perlica's chain: every step flies, so the logs give no anchor.
+    expect(of(listed, "chr_0004_pelica", "attack2")).toEqual(["projhit@9,12"]);
+    // A flight in the kit (Laevatain's attack 4), and one the logs can't tell from none (Estella's battle skill).
+    expect(of(listed, "chr_0016_laevat", "attack4")).toEqual([]);
+    expect(of(listed, "chr_0021_whiten", "normal_skill")).toEqual([]);
+    expect(of(launchLandings(data, () => ({})), "chr_0021_whiten", "normal_skill")).toEqual(["projectile@21"]);
+    // A hit that doesn't fly is none of them.
+    expect(of(listed, "chr_0016_laevat", "attack3")).toEqual([]);
+    const text = compiledCensus(data);
+    expect(text).toMatch(/^Projectiles that land on their launch frame [^\n]*:$/m);
+    expect(text).toMatch(/^ {2}Perlica: attack1 projhit@8; /m);
   });
 
   it("kit-census sorts a kit's timers by clock", () => {

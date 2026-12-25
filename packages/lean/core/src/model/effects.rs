@@ -162,8 +162,6 @@ pub struct Action {
 #[serde(deny_unknown_fields, rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Deed {
     Apply(Vec<Application>),
-    /// Hits of its owner still to come.
-    CancelHits(Vec<HitId>),
     /// A skill of its owner that no press casts now, which replaces the running one.
     Cast(SkillId),
     ChangeCooldowns(CooldownChange),

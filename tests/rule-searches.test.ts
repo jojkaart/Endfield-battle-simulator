@@ -269,8 +269,8 @@ describe("what the guided search keeps", () => {
   });
 
   it("has no rung on which its own player cuts an ultimate short, though the 0.3 s one doesn't", () => {
-    const fight = example("variants/si-gilberta-rossi-akekuri");
-    const list = resolveRuleList(data, fight.team.map((build) => build.operator), fixedRules("gilberta"));
+    const fight = example("si-mimino-rossi-akekuri");
+    const list = resolveRuleList(data, fight.team.map((build) => build.operator), fixedRules("akekuri-casual"));
     const player = PLAYER_PROFILES.casual as PlayerProfile;
     const failing = (l: RuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
     /** Her combo, whether or not she is in her ultimate. */

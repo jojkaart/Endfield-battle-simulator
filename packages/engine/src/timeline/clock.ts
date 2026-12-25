@@ -304,6 +304,27 @@ export function cutAtResets<T extends { readonly start: number; readonly scales:
 }
 
 /**
+ * What the slow-downs still take from a frame on, of the world's clock (`who` null) or an operator's: what each adds to
+ * those before it, none in the operator's own ultimate's stop. `cast`: the cast that what they hold belongs to (its
+ * index in the cast list), -1 for none: as if every slow-down held it.
+ */
+export function stillToTake(stops: TimelineState["slowdowns"], who: string | null, cast: number, from: number): number {
+  let sum = 0;
+  const last = stops.reduce((t, x) => Math.max(t, x.start + x.scales.length), from);
+  for (let f = from; f < last; f++) {
+    if (who !== null && stops.some((x) => x.ultimate && x.exempt === who && f >= x.start && f < x.start + x.scales.length)) continue;
+    let m = 1;
+    for (const x of stops) {
+      if (x.exempt === who || f < x.start || f >= x.start + x.scales.length) continue;
+      const v = Math.min(m, x.scales[f - x.start] as number);
+      if (cast < x.casts && !(who !== null && x.spares?.includes(who))) sum += m - v;
+      m = v;
+    }
+  }
+  return sum;
+}
+
+/**
  * The running slow-downs of a reset's priority end at its frame (cutAtResets): what they would still have taken from
  * the world's clock and each operator's after it comes back (everything there happens that much sooner), as slowDown
  * counts it: what each one added to those before it, none in its own ultimate's stop. Only what a slow-down held gets
@@ -318,23 +339,7 @@ function resetSlowdowns(ctx: TimelineContext, st: TimelineState, reset: { readon
   const cut = cutAtResets(st.slowdowns, [reset]);
   if (cut.every((x, i) => x.scales.length === (st.slowdowns[i] as (typeof st.slowdowns)[number]).scales.length)) return st;
   const R = reset.frame;
-  const last = Math.max(...st.slowdowns.map((x) => x.start + x.scales.length));
-  // `cast`: the cast that what is moved belongs to (its index in the cast list), -1 for none: as if every slow-down held it.
-  const lostAfter = (list: typeof st.slowdowns, who: string | null, cast: number): number => {
-    let sum = 0;
-    for (let f = R; f < last; f++) {
-      if (who !== null && list.some((x) => x.ultimate && x.exempt === who && f >= x.start && f < x.start + x.scales.length)) continue;
-      let m = 1;
-      for (const x of list) {
-        if (x.exempt === who || f < x.start || f >= x.start + x.scales.length) continue;
-        const v = Math.min(m, x.scales[f - x.start] as number);
-        if (cast < x.casts && !(who !== null && x.spares?.includes(who))) sum += m - v;
-        m = v;
-      }
-    }
-    return sum;
-  };
-  const back = (who: string | null, cast = -1) => Math.round(lostAfter(st.slowdowns, who, cast) - lostAfter(cut, who, cast));
+  const back = (who: string | null, cast = -1) => Math.round(stillToTake(st.slowdowns, who, cast, R) - stillToTake(cut, who, cast, R));
   let s: TimelineState = { ...shiftWorld(st, R, -back(null)), slowdowns: cut };
   // A reset cuts combo slow-downs, which hold no Arts Burst under burst-stops `ultimates`.
   const bursts = engineReading(ctx.scenario, "burst-stops") !== "ultimates" || cut.some((x, i) => x.ultimate && x.scales.length !== (st.slowdowns[i] as (typeof st.slowdowns)[number]).scales.length);

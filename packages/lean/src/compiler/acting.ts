@@ -54,11 +54,6 @@ export const jumpNow: Compile<"jump"> = ({ team }, { kind: _kind, skill, from, u
   return { jump: { skill: team.skill(reader.operator, skill), from, until, to } };
 };
 
-export const cancelHits: Compile<"cancelHits"> = ({ team, hits }, { kind: _kind, trigger, ...rest }, reader) => {
-  team.gaps.rest(rest, "action cancelHits", reader.where);
-  return { cancelHits: hits.givenBy(reader.operator, trigger) };
-};
-
 /** What else the action has says where its scales are from. */
 export const hitStop: Compile<"timeDilation"> = ({ team }, { scales, operator, target }, reader) => {
   team.gaps.lackIf(target && !operator, reader.where, "a hit-stop on the enemy alone");

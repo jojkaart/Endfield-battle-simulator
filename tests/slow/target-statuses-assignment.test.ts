@@ -17,7 +17,7 @@ const fixture = devFixture;
 // attack 2 at 1701 on a slug of its own, so the 19.59 s kill and Si's 20.21 s attacks follow), and a third replay on
 // the second assignment (logcheck.ts TARGET_REPLAYS) gives the same assignment again: none.
 describe("the check's targets are the replay's landings' targets (hits --json target.landing)", () => {
-  it("6339 and 7b54: every hit with both; 9c6e: all but one", () => {
+  it("6339 and 7b54: every hit with both; 9c6e: all but two", () => {
     const one = targetMismatches(hitRecords(data, fixture("6339")));
     expect(one.both).toBeGreaterThan(100);
     expect(one.differ).toHaveLength(0);
@@ -26,7 +26,9 @@ describe("the check's targets are the replay's landings' targets (hits --json ta
     // Round 33 loosened this to 34 (Arcane's 58.90 s burst's Arts DMG Taken, once landed, read as decided off on the
     // 70–79 s slugs, numbered the 58.90–63.34 s hits a slug of their own); round 34 reads a unit by its latest instance
     // (targets.ts unitsAt) and the slug killed at 63.34 s is one target again: one hit differs (77.46 s, a twin).
-    expect(two.differ.length).toBeLessThanOrEqual(1);
+    // Round 129: Liino's 46.63 s shot too. The replay had fired two volleys 3 frames apart for the log's one; now it
+    // fires one, whose last landing is on another slug than the check puts the hit on, and its value fits both.
+    expect(two.differ.length).toBeLessThanOrEqual(2);
     const records = hitRecords(data, fixture("7b54"));
     const slugs = targetMismatches(records);
     expect(slugs.both).toBeGreaterThan(200);
