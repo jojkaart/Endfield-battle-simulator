@@ -104,7 +104,7 @@ export const viewDoneLine = (sub: string, code: number) => `EFSIM-DONE zmdlogs-$
  * where the checkout has no scripts/testlock.ts (the run goes on unlocked).
  */
 export async function lockedRerun(kind: "single" | "job", sub: string, argv: readonly string[]): Promise<number | null> {
-  const script = join(ROOT, "scripts", "testlock.ts");
+  const script = join(ROOT, "scripts/testlock.ts");
   if (!existsSync(script) || process.argv[1] === undefined) return null;
   process.stderr.write(`${lockedRerunLine(kind, sub)}\n`);
   const child = spawn(process.execPath, [script, "--kind", kind, "--who", `zmdlogs ${sub}`, "--label", `zmdlogs ${sub}${argv.includes("--all") ? " --all" : ""}`, "--", process.execPath, process.argv[1], ...argv], { cwd: process.cwd(), stdio: "inherit" });

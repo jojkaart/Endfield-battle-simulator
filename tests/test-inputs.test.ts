@@ -147,6 +147,51 @@ describe("test-inputs: the folders and the key", () => {
     });
   });
 
+  // Round 133 (the round-131-joining-study report point 2): a study's 13 files ran all 448 test files again.
+  describe("a probe's data", () => {
+    it("runs the tests again that reach a probe of its topic or name its place, and no others", () => {
+      const files = {
+        // It lists its own folder: no literal says so.
+        "scripts/probes/a/table.ts": "export const rows = readdirSync(import.meta.dirname);\n",
+        "scripts/probes/a/study/rows.json": "[1]",
+        "scripts/probes/b/near.ts": 'export const rows = new URL("../a/study/", import.meta.url);\n',
+        "scripts/probes/b/far.ts": 'export const rows = join(import.meta.dirname, "..", "a");\n',
+        "scripts/probes/b/other.ts": 'export const own = "rows.json";\n',
+        "scripts/tool.ts": 'export const rows = join(import.meta.dirname, "probes", "a", "study");\n',
+        "tests/lists.test.ts": 'import { rows } from "../scripts/probes/a/table.ts";\n',
+        "tests/near.test.ts": 'import { rows } from "../scripts/probes/b/near.ts";\n',
+        "tests/far.test.ts": 'import { rows } from "../scripts/probes/b/far.ts";\n',
+        "tests/tool.test.ts": 'import { rows } from "../scripts/tool.ts";\n',
+        "tests/names.test.ts": 'const text = readFileSync("scripts/probes/a/study/rows.json");\n',
+        "tests/pieces.test.ts": 'const at = join(ROOT, "scripts", folder);\n',
+        "tests/other.test.ts": 'import { own } from "../scripts/probes/b/other.ts";\n',
+        "tests/none.test.ts": "const x = 1;\n",
+      };
+      const tests = Object.keys(files).filter((f) => f.startsWith("tests/"));
+      const readers = tests.filter((f) => !["tests/other.test.ts", "tests/none.test.ts"].includes(f));
+      const ta = tree(files, { scripts: "s1" });
+      for (const changed of [{ ...files, "scripts/probes/a/study/rows.json": "[1, 2]" }, { ...files, "scripts/probes/a/study/new.txt": "2" }]) {
+        const tb = tree(changed, { scripts: "s2" });
+        const again = [...keyReach(ta, tb, inputKeys(ta, tests), inputKeys(tb, tests)).byFile.keys()];
+        // One file named whole is that file: another beside it is no input.
+        expect(again).toEqual("scripts/probes/a/study/new.txt" in changed ? readers.filter((f) => f !== "tests/names.test.ts") : readers);
+      }
+    });
+
+    it("leaves the lean core's tests their passes, and runs its topic's and those that list scripts/", () => {
+      const t = treeAt(diskCommit());
+      const files = suiteFiles(t);
+      const added = "scripts/probes/planning/a-new-study/rows.json";
+      const blobs = new Map([...t.blobs, [added, "new"]]);
+      const edited: Tree = { ...t, blobs, folders: new Map([...t.folders, ["scripts", "another"]]), blobOf: (p) => (p === added ? "new" : p === "scripts" ? "another" : t.blobOf(p)) };
+      const again = [...keyReach(t, edited, inputKeys(t, files), inputKeys(edited, files)).byFile.keys()];
+      expect(again).toEqual(expect.arrayContaining(["tests/guided-ab.test.ts", "tests/rule-runs.test.ts", "tests/which.test.ts", "tests/script-help.test.ts"]));
+      // A core test that comes to the whole CLI again would run for every study, 700 s of them: what it wants of a
+      // script belongs in a module of its own, as scripts/lean-fights.ts.
+      expect(again.filter((f) => f.includes("/lean-"))).toEqual([]);
+    });
+  });
+
   it("changes a file's key with a file it reaches, a folder it reads or a shared input, and only then", () => {
     const base = { ...LIB, "tests/one.test.ts": 'import { x } from "../packages/x/src/index.ts";\nconst d = "docs";\n', "package-lock.json": "{}" };
     const key = (files: Record<string, string>, folders: Record<string, string> = { docs: "d1" }) => inputKeys(tree(files, folders), ["tests/one.test.ts"])[0]?.key;

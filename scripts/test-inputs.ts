@@ -12,7 +12,10 @@
 //   the suites' setup file (tests/setup-shared-data.ts) and the vitest configs.
 // - Shared inputs (every key): package-lock.json, package.json, tsconfig.json, the data gitlinks (data/: the game data
 //   every load reads) with what tables.json lists and no fetch has brought yet, and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
-//   configs, tests/slow/pending-costs.json), tests/snapshots/ aside.
+//   configs, tests/slow/pending-costs.json), tests/snapshots/ and scripts/probes/ aside.
+// - A probe's data (a study's lists and tables under scripts/probes/<topic>/): an input of the tests whose closure has a
+//   module of that topic, or names its place, from the top or from the module's own (round 133: a study's 13 files ran
+//   all 448 test files again).
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
@@ -326,6 +329,9 @@ interface ModuleInfo {
   readonly templates: string[];
 }
 
+/** Neither code nor prose: a file some code may read, with no import to say which. */
+const isData = (path: string) => !/\.(?:ts|md)$/.test(path);
+
 const pathLike = (s: string) => s.length > 0 && s.length < 200 && /^[\w.\-/${}@]+$/.test(s);
 
 /**
@@ -577,8 +583,15 @@ export class ImportGraph {
     }
     return [...named].sort();
   }
+  /** The probes' data a file may read: its own topic's, as a probe lists its folder, and what a literal names from its place. */
+  private probeData(f: string): string[] {
+    const topic = /^scripts\/probes\/[^/]+(?=\/)/.exec(f)?.[0];
+    const places = [...(topic ? [topic] : []), ...this.info(f).literals.map((lit) => posix.join(posix.dirname(f), lit)).filter((at) => /^scripts\/probes(?:\/|$)/.test(at))];
+    if (places.length === 0) return [];
+    return [...this.tree.blobs.keys()].filter((p) => p.startsWith("scripts/probes/") && isData(p) && places.some((at) => `${p}/`.startsWith(at.replace(/\/?$/, "/"))));
+  }
   private foldersOf(f: string): Set<string> {
-    const named = new Set<string>();
+    const named = new Set<string>(this.probeData(f));
     for (const written of this.info(f).literals) {
       if (/\.ts$/.test(written) && (this.resolve(f, written) ?? this.resolve(f, `@root/${written}`))) continue;
       // A doc from the module's own place ("../../docs/accuracy.md") as from the top.
@@ -678,6 +691,7 @@ export function snapshotListing(text: string): boolean {
 /**
  * Every shared input as path:id lines. A Markdown file is none: its reader names it or its folder (round 110, the
  * round-84-b-speed-tools-lock-copies report point 1: a new row in scripts/probes/README.md ran every test file again).
+ * Nor is a probe's data: what may read it brings it (ImportGraph.probeData).
  */
 function sharedLines(tree: Tree): string[] {
   const lines: string[] = [];
@@ -687,7 +701,7 @@ function sharedLines(tree: Tree): string[] {
   for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
   for (const [p, id] of tree.blobs) {
     if (p.startsWith("data/")) lines.push(`${p}:${id}`);
-    else if (/^(packages|tests|scripts)\//.test(p) && !/\.(?:ts|md)$/.test(p) && !p.startsWith("tests/snapshots/") && !p.startsWith(`${CRATE}/`)) lines.push(`${p}:${id}`);
+    else if (/^(packages|tests|scripts)\//.test(p) && isData(p) && !["tests/snapshots/", "scripts/probes/", `${CRATE}/`].some((out) => p.startsWith(out))) lines.push(`${p}:${id}`);
   }
   return lines.sort();
 }
@@ -733,8 +747,8 @@ export function codeIds(tree: Tree): ClosureId {
 }
 
 /** Each test file's key at a tree (`idOf`: a closure file's id, its blob's by default; logCheckKey's codeIds). */
-export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = scansAt(tree), sharedOut: (path: string) => boolean = () => false, idOf: ClosureId = (f) => graph.tree.blobs.get(f) ?? "none"): InputKey[] {
-  const shared = sharedLines(tree).filter((l) => !sharedOut(l.slice(0, l.lastIndexOf(":"))));
+export function inputKeys(tree: Tree, files: readonly string[], graph = new ImportGraph(tree), leftOut: readonly string[] = [], scans: ReadonlyMap<string, readonly string[]> = scansAt(tree), idOf: ClosureId = (f) => graph.tree.blobs.get(f) ?? "none"): InputKey[] {
+  const shared = sharedLines(tree);
   const md = [...tree.blobs].filter(([p]) => !p.includes("/") && p.endsWith(".md")).map(([p, id]) => `${p}:${id}`).sort();
   return files.map((file) => {
     const closure = [...graph.closure(file)].sort();
@@ -1289,17 +1303,11 @@ export const SNAPSHOT_OUTPUTS = ["tests/snapshots", "docs/accuracy.md", "tests/s
  * file of the closures enters by its code without comments (codeIds, round 68): a comment-only change reaches nothing.
  */
 export function logCheckKey(tree: Tree, graph = new ImportGraph(tree)): { readonly key: string; readonly keys: readonly InputKey[] } {
-  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, scansAt(tree), notReadByLogCheck, codeIds(tree));
+  const keys = inputKeys(tree, logCheckTests(tree), graph, SNAPSHOT_OUTPUTS, scansAt(tree), codeIds(tree));
   const h = createHash("sha256").update("log check v2\n");
   for (const k of keys) h.update(`${k.file} ${k.key}\n`);
   return { key: h.digest("hex").slice(0, 32), keys };
 }
-
-/**
- * The shared inputs (sharedLines) the log-check key leaves out: the probes', which snapshots.ts codeKey already leaves
- * out as read by no snapshot (NOT_READ).
- */
-export const notReadByLogCheck = (path: string) => path.startsWith("scripts/probes/");
 
 /**
  * Why test files' keys differ between two trees (round 62, the round-60-test-reach report point 1: why premerge ran a
@@ -1327,7 +1335,7 @@ export function keyReach(base: Tree, now: Tree, ka: readonly InputKey[], kb: rea
 export function logReach(base: Tree, now: Tree): { readonly same: boolean; readonly reasons: readonly string[]; readonly key: string } {
   const [a, b] = [keptLogCheckKey(base), keptLogCheckKey(now)];
   if (a.key === b.key) return { same: true, reasons: [], key: b.key };
-  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { sharedOut: notReadByLogCheck, idOf: [codeIds(base), codeIds(now)] }).reasons, key: b.key };
+  return { same: false, reasons: keyReach(base, now, a.keys, b.keys, { idOf: [codeIds(base), codeIds(now)] }).reasons, key: b.key };
 }
 
 /** logCheckKey of a Tree object, kept for the process (a Tree never changes): logReach's base, compared with several trees. */
@@ -1395,15 +1403,13 @@ export function logReachLines(r: ReturnType<typeof logReach>, since: string, at:
 
 /** keyReach's and keyReasons' options. */
 export interface KeyReasonOptions {
-  /** The shared inputs the keys leave out, by path. */
-  readonly sharedOut?: (path: string) => boolean;
   /** Each tree's closure file ids, as the keys read them (logCheckKey's codeIds); by blob otherwise. */
   readonly idOf?: readonly [ClosureId, ClosureId];
 }
 
 /**
  * Why two keys of a file differ: the closure files whose id changed (`idOf`, the blob by default) or that joined/left,
- * the shared inputs by path (`sharedOut`: those the keys leave out), the folders, tests/snapshots' files where the keys
+ * the shared inputs by path, the folders, tests/snapshots' files where the keys
  * read it file by file (`snapshot <path>`), and the scanned trees (`scan <prefix>`).
  */
 export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: KeyReasonOptions = {}): string[] {
@@ -1411,7 +1417,7 @@ export function keyReasons(a: InputKey, b: InputKey, ta: Tree, tb: Tree, opts: K
   const all = new Set([...a.closure, ...b.closure]);
   const [ia, ib] = opts.idOf ?? [(f: string) => ta.blobs.get(f) ?? "none", (f: string) => tb.blobs.get(f) ?? "none"];
   for (const f of all) if (ia(f) !== ib(f) || a.closure.includes(f) !== b.closure.includes(f)) out.push(`closure ${f}`);
-  const shared = (t: Tree) => new Set(sharedLines(t).filter((l) => !(opts.sharedOut?.(l.slice(0, l.lastIndexOf(":"))) ?? false)));
+  const shared = (t: Tree) => new Set(sharedLines(t));
   const [sa, sb] = [shared(ta), shared(tb)];
   for (const p of new Set([...sa].filter((l) => !sb.has(l)).concat([...sb].filter((l) => !sa.has(l))).map((l) => l.slice(0, l.lastIndexOf(":"))))) out.push(`shared ${p}`);
   const id = (t: Tree, d: string) => (FOLDERS.includes(d) ? folderId(t, d) : (t.folders.get(d) ?? t.blobOf(d)));
