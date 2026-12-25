@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LABELS_CLEAN_SINCE } from "../scripts/test-times.ts";
-import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
+import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, stepRunOf, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
@@ -24,6 +24,18 @@ describe("premerge's file passes", () => {
 });
 
 
+
+describe("a suite's row in the step runs", () => {
+  it("names the files that failed, so that a later look at what premerge finds late needs no log", () => {
+    const run = { step: "test", files: 9, ms: 1, at: 2, commit: "c" };
+    const [a, b] = ["tests/a.test.ts", "tests/b.test.ts"];
+    expect(stepRunOf(run, true, { failed: [], timedOut: [] })).toEqual({ ...run, ok: true });
+    expect(stepRunOf(run, false, { failed: [a, b], timedOut: [] })).toEqual({ ...run, ok: false, failed: [a, b] });
+    expect(stepRunOf(run, false, { failed: [b], timedOut: [b] })).toEqual({ ...run, ok: false, timeouts: 1, failed: [b] });
+    // The re-run of the timed out alone is never one to run again.
+    expect(stepRunOf({ ...run, rerun: true }, false, { failed: [b], timedOut: [b] })).toEqual({ ...run, rerun: true, ok: false, failed: [b] });
+  });
+});
 
 describe("premerge's slowest list", () => {
   it("names the slowest files and tests", () => {

@@ -218,14 +218,16 @@ describe("friction.ts summary's whole draft and move-links (round 66)", () => {
       { step: "test", files: "all" as const, ms: 480_000, at: 2, commit: at("eee0002"), ok: false, timeouts: 1 },
       { step: "test", files: 1, ms: 60_000, at: 3, commit: at("eee0002"), ok: true, rerun: true as const },
       { step: "logs", files: 17, ms: 420_000, at: 4, commit: at("eee0002"), ok: true },
+      { step: "test", files: "all" as const, ms: 1, at: 4, commit: at("ddd0001"), ok: false, failed: ["tests/a.test.ts", "tests/b.test.ts"] },
       { step: "logs", files: "all" as const, ms: 1, at: 5, commit: at("fff0001"), ok: false },
       { step: "logs", files: "all" as const, ms: 1, at: 6 },
     ];
     const runs = { steps, snapshots: [{ commit: at("eee0001") }, { commit: at("eee0002") }, { commit: at("fff0001") }, {}] };
-    const rows: CommitRow[] = [...log, { hash: "eee0002", message: "the journal", agent: "agent E" }, { hash: "abc0001", message: "x", agent: "agent F" }];
-    const out = summaryDraft([{ name: report, text: "## 5. Five" }], rows, { agents: agentMap("wt-e=E,wt-f=F"), runs });
+    const rows: CommitRow[] = [...log, { hash: "eee0002", message: "the journal", agent: "agent E" }, { hash: "abc0001", message: "x", agent: "agent F" }, { hash: "ddd0001", message: "y", agent: "agent G" }];
+    const out = summaryDraft([{ name: report, text: "## 5. Five" }], rows, { agents: agentMap("wt-e=E,wt-f=F,wt-g=G"), runs });
     expect(out).toContain("- agent E (wt-e): snapshots:update: a full run at eee00020 (its verdict line: from the hand-back); premerge: test timed out in 1 file(s) (all files, 8 min), test again passed (1 files, 1 min), logs passed (17 files, 7 min) at eee00020; identity:");
     expect(out).toContain("- agent F (wt-f): snapshots:update: no full run recorded; premerge: no suite recorded; identity:");
+    expect(out).toContain("- agent G (wt-g): snapshots:update: no full run recorded; premerge: test FAILED in tests/a.test.ts, tests/b.test.ts (all files, 0 min) at ddd00010; identity:");
   });
 
   // Round 68 (the round-66-paperwork report point 4): the outcomes' tally by kind.
