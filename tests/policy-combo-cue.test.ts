@@ -88,13 +88,13 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     expect(new Set(atOnce.map((a) => a.pressed))).toEqual(new Set([true, false]));
   });
 
-  it("the diagnosis: Liino's icon, never pressed, holds Kay's behind it", () => {
+  it("the diagnosis: Liino's icon, never pressed, holds Typhoeus's behind it", () => {
     const operators = diagnosis(noLiino)?.operators;
     const liino = operators?.find((o) => o.operator === "chr_0035_liino")?.combo;
-    const kay = operators?.find((o) => o.operator === KAY)?.combo;
+    const typhoeus = operators?.find((o) => o.operator === "chr_0034_typhoea")?.combo;
     expect(liino?.casts).toBe(0);
     expect(liino?.holdingSeconds).toBeGreaterThan(1);
-    expect(kay?.behindBy["chr_0035_liino"]).toBeGreaterThan(1);
+    expect(typhoeus?.behindBy["chr_0035_liino"]).toBeGreaterThan(1);
   });
 
   it("a sequence that starts while its combo waits behind an older icon is counted", () => {

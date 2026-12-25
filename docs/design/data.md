@@ -545,11 +545,12 @@ enemy is born with a buff that changes the status rules (EnemyTable
 read, for any stage whose enemy carries the buff. packages/data
 `stageRules.ts` reads the rule from the game's BuffData (fetched since
 round 30, tables.json's `buff_tower_*`): the born buff (it saves the
-fight's first Arts element, CheckSpellInflictionType mask 15, and its
-attribute modifiers change the enemy's attributes: Tower 24's
-PoiseRecTimeScalar +1, formulaItem 1, so its Stagger lasts 12 s, not its
-template's 6 s; gameData.ts applies them on the attribute's default where
-the enemy has none) and the team's buff of
+fight's first Arts element, CheckSpellInflictionType mask 15; its
+attribute modifiers on the enemy's Stagger are `loadBornStaggerScales`',
+as every born buff's: PoiseRecTimeScalar, formulaItem 1, Tower 24's +1,
+so its Stagger lasts 12 s, not its template's 6 s, Tower 19's +1, 16 s
+for 8, Hard 10's and 11's +0.8; gameData.ts applies them on the
+attribute's default where the enemy has none) and the team's buff of
 the same id without `_enemy`, whose ability events 212 and 213 (a stack
 consumed or absorbed; nothing else listens to them) give per Arts
 Infliction stack a `buff_physical_no_guard` stack, per Vulnerable stack an

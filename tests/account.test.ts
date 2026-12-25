@@ -4,6 +4,7 @@
 // that prints a replay's result prints it.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
+import { framesOf } from "@efsim/engine";
 import { accountLines, accountProblems, accountsLine, buildAccount, checkAccount, checkReport, gateRows, gateSummary, logBuffReplay, loggedPresses, pairLandings, replayReport, TIMING_NOISE, totalsView, unaidedFightLines, unaidedOperatorLines, unaidedRun, type AccountHit, type AccountPress, type LogFixture } from "@efsim/logs";
 import { devFixture } from "./helpers/fixtures.ts";
 
@@ -139,7 +140,8 @@ it("the unaided run makes a press a few frames after its kit's last frame for it
     expect(p.tied).toBeLessThanOrEqual(3);
     expect(p.start).toBe(p.logged - (p.tied as number));
   }
-  expect(run.presses.filter((p) => p.operator === "chr_0034_typhoea" && p.start === null)).toEqual([]);
+  // (Her last shot at 59.86 s is pushed past the log's end by other delays.)
+  expect(run.presses.filter((p) => p.operator === "chr_0034_typhoea" && p.start === null && p.logged < framesOf(59))).toEqual([]);
   // Her last burst lands a few frames after the log's last hit.
   expect(run.account?.hits.lines.flatMap((l) => l.reasons).find((r) => r.reason === "landing just past the log's end")?.damage).toBeGreaterThan(0);
   const line = run.account?.presses.lines.find((l) => l.fate === "late");

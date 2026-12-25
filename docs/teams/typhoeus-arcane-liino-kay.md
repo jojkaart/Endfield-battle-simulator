@@ -4,7 +4,11 @@
 72,575 DPS over 300 s, 8.4% more than the one before, and easier: combos
 first, then ultimates, then battle skills. For a player who reacts to
 everything in 0.3 s, 89,321 DPS, 9.3% more. Control Typhoeus. Both:
-[what to play](#what-to-play).
+[what to play](#what-to-play). Since round 124 Kay's combo deals the 5
+Stagger a hit its skill table gives, which the simulator had left out: the
+same lists make 73,411 ± 239 and 91,716 ± 210 (128 seeds from 1001; the
+precise list +3.3% ± 0.6 against the code before). The tables below are
+from before that.
 
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
 Arcane, Liino and Kay", 2026-11-28; game 1.7). The Perlica team

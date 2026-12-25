@@ -135,6 +135,17 @@ are at 30 FPS.
 - S8. While Staggered the enemy takes no Stagger. [SETTLED]
 - S9. Stagger duration = enemy attribute 21 × attribute 31 seconds (21 is 6–24 s by enemy, most 6, 7 or 9; default 10; 31 default 1), on the enemy's clock. [SETTLED] for the base; extra 0.3–2.3 s in logs [OPEN]
 - S10. The bar never recovers by itself; it refills to full when a Stagger ends, or on a scenario `recover` action (boss refills). [SETTLED]; Rhodagn's comes with his phase change below 70% HP, whose moment is his AI's [OPEN]
+- S10a. Rhodagn's two parts (`eny_0051_rodin`; round 124, his data and the logs), neither in the engine: (1) from his HP at 70% (`buff_eny_0051_rodin_recoverpoise`), while his bar is empty, any damage ends his Stagger at once; (2) his move `eny_0051_rodin_changemodel` refills the bar whole and ends that buff, so part 1 lasts only from 70% HP to that move, once a fight, and the Staggers after it run their length (the logs' five after it, all below 70%, do). The move is his AI's: 0–9 s after 70% in the logs. [DATA] A simulation leaves both out: he has 2.29 M HP and an example team deals 15–28 M in 300 s, so in a fight he survives they would act once, and one refill 2, 5 or 9 s after 70% prices so (paired change of the team's damage, 6 seeds, se 0.7–3.4 points):
+
+  | team | 2 s | 5 s | 9 s |
+  |---|---|---|---|
+  | Estella | −0.1% | −0.2% | +2.7% |
+  | Ink Melt | −10.2% | −4.9% | −6.1% |
+  | Si, Mimino, Rossi, Akekuri | +6.5% | +5.4% | +3.2% |
+  | Typhoeus, Kay | +2.7% | +2.7% | +2.1% |
+  | Typhoeus, Perlica | −3.5% | −6.3% | −11.6% |
+
+  The sign goes with where the refill falls in a list, not with the team. The unaided run of a log takes the refills its bar shows (packages/logs stage.ts `loggedRefills`).
 - S11. Stagger Nodes (`poiseKnotPctList`, e.g. 50%) raise a `staggerNode` event when the bar passes them from above; no damage effect. [DATA]
 - S12. Time stops and freezes extend a running Stagger (its end is on the enemy clock). [SETTLED]
 - S13. Finisher (`power_attack`, skillSpecification 8): only on a Staggered enemy, once per Stagger, and not while the attack input is an enhanced basic attack (a skillSpecification 1 attack of the battle skill's or ultimate's skill group whose kit condition holds: Laevatain's Twilight, Yvonne's ultimate, Zhuang Fangyi's Empyrean, Typhoeus's hover; timing.ts `enhancedBasic`, in-game test 108). [DATA] (the Talos Wiki's Stagger article; logs)

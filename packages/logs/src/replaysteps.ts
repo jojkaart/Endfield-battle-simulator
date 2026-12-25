@@ -30,6 +30,9 @@ export function loggedRecoveries(fx: Pick<LogFixture, "hits">): number[] {
   return out;
 }
 
+/** Whether a logged hit lists the enemy's Stagger. */
+export const listsStagger = (h: Pick<LogHit, "effects">): boolean => h.effects.some((e) => /poise_break/.test(e.buff));
+
 /**
  * The log's Stagger bar before each group of logged hits with Stagger (LogHit.poise: the bar after a hit plus what it
  * dealt; hits less than POISE_ORDER_MS apart are one group, their order in the log not theirs: its highest), in ms. The
@@ -44,7 +47,7 @@ export function loggedPoiseBars(fx: Pick<LogFixture, "hits">): { readonly t: num
   const shown = fx.hits.filter((h): h is LogHit & { poise: NonNullable<LogHit["poise"]> } => h.poise !== undefined).sort((a, b) => a.t - b.t);
   const out: { t: number; bar: number; notStaggered: boolean }[] = [];
   // Not Staggered: the hit lists no Stagger and leaves the bar above 0 (a Stagger the replay has there isn't the game's).
-  const calm = (h: LogHit & { poise: NonNullable<LogHit["poise"]> }) => h.poise.bar > 0 && !h.effects.some((e) => /poise_break/.test(e.buff));
+  const calm = (h: LogHit & { poise: NonNullable<LogHit["poise"]> }) => h.poise.bar > 0 && !listsStagger(h);
   /** The bar the group before the last one left, its lowest, and the last one's so far. */
   let left = 0;
   let lowest = 0;

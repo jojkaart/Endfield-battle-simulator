@@ -1172,9 +1172,10 @@ function spentNeed(ctx: TimelineContext, pre: TimelineState, c: ReplayedCast, sk
  * stop, 0.1–0.8 s before its end; its next press came 0.6–1.8 s before the ready frame that start gave in five fights
  * (0c14 129.73, 2ffa 73.60, 8f32 80.63 s the Endministrator, 543f 19.40 s Kay, c4f3 156.43 s Chen Qianyu), and of 39
  * combos placed inside another's ultimate stop as the second of a pair, one (d7fb 41.13 s, Typhoeus) would have been
- * pressed before its ready frame at the stop's start. Undefined: not such a combo, or the reading `cast`.
+ * pressed before its ready frame at the stop's start. Undefined: not such a combo, or the reading `cast`. The unaided
+ * run plays the same placed starts and reads it too (round 124: its cooldowns had run up to 3 s longer).
  */
-function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "kind" | "unlogged">, skillId: string, f: number): number | undefined {
+export function heldPress(ctx: TimelineContext, st: TimelineState, c: Pick<ReplayedCast, "operator" | "kind" | "unlogged">, skillId: string, f: number): number | undefined {
   if (c.unlogged || c.kind !== "combo" || readingOf(ctx.scenario.options.assume, "combo-press-in-stop") !== "press") return undefined;
   const stops = st.slowdowns.filter((s) => s.ultimate && s.exempt !== c.operator && s.start < f && s.start + s.scales.length > f && Math.min(...s.scales) <= OWN_STOP_SCALE);
   if (!stops.length) return undefined;

@@ -2,11 +2,12 @@
 // round, 2026-11-28, in-game test 113: "there are some special battles that change either what you start with or the
 // maximum or both"; the tower's Glaiver File starts at 700 SP of 700 and halves every gain).
 
-import { artsIntensityStagger, Attr, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp, type StatPanel } from "@efsim/engine";
+import { artsIntensityStagger, Attr, type AttrType, type DamageFactor, enrageWindows, FPS, type GameData, type LandedHit, resolveValue, type StageSp, type StatPanel } from "@efsim/engine";
 import { gameDataFor } from "@efsim/data";
 import type { LogFixture, LogHit, StageFactor, StagePhaseEntry, StageSkillEntry } from "./zmdlogs.ts";
 import { fixtureData } from "./fixturedata.ts";
 import { lifeEnds } from "./logtimes.ts";
+import { listsStagger, loggedRecoveries } from "./replaysteps.ts";
 
 /** The provenance note the importer writes (logs.ts importBattle: the log's dungeonContextId). */
 const STAGE_NOTE = /from the stage's DungeonTable entry \(([^)]+)\)/;
@@ -312,6 +313,29 @@ export function loggedInterrupts(data: GameData, fx: LogFixture, landed: (moment
     }
   });
   return out;
+}
+
+/**
+ * The ms (the first hit after it) at which the enemy filled its Stagger bar itself, by the log (round 124): from above
+ * empty, or out of a Stagger shorter than the enemy's own (attribute 21 × 31, which time stops only lengthen).
+ * Rhodagn's phase change (docs/in-game-tests.md test 100), 8915's bear, c3c7's second life. None for an enemy whose
+ * revival the simulation plays (fixtureRevivals), nor for several targets, whose bars are several.
+ */
+export function loggedRefills(data: GameData, fx: LogFixture): number[] {
+  data = fixtureData(data, fx);
+  const enemy = data.enemies[fx.enemy.id];
+  if (!enemy || enemy.revival || fx.severalTargets) return [];
+  const attr = (id: AttrType) => enemy.staticAttrs[id] ?? data.attributeDefaults[id] ?? 1;
+  const staggerMs = 1000 * attr(Attr.PoiseRecTime) * attr(Attr.PoiseRecTimeScalar);
+  const hits = [...fx.hits].sort((a, b) => a.t - b.t);
+  return loggedRecoveries(fx).filter((t) => {
+    const before = hits.filter((h) => h.t < t);
+    const last = before.findLastIndex((h) => h.poise !== undefined && h.poise.bar > 0);
+    if (last < 0) return false;
+    // Empty by a hit's line, or by what no line shows (a Lift): then the first hit that lists the Stagger.
+    const empty = before.slice(last + 1).find((h) => h.poise !== undefined || listsStagger(h));
+    return !empty || t - empty.t < staggerMs;
+  });
 }
 
 /**

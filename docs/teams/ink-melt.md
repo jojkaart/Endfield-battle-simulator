@@ -103,6 +103,99 @@ for, its buffs on the others' hits included):
 
 SP: 12.6 a second, none of it from skills.
 
+## Is Wulfgard replaceable? (2026-12-25)
+
+**Yes, though he is worth about twice what the table above credits him
+with.** The owner asked whether 5.1% means he is easily replaced or the
+report misses something crucial. Both:
+
+**Without him** (the other three alone, their list searched again) the
+team deals 10.3% ± 0.5 less, 6.4% ± 0.6 under the casual player. From full
+ultimate bars it is 13.6%, of which his own hits are 7.3 points. The rest is
+what his presses set up for the others: his combo's Heat Infliction and his ultimate's Combustion.
+The enemy has a Heat infliction 43% of the time without him and 56% with
+him, Combustion 21% and 35%; Laevatain and Si deal less. The report shares
+a hit among those whose buffs, debuffs and statuses are in it, and doesn't
+credit what makes another's press possible (docs/design/rules.md "The
+contribution report", "Not credited").
+
+**With another operator in his slot**, each with one guided search from
+this list (precise player), then 64 seeds from 60001, the mean of both
+starts against Wulfgard's own list searched the same way (61,769):
+
+| In the slot | DPS | Against Wulfgard |
+|---|---|---|
+| **Liino** (P0) | **71,527** | **+15.8% ± 0.6** |
+| Akekuri (P5) | 67,424 | +9.2% ± 0.6 |
+| Gilberta (P2) | 67,053 | +8.6% ± 0.7 |
+| Perlica (P5) | 63,235 | +2.4% ± 0.5 |
+| Wulfgard (P0) | 61,769 | |
+| Antal (P5) | 59,745 | −3.3% ± 0.6 |
+| Wulfgard (P5) | 59,138 | −4.3% ± 0.5 (a list that doesn't fit him yet) |
+| Arcane (P0) | 58,470 | −5.3% ± 0.6 |
+| nobody | 55,422 | −10.3% ± 0.5 |
+
+On 64 other seeds (from 70001) Liino is +15.4% ± 0.6, Akekuri +8.6% ±
+0.5 and Gilberta +8.2% ± 0.6; the same lists under the casual player +18.3%
+± 0.8, +9.8% ± 0.9 (her example checks fail in 2 of 6 fights there) and
++8.2% ± 0.7.
+
+**Why Liino, who boosts Nature and Electric.** That part does little here:
+1.2% of the damage, none of it Laevatain's or Si's. Her ATK buffs have no
+element: 7.1% from her weapon, Bedazzling Night Debut (each heal raises the
+healed operator's ATK, stacked and nearly always up; checked by damage on
+the logs, [open problems](../open-problems.md), "Liino: her one-sided
+landings and her Medicant layers"), 3.7% from her two stances. **With
+another weapon most of the lead goes**: with JET the same list deals 9.3%
+less, with Valiant 12.8% (32 seeds). No development log has Laevatain and
+Liino in one team, so nothing real confirms this pairing yet. Liino's list and builds:
+[ink-melt-liino.rules.json](../../examples/variants/ink-melt-liino.rules.json),
+[its scenario](../../examples/variants/ink-melt-liino.scenario.json).
+
+What this can't say: one search each, so the order of those within a few
+percent can change (a P5 Wulfgard can't truly be worse than a P0 one: his
+ultimate resets his combo, which the list doesn't handle); the stand-ins
+wear the gear of the teams they came from, not gear chosen for this one;
+Xaihi and Pogranichnik were only played on Wulfgard's list (17 to 18%
+behind it), the other operators not at all.
+
+### Akekuri against Liino, searched further (2026-12-25)
+
+The owner expected Akekuri to fit better, as her battle skill applies Heat
+Infliction and Laevatain feeds on it. The list above never pressed that
+skill, so both were searched again: Akekuri from five starts that press it
+(27 more places of the press played unsearched), Liino from four. 64 seeds
+from 110001, against Wulfgard's 62,829:
+
+| In the slot | Precise | Casual |
+|---|---|---|
+| Liino, the plainer list | 73,205 (+16.5% ± 0.5) | +17.3% ± 0.8 |
+| Liino, the longer list | 73,436 (+16.9% ± 0.6) | +21.1% ± 0.7 |
+| Akekuri | 71,156 (+13.3% ± 0.5) | +16.3% ± 0.9 (example checks fail in 1 of 6 fights) |
+
+- **They are 3% apart, and Liino's lead is her weapon**: with JET her list
+  deals 9.4% less, below Akekuri's.
+- **Akekuri's Heat Infliction adds nothing here.** The best list pressed her
+  battle skill about twice a fight; without that rule it deals the same
+  (+0.5% ± 0.4, 64 seeds from 120001), so the kept list leaves it out. In
+  the 27 other places the press never gained; it lost 8 to 50% where it was
+  pressed often.
+- **Laevatain's Heat stacks do matter, and she fills them herself.** Four
+  Melting Flame give Scorching Heart (×1.2 on her hits against this enemy)
+  and arm the empowered battle skill. Scorching Heart is up about 80% of
+  the fight with Akekuri, Liino or Wulfgard, 72% with nobody; it is on 84%
+  of her damage, so worth about 8% of the team's, and the empowered hit is
+  another 9%. Her own battle skill and her combo give a stack each, whoever
+  stands in the slot. A press of Akekuri's costs the same 100 SP as one of
+  hers for the same one stack, and deals about 20,000 against about 50,000
+  (150,000 in Twilight), the empowered hit not counted.
+- What Akekuri does give: team ATK (her weapon, her ultimate), Frontiers'
+  damage bonus and SP.
+
+Lists: [ink-melt-akekuri.rules.json](../../examples/variants/ink-melt-akekuri.rules.json)
+([scenario](../../examples/variants/ink-melt-akekuri.scenario.json)); Liino's
+above is the plainer one of this table.
+
 ## Gear played by the rules (2026-11-16; the example keeps its gear)
 
 *Both gear sections are of November 2026, before the rules of rounds 91 to

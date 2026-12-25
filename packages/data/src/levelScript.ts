@@ -9,8 +9,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DataError } from "./errors.ts";
 import { parseJsonExact } from "./json.ts";
-import { globToRegExp } from "./skillData.ts";
-import { DATA_FILES, sourceDir, type SourceName } from "./sources.ts";
+import { DATA_FILES, globToRegExp, sourceDir, type SourceName } from "./sources.ts";
 
 type Obj = Record<string, unknown>;
 
