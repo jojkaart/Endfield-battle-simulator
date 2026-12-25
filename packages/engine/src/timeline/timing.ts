@@ -351,11 +351,6 @@ export function counters(ctx: TimelineContext, operator: string, cur: Acting, fr
 }
 
 /**
- * The first frame at or after `frame` outside the operator's current skill's cantCastSkill channels that hold a cast of
- * this kind. A finisher's disable-cast buff doesn't hold an ultimate (engine assumption finisher-ultimate, `cuts`): the
- * ultimate cuts the finisher, its hits still to come with it.
- */
-/**
  * Which gate of the operator's running action holds a start of `skillId` from `frame`, in words, and the frame it
  * gives (views only: the log replay's INSIDE line). The options actionGate weighs (the action's end, its uncuttable
  * frames, the priority, each window that lists the skill), the one it takes, then a cantCastSkill channel
@@ -493,14 +488,21 @@ function ownSlowdownWords(t: SkillTiming, late: number): string {
 }
 
 /**
- * The first frame from `frame` on outside a channel of an operator's action. A stop moves the action's start by all it
- * takes at once, so its playhead falls back and climbs again: where the action really is adds what the stops are still
- * to take (round 129). An action's own hit-stop isn't among them, which only an ultimate cuts short: of the skills with
+ * What the stops running at a frame are still to take from an operator's action. A stop moves the action's start by all it
+ * takes at once, so its playhead falls back and climbs again: the frame it really is on is the playhead plus this
+ * (round 129).
+ */
+export function stillHeld(st: TimelineState, operator: string, cur: Acting, frame: number): number {
+  return Math.round(stillToTake(st.slowdowns, operator, cur.cast ?? -1, frame));
+}
+
+/**
+ * The first frame from `frame` on outside a channel of an operator's action (stillHeld). An action's own hit-stop isn't among them, which only an ultimate cuts short: of the skills with
  * such a channel only ultimates have one (tests/skill-timing-data.test.ts).
  */
 export function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: { readonly from: number; readonly to: number }, frame: number): number {
   for (let f = frame; ; f++) {
-    const still = Math.round(stillToTake(st.slowdowns, operator, cur.cast ?? -1, f));
+    const still = stillHeld(st, operator, cur, f);
     const at = playheadOf(cur, f) + still;
     if (at < channel.from || at >= channel.to) return f;
     if (still === 0) return actionFrame(cur, channel.to);

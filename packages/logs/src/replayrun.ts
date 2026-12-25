@@ -188,7 +188,9 @@ export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pi
   // A teammate's next attack (`auto`) stays st's own: the run's were st's, taken and scheduled again as it advanced, so
   // with both every teammate ran two chains (round 70: the unaided and forced runs' teammates in the fights with a
   // pre-fight press, Arcane's steps ×2 in 1d91); st's, at its frame, read the pre-fight action's end themselves.
-  const dealsHits = (x: TimelineState["scheduled"][number]) => x.kind === "hit" || (x.kind === "action" && ctx.kits.get(x.owner)?.triggers.some((t) => t.id === x.trigger && t.do.some((a) => a.kind === "hits")));
+  // A trigger that deals hits is left out whole, its other actions with them: Liino's volley ends its own launchers, which
+  // the next tick puts up again; Mimino's Armed DEF-Zone comes with its explosion.
+  const dealsHits = (x: TimelineState["scheduled"][number]) => x.kind === "hit" || (x.kind === "action" && ctx.kits.get(x.owner)?.triggers.some((t) => t.id === x.trigger && allActions(t.do).some((a) => a.kind === "hits")));
   const scheduled = [...st.scheduled, ...ran.scheduled.filter((x) => !st.scheduled.includes(x) && !dealsHits(x) && x.kind !== "auto").map((x) => ({ ...x, frame: back(x.frame), ...(x.launchAt !== undefined ? { launchAt: back(x.launchAt) } : {}) }))];
   const acting = ran.acting[c.operator];
   const moved = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, a[k] === v ? v : back(v)]));

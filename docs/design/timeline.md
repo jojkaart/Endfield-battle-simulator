@@ -433,11 +433,13 @@ When an operator may act again after casting a skill (engine
   engine assumption `finisher-ultimate`). Follow-up casts (CastSkill)
   aren't held. A stop moves the action's start by all it takes at once, so
   its playhead falls back and climbs again; whether it is in such a channel
-  is asked of the frame it really is on, the playhead plus what the running
-  stops are still to take (timing.ts `pastChannel`; round 129: a stop on the
-  channel's first frames had let a combo in, one after the channel had shut
-  it again). Jumps and windows still go by the playhead (open-problems
-  "Jumps and windows read a stopped skill's frame too low").
+  is asked of the playhead plus what the running stops are still to take
+  (timing.ts `stillHeld`, `pastChannel`; round 129: a stop on the channel's
+  first frames had let a combo in, one after the channel had shut it again).
+  A jump already taken stays where it was. That is the frame the skill is on,
+  but where a jump comes due inside a slow-down that isn't a full stop: the
+  engine takes it late. Jumps and windows still go by the playhead alone
+  (open-problems "Jumps and windows read a stopped skill's frame too low").
 - Dive attacks (`skillSpecification` 6, `canCastInAir`): a rotation action
   `{operator, skill: "<op>_plunging_attack_end"}` of the controlled
   operator is a jump, the fall (`plunging_attack_start`, no damage) and the

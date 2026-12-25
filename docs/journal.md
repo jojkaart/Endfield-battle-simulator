@@ -80,7 +80,10 @@ operator's own hit-stop isn't among those; only an ultimate starts inside one,
 and of the skills with such a channel only ultimates have one
 (tests/skill-timing-data.test.ts). Alone it moves no log and no unaided fight,
 and the example teams by at most 0.08%, within their noise. Jumps and windows
-still read the fallen-back frame: known model error 9.
+still read the fallen-back frame: known model error 9. The code review found
+that a stop also moved the jumps its skill had already taken, so it counted as
+not jumped inside the stop, both ways wrong (Ardelia's and Purrchena's ultimates
+can meet it); they stay now, in both engines. Alone, that moves no log and no unaided fight.
 
 **3. Perlica's chain (known model error 3).** The plan's field is not needed (the
 review): no attack is free before the game keeps its next step's input

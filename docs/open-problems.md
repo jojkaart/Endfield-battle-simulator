@@ -219,7 +219,9 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (`counters`), a jump or an end between two frames (actions.ts, the core's
    triggers.rs) and a window's last frame (gates.rs `goes_over`) still go by
    the fallen-back one: a press that would come too late for a window in the
-   game can still have it inside the stop. **Fix:** the same term there, in both engines, measured
+   game can still have it inside the stop. A jump due inside a slow-down that
+   isn't a full stop comes late for the same reason, and with it a channel
+   it jumps past. **Fix:** the same term there, in both engines, measured
    alone. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
