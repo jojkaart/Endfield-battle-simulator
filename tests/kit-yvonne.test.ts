@@ -55,10 +55,10 @@ const END = "end state";
 const NAV = "Navigator";
 
 describe("Yvonne's kit", () => {
-  it("basic attacks: one landing per projectile at its launch frame; attack5 only after attack4 (from its frame 24), at frame 21, a Final Strike with 17 Stagger and 17 SP when controlled", () => {
+  it("basic attacks: one landing per projectile at its launch frame, attack 3's a measured flight later; attack5 only after attack4 (from its frame 24), at frame 21, a Final Strike with 17 Stagger and 17 SP when controlled", () => {
     const sc = scenario();
     const s = run(sc, [...chain.map((k) => y(k)), y("attack5")]);
-    expect([...chain, "attack5"].map((k) => hitsOf(s, k).map((h) => h.frame - castAt(s, k)))).toEqual([[11], [11, 14], [6, 9, 12], [11], [21]]);
+    expect([...chain, "attack5"].map((k) => hitsOf(s, k).map((h) => h.frame - castAt(s, k)))).toEqual([[11], [11, 14], [18, 21, 24], [11], [21]]);
     // attack4's TogglableAction window (0-24) needs the talent-1 buff: closed, so attack5 waits for the plain window at 24.
     expect(castAt(s, "attack5") - castAt(s, "attack4")).toBe(24);
     // attack1's window 0-27 lists attack5, but its input mapping (ComboCacheAction) is attack2 only.

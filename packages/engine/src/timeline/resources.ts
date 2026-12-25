@@ -534,10 +534,11 @@ export function interruptPoise(ctx: TimelineContext, st: TimelineState, poise: n
 }
 
 /**
- * Stagger to the enemy after the attacker's scalar (dealPoise's attribute 26; none for interruptPoise): × the enemy's
+ * Stagger to the enemy after the attacker's scalar (dealPoise's attribute 26; none for interruptPoise and a stage's own,
+ * stagerules.ts withStageStagger): × the enemy's
  * attribute 24 and its break phase's factor, the bar's nodes passed and a break at 0.
  */
-function takePoise(ctx: TimelineContext, st: TimelineState, value: number, operator: string, frame: number): { state: TimelineState; events: BattleEvent[] } {
+export function takePoise(ctx: TimelineContext, st: TimelineState, value: number, operator: string, frame: number): { state: TimelineState; events: BattleEvent[] } {
   // A boss's break phase takes more Stagger (EnemyData.breakPhases poiseDamageTaken: Hard 11's ×1.5), where the
   // scenario enters it (breakPhasePoise above; the log check's replay never does).
   const dealt = value * enemyAttr(ctx, Attr.PoiseDamageTakenScalar) * breakPhasePoise(ctx, st, frame);

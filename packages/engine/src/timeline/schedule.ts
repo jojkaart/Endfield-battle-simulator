@@ -188,7 +188,7 @@ export function ofCast(x: Scheduled, operator: string, index: number | undefined
 }
 
 /** Whether an item runs on an operator's clock. */
-export function onOperator(clock: Clock, operator: string): boolean {
+export function onOperator(clock: Clock, operator: string): clock is Exclude<Clock, string> {
   return typeof clock === "object" && clock.operator === operator;
 }
 

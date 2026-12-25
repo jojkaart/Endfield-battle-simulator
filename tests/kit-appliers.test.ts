@@ -35,6 +35,6 @@ describe("a kit's game-buff appliers", () => {
 
   it("reads a real kit file", () => {
     const liino = gameBuffAppliers(JSON.parse(readFileSync(new URL("../packages/data/kits/operators/chr_0035_liino.json", import.meta.url), "utf8")));
-    expect(liino.get("buff_chr_0035_liino_atkup")).toContain("skill chr_0035_liino_normal_skill hit projhit (kit buff vocalist_stance)");
+    expect(liino.get("buff_chr_0035_liino_atkup")).toContain("trigger stance_start (kit buff vocalist_stance)");
   });
 });

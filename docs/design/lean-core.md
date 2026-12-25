@@ -599,6 +599,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
 | A Stagger's stop is none inside an ultimate's; inside a combo's slow-down both count in full | `break-hold`, `break-hold-combo` | logs |
+| What an operator has thrown, by a hit or by a trigger that has sent something out, is held by their own ultimate, as everybody else is, but for what the ultimate throws itself; a buff on their body that deals a hit goes on with them | clock.ts slowDown | data (whom a stop spares) and logs: 149 of 151 hits |
 | An Arts Burst on its way is held by every ultimate, its operator's too, and by no hit-stop | `burst-stops`, clock.ts dilateClocks | logs |
 | An operator's own hit-stop slows their running skill, what comes after it and the buffs that end with it, by its scale in each frame; what has left the cast, their other buffs and the world run on | clock.ts dilateClocks, events.ts heldFrames | data and logs (round 91) |
 | A hit nothing says the launch of, though the end of its cast doesn't stop it, leaves after any hit-stop | clock.ts dilateClocks | **no reason found**: what isn't known has to be one or the other |
@@ -762,7 +763,7 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | Refused | Who meets it | Until |
 |---|---|---|
 | Enemy without attributes at the fight's level (20 of 451), without a Stagger bar (14) | nobody: no log fights one | never: there is no fight to compare |
-| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24) | 6 and 7 logs | stage 5 |
+| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24), `stageStagger` (Tower 22) | 6, 7 and 2 logs | stage 5 |
 | Enemy with a shield that takes whole hits, at the start (Gloomwald's Rage, also in Hard 32 and Tower 19) or by count (Hard 33's slug), one that halves damage (Hard 18's boss), or a break phase (Hard 10's and Hard 11's bosses) | 10, 3, 1 and 3 logs | someone wants a list for one: no simulation of a list has them |
 | Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
 | `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | the round on what a dodge and a failed one cost |

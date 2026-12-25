@@ -62,7 +62,7 @@ export const SCRIPTED_ENEMIES: Readonly<Record<string, string>> = {
 };
 
 /** The EnemyData fields a stage rule compiles onto an enemy (packages/data stageRules.ts, enemyFacts.ts). */
-export const STAGE_RULE_FIELDS = ["teamBuff", "statusRules", "breakPhases", "numberShield", "openingShield", "enrage", "revival"] as const satisfies readonly (keyof EnemyData)[];
+export const STAGE_RULE_FIELDS = ["teamBuff", "stageStagger", "statusRules", "breakPhases", "numberShield", "openingShield", "enrage", "revival"] as const satisfies readonly (keyof EnemyData)[];
 
 /** The criteria a stage fight meets (fightCategory), by id: each with why, for the views and the journal's counts. */
 export type CategoryCriterion = "high-difficulty" | "stage rule" | "rule not read" | "unread params" | "stage enemy";

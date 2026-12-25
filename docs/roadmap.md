@@ -27,6 +27,10 @@ only where it hides such a mechanism.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
   answers it in 40 min a slot. **Next:** run it for the pages' slots from round 126's lists. Its answers lean on the list
   it starts from: in Wulfgard's slot, lists begun from forms by hand beat the command's for Liino and Akekuri by 5 to 6%.
+  "The team without them" is no table of the pages (the owner, 2026-12-25: a search per operator is more than it's
+  worth there).
+- **What the contribution report leaves out, valued by teams without the operator** (the owner's idea, 2026-12-25;
+  details "What the credit leaves out"): a study once over a few teams, not a cost of every report.
 - **The gear loop's answers** under `casual` and `logs` for the player of round 119 (docs/design/rules.md "Where the
   player looks"), with round 126's lists.
 - **The README's rows without a cause** (round 120, its tables by operator and stage): Tower 22's jade orbs
@@ -77,8 +81,10 @@ only where it hides such a mechanism.
   Round 67: Typhoeus's unaided error (−44.7%) is mostly her aerial combo dropped behind older icons, her
   hover lost with it (−31.8% with the controlled operator's own combo outside the queue, held back): test 131.
   Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Round 106: a press uses its
-  icon up and an own combo may light it again, in both engines (docs/design/timeline.md). Next: an
-  ultimate's stop holds what its own operator has thrown, which both engines let land ("Time gates" 11); 12 and 13.
+  icon up and an own combo may light it again, in both engines (docs/design/timeline.md). Round 128: an
+  ultimate's stop holds what its own operator has thrown ("Time gates" 11), four attacks' projectiles fly; the
+  refusals sorted (no one cause left; perhaps 3 to 6 of the 21 points are a simulation's own error). Next: the
+  cooldown edge ("Time gates" 12), and Zhuang Fangyi's attack 2, held back.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss

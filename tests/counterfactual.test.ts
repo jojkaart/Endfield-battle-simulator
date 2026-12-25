@@ -61,11 +61,11 @@ describe("hitChanges", () => {
   });
 });
 
-describe("zmdlogs decisions --why-kept (9847: Liino's 75.44 s battle skill, kept as `needed`)", () => {
+describe("zmdlogs decisions --why-kept (9847: Liino's 74.88 s battle skill, kept as `needed`)", () => {
   it("cuts each kept tail and names the logged hits that lose their landing", () => {
     const fx = (devFixtures({ ids: ["9847"] })[0] as { fx: LogFixture }).fx;
     const text = whyKeptView(data, fx);
-    const line = text.split("\n").find((l) => /TAILKEPT Liino normal_skill \(placed at 75\.44\) \[needed\], cut:/.test(l));
+    const line = text.split("\n").find((l) => /TAILKEPT Liino normal_skill \(placed at 74\.88\) \[needed\], cut:/.test(l));
     expect(line, text.slice(0, 2000)).toBeDefined();
     expect(line).toMatch(/\d+ lose their landing/);
     expect(text).toMatch(/78\.36 +(?:LOST )?Liino normal_skill_projhit_hit logged 1099: plain 1099 \[normal_skill volley @78\.\d\d\] → mismatch - \[none/);

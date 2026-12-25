@@ -17,7 +17,7 @@ import { buttonVariants, excludes, loggedFrames, OWN_STOP_SCALE, skillStops, typ
 import { deathEvent, logClockHolds, replaySteps, revivalEvents, runEventStep, shieldSpEvent, stepCause, stepRank, stepWords, type LoggedStagger, type ReplayStep } from "./replaysteps.ts";
 import { replayRecorder, type RecorderState, type ReplayRecord } from "./replayrecord.ts";
 import type { ReplayOptions } from "./buffreplay.ts";
-import { type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
+import { castBuffs, type ReplayedCast, frameOf, keptPrevious } from "./castassembly.ts";
 import { LANDING_NEAR_FRAMES, pairKitLandings } from "./landingpairs.ts";
 import { endedWithTick, loggedTick } from "./holdinputs.ts";
 import { breakHoldStarts } from "./holds.ts";
@@ -389,7 +389,8 @@ interface PressEvidence {
  * 155.79 s, and her Artful Intent ends at the log's 181.00 s. Made only when all of these hold, so it never makes a
  * press the log doesn't support: the log has the press's own cast event (a slot press, not `unseen`: the enemy was there,
  * not one the kit or the slot reads as another skill); its skill can start then; the first logged hit after its
- * landing, or its operator's own first, comes within INFERRED_PRESS_MS; that hit lists a run of a decided game buff
+ * landing or after the frame its cast itself gives a buff at (castassembly.ts castBuffs: round 128, 8915 111.23 s,
+ * Liino's stance ATK at her frame 15, her soundwaves landing from 29), or its operator's own first, comes within INFERRED_PRESS_MS; that hit lists a run of a decided game buff
  * that starts after the hit before the press (round 47; before the landing until then); and the replay with the press has an instance of its kit buff applied between the press and that hit,
  * the replay without it none; and no other placed cast of the same operator and skill starts between the press and
  * that hit (it gives the buff itself: verified dbae's Liino, pressed at 2.95 s and placed at 5.70 s from her landings,
@@ -419,7 +420,9 @@ function inferredPress(ctx: TimelineContext, st: TimelineState, c: ReplayedCast,
   // on its own hits (round 47, c77c 104.88 s: Typhoeus's battle skill, its arrows unlogged; the next hit, 105.09 s,
   // Kay's, lists none of her buffs, her own at 105.22 s lists intensityup and hovering_atk from the press).
   const near = (h: LogHit | undefined): h is LogHit => h !== undefined && h.t - landsAt <= INFERRED_PRESS_MS;
-  const nexts = [ev.hits.find((h) => h.t >= landsAt), ev.hits.find((h) => h.t >= landsAt && h.operator === c.operator)].filter(near).filter((h, i, a) => a.indexOf(h) === i);
+  const kit = ctx.kits.get(c.operator);
+  const gives = (kit ? castBuffs(kit, c.skillId) : []).map((b) => ((f + b.frame) * 1000) / FPS).filter((t) => t < landsAt);
+  const nexts = [landsAt, ...gives].flatMap((from) => [ev.hits.find((h) => h.t >= from), ev.hits.find((h) => h.t >= from && h.operator === c.operator)]).filter(near).filter((h, i, a) => a.indexOf(h) === i);
   if (!nexts.length) return { refused: `no logged hit within ${INFERRED_PRESS_MS / 1000} s of its landing at ${(landsAt / 1000).toFixed(2)} s` };
   const refusals: string[] = [];
   const at = (h: LogHit) => `${(h.t / 1000).toFixed(2)} s, ${h.operator === c.operator ? "its own" : (ctx.data.operators[h.operator]?.name ?? h.operator)}`;

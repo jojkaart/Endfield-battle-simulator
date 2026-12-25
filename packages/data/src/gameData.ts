@@ -40,7 +40,7 @@ import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
 import { loadEnemyAttacks } from "./enemyAttacks.ts";
-import { loadBornStaggerScales, loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadRevivals, loadStageBornBuffs, loadStageTeamBuffs, loadWeaknessPoise } from "./stageRules.ts";
+import { loadBornStaggerScales, loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadRevivals, loadStageBornBuffs, loadStageStagger, loadStageTeamBuffs, loadWeaknessPoise } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -306,6 +306,12 @@ function build(): GameData {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "listed by a stage with a team buff, but no attributes");
     enemies[id] = { ...e, teamBuff };
+  }
+  // A stage's Stagger on its enemy and how long that lies then (stageRules.ts STAGE_STAGGER_BUFFS: Tower 22's).
+  for (const [id, { stageStagger, scales }] of Object.entries(loadStageStagger(PRIMARY, enemyAliases).rules)) {
+    const e = enemies[id];
+    if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "listed by a stage with a Stagger buff, but no attributes");
+    enemies[id] = { ...e, stageStagger, staticAttrs: scaled(id, e.staticAttrs, scales) };
   }
   // A number shield's team SP at its count's 0 (stageRules.ts loadNumberShieldSp) on the enemies whose shield takes
   // whole hits (enemyFacts.ts NUMBER_SHIELD_ENEMIES: Hard 33's slugs).

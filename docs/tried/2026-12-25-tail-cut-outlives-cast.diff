@@ -1,0 +1,39 @@
+tail cut outlives cast (2026-12-25): a replay's tail cut still drops what the cast has thrown when the cast itself is over.
+
+Base: 4cdd3d0fc53c464c31d03f647bc6c2f45b96ed33
+
+What it does: schedule.ts cancelCast keeps a replay's pinned end (replayCast `endsAt`) when another cast ends the skill, and
+advance.ts drops the cast's later landings at it before asking whether the cast still runs: a throw its own operator's
+ultimate holds (round 128) can be on its way then.
+
+Measured (round 128): 8056, the log it was made for, reads the same without it; no other log moved.
+
+Why dropped: nothing needs it. What would make it work: a log whose tail cut lands behind the ultimate that ended the cast.
+
+diff --git a/packages/engine/src/timeline/schedule.ts b/packages/engine/src/timeline/schedule.ts
+--- a/packages/engine/src/timeline/schedule.ts
++++ b/packages/engine/src/timeline/schedule.ts
+@@ -226,7 +226,9 @@ export function shiftClock(list: readonly Scheduled[], on: (c: Clock, x: Schedul
+  * (castBound past it); a jump on its timeline goes even at the frame (it would come after everything else there).
+  */
+ export function cancelCast(list: readonly Scheduled[], operator: string, index: number, frame: number, kept: (x: Scheduled) => boolean = () => false): readonly Scheduled[] {
+-  return list.filter((x) => kept(x) || !(ofCast(x, operator, index) && (x.kind === "jump" || (x.frame > frame && (castBound(x) ?? -Infinity) > frame))));
++  // A replay's tail cut (replayCast `endsAt`, the one pinned end) comes all the same: what the cast has thrown can still
++  // be on its way then, held by the ultimate that ended the cast.
++  return list.filter((x) => kept(x) || !ofCast(x, operator, index) || (x.kind === "jump" ? x.end === true && x.pinned === true : !(x.frame > frame && (castBound(x) ?? -Infinity) > frame)));
+ }
+ 
+ /**
+diff --git a/packages/engine/src/timeline/advance.ts b/packages/engine/src/timeline/advance.ts
+--- a/packages/engine/src/timeline/advance.ts
++++ b/packages/engine/src/timeline/advance.ts
+@@ -343,6 +343,9 @@ function runScheduled(ctx: TimelineContext, st: TimelineState, x: Scheduled): Ti
+       // Its cast's resets acted as it started.
+       return slowDown(ctx, st, x.operator, { ...timingOf(ctx, x.skill), resets: [], slowdowns: [{ ...x.slowdown, from: 0 }] }, x.frame, kitSkill(ctx, x.operator, x.skill).kind);
+     case "jump": {
++      // A replay's tail cut: none of the cast's later landings is in the log, its detached ones too, though the cast itself
++      // is over.
++      if (x.end && x.pinned) st = { ...st, scheduled: st.scheduled.filter((h) => !(h.kind === "hit" && !h.pinned && ofCast(h, x.operator, x.cast.index) && h.frame > x.frame)) };
+       // Only while that cast is still the operator's current action.
+       if (st.acting[x.operator]?.cast !== x.cast.index) return st;
+       if (x.then !== undefined) {

@@ -22,7 +22,7 @@ import { hitAt, hitCount } from "./hitlog.ts";
 import { breakHold, holdNewStatuses, operatorClockDue } from "./clock.ts";
 import { landingTargetsOf, onTarget, targetEnemy, withTarget } from "./targets.ts";
 import { followerModifiers } from "./reach.ts";
-import { withStageRules } from "./stagerules.ts";
+import { withStageRules, withStageStagger } from "./stagerules.ts";
 
 /** Whether a Stagger dealt broke the bar (dealPoise's `staggered` event). */
 const broken = (r: { readonly events: readonly BattleEvent[] }) => r.events.some((e) => e.type === "staggered");
@@ -897,6 +897,12 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
     };
     const r = dealPoise(ctx, st, hit.operator, resolveValue(ctx.data, build, panel, hit.skillId, kitHit.poise, landingSituation(scope, st, consumed)) * landedScale, hit.frame, landing);
     // The break holds every clock (engine assumption break-hold).
+    st = broken(r) ? breakHold(ctx, r.state, hit.frame) : r.state;
+    poiseEvents.push(...r.events);
+  }
+  // A stage's own Stagger for the damage it took (EnemyData.stageStagger: Tower 22's 5 per instance of Skill DMG).
+  if (ctx.enemy.stageStagger && withDamage && !away) {
+    const r = withStageStagger(ctx, st, hit.frame, hit.operator, kitHit.reaction ? null : kind);
     st = broken(r) ? breakHold(ctx, r.state, hit.frame) : r.state;
     poiseEvents.push(...r.events);
   }

@@ -37,8 +37,8 @@ describe("unaidedRun", () => {
   });
 
   it("tops up an ultimate the simulation's energy can't pay by default, and drops it under topUp false", () => {
-    // 5082: Yvonne's ultimate at 36.13 s, 141.8 of its 220 energy then (her combos never lit: no Final Strike on a
-    // Solidified enemy in time).
+    // 5082: Yvonne's ultimate at 36.13 s, 176.9 of its 220 energy then (141.8 until round 128 gave her attack 3's shots
+    // their flight, whose late start had cost the run a chain).
     const f = devFixture("5082");
     const ult = (r: UnaidedRun) => r.presses.find((p) => p.skillId === "chr_0017_yvonne_ultimate_skill") as UnaidedPress;
     const topped = ult(unaidedRun(data, "5082", { ...f }));
@@ -46,7 +46,7 @@ describe("unaidedRun", () => {
     expect(topped.start).toBeGreaterThanOrEqual(topped.logged);
     expect((topped.start as number) - topped.logged).toBeLessThan(10);
     expect(topped.gate).toBe("energy");
-    expect(topped.short).toBeGreaterThan(50);
+    expect(topped.short).toBeGreaterThan(30);
     const strict = ult(unaidedRun(data, "5082", { ...f }, { topUp: false }));
     expect(strict.start).toBeNull();
     expect(strict.dropped).toMatch(/needs 220 ultimate energy/);
@@ -222,7 +222,8 @@ describe("unaided holds", () => {
     expect(runs.get("none")?.holds).toBeUndefined();
     expect(runs.get("pauses")?.holds).toEqual({ pause: 109, hidden: 0 });
     expect(unaidedRun(data, "2ca3", fx, { replay }).holds).toEqual({ pause: 109, hidden: 0 });
-    expect(runs.get("hidden")?.holds?.hidden).toBeGreaterThan(200);
+    // 254 frames until round 128, 200 since (its flights and the own stop): the check needs fewer of them.
+    expect(runs.get("hidden")?.holds?.hidden).toBeGreaterThan(150);
   });
 
   it("keeps Typhoeus hovering through the pause: her floating attacks as logged, not as ground attacks", () => {

@@ -26,11 +26,15 @@ describe("Mimino's kit", () => {
     expect(mine(st, "ultimate_skill").filter((h) => h.hitId === P + "ult1_projhit")).toHaveLength(36);
   });
 
-  it("the combo sets the Defender off: the explosion (battle-skill damage, the battle skill's atk_scale2 × 1.25 at P5) 37 frames after the press", () => {
+  it("the combo sets the Defender off: the explosion (battle-skill damage, the battle skill's atk_scale2 × 1.25 at P5) 37 frames after the press, her own ultimate's stop holding the bomb (docs/design/timeline.md)", () => {
     const press = st.casts.find((c) => c.operator === M && c.skill === P + "combo_skill");
     const boom = mine(st, "normal_skill").filter((h) => h.hitId === "explosion");
     expect(boom).toHaveLength(1);
-    expect(boom[0]?.frame).toBe((press?.frame ?? 0) + 37);
+    // The example presses her ultimate while the bomb is out: its 60 frames of stop hold her own entity.
+    const ultimate = st.casts.find((c) => c.operator === M && c.skill === P + "ultimate_skill");
+    expect((ultimate?.frame ?? 0) - (press?.frame ?? 0)).toBeGreaterThan(7);
+    expect((ultimate?.frame ?? 0) - (press?.frame ?? 0)).toBeLessThan(37);
+    expect(boom[0]?.frame).toBe((press?.frame ?? 0) + 37 + 60);
   });
 
   it("MOVE 2 only while a Defender sticks: the second MOVE 1 and MOVE 2 detonate it, MOVE 1 deals nothing", () => {
@@ -49,7 +53,7 @@ describe("Mimino's kit", () => {
     expect(new Set(inArmed.map(ampOf))).toEqual(new Set([1.1]));
     // MOVE 2 inside the Armed DEF-Zone's 10 s: the Armed one (priority 1) keeps acting; after it, the Temp one's 0.07.
     expect(mine(st, "normal_skillcombo").map(ampOf)).toEqual([1.1]);
-    const late = example.rotation.map((a) => (a.skill === P + "normal_skill" && a !== example.rotation[0] ? { ...a, at: 14 * 30 } : a.skill === P + "normal_skillcombo" ? { ...a, at: Math.round(15.2 * 30) } : a));
+    const late = example.rotation.map((a) => (a.skill === P + "normal_skill" && a !== example.rotation[0] ? { ...a, at: 16 * 30 } : a.skill === P + "normal_skillcombo" ? { ...a, at: Math.round(17.2 * 30) } : a));
     const st2 = run(example, late);
     const move2 = mine(st2, "normal_skillcombo")[0];
     expect(move2 && ampOf(move2)).toBe(1.07);
@@ -68,9 +72,12 @@ describe("Mimino's kit", () => {
   it("Star of Tomorrow: her Vulnerable stacks give the team Physical DMG +dmg_up (one layer at a time)", () => {
     const boom = mine(st, "normal_skill").find((h) => h.hitId === "explosion");
     const withIt = landedHits(st).filter((h) => h.operator === M && h.modifiers.some((m) => m.source.includes("Star of Tomorrow")));
-    // From the explosion's own Vulnerable (abilityEvent 206 runs before its output) on.
-    expect(withIt[0]?.frame).toBe(boom?.frame);
+    // From her first Vulnerable on (abilityEvent 206 runs before the output of the hit that gives it): the ultimate's
+    // Lift, which comes before the explosion her own stop holds.
+    const lift = mine(st, "ultimate_skill").find((h) => h.hitId === "hit");
+    expect(lift && boom && lift.frame < boom.frame).toBe(true);
+    expect(withIt[0]?.frame).toBe(lift?.frame);
     // Chen's hits before any Vulnerable of Mimino's don't have it.
-    expect(landedHits(st).filter((h) => h.operator === C && boom && h.frame < boom.frame).some((h) => h.modifiers.some((m) => m.source.includes("Star of Tomorrow")))).toBe(false);
+    expect(landedHits(st).filter((h) => h.operator === C && lift && h.frame < lift.frame).some((h) => h.modifiers.some((m) => m.source.includes("Star of Tomorrow")))).toBe(false);
   });
 });

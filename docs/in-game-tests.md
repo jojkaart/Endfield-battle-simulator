@@ -145,6 +145,16 @@ goes under the entry, and a solved one moves to "Results".
    shots, on an enemy without Nature Infliction. In 13 the enemy carries none at the cooldown's end. In c77c (47.63 s) a
    burst made 0.5 s before the end shows its damage 0.5 s after it. What does happen there: her grounded attacks and her
    teammates' attacks and skills.
+5. **Arcane's fourth attack hits twice while Si's Inksoul is out** (round 128, not asked yet). Her attack 4 is four quick
+   pairs of hits, and with an Inksoul standing the log often shows each of them twice, at full damage: 30 of 43 casts in
+   nine fights, against 3 of 215 without one (all three against Ruan Yi, 94e2). Si's text
+   says the opposite: "when dealing DMG or applying effects to both the Inksoul and the host, only 1 instance of the DMG
+   or effect is dealt". No other attack does it clearly, not Arcane's own four others, her skills or combo, nor anybody
+   else's. In the game's data her attack 4 differs from them: it first gathers the enemies within 5 m of where she
+   strikes into a list and then hits the list. Within one Inksoul some of her attacks are doubled and some aren't
+   (c83c: 7.2 s yes, 11.5 s no; 6a02: 7.4 yes, 18.1 no), whoever is controlled, early or late in it. It is worth 0.1 to
+   0.3% of a fight (1.4% in a7a7), so nothing hangs on it yet. The guess: the attack reaches the Inksoul only when it
+   stands near enough to the enemy. What decides it, and is it a bug of the game's?
 
 ## The queue: the tests that decide the most now
 

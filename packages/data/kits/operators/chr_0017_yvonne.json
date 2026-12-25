@@ -61,10 +61,11 @@
           "value": {
             "talent": 0,
             "key": "dmg_up"
-          }
+          },
+          "decorations": ["finalStrike"]
         }
       ],
-      "note": "buff_chr_0017_yvonne_talent_1_valid: 15 s (literal duration), stackingType 4. Its buffEvent 5 ComboCacheAction maps the basic-attack input to attack5 while it's enabled (the loader sets basicAttack from it: S8); abilityEvent 30 + CheckSkillId attack5 -> CreateBuffAttachingSkill _talent_1_valid_up (DamageScaleProcessor NormalCalcZone +dmg_up) for that cast; attack5 ends it at frame 21 (FinishBuffAction). Kit: consumed by the next basic cast, which the mapping makes attack5 (a finisher, also of kind basic and not mapped, would consume it too: an edge case, noted in the report). How long the mapping holds (the whole buff, or the ComboCacheAction's cacheTime 0.5 s): in-game test 79; the kit takes the whole buff."
+      "note": "The DMG is attack5's alone (its cast's own buff, below), a Final Strike: said here for the log check, which near the buff's change tries a hit of any basic cast with it (5082ceaffad1 31.32 s: attack 3's shot, still flying as the bomb hits, 6639 without; round 128). buff_chr_0017_yvonne_talent_1_valid: 15 s (literal duration), stackingType 4. Its buffEvent 5 ComboCacheAction maps the basic-attack input to attack5 while it's enabled (the loader sets basicAttack from it: S8); abilityEvent 30 + CheckSkillId attack5 -> CreateBuffAttachingSkill _talent_1_valid_up (DamageScaleProcessor NormalCalcZone +dmg_up) for that cast; attack5 ends it at frame 21 (FinishBuffAction). Kit: consumed by the next basic cast, which the mapping makes attack5 (a finisher, also of kind basic and not mapped, would consume it too: an edge case, noted in the report). How long the mapping holds (the whole buff, or the ComboCacheAction's cacheTime 0.5 s): in-game test 79; the kit takes the whole buff."
     },
     {
       "id": "ult_state",
@@ -383,6 +384,7 @@
     },
     {
       "skillId": "chr_0017_yvonne_attack3",
+      "dataOverride": { "lands chr_0017_yvonne_attack3_projhit": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit." },
       "label": "Basic attack 3",
       "damageType": "basic",
       "available": {
@@ -397,9 +399,14 @@
             "atk_scale"
           ],
           "frames": [
-            6
+            18
           ],
-          "launch": 6
+          "launch": 6,
+          "detached": true,
+          "events": ["chr_0017_yvonne_attack3_projhit"],
+          "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
+          "dataOverride": { "frames": "The landing, not the launch: the shot leaves at frame 6 and the data has no speed for it (see the note)." },
+          "note": "The three shots' flight from the logs (round 128): 8 casts in 2 logs whose start the steps before and after fix within 3 frames: medians 17.6, 20.8 and 24.4 frames after the start (quarters 17.0–18.9, 20.1–21.5, 23.2–25.2), 12 frames after each launch. The steps before and after are shots too, taken to arrive at once: these fly 12 frames longer than those. scripts/probes/timing/flight-times.ts."
         },
         {
           "id": "projhit2",
@@ -407,9 +414,13 @@
             "atk_scale"
           ],
           "frames": [
-            9
+            21
           ],
-          "launch": 9
+          "launch": 9,
+          "detached": true,
+          "events": ["chr_0017_yvonne_attack3_projhit"],
+          "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
+          "dataOverride": { "frames": "The landing, not the launch at frame 9: as the first shot." }
         },
         {
           "id": "projhit3",
@@ -417,9 +428,13 @@
             "atk_scale"
           ],
           "frames": [
-            12
+            24
           ],
-          "launch": 12
+          "launch": 12,
+          "detached": true,
+          "events": ["chr_0017_yvonne_attack3_projhit"],
+          "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
+          "dataOverride": { "frames": "The landing, not the launch at frame 12: as the first shot." }
         }
       ]
     },

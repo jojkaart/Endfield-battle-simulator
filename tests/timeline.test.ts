@@ -2138,8 +2138,8 @@ describe("jumps in a skill's timeline", () => {
     expect(at(20)).toBe(250);
     expect(at(100)).toBeUndefined();
     expect(at(220)).toBe(250 - 178);
-    // Cut at 5: launched at 2 it runs anyway; at 20 it never comes out.
-    expect(at(2, 5)).toBe(250);
+    // Cut at 5: launched at 2 it runs anyway, held by the stop of the ultimate that cut it; at 20 it never comes out.
+    expect(at(2, 5)).toBe(250 + (data.skills[L + "ultimate_skill"]?.timing?.slowdowns[0]?.scales.length ?? 0));
     expect(at(20, 5)).toBeUndefined();
   });
 

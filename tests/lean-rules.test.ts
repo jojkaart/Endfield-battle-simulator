@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
 
@@ -320,6 +320,46 @@ describe("time standing still", () => {
     const triggers = [when("short", onCast("battle"), gives("short"))];
     const { landed } = play({ a: { skills: { burst } }, b: { skills: { long: { kind: "battle", hits: [{ at: 28 }] } }, buffs, triggers } }, [[0, "b.long"], [10, "a.burst"]]);
     expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
+  });
+
+  const throws: Act = { kind: "battle", hits: [{ at: 28, detached: true, thrown: true }] };
+
+  it("holds what the caster of an ultimate has thrown, for all of its stop, and neither what is on their body nor what this cast throws", () => {
+    const lands = (kind: Act["kind"], thrown = throws) =>
+      play({ a: { skills: { throws: thrown, stops: { kind, hits: [{ at: 12, detached: true, thrown: true }], timing: slowdown(30) } } } }, [[0, "a.throws"], [10, "a.stops"]]).landed.map(([frame, what]) => [frame, what]);
+    expect(lands("ultimate")).toEqual([[22, "a.stops 1"], [58, "a.throws 1"]]);
+    expect(lands("ultimate", { kind: "battle", hits: [{ at: 28, detached: true }] })).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
+    // A combo's slow-down names what its caster has thrown.
+    expect(lands("combo")).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
+  });
+
+  it("holds what a trigger throws as what a skill does, and what waits for an entity it has sent out, from its launch on", () => {
+    const thrown = { kind: "hits", hits: [hitOf("thrown", { at: 25, thrown: true })] } as const;
+    const onArrival = { kind: "hits", hits: [hitOf("arrived", { at: 0 })] } as const;
+    const lands = (trigger: KitTrigger, ultimateAt: number) => {
+      const { landed } = play({ a: { skills: { throws: { kind: "battle", hits: [] }, burst }, triggers: [trigger] } }, [[0, "a.throws"], [ultimateAt, "a.burst"]]);
+      return landed.find(([, what]) => what !== "a.burst 1")?.[0];
+    };
+    expect(lands(when("throws", onCast("battle"), thrown, { skill: "a.throws" }), 10)).toBe(55);
+    const waits = (more: Partial<KitTrigger>) => when("waits", onCast("battle"), onArrival, { skill: "a.throws", delay: 25, ...more });
+    // The ultimate cuts its cast short, so what hasn't left it by then never comes.
+    expect([lands(waits({ detached: true, launch: 10 }), 10), lands(waits({ detached: true, launch: 11 }), 10), lands(waits({}), 10)]).toEqual([55, undefined, undefined]);
+    // Of what nobody says left the cast, nobody says it is thrown.
+    expect(lands(waits({ detached: true }), 10)).toBe(25);
+  });
+
+  it("holds a throw for each frame once, whichever stops share it", () => {
+    // Under a teammate's stop from 5 to 35 and its operator's own from 10 to 40, it needs 23 frames more after both.
+    const free = { kind: "ultimate", energy: 0, hits: [], timing: { ...slowdown(30), showFrames: 0 } } as const;
+    const lands = (own: number, other: number, combo?: number) => {
+      const a = { skills: { throws, combo: { kind: "combo", hits: [], timing: slowdown(18) }, burst: free } } as const;
+      const presses = [[0, "a.throws"], [own, "a.burst"], [other, "b.burst"], ...(combo === undefined ? [] : [[combo, "a.combo"] as const])] as const;
+      return play({ a, b: { skills: { burst: free } } }, [...presses].sort((x, y) => x[0] - y[0])).landed.find(([, what]) => what === "a.throws 1")?.[0];
+    };
+    expect([lands(10, 5), lands(5, 10), lands(5, 35)]).toEqual([63, 63, 88]);
+    // Its operator's combo doesn't hold it, so the ultimate that cuts the combo short holds it whole.
+    expect(lands(10, 80, 5)).toBe(58);
+    grid({ own: [4, 12, 27, 28], other: [3, 12, 20, 33, 42, 57], combo: [2, 11, 26] }, ({ own, other, combo }) => lands(own, other, combo));
   });
 
   it("starts an ultimate only once the cinematics of those before it are over, and any other skill inside one", () => {

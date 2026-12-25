@@ -199,6 +199,14 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
+7. **Liino's volley is dropped in the air** (round 128). Her stance's
+   volley of six flies about 15 frames, as her soundwaves do, and the kit has
+   it so since. Her combo and the stance's end stop what isn't launched yet
+   (`cancelHits`: the game ends the buffs that launch), but a trigger's
+   hits carry no launch, so the engines drop what is already flying too:
+   a volley of ten seconds for a combo pressed in the half second between.
+   **Fix:** a `launch` on a trigger's hits, and cancelHits sparing what is past
+   it, in both engines. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -265,8 +273,7 @@ hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimi
   4aa7, 9238's team, has none. They are nearly all of both fights' error: Mimino 17.7 of 18.1 points and
   9.7 of 10.5, Lifeng 17.4 of 17.0, Pogranichnik 11.2 of 11.7 and 15.1 of 14.9, 2523's Endministrator 23.4 of 27.5
   matched. Outside a Stagger other hits land in full: which side a hit reaches seems to decide it, and no log records that. **Not modelled**, so a simulation there reads too high: the reduction (the boss's
-  BuffData, `buff_eny_0133*`, isn't fetched) and the stage's extra Stagger per skill hit (`zmdlogs screen`: poise 5, cd
-  0.05). **Still possible:** the share of hits an orb takes per operator, as a kit's reach share; 2523's Endministrator
+  BuffData, `buff_eny_0133*`, isn't fetched; the stage's extra Stagger is modelled since round 128). **Still possible:** the share of hits an orb takes per operator, as a kit's reach share; 2523's Endministrator
   (the virtual id, chr_0002_endminm), whose build the orbs' hits had kept from fitting (`zmdlogs fit-build 2523
   --operator Endministrator --levels`: best ×0.95), fitted without them.
 - **Open: the explosion's Vulnerable stacks** (one, as the text; the data's combo_skill_frozen adds its own
@@ -368,7 +375,7 @@ Stagger bar that fills later than the log's, no rule of their own.
 check's 21.0 (16.3 before the refills cut it): the 19 kit fights 17.4
 against 19.8, and 19.2 with every press made, so late presses; the 16
 stage fights 13.3 against 22.3, 15.6 with every press made: 2523 and 9238
-carry 69 of the 144 s (Tower 22's rule below). Tower 19's boss lay down
+carry 69 of the 144 s (Tower 22's rule below, modelled since round 128). Tower 19's boss lay down
 for half its time until its born buff was read (PoiseRecTimeScalar +1:
 16 s, not 8; 489c, 9847).
 
@@ -415,10 +422,125 @@ press, and the follow-ups give the layers. c4f3 and 99fb: no cause yet
 (2) *Tower 22's extra Stagger* (2523, 9238; eight Lifts and Knock Downs, 5
 to 45 over, and four of the refused ones and Breaches): "For every instance
 of Skill DMG … 5 additional Stagger", cd 0.05 s
-(`buff_tower_022_extra_poise_on_skill_dmg_hit`), a stage rule not
-modelled. (3) *No cause yet:* 04d4 102.99, 131.17 (+20) and 515.46 s
+(`buff_tower_022_extra_poise_on_skill_dmg_hit`), a stage rule modelled
+since round 128 (EnemyData.stageStagger, tests/stage-stagger.test.ts), with
+the buff's Stagger 2.5 times as long. (3) *No cause yet:* 04d4 102.99, 131.17 (+20) and 515.46 s
 (−36: the bar the same before and after), 0c14 58.09 (+18), a9d7 154.03
 (+25), ad7f 38.17 (+20), de6a 36.13 s (+18).
+
+**Round 128: which refusals cost, and why (−21.3%, 52 kit and 45 stage
+fights).** Counted at c0ff2190 (`node
+scripts/probes/unaided/first-causes.ts`; the shut windows followed back by
+`window-causes.ts` beside it). Obeying one gate and making every other
+refused press at its logged frame, the mean error of kit / stage fights:
+
+| obeyed | kit | stage | first causes, kit (the check shows it too) | stage |
+|---|---|---|---|---|
+| nothing (every press made) | −8.4% | −7.3% | | |
+| shut window | −13.2 | −10.2 | 70 (27), 24 fights | 52 (16) |
+| cast lock | −11.2 | −9.3 | 466 (350) | 315 (245) |
+| icon queue | −9.6 | −9.4 | 79 (51) | 90 (46) |
+| cooldown | −8.2 | −7.6 | 10 | 8 |
+| energy | −8.1 | −7.6 | 2 | 2 |
+| everything | −21.6 | −21.0 | | |
+
+*The shut windows, by what shut them* (cases in kit + stage fights, what
+making these presses alone gives back, points of the mean ± se):
+
+| cause | cases | kit | stage |
+|---|---|---|---|
+| (a) the trigger came up to 1.7 s before our cooldown's end and was lost | 14 + 11 | 0.59 ± 0.07 | 0.91 ± 0.37 |
+| (b) the check's window is shut too, no trigger just before | 13 + 6 | 1.24 ± 0.42 | 0.67 ± 0.57 |
+| (c) open in the check, each its own story (a chain step missed, a status gone) | 21 + 15 | 1.69 ± 0.68 | 0.14 ± 0.68 |
+| (d) the opener due within a frame of the press | 14 + 7 | 0.38 ± 0.50 | 0.03 |
+| (e) Snowshine's counter bash, an enemy's attack nobody logs (2fd9) | 4 | | 0.30 |
+| (f) the opener on its way when its operator's own ultimate starts (1a77, 8056) | 4 | 0.18 | 0 |
+| (g) the opening cast cut short in the log | 7 | 0.03 | 0.17 |
+| (h) Kay's weapons, whose touch nobody presses | 4 | 0.04 | 0.06 |
+| (i) a battle skill cut by a basic attack placed inside it | 2 | 0.01 | 0 |
+
+(f) is fixed (docs/design/timeline.md "What an operator has thrown under
+their own stop"). (a) is "Time gates" item 12: as if our cooldowns ended
+about 0.1 s late with no teammate's stop beside the press that set them
+(3 of 476 combo presses came earlier still) and 0.4 s late beside one (11
+of 606 earlier): the placement puts such a press late, most likely. Not
+checked case by case; the rival reading, a trigger in the cooldown's last
+0.5 s is kept, gave −27.0 points in one half of the fights and +3.7 in the
+other. (b) has 1cd1's Ardelia at 10.33 s, 28.7 points of her fight and the
+largest single one but for 5082's: nothing is logged before 10.99 s (the boss's opening
+number shield, most likely), so no log shows the Final Strike that lit her
+icon. The next: 5082 35.27 (29.2, a flight, below), a1aa 50.63 (26.6), 0eef 6.77
+(25.1), bb80 17.13 (17.4), db87 32.57 (15.2), fc63 35.97 (14.2), 00ae
+54.97 s (13.7).
+
+*The other refusals* (each made alone, kit / stage): a Finisher on an
+enemy not Staggered yet 14 + 13 cases 0.92 / 0.75; a skill its kit has
+unavailable 16 + 20, 0.29 / 0.95; a chain step the chain isn't at 58 + 47,
+0.14 / 2.32 (c627 alone 1.4); icons that came up together 19 + 33, 0.46 /
+0.89, the queue's others 17 + 16, 0.78 / 1.58 (c627 alone 1.0); another's
+ultimate 8 + 4, 0.26 / 0.45 (4a64, dbae and f00d, whose ultimates the
+placement puts over each other). The locks' first causes made as a class
+give nothing (a chain step alone −0.22 / −2.47): their cost is what
+the late press shuts later.
+
+*One cause under several of these, fixed in part:* **a flight the kits
+had as none.** A projectile's launch frame is in the data and its speed
+isn't, so a kit had it land at launch; the log's hit then put the cast's
+start half a second late, and the next step came too early for the chain.
+5082's Yvonne (attack 3's shots fly 12 frames beyond an ordinary shot's)
+lost a whole chain by it: −71.0 → −41.8% with the flight. Measured from
+casts whose start another hit or a listed buff gives (`node
+scripts/probes/timing/flight-times.ts`): Zhuang Fangyi's, Kay's and
+Yvonne's attack 3, Liino's battle skill. The others are under 0.15 s but
+for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58 casts).
+**Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
+and no development log shows why
+(docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
+Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
+stance ATK's logged start, 25 casts in 18 logs); what is left of it:
+"Known model errors" 7.
+**Can't be measured:** Perlica's and Gilberta's chains and most of
+Tangtang's, where every step flies: no hit says when the cast began.
+
+*Repeated chain steps:* the log check places the same step of a chain
+twice, or two steps at once, for Arcane (attack 3 or 4, 33), Si 26,
+Typhoeus 15, Laevatain 11 and Tangtang 10. Arcane's 33 are mostly one attack 4 whose
+hits come twice while Si's Inksoul stands (docs/in-game-tests.md,
+"Oddities to think about with the owner" 5); the others aren't looked into. First steps
+right after a Final Strike come 280 to 450 ms before the chain's window
+(Rossi, Perlica, Typhoeus, Zhuang Fangyi): a dash, perhaps (test 133).
+
+*With every press made, weaker hits, not fewer.* The check at expected crits is
+−1.8 ± 0.5 / −1.3 ± 0.5% against the log; the simulation on time −6.3 ± 1.3 /
+−5.8 ± 1.4% against that check: weaker −4.9 / −4.7, fewer −1.5 / −1.5. By
+what the hits lack, a mean share of the fight: Staggered 0.49 (Tower 22's
+two fights 14.0 and 11.9 before its rule was read, 9a80 12.4), Liino's Cosmovoice
+Amp 0.34, Arts Susceptibility 0.28, Si's ultimate's Amp 0.26, Corrosion's
+levels 0.21, Rossi's combo Crit 0.14. Each is one or two fights' (2ca3,
+25db, 2ffa, 802e), none a modifier the simulation gets wrong throughout.
+
+*The four fights that lose most by one thing,* looked at one by one: 5082
+is the flight above, the only cause others share. 25db (−38.9%): the bar is
+17 of 320 short of a Stagger when Arcane's Finisher comes at 46.97 s, so
+neither it nor the second ultimate its energy pays happens. 1cd1 (−34.8%):
+the unlogged opener above. 2ca3 (−3.4%): its Amp share is a whole-game
+pause's. Each is its fight's own; nothing built.
+
+*How much of the 21% is a simulation's own error?* A sober estimate, not a
+measurement. About 13 to 14 points hang on presses made at a logged frame
+a few frames before our gate opens, and on what follows. Three quarters of
+the locks and a third of the windows are refused in the log check too:
+where the log's hits put the cast, not what a player did. A simulated
+player presses when he may, so a rotation or a rule list doesn't pay
+these; it pays a gate that is wrong by itself, of which we know (a)'s
+0.6 to 0.9 points at most and the flights. The remaining 7 to 8 points: 1.5
+are the log check's own error and lucky crits, 1.2 to 1.3 the hidden
+holds a simulation doesn't get, and about 5 weaker or missing hits,
+part of them teammates' own attacks and the bosses' interrupted
+weaknesses. So 3 to 6 points, perhaps, are errors a team comparison also has,
+the rest is the replaying. The uncertainty is as large as the number: a
+single press carries 10 to 30 points of its fight, and the mean over 97
+fights has a standard error of about 2.
 
 **Not looked into (round 99):** 8bca went from −39.8 to −44.2% when
 Typhoeus's icon began to come up at her cooldown's end (kit assumption
@@ -2110,26 +2232,22 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    before Si's ultimate resets the team's combos. **Unexplained:** b7b3, two seal hits of Arcane's (4.95 and 7.15 s, the
    second as her ultimate's stop ends) for one combo event.
 
-   **For a round of its own: the ultimate's stop holds what its own operator has thrown, and both engines let it land
-   inside** (docs/design/timeline.md "Which clock each hold holds", "Own ultimate stop: no"), so a simulation has
-   those hits up to two seconds early.
-   - What the logs show (`node scripts/probes/timing/own-throws.ts`): of 121 hits due inside their thrower's own
-     ultimate stop, 119 come after it, and those of one throw as far apart as they would have been (e989's Si: eight
-     over 0.8 s; dbae's Typhoeus: six over 1.7 s). The other two are logged in the stop's first 30 ms. They are Si's
-     combo (12 casts), Typhoeus's (4), Tangtang's battle skill (2), Arcane's combo (2) and one basic attack each of
-     Gilberta, Wulfgard and Typhoeus.
-   - Which kits: twenty have an ultimate that stops the others and something thrown; the probe lists them. The ones to
-     watch are Si's and Typhoeus's combos, Tangtang's and Zhuang Fangyi's battle skills.
-   - What the round needs: the rule in both engines (what a stop holds, by what was thrown before it), the placement,
-     which must then start such a cast earlier and may need `beforeOwnUltimate` no longer, the summons and auras that
-     belong to an operator but aren't thrown (Liino's field, Laevatain's sword), and a throw of the ultimate's own,
-     which the stop can't hold.
+   **Fixed (round 128): the ultimate's stop holds what its own operator has thrown** (docs/design/timeline.md "What an
+   operator has thrown under their own stop"), in both engines; until then a simulation had those hits up to two
+   seconds early. The placement needed no change: `beforeOwnUltimate` already starts such casts before the ultimate.
+   Tried beside it and dropped: a cut tail's landings outliving their cast
+   (docs/tried/2026-12-25-tail-cut-outlives-cast.diff) and the tail guards by the unheld frame
+   (docs/tried/2026-12-25-tail-guards-unheld.diff).
+   **Still possible:** Laevatain's and Yvonne's combo hits come from a buff whose holder the files don't settle
+   (targetSource 4 in a projectile's or an entity's own file), so they still go on inside their own ultimate.
 12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
    79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
    0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely
    the same edge. **Ruled out:** one shift for every cooldown (of the triggers in the last 0.1 s before our end only 8 of 19 were
    pressed). **Still possible:** the press that set the cooldown placed late beside another's combo or ultimate (8 of
-   17 early ones pressed there, 2 of 11 elsewhere).
+   17 early ones pressed there, 2 of 11 elsewhere). Round 128: over all presses the end fits best 0.1 s sooner with no
+   teammate's stop beside the press that set it (3 of 476 come earlier still) and 0.4 s sooner beside one (11 of 606);
+   25 shut windows of the unaided simulation hang on it ("Round 128: which refusals cost").
 13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
    no trigger without it (round 102). Not looked into.
 14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change** (round 77 fixed Rossi's;

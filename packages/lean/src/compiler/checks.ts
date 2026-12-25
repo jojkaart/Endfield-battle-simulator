@@ -90,11 +90,12 @@ function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
   // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above): what an
   // interrupted attack costs its Stagger bar, what the end of its life brings the team, which no fight here reaches.
   const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, revival: _revival, attacks: _attacks, ...others } = more;
-  const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, ...rest } = others;
+  const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, stageStagger, ...rest } = others;
   gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
   gaps.lackIf(breakPhases, id, "the enemy's break phase");
   gaps.lackIf(openingShield ?? numberShield, id, "the enemy's shield that lets no damage through");
   gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
   gaps.lackIf(teamBuff, id, "the stage's buff on the team");
+  gaps.lackIf(stageStagger, id, "the stage's own Stagger on the enemy");
   gaps.rest(rest, "enemy", id);
 }

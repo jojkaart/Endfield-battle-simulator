@@ -85,7 +85,7 @@ export interface Jump {
 const OF_A_HIT: ReadonlySet<string> = new Set<keyof KitHit>([
   ...(["applies", "atkSnapshot", "base", "bonuses", "branch", "buffs", "count", "damageType", "detached", "dive", "element", "energy", "extraScale"] as const),
   ...(["factor", "finalStrike", "fixedDamage", "followsControlled", "frames", "framesEvery", "world", "gains", "heals", "id", "if", "landedCount"] as const),
-  ...(["launch", "poise", "poiseControlledOnly", "poiseOnly", "reaction", "requires", "scale", "scaleValue", "sp", "spBeforeDamage", "spKind", "status", "zoneScale"] as const),
+  ...(["launch", "poise", "poiseControlledOnly", "poiseOnly", "reaction", "requires", "scale", "scaleValue", "sp", "spBeforeDamage", "spKind", "status", "thrown", "zoneScale"] as const),
 ]);
 
 export class Hits {
@@ -143,7 +143,7 @@ export class Hits {
     const where = `${of.where} hit ${hit.id}`;
     const reader = { ...of, where, event: ofSkill ? NUMBERS_OF_A_HIT.ofSkill : NUMBERS_OF_A_HIT.ofTrigger };
     const { applies, atkSnapshot, branch, buffs, damageType, detached, dive, element, energy, finalStrike, fixedDamage, world, gains, heals, id, if: when } = hit;
-    const { landedCount, launch, poise, poiseControlledOnly, poiseOnly, reaction, requires, sp, spBeforeDamage, spKind } = hit;
+    const { landedCount, launch, poise, poiseControlledOnly, poiseOnly, reaction, requires, sp, spBeforeDamage, spKind, thrown } = hit;
     team.gaps.unknown(hit, OF_A_HIT, "hit", reader.where);
     const { kind: _burstOrReaction, element: _itsElement, level: _level, ...restOfReaction } = reaction ?? {};
     team.gaps.rest(restOfReaction, "hit.reaction", reader.where);
@@ -186,6 +186,7 @@ export class Hits {
       times: landings.times,
       leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
       clock: half === "damage" ? "enemy" : world ? "world" : "own",
+      thrown: thrown === true && half !== "damage" && !world,
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.
       condition: when && "castLink" in when ? null : expressions.condition(when, { ...reader, event: [] }),
       otherwise,
@@ -419,8 +420,8 @@ export class Hits {
 
 /** What an entry of the schedule says of its hit, the same for all of a branch. */
 function comesAs(hit: KitHit): string {
-  const { count, detached, frames, framesEvery, launch, requires, world } = hit;
-  return JSON.stringify([count, detached, frames, framesEvery, launch, requires, world, usesUpInfliction(hit)]);
+  const { count, detached, frames, framesEvery, launch, requires, thrown, world } = hit;
+  return JSON.stringify([count, detached, frames, framesEvery, launch, requires, thrown, world, usesUpInfliction(hit)]);
 }
 
 function usesUpInfliction(hit: KitHit): boolean {

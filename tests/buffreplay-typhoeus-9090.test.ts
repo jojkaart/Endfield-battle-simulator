@@ -37,8 +37,9 @@ describe("Liino in the replay: volleys from the log, End Stance before a battle 
     const volleys = fx.hits.filter((h) => h.operator === L && h.event === "chr_0035_liino_normal_skill_projhit_hit");
     expect(volleys).toHaveLength(60);
     const landed = volleys.filter((h) => !("unknown" in r.replay.landing(h)));
-    // All but the first volley's two after Arcane's combo stop at 2.5 s (the replay's lands 4 before it).
-    expect(landed.length).toBeGreaterThanOrEqual(58);
+    // All but the first volley's six: her opening battle skill began 0.69 s before the log, the replay plays it at 0, so
+    // its volley comes that much later and behind Arcane's combo stop at 2.5 s (3.17 s for the logged 2.07 s).
+    expect(landed.length).toBeGreaterThanOrEqual(54);
     // Round 53: her ultimate's own forced Electrification (Electrifying Extravaganza, 65.03 s) opens no window of her
     // combo (combo_on_reaction `by: teammate`): 24 such windows over the development logs, 0 pressed.
     const opened = (r.replay.windowEvents ?? []).filter((e) => e.key === L && ["opened", "refreshed", "replaced"].includes(e.kind) && Math.abs(e.frame / FPS - 65.03) < 0.1);
