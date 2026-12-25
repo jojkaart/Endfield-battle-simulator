@@ -117,7 +117,7 @@ describe("the reporter in a real vitest run (EFSIM_TEST_DIAG)", () => {
     expect(r.stdout).toMatch(/\] TIMEOUT file\.test\.mjs .*\n {2}✗ \(file\): Hook timed out in 50ms/);
     expect(r.stdout).toMatch(/\] FAIL throws\.test\.mjs .*\n {2}✗ b \(a hook\): boom/);
     expect(r.stdout).toMatch(/^EFSIM-DONE vitest fail 1\/4 \(2 timed out, 1 other failure/m);
-    expect({ ...r.run, failing: [...r.run.failing].sort(), failed: r.run.failed.length }).toEqual({ ended: true, unhandled: [], passed: ["ok.test.mjs"], failed: 3, failing: ["file.test.mjs > (file)", "slow.test.mjs > a (a hook)", "throws.test.mjs > b (a hook)"], timedOut: [] });
+    expect({ ...r.run, failing: [...r.run.failing].sort(), failed: r.run.failed.length }).toEqual({ ended: true, unhandled: [], passed: ["ok.test.mjs"], failed: 3, failing: [expect.stringMatching(/^file\.test\.mjs > \(file\): Hook timed out/), expect.stringMatching(/^slow\.test\.mjs > a \(a hook\): Hook timed out/), "throws.test.mjs > b (a hook): boom"], timedOut: [] });
   }, testTimeout(60_000));
 
   it("keeps no pass where another run deleted the record after the error (two premerges of one tree)", () => {

@@ -136,7 +136,8 @@ describe("lint:changed's timeout re-run", () => {
 // Round 110 (the round-91-melee-hit-stops report point 2): a new failure among those a later commit mends.
 describe("lint:changed's expected failures (--expect)", () => {
   it("leaves the failures no words name, and reads the stopped examples from smoke's lines", () => {
-    const failing = ["tests/examples.test.ts > plays estella", "tests/policy-stepping.test.ts > wakes at a stop's end"];
+    const failing = ["tests/examples.test.ts > plays estella: it moved from its snapshot", "tests/policy-stepping.test.ts > wakes at a stop's end: expected 3 to be 4"];
+    expect(judged(failing, ["moved from its snapshot"])).toEqual({ left: [failing[1]], expected: [failing[0]], fails: true });
     expect(judged(failing, ["tests/examples.test.ts"])).toEqual({ left: [failing[1]], expected: [failing[0]], fails: true });
     expect(judged(failing, [])).toEqual({ left: failing, expected: [], fails: true });
     expect(judged(failing, ["tests/examples.test.ts", "at a stop's end"])).toEqual({ left: [], expected: failing, fails: false });

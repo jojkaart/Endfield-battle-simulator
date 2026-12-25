@@ -105,7 +105,7 @@ export interface RunRecord {
   /** The files that ran and passed; none where an error was unhandled, since any of them may have thrown it. */
   readonly passed: readonly string[];
   readonly failed: readonly string[];
-  /** What failed, `<file> > <the test's full name, "<describe> (a hook)" or "(file)">` each. */
+  /** What failed and how, `<file> > <the test's full name, "<describe> (a hook)" or "(file)">: <the error's first line>` each. */
   readonly failing: readonly string[];
   /** The files to run again alone: those that timed out, where nothing else went wrong. */
   readonly timedOut: readonly string[];
@@ -288,7 +288,7 @@ export default class ProgressReporter implements Reporter {
     const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})${slowestNote(module)}`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
     const file = module.relativeModuleId;
-    const what = failures(module).map((f) => f.what);
+    const what = failures(module).map((f) => `${f.what}: ${f.message}`);
     if (state === "failed") this.note({ file, state: timedOut ? "timeout" : "failed", failing: [...new Set(what.length ? what : ["(file)"])].map((w) => `${file} > ${w}`) });
     // A test without a result (its worker gone) leaves its file unfinished, whatever its state.
     else this.note({ file, state: state === "passed" && ![...module.children.allTests()].some((t) => t.result().state === "pending") ? "passed" : "other" });

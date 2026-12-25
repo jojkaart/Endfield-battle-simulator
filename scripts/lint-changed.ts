@@ -27,8 +27,8 @@
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--expect <words>]… [--paths <file|folder/>…]
 //          --named-budget: the named tests' seconds, 30 by default, 0 names them only
-//          --expect: a test or an example whose line holds the words may fail (a later commit mends it); a failure of
-//          anything else still fails the run
+//          --expect: a test or an example whose name or error (its first line) holds the words may fail (a later commit
+//          mends it); a failure of anything else still fails the run
 //          --paths: only those of the changed files, e.g. a commit's pathspecs, while another change in the tree fails;
 //          a pass adds them to the last record's
 
@@ -164,7 +164,8 @@ export interface VitestOutcome {
 }
 
 /**
- * A failed step's items (a test, a describe's hook, a file, an example) split by the `--expect` words: a failure a
+ * A failed step's items (a test, a describe's hook, a file, an example, each with its error's first line: round 127,
+ * the round-124-ultimates-in-turn report point 5) split by the `--expect` words: a failure a
  * later commit mends, said beforehand, leaves the rest of the run's checks on (round 110, the round-91-melee-hit-stops
  * report point 2: six commits went in with `--no-verify` behind six stopped examples, one of them with a new failure
  * nobody saw). The step fails (`fails`) for any item no words name, for one that is never expected (`always`: an error
