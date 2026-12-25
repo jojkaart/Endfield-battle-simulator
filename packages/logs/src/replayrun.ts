@@ -158,8 +158,8 @@ const EXPIRY_MARGIN_FRAMES = 6;
  * The state at the log's start with a cast made before it (ReplayedCast.beforeLog): the cast made at frame 0 of a
  * timeline of its own and run as long as it ran before the log, then what it left of its operator's moved back that
  * much onto `st` (the buffs it made, what it still has to do, its action and cooldowns, its operator's stacks). Its hits
- * until then, the enemy, SP and energy stay `st`'s: the log shows none of them. So are the hits it launched before the
- * log and still on their way: the fight hadn't begun (a7a7a40c97ed: Liino's stance from about -2.2 s, its volley timer
+ * until then, the enemy, SP and energy stay `st`'s: the log shows none of them. So are the hits still to come of what
+ * set them off before the log, launched or not: the fight hadn't begun (a7a7a40c97ed: Liino's stance from about -2.2 s, its volley timer
  * from -0.7 s; the volley that tick launched, due at 0.1–0.4 s, isn't in the log, which has its first at 12.58 s, the
  * timer's next tick; a volley launches only while the squad is in a fight). `zmdlogs resources` prints each as a
  * "pre-fight press" line (ReplayRun.beforeLog; round 52: e30b's and 25db's first-ultimate shorts led here). The
@@ -188,7 +188,8 @@ export function withCastBeforeLog(ctx: TimelineContext, st: TimelineState, c: Pi
   // A teammate's next attack (`auto`) stays st's own: the run's were st's, taken and scheduled again as it advanced, so
   // with both every teammate ran two chains (round 70: the unaided and forced runs' teammates in the fights with a
   // pre-fight press, Arcane's steps ×2 in 1d91); st's, at its frame, read the pre-fight action's end themselves.
-  const scheduled = [...st.scheduled, ...ran.scheduled.filter((x) => !st.scheduled.includes(x) && x.kind !== "hit" && x.kind !== "auto").map((x) => ({ ...x, frame: back(x.frame), ...(x.launchAt !== undefined ? { launchAt: back(x.launchAt) } : {}) }))];
+  const dealsHits = (x: TimelineState["scheduled"][number]) => x.kind === "hit" || (x.kind === "action" && ctx.kits.get(x.owner)?.triggers.some((t) => t.id === x.trigger && t.do.some((a) => a.kind === "hits")));
+  const scheduled = [...st.scheduled, ...ran.scheduled.filter((x) => !st.scheduled.includes(x) && !dealsHits(x) && x.kind !== "auto").map((x) => ({ ...x, frame: back(x.frame), ...(x.launchAt !== undefined ? { launchAt: back(x.launchAt) } : {}) }))];
   const acting = ran.acting[c.operator];
   const moved = (a: Readonly<Record<string, number>>, b: Readonly<Record<string, number>>) => Object.fromEntries(Object.entries(b).map(([k, v]) => [k, a[k] === v ? v : back(v)]));
   const readyAt = moved(st.readyAt, ran.readyAt);

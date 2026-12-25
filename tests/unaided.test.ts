@@ -106,6 +106,13 @@ describe("unaidedRun", () => {
     expect(st.sp).toBe(init(ctx).sp);
   });
 
+  it("leaves the hits a pre-fight press had still to throw out: the fight hadn't begun (a7a7: Liino's volley of a tick 0.7 s before the log)", () => {
+    const { replay } = logBuffReplay(data, devFixture("a7a7"));
+    const volleys = replay.hits.filter((h) => h.operator === "chr_0035_liino" && h.hitId === "volley").map((h) => h.frame);
+    // The log has her first volley at 12.58 s.
+    expect(Math.min(...volleys)).toBeGreaterThan(300);
+  });
+
   // Round 68 (the round-67-combo-windows report point 2): `zmdlogs unaided <fixture> --windows <op>`.
   it("watches an operator's windows: each held combo's check window, the simulation's, and the opener's chain (1d91 Liino)", () => {
     const r = liino1d91();
