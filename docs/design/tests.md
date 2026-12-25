@@ -86,7 +86,9 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   a press "exactly one frame after" came two after at all of eight seeds,
   the claim still true). Round 127 gave all five teams another list and
   seven examples another rotation: beside the snapshot five tests failed,
-  which now read a fixed list, so nothing registers the readers.
+  which now read a fixed list. tests/example-list-readers.test.ts holds
+  each test file that reads an example's list to a line saying why any
+  list will do (round 130).
 - **A state's copy and its fields** (round 68, the round-66-engine report
   point 5: making TimelineState.hits a class, HitLog, broke every test that
   forked a state with `structuredClone(s)`, which keeps an instance's data

@@ -41,6 +41,9 @@ waiting for round 128.
   stale page says so itself. Markers make a page's source harder to read; that
   is the price.
 
+Closed by round 130: scripts/team-pages.ts, a page's cases in docs/teams/<page>.forms (docs/design/rules.md "The team
+pages' numbers"). page-numbers.ts is gone.
+
 ## 2. Rule runs are played again although nothing they read has changed
 
 - **What happened:** round 128's last commits touched flight times of Liino's,
@@ -59,6 +62,11 @@ waiting for round 128.
 - **Weight:** 4
 - **Why it helps:** the second and third payment of a round like this one get
   small, and the numbers stay provably of one commit.
+
+Closed by round 130, counted and not built: over the last ten merges that touched the core, the engine or a kit (rounds
+118 to 128) the core's Rust was the same in 5, comments aside, and 60 of 140 replays (14 page scenarios a merge) would
+have been spared, 43%; over the last 18 merges 116 of 252, 46%. Under half, and nothing at all in a round that changes
+the core. All pages are one command and 27 min of one thread; `--check` names those that need it.
 
 ## 3. The lists were searched while the rules they are searched for still moved
 
@@ -105,6 +113,9 @@ waiting for round 128.
 - **Why it helps:** two rounds in a row found their lists this way, each with
   scripts of its own.
 
+Closed by round 130 but for (b): `efsim rules --forms <file>` (docs/design/rules.md "Many lists in one file"), and
+`--bare` on neighbour-walk.ts. (b), several starts in one walk, stays open.
+
 ## 5. A fast player's list tuned to 0.3 s
 
 - **What happened:** precise lists that led at 0.3 s fell behind at 0.45 s; I
@@ -150,6 +161,8 @@ waiting for round 128.
 - **Weight:** 1
 - **Why it helps:** whoever searches a list isn't the one who wrote the test.
 
+Closed by round 130: tests/example-list-readers.test.ts, a line of why per reader.
+
 ## 8. A page's 60 s total goes stale unseen
 
 - **What happened:** round 124's point 4, once more: Estella's page said
@@ -159,6 +172,8 @@ waiting for round 128.
 - **Files:** scripts/check-links.ts, docs/teams/estella-si-akekuri-arcane.md
 - **Weight:** 1
 - **Why it helps:** the owner reads these pages.
+
+Closed by round 130: a marker of point 1 (`<!--ink-melt 60s-->`), compared by `--check` and written without a fight.
 
 ## What worked well
 
