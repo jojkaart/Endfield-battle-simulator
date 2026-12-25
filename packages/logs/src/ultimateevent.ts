@@ -53,7 +53,17 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
   // Liino's song beats at 158.66 and 160.03 s, which a stop of 2.6 s from the event would have held). It starts a frame
   // after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
   const atEnd = covering.find((x) => Math.abs(((x.start + x.scales.length) * 1000) / FPS - lc.t) <= EDGE_MS);
-  return atEnd ? { start: Math.max(Math.round(from), Math.round(((atEnd.start + 1) * 1000) / FPS)), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers its own: pressed inside it, started a frame after it` } : at("inside another operator's stop that covers half of its own: its event is its press");
+  if (atEnd) return { start: Math.max(Math.round(from), Math.round(((atEnd.start + 1) * 1000) / FPS)), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers its own: pressed inside it, started a frame after it` };
+  // Past the covering stops' end the event isn't inside them, and another's hit inside the stop a start there would make
+  // says the world ran on: it is its own stop's end, most of which ran beside the covering one (round 124, f00dc9b7c13a:
+  // Laevatain's at 60.78 s, Camille's stop ending at 60.67 s, the team's next hits 0.10–0.75 s after it; 04d401ad257e:
+  // Purrchena's at 139.87 s, the hits 2.32 s before and 0.19 s after it, her stop 2.30 s; 458b03609665 223.17 s has no
+  // hit for 2.14 s after the event, so there it is the press).
+  const coverStart = Math.min(...covering.map((x) => x.start));
+  const coverEnd = Math.max(...covering.map((x) => ((x.start + x.scales.length) * 1000) / FPS));
+  if (lc.t > coverEnd && hits.some((h) => h.operator !== lc.operator && h.t > lc.t + EDGE_MS && h.t < lc.t + length - EDGE_MS))
+    return { start: Math.max(Math.round(from), Math.round(((coverStart + 1) * 1000) / FPS)), rule: "after another operator's stop that covers half of its own, another's hit inside the stop a start there would make: at its stop's end, pressed inside that stop" };
+  return at("inside another operator's stop that covers half of its own: its event is its press");
 }
 
 /** How close to a window's edges a logged hit may be and still not count as inside it (ms; loggedCastStart). */

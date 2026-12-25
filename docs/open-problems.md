@@ -7868,7 +7868,9 @@ order by it, `zmdlogs replay` STAGGER lines beside the windows). Forgeborn's 20 
 holds) now ends within 0.3 s of the replay in 17 of the 19 runs of those ten logs (`zmdlogs kit-lanes --kit-buff
 chr_0016_laevat:wpn_sword_0006.valid`); f00d's (60.78 s) and 8555's (86.56 s) the replay keeps ≥0.6 s past the
 log's listing: the clock there counts ≥0.6 s of holds the game doesn't, and f00d's Twilight is too long by 0.35–1.9 s
-beyond that, by its own holds (one combo, one battle skill). So the scatter is Twilight's own: c83c's window, with
+beyond that. (f00d's was its press, 2.03 s late until round 124: pressed at 58.73 s, inside Camille's stop, its own
+clock is (14.03, 15.17], the kit's 15 s inside; what is open there now is the item "f00d's Stagger" below.) So the
+scatter is Twilight's own: c83c's window, with
 one combo and no battle skill, still needs 1.6 s more. **Still possible:** Twilight's own holds varying
 by window (her combo's ult_end re-created every 0.1 s over frames 0–57, stacking type 5 read as adding time, as
 potential_5 uses it; her battle skill's pause by the path its jumps take), and the placement of her first plain
@@ -7885,6 +7887,15 @@ missing. Long side f00d 60.8 s (12.80, 13.93], f879 45.4 s (13.87, 14.93], 8056 
 duration lies in every bracket (f00d's upper 13.93 s against 9c0b's lower 19.30 s, 5.4 s apart), so no kit value:
 the round-53 scatter, on Twilight's own clock as the gating view reads it. The kit stays as it is (the data's 15 s
 on Twilight's own clock, about 17 s from the press).
+
+**Open, f00d's Stagger, 65.6–77.7 s, holds about 1.8 s more than the replay (round 124).** Laevatain's ultimate read
+at its press took away the 2 s stop the replay had made after it, which had hidden this: Si's Artful Intent of 44.67 s
+now ends 1.8 s before the log's (its burst at 78.12 s −7%), and four buff runs that start at 62.40 s or 65.60 s and end
+after 83 s ask 0.67 to 1.89 s more (`zmdlogs holds f00d --dropped --verbose`). The Combustion ticks at 67.54 and
+69.47 s ask 0.64 s of it, under either reading. **Ruled out:** a stop of its own (no gap in the hits long enough
+outside Arcane's ultimate, which is placed on its hits) and the two overlapping ultimates counted twice (62.40 s is
+after both). **Still possible:** slow-downs of the many combos and swings there that hold the enemy's and the team's
+clocks longer than their curves say, only while it is Staggered; assumption `stagger-holds` places no hidden hold there.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 

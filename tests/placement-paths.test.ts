@@ -63,4 +63,21 @@ describe("a hitless ultimate's unplaced event stop where its event reads (unplac
     expect(stops.length).toBe(1);
     expect(Math.abs((stops[0] as { start: number }).start - frameOf(82_530))).toBeLessThanOrEqual(1);
   });
+
+  // Round 124: an event past the end of another's stop that covers half of its own, with the team's hits inside the stop
+  // a start there would make, is its own stop's end (f00d: Laevatain's inside Camille's 58.37–60.67 s; 04d4: Purrchena's);
+  // without such a hit it is the press (458b: the next hit 2.14 s after it, her stop 2.03 s).
+  it.each([
+    ["f00d", "chr_0016_laevat_ultimate_skill", 60_776, 58_743],
+    ["04d4", "chr_0038_purrche_ultimate_skill", 139_866, 137_570],
+    ["458b", "chr_0016_laevat_ultimate_skill", 223_170, 223_170],
+  ])("reads %s's %s, logged at %i ms after another's stop, as made at %i ms", (id, skill, logged, made) => {
+    const fx = fixture(id);
+    const event = fx.casts?.find((c) => c.skill === skill && Math.abs(c.t - logged) < 10);
+    expect(event).toBeDefined();
+    const { replay } = logBuffReplay(data, fx);
+    const starts = replay.appliedStops.filter((s) => s.ultimate && s.operator !== null && skill.startsWith(s.operator)).map((s) => (s.start * 1000) / 30);
+    expect(starts.filter((t) => Math.abs(t - made) < 100).length).toBe(1);
+    if (made !== logged) expect(starts.filter((t) => Math.abs(t - logged) < 100)).toEqual([]);
+  });
 });
