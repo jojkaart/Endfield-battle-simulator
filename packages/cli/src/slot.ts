@@ -187,13 +187,13 @@ interface Row {
   readonly file: string;
   /** The fight from each start; several of them where who is controlled is to be chosen, until a start was. */
   fights: readonly (readonly TimelineScenario[])[];
-  /** Lists a search began or ended with (listKey). */
+  /** What the lists a search began or ended with deal, seed by seed: one that deals the same is the same list in other words. */
   readonly searched: Set<string>;
 }
 
 interface Start extends Omit<Known, "who"> {
   readonly fights: readonly TimelineScenario[];
-  readonly dps: number;
+  readonly dps: readonly number[];
 }
 
 /** A guided search from a list, on the fight's one or two starts; its input where what it found isn't to be played. */
@@ -202,9 +202,6 @@ export function searchFrom(data: GameData, [scenario, second]: readonly Timeline
 }
 
 const SECOND_START = "from zero energy";
-
-/** What a list plays: not what is written about it. */
-const listKey = ({ description: _description, ...list }: RuleList) => JSON.stringify(list);
 
 /** Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them. */
 export function slotTable(data: GameData, question: SlotQuestion, out: string, progress: (line: string) => void = () => {}): string {
@@ -238,16 +235,16 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   /** The best start no search of this row's began or ended with: every list there is, with the battle skill in each way. */
   const bestStart = ({ who, name, fights, searched }: Row, lists: readonly Known[]): Start | null => {
     const team = teamWith(who);
-    const seen = new Set(searched);
+    const seen = new Set<string>();
     let best: Start | null = null;
     for (const from of lists) {
       for (const battle of BATTLE_SKILL) {
         const list = resolveRuleList(data, team, carried(from.list, team, from.who, who, battle));
-        if (seen.has(listKey(list))) continue;
-        seen.add(listKey(list));
+        if (seen.has(JSON.stringify(list))) continue;
+        seen.add(JSON.stringify(list));
         for (const one of fights.filter((each) => plays(each, list))) {
-          const dps = mean(dpsOf(one, list, START_SEEDS, 1));
-          if (best === null || dps > best.dps) best = { fights: one, list, dps, words: `${from.words}${battle === BATTLE_SKILL[0] ? "" : `, ${name}'s battle skill ${battle}`}` };
+          const dps = dpsOf(one, list, START_SEEDS, 1);
+          if (!searched.has(dps.join()) && (best === null || mean(dps) > mean(best.dps))) best = { fights: one, list, dps, words: `${from.words}${battle === BATTLE_SKILL[0] ? "" : `, ${name}'s battle skill ${battle}`}` };
         }
       }
     }
@@ -268,13 +265,14 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
       const isNew = !existsSync(path);
       if (isNew) writeFileSync(path, ruleListText(data, searchFrom(data, fights, start.list, play), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}.`));
       const list = readRules(path, data, teamWith(row.who));
+      const dps = dpsOf(fights, list, START_SEEDS, 1);
       if (isNew) {
         found++;
         const minutes = ((performance.now() - began) / 60_000 / found) * (searches - done);
-        progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(start.dps)} -> ${n0(mean(dpsOf(fights, list, START_SEEDS, 1)))} DPS; about ${Math.ceil(minutes)} min left`);
+        progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(mean(start.dps))} -> ${n0(mean(dps))} DPS; about ${Math.ceil(minutes)} min left`);
       }
       row.fights = [fights];
-      row.searched.add(listKey(start.list)).add(listKey(list));
+      row.searched.add(start.dps.join()).add(dps.join());
       known.push({ list, who: row.who, words: `${row.name}'s list` });
     }
   }

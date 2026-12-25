@@ -13,6 +13,7 @@ import { guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/g
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 import { MARGIN, carried, inSlot, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 vi.mock("../packages/cli/src/guided.ts", async (original) => ({ ...(await original<object>()), guidedSearch: vi.fn() }));
 
@@ -190,12 +191,16 @@ describe("what is said of the gaps", () => {
 });
 
 describe("the list to go on with after a search", () => {
-  const result = (verify: boolean | null, checks: boolean | null) => ({ start: { list: "input" }, final: { list: "found" }, unfired: [], verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
+  const result = (verify: boolean | null, checks: boolean | null, rounds: object[] = []) => ({ start: { list: "input" }, final: { list: "found" }, unfired: [], rounds, verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
   it("is what it found, but its input where the gain isn't confirmed or the example checks fail", () => {
     expect(keptList(result(true, true))).toBe("found");
     expect(keptList(result(null, null))).toBe("found");
     expect(keptList(result(false, true))).toBe("input");
     expect(keptList(result(true, false))).toBe("input");
+    // An input that cut an ultimate short comes back with its guards.
+    const edited = { round: 1, kept: { list: "edited" } };
+    expect(keptList(result(false, true, [{ round: 0, kept: { list: "guarded" } }, edited]))).toBe("guarded");
+    expect(keptList(result(false, true, [edited]))).toBe("input");
   });
 });
 
@@ -211,14 +216,21 @@ describe("the run", () => {
     roster: readRoster(data, ROSTER),
     seconds: 5,
   };
-  /** Each search's team and the list it began with. */
-  let begun: { team: string; list: string }[] = [];
-  /** What the searches find: their start, but for a rule less where they are said to find something. */
-  const search = (finds: boolean, confirmed = true) =>
-    vi.mocked(guidedSearch).mockImplementation((_data, fight, list) => {
-      begun.push({ team: fight.team.map(({ operator }) => operator).join(), list: JSON.stringify(list.rules) });
-      return { start: { list }, final: { list: finds ? { ...list, rules: list.rules.slice(0, -1) } : list }, unfired: [], verify: { confirmed } } as unknown as GuidedResult;
+  /** Each search's team, the list it began with and how it was asked. */
+  let begun: { team: string; list: string; controlled: string | undefined; options: Parameters<typeof guidedSearch>[3] }[] = [];
+  /** What a search finds, from its start, its team and which search of the team's it is; nothing said, its start. */
+  const search = (finds: (list: RuleList, team: string[], nth: number) => RuleList = (list) => list, confirmed = true) =>
+    vi.mocked(guidedSearch).mockImplementation((_data, fight, list, options) => {
+      const team = fight.team.map(({ operator }) => operator);
+      begun.push({ team: team.join(), list: JSON.stringify(list.rules), controlled: fight.controlled, options });
+      return { start: { list }, final: { list: resolveRuleList(data, team, finds(list, team, begun.filter((one) => one.team === team.join()).length)) }, unfired: [], rounds: [], verify: { confirmed } } as unknown as GuidedResult;
     });
+  const ruleLess = (list: RuleList): RuleList => ({ ...list, rules: list.rules.slice(0, -1) });
+  /** One rule, and little damage. */
+  const weak: RuleList = { opener: [], rules: [{ when: { sp: { atLeast: 300 } }, do: { operator: "Rossi", cast: "battle" } }] };
+  const own = scenario.team.map(({ operator }) => operator);
+  /** A list for the team as it is, for another. */
+  const forTeam = (list: RuleList, team: string[]) => carried(resolveRuleList(data, own, list), team, id("Mimino"), team.find((one) => !["Si", "Rossi", "Akekuri"].map(id).includes(one)) ?? null);
   const inFolder = (run: (out: string) => void) => {
     const out = mkdtempSync(join(tmpdir(), "slot-"));
     run(out);
@@ -229,7 +241,7 @@ describe("the run", () => {
   });
 
   it("each of them is searched twice, never from a list one of its searches began or ended with: once, where there is no other", () => {
-    search(false);
+    search();
     inFolder((out) => {
       const text = slotTable(data, question, out);
       expect(begun.map(({ team }) => team.split(",").length)).toEqual([4, 4, 3, 4, 4]);
@@ -244,16 +256,49 @@ describe("the run", () => {
   });
 
   it("a list that isn't confirmed is no better than its start", () => {
-    search(true, false);
+    search(ruleLess, false);
     inFolder((out) => {
       slotTable(data, question, out);
-      const found = resolveRuleList(data, question.scenario.team.map(({ operator }) => operator), readRuleList(join(out, "mimino.1.rules.json")));
+      const found = resolveRuleList(data, own, readRuleList(join(out, "mimino.1.rules.json")));
       expect(JSON.stringify(found.rules)).toBe(begun[0]?.list);
     });
   });
 
+  it("the second search has everyone's lists to begin with, the first only the given ones; the better list is played, and the rows are in order", () => {
+    // Perlica's searches find nothing good, the others' first does.
+    const good = readRuleList(join(ROOT, "examples/variants/si-mimino-rossi-akekuri-casual.rules.json"));
+    search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(good, team) : forTeam(weak, team)));
+    const casual = PLAYER_PROFILES.casual;
+    const team = scenario.team.map((build) => (build.operator === id("Mimino") ? { ...build, potential: 3 } : build));
+    inFolder((out) => {
+      const text = slotTable(data, { ...question, scenario: { ...scenario, team }, list: weak, player: casual }, out);
+      const from = (file: string) => /found from (.*)\."/.exec(readFileSync(join(out, file), "utf8"))?.[1];
+      for (const who of ["mimino", "perlica", "empty-slot"]) expect([who, from(`${who}.1.rules.json`)]).toEqual([who, expect.stringMatching(/^the given list/)]);
+      for (const who of ["mimino", "perlica"]) expect([who, from(`${who}.2.rules.json`)]).toEqual([who, expect.stringMatching(/^(Mimino|empty slot)'s list/)]);
+      for (const { options } of begun) expect(options).toMatchObject({ player: casual, seconds: 5, also: { scenario: { durationFrames: scenario.durationFrames } } });
+      expect(begun[1]?.options?.also?.scenario.startEnergy).toBeUndefined();
+      const played = resolveRuleList(data, own, readRuleList(join(out, "mimino.rules.json")));
+      expect(played.rules).toEqual(resolveRuleList(data, own, forTeam(good, own)).rules);
+      // Mimino's second search has the best start but the list the first ended with.
+      expect(begun[3]?.team).toBe(own.join());
+      expect(begun[3]?.list).not.toBe(JSON.stringify(played.rules));
+      expect([...text.matchAll(/^\d {2}(Mimino|Perlica|empty slot) /gm)].map(([, who]) => who)).toEqual(["Mimino", "empty slot", "Perlica"]);
+      // As they are in the team asked about, not as the roster has them.
+      expect(readScenario(join(out, "mimino.scenario.json")).team[1]?.potential).toBe(3);
+    });
+  });
+
+  it("a list that passes the example checks is played before one that deals more and doesn't", () => {
+    search((_list, team, nth) => forTeam(nth === 1 ? weak : fixedRules("akekuri-unguarded"), team));
+    inFolder((out) => {
+      slotTable(data, { ...question, candidates: [], list: fixedRules("akekuri-unguarded") }, out);
+      expect(readRuleList(join(out, "mimino.2.rules.json")).rules.length).toBeGreaterThan(8);
+      expect(readRuleList(join(out, "mimino.rules.json")).rules.length).toBeLessThan(8);
+    });
+  });
+
   it("one that was stopped goes on with the lists it has, to the same end", () => {
-    search(true);
+    search(ruleLess);
     inFolder((out) => {
       const [whole, first] = [slotTable(data, question, out), begun];
       for (const file of ["mimino.2.rules.json", "perlica.2.rules.json", "mimino.rules.json"]) rmSync(join(out, file));
@@ -265,7 +310,7 @@ describe("the run", () => {
   });
 
   it("a list handed in is a start for whoever it names", () => {
-    search(false);
+    search();
     inFolder((out) => {
       const press = (operator: string): PolicyRule => ({ when: { sp: { atLeast: 300 } }, do: { operator, cast: "battle" } });
       const good = JSON.parse(JSON.stringify(question.list).replaceAll("Mimino", "Perlica")) as RuleList;
@@ -276,13 +321,15 @@ describe("the run", () => {
   });
 
   it("in the controlled one's slot, whoever plays best controlled is, and the row says who", () => {
-    search(false);
+    search();
+    // Only the controlled one can make a finisher.
+    const lists: RuleList[] = [{ ...ruleLess(question.list), rules: [{ when: { staggered: true }, do: { operator: "Akekuri", cast: "finisher" } }, ...carried(resolveRuleList(data, own, question.list), own.slice(1), id("Si"), null).rules] }];
     inFolder((out) => {
-      const text = slotTable(data, { ...question, slot: id("Si") }, out);
-      expect(text).toMatch(/Perlica \((Mimino|Rossi|Akekuri|Perlica) controlled\)/);
-      expect(text).toMatch(/empty slot \((Mimino|Rossi|Akekuri) controlled\)/);
+      const text = slotTable(data, { ...question, slot: id("Si"), candidates: [], list: weak, lists }, out);
+      expect(text).toContain("empty slot (Akekuri controlled)");
       expect(text).not.toContain("Si (Si controlled)");
-      expect(scenario.team[0]?.operator).toBe(id("Si"));
+      expect(begun.map(({ team, controlled }) => [team.split(",").length, controlled]).slice(0, 2)).toEqual([[4, id("Si")], [3, id("Akekuri")]]);
+      expect(readScenario(join(out, "empty-slot.scenario.json")).controlled).toBe(id("Akekuri"));
     });
   });
 

@@ -778,8 +778,11 @@ export function guidedOutList(r: GuidedResult): RuleList {
 /** Whether what a search found isn't to be played: its gain wasn't confirmed, or it fails the example checks more often than its input. */
 const isRefused = ({ verify, checks }: Pick<GuidedResult, "verify" | "checks">): boolean => verify?.confirmed === false || checks?.pass === false;
 
-/** The list to go on with after a search: what it found, or its input where that is refused. */
-export const keptList = (r: GuidedResult): RuleList => (isRefused(r) ? r.start.list : guidedOutList(r));
+/** The list to go on with after a search: what it found, or where that is refused its input, with the guards the example checks ask of it. */
+export function keptList(r: GuidedResult): RuleList {
+  const guarded = r.rounds.find(({ round }) => round === 0)?.kept?.list;
+  return isRefused(r) ? (guarded ?? r.start.list) : guidedOutList(r);
+}
 
 /** A rule's identity in a diff: its JSON (both lists resolved for the team, as the search's are). */
 const ruleKey = (r: RuleList["rules"][number]) => JSON.stringify(r);
