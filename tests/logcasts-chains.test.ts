@@ -18,8 +18,9 @@ describe("chain steps sharing a key (logcasts.ts choose)", () => {
     const p = placeHits(data, fx);
     const step = (t: number) => p.hits.get(fx.hits.find((h) => h.operator === Z && h.t === t && h.event === `${Z}_attack2_abilityrange`) as LogHit)?.cast.skillId.replace(`${Z}_`, "");
     // 1655 ms attack 2 (263); 2804 ms attack 4 (907), after attack 3's swords (the anchor at 1.87 s taken by attack 2);
-    // 25785 ms attack 4, logged before attack 3's swords at its ms; 148723 ms attack 4, attack 3's swords unlogged.
-    expect([1655, 2804, 3103, 25785, 148723].map(step)).toEqual(["attack2", "attack4", "attack4", "attack4", "attack4"]);
+    // 25785 ms attack 4, logged before attack 3's swords at its ms; 148723 ms attack 4, attack 3's swords unlogged;
+    // 15708 and 58947 ms attack 4, a battle skill after attack 3 (it lists the whole chain and keeps it).
+    expect([1655, 2804, 3103, 25785, 148723, 15708, 58947].map(step)).toEqual(["attack2", "attack4", "attack4", "attack4", "attack4", "attack4", "attack4"]);
   });
 });
 

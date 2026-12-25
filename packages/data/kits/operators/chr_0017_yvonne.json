@@ -383,6 +383,7 @@
     },
     {
       "skillId": "chr_0017_yvonne_attack3",
+      "dataOverride": { "lands chr_0017_yvonne_attack3_projhit": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit." },
       "label": "Basic attack 3",
       "damageType": "basic",
       "available": {
@@ -397,9 +398,14 @@
             "atk_scale"
           ],
           "frames": [
-            6
+            18
           ],
-          "launch": 6
+          "launch": 6,
+          "detached": true,
+          "events": ["chr_0017_yvonne_attack3_projhit"],
+          "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
+          "dataOverride": { "frames": "The landing, not the launch: the shot leaves at frame 6 and the data has no speed for it (see the note)." },
+          "note": "The three shots' flight from the logs (round 128): 8 casts in 2 logs whose start the steps before and after fix within 3 frames: medians 17.6, 20.8 and 24.4 frames after the start (quarters 17.0–18.9, 20.1–21.5, 23.2–25.2), 12 frames after each launch. The steps before and after are shots too, taken to arrive at once: these fly 12 frames longer than those. scripts/probes/timing/flight-times.ts."
         },
         {
           "id": "projhit2",
@@ -407,9 +413,13 @@
             "atk_scale"
           ],
           "frames": [
-            9
+            21
           ],
-          "launch": 9
+          "launch": 9,
+          "detached": true,
+          "events": ["chr_0017_yvonne_attack3_projhit"],
+          "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
+          "dataOverride": { "frames": "The landing, not the launch at frame 9: as the first shot." }
         },
         {
           "id": "projhit3",
@@ -417,9 +427,13 @@
             "atk_scale"
           ],
           "frames": [
-            12
+            24
           ],
-          "launch": 12
+          "launch": 12,
+          "detached": true,
+          "events": ["chr_0017_yvonne_attack3_projhit"],
+          "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
+          "dataOverride": { "frames": "The landing, not the launch at frame 12: as the first shot." }
         }
       ]
     },

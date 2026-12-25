@@ -184,6 +184,7 @@
     },
     {
       "skillId": "chr_0040_sweetpie_attack3",
+      "dataOverride": { "lands chr_0040_sweetpie_attack2_projhit": "The kit's hits stand at their landings, a flight after the data's launch (the hit's dataOverride.frames), so the data's landing matches no kit hit." },
       "label": "Basic attack 3",
       "damageType": "basic",
       "hits": [
@@ -191,11 +192,13 @@
           "id": "projhit",
           "scale": ["atk_scale"],
           "count": 4,
-          "frames": [9, 9, 9, 9],
+          "frames": [18, 19, 20, 21],
+          "launch": 9,
+          "detached": true,
           "events": ["chr_0040_sweetpie_attack2_projhit"],
           "element": "physical",
-          "dataOverride": { "frames": "The compiler follows one LaunchProjectile at frame 9 to one attack2_projhit landing; every logged attack 3 lands four (af7ca2c6337c: 4 per cast, 0.15 each; SkillPatchTable display_atk_scale 0.6 = 4 × 0.15), logged under attack2_projhit." },
-          "note": "LaunchProjectile at 9 (alsoLaunchToHittableTarget) → attack2_projhit; travel isn't in the data (Ti2)."
+          "dataOverride": { "frames": "The compiler follows one LaunchProjectile at frame 9 to one attack2_projhit landing; every logged attack 3 lands four (af7ca2c6337c: 4 per cast, 0.15 each; SkillPatchTable display_atk_scale 0.6 = 4 × 0.15), logged under attack2_projhit. The landing, not the launch: the data has no speed for them (see the note)." },
+          "note": "LaunchProjectile at 9 (alsoLaunchToHittableTarget) → attack2_projhit. Their flight from the logs (round 128): 14 casts in 9 logs whose start the steps before and after fix within 3 frames, each by a hit of her own body: the four a median 17.9, 18.9, 19.8 and 21.5 frames after the start (quarters 17.4–21.6). scripts/probes/timing/flight-times.ts."
         }
       ]
     },

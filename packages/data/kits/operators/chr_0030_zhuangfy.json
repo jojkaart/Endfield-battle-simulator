@@ -643,6 +643,7 @@
   },
   {
    "skillId": "chr_0030_zhuangfy_attack3",
+   "dataOverride": { "lands chr_0030_zhuangfy_attack3_sword_projhit": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit." },
    "label": "Basic attack 3",
    "damageType": "basic",
    "available": {
@@ -658,7 +659,17 @@
      ],
      "events": [
       "chr_0030_zhuangfy_attack3_sword_projhit"
-     ]
+     ],
+     "frames": [
+      35,
+      35,
+      38,
+      38
+     ],
+     "launch": 14,
+     "detached": true,
+     "dataOverride": { "frames": "The landing, not the launch: the swords leave two at frame 14 and two at frame 16 and the data has no speed for them; the logs land them at frames 35 and 38 (see the note)." },
+     "note": "The swords' flight from the logs (round 128): 8 casts in 6 logs whose start the steps before and after fix within 3 frames, each by an abilityrange hit that doesn't fly: medians 34.4, 35.0, 37.6 and 37.6 frames after the start (quarters 34.1–38.0), the flight attack 2's swords have. scripts/probes/timing/flight-times.ts."
     }
    ]
   },
