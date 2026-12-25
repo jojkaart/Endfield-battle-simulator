@@ -1,3 +1,4 @@
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 807e94c0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=da16c07812 builds=7daa1c39ae player=b4c416fd1a kits=6820f2c78c core=3250d206f4 -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
 **In short** (round 126, 2026-12-25): one new rule list for everybody,
@@ -120,12 +121,12 @@ on the others' hits included):
 
 | Operator | casual: own hits | credited | at 0.3 s: own hits | credited |
 |---|---|---|---|---|
-| Si | 41.2%<!--list casual Si own--> | 36.1%<!--list casual Si credited--> | 43.1%<!--list tight Si own--> | 36.9%<!--list tight Si credited--> |
-| Estella | 42.0%<!--list casual Estella own--> | 26.0%<!--list casual Estella credited--> | 41.2%<!--list tight Estella own--> | 24.8%<!--list tight Estella credited--> |
-| Akekuri | 9.5%<!--list casual Akekuri own--> | 19.3%<!--list casual Akekuri credited--> | 8.5%<!--list tight Akekuri own--> | 19.2%<!--list tight Akekuri credited--> |
-| Arcane | 7.2%<!--list casual Arcane own--> | 18.5%<!--list casual Arcane credited--> | 7.3%<!--list tight Arcane own--> | 19.0%<!--list tight Arcane credited--> |
+| Si | 41.1%<!--list casual Si own--> | 36.0%<!--list casual Si credited--> | 43.0%<!--list tight Si own--> | 36.8%<!--list tight Si credited--> |
+| Estella | 42.3%<!--list casual Estella own--> | 26.3%<!--list casual Estella credited--> | 41.2%<!--list tight Estella own--> | 25.0%<!--list tight Estella credited--> |
+| Akekuri | 9.5%<!--list casual Akekuri own--> | 19.0%<!--list casual Akekuri credited--> | 8.5%<!--list tight Akekuri own--> | 19.2%<!--list tight Akekuri credited--> |
+| Arcane | 7.2%<!--list casual Arcane own--> | 18.6%<!--list casual Arcane credited--> | 7.3%<!--list tight Arcane own--> | 19.0%<!--list tight Arcane credited--> |
 
-SP: 14.1<!--list casual SP--> a second (casual), 14.5<!--list tight SP--> (at 0.3 s).
+SP: 14.0<!--list casual SP--> a second (casual), 14.4<!--list tight SP--> (at 0.3 s).
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
 

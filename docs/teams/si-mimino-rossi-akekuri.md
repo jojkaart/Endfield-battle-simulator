@@ -1,3 +1,4 @@
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 30e0d4fd; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=deaf778fd6 builds=12ba3c8d55 player=b4c416fd1a kits=4440856789 core=3250d206f4 -->
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 **In short** (round 126, 2026-12-25): new lists, found with one ultimate at a time.
@@ -497,8 +498,8 @@ moves them by at most about 0.4%, Gilberta's fast list by 1.1%.
 | Controlled | Gilberta, casual | Gilberta, fast | Mimino, casual | Mimino, fast |
 |---|---|---|---|---|
 | **Si** | 75,209<!--gilberta casual--> | 102,227<!--gilberta-fast tight--> | 66,791<!--mimino casual--> | 88,276<!--mimino-fast tight--> |
-| Akekuri | −4.5% ± 0.7<!--gilberta.akekuri-controlled/gilberta casual--> | −14.6% ± 0.4<!--gilberta-fast.akekuri-controlled/gilberta-fast tight--> | −2.2% ± 0.7<!--mimino.akekuri-controlled/mimino casual--> | −4.8% ± 0.3<!--mimino-fast.akekuri-controlled/mimino-fast tight--> |
-| Gilberta or Mimino | −3.6% ± 0.7<!--gilberta.gilberta-controlled/gilberta casual--> | −12.8% ± 0.4<!--gilberta-fast.gilberta-controlled/gilberta-fast tight--> | −7.8% ± 0.7<!--mimino.mimino-controlled/mimino casual--> | −14.2% ± 0.3<!--mimino-fast.mimino-controlled/mimino-fast tight--> |
+| Akekuri | −4.5% ± 0.6<!--gilberta.akekuri-controlled/gilberta casual--> | −14.6% ± 0.4<!--gilberta-fast.akekuri-controlled/gilberta-fast tight--> | −2.2% ± 0.7<!--mimino.akekuri-controlled/mimino casual--> | −4.8% ± 0.3<!--mimino-fast.akekuri-controlled/mimino-fast tight--> |
+| Gilberta or Mimino | −3.7% ± 0.7<!--gilberta.gilberta-controlled/gilberta casual--> | −12.8% ± 0.4<!--gilberta-fast.gilberta-controlled/gilberta-fast tight--> | −7.7% ± 0.7<!--mimino.mimino-controlled/mimino casual--> | −14.2% ± 0.3<!--mimino-fast.mimino-controlled/mimino-fast tight--> |
 | Rossi | −10.7% ± 0.6<!--gilberta.rossi-controlled/gilberta casual--> | −25.2% ± 0.4<!--gilberta-fast.rossi-controlled/gilberta-fast tight--> | −4.0% ± 0.7<!--mimino.rossi-controlled/mimino casual--> | −11.5% ± 0.2<!--mimino-fast.rossi-controlled/mimino-fast tight--> |
 
 So casually beside Gilberta, Akekuri or Gilberta costs about 4%: take whichever feels
@@ -522,22 +523,22 @@ others' hits included. With Gilberta:
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Rossi | 60.5%<!--gilberta casual Rossi own--> | 35.7%<!--gilberta casual Rossi credited--> | 63.0%<!--gilberta-fast tight Rossi own--> | 35.2%<!--gilberta-fast tight Rossi credited--> |
-| Si | 32.8%<!--gilberta casual Si own--> | 32.4%<!--gilberta casual Si credited--> | 30.9%<!--gilberta-fast tight Si own--> | 31.7%<!--gilberta-fast tight Si credited--> |
-| Gilberta | 4.3%<!--gilberta casual Gilberta own--> | 17.0%<!--gilberta casual Gilberta credited--> | 3.9%<!--gilberta-fast tight Gilberta own--> | 18.2%<!--gilberta-fast tight Gilberta credited--> |
-| Akekuri | 2.4%<!--gilberta casual Akekuri own--> | 14.8%<!--gilberta casual Akekuri credited--> | 2.2%<!--gilberta-fast tight Akekuri own--> | 14.9%<!--gilberta-fast tight Akekuri credited--> |
+| Rossi | 60.9%<!--gilberta casual Rossi own--> | 36.4%<!--gilberta casual Rossi credited--> | 62.9%<!--gilberta-fast tight Rossi own--> | 35.1%<!--gilberta-fast tight Rossi credited--> |
+| Si | 32.4%<!--gilberta casual Si own--> | 32.2%<!--gilberta casual Si credited--> | 31.2%<!--gilberta-fast tight Si own--> | 32.2%<!--gilberta-fast tight Si credited--> |
+| Gilberta | 4.2%<!--gilberta casual Gilberta own--> | 16.7%<!--gilberta casual Gilberta credited--> | 3.8%<!--gilberta-fast tight Gilberta own--> | 18.0%<!--gilberta-fast tight Gilberta credited--> |
+| Akekuri | 2.4%<!--gilberta casual Akekuri own--> | 14.7%<!--gilberta casual Akekuri credited--> | 2.2%<!--gilberta-fast tight Akekuri own--> | 14.6%<!--gilberta-fast tight Akekuri credited--> |
 
 With Mimino:
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Rossi | 59.1%<!--mimino casual Rossi own--> | 35.3%<!--mimino casual Rossi credited--> | 62.3%<!--mimino-fast tight Rossi own--> | 36.0%<!--mimino-fast tight Rossi credited--> |
-| Si | 33.0%<!--mimino casual Si own--> | 35.2%<!--mimino casual Si credited--> | 30.2%<!--mimino-fast tight Si own--> | 33.3%<!--mimino-fast tight Si credited--> |
-| Akekuri | 3.5%<!--mimino casual Akekuri own--> | 17.3%<!--mimino casual Akekuri credited--> | 3.0%<!--mimino-fast tight Akekuri own--> | 18.1%<!--mimino-fast tight Akekuri credited--> |
-| Mimino | 4.4%<!--mimino casual Mimino own--> | 12.2%<!--mimino casual Mimino credited--> | 4.5%<!--mimino-fast tight Mimino own--> | 12.5%<!--mimino-fast tight Mimino credited--> |
+| Rossi | 59.0%<!--mimino casual Rossi own--> | 35.6%<!--mimino casual Rossi credited--> | 62.6%<!--mimino-fast tight Rossi own--> | 36.4%<!--mimino-fast tight Rossi credited--> |
+| Si | 33.0%<!--mimino casual Si own--> | 35.5%<!--mimino casual Si credited--> | 30.2%<!--mimino-fast tight Si own--> | 33.6%<!--mimino-fast tight Si credited--> |
+| Akekuri | 3.5%<!--mimino casual Akekuri own--> | 17.1%<!--mimino casual Akekuri credited--> | 3.0%<!--mimino-fast tight Akekuri own--> | 17.7%<!--mimino-fast tight Akekuri credited--> |
+| Mimino | 4.5%<!--mimino casual Mimino own--> | 11.9%<!--mimino casual Mimino credited--> | 4.3%<!--mimino-fast tight Mimino own--> | 12.3%<!--mimino-fast tight Mimino credited--> |
 
-SP a second: 15.0<!--gilberta casual SP--> (casual) and 15.4<!--gilberta-fast tight SP--> (fast) with Gilberta, 14.9<!--mimino casual SP--> and
-15.4<!--mimino-fast tight SP--> with Mimino.
+SP a second: 14.9<!--gilberta casual SP--> (casual) and 15.3<!--gilberta-fast tight SP--> (fast) with Gilberta, 14.8<!--mimino casual SP--> and
+15.3<!--mimino-fast tight SP--> with Mimino.
 
 ## Is Mimino the best for her slot?
 

@@ -1,3 +1,4 @@
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 30e0d4fd; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=0f033191c6 builds=ea8aafe7f3 player=b4c416fd1a kits=700f119892 core=3250d206f4 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 126, 2026-12-25), one ultimate at a time: for a casual player
@@ -328,12 +329,12 @@ others' hits included):
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Typhoeus | 79.9%<!--casual casual Typhoeus own--> | 41.3%<!--casual casual Typhoeus credited--> | 81.0%<!--fast tight Typhoeus own--> | 39.2%<!--fast tight Typhoeus credited--> |
-| Liino | 4.0%<!--casual casual Liino own--> | 21.1%<!--casual casual Liino credited--> | 3.5%<!--fast tight Liino own--> | 22.7%<!--fast tight Liino credited--> |
-| Arcane | 7.7%<!--casual casual Arcane own--> | 21.8%<!--casual casual Arcane credited--> | 7.5%<!--fast tight Arcane own--> | 23.0%<!--fast tight Arcane credited--> |
-| Perlica | 8.4%<!--casual casual Perlica own--> | 15.8%<!--casual casual Perlica credited--> | 8.0%<!--fast tight Perlica own--> | 15.1%<!--fast tight Perlica credited--> |
+| Typhoeus | 79.9%<!--casual casual Typhoeus own--> | 41.8%<!--casual casual Typhoeus credited--> | 81.2%<!--fast tight Typhoeus own--> | 40.0%<!--fast tight Typhoeus credited--> |
+| Liino | 3.9%<!--casual casual Liino own--> | 20.5%<!--casual casual Liino credited--> | 3.4%<!--fast tight Liino own--> | 21.9%<!--fast tight Liino credited--> |
+| Arcane | 7.7%<!--casual casual Arcane own--> | 21.8%<!--casual casual Arcane credited--> | 7.4%<!--fast tight Arcane own--> | 22.9%<!--fast tight Arcane credited--> |
+| Perlica | 8.5%<!--casual casual Perlica own--> | 15.8%<!--casual casual Perlica credited--> | 8.0%<!--fast tight Perlica own--> | 15.2%<!--fast tight Perlica credited--> |
 
-SP: 12.9<!--casual casual SP--> a second (casual), 13.0<!--fast tight SP--> (fast).
+SP: 13.0<!--casual casual SP--> a second (casual), 13.1<!--fast tight SP--> (fast).
 
 ## Who to control
 

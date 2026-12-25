@@ -1,3 +1,4 @@
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 807e94c0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=6fcd30de39 builds=903ee8e424 player=40b92d04b7 kits=63161425cb core=3250d206f4 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 126, 2026-12-25): one new list for every player,
@@ -104,7 +105,7 @@ at 0.1 s, 68,526<!--list 0.2--> at 0.2 s, 66,303<!--list 0.45--> at 0.45 s, 65,6
 plain form by hand and from the best of those, for the casual player and at
 reactions of 0.2 to 0.5 s; some 40 by hand.
 
-**Star of Tomorrow suits Wulfgard better** than Rational Farewell: +3.5% ± 0.3<!--list.star-of-tomorrow/list casual--> casual
+**Star of Tomorrow suits Wulfgard better** than Rational Farewell: +3.5% ± 0.4<!--list.star-of-tomorrow/list casual--> casual
 and +2.6% ± 0.3<!--list.star-of-tomorrow/list tight--> at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
 example keeps his own weapon. The owner has a Star of Tomorrow at full dupes, on Mimino,
 who isn't in this team.
@@ -124,12 +125,12 @@ hits included):
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Laevatain | 58.4%<!--list casual Laevatain own--> | 42.0%<!--list casual Laevatain credited--> | 55.8%<!--list tight Laevatain own--> | 38.7%<!--list tight Laevatain credited--> |
-| Si | 26.1%<!--list casual Si own--> | 32.7%<!--list casual Si credited--> | 27.6%<!--list tight Si own--> | 32.9%<!--list tight Si credited--> |
-| Ardelia | 6.4%<!--list casual Ardelia own--> | 19.2%<!--list casual Ardelia credited--> | 6.1%<!--list tight Ardelia own--> | 21.7%<!--list tight Ardelia credited--> |
-| Wulfgard | 9.1%<!--list casual Wulfgard own--> | 6.2%<!--list casual Wulfgard credited--> | 10.4%<!--list tight Wulfgard own--> | 6.7%<!--list tight Wulfgard credited--> |
+| Laevatain | 57.7%<!--list casual Laevatain own--> | 41.7%<!--list casual Laevatain credited--> | 55.6%<!--list tight Laevatain own--> | 38.6%<!--list tight Laevatain credited--> |
+| Si | 26.6%<!--list casual Si own--> | 32.7%<!--list casual Si credited--> | 27.7%<!--list tight Si own--> | 32.8%<!--list tight Si credited--> |
+| Ardelia | 6.6%<!--list casual Ardelia own--> | 19.4%<!--list casual Ardelia credited--> | 6.3%<!--list tight Ardelia own--> | 22.0%<!--list tight Ardelia credited--> |
+| Wulfgard | 9.1%<!--list casual Wulfgard own--> | 6.2%<!--list casual Wulfgard credited--> | 10.3%<!--list tight Wulfgard own--> | 6.6%<!--list tight Wulfgard credited--> |
 
-SP: 12.3<!--list casual SP--> a second (casual), 12.4<!--list tight SP--> (fast).
+SP: 12.4<!--list casual SP--> a second (casual), 12.5<!--list tight SP--> (fast).
 
 ## Is Wulfgard replaceable? (2026-12-25)
 
@@ -174,7 +175,7 @@ others.
 buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
-landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.1<!--liino.jet/liino casual-->
+landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.0<!--liino.jet/liino casual-->
 (casual) and −9.3% ± 0.0<!--liino-fast.jet/liino-fast tight--> (at 0.3 s), with Valiant −13.0% ± 0.1<!--liino.valiant/liino casual--> and −13.3% ± 0.0<!--liino-fast.valiant/liino-fast tight-->,
 the lists unchanged. No development log has Laevatain and
 Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat

@@ -1,3 +1,4 @@
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 807e94c0; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=207f436495 builds=3abc1d92d3 player=459e0d3fa6 kits=5f269d8bf5 core=3250d206f4 -->
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
 **In short** (round 126, 2026-12-25): new lists, made for one ultimate at a time.
@@ -346,16 +347,16 @@ others' hits included;
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Typhoeus | 75.6%<!--casual casual Typhoeus own--> | 38.3%<!--casual casual Typhoeus credited--> | 76.9%<!--fast tight Typhoeus own--> | 35.5%<!--fast tight Typhoeus credited--> |
-| Liino | 3.6%<!--casual casual Liino own--> | 21.3%<!--casual casual Liino credited--> | 3.6%<!--fast tight Liino own--> | 24.7%<!--fast tight Liino credited--> |
-| Arcane | 8.2%<!--casual casual Arcane own--> | 22.6%<!--casual casual Arcane credited--> | 7.8%<!--fast tight Arcane own--> | 22.9%<!--fast tight Arcane credited--> |
-| Kay | 12.7%<!--casual casual Kay own--> | 17.8%<!--casual casual Kay credited--> | 11.8%<!--fast tight Kay own--> | 16.8%<!--fast tight Kay credited--> |
+| Typhoeus | 75.7%<!--casual casual Typhoeus own--> | 39.0%<!--casual casual Typhoeus credited--> | 76.6%<!--fast tight Typhoeus own--> | 35.9%<!--fast tight Typhoeus credited--> |
+| Liino | 3.4%<!--casual casual Liino own--> | 20.2%<!--casual casual Liino credited--> | 3.5%<!--fast tight Liino own--> | 23.9%<!--fast tight Liino credited--> |
+| Arcane | 8.2%<!--casual casual Arcane own--> | 22.8%<!--casual casual Arcane credited--> | 7.7%<!--fast tight Arcane own--> | 23.1%<!--fast tight Arcane credited--> |
+| Kay | 12.6%<!--casual casual Kay own--> | 18.0%<!--casual casual Kay credited--> | 12.2%<!--fast tight Kay own--> | 17.2%<!--fast tight Kay credited--> |
 
 The team is three buffers around Typhoeus: her basic attacks are about 70% of the
 damage, and half of what her hits deal is her teammates'. Kay's own
 damage is mostly the Arts Bursts her battle skill sets off (7% of the team's).
 
-SP: 14.1<!--casual casual SP--> a second for the casual player and 14.3<!--fast tight SP--> for the fast one.
+SP: 14.1<!--casual casual SP--> a second for the casual player and 14.4<!--fast tight SP--> for the fast one.
 
 ## Who to control
 
