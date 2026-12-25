@@ -34,8 +34,8 @@ stage's rule was missing:
 21.9 → 20.9), 47 of 97 fights moved; the own stop alone −21.1. Most comes from
 three fights: 5082 −71.0 → −41.8% by Yvonne's flight, Tower 22's two −23.0 →
 −7.1%; Liino alone moves nothing. So the question's gap stands nearly whole.
-The log check: verified logs 82.8 → 83.7% plain, development as before (85.0% plain, mean error 1.2%, 8 logs
-better and 6 worse). **The hold-outs: plain 75.3% → 75.6%, but the mean error 2.6 →
+The log check: verified logs 82.8 → 83.7% plain, development as before (85.0% plain, mean error 1.2%, 9 logs
+better and 5 worse). **The hold-outs: plain 75.3% → 75.6%, but the mean error 2.6 →
 2.9%:** all from the stage fights (3.5 → 4.1%), with the own stop. It stays, for
 the logs decide it 149 to 2; what goes wrong there isn't known.
 Teams (32 seeds, against the base): five of five within the noise, four of them
@@ -66,12 +66,15 @@ follows). Team comparisons suffer from the first only.
   think about with the owner" 5.
 
 
-**Two checks that were right:** Liino's change had cost 8915 a press, for the
+**Three checks that were right:** Liino's change had cost 8915 a press, for the
 replay recognised a press by its first hit only; it now reads what the cast
 itself gives, too. And the negative control went over its bound in 0eef: her stance's
 volley, which I had written off as unmeasurable, flies 15 frames as her waves
 do, and without that the replay missed it. It has its flight now; one already in
 the air is still dropped by her combo (open-problems "Known model errors" 7).
+Last, the double-count screen found the check trying Yvonne's talent DMG on a
+shot already flying; the kit now names the Final Strike it belongs to, as the
+game's data does.
 
 **A lesson:** a landing frame taken from the placement confirms itself, for the
 placement puts the cast where the kit's frame says. A flight can only be measured from
