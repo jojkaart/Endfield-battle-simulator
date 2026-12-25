@@ -1,10 +1,10 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 807e94c0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=da16c07812 builds=7daa1c39ae player=b4c416fd1a kits=6820f2c78c core=3250d206f4 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 2f258d13; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=45543eea9c builds=7daa1c39ae player=b4c416fd1a kits=d72aa81cdd core=f288fa54ac -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
 **In short** (round 126, 2026-12-25): one new rule list for everybody,
 [below](#what-to-play), found with one ultimate at a time and plainer than the one
-before (complexity 44<!--list complexity-->, before 52<!--list-old complexity-->). It deals 43,563<!--list casual--> DPS over 300 s to
-a casual player and 52,163<!--list tight--> to one who reacts to everything in 0.3 s.
+before (complexity 44<!--list complexity-->, before 52<!--list-old complexity-->). It deals 43,571<!--list casual--> DPS over 300 s to
+a casual player and 52,169<!--list tight--> to one who reacts to everything in 0.3 s.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -55,20 +55,20 @@ Estella's, Arcane's comes last, Si's battle skill waits for 150 SP instead of 11
 | Change | Casual player | At 0.3 s |
 |---|---|---|
 | Arcane's combo without Estella's battle skill | −50.1% ± 0.3<!--arcane-combo-alone/list casual--> | −53.7% ± 0.1<!--arcane-combo-alone/list tight--> |
-| no battle skill of Akekuri's | −27.0% ± 0.3<!--no-akekuri-battle/list casual--> | −29.6% ± 0.1<!--no-akekuri-battle/list tight--> |
-| Akekuri's battle skill at 150 SP / at 250 SP | +1.1% ± 0.5<!--akekuri-battle-150/list casual--> / −3.9% ± 0.4<!--akekuri-battle-250/list casual--> | −4.2% ± 0.2<!--akekuri-battle-150/list tight--> / −3.1% ± 0.2<!--akekuri-battle-250/list tight--> |
-| Si's battle skill at 100 SP / at 200 SP | −0.4% ± 0.4<!--si-battle-100/list casual--> / −2.4% ± 0.4<!--si-battle-200/list casual--> | +0.1% ± 0.2<!--si-battle-100/list tight--> / −8.3% ± 0.3<!--si-battle-200/list tight--> |
+| no battle skill of Akekuri's | −27.0% ± 0.4<!--no-akekuri-battle/list casual--> | −29.6% ± 0.1<!--no-akekuri-battle/list tight--> |
+| Akekuri's battle skill at 150 SP / at 250 SP | +1.0% ± 0.5<!--akekuri-battle-150/list casual--> / −3.9% ± 0.4<!--akekuri-battle-250/list casual--> | −4.1% ± 0.2<!--akekuri-battle-150/list tight--> / −3.1% ± 0.2<!--akekuri-battle-250/list tight--> |
+| Si's battle skill at 100 SP / at 200 SP | −0.4% ± 0.4<!--si-battle-100/list casual--> / −2.5% ± 0.4<!--si-battle-200/list casual--> | +0.1% ± 0.2<!--si-battle-100/list tight--> / −8.3% ± 0.3<!--si-battle-200/list tight--> |
 | Si's ultimate as soon as it's ready | +0.7% ± 0.4<!--si-ult-ready/list casual--> | −5.9% ± 0.2<!--si-ult-ready/list tight--> |
-| Estella's ultimate before Si's | −0.3% ± 0.3<!--estella-first/list casual--> | −1.7% ± 0.2<!--estella-first/list tight--> |
-| both already at a Stagger bar of 90% | +0.4% ± 0.3<!--bar-90/list casual--> | −2.4% ± 0.2<!--bar-90/list tight--> |
-| Akekuri's ultimate only on a Staggered enemy | −3.6% ± 0.4<!--akekuri-ult-staggered/list casual--> | −4.8% ± 0.3<!--akekuri-ult-staggered/list tight--> |
-| Arcane's ultimate only on a Staggered enemy | −1.6% ± 0.4<!--arcane-ult-staggered/list casual--> | −6.4% ± 0.2<!--arcane-ult-staggered/list tight--> |
+| Estella's ultimate before Si's | −0.3% ± 0.4<!--estella-first/list casual--> | −1.7% ± 0.2<!--estella-first/list tight--> |
+| both already at a Stagger bar of 90% | +0.5% ± 0.3<!--bar-90/list casual--> | −2.4% ± 0.2<!--bar-90/list tight--> |
+| Akekuri's ultimate only on a Staggered enemy | −3.5% ± 0.4<!--akekuri-ult-staggered/list casual--> | −4.8% ± 0.3<!--akekuri-ult-staggered/list tight--> |
+| Arcane's ultimate only on a Staggered enemy | −1.5% ± 0.4<!--arcane-ult-staggered/list casual--> | −6.4% ± 0.2<!--arcane-ult-staggered/list tight--> |
 
 ### If you react fast
 
 [A second list](../../examples/variants/estella-si-akekuri-arcane-precise.rules.json)
 is worth +2.1% ± 0.1<!--fast/list tight--> more to a player who reacts in 0.3 s and less than the first
-to a casual one (−3.2% ± 0.2<!--fast/list casual-->). Its signs are harder to watch (complexity 71<!--fast complexity-->),
+to a casual one (−3.2% ± 0.3<!--fast/list casual-->). Its signs are harder to watch (complexity 71<!--fast complexity-->),
 so the list above stays the one to learn first. What differs:
 
 - Open with **Akekuri's ultimate** instead of Si's battle skill; from then on it
@@ -89,17 +89,17 @@ before": the one there was until round 126, made while ultimates could overlap:
 
 | Player | List | the list before | **the new list** | the new one against it |
 |---|---|---|---|---|
-| casual | for everybody | 43,390<!--list-old casual--> | **43,563<!--list casual-->** | +0.4% ± 0.2<!--list/list-old casual--> |
-| as in the logs | for everybody | 45,932<!--list-old logs--> | **46,292<!--list logs-->** | +0.8% ± 0.2<!--list/list-old logs--> |
-| everything in 0.3 s | for everybody | 49,647<!--list-old tight--> | **52,163<!--list tight-->** | **+5.1% ± 0.1<!--list/list-old tight-->** |
-| everything in 0.3 s | for fast reactions | 51,120<!--fast-old tight--> | **53,258<!--fast tight-->** | +4.2% ± 0.1<!--fast/fast-old tight--> |
+| casual | for everybody | 43,391<!--list-old casual--> | **43,571<!--list casual-->** | +0.4% ± 0.2<!--list/list-old casual--> |
+| as in the logs | for everybody | 45,928<!--list-old logs--> | **46,294<!--list logs-->** | +0.8% ± 0.2<!--list/list-old logs--> |
+| everything in 0.3 s | for everybody | 49,648<!--list-old tight--> | **52,169<!--list tight-->** | **+5.1% ± 0.1<!--list/list-old tight-->** |
+| everything in 0.3 s | for fast reactions | 51,141<!--fast-old tight--> | **53,258<!--fast tight-->** | +4.1% ± 0.1<!--fast/fast-old tight--> |
 
-By start, the list for everybody: casual 43,972<!--list casual full--> from full energy and
-43,153<!--list casual zero--> from zero, at 0.3 s 53,353<!--list tight full--> and 50,974<!--list tight zero-->.
+By start, the list for everybody: casual 43,960<!--list casual full--> from full energy and
+43,181<!--list casual zero--> from zero, at 0.3 s 53,362<!--list tight full--> and 50,976<!--list tight zero-->.
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
 |---|---|---|---|---|---|
-| for everybody | 51,924<!--list 0.1--> | 51,830<!--list 0.2--> | 52,163<!--list tight--> | 51,451<!--list 0.45--> | 50,646<!--list 0.6--> |
+| for everybody | 51,924<!--list 0.1--> | 51,830<!--list 0.2--> | 52,169<!--list tight--> | 51,447<!--list 0.45--> | 50,639<!--list 0.6--> |
 | for fast reactions | 53,769<!--fast 0.1--> | 53,504<!--fast 0.2--> | 53,258<!--fast tight--> | 52,406<!--fast 0.45--> | 51,815<!--fast 0.6--> |
 
 *How they were found.* Four searches (round 126) from the two lists of before, for
@@ -118,8 +118,8 @@ on the others' hits included):
 | Operator | casual: own hits | credited | at 0.3 s: own hits | credited |
 |---|---|---|---|---|
 | Si | 41.1%<!--list casual Si own--> | 36.0%<!--list casual Si credited--> | 43.0%<!--list tight Si own--> | 36.8%<!--list tight Si credited--> |
-| Estella | 42.3%<!--list casual Estella own--> | 26.3%<!--list casual Estella credited--> | 41.2%<!--list tight Estella own--> | 25.0%<!--list tight Estella credited--> |
-| Akekuri | 9.5%<!--list casual Akekuri own--> | 19.0%<!--list casual Akekuri credited--> | 8.5%<!--list tight Akekuri own--> | 19.2%<!--list tight Akekuri credited--> |
+| Estella | 42.3%<!--list casual Estella own--> | 26.4%<!--list casual Estella credited--> | 41.2%<!--list tight Estella own--> | 25.0%<!--list tight Estella credited--> |
+| Akekuri | 9.4%<!--list casual Akekuri own--> | 19.0%<!--list casual Akekuri credited--> | 8.5%<!--list tight Akekuri own--> | 19.2%<!--list tight Akekuri credited--> |
 | Arcane | 7.2%<!--list casual Arcane own--> | 18.6%<!--list casual Arcane credited--> | 7.3%<!--list tight Arcane own--> | 19.0%<!--list tight Arcane credited--> |
 
 SP: 14.0<!--list casual SP--> a second (casual), 14.4<!--list tight SP--> (at 0.3 s).

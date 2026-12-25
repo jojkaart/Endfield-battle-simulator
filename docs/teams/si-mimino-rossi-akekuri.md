@@ -1,11 +1,11 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 30e0d4fd; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=deaf778fd6 builds=12ba3c8d55 player=b4c416fd1a kits=4440856789 core=3250d206f4 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 2f258d13; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=527e05b3d8 builds=12ba3c8d55 player=b4c416fd1a kits=c6103df6d1 core=f288fa54ac -->
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 **In short** (round 126, 2026-12-25): new lists, found with one ultimate at a time.
-For a casual player [8 plain rules beside Mimino](#with-mimino), 66,791<!--mimino casual--> DPS over
-300 s, and [9 beside Gilberta](#with-gilberta), 75,209<!--gilberta casual--> (+12.6%<!--gilberta/mimino casual-->). For a player who
-reacts to everything in 0.3 s lists of their own, 88,276<!--mimino-fast tight--> beside
-[Mimino](#if-you-react-fast-beside-mimino) and 102,227<!--gilberta-fast tight--> beside
+For a casual player [8 plain rules beside Mimino](#with-mimino), 66,742<!--mimino casual--> DPS over
+300 s, and [9 beside Gilberta](#with-gilberta), 75,249<!--gilberta casual--> (+12.7%<!--gilberta/mimino casual-->). For a player who
+reacts to everything in 0.3 s lists of their own, 88,308<!--mimino-fast tight--> beside
+[Mimino](#if-you-react-fast-beside-mimino) and 101,635<!--gilberta-fast tight--> beside
 [Gilberta](#if-you-react-fast-beside-gilberta). These are the plain versions, the ones
 to play first; one thing more to watch for, [the 200 SP](#one-thing-more-the-200-sp), is
 beside them.
@@ -35,7 +35,7 @@ would cost today's lists −3.2% ± 0.0<!--mimino.weapon-4/mimino casual--> (cas
 **Control Si.** [Akekuri costs a casual player 2 to 5%](#who-to-control).
 
 **Gilberta in Mimino's place** is worth
-[+12.6%<!--gilberta/mimino casual--> casually and +15.8%<!--gilberta-fast/mimino-fast tight--> played precisely](#is-mimino-the-best-for-her-slot).
+[+12.7%<!--gilberta/mimino casual--> casually and +15.1%<!--gilberta-fast/mimino-fast tight--> played precisely](#is-mimino-the-best-for-her-slot).
 
 > Some sections are older, and say so: the order in which to farm the gear, the
 > lists searched for another operator controlled, and
@@ -109,25 +109,25 @@ from empty bars the combos and battle skills carry the start.
 **New against the list before:** Rossi's ultimate has no rule of its own any more
 (before: whenever Akekuri's was running). With one ultimate at a time that needed a
 look at what is still running; now it is the third press of the window. A casual
-player deals the same with it within a percent (−0.4% ± 0.2<!--mimino/mimino-old casual-->), a fast one a little
-more (+0.9% ± 0.1<!--mimino/mimino-old tight-->), with one rule less.
+player deals the same with it within a percent (−0.3% ± 0.2<!--mimino/mimino-old casual-->), a fast one a little
+more (+0.8% ± 0.1<!--mimino/mimino-old tight-->), with one rule less.
 
-*What it is worth.* 66,791<!--mimino casual--> DPS for a casual player, both starts, 512 seeds
+*What it is worth.* 66,742<!--mimino casual--> DPS for a casual player, both starts, 512 seeds
 from 400001 on which nothing was chosen.
 
 *What each part is worth* (one thing changed at a time, casual, 256 seeds from 31001):
 
 | Change | Casual player |
 |---|---|
-| Rossi's battle skill at every 100 SP | −5.7% ± 0.5<!--mimino.rossi-battle-every-100/mimino casual--> |
-| no battle skill of Mimino's | −8.7% ± 0.4<!--mimino.no-mimino-battle/mimino casual--> |
-| no ultimate of Mimino's | −5.0% ± 0.4<!--mimino.no-mimino-ult/mimino casual--> |
-| all three ultimates each when it's ready | +0.2% ± 0.4<!--mimino.each-when-ready/mimino casual--> |
-| Si's ultimate not waiting for Akekuri's | −0.2% ± 0.3<!--mimino.si-ult-ready/mimino casual--> |
+| Rossi's battle skill at every 100 SP | −6.0% ± 0.5<!--mimino.rossi-battle-every-100/mimino casual--> |
+| no battle skill of Mimino's | −9.4% ± 0.4<!--mimino.no-mimino-battle/mimino casual--> |
+| no ultimate of Mimino's | −5.8% ± 0.4<!--mimino.no-mimino-ult/mimino casual--> |
+| all three ultimates each when it's ready | −0.2% ± 0.4<!--mimino.each-when-ready/mimino casual--> |
+| Si's ultimate not waiting for Akekuri's | −0.6% ± 0.3<!--mimino.si-ult-ready/mimino casual--> |
 | Akekuri's before Si's | −3.9% ± 0.4<!--mimino.akekuri-first/mimino casual--> |
-| Rossi's not at once, but any time in Akekuri's ultimate | +0.8% ± 0.3<!--mimino.rossi-not-behind/mimino casual--> |
-| ultimates before combos | 0.0% ± 0.1<!--mimino.ults-first/mimino casual--> |
-| Akekuri's combo also during her ultimate | +0.8% ± 0.3<!--mimino.akekuri-combo-in-her-ult/mimino casual--> |
+| Rossi's not at once, but any time in Akekuri's ultimate | 0.0% ± 0.4<!--mimino.rossi-not-behind/mimino casual--> |
+| ultimates before combos | −0.1% ± 0.1<!--mimino.ults-first/mimino casual--> |
+| Akekuri's combo also during her ultimate | +0.6% ± 0.3<!--mimino.akekuri-combo-in-her-ult/mimino casual--> |
 
 **The big window is a habit, not a gain, for a casual player**: pressing each ultimate as
 it gets ready deals the same, as long as Akekuri's doesn't go before Si's. For a fast one
@@ -164,8 +164,8 @@ As a list, the first that applies; else Si's basic attacks:
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s | as in the logs | casual |
 |---|---|---|---|---|---|---|---|
-| this list | 90,017<!--mimino-fast 0.1--> | 89,357<!--mimino-fast 0.2--> | **88,276<!--mimino-fast tight-->** | 86,657<!--mimino-fast 0.45--> | 84,932<!--mimino-fast 0.6--> | 71,668<!--mimino-fast logs--> | 66,449<!--mimino-fast casual--> |
-| the casual list | 83,096<!--mimino 0.1--> | 82,351<!--mimino 0.2--> | 83,190<!--mimino tight--> | 81,862<!--mimino 0.45--> | 79,876<!--mimino 0.6--> | 72,171<!--mimino logs--> | 66,791<!--mimino casual--> |
+| this list | 90,006<!--mimino-fast 0.1--> | 89,313<!--mimino-fast 0.2--> | **88,308<!--mimino-fast tight-->** | 86,779<!--mimino-fast 0.45--> | 85,400<!--mimino-fast 0.6--> | 71,801<!--mimino-fast logs--> | 66,542<!--mimino-fast casual--> |
+| the casual list | 83,197<!--mimino 0.1--> | 82,577<!--mimino 0.2--> | 83,155<!--mimino tight--> | 82,447<!--mimino 0.45--> | 80,015<!--mimino 0.6--> | 72,210<!--mimino logs--> | 66,742<!--mimino casual--> |
 
 So it is for someone who sees every sign at once; for a casual player it is worth
 no more than the casual list.
@@ -174,13 +174,13 @@ no more than the casual list.
 
 | Change | At 0.3 s |
 |---|---|
-| Rossi's battle skill not below half a bar | −8.3% ± 0.6<!--mimino-fast.no-rossi-below-half/mimino-fast tight--> |
-| … below 40% / below 60% instead | −1.0% ± 0.2<!--mimino-fast.stg40/mimino-fast tight--> / −0.2% ± 0.1<!--mimino-fast.stg60/mimino-fast tight--> |
-| Si's battle skill whatever the bar (rule 9) | −1.8% ± 0.2<!--mimino-fast.si-battle-always/mimino-fast tight--> |
-| Akekuri's combo without Mimino's battle skill | −15.9% ± 0.2<!--mimino-fast.no-mimino-battle/mimino-fast tight--> |
-| no ultimate of Mimino's | −7.7% ± 0.2<!--mimino-fast.no-mimino-ult/mimino-fast tight--> |
-| Si's window only on a Staggered enemy | −2.7% ± 0.2<!--mimino-fast.ult-staggered/mimino-fast tight--> |
-| the three ultimates each when it's ready | −19.8% ± 0.5<!--mimino-fast.each-when-ready/mimino-fast tight--> |
+| Rossi's battle skill not below half a bar | −8.2% ± 0.6<!--mimino-fast.no-rossi-below-half/mimino-fast tight--> |
+| … below 40% / below 60% instead | −0.4% ± 0.2<!--mimino-fast.stg40/mimino-fast tight--> / −0.1% ± 0.1<!--mimino-fast.stg60/mimino-fast tight--> |
+| Si's battle skill whatever the bar (rule 9) | −1.1% ± 0.2<!--mimino-fast.si-battle-always/mimino-fast tight--> |
+| Akekuri's combo without Mimino's battle skill | −15.2% ± 0.2<!--mimino-fast.no-mimino-battle/mimino-fast tight--> |
+| no ultimate of Mimino's | −8.1% ± 0.3<!--mimino-fast.no-mimino-ult/mimino-fast tight--> |
+| Si's window only on a Staggered enemy | −2.8% ± 0.2<!--mimino-fast.ult-staggered/mimino-fast tight--> |
+| the three ultimates each when it's ready | −20.0% ± 0.4<!--mimino-fast.each-when-ready/mimino-fast tight--> |
 
 It needs today's gear: in the advised one it falls behind the casual list from empty
 bars, and [another list](#a-list-of-its-own-mimino-precise) is the one to play.
@@ -221,7 +221,7 @@ ultimates go off by themselves in the first seconds, from empty bars the
 combos and battle skills carry the start. Only one ultimate can be shown at a
 time: press the next as soon as the one before is over.
 
-*What it is worth.* 75,209<!--gilberta casual--> DPS for a casual player (both starts, 512 seeds from
+*What it is worth.* 75,249<!--gilberta casual--> DPS for a casual player (both starts, 512 seeds from
 400001 on which nothing was chosen). Waiting for Rossi's combo is worth
 +0.6% ± 0.3<!--gilberta/gilberta-old casual--> of it (as in the logs +1.5% ± 0.2<!--gilberta/gilberta-old logs-->).
 
@@ -229,16 +229,16 @@ time: press the next as soon as the one before is over.
 
 | Change | Casual player |
 |---|---|
-| no ultimate of Gilberta's | −22.2% ± 0.3<!--gilberta.no-gil-ult/gilberta casual--> |
-| Rossi's ultimate waiting for Akekuri's | −9.3% ± 0.4<!--gilberta.rossi-waits-ake/gilberta casual--> |
-| no ultimate of Si's | −8.0% ± 0.4<!--gilberta.no-si-ult/gilberta casual--> |
-| no ultimate of Akekuri's | −7.3% ± 0.4<!--gilberta.no-ake-ult/gilberta casual--> |
-| Gilberta's ultimate as soon as it is ready | −4.2% ± 0.4<!--gilberta.gil-when-ready/gilberta casual--> |
-| Rossi's battle skill at every 100 SP | −0.9% ± 0.4<!--gilberta.rossi-every-100/gilberta casual--> |
-| Rossi's finish over a lit combo | −0.9% ± 0.4<!--gilberta.finish-over-combo/gilberta casual--> |
-| Si's ultimate only together with Akekuri's, the habit beside Mimino | −0.3% ± 0.4<!--gilberta.si-with-ake/gilberta casual--> |
-| Akekuri's combo also during her ultimate | −0.4% ± 0.3<!--gilberta.ake-in-her-ult/gilberta casual--> |
-| the finish before the other two ultimates | −0.2% ± 0.3<!--gilberta.finish-first/gilberta casual--> |
+| no ultimate of Gilberta's | −22.2% ± 0.4<!--gilberta.no-gil-ult/gilberta casual--> |
+| Rossi's ultimate waiting for Akekuri's | −9.2% ± 0.4<!--gilberta.rossi-waits-ake/gilberta casual--> |
+| no ultimate of Si's | −7.9% ± 0.4<!--gilberta.no-si-ult/gilberta casual--> |
+| no ultimate of Akekuri's | −7.4% ± 0.4<!--gilberta.no-ake-ult/gilberta casual--> |
+| Gilberta's ultimate as soon as it is ready | −4.7% ± 0.5<!--gilberta.gil-when-ready/gilberta casual--> |
+| Rossi's battle skill at every 100 SP | −0.8% ± 0.4<!--gilberta.rossi-every-100/gilberta casual--> |
+| Rossi's finish over a lit combo | −1.2% ± 0.4<!--gilberta.finish-over-combo/gilberta casual--> |
+| Si's ultimate only together with Akekuri's, the habit beside Mimino | −0.7% ± 0.4<!--gilberta.si-with-ake/gilberta casual--> |
+| Akekuri's combo also during her ultimate | +0.2% ± 0.3<!--gilberta.ake-in-her-ult/gilberta casual--> |
+| the finish before the other two ultimates | −0.3% ± 0.3<!--gilberta.finish-first/gilberta casual--> |
 | ultimates before combos | +0.1% ± 0.1<!--gilberta.ults-before-combos/gilberta casual--> |
 
 *Is there a better one?* Three searches from three starts (11,000 lists), one of
@@ -280,16 +280,16 @@ casual player: 512):
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s | as in the logs | casual |
 |---|---|---|---|---|---|---|---|
-| this list | 97,724<!--gilberta-fast 0.1--> | 99,312<!--gilberta-fast 0.2--> | **102,227<!--gilberta-fast tight-->** | 101,469<!--gilberta-fast 0.45--> | 97,340<!--gilberta-fast 0.6--> | 81,427<!--gilberta-fast logs--> | 75,467<!--gilberta-fast casual--> |
-| the casual list | 89,256<!--gilberta 0.1--> | 89,537<!--gilberta 0.2--> | 88,885<!--gilberta tight--> | 86,913<!--gilberta 0.45--> | 86,703<!--gilberta 0.6--> | 80,850<!--gilberta logs--> | 75,209<!--gilberta casual--> |
+| this list | 99,422<!--gilberta-fast 0.1--> | 99,113<!--gilberta-fast 0.2--> | **101,635<!--gilberta-fast tight-->** | 97,469<!--gilberta-fast 0.45--> | 94,442<!--gilberta-fast 0.6--> | 81,737<!--gilberta-fast logs--> | 75,570<!--gilberta-fast casual--> |
+| the casual list | 89,534<!--gilberta 0.1--> | 90,181<!--gilberta 0.2--> | 89,865<!--gilberta tight--> | 88,087<!--gilberta 0.45--> | 87,624<!--gilberta 0.6--> | 81,155<!--gilberta logs--> | 75,249<!--gilberta casual--> |
 
-A casual player gains +0.3% ± 0.3<!--gilberta-fast/gilberta casual--> with it, which isn't worth learning it for.
+A casual player gains +0.4% ± 0.3<!--gilberta-fast/gilberta casual--> with it, which isn't worth learning it for.
 
 **Is it luck of the timing?** Partly, for the very fastest player, and only from
 empty bars. From full bars the list deals the same at every reaction up to
-0.45 s: 106,617<!--gilberta-fast 0.1 full-->, 104,300<!--gilberta-fast 0.2 full-->, 105,927<!--gilberta-fast tight full-->, 107,198<!--gilberta-fast 0.45 full-->. That takes the Combustion condition of
+0.45 s: 107,410<!--gilberta-fast 0.1 full-->, 105,078<!--gilberta-fast 0.2 full-->, 106,056<!--gilberta-fast tight full-->, 99,351<!--gilberta-fast 0.45 full-->. That takes the Combustion condition of
 rule 3: without it a player at 0.1 s loses 5.7%, one at 0.3 s nothing. From empty
-bars it deals 88,831<!--gilberta-fast 0.1 zero--> at 0.1 s and 98,528<!--gilberta-fast tight zero--> at 0.3 s. There the player at 0.1 s
+bars it deals 91,434<!--gilberta-fast 0.1 zero--> at 0.1 s and 97,214<!--gilberta-fast tight zero--> at 0.3 s. There the player at 0.1 s
 squeezes one more battle skill of Rossi's in at 24 s, just before Si's button
 comes back, has no SP for Si's until 32 s, and the combos stay behind for the
 rest of the fight. Twelve rules against it (Rossi's battle skill not after so
@@ -301,14 +301,14 @@ deals 88,000 to 89,000 up to 0.3 s and 2% less at 0.45 s, as lists do.
 
 | Change | At 0.3 s |
 |---|---|
-| Akekuri's battle skill after Gilberta's combo, not before it | −15.6% ± 0.4<!--gilberta-fast.akekuri-battle-after/gilberta-fast tight--> |
-| Gilberta's ultimate as soon as it is ready | −12.5% ± 0.5<!--gilberta-fast.gil-when-ready/gilberta-fast tight--> |
-| Si's ultimate as soon as it is ready | −6.9% ± 0.4<!--gilberta-fast.si-ult-when-ready/gilberta-fast tight--> |
-| Akekuri's ultimate as soon as it is ready | −5.0% ± 0.3<!--gilberta-fast.akekuri-ult-when-ready/gilberta-fast tight--> |
-| no battle skill of Akekuri's | −5.0% ± 0.4<!--gilberta-fast.no-akekuri-battle/gilberta-fast tight--> |
-| Akekuri's battle skill at 100 SP already | −3.9% ± 0.4<!--gilberta-fast.akekuri-battle-100/gilberta-fast tight--> |
-| no battle skill of Rossi's at 250 SP | −3.0% ± 0.3<!--gilberta-fast.no-rossi-250/gilberta-fast tight--> |
-| the finish over Rossi's combo | −1.6% ± 0.2<!--gilberta-fast.finish-over-combo/gilberta-fast tight--> |
+| Akekuri's battle skill after Gilberta's combo, not before it | −13.9% ± 0.4<!--gilberta-fast.akekuri-battle-after/gilberta-fast tight--> |
+| Gilberta's ultimate as soon as it is ready | −12.0% ± 0.4<!--gilberta-fast.gil-when-ready/gilberta-fast tight--> |
+| Si's ultimate as soon as it is ready | −6.8% ± 0.3<!--gilberta-fast.si-ult-when-ready/gilberta-fast tight--> |
+| Akekuri's ultimate as soon as it is ready | −3.9% ± 0.3<!--gilberta-fast.akekuri-ult-when-ready/gilberta-fast tight--> |
+| no battle skill of Akekuri's | −6.1% ± 0.3<!--gilberta-fast.no-akekuri-battle/gilberta-fast tight--> |
+| Akekuri's battle skill at 100 SP already | −0.9% ± 0.2<!--gilberta-fast.akekuri-battle-100/gilberta-fast tight--> |
+| no battle skill of Rossi's at 250 SP | −5.9% ± 0.2<!--gilberta-fast.no-rossi-250/gilberta-fast tight--> |
+| the finish over Rossi's combo | −0.2% ± 0.2<!--gilberta-fast.finish-over-combo/gilberta-fast tight--> |
 
 *Why it is so far ahead* (0.3 s, from full energy, 64 seeds; played before round 128's
 rule on an operator's own projectiles, which moves this list by −0.1% ± 0.0). The list before,
@@ -349,10 +349,10 @@ DPS, both starts, 512 seeds from 400001:
 
 | Beside | List | Casual | As in the logs | At 0.3 s | Casual, in the advised gear |
 |---|---|---|---|---|---|
-| **Gilberta** | [plain](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), to play first | 75,209<!--gilberta casual--> | 80,850<!--gilberta logs--> | **88,885<!--gilberta tight-->** | 78,231<!--gilberta-geared casual--> |
-| | [-stronger](../../examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json), the 200 SP | **76,374<!--gilberta-stronger casual-->** (+1.5% ± 0.3<!--gilberta-stronger/gilberta casual-->) | 81,367<!--gilberta-stronger logs--> (+0.6% ± 0.3<!--gilberta-stronger/gilberta logs-->) | 87,140<!--gilberta-stronger tight--> (−2.0% ± 0.1<!--gilberta-stronger/gilberta tight-->) | 80,229<!--gilberta-geared-stronger casual--> (+2.6% ± 0.3<!--gilberta-geared-stronger/gilberta-geared casual-->) |
-| **Mimino** | [plain](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), to play first | 66,791<!--mimino casual--> | 72,171<!--mimino logs--> | 83,190<!--mimino tight--> | 71,201<!--mimino-geared casual--> |
-| | [-stronger](../../examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json), the 200 SP | **67,233<!--mimino-stronger casual-->** (+0.7% ± 0.3<!--mimino-stronger/mimino casual-->) | 72,280<!--mimino-stronger logs--> (+0.2% ± 0.3<!--mimino-stronger/mimino logs-->) | 83,720<!--mimino-stronger tight--> (+0.6% ± 0.2<!--mimino-stronger/mimino tight-->) | 71,352<!--mimino-geared-stronger casual--> (+0.2% ± 0.3<!--mimino-geared-stronger/mimino-geared casual-->) |
+| **Gilberta** | [plain](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), to play first | 75,249<!--gilberta casual--> | 81,155<!--gilberta logs--> | **89,865<!--gilberta tight-->** | 78,694<!--gilberta-geared casual--> |
+| | [-stronger](../../examples/variants/si-gilberta-rossi-akekuri-stronger.rules.json), the 200 SP | **76,585<!--gilberta-stronger casual-->** (+1.8% ± 0.3<!--gilberta-stronger/gilberta casual-->) | 81,698<!--gilberta-stronger logs--> (+0.7% ± 0.3<!--gilberta-stronger/gilberta logs-->) | 87,311<!--gilberta-stronger tight--> (−2.8% ± 0.1<!--gilberta-stronger/gilberta tight-->) | 79,931<!--gilberta-geared-stronger casual--> (+1.6% ± 0.3<!--gilberta-geared-stronger/gilberta-geared casual-->) |
+| **Mimino** | [plain](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), to play first | 66,742<!--mimino casual--> | 72,210<!--mimino logs--> | 83,155<!--mimino tight--> | 71,387<!--mimino-geared casual--> |
+| | [-stronger](../../examples/variants/si-mimino-rossi-akekuri-casual-stronger.rules.json), the 200 SP | **67,267<!--mimino-stronger casual-->** (+0.8% ± 0.3<!--mimino-stronger/mimino casual-->) | 72,114<!--mimino-stronger logs--> (−0.1% ± 0.3<!--mimino-stronger/mimino logs-->) | 84,214<!--mimino-stronger tight--> (+1.3% ± 0.2<!--mimino-stronger/mimino tight-->) | 71,302<!--mimino-geared-stronger casual--> (−0.1% ± 0.3<!--mimino-geared-stronger/mimino-geared casual-->) |
 
 It catches the moments when you notice Si's button late and SP would spill.
 
@@ -372,12 +372,12 @@ every piece fully artificed (both starts, 512 seeds from 400001, round 126's lis
 
 | Team | Player | Today | New gear, the same list | New gear, its own list |
 |---|---|---|---|---|
-| Gilberta | casual | 75,209<!--gilberta casual--> | **78,231<!--gilberta-geared casual--> (+4.0% ± 0.3<!--gilberta-geared/gilberta casual-->)** | |
-| Gilberta | between the two (`logs`) | 80,850<!--gilberta logs--> | **84,670<!--gilberta-geared logs--> (+4.7% ± 0.3<!--gilberta-geared/gilberta logs-->)** | |
-| Gilberta | precise | 102,227<!--gilberta-fast tight--> | **103,708<!--gilberta-geared-fast tight--> (+1.4% ± 0.1<!--gilberta-geared-fast/gilberta-fast tight-->)** | |
-| Mimino | casual | 66,791<!--mimino casual--> | **71,201<!--mimino-geared casual--> (+6.6% ± 0.3<!--mimino-geared/mimino casual-->)** | |
-| Mimino | between the two (`logs`) | 72,171<!--mimino logs--> | **76,426<!--mimino-geared logs--> (+5.9% ± 0.3<!--mimino-geared/mimino logs-->)** | |
-| Mimino | precise | 88,276<!--mimino-fast tight--> | it needs its own | **[91,869<!--mimino-geared-fast tight-->](#a-list-of-its-own-mimino-precise) (+4.1% ± 0.1<!--mimino-geared-fast/mimino-fast tight-->)** |
+| Gilberta | casual | 75,249<!--gilberta casual--> | **78,694<!--gilberta-geared casual--> (+4.6% ± 0.3<!--gilberta-geared/gilberta casual-->)** | |
+| Gilberta | between the two (`logs`) | 81,155<!--gilberta logs--> | **84,916<!--gilberta-geared logs--> (+4.6% ± 0.3<!--gilberta-geared/gilberta logs-->)** | |
+| Gilberta | precise | 101,635<!--gilberta-fast tight--> | **103,719<!--gilberta-geared-fast tight--> (+2.1% ± 0.1<!--gilberta-geared-fast/gilberta-fast tight-->)** | |
+| Mimino | casual | 66,742<!--mimino casual--> | **71,387<!--mimino-geared casual--> (+7.0% ± 0.3<!--mimino-geared/mimino casual-->)** | |
+| Mimino | between the two (`logs`) | 72,210<!--mimino logs--> | **76,323<!--mimino-geared logs--> (+5.7% ± 0.3<!--mimino-geared/mimino logs-->)** | |
+| Mimino | precise | 88,308<!--mimino-fast tight--> | it needs its own | **[91,578<!--mimino-geared-fast tight-->](#a-list-of-its-own-mimino-precise) (+3.7% ± 0.1<!--mimino-geared-fast/mimino-fast tight-->)** |
 
 ### In which order (casual)
 
@@ -427,8 +427,8 @@ Open with **Mimino's battle skill**. Then the first that applies; else Si's basi
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
 |---|---|---|---|---|---|
-| this list | 92,400<!--mimino-geared-fast 0.1--> | 91,830<!--mimino-geared-fast 0.2--> | 91,869<!--mimino-geared-fast tight--> | 90,383<!--mimino-geared-fast 0.45--> | 90,041<!--mimino-geared-fast 0.6--> |
-| the casual list | 86,880<!--mimino-geared 0.1--> | 85,590<!--mimino-geared 0.2--> | 85,431<!--mimino-geared tight--> | 84,404<!--mimino-geared 0.45--> | 83,489<!--mimino-geared 0.6--> |
+| this list | 92,699<!--mimino-geared-fast 0.1--> | 91,620<!--mimino-geared-fast 0.2--> | 91,578<!--mimino-geared-fast tight--> | 91,338<!--mimino-geared-fast 0.45--> | 90,436<!--mimino-geared-fast 0.6--> |
+| the casual list | 87,354<!--mimino-geared 0.1--> | 85,417<!--mimino-geared 0.2--> | 85,132<!--mimino-geared tight--> | 84,432<!--mimino-geared 0.45--> | 83,622<!--mimino-geared 0.6--> |
 
 ### Why these
 
@@ -472,16 +472,16 @@ before were made when they could overlap. DPS over 300 s, both starts, the same
 
 | Beside | List | the list before | the new list | the new one against it |
 |---|---|---|---|---|
-| Gilberta | casual | 74,747<!--gilberta-old casual--> | **75,209<!--gilberta casual-->** | +0.6% ± 0.3<!--gilberta/gilberta-old casual--> |
-| Gilberta | casual, -stronger | 75,807<!--gilberta-stronger-old casual--> | **76,374<!--gilberta-stronger casual-->** | +0.7% ± 0.3<!--gilberta-stronger/gilberta-stronger-old casual--> |
-| Gilberta | fast reactions | 77,163<!--gilberta-fast-old tight--> | **102,227<!--gilberta-fast tight-->** | **+32.5% ± 0.2<!--gilberta-fast/gilberta-fast-old tight-->** |
-| Mimino | casual | 67,032<!--mimino-old casual--> | **66,791<!--mimino casual-->** | −0.4% ± 0.2<!--mimino/mimino-old casual--> |
-| Mimino | casual, -stronger | 67,442<!--mimino-stronger-old casual--> | **67,233<!--mimino-stronger casual-->** | −0.3% ± 0.2<!--mimino-stronger/mimino-stronger-old casual--> |
-| Mimino | fast reactions | 78,082<!--mimino-fast-old tight--> | **88,276<!--mimino-fast tight-->** | **+13.1% ± 0.2<!--mimino-fast/mimino-fast-old tight-->** |
+| Gilberta | casual | 74,834<!--gilberta-old casual--> | **75,249<!--gilberta casual-->** | +0.6% ± 0.3<!--gilberta/gilberta-old casual--> |
+| Gilberta | casual, -stronger | 76,020<!--gilberta-stronger-old casual--> | **76,585<!--gilberta-stronger casual-->** | +0.7% ± 0.3<!--gilberta-stronger/gilberta-stronger-old casual--> |
+| Gilberta | fast reactions | 74,668<!--gilberta-fast-old tight--> | **101,635<!--gilberta-fast tight-->** | **+36.1% ± 0.2<!--gilberta-fast/gilberta-fast-old tight-->** |
+| Mimino | casual | 66,915<!--mimino-old casual--> | **66,742<!--mimino casual-->** | −0.3% ± 0.2<!--mimino/mimino-old casual--> |
+| Mimino | casual, -stronger | 67,539<!--mimino-stronger-old casual--> | **67,267<!--mimino-stronger casual-->** | −0.4% ± 0.2<!--mimino-stronger/mimino-stronger-old casual--> |
+| Mimino | fast reactions | 78,725<!--mimino-fast-old tight--> | **88,308<!--mimino-fast tight-->** | **+12.2% ± 0.2<!--mimino-fast/mimino-fast-old tight-->** |
 
-By start (full / from zero): Gilberta casual 76,960<!--gilberta casual full--> / 73,459<!--gilberta casual zero-->, fast
-105,927<!--gilberta-fast tight full--> / 98,528<!--gilberta-fast tight zero-->; Mimino casual 68,061<!--mimino casual full--> / 65,521<!--mimino casual zero-->, fast
-89,411<!--mimino-fast tight full--> / 87,141<!--mimino-fast tight zero-->.
+By start (full / from zero): Gilberta casual 77,035<!--gilberta casual full--> / 73,462<!--gilberta casual zero-->, fast
+106,056<!--gilberta-fast tight full--> / 97,214<!--gilberta-fast tight zero-->; Mimino casual 68,047<!--mimino casual full--> / 65,438<!--mimino casual zero-->, fast
+89,394<!--mimino-fast tight full--> / 87,222<!--mimino-fast tight zero-->.
 
 The precise player reacts to everything in about 0.3 s; the casual player
 (docs/design/rules.md "The player model") notices a combo icon in about
@@ -493,10 +493,10 @@ The precise player reacts to everything in about 0.3 s; the casual player
 
 | Controlled | Gilberta, casual | Gilberta, fast | Mimino, casual | Mimino, fast |
 |---|---|---|---|---|
-| **Si** | 75,209<!--gilberta casual--> | 102,227<!--gilberta-fast tight--> | 66,791<!--mimino casual--> | 88,276<!--mimino-fast tight--> |
-| Akekuri | −4.5% ± 0.6<!--gilberta.akekuri-controlled/gilberta casual--> | −14.6% ± 0.4<!--gilberta-fast.akekuri-controlled/gilberta-fast tight--> | −2.2% ± 0.7<!--mimino.akekuri-controlled/mimino casual--> | −4.8% ± 0.3<!--mimino-fast.akekuri-controlled/mimino-fast tight--> |
-| Gilberta or Mimino | −3.7% ± 0.7<!--gilberta.gilberta-controlled/gilberta casual--> | −12.8% ± 0.4<!--gilberta-fast.gilberta-controlled/gilberta-fast tight--> | −7.7% ± 0.7<!--mimino.mimino-controlled/mimino casual--> | −14.2% ± 0.3<!--mimino-fast.mimino-controlled/mimino-fast tight--> |
-| Rossi | −10.7% ± 0.6<!--gilberta.rossi-controlled/gilberta casual--> | −25.2% ± 0.4<!--gilberta-fast.rossi-controlled/gilberta-fast tight--> | −4.0% ± 0.7<!--mimino.rossi-controlled/mimino casual--> | −11.5% ± 0.2<!--mimino-fast.rossi-controlled/mimino-fast tight--> |
+| **Si** | 75,249<!--gilberta casual--> | 101,635<!--gilberta-fast tight--> | 66,742<!--mimino casual--> | 88,308<!--mimino-fast tight--> |
+| Akekuri | −4.6% ± 0.6<!--gilberta.akekuri-controlled/gilberta casual--> | −13.9% ± 0.4<!--gilberta-fast.akekuri-controlled/gilberta-fast tight--> | −1.6% ± 0.6<!--mimino.akekuri-controlled/mimino casual--> | −4.6% ± 0.3<!--mimino-fast.akekuri-controlled/mimino-fast tight--> |
+| Gilberta or Mimino | −2.7% ± 0.6<!--gilberta.gilberta-controlled/gilberta casual--> | −12.4% ± 0.3<!--gilberta-fast.gilberta-controlled/gilberta-fast tight--> | −7.6% ± 0.8<!--mimino.mimino-controlled/mimino casual--> | −13.8% ± 0.3<!--mimino-fast.mimino-controlled/mimino-fast tight--> |
+| Rossi | −10.4% ± 0.6<!--gilberta.rossi-controlled/gilberta casual--> | −24.0% ± 0.3<!--gilberta-fast.rossi-controlled/gilberta-fast tight--> | −3.5% ± 0.6<!--mimino.rossi-controlled/mimino casual--> | −11.7% ± 0.3<!--mimino-fast.rossi-controlled/mimino-fast tight--> |
 
 So casually beside Gilberta, Akekuri or Gilberta costs about 4%: take whichever feels
 better. The fast lists are made for Si controlled.
@@ -519,37 +519,37 @@ others' hits included. With Gilberta:
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Rossi | 60.9%<!--gilberta casual Rossi own--> | 36.4%<!--gilberta casual Rossi credited--> | 62.9%<!--gilberta-fast tight Rossi own--> | 35.1%<!--gilberta-fast tight Rossi credited--> |
-| Si | 32.4%<!--gilberta casual Si own--> | 32.2%<!--gilberta casual Si credited--> | 31.2%<!--gilberta-fast tight Si own--> | 32.2%<!--gilberta-fast tight Si credited--> |
-| Gilberta | 4.2%<!--gilberta casual Gilberta own--> | 16.7%<!--gilberta casual Gilberta credited--> | 3.8%<!--gilberta-fast tight Gilberta own--> | 18.0%<!--gilberta-fast tight Gilberta credited--> |
-| Akekuri | 2.4%<!--gilberta casual Akekuri own--> | 14.7%<!--gilberta casual Akekuri credited--> | 2.2%<!--gilberta-fast tight Akekuri own--> | 14.6%<!--gilberta-fast tight Akekuri credited--> |
+| Rossi | 60.9%<!--gilberta casual Rossi own--> | 36.3%<!--gilberta casual Rossi credited--> | 62.9%<!--gilberta-fast tight Rossi own--> | 35.0%<!--gilberta-fast tight Rossi credited--> |
+| Si | 32.3%<!--gilberta casual Si own--> | 32.2%<!--gilberta casual Si credited--> | 31.1%<!--gilberta-fast tight Si own--> | 32.4%<!--gilberta-fast tight Si credited--> |
+| Gilberta | 4.3%<!--gilberta casual Gilberta own--> | 16.9%<!--gilberta casual Gilberta credited--> | 3.8%<!--gilberta-fast tight Gilberta own--> | 18.0%<!--gilberta-fast tight Gilberta credited--> |
+| Akekuri | 2.5%<!--gilberta casual Akekuri own--> | 14.6%<!--gilberta casual Akekuri credited--> | 2.1%<!--gilberta-fast tight Akekuri own--> | 14.6%<!--gilberta-fast tight Akekuri credited--> |
 
 With Mimino:
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Rossi | 59.0%<!--mimino casual Rossi own--> | 35.6%<!--mimino casual Rossi credited--> | 62.6%<!--mimino-fast tight Rossi own--> | 36.4%<!--mimino-fast tight Rossi credited--> |
-| Si | 33.0%<!--mimino casual Si own--> | 35.5%<!--mimino casual Si credited--> | 30.2%<!--mimino-fast tight Si own--> | 33.6%<!--mimino-fast tight Si credited--> |
-| Akekuri | 3.5%<!--mimino casual Akekuri own--> | 17.1%<!--mimino casual Akekuri credited--> | 3.0%<!--mimino-fast tight Akekuri own--> | 17.7%<!--mimino-fast tight Akekuri credited--> |
-| Mimino | 4.5%<!--mimino casual Mimino own--> | 11.9%<!--mimino casual Mimino credited--> | 4.3%<!--mimino-fast tight Mimino own--> | 12.3%<!--mimino-fast tight Mimino credited--> |
+| Rossi | 58.9%<!--mimino casual Rossi own--> | 35.6%<!--mimino casual Rossi credited--> | 62.4%<!--mimino-fast tight Rossi own--> | 36.2%<!--mimino-fast tight Rossi credited--> |
+| Si | 33.1%<!--mimino casual Si own--> | 35.4%<!--mimino casual Si credited--> | 30.4%<!--mimino-fast tight Si own--> | 33.7%<!--mimino-fast tight Si credited--> |
+| Akekuri | 3.5%<!--mimino casual Akekuri own--> | 17.0%<!--mimino casual Akekuri credited--> | 3.0%<!--mimino-fast tight Akekuri own--> | 17.7%<!--mimino-fast tight Akekuri credited--> |
+| Mimino | 4.6%<!--mimino casual Mimino own--> | 11.9%<!--mimino casual Mimino credited--> | 4.3%<!--mimino-fast tight Mimino own--> | 12.3%<!--mimino-fast tight Mimino credited--> |
 
 SP a second: 14.9<!--gilberta casual SP--> (casual) and 15.3<!--gilberta-fast tight SP--> (fast) with Gilberta, 14.8<!--mimino casual SP--> and
 15.3<!--mimino-fast tight SP--> with Mimino.
 
 ## Is Mimino the best for her slot?
 
-**No: Gilberta is, with +12.6%<!--gilberta/mimino casual--> for a casual player.** Five candidates
+**No: Gilberta is, with +12.7%<!--gilberta/mimino casual--> for a casual player.** Five candidates
 for the slot, Si, Rossi and Akekuri unchanged, each with lists of its own for
 each player, all searched in round 126 with one ultimate at a time; the owner's builds.
 DPS over 300 s, both starts, 512 seeds from 400001, against Mimino's:
 
 | In the slot | casual | full / from zero | fast (0.3 s) | full / from zero | Lists |
 |---|---|---|---|---|---|
-| **Gilberta** (P2) | **75,209<!--gilberta casual--> (+12.6% ± 0.3<!--gilberta/mimino casual-->)** | +13.1%<!--gilberta/mimino casual full--> / +12.1%<!--gilberta/mimino casual zero--> | **102,227<!--gilberta-fast tight--> (+15.8% ± 0.2<!--gilberta-fast/mimino-fast tight-->)** | +18.5%<!--gilberta-fast/mimino-fast tight full--> / +13.1%<!--gilberta-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [fast](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json) |
-| Pogranichnik (P0) | 71,228<!--pogranichnik casual--> (+6.6% ± 0.3<!--pogranichnik/mimino casual-->) | +6.5%<!--pogranichnik/mimino casual full--> / +6.8%<!--pogranichnik/mimino casual zero--> | 88,778<!--pogranichnik-fast tight--> (+0.6% ± 0.2<!--pogranichnik-fast/mimino-fast tight-->) | −0.9%<!--pogranichnik-fast/mimino-fast tight full--> / +2.1%<!--pogranichnik-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [fast](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
-| Perlica (P5) | 67,800<!--perlica casual--> (+1.5% ± 0.3<!--perlica/mimino casual-->) | +1.8%<!--perlica/mimino casual full--> / +1.2%<!--perlica/mimino casual zero--> | 92,652<!--perlica-fast tight--> (+5.0% ± 0.1<!--perlica-fast/mimino-fast tight-->) | +5.3%<!--perlica-fast/mimino-fast tight full--> / +4.6%<!--perlica-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [fast](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
-| Arcane (P0) | 64,715<!--arcane casual--> (−3.1% ± 0.3<!--arcane/mimino casual-->) | −2.2%<!--arcane/mimino casual full--> / −4.1%<!--arcane/mimino casual zero--> | 82,828<!--arcane-fast tight--> (−6.2% ± 0.1<!--arcane-fast/mimino-fast tight-->) | −3.0%<!--arcane-fast/mimino-fast tight full--> / −9.4%<!--arcane-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [fast](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
-| **Mimino** (P5) | 66,791<!--mimino casual--> | 68,061<!--mimino casual full--> / 65,521<!--mimino casual zero--> | 88,276<!--mimino-fast tight--> | 89,411<!--mimino-fast tight full--> / 87,141<!--mimino-fast tight zero--> | [casual](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), [fast](../../examples/si-mimino-rossi-akekuri.rules.json) |
+| **Gilberta** (P2) | **75,249<!--gilberta casual--> (+12.7% ± 0.3<!--gilberta/mimino casual-->)** | +13.2%<!--gilberta/mimino casual full--> / +12.3%<!--gilberta/mimino casual zero--> | **101,635<!--gilberta-fast tight--> (+15.1% ± 0.2<!--gilberta-fast/mimino-fast tight-->)** | +18.6%<!--gilberta-fast/mimino-fast tight full--> / +11.5%<!--gilberta-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [fast](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json) |
+| Pogranichnik (P0) | 71,295<!--pogranichnik casual--> (+6.8% ± 0.3<!--pogranichnik/mimino casual-->) | +6.1%<!--pogranichnik/mimino casual full--> / +7.6%<!--pogranichnik/mimino casual zero--> | 88,445<!--pogranichnik-fast tight--> (+0.2% ± 0.2<!--pogranichnik-fast/mimino-fast tight-->) | +0.2%<!--pogranichnik-fast/mimino-fast tight full--> / +0.1%<!--pogranichnik-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [fast](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
+| Perlica (P5) | 67,936<!--perlica casual--> (+1.8% ± 0.3<!--perlica/mimino casual-->) | +2.4%<!--perlica/mimino casual full--> / +1.1%<!--perlica/mimino casual zero--> | 92,721<!--perlica-fast tight--> (+5.0% ± 0.1<!--perlica-fast/mimino-fast tight-->) | +5.4%<!--perlica-fast/mimino-fast tight full--> / +4.6%<!--perlica-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [fast](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
+| Arcane (P0) | 64,888<!--arcane casual--> (−2.8% ± 0.3<!--arcane/mimino casual-->) | −1.9%<!--arcane/mimino casual full--> / −3.7%<!--arcane/mimino casual zero--> | 82,937<!--arcane-fast tight--> (−6.1% ± 0.2<!--arcane-fast/mimino-fast tight-->) | −1.9%<!--arcane-fast/mimino-fast tight full--> / −10.4%<!--arcane-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [fast](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
+| **Mimino** (P5) | 66,742<!--mimino casual--> | 68,047<!--mimino casual full--> / 65,438<!--mimino casual zero--> | 88,308<!--mimino-fast tight--> | 89,394<!--mimino-fast tight full--> / 87,222<!--mimino-fast tight zero--> | [casual](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), [fast](../../examples/si-mimino-rossi-akekuri.rules.json) |
 
 - **The casual lists of the other three are Mimino's in shape**: Si's, Akekuri's and
   Rossi's ultimates as one window, SP to Si and then Rossi.

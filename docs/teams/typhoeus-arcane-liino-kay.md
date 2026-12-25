@@ -1,11 +1,11 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 807e94c0; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=207f436495 builds=3abc1d92d3 player=459e0d3fa6 kits=5f269d8bf5 core=3250d206f4 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-kay.forms; code at 2f258d13; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=4be662aed0 builds=3abc1d92d3 player=459e0d3fa6 kits=d61b19c59a core=f288fa54ac -->
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
 **In short** (round 126, 2026-12-25): new lists, made for one ultimate at a time.
-For a casual player [11 plain rules](#for-a-casual-player), 74,527<!--casual casual--> DPS over
+For a casual player [11 plain rules](#for-a-casual-player), 74,504<!--casual casual--> DPS over
 300 s; one of them is new to learn, Liino's and Kay's ultimates wait until the
 enemy's Stagger bar is about three quarters full. For a player who reacts to
-everything in 0.3 s [another](#with-fast-reactions), 93,452<!--fast tight--> DPS.
+everything in 0.3 s [another](#with-fast-reactions), 93,459<!--fast tight--> DPS.
 Control Typhoeus. Kay's gear is a placeholder.
 
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
@@ -171,14 +171,14 @@ full and an empty start, 512 seeds from 400001 on which nothing was chosen
 
 | Player | casual list | [-stronger](#one-thing-more-typhoeus-waits-too) | list for fast reactions |
 |---|---|---|---|
-| casual | 74,527<!--casual casual--> | **75,633<!--stronger casual-->** | 72,496<!--fast casual--> |
-| as in the logs | 78,419<!--casual logs--> | **80,461<!--stronger logs-->** | 77,474<!--fast logs--> |
-| everything in 0.3 s | 82,805<!--casual tight--> | 85,632<!--stronger tight--> | **93,452<!--fast tight-->** |
+| casual | 74,504<!--casual casual--> | **75,711<!--stronger casual-->** | 72,472<!--fast casual--> |
+| as in the logs | 78,444<!--casual logs--> | **80,423<!--stronger logs-->** | 77,474<!--fast logs--> |
+| everything in 0.3 s | 82,907<!--casual tight--> | 85,724<!--stronger tight--> | **93,459<!--fast tight-->** |
 | rules, complexity | 11<!--casual rules-->, 56<!--casual complexity--> | 11<!--stronger rules-->, 62<!--stronger complexity--> | 11<!--fast rules-->, 68<!--fast complexity--> |
 
 The list for fast reactions is worth it only for someone who sees every sign at
-once, all fight long: then it is ahead of the casual one by +16.0%<!--fast/casual 0.1--> at 0.1 s,
-+12.9%<!--fast/casual tight--> at 0.3 s and +6.6%<!--fast/casual 0.6--> at 0.6 s (0.1 and 0.6 s: 128 of the seeds).
+once, all fight long: then it is ahead of the casual one by +16.1%<!--fast/casual 0.1--> at 0.1 s,
++12.7%<!--fast/casual tight--> at 0.3 s and +6.7%<!--fast/casual 0.6--> at 0.6 s (0.1 and 0.6 s: 128 of the seeds).
 
 ### For a casual player
 
@@ -219,14 +219,14 @@ Stagger bar (5), and Arcane's battle skill waits for 250 SP, not 200 (11).
 
 | Liino's ultimate waits for a bar of | at once | 60% | 65% | 70% | 75% | 80% | 90% |
 |---|---|---|---|---|---|---|---|
-| against the list | −2.1% ± 0.3<!--casual.L-when-ready/casual casual--> | −0.5% ± 0.2<!--casual.bar-60/casual casual--> | −0.3% ± 0.3<!--casual.bar-65/casual casual--> | 0 | −0.4% ± 0.2<!--casual.bar-75/casual casual--> | −0.2% ± 0.3<!--casual.bar-80/casual casual--> | −1.5% ± 0.3<!--casual.bar-90/casual casual--> |
+| against the list | −1.9% ± 0.3<!--casual.L-when-ready/casual casual--> | −0.5% ± 0.2<!--casual.bar-60/casual casual--> | −0.3% ± 0.3<!--casual.bar-65/casual casual--> | 0 | −0.3% ± 0.2<!--casual.bar-75/casual casual--> | −0.2% ± 0.3<!--casual.bar-80/casual casual--> | −1.5% ± 0.3<!--casual.bar-90/casual casual--> |
 
 #### One thing more: Typhoeus waits too
 
 The list above is the plain version, to play first.
 [The stronger one](../../examples/variants/typhoeus-arcane-liino-kay-casual-stronger.rules.json)
 has Typhoeus's ultimate wait for the same Stagger bar, and until she stands on the
-ground: **+1.5% ± 0.2<!--stronger/casual casual-->** for a casual player, +2.6% ± 0.2<!--stronger/casual logs--> as in the logs,
+ground: **+1.6% ± 0.2<!--stronger/casual casual-->** for a casual player, +2.5% ± 0.2<!--stronger/casual logs--> as in the logs,
 +3.4% ± 0.2<!--stronger/casual tight--> at 0.3 s. Here too 60% to 80% will do.
 
 ### With fast reactions
@@ -278,12 +278,12 @@ before were made when they could overlap. DPS over 300 s, both starts, the same
 
 | List | the list before | the new list | the new one against it |
 |---|---|---|---|
-| casual | 72,199<!--casual-old casual--> | **74,527<!--casual casual-->** | **+3.2% ± 0.2<!--casual/casual-old casual-->** |
-| casual, -stronger | 72,439<!--stronger-old casual--> | **75,633<!--stronger casual-->** | **+4.4% ± 0.2<!--stronger/stronger-old casual-->** |
-| fast reactions | 87,533<!--fast-old tight--> | **93,452<!--fast tight-->** | **+6.8% ± 0.2<!--fast/fast-old tight-->** |
+| casual | 72,163<!--casual-old casual--> | **74,504<!--casual casual-->** | **+3.2% ± 0.2<!--casual/casual-old casual-->** |
+| casual, -stronger | 72,391<!--stronger-old casual--> | **75,711<!--stronger casual-->** | **+4.6% ± 0.2<!--stronger/stronger-old casual-->** |
+| fast reactions | 87,524<!--fast-old tight--> | **93,459<!--fast tight-->** | **+6.8% ± 0.1<!--fast/fast-old tight-->** |
 
-By start, the casual list plays 77,063<!--casual casual full--> from full energy and 71,990<!--casual casual zero--> from zero, the
-one for fast reactions 95,309<!--fast tight full--> and 91,594<!--fast tight zero-->.
+By start, the casual list plays 77,041<!--casual casual full--> from full energy and 71,968<!--casual casual zero--> from zero, the
+one for fast reactions 95,245<!--fast tight full--> and 91,673<!--fast tight zero-->.
 
 **Why the casual list gains.** The ultimates come as often as before, but later:
 45% of Typhoeus's damage now falls on a Staggered enemy, before 35 to 39%.
@@ -300,33 +300,33 @@ for the casual player, 256 seeds from 31001:
 
 | Change to the casual list | Casual player |
 |---|---|
-| Typhoeus's combo alone, no press behind it | −6.2% ± 0.3<!--casual.T-combo-alone/casual casual--> |
-| no battle skill of Arcane's at 250 SP | −26.6% ± 1.2<!--casual.no-arcane-battle/casual casual--> (some fights stall) |
-| no battle skill of Liino's | −15.8% ± 0.3<!--casual.no-liino-battle/casual casual--> |
+| Typhoeus's combo alone, no press behind it | −6.1% ± 0.3<!--casual.T-combo-alone/casual casual--> |
+| no battle skill of Arcane's at 250 SP | −26.4% ± 1.3<!--casual.no-arcane-battle/casual casual--> (some fights stall) |
+| no battle skill of Liino's | −15.6% ± 0.3<!--casual.no-liino-battle/casual casual--> |
 | Typhoeus's battle skill without looking at her arrows | −5.3% ± 0.3<!--casual.tb-no-arrows/casual casual--> |
 | Kay's battle skill at one weapon or none | −6.2% ± 0.3<!--casual.kay-1weapon/casual casual--> |
-| Typhoeus's battle skill also in the air | −4.2% ± 0.3<!--casual.tb-air/casual casual--> |
-| Liino's and Kay's ultimates without waiting for the bar | −2.1% ± 0.3<!--casual.L-when-ready/casual casual--> |
+| Typhoeus's battle skill also in the air | −4.0% ± 0.3<!--casual.tb-air/casual casual--> |
+| Liino's and Kay's ultimates without waiting for the bar | −1.9% ± 0.3<!--casual.L-when-ready/casual casual--> |
 | Arcane's battle skill at 200 SP / at 300 SP | −1.8% ± 0.3<!--casual.arcane200/casual casual--> / −0.9% ± 0.3<!--casual.arcane300/casual casual--> |
-| Typhoeus's ultimate whenever it's ready | −2.2% ± 0.2<!--casual.T-when-ready/casual casual--> |
-| Kay's ultimate whenever it's ready | −1.5% ± 0.3<!--casual.kay-when-ready/casual casual--> |
-| ultimates before combos | 0.0% ± 0.1<!--casual.ults-first/casual casual--> |
-| Arcane's combo only behind Typhoeus's | −0.1% ± 0.2<!--casual.no-arcane-combo-alone/casual casual--> |
+| Typhoeus's ultimate whenever it's ready | −1.9% ± 0.3<!--casual.T-when-ready/casual casual--> |
+| Kay's ultimate whenever it's ready | −1.4% ± 0.3<!--casual.kay-when-ready/casual casual--> |
+| ultimates before combos | +0.1% ± 0.1<!--casual.ults-first/casual casual--> |
+| Arcane's combo only behind Typhoeus's | 0.0% ± 0.2<!--casual.no-arcane-combo-alone/casual casual--> |
 
 The list for fast reactions at 0.3 s, 128 seeds from 31001:
 
 | Change to the list for fast reactions | At 0.3 s |
 |---|---|
-| Kay's battle skill in the song too | −6.7% ± 0.3<!--fast.kay-any-stance/fast tight--> |
-| Liino's ultimate from a 70% Stagger bar, as in the casual list | −6.3% ± 0.2<!--fast.L-70/fast tight--> |
-| Arcane's ultimate whenever it's ready | −3.0% ± 0.3<!--fast.arcane-when-ready/fast tight--> |
+| Kay's battle skill in the song too | −6.4% ± 0.2<!--fast.kay-any-stance/fast tight--> |
+| Liino's ultimate from a 70% Stagger bar, as in the casual list | −6.1% ± 0.2<!--fast.L-70/fast tight--> |
+| Arcane's ultimate whenever it's ready | −3.1% ± 0.3<!--fast.arcane-when-ready/fast tight--> |
 | Typhoeus's ultimate also outside the song | −3.2% ± 0.2<!--fast.T-not-in-song/fast tight--> |
-| Liino's ultimate without looking at Typhoeus's arrows | −3.1% ± 0.3<!--fast.L-when-ready/fast tight--> |
-| Arcane's battle skill at 250 SP | −2.2% ± 0.2<!--fast.arcane-250/fast tight--> |
-| no battle skill of Liino's at the start | −1.9% ± 0.3<!--fast.no-opener/fast tight--> |
-| no battle skill of Arcane's at 300 SP | −1.7% ± 0.3<!--fast.no-arcane-300/fast tight--> (and slower players' fights stall) |
-| Typhoeus's ultimate also in the air | −1.4% ± 0.2<!--fast.T-air/fast tight--> |
-| Kay's ultimate later in the song | +0.1% ± 0.2<!--fast.kay-later-in-song/fast tight--> |
+| Liino's ultimate without looking at Typhoeus's arrows | −3.0% ± 0.3<!--fast.L-when-ready/fast tight--> |
+| Arcane's battle skill at 250 SP | −1.9% ± 0.2<!--fast.arcane-250/fast tight--> |
+| no battle skill of Liino's at the start | −1.7% ± 0.3<!--fast.no-opener/fast tight--> |
+| no battle skill of Arcane's at 300 SP | −1.3% ± 0.3<!--fast.no-arcane-300/fast tight--> (and slower players' fights stall) |
+| Typhoeus's ultimate also in the air | −1.2% ± 0.2<!--fast.T-air/fast tight--> |
+| Kay's ultimate later in the song | +0.4% ± 0.2<!--fast.kay-later-in-song/fast tight--> |
 
 **How they were found.** Eight searches (round 126), four for the casual player
 and four for the fast one, from the lists there were, from one player's list
@@ -343,9 +343,9 @@ others' hits included;
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Typhoeus | 75.7%<!--casual casual Typhoeus own--> | 39.0%<!--casual casual Typhoeus credited--> | 76.6%<!--fast tight Typhoeus own--> | 35.9%<!--fast tight Typhoeus credited--> |
+| Typhoeus | 75.7%<!--casual casual Typhoeus own--> | 39.0%<!--casual casual Typhoeus credited--> | 76.5%<!--fast tight Typhoeus own--> | 35.8%<!--fast tight Typhoeus credited--> |
 | Liino | 3.4%<!--casual casual Liino own--> | 20.2%<!--casual casual Liino credited--> | 3.5%<!--fast tight Liino own--> | 23.9%<!--fast tight Liino credited--> |
-| Arcane | 8.2%<!--casual casual Arcane own--> | 22.8%<!--casual casual Arcane credited--> | 7.7%<!--fast tight Arcane own--> | 23.1%<!--fast tight Arcane credited--> |
+| Arcane | 8.3%<!--casual casual Arcane own--> | 22.8%<!--casual casual Arcane credited--> | 7.7%<!--fast tight Arcane own--> | 23.1%<!--fast tight Arcane credited--> |
 | Kay | 12.6%<!--casual casual Kay own--> | 18.0%<!--casual casual Kay credited--> | 12.2%<!--fast tight Kay own--> | 17.2%<!--fast tight Kay credited--> |
 
 The team is three buffers around Typhoeus: her basic attacks are about 70% of the
@@ -358,7 +358,7 @@ SP: 14.1<!--casual casual SP--> a second for the casual player and 14.4<!--fast 
 
 **Typhoeus.** Only the controlled operator gets her shots in the air, and
 those are most of the damage. The casual player with the casual list, both
-starts, 128 seeds from 400001: Arcane −18.8% ± 0.4<!--casual.arcane-controlled/casual casual-->, Kay −26.5% ± 0.4<!--casual.kay-controlled/casual casual-->, Liino
+starts, 128 seeds from 400001: Arcane −19.0% ± 0.4<!--casual.arcane-controlled/casual casual-->, Kay −26.5% ± 0.4<!--casual.kay-controlled/casual casual-->, Liino
 −51.7% ± 0.4<!--casual.liino-controlled/casual casual-->. If you'd rather play someone else, Arcane costs least, with the
 same list.
 
