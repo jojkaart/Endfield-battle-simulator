@@ -708,10 +708,18 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   thread expected under 10 minutes (its `--expect <min>`, else the median
   of its label's recorded runs; lockqueue.ts `singleLane`) runs as a short
   job, in the side lane beside a long job; a first run with no record or
-  a longer one stays a single job. Short jobs
-  take turns in the side lane, so a batch of such jobs queued at once
-  runs one after another there (`--expect 15` keeps them side by side in
-  the main lane). Round 72 (the round-71-player-model report point 2 and
+  a longer one stays a single job. Since round 133 it takes the main lane
+  where that starts it sooner, both waits played forward as it queues
+  (`soonerLane`), and says so: short jobs take turns, and two jobs
+  declared 9 min waited 13 and 21 where the same two declared 15 had
+  waited 4 (the round-125-slot report point 3).
+  `with-lock --history 72 --what-if` plays the history's
+  arrivals both ways: 94 such jobs waited 771 → 380 min, every job 3544 →
+  2897, no kind more than before, no longest wait longer. Ordering the
+  waiting jobs by time waited over time expected made the waits longer
+  (7136 → 7263 min of 804 runs, 7889 with the single jobs), and a premerge
+  as a short job from 5 min instead of 2 moved one run of 61 (both left as
+  they were). Round 72 (the round-71-player-model report point 2 and
   the round-71-rossi-combo-ultimate report point 1: a 6-min `gear
   --rules` on 3 workers waited 63 min and five 2-min `efsim rules` runs
   67 min each, in the main lane behind premerges): a job of several
@@ -727,10 +735,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   first 37 locked rule jobs after it, 10 ran under 2 min and waited 99
   min, and a replay without those ten gives 484 → 407 min of waits for
   everyone (round 110).
-  The rule was measured on the history before it was lived with:
-  `with-lock --history 72 --what-if` plays the last 72 h's arrivals and
-  run times through the queue's rules twice (lockqueue.ts
-  replayArrivals): the 12 plain or single runs under 10 min waited 460 →
+  Measured on the history before it was lived with (lockqueue.ts
+  replayArrivals plays the last 72 h's arrivals and run times through the
+  queue's rules): the 12 plain or single runs under 10 min waited 460 →
   90 min, premerges 488 → 454, test suites 433 → 427, short jobs 95 →
   170 (the side lane's turns). A queued job whose code or arguments a
   fix overtook keeps its place: stop it and queue it again within 30 min

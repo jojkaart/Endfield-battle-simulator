@@ -213,16 +213,19 @@ export function keptPlaces(dir: string, now = Date.now()): { readonly file: stri
   return out.sort((a, b) => a.place.ticket.arrival - b.place.ticket.arrival);
 }
 
+/** A stopped ticket's kind as its place is matched (claimPlace). */
+const placeKind = (k: LockKind): LockKind => (k === "single" ? "short" : k);
+
 /**
  * The arrival a new ticket takes over from a stopped ticket of the same worktree, kind and label (a premerge's of any
- * label: holdLabel names the suites it still runs), the earliest such
- * place), the place removed; undefined when there is none. Two claimants race by a rename: only the first takes it.
+ * label: holdLabel names the suites it still runs; a short and a single job alike, as with-lock picks the lane of a
+ * one-thread job anew, lockqueue.ts soonerLane), the earliest such place, the place removed; undefined when there is none. Two claimants race by a rename: only the first takes it.
  */
 export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" | "label">, now = Date.now()): number | undefined {
   for (const { file, place } of keptPlaces(dir, now)) {
     const t = place.ticket;
     // A premerge by its kind alone: its label names the suites it still runs (premerge.ts holdLabel), one at a time per worktree.
-    if (t.worktree !== want.worktree || t.kind !== want.kind || (want.kind !== "premerge" && t.label !== want.label)) continue;
+    if (t.worktree !== want.worktree || placeKind(t.kind) !== placeKind(want.kind) || (want.kind !== "premerge" && t.label !== want.label)) continue;
     const mine = `${file}.taken-${process.pid}`;
     try {
       renameSync(file, mine);

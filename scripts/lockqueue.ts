@@ -2,7 +2,7 @@
 // Read tool cut it, and three points needed both its halves): the tickets and their kinds, the order (queueOrder,
 // fairRank, the head starts), who may go now and who waits for whom (mayGo, waitingFor, the side lane's holders),
 // the play-forward of the queue (runSchedule, estimateWait), the history's job keys and estimates (jobLabel, keyOf,
-// expectedMs, recordedMs, commandMs, singleLane), the history report and the overlaps of waits, and the words a
+// expectedMs, recordedMs, commandMs, singleLane, soonerLane), the history report and the overlaps of waits, and the words a
 // ticket is described in. Pure functions of tickets, history and the clock: no file, flock or process is touched here
 // (tests/testlock.test.ts calls them directly). scripts/testlock.ts keeps the side effects: the ticket files and their
 // liveness, the flocks, the waiting process (Waiter), runLockedAsync and holdLock, and the CLI; it re-exports these
@@ -468,7 +468,8 @@ export interface ReplayedRun {
 /**
  * The history's runs played again through the queue's rules (queueOrder, mayGo; round 72, the round-71-player-model
  * report point 2: a lane rule's effect on the waits, measured before it is lived with): each timed run arrives when
- * it did (at − waited), as `kindOf` says, runs its recorded time, and is estimated as the queue estimated it (Past.expected;
+ * it did (at − waited), as `kindOf` says at its arrival (`sooner`: the lane soonerLane gives it in the queue as it then
+ * stands), runs its recorded time, and is estimated as the queue estimated it (Past.expected;
  * a line before round 73 keeps none: the median of its key's last five runs in `history` before it, else its kind's
  * default: the overrun rule and the quick short jobs read it); a premerge, test suite or exclusive job claimed while a
  * short job runs starts at that job's end. A ticket takes its recorded threads (Past.workers; one where none is
@@ -476,7 +477,7 @@ export interface ReplayedRun {
  * faithful copy of the waits (the tickets of older scripts, a run started outside the lock): played the same way on
  * both sides of a what-if, the difference is the rule's.
  */
-export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockKind, history: readonly Past[] = runs): ReplayedRun[] {
+export function replayArrivals(runs: readonly Past[], kindOf: (p: Past, sooner: () => LockKind) => LockKind, history: readonly Past[] = runs): ReplayedRun[] {
   const timed = runs.filter((p) => p.at !== undefined && p.waited !== undefined);
   const pastOf = new Map<number, Past>();
   const waiting = timed
@@ -484,7 +485,7 @@ export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockK
       pastOf.set(i + 1, p);
       const label = p.key.slice(p.key.indexOf(":") + 1);
       const arrival = (p.at as number) - (p.waited as number);
-      const kind = kindOf(p);
+      const kind = kindOfKey(p.key) as LockKind;
       const expected = p.expected ?? (median(history.filter((o) => o.key === p.key && o.at !== undefined && o.at < arrival).slice(-5).map((o) => o.ms)) || DEFAULT_MS[kind]);
       return { pid: i + 1, boot: "replay", kind, worktree: p.worktree ?? "?", command: label, label, arrival, expected, declared: true, ...(p.workers !== undefined && p.workers > 1 ? { workers: p.workers } : {}) };
     })
@@ -494,8 +495,12 @@ export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockK
   let present: Ticket[] = [];
   let clock = waiting[0]?.arrival ?? 0;
   for (let guard = 0; guard < 10 * timed.length + 10 && (waiting.length || present.length); guard++) {
-    while (waiting.length && (waiting[0] as Ticket).arrival <= clock) present.push(waiting.shift() as Ticket);
     present = present.filter((t) => t.claimed === undefined || (ends.get(t.pid) as number) > clock);
+    while (waiting.length && (waiting[0] as Ticket).arrival <= clock) {
+      const t = waiting.shift() as Ticket;
+      const queue = present;
+      present = [...queue, { ...t, kind: kindOf(pastOf.get(t.pid) as Past, () => soonerLane(queue, t, [], clock).kind) }];
+    }
     for (let started = true; started; ) {
       started = false;
       const q = queueOrder(present);
@@ -517,36 +522,32 @@ export function replayArrivals(runs: readonly Past[], kindOf: (p: Past) => LockK
   return out;
 }
 
+/** The short jobs the lock's own scripts queue, by their labels (measure, identity, smoke, team-ab, premerge, the suites): they stay in the side lane. */
+const OWN_SHORT = /^(measure\.ts|identity|smoke|team-ab|suites|vitest)/;
+
 /**
  * A what-if over the lock's history (with-lock `--history [h] --what-if`; round 72): the last `hours`' runs played by
- * replayArrivals twice, as they were queued and with the plain or single jobs singleLane's round-72 rule sends to the
- * side lane a short job (a job of several threads under 10 min). A run whose line keeps what the queue knew (Past.expected,
- * round 73) moves when its threads (Past.workers above one) or its estimate (Past.declared: --expect) were declared and
- * that estimate is under SIDE_SINGLE_MS; an older line keeps neither, so every plain or single run under SIDE_SINGLE_MS
- * of run time moves, counted apart in the header. Per waiter kind as queued: the runs, the waits' sum and median on
- * each side.
+ * replayArrivals twice, with each one-thread job under SIDE_SINGLE_MS in the side lane, and in the lane that starts it
+ * sooner (soonerLane, the rule since round 133); every other run as it was queued. Per waiter kind: the runs, and the
+ * waits' sum, median and longest on each side (the longest shows a job a rule would starve).
  */
 export function whatIfSideLane(history: readonly Past[], now = Date.now(), hours = 24): string[] {
   const since = now - hours * 3600_000;
   const recent = history.filter((p) => p.at !== undefined && p.waited !== undefined && (p.at as number) - (p.waited as number) >= since);
   const queued = (p: Past) => kindOfKey(p.key) as LockKind;
-  const guessed = (p: Past) => p.expected === undefined;
-  const moved = (p: Past) =>
-    (queued(p) === "job" || queued(p) === "single") && (guessed(p) ? p.ms < SIDE_SINGLE_MS : ((p.workers ?? 1) > 1 || p.declared === true) && (p.expected as number) < SIDE_SINGLE_MS);
-  const before = replayArrivals(recent, queued, history);
-  const after = replayArrivals(recent, (p) => (moved(p) ? "short" : queued(p)), history);
-  const byRunTime = recent.filter((p) => moved(p) && guessed(p)).length;
-  const out = [
-    `what-if over the last ${hours} h (${recent.length} timed run(s)): the queue's rules played on the history's arrivals and run times, as queued → with each plain or single job of declared threads or estimate under ${minutes(SIDE_SINGLE_MS)} (${recent.filter(moved).length} run(s)${byRunTime ? `, ${byRunTime} of them by run time: their lines, before round 73, keep no threads or estimate` : ""}) a short job in the side lane`,
-  ];
-  const groups: [string, (p: Past) => boolean][] = [...LOCK_KINDS.map((k): [string, (p: Past) => boolean] => [k, (p) => queued(p) === k && !moved(p)]), ["moved to the side lane", moved]];
-  out.push(`  ${"waiter".padEnd(22)}  runs  waits' sum (as queued → what-if)  median`);
+  const either = (p: Past) => (queued(p) === "single" || (queued(p) === "short" && !OWN_SHORT.test(p.key.slice("short:".length)))) && (p.workers ?? 1) === 1 && (p.expected ?? p.ms) < SIDE_SINGLE_MS;
+  const before = replayArrivals(recent, (p) => (either(p) ? "short" : queued(p)), history);
+  const after = replayArrivals(recent, (p, sooner) => (either(p) ? sooner() : queued(p)), history);
+  const moved = after.filter((r) => either(r.past) && r.kind === "single").length;
+  const out = [`what-if over the last ${hours} h (${recent.length} timed run(s)): the queue's rules played on the history's arrivals and run times, each one-thread job under ${minutes(SIDE_SINGLE_MS)} (${recent.filter(either).length} run(s)) in the side lane → in the lane that starts it sooner (${moved} in the main lane)`];
+  const groups: [string, (p: Past) => boolean][] = [...LOCK_KINDS.map((k): [string, (p: Past) => boolean] => [k, (p) => queued(p) === k && !either(p)]), ["of either lane", either], ["all", () => true]];
+  out.push(`  ${"waiter".padEnd(16)}  runs  ${"waits' sum".padStart(20)}  ${"median".padStart(16)}  longest`);
   for (const [name, of] of groups) {
     const a = before.filter((r) => of(r.past)).map((r) => r.waited);
     const b = after.filter((r) => of(r.past)).map((r) => r.waited);
     if (!a.length && !b.length) continue;
-    const sum = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0);
-    out.push(`  ${name.padEnd(22)}  ${String(Math.max(a.length, b.length)).padStart(4)}  ${`${minutes(sum(a))} → ${minutes(sum(b))}`.padStart(32)}  ${minutes(median(a))} → ${minutes(median(b))}`);
+    const both = (f: (xs: readonly number[]) => number) => `${minutes(f(a))} → ${minutes(f(b))}`;
+    out.push(`  ${name.padEnd(16)}  ${String(Math.max(a.length, b.length)).padStart(4)}  ${both((xs) => xs.reduce((s, x) => s + x, 0)).padStart(20)}  ${both(median).padStart(16)}  ${both((xs) => Math.max(0, ...xs))}`);
   }
   const left = recent.length - after.length;
   if (left > 0) out.push(`  ${left} run(s) the replay never let go are left out`);
@@ -616,6 +617,23 @@ export function singleLane(history: readonly Past[], label: string, workers: num
   if (expected === undefined) return { kind: "single", why: `no recorded run of ${label} and no --expect: a single job${threads} in the main lane` };
   const from = declared !== undefined ? "declared (--expect)" : `the median of ${label}'s recorded runs`;
   return expected < SIDE_SINGLE_MS ? { kind: "short", expected, why: `expected ~${min(expected)} (${from}), under ${min(SIDE_SINGLE_MS)}: a short job${threads} in the side lane, beside a long job` } : { kind: "single", expected, why: `expected ~${min(expected)} (${from}): a single job${threads} in the main lane` };
+}
+
+/**
+ * The lane that starts a one-thread job of a few minutes sooner, in a queue as it stands: `short`, or `single` where the
+ * main lane has a slot before the side lane's turn comes, with the wait in each (round 133, the round-125-slot report
+ * point 3: two jobs waited 4 min with `--expect 15`, beside a running single job, and 13 and 21 min in the side lane
+ * with `--expect 9`). A tie stays in the side lane, which leaves the main lane's slots to the longer ones. A job of several
+ * threads isn't asked: in the main lane it takes the single jobs' slots, and on 72 h of the history the waits came to
+ * 6053 min with the one-thread jobs alone, 6736 with both.
+ */
+export function soonerLane(order: readonly Ticket[], mine: Ticket, history: readonly Past[], now = Date.now()): { readonly kind: "short" | "single"; readonly short: number; readonly single: number } {
+  const wait = (kind: LockKind) => {
+    const t = { ...mine, kind };
+    return estimateWait(queueOrder([...order, t]), t, history, now);
+  };
+  const [short, single] = [wait("short"), wait("single")];
+  return { kind: single < short ? "single" : "short", short, single };
 }
 
 /**
