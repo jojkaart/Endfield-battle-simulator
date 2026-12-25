@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
-import { pairedGain, resolveRuleList, rulesFight, stepsOf, type GameData, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { pairedGain, rulesFight, stepsOf, type GameData, type PolicyStep, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
 import { objectiveOf } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { CorePlayer } from "../../../packages/cli/src/ruleruns.ts";
@@ -114,12 +114,12 @@ function main(): void {
   const starts = [scenarioFile, scenarioFile.replace(".scenario.json", "-zero.scenario.json")].map((file) => readScenario(file));
   const [scenario] = starts as [TimelineScenario];
   const team = scenario.team.map(({ operator }) => operator);
-  const list = resolveRuleList(data, team, readRules(rulesFile, data, scenario.team));
+  const list = readRules(rulesFile, data, scenario.team);
   const player = readPlayer(values.player);
   const seeds = Number(values.seeds);
   const nameOf = (id: string) => data.operators[id]?.name ?? id;
   /** The DPS by seed, both starts' mean, and on average whose credit it is, by whose hits. */
-  const played = (its: GameData, rules: RuleList) => {
+  const played = (its: GameData, rules: ResolvedRuleList) => {
     const core = new CorePlayer(its);
     const runs = starts.map((start) => core.runs({ scenario: rulesFight(start, 300), list: rules, seeds, firstSeed: 80001, reactionSeconds: 0.3, player, contribution: true }));
     const reports = runs.flat().map(({ contribution: x }) => (x ? [...x.credits, ...x.spCredits, ...x.energyCredits] : []));
@@ -131,7 +131,7 @@ function main(): void {
   const points = (x: number) => ((100 * x) / all).toFixed(1);
   console.log(`${scenarioFile}, ${values.player}: ${Math.round(all)} DPS, ${seeds} seeds a start; credited: ${team.map((id) => `${nameOf(id)} ${points(base.credited(id))}`).join(", ")}`);
   console.log(`operator | without | the team's damage | of it their own credit | the others' on their hits | the others' on the others' | whose`);
-  const print = (id: string, name: string, its: GameData, rules: RuleList, search = false) => {
+  const print = (id: string, name: string, its: GameData, rules: ResolvedRuleList, search = false) => {
     const now = played(its, rules);
     const lost = (one: string, isOn?: (hitter: string) => boolean) => base.credited(one, isOn) - now.credited(one, isOn);
     const others = team.filter((one) => one !== id);

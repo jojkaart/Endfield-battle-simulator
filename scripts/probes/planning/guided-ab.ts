@@ -23,7 +23,7 @@ import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
 import * as engine from "@efsim/engine";
-import { learnability, pairedGain, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, pairedGain, resolveRuleList, startsObjective, stepsOf, type GameData, type PolicyCue, type PolicyRule, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
@@ -59,7 +59,7 @@ export function allCases(lists?: string): Case[] {
 }
 
 /** The list a search of the case starts from. */
-export function listOf(data: GameData, { rules, bare }: Case, team: TimelineScenario["team"]): RuleList {
+export function listOf(data: GameData, { rules, bare }: Case, team: TimelineScenario["team"]): ResolvedRuleList {
   const read = readRules(rules, data, team);
   return resolveRuleList(data, team.map(({ operator }) => operator), bare ? bareList(read) : read);
 }
@@ -107,7 +107,7 @@ async function search(data: GameData, one: Case, playerName: string, side: strin
   const cpu = cpuSeconds() - before;
   const runs = new SearchRuns(data, result.settings);
   // A commit before round 123 counts the DPS from the opener's end.
-  const dps = (list: RuleList) => startsObjective([scenario, zero].map((start) => runs.play(start, list, FRESH_SEEDS, first).map(({ total }) => total / result.settings.seconds)));
+  const dps = (list: ResolvedRuleList) => startsObjective([scenario, zero].map((start) => runs.play(start, list, FRESH_SEEDS, first).map(({ total }) => total / result.settings.seconds)));
   const list = guidedOutList(result);
   const kept = result.rounds.flatMap((round) => (round.kept ? [`${round.kept.kind}: ${round.kept.text}`] : []));
   return { case: one.name, player: playerName, side, cpu, fights: result.runs, kept, input: dps(result.start.list), final: dps(list), given: result.start.list, list };

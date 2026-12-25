@@ -84,7 +84,7 @@ describe("the ladder", () => {
   });
 
   it("says so where nothing is left to take away", () => {
-    const bare: RuleList = { opener: [], rules: [{ when: { ultimate: SI }, do: { operator: SI, cast: "ultimate" } }] };
+    const bare = resolveRuleList(data, [SI], { opener: [], rules: [{ when: { ultimate: SI }, do: { operator: SI, cast: "ultimate" } }] });
     expect(ladderFrom(data, [SI], bare, 9, { dps, failing: () => 0, playable: () => true })).toMatchObject({ rungs: [], ends: "there is nothing left to take away" });
   });
 });

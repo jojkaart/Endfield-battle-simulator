@@ -27,7 +27,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { learnability, pairedGain, PLAYER_PROFILES, POLICY_REACTION_SECONDS, rulesFight, startsObjective, type GameData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, pairedGain, PLAYER_PROFILES, POLICY_REACTION_SECONDS, rulesFight, startsObjective, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { compileFight, compileRules } from "@efsim/lean";
 import { formRow, isReaction, readForms, type Form, type Seeds } from "../packages/cli/src/forms.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
@@ -161,7 +161,7 @@ export function changes(was: Partial<Made>, now: Made): string[] {
 /** A case of the page's file as it is played. */
 interface Case {
   readonly form: Form;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** From full energy, and from zero. */
   readonly fights: readonly [TimelineScenario, TimelineScenario];
 }

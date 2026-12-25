@@ -5,7 +5,7 @@
 // ready together, and that gear is worth little until the list waits. So neither the gear ascent nor the list search
 // finds the two from a list that doesn't wait: the gear loop starts from these lists too.
 
-import { FPS, allActions, applies, applyBuff, describeRule, init, kitBuffSeconds, planContext, resolveRuleList, situationAt, timingOf, triggerSkillId, type GameData, type KitBuff, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineContext, type TimelineScenario } from "@efsim/engine";
+import { FPS, allActions, applies, applyBuff, describeRule, init, kitBuffSeconds, planContext, resolveRuleList, situationAt, timingOf, triggerSkillId, type GameData, type KitBuff, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineContext, type TimelineScenario } from "@efsim/engine";
 
 /** A teammate whose ultimate gives the main damage dealer's ultimate hits something. */
 export interface UltimateGiver {
@@ -20,7 +20,7 @@ export interface WaitingList {
   /** The teammates whose ultimates wait for the main damage dealer's, in the order they are pressed. */
   readonly givers: readonly string[];
   readonly text: string;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
 }
 
 export interface WaitingLists {

@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
-import { resolveRuleList, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { resolveRuleList, type PolicyCue, type PolicyRule, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { objectiveOf } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
@@ -34,7 +34,7 @@ const BATTLE_SKILL: readonly BattleSkill[] = ["as the list has it", "never", "at
 export interface FoundList {
   readonly from: StartName;
   readonly controlled: string;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** What it dealt on 64 seeds from 9001, both starts. */
   readonly dps: number;
   /** What its search began with dealt there. */
@@ -95,10 +95,10 @@ function main(): void {
   const known: TeamParts = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as TeamParts) : { scenario: scenarioFile, rules: rulesFile, player: playerName, parts: {} };
   const save = () => writeFileSync(out, `${JSON.stringify(known)}\n`);
 
-  const dpsOf = (fights: readonly TimelineScenario[], list: RuleList, seeds: number, first: number) => mean(objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first))));
+  const dpsOf = (fights: readonly TimelineScenario[], list: ResolvedRuleList, seeds: number, first: number) => mean(objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first))));
   const whole = known.parts[team.join("+")] ?? [];
   if (whole.length === 0) {
-    const list = resolveRuleList(data, team, readRules(rulesFile, data, scenario.team));
+    const list = readRules(rulesFile, data, scenario.team);
     const dps = dpsOf(starts, list, 64, 9001);
     whole.push({ from: "given", controlled: scenario.controlled ?? (team[0] as string), list, dps, before: dps });
     known.parts[team.join("+")] = whole;
@@ -160,7 +160,7 @@ function main(): void {
     const { status, stderr } = spawnSync("node", walk, { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
     if (status !== 0) throw new Error(`the walk of ${part.map(nameOf).join("+")} failed: ${stderr}`);
     const fights = starts.map((start) => fightOf(start, part, controlled));
-    const walked = existsSync(`${at}.walked.rules.json`) ? resolveRuleList(data, part, readRules(`${at}.walked.rules.json`, data, (fights[0] as TimelineScenario).team)) : list;
+    const walked = existsSync(`${at}.walked.rules.json`) ? readRules(`${at}.walked.rules.json`, data, (fights[0] as TimelineScenario).team) : list;
     const dps = Math.round(dpsOf(fights, walked, 64, 9001));
     found.push({ from: "walked", controlled, list: walked, dps, before });
     save();

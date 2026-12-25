@@ -1,7 +1,7 @@
 // Rule edits from the list's own fights (docs/design/rules.md "Rollouts from the list's own fight"): a few fights of the
 // list played with other decisions tried along them (packages/lean rollouts.ts), read for the edits they speak for (engine
 // planning/ruleproposals.ts proposeRules). One more source of candidates for a rule search, each still to be judged by play.
-import { FPS, proposeRules, type GameData, type PolicyCue, type RuleList, type RuleProposal } from "@efsim/engine";
+import { FPS, proposeRules, type GameData, type PolicyCue, type ResolvedRuleList, type RuleProposal } from "@efsim/engine";
 import { sampledShare } from "@efsim/lean";
 import type { Fight, SearchRuns } from "./ruleruns.ts";
 
@@ -20,7 +20,7 @@ export interface RolloutEdits {
 }
 
 /** The edits the list's own fights speak for, on every start, other fights in every round; `cues`: what their conditions can be made of; `price`: a point of complexity's. */
-export function rolloutEdits(data: GameData, runs: SearchRuns, starts: readonly Fight[], list: RuleList, cues: readonly PolicyCue[], round: number, price: number): RolloutEdits {
+export function rolloutEdits(data: GameData, runs: SearchRuns, starts: readonly Fight[], list: ResolvedRuleList, cues: readonly PolicyCue[], round: number, price: number): RolloutEdits {
   const first = FIRST_SEED + FIGHTS * (round - 1);
   const samples = starts.flatMap((start, s) => runs.rollouts(start, list, cues, FIGHTS, first).flatMap((fight, i) => fight.map((sample) => ({ ...sample, fight: `${s}:${i}` }))));
   const proposals = proposeRules(data, list, cues, samples, { weight: 1 / sampledShare(runs.settings.seconds * FPS), most: MOST_EDITS, price });

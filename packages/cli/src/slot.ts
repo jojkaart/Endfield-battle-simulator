@@ -13,6 +13,7 @@ import {
   type PolicyCue,
   type PolicyRule,
   type PolicyStep,
+  type ResolvedRuleList,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
@@ -127,7 +128,7 @@ function whenReady({ operator, cast }: PolicyStep): PolicyCue {
  * for what only `from` has, which is crossed out. With what every list needs added where it is missing: `to`'s ultimate,
  * and each combo of the team, for one nobody presses blocks the newer ones.
  */
-export function carried(list: RuleList, team: readonly string[], from: Who, to: Who, battle: BattleSkill = "as the list has it"): RuleList {
+export function carried(list: ResolvedRuleList, team: readonly string[], from: Who, to: Who, battle: BattleSkill = "as the list has it"): ResolvedRuleList {
   const cue = (when: PolicyCue) => (from === null || from === to ? when : cueFor(when, from, to));
   const step = (press: PolicyStep): PolicyStep[] => {
     const its = from === null || press.operator !== from || from === to ? press : to === null ? null : { operator: to, cast: press.cast };
@@ -179,7 +180,7 @@ export interface SlotQuestion {
 
 /** A list, and who was in the slot. */
 interface Known {
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   readonly who: Who;
   /** Whose list, in words. */
   readonly words: string;
@@ -194,7 +195,7 @@ interface Row {
   /** The fight from each start; several of them where who is controlled is to be chosen, until a start was. */
   fights: readonly (readonly TimelineScenario[])[];
   /** What its searches began with, guarded where it cut an ultimate short: it can deal more than what was found, which may be plainer instead. */
-  readonly starts: RuleList[];
+  readonly starts: ResolvedRuleList[];
   /** What the lists a search began or ended with deal, seed by seed: one that deals the same is the same list in other words. */
   readonly searched: Set<string>;
 }
@@ -209,7 +210,7 @@ const guided = (data: GameData, [scenario, second]: readonly TimelineScenario[],
   guidedSearch(data, scenario as TimelineScenario, list, { ...play, ...(second && { also: { scenario: second, label: SECOND_START } }) });
 
 /** What it found, or its input where that isn't to be played. */
-export const searchFrom = (data: GameData, fights: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): RuleList => keptList(guided(data, fights, list, play));
+export const searchFrom = (data: GameData, fights: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): ResolvedRuleList => keptList(guided(data, fights, list, play));
 
 const SECOND_START = "from zero energy";
 
@@ -225,8 +226,8 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   const given = [scenario, ...(second ? [second] : [])];
 
   const core = new SearchRuns(data, playSettings(data, scenario, playOptionsOf(play)).settings);
-  const dpsOf = (fights: readonly TimelineScenario[], list: RuleList, seeds: number, first: number) => objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first)));
-  const plays = ([fight]: readonly TimelineScenario[], list: RuleList) => core.lacks(fight as TimelineScenario, list).length === 0;
+  const dpsOf = (fights: readonly TimelineScenario[], list: ResolvedRuleList, seeds: number, first: number) => objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first)));
+  const plays = ([fight]: readonly TimelineScenario[], list: ResolvedRuleList) => core.lacks(fight as TimelineScenario, list).length === 0;
 
   const known: Known[] = [question.list, ...question.lists].map((list, i) => {
     const who = i === 0 ? slot : whoseList(data, others, [slot, ...roster.keys()], list);
@@ -246,7 +247,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   earlier.forEach(progress);
 
   /** A slower player can cut short what the one without a profile doesn't. */
-  const passes = ([first, other]: readonly TimelineScenario[], list: RuleList) =>
+  const passes = ([first, other]: readonly TimelineScenario[], list: ResolvedRuleList) =>
     [undefined, player].every((one) => exampleChecks(data, first as TimelineScenario, other, list, one).every((cuts) => cuts.length === 0));
 
   /** The best start no search of this row's began or ended with: every list there is, with the battle skill in each way. */
@@ -256,7 +257,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     let best: Start | null = null;
     for (const from of lists) {
       for (const battle of BATTLE_SKILL) {
-        const list = resolveRuleList(data, team, carried(from.list, team, from.who, who, battle));
+        const list = carried(from.list, team, from.who, who, battle);
         if (seen.has(JSON.stringify(list))) continue;
         seen.add(JSON.stringify(list));
         for (const one of fights.filter((each) => plays(each, list))) {
@@ -346,7 +347,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
 interface Played {
   readonly row: Row;
   readonly fights: readonly TimelineScenario[];
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** The name, and who is controlled where that was chosen. */
   readonly label: string;
   readonly dps: readonly number[];

@@ -138,6 +138,16 @@ export interface RuleList {
   readonly filler?: "basic" | "dive";
 }
 
+declare const isResolved: unique symbol;
+/**
+ * A list with the ids of its team's operators, checked (resolveRuleList): what fights and searches take. A file's has names,
+ * and one read back from JSON may have either, so both are resolved first. The mark is for the type checker alone; a list
+ * made from a resolved one by a spread keeps it.
+ */
+export interface ResolvedRuleList extends RuleList {
+  readonly [isResolved]: true;
+}
+
 /**
  * The owner's ranking of cues, easiest first (2026-11-16; docs/design/rules.md "Rule-based rotations"): 1 a combo lighting
  * up, 2 Typhoeus's arrows and Signs, SP, 3 the enemy's inflictions and statuses, 4 an ultimate ready (corner of the
@@ -365,7 +375,7 @@ export function effectiveRules(list: RuleList): RuleList {
 // --- Checking a list against a team ----------------------------------------------
 
 /** The list with every operator as its ID, checked against the team (unknown operators, hidden stacks, bad elements and statuses, empty actions are errors). */
-export function resolveRuleList(data: GameData, team: readonly string[], list: RuleList): RuleList {
+export function resolveRuleList(data: GameData, team: readonly string[], list: RuleList): ResolvedRuleList {
   const opId = (x: string, where: string): string => {
     if (team.includes(x)) return x;
     const byName = team.filter((op) => data.operators[op]?.name.toLowerCase() === x.toLowerCase());
@@ -468,7 +478,7 @@ export function resolveRuleList(data: GameData, team: readonly string[], list: R
       return { when: cue(r.when, `rules[${i}].when`), do: steps.map((s, j) => step(s, `rules[${i}].do[${j}]`)), ...(r.note !== undefined ? { note: r.note } : {}), ...(r.set !== undefined ? { set: r.set } : {}) };
     }),
     ...(sets.length ? { sets } : {}),
-  };
+  } as RuleList as ResolvedRuleList;
 }
 
 /**

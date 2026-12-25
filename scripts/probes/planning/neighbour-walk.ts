@@ -26,7 +26,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
-import { describeRule, describeStep, learnability, mergeEdits, resolveRuleList, startsObjective, stepsOf, visibleBuffs, visibleStacks, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
+import { describeRule, describeStep, learnability, mergeEdits, resolveRuleList, startsObjective, stepsOf, visibleBuffs, visibleStacks, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { guidedOutList, guidedSearch } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
@@ -146,12 +146,12 @@ export function neighbours(data: GameData, team: readonly string[], cues: readon
 }
 
 /** "X's ultimate is ready" beside other conditions of a rule that presses it says what the button does: left out while searching, as the cue costs 5 of complexity for nothing. */
-const withoutOwn = (l: RuleList): RuleList => ({ ...l, rules: l.rules.map((r) => {
+const withoutOwn = <L extends RuleList>(l: L): L => ({ ...l, rules: l.rules.map((r) => {
   const ps = parts(r.when);
   const rest = ps.filter((c) => !readiesOwn(c, stepsOf(r)[0] as PolicyStep));
   return rest.length > 0 && rest.length < ps.length ? { ...r, when: joined(rest) } : r;
 }) });
-const withOwn = (l: RuleList): RuleList => ({ ...l, rules: l.rules.map((r) => {
+const withOwn = <L extends RuleList>(l: L): L => ({ ...l, rules: l.rules.map((r) => {
   const ps = parts(r.when);
   const s = stepsOf(r)[0] as PolicyStep;
   return s.cast === "ultimate" && !ps.some((c) => readiesOwn(c, s)) ? { ...r, when: joined([{ ultimate: s.operator }, ...ps]) } : r;
@@ -190,19 +190,19 @@ function main(): void {
   const played = values.reactions.split(",").map((reaction) => new SearchRuns(data, { seconds: 300, reaction: Number(reaction), ...(player ? { player } : {}) }));
   const runs = new SearchRuns(data, { seconds: 300, reaction: 0.3, ...(player ? { player } : {}) });
   /** So many seeds from the first, or a few more: as many at each reaction. */
-  const dps = (l: RuleList, seeds: number, first: number): readonly number[] =>
+  const dps = (l: ResolvedRuleList, seeds: number, first: number): readonly number[] =>
     played.flatMap((at) => startsObjective(starts.map((s) => at.dps(s, l, Math.ceil(seeds / played.length), first))));
   /** Of five checked fights a start, those where a press cuts its operator's own ultimate short. */
-  const cutting = (l: RuleList): number => starts.flatMap((s) => runs.play(s, l, 5, 1, { checked: 5 })).filter((r) => cutsOf(r).length > 0).length;
+  const cutting = (l: ResolvedRuleList): number => starts.flatMap((s) => runs.play(s, l, 5, 1, { checked: 5 })).filter((r) => cutsOf(r).length > 0).length;
   const cues = walkCues(data, team, values.hard ?? false);
 
   let compared = 0;
   const startList = resolveRuleList(data, team, readRuleList(resolve(startFile)));
-  let current = withoutOwn(values.bare ? bareList(startList) : startList);
+  let current = withoutOwn(values.bare ? resolveRuleList(data, team, bareList(startList)) : startList);
   const seen = new Set<string>([JSON.stringify(current)]);
-  const stages: { readonly name: string; readonly list: RuleList; readonly minutes: number; readonly compared: number }[] = [];
+  const stages: { readonly name: string; readonly list: ResolvedRuleList; readonly minutes: number; readonly compared: number }[] = [];
   const stage = (name: string): void => void stages.push({ name, list: current, minutes: cpuMinutes(), compared });
-  const keep = (l: RuleList): void => {
+  const keep = (l: ResolvedRuleList): void => {
     current = l;
     writeFileSync(out, ruleListText(data, withOwn(l), `neighbour-walk.ts from ${startFile}, player ${values.player}${values.controlled ? `, ${values.controlled} controlled` : ""}: ${compared} lists.`));
   };
@@ -225,7 +225,7 @@ function main(): void {
   /** One step to the best neighbour, or false. */
   const step = (): boolean => {
     const all = neighbours(data, team, cues, current).flatMap(({ list: raw, text }) => {
-      let list: RuleList;
+      let list: ResolvedRuleList;
       try { list = resolveRuleList(data, team, raw); } catch { return []; }
       const key = JSON.stringify(list);
       if (seen.has(key)) return [];
@@ -246,13 +246,15 @@ function main(): void {
     }
     const first = nextSeeds(CONFIRM_SEEDS);
     const base = dps(current, CONFIRM_SEEDS, first);
-    const judge = (edit: Edit) => { const g = pairedGain(base, dps(edit.list, CONFIRM_SEEDS, first)); return { edit, g, worth: worth(edit.list, g) }; };
+    const judge = (edit: { readonly list: ResolvedRuleList; readonly text: string }) => { const g = pairedGain(base, dps(edit.list, CONFIRM_SEEDS, first)); return { edit, g, worth: worth(edit.list, g) }; };
     const judged = pool.slice(0, 8).map(({ edit }) => judge(edit)).sort((a, b) => b.worth - a.worth);
     // Those that gained and change other rules, together, from the best on, as long as it gains.
     let together = judged[0];
     for (const p of judged.slice(1, 5).filter((x) => x.worth > 0)) {
-      const list = together && mergeEdits(current, together.edit.list, p.edit.list);
-      if (!together || !list || seen.has(JSON.stringify(list))) continue;
+      const merged = together && mergeEdits(current, together.edit.list, p.edit.list);
+      if (!together || !merged) continue;
+      const list = resolveRuleList(data, team, merged);
+      if (seen.has(JSON.stringify(list))) continue;
       compared++;
       const j = judge({ list, text: `${together.edit.text}; AND ${p.edit.text}` });
       if (j.worth > together.worth) { together = j; judged.unshift(j); }

@@ -58,6 +58,7 @@ import {
   type GameData,
   type Learnability,
   type ListEdit,
+  type ResolvedRuleList,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
@@ -150,11 +151,16 @@ interface Gain {
 /** A list's runs on each start scored (the given one first), seeds 1…n on each. */
 type Played = readonly (readonly ListRun[])[];
 
-/** An edit of the current list to try. */
-interface Candidate {
+/** An edit of the current list. */
+interface Edit {
   readonly text: string;
   readonly kind: ListEdit["kind"] | "rollout" | "merge" | "guard";
   readonly list: RuleList;
+}
+
+/** One to try. */
+interface Candidate extends Edit {
+  readonly list: ResolvedRuleList;
 }
 
 interface Tried extends Candidate {
@@ -205,13 +211,13 @@ export interface GuidedResult {
   /** The starts scored (the given one first); with the `first` objective only the given one. */
   readonly starts: readonly string[];
   /** The objective's per-seed values (startsObjective over `starts`), and each start's mean. */
-  readonly start: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability };
+  readonly start: { readonly list: ResolvedRuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability };
   /**
    * What the final list is held against, its DPS and its complexity both: the input list with the guards of round 0, which it
    * can't do without; the input list itself where it needs none.
    */
-  readonly given: RuleList;
-  readonly final: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability; readonly fired: readonly number[] };
+  readonly given: ResolvedRuleList;
+  readonly final: { readonly list: ResolvedRuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability; readonly fired: readonly number[] };
   /**
    * The final list's rules that fired on no seed of any start (round 60, the round-57-teams report point 2: Ink Melt's
    * guided list kept a rule whose "shows" never holds, which read as a real hold), each with whether the list without
@@ -302,12 +308,12 @@ const checksIn = (runs: readonly ListRun[]): ListChecks => {
  * versions the one with the fewest cuts (the shorter wait on a tie) that fails no more runs, until none has fewer.
  * `checksOf`: a list's checks on the screening runs.
  */
-export function repairInput(list: RuleList, checks: ListChecks, checksOf: (l: RuleList) => ListChecks): { readonly list: RuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits> } {
+export function repairInput(list: ResolvedRuleList, checks: ListChecks, checksOf: (l: ResolvedRuleList) => ListChecks): { readonly list: ResolvedRuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits<ResolvedRuleList>> } {
   const cuts = (c: ListChecks) => c.cuts.flat().length;
-  const guards: ReturnType<typeof guardEdits> = [];
+  const guards: ReturnType<typeof guardEdits<ResolvedRuleList>> = [];
   let at = { list, checks };
   while (at.checks.fails > 0) {
-    let best: { g: ReturnType<typeof guardEdits>[number]; checks: ListChecks } | null = null;
+    let best: { g: ReturnType<typeof guardEdits<ResolvedRuleList>>[number]; checks: ListChecks } | null = null;
     for (const g of guardEdits(at.list, at.checks.cuts)) {
       const c = checksOf(g.list);
       if (c.fails <= at.checks.fails && cuts(c) < cuts(best?.checks ?? at.checks)) best = { g, checks: c };
@@ -351,10 +357,10 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const readings = o.assumptions ? alternatives(data, scenario) : [];
   const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
   /** A list on every start, seeds first…first + n − 1; `checked`: with the example checks. */
-  const play = (list: RuleList, n: number, first = 1, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
+  const play = (list: ResolvedRuleList, n: number, first = 1, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
   /** A list's example checks on the screening seeds' runs (every start), kept per list. */
   const checked = new Map<string, ListChecks>();
-  const checksOf = (list: RuleList): ListChecks => {
+  const checksOf = (list: ResolvedRuleList): ListChecks => {
     const k = JSON.stringify(list);
     const c = checked.get(k) ?? checksIn(play(list, S, 1, true).flat());
     checked.set(k, c);
@@ -364,12 +370,12 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const lacking = new Set<string>();
   let leftOut = 0;
   /** Whether the core can play a list on every start; what it lacks is kept for the report. */
-  const playable = (list: RuleList): boolean => {
+  const playable = (list: ResolvedRuleList): boolean => {
     const gaps = starts.flatMap((st) => core.lacks(st.scenario, list));
     gaps.forEach((gap) => lacking.add(gap));
     return gaps.length === 0;
   };
-  const knownCue = (when: PolicyCue) => playable({ opener: [], rules: [{ when, do: { operator: controlled, cast: "basic" } }] });
+  const knownCue = (when: PolicyCue) => playable(resolveRuleList(data, team, { opener: [], rules: [{ when, do: { operator: controlled, cast: "basic" } }] }));
   const seenCues = rolloutCues(data, team).filter(knownCue);
   let cur = resolveRuleList(data, team, rawList);
   o.progress?.(`start: ${C} seeds of the list on ${starts.length === 1 ? "one start" : `${starts.length} starts (objective: their mean)`}`);
@@ -380,7 +386,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   let stuck = false;
   let alsoBase: number[] | null = null;
   /** A guarded list's runs on the confirm seeds as an edit of the current list. */
-  const guardTry = (list: RuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Tried => {
+  const guardTry = (list: ResolvedRuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Tried => {
     const runs = play(list, C);
     const credit = plainerBy(cur, list, price);
     return {
@@ -396,7 +402,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       runs,
     };
   };
-  const guardWords = (g: ReturnType<typeof guardEdits>[number]) => `rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`;
+  const guardWords = (g: ReturnType<typeof guardEdits<ResolvedRuleList>>[number]) => `rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`;
   // Round 0: an input list that fails the example checks, guarded until no guard takes a cut away (module comment).
   const inputChecks = checksOf(cur);
   if (inputChecks.fails > 0) {
@@ -420,8 +426,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     let curDps = objectiveOf(curRuns);
     const cands: Candidate[] = [];
     /** Adds an edit whose list nobody has tried and the core can play. */
-    const add = (c: Candidate, to: Candidate[] = cands): void => {
-      let list: RuleList;
+    const add = (c: Edit, to: Candidate[] = cands): void => {
+      let list: ResolvedRuleList;
       try {
         list = resolveRuleList(data, team, c.list);
       } catch (e) {
@@ -440,7 +446,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
     o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
     /** More seeds of a list, after those it has. */
-    const playOn = (list: RuleList, have: Played, to: number): Played => {
+    const playOn = (list: ResolvedRuleList, have: Played, to: number): Played => {
       const from = (have[0] as readonly ListRun[]).length;
       const more = play(list, to - from, from + 1);
       return have.map((rs, s) => [...rs, ...(more[s] as ListRun[])]);
@@ -592,7 +598,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   }
   if (rounds.some((r) => r.kept)) {
     o.progress?.(`checks: the example checks' runs (exampleChecks) of the input list and the list --out writes (${elapsed()})`);
-    const failing = (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0);
+    const failing = (l: ResolvedRuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0);
     const [input, final] = [failing(start.list), failing(outList)];
     const example = { runs: EXAMPLE_CHECK_RUNS.length, input: input.length, final: final.length, problems: checkProblems(data, final) };
     checks = { example, verify: verifyChecks, pass: example.final <= example.input && (verifyChecks === null || verifyChecks.final <= verifyChecks.input) };
@@ -602,15 +608,15 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     const of = isRefused({ verify, checks }) ? "input" : "final";
     o.progress?.(`ladder: plainer lists under the ${of} one (${elapsed()})`);
     /** A slower player can cut an ultimate short that the 0.3 s one doesn't (Akekuri's, by her combo in it). */
-    const failing = (l: RuleList) => [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
-    const fights = { dps: (l: RuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
+    const failing = (l: ResolvedRuleList) => [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
+    const fights = { dps: (l: ResolvedRuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
     ladder = { ...ladderFrom(data, team, of === "final" ? outList : given, o.ladder ?? 0, fights), of };
   }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
   if (check) {
     for (const alt of readings) {
       o.progress?.(`assumption ${alt.id}=${alt.reading}: start and final on ${K} fresh seeds (${elapsed()})`);
-      const under = (l: RuleList) => objectiveOf(starts.map((st) => core.play(underAssume(st.scenario, alt.assume), l, K, 1001)));
+      const under = (l: ResolvedRuleList) => objectiveOf(starts.map((st) => core.play(underAssume(st.scenario, alt.assume), l, K, 1001)));
       const g = pairedGain(under(given), under(cur));
       const credit = plainerBy(given, cur, price);
       assumptions.push({ label: alt.label, ...g, holds: holds(credited(check, credit), credited(g, credit)) });
@@ -773,7 +779,7 @@ export function checksLines(c: NonNullable<GuidedResult["checks"]>): string[] {
 }
 
 /** The list --out writes: the final one without the never-fired rules that change no run (GuidedResult.unfired). */
-export function guidedOutList(r: GuidedResult): RuleList {
+export function guidedOutList(r: GuidedResult): ResolvedRuleList {
   const drop = new Set(r.unfired.filter((u) => u.same).map((u) => u.index));
   return drop.size ? { ...r.final.list, rules: r.final.list.rules.filter((_, i) => !drop.has(i)) } : r.final.list;
 }
@@ -782,7 +788,7 @@ export function guidedOutList(r: GuidedResult): RuleList {
 const isRefused = ({ verify, checks }: Pick<GuidedResult, "verify" | "checks">): boolean => verify?.confirmed === false || checks?.pass === false;
 
 /** The list to go on with after a search: what it found, or where that is refused what it was held against. */
-export const keptList = (r: GuidedResult): RuleList => (isRefused(r) ? r.given : guidedOutList(r));
+export const keptList = (r: GuidedResult): ResolvedRuleList => (isRefused(r) ? r.given : guidedOutList(r));
 
 /** A rule's identity in a diff: its JSON (both lists resolved for the team, as the search's are). */
 const ruleKey = (r: RuleList["rules"][number]) => JSON.stringify(r);

@@ -2,7 +2,7 @@
 // a rule changed (docs/design/rules.md "Many lists in one file"). `efsim rules --forms` plays them as a table, and
 // scripts/team-pages.ts the ones a team page's numbers ask for.
 import { readFileSync } from "node:fs";
-import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { zeroCompanion } from "./assume.ts";
 import { PLAYER_NAMES } from "./player.ts";
 import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
@@ -247,7 +247,7 @@ export function readForms(spec: string): Form[] {
 }
 
 /** The case as a row of `rules`' table: its list, its scenario and that from zero energy. `read`: a scenario file as the command plays it. */
-export function formRow(data: GameData, form: Form, read: (file: string) => TimelineScenario, given?: string): TableRow & { readonly scenario: TimelineScenario } {
+export function formRow(data: GameData, form: Form, read: (file: string) => TimelineScenario, given?: string): TableRow & { readonly scenario: TimelineScenario; readonly list: ResolvedRuleList } {
   try {
     return rowOf(data, form, read, given);
   } catch (error) {
@@ -255,7 +255,7 @@ export function formRow(data: GameData, form: Form, read: (file: string) => Time
   }
 }
 
-function rowOf(data: GameData, form: Form, read: (file: string) => TimelineScenario, given?: string): TableRow & { readonly scenario: TimelineScenario } {
+function rowOf(data: GameData, form: Form, read: (file: string) => TimelineScenario, given?: string): TableRow & { readonly scenario: TimelineScenario; readonly list: ResolvedRuleList } {
   const file = form.scenario === undefined ? given : `${form.scenario}.scenario.json`;
   if (file === undefined) throw new Error("no scenario (@scenario <path> above it)");
   const zero = zeroCompanion(file);

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -42,8 +42,8 @@ const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSe
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** The DPS of seeds first, first + 1, …, by what no search has a hand in. */
-const dps = (scenario: Fight, list: RuleList, seeds: number, first: number, of: GameData = data, seconds = 20) => new SearchRuns(of, { seconds, reaction: 0.3 }).dps(scenario, list, seeds, first);
-const bothStarts = (list: RuleList, seeds: number, first: number) => {
+const dps = (scenario: Fight, list: ResolvedRuleList, seeds: number, first: number, of: GameData = data, seconds = 20) => new SearchRuns(of, { seconds, reaction: 0.3 }).dps(scenario, list, seeds, first);
+const bothStarts = (list: ResolvedRuleList, seeds: number, first: number) => {
   const [a, b] = [given, fromZero.scenario].map((scenario) => dps(scenario, list, seeds, first)) as [number[], number[]];
   return a.map((x, i) => (x + (b[i] as number)) / 2);
 };
@@ -273,7 +273,7 @@ describe("what the guided search keeps", () => {
     const fight = example("si-mimino-rossi-akekuri");
     const list = resolveRuleList(data, fight.team.map((build) => build.operator), fixedRules("akekuri-casual"));
     const player = PLAYER_PROFILES.casual as PlayerProfile;
-    const failing = (l: RuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
+    const failing = (l: ResolvedRuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
     /** Her combo, whether or not she is in her ultimate. */
     const combo = { combo: "chr_0019_karin" };
     const without = { ...list, rules: list.rules.map((rule) => (JSON.stringify(rule.when).includes(JSON.stringify(combo)) ? { ...rule, when: combo } : rule)) };
@@ -476,7 +476,7 @@ describe("the gear loop from waiting lists", () => {
     expect(r.ends.map((x) => x.text)).toEqual(["the given list", r.screened.find((x) => x.gain === best)?.text]);
 
     const [first, second] = r.ends.map((x) => x.result);
-    const on = (setup: { team: readonly Build[]; list: RuleList } | undefined, seeds: number, from1: number) => dps({ ...worn, team: setup?.team ?? [] }, setup?.list ?? list, seeds, from1);
+    const on = (setup: { team: readonly Build[]; list: ResolvedRuleList } | undefined, seeds: number, from1: number) => dps({ ...worn, team: setup?.team ?? [] }, setup?.list ?? list, seeds, from1);
     expect(r.ends[1]).toMatchObject(paired(on(first, 4, 4001), on(second, 4, 4001)));
     expect(r.kept).toBe(1);
     expect(r.result.list).toEqual(second?.list);

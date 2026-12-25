@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
-import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import slotCommand from "../packages/cli/src/commands/slot.ts";
 import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
@@ -43,7 +43,8 @@ const ROSTER = join(ROOT, "examples/roster.json");
 const id = (name: string) => operatorId(data, name);
 
 describe("a list for another in the slot", () => {
-  const list = (rules: PolicyRule[], more: Partial<RuleList> = {}): RuleList => ({ opener: [], rules, ...more });
+  /** Its operators' ids are of no game data. */
+  const list = (rules: PolicyRule[], more: Partial<RuleList> = {}) => ({ opener: [], rules, ...more }) as RuleList as ResolvedRuleList;
   /** Every button the two others have, so that nothing is missing. */
   const rest: PolicyRule[] = [
     { when: { ultimate: "new" }, do: { operator: "new", cast: "ultimate" } },

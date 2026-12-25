@@ -10,7 +10,7 @@
 // couldn't tell from the chosen one, played against it there: one clear best, or the set statistically tied with it.
 
 import { writeFileSync } from "node:fs";
-import { resolveRuleList, type Build, type GameData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { resolveRuleList, type Build, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { beyondNoise, mvText, paired, playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
 import { formatShortlists, gearOnRules, type RuleGearOptions, type RuleGearResult, type RuleGearRow } from "./gearrules.ts";
@@ -52,7 +52,7 @@ export interface GearLoopRound {
   /** The earlier round whose search had the same gear and list (guidedSearch is deterministic): its result, not played again. */
   readonly guidedFrom?: number;
   /** The list the round ends with (the guided one when confirmed and no worse in the example checks, else the round's start). */
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   readonly team: readonly Build[];
   readonly gearChanged: boolean;
   readonly listChanged: boolean;
@@ -73,9 +73,9 @@ export interface GearLoopResult {
   /** Why it stopped: `settled` (another round would change nothing), `cycle` (back to an earlier round's setup), `rounds` (the limit). */
   readonly stop: "settled" | "cycle" | "rounds";
   readonly startTeam: readonly Build[];
-  readonly startList: RuleList;
+  readonly startList: ResolvedRuleList;
   readonly team: readonly Build[];
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** Final against start on the final seeds: the starts' mean per seed, and each start's own. */
   readonly gain: { readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly seeds: number; readonly perStart: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly start: number; readonly final: number }[] };
   readonly alternatives: readonly LoopAlternative[];
@@ -134,7 +134,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
         searched.set(setup, { round, guided });
       }
       // As `rules --guided --out` takes one.
-      if (guided.verify?.confirmed && guided.checks?.pass) next = resolveRuleList(data, ops, guidedOutList(guided));
+      if (guided.verify?.confirmed && guided.checks?.pass) next = guidedOutList(guided);
     }
     const listChanged = JSON.stringify(next) !== JSON.stringify(list);
     list = next;
@@ -155,7 +155,7 @@ export async function gearLoop(data: GameData, scenario: Omit<TimelineScenario, 
   const { settings } = playSettings(data, scenario, playOptionsOf(o));
   const starts = [{ label: "the given start", scenario: scenario as Omit<TimelineScenario, "rotation"> }, ...(o.also ? [{ label: o.also.label, scenario: o.also.scenario }] : [])];
   const core = new SearchRuns(data, settings);
-  const play = (team: readonly Build[], list: RuleList, seeds = n) => starts.map((st) => core.dps({ ...st.scenario, team }, list, seeds, FINAL_SEED));
+  const play = (team: readonly Build[], list: ResolvedRuleList, seeds = n) => starts.map((st) => core.dps({ ...st.scenario, team }, list, seeds, FINAL_SEED));
   const objective = (per: readonly (readonly number[])[]) => (per[0] ?? []).map((_, s) => mean(per.map((p) => p[s] as number)));
   o.progress?.(`gear-loop: the final setup against the start on ${n} seeds from ${FINAL_SEED}`);
   // A loop that changed nothing plays the start once: the same setup's runs are the same (round 81 C).

@@ -272,7 +272,7 @@ export function checkProblems(data: GameData, runs: readonly (readonly CutUltima
  * si-mimino-rossi-endmin-team report point 1: the hand guard on Rossi's combo, `since: Rossi ultimate atLeast 7`, is
  * what the guided search now tries for a candidate that fails the checks).
  */
-export function guardEdits(list: RuleList, runs: readonly (readonly CutUltimate[])[]): { readonly list: RuleList; readonly rule: number; readonly operator: string; readonly seconds: number }[] {
+export function guardEdits<L extends RuleList>(list: L, runs: readonly (readonly CutUltimate[])[]): { readonly list: L; readonly rule: number; readonly operator: string; readonly seconds: number }[] {
   const longest = new Map<string, { rule: number; operator: string; frames: number }>();
   for (const cuts of runs)
     for (const x of cuts) {
@@ -281,7 +281,7 @@ export function guardEdits(list: RuleList, runs: readonly (readonly CutUltimate[
       const frames = x.ends - x.ultimate;
       if ((longest.get(k)?.frames ?? -1) < frames) longest.set(k, { rule: x.rule, operator: x.operator, frames });
     }
-  const out: { list: RuleList; rule: number; operator: string; seconds: number }[] = [];
+  const out: { list: L; rule: number; operator: string; seconds: number }[] = [];
   for (const { rule, operator, frames } of longest.values()) {
     const r = list.rules[rule];
     if (!r) continue;

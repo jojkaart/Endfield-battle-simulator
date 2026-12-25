@@ -144,7 +144,8 @@ function main() {
       const starts = [file, file.replace(".scenario.json", "-zero.scenario.json")].filter((f) => existsSync(f)).map((f) => readScenario(resolve(f)));
       const written = resolveRuleList(data, (starts[0] as (typeof starts)[number]).team.map((b) => b.operator), readRuleList(resolve(rules)));
       const { controlled, team } = starts[0] as (typeof starts)[number];
-      const lists = [written, ...wordings.map((w) => (WORDINGS[w] as (typeof WORDINGS)[string])(written, controlled ?? (team[0] as (typeof team)[number]).operator, data))];
+      const ids = team.map(({ operator }) => operator);
+      const lists = [written, ...wordings.map((w) => resolveRuleList(data, ids, (WORDINGS[w] as (typeof WORDINGS)[string])(written, controlled ?? (ids[0] as string), data)))];
       const bySeed = lists.map((list) => startsObjective(starts.map((start) => runs.dps(start, list, seeds, first))));
       const name = `${player} ${rules.replace(/^.*\//, "").replace(".rules.json", "")}`;
       const asWritten = bySeed[0] as number[];
