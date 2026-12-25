@@ -88,7 +88,8 @@ teammate attack a stop's length too early, whose pause counts from the jump
 (`lean.ts random --made-up --paths` found it, seed 242); so the jump still moves
 with the skill's start, and the frame the skill is on is read as much later as
 the stops are still to take. Both forms mend the same cells of the review's
-1,152 (46 left, all slow-downs that aren't a full stop). ALONEGAP
+1,152 (46 left, all slow-downs that aren't a full stop). No log and
+no unaided fight moves with it.
 
 **3. Perlica's chain (known model error 3).** The plan's field is not needed (the
 review): no attack is free before the game keeps its next step's input
@@ -122,6 +123,24 @@ unaided −20.6 → −20.7%.
 worse, one mixed, one hold-out worse, the development ones by 0.1 to 0.3 points;
 every group's mean the same but the several-targets one, 3.3 → 3.2%; the unaided
 mean −20.7 → −20.6%.
+
+**The whole round against main with round 126** (f60ee752): development 1 log
+better, 2 worse, 1 mixed; hold-outs 2 better, 1 worse, their stage fights 4.1 →
+3.9%; several targets 3.3 → 3.2%, the other groups the same; the unaided mean
+−20.5 → −20.6%, mean size 20.9 → 21.1%. The example teams, both starts, 32
+seeds: Ink Melt +1.4% ± 0.6, Si-Mimino-Rossi-Akekuri +1.1% ± 0.3, the other
+three within their noise. The pages' main lists, both starts, 96 seeds from
+600001: all within 1.3% but one, **Ink Melt's fast list with Liino, 80,913 →
+77,564 (−4.1% ± 0.4)**. All of that is Laevatain's attack 4 landing 3 frames
+later: the list was tuned on one narrow loop, and now falls out of step (the
+spread over reaction delays 910 → 4,206 DPS, Si's combos 2.4 → 2.0 a minute,
+the ultimates less often inside the Stagger). A list to search again, not a
+kit's fault; the casual list with Liino is unmoved (+0.2% ± 0.5).
+
+Two tests moved with a cause: tests/search.test.ts's ranking by damage alone
+finds a rotation 3% worse with its beam of 8 (the old one still totals the same,
+and the default ranking finds it); in 9c6e the replay fires one volley where it
+had made two, 3 frames apart, of one logged volley.
 
 **Found and left:** 100 kit hits are `detached` with no launch, so no cut drops
 them before they leave (known model error 8). The logs' late hits after a combo

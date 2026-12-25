@@ -101,12 +101,14 @@ describe("rotation search", () => {
     // cooldown opens the window (engine assumption combo-window-cooldown `trigger`): 1,278,921.123 (+1.6%), 531 → 523
     // states; the default ranking's rotation is unchanged. 2026-12-22 (round 91), her own hit-stops hold her: both
     // rankings find 1,066,156.274 (−17% and −12%; without the stops both old totals, to the bit). 2026-12-22 (round 97),
-    // such a trigger is lost (combo-window-cooldown `shut`): the same total, fewer states.
+    // such a trigger is lost (combo-window-cooldown `shut`): the same total, fewer states. 2026-12-25 (round 129),
+    // Laevatain's attack 4 flies 3 frames: the ranking by damage alone finds 1,034,901.318 with its beam of 8 (the
+    // rotation it had still totals 1,066,156.274, which the default ranking finds), 499 and 507 states.
     const unvalued = searchRotation(data, open, { beamWidth: 8, valueWeight: 0 });
-    expect(unvalued.result.total).toBeCloseTo(1066156.274, 3);
-    expect(unvalued.expanded).toBe(512);
+    expect(unvalued.result.total).toBeCloseTo(1034901.318, 3);
+    expect(unvalued.expanded).toBe(499);
     expect(found.result.total).toBeCloseTo(1066156.274, 3); // 2026-11-18 (buff-in-stop): 1,113,946.019 → 1,218,069.057
-    expect(found.expanded).toBe(510);
+    expect(found.expanded).toBe(507);
   });
 
   it("works for a team: casts of both operators interleave, all legal; no swaps unless asked for", () => {
