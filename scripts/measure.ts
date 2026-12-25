@@ -1198,7 +1198,7 @@ async function main(argv: string[]): Promise<number> {
     // The hold-outs' keys stay in memory only: a count of the shared ones is printed.
     // The tests replaying the moved development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
     // that moved no verdict broke tests/replay-only.test.ts, 9c6e's, found only in premerge). Never a hold-out's key.
-    const named = movedLogTestLines(record.moved);
+    const named = movedLogTestLines(record.moved, relative(ROOT, out));
     const lines = [...interactLines(out, record), ...named, ...(named.length && !values["with-named-tests"] ? ["(--with-named-tests runs them, with the files naming what the change changed, in the measure's own ticket)"] : [])];
     if (lines.length) {
       allLines.push("", ...lines);

@@ -787,6 +787,20 @@ export function recordFilePasses(file: string | undefined, passes: readonly File
   }
 }
 
+/**
+ * The key a test file's pass is kept at by lint:changed and smoke: its inputs' (inputKeys), premerge's own, so each
+ * takes the others' pass; apart from premerge's for a run of some of its tests (`names`, vitest's -t) and for a file
+ * that is stricter under premerge (its text reads EFSIM_SNAPSHOTS_STRICT).
+ */
+export function passKey(key: string, names: string, text: string): string {
+  return `${key}${names === "." ? "" : ` -t ${names}`}${text.includes("EFSIM_SNAPSHOTS_STRICT") ? " not strict" : ""}`;
+}
+
+/** Whether a test file has a pass at its inputs for `names`' tests: premerge's, one of the whole file by passKey, or one of these tests. */
+export function passedBefore(passes: ReadonlyMap<string, ReadonlyMap<string, unknown>>, k: Pick<InputKey, "file" | "key">, names: string, text: string): boolean {
+  return [k.key, passKey(k.key, ".", text), passKey(k.key, names, text)].some((key) => passes.get(k.file)?.has(key));
+}
+
 /** The printer declarations compares by: a node's code as printed, every comment left out. */
 const BARE_PRINTER = ts.createPrinter({ removeComments: true });
 
@@ -1217,27 +1231,30 @@ export const logIdsOf = (keys: readonly string[]): string[] => [...new Set(keys.
 
 /**
  * fixtureTests' lines for a summary (measure's moved logs, test-inputs --fixtures): the test files naming the logs, each
- * with the short ids it names, and the command to run them; one line when none names them.
+ * with the short ids it names, and the command to run them (`command`, else vitest's per suite); one line when none
+ * names them.
  */
-export function fixtureTestLines(byId: ReadonlyMap<string, readonly string[]>, lead: string): string[] {
+export function fixtureTestLines(byId: ReadonlyMap<string, readonly string[]>, lead: string, command?: string): string[] {
   const byTest = new Map<string, string[]>();
   for (const [id, ts] of byId) for (const t of ts) byTest.set(t, [...(byTest.get(t) ?? []), id.slice(0, 4)]);
   if (!byTest.size) return [`${lead}: no test file names ${[...byId.keys()].map((id) => id.slice(0, 4)).join(", ") || "them"}`];
   const tests = [...byTest.keys()].sort();
-  return [`${lead}: ${tests.length} test file(s) name them (run them before premerge):`, ...tests.map((t) => `  ${t} (${(byTest.get(t) as string[]).join(", ")})`), ...runCommands(tests).map((l) => `  ${l}`)];
+  return [`${lead}: ${tests.length} test file(s) name them (run them before premerge):`, ...tests.map((t) => `  ${t} (${(byTest.get(t) as string[]).join(", ")})`), ...(command !== undefined ? [`run: ${command}`] : runCommands(tests)).map((l) => `  ${l}`)];
 }
 
 /**
  * measure's lines for the development logs a run moved (any snapshot entry, a describing key too: round 56, the
  * round-55-typhoeus-team report point 3): the test files at `root` (the working tree's text) that replay them. Keys of
- * hold-outs must not be passed (measure passes MovedRecord.moved, development logs only).
+ * hold-outs must not be passed (measure passes MovedRecord.moved, development logs only). `dir`: the measure's folder,
+ * whose tests of both suites one command runs (round 127, backlog theme 18: of two printed commands the second, the
+ * logs suite's, wasn't run, and its file failed in premerge).
  */
-export function movedLogTestLines(keys: readonly string[], root = ROOT): string[] {
+export function movedLogTestLines(keys: readonly string[], dir: string, root = ROOT): string[] {
   const ids = logIdsOf(keys);
   if (!ids.length) return [];
   const tests = suiteFiles(treeAt("HEAD", root));
   const text = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), "utf8") : "");
-  return fixtureTestLines(fixtureTests(tests, ids, text), `Test files naming the ${ids.length} development log(s) this run moved (a describing key counts; test-inputs.ts --fixtures)`);
+  return fixtureTestLines(fixtureTests(tests, ids, text), `Test files naming the ${ids.length} development log(s) this run moved (a describing key counts; test-inputs.ts --fixtures)`, `npm run smoke -- --only-named --moved-from ${dir}   (these, and those naming what the change changed)`);
 }
 
 /**

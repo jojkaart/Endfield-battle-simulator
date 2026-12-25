@@ -45,9 +45,10 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, pathPinningTests, readFilePasses, recordFilePasses, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan, type InputKey } from "./test-inputs.ts";
+import { inSmoke, reachesAll } from "./smoke.ts";
+import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan, type InputKey } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
-import { readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, type RunRecord } from "./vitest-progress.ts";
+import { readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, SLOW_FILE_S, type RunRecord } from "./vitest-progress.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -118,9 +119,25 @@ export function rollingChooses(changed: readonly string[]): string[] {
  */
 export function examplesDue(changed: readonly string[]): string | undefined {
   const kits = changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"));
-  const engine = changed.filter((f) => (f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts") && f.endsWith(".ts"));
+  const engine = changed.filter((f) => reachesAll(f) && f.endsWith(".ts"));
   const parts = [...(kits ? ["kit files"] : []), ...(engine.length ? [`the engine's timing rules (${engine.slice(0, 3).join(", ")}${engine.length > 3 ? `, … ${engine.length - 3} more` : ""})`] : [])];
   return parts.length ? parts.join(" and ") : undefined;
+}
+
+/**
+ * The logs suite's files a run leaves (`slow`), by their premerge seconds (round 127, the round-124-ultimates-in-turn
+ * report point 2: 14 files in one line without a time, one of them of nine minutes, and none was run; the 24 s one had
+ * been broken for an hour and a half): the command for those of SLOW_FILE_S and less, cheapest first, then the rest.
+ */
+export function slowLines(slow: readonly string[], times: ReadonlyMap<string, number>): string[] {
+  const s = (f: string) => times.get(f) ?? Infinity;
+  const sorted = [...slow].sort((a, b) => s(a) - s(b) || a.localeCompare(b));
+  const quick = sorted.filter((f) => s(f) <= SLOW_FILE_S);
+  const long = sorted.filter((f) => s(f) > SLOW_FILE_S);
+  return [
+    ...(quick.length ? [`lint:changed: not run here, ${quick.length} quick file(s) of the logs suite, ~${Math.round(quick.reduce((sum, f) => sum + s(f), 0))} s in all: run them now: npx vitest run --config vitest.logs.config.ts ${quick.join(" ")}`] : []),
+    ...(long.length ? [`lint:changed: not run here, the logs suite's long files (premerge runs them): ${long.map((f) => `${f} (${times.has(f) ? `~${Math.round(s(f))} s` : "no time known"})`).join(", ")}`] : []),
+  ];
 }
 
 /**
@@ -216,20 +233,6 @@ export function vitestWithRerun(files: readonly string[], filter: readonly strin
 
 /** The tree on the disk, as a commit of it would be (at-commit.ts snapshotCommit). */
 const diskTree = () => treeAt(snapshotCommit(ROOT, { quiet: true }).commit);
-
-/**
- * The key a test file's pass is kept at: its inputs' (test-inputs.ts inputKeys), premerge's own, so either takes the
- * other's pass; apart from premerge's for a run of some of its tests (`names`, vitest's -t) and for a file that is
- * stricter under premerge (its text reads EFSIM_SNAPSHOTS_STRICT).
- */
-export function passKey(key: string, names: string, text: string): string {
-  return `${key}${names === "." ? "" : ` -t ${names}`}${text.includes("EFSIM_SNAPSHOTS_STRICT") ? " not strict" : ""}`;
-}
-
-/** Whether a test file has a pass at its inputs for `names`' tests: premerge's, one of the whole file here, or one of these tests. */
-export function passedBefore(passes: ReadonlyMap<string, ReadonlyMap<string, unknown>>, k: Pick<InputKey, "file" | "key">, names: string, text: string): boolean {
-  return [k.key, passKey(k.key, ".", text), passKey(k.key, names, text)].some((key) => passes.get(k.file)?.has(key));
-}
 
 /** The files whose inputs were the same before a run and after it: nothing they read was edited while they ran. */
 export function sameInputs<K extends Pick<InputKey, "file" | "key">>(before: readonly K[], after: readonly Pick<InputKey, "file" | "key">[]): K[] {
@@ -560,6 +563,7 @@ async function main(argv: string[]): Promise<number> {
   // The logs suite's files, which the default config leaves out: named at the end, never run here.
   const slow = new Set<string>();
   const passesFile = testFilePassesFile();
+  const notPassed = (files: readonly string[], names = ".", passes = readFilePasses(passesFile)) => inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
   const passes = readFilePasses(passesFile);
   // The files whose tests (`names`' alone, "." all) haven't passed at their inputs (round 110, the round-84-c-rules
   // report point 5: every point's commit ran the files naming what the branch changed since main again, one to two
@@ -567,7 +571,7 @@ async function main(argv: string[]): Promise<number> {
   const unpassed = (asked: readonly string[], names = "."): string[] => {
     const files = asked.filter((f) => !f.startsWith("tests/slow/"));
     for (const f of asked) if (!files.includes(f)) slow.add(f);
-    const todo = inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
+    const todo = notPassed(files, names, passes);
     if (names === ".") for (const f of files) if (!todo.includes(f)) ran.add(f);
     if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; left: ${todo.join(" ")}` : ""}\n`);
     return todo;
@@ -623,7 +627,14 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}\n`);
     runTests("the tests quoting a moved source's path", todo);
   }
-  if (slow.size) process.stdout.write(`lint:changed: not run here, run before premerge (the logs suite): npx vitest run --config vitest.logs.config.ts ${[...slow].sort().join(" ")}\n`);
+  for (const l of slowLines(notPassed([...slow]), new Map(latestTimes(readTimes(timesFile()), "logs", "files").map((t) => [t.name, t.s])))) process.stdout.write(`${l}\n`);
+  // Round 127 (backlog theme 18, the round-91-melee-hit-stops report point 1: a timing rule's premerge failed on
+  // smoke's own files after a team table and the searches had been played with it; --examples had passed six times).
+  if (changed.some(reachesAll)) {
+    const own = suiteFiles(graph.tree).filter((t) => inSmoke(t));
+    const left = notPassed(own);
+    if (left.length) process.stdout.write(`lint:changed: the engine's timing rules changed and ${left.length} of smoke's ${own.length} test files have no pass at this code: npm run smoke (about 2 min; premerge takes its passes) before a measure, a table or a search is played with it\n`);
+  }
 
   // Vitest strips types: a type error passes every test above.
   if (changedCode.some((f) => f.endsWith(".ts"))) {

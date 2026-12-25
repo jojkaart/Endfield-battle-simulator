@@ -11,7 +11,7 @@ import { assumeLines, assumeValues, exampleReaders, examplesAssume, examplesLine
 // Round 54 (the round-53-combo-windows report point 1): the examples played outside the lock when a kit file changed.
 describe("smoke --examples", () => {
   it("names each example that stops playing, its error and the tests reading it", () => {
-    expect(examplesLines([{ file: "a.scenario.json", error: null }], () => [])).toEqual(["smoke --examples: all 1 examples play (their totals are tests/examples.test.ts's, in smoke and snapshots:update)"]);
+    expect(examplesLines([{ file: "a.scenario.json", error: null }], () => [])).toEqual(["smoke --examples: all 1 examples play (their totals are tests/examples.test.ts's; the engine's timing tests are plain smoke's, not run here)"]);
     const lines = examplesLines([{ file: "a.scenario.json", error: null }, { file: "b.scenario.json", error: "step 4: Liino's combo window is shut" }], (f) => (f === "b.scenario.json" ? ["tests/kit-x.test.ts"] : []));
     expect(lines[0]).toMatch(/^smoke --examples: 1 of 2 examples stop playing/);
     expect(lines.slice(1)).toEqual(["  b.scenario.json: step 4: Liino's combo window is shut", "    read by tests/kit-x.test.ts"]);
@@ -56,12 +56,12 @@ describe("smoke --examples --assume", () => {
   });
 
   // Round 84 (the round-75-contribution report point 2): a background --examples waited on for smoke's done line.
-  it("ends with smoke's done line and leaves no run record", () => {
+  it("ends with a done line of its own, not smoke's, and leaves no run record", () => {
     const runs = mkdtempSync(join(tmpdir(), "efsim-smoke-runs-"));
     const r = spawnSync(process.execPath, [join(import.meta.dirname, "..", "scripts", "smoke.ts"), "--examples", "--assume", "liino-combo-cosmovoice=never"], { encoding: "utf8", env: { ...process.env, EFSIM_RUNS_DIR: runs } });
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/no reading never/);
-    expect(r.stdout).toBe("EFSIM-DONE smoke fail\n");
+    expect(r.stdout).toBe("EFSIM-DONE smoke-examples fail\n");
     expect(existsSync(join(runs, "smoke.json"))).toBe(false);
     rmSync(runs, { recursive: true, force: true });
   });

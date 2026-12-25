@@ -4,13 +4,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, passedBefore, passKey, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, sameInputs, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, slowLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, sameInputs, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import type { RunRecord } from "../scripts/vitest-progress.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { examplesLines } from "../scripts/smoke.ts";
-import { namedTestsOf, textAt } from "../scripts/test-inputs.ts";
+import { namedTestsOf, passedBefore, passKey, textAt } from "../scripts/test-inputs.ts";
 import { typeErrors } from "../scripts/typecheck-scratch.ts";
 import { testTimeout, TIMEOUT_ENV } from "./helpers/timeout.ts";
 
@@ -153,6 +153,18 @@ describe("lint:changed's expected failures (--expect)", () => {
     expect(judged(["tests/examples.test.ts > plays estella"], ["plays estella"], errors)).toEqual({ left: errors, expected: ["tests/examples.test.ts > plays estella"], fails: true });
     expect(runErrors({ ended: true, unhandled: [] })).toEqual([]);
     expect(judged([], ["plays estella"]).fails).toBe(true);
+  });
+});
+
+// Round 127 (the round-124-ultimates-in-turn report point 2): fourteen slow files in one line, no time, none was run.
+describe("lint:changed's line for the logs suite's files", () => {
+  it("gives the quick ones' command and seconds, and names the long and the untimed ones apart", () => {
+    const times = new Map([["tests/slow/a.test.ts", 24], ["tests/slow/b.test.ts", 377], ["tests/slow/c.test.ts", 5]]);
+    expect(slowLines(["tests/slow/a.test.ts", "tests/slow/b.test.ts", "tests/slow/c.test.ts", "tests/slow/d.test.ts"], times)).toEqual([
+      "lint:changed: not run here, 2 quick file(s) of the logs suite, ~29 s in all: run them now: npx vitest run --config vitest.logs.config.ts tests/slow/c.test.ts tests/slow/a.test.ts",
+      "lint:changed: not run here, the logs suite's long files (premerge runs them): tests/slow/b.test.ts (~377 s), tests/slow/d.test.ts (no time known)",
+    ]);
+    expect(slowLines([], times)).toEqual([]);
   });
 });
 

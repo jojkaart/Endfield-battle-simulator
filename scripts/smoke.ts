@@ -7,7 +7,9 @@
 // searches (an exact repeat or a pinned total), the owner's team rules check (policy-stepping: a seed's run), the
 // timeline and world-clock tests, batch 4's timing tests and the examples' snapshot (a timeline that stops playing:
 // `efsim repair`). --full adds the slow loop-search CLI tests (tens of seconds more); the loop searches themselves,
-// in the same tests/slow/ files since round 65, run without it too.
+// in the same tests/slow/ files since round 65, run without it too. The files that pass are kept at their inputs, as
+// lint:changed's: premerge doesn't run them again, and lint:changed asks for a smoke while a timing rule changed and
+// some have no pass (round 127, backlog theme 18).
 //
 // Beside its own files it names the tests a change's engine and data code reaches that it doesn't run (round 48, the
 // round-47-combo-windows report point 6: smoke passed a combo-window rule, then premerge failed six files of both
@@ -57,9 +59,9 @@
 //               (on top of its own, as `efsim simulate --assume`); only those that stop playing under them, play only
 //               under them, or whose total moves are listed, the rest counted; exit 1 when one stops (round 60, the
 //               round-59-combo-windows report point 5: a kit assumption's default flip judged without editing the kit)
-// Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts); --examples prints it too, pass or fail alone and
-// with no run record of its own, so it never overwrites that of a smoke waiting in the queue (round 84, the
-// round-75-contribution report point 2: runstate.ts wait ended a passed --examples as STOPPED).
+// Last line: `EFSIM-DONE smoke pass|fail|killed` (scripts/done-line.ts); --examples ends `EFSIM-DONE smoke-examples
+// pass|fail`, a name of its own since it runs no test (round 127, the round-91-melee-hit-stops report point 1: six
+// --examples read as the smoke that never ran), and has no run record.
 //
 // The code is fixed when it is queued (round 20, round 6's parked point 14, brought back by round 19's own report
 // point 1): a snapshot commit of the working tree (scripts/at-commit.ts snapshotCommit) in its own worktree under
@@ -68,12 +70,12 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, doneLine, type Runner } from "./done-line.ts";
 import { readRun, RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
-import { fixtureTestLines, fixtureTests, ImportGraph, logIdsOf, mainMergeBase, namedSplit, pathReaders, relatedTests, runCommands, suiteFiles, textAt, treeAt } from "./test-inputs.ts";
+import { fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mainMergeBase, namedSplit, passKey, pathReaders, recordFilePasses, relatedTests, runCommands, suiteFiles, testFilePassesFile, textAt, treeAt } from "./test-inputs.ts";
 import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
@@ -93,6 +95,8 @@ export const SMOKE_FILES = [
   "tests/batch4-timing.test.ts",
   "tests/examples.test.ts",
 ] as const;
+/** The rotation search's beam widths: what a search finds rests on every timing rule (round 127, the round-124-ultimates-in-turn report point 2: broken since a rule's first commit, found by the third premerge). */
+const SMOKE_BEAMS = "tests/slow/search-beams.test.ts";
 export const SMOKE_SLOW = ["tests/slow/search-loop-cli.test.ts", "tests/slow/search-loop-cli-sync.test.ts"] as const;
 /**
  * The part of SMOKE_SLOW a plain smoke runs: every test but the CLI's own `efsim search --loop` (round 65 moved the loop
@@ -101,7 +105,7 @@ export const SMOKE_SLOW = ["tests/slow/search-loop-cli.test.ts", "tests/slow/sea
 export const SMOKE_SLOW_PLAIN = ["-t", "^(?!.*efsim search)"] as const;
 
 /** Whether smoke runs a test file whole (SMOKE_FILES' entries are prefixes; --full adds SMOKE_SLOW). */
-export const inSmoke = (test: string, full = false) => SMOKE_FILES.some((p) => test.startsWith(p)) || (full && (SMOKE_SLOW as readonly string[]).includes(test));
+export const inSmoke = (test: string, full = false) => SMOKE_FILES.some((p) => test.startsWith(p)) || test === SMOKE_BEAMS || (full && (SMOKE_SLOW as readonly string[]).includes(test));
 
 /** The source folders whose change names related tests: the engine's and the data package's code. */
 const SOURCE = ["packages/engine/src", "packages/data/src"];
@@ -134,8 +138,8 @@ export function relatedLines(o: { readonly changed: readonly string[]; readonly 
   return out;
 }
 
-/** Whether a changed file reaches every test file through the barrels: a timeline/ file or assumptions.ts. */
-const reachesAll = (f: string) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts";
+/** Whether a changed file reaches every test file through the barrels: a timeline/ file or assumptions.ts, the engine's timing rules. */
+export const reachesAll = (f: string) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts";
 
 /** The "reaches the whole suite" line, or undefined when no timeline/ file or assumptions.ts changed. */
 function wholeSuiteLine(o: Pick<Parameters<typeof relatedLines>[0], "changed" | "related" | "suites">): string | undefined {
@@ -263,9 +267,10 @@ export function keptMovedLines(commit: string, base: string, root = ROOT, depth 
 
 /**
  * One vitest run of smoke's inside its hold, with premerge's timeout re-run (round 56, the round-55-rule-driver report
- * point 6): its exit status, and the files that timed out and passed alone on the re-run (with a 300 s timeout).
+ * point 6): its exit status, the files that passed, those that timed out and passed alone on the re-run (with a 300 s
+ * timeout), and those that failed.
  */
-async function vitestRun(run: Runner, cwd: string, args: readonly string[]): Promise<{ readonly status: number; readonly rerun: readonly string[]; readonly failed: readonly string[] }> {
+async function vitestRun(run: Runner, cwd: string, args: readonly string[]): Promise<{ readonly status: number; readonly passed: readonly string[]; readonly rerun: readonly string[]; readonly failed: readonly string[] }> {
   const dir = mkdtempSync(join(tmpdir(), "efsim-smoke-"));
   try {
     const record = join(dir, "run.jsonl");
@@ -274,13 +279,12 @@ async function vitestRun(run: Runner, cwd: string, args: readonly string[]): Pro
     const reporters = ["--reporter=default", `--reporter=${fileURLToPath(new URL("./vitest-progress.ts", import.meta.url))}`];
     const logs = args.includes("vitest.logs.config.ts") ? ["--config", "vitest.logs.config.ts"] : [];
     const status = await run(["npx", "vitest", "run", ...reporters, ...args], { cwd, env });
-    if (status === 0) return { status, rerun: [], failed: [] };
-    const { failed, timedOut: names } = readRun(record);
-    if (!names.length) return { status, rerun: [], failed };
+    const { passed, failed, timedOut: names } = readRun(record);
+    if (status === 0 || !names.length) return { status, passed, rerun: [], failed };
     process.stdout.write(`smoke: only timeouts failed (${names.join(", ")}); re-running those files alone with a 300 s timeout (premerge's rule)\n`);
     // RERUN_ENV lifts a test's own timeout too (round 73, the round-72-lint-guard report point 1).
     const again = await run(["npx", "vitest", "run", ...logs, ...reporters, ...RERUN_ARGS, ...names], { cwd, env: { ...env, ...RERUN_ENV } });
-    return { status: again, rerun: again === 0 ? names : [], failed: again === 0 ? [] : names };
+    return { status: again, passed: readRun(record).passed, rerun: again === 0 ? names : [], failed: again === 0 ? [] : names };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -319,7 +323,7 @@ export interface ExamplePlay {
  */
 export function examplesLines(plays: readonly ExamplePlay[], readers: (file: string) => readonly string[]): string[] {
   const broken = plays.filter((p) => p.error !== null);
-  if (!broken.length) return [`smoke --examples: all ${plays.length} examples play (their totals are tests/examples.test.ts's, in smoke and snapshots:update)`];
+  if (!broken.length) return [`smoke --examples: all ${plays.length} examples play (their totals are tests/examples.test.ts's; the engine's timing tests are plain smoke's, not run here)`];
   return [
     `smoke --examples: ${broken.length} of ${plays.length} examples stop playing (repair: npm run -s efsim -- repair examples/<file> --write; after a window or cooldown rule, first look for an earlier step that now starts sooner):`,
     ...broken.flatMap((p) => {
@@ -464,11 +468,17 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
     if (r.status !== 0) status = r.status;
     rerun.push(...r.rerun);
     failed.push(...r.failed);
+    // Whole files alone: a run of some tests (-t) says nothing of the rest. The copy is this run's, so nothing edited it.
+    if (r.passed.length && !args.includes("-t")) {
+      const tree = treeAt(snap.commit);
+      recordFilePasses(testFilePassesFile(), inputKeys(tree, r.passed).map((k) => ({ file: k.file, key: passKey(k.key, ".", tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (smoke)` })));
+    }
   };
   try {
     const readers = onlyNamed ? [] : (facts?.examples ?? []);
     if (!onlyNamed) {
       await step(SMOKE_FILES);
+      await step(["--config", "vitest.logs.config.ts", SMOKE_BEAMS]);
       await step(["--config", "vitest.logs.config.ts", ...SMOKE_SLOW, ...(full ? [] : SMOKE_SLOW_PLAIN)]);
       // The tests reading the examples by path (round 56): no declaration names them.
       if (readers.filter((t) => !t.startsWith("tests/slow/")).length) await step(readers.filter((t) => !t.startsWith("tests/slow/")));
@@ -524,7 +534,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         return 2;
       })
       .then((code) => {
-        process.stdout.write(`${doneLine("smoke", code === 0 ? "pass" : "fail")}\n`);
+        process.stdout.write(`${doneLine("smoke-examples", code === 0 ? "pass" : "fail")}\n`);
         process.exitCode = code;
       });
   } else {

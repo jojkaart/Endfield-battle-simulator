@@ -605,10 +605,19 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   files put back, when the code changed by the time the lock came or the
   suites ended, naming the paths: edit docs while it waits, or commit
   and run it in a worktree of its own.
-- **Timing changes:** `npm run smoke` (scripts/smoke.ts, under 2 min: every
+- **Timing changes:** `npm run smoke` (scripts/smoke.ts, about 2 min: every
   kit test, the loop and beam searches, the owner's rules check, the
   timeline and examples tests: what engine timing changes broke far from
-  their own tests) between the change's tests and premerge; `efsim repair
+  their own tests) before the first measure, team table or search with the
+  change: `npm run lint:changed` asks for it while a timing rule
+  (timeline/, assumptions.ts) changed and some of smoke's files have no
+  pass at this code; premerge takes smoke's passes. `smoke -- --examples`
+  runs none of them and ends `EFSIM-DONE smoke-examples` (round 127).
+  lint:changed also gives the logs suite's files a change reaches by their
+  seconds, and one command for the quick ones: they decide in a minute what
+  premerge says after twenty. Premerge's own order stays: short files first
+  would cost nothing (9.2 min either way by the recorded times), but its
+  verdict comes at the end anyway. `efsim repair
   <scenario> --write` for an example that stops playing. Since round 48
   (the round-47-combo-windows report point 6) it also names the engine
   and data files changed since the merge base with main, the test files
