@@ -57,3 +57,21 @@ Round 124's points 2 and 5 were done in round 127; the first is carried on here.
 
 **Dead end:** the made-up fights say nothing of round 124's red (they pass at bac1e955): its fault was in the random
 lists' cues, which stay in the logs suite (92 s).
+
+**After the merge: the round's own report, points 1 to 3**
+
+- **A commit of docs alone** ran 88 of 448 test files again (2,018 s of file time, tests/slow/lean-mutations.test.ts 733 of
+  them), so the early run of both suites was half lost by the journal entry that follows it. Two modules named docs/ for
+  nearly every test. A doc named from a module's own place ("../../docs/x.md") is now that one file in the key, as one
+  named from the top is, and scripts/edit.ts takes `damagedText` from scripts/damaged-text.ts, which names no doc. Now: 49
+  files, 277 s, none of the lean core's.
+- **Against a pass kept that should have run again:** three tests on this checkout's own files (tests/test-inputs.test.ts "a
+  doc of this checkout, changed": a changed assumptions.md, a file in a scanned folder, a journal entry). And once by hand:
+  the 34 tests of the default suite that lost the folder, run in a copy where docs/ held only the two files their keys
+  still name. 33 passed; the last failed for the new words of point 3, in its own expectation. The slow five weren't
+  run so; they reach docs/ by the same imports.
+- **Dead end that showed an old hole:** the same rule for every folder would have taken a scenario for one file, and a
+  scenario names its builds' files. Six tests that name a scenario from the top were already so: a changed build left
+  them their pass (tests/enemy-attacks.test.ts and catcher-p5.json). An example is now always its folder.
+- premerge's step record names the files that failed (`StepRun.failed`), and `friction.ts summary` prints them.
+- The made-up fights' last line counts the presses with a jump, a channel and a stop; their test asks that none is 0.
