@@ -1007,6 +1007,73 @@ gauges at the start it is 5.1%, for the first ultimate was nobody's gift.
 The report prints the energy share beside the SP share, and one line of
 where the team's energy came from (cli rules.ts `EnergyRecord`).
 
+### Who fits this slot (round 125)
+
+`efsim slot <scenario> <rules> --slot <operator>` (cli slot.ts): the
+operator as they are, everyone else of the roster and nobody, each in that
+slot, and who is ahead of the operator, who behind, and where that can't
+be told. By hand it took most of a day five times.
+
+**The roster** (examples/roster.json) names the owner's operators, each with
+the scenario or build file that has their build, or the build itself where
+no file has it, and a `note` for the reader ("a default"). A stand-in has
+the operator's place in the team, start energy, combo priority and
+control. In the controlled operator's slot each of the new team is tried
+controlled, and the row says who it is.
+
+**The searches.** All rows get the same, the operator who is there too:
+
+1. The lists there are (the given one, any `--lists`) are carried over to
+   the row's team (`carried`): the old one's presses and conditions become
+   the newcomer's; a state, a stack or a button's words that only the old one
+   has are crossed out, and the press stays. The newcomer's ultimate and
+   every combo of the team are added where no rule presses them, for a combo
+   nobody presses blocks the newer ones. Each in four ways: the newcomer's
+   battle skill as the list has it, never, at 200 SP, once in 20 s.
+2. The best of them on 16 seeds is the start of a guided search. A search
+   that is refused gives way to its input, with the guards the example checks
+   ask of it (guided.ts `keptList`).
+3. When every row has a list, all of them are carried to every row, and it
+   goes once more; never from a list that deals, seed by seed, what one its
+   first search began or ended with deals. What one row finds helps another: on
+   Ink Melt this second search is what brought Da Pan from 54,900 to 61,100.
+4. A row plays the best of its lists that pass the example checks, on seeds
+   from 3001. What its searches began with is among them (with the guards,
+   where it cut an ultimate short), for a search can sell DPS for a plainer
+   list. The table is played on 64 seeds from 9001, on which nothing was
+   chosen, through the same `rulesTable` as `efsim rules` on several lists.
+
+**What can be told.** The ± of the table is the seeds', and small; what the
+searches happen to find weighs more. So a gap of at most 5% (`MARGIN`) is
+"can't tell". Rows fell up to 3.5% short of the best list known for the same
+operator: those of the earlier searches by hand and of the prototype, kept
+out of the command's sight (`node
+scripts/probes/planning/slot-shortfall.ts`, 2026-12-25, code of round 125,
+before round 124's rule on ultimates that overlap):
+
+| Slot, player | The row's list, against the best known |
+|---|---|
+| Wulfgard's in Ink Melt, tight | Akekuri +2.6%, Wulfgard and Arcane +1.6%, nobody +1.1%, Gilberta 0.0%, Antal −0.3%, Liino −2.1%, Perlica −3.1% |
+| Mimino's in the Si team, casual | Arcane +1.3%, Gilberta −0.6%, Mimino −0.8%, nobody −0.9%, Perlica −2.0%, Pogranichnik −3.5% |
+
+It is 5% all the same, for two reasons: the best known isn't the best there
+is, and 14 rows of two teams don't show the worst there can be. The searches
+weigh a list's complexity as `--guided` does; the rows go by DPS, with the
+complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
+a list 48 points plainer, and her row plays what it began with.
+
+**Its cost:** 42 min for the whole roster on Ink Melt, 36 min on the Si team
+under the casual player (28 rows each, one thread), so about a minute and a
+half a row. It takes no lock. Each list found is written as it comes to
+`--out`; the same command again goes on from there, and a folder with
+another question's lists is refused. Lists found by other code are gone on
+with too, and the report says how many and which code; to search again,
+delete the folder.
+
+**A stand-in who is dropped early** saves little and costs the good ones: in
+the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So
+nobody is; `--with` names the few one wants to know of.
+
 ### Adding an example team (round 71)
 
 An example team is three files in examples/: `<team>.scenario.json`,

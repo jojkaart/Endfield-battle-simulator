@@ -11,6 +11,12 @@ unchanged, plays 60,506 and 49,609 (128 seeds from 40001), and since round 124
 (over the whole fight) 60,662 and 53,158 (from 70001); the sweep wasn't
 played again.
 
+**Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
+her at P0, and every number on this page was played so. In the team with Akekuri
+P5 is worth +1.55% ± 0.52 casually (66,051 → 67,075) and +2.15% ± 0.19 played
+precisely (78,570 → 80,257; 128 seeds from 1001, both starts; before round
+124's rule on ultimates); in this team it wasn't measured.
+
 The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
 with full ultimate energy at the start and from zero, as the
 example teams. Files:
@@ -33,7 +39,7 @@ one more level on the third skill).
 | Slot | Operator | Potential | Skills | Weapon |
 |---|---|---|---|---|
 | 1 | Si | P0 | 12/12/12/12 | Jade Vessel 9/9/4 |
-| 2 | Mimino | P0 | 9/12/12/12 | Star of Tomorrow 9/9/4 |
+| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/4 |
 | 3 | Rossi | P0 | 12/12/12/12 | Lupine Scarlet, one dupe: 9/9/5 |
 | 4 | Endministrator | P4 | 12/12/12/12 | Prominent Edge 9/9/4 |
 

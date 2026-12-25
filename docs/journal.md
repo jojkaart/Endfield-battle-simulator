@@ -4,9 +4,51 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 476 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 478 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Round 125: efsim slot, who fits this slot of the team
+
+**Goal.** The plan of [the entry before](journal/2026-12-25-04-round-125-the-plan-efsim-slot-who-fits-this-slot-of-the-team.md)
+built: one command for "who would be better here?".
+
+**Done.** `efsim slot` (cli slot.ts; docs/design/rules.md "Who fits this slot"), with the owner's 30 operators
+in examples/roster.json. The guided search, `SearchRuns`, the example checks and `rulesTable` are used as they were.
+In guided.ts, whether a search's list is refused is now said in one place, and `keptList` gives the list to go on with.
+
+**The proof**, on the two slots answered by hand, with every list known for them kept out of the command's sight: the
+rows were 3.5% short of the best known at most (Pogranichnik beside Si), and beat it for Akekuri, Arcane, Wulfgard and
+nobody in Ink Melt and for Arcane beside Si. Whole roster: 42 min on Ink Melt, 36 on the Si team for the casual player. The order at the top is the
+hand-made one: Liino, Akekuri, then Perlica above Gilberta, whose hand-made list had been the weak one; Gilberta, then
+Pogranichnik. No team page quotes these yet: round 124 may change a rule on ultimates that overlap.
+
+**What the first full runs showed**, both mended before the second:
+- A refused search went back to its input as written, without the guards the search itself had put in so that no press cuts
+  an ultimate short. Liino's list beside Si came back failing the example checks.
+- The second search often began with the first one's start in other words (a rule elsewhere, a condition that never
+  matters). A start is now told by what it deals, seed by seed.
+
+**What the review found**, mended in one pass, both tables made again from the kept lists (searched nothing anew):
+- The search can sell DPS for plainness, and a row had only what was found: Arcane beside Si 62,591 for a list 48 points
+  plainer. Each row now keeps what its searches began with too, with the guards the search gave it where it cut an
+  ultimate short. Keeping the bare start wasn't enough: hers fails the example checks. Her row is 66,560 (−0.4% on
+  Mimino, before −6.3%). Six other rows moved by −2.2 to +0.8%: 32 seeds choose between a row's lists, and two that are
+  close can come out either way (Chen Qianyu beside Si went down, Da Pan up). Nobody at the top changed place.
+- A folder gone on with under other code said nothing; each list now names the code that found it, and the report counts them.
+- The ladder of a refused search began at its input without the guards.
+- Five faults no test noticed (the choice's seeds, the example checks' player and second start, the table's player, who
+  can't be played); each has a test now.
+
+**Worth knowing.** On a finished list a guided search mostly keeps nothing (Si team, first pass: 25 of 28), so the row is
+the list carried over; it is the pool and the second search that find more. And the search may sell DPS for plainness:
+Arcane's list beside Si lost 5% for 48 points of complexity. The table shows both numbers, and the row plays the stronger.
+
+**Not found by a test, older than this round:** in tests/lean-rulefight.test.ts "names no press after which nothing would
+have read the buff, though it ends it" passes with its own rule broken; another test of the file notices.
+
+**Not done:** both players in one run (one a run, as settled), a cheap first pass that drops candidates (Da Pan was 21st
+of 28 after the first pass on Ink Melt and is 12th at the end).
 
 ## 2026-12-25: Round 124: a team's ultimates stop time one after the other
 
@@ -77,6 +119,103 @@ is as long as its stop, and one fits both ways; e82d is the only one left.
 
 **Dead end:** `overlaps` can't be scored beside `waits`: the placement had
 been built to fit it.
+
+## 2026-12-25: Round 125, the plan: efsim slot, who fits this slot of the team
+
+**For whom.** The owner asks "who would be better here?" about a team; by hand each answer took most of a day. `efsim
+slot <scenario> <rules> --slot Wulfgard [--with Liino,Akekuri] [--player casual|tight] [--out <dir>]` prints, per
+player (both by default), who, DPS, against the incumbent ± its error, the places it could hold, complexity, the list's file.
+
+**Parts.** Nothing is replaced; `guidedSearch`, `SearchRuns`, `compareGuided` and `teamCases` are used as they are.
+- packages/cli/src/commands/slot.ts: options, usage, refusals.
+- packages/cli/src/slot.ts: `inSlot` (the team), `carried` (the list), the run, the table.
+- examples/roster.json: the owner's 30 operators, `{"Akekuri": {"whose": "owner", "build": {…}}, …}`, the build as in
+  schemas/build.schema.json. `whose` is `owner`, `example` (a committed team's build) or `default` (`note` says of what: the
+  `-p5.json` file, a 6★ at P0; five whose files have no T4 gear take a loadout from the development logs). The table marks a
+  default. The incumbent's and the teammates' builds are the scenario's.
+
+**The team.** The build put in place; start energy, control, combo priority and an enemy action's target go from the
+incumbent to the newcomer. With nobody there they go, and control passes to the first who is left.
+
+**The list** (`carried(list, from, to, battle)`). The incumbent's cues and presses become the newcomer's; what only the
+incumbent has (a state, a stack, what a button shows) reads as never there and the condition is simplified. Added if
+missing: the newcomer's ultimate when ready, and every combo of the team when lit. The battle skill four ways: as the
+incumbent's, never, at 200 SP, once in 20 s. The best on 16 seeds and both starts is searched.
+
+**The run**, the same for everyone, the incumbent and nobody too:
+1. A guided search from the best start.
+2. A second one from the best of the *others'* found lists, carried over.
+3. Of the two lists the better one on seeds neither searched on (`compareGuided`, from 3001).
+4. All of them on 64 seeds from 9001, which chose nothing, both starts, paired against the incumbent.
+
+**The error** is the seeds' and the search's. Two searches for one operator end apart; the root mean square of that over
+all rows is one search's error. Rows closer than twice the sum can't be told apart, and each says its places ("1–3").
+
+**Measured with a prototype** (scratch, code of 635e9ae3, 64 seeds, DPS). It took step 2's start from two searches a row,
+not one, so the command may do a little worse. "By hand" is the team page's, on other seeds and earlier code.
+
+| Ink Melt, tight | step 1 | step 2 | by hand | Si team, casual | step 1 | step 2 | by hand |
+|---|---|---|---|---|---|---|---|
+| Liino | 71,349 | 76,979 | 73,436 | Gilberta | 77,537 | 77,489 | 76,322 |
+| Perlica | 69,736 | 71,983 | 63,235 | Pogranichnik | 68,543 | 70,323 | 72,142 |
+| Akekuri | 64,769 | 70,440 | 71,156 | Perlica | 68,336 | 68,336 | 69,054 |
+| Gilberta | 67,257 | 62,337 | 67,053 | *Mimino* | 65,173 | 66,315 | 65,628 |
+| *Wulfgard* | 60,055 | 63,591 | 62,829 | Arcane | 62,591 | 62,591 | 65,088 |
+| Antal | 54,608 | 61,941 | 59,745 | nobody | 56,812 | 57,318 | |
+| Arcane | 57,750 | 58,061 | 58,470 | | | | |
+| nobody | 53,836 | 52,160 | 55,422 | | | | |
+
+- One search's error is 5.0% on Ink Melt and 0.9% on the Si team (where some searches ended on the same list, so that is
+  a lower bound). The hand tables' ± 0.6 was the seeds' alone.
+- **No cheap first pass.** Before any search Liino was level with Wulfgard, and Gilberta behind Rossi: the starts would
+  drop good ones. Nor does step 1 alone settle it: Antal gained 13% in step 2, Wulfgard 6%.
+- **Time**: 12 to 95 s of one thread a search, 50 s on average (tight, Ink Melt) and 36 s (casual, Si team). So `--with`
+  two names is about 12 minutes for both players, and the whole roster (28 rows, two searches each) about 50 minutes tight
+  and 35 casual: an extrapolation, the 20 others weren't searched.
+
+**Long runs.** One thread, no lock. Each found list is a file in `--out` at once; run again, only what is missing is
+searched, and every DPS is played afresh. A folder of another question (`asked.json`: scenario, list, builds) is refused.
+Progress and the time left go to stderr.
+
+**The simplest version considered**: a name swap and one search each. Half the time, but it leaves the 5% above, and a
+swapped name fails on a list that reads the incumbent's state or button. Left out: a ladder a row (the output names the
+command for the chosen one), gear searches for the stand-ins, worker threads.
+
+**Proof.** Tests: `carried` on made-up lists (states, `not`, `any`, sets, sequences, nobody, a missing combo), `inSlot`,
+the roster (schema, four gear pieces, the owner's potentials, the six they lack), the error and places on made-up numbers, a
+stopped run taken up again giving the same table. Against both hand-made answers: each list beside the committed hand-made
+one on the same 64 seeds, behind by no more than twice the search's error; and the same order wherever the hand table's gap
+is over twice the combined error. Then the whole roster once on Ink Melt, for the time.
+
+**The prototype wouldn't pass that yet.** On the Si team Arcane ends 3.8% behind her hand-made list and Pogranichnik 2.5%,
+more than twice 0.9%: there two searches agree with each other and both miss, so the error as defined is too small. On Ink
+Melt Perlica is ahead of Akekuri, by hand 11% behind (hers by hand was one search). The reviewer's view is wanted: a floor
+under the error from such misses, or a third start for everyone, half as much time again.
+
+**Mimino is P5** (the owner), in the roster and since this plan in the 11 scenarios that had her at P0. The prototype's Si
+rows and the hand-made ones were played with her at P0; P5 is worth 1.55% ± 0.52 to her casual list (66,051 → 67,075, 128
+seeds) and 2.15% ± 0.19 to her precise one (78,570 → 80,257).
+
+**The plan's review: go, in a simpler shape.** What changed, a line a finding; these replace what is said above.
+- **One step done twice, all rows at the same point**, in place of steps 1 to 4. A pool: the given list, others handed in
+  (`--lists`), those found so far, each in the four battle-skill ways. A guided search from the best start on 16 seeds
+  that this row hasn't searched. What it finds joins the pool, and once more. Then the best list that passes the example
+  checks, on fresh seeds, through `rulesTable`.
+- **No start is searched twice.** A search that keeps nothing gives back its start: two of the Si team's rows had an
+  "error" of 0 that way, and with `--with Liino,Akekuri` Akekuri would have got her first start again (64,769 for 70,440).
+- **`carried` crosses a condition out and keeps the press.** Dropping the rule lost Rossi's ultimate from the Si list when
+  Akekuri leaves (Gilberta there: 38,418 against 55,461 at the start), Rossi's battle skill when Si does, Arcane's
+  ultimate when Kay does. A press that asks for what the button shows is kept too, without asking.
+- **No error of the run's own.** Two searches that agree can both miss. One measured margin, 5%, a constant with its
+  evidence: below it "can't tell". The output says that found lists fell up to 5% short of the best known.
+- **A refused or unconfirmed list** gives way to its input, as `writeGuided` has it.
+- **The proof** is each row's shortfall against the best list known for it on the same seeds, not the hand table's order
+  (Perlica's hand-made list was the miss there); the committed variants stay out of the pool.
+- Settled: one player a run (`--player`, as `rules`); rows and lists by DPS, complexity beside it, the search's price as
+  ever; roster.json points at the file that has a build and writes one out only where none does, with a `note` for a
+  default; a controlled incumbent's place is tried with each of the new team controlled; Laevatain's row says why it is
+  odd. No third start and no battle skill after a combo: the review measured both, neither is worth it.
+- `carried` and the search from a list are plain functions, for a table of what each operator is worth.
 
 ## 2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again
 
@@ -562,68 +701,3 @@ engine now reads both as the damage is computed.
 **Left.** What takes the 5s and 15s (Arcane's battle skill 26 of 103 times
 +5, Si's fifth attack 18 of 104, Last Rite's fourth 4 of 9); 5082's and
 ad7f's bars still never break.
-
-## 2026-12-24: A Link's bonus is credited to whoever gave the Link (round 122)
-
-Goal: the owner's decision, "all links should be credited to the operator that provided it." The contribution report
-counted what a Link adds as the taker's own damage, so Akekuri got nothing for the one her ultimate gives.
-
-- **The rule** (docs/design/rules.md "The contribution report"): a Link's bonus is the giver's, under the name of the
-  buff that is the Link, and goes through the SP and the energy share as any buff's part. Several Links in one cast share
-  equally: by order the first adds 30% and each later one 15%, but over all orders each adds the same. A cast takes more
-  than the four that count; then all share what four give. A hit that needs a Link to land (Lifeng's ultimate's third)
-  stays the taker's but for the bonus.
-- **The core** says on request which Links each cast took; what raised a landing named only the taker's own buff of them.
-  It has as many lines as before (5188): the taker's buff is now given as every other is. `lean.ts same --against
-  ac84627f`: 545 fights the same. `lean.ts speed --against 87e0b897`: a rule run ×1.006 (0.983 to 1.030), undecided.
-- **What was not done**: the Links kept by the cast as buffs of their own would have needed no record, but each would have
-  had the root of the bonus for a value, a number of the report inside the rules.
-- **What it moves**: the Link is 1.7% of the damage beside Mimino and 0.4% beside Gilberta (casual, full energy). The
-  tables of [the Si team's page](teams/si-mimino-rossi-akekuri.md#who-contributes-what) are played again, with one for
-  Gilberta's team, the owner's strongest: Rossi 36.7%, Si 31.4%, Gilberta 16.9%, Akekuri 15.1%. Nobody gives a Link in the
-  two Typhoeus teams; three operators' shares in a line of Perlica's page were not the current list's. The energy share's
-  worked example is of round 118's list now.
-
-## 2026-12-24: New rotations for the owner's teams (round 118)
-
-Goal: new rule lists for the owner's four teams with the guided search of round
-113, for a casual and a precise player, playable from what one sees; whom to
-control; Estella's and Ink Melt's lists searched once more.
-
-| Team | Casual list | Precise list |
-|---|---|---|
-| Typhoeus, Arcane, Liino, Kay | 72,575 (+8.4%) | 89,321 (+9.3%) |
-| Typhoeus, Arcane, Liino, Perlica | 65,025 (+9.7%) | 81,325 (+9.5%) |
-| Si, Gilberta, Rossi, Akekuri | 75,947 (+7.5%) | 97,664 |
-| Si, Mimino, Rossi, Akekuri | 65,057 (+8.2%) | 79,212 |
-
-DPS over 300 s, both starts, 128 seeds that chose nothing, against the lists
-before; errors, parts and the lists in words on the [team pages](teams/).
-
-- **The casual lists are all of one kind**: 9 to 11 rules, no opener, combos as
-  they light up with a press joined to the one or two that need it, ultimates
-  as they are ready but for one or two worth holding, SP last. They are plain
-  forms cut down by hand from what the walks ended on; a walk from them gained
-  0 to 2.4%, always with harder rules.
-- **A step or two past the search** (the neighbour walk): the guided search
-  alone stops early; docs/design/rules.md "It stops early".
-- **The measure flattered openers**: an opener that can't be pressed from empty
-  bars is waited for 6 s that sustained DPS doesn't count. The casual tables
-  count the whole fight, and no casual list has an opener.
-- **Whom to control**: Typhoeus in both of her teams (the next best costs 20% and
-  28%); Si in the others, where Akekuri costs 3 to 5% and is the one to take
-  who would rather. Lists of their own hardly help but for Liino and Perlica.
-- **Gilberta stays first in Mimino's slot** (+16.7% casual); the other
-  candidates' casual lists were made again in the same shape. Pogranichnik's
-  numbers are of round 121's kit.
-- **One list for both gears** in both Si teams; the advised five pieces are worth
-  +5.2% and +5.5% casual.
-- **Arcane's INT loadout** beside Perlica now pays for a casual player (+3.6% ±
-  0.4, it was nothing with round 106's lists), though the combo cuts their own
-  Amp there; no list was searched for it. A next step.
-- Estella's team has a second list for fast reactions (+6.9%); Ink Melt's
-  stays: the best found was +2.5% and harder to play.
-- **Dropped**: the pairs-of-ultimates edit as a search move (by hand it is in both
-  Si lists); the separate lists for the new gear; the SP-gauge question (point
-  5), which round 119 answered in the player model, after which every casual
-  search was done again.

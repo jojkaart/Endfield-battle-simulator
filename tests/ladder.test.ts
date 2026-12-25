@@ -51,7 +51,7 @@ describe("the ladder", () => {
 
   it("is printed from the plainest up, with what each version gains on the one before and has more, and the one to play", () => {
     const rung = (complexity: number, gain: number, se: number, text: string) => ({ text, list, complexity, gain: 0, se: 0, dps: 90, step: { gain, se } });
-    const lines = ladderLines({ of: "final", seeds: 384, top: { complexity: 9, dps: 100 }, rungs: [rung(6, 0.0002, 0.0024, "A without b"), rung(4, 0.017, 0.003, "C without d")], play: 1, ends: null }).join("\n");
+    const lines = ladderLines({ of: "final", seeds: 384, top: { complexity: 9, dps: 100 }, rungs: [rung(6, 0.0002, 0.0024, "A without b"), rung(4, 0.017, 0.003, "C without d")], play: 1, ends: null }, "the input list").join("\n");
     const at = (words: string | RegExp) => lines.search(words);
     expect([at(/rung 2 +4 +90 *\n/), at(/play +rung 1 +6 +90 +\+1\.70% ± 0\.30 +rung 2 is this: C without d/), at(/the list --out writes +9 +100 +not measurable \(\+0\.02% ± 0\.24\) +rung 1 is this: A without b/)].every((x, i, xs) => x > (xs[i - 1] ?? 0))).toBe(true);
     expect(lines).toContain("To play: rung 1, worth most where a point of complexity costs 0.4%");

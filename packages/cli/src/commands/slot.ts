@@ -1,0 +1,74 @@
+// efsim slot: who fits a slot of a team (slot.ts).
+
+import { basename, join } from "node:path";
+import { zeroCompanion } from "../assume.ts";
+import { command } from "../command.ts";
+import { PLAYER_NAMES, readPlayer } from "../player.ts";
+import { readRuleList, teamOperator } from "../rules.ts";
+import { readScenario } from "../simulate.ts";
+import { readRoster, slotTable } from "../slot.ts";
+import { notAnExample } from "./gear-loop.ts";
+import { ROOT, wholeAtLeast } from "./shared.ts";
+
+export default command({
+  name: "slot",
+  usage: `  efsim slot <scenario.json> <rules.json> --slot <operator>  Who fits this operator's slot of the team? Everyone else
+                                          of the roster in it, with the build there, the operator as they are and
+                                          nobody: each gets two guided searches from lists made of the given one and
+                                          of what the others found, and is played on fresh seeds; who is ahead, who is
+                                          behind, and where that can't be told (docs/design/rules.md "Who fits this
+                                          slot"). About a minute and a half per operator, in one thread, without the
+                                          lock: the whole roster takes most of an hour. A run that was stopped goes on
+                                          where it was
+                [--with <operator>]       Only this one (repeatable), beside the operator as they are and nobody
+                [--lists <rules.json>]    Another list to start from, for the team with anyone in the slot (repeatable)
+                [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  As for rules (default tight)
+                [--roster <file>]         The operators and their builds (default examples/roster.json)
+                [--duration <s>]          The fights' length (default 300)
+                [--out <folder>]          Each one's list and scenario (default scratch/slot/<rules>-<operator>-<player>;
+                                          never inside examples/)
+`,
+  options: {
+    slot: { type: "string" },
+    with: { type: "string", multiple: true, default: [] },
+    lists: { type: "string", multiple: true, default: [] },
+    player: { type: "string" },
+    roster: { type: "string" },
+    duration: { type: "string" },
+    out: { type: "string" },
+  },
+  run: (ctx) => {
+    ctx.need(2);
+    const { values, args, data } = ctx;
+    const [file, rulesFile] = args as [string, string];
+    if (values.slot === undefined) throw new Error("--slot <operator>: whose slot of the team?");
+    const scenario = readScenario(file);
+    const team = scenario.team.map(({ operator }) => operator);
+    const slot = teamOperator(data(), team, values.slot);
+    const roster = readRoster(data(), values.roster ?? join(ROOT, "examples/roster.json"));
+    const free = [...roster.keys()].filter((operator) => !team.includes(operator));
+    const candidate = (one: string): string => {
+      const id = free.find((operator) => operator === one || data().operators[operator]?.name.toLowerCase() === one.toLowerCase());
+      if (id === undefined) throw new Error(`--with ${one}: in the team already, or not in the roster`);
+      return id;
+    };
+    const companion = zeroCompanion(file);
+    const name = [basename(rulesFile, ".rules.json"), data().operators[slot]?.name ?? slot, basename(values.player ?? "tight", ".json")].join("-").toLowerCase();
+    return slotTable(
+      data(),
+      {
+        scenario,
+        second: companion === undefined ? undefined : readScenario(companion),
+        list: readRuleList(rulesFile),
+        lists: values.lists.map(readRuleList),
+        slot,
+        candidates: values.with.length > 0 ? [...new Set(values.with.map(candidate))] : free,
+        roster,
+        player: readPlayer(values.player),
+        seconds: wholeAtLeast(values.duration, "duration", 1),
+      },
+      values.out === undefined ? join(ROOT, "scratch/slot", name) : notAnExample(values.out, "--out"),
+      (line) => process.stderr.write(line + "\n"),
+    );
+  },
+});
