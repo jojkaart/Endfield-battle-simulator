@@ -91,10 +91,19 @@ interface RunLine {
   readonly at: number;
   readonly file?: string;
   readonly state?: "passed" | "failed" | "timeout" | "other";
-  readonly failing?: readonly string[];
+  readonly failing?: readonly Failing[];
   readonly ended?: boolean;
   readonly unhandled: readonly string[];
 }
+
+/** A failure: `<file> > <the test's full name, "<describe> (a hook)" or "(file)">` (or a file alone), and its error's first line. */
+export interface Failing {
+  readonly what: string;
+  readonly error?: string;
+}
+
+/** A failure as it is printed. */
+export const failingWords = ({ what, error }: Failing): string => (error === undefined ? what : `${what}: ${error}`);
 
 /** What happened in a vitest run, by its record (readRun); files by their repository-relative paths. */
 export interface RunRecord {
@@ -105,8 +114,7 @@ export interface RunRecord {
   /** The files that ran and passed; none where an error was unhandled, since any of them may have thrown it. */
   readonly passed: readonly string[];
   readonly failed: readonly string[];
-  /** What failed and how, `<file> > <the test's full name, "<describe> (a hook)" or "(file)">: <the error's first line>` each. */
-  readonly failing: readonly string[];
+  readonly failing: readonly Failing[];
   /** The files to run again alone: those that timed out, where nothing else went wrong. */
   readonly timedOut: readonly string[];
 }
@@ -288,8 +296,8 @@ export default class ProgressReporter implements Reporter {
     const lines = [`[${this.done}/${this.total || "?"}] ${verdict} ${module.relativeModuleId} ${seconds.toFixed(1)} s (at ${elapsed} s, load ${loadavg()[0]?.toFixed(1)})${slowestNote(module)}`, ...(state === "failed" ? failureLines(module) : [])];
     process.stdout.write(`${lines.join("\n")}\n`);
     const file = module.relativeModuleId;
-    const what = failures(module).map((f) => `${f.what}: ${f.message}`);
-    if (state === "failed") this.note({ file, state: timedOut ? "timeout" : "failed", failing: [...new Set(what.length ? what : ["(file)"])].map((w) => `${file} > ${w}`) });
+    const failed = failures(module).map((f): Failing => ({ what: `${file} > ${f.what}`, error: f.message }));
+    if (state === "failed") this.note({ file, state: timedOut ? "timeout" : "failed", failing: failed.length ? [...new Map(failed.map((f) => [failingWords(f), f])).values()] : [{ what: `${file} > (file)` }] });
     // A test without a result (its worker gone) leaves its file unfinished, whatever its state.
     else this.note({ file, state: state === "passed" && ![...module.children.allTests()].some((t) => t.result().state === "pending") ? "passed" : "other" });
     const diag = process.env["EFSIM_TEST_DIAG"];

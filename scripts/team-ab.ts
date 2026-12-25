@@ -23,13 +23,13 @@
 //            assumptions, and one no rule list can be played under refused, first
 //   --now <commit>  that commit's code instead of a snapshot of the tree (measure --with-team-ab)
 //   A patch or an edits file (scripts/edit.ts) on the tree, without editing it:
-//     node scripts/with-lock.ts --kind short --at worktree --patch <file> node scripts/team-ab.ts --base HEAD
+//     node scripts/at-commit.ts HEAD --patch <file> --run scripts/team-ab.ts -- --base HEAD
 //
 // An example that stops playing on one side (its `simulate` throws, round 51: Typhoeus's combo held past her hover
 // under combo-queue=queue) is a word of its row, with the error's first line, never a failed run; a side whose rules run
 // throws is a table row with its error.
 //
-// Outside the test lock, a minute or two of one thread for every team (round 127, backlog theme 22): 32 seeds of a list
+// Outside the test lock, two to four minutes of one thread for every team (round 127, backlog theme 22): 32 seeds of a list
 // take 3 s on the lean core. While they took minutes on the old engine, one seed's identity check decided which teams'
 // ran, in tickets of their own: it missed a rare change (round 101: 14 of 192 fights moved, "unchanged"), and its
 // seconds waited a quarter of an hour in the queue (round 103).

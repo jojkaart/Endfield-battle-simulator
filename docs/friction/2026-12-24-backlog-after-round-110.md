@@ -293,7 +293,7 @@ without the lock, where the core plays them.
 
 Closed by round 127, d0add953: team-ab plays all 32 seeds at once, without the lock, and says how many differ; its
 one-seed check, tickets and four options are gone. An edits file is taken wherever a diff is, and the three options for
-edits files alone are gone. No `--variant-patch` on team-ab: `with-lock --at worktree --patch <file>` around it does that.
+edits files alone are gone. No `--variant-patch` on team-ab: `at-commit HEAD --patch <file> --run scripts/team-ab.ts` does that.
 
 ## Share 4: rule searches and their reports (12)
 

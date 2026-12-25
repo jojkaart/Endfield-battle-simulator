@@ -110,8 +110,9 @@ function keyOf(files: readonly (readonly [string, string])[], gitlinks: string, 
  * <pattern>" (`read`: a repository file's text in that tree or commit, undefined where it has none). The loaders
  * compile what is there and skip a listed file that isn't, so the same code gives other data once `fetch-data` has
  * run: an answer or a test's pass kept before would come back wrong after (round 127, shown with the "data" job and
- * one boss's SkillData). A sparse checkout is asked for its patterns, which it holds whole or not at all; a checkout
- * without them is a whole one, and a version without a folder is no version anything was computed on.
+ * one boss's SkillData). A sparse checkout is asked for its patterns, not for each file: files removed or edited by
+ * hand aren't seen. A checkout without patterns is a whole one, and a version without a folder is no version anything
+ * was computed on.
  */
 export function listedNotFetched(read: (path: string) => string | undefined, root = ROOT): string[] {
   const [registry, listed] = [read("packages/data/versions.json"), read("packages/data/tables.json")];

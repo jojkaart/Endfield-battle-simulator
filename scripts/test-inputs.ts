@@ -677,6 +677,9 @@ export function snapshotListing(text: string): boolean {
  */
 function sharedLines(tree: Tree): string[] {
   const lines: string[] = [];
+  // Another data folder is other data; without one the keys are what they were before round 127.
+  const dir = process.env["EFSIM_DATA_DIR"];
+  if (dir) lines.push(`data/ EFSIM_DATA_DIR:${createHash("sha1").update(dir).digest("hex")}`);
   for (const p of SHARED_TOP) if (tree.blobs.has(p)) lines.push(`${p}:${tree.blobs.get(p)}`);
   for (const [p, id] of tree.blobs) {
     if (p.startsWith("data/")) lines.push(`${p}:${id}`);
@@ -689,6 +692,12 @@ function sharedLines(tree: Tree): string[] {
 function folderId(tree: Tree, folder: string): string {
   const files = () => [...tree.blobs].filter(([p]) => p.startsWith(`${folder}/`)).map(([p, id]) => `${p}:${id}`);
   return tree.folders.get(folder) ?? (files().sort().join(" ") || "none");
+}
+
+/** The files whose inputs were the same before a run and after it: nothing they read changed while they ran. */
+export function sameInputs<K extends Pick<InputKey, "file" | "key">>(before: readonly K[], after: readonly Pick<InputKey, "file" | "key">[]): K[] {
+  const now = new Map(after.map((k) => [k.file, k.key]));
+  return before.filter((k) => now.get(k.file) === k.key);
 }
 
 /** A closure file's id in a key: its blob id (inputKeys' default). */

@@ -14,6 +14,8 @@ const REACTIONS = ["combustion", "electrification", "solidification", "corrosion
 
 export interface Comparison {
   readonly landings: number;
+  /** The last landing's frame: near the fight's end where the whole fight was compared. */
+  readonly end: number;
   /** The largest relative difference of a landing's damage. */
   readonly worst: number;
   readonly problems: readonly string[];
@@ -204,7 +206,7 @@ export function compareFight(engine: TimelineState, report: Report, names: Names
     if (!equal(theirs, ours)) problems.push(`landing ${i}: ${JSON.stringify(theirs)} in the engine, ${JSON.stringify(ours)} in the core`);
   }
   problems.push(...compareStates(engine, report, names));
-  return { landings: landings.length, worst, problems };
+  return { landings: landings.length, end: landings.at(-1)?.frame ?? 0, worst, problems };
 }
 
 /** The state each side's fight ended in: the core's and its record were asked for. */

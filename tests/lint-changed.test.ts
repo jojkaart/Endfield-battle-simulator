@@ -4,13 +4,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, slowLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, sameInputs, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, slowLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import type { RunRecord } from "../scripts/vitest-progress.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
 import { examplesLines } from "../scripts/smoke.ts";
-import { namedTestsOf, passedBefore, passKey, textAt } from "../scripts/test-inputs.ts";
+import { namedTestsOf, passedBefore, passKey, sameInputs, textAt } from "../scripts/test-inputs.ts";
 import { typeErrors } from "../scripts/typecheck-scratch.ts";
 import { testTimeout, TIMEOUT_ENV } from "./helpers/timeout.ts";
 
@@ -94,7 +94,7 @@ describe("lint:changed's timeout re-run", () => {
     return { runner, calls, envs };
   };
   const [a, b] = ["tests/a.test.ts", "tests/b.test.ts"];
-  const late = run({ passed: [b], failed: [a], failing: [`${a} > t`], timedOut: [a] });
+  const late = run({ passed: [b], failed: [a], failing: [{ what: `${a} > t` }], timedOut: [a] });
 
   it("re-runs the files that only timed out alone with a 300 s timeout, and counts a pass there as a pass", () => {
     const { runner, calls, envs } = fake({ status: 1, run: late }, { status: 0, run: run({ passed: [a] }) });
@@ -110,7 +110,7 @@ describe("lint:changed's timeout re-run", () => {
   });
 
   it("fails a real failure at once, and a file that times out again alone", () => {
-    const failed = { status: 1, run: run({ passed: [b], failed: [a], failing: [`${a} > t`] }) };
+    const failed = { status: 1, run: run({ passed: [b], failed: [a], failing: [{ what: `${a} > t` }] }) };
     const real = fake(failed);
     expect(vitestWithRerun([a, b], [], real.runner)).toEqual({ ...failed, rerun: [], again: [] });
     expect(real.calls).toHaveLength(1);
@@ -126,9 +126,10 @@ describe("lint:changed's timeout re-run", () => {
 
   // Round 110 (the round-84-b-speed-tools-lock-copies report point 3): the closing line listed the ten files it ran.
   it("names the tests that failed, not the files it ran, and the command that runs their files alone", () => {
-    expect(failingDetail([`${a} > a one`, `${a} > a three`, `${b} > (file)`], [])).toBe(`${a} > a one; ${a} > a three; ${b} > (file): npx vitest run ${a} ${b}`);
-    expect(failingDetail([1, 2, 3, 4, 5, 6, 7].map((n) => `${a} > t${n}`), [])).toMatch(/t5; … 2 more: npx vitest run tests\/a\.test\.ts$/);
-    expect(failingDetail(["(unhandled) boom", `${a} > t`], [a, b])).toBe(`(unhandled) boom; ${a} > t: npx vitest run ${a} ${b}`);
+    const failing = (...whats: string[]) => whats.map((what) => ({ what }));
+    expect(failingDetail(failing(`${a} > a one`, `${a} > a three`, `${b} > (file)`), [])).toBe(`${a} > a one; ${a} > a three; ${b} > (file): npx vitest run ${a} ${b}`);
+    expect(failingDetail(failing(...[1, 2, 3, 4, 5, 6, 7].map((n) => `${a} > t${n}`)), [])).toMatch(/t5; … 2 more: npx vitest run tests\/a\.test\.ts$/);
+    expect(failingDetail([{ what: "(unhandled)", error: "boom" }, ...failing(`${a} > t`)], [a, b])).toBe(`(unhandled): boom; ${a} > t: npx vitest run ${a} ${b}`);
     expect(failingDetail([], [a, b])).toBe(`vitest failed and named nothing: npx vitest run ${a} ${b}`);
   });
 });
@@ -136,21 +137,43 @@ describe("lint:changed's timeout re-run", () => {
 // Round 110 (the round-91-melee-hit-stops report point 2): a new failure among those a later commit mends.
 describe("lint:changed's expected failures (--expect)", () => {
   it("leaves the failures no words name, and reads the stopped examples from smoke's lines", () => {
-    const failing = ["tests/examples.test.ts > plays estella: it moved from its snapshot", "tests/policy-stepping.test.ts > wakes at a stop's end: expected 3 to be 4"];
-    expect(judged(failing, ["moved from its snapshot"])).toEqual({ left: [failing[1]], expected: [failing[0]], fails: true });
+    const failing = [
+      { what: "tests/examples.test.ts > plays estella: whole", error: "it moved from its snapshot" },
+      { what: "tests/policy-stepping.test.ts > wakes at a stop's end", error: "expected 3 to be 4" },
+    ];
+    expect(judged(failing, ["plays estella: whole"])).toEqual({ left: [failing[1]], expected: [failing[0]], fails: true });
     expect(judged(failing, ["tests/examples.test.ts"])).toEqual({ left: [failing[1]], expected: [failing[0]], fails: true });
     expect(judged(failing, [])).toEqual({ left: failing, expected: [], fails: true });
     expect(judged(failing, ["tests/examples.test.ts", "at a stop's end"])).toEqual({ left: [], expected: failing, fails: false });
     const play = (file: string, error: string | null) => ({ file, error }) as Parameters<typeof examplesLines>[0][number];
     const lines = examplesLines([play("a.scenario.json", "step 3 can't start"), play("b.scenario.json", null)], () => ["tests/a.test.ts"]);
-    expect(brokenExamples(lines.join("\n"))).toEqual(["examples/a.scenario.json: step 3 can't start"]);
+    expect(brokenExamples(lines.join("\n"))).toEqual([{ what: "examples/a.scenario.json", error: "step 3 can't start" }]);
+  });
+
+  // Round 127 (the round-124-ultimates-in-turn report point 5, and its review): a failure by its error's words.
+  it("takes a failure's error only with its file", () => {
+    const failing = [
+      { what: "tests/examples.test.ts > plays estella", error: "isn't available at frame 256" },
+      { what: "tests/kit-si.test.ts > Si's battle skill heals", error: "Error: examples/estella-si.scenario.json: Si combo isn't available at frame 90" },
+      { what: "examples/si.scenario.json", error: "Si combo isn't available at frame 90" },
+    ];
+    const left = (words: string) => judged(failing, [words]).left.map((f) => f.what.split(" > ")[0]);
+    const [examples, kit, si] = ["tests/examples.test.ts", "tests/kit-si.test.ts", "examples/si.scenario.json"];
+    expect(left("plays estella")).toEqual([kit, si]);
+    expect(left("estella")).toEqual([kit, si]);
+    expect(left("isn't available at frame")).toEqual([examples, kit, si]);
+    expect(left("tests/examples.test.ts: isn't available at frame")).toEqual([kit, si]);
+    expect(left("examples/si.scenario.json: isn't available")).toEqual([examples, kit]);
+    // Another error of the file named, the file without words, and another file's name inside the error.
+    for (const words of ["tests/examples.test.ts: moved", "tests/examples.test.ts: ", "examples/estella-si.scenario.json: Si combo"]) expect(left(words)).toEqual([examples, kit, si]);
   });
 
   // A review of round 110: an unhandled error beside an expected failure passed.
   it("expects no error a test didn't catch, no run cut short, and no failure without a name", () => {
     const errors = runErrors({ ended: false, unhandled: ["plays estella"] });
-    expect(errors).toEqual(["(unhandled) plays estella", "(the run stopped before its end)"]);
-    expect(judged(["tests/examples.test.ts > plays estella"], ["plays estella"], errors)).toEqual({ left: errors, expected: ["tests/examples.test.ts > plays estella"], fails: true });
+    expect(errors).toEqual([{ what: "(unhandled)", error: "plays estella" }, { what: "(the run stopped before its end)" }]);
+    const failing = [{ what: "tests/examples.test.ts > plays estella" }];
+    expect(judged(failing, ["plays estella"], errors)).toEqual({ left: errors, expected: failing, fails: true });
     expect(runErrors({ ended: true, unhandled: [] })).toEqual([]);
     expect(judged([], ["plays estella"]).fails).toBe(true);
   });

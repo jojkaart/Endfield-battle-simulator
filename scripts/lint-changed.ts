@@ -27,8 +27,8 @@
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--expect <words>]… [--paths <file|folder/>…]
 //          --named-budget: the named tests' seconds, 30 by default, 0 names them only
-//          --expect: a test or an example whose name or error (its first line) holds the words may fail (a later commit
-//          mends it); a failure of anything else still fails the run
+//          --expect: a test or an example whose name holds the words may fail (a later commit mends it); by its error,
+//          "<file>: <words of the error's first line>"; a failure of anything else still fails the run
 //          --paths: only those of the changed files, e.g. a commit's pathspecs, while another change in the tree fails;
 //          a pass adds them to the last record's
 
@@ -46,9 +46,9 @@ import { missingJournal } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
 import { inSmoke, reachesAll } from "./smoke.ts";
-import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, suiteFiles, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan, type InputKey } from "./test-inputs.ts";
+import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, sameInputs, suiteFiles, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
-import { readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, SLOW_FILE_S, type RunRecord } from "./vitest-progress.ts";
+import { failingWords, readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, SLOW_FILE_S, type Failing, type RunRecord } from "./vitest-progress.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -181,33 +181,44 @@ export interface VitestOutcome {
 }
 
 /**
- * A failed step's items (a test, a describe's hook, a file, an example, each with its error's first line: round 127,
- * the round-124-ultimates-in-turn report point 5) split by the `--expect` words: a failure a
+ * Whether a failure is one some `--expect` words name: by its name, or by its file and its error, `<file>: <words>`
+ * (round 127, the round-124-ultimates-in-turn report point 5). The error alone names nothing: "isn't available at
+ * frame" would excuse every stopped example.
+ */
+export function isExpected({ what, error }: Failing, words: string): boolean {
+  if (what.includes(words)) return true;
+  const file = `${what.split(" > ")[0]}: `;
+  const said = words.startsWith(file) ? words.slice(file.length).trim() : "";
+  return said !== "" && (error ?? "").includes(said);
+}
+
+/**
+ * A failed step's items (a test, a describe's hook, a file, an example) split by the `--expect` words: a failure a
  * later commit mends, said beforehand, leaves the rest of the run's checks on (round 110, the round-91-melee-hit-stops
  * report point 2: six commits went in with `--no-verify` behind six stopped examples, one of them with a new failure
  * nobody saw). The step fails (`fails`) for any item no words name, for one that is never expected (`always`: an error
  * no test caught, a run cut short), and where nothing says what failed.
  */
-export function judged(failing: readonly string[], expect: readonly string[], always: readonly string[] = []): { readonly left: readonly string[]; readonly expected: readonly string[]; readonly fails: boolean } {
-  const named = (item: string) => expect.some((words) => item.includes(words));
+export function judged(failing: readonly Failing[], expect: readonly string[], always: readonly Failing[] = []): { readonly left: readonly Failing[]; readonly expected: readonly Failing[]; readonly fails: boolean } {
+  const named = (item: Failing) => expect.some((words) => isExpected(item, words));
   const left = [...always, ...failing.filter((item) => !named(item))];
   return { left, expected: failing.filter(named), fails: left.length > 0 || !failing.length };
 }
 
 /** What a failed run has beside its failing items: the errors no test caught, and that it never came to its end. */
-export function runErrors(run: Pick<RunRecord, "ended" | "unhandled">): string[] {
-  return [...run.unhandled.map((e) => `(unhandled) ${e}`), ...(run.ended ? [] : ["(the run stopped before its end)"])];
+export function runErrors(run: Pick<RunRecord, "ended" | "unhandled">): Failing[] {
+  return [...run.unhandled.map((error) => ({ what: "(unhandled)", error })), ...(run.ended ? [] : [{ what: "(the run stopped before its end)" }])];
 }
 
 /** The examples `smoke --examples` says stop playing (smoke.ts examplesLines), as failing items. */
-export function brokenExamples(output: string): string[] {
-  return [...output.matchAll(/^ {2}(\S+\.scenario\.json: .*)$/gm)].map((m) => `examples/${m[1]}`);
+export function brokenExamples(output: string): Failing[] {
+  return [...output.matchAll(/^ {2}(\S+\.scenario\.json): (.*)$/gm)].map((m) => ({ what: `examples/${m[1]}`, error: m[2] as string }));
 }
 
 /** A failed step's detail: the first items that failed, and the command that runs their files alone (`ran`: every file, where an item names none). */
-export function failingDetail(failing: readonly string[], ran: readonly string[]): string {
-  const files = failing.length && failing.every((i) => !i.startsWith("(")) ? [...new Set(failing.map((i) => i.slice(0, i.indexOf(" > "))))] : ran;
-  const shown = failing.slice(0, 5).join("; ");
+export function failingDetail(failing: readonly Failing[], ran: readonly string[]): string {
+  const files = failing.length && failing.every((i) => !i.what.startsWith("(")) ? [...new Set(failing.map((i) => i.what.slice(0, i.what.indexOf(" > "))))] : ran;
+  const shown = failing.slice(0, 5).map(failingWords).join("; ");
   return `${shown || "vitest failed and named nothing"}${failing.length > 5 ? `; … ${failing.length - 5} more` : ""}: npx vitest run ${files.join(" ")}`;
 }
 
@@ -233,12 +244,6 @@ export function vitestWithRerun(files: readonly string[], filter: readonly strin
 
 /** The tree on the disk, as a commit of it would be (at-commit.ts snapshotCommit). */
 const diskTree = () => treeAt(snapshotCommit(ROOT, { quiet: true }).commit);
-
-/** The files whose inputs were the same before a run and after it: nothing they read was edited while they ran. */
-export function sameInputs<K extends Pick<InputKey, "file" | "key">>(before: readonly K[], after: readonly Pick<InputKey, "file" | "key">[]): K[] {
-  const now = new Map(after.map((k) => [k.file, k.key]));
-  return before.filter((k) => now.get(k.file) === k.key);
-}
 
 /** The line for files that only timed out under load and passed alone (vitestWithRerun's `rerun`), or undefined. */
 export function rerunLine(rerun: readonly string[]): string | undefined {
@@ -448,7 +453,7 @@ export function lintArgs(argv: readonly string[], root = ROOT): { readonly base:
   }
   if (!(budgetS >= 0)) throw new Error("--named-budget takes seconds (0: name the tests only)");
   if (paths && !paths.length) throw new Error("--paths takes the files to check (a folder ending in /: the files under it)");
-  if (expect.some((words) => !words || words.startsWith("--"))) throw new Error("--expect takes words of a failing test's or example's line, one --expect each");
+  if (expect.some((words) => !words || words.startsWith("--"))) throw new Error('--expect takes words of a failing test\'s or example\'s name, or "<file>: <words of its error>", one --expect each');
   return { base: base ?? "main", budgetS, expect, ...(paths ? { paths } : {}) };
 }
 
@@ -496,8 +501,8 @@ async function main(argv: string[]): Promise<number> {
   const record = passRecord(recordedFiles(changedCode, fromHead.filter(scope), atBase), read);
   const failed: FailedStep[] = [];
   const fail = (step: string, detail?: string) => void failed.push({ step, ...(detail ? { detail } : {}) });
-  const expected: string[] = [];
-  const failItems = (step: string, failing: readonly string[], detail: (left: readonly string[]) => string, always?: readonly string[]) => {
+  const expected: Failing[] = [];
+  const failItems = (step: string, failing: readonly Failing[], detail: (left: readonly Failing[]) => string, always?: readonly Failing[]) => {
     const j = judged(failing, expect, always);
     expected.push(...j.expected);
     if (j.fails) fail(step, detail(j.left));
@@ -643,8 +648,8 @@ async function main(argv: string[]): Promise<number> {
     const detail = typecheck((f) => others.includes(f));
     if (detail) fail("the typecheck", detail);
   }
-  if (expected.length) process.stdout.write(`lint:changed: ${expected.length} failing as expected (--expect), and premerge will fail on them:\n${expected.map((item) => `  ${item}`).join("\n")}\n`);
-  for (const words of expect) if (!expected.some((item) => item.includes(words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
+  if (expected.length) process.stdout.write(`lint:changed: ${expected.length} failing as expected (--expect), and premerge will fail on them:\n${expected.map((item) => `  ${failingWords(item)}`).join("\n")}\n`);
+  for (const words of expect) if (!expected.some((item) => isExpected(item, words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
   keepRecord(failed, record, paths !== undefined);
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);

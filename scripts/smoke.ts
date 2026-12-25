@@ -75,7 +75,7 @@ import { fileURLToPath } from "node:url";
 import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, doneLine, type Runner } from "./done-line.ts";
 import { readRun, RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
-import { fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mainMergeBase, namedSplit, passKey, pathReaders, recordFilePasses, relatedTests, runCommands, suiteFiles, testFilePassesFile, textAt, treeAt } from "./test-inputs.ts";
+import { fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mainMergeBase, namedSplit, passKey, pathReaders, recordFilePasses, relatedTests, runCommands, sameInputs, suiteFiles, testFilePassesFile, textAt, treeAt } from "./test-inputs.ts";
 import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
@@ -461,6 +461,8 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
   const rerun: string[] = [];
   const failed: string[] = [];
   let status = 0;
+  // The copy's code is this run's, but a listed data file may be fetched while a step runs: its passes are then none.
+  const before = treeAt(snap.commit);
   // `always`: the named files run after a failure too, so the failing ones are all named (--failed-out).
   const step = async (args: readonly string[], always = false) => {
     if (status !== 0 && !always) return;
@@ -468,10 +470,10 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
     if (r.status !== 0) status = r.status;
     rerun.push(...r.rerun);
     failed.push(...r.failed);
-    // Whole files alone: a run of some tests (-t) says nothing of the rest. The copy is this run's, so nothing edited it.
+    // Whole files alone: a run of some tests (-t) says nothing of the rest.
     if (r.passed.length && !args.includes("-t")) {
-      const tree = treeAt(snap.commit);
-      recordFilePasses(testFilePassesFile(), inputKeys(tree, r.passed).map((k) => ({ file: k.file, key: passKey(k.key, ".", tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (smoke)` })));
+      const same = sameInputs(inputKeys(before, r.passed), inputKeys(treeAt(snap.commit), r.passed));
+      recordFilePasses(testFilePassesFile(), same.map((k) => ({ file: k.file, key: passKey(k.key, ".", before.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (smoke)` })));
     }
   };
   try {

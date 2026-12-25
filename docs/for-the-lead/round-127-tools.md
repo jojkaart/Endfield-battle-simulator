@@ -17,7 +17,7 @@ it prints the table, with each start's paired change ± se and the
 objective across starts, `efsim rules --compare`'s words; a `--base`
 =======
 (`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
-an example that stops playing is a row, not a failure) (a minute or two of
+an example that stops playing is a row, not a failure) (two to four minutes of
 one thread, so no lock: how many of the 32 seeds differ at all, each
 start's paired change ± se and the objective across starts; a `--base`
 >>>>>>>

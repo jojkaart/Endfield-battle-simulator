@@ -649,7 +649,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   every hit of its scenario's timeline and its list on 32 seeds, full
   energy and from zero. The table says how many of the seeds differ at
   all; a team with none and the same timeline is an "unchanged" row. One
-  thread for a minute or two, so no lock (until round 127 one seed decided
+  thread for two to four minutes, so no lock (until round 127 one seed decided
   which teams' 32 ran, in tickets of their own, and missed a rare change).
   A reading's team
   cost on one tree: `--variant <id>=<r>` (repeatable, instead of
@@ -659,8 +659,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   1: a new reading whose default keeps the old behaviour is a no-op for
   `--base`). An example that stops playing on one side is said in its row
   ("stops playing under …" with the error), never a failed run. A patch or
-  an edits file, the tree untouched: `node scripts/with-lock.ts --kind
-  short --at worktree --patch <file> node scripts/team-ab.ts --base HEAD`.
+  an edits file on HEAD, the tree untouched: `node scripts/at-commit.ts
+  HEAD --patch <file> --run scripts/team-ab.ts -- --base HEAD`.
 - **Verifying a commit while editing:** `node scripts/verify-at.ts [<ref>]
   [--steps typecheck,lint,test]` runs premerge's steps in the commit's
   worktree.

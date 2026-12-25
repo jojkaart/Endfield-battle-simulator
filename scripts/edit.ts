@@ -296,8 +296,11 @@ export function applyEdits(files: readonly FileEdits[], read: (path: string) => 
   return { texts, errors, removed };
 }
 
-/** Whether a patch file's text is an edits file (its first line names a file: `@@@ <path>`) rather than a diff. */
-export const isEditsText = (text: string): boolean => /^\s*@@@ /.test(text);
+/**
+ * Whether a patch file's text is an edits file (a line names a file, `@@@ <path>`, words may stand above it) rather
+ * than a diff (its lines start with a space, + or - or name a hunk or a file; a diff of an edits file too).
+ */
+export const isEditsText = (text: string): boolean => /^@@@ /m.test(text);
 
 /**
  * An edits file as a unified diff over some code, nothing written to the tree (round 35, the round-37-stage report

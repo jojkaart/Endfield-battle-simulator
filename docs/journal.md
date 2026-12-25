@@ -48,7 +48,13 @@ unaided-at's `--edits`).
 
 **Not a loosened check:** the comparison of the two engines asked for more
 than 1,500 landings to know that a whole fight was compared; one list of the
-Estella team lands 1,485. It asks for 1,000 now, and compares every one.
+Estella team lands 1,485. It asks now for what it meant: a last hit in the
+fight's last ten seconds.
+
+**What the review found:** of the five places that read "not fetched", four
+had no test, and `--expect` by a failure's message excused every stopped
+example at once. The first have tests (the five faults put in again are
+noticed), the second takes the message only with its file.
 
 ## 2026-12-25: Round 124: a team's ultimates stop time one after the other
 

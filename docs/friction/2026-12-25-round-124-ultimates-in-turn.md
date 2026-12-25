@@ -109,8 +109,9 @@ premerge's order stays: short files first would end no premerge earlier, since i
 - **Weight:** 1
 - **Why it helps:** every engine rule meets it at its first commit.
 
-**Outcome (round 127):** done, bcff6b7a: `--expect` reads a failure's title and its message's first line; 6b95fc41: a
-moved example or kit snapshot says the command that writes it.
+**Outcome (round 127):** done, bcff6b7a: `--expect` reads a failure's title, and its message with the file before it
+(`<file>: <words>`; words alone would excuse every stopped example); 6b95fc41: a moved example or kit snapshot says the
+command that writes it.
 
 ## 6. The answer cache's key doesn't see a data file fetched later
 
