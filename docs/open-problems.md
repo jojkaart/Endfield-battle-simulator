@@ -322,16 +322,21 @@ number is no measure of a rule: a single press made or missed carries on,
 so 802e goes −51.2 → −16.5% and b7b3 −0.9 → −19.8%, 6271 −16.6 → −29.3%;
 read the mean. The first causes after them (52 kit fights; a refused
 press made at its logged frame, over 3 frames late or dropped; the cost
-is the gate obeyed alone against every press made, −9.0%):
+is the gate obeyed alone against every press made, −8.5%), counted again
+with the bosses' weaknesses and f00d's ultimate in its place, before
+Liino's Cosmovoice windows went ("Time gates" item 6), plain −21.6%:
 
 | class | first causes (the check shows the gate too) | fights | dropped | cost |
 |---|---|---|---|---|
-| shut window | 75 (27) | 25 | 59 | 4.5 points |
-| cast lock | 476 (353) | 51 | 14 | 3.0 |
-| icon queue | 86 (55) | 30 | 45 | 1.7 |
-| cooldown, energy | 10 (10), 2 | 9, 2 | 7, 1 | about 0, 0.3 |
+| shut window | 70 (27) | 24 | 54 | 4.7 points |
+| cast lock | 466 (350) | 51 | 13 | 2.7 |
+| icon queue | 84 (55) | 31 | 42 | 1.7 |
+| cooldown, energy | 10 (10), 2 | 9, 2 | 7, 1 | about 0 |
 | SP | 10 | 7 | 0 | not run alone |
-| other | 38 (0) | 19 | 27 | not run alone; 22 are Finishers on an enemy not Staggered yet |
+| other | 30 (0) | 15 | 19 | not run alone; 14 are Finishers on an enemy not Staggered yet (22 before) |
+
+Of the Finishers six are 04d4's, two each 458b's, 4d60's and c4f3's: a
+Stagger bar that fills later than the log's, no rule of their own.
 
 *The Staggered time* in the 35 fights with a Lift is 15.6 s against the
 check's 21.0 (16.3 before the refills cut it): the 19 kit fights 17.4
