@@ -386,3 +386,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-25-search-waiting-ultimate.diff](2026-12-25-search-waiting-ultimate.diff): round 124: the timeline search
   offers an ultimate that waits for another's cinematic beside what can start now: a single width moves both ways, the
   10 s case it was for doesn't.
+- [2026-12-25-tail-cut-outlives-cast.diff](2026-12-25-tail-cut-outlives-cast.diff): round 128: a replay's tail cut that
+  still drops the cast's throws once an ultimate has ended the cast; no log needs it.
+- [2026-12-25-tail-guards-unheld.diff](2026-12-25-tail-guards-unheld.diff): round 128: the tail guards ask for a throw's
+  frame without its own operator's ultimate's stop; two development fights and one hold-out worse, none better.
