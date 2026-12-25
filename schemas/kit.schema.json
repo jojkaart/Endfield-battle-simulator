@@ -3799,6 +3799,10 @@
           "type": "boolean",
           "description": "Lands even if the skill is interrupted before it (a projectile or ability entity already on its way); other hits still to land are cancelled when the operator starts another skill."
         },
+        "thrown": {
+          "const": true,
+          "description": "What deals it isn't on its operator's body (a projectile, an entity, a buff on the enemy), so their own ultimate's stop holds it. The loader reads it from the skill's files; written only where they don't lead to it (Camille's bats explode by an entity's own passive)."
+        },
         "followsControlled": {
           "type": "object",
           "additionalProperties": false,

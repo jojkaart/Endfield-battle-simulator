@@ -73,7 +73,7 @@ export function pathsFight(draw: Draw): MadeUp {
   const act = (kind: Act["kind"], stop: readonly number[], more: Partial<Act> = {}): Act => {
     const { timing: jumps, ...way } = often(40) ? path(kind) : {};
     const exclusiveFrames = one([8, 15, 25]);
-    const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}), ...maybe(kind === "combo" ? 15 : 80, () => ({ holdsThrown: true as const })) }] : [];
+    const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}) }] : [];
     const timing = { exclusiveFrames, durationFrames: exclusiveFrames + one([0, 10, 30]), slowdowns, ...maybe(10, () => ({ ends: [one([10, 20])] })), ...jumps, ...more.timing };
     return { hits: [hit(), hit()].slice(draw(2)), ...way, ...more, kind, timing };
   };
@@ -134,16 +134,18 @@ export function pathsFight(draw: Draw): MadeUp {
     ])();
   const trigger = (name: Name, id: string): KitTrigger => {
     const heard = on();
+    const delay = maybe(30, () => ({ delay: one([1, 5, 12]) }));
     return when(id, heard, action(name, id, heard.event), {
       by: isOfItsOwner(heard) ? "self" : one(["self", "self", "anyone", "controlled"] as const),
       skill: `${name}.x`,
       // Less often than what one trigger sets off in another could go on.
       cooldown: one([0.2, 0.5, 2]),
-      ...maybe(30, () => ({ delay: one([1, 5, 12]) })),
+      ...delay,
       ...maybe(20, () => ({ afterHits: true })),
       ...maybe(20, () => ({ if: condition() })),
       ...maybe(10, () => ({ maxCount: 1 })),
       ...maybe(10, () => ({ detached: true })),
+      ...(delay.delay !== undefined && heard.event === "cast" ? maybe(30, () => ({ detached: true, launch: one([0, 1, delay.delay as number]) })) : {}),
     });
   };
 

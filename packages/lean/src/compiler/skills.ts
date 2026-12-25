@@ -165,7 +165,7 @@ export class Skills {
   private slowdowns(timing: SkillTiming): object[] {
     const uncut = timing.slowdowns.map((slowdown) => ({ ...slowdown, start: slowdown.from }));
     const resets = (timing.resets ?? []).map(({ at, priority }) => ({ frame: at, priority }));
-    return cutAtResets(uncut, resets).map(({ from, scales, priority, holdsThrown = false }) => ({ from, curve: this.curve(scales), untilReset: priority === COMBO_PRIORITY, holdsThrown }));
+    return cutAtResets(uncut, resets).map(({ from, scales, priority }) => ({ from, curve: this.curve(scales), untilReset: priority === COMBO_PRIORITY }));
   }
 
   /** The number of a slow-down's curve (a hit-stop has none: acting.ts). */

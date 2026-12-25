@@ -116,8 +116,6 @@ pub struct Slowdown {
     pub curve: CurveId,
     /// A skill's reset ends it.
     pub until_reset: bool,
-    /// It holds what its caster already has in the air: what the game lets run on is named, and this isn't.
-    pub holds_thrown: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize)]

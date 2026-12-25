@@ -68,7 +68,7 @@ fn slow_the_others(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) 
     }
     for &slowdown in &skill.slowdowns {
         if slowdown.from == 0 {
-            slow_down(model, fight, (skill.operator, cast), skill.slows_as, slowdown);
+            slow_down(model, fight, skill.operator, skill.slows_as, slowdown);
         } else {
             let frame = fight.now + slowdown.from;
             let cast = Some(OfCast { cast, leaves: Some(frame) });

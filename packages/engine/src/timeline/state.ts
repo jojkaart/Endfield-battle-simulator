@@ -320,7 +320,8 @@ export interface EnemyAction {
  * The clock a scheduled item runs on (docs/design/timeline.md "Time"): a slow-down or freeze that stops that clock delays it
  * (clock.ts). `world`: everything but the operators (a trigger's `world` hits: a buff's or entity's timeline, held by every slow-down, the owner's own too); `enemy`: the enemy's own
  * (its actions, Arts Bursts), which a freeze stops too; an operator's: its casts' hits, delayed actions, team
- * energy and jumps. `thrown`: a hit of theirs not on their body (KitHit.thrown), which their own ultimate's stop holds.
+ * energy and jumps. `thrown`: what isn't on their body (a hit: KitHit.thrown; a delayed trigger once its launch is past),
+ * which their own ultimate's stop holds.
  */
 export type Clock = "world" | "enemy" | { readonly operator: string; readonly thrown?: true };
 

@@ -341,12 +341,8 @@ function runScheduled(ctx: TimelineContext, st: TimelineState, x: Scheduled): Ti
       return landHit(ctx, st, x);
     case "stop":
       // Its cast's resets acted as it started.
-      return slowDown(ctx, st, x.operator, { ...timingOf(ctx, x.skill), resets: [], slowdowns: [{ ...x.slowdown, from: 0 }] }, x.frame, kitSkill(ctx, x.operator, x.skill).kind, x.cast?.index);
+      return slowDown(ctx, st, x.operator, { ...timingOf(ctx, x.skill), resets: [], slowdowns: [{ ...x.slowdown, from: 0 }] }, x.frame, kitSkill(ctx, x.operator, x.skill).kind);
     case "jump": {
-      // A replay's tail cut (replayCast endsAt, the one pinned end): none of the cast's later landings is in the log, its
-      // detached ones too. drivers.ts drops those due past the end at the cast; a hold since may have moved one there
-      // (c83c75d02a85: Si's combo placed at 54.81 s, its final due at 56.44 s, held to 56.90 s past the 56.70 s cut).
-      if (x.end && x.pinned) st = { ...st, scheduled: st.scheduled.filter((h) => !(h.kind === "hit" && !h.pinned && ofCast(h, x.operator, x.cast.index) && h.frame > x.frame)) };
       // Only while that cast is still the operator's current action.
       if (st.acting[x.operator]?.cast !== x.cast.index) return st;
       if (x.then !== undefined) {
@@ -358,7 +354,11 @@ function runScheduled(ctx: TimelineContext, st: TimelineState, x: Scheduled): Ti
         return runTriggers(ctx, next, r.events, r.origin);
       }
       if (x.end) {
-        const r = endCurrentSkill(st, x.operator, x.frame);
+        // A replay's tail cut (replayCast endsAt, the one pinned end): none of the cast's later landings is in the log, its
+        // detached ones too. drivers.ts drops those due past the end at the cast; a hold since may have moved one there
+        // (c83c75d02a85: Si's combo placed at 54.81 s, its final due at 56.44 s, held to 56.90 s past the 56.70 s cut).
+        const cut = x.pinned ? { ...st, scheduled: st.scheduled.filter((h) => !(h.kind === "hit" && !h.pinned && ofCast(h, x.operator, x.cast.index) && h.frame > x.frame)) } : st;
+        const r = endCurrentSkill(cut, x.operator, x.frame);
         const ended = rebaseCooldowns(ctx, st, { ...r.state, acting: Object.fromEntries(Object.entries(r.state.acting).filter(([k]) => k !== x.operator)) }, x.frame);
         return runTriggers(ctx, ended, r.events, null);
       }

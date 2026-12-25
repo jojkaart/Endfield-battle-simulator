@@ -196,23 +196,23 @@
   ]
  },
  "estella-si-akekuri-arcane.scenario.json": {
-  "total": 3548272.124,
-  "hits": 309,
+  "total": 3529716.416,
+  "hits": 307,
   "casts": 126,
   "perOperator": {
-   "chr_0019_karin": 271166.219,
-   "chr_0036_jsspsi": 1640316.608,
-   "chr_0021_whiten": 1376844.908,
-   "chr_0032_lizhiyan": 259944.388
+   "chr_0019_karin": 272595.875,
+   "chr_0036_jsspsi": 1635457.213,
+   "chr_0021_whiten": 1377446.241,
+   "chr_0032_lizhiyan": 244217.087
   },
-  "digest": "d4d475d1f0bf",
+  "digest": "07f51518f5b4",
   "windows": [
-   "efadfd745986",
-   "68ad9aa4d12b",
-   "c21c17710951",
-   "eb1574cfbbfe",
-   "fad36e2dc530",
-   "de0def13970c"
+   "86c4cfebf7c6",
+   "d2f8e7218a19",
+   "43a9683510c1",
+   "0eea77da7d4c",
+   "20ccb027ed18",
+   "4c391e87c839"
   ]
  },
  "estella-solidification.scenario.json": {
@@ -373,16 +373,16 @@
   ]
  },
  "mimino-chen.scenario.json": {
-  "total": 206496.4,
+  "total": 207607.03,
   "hits": 107,
   "casts": 32,
   "perOperator": {
-   "chr_0039_mimino": 124852.05,
+   "chr_0039_mimino": 125962.68,
    "chr_0005_chen": 81644.35
   },
-  "digest": "75537d3483d3",
+  "digest": "f33107176bb3",
   "windows": [
-   "6246adb52252",
+   "f02e2ad0f5b7",
    "0ec782eb8648",
    "b6b844bfeb3e"
   ]
@@ -448,19 +448,19 @@
   ]
  },
  "si-laevatain-liino-gilberta.scenario.json": {
-  "total": 2054729.235,
-  "hits": 112,
-  "casts": 35,
+  "total": 1486641.791,
+  "hits": 106,
+  "casts": 31,
   "perOperator": {
-   "chr_0036_jsspsi": 632203.694,
-   "chr_0016_laevat": 1176665.563,
-   "chr_0035_liino": 142651.27,
-   "chr_0013_aglina": 103208.708
+   "chr_0036_jsspsi": 452086.888,
+   "chr_0016_laevat": 806738.33,
+   "chr_0035_liino": 145585.685,
+   "chr_0013_aglina": 82230.888
   },
-  "digest": "de7417d0a5dc",
+  "digest": "1f2465c0f25c",
   "windows": [
-   "20a1ad832e4c",
-   "fcfd01e9d2e1"
+   "8eeedc2ed42f",
+   "530366d81401"
   ]
  },
  "si-laevatain.scenario.json": {
@@ -538,9 +538,9 @@
   "perOperator": {
    "chr_0027_tangtang": 711379.371
   },
-  "digest": "c0f9097b25f0",
+  "digest": "0a8d5fa33c52",
   "windows": [
-   "fc6da1a1f1a5",
+   "f0b74a6bd362",
    "8ad702df376f",
    "2b6bf756fcf8"
   ]
@@ -615,13 +615,13 @@
    "chr_0035_liino": 212007.868,
    "chr_0004_pelica": 578104.305
   },
-  "digest": "98b4444a5412",
+  "digest": "5616459f8c4e",
   "windows": [
    "323bfedec200",
    "d9094ee259dd",
    "13dedf19d29b",
    "42ecd11a66ee",
-   "de83526a7c54",
+   "31054c1e5400",
    "f1a47754b1f4"
   ]
  },

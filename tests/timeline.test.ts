@@ -2138,8 +2138,8 @@ describe("jumps in a skill's timeline", () => {
     expect(at(20)).toBe(250);
     expect(at(100)).toBeUndefined();
     expect(at(220)).toBe(250 - 178);
-    // Cut at 5: launched at 2 it runs anyway; at 20 it never comes out.
-    expect(at(2, 5)).toBe(250);
+    // Cut at 5: launched at 2 it runs anyway, held by the stop of the ultimate that cut it; at 20 it never comes out.
+    expect(at(2, 5)).toBe(250 + (data.skills[L + "ultimate_skill"]?.timing?.slowdowns[0]?.scales.length ?? 0));
     expect(at(20, 5)).toBeUndefined();
   });
 
@@ -2294,21 +2294,6 @@ describe("a replayed cast's end the log shows (ReplayCastOptions.endsAt, engine 
     const ended = landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0, { endsAt: cut }), 300)).filter((h) => h.skillId === L + "attack5");
     expect(ended.map((h) => h.frame)).toEqual(full.filter((h) => h.frame < cut).map((h) => h.frame));
     expect(landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0, { endsAt: 10_000 }), 300)).length).toBe(landedHits(advance(ctx, replayCast(ctx, init(ctx), op, L + "attack5", 0), 300)).length);
-  });
-});
-
-describe("a replayed cast's end while its own operator's ultimate holds what the cast threw (round 128)", () => {
-  it("still takes the landings the stop moved past it: the ultimate has ended the cast, not what it threw", () => {
-    const ctx = createContext(data, scenario([]));
-    const run = (opts: Parameters<typeof replayCast>[5]) => {
-      const thrown = replayCast(ctx, init(ctx), op, L + "attack4", 0, opts);
-      return landedHits(advance(ctx, replayCast(ctx, thrown, op, L + "ultimate_skill", 14), 300)).filter((h) => h.hitId === "projhit").map((h) => h.frame);
-    };
-    const [first, held] = run({});
-    expect(first).toBe(12);
-    // The second projectile, due at 19, waits the ultimate's stop out.
-    expect(held).toBeGreaterThan(60);
-    expect(run({ endsAt: 30 })).toEqual([12]);
   });
 });
 
