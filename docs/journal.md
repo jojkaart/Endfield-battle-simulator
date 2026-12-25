@@ -4,9 +4,46 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 484 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 485 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Fast lists again after round 129: Liino's, and a plain one beside Gilberta
+
+**Goal:** the two fast lists that round 129's rules had weakened: Liino's in Ink
+Melt (−4.1% at 0.3 s) and Gilberta's (nothing at 0.3 s, −4% at 0.45 s).
+
+**Liino in Ink Melt** (0327fa2d): two walks (`neighbour-walk.ts --reactions
+0.2,0.3,0.4,0.5`), from the old fast list and from the casual one. The first
+one's list is taken: on 96 seeds from 700001, both starts, against the old one
++6.1% at 0.2 s, +5.8% at 0.3, +1.8% at 0.4 and +1.5% at 0.5, complexity 59 → 61.
+The other's is stronger from full energy and weaker from none, −2.8% at 0.3 s
+over both. For a casual player it deals 2.1% ± 0.7 more than the casual list, at
+complexity 66 against 56: under the price of a version to play (0.4% a point),
+so not kept.
+
+**Beside Gilberta:** three walks. From the fast list itself: none of 1,370
+neighbours kept. From the casual list: 2.3% behind the fast one over the four
+reactions. From `-stronger`: 3.6% behind, but **nine rules at complexity 40**
+against 64. By the price of a version to play that one wins at every reaction
+tried, so it is `-precise` now and the list before it `-precise-stronger`, as the
+other lists are named. By hand on it (`efsim rules --forms`): Akekuri's combo
+not while her ultimate lasts (complexity 43; without it one check in six failed
+at 0.3 s); saving SP for Rossi's battle skill costs 14%. It is worse than the
+casual list for a casual player (−4.7%) and as in the logs (−4.8%). With Mimino
+in Gilberta's place the same rules deal 34% less than her own list, so they
+aren't a rule for the slot.
+
+**The fast list's Combustion condition went** (rule 3; `--guided --rounds 0`
+named it): the same DPS at 0.2 to 0.6 s, complexity 64 → 61. The ladder's next
+rung, the finish over Rossi's combo, is even at 0.3 s but costs 1.0 to 1.2% at 0.4
+and 0.5 s: kept.
+
+**Learned:** a ladder judged at 0.3 s alone passes over what a condition is for at
+other reactions; and a walk from the plainest list there is found what none from
+the strong ones did.
+
+**Next:** nothing here; the pages stand on today's rules.
 
 ## 2026-12-25: Round 132: what a change breaks, asked for early and found in one run
 
@@ -685,34 +722,3 @@ seeds) and 2.15% ± 0.19 to her precise one (78,570 → 80,257).
   default; a controlled incumbent's place is tried with each of the new team controlled; Laevatain's row says why it is
   odd. No third start and no battle skill after a combo: the review measured both, neither is worth it.
 - `carried` and the search from a list are plain functions, for a table of what each operator is worth.
-
-## 2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again
-
-Goal: the icon queue's refused presses in the unaided runs (Arclight,
-Liino), and the Finishers' count.
-
-- **A new sign of an icon that isn't there.** Two icons come up on one
-  frame, one is pressed and the other stays: the one that stays should be
-  the later in the order the fight's other such pairs show. Over the
-  development logs 8 do and 27 don't. Ten of the 27 are Liino's, 8 of them
-  in 4bfc and 9d9b; without her Cosmovoice windows those two have 2.
-- **Decided: kit assumption liino-combo-cosmovoice is `vocalist-only`**
-  (docs/in-game-tests.md test 129 says on what; the lead's decision). No
-  verdict of the log check or the hold-outs moves. The 28 unaided fights
-  with her −20.6 → −17.4%.
-- **What it costs the teams with her** (32 seeds, both starts): the Kay
-  team's list −1.56% ± 0.51 (92,414 → 90,976), the Perlica team's −1.41%
-  ± 0.27 (80,469 → 79,330); their casual lists −0.3 to −1.0% (128 seeds).
-  Every one of these lists has one rule for her combo, on its icon, so
-  none is broken by it. Their pages' tables are of before.
-- The Perlica team's 60 s example lost its one combo of hers in
-  Cosmovoice: 5,412,799 → 5,371,793.
-- **The Finishers on an enemy not Staggered yet: 22 → 14**, by the bosses'
-  weakness values: late Staggers, no rule of their own.
-- **Not explained:** the other 17, of them Tangtang's 6 and Perlica's 5.
-  Perlica's come from both of Zhuang Fangyi's attacks that light her
-  combo; the same attacks' windows are pressed elsewhere (36 of 45).
-  Arclight's queue-held presses have no such sign of their own.
-- **Dead end that led on:** the overlapping ultimates' stops, "held for
-  both or for their union?": the logs say they don't overlap at all; the
-  rule is the round's second part.

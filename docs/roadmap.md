@@ -23,8 +23,9 @@ only where it hides such a mechanism.
   at a time, all measured at one commit. Left with lists from before: the Endministrator's team and its sweep, the 26
   operators of Mimino's slot, the four others tried in Wulfgard's.
 - **The team pages after a changed rule, kit or build**: `node scripts/team-pages.ts` plays and writes their numbers,
-  `--check` names those left behind (round 130); all five stand on round 129's rules. **Next:** beside Gilberta the
-  fast list lost 4% at 0.45 s with round 129 (nothing at 0.3 s): search it again, as Liino's in Ink Melt was.
+  `--check` names those left behind (round 130); all five stand on round 129's rules. Liino's fast list in Ink Melt
+  and Gilberta's were searched again after it; beside Gilberta there is now a plain one of nine rules (`-precise`), the
+  one before it is `-precise-stronger`.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
