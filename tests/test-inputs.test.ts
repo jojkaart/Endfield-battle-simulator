@@ -99,12 +99,52 @@ describe("test-inputs: the folders and the key", () => {
       "tests/b.test.ts": 'const f = readFileSync("docs/accuracy.md");\n',
       "tests/c.test.ts": 'throw new Error("see docs/accuracy.md for why");\n',
       "tests/d.test.ts": "const s = `${ROOT}/tests/snapshots/x.json`;\n",
+      "tests/e.test.ts": 'const f = new URL("../docs/accuracy.md", import.meta.url);\n',
+      "tests/f.test.ts": 'const d = new URL("../docs/", import.meta.url);\n',
+      "tests/g.test.ts": "const f = `../docs/${name}.md`;\n",
+      // A scenario names its builds' files.
+      "tests/h.test.ts": 'const f = readFileSync("examples/a.scenario.json");\n',
     });
     const g = new ImportGraph(t);
     expect(g.folders(["tests/a.test.ts"])).toEqual(["docs"]);
     expect(g.folders(["tests/b.test.ts"])).toEqual(["docs/accuracy.md"]);
     expect(g.folders(["tests/c.test.ts"])).toEqual([]);
     expect(g.folders(["tests/d.test.ts"])).toEqual(["tests/snapshots"]);
+    expect(g.folders(["tests/e.test.ts"])).toEqual(["docs/accuracy.md"]);
+    expect([g.folders(["tests/f.test.ts"]), g.folders(["tests/g.test.ts"])]).toEqual([["docs"], ["docs"]]);
+    expect(g.folders(["tests/h.test.ts"])).toEqual(["examples"]);
+  });
+
+  // Round 132 (the round-132-early-checks report point 1): a journal entry ran 88 test files again, the core's among them.
+  describe("a doc of this checkout, changed", () => {
+    const t = treeAt(diskCommit());
+    const files = suiteFiles(t);
+    const keys = inputKeys(t, files);
+    /** The test files that run again when these docs change. */
+    const again = (...docs: string[]) => {
+      const blobOf = (p: string) => (docs.includes(p) ? "another" : t.blobOf(p));
+      const edited: Tree = { ...t, folders: new Map([...t.folders, ["docs", "another"]]), blobOf };
+      return [...keyReach(t, edited, keys, inputKeys(edited, files)).byFile.keys()];
+    };
+
+    it("runs its readers again, by whichever path they name it", () => {
+      const readers = again("docs/design/assumptions.md");
+      expect(readers).toEqual(expect.arrayContaining(["packages/cli/test/cli.test.ts", "tests/engine-assumptions.test.ts", "tests/doc-links.test.ts"]));
+      // One that names the file alone runs for it, and for no other doc.
+      expect(readers).toContain("tests/kit-view.test.ts");
+      expect(again("docs/roadmap.md")).not.toContain("tests/kit-view.test.ts");
+    });
+
+    it("runs a test that scans its folder again", () => {
+      expect(again("docs/teams/ink-melt.md")).toEqual(expect.arrayContaining(["tests/team-pages.test.ts", "tests/doc-links.test.ts"]));
+      expect(again("docs/friction/a-new-report.md")).toContain("tests/friction.test.ts");
+    });
+
+    it("leaves the lean core's tests their passes, where it is the journal's", () => {
+      const entry = again("docs/journal.md", "docs/journal/README.md", "docs/journal/2026-12-25-12-an-entry.md");
+      expect(entry).toContain("tests/journal.test.ts");
+      expect(entry.filter((f) => f.includes("/lean-"))).toEqual([]);
+    });
   });
 
   it("changes a file's key with a file it reaches, a folder it reads or a shared input, and only then", () => {

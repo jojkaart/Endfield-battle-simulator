@@ -49,7 +49,7 @@
 //
 // All or nothing: every old text must occur exactly once (`all`: at least once) in the file as the earlier blocks
 // left it, or nothing is written and each miss is reported with the file's nearest line. After writing, each edited
-// Markdown file is checked for shell-substitution damage (scripts/check-links.ts damagedText: an empty code span, a
+// Markdown file is checked for shell-substitution damage (scripts/damaged-text.ts damagedText: an empty code span, a
 // double space or "()" in prose, a space before a comma or full stop), which `npm test` checks over every doc too.
 //
 // An edits file never applied to the tree (round 35, the round-37-stage report point 2: a held-back change in another
@@ -77,7 +77,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { damagedText } from "./check-links.ts";
+import { damagedText } from "./damaged-text.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
