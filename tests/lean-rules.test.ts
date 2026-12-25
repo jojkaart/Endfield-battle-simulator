@@ -524,6 +524,17 @@ describe("a cast", () => {
     expect(press({ a: { skills } }, [["a", "basic"]], { durationFrames: 60 })).toEqual(["0 a.one", "10 a.two", "30 a.one", "40 a.two", "60 a.one"]);
   });
 
+  // Perlica's attack 1 (round 129): the game keeps an attack input for the next step.
+  it("waits for the next step's window where the attack is free before it opens, and for a later choice of step only in its window", () => {
+    const two = { kind: "basic", chainStep: true } as const;
+    const early = { one: { kind: "basic", timing: { windows: [{ from: 30, to: 40, skills: ["a.two"] }], inputMap: ["a.two"] } }, two } as const;
+    expect(press({ a: { skills: early } }, [["a", "basic"]], { durationFrames: 60 })).toEqual(["0 a.one", "30 a.two", "50 a.one"]);
+    // Its hit on frame 15 keeps it past the first window; the second one is still to come.
+    const windows = [{ from: 5, to: 10, skills: ["a.two"] }, { from: 50, to: 55, skills: ["a.three"] }];
+    const later = { one: { kind: "basic", hits: [{ at: 15 }], timing: { windows, inputMap: ["a.two", "a.three"] } }, two, three: two } as const;
+    expect(press({ a: { skills: later } }, [["a", "basic"]], { durationFrames: 30 })).toEqual(["0 a.one", "20 a.one"]);
+  });
+
   it("keeps the attack chain for a while through a skill that says so", () => {
     const kit = (keepsChain: boolean, at: number): Kit => ({
       skills: {

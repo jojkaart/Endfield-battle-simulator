@@ -230,8 +230,10 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
       frame = Math.max(frame, open.from);
     } else {
       // An attack input in one of the chain's windows becomes that window's step: a chain head waits for the window's
-      // end, not for the chain's (ChainStep.windowEnd).
-      const inWindow = steps.find((c) => c.skill !== skillId && c.from <= frame && frame <= (c.windowEnd ?? c.until));
+      // end, not for the chain's (ChainStep.windowEnd). The first step's input is kept from the cast on: every attack's
+      // ComboCacheAction for it begins before its skill is free (tests/chain-cache.test.ts; Perlica's attack 1 is free a
+      // frame before its window: round 129). A later one's from its window.
+      const inWindow = steps.find((c, i) => c.skill !== skillId && (i === 0 || c.from <= frame) && frame <= (c.windowEnd ?? c.until));
       if (inWindow) return actionGate(ctx, st, operator, skillId, (inWindow.windowEnd ?? inWindow.until) + 1, mapped);
     }
   }

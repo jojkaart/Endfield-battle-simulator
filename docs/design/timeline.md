@@ -409,7 +409,12 @@ When an operator may act again after casting a skill (engine
 - Basic-attack chains: a step (attack2…, set by the loader when an
   earlier-numbered step's window lists it) starts only while the chain
   points at it; an attack input during that window *is* the step, so
-  attack1 waits for the window to close. A skill with `dontInterruptCombo`
+  attack1 waits for the window to close. The game keeps the input for the
+  first next step (`ComboCacheAction`) from before the attack is free, so
+  that step holds attack1 off from the cast on, before its window too
+  (Perlica's attack 1 is free on frame 15, its window opens on 16;
+  round 129, tests/chain-cache.test.ts); a second choice of step does only
+  in its own window. A skill with `dontInterruptCombo`
   keeps the chain for 1 s after its exclusive time; other skills clear it.
 - Starting a skill ends the operator's current one: its hits still to land
   are cancelled, except detached ones (dealt from a projectile or entity

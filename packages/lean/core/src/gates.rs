@@ -83,17 +83,20 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     free && !held_off
 }
 
-/// A later step of the basic attacks comes in its window; the first one when no other step still can. While a buff
-/// makes the attack button something else, only that.
+/// A later step of the basic attacks comes in its window; the first one when no other step still can. The game keeps
+/// an attack input for the chain's next step from the cast on, so that step holds the first one off before its window
+/// too; another choice of step does only in its own. While a buff makes the attack button something else, only that.
 fn fits_the_chain(model: &Model, fight: &Fight, id: SkillId, basic: BasicAttack) -> bool {
     let operator = model.skills[id.0].operator;
     if let Some(button) = fight.buffs.attack_button(&model.operators[operator.0].buttons, fight.now) {
         return button == id;
     }
     let now = fight.now;
-    let mut steps = fight.acts.next_steps(operator);
     match basic {
-        BasicAttack::First => !steps.any(|step| step.skill != id && step.from <= now && now <= step.holds_off_first),
+        BasicAttack::First => {
+            let mut steps = fight.acts.next_steps(operator).enumerate();
+            !steps.any(|(i, step)| step.skill != id && (i == 0 || step.from <= now) && now <= step.holds_off_first)
+        }
         BasicAttack::Later => is_next_step(fight, operator, id),
     }
 }
