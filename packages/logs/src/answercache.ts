@@ -6,7 +6,8 @@
 //     and measuredrecords.ts: KEY_LEFT_OUT) and schemas/, the workers' answer format (ANSWER_FORMAT below, since round
 //     30 in place of the worker's text: a describing extra added keeps every kept answer) and scripts/code-errors.ts,
 //     the game data the tree reads (its commit's gitlinks, and its packages/data/versions.json among the files: each
-//     tree reads its own commit's data, scripts/at-commit.ts linkTreeData; EFSIM_DATA_DIR when set) and Node's version;
+//     tree reads its own commit's data, scripts/at-commit.ts linkTreeData; EFSIM_DATA_DIR when set), what tables.json
+//     lists and no fetch has brought yet (listedNotFetched, round 127) and Node's version;
 //   - the job: its kind and options (hits, factors), the kind's own format (JOB_FORMATS below, round 33: one kind
 //     reworked keeps the others' answers), the fixture file's content, the readings (--assume, a variant's).
 // The replay is deterministic in these (scripts/identity.ts rests on it), so a kept answer is the run's exact result.
@@ -28,7 +29,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mainCheckoutOf } from "@efsim/data";
+import { findPinsDir, mainCheckoutOf, parseRegistry, SOURCE_REPOS } from "@efsim/data";
 
 /** The repository root this module is in (packages/logs/src → the root). */
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -92,15 +93,55 @@ const codePath = (p: string) => !KEY_LEFT_OUT.has(p) && !p.split("/").some((part
  * The code key of a list of (path, blob id) pairs (sorted by path), with the worker's own files and the game data: the
  * commit's gitlinks (`git ls-tree <commit> data/`; its registry, packages/data/versions.json, is among the files).
  */
-function keyOf(files: readonly (readonly [string, string])[], gitlinks: string): string {
+function keyOf(files: readonly (readonly [string, string])[], gitlinks: string, notFetched: readonly string[]): string {
   const h = createHash("sha256").update(`efsim-measure-answers 4\0${process.version}\0`);
   for (const [p, b] of files) h.update(`${p}\0${b}\0`);
   // The worker by its answer format, not its text (scripts/measure-format.ts: a new describing extra keeps the key).
   h.update(`answer format\0${ANSWER_FORMAT}\0`);
   for (const f of ["scripts/code-errors.ts"]) h.update(`${f}\0${blobId(readFileSync(join(ROOT, f)))}\0`);
   h.update(`gitlinks\0${gitlinks}\0EFSIM_DATA_DIR\0${process.env["EFSIM_DATA_DIR"] ?? ""}\0`);
+  // Nothing is added where everything listed is there, so the answers kept before round 127 stand.
+  if (notFetched.length) h.update(`not fetched\0${notFetched.join("\0")}\0`);
   return h.digest("hex").slice(0, 32);
 }
+
+/**
+ * What a tree's packages/data/tables.json lists that a kept version's data folder hasn't fetched, as "<version>
+ * <pattern>" (`read`: a repository file's text in that tree or commit, undefined where it has none). The loaders
+ * compile what is there and skip a listed file that isn't, so the same code gives other data once `fetch-data` has
+ * run: an answer or a test's pass kept before would come back wrong after (round 127, shown with the "data" job and
+ * one boss's SkillData). A sparse checkout is asked for its patterns, not for each file: files removed or edited by
+ * hand aren't seen. A checkout without patterns is a whole one, and a version without a folder is no version anything
+ * was computed on.
+ */
+export function listedNotFetched(read: (path: string) => string | undefined, root = ROOT): string[] {
+  const [registry, listed] = [read("packages/data/versions.json"), read("packages/data/tables.json")];
+  if (registry === undefined || listed === undefined) return [];
+  const t = JSON.parse(listed) as { readonly tables: readonly string[]; readonly json: Readonly<Record<string, readonly string[]>> };
+  const { newest, versions } = parseRegistry(registry);
+  const out: string[] = [];
+  for (const v of versions) {
+    const dir = (v.id === newest && process.env["EFSIM_DATA_DIR"]) || findPinsDir(v.pins, root);
+    if (!dir) continue;
+    for (const s of Object.values(SOURCE_REPOS)) {
+      const sparse = join(dir, s.repo, ".git", "info", "sparse-checkout");
+      if (!existsSync(sparse)) continue;
+      const has = new Set(readFileSync(sparse, "utf8").split("\n"));
+      // The patterns scripts/fetch-data.ts sets (patternsOf); only rmxlinux has the Json/ files.
+      const want = [...t.tables.map((n) => `/${s.tables}/${n}.json`), ...(s === SOURCE_REPOS.rmxlinux ? Object.entries(t.json).flatMap(([d, globs]) => globs.map((g) => `/Json/${d}/${g}.json`)) : [])];
+      out.push(...want.filter((p) => !has.has(p)).map((p) => `${v.id} ${p}`));
+    }
+  }
+  return out;
+}
+
+/** listedNotFetched's `read` of a checkout's files. */
+export const readOnDisk = (tree: string) => (path: string): string | undefined => (existsSync(join(tree, path)) ? readFileSync(join(tree, path), "utf8") : undefined);
+/** listedNotFetched's `read` of a commit's files. */
+export const readAtCommit = (commit: string, cwd: string) => (path: string): string | undefined => {
+  const shown = spawnSync("git", ["show", `${commit}:${path}`], { cwd, encoding: "utf8" });
+  return shown.status === 0 ? shown.stdout : undefined;
+};
 
 /** A commit's data gitlinks as one text (git ls-tree <commit> data/, the submodules only), run in `cwd`; "none" outside git (a test's folder). */
 function gitlinksOf(commit: string, cwd: string): string {
@@ -114,7 +155,7 @@ const byPath = (a: readonly [string, string], b: readonly [string, string]) => (
 /** The key of a tree's code as the workers read it (see the top of this file): its files on disk. */
 export function treeCodeKey(tree: string): string {
   const files = CODE_DIRS.flatMap((dir) => filesUnder(join(tree, dir)).map((f) => `${dir}/${f}`).filter(codePath).map((p) => [p, blobId(readFileSync(join(tree, p)))] as const));
-  return keyOf(files.sort(byPath), gitlinksOf("HEAD", tree));
+  return keyOf(files.sort(byPath), gitlinksOf("HEAD", tree), listedNotFetched(readOnDisk(tree), tree));
 }
 
 /** The (path → blob id) of a commit's files under some folders (git ls-tree), without a checkout. */
@@ -131,7 +172,7 @@ export function commitBlobs(commit: string, dirs: readonly string[], root = ROOT
 
 /** The key treeCodeKey gives a checkout of a commit, from git alone (measure's queue-time check, round 25). */
 export function commitCodeKey(commit: string, root = ROOT): string {
-  return keyOf([...commitBlobs(commit, CODE_DIRS, root)].filter(([p]) => codePath(p)).sort(byPath), gitlinksOf(commit, root));
+  return keyOf([...commitBlobs(commit, CODE_DIRS, root)].filter(([p]) => codePath(p)).sort(byPath), gitlinksOf(commit, root), listedNotFetched(readAtCommit(commit, root), root));
 }
 
 /**

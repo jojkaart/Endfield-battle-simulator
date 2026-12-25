@@ -43,7 +43,7 @@
 //                        each git-ignored file or folder a git-ignored JSON file of the command names by a relative
 //                        path (a spec's lists). A file a script reads by a path in its own code, or one a data file
 //                        names in another format, is not copied: give it an absolute path, or name its folder
-//        --patch <diff>  (with --at, repeatable) the diffs applied on the copy in order (a patched copy's own directory)
+//        --patch <file>  (with --at, repeatable) the diffs or edits files (scripts/edit.ts) applied on the copy in order
 //        --set <file>:<CONST>=<value>  (with --at, repeatable) a constant's one-line declaration set on the copy, after
 //                        the --patch diffs (at-commit.ts --set, measure's rewrite; round 64, the round-62-measure-reach
 //                        report point 3)
@@ -387,7 +387,7 @@ export function parseOptions(argv: string[]): WithLockOptions {
 }
 
 /** The options that only fix a job's code or its run (a measure's queue-time pins): left out when two tickets are compared. */
-const CODE_OPTIONS = new Set(["--snapshot", "--snapshot-head", "--queued", "--at", "--now", "--moved"]);
+const CODE_OPTIONS = new Set(["--snapshot", "--snapshot-head", "--queued", "--at", "--now"]);
 
 /** A measure or team-ab ticket's job (its script), code and other words; null for another job. */
 export function ticketJob(command: string): { readonly job: "measure" | "team-ab"; readonly code: string | undefined; readonly rest: string; readonly smoke: boolean; readonly teamAb: boolean } | null {
@@ -403,7 +403,7 @@ export function ticketJob(command: string): { readonly job: "measure" | "team-ab
     if (CODE_OPTIONS.has(w)) {
       if (w === "--at" || w === "--snapshot" || w === "--now") code ??= after[i + 1];
       i++;
-    } else if (w === "--with-team-ab" || w === "--with-identity" || w === "--with-rule-runs" || w === "--phase") i++;
+    } else if (w === "--with-team-ab" || w === "--with-identity" || w === "--with-rule-runs") i++;
     else if (w !== "--with-smoke") rest.push(w);
   }
   return { job, code, rest: rest.join(" "), smoke: after.includes("--with-smoke"), teamAb: after.includes("--with-team-ab") };

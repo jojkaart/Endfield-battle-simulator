@@ -15,8 +15,8 @@ import { TAKE_SEED } from "../packages/cli/src/gearrace.ts";
 import { gearOnRules } from "../packages/cli/src/gearrules.ts";
 import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
 import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
-import { readRuleList } from "../packages/cli/src/rules.ts";
 import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -31,7 +31,7 @@ const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0
 
 /** Its search adds Liino's battle skill. */
 const ultimateAlone = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { ultimate: LIINO }, do: { operator: LIINO, cast: "ultimate" } }] });
-const whole = resolveRuleList(data, TEAM, readRuleList(join(ROOT, "examples/typhoeus-arcane-liino-perlica.rules.json")));
+const whole = resolveRuleList(data, TEAM, fixedRules("perlica-flat"));
 const withFiller: RuleList = { ...ultimateAlone, filler: "dive" };
 const given = { ...liinos, startEnergy: {} };
 /** So much energy that her ultimate comes too late in 20 s for a battle skill to cut it, and in the checks' 300 s one does. */
@@ -42,7 +42,7 @@ const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSe
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** The DPS of seeds first, first + 1, …, by what no search has a hand in. */
-const dps = (scenario: Fight, list: RuleList, seeds: number, first: number, of: GameData = data) => new SearchRuns(of, { seconds: 20, reaction: 0.3 }).dps(scenario, list, seeds, first);
+const dps = (scenario: Fight, list: RuleList, seeds: number, first: number, of: GameData = data, seconds = 20) => new SearchRuns(of, { seconds, reaction: 0.3 }).dps(scenario, list, seeds, first);
 const bothStarts = (list: RuleList, seeds: number, first: number) => {
   const [a, b] = [given, fromZero.scenario].map((scenario) => dps(scenario, list, seeds, first)) as [number[], number[]];
   return a.map((x, i) => (x + (b[i] as number)) / 2);
@@ -270,7 +270,7 @@ describe("what the guided search keeps", () => {
 
   it("has no rung on which its own player cuts an ultimate short, though the 0.3 s one doesn't", () => {
     const fight = example("variants/si-gilberta-rossi-akekuri");
-    const list = resolveRuleList(data, fight.team.map((build) => build.operator), readRuleList(join(ROOT, "examples/variants/si-gilberta-rossi-akekuri.rules.json")));
+    const list = resolveRuleList(data, fight.team.map((build) => build.operator), fixedRules("gilberta"));
     const player = PLAYER_PROFILES.casual as PlayerProfile;
     const failing = (l: RuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
     /** Her combo, whether or not she is in her ultimate. */
@@ -336,14 +336,16 @@ describe("a search the core can't play", () => {
 
 describe("a marginal value", () => {
   it("is taken on the same seeds as what it is compared with, the later ones too", async () => {
-    const { marginal } = await diagnose(data, given, whole, { ...short, seeds: 3, marginalSeeds: 2, marginalMaxSeeds: 5, operators: [ARCANE] });
+    // Long enough that some step's gain differs between two seeds (MARGINAL_NOISY), which gets it the later ones.
+    const seconds = 40;
+    const { marginal } = await diagnose(data, given, whole, { seconds, seeds: 3, marginalSeeds: 2, marginalMaxSeeds: 5, operators: [ARCANE] });
     const probes = new Map(gearProbes(data).map((probe) => [probe.key, probe]));
     const seen = new Set(marginal.map(({ seeds }) => seeds));
     expect([...seen].sort()).toEqual([2, 5]);
     for (const { operator, probe, seeds, gain, se } of marginal) {
       const id = `probe:${probe.key}`;
       const with1 = { ...data, gear: { ...data.gear, [id]: probePiece(probes.get(probe.key) as typeof probe) } };
-      expect({ gain, se }).toEqual(paired(dps(given, whole, seeds, 1), dps(wearing(given, operator, [id]), whole, seeds, 1, with1)));
+      expect({ gain, se }).toEqual(paired(dps(given, whole, seeds, 1, data, seconds), dps(wearing(given, operator, [id]), whole, seeds, 1, with1, seconds)));
     }
   });
 });

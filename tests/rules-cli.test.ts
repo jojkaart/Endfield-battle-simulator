@@ -16,7 +16,7 @@ import { builtCore } from "@efsim/lean";
 import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
-import { normalized, readRules } from "../scripts/team-ab.ts";
+import { readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, rungPath, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
@@ -53,9 +53,12 @@ describe("the plain report", () => {
   }, testTimeout(60_000));
 
   it("says what a run skipped", () => {
-    const [scenario, list] = [readScenario(join(ROOT, "examples/ink-melt.scenario.json")), readRuleList(join(ROOT, "examples/ink-melt.rules.json"))];
-    const text = rulesCommand(data, scenario, list, "l", { seconds: 30, seeds: 1 });
-    expect(text).toMatch(/^Skipped .*1 press given up.*first at 6\.0 s: Laevatain's battle skill\).* never fired\.$/m);
+    // The SP of the start pays for two or three of Ardelia's battle skills; the rule's cue never holds.
+    const battle = { operator: "Ardelia", cast: "battle" } as const;
+    const lit = { combo: "Ardelia" };
+    const list: RuleList = { opener: [battle, battle, battle, battle], rules: [{ when: { all: [lit, { not: lit }] }, do: { operator: "Ardelia", cast: "combo" } }] };
+    const text = rulesCommand(data, readScenario(join(ROOT, "examples/ink-melt.scenario.json")), list, "l", { seconds: 30, seeds: 1 });
+    expect(text).toMatch(/^Skipped .*\d press(es)? given up.*first at \d+\.\d s: Ardelia's battle skill\); rule 1 never fired\.$/m);
   });
 
   it("its robustness line plays the bot and the slow player as the other runs: on the same seeds, with the same rolled crits", () => {
@@ -117,7 +120,7 @@ describe("assumption switches", () => {
 
 describe("efsim rules --compare and --assumptions", () => {
   it("gives the paired gain on the usual and fresh seeds, and whether it holds under each other reading", () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const other = { ...l, rules: l.rules.slice(0, -1) };
     const text = rulesCommand(data, owner, l, "owner", { seconds: 20, seeds: 2, fresh: 2, compare: { list: other, file: "other" }, assumptions: true });
     expect(text).toMatch(/Compared with other/);
@@ -130,7 +133,7 @@ describe("efsim rules --compare and --assumptions", () => {
 
   // Round 103: the other list had played seeds 1…k whatever the first seed.
   it("gives a list against itself nothing, whatever the first seed, and names the seeds", () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const also = { scenario: readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json")), label: "zero" };
     const o = { seconds: 20, seeds: 3, firstSeed: 41 };
     const text = rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, also, compare: { list: l, file: "itself" } });
@@ -142,7 +145,7 @@ describe("efsim rules --compare and --assumptions", () => {
   }, testTimeout(60_000));
 
   it("plays the other readings on the report's own seeds as well", () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const other = { ...l, rules: l.rules.slice(3) };
     const o = { seconds: 20, seeds: 3, firstSeed: 41 };
     const text = rulesCommand(data, owner, l, "owner", { ...o, fresh: 0, compare: { list: other, file: "other" }, assumptions: true });
@@ -162,7 +165,7 @@ describe("efsim rules --compare and --assumptions", () => {
 // Round 62 (the round-60-lock-team-ab-rules report point 1): the plain report as a record, which team-ab reads.
 describe("efsim rules --json", () => {
   it("gives the report's numbers as one record, which team-ab reads", () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const o = { seconds: 20, seeds: 2, firstSeed: 1001 };
     const json = rulesCommand(data, owner, l, "owner", { ...o, json: true });
     expect(json.split("\n")).toHaveLength(1);
@@ -199,14 +202,13 @@ describe("efsim rules --json", () => {
     expect(contribution).toMatch(/^Controlled operator \(each controlled with nonstop basic attacks, seed 1; .*\(controlled\)/m);
     const text = rulesCommand(data, owner, l, "owner", o);
     expect(text).toMatch(/^Example checks \(no press cuts its operator's own ultimate short; .*; the first of these runs\): pass \(2 runs\)$/m);
-    expect(normalized(text)).not.toMatch(/Example checks/);
-    expect(readRules(json)).toMatchObject({ ok: true, numbers: { dps: Math.round(r.dps.mean), perSeed: r.perSeed.map(Math.round) } });
+    expect(readRules(json)).toMatchObject({ ok: true, numbers: { dps: Math.round(r.dps.mean), perSeed: r.perSeed.map((x) => expect.closeTo(x, 6) as number) } });
     expect(() => rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).toThrow(/--json is the plain report's record/);
   }, testTimeout(60_000));
 });
 
 describe("what a report plays", () => {
-  const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+  const l = fixedRules("estella-flat");
   const o = { seconds: 20, seeds: 2 };
 
   it("is the rotation it is measured against too", () => {
@@ -247,7 +249,7 @@ describe("what a report plays", () => {
 
 // Round 116 (docs/design/rules.md "What can't be played"). Which things the core lacks: tests/lean-border.test.ts.
 describe("what no rule list can be played with", () => {
-  const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+  const l = fixedRules("estella-flat");
   const o = { seconds: 20, seeds: 1 };
   const refused = (change: Partial<TimelineScenario>, list = l, options: RulesOptions = o) => {
     const played = vi.spyOn(CorePlayer.prototype, "runs");
@@ -313,7 +315,7 @@ describe("what no rule list can be played with", () => {
 // Round 60 (the round-57-teams report point 1): several lists on common seeds and both starts, one table.
 describe("efsim rules with several lists", () => {
   it("tables each list's mean per start and the objective, and the paired change against the first", () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const other = { ...l, rules: l.rules.slice(0, -1) };
     const text = rulesTable(data, owner, [{ label: "a", list: l }, { label: "a again", list: l }, { label: "b", list: other }], { seconds: 20, seeds: 2, also: { scenario: zero, label: "zero" } });
@@ -401,7 +403,7 @@ describe("the rules searches' --out", () => {
   });
 
   it("the guided search flags a rule that never fired and leaves it out of --out when the runs are the same without it", async () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     // A cue that never holds (five ultimates ready in a team of four): the rule can't fire, and changes no run.
     const never = { when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" as const } };
     const g = guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0 });
@@ -427,7 +429,7 @@ describe("the rules searches' --out", () => {
 // starts, and several start lists' final lists are paired on seeds no search played.
 describe("the guided search over scenario variants and several start lists", () => {
   it("plays every list on each variant's starts, and pairs the lists against the best", async () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const also = { scenario: zero, label: "zero" };
     const variants = [controlledVariant(data, owner, zero, "Si")];
@@ -452,7 +454,7 @@ describe("the guided search over scenario variants and several start lists", () 
 // search on a setup it has seen).
 describe("the guided search's staged seeds", () => {
   it("drops only candidates below the bar on the first seeds, keeps the others' gains, and plays the same twice", async () => {
-    const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
+    const l = fixedRules("estella-flat");
     const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, extend: 2, checkSeeds: 0, verifySeeds: 0 };
     const staged = guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const whole = guidedSearch(data, owner, l, { ...base, screenFirst: 4 });
@@ -545,7 +547,7 @@ describe("the guided search from a list that cuts its operator's own ultimate st
 describe("the guided search's effective change", () => {
   it("diffs the input list against the --out list and flags a kept edit whose own rule --out left out", () => {
     const team = owner.team.map((b) => b.operator);
-    const start = resolveRuleList(data, team, readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json")));
+    const start = resolveRuleList(data, team, fixedRules("estella-flat"));
     const never = resolveRuleList(data, team, { opener: [], rules: [{ when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" } }] }).rules[0] as RuleList["rules"][number];
     // The kept edit replaced rule 3 with one that never fires; --out leaves that one out.
     const kept = { ...start, rules: start.rules.map((r, i) => (i === 2 ? never : r)) };
@@ -565,7 +567,7 @@ describe("the guided search's effective change", () => {
   // Round 62 (the round-61-teams report point 3): --out only for a list confirmed on seeds the search never played.
   it("writes --out only when the confirmation on seeds from 2001 clears twice its standard error", () => {
     const team = owner.team.map((b) => b.operator);
-    const list = resolveRuleList(data, team, readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json")));
+    const list = resolveRuleList(data, team, fixedRules("estella-flat"));
     const learn = { complexity: 1 };
     const base = { settings: { seconds: 20, reaction: 0.3 }, confirmSeeds: 2, starts: ["a"], start: { list, dps: [1, 1] }, final: { list, dps: [2, 2], learn }, unfired: [], rounds: [], check: null };
     const dir = mkdtempSync(join(tmpdir(), "efsim-guided-verify-"));

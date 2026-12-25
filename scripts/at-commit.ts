@@ -48,6 +48,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRegistry, type Pins } from "../packages/data/src/versions.ts";
+import { listedNotFetched, readAtCommit, readOnDisk } from "../packages/logs/src/answercache.ts";
+import { editsDiff, isEditsText } from "./edit.ts";
 import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
 import { setsPatchFile } from "./set-constants.ts";
 import { setupWorktree } from "./worktree-links.ts";
@@ -160,35 +162,43 @@ const short = (p: Pins) => `rmxlinux ${p.rmxlinux.slice(0, 7)}, 555me ${p["555me
 
 /** One line naming the game data a commit's code reads: its registry's versions, or its gitlinks before the registry. */
 export function dataLine(label: string, commit: string, root = ROOT): string {
-  return dataWords(label, commitData(commit, root));
+  return dataWords(label, commitData(commit, root), listedNotFetched(readAtCommit(commit, root), root));
 }
 
 /** dataLine for a checkout as it is on disk (its registry file, its HEAD's gitlinks): team-ab's own tree. */
 export function treeDataLine(label: string, dir: string): string {
   const file = join(dir, "packages", "data", "versions.json");
   const gitlinks = gitlinkPins(dir);
-  if (!existsSync(file)) return dataWords(label, { gitlinks, versions: [] });
+  if (!existsSync(file)) return dataWords(label, { gitlinks, versions: [] }, []);
   const r = parseRegistry(readFileSync(file, "utf8"));
-  return dataWords(label, { gitlinks, versions: r.versions.map((v) => ({ id: v.id, pins: v.pins, newest: v.id === r.newest })) });
+  return dataWords(label, { gitlinks, versions: r.versions.map((v) => ({ id: v.id, pins: v.pins, newest: v.id === r.newest })) }, listedNotFetched(readOnDisk(dir), dir));
 }
 
-function dataWords(label: string, d: TreeData): string {
+function dataWords(label: string, d: TreeData, notFetched: readonly string[]): string {
   if (!d.versions.length) return `data ${label}: one version, its gitlinks' (${short(d.gitlinks)}; no version registry)`;
-  return `data ${label}: ${d.versions.map((v) => `game ${v.id}${v.newest ? " (newest)" : ""} (${short(v.pins)})`).join(", ")}`;
+  return `data ${label}: ${d.versions.map((v) => `game ${v.id}${v.newest ? " (newest)" : ""} (${short(v.pins)})`).join(", ")}${notFetched.length ? `; NOT FETCHED, so read as absent: ${notFetched.join(", ")} (node scripts/fetch-data.ts, in a worktree with --union)` : ""}`;
 }
 
 /**
  * `git apply` of a patch in a commit's worktree, with a message that names the hunks that failed and the files the diff
  * touches (round 12 friction point 1: a view's diff on an old commit fails where the view moved since; the old side only
- * needs the view's own files). git apply is all or nothing, so a failure leaves the tree as the commit has it.
+ * needs the view's own files). git apply is all or nothing, so a failure leaves the tree as the commit has it. A
+ * scripts/edit.ts edits file goes on as the diff it makes of the worktree's files (round 127, backlog theme 22).
  */
 export function applyPatch(patch: string, dir: string, ref: string, commit: string): void {
-  const r = spawnSync("git", ["apply", "--whitespace=nowarn", resolve(patch)], { cwd: dir, encoding: "utf8" });
+  let input = readFileSync(resolve(patch), "utf8");
+  if (isEditsText(input)) {
+    const made = editsDiff(input, (f) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), "utf8") : undefined));
+    if (made.errors.length) throw new Error(`--patch ${patch} doesn't apply on ${ref} (${commit.slice(0, 9)}): ${made.errors.join("; ")}`);
+    if (!made.diff) throw new Error(`--patch ${patch}: its edits change nothing on ${ref} (${commit.slice(0, 9)})`);
+    input = made.diff;
+  }
+  const r = spawnSync("git", ["apply", "--whitespace=nowarn", "-"], { cwd: dir, encoding: "utf8", input });
   if (r.status === 0) return;
   const err = (r.stderr || r.stdout).trim();
   const hunks = [...err.matchAll(/patch failed: (\S+?):(\d+)/g)].map((m) => `${m[1]} at line ${m[2]}`);
   const missing = [...err.matchAll(/(\S+): No such file or directory|(\S+): does not exist in index/g)].map((m) => m[1] ?? m[2]);
-  const files = [...new Set([...readFileSync(resolve(patch), "utf8").matchAll(/^\+\+\+ b\/(\S+)/gm)].map((m) => m[1] as string))];
+  const files = [...new Set([...input.matchAll(/^\+\+\+ b\/(\S+)/gm)].map((m) => m[1] as string))];
   throw new Error(
     [
       `--patch ${patch} doesn't apply on ${ref} (${commit.slice(0, 9)})${hunks.length ? `: the hunk(s) at ${hunks.join(", ")} failed (that code changed since the diff's base)` : ""}${missing.length ? `; not in that commit: ${missing.join(", ")}` : ""}.`,

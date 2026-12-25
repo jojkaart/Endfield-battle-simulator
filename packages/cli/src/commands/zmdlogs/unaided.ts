@@ -56,10 +56,10 @@ function againstOf(against: readonly string[]): { readonly readings: string[]; r
 }
 
 /** What the --against options name as a variant, or null; a reading and code at once are refused (one kind a run). */
-function variantOf(data: GameData, values: { readonly against: string[]; readonly "against-patch": string[]; readonly "against-edits": string[]; readonly "against-set": string[] }): Variant | null {
+function variantOf(data: GameData, values: { readonly against: string[]; readonly "against-patch": string[]; readonly "against-set": string[] }): Variant | null {
   const { readings } = againstOf(values.against);
-  const code = [...values["against-patch"].map((p) => `--against-patch ${p}`), ...values["against-edits"].map((p) => `--against-edits ${p}`), ...values["against-set"].map((p) => `--against-set ${p}`)];
-  if (values.against.length && code.length) throw new Error("zmdlogs unaided: --against (a reading or a commit) or --against-patch/-edits/-set (code), not both: one kind a run");
+  const code = [...values["against-patch"].map((p) => `--against-patch ${p}`), ...values["against-set"].map((p) => `--against-set ${p}`)];
+  if (values.against.length && code.length) throw new Error("zmdlogs unaided: --against (a reading or a commit) or --against-patch/-set (code), not both: one kind a run");
   if (readings.length) return { kind: "reading", label: readings.join(", "), readings: parseAssume(data, readings) };
   return code.length ? { kind: "code", label: code.join(", ") } : null;
 }
@@ -73,8 +73,8 @@ function readingRuns(data: GameData, logs: readonly { readonly short: string; re
 }
 
 /** The fights' unaided runs at the working tree with the code variant (scripts/unaided-at.ts: a copy under scratch/at/, removed after). */
-function codeRuns(shorts: readonly string[], values: { readonly "against-patch": string[]; readonly "against-edits": string[]; readonly "against-set": string[]; readonly strict: boolean }, assume: Readonly<Record<string, string>>, holds: UnaidedHolds, progress: (line: string) => void): UnaidedRun[] {
-  const own = [...values["against-patch"].flatMap((p) => ["--patch", resolve(p)]), ...values["against-edits"].flatMap((p) => ["--edits", resolve(p)]), ...values["against-set"].flatMap((p) => ["--set", p])];
+function codeRuns(shorts: readonly string[], values: { readonly "against-patch": string[]; readonly "against-set": string[]; readonly strict: boolean }, assume: Readonly<Record<string, string>>, holds: UnaidedHolds, progress: (line: string) => void): UnaidedRun[] {
+  const own = [...values["against-patch"].flatMap((p) => ["--patch", resolve(p)]), ...values["against-set"].flatMap((p) => ["--set", p])];
   const rest = [...shorts, ...Object.entries(assume).flatMap(([k, v]) => ["--assume", `${k}=${v}`]), "--holds", holds, ...(values.strict ? ["--strict"] : [])];
   progress(`unaided --against: the variant's ${shorts.length} fight(s) in a copy of the working tree (scripts/unaided-at.ts)`);
   const r = spawnSync(process.execPath, [join(ROOT, "scripts", "unaided-at.ts"), ...own, "--", ...rest], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
@@ -151,15 +151,15 @@ export default subcommand({
                                           by its operator's next press; by default it is topped up at its logged
                                           frame and counted (the gate's "topped up (n short)"), so one short bar
                                           doesn't take the ultimate's damage and what it enables with it
-                [--against <id>=<r>[,…]] [--against-patch <diff>] [--against-edits <file>] [--against-set <file>:<CONST>=<v>]
+                [--against <id>=<r>[,…]] [--against-patch <file>] [--against-set <file>:<CONST>=<v>]
                                           The same fights under a reading (in-process) or a code variant (the working
-                                          tree with the diff, the edits file or the constant, in a copy under
+                                          tree with the diff or edits file, or the constant, in a copy under
                                           scratch/at/ removed after: scripts/unaided-at.ts) beside the plain runs
                                           (--kept-from's or this code's): per fight the error before → after, per
                                           operator mean, median and mean |·| before → after, the presses held and
                                           dropped by gate, the presses whose start or gate moved (--presses lists
                                           them; --json: one UnaidedAb record, packages/logs unaidedab.ts). One kind
-                                          a run (several --against-patch/-edits/-set: all applied together)
+                                          a run (several --against-patch/-set: all applied together)
                 [--locks [--top n]]       The cast-lock holds (gate lock) as roots (the previous press on time, this
                                           one judged from its logged frame) and drift: the roots by kind, the
                                           placement's apart (a shared key's choice, a cast opened beside its key's
@@ -238,7 +238,6 @@ export default subcommand({
     // `<id>=<r>` (repeatable: a reading's variant) or one `<ref>` (the runs measure kept there): againstOf.
     against: { type: "string", multiple: true, default: [] },
     "against-patch": { type: "string", multiple: true, default: [] },
-    "against-edits": { type: "string", multiple: true, default: [] },
     "against-set": { type: "string", multiple: true, default: [] },
     locks: { type: "boolean", default: false },
     "by-hit": { type: "boolean", default: false },
@@ -261,9 +260,9 @@ export default subcommand({
   replays: async ({ values, args, assume, operators, selection }) => {
     const files = selected(args, selection.all === true, operators).map((d) => d.file);
     if (values.hits || (values.holds ?? "").includes(",") || values.stack !== undefined || values["kit-buff"] !== undefined || values.trigger !== undefined || values.element !== undefined || values.stagger) return files.length;
-    // --against <id>=<r> and --against-patch/-edits/-set: the variant side replays every fight (a code variant in its
+    // --against <id>=<r> and --against-patch/-set: the variant side replays every fight (a code variant in its
     // copy), beside the plain side; --against <ref> reads that commit's kept runs.
-    const variant = againstOf(values.against).readings.length + values["against-patch"].length + values["against-edits"].length + values["against-set"].length > 0 ? files.length : 0;
+    const variant = againstOf(values.against).readings.length + values["against-patch"].length + values["against-set"].length > 0 ? files.length : 0;
     if (values["kept-from"] !== undefined) return variant + replayIds(values.replay).length;
     if (variant) return variant + (values.fresh ? files.length : keptUnaided(files, assume, { holds: values.holds, strict: values.strict }).missing.length);
     return values.fresh ? files.length : keptUnaided(files, assume, { holds: values.holds, strict: values.strict }).missing.length;
@@ -281,7 +280,7 @@ export default subcommand({
     const states = [values.stack !== undefined && "--stack", values["kit-buff"] !== undefined && "--kit-buff", values.trigger !== undefined && "--trigger", values.element !== undefined && "--element", values.stagger && "--stagger"].filter((q): q is string => typeof q === "string");
     if (values["at-hits"] !== undefined && values.stack === undefined && values["kit-buff"] === undefined) throw new Error("zmdlogs unaided --at-hits goes with --stack or --kit-buff");
     if (values["at-hits"] !== undefined && values.diff) throw new Error("zmdlogs unaided --at-hits prints every landing (--diff goes with the per-press rows)");
-    // `--against <ref>` (A's: the kept runs there) and a variant (B's: `--against <id>=<r>`, --against-patch/-edits/-set)
+    // `--against <ref>` (A's: the kept runs there) and a variant (B's: `--against <id>=<r>`, --against-patch/-set)
     // are questions of their own: one a run.
     const againstRef = againstOf(values.against).ref;
     const variant = variantOf(data(), values);

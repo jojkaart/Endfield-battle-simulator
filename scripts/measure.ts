@@ -75,7 +75,7 @@
 //   --trust-plain       with --plain-from: reuse it though the code differs (a new reading's branch that the default
 //                       readings never run): each variant's own-effect lines say so; `node scripts/identity.ts --base
 //                       <that run's commit>` checks the default readings replay the same
-//   --variant-patch <file>  a --variant whose code is the measured code with this diff applied (repeatable; round 22,
+//   --variant-patch <file>  a --variant whose code is the measured code with this diff (or edits file) applied (repeatable; round 22,
 //                       the needed-pairing report point 3: three patch measures on one base queued apart and ran the
 //                       base three times): each in a worktree of its own, all against the one base run and beside the
 //                       plain tree, in one queue slot. With --set the variant's code has both (on different files);
@@ -117,8 +117,8 @@
 //                       as queued): one half of a change, or the old reading of a log tool's rule, without editing
 //                       and reverting the tree (round 8). The diff is copied at queue time; with --base HEAD the
 //                       patch's own effect. Not with --live
-//   --patch-edits <file>, --variant-edits <file>  --patch / --variant-patch with the diff a scripts/edit.ts edits file
-//                       makes over the code measured (--at's files, else the working tree's), written under
+//                       --patch and --variant-patch take a scripts/edit.ts edits file too, as the diff it makes over
+//                       the code measured (--at's files, else the working tree's), written under
 //                       scratch/measure/patches/ at queue time, nothing in the tree edited (round 35, the round-37-stage
 //                       report point 2: a held-back change in another agent's files without copies of them); keep one
 //                       with `node scripts/tried.ts new <slug> --edits <file>`
@@ -224,7 +224,7 @@
 //                       computes the base once for every agent). Each side compared with the other by fight and
 //                       operator (packages/logs unaidedab.ts unaidedAb: the moved fights, the operators
 //                       whose mean moved more than a point, the combos held or dropped); with --variant /
-//                       --variant-patch / --variant-edits each variant's runs too (its own tree and readings; a kit-only
+//                       --variant-patch each variant's runs too (its own tree and readings; a kit-only
 //                       patch on its teams' fights), against the plain tree; with --split each part's runs on the
 //                       fights whose unaided run the whole change moved, against the side before it, even where no
 //                       verdict moved (round 70, the round-69-census report point 1, the round-69-team-chains report
@@ -282,7 +282,7 @@ import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-com
 import { extraCommands, viewWords } from "./measure-gate.ts";
 import { costOf } from "./pending-costs.ts";
 import { threwNote } from "./code-errors.ts";
-import { editsDiff } from "./edit.ts";
+import { editsDiff, isEditsText } from "./edit.ts";
 import type { EntryAnswer, HitRow, HoldsSig, HoldUnit, MeasureAnswer, MeasureJob, NegativeCount, PartRow, PerHit, Rolls, ShareKind, Shares } from "./measure-worker.ts";
 import { endRun, startRun } from "./runstate.ts";
 import { testLockFile } from "./testlock.ts";
@@ -414,8 +414,11 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
  * job in flight (a worker has one at a time), never looked up by the log's key, and `done` gets that job beside it, an
  * error answer's included (round 71, the round-70-tests-reach-lock report point 2: a map by key would have kept an
  * identity answer under the entry job's cache key). An answer whose key isn't its job's throws.
+ *
+ * A job running past `lateMs` is named on stderr, and again after each `lateMs` more (round 127, the
+ * round-89-ring-hit-stops report point 1: a fight that never ended held the lock an hour without a word).
  */
-export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer, job: MeasureJob) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
+export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer, job: MeasureJob) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL, lateMs = LATE_JOB_MS): Promise<void> {
   const queue = cache ? jobs.filter((j) => {
     const kept = cache.get(j) as MeasureAnswer | undefined;
     if (kept === undefined) return true;
@@ -428,9 +431,13 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
       // Its young generation (packages/data/src/heap.ts: GC was 14–18% of a replay at the default).
       const w = new Worker(url, { workerData: { tree, assume }, resourceLimits: WORKER_RESOURCE_LIMITS });
       let current: MeasureJob | undefined;
+      let late: NodeJS.Timeout | undefined;
       return new Promise<void>((res, rej) => {
         const next = () => {
+          clearInterval(late);
           current = queue.shift();
+          const [job, start] = [current, performance.now()];
+          if (job) late = setInterval(() => process.stderr.write(`measure: ${isHoldout(job.key) ? "a hold-out log" : job.key} (${job.what}) has run for ${((performance.now() - start) / 60_000).toFixed(0)} min, where the longest take one or two: a fight that never ends?\n`), lateMs).unref();
           if (current) w.postMessage(current);
           else void w.terminate().then(() => res());
         };
@@ -456,6 +463,9 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
     }),
   );
 }
+
+/** How long a job runs before pool names it: past any log's time on a loaded machine. */
+const LATE_JOB_MS = 5 * 60_000;
 
 /** The cost of checking a log, for the largest-first order: its time in the last balanced run, else its hit count. */
 export function costs(tree: string, keys: readonly string[]): Map<string, number> {
@@ -1198,7 +1208,7 @@ async function main(argv: string[]): Promise<number> {
     // The hold-outs' keys stay in memory only: a count of the shared ones is printed.
     // The tests replaying the moved development logs (round 56, the round-55-typhoeus-team report point 3: a replay rule
     // that moved no verdict broke tests/replay-only.test.ts, 9c6e's, found only in premerge). Never a hold-out's key.
-    const named = movedLogTestLines(record.moved);
+    const named = movedLogTestLines(record.moved, relative(ROOT, out));
     const lines = [...interactLines(out, record), ...named, ...(named.length && !values["with-named-tests"] ? ["(--with-named-tests runs them, with the files naming what the change changed, in the measure's own ticket)"] : [])];
     if (lines.length) {
       allLines.push("", ...lines);
@@ -3349,33 +3359,27 @@ function gitShow(ref: string, file: string): string {
 }
 
 /**
- * --patch-edits / --variant-edits (round 35, the round-37-stage report point 2: a variant in another agent's files was
- * built from copies of them and a hand-made `diff -u`): each scripts/edit.ts file made a diff over the code measured
- * (`read`: a file's text at --at, else in the working tree; edit.ts editsDiff), written to `dir`, and the option
- * replaced by --patch / --variant-patch with that diff, so everything after reads a patch. Nothing in the tree is
- * edited. Throws where an edit block doesn't apply (before the queue).
+ * The options with each --patch / --variant-patch that names a scripts/edit.ts edits file (round 35, the
+ * round-37-stage report point 2: a variant in another agent's files was built from copies of them and a hand-made
+ * `diff -u`) naming instead the diff it makes over the code measured (`read`: a file's text at --at, else in the
+ * working tree; edit.ts editsDiff), written to `dir`, so everything after reads a diff. Throws where an edit block
+ * doesn't apply (before the queue).
  */
 export function editsArgs(argv: readonly string[], read: (path: string) => string | undefined, dir: string): string[] {
-  const out: string[] = [];
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i] as string;
-    const m = /^--(patch|variant)-edits(?:=(.*))?$/.exec(a);
-    if (!m) {
-      out.push(a);
-      continue;
-    }
-    const file = m[2] ?? argv[++i];
-    if (file === undefined || file.startsWith("-")) throw new Error(`--${m[1]}-edits takes an edits file (scripts/edit.ts's format)`);
-    if (!existsSync(resolve(file))) throw new Error(`--${m[1]}-edits ${file}: no such file`);
-    const r = editsDiff(readFileSync(resolve(file), "utf8"), read);
-    if (r.errors.length) throw new Error(`--${m[1]}-edits ${file}: ${r.errors.join("; ")}`);
-    if (!r.diff) throw new Error(`--${m[1]}-edits ${file}: its edits change nothing in the code measured`);
+  const args = argv.flatMap((a) => /^(--(?:patch|variant-patch))=(.*)$/s.exec(a)?.slice(1) ?? [a]);
+  return args.map((file, i) => {
+    const flag = args[i - 1];
+    if ((flag !== "--patch" && flag !== "--variant-patch") || !existsSync(resolve(file))) return file;
+    const text = readFileSync(resolve(file), "utf8");
+    if (!isEditsText(text)) return file;
+    const r = editsDiff(text, read);
+    if (r.errors.length) throw new Error(`${flag} ${file}: ${r.errors.join("; ")}`);
+    if (!r.diff) throw new Error(`${flag} ${file}: its edits change nothing in the code measured`);
     mkdirSync(dir, { recursive: true });
     const diff = join(dir, `${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}-${process.pid}-${i}-${basename(file).replace(/\.[^.]*$/, "")}.diff`);
     writeFileSync(diff, r.diff);
-    out.push(m[1] === "patch" ? "--patch" : "--variant-patch", diff);
-  }
-  return out;
+    return diff;
+  });
 }
 
 /**
@@ -3502,15 +3506,17 @@ async function entry(): Promise<void> {
   let problem: string | null = null;
   try {
     // An edits file is a diff from here on (editsArgs), made now over the code measured.
-    if (argv.some((a) => /^--(patch|variant)-edits(=|$)/.test(a))) {
+    if (argv.some((a) => /^--(variant-)?patch(=|$)/.test(a))) {
       const atRef = argv.find((a, i) => argv[i - 1] === "--at") ?? argv.find((a) => a.startsWith("--at="))?.slice("--at=".length);
       const read = (f: string) => {
         if (!atRef) return existsSync(join(ROOT, f)) ? readFileSync(join(ROOT, f), "utf8") : undefined;
         const r = spawnSync("git", ["show", `${atRef}:${f}`], { cwd: ROOT, encoding: "utf8", maxBuffer: 64 << 20 });
         return r.status === 0 ? r.stdout : undefined;
       };
+      const given = argv;
       argv = editsArgs(argv, read, join(ROOT, "scratch/measure/patches"));
-      process.stderr.write(`measure: the edits file(s) made diffs over ${atRef ?? "the working tree"}: ${argv.filter((a, i) => argv[i - 1] === "--patch" || argv[i - 1] === "--variant-patch").map((p) => relative(ROOT, p)).join(", ")}\n`);
+      const made = argv.filter((a, i) => (argv[i - 1] === "--patch" || argv[i - 1] === "--variant-patch") && !given.some((g) => g === a || g.endsWith(`=${a}`)));
+      if (made.length) process.stderr.write(`measure: the edits file(s) made diffs over ${atRef ?? "the working tree"}: ${made.map((p) => relative(ROOT, p)).join(", ")}\n`);
     }
     measureOptions(argv);
   } catch (e) {

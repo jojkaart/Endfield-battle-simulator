@@ -523,15 +523,10 @@ included, before premerge, round 47: six files); a fight
 against one enemy for a stage or enemy test: `efsim examples --against
 <enemy> [--count combo]`. A kit or
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>`
-(`--identity-only`: the identity step's moved teams alone;
-`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
-an example that stops playing is a row, not a failure; a change to
-team-ab.ts or the rules command's files, team-ab.ts READER_FILES, runs
-the smallest team's seeds even where no fight moved, round 64) (an
-identity check first: the 32-seed runs only when a team's own fight
-changed, identity and seeds in one short ticket for the default teams;
-it prints the table, with each start's paired change ± se and the
-objective across starts, `efsim rules --compare`'s words; a `--base`
+(`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
+an example that stops playing is a row, not a failure) (two to four minutes of
+one thread, so no lock: how many of the 32 seeds differ at all, each
+start's paired change ± se and the objective across starts; a `--base`
 before round 103, whose lists the old engine played, is refused; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
@@ -547,7 +542,7 @@ combo priority order; `--variant <id>=<r>[,…]` and `--scenario-variant
 gear loadout, too, each case paired against the first; a kit's reading
 always, the engine's only of the seven the lean core plays in any
 (packages/lean checks.ts ANY_READING), another refused before the first
-fight, by team-ab's `--variant` before its queue: whoever reopens one
+fight, by team-ab's `--variant` too: whoever reopens one
 builds it in the core, round 116;
 `--controlled-variant <op>` and `--build-variant <op>.<path>=<v>`: a
 variant of both starts without a file, round 71; lists on different
@@ -670,7 +665,8 @@ cloneState, never a bare `structuredClone` (a HitLog loses its
 prototype), its landings through `landedHits` / `hitCount`, never
 `st.hits`; a rules list of a fixed shape:
 rule-lists.ts fixedRules, never an example's list, which the searches
-keep improving; `evalContextFor(data, build, {skill,
+keep improving; a played fight's assertion is its claim's bound, never one
+seed's frame; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
 rotation through tests/helpers/rotation.ts playRotation: the step that
@@ -810,11 +806,11 @@ right rule removed what offset another error shows as measure's "offset
 undone" line; the several-targets totals count every twin, `targets`;
 `targets-gated` counts only a twin that fits its target's state or
 killed it, the default until round 37),
-`--variant-edits <edits file>` / `--patch-edits <edits file>`: an
-edits file (scripts/edit.ts format) measured as a patch over a copy,
-never the tree, and `node scripts/tried.ts new <slug> --edits <file>`
-keeps one: the way to measure a change in another agent's files;
-`--patch <diff>` for a change that is none:
+`--patch <file>` for a change that is none: a diff or an edits file
+(scripts/edit.ts format), here and wherever a patch is taken (at-commit,
+with-lock, `--variant-patch`, `--against-patch`), over a copy, never the
+tree: the way to measure a change in another agent's files; `node
+scripts/tried.ts new <slug> --edits <file>` keeps one:
 [docs/design/tests.md](docs/design/tests.md#measuring-a-change); a change
 measured and dropped keeps its diff in [docs/tried/](docs/tried/README.md);
 a change near a random kit (a `choose` or `chance` trigger) shifts the
@@ -1114,7 +1110,7 @@ simulation's own Stagger break (engine stagerules.ts
 breakPhaseModifiers, resources.ts breakPhasePoise; round 71: the three
 Hard 11 fights −42/−63/−43% → −77/−85/−76%, the simulation never
 breaking the bar); `--against <id>=<r>` (repeatable),
-`--against-patch <diff>`, `--against-edits <file>` or `--against-set
+`--against-patch <file>` or `--against-set
 <file>:<CONST>=<v>` on a few fixtures: the same fights under a reading
 or a code variant (scripts/unaided-at.ts: a copy of the working tree)
 paired with the plain runs, per fight and operator before → after and
@@ -1787,7 +1783,7 @@ complex to verify"):
   no requeue (with-lock around it: one ticket); a cached view
   over `--all` or several fixtures says its replays' minutes first, and
   the guard refuses one over 2 min in the foreground.
-  measure and team-ab fix the code when queued: keep editing meanwhile;
+  measure fixes the code when queued: keep editing meanwhile;
   a fix found while a locked job waits: stop it and queue the same job
   again within 30 min, its place is kept (testlock.ts claimPlace; a measure
   with other options is another job); a measure

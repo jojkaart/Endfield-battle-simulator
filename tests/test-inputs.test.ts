@@ -436,6 +436,7 @@ describe("test-inputs --fixtures: the tests that replay a log", () => {
     const lines = fixtureTestLines(byId, "moved");
     expect(lines[0]).toBe("moved: 3 test file(s) name them (run them before premerge):");
     expect(lines).toContain("  tests/a.test.ts (9c6e)");
+    expect(fixtureTestLines(byId, "moved", "one command").at(-1)).toBe("  run: one command");
     expect(fixtureTestLines(new Map([["0000aaaabbbb", []]]), "moved")).toEqual(["moved: no test file names 0000"]);
   });
 });

@@ -8,10 +8,10 @@ import { loadGameData } from "@efsim/data";
 import { activeGearSets, Attr, playRules, policyDelay, policyDistribution, resolveRuleList, type Build, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { RuleFight, builtCore } from "@efsim/lean";
-import { readRuleList } from "../packages/cli/src/rules.ts";
 import { gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { gearOnRules, setProposals, swapProposals, type Proposal } from "../packages/cli/src/gearrules.ts";
 import { SearchRuns } from "../packages/cli/src/ruleruns.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -22,7 +22,7 @@ const team = owner.team.map((b) => b.operator);
 const ESTELLA = "chr_0021_whiten";
 const AKEKURI = "chr_0019_karin";
 const fight = (seconds: number, over: Partial<TimelineScenario> = {}): TimelineScenario => ({ ...owner, durationFrames: seconds * 30, rotation: [], ...over });
-const ownerList = resolveRuleList(data, team, readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json")));
+const ownerList = resolveRuleList(data, team, fixedRules("estella-flat"));
 
 describe("common random numbers for the reaction delays", () => {
   it("a delay depends only on (seed, stream, place in it)", () => {

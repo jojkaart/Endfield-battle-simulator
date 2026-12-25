@@ -1,6 +1,6 @@
 // Two unaided simulations of the same fights paired (round 70, the round-69-team-chains report point 1): the plain runs
 // and the runs under a code variant or a reading (`zmdlogs unaided <fixture…> --against <id>=<r> | --against-patch
-// <diff> | --against-edits <file>`), per fight the error before → after, per operator its mean, median and mean |·|
+// <file>`), per fight the error before → after, per operator its mean, median and mean |·|
 // before → after, the presses held and dropped by gate on each side, and the presses whose start or gate moved. Round
 // 69 B judged five combo-queue variants this way by hand: two text dumps of about 150 lines a side compared by eye.
 //

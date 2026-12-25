@@ -27,8 +27,8 @@
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--expect <words>]… [--paths <file|folder/>…]
 //          --named-budget: the named tests' seconds, 30 by default, 0 names them only
-//          --expect: a test or an example whose line holds the words may fail (a later commit mends it); a failure of
-//          anything else still fails the run
+//          --expect: a test or an example whose name holds the words may fail (a later commit mends it); by its error,
+//          "<file>: <words of the error's first line>"; a failure of anything else still fails the run
 //          --paths: only those of the changed files, e.g. a commit's pathspecs, while another change in the tree fails;
 //          a pass adds them to the last record's
 
@@ -45,9 +45,10 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, pathPinningTests, readFilePasses, recordFilePasses, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan, type InputKey } from "./test-inputs.ts";
+import { inSmoke, reachesAll } from "./smoke.ts";
+import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, sameInputs, suiteFiles, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
-import { readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, type RunRecord } from "./vitest-progress.ts";
+import { failingWords, readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, SLOW_FILE_S, type Failing, type RunRecord } from "./vitest-progress.ts";
 import { printHelp } from "./usage.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -118,9 +119,25 @@ export function rollingChooses(changed: readonly string[]): string[] {
  */
 export function examplesDue(changed: readonly string[]): string | undefined {
   const kits = changed.some((f) => f.startsWith("packages/data/kits/") && f.endsWith(".json"));
-  const engine = changed.filter((f) => (f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts") && f.endsWith(".ts"));
+  const engine = changed.filter((f) => reachesAll(f) && f.endsWith(".ts"));
   const parts = [...(kits ? ["kit files"] : []), ...(engine.length ? [`the engine's timing rules (${engine.slice(0, 3).join(", ")}${engine.length > 3 ? `, … ${engine.length - 3} more` : ""})`] : [])];
   return parts.length ? parts.join(" and ") : undefined;
+}
+
+/**
+ * The logs suite's files a run leaves (`slow`), by their premerge seconds (round 127, the round-124-ultimates-in-turn
+ * report point 2: 14 files in one line without a time, one of them of nine minutes, and none was run; the 24 s one had
+ * been broken for an hour and a half): the command for those of SLOW_FILE_S and less, cheapest first, then the rest.
+ */
+export function slowLines(slow: readonly string[], times: ReadonlyMap<string, number>): string[] {
+  const s = (f: string) => times.get(f) ?? Infinity;
+  const sorted = [...slow].sort((a, b) => s(a) - s(b) || a.localeCompare(b));
+  const quick = sorted.filter((f) => s(f) <= SLOW_FILE_S);
+  const long = sorted.filter((f) => s(f) > SLOW_FILE_S);
+  return [
+    ...(quick.length ? [`lint:changed: not run here, ${quick.length} quick file(s) of the logs suite, ~${Math.round(quick.reduce((sum, f) => sum + s(f), 0))} s in all: run them now: npx vitest run --config vitest.logs.config.ts ${quick.join(" ")}`] : []),
+    ...(long.length ? [`lint:changed: not run here, the logs suite's long files (premerge runs them): ${long.map((f) => `${f} (${times.has(f) ? `~${Math.round(s(f))} s` : "no time known"})`).join(", ")}`] : []),
+  ];
 }
 
 /**
@@ -164,32 +181,44 @@ export interface VitestOutcome {
 }
 
 /**
+ * Whether a failure is one some `--expect` words name: by its name, or by its file and its error, `<file>: <words>`
+ * (round 127, the round-124-ultimates-in-turn report point 5). The error alone names nothing: "isn't available at
+ * frame" would excuse every stopped example.
+ */
+export function isExpected({ what, error }: Failing, words: string): boolean {
+  if (what.includes(words)) return true;
+  const file = `${what.split(" > ")[0]}: `;
+  const said = words.startsWith(file) ? words.slice(file.length).trim() : "";
+  return said !== "" && (error ?? "").includes(said);
+}
+
+/**
  * A failed step's items (a test, a describe's hook, a file, an example) split by the `--expect` words: a failure a
  * later commit mends, said beforehand, leaves the rest of the run's checks on (round 110, the round-91-melee-hit-stops
  * report point 2: six commits went in with `--no-verify` behind six stopped examples, one of them with a new failure
  * nobody saw). The step fails (`fails`) for any item no words name, for one that is never expected (`always`: an error
  * no test caught, a run cut short), and where nothing says what failed.
  */
-export function judged(failing: readonly string[], expect: readonly string[], always: readonly string[] = []): { readonly left: readonly string[]; readonly expected: readonly string[]; readonly fails: boolean } {
-  const named = (item: string) => expect.some((words) => item.includes(words));
+export function judged(failing: readonly Failing[], expect: readonly string[], always: readonly Failing[] = []): { readonly left: readonly Failing[]; readonly expected: readonly Failing[]; readonly fails: boolean } {
+  const named = (item: Failing) => expect.some((words) => isExpected(item, words));
   const left = [...always, ...failing.filter((item) => !named(item))];
   return { left, expected: failing.filter(named), fails: left.length > 0 || !failing.length };
 }
 
 /** What a failed run has beside its failing items: the errors no test caught, and that it never came to its end. */
-export function runErrors(run: Pick<RunRecord, "ended" | "unhandled">): string[] {
-  return [...run.unhandled.map((e) => `(unhandled) ${e}`), ...(run.ended ? [] : ["(the run stopped before its end)"])];
+export function runErrors(run: Pick<RunRecord, "ended" | "unhandled">): Failing[] {
+  return [...run.unhandled.map((error) => ({ what: "(unhandled)", error })), ...(run.ended ? [] : [{ what: "(the run stopped before its end)" }])];
 }
 
 /** The examples `smoke --examples` says stop playing (smoke.ts examplesLines), as failing items. */
-export function brokenExamples(output: string): string[] {
-  return [...output.matchAll(/^ {2}(\S+\.scenario\.json: .*)$/gm)].map((m) => `examples/${m[1]}`);
+export function brokenExamples(output: string): Failing[] {
+  return [...output.matchAll(/^ {2}(\S+\.scenario\.json): (.*)$/gm)].map((m) => ({ what: `examples/${m[1]}`, error: m[2] as string }));
 }
 
 /** A failed step's detail: the first items that failed, and the command that runs their files alone (`ran`: every file, where an item names none). */
-export function failingDetail(failing: readonly string[], ran: readonly string[]): string {
-  const files = failing.length && failing.every((i) => !i.startsWith("(")) ? [...new Set(failing.map((i) => i.slice(0, i.indexOf(" > "))))] : ran;
-  const shown = failing.slice(0, 5).join("; ");
+export function failingDetail(failing: readonly Failing[], ran: readonly string[]): string {
+  const files = failing.length && failing.every((i) => !i.what.startsWith("(")) ? [...new Set(failing.map((i) => i.what.slice(0, i.what.indexOf(" > "))))] : ran;
+  const shown = failing.slice(0, 5).map(failingWords).join("; ");
   return `${shown || "vitest failed and named nothing"}${failing.length > 5 ? `; … ${failing.length - 5} more` : ""}: npx vitest run ${files.join(" ")}`;
 }
 
@@ -215,26 +244,6 @@ export function vitestWithRerun(files: readonly string[], filter: readonly strin
 
 /** The tree on the disk, as a commit of it would be (at-commit.ts snapshotCommit). */
 const diskTree = () => treeAt(snapshotCommit(ROOT, { quiet: true }).commit);
-
-/**
- * The key a test file's pass is kept at: its inputs' (test-inputs.ts inputKeys), premerge's own, so either takes the
- * other's pass; apart from premerge's for a run of some of its tests (`names`, vitest's -t) and for a file that is
- * stricter under premerge (its text reads EFSIM_SNAPSHOTS_STRICT).
- */
-export function passKey(key: string, names: string, text: string): string {
-  return `${key}${names === "." ? "" : ` -t ${names}`}${text.includes("EFSIM_SNAPSHOTS_STRICT") ? " not strict" : ""}`;
-}
-
-/** Whether a test file has a pass at its inputs for `names`' tests: premerge's, one of the whole file here, or one of these tests. */
-export function passedBefore(passes: ReadonlyMap<string, ReadonlyMap<string, unknown>>, k: Pick<InputKey, "file" | "key">, names: string, text: string): boolean {
-  return [k.key, passKey(k.key, ".", text), passKey(k.key, names, text)].some((key) => passes.get(k.file)?.has(key));
-}
-
-/** The files whose inputs were the same before a run and after it: nothing they read was edited while they ran. */
-export function sameInputs<K extends Pick<InputKey, "file" | "key">>(before: readonly K[], after: readonly Pick<InputKey, "file" | "key">[]): K[] {
-  const now = new Map(after.map((k) => [k.file, k.key]));
-  return before.filter((k) => now.get(k.file) === k.key);
-}
 
 /** The line for files that only timed out under load and passed alone (vitestWithRerun's `rerun`), or undefined. */
 export function rerunLine(rerun: readonly string[]): string | undefined {
@@ -444,7 +453,7 @@ export function lintArgs(argv: readonly string[], root = ROOT): { readonly base:
   }
   if (!(budgetS >= 0)) throw new Error("--named-budget takes seconds (0: name the tests only)");
   if (paths && !paths.length) throw new Error("--paths takes the files to check (a folder ending in /: the files under it)");
-  if (expect.some((words) => !words || words.startsWith("--"))) throw new Error("--expect takes words of a failing test's or example's line, one --expect each");
+  if (expect.some((words) => !words || words.startsWith("--"))) throw new Error('--expect takes words of a failing test\'s or example\'s name, or "<file>: <words of its error>", one --expect each');
   return { base: base ?? "main", budgetS, expect, ...(paths ? { paths } : {}) };
 }
 
@@ -492,8 +501,8 @@ async function main(argv: string[]): Promise<number> {
   const record = passRecord(recordedFiles(changedCode, fromHead.filter(scope), atBase), read);
   const failed: FailedStep[] = [];
   const fail = (step: string, detail?: string) => void failed.push({ step, ...(detail ? { detail } : {}) });
-  const expected: string[] = [];
-  const failItems = (step: string, failing: readonly string[], detail: (left: readonly string[]) => string, always?: readonly string[]) => {
+  const expected: Failing[] = [];
+  const failItems = (step: string, failing: readonly Failing[], detail: (left: readonly Failing[]) => string, always?: readonly Failing[]) => {
     const j = judged(failing, expect, always);
     expected.push(...j.expected);
     if (j.fails) fail(step, detail(j.left));
@@ -559,6 +568,7 @@ async function main(argv: string[]): Promise<number> {
   // The logs suite's files, which the default config leaves out: named at the end, never run here.
   const slow = new Set<string>();
   const passesFile = testFilePassesFile();
+  const notPassed = (files: readonly string[], names = ".", passes = readFilePasses(passesFile)) => inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
   const passes = readFilePasses(passesFile);
   // The files whose tests (`names`' alone, "." all) haven't passed at their inputs (round 110, the round-84-c-rules
   // report point 5: every point's commit ran the files naming what the branch changed since main again, one to two
@@ -566,7 +576,7 @@ async function main(argv: string[]): Promise<number> {
   const unpassed = (asked: readonly string[], names = "."): string[] => {
     const files = asked.filter((f) => !f.startsWith("tests/slow/"));
     for (const f of asked) if (!files.includes(f)) slow.add(f);
-    const todo = inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
+    const todo = notPassed(files, names, passes);
     if (names === ".") for (const f of files) if (!todo.includes(f)) ran.add(f);
     if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; left: ${todo.join(" ")}` : ""}\n`);
     return todo;
@@ -622,7 +632,14 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}\n`);
     runTests("the tests quoting a moved source's path", todo);
   }
-  if (slow.size) process.stdout.write(`lint:changed: not run here, run before premerge (the logs suite): npx vitest run --config vitest.logs.config.ts ${[...slow].sort().join(" ")}\n`);
+  for (const l of slowLines(notPassed([...slow]), new Map(latestTimes(readTimes(timesFile()), "logs", "files").map((t) => [t.name, t.s])))) process.stdout.write(`${l}\n`);
+  // Round 127 (backlog theme 18, the round-91-melee-hit-stops report point 1: a timing rule's premerge failed on
+  // smoke's own files after a team table and the searches had been played with it; --examples had passed six times).
+  if (changed.some(reachesAll)) {
+    const own = suiteFiles(graph.tree).filter((t) => inSmoke(t));
+    const left = notPassed(own);
+    if (left.length) process.stdout.write(`lint:changed: the engine's timing rules changed and ${left.length} of smoke's ${own.length} test files have no pass at this code: npm run smoke (about 2 min; premerge takes its passes) before a measure, a table or a search is played with it\n`);
+  }
 
   // Vitest strips types: a type error passes every test above.
   if (changedCode.some((f) => f.endsWith(".ts"))) {
@@ -631,8 +648,8 @@ async function main(argv: string[]): Promise<number> {
     const detail = typecheck((f) => others.includes(f));
     if (detail) fail("the typecheck", detail);
   }
-  if (expected.length) process.stdout.write(`lint:changed: ${expected.length} failing as expected (--expect), and premerge will fail on them:\n${expected.map((item) => `  ${item}`).join("\n")}\n`);
-  for (const words of expect) if (!expected.some((item) => item.includes(words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
+  if (expected.length) process.stdout.write(`lint:changed: ${expected.length} failing as expected (--expect), and premerge will fail on them:\n${expected.map((item) => `  ${failingWords(item)}`).join("\n")}\n`);
+  for (const words of expect) if (!expected.some((item) => isExpected(item, words))) process.stdout.write(`lint:changed: --expect "${words}": nothing that ran fails so; drop it\n`);
   keepRecord(failed, record, paths !== undefined);
   // Round 64 (the round-62-rules-lock report point 3): premerge's journal refusal, as a note while there is time.
   const note = journalNote(changed, missingJournal);

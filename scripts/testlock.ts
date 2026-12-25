@@ -26,7 +26,7 @@
 // waiting out whole premerges): a short job queued ahead of a premerge step, a test suite or an exclusive job that
 // hasn't started goes first (each premerge step took the lock again within a second of the last, so a short job
 // queued meanwhile waited for every step of every premerge in the queue); a quick short job (expected QUICK_MS or less
-// by the history: team-ab's identity check, smoke, a merge's related tests) counts as arriving QUICK_HEAD_START
+// by the history: smoke, a merge's related tests) counts as arriving QUICK_HEAD_START
 // earlier; `--status` lists the tickets in the order the lanes are expected to start them (runSchedule).
 // Round 33 (the round-35-several-targets report point 3: a probe queued as `short`, expected 2 min, held the side lane
 // 15 min while three measures waited behind it; the history's 601 of 1754 min of waits were short jobs behind short

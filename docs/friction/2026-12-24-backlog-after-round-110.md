@@ -237,6 +237,10 @@ one line where timeline/ or assumptions.ts changed and no plain smoke passed at 
 - **Weight:** 2
 - **From:** round-91-melee-hit-stops p1
 
+Closed by round 127, f53ec183: `lint:changed` counts smoke's test files without a pass at this code after a change to the
+timing rules and names `npm run smoke`, at every commit, so snapshots:update, team-ab and measure don't say it again;
+`smoke --examples` ends `EFSIM-DONE smoke-examples`; smoke plays tests/slow/search-beams.test.ts and records its passes.
+
 ## 19. A fight that never ends
 
 Hit once, over an hour of the lock. measure's heartbeat names a job past five times its kept seconds, and `advance`
@@ -245,6 +249,9 @@ refuses a frame that isn't finite.
 - **Needs:** scripts/measure.ts, scripts/measure-worker.ts, packages/engine/src/timeline/advance.ts
 - **Weight:** 2
 - **From:** round-89-ring-hit-stops p1
+
+Closed by round 127, 9f8d62ae: `advance` refuses a frame that isn't finite, by name; measure names a job still running
+after 5 minutes, again every 5 (a flat limit: no log takes a fifth of it).
 
 ## 20. Snapshots of the kits or the examples alone
 
@@ -257,6 +264,9 @@ such a commit's other checks run.
 - **Weight:** 2
 - **From:** round-82-enemy-attacks p2, round-86-mimino-slot p6, round-99-typhoeus-icon p3
 
+Closed by round 127, 6b95fc41: no option. The failing test itself names the command that writes its snapshot alone, in
+seconds and without the lock (`EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/examples.test.ts` or `tests/kits.test.ts`).
+
 ## 21. Tests don't pin an example's list or one seed's frame
 
 Hit twice, met in rounds 86 and 98 too. A rule in docs/design/tests.md: any team, or `fixedRules`; a test of a played
@@ -267,6 +277,10 @@ fight asserts its claim's bound. The files that must read an example's list are 
 - **Weight:** 2
 - **From:** round-88-casual-lists p10, round-99-typhoeus-icon p4
 
+Closed by round 127, b6654e75: with another list for all five teams and another rotation for seven examples, five tests
+failed beside the examples' snapshot; they read fixed lists now, and the rule is in docs/design/tests.md "A test and the
+examples". No register of the readers: five tests don't pay for one.
+
 ## 22. team-ab and one variant file
 
 Hit four times. `--variant-patch` on team-ab, and measure, at-commit, with-lock and team-ab all take an edits file or a
@@ -276,6 +290,10 @@ without the lock, where the core plays them.
 - **Needs:** scripts/team-ab.ts, scripts/measure.ts, scripts/at-commit.ts, scripts/with-lock.ts
 - **Weight:** 2
 - **From:** round-94-combo-cooldown p3, round-101-corrosion-stops p5, round-102-log-account p3, round-103-lean-rules p3
+
+Closed by round 127, d0add953: team-ab plays all 32 seeds at once, without the lock, and says how many differ; its
+one-seed check, tickets and four options are gone. An edits file is taken wherever a diff is, and the three options for
+edits files alone are gone. No `--variant-patch` on team-ab: `at-commit HEAD --patch <file> --run scripts/team-ab.ts` does that.
 
 ## Share 4: rule searches and their reports (12)
 

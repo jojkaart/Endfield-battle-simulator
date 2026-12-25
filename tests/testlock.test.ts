@@ -439,7 +439,7 @@ describe("with-lock --status: a ticket a later one makes redundant", () => {
   const ancestor = (a: string, b: string) => a === "c1" && b === "c2";
   it("reads a measure's and a team-ab's code and options", () => {
     expect(ticketJob("/n /r/scripts/measure.ts --variant x=y --snapshot c1 --snapshot-head h --queued q")).toEqual({ job: "measure", code: "c1", rest: "--variant x=y", smoke: false, teamAb: false });
-    expect(ticketJob("/n /r/scripts/team-ab.ts --base b --now c2 --moved /m --phase identity")?.rest).toBe("--base b");
+    expect(ticketJob("/n /r/scripts/team-ab.ts --base b --now c2")?.rest).toBe("--base b");
     expect(ticketJob("npx vitest run")).toBeNull();
   });
   it("names the earlier of two same measures, and a smoke or team-ab a later measure runs", () => {
