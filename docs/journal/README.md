@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-25: Round 129: Liino in Wulfgard's slot, her volley in the air, and what an attack press casts](2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md)
 - [2026-12-25: Round 128: why the unaided simulation refuses what players pressed](2026-12-25-08-round-128-why-the-unaided-simulation-refuses-what-players.md)
 - [2026-12-25: Round 127: tools for a timing change, and answers that know a file came later](2026-12-25-07-round-127-tools-for-a-timing-change-and-answers-that-know-a.md)
 - [2026-12-25: Round 125: efsim slot, who fits this slot of the team](2026-12-25-06-round-125-efsim-slot-who-fits-this-slot-of-the-team.md)
