@@ -22,6 +22,10 @@ only where it hides such a mechanism.
 - **The six teams' numbers fit the rules of today** (round 126, 2026-12-25): every list searched again for one ultimate
   at a time, all measured at one commit. Left with lists from before: the Endministrator's team and its sweep, the 26
   operators of Mimino's slot, the four others tried in Wulfgard's.
+- **The team pages after a changed rule, kit or build**: `node scripts/team-pages.ts` plays and writes their numbers,
+  `--check` names those left behind (round 130); all five stand on round 129's rules. Liino's fast list in Ink Melt
+  and Gilberta's were searched again after it; beside Gilberta there is now a plain one of six rules (`-precise`), the
+  one before it is `-precise-stronger`.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
@@ -264,9 +268,9 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  round 126's lists, Mimino's weapon at full dupes: casual 66,791, precise 88,276; for
-  Mimino's slot Gilberta is first (75,209 casual, +12.6%; +15.8% precise), then
-  Pogranichnik and Perlica.
+  round 126's lists, Mimino's weapon at full dupes: casual 66,742, precise 88,308; for
+  Mimino's slot Gilberta is first (75,249 casual, +12.7%; +15.1% precise), then
+  Pogranichnik (casual) and Perlica (precise).
   Si is the one to control (docs/teams/si-mimino-rossi-akekuri.md "Who to control").
   Then Laevatain in Mimino's slot (its row predates round 97). New gear for both teams since round 104
   (+5.2% casual, +3.3% precise with Gilberta; +5.5% and +10.2% with Mimino). Estella's team has a second
@@ -282,7 +286,7 @@ only where it hides such a mechanism.
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.
 - **The Typhoeus teams** (docs/teams/): round 126's lists, precise Kay's
-  93,452 and Perlica's 79,281, casual 74,527 and 63,162. Next
+  93,459 and Perlica's 79,319, casual 74,504 and 63,206. Next
   their gear, last measured in November and December, and first Arcane in INT
   mode: beside Perlica +3.8% ± 0.2 for the casual player with the
   team's list, −6.3% ± 0.1 for the precise one, no list searched for it; beside Kay not tried.

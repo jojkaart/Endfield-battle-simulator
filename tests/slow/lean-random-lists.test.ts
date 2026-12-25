@@ -1,6 +1,6 @@
 // The lean core against the engine where nobody wrote the fight: its player on random rule lists (scripts/lean-random.ts),
-// and the fights of made-up kits: what their hits and triggers do to the enemy, who acts when, and whom the player
-// controls (scripts/lean-made-up.ts).
+// and the fights of made-up kits: what their hits and triggers do to the enemy (scripts/lean-made-up.ts; who acts when,
+// and whom the player controls: tests/lean-made-up-fights.test.ts).
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
 import { builtCore } from "@efsim/lean";
@@ -24,8 +24,6 @@ describe("kits made at random", () => {
   it.each([
     { about: "hits", fights: 400 },
     { about: "applying", fights: 300 },
-    { about: "paths", fights: 300 },
-    { about: "control", fights: 300 },
   ] as const)("do in $fights fights ($about) what they do in the engine, but where they are meant to differ", ({ about, fights }) => {
     const lines: string[] = [];
     const seeds = Array.from({ length: fights }, (_, i) => i + 1);

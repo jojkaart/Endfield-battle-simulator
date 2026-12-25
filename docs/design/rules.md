@@ -1007,6 +1007,62 @@ gauges at the start it is 5.1%, for the first ultimate was nobody's gift.
 The report prints the energy share beside the SP share, and one line of
 where the team's energy came from (cli rules.ts `EnergyRecord`).
 
+### Many lists in one file (round 130)
+
+Trying forms of a list by hand found what the searches didn't, two rounds
+in a row (118, 126), and a page's "what each part is worth" is such a set
+of forms. A `.forms` file (cli forms.ts) writes them one line a rule, most
+of them another case with a rule changed, and
+`efsim rules [<scenario>] --forms <file>[:<case>,<case>…]` plays them as
+one paired table against the first:
+
+```
+// a comment
+@scenario examples/ink-melt
+# list
+file: examples/ink-melt.rules.json
+# no-ardelia-battle
+= list
+-2 Ardelia.b
+# by-hand
+opener: Ardelia.b Si.b
+u:Si & u:Laevatain > Si.u Laevatain.u
+sp>=200 & !stag > Laevatain.b
+c:Si|c:Laevatain > Si.c
+```
+
+| Line | What it does |
+|---|---|
+| `# <name>` | starts a case |
+| `file: <x.rules.json>` | its list from a file; `<ref>:<path>`: as it was at a commit |
+| `= <case>` | the list of a case above, and only that: not its scenario, seeds, build or controlled operator |
+| `opener: <presses>` | the opener; without presses none |
+| `<conditions> > <presses>` | one more rule at the end |
+| `<n> <its presses>: <rule>` | rule n replaced: `7 Si.b: sp>=200 > Si.b` |
+| `-<n> <its presses>` | rule n dropped: `-8 Akekuri.b` |
+| `+<n> <its presses>: <rule>` | a rule put in before rule n |
+| `mv <n> <m> <its presses>` | rule n moved to place m: `mv 4 1 Rossi.b` |
+| `controlled: <operator>`, `build: <operator>.<path>=<value>` | as `--controlled-variant` and `--build-variant` |
+| `without: <operator>` | nobody in the operator's slot |
+| `@scenario <path>` | the scenario of the cases below, without `.scenario.json` |
+| `@seeds <n> from <first> [for <player>…]` | the seeds of the cases below on a team page ("The team pages' numbers"); the table takes the command's |
+
+A line that means a rule by its number names its presses as well, and is
+refused when another rule stands there: a searched list put into the file
+would otherwise turn an ablation into another experiment under its old
+name. The numbers are the list's as the lines above left it. A case that
+plays what the case it copies plays is refused too.
+
+A press is `Si.b`, `Si.c` or `Si.u`, with `Si.b[<name>]` where the button
+has to show a certain skill. Conditions: `c:Si` the combo is lit, `u:Si`
+the ultimate ready, `sp>=100`, `stg>=60` the Stagger bar, `stag` Staggered,
+`vul>=1`, `s:corrosion` a status (`s:corrosion>=4` its level), `inf>=2` or
+`inf:heat`, `en:Rossi>=50` the ultimate's gauge, `bf:Si.artful_intent` a
+visible buff, `stk:Typhoeus.arrows<1` a visible stack; a bound is `>=` or
+`<`. `!` is not, `&` and, `|` or, which binds tighter than `&`; brackets
+group. `json:{…}` is any other condition as a rules file has it. With one
+case, `--out <x.rules.json>` writes it as a rules file.
+
 ### Who fits this slot (round 125)
 
 `efsim slot <scenario> <rules> --slot <operator>` (cli slot.ts): the
@@ -1096,11 +1152,42 @@ lists, one found only by a premerge). What is left by hand:
    every scenario (its failure names the command that writes that
    snapshot alone, seconds). Both carry a `// scans: examples/` header,
    so `npm run lint:changed` runs them for a new example file.
-3. A team page in docs/teams/ with the numbers (`efsim rules <scenario>
-   <rules> --seeds 32 --first-seed 1001`, both starts), and its line in
-   docs/design/rules.md's results where a round measures every team.
+3. A team page in docs/teams/, its numbers by script (below), and its line
+   in docs/design/rules.md's results where a round measures every team.
 4. The slower subsets keep their own lists on purpose (tests/policy.test.ts,
    tests/policy-startcheck*.test.ts: a team added there costs a minute).
+
+### The team pages' numbers (round 130)
+
+A page in docs/teams/ holds a few hundred measured numbers, and a changed
+rule, kit, build or list moves most of them. `node scripts/team-pages.ts`
+plays them again and writes them into the page; the words stay whoever's
+wrote them. Three pieces:
+
+- **A marker behind the number**, a comment GitHub doesn't show:
+  `74,527<!--casual logs-->` is what the case `casual` deals for the player
+  `logs`. `--help` lists the kinds. A number without one is the page's own:
+  a gear table of `efsim gear`, a round's history, a round figure in a
+  sentence.
+- **`<page>.forms`** beside the page ("Many lists in one file"): every case
+  the markers name, with its seeds. A marker without its case fails, and so
+  does a case nobody asks for, or one whose scenario has no start from zero
+  energy: every number is of both starts.
+- **The page's first line**, a comment as well: the commit, the seeds, and
+  what the numbers are made of, a hash each: the lists, the builds with the
+  enemy, the players, what the kits compile to, and the core. `--check` makes
+  them again without playing a fight and says per page what has changed;
+  premerge prints it. Without a page's name the script plays only the pages
+  that are behind.
+
+After a fill it prints the numbers whose words may no longer fit: a gain
+with another sign or on the other side of two standard errors, a share or
+gain moved by more than a point, a DPS by more than 1%. The words, the bold
+and a table's order are for whoever fills the page to put right.
+
+The check doesn't see everything: how the script itself sums runs up isn't
+in it, nor a number changed by hand, and a changed comment in the core's Rust behind code on the same line
+counts as a change.
 
 ### Diagnosis, marginal values, gear on rules (phase 2, 2026-11-16)
 

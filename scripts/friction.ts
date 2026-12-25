@@ -591,7 +591,7 @@ export function checksLine(commits: readonly string[], runs: CheckRuns): string 
   const last = steps.at(-1);
   const suites = steps
     .filter(({ commit }) => commit === last?.commit)
-    .map((s) => `${s.step}${s.rerun ? " again" : ""} ${s.ok ? "passed" : s.timeouts ? `timed out in ${s.timeouts} file(s)` : "FAILED"} (${s.files} files, ${Math.round(s.ms / 60_000)} min)`);
+    .map((s) => `${s.step}${s.rerun ? " again" : ""} ${s.ok ? "passed" : s.timeouts ? `timed out in ${s.timeouts} file(s)` : `FAILED${s.failed ? ` in ${s.failed.join(", ")}` : ""}`} (${s.files} files, ${Math.round(s.ms / 60_000)} min)`);
   return `snapshots:update: ${snapshot ? `a full run at ${short(snapshot)} (its verdict line: from the hand-back)` : "no full run recorded"}; premerge: ${last ? `${suites.join(", ")} at ${short(last)}` : "no suite recorded"}; identity: (verdict, or not run: from the hand-back)`;
 }
 

@@ -30,6 +30,9 @@ c0ff2190, merged in 1632d556. Times are from the run's own record (08:10 to
   (Yvonne's flight had its own at 12:20; premerge ended at 13:48). The new record is one more
   describing extra: kept answers don't have it until `--fresh`.
 
+Closed by round 132, 0fad5859: an early `premerge --only test,logs`, which lint:changed's last lines name after a changed
+timing rule, kit or lean core, finds them in one run; (a) and (b) declined for that, one episode each.
+
 ## 2. A projectile's landing frame can't be checked with the views we have: they give back what the kit says
 
 - **What happened:** the data gives a LaunchProjectile its frame and no speed, and
@@ -97,6 +100,9 @@ c0ff2190, merged in 1632d556. Times are from the run's own record (08:10 to
 - **Files:** tests/setup-shared-data.ts, scripts/test-order.ts (new), scripts/vitest-progress.ts, scripts/premerge.ts
 - **Why it helps:** "passes alone, fails in premerge" becomes one command. Only
   slot.test.ts uses `vi.mock` today, so (a) is cheap now.
+
+Closed by round 132, 3cf69b80: ESLint refuses `vi.mock` but where a file says how it gives the functions back; (b) and (c)
+declined, since no other file can leave one.
 
 ## 5. The journal took a number nobody had measured
 

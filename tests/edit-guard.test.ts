@@ -1,6 +1,6 @@
 // The safe path for text edits and its guards (improvement round 9: a multi-line `python3 -c` or a heredoc slipped
 // through in three agent rounds of four, once writing a shell's empty command substitutions into a doc):
-// scripts/edit.ts (exact replacements from an edits file), scripts/check-links.ts damagedText (the damage's shapes in
+// scripts/edit.ts (exact replacements from an edits file), scripts/damaged-text.ts damagedText (the damage's shapes in
 // a doc) and scripts/bash-guard.ts (the hook that refuses the forms).
 import { describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
@@ -10,7 +10,8 @@ import { join } from "node:path";
 import { amendRefusal, chained, cleanMessage, commitParts, contentHash, droppedExportRefusal, exportedNames, freshMessageFile, guardCopy, importedNamesFrom, KEPT_RECORDS_ENV, LINT_PASS_FILE, lockedViewRefusal, namedFixtures, passRecord, pendingCostsRefusal, recentCommits, refusal, refusalText, staleMessage, typedSource, uncheckedCommitRefusal, unknownPathRefusal, viewLogsLeft, viewRoot, zmdlogsView, type RecentCommit } from "../scripts/bash-guard.ts";
 import { cachedWork, cachedWorkLine, viewLockKind } from "../packages/cli/src/viewlock.ts";
 import { REPLAYING } from "../packages/cli/src/commands/zmdlogs.ts";
-import { damagedDocs, damagedText } from "../scripts/check-links.ts";
+import { damagedDocs } from "../scripts/check-links.ts";
+import { damagedText } from "../scripts/damaged-text.ts";
 import { applyEdits, editStatus, editsDiff, isEditsText, parseEdits, reverseEdits } from "../scripts/edit.ts";
 import { tempRepo } from "./helpers/git-repo.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -223,6 +224,11 @@ describe("scripts/bash-guard.ts", () => {
 
   it("lets plain commands through", () => {
     for (const c of ["python3 -I scratch/patch.py", "python3 -I -c \"print(1)\"", "node scratch/x.ts --flag", "node scripts/edit.ts scratch/e.txt", "git commit -F scratch/msg.txt -- docs", "npx vitest run tests/x.test.ts -t \"a << b\"".replace("<< b", "<<1"), "echo $((1 << 2))", "bash scratch/x.sh"]) expect(refusal(c), c).toBeUndefined();
+  });
+
+  it("refuses a job started with &, and no other use of the sign", () => {
+    for (const c of ["node scratch/a.ts 5 &", "node a.ts & node b.ts & wait", "node a.ts > a.log 2>&1 &", "(sleep 5; ls)&", "nohup node a.ts&", "node a.ts & # later", "ls\nnode a.ts &\nls"]) expect(refusal(c), c).toMatch(/^a job started with &/);
+    for (const c of ["ls && ls", "ls 2>&1 | tail", "ls &> a.log", "ls &>> a.log", "ls >& a.log", "ls |& tail", "cat <&3", "rg 'a & b' docs", 'rg "a & b" docs', "echo a \\& b", "ls # a & b", "curl 'http://x/?a=1&b=2'", "echo a#b && ls", "echo $((5 & 3))", "echo $(( (a & b) | (c & (d | 1)) ))", "if (( x & 1 )); then ls; fi", "case $x in a) ls ;& b) ls ;;& c) ls ;; esac", 'echo "$(rg "a & b" docs)"', 'echo "$(rg "(a & b)" docs) $(ls)"']) expect(refusal(c), c).toBeUndefined();
   });
 
   // Round 32 (the round-33-stages report point 1): `ls … | head` on the raw-detail cache printed hold-out battle ids.

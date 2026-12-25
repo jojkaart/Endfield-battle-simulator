@@ -5,12 +5,16 @@ import { join } from "node:path";
 import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
+import { formRow, readForms } from "../forms.ts";
 import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
+
+/** What the table of a forms file's cases takes. */
+const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "player", "duration", "reaction", "seeds", "first-seed", "assume", "json"]);
 
 export default command({
   name: "rules",
@@ -49,6 +53,12 @@ export default command({
                                           -zero companion, else it without its startEnergy; --also none: the given
                                           starts alone), the same table, the changes paired seed by seed against the
                                           first case; --variant plays each case under readings too
+  efsim rules [<scenario.json>] --forms <x.forms>[:<case>,<case>…]   Many lists written in one file, one line a
+                                          rule, most of them another case with a rule changed (docs/design/rules.md
+                                          "Many lists in one file"; docs/teams/*.forms are the team pages'): the same
+                                          table, all paired against the first; a case without a scenario of its own
+                                          plays the given one; the file's seeds are the pages', not this table's. One
+                                          case with --out <file>: written as a rules file, not played
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  The player model (default tight, the one --reaction
                                           delay for every cue; efsim player prints them): the report, --compare,
                                           several lists or cases, and --guided
@@ -153,6 +163,7 @@ export default command({
     "scenario-variant": { type: "string", multiple: true, default: [] },
     "controlled-variant": { type: "string", multiple: true, default: [] },
     "build-variant": { type: "string", multiple: true, default: [] },
+    forms: { type: "string" },
     format: { type: "boolean", default: false },
     priorities: { type: "boolean", default: false },
     guided: { type: "boolean", default: false },
@@ -170,11 +181,6 @@ export default command({
   },
   run: async (ctx) => {
     const { values, data } = ctx;
-    // Cases on teams of their own, `<scenario.json>:<rules.json>` each; one alone is the plain two arguments.
-    const pairs = ctx.args.flatMap((a) => splitCase(a) ?? []);
-    if (pairs.length && pairs.length < ctx.args.length) throw new Error(`rules: every case is <scenario.json>:<rules.json>, or none is (${ctx.args.find((a) => !splitCase(a))} isn't)`);
-    const args = pairs.length ? [pairs[0]?.scenario as string, ...pairs.map((p) => p.rules)] : ctx.args;
-    if (pairs.length === 0) ctx.need(2, { atLeast: true });
     const player = readPlayer(values.player);
     const positive = (v: string | undefined, name: string, whole = false) => {
       if (v === undefined) return undefined;
@@ -184,13 +190,46 @@ export default command({
     };
     const reaction = values.reaction === undefined ? undefined : Number(values.reaction);
     if (reaction !== undefined && !(reaction >= 0)) throw new Error("--reaction must be a number of seconds ≥ 0");
+    const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
+    const playTable = (scenario: TimelineScenario, rows: readonly TableRow[], second?: { readonly scenario: TimelineScenario; readonly label: string }) =>
+      rulesTable(data(), scenario, rows, {
+        ...opt("seconds", positive(values.duration, "duration")),
+        ...opt("reactionSeconds", reaction),
+        ...opt("seeds", positive(values.seeds, "seeds", true)),
+        ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
+        ...(second && { also: second }),
+        ...(player ? { player } : {}),
+        json: values.json,
+        progress: (line) => process.stderr.write(line + "\n"),
+      });
+    if (values.forms !== undefined) {
+      const given = Object.entries(values).filter(([name, value]) => !FORMS_OPTIONS.has(name) && value && !(Array.isArray(value) && value.length === 0)).map(([name]) => `--${name}`);
+      if (given.length > 0 || ctx.args.length > 1) throw new Error(`rules --forms plays a file's cases as a table: not with ${given.length > 0 ? given.join(", ") : "a rules file"}`);
+      const forms = readForms(values.forms);
+      const rows = forms.map((form) => formRow(data(), form, read, ctx.args[0]));
+      const [first] = rows;
+      if (!first) throw new Error(`${values.forms}: no case in it`);
+      if (values.out !== undefined) {
+        if (rows.length > 1) throw new Error("--out writes one case: --forms <file>:<case>");
+        writeFileSync(values.out, ruleListText(data(), first.list));
+        return `Wrote ${values.out} (the case ${first.label}).`;
+      }
+      if (rows.length < 2) throw new Error("--forms plays cases against the first: name two at least, or one with --out");
+      const second = rows.every(({ alsoScenario }) => alsoScenario);
+      return playTable(first.scenario, rows, second ? { scenario: first.alsoScenario as TimelineScenario, label: "each scenario from zero energy" } : undefined);
+    }
+    // Cases on teams of their own, `<scenario.json>:<rules.json>` each; one alone is the plain two arguments.
+    const pairs = ctx.args.flatMap((a) => splitCase(a) ?? []);
+    if (pairs.length && pairs.length < ctx.args.length) throw new Error(`rules: every case is <scenario.json>:<rules.json>, or none is (${ctx.args.find((a) => !splitCase(a))} isn't)`);
+    const args = pairs.length ? [pairs[0]?.scenario as string, ...pairs.map((p) => p.rules)] : ctx.args;
+    if (pairs.length === 0) ctx.need(2, { atLeast: true });
     const price = values.price === undefined ? undefined : Number(values.price);
     if (price !== undefined && !(price >= 0)) throw new Error("--price must be ≥ 0");
     const objective = values.objective;
     if (objective !== undefined && objective !== "mean" && objective !== "first") throw new Error("--objective is mean or first");
     // The second start: --also, else the zero-energy companion; "none" for none.
     const also = values.also === "none" ? undefined : (values.also ?? zeroCompanion(args[0] as string));
-    const alsoScenario = () => underAssume(withBattleOptions(values, readScenario(also as string)), parseAssume(data(), values.assume));
+    const alsoScenario = () => read(also as string);
     // Several lists (or a folder, or --priorities): the table of them on common seeds and both starts (rulesTable).
     const isDir = (p: string) => {
       try {
@@ -207,7 +246,6 @@ export default command({
     // variant with the second start's start energy (variantSecondStart). Round 71 (the si-mimino-rossi-endmin-team
     // report point 5): variants derived from both starts, no file; point 3: --guided scores a list on them all.
     const scenarioVariants = (scenario: TimelineScenario): ScenarioVariant[] => {
-      const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
       const scenarios: ScenarioVariant[] = values["scenario-variant"].map((f) => {
         const own = also ? zeroCompanion(f) : undefined;
         return { label: f, scenario: read(f), ...(also ? { alsoScenario: own ? read(own) : variantSecondStart(read(f), alsoScenario()) } : {}) };
@@ -225,8 +263,7 @@ export default command({
     if (!values.guided && (args.length > 2 || isDir(args[1] as string) || values.priorities || values.variant.length || values["scenario-variant"].length || derived)) {
       for (const o of ["compare", "out", "format", "assumptions", "by-kind", "contribution"] as const) if (values[o]) throw new Error(`--${o} plays one list: not with several lists, --priorities, --variant, --scenario-variant, --controlled-variant or --build-variant`);
       const files = listFiles();
-      const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
-      const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
+      const scenario = read(args[0] as string);
       const cases = pairs.length > 1 ? teamCases(pairs, read, values.also !== "none") : [];
       const caseSecond = cases[0]?.alsoScenario;
       let rows: TableRow[] = cases.length ? cases : files.map((f) => ({ label: f, list: readRuleList(f) }));
@@ -243,16 +280,8 @@ export default command({
       // stderr with --json, whose stdout is JSON lines only (round 72, the round-71-rules-searches report point 4).
       const notes = variantNotes(scenarios);
       if (values.json) for (const n of notes) process.stderr.write(`${n}\n`);
-      const table = rulesTable(data(), scenario, rows, {
-        ...opt("seconds", positive(values.duration, "duration")),
-        ...opt("reactionSeconds", reaction),
-        ...opt("seeds", positive(values.seeds, "seeds", true)),
-        ...opt("firstSeed", positive(values["first-seed"], "first-seed", true)),
-        ...(cases.length ? (caseSecond ? { also: { scenario: caseSecond, label: "each scenario from zero energy" } } : {}) : also ? { also: { scenario: alsoScenario(), label: also } } : {}),
-        ...(player ? { player } : {}),
-        json: values.json,
-        progress: (line) => process.stderr.write(line + "\n"),
-      });
+      const given = also ? { scenario: alsoScenario(), label: also } : undefined;
+      const table = playTable(scenario, rows, cases.length === 0 ? given : caseSecond && { scenario: caseSecond, label: "each scenario from zero energy" });
       return values.json || notes.length === 0 ? table : `${table}\n\n${notes.join("\n")}`;
     }
     if (values.json && (values.format || values.guided)) throw new Error(`--json is the report's record: not with --${values.format ? "format" : "guided"}`);
@@ -267,7 +296,7 @@ export default command({
       for (const o of ["compare", "format", "by-kind", "contribution", "priorities"] as const) if (values[o]) throw new Error(`--${o} is not a --guided option`);
       if (values.variant.length) throw new Error("--variant is the table's: --guided searches under the readings --assume gives");
       const count = wholeAtLeast;
-      const scenario = underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume));
+      const scenario = read(args[0] as string);
       const team = scenario.team.map((b) => b.operator);
       const files = listFiles();
       const scenarios = scenarioVariants(scenario);
@@ -330,7 +359,7 @@ export default command({
     }
     if (values.ladder) throw new Error("--ladder goes with --guided");
     for (const o of ["out", "price"] as const) if (values[o] !== undefined) throw new Error(`--${o} goes with --guided${o === "out" ? " or --format" : ""}`);
-    return rulesCommand(data(), underAssume(withBattleOptions(values, readScenario(args[0] as string)), parseAssume(data(), values.assume)), readRuleList(args[1] as string), args[1] as string, {
+    return rulesCommand(data(), read(args[0] as string), readRuleList(args[1] as string), args[1] as string, {
       ...opt("seconds", positive(values.duration, "duration")),
       ...opt("reactionSeconds", reaction),
       ...(player ? { player } : {}),

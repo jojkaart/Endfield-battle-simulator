@@ -1,0 +1,53 @@
+// Estella, Si, Akekuri, Arcane
+// What the page's numbers are of (scripts/team-pages.ts; the notation: docs/design/rules.md "Many lists in one file").
+
+@scenario examples/estella-si-akekuri-arcane
+@seeds 512 from 400001
+@seeds 128 from 400001 for 0.1 0.2 0.45 0.6
+@seeds 32 from 500001 for shares
+
+# list
+file: examples/estella-si-akekuri-arcane.rules.json
+# fast
+file: examples/variants/estella-si-akekuri-arcane-precise.rules.json
+# list-old
+file: d263f94e:examples/estella-si-akekuri-arcane.rules.json
+# fast-old
+file: d263f94e:examples/variants/estella-si-akekuri-arcane-precise.rules.json
+
+// What each part is worth
+@seeds 160 from 31001
+# si-ult-ready
+= list
+1 Si.u Estella.u: u:Si > Si.u
++2 Akekuri.u: stag > Estella.u
+# estella-first
+= list
+1 Si.u Estella.u: stag > Estella.u Si.u
+# bar-90
+= list
+1 Si.u Estella.u: stag|stg>=90 > Si.u Estella.u
+# akekuri-ult-staggered
+= list
+2 Akekuri.u: u:Akekuri & stag > Akekuri.u
+# arcane-ult-staggered
+= list
+9 Arcane.u: u:Arcane & stag > Arcane.u
+# arcane-combo-alone
+= list
+5 Arcane.c Estella.b: c:Arcane > Arcane.c
+# si-battle-100
+= list
+7 Si.b: !bf:Si.artful_intent > Si.b
+# si-battle-200
+= list
+7 Si.b: sp>=200 & !bf:Si.artful_intent > Si.b
+# akekuri-battle-150
+= list
+8 Akekuri.b: sp>=150 & !bf:Akekuri.zone_hold > Akekuri.b
+# akekuri-battle-250
+= list
+8 Akekuri.b: sp>=250 & !bf:Akekuri.zone_hold > Akekuri.b
+# no-akekuri-battle
+= list
+-8 Akekuri.b

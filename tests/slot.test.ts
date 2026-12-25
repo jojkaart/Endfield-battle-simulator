@@ -19,6 +19,7 @@ import { fixedRules } from "./helpers/rule-lists.ts";
 
 // The next test file runs in the same worker with the same modules (vitest.config.ts: isolate false), guided.ts holding
 // this file's exampleChecks: each stands for the real one, and does again once this file is through.
+/* eslint-disable no-restricted-properties -- mockReset below, not restoreAllMocks, gives a vi.fn(real) its real one back */
 vi.mock("../packages/cli/src/guided.ts", async (original) => {
   const real = await original<{ guidedSearch: typeof guidedSearch }>();
   return { ...real, guidedSearch: vi.fn(real.guidedSearch) };
@@ -27,6 +28,7 @@ vi.mock("../packages/cli/src/ruleruns.ts", async (original) => {
   const real = await original<{ exampleChecks: typeof exampleChecks }>();
   return { ...real, exampleChecks: vi.fn(real.exampleChecks) };
 });
+/* eslint-enable no-restricted-properties */
 afterAll(() => {
   vi.mocked(guidedSearch).mockReset();
   vi.mocked(exampleChecks).mockReset();

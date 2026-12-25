@@ -65,7 +65,7 @@ export function listOf(data: GameData, { rules, bare }: Case, team: TimelineScen
 }
 
 /** Each press of a list once, asking for nothing but its own button; a battle skill from the SP its rule names. */
-function bareList(list: RuleList): RuleList {
+export function bareList(list: RuleList): RuleList {
   const seen = new Set<string>();
   const rules = list.rules.flatMap((rule): PolicyRule[] => {
     const [step] = stepsOf(rule);

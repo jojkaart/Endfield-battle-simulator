@@ -8,7 +8,11 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-25: All four ultimates together beside Gilberta: free efficiency pays, gear can't give it](2026-12-25-15-all-four-ultimates-together-beside-gilberta-free-efficiency.md)
 - [2026-12-25: Round 131: is the contribution report's credit the damage a team gains by an operator?](2026-12-25-14-round-131-is-the-contribution-report-s-credit-the-damage-a.md)
+- [2026-12-25: Fast lists again after round 129: Liino's, and a plain one beside Gilberta](2026-12-25-13-fast-lists-again-after-round-129-liino-s-and-a-plain-one.md)
+- [2026-12-25: Round 132: what a change breaks, asked for early and found in one run](2026-12-25-12-round-132-what-a-change-breaks-asked-for-early-and-found-in.md)
+- [2026-12-25: Round 130: the team pages' numbers by script](2026-12-25-11-round-130-the-team-pages-numbers-by-script.md)
 - [2026-12-25: Round 129: Liino in Wulfgard's slot, her volley in the air, and what an attack press casts](2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md)
 - [2026-12-25: Round 126: every team's list again, for one ultimate at a time](2026-12-25-09-round-126-every-team-s-list-again-for-one-ultimate-at-a-time.md)
 - [2026-12-25: Round 128: why the unaided simulation refuses what players pressed](2026-12-25-08-round-128-why-the-unaided-simulation-refuses-what-players.md)

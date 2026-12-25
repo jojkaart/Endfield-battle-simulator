@@ -16,7 +16,9 @@
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
-//   the top-level *.md files. A prose message citing "docs/x.md" has spaces and adds nothing. fixtures/ enters as one
+//   the top-level *.md files. One file named whole adds that file alone, a doc also from the module's own place
+//   ("../../docs/x.md"); an example adds the folder, since a scenario names its builds' files (round 132). A prose
+//   message citing "docs/x.md" has spaces and adds nothing. fixtures/ enters as one
 //   tree id: nothing under it is listed or read here. tests/snapshots is read file by file where the closure names its
 //   files (snapshotReads: "examples.json", a piece a name is joined from), the folder whole where a closure file lists
 //   it, builds a path under it or hands a snapshot reader a name that isn't a literal (round 62, the round-60-test-reach
@@ -577,14 +579,16 @@ export class ImportGraph {
   }
   private foldersOf(f: string): Set<string> {
     const named = new Set<string>();
-    for (const lit of this.info(f).literals) {
-      if (/\.ts$/.test(lit) && (this.resolve(f, lit) ?? this.resolve(f, `@root/${lit}`))) continue;
+    for (const written of this.info(f).literals) {
+      if (/\.ts$/.test(written) && (this.resolve(f, written) ?? this.resolve(f, `@root/${written}`))) continue;
+      // A doc from the module's own place ("../../docs/accuracy.md") as from the top.
+      const lit = written.replace(/^(?:\.\.\/)+(?=docs\/)/, "");
       for (const folder of FOLDERS) {
         const last = folder.split("/").pop() as string;
         if (lit.startsWith(`${folder}/`)) {
-          // One file named whole ("docs/accuracy.md"): that file, not its folder.
+          // One file named whole ("docs/accuracy.md"): that file, not its folder. An example names others: its builds.
           const rest = lit.slice(folder.length + 1);
-          named.add(!rest.includes("$") && /\.\w+$/.test(rest) ? lit : folder);
+          named.add(!rest.includes("$") && /\.\w+$/.test(rest) && folder !== "examples" ? lit : folder);
         } else if (lit === last || lit === folder || lit.includes(`/${folder}/`) || lit.endsWith(`/${folder}`) || (folder.includes("/") && lit.includes(folder))) named.add(folder);
       }
     }

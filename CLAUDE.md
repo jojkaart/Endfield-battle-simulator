@@ -447,12 +447,12 @@ without importing it, "too common", by its importers, `--related
 --named` too; after them the test files naming an exported caller of a
 changed function, one hop, callersOf, round 84) within 30 s of their
 premerge times, a changed source's
-own test file (tests/<base>.test.ts) beside that budget, the rest named
-(`--named-budget <s>`, 0 names them only); a test file that passed at
+own test file (tests/<base>.test.ts) beside that budget
+(`--named-budget <s>`); its last lines: the commands still to run
+(lint-changed.ts restLines); a test file that passed at
 the same inputs, here or in premerge, isn't run again, nor by premerge
 after a pass here (round 110); files that only timed out re-run alone
-with a 300 s timeout, as in premerge; a tests/slow/ file is named, never
-run; a failure a later commit mends:
+with a 300 s timeout, as in premerge; a failure a later commit mends:
 `-- --expect "<words of its line>"`, never `--no-verify`, which hides
 the next one too (round 110); a changed file whose code an
 added file took runs the tests quoting its path, moveSources; a line at
@@ -483,27 +483,25 @@ when BuffReplay or tests/helpers/replay.ts changed, and
 a changed kit file's game buffs whose applying hits or triggers changed
 (scripts/kit-appliers.ts: the log check reads a game buff's appliers, so
 a log-only correction takes a kit buff of its own)).
-After a
-change to the engine's timing rules (packages/engine/src/timeline/, kit
-timing): smoke --examples before the first measure of a timeline/ change
-(measure runs it itself before it queues one and refuses a broken
-example, `--no-smoke-first` queues anyway; round 70); `npm run smoke`
+A change to a timing rule, a kit or the lean core takes two runs, which
+lint:changed names: once the behaviour is final and committed, before
+the last measure, `node scripts/premerge.ts --only test,logs` (every
+failure in one run, its passes premerge's; round 132), and before the
+first measure, table or search `npm run smoke`
 (`npm run smoke -- --examples`: every example
 played outside the lock, seconds, the tests reading a failing one;
 `--examples --assume <id>=<r>`: each example's total under the readings
-beside its default, and the readings' readers; under
-2 min: kit tests, loop searches, the
-owner's rules check, the examples; it prints the test files outside its
+beside its default, and the readings' readers; 2 to
+3 min: the tests that play whole fights; it prints the test files outside its
 own that name what the change touched, and, from a kept measure of its
 code (else of the nearest first-parent ancestor's within 30 commits, said
 so) against the merge base (the answer cache, nothing replayed), the
 logs the change moved with the tests replaying them, `--named` runs
 both, and says
 when a timeline/ or assumptions.ts change reaches the whole suite, at
-queue time: then stop it and run premerge; it also runs the tests that
+queue time; it also runs the tests that
 read a changed example by path, test-inputs.ts `--related`'s "by path"
-group: tests/team-order, tests/repair)
-before premerge; an example that stops
+group: tests/team-order); an example that stops
 playing: `npm run -s efsim -- repair examples/<file> --write`
 (`simulate` and `repair` read `<ref>:examples/<file>`, its builds at
 that commit, under scratch/at-files/: an example's earlier version)
@@ -554,7 +552,9 @@ casual]` (docs/design/rules.md "Who fits this slot": 40 min for the
 whole roster, no lock, taken up again where it was stopped; the
 owner's operators and builds in examples/roster.json, a changed build
 changed there or in the file it names; a gap under 5% is "can't
-tell"; round 125); `--json`: the
+tell"; round 125); many forms of a list: `efsim rules <scenario>
+--forms <file>` (docs/design/rules.md "Many lists in one file": a line
+a rule, a form another one with a rule changed; round 130); `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
@@ -612,7 +612,16 @@ with a rules file (five: Estella, Ink Melt, Si-Mimino-Rossi-Endmin,
 Typhoeus-Kay, Typhoeus-Perlica; a `--team` that leaves out one whose
 kits changed says so; rules.ts `exampleTeams`, which
 tests/policy-checks.test.ts and policy-stepping read too: a new team's
-steps are docs/design/rules.md "Adding an example team", round 71). A
+steps are docs/design/rules.md "Adding an example team", round 71). The
+numbers of a page of docs/teams/ with a comment behind them are written by
+`node scripts/team-pages.ts [<page>…]` (background mode, 3 to 12 min a page,
+one thread, no lock) from the page's cases in `<page>.forms`, never by hand;
+`--check` (seconds, premerge prints it) says which pages a changed list,
+build, kit, player or core left behind; after a round that changes one they
+are filled once, at its merge, and whoever fills them reads again the words
+around each number the fill prints (docs/design/rules.md "The team pages'
+numbers", round 130). A list put into an example goes on with its page: a
+.forms line whose rule number now means another rule is refused. A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
@@ -665,7 +674,8 @@ cloneState, never a bare `structuredClone` (a HitLog loses its
 prototype), its landings through `landedHits` / `hitCount`, never
 `st.hits`; a rules list of a fixed shape:
 rule-lists.ts fixedRules, never an example's list, which the searches
-keep improving; a played fight's assertion is its claim's bound, never one
+keep improving (tests/example-list-readers.test.ts: a file that reads one
+says why there, round 130); a played fight's assertion is its claim's bound, never one
 seed's frame; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
@@ -1673,7 +1683,8 @@ complex to verify"):
   index's text: move first, edit after, and commit by the pathspecs of
   both folders, `-- docs/friction docs/friction-done`). Commit in a
   call of its own once the checks passed, never chained after them (the
-  guard refuses TypeScript so). The words
+  guard refuses TypeScript so), and read its answer before the next call:
+  a refused commit doesn't stop a measure sent with it. The words
   `source`, `eval` and `exec` are refused anywhere in a command, as an
   argument too (`node scratch/x.ts source` was): name things otherwise.
 - Never a heredoc or a multi-line `python3 -c`, even where one has worked
@@ -1701,7 +1712,7 @@ complex to verify"):
   jq-like path, `[id=…]`; `[*]` and `[?field=value]` name several nodes,
   one edit each, printed as a diff; only the changed node's lines rewritten, in the
   file's style).
-  `npm test` flags a doc with that damage's shapes (scripts/check-links.ts
+  `npm test` flags a doc with that damage's shapes (scripts/damaged-text.ts
   damagedText); `node scripts/bash-guard.ts --check '<cmd>'` says whether
   a command is one of the forbidden forms, and the same script runs as a
   PreToolUse hook on every Bash call (.claude/settings.json, the owner
@@ -1742,8 +1753,8 @@ complex to verify"):
   lists, round 73); a probe is typechecked
   and linted and answers `--help` from its header before any work
   (tests/script-help.test.ts).
-- Long runs: start them with the Bash tool's background mode (never `&` or
-  `nohup`: such a job can't be stopped, and `pkill` is off limits; the
+- Long runs: start them with the Bash tool's background mode (never `&`,
+  which the guard refuses, or `nohup`; `pkill` is off limits; the
   bash guard refuses a foreground zmdlogs view that takes the lock,
   `--all` or more than ten fixtures, naming the background form; a view
   reading measure's kept records, `resources|decisions|gates|unaided --all

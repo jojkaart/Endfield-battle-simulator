@@ -11,10 +11,11 @@
 //   - the registry checks the change calls for (registry-checks.ts: tests no import leads to);
 //   - the test files naming a declaration a changed script or package changed, then those naming an exported caller of
 //     a changed function (test-inputs.ts namedTestsOf), the quickest first within NAMED_BUDGET_S of their premerge
-//     times, a changed source's own test file beside the budget; the rest are named, to run before premerge;
+//     times, a changed source's own test file beside the budget;
 //   - the test files quoting the path of a file whose code an added file took (moveSources);
 //   - the typecheck (vitest strips types), incremental;
-//   - notes: no journal entry yet, a new test file another live worktree adds too.
+//   - notes: no journal entry yet, a new test file another live worktree adds too;
+//   - what is still to run before the last measure, and its commands (restLines).
 //
 // A test file that passed at the same inputs isn't run again (round 110, the round-84-c-rules report point 5): the key
 // is premerge's (test-inputs.ts inputKeys), at the working tree, and the passes are kept in one file
@@ -26,7 +27,7 @@
 // checks), without which the guard refuses a commit of TypeScript.
 //
 // Usage: npm run lint:changed [-- <base-ref>] [--named-budget <s>] [--expect <words>]… [--paths <file|folder/>…]
-//          --named-budget: the named tests' seconds, 30 by default, 0 names them only
+//          --named-budget: the named tests' seconds, 30 by default, 0 runs none of them
 //          --expect: a test or an example whose name holds the words may fail (a later commit mends it); by its error,
 //          "<file>: <words of the error's first line>"; a failure of anything else still fails the run
 //          --paths: only those of the changed files, e.g. a commit's pathspecs, while another change in the tree fails;
@@ -45,8 +46,8 @@ import { kitApplierReport } from "./kit-appliers.ts";
 import { missingJournal } from "./premerge.ts";
 import { registryChecks, type RegistryCheck } from "./registry-checks.ts";
 import { sameNewTests } from "./runstate.ts";
-import { inSmoke, reachesAll } from "./smoke.ts";
-import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, sameInputs, suiteFiles, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan } from "./test-inputs.ts";
+import { BOTH_SUITES, movesFights, reachesAll } from "./smoke.ts";
+import { callerWords, declarations, ImportGraph, inputKeys, logCheckTests, logReach, namedTestsOf, passedBefore, passKey, pathPinningTests, readFilePasses, recordFilePasses, sameInputs, testFilePassesFile, textAt, tooCommonLine, treeAt, unregisteredScan } from "./test-inputs.ts";
 import { latestTimes, readTimes, timesFile } from "./test-times.ts";
 import { failingWords, readRun, RERUN_ARGS, RERUN_ENV, rerunCommand, SLOW_FILE_S, type Failing, type RunRecord } from "./vitest-progress.ts";
 import { printHelp } from "./usage.ts";
@@ -124,20 +125,24 @@ export function examplesDue(changed: readonly string[]): string | undefined {
   return parts.length ? parts.join(" and ") : undefined;
 }
 
+/** The seconds up to which restLines gives the files themselves to run, not both suites. */
+const REST_BY_NAME_S = 120;
+
 /**
- * The logs suite's files a run leaves (`slow`), by their premerge seconds (round 127, the round-124-ultimates-in-turn
- * report point 2: 14 files in one line without a time, one of them of nine minutes, and none was run; the 24 s one had
- * been broken for an hour and a half): the command for those of SLOW_FILE_S and less, cheapest first, then the rest.
+ * What is still to run, each command on a line of its own. A change that moves fights can turn a test nothing names:
+ * smoke, then both suites. For any other, `rest`, the test files it reaches that a run left without a pass at this code
+ * (`times`: their premerge seconds). Round 132: the names stood in lines of up to 300 files in the middle of the output,
+ * nobody ran them, and premerge found the failures one a run.
  */
-export function slowLines(slow: readonly string[], times: ReadonlyMap<string, number>): string[] {
-  const s = (f: string) => times.get(f) ?? Infinity;
-  const sorted = [...slow].sort((a, b) => s(a) - s(b) || a.localeCompare(b));
-  const quick = sorted.filter((f) => s(f) <= SLOW_FILE_S);
-  const long = sorted.filter((f) => s(f) > SLOW_FILE_S);
-  return [
-    ...(quick.length ? [`lint:changed: not run here, ${quick.length} quick file(s) of the logs suite, ~${Math.round(quick.reduce((sum, f) => sum + s(f), 0))} s in all: run them now: npx vitest run --config vitest.logs.config.ts ${quick.join(" ")}`] : []),
-    ...(long.length ? [`lint:changed: not run here, the logs suite's long files (premerge runs them): ${long.map((f) => `${f} (${times.has(f) ? `~${Math.round(s(f))} s` : "no time known"})`).join(", ")}`] : []),
-  ];
+export function restLines(fights: boolean, rest: readonly string[], times: ReadonlyMap<string, number>): string[] {
+  const early = `  ${BOTH_SUITES}   (background mode, once the behaviour is final and committed, before the last measure: one run names every failure, and premerge takes its passes)`;
+  if (fights) return ["lint:changed: the change moves fights, which can turn tests that nothing here names. Still to run, in this order:", "  npm run smoke   (2 to 3 min, before a measure, a table or a search is played with it)", early];
+  if (!rest.length) return [];
+  const isSlow = (f: string) => f.startsWith("tests/slow/");
+  const seconds = rest.reduce((sum, f) => sum + (times.get(f) ?? (isSlow(f) ? SLOW_FILE_S : UNTIMED_S)), 0);
+  const [fast, slow] = [rest.filter((f) => !isSlow(f)), rest.filter(isSlow)];
+  const byName = [...(fast.length ? [`  npx vitest run ${fast.join(" ")}`] : []), ...(slow.length ? [`  npx vitest run --config vitest.logs.config.ts ${slow.join(" ")}`] : [])];
+  return [`lint:changed: ${rest.length} test file(s) the change reaches have no pass at this code, ~${seconds < 90 ? `${Math.round(seconds)} s` : `${Math.round(seconds / 60)} min`} in one thread:`, ...(seconds <= REST_BY_NAME_S ? byName : [early])];
 }
 
 /**
@@ -388,13 +393,13 @@ export function ownTest(test: string, sources: readonly string[]): boolean {
 
 /**
  * The named test files lint:changed runs within `budgetS` of their recorded premerge times (`times`: file → seconds,
- * UNTIMED_S where none), the quickest first; the rest with why. A changed
+ * UNTIMED_S where none), the quickest first, and the rest (`left`). A changed
  * source's own test file (ownTest over `sources`) runs beside the budget, whatever its time (`own`; round 68,
  * the round-66-tests-reach report point 2: every commit to test-inputs.ts left tests/test-inputs.test.ts, ~17 s, out).
  * Those in `via` (reached through a changed function's callers: round 84) come after the ones naming the change.
  */
-export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number, sources: readonly string[] = [], via: ReadonlySet<string> = new Set()): { readonly run: readonly string[]; readonly left: readonly { readonly file: string; readonly why: string }[]; readonly own: readonly string[] } {
-  const left: { file: string; why: string }[] = [];
+export function budgetedTests(named: readonly string[], times: ReadonlyMap<string, number>, budgetS: number, sources: readonly string[] = [], via: ReadonlySet<string> = new Set()): { readonly run: readonly string[]; readonly left: readonly string[]; readonly own: readonly string[] } {
+  const left: string[] = [];
   const run: string[] = [];
   const own: string[] = [];
   let used = 0;
@@ -406,7 +411,7 @@ export function budgetedTests(named: readonly string[], times: ReadonlyMap<strin
       own.push(f);
       run.push(f);
     }
-    else if (used + est(f) > budgetS) left.push({ file: f, why: `~${Math.round(est(f))} s, past the ${budgetS} s budget` });
+    else if (used + est(f) > budgetS) left.push(f);
     else {
       run.push(f);
       used += est(f);
@@ -565,8 +570,8 @@ async function main(argv: string[]): Promise<number> {
     if (r.status !== 0) failItems("node scripts/smoke.ts --examples", brokenExamples(r.stdout), (left) => `${left.length || "no"} example(s) named above: npm run -s efsim -- repair examples/<file>`);
   }
   const ran = new Set<string>();
-  // The logs suite's files, which the default config leaves out: named at the end, never run here.
-  const slow = new Set<string>();
+  // What isn't run here: the logs suite's files, which the default config leaves out, and the named ones past the budget.
+  const rest = new Set<string>();
   const passesFile = testFilePassesFile();
   const notPassed = (files: readonly string[], names = ".", passes = readFilePasses(passesFile)) => inputKeys(graph.tree, files, graph).filter((k) => !passedBefore(passes, k, names, graph.tree.text(k.file))).map((k) => k.file);
   const passes = readFilePasses(passesFile);
@@ -575,7 +580,7 @@ async function main(argv: string[]): Promise<number> {
   // minutes each time).
   const unpassed = (asked: readonly string[], names = "."): string[] => {
     const files = asked.filter((f) => !f.startsWith("tests/slow/"));
-    for (const f of asked) if (!files.includes(f)) slow.add(f);
+    for (const f of asked) if (!files.includes(f)) rest.add(f);
     const todo = notPassed(files, names, passes);
     if (names === ".") for (const f of files) if (!todo.includes(f)) ran.add(f);
     if (todo.length < files.length) process.stdout.write(`lint:changed: ${files.length - todo.length} of ${files.length} test file(s) passed at the same inputs before, not run again${todo.length ? `; left: ${todo.join(" ")}` : ""}\n`);
@@ -618,7 +623,7 @@ async function main(argv: string[]): Promise<number> {
       process.stdout.write(`lint:changed: ${what.join(", ")}\n`);
       const { run, left, own } = budgetedTests(unpassed([...direct, ...via]), times, budgetS, sources, new Set(via));
       if (run.length || left.length) process.stdout.write(`lint:changed: ${budgetWords({ run, left, own }, times, budgetS)}\n`);
-      if (left.length) process.stdout.write(`lint:changed: not run here, run before premerge: ${left.map((l) => `${l.file} (${l.why})`).join(", ")}\n`);
+      for (const f of left) rest.add(f);
       if (run.length) runTests("the tests naming a changed declaration", run);
     }
   }
@@ -632,14 +637,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`lint:changed: ${moved.join(", ")} moved code into an added file: ${pinning.length} test file(s) quote ${moved.length === 1 ? "its path" : "their paths"}${todo.length ? `, running ${todo.length} not run above` : ""}\n`);
     runTests("the tests quoting a moved source's path", todo);
   }
-  for (const l of slowLines(notPassed([...slow]), new Map(latestTimes(readTimes(timesFile()), "logs", "files").map((t) => [t.name, t.s])))) process.stdout.write(`${l}\n`);
-  // Round 127 (backlog theme 18, the round-91-melee-hit-stops report point 1: a timing rule's premerge failed on
-  // smoke's own files after a team table and the searches had been played with it; --examples had passed six times).
-  if (changed.some(reachesAll)) {
-    const own = suiteFiles(graph.tree).filter((t) => inSmoke(t));
-    const left = notPassed(own);
-    if (left.length) process.stdout.write(`lint:changed: the engine's timing rules changed and ${left.length} of smoke's ${own.length} test files have no pass at this code: npm run smoke (about 2 min; premerge takes its passes) before a measure, a table or a search is played with it\n`);
-  }
+  const unrun = notPassed([...rest].filter((f) => !ran.has(f)));
 
   // Vitest strips types: a type error passes every test above.
   if (changedCode.some((f) => f.endsWith(".ts"))) {
@@ -656,6 +654,8 @@ async function main(argv: string[]): Promise<number> {
   if (note) process.stdout.write(`${note}\n`);
   // Round 70 (the round-68-unaided report point 3, agent D's): a new test file another live worktree adds too.
   for (const l of sameNewTests(base)) process.stdout.write(`${l}\n`);
+  const suiteTimes = (suite: "test" | "logs") => latestTimes(readTimes(timesFile()), suite, "files").map((t) => [t.name, t.s] as const);
+  for (const l of restLines(changed.some(movesFights), unrun, new Map([...suiteTimes("test"), ...suiteTimes("logs")]))) process.stdout.write(`${l}\n`);
   for (const l of closingLines(failed)) process.stdout.write(`${l}\n`);
   return failed.length ? 1 : 0;
 }

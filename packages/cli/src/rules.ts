@@ -73,10 +73,20 @@ export function exampleTeams(root = ROOT): string[] {
 
 /** A rule list file, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
 export function readRuleList(file: string): RuleList {
-  const ajv = new Ajv2020({ allErrors: true, strict: true });
-  const validate = ajv.compile(JSON.parse(readFileSync(join(ROOT, "schemas", "rules.schema.json"), "utf8")) as object);
-  const raw: unknown = JSON.parse(readFileSync(file, "utf8"));
-  if (!validate(raw)) throw new Error(`${file}: ${ajv.errorsText(validate.errors)}`);
+  return checkedRuleList(JSON.parse(readFileSync(file, "utf8")), file);
+}
+
+let listCheck: ((raw: unknown) => string | null) | null = null;
+
+/** A rule list, however it was written, once the schema has passed it; `where` begins the refusal. */
+export function checkedRuleList(raw: unknown, where: string): RuleList {
+  if (!listCheck) {
+    const ajv = new Ajv2020({ allErrors: true, strict: true });
+    const validate = ajv.compile(JSON.parse(readFileSync(join(ROOT, "schemas", "rules.schema.json"), "utf8")) as object);
+    listCheck = (list) => (validate(list) ? null : ajv.errorsText(validate.errors));
+  }
+  const problem = listCheck(raw);
+  if (problem) throw new Error(`${where}: ${problem}`);
   return raw as RuleList;
 }
 

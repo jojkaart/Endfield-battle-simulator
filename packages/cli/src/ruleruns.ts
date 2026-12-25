@@ -169,7 +169,7 @@ const overSeeds = (scenario: TimelineScenario): TimelineScenario =>
   scenario.options.crit === "rolled" ? { ...scenario, options: { ...scenario.options, crit: "expected" } } : scenario;
 
 /** The scenario as a rule list's report plays it: crits decided by chance alone where a kit reads them. */
-function withReportCrits(data: GameData, asked: TimelineScenario): TimelineScenario {
+export function withReportCrits(data: GameData, asked: TimelineScenario): TimelineScenario {
   const scenario = overSeeds(asked);
   return { ...scenario, options: { ...scenario.options, crit: distributionCritMode(data, scenario) } };
 }

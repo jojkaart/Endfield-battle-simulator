@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Gilberta, Rossi, Akekuri for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"If you react fast, beside Gilberta\"). Round 126 (2026-12-25), found from the casual list after ultimates had to wait for each other: Akekuri's battle skill right before Gilberta's combo, Si's ultimate only on a Staggered enemy, Akekuri's once Gilberta's gauge is half full, Rossi's battle skill also at 250 SP (until round 130 only without Combustion, which no longer matters). The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"all": [{"combo": "Gilberta"}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"energy": {"operator": "Gilberta", "atLeast": 50}}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"staggered": true}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"ultimate": "Rossi"}, {"not": {"combo": "Rossi"}}]}, "do": [{"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
+  ]
+}

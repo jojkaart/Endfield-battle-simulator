@@ -276,7 +276,8 @@ describe("what the guided search keeps", () => {
     /** Her combo, whether or not she is in her ultimate. */
     const combo = { combo: "chr_0019_karin" };
     const without = { ...list, rules: list.rules.map((rule) => (JSON.stringify(rule.when).includes(JSON.stringify(combo)) ? { ...rule, when: combo } : rule)) };
-    expect([failing(list), failing(list, player), failing(without), failing(without, player) > 0]).toEqual([0, 0, 0, true]);
+    // What the rest needs, not what it checks: a kit's change can take it from this fight (round 129).
+    expect([failing(list), failing(list, player), failing(without), failing(without, player) > 0], "this fight no longer shows a cut only the casual player makes: take another of FIXED_RULES").toEqual([0, 0, 0, true]);
     // Only that one is as good as the list; the checks' fights are played.
     const play = SearchRuns.prototype.play;
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, l, seeds, first, more) {

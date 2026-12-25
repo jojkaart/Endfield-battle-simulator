@@ -7,7 +7,7 @@
 //   - never mutate the loaded GameData: make a copy, and where the code under test must take it as the loader's own
 //     (fixtureData moves only data the loader made), `adoptAsLoaded(copy, like)` from @efsim/data;
 //   - module state a test sets (forbidDefaultVersion, a cache switch, an env variable) is reset in afterEach, since
-//     the next file runs in the same worker with the same modules.
+//     the next file runs in the same worker with the same modules. A module mocked is such state (ESLint refuses vi.mock).
 //
 // Round 57 (the suites' time): the files of a worker also share the log replays and placements they make
 // (packages/logs replaymemo.ts: the same fixture, readings and frozen data answer the same object; a replay was over

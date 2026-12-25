@@ -55,6 +55,9 @@ goes with it (part 2). Branch: worktree-agent-a0b4333824734450b, base
 code, smoke plays search-beams, and the slow files a change reaches are named with their seconds and one command.
 premerge's order stays: short files first would end no premerge earlier, since its verdict comes at the end.
 
+Carried on by round 132, 0fad5859: the commands still to run as the closing lines in place of the lists, smoke and then both
+suites after a kit or the lean core too.
+
 ## 3. The unaided simulation doesn't say when the log's own placement breaks the rule it applies
 
 - **What happened:** the mean got worse with a rule the logs support. The
@@ -92,6 +95,8 @@ premerge's order stays: short files first would end no premerge earlier, since i
 - **Files:** scripts/check-links.ts, scripts/snapshots.ts, docs/teams/ink-melt.md, docs/teams/estella-si-akekuri-arcane.md, docs/teams/typhoeus-arcane-liino-perlica.md
 - **Weight:** 1
 - **Why it helps:** the owner reads these pages.
+
+Closed by round 130 for the pages: scripts/team-pages.ts writes the totals from the snapshot, and its `--check` compares them.
 
 ## 5. A timing change can't be committed until `--expect` guesses the right words
 
