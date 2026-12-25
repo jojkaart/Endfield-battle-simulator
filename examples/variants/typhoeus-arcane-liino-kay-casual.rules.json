@@ -1,18 +1,18 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Typhoeus, Arcane, Liino, Kay (the owner's team; docs/teams/typhoeus-arcane-liino-kay.md \"For a casual player\") for the casual player, Typhoeus controlled: the version to play. A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Combos first (Typhoeus's with Arcane's battle skill and combo right after it), then ultimates as they are ready (Kay's right after Liino's, Typhoeus's without Hunting Arrows), then battle skills. 73,051 DPS under --player casual, 81,565 under tight (round 123, 2026-12-25, on round 124's Stagger; the mean of both starts over 300 s on 512 seeds from 300001 no list was chosen on). The stronger version is typhoeus-arcane-liino-kay-casual-stronger.rules.json; the precise player's own list examples/typhoeus-arcane-liino-kay.rules.json.",
-  "opener": [{"operator": "Liino", "cast": "battle"}],
+  "description": "Typhoeus, Arcane, Liino, Kay (the owner's team; docs/teams/typhoeus-arcane-liino-kay.md \"For a casual player\") for the casual player, Typhoeus controlled: the version to play. A priority list: at every moment the first rule whose condition holds and whose skill can start now; otherwise the controlled operator's basic attacks. Combos first (Typhoeus's with Arcane's battle skill and combo right after it), then ultimates (Liino's from a 70% Stagger bar with Kay's right after it, Typhoeus's without Hunting Arrows), then battle skills. 74,515 DPS under --player casual, 82,823 under tight (round 126, 2026-12-25, with one ultimate at a time; the mean of both starts over 300 s on 512 seeds from 400001 no list was chosen on). The stronger version is typhoeus-arcane-liino-kay-casual-stronger.rules.json; the precise player's own list examples/typhoeus-arcane-liino-kay.rules.json.",
+  "opener": [],
   "rules": [
     {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}, {"operator": "Arcane", "cast": "combo"}]},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
     {"when": {"combo": "Kay"}, "do": {"operator": "Kay", "cast": "combo"}},
     {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
-    {"when": {"ultimate": "Liino"}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Kay", "cast": "ultimate"}]},
+    {"when": {"all": [{"ultimate": "Liino"}, {"stagger": {"atLeast": 70}}]}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Kay", "cast": "ultimate"}]},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
     {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
     {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, "do": {"operator": "Kay", "cast": "battle"}},
     {"when": {"all": [{"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
-    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Arcane", "cast": "battle"}}
+    {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Arcane", "cast": "battle"}}
   ]
 }
