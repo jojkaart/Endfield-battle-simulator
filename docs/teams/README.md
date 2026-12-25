@@ -1,0 +1,16 @@
+# Team pages
+
+One page per team: what to press and when, the gear, the numbers, who
+contributes what and whom to control. All against Rhodagn Lv90 over 300 s.
+
+| Team | What to play |
+|---|---|
+| [Si, Gilberta, Rossi, Akekuri](si-mimino-rossi-akekuri.md) (on Mimino's page) | [the rotation](si-mimino-rossi-akekuri.md#with-gilberta) |
+| [Si, Mimino, Rossi, Akekuri](si-mimino-rossi-akekuri.md) | [the rotation](si-mimino-rossi-akekuri.md#with-mimino), [with fast reactions](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-mimino) |
+| [Typhoeus, Arcane, Liino, Kay](typhoeus-arcane-liino-kay.md) | [for a casual player](typhoeus-arcane-liino-kay.md#for-a-casual-player), [with fast reactions](typhoeus-arcane-liino-kay.md#with-fast-reactions) |
+| [Typhoeus, Arcane, Liino, Perlica](typhoeus-arcane-liino-perlica.md) | [for a casual player](typhoeus-arcane-liino-perlica.md#for-a-casual-player), [with fast reactions](typhoeus-arcane-liino-perlica.md#with-fast-reactions) |
+| [Estella, Si, Akekuri, Arcane](estella-si-akekuri-arcane.md) | [the rotation](estella-si-akekuri-arcane.md#what-to-play), [with fast reactions](estella-si-akekuri-arcane.md#if-you-react-fast) |
+| [Ink Melt: Laevatain, Si, Wulfgard, Ardelia](ink-melt.md) | on its page |
+
+Replaced: [Si, Mimino, Rossi, the Endministrator](si-mimino-rossi-endmin.md),
+the Si team before Akekuri.
