@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
-import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, soonerLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
+import { claimPlace, claimSlot, keptArrival, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
+import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, jobLane, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, soonerLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, optionProblem, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
@@ -288,6 +288,25 @@ describe("a one-thread job of a few minutes", () => {
     expect(lane([ticket(1, "job", 0, 0, quarter), ticket(2, "job", 1 * MIN, undefined, quarter)]).kind).toBe("short");
   });
 
+  it("is queued so by with-lock's rule: of one thread, at the place it takes", () => {
+    const now = 40 * MIN;
+    const declared = (n: number) => ({ expected: n * MIN, declared: true as const });
+    const job = { label: "probe.ts", worktree: "w9", declared: 5 * MIN };
+    const single = ticket(1, "single", 25 * MIN, 25 * MIN, declared(20));
+    const waiting = [20, 21, 22].map((at, i) => ticket(3 + i, "short", at * MIN, undefined, declared(5)));
+    // The main lane is free in 5 min; the side lane after the running short job (4 min) and the three waiting (15).
+    const queue = queueOrder([single, ticket(2, "short", 19 * MIN, 35 * MIN, declared(9)), ...waiting]);
+    const lane = jobLane(job, queue, [], now);
+    expect(lane).toMatchObject({ kind: "single", expected: 5 * MIN });
+    expect(lane.why).toMatch(/single job in the main lane, which starts it sooner \(in ~5 min, the side lane in ~19 min\)/);
+    // Of three threads it stays in the side lane, and one of ten minutes in the main one.
+    expect(jobLane({ ...job, workers: 3 }, queue, [], now)).toMatchObject({ kind: "short", why: expect.stringMatching(/short job of 3 threads in the side lane/) });
+    expect(jobLane({ ...job, declared: 10 * MIN }, [], [], now).kind).toBe("single");
+    expect(jobLane(job, [], [], now)).toMatchObject({ kind: "short", why: expect.not.stringMatching(/main lane/) });
+    // Queued again at the place it left, ahead of the three: the side lane has it in 4 min.
+    expect(jobLane({ ...job, arrival: 18 * MIN }, queue, [], now).kind).toBe("short");
+  });
+
   it("is played both ways on the history: all in the side lane, and each in the lane that starts it sooner", () => {
     const run = (key: string, at: number, ms: number, more: object = {}) => ({ key, ms, waited: 0, at, worktree: key, expected: ms, ...more });
     // A single job until 11 min, a measure until 10, a smoke behind it until 18: a probe arriving at 3 min starts at 18
@@ -453,7 +472,10 @@ describe("the place a stopped ticket leaves", () => {
       // A one-thread job stopped in one lane and queued again in the other keeps its place (soonerLane picks anew).
       writeFileSync(join(dir, "3500-4.json"), JSON.stringify(old(4, "single", "probe.ts", 3500)));
       expect(liveTickets(dir)).toEqual([]);
-      expect(claimPlace(dir, { worktree: "wt", kind: "short", label: "probe.ts" }, Date.now())).toBe(3500);
+      const probe = { worktree: "wt", kind: "short" as const, label: "probe.ts" };
+      expect([keptArrival(dir, probe), keptArrival(dir, probe)]).toEqual([3500, 3500]); // read, not taken
+      expect(claimPlace(dir, probe, Date.now())).toBe(3500);
+      expect(keptArrival(dir, probe)).toBeUndefined();
       // Another worktree's, another kind's or another label's ticket takes nothing; the first claimant takes it once.
       expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now)).toBeUndefined();
       expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now)).toBeUndefined();

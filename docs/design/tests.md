@@ -710,11 +710,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   job, in the side lane beside a long job; a first run with no record or
   a longer one stays a single job. Since round 133 it takes the main lane
   where that starts it sooner, both waits played forward as it queues
-  (`soonerLane`), and says so: short jobs take turns, and two jobs
+  (lockqueue.ts `jobLane`, by the place a stopped ticket of it left), and
+  says so: short jobs take turns, and two jobs
   declared 9 min waited 13 and 21 where the same two declared 15 had
   waited 4 (the round-125-slot report point 3).
   `with-lock --history 72 --what-if` plays the history's
-  arrivals both ways: 94 such jobs waited 771 → 380 min, every job 3544 →
+  arrivals both ways (its last 500 lines): 94 such jobs, those queued
+  with `--kind short` among them though the rule asks only `--kind
+  single`, waited 771 → 380 min, every job 3544 →
   2897, no kind more than before, no longest wait longer. Ordering the
   waiting jobs by time waited over time expected made the waits longer
   (7136 → 7263 min of 804 runs, 7889 with the single jobs), and a premerge
@@ -742,7 +745,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   170 (the side lane's turns). A queued job whose code or arguments a
   fix overtook keeps its place: stop it and queue it again within 30 min
   (testlock.ts claimPlace: the first new ticket of the same worktree, kind
-  and label takes a stopped one's arrival; a measure's label names its
+  (short and single are one) and label takes a stopped one's arrival; a measure's label names its
   options, so with others it queues from the back; round 110, the
   round-85-rollouts report point 1).
   Round 28 (half a day's waits were short jobs behind short jobs, and a

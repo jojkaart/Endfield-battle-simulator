@@ -2,7 +2,7 @@
 // Read tool cut it, and three points needed both its halves): the tickets and their kinds, the order (queueOrder,
 // fairRank, the head starts), who may go now and who waits for whom (mayGo, waitingFor, the side lane's holders),
 // the play-forward of the queue (runSchedule, estimateWait), the history's job keys and estimates (jobLabel, keyOf,
-// expectedMs, recordedMs, commandMs, singleLane, soonerLane), the history report and the overlaps of waits, and the words a
+// expectedMs, recordedMs, commandMs, singleLane, soonerLane, jobLane), the history report and the overlaps of waits, and the words a
 // ticket is described in. Pure functions of tickets, history and the clock: no file, flock or process is touched here
 // (tests/testlock.test.ts calls them directly). scripts/testlock.ts keeps the side effects: the ticket files and their
 // liveness, the flocks, the waiting process (Waiter), runLockedAsync and holdLock, and the CLI; it re-exports these
@@ -624,8 +624,9 @@ export function singleLane(history: readonly Past[], label: string, workers: num
  * main lane has a slot before the side lane's turn comes, with the wait in each (round 133, the round-125-slot report
  * point 3: two jobs waited 4 min with `--expect 15`, beside a running single job, and 13 and 21 min in the side lane
  * with `--expect 9`). A tie stays in the side lane, which leaves the main lane's slots to the longer ones. A job of several
- * threads isn't asked: in the main lane it takes the single jobs' slots, and on 72 h of the history the waits came to
- * 6053 min with the one-thread jobs alone, 6736 with both.
+ * threads isn't asked: in the main lane it takes the single jobs' slots, and the 804 runs of the 72 h to 2026-12-25 22:00
+ * (the history file whole, where --what-if reads its last 500 lines) waited 7136 min with neither asked, 6053 with the
+ * one-thread jobs, 6736 with both.
  */
 export function soonerLane(order: readonly Ticket[], mine: Ticket, history: readonly Past[], now = Date.now()): { readonly kind: "short" | "single"; readonly short: number; readonly single: number } {
   const wait = (kind: LockKind) => {
@@ -634,6 +635,25 @@ export function soonerLane(order: readonly Ticket[], mine: Ticket, history: read
   };
   const [short, single] = [wait("short"), wait("single")];
   return { kind: single < short ? "single" : "short", short, single };
+}
+
+/**
+ * The kind a job of n threads is queued as (with-lock `--kind single` or `--workers n`): singleLane's, and for a one-thread
+ * job it would put in the side lane the lane that starts it sooner in the queue `order` (soonerLane), arriving at `arrival`
+ * (a stopped ticket's place it will take, testlock.ts keptArrival, else now); `why` names the one lane it goes in.
+ */
+export function jobLane(
+  job: { readonly label: string; readonly worktree: string; readonly workers?: number; readonly declared?: number; readonly arrival?: number },
+  order: readonly Ticket[],
+  history: readonly Past[],
+  now = Date.now(),
+): ReturnType<typeof singleLane> {
+  const lane = singleLane(history, job.label, job.workers, job.declared);
+  if (lane.kind === "single" || lane.expected === undefined || (job.workers ?? 1) > 1) return lane;
+  const mine: Ticket = { pid: -1, boot: "", kind: "short", worktree: job.worktree, command: job.label, label: job.label, arrival: job.arrival ?? now, expected: lane.expected, declared: true };
+  const sooner = soonerLane(order, mine, history, now);
+  if (sooner.kind === "short") return lane;
+  return { kind: "single", expected: lane.expected, why: `expected ~${minutes(lane.expected)}: a single job in the main lane, which starts it sooner (in ~${minutes(sooner.single)}, the side lane in ~${minutes(sooner.short)})` };
 }
 
 /**

@@ -114,10 +114,10 @@ import { spawnSync } from "node:child_process";
 import { copyCode, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
-import { jobLabel, LOCK_KINDS, singleLane, soonerLane, type LockKind, type Past } from "./lockqueue.ts";
+import { jobLabel, jobLane, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { PARTIAL } from "./done-line.ts";
 import { codeId } from "./runstate.ts";
-import { historyStatus, liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
+import { historyStatus, keptArrival, liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
 
@@ -465,13 +465,6 @@ export function optionProblem(argv: readonly string[], cwd: string): string | nu
   return r.status && !r.stderr.includes("ENOENT") ? r.stderr.trim() : null;
 }
 
-/** The lane that would start a one-thread job of `expected` ms sooner now (lockqueue.ts soonerLane), the live queue read. */
-function laneNow(label: string, expected: number): ReturnType<typeof soonerLane> {
-  const { order, history } = liveQueue();
-  const now = Date.now();
-  return soonerLane(order, { pid: -1, boot: "", kind: "short", worktree: basename(ROOT), command: label, label, arrival: now, expected, declared: true }, history, now);
-}
-
 async function main(argv: string[]): Promise<number> {
   if (argv[0] === "--status") {
     process.stdout.write(queueStatus() + "\n");
@@ -513,17 +506,17 @@ async function main(argv: string[]): Promise<number> {
   if (workers !== undefined && exclusive) throw new Error("--workers runs beside other single-threaded jobs: not with --exclusive");
   let lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
   // Round 62 (the backlog-after-round-60 point 3): a single-threaded job expected under 10 min runs in the side lane as
-  // a short job (lockqueue.ts singleLane); since round 72 one of several threads (--workers n) too.
+  // a short job; since round 72 one of several threads (--workers n) too; since round 133 one of one thread runs in the
+  // lane that starts it sooner (lockqueue.ts jobLane).
   let expected = expect;
   if (lockKind === "single" && !exclusive) {
-    const lane = singleLane(lockHistory(), jobLabel(argv), workers, expect);
+    const { order, history } = liveQueue();
+    const label = jobLabel(argv);
+    const lock = testLockFile();
+    const arrival = lock ? keptArrival(queueDir(lock), { worktree: basename(ROOT), kind: lockKind, label }) : undefined;
+    const lane = jobLane({ label, worktree: basename(ROOT), ...(workers !== undefined ? { workers } : {}), ...(expect !== undefined ? { declared: expect } : {}), ...(arrival !== undefined ? { arrival } : {}) }, order, history);
     process.stderr.write(`with-lock: --${kind === "single" ? "kind single" : `workers ${workers}`}: ${lane.why}\n`);
     lockKind = lane.kind;
-    if (lane.kind === "short" && lane.expected !== undefined && (workers ?? 1) === 1) {
-      const sooner = laneNow(jobLabel(argv), lane.expected);
-      lockKind = sooner.kind;
-      if (sooner.kind === "single") process.stderr.write(`with-lock: the main lane starts it sooner (~${Math.round(sooner.single / 60_000)} min, the side lane ~${Math.round(sooner.short / 60_000)} min): a single job there\n`);
-    }
     expected = lane.expected;
   } else if (kind === undefined && !exclusive) {
     const hint = plainJobHint(lockHistory(), jobLabel(argv), expect);

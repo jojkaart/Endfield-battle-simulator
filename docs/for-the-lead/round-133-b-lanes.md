@@ -14,7 +14,7 @@ few minutes sooner, and `--what-if` plays that rule.
 =======
   <min>`, else its recorded runs) goes in the lane that starts it sooner,
   the side lane beside a long job or the main one beside other single jobs
-  (lockqueue.ts soonerLane, round 133: declare its real minutes); `--workers <n>` for a job of n threads, n of those
+  (lockqueue.ts jobLane, round 133: declare its real minutes); `--workers <n>` for a job of n threads, n of those
   slots, so single jobs run beside it, and one expected under 10 min goes in
   the side lane (round 72; a plain job says so; `--history 72 --what-if` plays the
   history's arrivals under the lane rule, lockqueue.ts replayArrivals); a holder past its estimate shows
