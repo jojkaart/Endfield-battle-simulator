@@ -55,6 +55,36 @@ landings, not the statuses, stacks or ultimate energy the SP buys (on
 the Typhoeus, Kay team 5% of the damage is SP-funded, so Kay's 21% of
 the SP moves under 1%): one step only, the owner's rule.
 
+**What the credit leaves out (planned, 2026-12-25):** the owner: "What this
+approach of calculating the damage without a specific operator could do,
+however, is suggest how to value the contribution for things that do not
+directly affect the damage output of others in a measurable way." The
+measure to hold beside the credit is not the loss without an operator
+(the losses add up to more than 100%) but each one's average gain over
+every order of joining, from the DPS of every part of the team with a list
+searched for it, which adds up to the team's damage. A first draft (casual,
+before the rule on overlapping ultimates, one search a part, so a few points
+uncertain; credited / by joining):
+
+| Operator | beside Gilberta | beside Mimino |
+|---|---|---|
+| Rossi | 36.7 / 46.5% | 36.4 / 52.7% |
+| Si | 31.4 / 24.0% | 36.1 / 24.7% |
+| Gilberta, Mimino | 16.9 / 16.0% | 9.8 / 7.4% |
+| Akekuri | 15.1 / 13.5% | 17.8 / 15.3% |
+
+So the two supports' credit is about right there, and Rossi and Si differ
+most, by 7 to 16 points: how a hit's damage is split between who deals it and
+who raises it. Ink Melt's Wulfgard is the other kind: credited 5.1%, the team
+10.3% worse without him, for his Heat Infliction and Combustion make others'
+presses possible. The steps: (1) both numbers for five or six teams that
+differ in what their supports do; (2) where they part, one effect switched
+off at a time (an infliction that enables a press, a combo window another
+opens, Stagger, SP, energy), which says what that effect is worth; (3) a rule
+the report can apply from what a fight records, one step only as before,
+tested on teams that weren't used to find it. Every report stays as cheap as
+now.
+
 **Rule-based rotations (2026-11-16, phases 1 and 2 done: design/rules.md
 "Rule-based rotations", `efsim rules`, `efsim diagnose`, `efsim gear
 --rules`, examples/*.rules.json, each team page's "Rules" and "Gear"):**

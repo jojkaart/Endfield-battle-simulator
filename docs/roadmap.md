@@ -26,8 +26,10 @@ only where it hides such a mechanism.
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
   answers it in 40 min a slot. **Next:** once the rule on overlapping ultimates is settled and the lists are searched
-  again, run it for the pages' slots; and whether a page's contribution table shows "the team without them" beside the
-  credit (asked, open).
+  again, run it for the pages' slots. "The team without them" is no table of the pages (the owner, 2026-12-25: a search
+  per operator is more than it's worth there).
+- **What the contribution report leaves out, valued by teams without the operator** (the owner's idea, 2026-12-25;
+  details "What the credit leaves out"): a study once over a few teams, not a cost of every report.
 - **The casual lists again** under the player of round 119, who sees a gauge at a glance while no combo is wanted
   (docs/design/rules.md "Where the player looks"): round 118 did the owner's four teams. Left: Estella's and Ink Melt,
   and the gear loop's answers under `casual` and `logs`.
