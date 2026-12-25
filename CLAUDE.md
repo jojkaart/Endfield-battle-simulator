@@ -554,7 +554,9 @@ casual]` (docs/design/rules.md "Who fits this slot": 40 min for the
 whole roster, no lock, taken up again where it was stopped; the
 owner's operators and builds in examples/roster.json, a changed build
 changed there or in the file it names; a gap under 5% is "can't
-tell"; round 125); `--json`: the
+tell"; round 125); many forms of a list: `efsim rules <scenario>
+--forms <file>` (docs/design/rules.md "Many lists in one file": a line
+a rule, a form another one with a rule changed; round 130); `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
@@ -612,7 +614,16 @@ with a rules file (five: Estella, Ink Melt, Si-Mimino-Rossi-Endmin,
 Typhoeus-Kay, Typhoeus-Perlica; a `--team` that leaves out one whose
 kits changed says so; rules.ts `exampleTeams`, which
 tests/policy-checks.test.ts and policy-stepping read too: a new team's
-steps are docs/design/rules.md "Adding an example team", round 71). A
+steps are docs/design/rules.md "Adding an example team", round 71). The
+numbers of a page of docs/teams/ with a comment behind them are written by
+`node scripts/team-pages.ts [<page>…]` (background mode, 3 to 12 min a page,
+one thread, no lock) from the page's cases in `<page>.forms`, never by hand;
+`--check` (seconds, premerge prints it) says which pages a changed list,
+build, kit, player or core left behind; after a round that changes one they
+are filled once, at its merge, and whoever fills them reads again the words
+around each number the fill prints (docs/design/rules.md "The team pages'
+numbers", round 130). A list put into an example goes on with its page: a
+.forms line whose rule number now means another rule is refused. A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
 line's failed tests and first error lines, and `EFSIM-DONE vitest
@@ -665,7 +676,8 @@ cloneState, never a bare `structuredClone` (a HitLog loses its
 prototype), its landings through `landedHits` / `hitCount`, never
 `st.hits`; a rules list of a fixed shape:
 rule-lists.ts fixedRules, never an example's list, which the searches
-keep improving; a played fight's assertion is its claim's bound, never one
+keep improving (tests/example-list-readers.test.ts: a file that reads one
+says why there, round 130); a played fight's assertion is its claim's bound, never one
 seed's frame; `evalContextFor(data, build, {skill,
 situation})`: a build's EvalContext; a test's development fixture by its
 short id: tests/helpers/fixtures.ts devFixture; a kit test plays a
