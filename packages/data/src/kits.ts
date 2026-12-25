@@ -11,7 +11,7 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 import { damageSites, operatorSkillFiles } from "./skillGraph.ts";
 import { compileEquipmentSkill, compileOperatorSkill, dataEnergyBlockSeconds, dataTeamEnergy, hitFacts, kitEnergyBlock, matchSkill, spPlaced, type CompileData, type CastAction, type DataField, type Disagreement, type HitFacts } from "./kitMatch.ts";
 import type { CompiledSkill, CompiledValue } from "./skillCompile.ts";
-import { attachedModifierBuffs, attackerHitStop, cooldownTimers, dilationCurve, isSkillFileListed, projectileSkills, skillFilePath } from "./skillData.ts";
+import { attachedModifierBuffs, attackerHitStop, cooldownTimers, dilationCurve, isSkillFileListed, projectileSkills, skillFilePath, thrownFrom } from "./skillData.ts";
 import { buffActions, buffFilePath, isBuffFileListed, readBuffFile, skillAttachedEffects, type RawBuffFile } from "./buffData.ts";
 import { buffTagFilter, SHIELD_TAG } from "./buffTags.ts";
 import { isNodeType } from "./nodeType.ts";
@@ -795,6 +795,7 @@ function kitChecker(scope: KitScope) {
         ...((h.detached ?? (h.launch !== undefined || (src.defaultEvent !== undefined && events.length > 0 && !events.includes(src.defaultEvent)))) ? { detached: true } : {}),
         // Logged under a skill its skill launches as a projectile: it flies to the enemy after its frame.
         ...(events.length > 0 && events.every((e) => projectileSkills(src.skillId).has(e)) ? { travels: true as const } : {}),
+        ...(events.length > 0 && events.every((e) => thrownFrom(src.skillId).has(e)) ? { thrown: true as const } : {}),
         ...(h.launch !== undefined ? { launch: h.launch } : {}),
         ...(h.followsControlled ? { followsControlled: h.followsControlled } : {}),
         ...(h.latestFrame !== undefined ? { latestFrame: h.latestFrame } : {}), // split:channel-end

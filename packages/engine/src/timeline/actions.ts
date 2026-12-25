@@ -4,7 +4,7 @@ import type { SkillType } from "../attributes.ts";
 import type { Build } from "../build.ts";
 import { decide, evalContext, type Situation, skillValue } from "../damage.ts";
 import { EngineError } from "../errors.ts";
-import { type KitBuff, landingFrames, resolveApplication, type StackGain } from "../model.ts";
+import { type KitBuff, type KitHit, landingFrames, resolveApplication, type StackGain } from "../model.ts";
 import { allActions, type BattleEvent, type BuffCategory, causeMatches, eventMatches, type KitTrigger, onEventTypes, triggerSkillId } from "../events.ts";
 import { type EvalContext, evaluate, failingLeaf } from "../expr.ts";
 import { type ActiveBuff, applyBuff, buffEndedEvent, buffReach, endBuff, endBuffFor, extendBuff, reaches, withBuff } from "../buffs.ts";
@@ -559,12 +559,12 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         // `now`: its frame-0 hits land as the action runs, before the trigger's next action (a DamageAction inside an event handler).
         const landNow: PendingHit[] = [];
         // A buff's or entity's timeline (`world`) is held by every slow-down, its owner's own too; else the owner's clock.
-        const clock: Clock = a.world ? "world" : { operator: owner };
+        const clockOf = (h: KitHit): Clock => (a.world ? "world" : { operator: owner, ...(h.thrown ? { thrown: true } : {}) });
         for (const h of a.hits) {
           // A count that's a value is judged as the action runs.
           (typeof h.count === "number" ? (h.frames ?? Array.from({ length: h.count }, () => 0)) : landingFrames(h, evaluate(h.count, ec()))).forEach((f, i) => {
             const p: PendingHit = {
-              kind: "hit", frame: frame + f, clock, operator: owner, skillId: triggerSkillId(owner, t), hitId: h.id, sp: 0, trigger: { id: t.id, action: index, ...(nested.length ? { nested } : {}) },
+              kind: "hit", frame: frame + f, clock: clockOf(h), operator: owner, skillId: triggerSkillId(owner, t), hitId: h.id, sp: 0, trigger: { id: t.id, action: index, ...(nested.length ? { nested } : {}) },
               // A replayed fight's record of the firing (LandedHit.fired): nothing reads it to decide.
               ...(ctx.replayed ? { fired: { trigger: t.id, frame: e.frame, event: firingLabel(e), ...(e.type === "buffEnded" && e.recordedFrom !== undefined ? { fromBuff: { buff: `${e.operator}:${e.buff}`, appliedAt: e.recordedFrom } } : {}) } } : {}),
               ...(h.branch ? { branch: `${owner}:${t.id}:${frame}:${h.branch}:${i}` } : {}), ...(h.fixedDamage !== undefined ? { fixed: evaluate(h.fixedDamage, ec()) } : {}),

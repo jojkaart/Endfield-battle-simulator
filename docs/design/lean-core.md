@@ -599,6 +599,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | Combos pressed together run each on its caster's clock | `combo-overlap` | logs |
 | SP and cooldowns run through every stop | resources.ts | logs, Mechanics 6.2 |
 | A Stagger's stop is none inside an ultimate's; inside a combo's slow-down both count in full | `break-hold`, `break-hold-combo` | logs |
+| What an operator has thrown is held by their own ultimate, as everybody else is, but for what the ultimate throws itself; a buff on their body that deals a hit goes on with them | clock.ts slowDown | data (whom a stop spares) and logs: 146 of 148 hits |
 | An Arts Burst on its way is held by every ultimate, its operator's too, and by no hit-stop | `burst-stops`, clock.ts dilateClocks | logs |
 | An operator's own hit-stop slows their running skill, what comes after it and the buffs that end with it, by its scale in each frame; what has left the cast, their other buffs and the world run on | clock.ts dilateClocks, events.ts heldFrames | data and logs (round 91) |
 | A hit nothing says the launch of, though the end of its cast doesn't stop it, leaves after any hit-stop | clock.ts dilateClocks | **no reason found**: what isn't known has to be one or the other |

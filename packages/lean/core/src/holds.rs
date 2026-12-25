@@ -2,20 +2,32 @@
 //! own timers; here is only whose.
 
 use crate::fight::Fight;
-use crate::ids::OperatorId;
+use crate::ids::{CastId, OperatorId};
 use crate::kinds::Clock;
 use crate::model::{HitStop, Model, Slowdown, SlowdownKind};
 use crate::stops::{Stop, Stops};
 use crate::time::{Frame, Hold, rounded};
 
-/// A cast slows everyone but its caster, a combo's at most until a reset still to come.
-pub fn slow_down(model: &Model, fight: &mut Fight, caster: OperatorId, kind: SlowdownKind, slowdown: Slowdown) {
+/// A cast slows everyone but its caster, a combo's at most until a reset still to come. What the caster has in the air
+/// from before isn't the caster.
+pub fn slow_down(
+    model: &Model,
+    fight: &mut Fight,
+    (caster, cast): (OperatorId, CastId),
+    kind: SlowdownKind,
+    slowdown: Slowdown,
+) {
     fight.stops.drop_over(fight.now);
     let mut stop = Stop::new(model, fight.now, slowdown.curve, kind, fight.casts);
     if slowdown.until_reset && fight.stops.reset > fight.now {
         stop.length = stop.length.min(fight.stops.reset - fight.now);
     }
-    add_stop(model, fight, Stop { caster: Some(caster), until_reset: slowdown.until_reset, ..stop });
+    let stop = Stop { caster: Some(caster), until_reset: slowdown.until_reset, ..stop };
+    if slowdown.holds_thrown {
+        let hold = held_by(model, fight, &stop, Some(caster));
+        fight.schedule.hold_thrown(model, (caster, cast), hold);
+    }
+    add_stop(model, fight, stop);
 }
 
 /// A skill resets the slow-downs of the combos: the game keeps one of them at a time, and a reset is one that slows

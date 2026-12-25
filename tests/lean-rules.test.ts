@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
 
@@ -320,6 +320,40 @@ describe("time standing still", () => {
     const triggers = [when("short", onCast("battle"), gives("short"))];
     const { landed } = play({ a: { skills: { burst } }, b: { skills: { long: { kind: "battle", hits: [{ at: 28 }] } }, buffs, triggers } }, [[0, "b.long"], [10, "a.burst"]]);
     expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
+  });
+
+  // What a slow-down's ignore list doesn't name: every ultimate's stop, few combos'.
+  const holding = (frames: number) => ({ slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0), holdsThrown: true as const }] });
+  const throws: Act = { kind: "battle", hits: [{ at: 28, detached: true, thrown: true }] };
+
+  it("holds what the caster has thrown where a stop spares only the caster, for all of it, and neither what is on their body nor what this cast throws", () => {
+    const lands = (stops: Act, thrown = throws) => play({ a: { skills: { throws: thrown, stops } } }, [[0, "a.throws"], [10, "a.stops"]]).landed.map(([frame, what]) => [frame, what]);
+    const own = { hits: [{ at: 12, detached: true, thrown: true }] } as const;
+    expect(lands({ kind: "ultimate", ...own, timing: holding(30) })).toEqual([[22, "a.stops 1"], [58, "a.throws 1"]]);
+    expect(lands({ kind: "ultimate", ...own, timing: holding(30) }, { kind: "battle", hits: [{ at: 28, detached: true }] })).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
+    // A combo's slow-down names what its caster has thrown, but for a few.
+    expect(lands({ kind: "combo", ...own, timing: slowdown(30) })).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
+    expect(lands({ kind: "combo", ...own, timing: holding(30) })).toEqual([[22, "a.stops 1"], [58, "a.throws 1"]]);
+  });
+
+  it("holds what a trigger throws as what a skill does", () => {
+    const triggers = [when("throws", onCast("battle"), { kind: "hits", hits: [hitOf("thrown", { at: 25, thrown: true })] }, { skill: "a.throws" })];
+    const { landed } = play({ a: { skills: { throws: { kind: "battle", hits: [] }, burst: { ...burst, timing: holding(30) } }, triggers } }, [[0, "a.throws"], [10, "a.burst"]]);
+    expect(landed.map(([frame]) => frame)).toEqual([15, 55]);
+  });
+
+  it("holds a throw for each frame once, whichever stops share it", () => {
+    // Under a teammate's stop from 5 to 35 and its operator's own from 10 to 40, it needs 23 frames more after both.
+    const free = { kind: "ultimate", energy: 0, hits: [], timing: { ...holding(30), showFrames: 0 } } as const;
+    const lands = (own: number, other: number, combo?: number) => {
+      const a = { skills: { throws, combo: { kind: "combo", hits: [], timing: slowdown(18) }, burst: free } } as const;
+      const presses = [[0, "a.throws"], [own, "a.burst"], [other, "b.burst"], ...(combo === undefined ? [] : [[combo, "a.combo"] as const])] as const;
+      return play({ a, b: { skills: { burst: free } } }, [...presses].sort((x, y) => x[0] - y[0])).landed.find(([, what]) => what === "a.throws 1")?.[0];
+    };
+    expect([lands(10, 5), lands(5, 10), lands(5, 35)]).toEqual([63, 63, 88]);
+    // Its operator's combo doesn't hold it, so the ultimate that cuts the combo short holds it whole.
+    expect(lands(10, 80, 5)).toBe(58);
+    grid({ own: [4, 12, 27, 28], other: [3, 12, 20, 33, 42, 57], combo: [2, 11, 26] }, ({ own, other, combo }) => lands(own, other, combo));
   });
 
   it("starts an ultimate only once the cinematics of those before it are over, and any other skill inside one", () => {

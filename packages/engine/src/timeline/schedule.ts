@@ -188,7 +188,7 @@ export function ofCast(x: Scheduled, operator: string, index: number | undefined
 }
 
 /** Whether an item runs on an operator's clock. */
-export function onOperator(clock: Clock, operator: string): boolean {
+export function onOperator(clock: Clock, operator: string): clock is Exclude<Clock, string> {
   return typeof clock === "object" && clock.operator === operator;
 }
 
@@ -223,10 +223,12 @@ export function shiftClock(list: readonly Scheduled[], on: (c: Clock, x: Schedul
 
 /**
  * An operator's cast ends at `frame` (casting.ts endCurrentSkill): what it still had to do after the frame goes
- * (castBound past it); a jump on its timeline goes even at the frame (it would come after everything else there).
+ * (castBound past it); a jump on its timeline goes even at the frame (it would come after everything else there), but a
+ * replay's tail cut (replayCast `endsAt`, the one pinned end) comes all the same: what the cast has thrown can still be
+ * on its way then, held by the ultimate that ended the cast (round 128).
  */
 export function cancelCast(list: readonly Scheduled[], operator: string, index: number, frame: number, kept: (x: Scheduled) => boolean = () => false): readonly Scheduled[] {
-  return list.filter((x) => kept(x) || !(ofCast(x, operator, index) && (x.kind === "jump" || (x.frame > frame && (castBound(x) ?? -Infinity) > frame))));
+  return list.filter((x) => kept(x) || !ofCast(x, operator, index) || (x.kind === "jump" ? x.end === true && x.pinned === true : !(x.frame > frame && (castBound(x) ?? -Infinity) > frame)));
 }
 
 /**

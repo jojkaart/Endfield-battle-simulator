@@ -354,14 +354,31 @@ clock.ts `freezeEnemy`). "held" means what is due after the hold's start comes t
 | The enemy's (`enemy`: its statuses, inflictions, Stagger, actions; a freeze's end) | held (the world's shift moves it) | held | held | held | held (not its Arts reaction statuses: `freeze-ramp`) | held |
 | Debuffs on the enemy (enemy-target buffs) | held (as buffs) | held | held | held | held (on a control-immune enemy only the freezer's own) | held |
 | An operator's (`{ operator }`: her hits on the way, delayed actions, current action, a cast's team energy and jumps) | no | no | held (inside her own ultimate's stop, only from its end) | no | no | held (the breaker's too) |
+| Of those, a hit she has thrown (`{ operator, thrown }`: a projectile, an ability entity or a buff on the enemy deals it) | no, but for a few combos (`holdsThrown`) | held, but for what the ultimate itself throws | held (the same) | no | no | held |
 | A `world` hit with a `launch` (ScheduledHeader.worldFromLaunch) | her clock's until the launch, then the world's | the same | held | from the launch | no | held |
 | An Arts Burst's delay (its operator's clock, `kind` burst) | no | held (`burst-stops` `all`, the default) | held | no | no | held |
 | Skill cooldowns, SP regen and its pause after a spend | no (raw time) | no | no | no | no | no |
 
 Two orders matter. A cast's own slow-down is applied after the cast schedules its hits (casting.ts `castSkill`
 returns `slowDown(…)` on the settled state), so a `world` hit the cast schedules is held by its own combo's slow-down;
-a hit on her clock isn't. A combo's ignore list in the data (an entity she spawned: Typhoeus's Barrage Array) isn't
-read: the array starts after the slow-down anyway. The log tools' world time takes the same out
+a hit on her clock isn't.
+
+**What an operator has thrown under their own stop** (round 128). The data names whom a slow-down spares: a
+combo's its caster and what they have spawned (49 skills; Rossi's third combo, Camille's second and the later slow-downs
+of a few ultimates and finishers only the caster), an ultimate's nobody but its caster (34 of 36 files; Si's and Zhuang
+Fangyi's also what that same cast spawned). SkillTiming.slowdowns `holdsThrown` says so, and KitHit.thrown which hits it
+is about: those the skill's files deal by a projectile, an ability entity or a buff on another (skillData.ts
+`thrownFrom`). A buff on the operator's own body goes on with them. The logs agree on both (`node
+scripts/probes/timing/own-throws.ts`): of 151 hits due inside such a stop 149 come after it. Si's, Typhoeus's and
+Tangtang's 140 come as far apart as thrown, and on the median 94 ms sooner, 322 ms and 64 ms later than what they still
+needed (the placement's grain; the stops last 1.6 to 2.7 s), so the whole stop holds them. Arcane's three seals, a buff
+on her, are logged in the ms the stop ends, where the log puts everything that happens inside one, though they still
+needed 277 to 507 ms: they ran on. The two that come inside are logged in the stop's first 30 ms. What a delayed trigger
+does other than hit (a buff given, SP) isn't told apart and goes on; no log shows one. Both engines hold for every frame
+once: a teammate's stop over the same frames, or her own combo's slow-down that spared the throw, counts as it did for
+the throw, not for her.
+
+The log tools' world time takes the same out
 (`zmdlogs worldtime <fixture> <a> <b> --holds --without <op>`; `--series <event>` per tick chain: packages/logs
 replayclock.ts, worldclockview.ts). The log placement doesn't take the operator row's "inside her own ultimate's
 stop, only from its end": its heldStart (a cast's held start, the in-turn move) walks a start back through every frame

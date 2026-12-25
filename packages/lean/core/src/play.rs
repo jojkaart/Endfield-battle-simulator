@@ -128,7 +128,9 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
     let cast = due.cast.map(|of| of.cast);
     let of_a_cast = |cast: Option<CastId>| cast.expect("a skill's path without its cast");
     match due.what {
-        Coming::SlowDown { slowdown, kind } => slow_down(model, fight, due.clock, kind, slowdown),
+        Coming::SlowDown { slowdown, kind } => {
+            slow_down(model, fight, (due.clock, of_a_cast(cast)), kind, slowdown);
+        }
         Coming::Burst { element, kind } => land_burst(model, fight, due.clock, element, kind),
         Coming::Actions { trigger, event, by, .. } => {
             act(model, fight, trigger, event, by);

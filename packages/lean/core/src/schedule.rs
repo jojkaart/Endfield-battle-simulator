@@ -4,7 +4,7 @@ use crate::acting::Skip;
 use crate::events::{Event, Happened, Origin};
 use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
 use crate::kinds::{Clock, Element, SkillKind};
-use crate::model::{Model, Slowdown, SlowdownKind};
+use crate::model::{Hit, Model, Slowdown, SlowdownKind};
 use crate::time::{Frame, Hold};
 use crate::zones::AtkOfThen;
 use serde::Serialize;
@@ -171,9 +171,14 @@ impl Entry {
 
     /// Whose time it is on.
     fn clock(&self, model: &Model, now: Frame) -> Clock {
-        let Coming::Hit(coming) = self.due.what else { return Clock::Own };
+        self.hit_away(model, now).map_or(Clock::Own, |hit| hit.clock)
+    }
+
+    /// The hit it is, once that has left its cast.
+    fn hit_away<'a>(&self, model: &'a Model, now: Frame) -> Option<&'a Hit> {
+        let Coming::Hit(coming) = self.due.what else { return None };
         let has_left = self.due.cast.is_none_or(|of| of.still_leaves(now).is_none());
-        if has_left { model.hits[coming.hit.0].clock } else { Clock::Own }
+        has_left.then(|| &model.hits[coming.hit.0])
     }
 }
 
@@ -252,6 +257,14 @@ impl Schedule {
 
     pub fn hold_bursts(&mut self, operator: OperatorId, hold: Hold) {
         self.hold_entries(hold, |x| x.due.clock == operator && x.step == Step::Burst);
+    }
+
+    /// What an operator has in the air stands still while they go on, but for what `cast` throws.
+    pub fn hold_thrown(&mut self, model: &Model, (operator, cast): (OperatorId, CastId), hold: Hold) {
+        self.hold_entries(hold, |x| {
+            let of_another = x.due.cast.is_none_or(|of| of.cast != cast);
+            x.due.clock == operator && of_another && x.hit_away(model, hold.start).is_some_and(|hit| hit.thrown)
+        });
     }
 
     /// A hit-stop slows an operator's cast: what hasn't left it by `now` comes at a `later` frame. A hit whose launch

@@ -125,8 +125,10 @@ export interface SkillTiming {
    * its identity, so two at one frame (Rossi's combo_3, Pogranichnik's combo)
    * pair exactly (round 8's friction point 2). `curve`: the named curve its scales sample (the data names it, its
    * asset isn't in the data: ComboSkill), which a reading resamples (timeline/curves.ts withCurveReading).
+   * `holdsThrown`: it holds what its caster has thrown before too (KitHit.thrown): its ignoreTargets don't name what
+   * they spawned. So every ultimate's stop; a combo's slow-down names it, but for a few (timeline/clock.ts slowDown).
    */
-  readonly slowdowns: readonly { readonly from: number; readonly scales: readonly number[]; readonly priority?: number; readonly n?: number; readonly curve?: string }[];
+  readonly slowdowns: readonly { readonly from: number; readonly scales: readonly number[]; readonly priority?: number; readonly n?: number; readonly curve?: string; readonly holdsThrown?: true }[];
   /**
    * How many frames an ultimate's cinematic takes from its start (UltimateShowAction; the longer where it has one for a
    * controlled caster and one for another): mostly its stop's, for a few less (Arcane's 41 of 47, Tangtang's 75 of 82)
@@ -761,6 +763,13 @@ export interface KitHit {
    * ability entity's hits (SpawnAbilityEntity) don't have it. The log placement reads it (logcasts.ts).
    */
   readonly travels?: true;
+  /**
+   * What deals it isn't on its operator's body: a projectile, an ability entity or a buff on the enemy, by the files its
+   * skill reaches (packages/data skillData.ts thrownFrom). It is on its operator's clock as every hit of theirs, but
+   * their own ultimate's stop holds it (SkillTiming.slowdowns `holdsThrown`; docs/design/timeline.md). A buff on
+   * the operator's own body runs on through it (Arcane's combo).
+   */
+  readonly thrown?: true;
   /**
    * A projectile its operator launches from where she stands, aimed by no press of hers (a buff's tick, a timer):
    * off the field she follows the controlled operator, so it reaches the enemy only as often as the controlled

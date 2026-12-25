@@ -2110,20 +2110,11 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    before Si's ultimate resets the team's combos. **Unexplained:** b7b3, two seal hits of Arcane's (4.95 and 7.15 s, the
    second as her ultimate's stop ends) for one combo event.
 
-   **For a round of its own: the ultimate's stop holds what its own operator has thrown, and both engines let it land
-   inside** (docs/design/timeline.md "Which clock each hold holds", "Own ultimate stop: no"), so a simulation has
-   those hits up to two seconds early.
-   - What the logs show (`node scripts/probes/timing/own-throws.ts`): of 121 hits due inside their thrower's own
-     ultimate stop, 119 come after it, and those of one throw as far apart as they would have been (e989's Si: eight
-     over 0.8 s; dbae's Typhoeus: six over 1.7 s). The other two are logged in the stop's first 30 ms. They are Si's
-     combo (12 casts), Typhoeus's (4), Tangtang's battle skill (2), Arcane's combo (2) and one basic attack each of
-     Gilberta, Wulfgard and Typhoeus.
-   - Which kits: twenty have an ultimate that stops the others and something thrown; the probe lists them. The ones to
-     watch are Si's and Typhoeus's combos, Tangtang's and Zhuang Fangyi's battle skills.
-   - What the round needs: the rule in both engines (what a stop holds, by what was thrown before it), the placement,
-     which must then start such a cast earlier and may need `beforeOwnUltimate` no longer, the summons and auras that
-     belong to an operator but aren't thrown (Liino's field, Laevatain's sword), and a throw of the ultimate's own,
-     which the stop can't hold.
+   **Fixed (round 128): the ultimate's stop holds what its own operator has thrown** (docs/design/timeline.md "What an
+   operator has thrown under their own stop"), in both engines; until then a simulation had those hits up to two
+   seconds early. The placement needed no change: `beforeOwnUltimate` already starts such casts before the ultimate.
+   **Still possible:** Laevatain's and Yvonne's combo hits come from a buff whose holder the files don't settle
+   (targetSource 4 in a projectile's or an entity's own file), so they still go on inside their own ultimate.
 12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
    79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
    0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely

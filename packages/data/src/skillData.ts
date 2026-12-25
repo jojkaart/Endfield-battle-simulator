@@ -175,6 +175,17 @@ function dilationPriority(o: Record<string, unknown>): number | null {
   return typeof tag === "number" && tag !== 0 ? tag : null;
 }
 
+/**
+ * Whether a world-wide dilation holds what its caster has on the way (SkillTiming.slowdowns' `holdsThrown`): it does unless
+ * its ignoreTargets find what they spawned (Selector+OwnerSpawnedEntityFinder), as 49 of the combos' do beside the caster.
+ * An ultimate's stop (UltimateTimeAction) names nobody, or an entity of that cast alone (Si's, Zhuang Fangyi's).
+ */
+function holdsThrown(o: Record<string, unknown>): { holdsThrown: true } | Record<string, never> {
+  const spared = (o["ignoreTargets"] ?? []) as { selectorData?: { finderData?: Record<string, unknown> | null } | null }[];
+  const names = spared.some((x) => String(x.selectorData?.finderData?.["$type"] ?? "").includes("OwnerSpawnedEntityFinder"));
+  return names ? {} : { holdsThrown: true };
+}
+
 export function isSkillFileListed(skillId: string): boolean {
   return isFileListed("SkillData", skillId);
 }
@@ -256,7 +267,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
   // ComboCacheAction mappings of the basic-attack input (cmdType 0): what the next attack input becomes.
   const inputMap = new Set<string>();
   const channels: { from: number; to: number; cantCastSkill: boolean; cantSwitch: boolean; finisher?: true }[] = [];
-  const slowdowns: { from: number; scales: number[]; priority?: number; n: number }[] = [];
+  const slowdowns: { from: number; scales: number[]; priority?: number; n: number; curve?: string; holdsThrown?: true }[] = [];
   const resets: { at: number; priority: number }[] = [];
   const shows: number[] = [];
   const dilations: SkillDilation[] = [];
@@ -287,12 +298,12 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     if (o["isEnable"] !== false && type.includes("UltimateTimeAction")) {
       const scale = typeof o["timeScale"] === "number" ? o["timeScale"] : 0;
       const priority = dilationPriority(o);
-      slowdowns.push({ from, scales: Array.from({ length: Math.max(0, to - from) }, () => scale), ...(priority !== null ? { priority } : {}), n: dilations.length - 1 });
+      slowdowns.push({ from, scales: Array.from({ length: Math.max(0, to - from) }, () => scale), ...(priority !== null ? { priority } : {}), n: dilations.length - 1, ...holdsThrown(o) });
     }
     if (o["isEnable"] !== false && type.includes("TimeDilationAction") && o["layer"] === 0) {
       const d = slowdownOf(o, to - from);
       const priority = dilationPriority(o);
-      if (d) slowdowns.push({ from, scales: d, ...(priority !== null ? { priority } : {}), n: dilations.length - 1, ...(o["useCurveKey"] === true && o["curveKey"] === COMBO_CURVE ? { curve: COMBO_CURVE } : {}) });
+      if (d) slowdowns.push({ from, scales: d, ...(priority !== null ? { priority } : {}), n: dilations.length - 1, ...(o["useCurveKey"] === true && o["curveKey"] === COMBO_CURVE ? { curve: COMBO_CURVE } : {}), ...holdsThrown(o) });
       // A global dilation back to scale 1 (curve RESETto1): it takes the place of the running ones of its priority
       // (SkillTiming.resets).
       else if (o["useCurveKey"] === true && o["curveKey"] === "RESETto1" && priority !== null) resets.push({ at: from, priority });
@@ -518,6 +529,41 @@ export function projectileSkills(skillId: string): ReadonlySet<string> {
   };
   if (own !== null) [own, ...reachedFiles(skillId, () => false).map((f) => f.json)].forEach(walk);
   projectileCache.get().set(skillId, out);
+  return out;
+}
+
+const thrownCache = versionCache<string, ReadonlySet<string>>();
+
+/**
+ * What a skill's file, or a file it reaches (reachedFiles), deals its hits by away from its operator's body
+ * (KitHit.thrown): the skills of the projectiles it launches and of the ability entities it spawns, and the buffs it
+ * creates on others. Not a buff on the operator (CreateBuffAction's targetSource 1 or 4; one that any file gives them so:
+ * Arcane's combo, whose hit comes from a buff on her) and not a helper skill they cast.
+ */
+export function thrownFrom(skillId: string): ReadonlySet<string> {
+  const cached = thrownCache.get().get(skillId);
+  if (cached) return cached;
+  const out = new Set(projectileSkills(skillId));
+  const onBody = new Set<unknown>();
+  const own = isSkillFileListed(skillId) && existsSync(skillFilePath(skillId)) ? parseJsonExact(readFileSync(skillFilePath(skillId), "utf8")) : null;
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node !== "object" || node === null) return;
+    const o = node as Record<string, unknown>;
+    const type = typeof o["$type"] === "string" ? o["$type"] : "";
+    if (o["isEnable"] !== false && type.includes("SpawnAbilityEntity") && typeof o["abilityEntitySkillId"] === "string") out.add(o["abilityEntitySkillId"]);
+    if (o["isEnable"] !== false && (type.includes("CreateBuffAction") || type.includes("AuraAction"))) {
+      const source = (o["targetSettings"] as { targetSource?: unknown } | undefined)?.targetSource;
+      for (const b of [...((o["buffs"] ?? []) as { buffId?: unknown }[]), ...((o["buffInput"] ?? []) as { buffId?: unknown }[])]) {
+        if (type.includes("CreateBuffAction") && (source === 1 || source === 4)) onBody.add(b.buffId);
+        else if (typeof b.buffId === "string") out.add(b.buffId);
+      }
+    }
+    for (const v of Object.values(o)) walk(v);
+  };
+  if (own !== null) [own, ...reachedFiles(skillId, () => false).map((f) => f.json)].forEach(walk);
+  for (const buff of onBody) out.delete(buff as string);
+  thrownCache.get().set(skillId, out);
   return out;
 }
 

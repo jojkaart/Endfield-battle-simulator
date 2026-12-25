@@ -22,7 +22,10 @@ export function showLength(timing: SkillTiming): number {
  * A skill's global slow-downs (docs/design/timeline.md "Time"): the world (enemy
  * statuses and timers, every buff, combo windows, SP regen, energy blocks)
  * and every operator but the caster (its hits on the way, its current
- * action) lose the frames the slow-down takes; cooldowns run on. Where
+ * action) lose the frames the slow-down takes; cooldowns run on. What the
+ * caster has thrown before `cast` (KitHit.thrown) isn't the caster: it loses
+ * them too unless the data spares it (SkillTiming.slowdowns `holdsThrown`:
+ * every ultimate's stop holds it). Where
  * slow-downs overlap the lowest scale counts, so each loses only what the
  * new one adds. An ultimate's time stop doesn't hold an operator whose own
  * ultimate's time stop covers that frame. In a simulation that is a stop's
@@ -32,9 +35,10 @@ export function showLength(timing: SkillTiming): number {
  * frames under Arcane's stop, is the open case against it). The stops'
  * ignoreTargets name the "dazhao" group. Modelled as shifting
  * everything after the slow-down's start by the lost frames: exact for a
- * stop, and for a partial slow-down after it ends.
+ * stop, and for a partial slow-down after it ends. `cast`: whose slow-down it
+ * is (its index among the casts, by default the last).
  */
-export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string, timing: SkillTiming, frame: number, kind?: SkillType): TimelineState {
+export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string, timing: SkillTiming, frame: number, kind?: SkillType, cast = st.casts.length - 1): TimelineState {
   // Engine assumption combo-operator-hold: a combo's slow-down holds each operator it holds this many frames more (their own clocks, not the world's).
   const hold = kind === "combo" ? comboOperatorHold(ctx) : { frames: 0, episode: false };
   let s: TimelineState = { ...st, slowdowns: st.slowdowns.filter((x) => x.start + x.scales.length > frame) };
@@ -68,7 +72,7 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
       // The caster of a pending reset that cuts it isn't held by it: her frame 9 comes when it ends (the reset's frame).
       const by = cut.scales.length < whole.scales.length ? pending.find((r) => r.priority === cut.priority && r.frame === cut.start + cut.scales.length)?.by : undefined;
       const opScales = opCurve && d.curve === COMBO_CURVE ? curveScales(opCurve, d.scales.length).slice(0, cut.scales.length) : undefined;
-      return { ...cut, ...(by !== undefined ? { spares: by } : {}), ...(opScales ? { opScales } : {}) };
+      return { ...cut, ...(by !== undefined ? { spares: by } : {}), ...(opScales ? { opScales } : {}), ...(d.holdsThrown ? { holdsThrown: true as const } : {}) };
     })
     .filter((d) => d.scales.length > 0);
   for (const d of own) {
@@ -88,8 +92,8 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     // from that stop's end, so what's due right then comes on time (dbaee23b801d: Liino's Cosmovoice at her ultimate's
     // frame 77, the end of its stop, with Xaihi's ultimate stop from 7606 ms running on: at 8258 ms, as logged).
     const sparedBy = (who: string | null) => who === caster || who === d.spares || (overlap && inOwnCombo(who, start));
-    const lost = (who: string | null): { n: number; from: number } => {
-      if (sparedBy(who)) return { n: 0, from: start };
+    const lost = (who: string | null, thrown = false): { n: number; from: number } => {
+      if (sparedBy(who) && !thrown) return { n: 0, from: start };
       let sum = 0;
       let from: number | null = null;
       const scales = who !== null && d.opScales ? d.opScales : d.scales;
@@ -104,6 +108,7 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     // Per episode: a slow-down that starts inside another (pressed together) adds no extra hold of its own.
     const extra = comboExtraHold(hold, scaleAt(null, start) < 1);
     const by = new Map(ctx.scenario.team.map((b) => [b.operator, lost(b.operator)]));
+    const thrown = d.holdsThrown ? lost(caster, true) : null;
     const spared = ctx.scenario.team.map((b) => b.operator).filter((op) => op !== caster && sparedBy(op));
     // Engine assumption own-slowdown: a slow-down (not a time stop) doesn't hold the buffs on the operator it spares.
     const spare = !ultimate && spares ? caster : undefined;
@@ -113,6 +118,7 @@ export function slowDown(ctx: TimelineContext, st: TimelineState, caster: string
     const bursts = burstStops !== "ultimates" || ultimate;
     for (const [op, l] of by) s = shiftOperator(s, op, l.from, l.n > 0 ? l.n + extra : 0, bursts ? undefined : notBurst);
     if (ultimate && burstStops !== "others") s = { ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, caster) && x.kind === "burst", start, world) };
+    if (thrown) s = { ...s, scheduled: shiftClock(s.scheduled, (c, x) => onOperator(c, caster) && c.thrown === true && x.cast?.index !== cast && (x.launchAt ?? start) <= start, thrown.from, thrown.n) };
   }
   // Cooldowns run on through it, while the buffs on the world's clock (a recovery rate's among them) last longer.
   return rebaseCooldowns(ctx, st, s, frame);

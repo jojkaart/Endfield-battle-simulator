@@ -21,6 +21,8 @@ pub struct Hit {
     pub leaves: Leaves,
     /// Whose time it is on once it has left its cast.
     pub clock: Clock,
+    /// On its operator's time, but not on their body.
+    pub thrown: bool,
     /// It lands only where this holds, judged before anything it does.
     pub condition: Option<Condition>,
     /// The hit that lands in its place where that doesn't.

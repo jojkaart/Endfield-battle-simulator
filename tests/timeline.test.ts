@@ -2297,6 +2297,21 @@ describe("a replayed cast's end the log shows (ReplayCastOptions.endsAt, engine 
   });
 });
 
+describe("a replayed cast's end while its own operator's ultimate holds what the cast threw (round 128)", () => {
+  it("still takes the landings the stop moved past it: the ultimate has ended the cast, not what it threw", () => {
+    const ctx = createContext(data, scenario([]));
+    const run = (opts: Parameters<typeof replayCast>[5]) => {
+      const thrown = replayCast(ctx, init(ctx), op, L + "attack4", 0, opts);
+      return landedHits(advance(ctx, replayCast(ctx, thrown, op, L + "ultimate_skill", 14), 300)).filter((h) => h.hitId === "projhit").map((h) => h.frame);
+    };
+    const [first, held] = run({});
+    expect(first).toBe(12);
+    // The second projectile, due at 19, waits the ultimate's stop out.
+    expect(held).toBeGreaterThan(60);
+    expect(run({ endsAt: 30 })).toEqual([12]);
+  });
+});
+
 // Round 55 (the round-53-laevatain report point 1): 1a77's 60.46 s empowered battle skill, its tail with no enemy there,
 // used its Melting Flame up at the extra hit's frame all the same (the 82.04 s Scorching Heart).
 describe("a replayed cast's landings that find no target (ReplayCastOptions.whiffFrom)", () => {

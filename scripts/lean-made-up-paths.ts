@@ -52,6 +52,7 @@ export function pathsFight(draw: Draw): MadeUp {
       at,
       ...maybe(20, () => ({ launch: one([0, Math.min(3, at), at]) })),
       ...maybe(10, () => ({ detached: true })),
+      ...maybe(25, () => ({ detached: true, thrown: true as const })),
       ...maybe(15, () => ({ if: condition() })),
       ...maybe(8, () => ({ count: number() })),
       ...maybe(20, () => ({ gains: [{ stack: STACK, amount: one([1, 2, -1]) }] })),
@@ -72,7 +73,7 @@ export function pathsFight(draw: Draw): MadeUp {
   const act = (kind: Act["kind"], stop: readonly number[], more: Partial<Act> = {}): Act => {
     const { timing: jumps, ...way } = often(40) ? path(kind) : {};
     const exclusiveFrames = one([8, 15, 25]);
-    const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}) }] : [];
+    const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}), ...maybe(kind === "combo" ? 15 : 80, () => ({ holdsThrown: true as const })) }] : [];
     const timing = { exclusiveFrames, durationFrames: exclusiveFrames + one([0, 10, 30]), slowdowns, ...maybe(10, () => ({ ends: [one([10, 20])] })), ...jumps, ...more.timing };
     return { hits: [hit(), hit()].slice(draw(2)), ...way, ...more, kind, timing };
   };
