@@ -138,25 +138,23 @@
     { "operator": "chr_0013_aglina", "skill": "chr_0013_aglina_ultimate_skill", "at": 0 },
     { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_ultimate_skill", "at": 1.7333 },
     { "operator": "chr_0035_liino", "skill": "chr_0035_liino_normal_skill", "at": 3.6333 },
-    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_combo_skill", "at": 3.9333 },
     { "operator": "chr_0035_liino", "skill": "chr_0035_liino_ultimate_skill", "at": 3.9333 },
     { "operator": "chr_0013_aglina", "skill": "chr_0013_aglina_combo_skill", "at": 6.6333 },
-    { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_combo_skill", "at": 6.6333 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ultimate_skill", "at": 6.6333 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_plunging_attack_end", "at": 9.0667 },
     { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_normal_skill_1", "at": 9.2 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack1", "at": 10.2333 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack2", "at": 10.8667 },
+    { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack3", "at": 11 },
     { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_normal_skill_2", "at": 10.8667 },
-    { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack3", "at": 11.9 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack4", "at": 12.5 },
+    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_combo_skill", "at": 12.6333 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack1", "at": 13.9333 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack2", "at": 14.5667 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack3", "at": 15.6 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack4", "at": 16.2 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack1", "at": 17.6333 },
     { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack2", "at": 18.2667 },
-    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_normal_skill", "at": 18.2667 },
-    { "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_ult_attack3", "at": 19.3 }
+    { "operator": "chr_0036_jsspsi", "skill": "chr_0036_jsspsi_normal_skill", "at": 18.2667 }
   ]
 }
