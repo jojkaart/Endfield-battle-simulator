@@ -124,8 +124,7 @@ away filled them, so the pair of additions wasn't formed.
 
 **The two Si teams' casual lists searched again** on round 124's Stagger (the
 committed search, four places): nothing clears the bar on either, so both stay,
-with 77,777 (Gilberta) and 66,205 DPS (Mimino). Their ladders are on
-[the team's page](../teams/si-mimino-rossi-akekuri.md#easier-still).
+with 77,777 (Gilberta) and 66,205 DPS (Mimino).
 
 **After the review**, two changes:
 
@@ -163,3 +162,69 @@ today are all in the tables, so these are earlier ones (`@` the commit) and bare
   @d5b156b6; Typhoeus, Arcane INT @c5a4d092; bare: Si, Arcane precise; Si, Mimino, Perlica.
 
 If it fails, no further remedy is tried.
+
+**The third A/B passed.** All four limits, one of them with nothing to spare:
+
+- worth +4.45 ± 1.24 (without the one list at +25, 3.55 ± 0.89);
+- mean DPS −0.85 ± 0.76, above −1.5, but not clearly (casual −0.2 ± 0.9, precise
+  −1.5 ± 1.3); six lists lose over 3% in raw DPS, −7.2 the most;
+- one list worse by over 3% beyond its price, clearly: Typhoeus, Arcane INT, precise;
+- CPU × 1.23.
+
+| List, player | Before | Now | Difference | Price | Worth | Complexity: input, before, now | CPU s |
+|---|---|---|---|---|---|---|---|
+| Estella, casual | 0 | 0 | 0 | 0.0 | 0.0 | 67, 67, 67 | 18, 23 |
+| Si, Mimino, the Endministrator bare, casual | 41.26 ± 0.81 | 44.49 ± 0.76 | +2.29 ± 0.58 | 2.2 | 4.5 | 41, 60, 49 | 56, 71 |
+| Si, Perlica, casual | 2.33 ± 0.63 | 3.64 ± 0.74 | +1.28 ± 0.64 | 5.0 | 6.3 | 54, 72, 47 | 57, 52 |
+| Typhoeus, Kay, casual | 0 | 0 | 0 | 0.0 | 0.0 | 80, 80, 80 | 25, 28 |
+| Ink Melt, casual | 1.56 ± 0.52 | −0.15 ± 0.66 | −1.69 ± 0.68 | 8.4 | 6.7 | 93, 103, 61 | 25, 39 |
+| Si, Gilberta, casual | 1.68 ± 0.73 | 8.36 ± 0.84 | +6.57 ± 0.68 | 4.0 | 10.6 | 59, 65, 45 | 36, 87 |
+| Si, Mimino, Arcane bare, casual | 59.71 ± 1.02 | 57.33 ± 1.06 | −1.49 ± 0.59 | 5.2 | 3.7 | 44, 74, 48 | 86, 68 |
+| Typhoeus, Perlica bare, casual | 121.30 ± 0.84 | 110.09 ± 0.90 | −5.06 ± 0.52 | 4.4 | −0.7 | 38, 80, 58 | 100, 126 |
+| Si, Arcane, casual | 3.47 ± 0.58 | 2.50 ± 0.59 | −0.93 ± 0.61 | 4.4 | 3.5 | 70, 79, 57 | 35, 63 |
+| Si, Mimino, casual | 2.32 ± 0.61 | −1.44 ± 0.58 | −3.68 ± 0.62 | 4.0 | 0.3 | 56, 69, 49 | 39, 53 |
+| Si, Pogranichnik bare, casual | 54.70 ± 0.98 | 53.87 ± 0.98 | −0.54 ± 0.64 | 1.6 | 1.1 | 32, 90, 82 | 111, 95 |
+| Typhoeus, Arcane INT bare, casual | 18.77 ± 0.62 | 19.53 ± 0.59 | +0.64 ± 0.45 | 12.4 | 13.0 | 41, 128, 66 | 92, 155 |
+| Estella, precise | 5.15 ± 0.44 | 4.32 ± 0.38 | −0.78 ± 0.31 | 5.4 | 4.6 | 84, 93, 66 | 31, 46 |
+| Si, Perlica, precise | 3.21 ± 0.36 | 3.25 ± 0.36 | +0.04 ± 0.32 | 2.6 | 2.6 | 62, 76, 63 | 51, 83 |
+| **Typhoeus, Arcane INT, precise** | 20.51 ± 0.42 | 12.44 ± 0.40 | **−6.70 ± 0.41** | 2.4 | −4.3 | 86, 128, 116 | 69, 46 |
+| Typhoeus, Kay, precise | 3.00 ± 0.30 | 1.95 ± 0.30 | −1.01 ± 0.24 | 1.4 | 0.4 | 68, 75, 68 | 46, 58 |
+| Ink Melt, precise | 19.02 ± 0.53 | 10.42 ± 0.55 | −7.23 ± 0.44 | 4.8 | −2.4 | 67, 83, 59 | 29, 37 |
+| Si, Arcane bare, precise | 54.01 ± 0.79 | 50.78 ± 0.82 | −2.10 ± 0.45 | 27.2 | 25.1 | 44, 189, 53 | 145, 153 |
+| Si, Pogranichnik, precise | 6.15 ± 0.45 | 1.48 ± 0.39 | −4.40 ± 0.36 | 4.4 | −0.0 | 74, 86, 64 | 65, 46 |
+| Typhoeus, Perlica, precise | −0.14 ± 0.36 | 7.72 ± 0.26 | +7.87 ± 0.35 | −0.2 | 7.7 | 71, 77, 78 | 32, 54 |
+| Si, Gilberta, precise | 3.25 ± 0.42 | 2.05 ± 0.40 | −1.17 ± 0.39 | 8.2 | 7.0 | 80, 101, 60 | 60, 82 |
+| Si, Mimino, precise | 1.66 ± 0.45 | 1.95 ± 0.49 | +0.29 ± 0.49 | 7.8 | 8.1 | 80, 107, 68 | 26, 56 |
+| Si, Mimino, the Endministrator, precise | 13.37 ± 0.61 | 17.48 ± 0.66 | +3.63 ± 0.45 | 3.6 | 7.2 | 69, 91, 73 | 37, 81 |
+| Si, Mimino, Perlica bare, precise | 98.33 ± 0.76 | 86.08 ± 0.67 | −6.17 ± 0.34 | 8.0 | 1.8 | 44, 102, 62 | 95, 83 |
+| **Mean** | | | **−0.85 ± 0.76** | 5.3 | **4.45 ± 1.24** | 63, 91, 64 | 1,365, 1,683 |
+
+Pogranichnik's precise list, the reviewer's case, on the first table's seeds: +4.41
+± 0.41 now, +3.96 ± 0.42 before, nothing with either earlier version.
+
+**The owner's answer on the price** (2026-12-25, about the Gilberta team's
+versions): "Probably the simpler version, but the more complex and higher damage
+versions are worth having in the file as alternatives to ponder about." So the
+search keeps 0.2% a point, or it would lose the stronger ones, and the ladder names the
+version to play at 0.4% and reads from the plainest up. What came of it:
+
+- *96 seeds weren't enough for what a person decides on.* The version chosen was told as
+  2.0% weaker for 5 points, 0.75 ± 0.42% of it for not watching for Akekuri's
+  ultimate. On 384 seeds that is worth nothing (0.02 ± 0.24%) and the 200 SP is
+  all of it. The ladder now plays 384 (about 40 s more a search, which the A/B's CPU
+  doesn't have) and writes "not measurable" where it is.
+- *The ladder checked the wrong player.* Its example checks played the 0.3 s player
+  whatever `--player` said. A casual one ends Akekuri's ultimate early by her combo
+  where that condition is gone, so it stays in every list. The search itself checked
+  its own player all along (the confirmation's runs), so the A/B stands.
+- *It had stopped at the first rung over 3%*, as the review asked, and with Mimino
+  that was before any. It passes over such a rung again; the seeds it is told on choose
+  only that.
+- The casual lists beside Gilberta and Mimino are now those without the 200 SP
+  (76,322 and 65,628 DPS on 512 seeds), the lists with it are beside them as
+  `-200sp` (+1.9 ± 0.3% and +0.9 ± 0.3%).
+  [The team's page](../teams/si-mimino-rossi-akekuri.md#one-thing-more-the-200-sp) has both.
+
+**Open.** 0.4% is one "probably". At it the ladder would name the version *with* the
+200 SP beside Gilberta (1.9% for 2 points), which the owner chose against, on the
+numbers of 96 seeds.

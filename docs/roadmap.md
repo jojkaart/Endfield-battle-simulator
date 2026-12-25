@@ -260,18 +260,18 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  round 118's lists: since round 124 (a Lift's own Stagger) casual 66,205, precise 78,453; for
-  Mimino's slot Gilberta is first (77,777 casual, +17.5%; +18.5% precise), then Pogranichnik and
-  Perlica. **Next: search the precise lists again**, chosen under the old Stagger rule: beside
-  Perlica and Arcane the casual list now beats them for the precise player too (+6.7%, +2.1%).
+  round 118's lists, the casual ones a condition plainer (round 123): casual 65,628, precise 78,567; for
+  Mimino's slot Gilberta is first (76,322 casual, +16.3%; +18.3% precise), then Pogranichnik and
+  Perlica. **Next: search the precise lists again**, chosen before a Lift's own Stagger (round 124): beside
+  Perlica and Arcane the casual list now beats them for the precise player too (by 6% and 2%).
   Si is the one to control (Akekuri −4.8% ± 0.6 casual, −5.2% ± 0.2 precise with her own list).
   Then Laevatain in Mimino's slot (its row predates round 97). New gear for both teams since round 104
   (+5.2% casual, +3.3% precise with Gilberta; +5.5% and +10.2% with Mimino). Estella's team has a second
   list for fast reactions (+3.7%); Ink Melt's stays (+2.5% was the most, harder to play).
 - **The search takes away as well as adds** (round 123; docs/design/rules.md "What a point is
-  worth, and the ladder"): as much DPS from lists some 20 points plainer, and a ladder of plainer lists at its end.
-  Next: is a point of complexity worth 0.2% to the owner; an edit that adds is screened on 6 seeds less
-  its price, so a good one can be missed (four places by worth, four by gain alone?).
+  worth, and the ladder"): about as much DPS from lists some 27 points plainer, and at its end the
+  list's plainer versions, what each step buys and which to play. Next: ask the owner about another
+  team's versions; 0.4% a point is one "probably".
 - **It still stops early** (round 118; docs/design/rules.md
   "It stops early"): a walk on from its result gave +4.7 to +10.9%; and judge
   a list at more than one reaction.

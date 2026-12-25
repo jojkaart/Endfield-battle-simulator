@@ -599,7 +599,9 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   if ((o.ladder ?? 0) > 0) {
     const of = verify?.confirmed === false || checks?.pass === false ? "input" : "final";
     o.progress?.(`ladder: plainer lists under the ${of} one (${elapsed()})`);
-    const fights = { dps: (l: RuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing: (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0).length, playable };
+    /** A slower player can cut an ultimate short that the 0.3 s one doesn't (Akekuri's, by her combo in it). */
+    const failing = (l: RuleList) => [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
+    const fights = { dps: (l: RuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
     ladder = { ...ladderFrom(data, team, of === "final" ? outList : start.list, o.ladder ?? 0, fights), of };
   }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];

@@ -1848,14 +1848,13 @@ the rules each changed, took out or put in: before, only two edits that both
 left the number of rules alone could be tried together, so nothing went
 with a rule taken away.
 
-**Against the search before** (40 whole searches in two batches, on fresh
-seeds; tables in [the journal](../journal/2026-12-24-18-round-123-the-rule-search-takes-away-as-well-as-adds-by-one.md)):
-as much DPS on average (−0.7 ± 0.7% and −0.2 ± 0.7%) from lists 20 and 23
-points plainer, for 0.9 and 1.2 times the CPU. Single lists end up to 6.5%
-lower or 7.9% higher. The seven that lost over 3% started from a list of bare
-presses (3), a weakened one (2) or a precise one (2); none was a casual list
-a person plays. The second batch is with eight places on the 32 seeds instead of four, which
-helped the lists it was meant for hardly at all, and isn't kept.
+**Against the search before** (24 whole searches, on fresh seeds; tables in
+[the journal](../journal/2026-12-24-18-round-123-the-rule-search-takes-away-as-well-as-adds-by-one.md)):
+lists 27 points plainer with about the same DPS (−0.9 ± 0.8%), worth 4.5 ±
+1.2% more by the price, for 1.2 times the CPU. Single lists end up to 7.2%
+lower or 7.9% higher. Two batches of 20 before it, each with one pool of
+places for all edits, came to −0.7 ± 0.7 and −0.2 ± 0.7%, and failed the
+limits set for them.
 
 *Dropped*: a search for damage alone, its ladder, then a search again. It
 ended no better on six lists (+1.8 against +1.9%) for over twice the CPU.

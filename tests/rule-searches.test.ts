@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { learnability, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -16,7 +16,7 @@ import { gearOnRules } from "../packages/cli/src/gearrules.ts";
 import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
 import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
-import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 import { ROOT } from "./logverdicts.ts";
 
@@ -262,6 +262,28 @@ describe("what the guided search keeps", () => {
       return guidedSearch(data, given, ultimateAlone, { ...few, rounds: 1, price }).rounds[0]?.kept?.judged?.gain ?? null;
     };
     expect([by(0), by(0.002)]).toEqual([expect.closeTo(0.001, 9), null]);
+  });
+
+  it("has no rung on which its own player cuts an ultimate short, though the 0.3 s one doesn't", () => {
+    const fight = example("variants/si-gilberta-rossi-akekuri");
+    const list = resolveRuleList(data, fight.team.map((build) => build.operator), readRuleList(join(ROOT, "examples/variants/si-gilberta-rossi-akekuri.rules.json")));
+    const player = PLAYER_PROFILES.casual as PlayerProfile;
+    const failing = (l: RuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
+    /** Her combo, whether or not she is in her ultimate. */
+    const combo = { combo: "chr_0019_karin" };
+    const without = { ...list, rules: list.rules.map((rule) => (JSON.stringify(rule.when).includes(JSON.stringify(combo)) ? { ...rule, when: combo } : rule)) };
+    expect([failing(list), failing(list, player), failing(without), failing(without, player) > 0]).toEqual([0, 0, 0, true]);
+    // Only that one is as good as the list; the checks' fights are played.
+    const play = SearchRuns.prototype.play;
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, l, seeds, first, more) {
+      if (more?.checked) return play.call(this, scenario, l, seeds, first, more);
+      const rules = JSON.stringify(l.rules.map(({ when, do: press }) => [when, press]));
+      const good = [list, without].some((x) => JSON.stringify(x.rules.map(({ when, do: press }) => [when, press])) === rules);
+      return Array.from({ length: seeds }, () => ({ dps: good ? 100 : 90, fired: l.rules.map(() => 1) }) as unknown as ListRun);
+    });
+    const ladder = (options: GuidedOptions) => guidedSearch(data, fight, list, { ...search, ...options, rounds: 0, ladder: 1 }).ladder?.rungs.map((rung) => rung.list.rules.map((rule) => rule.when));
+    expect(ladder({})).toEqual([without.rules.map((rule) => rule.when)]);
+    expect(ladder({ player })).toEqual([]);
   });
 
   it("has a ladder only where it is written, else the input list has", () => {

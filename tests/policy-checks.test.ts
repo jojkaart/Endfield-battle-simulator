@@ -43,7 +43,7 @@ describe("rules runs: what a player of the list would do", () => {
   it("a variant's list passes them too", () => {
     const dir = join(ROOT, "examples/variants");
     const failing = readdirSync(dir).filter((file) => file.endsWith(".rules.json")).flatMap((file) => {
-      const [, team, kind] = /^(.*?)(-casual|-precise)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
+      const [, team, kind] = /^(.*?)(-casual|-precise)?(?:-200sp)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
       const scenarios = existsSync(join(dir, `${team}.scenario.json`)) ? dir : join(ROOT, "examples");
       const [given, second] = ["", "-zero"].map((start) => readScenario(join(scenarios, `${team}${start}.scenario.json`))) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
       const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(join(dir, file)));
