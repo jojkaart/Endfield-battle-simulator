@@ -140,10 +140,11 @@ They feed periodic improvement rounds (the owner, 2026-11-16).
 4. **The backlog stays short** (round 6): a branch outside an improvement
    round that closes a backlog point adds one line under it in the same
    branch: "Closed by <branch>, <commit>: how". An improvement round's
-   agent doesn't edit the backlog, a report like the others: its commit
-   names the point, and the paperwork's outcomes say what closed it (round
-   84, the round-73-b-runs-records report point 2: this line and the
-   round's "don't edit the reports" told an agent opposite things). A point carried
+   agent adds the same line under each point it closed or found done, in a
+   report or the backlog (settled in round 133: its rounds' paperwork
+   comes late, and until then a closed point looked open); its commit
+   names the point too, from which the paperwork's outcomes are drafted.
+   Nothing else of a report is edited. A point carried
    through two rounds without a new report hitting it moves to the
    backlog's "Parked" list (one line: title, where its full text is); a
    new report that hits it again brings it back, its text from there.

@@ -35,7 +35,8 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    <faults file> -- <test files>` (the lean core's Rust: `node scripts/lean.ts break`).
 5. **Code review**, by another fresh agent that reads the changed files whole, not only the diff. It looks for, in order: a
    wrong result (with the input that gives it); a roundabout way to do something, with the direct one; a broken principle
-   (named); something that can be deleted; something it had to puzzle over.
+   (named); something that can be deleted; something it had to puzzle over. Each number a comment or doc of the change
+   gives is looked up where it says it comes from (round 133: one written from memory stood in four places).
 6. **Fix, then premerge.** Every finding is fixed or answered in a line. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
 
