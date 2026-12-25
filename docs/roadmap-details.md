@@ -78,8 +78,9 @@ Six teams, casual player
   teams (6.5 to 10.8 points off, the credit 6.4): combos lit are mostly the
   carries' own, and one step only stops before Wulfgard.
 
-Open for the owner: a sentence on Ink Melt's page that Wulfgard is worth more
-than the credited share. Not measured: other players than the casual one.
+So the credit stays as it is, and Ink Melt's and Estella's pages say in a
+sentence that Wulfgard and Arcane are worth more than theirs. Not measured:
+other players than the casual one.
 
 **Rule-based rotations (2026-11-16, phases 1 and 2 done: design/rules.md
 "Rule-based rotations", `efsim rules`, `efsim diagnose`, `efsim gear
