@@ -14,5 +14,7 @@ describe("kits made at random", () => {
     const lines: string[] = [];
     const seeds = Array.from({ length: 300 }, (_, i) => i + 1);
     expect(playMadeUp(seeds, about, (line) => lines.push(line)), lines.join("\n")).toBe(true);
+    // Equal fights without a channel said nothing of round 129's fault, which was one.
+    if (about === "paths") expect(lines.find((line) => line.startsWith("they had"))).toMatch(/presses with a jump [1-9]\d*, with a channel [1-9]\d*, with a stop [1-9]/);
   });
 });
