@@ -4,12 +4,12 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, slowLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, restLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import type { RunRecord } from "../scripts/vitest-progress.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal } from "../scripts/premerge.ts";
 import { registryChecks } from "../scripts/registry-checks.ts";
-import { examplesLines } from "../scripts/smoke.ts";
+import { examplesLines, inSmoke, movesFights } from "../scripts/smoke.ts";
 import { namedTestsOf, passedBefore, passKey, sameInputs, textAt } from "../scripts/test-inputs.ts";
 import { typeErrors } from "../scripts/typecheck-scratch.ts";
 import { testTimeout, TIMEOUT_ENV } from "./helpers/timeout.ts";
@@ -179,15 +179,27 @@ describe("lint:changed's expected failures (--expect)", () => {
   });
 });
 
-// Round 127 (the round-124-ultimates-in-turn report point 2): fourteen slow files in one line, no time, none was run.
-describe("lint:changed's line for the logs suite's files", () => {
-  it("gives the quick ones' command and seconds, and names the long and the untimed ones apart", () => {
-    const times = new Map([["tests/slow/a.test.ts", 24], ["tests/slow/b.test.ts", 377], ["tests/slow/c.test.ts", 5]]);
-    expect(slowLines(["tests/slow/a.test.ts", "tests/slow/b.test.ts", "tests/slow/c.test.ts", "tests/slow/d.test.ts"], times)).toEqual([
-      "lint:changed: not run here, 2 quick file(s) of the logs suite, ~29 s in all: run them now: npx vitest run --config vitest.logs.config.ts tests/slow/c.test.ts tests/slow/a.test.ts",
-      "lint:changed: not run here, the logs suite's long files (premerge runs them): tests/slow/b.test.ts (~377 s), tests/slow/d.test.ts (no time known)",
+// Round 132: the files a run leaves stood by name in the middle of the output, and premerge found their failures.
+describe("lint:changed's closing lines for what has no pass", () => {
+  const times = new Map([["tests/slow/a.test.ts", 24], ["tests/slow/b.test.ts", 377], ["tests/c.test.ts", 45]]);
+  it("gives a few quick files' commands, and one run of both suites for more", () => {
+    expect(restLines(0, ["tests/slow/a.test.ts", "tests/c.test.ts"], times)).toEqual([
+      "lint:changed: 2 test file(s) it reaches have no pass at this code, ~69 s in one thread: run: npx vitest run tests/c.test.ts; and (the logs suite): npx vitest run --config vitest.logs.config.ts tests/slow/a.test.ts",
     ]);
-    expect(slowLines([], times)).toEqual([]);
+    const [line, ...more] = restLines(0, ["tests/slow/a.test.ts", "tests/slow/b.test.ts"], times);
+    expect(line).toMatch(/^lint:changed: 2 test file\(s\) it reaches .* ~7 min .*: node scripts\/premerge\.ts --only test,logs/);
+    expect([line].join()).not.toContain("tests/slow/");
+    expect(more).toEqual([]);
+    expect(restLines(0, [], times)).toEqual([]);
+  });
+
+  it("asks for smoke first where the change moves fights: a timing rule, a kit, the lean core", () => {
+    const [first, second] = restLines(51, ["tests/c.test.ts"], times);
+    expect(first).toMatch(/moves fights, and 51 of smoke's test files have no pass at this code: npm run smoke/);
+    expect(second).toMatch(/^lint:changed: 1 more test file/);
+    expect(["packages/engine/src/timeline/clock.ts", "packages/data/kits/operators/chr_0016_laevat.json", "packages/lean/src/compiler/acting.ts", "packages/lean/core/src/gates.rs", "packages/lean/src/contribution.ts", "packages/engine/src/planning/policy.ts", "docs/a.md"].map(movesFights)).toEqual([true, true, true, true, false, false, false]);
+    // The searches over lists and slots, which a kit's change broke unseen (round 129).
+    expect(["tests/slot.test.ts", "tests/rule-searches.test.ts", "tests/repair.test.ts", "tests/unaided.test.ts"].map((t) => inSmoke(t))).toEqual([true, true, true, false]);
   });
 });
 
@@ -311,11 +323,7 @@ describe("lint:changed's tests naming a changed declaration", () => {
     const times = new Map([["tests/a.test.ts", 4], ["tests/b.test.ts", 20], ["tests/c.test.ts", 40]]);
     expect(budgetedTests(["tests/c.test.ts", "tests/b.test.ts", "tests/a.test.ts", "tests/new.test.ts"], times, 30)).toEqual({
       run: ["tests/a.test.ts", "tests/new.test.ts"],
-      left: [
-
-        { file: "tests/b.test.ts", why: "~20 s, past the 30 s budget" },
-        { file: "tests/c.test.ts", why: "~40 s, past the 30 s budget" },
-      ],
+      left: ["tests/b.test.ts", "tests/c.test.ts"],
       own: [],
     });
     expect(budgetedTests(["tests/a.test.ts"], times, 0).run).toEqual([]);
@@ -327,7 +335,7 @@ describe("lint:changed's tests naming a changed declaration", () => {
     const r = budgetedTests(["tests/decisions.test.ts", "tests/a.test.ts", "tests/test-inputs.test.ts", "tests/test-inputs-cases.test.ts"], times, 10, ["scripts/test-inputs.ts"]);
     expect(r.run).toEqual(["tests/test-inputs-cases.test.ts", "tests/test-inputs.test.ts", "tests/a.test.ts"]);
     expect(r.own).toEqual(["tests/test-inputs-cases.test.ts", "tests/test-inputs.test.ts"]);
-    expect(r.left).toEqual([{ file: "tests/decisions.test.ts", why: "~22 s, past the 10 s budget" }]);
+    expect(r.left).toEqual(["tests/decisions.test.ts"]);
     expect(ownTest("tests/test-inputs.test.ts", ["scripts/test-inputs.ts"])).toBe(true);
     expect(ownTest("tests/test-inputsx.test.ts", ["scripts/test-inputs.ts"])).toBe(false);
     expect(ownTest("tests/lint-changed.test.ts", ["packages/logs/src/lint-changed.ts"])).toBe(true);

@@ -1,15 +1,18 @@
-// The tests an engine timing change usually breaks, in under two minutes: between a change's own tests (`npx vitest
+// The tests that play whole fights, in two to three minutes: what a timing rule, a kit or the lean core breaks far
+// from its own tests, which nothing else names. It stands between a change's own tests (`npx vitest
 // related`, which can't tell timing-sensitive tests: everything imports the engine) and premerge (15–20 min). Round 4,
 // after a one-line Stagger change passed its tests and measure, then failed five tests far away in premerge (loop
 // searches, the owner's rules check, frame-pinned kit tests), and buff-in-stop broke 20 tests in 13 files.
 //
 // What it runs: every kit test (tests/kit-*: buff expiries and hit frames pinned against the kit), the loop and beam
 // searches (an exact repeat or a pinned total), the owner's team rules check (policy-stepping: a seed's run), the
-// timeline and world-clock tests, batch 4's timing tests and the examples' snapshot (a timeline that stops playing:
-// `efsim repair`). --full adds the slow loop-search CLI tests (tens of seconds more); the loop searches themselves,
-// in the same tests/slow/ files since round 65, run without it too. The files that pass are kept at their inputs, as
-// lint:changed's: premerge doesn't run them again, and lint:changed asks for a smoke while a timing rule changed and
-// some have no pass (round 127, backlog theme 18).
+// timeline and world-clock tests, batch 4's timing tests, the examples' snapshot (a timeline that stops playing:
+// `efsim repair`), and the searches over rule lists, slots and repairs, whose tests need a fight that shows something
+// (round 132: a kit's new flight took it from two of them, seen in premerge two hours later). --full adds the slow
+// loop-search CLI tests (tens of seconds more); the loop searches themselves,
+// in the same tests/slow/ files since round 65, run without it too. Every part runs to its end, whatever failed before
+// it. The files that pass are kept at their inputs, as lint:changed's: premerge doesn't run them again, and lint:changed
+// asks for a smoke while a change moves fights (movesFights) and some have no pass (round 127, backlog theme 18).
 //
 // Beside its own files it names the tests a change's engine and data code reaches that it doesn't run (round 48, the
 // round-47-combo-windows report point 6: smoke passed a combo-window rule, then premerge failed six files of both
@@ -46,8 +49,7 @@
 //               kept measure's, their test files as --named's (round 62, the round-61-liino report point 4)
 //   --only-named  the named files alone (the change's and the moved logs'), without smoke's own files and the
 //               examples' readers: `npm run measure -- --with-named-tests` runs smoke --only-named --moved-from <its
-//               folder> in its ticket; the named files run after an earlier step's failure too, so each failing one is
-//               named
+//               folder> in its ticket
 //   --failed-out <file>  the failing test files as a JSON list (measure's EFSIM-DONE line names them)
 //   --at <ref>  that commit's code instead of a snapshot of the tree (round 50: `npm run measure -- --with-smoke` runs
 //               smoke at the code it measured, inside its own ticket: one queue wait for both)
@@ -94,6 +96,9 @@ export const SMOKE_FILES = [
   "tests/world-clock-hits.test.ts",
   "tests/batch4-timing.test.ts",
   "tests/examples.test.ts",
+  "tests/repair.test.ts",
+  "tests/rule-searches.test.ts",
+  "tests/slot.test.ts",
 ] as const;
 /** The rotation search's beam widths: what a search finds rests on every timing rule (round 127, the round-124-ultimates-in-turn report point 2: broken since a rule's first commit, found by the third premerge). */
 const SMOKE_BEAMS = "tests/slow/search-beams.test.ts";
@@ -140,6 +145,9 @@ export function relatedLines(o: { readonly changed: readonly string[]; readonly 
 
 /** Whether a changed file reaches every test file through the barrels: a timeline/ file or assumptions.ts, the engine's timing rules. */
 export const reachesAll = (f: string) => f.startsWith("packages/engine/src/timeline/") || f === "packages/engine/src/assumptions.ts";
+
+/** Whether a changed file moves whole fights, which smoke's files play: a timing rule, a kit, or the lean core and its compiler. */
+export const movesFights = (f: string) => reachesAll(f) || (f.startsWith("packages/data/kits/") && f.endsWith(".json")) || f.startsWith("packages/lean/src/compiler/") || f.startsWith("packages/lean/core/src/");
 
 /** The "reaches the whole suite" line, or undefined when no timeline/ file or assumptions.ts changed. */
 function wholeSuiteLine(o: Pick<Parameters<typeof relatedLines>[0], "changed" | "related" | "suites">): string | undefined {
@@ -463,9 +471,8 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
   let status = 0;
   // The copy's code is this run's, but a listed data file may be fetched while a step runs: its passes are then none.
   const before = treeAt(snap.commit);
-  // `always`: the named files run after a failure too, so the failing ones are all named (--failed-out).
-  const step = async (args: readonly string[], always = false) => {
-    if (status !== 0 && !always) return;
+  // Every step runs, whatever failed before it: one smoke names all that fails (round 132).
+  const step = async (args: readonly string[]) => {
     const r = await vitestRun(run, cwd, args);
     if (r.status !== 0) status = r.status;
     rerun.push(...r.rerun);
@@ -491,8 +498,8 @@ async function main(argv: string[], run: Runner, onKill: (cleanup: () => void) =
       const named = [...new Set([...(facts?.named ?? []), ...kept.tests.filter((t) => onlyNamed || !inSmoke(t, full))])].filter((t) => !readers.includes(t));
       const fast = named.filter((t) => !t.startsWith("tests/slow/"));
       const slow = named.filter((t) => t.startsWith("tests/slow/"));
-      if (fast.length) await step(fast, true);
-      if (slow.length) await step(["--config", "vitest.logs.config.ts", ...slow], true);
+      if (fast.length) await step(fast);
+      if (slow.length) await step(["--config", "vitest.logs.config.ts", ...slow]);
     }
   } finally {
     if (hold) await hold.release();
