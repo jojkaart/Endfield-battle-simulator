@@ -17,7 +17,7 @@ import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, paire
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { normalized, readRules } from "../scripts/team-ab.ts";
-import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, rungPath, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -41,11 +41,11 @@ describe("the plain report", () => {
     const list = resolveRuleList(data, fight.team.map((x) => x.operator), written);
     const runs = [5, 6].map((seed) => playRules(data, { ...fight, options: { ...fight.options, crit, seed } }, list, { seed }));
     const [first, second] = runs as [PolicyRun, PolicyRun];
-    const { sd, sdDelays, sdCrits, p5, p95 } = policyDistribution(runs.map((x) => x.sustainedMoments));
+    const { sd, sdDelays, sdCrits, p5, p95 } = policyDistribution(runs.map((x) => x.moments));
     const mean = (of: (run: PolicyRun) => number) => (of(first) + of(second)) / 2;
     const shares = Object.entries(first.perOperator).sort(([, a], [, b]) => b - a).map(([operator, damage]) => ({ operator, share: damage / first.total }));
     const told = {
-      perSeed: runs.map((x) => x.sustainedDps), totals: runs.map((x) => x.total), distribution: { sd, sdDelays, sdCrits, p5, p95 }, shares,
+      perSeed: runs.map((x) => x.dps), totals: runs.map((x) => x.total), distribution: { sd, sdDelays, sdCrits, p5, p95 }, shares,
       whole: { total: mean((x) => x.total), seconds: 80, openerEnd: first.openerEnd / FPS }, first60: mean((x) => x.first60),
       byMinute: first.byMinute, givenUp: first.givenUp.length, fired: first.fired,
     };
@@ -64,7 +64,7 @@ describe("the plain report", () => {
     const list = readRuleList(join(ROOT, "examples/si-mimino-rossi-akekuri.rules.json"));
     const at = (reactionSeconds: number) => JSON.parse(rulesCommand(data, scenario, list, "l", { seconds: 40, seeds: 2, json: true, reactionSeconds })) as RulesRecord;
     const [bot, normal, slow] = [at(0), at(0.3), at(0.6)];
-    expect(normal.robust).toEqual({ bot: bot.sustained.mean, normal: normal.sustained.mean, slow: slow.sustained.mean });
+    expect(normal.robust).toEqual({ bot: bot.dps.mean, normal: normal.dps.mean, slow: slow.dps.mean });
   });
 });
 
@@ -123,7 +123,7 @@ describe("efsim rules --compare and --assumptions", () => {
     expect(text).toMatch(/Compared with other/);
     expect(text).toMatch(/seeds 1–2: [+-]\d/);
     expect(text).toMatch(/fresh seeds 1001–1002: [+-]\d/);
-    expect(text).toMatch(/test 109's alternative \(every-end: .*\): sustained DPS/);
+    expect(text).toMatch(/test 109's alternative \(every-end: .*\): DPS/);
     expect(text).toMatch(/In short: the comparison (holds|flips|is unclear) under test 109/);
     expect(text.split("\n")[0]).toMatch(/code /);
   });
@@ -154,7 +154,7 @@ describe("efsim rules --compare and --assumptions", () => {
     };
     const [a, b] = [dps(l), dps(other)];
     const gain = b / a - 1;
-    expect(text).toContain(`: sustained DPS ${Math.round(a).toLocaleString("en-US")} (`);
+    expect(text).toContain(`: DPS ${Math.round(a).toLocaleString("en-US")} (`);
     expect(text).toMatch(new RegExp(`against the reading in use, seeds 41–43\\); the comparison there: \\${gain < 0 ? "-" : "+"}${Math.abs(gain * 100).toFixed(2)}% ±`));
   }, testTimeout(60_000));
 });
@@ -200,7 +200,7 @@ describe("efsim rules --json", () => {
     const text = rulesCommand(data, owner, l, "owner", o);
     expect(text).toMatch(/^Example checks \(no press cuts its operator's own ultimate short; .*; the first of these runs\): pass \(2 runs\)$/m);
     expect(normalized(text)).not.toMatch(/Example checks/);
-    expect(readRules(json)).toMatchObject({ ok: true, numbers: { sustained: Math.round(r.sustained.mean), perSeed: r.perSeed.map(Math.round) } });
+    expect(readRules(json)).toMatchObject({ ok: true, numbers: { dps: Math.round(r.dps.mean), perSeed: r.perSeed.map(Math.round) } });
     expect(() => rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).toThrow(/--json is the plain report's record/);
   }, testTimeout(60_000));
 });
@@ -237,10 +237,10 @@ describe("what a report plays", () => {
     expect([r.perSeed.length, r.checks.runs, r.secondStart]).toEqual([48, 10, there.perSeed]);
     const both = r.perSeed.map((x, i) => (x + (there.perSeed[i] as number)) / 2);
     const lines = text.split("\n");
-    const at = lines.findIndex((x) => x.startsWith("Sustained DPS"));
-    expect(lines[at]).toContain(`(expected crits, 48 seeds of the reaction delay) from full ultimate bars: ${objectiveText(r.perSeed)} (sd `);
+    const at = lines.findIndex((x) => x.startsWith("DPS over the whole fight"));
+    expect(lines[at]).toContain(`expected crits, 48 seeds of the reaction delay) from full ultimate bars: ${objectiveText(r.perSeed)} (sd `);
     expect(lines[at + 1]).toBe(`  from empty ultimate bars: ${objectiveText(there.perSeed)}; the mean of both starts, as the team pages have it: ${objectiveText(both)}; everything below is from full ultimate bars`);
-    expect(text).toMatch(/^Robustness .*: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
+    expect(text).toMatch(/^Robustness: delay 0 \(a bot\) [\d,]+; player casual [\d,]+ \(.*%\); 0\.6 s for every cue, without the profile: [\d,]+ \(/m);
   });
 
 });
@@ -323,9 +323,9 @@ describe("efsim rules with several lists", () => {
     // Round 71: each list's example checks, on its first seeds of each start (TABLE_CHECK_SEEDS).
     expect(text).toMatch(/^1 +a +.* pass$/m);
     expect(text).toMatch(/^Example checks \(no press cuts .*\): seeds 1001–1002 of each start; every list passes\.$/m);
-    // The first row's mean is `efsim rules`' sustained DPS on the same seeds.
+    // The first row's mean is `efsim rules`' DPS on the same seeds.
     const plain = rulesCommand(data, owner, l, "a", { seconds: 20, seeds: 2, firstSeed: 1001 });
-    const mean = /Sustained DPS after the opener[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
+    const mean = /DPS over the whole fight[^:]*: ([\d,]+)/.exec(plain)?.[1] as string;
     expect(text).toMatch(new RegExp(`^1 +a +${mean} \\(`, "m"));
     // Round 72 (the round-71-rossi-combo-ultimate report point 5): the objective as a page quotes it, mean ± se.
     expect(text).toMatch(/^1 +a +[\d,]+ \([\d,]+\) +[\d,]+ \([\d,]+\) +[\d,]+ ± [\d,]+ +\d+ +pass$/m);
@@ -404,7 +404,7 @@ describe("the rules searches' --out", () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
     // A cue that never holds (five ultimates ready in a team of four): the rule can't fire, and changes no run.
     const never = { when: { ultimates: { atLeast: 5 } }, do: { operator: "Si", cast: "battle" as const } };
-    const g = guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0 });
+    const g = guidedSearch(data, { ...owner, durationFrames: 20 * 30 }, { ...l, rules: [never, ...l.rules] }, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0 });
     const i = g.final.list.rules.findIndex((r) => JSON.stringify(r.when) === JSON.stringify(never.when));
     expect(g.final.fired[i]).toBe(0);
     expect(g.unfired).toContainEqual({ index: i, same: true });
@@ -431,7 +431,7 @@ describe("the guided search over scenario variants and several start lists", () 
     const zero = readScenario(join(ROOT, "examples/estella-si-akekuri-arcane-zero.scenario.json"));
     const also = { scenario: zero, label: "zero" };
     const variants = [controlledVariant(data, owner, zero, "Si")];
-    const g = guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0, also, label: "owner", variants });
+    const g = guidedSearch(data, owner, l, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0, also, label: "owner", variants });
     expect(g.starts).toEqual(["owner", "zero", "Si controlled", "Si controlled, zero"]);
     expect(g.start.perStart).toHaveLength(4);
     expect(() => guidedSearch(data, owner, l, { seconds: 20, also, objective: "first", variants })).toThrow(/not with --objective first/);
@@ -453,7 +453,7 @@ describe("the guided search over scenario variants and several start lists", () 
 describe("the guided search's staged seeds", () => {
   it("drops only candidates below the bar on the first seeds, keeps the others' gains, and plays the same twice", async () => {
     const l = readRuleList(join(ROOT, "examples/estella-si-akekuri-arcane.rules.json"));
-    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, random: 1, extend: 2, checkSeeds: 0, verifySeeds: 0 };
+    const base = { seconds: 20, screenSeeds: 4, confirmSeeds: 6, maxSeeds: 6, rounds: 1, extend: 2, checkSeeds: 0, verifySeeds: 0 };
     const staged = guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const whole = guidedSearch(data, owner, l, { ...base, screenFirst: 4 });
     const tried = (g: GuidedResult) => g.rounds.flatMap((r) => r.tried);
@@ -463,7 +463,7 @@ describe("the guided search's staged seeds", () => {
     for (const t of tried(staged)) {
       const w = tried(whole).find((x) => x.text === t.text);
       if (t.screened === 4) expect(t.screen).toEqual(w?.screen);
-      else expect([t.screened, t.screen.gain + 2 * t.screen.se < 0]).toEqual([2, true]);
+      else expect([t.screened, t.screen.gain + t.credit + 2 * t.screen.se < 0]).toEqual([2, true]);
     }
     const again = guidedSearch(data, owner, l, { ...base, screenFirst: 2 });
     const digest = (g: GuidedResult) => JSON.stringify([g.runs, g.rounds, g.final.list, g.final.dps]);
@@ -513,7 +513,7 @@ describe("the guided search from a list that cuts its operator's own ultimate st
   it("guards the input list's cuts before the first round and says so", async () => {
     const sc = { ...readScenario(join(ROOT, "examples/typhoeus-arcane-liino-perlica.scenario.json")), startEnergy: { chr_0035_liino: "full" as const } };
     const cuts: RuleList = { opener: [{ operator: "Liino", cast: "ultimate" }], rules: [{ when: { buff: { operator: "Liino", buff: "cosmovoice_amp" } }, do: { operator: "Liino", cast: "battle" } }] };
-    const g = guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, random: 0, extend: 1, checkSeeds: 0, verifySeeds: 0 });
+    const g = guidedSearch(data, sc, cuts, { seconds: 20, screenSeeds: 2, confirmSeeds: 2, maxSeeds: 2, rounds: 1, extend: 1, checkSeeds: 0, verifySeeds: 0 });
     expect(g.screenChecks).toEqual({ runs: 2, input: 2, final: 0, problems: [] });
     const zero = g.rounds[0];
     expect([zero?.round, zero?.kept?.kind]).toEqual([0, "guard"]);
@@ -573,14 +573,14 @@ describe("the guided search's effective change", () => {
       const out = join(dir, "out.rules.json");
       writeFileSync(out, "the input\n");
       writeFileSync(partialPath(out), "a round's list\n");
-      const no = { ...base, verify: { seeds: 4, first: 2001, gain: 0.001, se: 0.002, start: 1, final: 1, confirmed: false } } as unknown as GuidedResult;
+      const no = { ...base, verify: { seeds: 4, first: 2001, gain: 0.001, se: 0.002, credit: 0, start: 1, final: 1, confirmed: false } } as unknown as GuidedResult;
       expect(writeGuided(data, no, out, "in")).toBe(unconfirmedPath(out));
       expect(readFileSync(out, "utf8")).toBe("the input\n");
       expect(readRuleList(unconfirmedPath(out)).description).toMatch(/not confirmed on 4 seeds from 2001 \+0\.10% ± 0\.20/);
       expect(existsSync(partialPath(out))).toBe(false);
-      const yes = { ...base, verify: { seeds: 4, first: 2001, gain: 0.03, se: 0.002, start: 1, final: 1, confirmed: true } } as unknown as GuidedResult;
+      const yes = { ...base, verify: { seeds: 4, first: 2001, gain: 0.03, se: 0.002, credit: -0.01, start: 1, final: 1, confirmed: true } } as unknown as GuidedResult;
       expect(writeGuided(data, yes, out, "in")).toBe(out);
-      expect(readRuleList(out).description).toMatch(/; confirmed on 4 seeds from 2001 \+3\.00% ± 0\.20/);
+      expect(readRuleList(out).description).toMatch(/; confirmed on 4 seeds from 2001 \+3\.00% ± 0\.20, -1\.0% for a harder list/);
       // Round 71 (the si-mimino-rossi-endmin-team report point 1): a confirmed gain that fails the example checks more
       // often than the input list goes beside --out too.
       const problems = [{ text: "Rossi's combo (rule 4) cut ult_crit_damage, a state of Rossi's own ultimate", runs: 3 }];
@@ -591,7 +591,12 @@ describe("the guided search's effective change", () => {
       expect(readFileSync(out, "utf8")).toBe("the input\n");
       expect(readRuleList(unconfirmedPath(out)).description).toMatch(/; fails the example checks more often than the input list;/);
       expect(checksLines(checks).join("\n")).toMatch(/so --out is not written[\s\S]*the verify runs: the list --out writes fails 3 of 8 runs, the input list 0: Rossi's combo \(rule 4\) cut ult_crit_damage, a state of Rossi's own ultimate \(3 runs\)$/);
-      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true } } as unknown as GuidedResult, out, "in")).toBe(out);
+      for (const n of [1, 2, 3]) writeFileSync(rungPath(out, n), "an earlier run's");
+      const rung = { text: "Without x", list: { ...list, rules: list.rules.slice(1) }, complexity: 7, gain: -0.012, se: 0.003, dps: 98, step: { gain: 0.012, se: 0.003 } };
+      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true }, ladder: { of: "final", seeds: 96, top: { complexity: 9, dps: 100 }, rungs: [rung], play: 1, ends: null } } as unknown as GuidedResult, out, "in")).toBe(out);
+      expect([1, 2, 3].map((n) => existsSync(rungPath(out, n)))).toEqual([true, false, false]);
+      const written = readRuleList(rungPath(out, 1));
+      expect([written.rules.length, written.description]).toEqual([list.rules.length - 1, expect.stringMatching(/^Rung 1 .* complexity 7, 98 DPS \(-1\.20% ± 0\.30 against the search's list on 96 seeds from 7001\), the version to play\. Without x\.$/)]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

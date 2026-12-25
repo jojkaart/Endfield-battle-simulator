@@ -217,11 +217,9 @@ export function compareStates(engine: TimelineState, report: Report, names: Name
 export function compareRun(engine: PolicyRun, report: Report, names: Names): string[] {
   const run = report.run as Run;
   const { damage } = report.statistics;
-  const from = run.openerEnd ?? 0;
   const theirs = {
     presses: engine.rotation.map((press) => `${press.at} ${press.skill}`),
     damage: engine.total,
-    sustainedDps: engine.sustainedDps,
     openerEnd: engine.openerEnd,
     givenUp: engine.givenUp.map(({ frame, rule }) => [frame, rule]),
     ruleOfEach: engine.presses.map(({ rule }) => rule),
@@ -231,9 +229,7 @@ export function compareRun(engine: PolicyRun, report: Report, names: Names): str
   const ours = {
     presses: run.presses.map(([frame, skill]) => `${frame} ${skill === null ? "swap" : names.skills[skill]?.id}`),
     damage,
-    // The engine leaves out what lands on the first frame where the opener never ends.
-    sustainedDps: run.openerEnd === null || from === engine.durationFrames ? engine.sustainedDps : ((damage - run.damageInOpener) * FPS) / (engine.durationFrames - from),
-    openerEnd: from,
+    openerEnd: run.openerEnd ?? 0,
     givenUp: run.givenUp.map(({ frame, rule }) => [frame, rule]),
     ruleOfEach: run.presses.map(([, , step]) => step?.[0] ?? null),
     followed: engine.fired.map((_, rule) => run.presses.filter((press) => begins(press, rule)).length),

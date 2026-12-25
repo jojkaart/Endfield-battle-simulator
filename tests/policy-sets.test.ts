@@ -1,4 +1,4 @@
-// Rule sets, the cues of 2026-11-22 and the objective across starts (engine policy.ts, policysearch.ts, ruleedits.ts;
+// Rule sets, the cues of 2026-11-22 and the objective across starts (engine policy.ts, ruleedits.ts;
 // docs/design/rules.md "Rule sets", "The objective across starts"): a set's rules are read only while its condition
 // holds (the same run as the condition written into each rule), its condition counts once in the learnability, flat
 // lists are unchanged; the ultimates-ready count, the ultimate gauge and a status's level read the state; the search's
@@ -11,7 +11,6 @@ import {
   cueCost,
   describeCue,
   describeRule,
-  editSets,
   effectiveRules,
   framesOf,
   learnability,
@@ -19,7 +18,6 @@ import {
   playRules,
   reactionSetupEdits,
   resolveRuleList,
-  rulePool,
   setMoveEdits,
   startsObjective,
   type PolicyCue,
@@ -79,15 +77,6 @@ describe("rule sets", () => {
   });
 
   it("the search's set moves give lists the team can play", () => {
-    const pool = rulePool(data, team, owner.controlled as string);
-    let rng = 7;
-    const r = () => ((rng = (rng * 16807) % 2147483647) / 2147483647);
-    let l = ownerList;
-    for (let i = 0; i < 30; i++) {
-      l = list(editSets(r, pool, l));
-      const used = new Set(l.rules.flatMap((x) => (x.set ? [x.set] : [])));
-      expect((l.sets ?? []).every((s) => used.has(s.name))).toBe(true);
-    }
     for (const c of setMoveEdits(data, withSet)) list(c.list);
   });
 });

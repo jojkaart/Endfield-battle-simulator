@@ -77,7 +77,7 @@ class Case {
     if (known) return known;
     const dps = this.starts.map(({ scenario, fight }) => {
       const played = fight.list(list, this.player ?? null, POLICY_REACTION_SECONDS);
-      return Array.from({ length: seeds }, (_, i) => fight.play(played, scenario, first + i).sustainedDps).reduce((sum, x) => sum + x, 0) / seeds;
+      return Array.from({ length: seeds }, (_, i) => fight.play(played, scenario, first + i).dps).reduce((sum, x) => sum + x, 0) / seeds;
     });
     this.dps.set(key, dps);
     return dps;

@@ -127,7 +127,7 @@ export class SearchRuns {
   }
 
   dps(scenario: Fight, list: RuleList, seeds: number, first = 1): number[] {
-    return this.play(scenario, list, seeds, first).map((run) => run.sustainedDps);
+    return this.play(scenario, list, seeds, first).map((run) => run.dps);
   }
 
   /** By seed, what other decisions along the list's fight would have brought, and which of these cues held there. */

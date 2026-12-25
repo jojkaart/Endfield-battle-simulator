@@ -85,7 +85,7 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
   /** A setup's runs per start, on n seeds from `first`; `lines`: operators with one line of efficiency more. */
   const play = (team: readonly Build[], played: RuleList, n: number, first: number, lines: readonly string[] = []): ListRun[][] =>
     fights.map((f) => core.play(lines.reduce<Fight>((s, op) => wearing(s, op, [line.id]), { ...f, team: [...team] }), played, n, first));
-  const objective = (per: readonly (readonly ListRun[])[]) => (per[0] ?? []).map((_, s) => mean(per.map((r) => (r[s] as ListRun).sustainedDps)));
+  const objective = (per: readonly (readonly ListRun[])[]) => (per[0] ?? []).map((_, s) => mean(per.map((r) => (r[s] as ListRun).dps)));
 
   // The waiting lists, in the order they pay once each giver's gear has one efficiency line more: on the gear as it is
   // they mostly lose, and which loses least isn't which wins on the gear the loop ends with (round 104).
@@ -147,7 +147,7 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
     final: mean(objective(is)),
     seeds: end.gain.seeds,
     perStart: end.gain.perStart.map((p, j) => {
-      const [a, b] = [was, is].map((x) => (x[j] as ListRun[]).map((r) => r.sustainedDps)) as [number[], number[]];
+      const [a, b] = [was, is].map((x) => (x[j] as ListRun[]).map((r) => r.dps)) as [number[], number[]];
       return { label: p.label, ...paired(a, b), start: mean(a), final: mean(b) };
     }),
   };

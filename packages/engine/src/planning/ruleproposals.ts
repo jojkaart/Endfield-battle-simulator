@@ -15,7 +15,8 @@
 // at a time, where the edited list deviates again and again and reaches other states.
 
 import { type GameData } from "../core.ts";
-import { cueCost, describeCue, describeStep, learnability, stepsOf, visibleBuffs, visibleStacks, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "./policy.ts";
+import { COMPLEXITY_PRICE } from "./ruleedits.ts";
+import { allOf, cueCost, describeCue, describeStep, learnability, partsOf, stepsOf, visibleBuffs, visibleStacks, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList } from "./policy.ts";
 
 /** The visible cues a guard may read, for a team. */
 export function rolloutCues(data: GameData, team: readonly string[]): PolicyCue[] {
@@ -70,8 +71,8 @@ export interface DeviationSample {
 export interface ProposalOptions {
   /** Fewest moments an edit's condition covers (default 8). */
   readonly minSupport?: number;
-  /** A complexity point's price as a share of the fight's damage (default 0.002, the guided search's). */
-  readonly penalty?: number;
+  /** What a point of complexity is worth, as a share of the fight's damage (default COMPLEXITY_PRICE). */
+  readonly price?: number;
   /** Most proposals (default 12), at most `perPress` (default 3) for one rule's hold or one press. */
   readonly most?: number;
   readonly perPress?: number;
@@ -158,7 +159,7 @@ function bestSplits(samples: readonly DeviationSample[], literals: readonly Lite
     const often = (chances(covered, o.gap) * o.weight * (covered.reduce((a, s) => a + (s.weight ?? 1), 0) / covered.length)) / fights;
     const perFight = mean * often;
     const seFight = se * often;
-    const split = { literals: ls, covered, mean, se, perFight, score: perFight - seFight - o.penalty * ls.reduce((a, l) => a + l.cost, 0) };
+    const split = { literals: ls, covered, mean, se, perFight, score: perFight - seFight - o.price * ls.reduce((a, l) => a + l.cost, 0) };
     const key = covered.map((s) => `${s.fight}:${s.frame}`).join(" ");
     const was = seen.get(key);
     if (was === undefined || split.score > was.score) seen.set(key, split);
@@ -171,12 +172,9 @@ function bestSplits(samples: readonly DeviationSample[], literals: readonly Lite
   return [...seen.values()].filter((s) => s.perFight > 0).sort((a, b) => b.score - a.score);
 }
 
-const allOf = (cues: readonly PolicyCue[]): PolicyCue => (cues.length === 1 ? (cues[0] as PolicyCue) : { all: cues });
-const partsOf = (cue: PolicyCue): readonly PolicyCue[] => ("all" in cue ? cue.all : [cue]);
-
 /** The rule edits the samples speak for, best first (module comment). `cues` is the pool the samples' `cues` index. */
 export function proposeRules(data: GameData, list: RuleList, cues: readonly PolicyCue[], samples: readonly DeviationSample[], options: ProposalOptions = {}): RuleProposal[] {
-  const o: Required<ProposalOptions> = { minSupport: 8, penalty: 0.002, most: 12, perPress: 3, gap: 150, weight: 1, ...options };
+  const o: Required<ProposalOptions> = { minSupport: 8, price: COMPLEXITY_PRICE, most: 12, perPress: 3, gap: 150, weight: 1, ...options };
   const fights = Math.max(1, new Set(samples.map((s) => s.fight)).size);
   const presses = new Map(samples.flatMap((s) => (s.recent ?? []).map((x) => [JSON.stringify(x), x] as const)));
   const literals: Literal[] = [
@@ -204,7 +202,7 @@ export function proposeRules(data: GameData, list: RuleList, cues: readonly Poli
   const add = (kind: RuleProposal["kind"], text: string, next: RuleList, s: Split) => {
     const grown = learnability(next).complexity - base;
     const seFight = s.mean === 0 ? 0 : (s.se * s.perFight) / s.mean;
-    out.push({ kind, text, list: next, support: s.covered.length, mean: s.mean, se: s.se, perFight: s.perFight, score: s.perFight - Math.abs(seFight) - o.penalty * grown });
+    out.push({ kind, text, list: next, support: s.covered.length, mean: s.mean, se: s.se, perFight: s.perFight, score: s.perFight - Math.abs(seFight) - o.price * grown });
   };
   const words = (s: Split) => s.literals.map((l) => describeCue(data, l.cue)).join(" and ");
 

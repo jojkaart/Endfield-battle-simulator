@@ -477,7 +477,7 @@ attack button is asked on each (gates.rs `can_start` asks first what mostly says
 | tests/lean-rulefight.test.ts | what a report reads of a run (`src/rulefight.ts`) against the old engine's, and which presses cut an ultimate's buff short |
 | tests/slow/lean-same.test.ts | that `same --against` notices a rule taken out of the core in a copy |
 | tests/lean-tries.test.ts | other decisions tried along a fight, on made-up kits counted by hand; on two example fights, a branch with nothing else done is the fight itself, and a try alone the same as among others |
-| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random from what the guided search's random edits pick from, as far as the core knows it, followed by both |
+| tests/slow/lean-random-lists.test.ts | 60 rule lists made at random (scripts/lean-random.ts), as far as the core knows what is in them, followed by both |
 | tests/lean-border.test.ts | what is refused and in which words, a field nobody knows in every kind of object of a kit, a scenario and a rule list among it; a stopped fight's reason; that nothing a teammate gives is in an operator's own numbers |
 | tests/slow/lean-mutations.test.ts | each kind of entry of the compiled fight and of the rule list changed: another fight, or the entry is on the list of what no fight shows, with why. The made-up fights show two of three of them; the example team's fight is asked for the rest. An entry no fight shows is told with the first test whose fight has it; `EFSIM_LEAN_PLACES` asks for some places alone, the listed ones too, and names those with no other value to try |
 

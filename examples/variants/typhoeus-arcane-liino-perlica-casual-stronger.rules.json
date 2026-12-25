@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "typhoeus-arcane-liino-perlica-casual.rules.json with two things more to watch for: Perlica's ultimate only while Typhoeus hovers, Typhoeus's only when she stands on the ground (docs/teams/typhoeus-arcane-liino-perlica.md \"For a casual player\"). 64,909 DPS under --player casual, +1.4% ± 0.2 on the main list, and +2.6% ± 0.1 under tight (round 123, 2026-12-25, on round 124's Stagger; the mean of both starts over 300 s on 512 seeds from 300001 no list was chosen on).",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"combo": "Perlica"}, "do": [{"operator": "Perlica", "cast": "combo"}, {"operator": "Typhoeus", "cast": "battle"}]},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"ultimate": "Liino"}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Perlica"}, {"buff": {"operator": "Typhoeus", "buff": "hovering"}}]}, "do": {"operator": "Perlica", "cast": "ultimate"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Arcane", "cast": "battle"}},
+    {"when": {"not": {"combo": "Typhoeus"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}}
+  ]
+}

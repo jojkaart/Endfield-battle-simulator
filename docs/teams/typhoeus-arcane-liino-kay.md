@@ -8,7 +8,10 @@ everything in 0.3 s, 89,321 DPS, 9.3% more. Control Typhoeus. Both:
 Stagger a hit its skill table gives, which the simulator had left out: the
 same lists make 73,411 ± 239 and 91,716 ± 210 (128 seeds from 1001; the
 precise list +3.3% ± 0.6 against the code before). The tables below are
-from before that.
+from before that, but those said to be of round 123. Round 123 searched the
+casual list again on that rule and found nothing better, but one thing it can
+do without: the version to play is that plainer one, 73,051 DPS, and
+[the other is beside it](#one-thing-more-typhoeus-on-the-ground).
 
 The team the owner plays now (the roadmap's "the owner tests Typhoeus,
 Arcane, Liino and Kay", 2026-11-28; game 1.7). The Perlica team
@@ -174,7 +177,7 @@ more for anyone who plays like the people in the logs or slower. DPS over
 | casual | **72,575** | 67,394 |
 | as in the logs | **76,910** | 72,516 |
 | everything in 0.3 s | 83,852 | **89,321** |
-| rules, complexity | 11, 50 | 12, 59 |
+| rules, complexity | 11, 57 | 12, 66 |
 
 The list for fast reactions is worth it only for someone who sees every sign
 at once, gauges and buttons included, all fight long: then it is ahead by
@@ -211,7 +214,7 @@ As a list, the first that applies:
     lit.
 12. Arcane's battle skill at 200 SP.
 
-12 rules, as hard as the list before (complexity 59 both).
+12 rules, about as hard as the list before (complexity 66, that one 68).
 
 ### For a casual player
 
@@ -230,7 +233,7 @@ has to be watched: no Stagger bar, no inflictions.
 
 5. **Liino's, and Kay's right behind it.** Kay's waits for Liino's.
 6. Arcane's, whichever part her button shows.
-7. Typhoeus's, when she stands on the ground and has no Hunting Arrow left.
+7. Typhoeus's, when she has no Hunting Arrow left, in the air or on the ground.
 
 **Otherwise a battle skill:**
 
@@ -240,8 +243,24 @@ has to be watched: no Stagger bar, no inflictions.
 11. Arcane's at 200 SP. Don't leave this one out: now and then nothing else
     applies any more, and the fight stalls with SP full.
 
-For Typhoeus on the ground, then: with arrows her battle skill, without
-arrows her ultimate.
+For Typhoeus, then: without arrows her ultimate; with arrows, on the ground, her
+battle skill.
+
+#### One thing more: Typhoeus on the ground
+
+The list above is the plain version, to play first. The stronger one has you
+watch for one thing besides (round 123; both starts, 512 seeds from 300001, on
+which nothing was chosen):
+
+| What you watch for besides | Casual | As in the logs | If you react in 0.3 s | List |
+|---|---|---|---|---|
+| nothing: the version to play | **73,051** | 77,016 | 81,565 | [plain](../../examples/variants/typhoeus-arcane-liino-kay-casual.rules.json) |
+| Typhoeus's ultimate only when she stands on the ground | 73,279 (+0.3% ± 0.2: not measurable) | 77,619 (**+0.8% ± 0.2**) | 83,980 (**+3.0% ± 0.1**) | [-stronger](../../examples/variants/typhoeus-arcane-liino-kay-casual-stronger.rules.json) |
+
+So it is worth learning once the rest comes by itself; it pays the more, the faster
+you react. (On 256 seeds from 200001 it was 1.1% ± 0.3 for the casual player.)
+Arcane's combo when it lights up by itself (2) could go too, for 0.7% ± 0.2, but
+"press every combo that lights up" is the easier habit.
 
 **No press needs to be held back so that a combo lights up later.** A
 trigger during a combo's cooldown is lost, so holding the press that caused
@@ -255,7 +274,7 @@ tried.
 
 ### The casual list
 
-Sustained DPS over 300 s for the casual player (round 119's: an icon and,
+Of round 118, with Typhoeus's ultimate only on the ground. DPS over 300 s for the casual player (round 119's: an icon and,
 while no combo is wanted, a gauge noticed at a glance), the mean of a full
 and an empty start, 128 seeds from 70001 on which no list was chosen; ±
 paired: 66,982 → **72,575, +8.4% ± 0.5** against the casual list before
@@ -297,14 +316,14 @@ waits while Typhoeus's combo is lit. Not worth a second list.
 
 ### The precise list
 
-Sustained DPS over 300 s for the precise player (0.3 s), the mean of a full
+DPS over 300 s for the precise player (0.3 s), the mean of a full
 and an empty start, 128 seeds from 70001 on which no list was chosen;
 ± paired, against the precise list before (round 106's):
 
 | List | Both starts | Full energy | From zero | Complexity |
 |---|---|---|---|---|
-| the precise one before | 81,715 | 81,979 | 81,451 | 59 |
-| **the precise list** | **89,321 (+9.3% ± 0.3)** | 92,118 (+12.4% ± 0.4) | 86,523 (+6.2% ± 0.4) | 59 |
+| the precise one before | 81,715 | 81,979 | 81,451 | 68 |
+| **the precise list** | **89,321 (+9.3% ± 0.3)** | 92,118 (+12.4% ± 0.4) | 86,523 (+6.2% ± 0.4) | 66 |
 
 **Why it gains.** From full energy Liino's and Typhoeus's ultimates each
 come about once more a fight (3.1 → 4.0 and 3.0 → 3.9 times), Kay's always

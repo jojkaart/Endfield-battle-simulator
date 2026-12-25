@@ -21,9 +21,12 @@ describe("guided-ab", () => {
   });
 
   it("pairs each side's final lists with the first side's by seed", () => {
-    const row = (name: string, side: string, final: readonly number[], cpu: number) => ({ case: name, player: "tight", side, cpu, fights: 1, kept: [], input: [100, 100], final, list: { opener: [], rules: [] } });
+    const listOfPresses = (presses: number) => ({ opener: Array.from({ length: presses }, () => ({ operator: "a", cast: "battle" as const })), rules: [] });
+    const row = (name: string, side: string, final: readonly number[], cpu: number) => ({ case: name, player: "tight", side, cpu, fights: 1, kept: [], input: [100, 100], final, given: listOfPresses(6), list: listOfPresses(side === "base" ? 3 : 2) });
     const lines = tableLines([row("a", "base", [100, 110], 10), row("b", "base", [100, 100], 10), row("a", "tree", [103, 113], 2), row("b", "tree", [99, 99], 2)]);
-    expect(lines[2]).toMatch(/^a, tight +5\.00 ± 5\.00 +8\.00 ± 5\.00 +2\.86 ± 0\.00 +10, 2$/);
-    expect(lines[4]).toBe("mean of 2: 0.93 ± 1.93; worst -1.00 ± 0.00; CPU 20 s against 4 s");
+    expect(lines[2]).toMatch(/^a, tight +5\.00 ± 5\.00 +8\.00 ± 5\.00 +2\.86 ± 0\.00 +0\.2 +3\.1 +6, 3, 2; 10, 2$/);
+    expect(lines[4]).toBe("mean of 2: 0.93 ± 1.93; worst -1.00 ± 0.00; worth 1.13 ± 1.93, 0 worse by over 3% beyond the price; complexity 6.0, 3.0, 2.0; CPU 20 s against 4 s");
+    const lost = (dps: number) => tableLines([row("a", "base", [100, 100], 1), row("a", "tree", [dps, dps], 1)])[3];
+    expect([lost(96.9), lost(96.7)].map((line) => line?.match(/, (\d) worse by over/)?.[1])).toEqual(["0", "1"]);
   });
 });

@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules } from "@efsim/cli";
-import { Attr, FPS, resolveRuleList, rulesScenario, type Build, type GameData, type GearData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, resolveRuleList, rulesScenario, type Build, type GameData, type GearData, type PlayerProfile, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, compileFight, compileRules, energyAtStart, type Run } from "@efsim/lean";
 import { beyondNoise, diagnose, gearProbes, probePiece } from "../../../packages/cli/src/diagnose.ts";
 import { describeGear } from "../../../packages/cli/src/gear.ts";
@@ -42,7 +42,7 @@ export interface Case {
   readonly lines: number;
   /** What its stat lines are worth by the marginal values, against the gear the team has. */
   readonly linear: number;
-  /** By start and seed: sustained DPS, the list played. */
+  /** By start and seed: DPS, the list played. */
   readonly played: readonly (readonly number[])[];
   /** By start and seed: the damage of the base's presses made again. */
   readonly frozen: readonly (readonly number[])[];
@@ -83,10 +83,7 @@ export class Setup {
     const order = { rules: compileRules(names, list, player ?? null) };
     const reports = this.core.play(Array.from({ length: seeds }, (_, i) => first + i), order, { energy: this.energy });
     const runs = reports.map(({ run }) => run as Run);
-    const played = reports.map(({ statistics }, i) => {
-      const { openerEnd, damageInOpener } = runs[i] as Run;
-      return ((statistics.damage - damageInOpener) * FPS) / (SECONDS * FPS - (openerEnd ?? 0));
-    });
+    const played = reports.map(({ statistics }) => statistics.damage / SECONDS);
     const isUltimateOf = (skill: number | null, operator: number) => skill !== null && names.skills[skill]?.operator === operator && names.skills[skill].id.includes("ultimate_skill");
     const ultimates = names.operators.map((_, operator) => mean(runs.map(({ presses }) => presses.filter(([, skill]) => isUltimateOf(skill, operator)).length)));
     return { played, damage: reports.map(({ statistics }) => statistics.damage), presses: runs.map(({ presses }) => presses), ultimates };

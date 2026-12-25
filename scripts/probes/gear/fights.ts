@@ -40,7 +40,7 @@ export function withLines(data: GameData, team: readonly Build[], lines: readonl
 
 /** What a setup and a list come to over the seeds, both starts together where nothing else is said. */
 export interface Played {
-  /** Sustained DPS per seed, the mean of the starts. */
+  /** DPS per seed, the mean of the starts. */
   readonly perSeed: readonly number[];
   readonly perStart: readonly (readonly number[])[];
   /** By operator: seconds in which the energy given fills the bar once (what a full bar loses counted), casts a minute. */
@@ -81,9 +81,7 @@ export class Setup {
       const rules = compileRules(fight.names, list, player ?? null);
       return core.play(at, { rules }, { energy, record: true }).map((report, i) => {
         all.push({ report, start, seed: at[i] as number });
-        const run = report.run as Run;
-        const from = run.openerEnd ?? 0;
-        return ((report.statistics.damage - run.damageInOpener) * FPS) / (frames - from);
+        return (report.statistics.damage * FPS) / frames;
       });
     });
     const n = all.length;

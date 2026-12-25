@@ -69,7 +69,7 @@ export default command({
                                           or with a later step) or drop it, if at most n (default 20; 0: never)
                 [--search-beam n]         With more: a narrow search at beam n (default 12)
                 [--passes n] [--out file] Passes at most (default 4; 3 with --rules); save the scenario with the chosen gear (its rotation kept)
-                [--rules <rules.json>]    Score loadouts by playing this rule list instead (sustained DPS over reaction-delay
+                [--rules <rules.json>]    Score loadouts by playing this rule list instead (DPS over reaction-delay
                                           seeds, common random numbers; a change only when its gain is beyond twice its
                                           standard error); candidates also from the diagnosis' marginal values (piece swaps
                                           that keep the active sets, each set's best loadout screened by play); prints the

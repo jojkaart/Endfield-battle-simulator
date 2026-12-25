@@ -591,8 +591,14 @@ under a profile (docs/design/gear.md "The gear loop"); `rules --format` (and the
 searches' `--out`) writes a list in the examples' form (a guided run
 ends with what `--out` carries against the input list, rule by rule, a
 kept edit whose own rule `--out` left out as never fired named as a
-deletion (round 61's Kay team rule 7), and writes `--out` only when the
-list wins on 48 seeds from 2001 (`--verify-seeds`), else
+deletion (round 61's Kay team rule 7), judges every edit and the end list by
+one worth, its gain and 0.2% for each point of complexity it saves
+(ruleedits.ts `COMPLEXITY_PRICE`, `--price`; a new keep goes by it, never by
+the gain alone; round 123), ends with the list's plainer versions
+(`--ladder`, `<out>.rung1` and on) and the one to play (ladder.ts
+`PLAY_PRICE`, 0.4% a point; examples/variants/ keeps it under the plain name,
+the one that asks more as `-stronger`), and writes `--out` only when the list
+is worth it on 48 seeds from 2001 (`--verify-seeds`), else
 `<out>.unconfirmed`, its rounds' lists in `<out>.partial`; round 62;
 and only when it fails the example checks no more often than the input
 list, a candidate failing them more often refused or tried with a

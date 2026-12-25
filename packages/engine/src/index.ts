@@ -10,7 +10,6 @@ export * from "./planning/macros.ts";
 export * from "./planning/setupvalue.ts";
 export * from "./planning/skeleton.ts";
 export * from "./planning/policy.ts";
-export * from "./planning/policysearch.ts";
 export * from "./planning/policydiag.ts";
 export * from "./planning/policyplayer.ts";
 export * from "./planning/noticing.ts";

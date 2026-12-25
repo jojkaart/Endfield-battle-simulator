@@ -8,21 +8,24 @@ import { testTimeout } from "./helpers/timeout.ts";
 
 const sample = `Rules examples/x.rules.json: Akekuri, Si; Estella controlled; 60 s fight; reaction 0.3 s ± 50%; code at 70dc452 with uncommitted changes
 
-Sustained DPS after the opener (expected crits, 2 seeds of the reaction delay): 61,837 (sd 720, 61,117–62,558)
-Robustness (sustained DPS): delay 0 (a bot) 62,841; 0.3 s 61,837 (-1.60%); 0.6 s 61,208 (-2.60%)
+DPS over the whole fight (60 s, expected crits, 2 seeds of the reaction delay): 61,837 (sd 720, 61,117–62,557)
+Robustness: delay 0 (a bot) 62,841; 0.3 s 61,837 (-1.60%); 0.6 s 61,208 (-2.60%)
 Shares (seed 1001): Si 44.9%, Estella 40.1%
 Reference: the scenario's own rotation on the timeline (60 s): 3,473,974 (57,900 DPS over its 60 s); the rules' first 60 s: 3,710,228 (+6.80%)
 `;
 
 /** A rules run's `--json` record. */
-const record = { kind: "rules", sustained: { mean: 61837.4, sd: 719.6, min: 0, max: 0 }, robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, reference: { total: 3473974, seconds: 60 }, shares: [{ operator: "a", name: "Si", share: 0.4491 }, { operator: "b", name: "Estella", share: 0.401 }], perSeed: [61116.6, 62558.4] };
+const dealing = (perSeed: readonly number[]) => ({ perSeed, totals: perSeed.map((dps) => 60 * dps), whole: { seconds: 60 } });
+const record = { kind: "rules", ...dealing([61116.6, 62557.4]), dps: {}, robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, reference: { total: 3473974, seconds: 60 }, shares: [{ operator: "a", name: "Si", share: 0.4491 }, { operator: "b", name: "Estella", share: 0.401 }] };
 /** What team-ab reads of it, with some of it changed. */
 const numbers = (change: object = {}) => readRules(JSON.stringify({ ...record, ...change }));
 
 describe("team-ab", () => {
   it("reads a rules run's record, rounded as the text rounds it", () => {
-    const read = { sustained: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: [61117, 62558] };
+    const read = { dps: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: [61117, 62557] };
     expect(numbers()).toEqual({ ok: true, numbers: read });
+    // A tree that counted the DPS from the opener's end: the whole fight's instead, and none of its robustness.
+    expect(numbers({ dps: undefined, perSeed: [70_000, 70_000] })).toEqual({ ok: true, numbers: { ...read, bot: null, slow: null } });
     expect(numbers({ reference: { total: 1, seconds: 300 } })).toEqual({ ok: true, numbers: { ...read, timeline60: null } });
   });
 
@@ -145,16 +148,16 @@ describe("team-ab", () => {
   it("tables every side, its change against the first, and a side whose rules run fails", () => {
     const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "c-d", energy: "zero" as const, scenario: "s", rules: "r" }];
     const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? {} : { sustained: { mean: 62455, sd: 700 } }));
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (_r, s) => numbers(s.tree === "/b" ? {} : dealing([61755, 63155])));
     expect(rows[0]).toBe("| Team | Energy | | Base (x) | Now | Change |");
     expect(rows[1]).toBe("|---|---|---|---|---|---|");
-    expect(rows[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 62,455 (700) | +1.00% |");
-    expect(rows[3]).toBe("| | | as a bot / at 0.6 s | 62,841 / 61,208 | 62,841 / 61,208 | +0.00% / +0.00% |");
+    expect(rows[2]).toBe("| a-b | full | DPS (sd) | 61,837 (720) | 62,455 (700) | +1.00% |");
+    expect(rows.find((row) => row.includes("as a bot"))).toBe("| | | as a bot / at 0.6 s | 62,841 / 61,208 | 62,841 / 61,208 | +0.00% / +0.00% |");
     expect(rows.at(-1)).toBe("| c-d | zero | unchanged (its own fight is the same: the team page's numbers) | | | |");
     const three: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }, { label: "q=free", tree: "/t", assume: ["--assume", "q=free"] }];
     const v = seedsRows(three, runs.slice(0, 1), new Set(["a-b"]), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : numbers()));
     expect(v[0]).toBe("| Team | Energy | | plain | q=queue | vs plain | q=free | vs plain |");
-    expect(v[2]).toBe("| a-b | full | sustained DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
+    expect(v[2]).toBe("| a-b | full | DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
   });
 
   // Round 60 (the round-59-rule-driver report point 1): each start's paired change ± se and the objective across starts.
@@ -163,12 +166,12 @@ describe("team-ab", () => {
     const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
     const base = { full: [100, 110, 90, 100], zero: [80, 90, 70, 80] };
     const now = { full: [102, 112, 92, 102], zero: [80, 91, 69, 80] };
-    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers({ perSeed: (s.tree === "/b" ? base : now)[r.energy] }));
+    const rows = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(dealing((s.tree === "/b" ? base : now)[r.energy])));
     expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 100 | 102 | +2.00% ± 0.00 (a gain beyond twice its standard error) |");
     expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 80 | 80 | +0.00% ± 0.51 (within the noise) |");
     expect(rows.at(-1)).toBe("| a-b | across starts | the objective (mean of both starts per seed) | 90 | 91 | +1.11% ± 0.23 (a gain beyond twice its standard error) |");
     // A side whose run failed: no paired rows.
-    const failed = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(s.tree === "/b" ? { engine: "old engine" } : { perSeed: now[r.energy] }));
+    const failed = seedsRows(two, runs, new Set(["a-b"]), "1001", (r, s) => numbers(s.tree === "/b" ? { engine: "old engine" } : dealing(now[r.energy])));
     expect(failed.some((l) => l.includes("paired"))).toBe(false);
   });
 
@@ -184,9 +187,9 @@ describe("team-ab", () => {
     const failing = variantResults(sides, { variant: ["q=free", "q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (args.includes("q=queue") ? { ok: false, error: "no reading queue" } : { ok: true, text: table }));
     expect(failing(runs[0] as (typeof runs)[number], sides[0] as Side)).toEqual({ ok: false, error: "under q=queue: no reading queue" });
     expect(rows.slice(2)).toEqual([
-      "| a-b | full | sustained DPS (sd) | 110 (10) | 112 (10) | +1.82% |",
+      "| a-b | full | DPS (sd) | 110 (10) | 112 (10) | +1.82% |",
       "| | | paired change ± se (seeds 1001–1002) | 110 | 112 | +1.82% ± 0.00 (a gain beyond twice its standard error) |",
-      "| a-b | zero | sustained DPS (sd) | 80 (0) | 80 (0) | +0.00% |",
+      "| a-b | zero | DPS (sd) | 80 (0) | 80 (0) | +0.00% |",
       "| | | paired change ± se (seeds 1001–1002) | 80 | 80 | +0.00% ± 0.00 (within the noise) |",
       "| a-b | across starts | the objective (mean of both starts per seed) | 95 | 96 | +1.05% ± 0.00 (a gain beyond twice its standard error) |",
     ]);
