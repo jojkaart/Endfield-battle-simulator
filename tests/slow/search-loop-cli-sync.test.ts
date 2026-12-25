@@ -8,13 +8,18 @@
 // options was the larger part of that file's 145 s: both read one searchLoop now (the CLI's loopCommand makes its own).
 // The leads' test, which needs no search, stayed there.
 import { describe, expect, it } from "vitest";
-import { FPS, LOOP_MAX_FRAMES, apply, createContext, energyLostIn, init, leadUltimates, searchLoop, simulate, ultimatesUnready } from "@efsim/engine";
+import { FPS, LOOP_MAX_FRAMES, apply, createContext, energyLostIn, init, leadUltimates, searchLoop, simulate, ultimatesUnready, type KitHit } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { loopCommand, readScenario } from "../../packages/cli/src/simulate.ts";
 import { withoutHitStops } from "../helpers/rotation.ts";
 
 // Without her hit-stops (round 91): with them Laevatain alone settles into no exact loop within 12 rounds either.
-const data = withoutHitStops(loadGameData());
+const still = withoutHitStops(loadGameData());
+// Nor with her attack 4's projectiles in flight (round 129: no loop at beams 4 to 12): as before, on their launch frames.
+const atLaunch = ({ launch, ...hit }: KitHit): KitHit => (launch === undefined ? hit : { ...hit, frames: [launch] });
+const operators = Object.fromEntries(Object.entries(still.kits.operators).map(([id, kit]) =>
+  [id, id === "chr_0016_laevat" ? { ...kit, skills: kit.skills.map((s) => (s.skillId === "chr_0016_laevat_attack4" ? { ...s, hits: s.hits.map(atLaunch) } : s)) } : kit]));
+const data = { ...still, kits: { ...still.kits, operators } };
 // Under the data's Stagger length and the buff rule before 2026-11-18 (engine assumptions stagger-recovery=none,
 // buff-in-stop=runs): with the 2 s Stagger recovery (test 110) or Twilight held by her own stop (tests 18, 21),
 // Laevatain alone settles into no exact loop within 12 rounds at beam 6; these tests are about the loop machinery.

@@ -127,7 +127,8 @@ spread over reaction delays 910 → 4,206 DPS, Si's combos 2.4 → 2.0 a minute,
 the ultimates less often inside the Stagger). A list to search again, not a
 kit's fault; the casual list with Liino is unmoved (+0.2% ± 0.5).
 
-Two tests moved with a cause: tests/search.test.ts's ranking by damage alone
+Tests moved with a cause (three more took another list or left the flight out, for
+what they check needs a fight that shows it): tests/search.test.ts's ranking by damage alone
 finds a rotation 3% worse with its beam of 8 (the old one still totals the same,
 and the default ranking finds it); in 9c6e the replay fires one volley where it
 had made two, 3 frames apart, of one logged volley.
