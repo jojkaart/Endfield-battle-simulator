@@ -20,6 +20,8 @@ export const FIXED_RULES = {
   akekuri: "examples/si-mimino-rossi-akekuri",
   /** The Akekuri team's list of round 98 without its guards: presses cut their operator's own ultimate short. */
   "akekuri-unguarded": "examples/si-mimino-rossi-akekuri",
+  /** The Gilberta team's list of round 123: without the condition on Akekuri's combo a casual player cuts her ultimate short. */
+  gilberta: "examples/variants/si-gilberta-rossi-akekuri",
 } as const;
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), "rules");

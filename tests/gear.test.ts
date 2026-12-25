@@ -1,11 +1,12 @@
 // `efsim gear` (packages/cli/src/gear.ts): gear loadouts from the logs, scored on a team's rotation, by coordinate ascent.
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { simulate, type Build } from "@efsim/engine";
+import { playRules, resolveRuleList, simulate, type Build } from "@efsim/engine";
 import { describeGear, formatGear, gearAscent, gearCandidates, logLoadouts } from "../packages/cli/src/gear.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 import { alsoScenario, keptOperators } from "../packages/cli/src/commands/gear.ts";
+import { fixedRules } from "./helpers/rule-lists.ts";
 
 const data = loadGameData();
 const root = new URL("..", import.meta.url).pathname;
@@ -73,9 +74,11 @@ describe("the ascent", () => {
 
 describe("a repaired replay", () => {
   it("moves later or drops the steps a loadout can't play and scores the rest against the current loadout's replay", () => {
-    // The owner's team: with Estella's gear on Si a few steps fail (where the default allows 20); which one fails first
-    // goes with the example's rotation.
-    const scenario = readScenario(new URL("../examples/estella-si-akekuri-arcane.scenario.json", import.meta.url).pathname);
+    // The owner's team, on a run of a list no search touches: with Estella's gear on Si a few of its steps fail (where
+    // the default allows 20).
+    const example = readScenario(new URL("../examples/estella-si-akekuri-arcane.scenario.json", import.meta.url).pathname);
+    const list = resolveRuleList(data, example.team.map((b) => b.operator), fixedRules("estella-flat"));
+    const scenario = { ...example, rotation: [...playRules(data, example, list, { seed: 1 }).rotation] };
     const si = "chr_0036_jsspsi";
     const estellas = (scenario.team.find((b) => b.operator === "chr_0021_whiten")?.gear ?? []).map((g) => g.id);
     const swapped = scenario.team.map((b) => (b.operator === si ? { ...b, gear: estellas.map((id) => ({ id, artifice: [3, 3, 3] as const })) } : b));
