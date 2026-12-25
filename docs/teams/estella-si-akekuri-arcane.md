@@ -1,14 +1,10 @@
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
-**Numbers from before round 124's rule on chained ultimates; being searched
-again.**
-
-**In short** (round 106, 2026-12-23, the rules since that round: pressing a
-combo uses its icon up): one rule list for everybody,
-[below](#what-to-play), worth 50,863 DPS over 300 s to a player who reacts
-to everything in 0.3 s and 43,484 to a simulated casual one (since round 124,
-over the whole fight, both starts, 128 seeds from 70001; the tables below are
-from before). It has two rules less than the one here before.
+**In short** (round 126, 2026-12-25): one new rule list for everybody,
+[below](#what-to-play), found with one ultimate at a time and plainer than the one
+before (complexity 44, before 52). It deals 43,563 DPS over 300 s to
+a casual player and 52,163 to one who reacts to everything in 0.3 s; the old
+list dealt 43,483 and 50,954 when ultimates could still overlap.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -30,92 +26,103 @@ in round 57 (none of the 24 combo priorities beat it) and not since.
 ## What to play
 
 Start with **Si's battle skill**. Then at every moment play the first of
-these that applies and can start; when none does, Estella's basic attacks.
+these that applies and can start; when none does, Estella's basic attacks. One
+ultimate at a time: while an operator's ultimate is shown, no other one can be
+pressed.
 
-1. The ultimates as they are ready: Si's; **Estella's, but only while the
-   enemy is Staggered**; Arcane's (her second part too, when the button
-   lights up); Akekuri's.
-2. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's (hers
-   not during her own ultimate). **Right after Arcane's combo: Estella's
-   battle skill**, as one movement; that is the only time Estella's is
-   pressed.
-3. Si's battle skill at 115 SP when her button offers it. Leave Initial
+1. **The enemy is Staggered: Si's ultimate, then Estella's.** They wait for the
+   Stagger; only one ready, then that one.
+2. Akekuri's ultimate when it's ready.
+3. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's. **Right after
+   Arcane's combo: Estella's battle skill**, as one movement; that is the only time
+   Estella's is pressed.
+4. Si's battle skill at 150 SP when her button offers it. Leave Initial
    and Final Stroke alone: Artful Intent runs its 20 s and bursts by
    itself.
-4. Akekuri's battle skill at 200 SP, not during her ultimate.
+5. Akekuri's battle skill at 200 SP, not during her ultimate.
+6. Arcane's ultimate when it's ready (her second part too, when the button
+   lights up).
 
-Never pressed: Arcane's battle skill. 10 rules, complexity 52, nothing to
-count in the head and no stacks to watch.
+Never pressed: Arcane's battle skill. Nothing to count in the head and no stacks to
+watch.
+
+**New against the list before:** Si's ultimate waits for the Stagger like
+Estella's, Arcane's comes last, Si's battle skill waits for 150 SP instead of 115.
+
+*What each part is worth* (one thing changed at a time, both starts, 160 seeds from
+31001, paired against the list):
+
+| Change | Casual player | At 0.3 s |
+|---|---|---|
+| Arcane's combo without Estella's battle skill | −50.1% ± 0.3 | −53.7% ± 0.1 |
+| no battle skill of Akekuri's | −27.0% ± 0.3 | −29.6% ± 0.1 |
+| Akekuri's battle skill at 150 SP / at 250 SP | +1.1% ± 0.5 / −3.9% ± 0.4 | −4.2% ± 0.2 / −3.1% ± 0.2 |
+| Si's battle skill at 100 SP / at 200 SP | −0.4% ± 0.4 / −2.4% ± 0.4 | +0.1% ± 0.2 / −8.3% ± 0.3 |
+| Si's ultimate as soon as it's ready | +0.7% ± 0.4 | −5.9% ± 0.2 |
+| Estella's ultimate before Si's | −0.3% ± 0.3 | −1.7% ± 0.2 |
+| both already at a Stagger bar of 90% | +0.4% ± 0.3 | −2.4% ± 0.2 |
+| Akekuri's ultimate only on a Staggered enemy | −3.6% ± 0.4 | −4.8% ± 0.3 |
+| Arcane's ultimate only on a Staggered enemy | −1.6% ± 0.4 | −6.4% ± 0.2 |
 
 ### If you react fast
 
 [A second list](../../examples/variants/estella-si-akekuri-arcane-precise.rules.json)
-(round 118, 2026-12-24) is worth 6.9% more to a player who reacts in 0.3 s
-and nothing to a casual one. It has as many rules, with signs that are harder
-to watch (complexity 64), so the list above stays the one to learn first.
-What differs:
+is worth +2.1% ± 0.1 more to a player who reacts in 0.3 s and less than the first
+to a casual one (−3.2% ± 0.2). Its signs are harder to watch (complexity 71),
+so the list above stays the one to learn first. What differs:
 
-- Open with **Estella's ultimate**; with empty bars, 6 s of basic attacks.
-  Later it waits for a Staggered enemy as before.
-- Si's ultimate waits for 200 SP.
-- Arcane's ultimate only when no combo is lit.
+- Open with **Akekuri's ultimate** instead of Si's battle skill; from then on it
+  goes off when ready, as above.
+- Si's ultimate waits for 200 SP, not for the Stagger. While it is ready and SP is
+  between 150 and 200, Si's battle skill leaves the SP alone; otherwise it goes at
+  115 SP.
+- Estella's ultimate alone waits for the Stagger.
+- Arcane's ultimate right after the combos, before the battle skills.
 - Akekuri's battle skill at 200 SP only once Si's combo is off cooldown or
-  the Stagger bar is at 70% or more.
-
-| Player | the list above | the second list |
-|---|---|---|
-| 0.3 s | 51,222 | **54,777 (+6.9% ± 0.3)**: full energy +2.3% ± 0.3, from zero +11.9% ± 0.4 |
-| casual | 39,583 | 39,548 (−0.1% ± 0.5) |
-
-128 seeds from 70001; 5,400 lists tried and some 30 plainer forms by hand, none
-as good and as easy as the list above. At every reaction from 0.1 to 0.6 s
-it leads, by 5 to 11%. A part was the measure's: the 6 s its opener waits from
-empty bars weren't counted; over the whole 300 s it was +5.3% ± 0.3, and since
-round 124 it is +3.7% ± 0.2 (52,723 DPS).
+  the Stagger bar is at 70% or more; her combo last of all, not during her
+  ultimate.
 
 ## Numbers
 
-Sustained DPS over 300 s, 128 seeds from 40001 on which no list was
-chosen, ± against the list before (round 98's), on the same seeds and the
-same rules:
+DPS over 300 s, 512 seeds from 400001 on which nothing was chosen. "Before the
+rule": the list there was, while ultimates could overlap (until round 124):
 
-| Player | List | Both starts | Full energy | From zero |
-|---|---|---|---|---|
-| precise (0.3 s) | the one before | 48,955 | 49,037 | 48,873 |
-| **precise** | **the list** | **51,240** (+4.7% ± 0.2) | 53,377 (+8.9% ± 0.4) | 49,102 (+0.5% ± 0.3) |
-| casual | the one before | 40,092 | 40,775 | 39,409 |
-| **casual** | **the list** | **39,634** (−1.1% ± 0.5) | 40,407 (−0.9% ± 0.7) | 38,862 (−1.4% ± 0.7) |
+| Player | List | before the rule | the same list with it | **the new list** | new against before the rule |
+|---|---|---|---|---|---|
+| casual | for everybody | 43,483 | 43,390 | **43,563** | +0.2% ± 0.2 |
+| as in the logs | for everybody | | 45,932 | **46,292** | +0.8% ± 0.2 on the old list |
+| everything in 0.3 s | for everybody | 50,954 | 49,647 | **52,163** | **+2.4% ± 0.1** |
+| everything in 0.3 s | for fast reactions | 52,764 | 51,120 | **53,258** | +0.9% ± 0.1 |
 
-The whole change is Estella's ultimate waiting for a Staggered enemy: +4.4%
-± 0.3 for the precise player, and what the casual one loses (−1.1% ± 0.5
-here, +0.2% ± 0.6 on the seeds it was confirmed on). The other thing the
-list before had, setting up a full-strength Corrosion with Arcane's battle
-skill at 4 Heat stacks, is worth nothing to either player, so its two rules
-are gone.
+By start, the list for everybody: casual 43,972 from full energy and
+43,153 from zero, at 0.3 s 53,353 and 50,974.
 
-On the same seeds the list before had played 50,091 (precise) and 40,373
-(casual) while a pressed combo's icon still stayed up: 2.3% and 0.7% too
-much.
+| You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
+|---|---|---|---|---|---|
+| for everybody | 51,924 | 51,830 | 52,163 | 51,451 | 50,646 |
+| for fast reactions | 53,769 | 53,504 | 53,258 | 52,406 | 51,815 |
 
-The 60 s timelines in the scenario files (3,548,272 full, 3,031,491 from
-zero) are written down from runs of the lists, not searched (the full one
-again in round 124, whose ultimates no longer overlap).
+*How they were found.* Four searches (round 126) from the two lists of before, for
+the casual player and for fast ones, and some 30 forms by hand.
+
+The 60 s timelines in the scenario files (3,529,716 full, 3,031,491 from
+zero) are written down from runs of earlier lists, not searched (the full one
+again in round 124, whose ultimates no longer overlap, and in round 128).
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind` of the list, the precise player,
-8 seeds from 1001, full energy, 53,079 DPS ("credited": the damage an
-operator is responsible for, its buffs on the others' hits included):
+`efsim rules --contribution --by-kind` of the list for everybody, both starts, 32
+seeds from 500001 ("credited": the damage an operator is responsible for, its buffs
+on the others' hits included):
 
-| Operator | Own hits | Credited | Mostly |
-|---|---|---|---|
-| Si | 43.4% | 38.0% | the combo, 24.0% of the team's damage; Jade Vessel's debuff 6.4% |
-| Estella | 41.0% | 23.7% | basic attacks 12.3% |
-| Akekuri | 8.2% | 19.5% | team ATK 6.5%, her set's team DMG 4.6%, SP 1.6% |
-| Arcane | 7.4% | 18.8% | three quarters of it on her teammates' hits |
+| Operator | casual: own hits | credited | at 0.3 s: own hits | credited |
+|---|---|---|---|---|
+| Si | 41.2% | 36.1% | 43.1% | 36.9% |
+| Estella | 42.0% | 26.0% | 41.2% | 24.8% |
+| Akekuri | 9.5% | 19.3% | 8.5% | 19.2% |
+| Arcane | 7.2% | 18.5% | 7.3% | 19.0% |
 
-SP: 14.7 a second. Artful Intent's burst is Si's alone since round 107:
-Akekuri's SP has no part in it (before, Si 36.2% and Akekuri 21.2%).
+SP: 14.1 a second (casual), 14.5 (at 0.3 s).
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
 

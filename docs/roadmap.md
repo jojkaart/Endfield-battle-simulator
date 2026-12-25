@@ -19,18 +19,16 @@ only where it hides such a mechanism.
 ## Next steps
 
 
-- **Teams compared before round 97** are 8 to 25% too high, a melee-led one more than a ranged one. New lists since
-  round 98: the owner's Si team, its fourth slot's five candidates, Ink Melt, Estella's team; the two Typhoeus teams
-  in round 118. The rest say of which day they are.
+- **The six teams' numbers fit the rules of today** (round 126, 2026-12-25): every list searched again for one ultimate
+  at a time, all measured at one commit. Left with lists from before: the Endministrator's team and its sweep, the 26
+  operators of Mimino's slot, the four others tried in Wulfgard's.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
-  answers it in 40 min a slot. **Next:** once the rule on overlapping ultimates is settled and the lists are searched
-  again, run it for the pages' slots; and whether a page's contribution table shows "the team without them" beside the
-  credit (asked, open).
-- **The casual lists again** under the player of round 119, who sees a gauge at a glance while no combo is wanted
-  (docs/design/rules.md "Where the player looks"): round 118 did the owner's four teams. Left: Estella's and Ink Melt,
-  and the gear loop's answers under `casual` and `logs`.
+  answers it in 40 min a slot. **Next:** run it for the pages' slots from round 126's lists. Its answers lean on the list
+  it starts from: in Wulfgard's slot, lists begun from forms by hand beat the command's for Liino and Akekuri by 5 to 6%.
+- **The gear loop's answers** under `casual` and `logs` for the player of round 119 (docs/design/rules.md "Where the
+  player looks"), with round 126's lists.
 - **The README's rows without a cause** (round 120, its tables by operator and stage): Tower 22's jade orbs
   (open-problems "Mimino"; the boss's BuffData first), Tower 19's 4aa7 (an ultimate that hit nothing, round 121),
   1a77's Heat Burst of Akekuri's.
@@ -258,11 +256,10 @@ only where it hides such a mechanism.
   casts and the controlled chain breaks off are the check. A team with
   Typhoeus or a shield gains from it.
 - **The owner's Si team** (rounds 80, 82, 86, 88; docs/teams/si-mimino-rossi-akekuri.md):
-  round 118's lists, the casual ones a condition plainer (round 123): casual 65,628, precise 78,567; for
-  Mimino's slot Gilberta is first (76,322 casual, +16.3%; +18.3% precise), then Pogranichnik and
-  Perlica. **Next: search the precise lists again**, chosen before a Lift's own Stagger (round 124): beside
-  Perlica and Arcane the casual list now beats them for the precise player too (by 6% and 2%).
-  Si is the one to control (Akekuri −4.8% ± 0.6 casual, −5.2% ± 0.2 precise with her own list).
+  round 126's lists, Mimino's weapon at full dupes: casual 66,791, precise 88,276; for
+  Mimino's slot Gilberta is first (75,209 casual, +12.6%; +15.8% precise), then
+  Pogranichnik and Perlica.
+  Si is the one to control (docs/teams/si-mimino-rossi-akekuri.md "Who to control").
   Then Laevatain in Mimino's slot (its row predates round 97). New gear for both teams since round 104
   (+5.2% casual, +3.3% precise with Gilberta; +5.5% and +10.2% with Mimino). Estella's team has a second
   list for fast reactions (+3.7%); Ink Melt's stays (+2.5% was the most, harder to play).
@@ -276,12 +273,11 @@ only where it hides such a mechanism.
 - **The gear loop's starts** (round 104; roadmap-details.md "Ultimates ready together"):
   lists that wait for the main damage dealer's ultimate (off by default: a loop more for each); the Kay
   team's to finish.
-- **The Typhoeus teams** (docs/teams/): precise lists of round 118, Kay's
-  89,321 (+9.3%) and Perlica's 80,573 (+9.5%); casual ones after round 119:
-  Kay's 72,575 (+8.4%), Perlica's 65,025 (+9.7%). Next
+- **The Typhoeus teams** (docs/teams/): round 126's lists, precise Kay's
+  93,507 and Perlica's 79,292, casual 74,528 and 63,147. Next
   their gear, last measured in November and December, and first Arcane in INT
-  mode: beside Perlica +3.6% ± 0.4 for the casual player with the new list
-  (round 106's lists: +0.1% ± 0.6, precise −1.5% ± 0.3); beside Kay not tried.
+  mode: beside Perlica +4.0% ± 0.2 for the casual player with the
+  team's list, −6.3% ± 0.1 for the precise one, no list searched for it; beside Kay not tried.
 - **The simulated player notices things, not rules** (round 93, rules.md
   "Noticing"): a reworded list is worth the same, a button costs a look.
 - **The precise player looks at buttons too** (round 98, rules.md "The

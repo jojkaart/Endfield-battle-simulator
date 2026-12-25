@@ -1,15 +1,11 @@
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
-**Numbers from before round 124's rule on chained ultimates; being searched
-again.**
-
-**In short** (round 106, 2026-12-23, the rules since that round: pressing a
-combo uses its icon up): 59,686 DPS over 300 s to a player who reacts to
-everything in 0.3 s, with [the list below](#what-to-play), 1.6% more than
-the list here before and a rule less. There is no list for the casual
-player: this one plays 50,118 (both numbers over the whole fight, 128 seeds
-from 70001, round 123; the tables below leave out the 6 s from empty bars in
-which Laevatain's opener waits for SP).
+**In short** (round 126, 2026-12-25): one new list for every player,
+[10 rules](#what-to-play), found with one ultimate at a time. It deals
+58,947 DPS over 300 s to a casual player, +17.1% on
+what the list before dealt when ultimates could still overlap, and 68,274 to
+one who reacts to everything in 0.3 s, +21.1%. It is also far
+plainer: complexity 52, before 86.
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -24,8 +20,8 @@ zero. Files:
 
 The 6-stars P0 with their signature weapons at 9/9/4, Wulfgard P5 with his at
 9/9/9, as the owner has their 4- and 5-stars and every 5-star weapon (until
-2026-12-25 the example had him at P0 and 9/9/4; the numbers below that say
-nothing else are of that build). Level 90, skills 12, weapons at
+2026-12-25 the example had him at P0 and 9/9/4; the sections marked as older
+are of that build). Level 90, skills 12, weapons at
 90, full artifice; gear from `efsim gear` (below; base versions):
 
 | Slot | Operator | Weapon | Gear |
@@ -44,163 +40,174 @@ priorities beat it) and not since.
 
 ## What to play
 
-Laevatain is the operator you control. Start with **Ardelia's battle
-skill, Si's battle skill, Laevatain's battle skill**. Then at every moment
-play the first of these that applies and can start; when none does,
-Laevatain's basic attacks.
+Laevatain is the operator you control. There is no opener. At every moment play
+the first of these that applies and can start; when none does, Laevatain's basic
+attacks. One ultimate at a time: while an operator's ultimate is shown, no other
+one can be pressed.
 
-1. **Si's and Laevatain's ultimates both ready: Si's, then Laevatain's.**
-2. Laevatain's ultimate when it's ready and the enemy has Corrosion.
-3. Wulfgard's ultimate when it's ready.
-4. Si's ultimate alone when the enemy burns.
-5. **While the enemy is Staggered: Si's battle skill** whenever her button
-   offers it (Artful Intent, not a stroke).
-6. While Artful Intent isn't up: Ardelia's battle skill if the enemy has
-   Corrosion.
+1. Ardelia's combo when it lights up.
+2. **The enemy has Corrosion: Ardelia's battle skill.** Her combo has just put it
+   there, so the two go together.
+3. **Si's and Laevatain's ultimates both ready: Si's, then Laevatain's.** If only
+   one is ready, it waits.
+4. Wulfgard's ultimate when it's ready and Si's combo is lit.
+5. SP at 200: Laevatain's battle skill.
+6. Si's battle skill when her button offers it (Artful Intent, not a stroke).
 7. Laevatain's combo when it lights up.
-8. Si's combo when it lights up.
-9. Wulfgard's combo when it lights up, with Ardelia's battle skill before
-   it.
-10. Ardelia's combo when it lights up, with Si's battle skill before it
-   (whatever stroke her button shows).
-11. Laevatain's battle skill from 150 SP: whenever the enemy has a Heat
-    infliction (she takes it in); without Heat only outside Twilight, and
-    not while Si's button shows Final Stroke.
+8. Si's.
+9. Wulfgard's.
+10. The enemy has a Heat infliction and isn't burning (no Combustion):
+    Laevatain's battle skill (she takes the Heat in), then her combo if it is
+    lit.
 
-Ardelia's ultimate isn't cast. 12 rules, complexity 86: more than the
-other teams' lists ask.
+Never pressed: Ardelia's ultimate and Wulfgard's battle skill.
+
+**The heart of it is rule 2.** Ardelia's battle skill was one press among others in
+the list before; now it follows every one of her combos.
+
+*What each part is worth* (one thing changed at a time, both starts, 160 seeds from
+31001, paired against the list):
+
+| Change | Casual player | At 0.3 s |
+|---|---|---|
+| no battle skill of Ardelia's | −16.6% ± 0.3 | −19.7% ± 0.2 |
+| no Laevatain battle skill at 200 SP | −4.9% ± 0.5 | −4.8% ± 0.3 |
+| no Laevatain battle skill on Heat (rule 10) | −2.7% ± 0.4 | −7.6% ± 0.3 |
+| … that one also while the enemy burns | −1.0% ± 0.4 | −3.3% ± 0.3 |
+| no ultimate of Wulfgard's | −2.0% ± 0.3 | −5.9% ± 0.3 |
+| Wulfgard's ultimate as soon as it's ready | −0.4% ± 0.4 | −3.9% ± 0.3 |
+| Si's and Laevatain's ultimates each when it's ready | +0.1% ± 0.4 | −0.6% ± 0.2 |
+| all combos first | 0.0% ± 0.3 | −2.0% ± 0.2 |
+| Ardelia's ultimate too, when it's ready | +0.7% ± 0.4 | −2.0% ± 0.2 |
+| the opener of before (Ardelia's, Si's, Laevatain's battle skill) | −0.6% ± 0.4 | −2.3% ± 0.3 |
+
+So a casual player may press Wulfgard's ultimate whenever it is ready, the two
+others each by itself and the combos in any order: rules 3, 4 and 1 matter to fast
+players.
 
 ## Numbers
 
-Sustained DPS over 300 s, 128 seeds from 40001 on which no list was
-chosen, ± against the list here before (round 98's), on the same seeds and
-the same rules:
+DPS over 300 s, 512 seeds from 400001 on which nothing was chosen. "Before the rule":
+the list there was, while ultimates could overlap (until round 124); today's builds
+throughout, which that list was not made for:
 
-| Player | List | Both starts | Full energy | From zero |
+| Player | before the rule | the same list with it | **the new list** | new against before the rule |
 |---|---|---|---|---|
-| precise (0.3 s) | the one before | 59,779 | 62,766 | 56,793 |
-| **precise** | **the list** | **60,729** (+1.6% ± 0.3) | 64,076 (+2.1% ± 0.3) | 57,381 (+1.0% ± 0.5) |
-| casual | the one before | 49,180 | 50,822 | 47,538 |
-| casual | the list | 48,140 (−2.1% ± 0.5) | 49,724 (−2.2% ± 0.8) | 46,557 (−2.1% ± 0.8) |
+| casual | 50,355 | 50,233 | **58,947** | **+17.1% ± 0.3** |
+| as in the logs | | 51,992 | **61,504** | +18.3% ± 0.2 on the old list |
+| everything in 0.3 s | 56,375 | 55,362 | **68,274** | **+21.1% ± 0.2** |
 
-What changed: rule 5 is new and is the gain. Si's battle skill before
-Laevatain's combo and Si's ultimate waiting for Twilight are gone, worth
-nothing any more. So is Wulfgard's combo as soon as Artful Intent is over:
-it looked worth nothing on the seeds the list was chosen on and is worth
-0.7% ± 0.2 to the precise player on these. The casual player lost nothing
-by the list there (+0.2% ± 0.7). That a used icon goes out costs this team
-nothing (precise 59,691 before the rule, casual 48,754).
+By start: casual 61,118 from full energy and 56,776 from
+zero, at 0.3 s 69,927 and 66,621. By reaction (128 seeds): 65,678
+at 0.1 s, 68,526 at 0.2 s, 66,303 at 0.45 s, 65,641 at 0.6 s.
 
-The 60 s timelines in the scenario files (4,463,544 full, 2,155,148 from
-zero) are written down from runs of the lists, not searched.
+*How it was found.* Four searches (about 11,000 lists) from the list before, from a
+plain form by hand and from the best of those, for the casual player and at
+reactions of 0.2 to 0.5 s; some 40 by hand.
+
+**Star of Tomorrow suits Wulfgard better** than Rational Farewell: +3.5% ± 0.3 casual
+and +2.6% ± 0.3 at 0.3 s with this very list, both weapons at 9/9/9 (128 seeds). The
+example keeps his own weapon. The owner has a Star of Tomorrow at full dupes, on Mimino,
+who isn't in this team.
+
+The 60 s timelines in the scenario files are written down from runs of earlier lists,
+not searched.
 
 ## Who contributes what
 
-`efsim rules --contribution --by-kind` of the list, 8 seeds from 1001,
-full energy, 62,256 DPS ("credited": the damage an operator is responsible
-for, its buffs on the others' hits included):
+`efsim rules --contribution --by-kind`, both starts, 32 seeds from 500001
+("credited": the damage an operator is responsible for, its buffs on the others'
+hits included):
 
-| Operator | Own hits | Credited | Mostly |
-|---|---|---|---|
-| Laevatain | 59.3% | 42.6% | basic attacks 35.3% and battle skill 13.7% of the team's damage |
-| Si | 25.0% | 29.8% | the combo 11.0%, the ultimate's Amp |
-| Ardelia | 7.5% | 22.5% | 70% of it on her teammates' hits |
-| Wulfgard | 8.2% | 5.1% | |
+| Operator | casual: own hits | credited | fast: own hits | credited |
+|---|---|---|---|---|
+| Laevatain | 58.4% | 42.0% | 55.8% | 38.7% |
+| Si | 26.1% | 32.7% | 27.6% | 32.9% |
+| Ardelia | 6.4% | 19.2% | 6.1% | 21.7% |
+| Wulfgard | 9.1% | 6.2% | 10.4% | 6.7% |
 
-SP: 12.6 a second, none of it from skills.
+SP: 12.3 a second (casual), 12.4 (fast).
 
 ## Is Wulfgard replaceable? (2026-12-25)
 
-**Yes, though he is worth about twice what the table above credits him
-with.** The owner asked whether 5.1% means he is easily replaced or the
-report misses something crucial. Both:
+**Yes: with Liino or Akekuri in his slot the team deals more**, for a casual player as
+for a fast one. Both searched again in round 126, one ultimate at a time. DPS over
+300 s, both starts, 512 seeds from 400001, against Wulfgard's list above:
 
-**Without him** (the other three alone, their list searched again) the
-team deals 10.3% ± 0.5 less, 6.4% ± 0.6 under the casual player. From full
-ultimate bars it is 13.6%, of which his own hits are 7.3 points. The rest is
-what his presses set up for the others: his combo's Heat Infliction and his ultimate's Combustion.
-The enemy has a Heat infliction 43% of the time without him and 56% with
-him, Combustion 21% and 35%; Laevatain and Si deal less. The report shares
-a hit among those whose buffs, debuffs and statuses are in it, and doesn't
-credit what makes another's press possible (docs/design/rules.md "The
-contribution report", "Not credited").
+| In the slot | Casual | As in the logs | At 0.3 s |
+|---|---|---|---|
+| **Liino** (P0) | **65,962** (+11.9% ± 0.3) | 68,762 (+11.8% ± 0.2) | **77,331** (+13.3% ± 0.2) |
+| Akekuri (P5) | 64,320 (+9.1% ± 0.2) | 66,774 (+8.6% ± 0.2) | 75,293 (+10.3% ± 0.2) |
+| Wulfgard (P5) | 58,947 | 61,504 | 68,274 |
 
-**With another operator in his slot**, each with one guided search from
-this list (precise player), then 64 seeds from 60001, the mean of both
-starts against Wulfgard's own list searched the same way (61,769):
+Each has a list for the casual player (played as in the logs too) and one for fast
+reactions: [Liino's](../../examples/variants/ink-melt-liino.rules.json) and
+[the fast one](../../examples/variants/ink-melt-liino-precise.rules.json),
+[Akekuri's](../../examples/variants/ink-melt-akekuri.rules.json) and
+[the fast one](../../examples/variants/ink-melt-akekuri-precise.rules.json). The slot left
+empty is −18.2% ± 0.1 at 0.3 s (`efsim slot`'s list, searched for the three who
+are left).
 
-| In the slot | DPS | Against Wulfgard |
-|---|---|---|
-| **Liino** (P0) | **71,527** | **+15.8% ± 0.6** |
-| Akekuri (P5) | 67,424 | +9.2% ± 0.6 |
-| Gilberta (P2) | 67,053 | +8.6% ± 0.7 |
-| Perlica (P5) | 63,235 | +2.4% ± 0.5 |
-| Wulfgard (P0) | 61,769 | |
-| Antal (P5) | 59,745 | −3.3% ± 0.6 |
-| Wulfgard (P5) | 59,138 | −4.3% ± 0.5 (a list that doesn't fit him yet) |
-| Arcane (P0) | 58,470 | −5.3% ± 0.6 |
-| nobody | 55,422 | −10.3% ± 0.5 |
+**Liino's list for a casual player**, the first that applies; else Laevatain's basic
+attacks:
 
-On 64 other seeds (from 70001) Liino is +15.4% ± 0.6, Akekuri +8.6% ±
-0.5 and Gilberta +8.2% ± 0.6; the same lists under the casual player +18.3%
-± 0.8, +9.8% ± 0.9 (her example checks fail in 2 of 6 fights there) and
-+8.2% ± 0.7.
+1. Liino's battle skill whenever her button shows it (never End Stance), unless
+   Laevatain's combo is lit.
+2. Si's and Laevatain's ultimates both ready: Si's, then Laevatain's.
+3. Liino's ultimate when it's ready, then Laevatain's battle skill.
+4. SP at 250: Laevatain's battle skill.
+5. Si's battle skill when her button offers it.
+6. The enemy has Corrosion: Ardelia's battle skill.
+7. The combos as they light up: Laevatain's, Si's, Liino's, Ardelia's.
+8. From 150 SP with a Heat infliction on the enemy: Laevatain's battle skill, then her
+   combo if it is lit.
 
-**Why Liino, who boosts Nature and Electric.** That part does little here:
-1.2% of the damage, none of it Laevatain's or Si's. Her ATK buffs have no
-element: 7.1% from her weapon, Bedazzling Night Debut (each heal raises the
+The fast one puts Si's combo first of all, holds Liino's ultimate for 150 SP, and presses
+Ardelia's ultimate right behind her combo.
+
+**Why Liino, who boosts Nature and Electric.** That part does little here. Her ATK
+buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
-landings and her Medicant layers"), 3.7% from her two stances. **With
-another weapon most of the lead goes**: with JET the same list deals 9.3%
-less, with Valiant 12.8% (32 seeds). No development log has Laevatain and
-Liino in one team, so nothing real confirms this pairing yet. Liino's list and builds:
-[ink-melt-liino.rules.json](../../examples/variants/ink-melt-liino.rules.json),
-[its scenario](../../examples/variants/ink-melt-liino.scenario.json).
+landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.6% ± 0.1
+(casual) and −9.1% ± 0.0 (at 0.3 s), with Valiant −13.0% ± 0.1 and −13.4% ± 0.0,
+the lists unchanged. No development log has Laevatain and
+Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat
+Resistance her lead grows a little (from 9% at 0 to 13% at 50, measured with other lists).
 
-What this can't say: one search each, so the order of those within a few
-percent can change (a P5 Wulfgard can't truly be worse than a P0 one: his
-ultimate resets his combo, which the list doesn't handle); the stand-ins
-wear the gear of the teams they came from, not gear chosen for this one;
-Xaihi and Pogranichnik were only played on Wulfgard's list (17 to 18%
-behind it), the other operators not at all.
+**Akekuri's Heat Infliction adds little.** The owner expected her to fit, as her battle
+skill applies Heat Infliction and Laevatain feeds on it. A casual player never presses it.
+At 0.3 s one press pays, right before her ultimate with Laevatain's battle skill behind
+the two (−5.4% ± 0.3 without it); pressed often it lost 8 to 50% (27 places tried
+in the list before round 126). Laevatain's Heat stacks matter, but she fills them herself: a press of
+Akekuri's costs the same 100 SP as one of hers for the same one stack, and deals
+about 20,000 against about 50,000. What Akekuri does give: team ATK (her weapon,
+her ultimate), Frontiers' damage bonus and SP.
 
-### Akekuri against Liino, searched further (2026-12-25)
+### Everyone else in the slot (before round 124's rule)
 
-The owner expected Akekuri to fit better, as her battle skill applies Heat
-Infliction and Laevatain feeds on it. The list above never pressed that
-skill, so both were searched again: Akekuri from five starts that press it
-(27 more places of the press played unsearched), Liino from four. 64 seeds
-from 110001, against Wulfgard's 62,829:
+*Not searched again: found when ultimates could overlap, against Wulfgard's list of
+then. The order of those within a few percent can change.* Precise player, 64 seeds
+from 60001, one guided search each:
 
-| In the slot | Precise | Casual |
-|---|---|---|
-| Liino, the plainer list | 73,205 (+16.5% ± 0.5) | +17.3% ± 0.8 |
-| Liino, the longer list | 73,436 (+16.9% ± 0.6) | +21.1% ± 0.7 |
-| Akekuri | 71,156 (+13.3% ± 0.5) | +16.3% ± 0.9 (example checks fail in 1 of 6 fights) |
+| In the slot | Against Wulfgard |
+|---|---|
+| Liino (P0) | +15.8% ± 0.6 |
+| Akekuri (P5) | +9.2% ± 0.6 |
+| Gilberta (P2) | +8.6% ± 0.7 |
+| Perlica (P5) | +2.4% ± 0.5 |
+| Antal (P5) | −3.3% ± 0.6 |
+| Arcane (P0) | −5.3% ± 0.6 |
 
-- **They are 3% apart, and Liino's lead is her weapon**: with JET her list
-  deals 9.4% less, below Akekuri's.
-- **Akekuri's Heat Infliction adds nothing here.** The best list pressed her
-  battle skill about twice a fight; without that rule it deals the same
-  (+0.5% ± 0.4, 64 seeds from 120001), so the kept list leaves it out. In
-  the 27 other places the press never gained; it lost 8 to 50% where it was
-  pressed often.
-- **Laevatain's Heat stacks do matter, and she fills them herself.** Four
-  Melting Flame give Scorching Heart (×1.2 on her hits against this enemy)
-  and arm the empowered battle skill. Scorching Heart is up about 80% of
-  the fight with Akekuri, Liino or Wulfgard, 72% with nobody; it is on 84%
-  of her damage, so worth about 8% of the team's, and the empowered hit is
-  another 9%. Her own battle skill and her combo give a stack each, whoever
-  stands in the slot. A press of Akekuri's costs the same 100 SP as one of
-  hers for the same one stack, and deals about 20,000 against about 50,000
-  (150,000 in Twilight), the empowered hit not counted.
-- What Akekuri does give: team ATK (her weapon, her ultimate), Frontiers'
-  damage bonus and SP.
+The stand-ins wear the gear of the teams they came from, not gear chosen for this
+one; Xaihi and Pogranichnik were only played on Wulfgard's list (17 to 18% behind
+it), the other operators not at all. Wulfgard's own list has gained more than 10% since, so
+all of them would be further behind it today unless their lists gain as much.
 
-Lists: [ink-melt-akekuri.rules.json](../../examples/variants/ink-melt-akekuri.rules.json)
-([scenario](../../examples/variants/ink-melt-akekuri.scenario.json)); Liino's
-above is the plainer one of this table.
+**Without Wulfgard** the team loses far more than the report credits him
+with: what his presses set up for the others (his combo's Heat Infliction, his
+ultimate's Combustion) isn't credited (docs/design/rules.md "The contribution report",
+"Not credited").
 
 ## Gear played by the rules (2026-11-16; the example keeps its gear)
 
