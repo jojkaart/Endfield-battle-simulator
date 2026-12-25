@@ -7,6 +7,9 @@
 //            --slack frames apart (default 3), its start the middle
 //   buff     the logged start of a buff the cast gives at a known frame (Liino's battle skill, whose every hit flies: her
 //            stance's ATK buff, frame 15); her logged cast event as the start gives the same within a frame or two
+//   cast     her logged cast event itself, frame 0 (the battle skills of kits with nothing better). Skills that don't fly
+//            read 0 to 3 frames late by it (Si 0.6, Arcane 0.7, Zhuang Fangyi 0.0, Camille 2.7, round 129), so a flight
+//            under about 3 frames isn't told from none
 //   Yvonne's steps before and after attack 3 fly themselves (one shot each, frame 11): her frames count from shots taken
 //            to arrive at once, so they are the flight beyond an ordinary shot's
 // Per hit of the cast, in the order they landed: how many frames after the start, its median and quarters over the casts.
@@ -15,7 +18,7 @@
 import { fileURLToPath } from "node:url";
 import { loadGameData, operatorId } from "@efsim/data";
 import { FPS } from "@efsim/engine";
-import { castFrames, castTimeStops, devFixtures, placeHits, worldMs } from "@efsim/logs";
+import { castFrames, castTimeStops, devFixtures, kitSkillOfEvent, placeHits, worldMs } from "@efsim/logs";
 import { printHelp } from "../../usage.ts";
 
 /** A hit that doesn't fly: its logged event, its frame in its cast, and the frames between the measured cast's start and its cast's. */
@@ -30,6 +33,8 @@ interface Flight {
   /** The step before (`gap`: the first frame this cast can follow it) and the step after (`gap`: the first it can follow this one). */
   readonly between?: readonly [Anchor, Anchor];
   readonly buff?: { readonly id: RegExp; readonly frame: number };
+  /** The logged cast event of this skill (its slot's own name too: kitSkillOfEvent). */
+  readonly cast?: RegExp;
   /** The last frame after the cast's start a hit of it is looked for (60 by default). */
   readonly until?: number;
   /** Frames the cast jumps over between the anchor and these hits, less its own hit stops there: added to what is measured. */
@@ -72,6 +77,11 @@ const FLIGHTS: readonly Flight[] = [
   { operator: "Rossi", what: "battle skill's wolves", event: /_normal_skill_projhit[2-5]$/, hits: 4, own: { event: /_normal_skill$/, frame: 16, gap: 0 }, until: 110, skipped: 174 },
   // Launched at 12 and 19; her own hit stop on the slash holds her 1.
   { operator: "Laevatain", what: "attack 4's projectiles", event: /_attack_5_projhit$/, hits: 2, own: { event: /_attack4$/, frame: 6, gap: 0 }, until: 40, skipped: -1 },
+  // Launched at 6 and 23.
+  { operator: "Wulfgard", what: "battle skill's first shot", event: /_normal_skill_projhit$/, hits: 1, cast: /_normal_skill$/, until: 30 },
+  { operator: "Wulfgard", what: "battle skill's final shot", event: /_normal_skill_projhit_(1|FireSpellInfiction)$/, hits: 1, cast: /_normal_skill$/, until: 45 },
+  // Launched at 21.
+  { operator: "Estella", what: "battle skill", event: /_normal_skill_projhit$/, hits: 1, cast: /_normal_skill$/, until: 45 },
   // The cast's first volley: launched at frames 69, 70, 73, 74, 77 and 78 of it (its window's first tick at 45, the launchers' 24 to 33).
   { operator: "Liino", what: "first volley", event: /_normal_skill_projhit_hit$/, hits: 6, buff: { id: /_liino_atkup_owner$/, frame: 15 }, until: 150 },
 ];
@@ -99,6 +109,8 @@ function main(argv: readonly string[]): void {
       if (flight.own) for (const h of firsts(flight.own.event)) starts.push({ t: h.t, shift: flight.own.frame });
       const gives = flight.buff;
       if (gives) for (const t of new Set(fx.hits.flatMap((h) => [...h.effects, ...h.boundaryEffects]).flatMap((e) => (gives.id.test(e.buff) && e.since !== undefined ? [e.since] : [])))) starts.push({ t, shift: gives.frame });
+      const cast = flight.cast;
+      if (cast) for (const c of fx.casts ?? []) if (c.operator === op && cast.test(kitSkillOfEvent(data.kits.operators[op]?.skills ?? [], c.skill)?.skillId ?? "")) starts.push({ t: c.t, shift: 0 });
       if (flight.between) {
         const [before, after] = flight.between;
         for (const a of firsts(before.event)) {
@@ -120,7 +132,7 @@ function main(argv: readonly string[]): void {
       }
       if (first.length) fights.push(`${short} ${quantile(first, 0.5).toFixed(1)} (${first.length})`);
     }
-    console.log(`${flight.operator} ${flight.what}: ${casts} cast(s) of ${flight.hits} hits in ${fights.length} log(s), frames after the cast's start (${flight.own ? "own" : flight.between ? "between" : "buff"})`);
+    console.log(`${flight.operator} ${flight.what}: ${casts} cast(s) of ${flight.hits} hits in ${fights.length} log(s), frames after the cast's start (${flight.own ? "own" : flight.between ? "between" : flight.buff ? "buff" : "cast"})`);
     nth.forEach((xs, i) => xs.length && console.log(`  hit ${i + 1}: ${words(xs)}`));
     if (argv.includes("--fights")) console.log(`  ${fights.join(", ")}`);
   }

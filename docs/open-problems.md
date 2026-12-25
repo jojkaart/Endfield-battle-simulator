@@ -207,6 +207,25 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    a volley of ten seconds for a combo pressed in the half second between.
    **Fix:** a `launch` on a trigger's hits, and cancelHits sparing what is past
    it, in both engines. No test pins it.
+8. **A shot not yet thrown survives its cast's cut** (round 129). A kit hit
+   that is `detached` and names no `launch` is kept by every cut, also one
+   before its projectile has left, and the operator's next cast doesn't wait
+   for it. 100 hits that land after frame 0 are so: Perlica's, Xaihi's,
+   Gilberta's, Fluorite's, Antal's, Mimino's and Typhoeus's shots, Ardelia's
+   and Zhuang Fangyi's (attacks 1 and 2) basics, Liino's attacks 3 and 4 and
+   her ultimate, Yvonne's bomb, Arcane's battle skill and combo touch, Si's
+   three skills, Laevatain's combo, Snowshine's, Catcher's and both
+   Endministrators' ultimates. What a cut would change: 91 land inside their
+   skill's exclusive frames, so only a skill of a higher priority (a combo, an
+   ultimate, a dodge) or a teammate's attack cut short by one can come before
+   them; the 9 past it (Snowshine's zone, Yvonne's bomb, Catcher's last
+   shockwave, Fluorite's explosion, Si's combo and ultimate) can be cut by any
+   next skill, but are an entity's or a buff's by their kits' notes, which
+   a cut leaves (Si's entities stand from frame 0: right as they are).
+   **Fix:** the loader gives a flying hit the data's launch
+   frame where the kit writes none (skillData.ts knows it), the others each by
+   their kit's spawn frame; one measure, as it moves every such kit. No test
+   pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -491,16 +510,25 @@ start half a second late, and the next step came too early for the chain.
 lost a whole chain by it: −71.0 → −41.8% with the flight. Measured from
 casts whose start another hit or a listed buff gives (`node
 scripts/probes/timing/flight-times.ts`): Zhuang Fangyi's, Kay's and
-Yvonne's attack 3, Liino's battle skill. The others are under 0.15 s but
-for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58 casts).
+Yvonne's attack 3, Liino's battle skill, Rossi's Wolven Ambrage (12 to 13
+frames) and Laevatain's attack 4 (3; both round 129). The others are under
+0.15 s but for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58
+casts). `efsim kit-census` lists every projectile that still lands on its
+launch frame without a measurement in its note.
 **Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
 and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
 stance ATK's logged start, 25 casts in 18 logs); what is left of it:
 "Known model errors" 7.
-**Can't be measured:** Perlica's and Gilberta's chains and most of
-Tangtang's, where every step flies: no hit says when the cast began.
+**Can't be measured:** Perlica's, Gilberta's, Mimino's and Wulfgard's
+chains and most of Tangtang's, where every step flies: no hit says when the
+cast began; a combo's projectiles inside its own slow-down, where the
+world stands still. **Not settled:** Ardelia's basics (attack 3 flies at
+least 4 frames by attack 4's start, 41 casts, attack 1 at most 10 by the
+step before; no cast fixed from both sides), Xaihi's attack 4 (at least 3,
+62 casts), Mimino's ultimate (4 by the median, 5 casts, 3 to 6 apart) and
+Typhoeus's floating shots, whose burst may fly with the arrow.
 
 *Repeated chain steps:* the log check places the same step of a chain
 twice, or two steps at once, for Arcane (attack 3 or 4, 33), Si 26,

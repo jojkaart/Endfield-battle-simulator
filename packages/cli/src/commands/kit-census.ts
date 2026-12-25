@@ -1,6 +1,6 @@
 // efsim kit-census: kit features per operator.
 
-import { unloggedAttachedBuffs } from "@efsim/data";
+import { compileSkill, rawKitFile, unloggedAttachedBuffs } from "@efsim/data";
 import { allActions, type GameData, type OperatorKit } from "@efsim/engine";
 import { buffFile } from "@efsim/logs";
 import { command } from "../command.ts";
@@ -31,6 +31,7 @@ export function compiledCensus(data: GameData, creators: ReadonlyMap<string, Cre
   // Before the dead kit buffs, which stay the last section (CLAUDE.md "Operator kits" names it so).
   out.push(...layeredLines(data));
   out.push(...clockLines(data));
+  out.push(...flightLines(data));
   const dead = deadKitBuffs(data, creators);
   out.push(dead.length ? "Kit buffs whose game buff only disabled actions create (isEnable false: a dead effect in the kit?):" : "Kit buffs whose game buff only disabled actions create: none");
   for (const d of dead) out.push(`  ${d.kit} ${d.buff} (game buff ${d.gameBuff}): created only in ${d.disabled.join(", ")}`);
@@ -115,6 +116,52 @@ export function clockLines(data: GameData): string[] {
   ];
 }
 
+/** A kit hit that flies and stands on its launch frame. */
+export interface LaunchLanding {
+  readonly operator: string;
+  readonly skill: string;
+  readonly hit: string;
+  readonly frames: readonly number[];
+}
+
+/**
+ * The hits a LaunchProjectile throws that land on the frame it throws them (round 129, the round-128-refused-presses
+ * report point 2): the data has no speed for a projectile, so such a frame says "no flight", which is right only where
+ * the logs say so. Left out: a hit whose note names the measurement (scripts/probes/timing/flight-times.ts), and one
+ * a buff or an entity the skill makes launches later (no launch frame of the skill's own to compare with).
+ */
+export function launchLandings(data: GameData, raw: (operator: string) => unknown = (id) => rawKitFile(id).raw): LaunchLanding[] {
+  return Object.entries(data.kits.operators).flatMap(([operator, kit]) => {
+    const flying = kit.skills.filter((s) => s.hits.some((h) => h.travels));
+    if (!flying.length) return [];
+    const skills = (raw(operator) as { skills?: { skillId: string; hits?: { id: string; note?: string }[] }[] }).skills ?? [];
+    return flying.flatMap((s) => {
+      const landings = compileSkill(s.skillId)?.landings ?? [];
+      const notes = skills.find((x) => x.skillId === s.skillId)?.hits ?? [];
+      return s.hits.flatMap((h) => {
+        if (!h.travels || !h.frames?.length || notes.some((x) => x.id === h.id && x.note?.includes("flight-times.ts"))) return [];
+        const launches = new Set(landings.filter((l) => h.events.includes(l.file)).flatMap((l) => /^LaunchProjectile@(\d+)/.exec(l.via[0] ?? "")?.[1] ?? []).map(Number));
+        return h.frames.every((f) => launches.has(f)) ? [{ operator, skill: s.skillId, hit: h.id, frames: h.frames }] : [];
+      });
+    });
+  });
+}
+
+/** kit-census's "Projectiles that land on their launch frame" section: per operator, each skill's hits (launchLandings). */
+export function flightLines(data: GameData): string[] {
+  const by = new Map<string, Map<string, string[]>>();
+  for (const x of launchLandings(data)) {
+    const skills = by.get(x.operator) ?? new Map<string, string[]>();
+    const short = x.skill.replace(/^chr_\d+_[a-z0-9]+_/, "");
+    skills.set(short, [...(skills.get(short) ?? []), `${x.hit}@${some(x.frames.map(String), 4)}`]);
+    by.set(x.operator, skills);
+  }
+  return [
+    `Projectiles that land on their launch frame (the data has no speed for them; measure the flight with scripts/probes/timing/flight-times.ts and name it in the hit's note, also where it is too short to tell)${by.size ? ":" : ": none"}`,
+    ...[...by].map(([op, skills]) => `  ${data.operators[op]?.name ?? op}: ${[...skills].map(([s, hits]) => `${s} ${hits.join(" ")}`).join("; ")}`).sort(),
+  ];
+}
+
 /**
  * The kit buffs (operators' and equipment's) whose game buff the data creates only in disabled actions (buffCreators:
  * some create action names it, none of them enabled): a kit modelling an effect the game switched off (round 17, the
@@ -139,7 +186,8 @@ export default command({
                                           layered kit buffs by their game buff's stackingType (a clock of the
                                           hidden holds only at 11), each operator's timers by clock (the world's:
                                           timed buffs, world hits and cooldowns; its own: delayed triggers; the
-                                          enemy's: delayed hits; a clock test's kit), and those whose game buff
+                                          enemy's: delayed hits; a clock test's kit), the projectiles that land
+                                          on their launch frame with no measured flight, and those whose game buff
                                           only disabled actions create (a dead effect)
 `,
   options: {},
