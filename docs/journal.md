@@ -17,10 +17,10 @@ rule.
 
 **Answer: no rule.** For the supports whose work is buffs, SP or energy, the
 credit is mostly within 3 points of what a team gains by them (Liino's 6 beside
-Typhoeus are the split described below). The large
-differences between carries, Rossi and Si above all, are mostly how a raised
-hit is split between who deals it and who raises it. What the credit really
-misses is an operator whose inflictions others use up: Ink Melt's Wulfgard,
+Typhoeus are the split described below). Rossi's large difference is mostly
+how a raised hit is split between who deals it and who raises it, a
+convention. Si's is so for a third at most: Si is credited 5 to 9 points more
+than joining gives on top of it. What the credit misses most is an operator whose inflictions others use up: Ink Melt's Wulfgard,
 Estella's team's Arcane. No simple rule tried gives them that without making
 other rows worse.
 
@@ -79,9 +79,15 @@ second) comes on top, and there credit and joining agree within 2 points for
 Akekuri and 3 for Kay.
 
 **Convention:** Rossi beside Gilberta gains 7.5 points from credited to
-joining, and the split alone gives 7.9. Beside Mimino it gives 7.2 of 13.6;
-Liino's lower number and Laevatain's higher one in the Liino team are the
-split almost entirely.
+joining, and the split alone gives 7.9. Beside Mimino it gives 7.2 of 13.6.
+Si's 7.6 and 11.4 points less are the split for 2.5 and 2.7. Part of the rest
+is Akekuri's SP, which is worth more to the team than its average share (below):
+moving half of what it made possible to Akekuri brings the split-alike numbers
+beside Gilberta from 3.6 to 1.8 points off, Si at 27.0. The credit itself has
+Akekuri about right, for it gives the SP's whole share and not half. The rest
+of Si's difference beside Mimino isn't explained by any one effect.
+In the Liino team
+Liino's lower number and Laevatain's higher one are the split almost entirely.
 
 ### One effect off at a time
 

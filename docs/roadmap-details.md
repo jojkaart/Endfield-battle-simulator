@@ -67,8 +67,10 @@ Six teams, casual player
 
 - Supports with buffs, SP or energy: credited and joining mostly within 3
   points (Gilberta 16.9 / 15.3%, Akekuri 17.1 / 17.6%).
-- Rossi and Si (37 / 45% and 32 / 24% beside Gilberta): mostly how a raised hit
-  is shared between who deals it and who raises it, a convention.
+- Rossi (37 / 45% beside Gilberta, 36 / 50% beside Mimino): mostly how a raised
+  hit is shared between who deals it and who raises it, a convention. Si (32 /
+  24%, 36 / 24%): a third of it at most; the rest is partly Akekuri's SP and
+  beside Mimino unexplained.
 - Whose inflictions others use up is credited too little: Wulfgard 6.3 / 16.4%
   (the team loses 14% without Wulfgard), Arcane beside Estella 18.5 / 27.0%.
 - Giving an operator what their inflictions, the combos they light, their
