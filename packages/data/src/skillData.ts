@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { arr, at, get, int, num, obj, str, type Ctx } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
-import { DATA_FILES, sourceDir } from "./sources.ts";
+import { DATA_FILES, globToRegExp, isFileListed, sourceDir } from "./sources.ts";
 import { versionCache } from "./versions.ts";
 import { COMBO_CURVE, COMBO_CURVES, type SkillTiming, type SpKind } from "@efsim/engine/core";
 
@@ -175,14 +175,8 @@ function dilationPriority(o: Record<string, unknown>): number | null {
   return typeof tag === "number" && tag !== 0 ? tag : null;
 }
 
-export function globToRegExp(glob: string): RegExp {
-  return new RegExp("^" + glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*") + "$");
-}
-
-const ALLOWED = DATA_FILES.json.SkillData.map(globToRegExp);
-
 export function isSkillFileListed(skillId: string): boolean {
-  return ALLOWED.some((re) => re.test(skillId));
+  return isFileListed("SkillData", skillId);
 }
 
 export function skillFilePath(skillId: string): string {

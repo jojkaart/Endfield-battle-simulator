@@ -38,9 +38,9 @@ describe("unavailableBy", () => {
 });
 
 describe("unaidedRun, an unavailable press's words", () => {
-  it("name the failed part (c779 61.10 s: Si's plain battle skill waits for Artful Intent's end)", () => {
-    const r = unaidedRun(data, "c779", { ...devFixture("c779") });
-    const plain = r.presses.find((p) => p.skillId === "chr_0036_jsspsi_normal_skill" && p.logged === Math.round(61.1 * FPS)) as UnaidedPress;
+  it("name the failed part (0c14 139.67 s: Si's plain battle skill waits for Artful Intent's end)", () => {
+    const r = unaidedRun(data, "0c14", { ...devFixture("0c14") });
+    const plain = r.presses.find((p) => p.skillId === "chr_0036_jsspsi_normal_skill" && p.logged === 4190) as UnaidedPress;
     expect(plain.words).toMatch(/^unavailable to frame \d+ \(not \(buffActive artful_intent\)\)/);
   });
 });

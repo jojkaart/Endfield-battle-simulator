@@ -235,8 +235,8 @@ describe("the view's options", () => {
 
 // Round 84 (the round-74-d-si-rossi report point 1): a queue-held press against the same icon in the log check's replay.
 describe("a queue-held press's icons (UnaidedPress.ahead)", () => {
-  it("keeps the icons as data beside the words, on the queue gate alone (3f78)", () => {
-    const r = unaidedRun(data, "3f78", { ...devFixture("3f78") });
+  it("keeps the icons as data beside the words, on the queue gate alone (d9e5)", () => {
+    const r = unaidedRun(data, "d9e5", { ...devFixture("d9e5") });
     const held = r.presses.filter((p) => p.gate === "queue");
     expect(held.length).toBeGreaterThan(0);
     for (const p of held) expect(p.words).toContain(`older icons up: ${p.ahead?.map((a) => (a.skill !== undefined ? `${a.operator}>${a.skill}` : a.operator)).join(", ")}`);
@@ -284,8 +284,8 @@ describe("the simulation's own opener of a shut window (UnaidedPress.simOpener)"
     expect(lines).toHaveLength(4);
   });
 
-  it("is set on a fight's shut windows the check opened by an event, and only there (3f78)", () => {
-    const r = unaidedRun(data, "3f78", { ...devFixture("3f78") });
+  it("is set on a fight's shut windows the check opened by an event, and only there (d9e5)", () => {
+    const r = unaidedRun(data, "d9e5", { ...devFixture("d9e5") });
     for (const x of r.presses) expect(x.simOpener !== undefined).toBe(x.gate === "window" && x.openerClass === "check-event");
     expect(r.presses.some((x) => x.simOpener)).toBe(true);
   });

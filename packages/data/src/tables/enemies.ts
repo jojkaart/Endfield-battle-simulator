@@ -1,12 +1,11 @@
 // EnemyAttributeTemplateTable: enemy stats by level, level-independent
 // attributes (stagger HP, finisher multiplier, …) and resistances.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { DataError } from "../errors.ts";
 import { arr, at, get, int, num, obj, str, type Ctx } from "../fields.ts";
 import { parseJsonExact } from "../json.ts";
-import { readTable, sourceDir, type SourceName } from "../sources.ts";
+import { listedFile, listedFiles, readTable, type SourceName } from "../sources.ts";
 import type { StageEnergy, StageSp } from "@efsim/engine/core";
 import { records } from "./common.ts";
 
@@ -189,12 +188,11 @@ export function loadStageSp(source: SourceName): Record<string, StageSp> {
 function stageGainModifier(source: SourceName, stage: string, params: ReadonlyMap<string, number>): StageSp["filteredGain"] {
   const n = /^indie_battletower(\d{3})/.exec(stage)?.[1];
   if (n === undefined) return undefined;
-  const dir = join(sourceDir("rmxlinux"), "Json", "BuffData");
-  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.startsWith(`buff_tower_${n}_`) && f.endsWith(".json")) : [];
+  const files = listedFiles("BuffData", `buff_tower_${n}_`);
   let found: StageSp["filteredGain"];
-  for (const f of files) {
-    const c = { source, path: `BuffData/${f}` };
-    const b = obj(parseJsonExact(readFileSync(join(dir, f), "utf8")), c);
+  for (const id of files) {
+    const c = { source, path: `BuffData/${id}.json` };
+    const b = obj(parseJsonExact(readFileSync(listedFile("BuffData", id) as string, "utf8")), c);
     const mods = Array.isArray(b["atbGainModifier"]) ? (b["atbGainModifier"] as Record<string, unknown>[]) : [];
     for (const m of mods) {
       const p = m["param"] as { useBlackboardKey?: unknown; blackboardKey?: unknown } | undefined;

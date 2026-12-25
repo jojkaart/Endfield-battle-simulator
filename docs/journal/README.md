@@ -8,6 +8,8 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs](2026-12-24-20-round-124-stagger-read-from-the-skill-tables-and-the-bosses.md)
+- [2026-12-24: Round 124: the unaided run takes the player's icon order, the first press and the logged refills](2026-12-24-19-round-124-the-unaided-run-takes-the-player-s-icon-order-the.md)
 - [2026-12-24: Round 124: a Lift and a Knock Down deal Stagger of their own](2026-12-24-17-round-124-a-lift-and-a-knock-down-deal-stagger-of-their-own.md)
 - [2026-12-24: A Link's bonus is credited to whoever gave the Link (round 122)](2026-12-24-16-a-link-s-bonus-is-credited-to-whoever-gave-the-link-round.md)
 - [2026-12-24: New rotations for the owner's teams (round 118)](2026-12-24-15-new-rotations-for-the-owner-s-teams-round-118.md)

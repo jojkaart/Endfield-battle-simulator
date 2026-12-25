@@ -40,7 +40,7 @@ import { loadUseItems } from "./tables/useItems.ts";
 import { loadFoods } from "./foods.ts";
 import { CONTROL_IMMUNE_ENEMIES, LOGGED_RESISTANCES, NUMBER_SHIELD_ENEMIES } from "./enemyFacts.ts";
 import { loadEnemyAttacks } from "./enemyAttacks.ts";
-import { loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadRevivals, loadStageBornBuffs, loadStageTeamBuffs, loadWeaknessPoise } from "./stageRules.ts";
+import { loadBornStaggerScales, loadBreakPhases, loadEnrageShields, loadNumberShieldSp, loadOpeningShields, loadRevivals, loadStageBornBuffs, loadStageTeamBuffs, loadWeaknessPoise } from "./stageRules.ts";
 
 // CharGrowthTable skillGroupType → the build's skill level that applies.
 const SKILL_GROUP_TYPES: Record<number, SkillType> = { 0: "basic", 1: "battle", 2: "ultimate", 3: "combo" };
@@ -265,8 +265,7 @@ function build(): GameData {
     enemies[alias.id] = { ...template, id: alias.id, levels: template.levels.map(apply), staticAttrs: apply(template.staticAttrs) };
   }
   // A stage's status rules the enemy is born with (stageRules.ts: Tower 24's conversions, from its born buff's and the
-  // team buff's BuffData), its SP from its stages' params, and the born buff's attribute modifiers (Tower 24's
-  // PoiseRecTimeScalar +1: its Stagger lasts twice its 6 s), on the attribute's default where the enemy has none.
+  // team buff's BuffData), its SP from its stages' params.
   const attributeDefaults = loadAttributeDefaults(PRIMARY);
   const scaled = (id: string, attrs: Readonly<Record<number, number>>, scales: Readonly<Record<number, number>>) => {
     const staticAttrs = { ...attrs };
@@ -279,17 +278,22 @@ function build(): GameData {
   };
   // The stage loaders' rules only: an entry of a shape they don't know is left out, the build goes on (StageLoad.notRead;
   // stageRules.ts stageRulesNotRead runs them again for `gamedata enemy` and `gamedata stages --census`).
-  for (const [id, { statusRules, attributeScales }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases).rules)) {
+  for (const [id, { statusRules }] of Object.entries(loadStageBornBuffs(PRIMARY, enemyAliases).rules)) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a stage status rule, but no attributes");
-    enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), statusRules };
+    enemies[id] = { ...e, statusRules };
   }
-  // The phases a born buff ends at the enemy's Stagger break (stageRules.ts: Hard 11's ×0.1 State_Cold_hdg010), and
-  // that born buff's attribute modifiers as Tower 24's (Hard 11's PoiseRecTimeScalar +0.8: its Stagger 10 s → 18 s).
-  for (const [id, { phases, attributeScales }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases).rules)) {
+  // What an enemy's born buffs do to its Stagger attributes (stageRules.ts: Tower 19's, Tower 24's and Hard 11's Stagger
+  // lasts longer), on the attribute's default where the enemy has none.
+  for (const [id, scales] of Object.entries(loadBornStaggerScales(PRIMARY, enemyAliases).rules)) {
+    const e = enemies[id];
+    if (e) enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, scales) };
+  }
+  // The phases a born buff ends at the enemy's Stagger break (stageRules.ts: Hard 11's ×0.1 State_Cold_hdg010).
+  for (const [id, { phases }] of Object.entries(loadBreakPhases(PRIMARY, enemyAliases).rules)) {
     const e = enemies[id];
     if (!e) throw new DataError(PRIMARY, `EnemyTable.${id}`, "born with a break phase, but no attributes");
-    enemies[id] = { ...e, staticAttrs: scaled(id, e.staticAttrs, attributeScales), breakPhases: phases };
+    enemies[id] = { ...e, breakPhases: phases };
   }
   // The Stagger its interrupted weaknesses deal (stageRules.ts loadWeaknessPoise: Hard 11's boss 100, the Rodin's 20).
   for (const [id, weaknessPoise] of Object.entries(loadWeaknessPoise(PRIMARY, enemyAliases).rules)) {

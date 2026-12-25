@@ -303,10 +303,56 @@ engine had not (docs/combat-mechanics.md §5). The 35 fights with one
 **Still possible** for the rest: hits that take 5 or 15 more than listed
 now and then (Arcane's battle skill 5 in 26 of 103, in nine fights at her
 Corrosion; Si's fifth attack 15 in 18 of
-104); Rhodagn's phase change (test 100; not in the engine: 4e5e −16.5 →
-−29.3% for a Stagger the log cuts to nothing): from his HP at 70% until
-the move that refills his bar, any damage ends his Stagger, once a fight;
-the logs' five Staggers after that move, all below 70%, run their length; 5082's and ad7f's bars, which never break.
+104); 5082's and ad7f's bars, which never break.
+
+**Round 124, the run's own three errors: −23.9 → −23.0%.** The log check
+is unchanged; each made the run play other than the player could have:
+(1) icons that come up on one frame went by team slot, where the game has
+a priority setting the log doesn't name; the order of a pair is one per
+fight (163 of the 178 pairs a fight has twice or more, pressed 0.2 s
+apart or more, and 30 of 31 beyond 1 s: `node
+scripts/probes/timing/tie-order.ts --agree`), so the run takes it from
+the log (packages/logs comboorder.ts); (2) a combo placed inside a
+teammate's ultimate stop started its cooldown at the placed frame, not at
+the first frame its press could come (reading `combo-press-in-stop`, as
+the check does); (3) a boss's refill of his own Stagger bar that the log
+shows (Rhodagn, docs/engine-rules.md S10a; stage.ts `loggedRefills`, nine
+fights) is made at its logged time: 4e5e −29.3 → −13.8%. One fight's
+number is no measure of a rule: a single press made or missed carries on,
+so 802e goes −51.2 → −16.5% and b7b3 −0.9 → −19.8%, 6271 −16.6 → −29.3%;
+read the mean. The first causes after them (52 kit fights; a refused
+press made at its logged frame, over 3 frames late or dropped; the cost
+is the gate obeyed alone against every press made, −9.0%):
+
+| class | first causes (the check shows the gate too) | fights | dropped | cost |
+|---|---|---|---|---|
+| shut window | 75 (27) | 25 | 59 | 4.5 points |
+| cast lock | 476 (353) | 51 | 14 | 3.0 |
+| icon queue | 86 (55) | 30 | 45 | 1.7 |
+| cooldown, energy | 10 (10), 2 | 9, 2 | 7, 1 | about 0, 0.3 |
+| SP | 10 | 7 | 0 | not run alone |
+| other | 38 (0) | 19 | 27 | not run alone; 22 are Finishers on an enemy not Staggered yet |
+
+*The Staggered time* in the 35 fights with a Lift is 15.6 s against the
+check's 21.0 (16.3 before the refills cut it): the 19 kit fights 17.4
+against 19.8, and 19.2 with every press made, so late presses; the 16
+stage fights 13.3 against 22.3, 15.6 with every press made: 2523 and 9238
+carry 69 of the 144 s (Tower 22's rule below). Tower 19's boss lay down
+for half its time until its born buff was read (PoiseRecTimeScalar +1:
+16 s, not 8; 489c, 9847).
+
+**Open, the bosses' interrupted weaknesses (round 124,** `node
+scripts/probes/stagger/kit-stagger.ts --list`**).** What the logged bar
+loses beyond the kits' Stagger is mostly one constant per boss: 15 for the
+Si boss, 20 for the Rodin, 150 for Hard 11's (all three loaded,
+`EnemyData.weaknessPoise`), and 30 for klbear (Tower 15, nine drops, two
+of 20 and 10 beside), 20 for fdcentur and hvybow (Tower 25), 10 for
+jzmking (Tower 21), 10 and 20 for kltdcap: no value loaded, so no
+simulation of those logs deals it. klbear's skill03 gives 20, not the 30.
+The kits themselves are right: every Stagger parameter of the skill tables
+a logged hit uses is read (`--table`), and no hit is left with a steady
+error of its own but what a landing of Stagger alone gives (Last Rite's P1,
+which the engine deals).
 
 **Open, what a Lift's or Knock Down's bar shows (round 124,** `node
 scripts/probes/stagger/status-stagger.ts --list`**).** (1) *The replay's
@@ -314,7 +360,11 @@ Arts Intensity is off* where the bar misses by 0.4 to 0.8 (0.05 a point):
 4aa7 16.21, 19.00, 20.37 s and a9d7 97.53, 99.23, 101.27 s lack 8 or 16,
 c4f3 157.97 s has 8 too many, 99fb 40.41 and 43.41 s 14 too many. At 4aa7
 20.37 s it is Pogranichnik's Fervent Morale: the log lists ×2 on Lifeng
-(8 a layer), the replay has none; he is in a9d7 and c4f3 too, not in 99fb.
+(8 a layer), the replay has none. Cause, for 4aa7 and a9d7: the log has
+the follow-ups of an ultimate of his with no hit of its own logged (4aa7
+19.00–23.54 s, a9d7 97.97 and 99.78 s), so the replay never makes that
+press, and the follow-ups give the layers. c4f3 and 99fb: no cause yet
+(he isn't in 99fb).
 (2) *Tower 22's extra Stagger* (2523, 9238; eight Lifts and Knock Downs, 5
 to 45 over, and four of the refused ones and Breaches): "For every instance
 of Skill DMG … 5 additional Stagger", cd 0.05 s

@@ -601,7 +601,7 @@
                 17
               ],
               "damageType": "combo",
-              "poise": 10,
+              "poise": "poise_laser",
               "events": [
                 "buff_chr_0032_lizhiyan_combo_skill_seal_finisher_wisd"
               ]
@@ -609,7 +609,7 @@
           ]
         }
       ],
-      "note": "seal_finisher_wisd's timeline: lasers at its frames 2, 5, 8, 11 and the final one at 17, on the world's clock (`world`; her own ultimate's stop holds them too: btl_upload_a7a7a40c97ed's lasers at 55.99–56.47 s after Gloompurge Arcana's stop)."
+      "note": "The final laser's Stagger is the skill table's poise_laser, 0 at every level: seal_again hands it to the finisher buff as poise_final, over the buff's own default 10, which this kit dealt until round 124 (the logged bar: 0). seal_finisher_wisd's timeline: lasers at its frames 2, 5, 8, 11 and the final one at 17, on the world's clock (`world`; her own ultimate's stop holds them too: btl_upload_a7a7a40c97ed's lasers at 55.99–56.47 s after Gloompurge Arcana's stop)."
     },
     {
       "id": "explosion",

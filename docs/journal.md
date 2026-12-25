@@ -4,9 +4,69 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 469 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 471 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
+
+Goal: every kit hit's Stagger right, not only the two values the logged bar
+had shown wrong.
+
+- Two kit values were a buff file's default where its creator gives the
+  skill's: Arcane's last combo laser dealt 10 for the table's 0
+  (`poise_laser`), Kay's combo 0 for the table's 5 (the payload of a
+  DelayTriggerAction is the skill's own actions, so it reads the skill's
+  values though its buff is assigned none; only her three hits' `poise`
+  moved, and no other kit has such an action). The log check moved no
+  verdict; the unaided run −23.0 → −22.4%, Kay −21.8 → −16.9%.
+- The class, checked over every kit (`scripts/probes/stagger/kit-stagger.ts`:
+  the kits against the skill tables, and the replay against the logged
+  bars): nothing else is off. A test now refuses a Stagger number written
+  in a kit.
+- Tower 19's boss lies Staggered for 16 s, not 8: its born buff has the
+  same attribute as Tower 24's and Hard 11's, which were read one loader
+  each. One loader reads them all now (`loadBornStaggerScales`).
+- Together with the unaided run's three corrections (entry 19): the 97
+  fights −23.9 → −22.5%, held combos 390 → 297; log check and hold-outs
+  unchanged but one hit of 489c (its break comes 0.46 s late in the
+  replay, so its Stagger now ends just past the three hits at 74.18 s).
+- Of the example teams only Typhoeus-Arcane-Liino-Kay moves, by Kay's
+  combo: +3.3% ± 0.6 over both starts. Arcane's laser belongs to her
+  Intellect form, which no example plays.
+- The game data folder is every worktree's: five bosses' files fetched for
+  the next step reached every tree's `weaknessPoise` and attack skills at
+  once (hvybow, jzmking, klbear; kltdcap's attacks), because six loaders list the folder.
+  They read only what their own tables.json covers now
+  (sources.ts `listedFiles`, tests/listed-files.test.ts).
+- What the bar still loses beyond the kits is mostly the bosses'
+  interrupted weaknesses, one constant per boss; five bosses have none
+  loaded (docs/open-problems.md): the next step.
+- Dead end: the leftovers by the hit they fall on (Arcane's combo end, Si's
+  attack5, Mimino's, Pogranichnik's) looked like kit errors; by enemy and
+  by team they were the weaknesses, Last Rite's P1 and Tower 22's rule.
+
+## 2026-12-24: Round 124: the unaided run takes the player's icon order, the first press and the logged refills
+
+Goal: count the first causes of the unaided gap again after the Stagger
+rule, without the run's own errors among them.
+
+- Three of them were the run's, not the engine's: tied icons went by team
+  slot where the player has a priority setting; a combo placed inside a
+  teammate's ultimate stop started its cooldown late; Rhodagn's refills
+  that the log shows weren't made. 97 fights −23.9 → −23.0%, the log
+  check unchanged (docs/open-problems.md "The unaided simulation of the
+  logs", with the table of first causes).
+- The mean is the measure, never one fight: 802e went −51.2 → −16.5% and
+  b7b3 −0.9 → −19.8% by the same corrections.
+- Rhodagn stays out of the simulations: his two parts and what a refill
+  is worth to each example team are docs/engine-rules.md S10a.
+- The replay's missing Arts Intensity in 4aa7 and a9d7 is an ultimate of
+  Pogranichnik's that hit nothing and that the replay therefore never
+  makes: a gap of the reconstruction, not a build.
+- The Stagger bar as a check of the kits (the drop between two logged
+  bars against the replay's Stagger there) found two values our kits have
+  wrong: the next entry.
 
 ## 2026-12-24: Round 124: a Lift and a Knock Down deal Stagger of their own
 
@@ -72,9 +132,10 @@ fights:
   fights instead of 5 never break a bar the log broke.
 - Two got worse. 4e5e (−16.5 → −29.3%): its bar now breaks at 29.5 s, as
   the log's does, which had looked like Rhodagn refilling it (21.12 left,
-  a Lift's 10 and the Swordmancer hit's 12). But below 70% HP any damage
-  ends his Stagger at once (in-game test 100, his data), which the engine
-  hasn't: the simulation's lasts 11.7 s with few hits in it. 00ae (−31.6 →
+  a Lift's 10 and the Swordmancer hit's 12). But from 70% HP until his
+  phase change any damage ends his Stagger at once (in-game test 100, his
+  data), which the engine hasn't: the simulation's lasts 11.7 s with few
+  hits in it. 00ae (−31.6 →
   −40.6%): its bar, ahead of the log's before too, breaks at 47.2 instead
   of 53.5 s, the log's at 56.0; its Lifts themselves are exact.
 - Example teams (32 seeds, both starts): the Estella team −1.2% ± 0.5, the
@@ -351,93 +412,3 @@ hadn't.
 
 **After the merge of round 116**, which took the report's fallback out, nothing used the pool of old-engine workers
 (rulespool.ts, rulesworker.ts, `rules --workers`): deleted.
-
-## 2026-12-24: The lean core or nothing for a rule list (round 116)
-
-Goal: the second half of the round: `efsim rules` without its fallback to the
-old engine, which no list of ours met any more.
-
-- **What can't be played is refused before the first fight, in one line that
-  says what to do instead**, by the report, the table and every search alike
-  (cli ruleruns.ts `CorePlayer.refuse`; docs/design/rules.md "What can't be
-  played"): another enemy, leave the reading or option out, `efsim simulate`
-  for the scenario's rotation, change the list, another weapon. Of several
-  lists or variants it names those it is about. That line is all the owner
-  sees of a refusal, so it has the game's names, and where two kits clash both
-  of them: "a control that stops the enemy and that Tangtang can end early
-  (Si's Battle skill (Artful Intent))".
-- **A scenario's own `crit: rolled`** no longer refuses a list, whose seeds
-  stand for the rolls. `never` and `always` stay refused: they ask for another
-  number.
-- **Gone with the fallback**: its worker jobs, its 5 seeds, "not checked", the
-  engine in every record and first line, `rules --per-seed` (nobody but
-  scripts/team-ab.ts read it, for trees before round 62), and `--dodge` and
-  `--attack-every` of `rules`, which only ever meant the fallback; the refusal
-  names `simulate` and `search`, which have them. 139 lines of code and tests
-  fewer.
-- **scripts/team-ab.ts** reads records alone. A `--base` before round 103 is
-  refused before the queue; a team that a commit of rounds 103 to 115 played on
-  the old engine is a row that says so. A `--variant` under a reading the core
-  lacks is refused with the same line before the queue.
-- The test that a report's numbers are both engines' went with the fallback,
-  and with it, as the review found, what held the report to its seeds, its crit
-  mode and several of its numbers: the run was compared, the report made of it
-  wasn't. One test compares the whole record with the old engine's runs now;
-  each of 13 wrong numbers put into the report fails it.
-
-**After the merge: the old engine held Hunter Pursuit up.** Catcher, Arclight
-and Camille together differed between the engines on 2 of 24 seeds: the old
-one's `combo` cue made Camille's Hunter Pursuit wait behind Catcher's older
-icon, though it is on the battle skill's button and needs no icon. Its start
-check let the press through all along; only the player's look asked
-`windowsAhead`, which now answers "none" for a combo without a window (it is the
-only one). The game's files say nothing of icons, but Hunter Pursuit's touch no
-other operator's combo, and in e989 Laevatain's icon, up before it, is pressed
-0.1 s after it. A rule on a made-up kit tests it (tests/lean-player.test.ts), so
-the fight that found it isn't kept as a test. No example list has Camille.
-
-Left for whoever ends the guided search's analysis on the old engine (stage 4):
-the worker pool (cli rulespool.ts, `--workers`), which nothing else asks now.
-The plain report still takes `--workers` and does nothing with it, since the
-option is `--guided`'s and scripts/profile.ts passes it.
-
-## 2026-12-24: Round 115: a team compiled once for both starts
-
-**Goal:** the energy a fight starts with is an argument of a play on the lean core, so that a team is compiled and handed
-over once for full bars and empty ones.
-
-**Plan** (written by the brief, no plan review; the code review is asked for):
-
-- The compiled fight says nothing of the start; each play brings the energy by operator. Owners: compile.ts `energyAtStart` turns a scenario's start into numbers, border.rs takes
-  them with the order, ruleruns.ts keeps a fight by its scenario without the start.
-- It replaces `energyAtStart` in the model. A second scenario that differs in more is another fight, by
-  the key alone: no rule for it. All 16 `-zero` companions under examples/ are the same fight as their scenario.
-- Not taken: the energy as an option of a play, which would start from empty bars wherever a caller forgot it; it is
-  asked for by type instead. A "fight from this start" object between the fight and its plays: a second thing to hold
-  with one use.
-
-**Done.** The core has one state field fewer (128) and as many lines as before (5178). The lead's reading found that a
-start with more numbers than operators was taken in silence, and one with fewer stopped the fight only at the first gain
-or cost of who had none: the count is checked now where the fight is made (resources.rs `Energy::new`).
-
-**Proof**, against f4ed7407:
-
-- `lean.ts same`: example teams, other builds, random lists and made-up kits, 545 fights the same, none different.
-- One compiled fight for four starts (empty, full, some, the scenario's own) against one compiled for each: 59 scenarios,
-  the example's and two random lists, with and without the casual player, each with record, `diagnose` and `contribution`,
-  the cut ultimates and 120 fights' rollouts: 2488 answers the same, none different.
-- `rules`, `--contribution`, `--by-kind`, `--json`, `--controlled-variant`, `diagnose` and `simulate` on two teams: the
-  same text but for the commit and the seconds. A gear step on both and a guided search on one, the same: same runs, same
-  gear, same list.
-
-**What it is worth.** Before: compiling and handing over were 9 and 10% of a gear step, 3% of a rules report, 0.6% of a
-guided search's main thread. A new team from both starts now takes ×0.83, but the commands seldom ask for one: a gear step
-plays the second start only to decide on a finalist, 4 or 5 fights fewer of 350, which can't be measured in its time
-([table](design/lean-core.md)). It stays because the code is simpler, not because it is faster.
-
-**Dead end:** one running core for all fights, round 109's idea, whose reason against it was the reload at each change of
-start. Without that reason it still saves less than the 3% asked for: a gear step ×0.97 (0.95 to 1.00) and ×0.99, undecided, a
-guided search undecided. Its diff is kept in docs/tried/.
-
-**For the next round on speed:** three quarters of a gear step is playing. What the shares of a "gear candidate" promise is
-to be checked with how often a command does that: a quarter of a candidate was a tenth of the step.

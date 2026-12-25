@@ -141,14 +141,28 @@ describe("unaidedRun", () => {
     expect(openerChain([p({ operator: "r", logged: 100 }), liino], liino)).toEqual([]);
   });
 
-  it("presses the older icon's combo first where the check placed the newer first (f978 5.17 s: Ardelia behind Si)", () => {
-    const r = unaidedRun(data, "f978", { ...devFixture("f978") });
-    const ardelia = r.presses.find((x) => x.skillId === "chr_0025_ardelia_combo_skill") as UnaidedPress;
+  it("presses the older icon's combo first where the check placed the newer first (0eef 6.77 s: Typhoeus behind Si)", () => {
+    const r = unaidedRun(data, "0eef", { ...devFixture("0eef") });
+    const typhoeus = r.presses.find((x) => x.skillId === "chr_0034_typhoea_combo_skillfloating") as UnaidedPress;
     const si = r.presses.find((x) => x.skillId === "chr_0036_jsspsi_combo_skill") as UnaidedPress;
     expect(si.start).not.toBeNull();
-    expect(ardelia.gate).toBe("queue");
-    expect(ardelia.start).toBeGreaterThanOrEqual(si.start as number);
-    expect(r.presses.indexOf(ardelia)).toBeGreaterThan(r.presses.indexOf(si));
+    expect(typhoeus.gate).toBe("queue");
+    expect(typhoeus.start).toBeGreaterThanOrEqual(si.start as number);
+    expect(r.presses.indexOf(typhoeus)).toBeGreaterThan(r.presses.indexOf(si));
+  });
+
+  it("starts the cooldown of a combo placed inside a teammate's ultimate stop where the press could first come (8f32 80.63 s: Endministrator)", () => {
+    const press = (assume?: Record<string, string>) => unaidedRun(data, "8f32", { ...devFixture("8f32") }, assume ? { assume } : {}).presses.find((x) => x.skillId === "chr_0003_endminf_combo_skill" && Math.round(x.logged / 3) === 806);
+    const held = press();
+    expect(held?.start).not.toBeNull();
+    expect(held?.gate).not.toBe("cooldown");
+    expect(press({ "combo-press-in-stop": "cast" })?.gate).toBe("cooldown");
+  });
+
+  it("presses icons that came up at once in the order the player's log shows (f978 5.17 s: Ardelia, then Si)", () => {
+    const r = unaidedRun(data, "f978", { ...devFixture("f978") });
+    const ardelia = r.presses.find((x) => x.skillId === "chr_0025_ardelia_combo_skill") as UnaidedPress;
+    expect(ardelia.start).toBe(ardelia.logged);
     // Ardelia's forced Corrosion then opens Laevatain's combo at 8.07 s.
     const laev = r.presses.find((x) => x.skillId === `${LAEVATAIN}_combo_skill`);
     expect(laev?.start).not.toBeNull();

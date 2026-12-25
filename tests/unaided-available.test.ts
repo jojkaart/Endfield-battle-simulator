@@ -9,11 +9,11 @@ const data = loadGameData();
 const PLAIN = "chr_0036_jsspsi_normal_skill";
 
 describe("unaidedRun, an unavailable press", () => {
-  it("waits for its kit's state up to the operator's next press (c779 61.10 s: Mimino's battle skill once Artful Intent has ended)", () => {
+  it("waits for its kit's state up to the operator's next press (0c14 139.67 s: Si's plain battle skill once Artful Intent has ended)", () => {
     // The simulation still has Artful Intent, whose battle skill is another one, at the logged press; until round 69 that
     // dropped the press.
-    const r = unaidedRun(data, "c779", { ...devFixture("c779") });
-    const press = r.presses.find((p) => p.skillId === PLAIN && p.logged === 1833) as UnaidedPress;
+    const r = unaidedRun(data, "0c14", { ...devFixture("0c14") });
+    const press = r.presses.find((p) => p.skillId === PLAIN && p.logged === 4190) as UnaidedPress;
     expect(press.start).not.toBeNull();
     expect(press.start as number).toBeGreaterThan(press.logged);
     expect(press.gate).toBe("other");

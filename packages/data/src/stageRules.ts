@@ -8,16 +8,15 @@
 // stays as a cross-check (tests/stage-rules.test.ts). Before the buffs were fetched (the stages round, 2026-12-01)
 // the rule was read from that text alone: the data confirms its shape and values and corrects its SP to natural SP.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { Attr, ELEMENTS, FPS, Slot, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type RevivalLevelAnswer, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
+import { readFileSync } from "node:fs";
+import { Attr, ELEMENTS, FPS, Slot, type AttrType, type ArtsElement, type EnemyBreakPhase, type EnemyEnrage, type EnemyRevival, type EnemyStatusRules, type Element, type RevivalLevelAnswer, type SkillType, type SpKind, type StageTeamBuff } from "@efsim/engine/core";
 import { DataError } from "./errors.ts";
 import { DECORATE_BITS } from "./skillCompile.ts";
 import { isNodeType, nodeType } from "./nodeType.ts";
 import { arr, at, get, num, obj, str } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
 import { levelScriptSignals } from "./levelScript.ts";
-import { readTable, sourceDir, type SourceName } from "./sources.ts";
+import { listedFile, listedFiles, readTable, type SourceName } from "./sources.ts";
 import { records } from "./tables/common.ts";
 import type { EnemyAlias } from "./tables/enemies.ts";
 
@@ -48,19 +47,17 @@ const CONSUME_EVENTS = [212, 213];
 /** SpellInfliction / CheckSpellInflictionType inflictionType → the engine's element. */
 const INFLICTION_ELEMENTS: Readonly<Record<number, ArtsElement>> = { 0: "fire", 1: "pulse", 2: "cryst", 3: "natural" };
 
-/** What an enemy's stage born buff gives it: its status rules and its attributes' scales (formulaItem 1: × (1 + value)). */
+/** What an enemy's stage born buff gives it: its status rules. */
 export interface StageBornBuffEffects {
   readonly statusRules: EnemyStatusRules;
-  /** attributeType → factor on its value (the attribute's default where the enemy has none). */
-  readonly attributeScales: Readonly<Record<number, number>>;
 }
 
 type Obj = Record<string, unknown>;
 const typeOf = (o: Obj): string => nodeType(o["$type"]);
 
 function readBuff(source: SourceName, id: string): Obj | undefined {
-  const file = join(sourceDir("rmxlinux"), "Json", "BuffData", `${id}.json`);
-  if (!existsSync(file)) return undefined;
+  const file = listedFile("BuffData", id);
+  if (!file) return undefined;
   return obj(parseJsonExact(readFileSync(file, "utf8")), { source, path: `BuffData/${id}` });
 }
 
@@ -86,8 +83,8 @@ const literalOf = (v: unknown): number | null => {
 const blackboard = (b: Obj): Map<string, number> =>
   new Map((Array.isArray(b["blackboard"]) ? (b["blackboard"] as Obj[]) : []).filter((x) => typeof x["valueDouble"] === "number").map((x) => [String(x["key"]), x["valueDouble"] as number]));
 
-/** The born buff (on the enemy): the blackboard key it saves the fight's first infliction under, and its attribute scales. */
-function readBornBuff(source: SourceName, id: string, b: Obj): { firstKey: string; attributeScales: Record<number, number> } {
+/** The born buff (on the enemy): the blackboard key it saves the fight's first infliction under. */
+function readBornBuff(source: SourceName, id: string, b: Obj): { firstKey: string } {
   const where = `BuffData/${id}`;
   const fail = (why: string): never => {
     throw new DataError(source, where, why);
@@ -100,18 +97,7 @@ function readBornBuff(source: SourceName, id: string, b: Obj): { firstKey: strin
   if (save["mask"] !== 15) fail(`the first element's mask is ${String(save["mask"])}, not 15 (every Arts element)`);
   if (findAll(events, "CompareFloat").length !== 1 || findAll(events, "ModifyDynamicBlackboard").length !== 1) fail("expected one CompareFloat and one ModifyDynamicBlackboard around the save (only the first infliction)");
   const firstKey = str(save["savedKey"], { source, path: `${where}.savedKey` });
-  const attributeScales: Record<number, number> = {};
-  const mods = ((b["attributeModifier"] as Obj | undefined)?.["attributeModifiers"] ?? []) as Obj[];
-  mods.forEach((m, i) => {
-    const mc = { source, path: `${where}.attributeModifier.attributeModifiers[${i}]` };
-    // formulaItem 1 multiplies by 1 + its value (buff_common_slowdown's speed −0.7, buff_common_atkup's +0.5).
-    if (get(m, "formulaItem", mc, num) !== 1 || get(m, "modifyAttributeType", mc, num) !== 0) fail(`attribute modifier ${i}: only formulaItem 1 on the attribute as written is read`);
-    const v = literalOf(m["param"]);
-    if (v === null) fail(`attribute modifier ${i}: a blackboard value`);
-    const attr = get(m, "attributeType", mc, num);
-    attributeScales[attr] = (attributeScales[attr] ?? 1) * (1 + (v as number));
-  });
-  return { firstKey, attributeScales };
+  return { firstKey };
 }
 
 /**
@@ -237,6 +223,7 @@ export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<s
   const loads: [string, StageLoad<unknown>, (id: string) => string[]][] = [
     ["loadStageBornBuffs", loadStageBornBuffs(source, aliases), own],
     ["loadBreakPhases", loadBreakPhases(source, aliases), own],
+    ["loadBornStaggerScales", loadBornStaggerScales(source, aliases), own],
     ["loadStageTeamBuffs", loadStageTeamBuffs(source, aliases), teamEnemies],
     ["loadOpeningShields", loadOpeningShields(source, aliases), own],
     ["loadEnrageShields", loadEnrageShields(source, aliases), own],
@@ -248,7 +235,7 @@ export function stageRulesNotRead(source: SourceName, aliases: Readonly<Record<s
 
 /**
  * What every enemy id born with a buff of STAGE_STATUS_BUFFS gets from it (its status rules, from the born buff and
- * the team buff of the same id without `_enemy`, and its attribute scales), with the SP from the stages listing that
+ * the team buff of the same id without `_enemy`), with the SP from the stages listing that
  * id (DungeonTable enemyIds): they must agree on the buff's keys (each a number) and match the team buff's own
  * blackboard value, and at least one must list it. An enemy whose born buff has no BuffData at this version gets none;
  * one whose buffs don't read so, its why (StageLoad.notRead).
@@ -284,7 +271,6 @@ export function loadStageBornBuffs(source: SourceName, aliases: Readonly<Record<
         vulnerableConsumed: { infliction: 1, sp: sp("vulnerableConsumed", team.vulnerable.spKey) },
         spKind: team.infliction.spKind,
       },
-      attributeScales: born.attributeScales,
     };
   });
 }
@@ -307,11 +293,9 @@ const DAMAGE_TAKEN: Readonly<Record<number, Element>> = {
   [Attr.EtherDamageTakenScalar]: "ether",
 };
 
-/** What an enemy's born buff does at its Stagger break: the phases it ends there, and its own attribute scales. */
+/** What an enemy's born buff does at its Stagger break: the phases it ends there. */
 export interface StageBreakPhases {
   readonly phases: readonly EnemyBreakPhase[];
-  /** attributeType → factor on its value (formulaItem 1: × (1 + value)), as StageBornBuffEffects'. */
-  readonly attributeScales: Readonly<Record<number, number>>;
 }
 
 /** A buff's attribute modifiers (literal values only; `where` names it in an error). */
@@ -332,7 +316,7 @@ function attributeModifiersOf(source: SourceName, id: string, b: Obj): { attr: n
  * Every enemy id born with a buff that ends a damage phase at its Stagger break (round 32, Hard 11: born buff
  * buff_eny_0091_wgshoal_hdg010's abilityEvent 21 finishes buff_eny_0090_wgabyss_State_Cold_hdg010, whose
  * DamageTakenScalar attributes are ×0.1 for physical, Heat, Electric, Cryo and Nature: formulaItem 8, Multiply; its
- * PoiseDamageTakenScalar +0.5), with the born buff's own attribute scales (Hard 11's PoiseRecTimeScalar +0.8). A
+ * PoiseDamageTakenScalar +0.5). A
  * finished buff without a DamageTakenScalar isn't a phase; a phase's other attributes, or a damage taken outside
  * formulaItem 8, are refused (not read). The phase's start is the boss's skill (SkillData eny_0090_wgabyss_*, not
  * fetched).
@@ -366,14 +350,35 @@ export function loadBreakPhases(source: SourceName, aliases: Readonly<Record<str
       const calm = calmPoiseTaken(source, where, events);
       for (let i = 0; i < phases.length; i++) phases[i] = { ...(phases[i] as EnemyBreakPhase), calmPoiseTaken: calm };
       if (out[alias.id]) throw new DataError(source, `EnemyTable.${alias.id}.bornBuffs`, "two born buffs with break phases: which comes first?");
-      const attributeScales: Record<number, number> = {};
-      for (const m of attributeModifiersOf(source, bornId, born)) {
-        // formulaItem 1 multiplies by 1 + its value, as readBornBuff reads Tower 24's.
-        if (m.slot !== 1) throw new DataError(source, where, `attribute ${m.attr} in formulaItem ${m.slot}: only formulaItem 1 is read`);
-        attributeScales[m.attr] = (attributeScales[m.attr] ?? 1) * (1 + m.value);
-      }
-      out[alias.id] = { phases, attributeScales };
+      out[alias.id] = { phases };
     }
+  });
+}
+
+/** The enemy attributes its Stagger is made of: the bar, what it takes of Stagger, how long it lies. */
+const STAGGER_ATTRS: readonly AttrType[] = [Attr.MaxPoise, Attr.PoiseDamageTakenScalar, Attr.PoiseRecTime, Attr.PoiseRecTimeScalar];
+
+/**
+ * The factors an enemy's born buffs put on its Stagger attributes (attributeType → × (1 + value), formulaItem 1; another
+ * formulaItem, or a blackboard value, on one of them is refused; the other attributes, a boss's ATK, no reader takes).
+ * All three in the kept versions are PoiseRecTimeScalar, how long its Stagger lasts: Tower 24's +1
+ * (buff_tower_023_no_guard_on_consume_inflict_enemy, 6 s → 12 s), Hard 11's +0.8 (buff_eny_0091_wgshoal_hdg010, 10 s →
+ * 18 s) and, since round 124, Tower 19's +1 (buff_eny_0127_bigents_showhp_tower019, 8 s → 16 s: 489c's bar lies at 0
+ * from 54.41 to 74.18 s, 9847's from 57.64 to 83.17 s with 5 s of stops in the first half alone).
+ */
+export function loadBornStaggerScales(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<Readonly<Record<number, number>>> {
+  return readEach<EnemyAlias, Readonly<Record<number, number>>>(byEnemy(aliases), (_, alias, out) => {
+    const scales: Record<number, number> = {};
+    for (const bornId of alias.bornBuffs) {
+      const mods = ((readBuff(source, bornId)?.["attributeModifier"] as Obj | undefined)?.["attributeModifiers"] ?? []) as Obj[];
+      for (const m of mods.filter((x) => STAGGER_ATTRS.includes(Number(x["attributeType"]) as AttrType))) {
+        const [attr, value] = [Number(m["attributeType"]), literalOf(m["param"])];
+        if (m["formulaItem"] !== 1 || m["modifyAttributeType"] !== 0 || value === null) throw new DataError(source, `BuffData/${bornId}`, `attribute ${attr} in formulaItem ${String(m["formulaItem"])}: only formulaItem 1 on the attribute as written, a number, is read`);
+        // Float32 in the file (0.800000011920929): to six places, as the stages' params.
+        scales[attr] = (scales[attr] ?? 1) * (1 + Math.round(value * 1e6) / 1e6);
+      }
+    }
+    if (Object.keys(scales).length) out[alias.id] = scales;
   });
 }
 
@@ -419,16 +424,12 @@ function calmPoiseTaken(source: SourceName, where: string, events: readonly Obj[
  * 1.5 a fight). Each value once, ascending; none: no entry. A key the skill's blackboard lacks is refused.
  */
 export function loadWeaknessPoise(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<readonly number[]> {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  const files = existsSync(dir) ? readdirSync(dir) : [];
   const byTemplate = new Map<string, number[]>();
   const valuesOf = (template: string): number[] => {
     const kept = byTemplate.get(template);
     if (kept) return kept;
     const values = new Set<number>();
-    for (const file of files) {
-      if (!file.startsWith(`${template}_`) || !file.endsWith(".json")) continue;
-      const skillId = file.slice(0, -".json".length);
+    for (const skillId of listedFiles("SkillData", `${template}_`)) {
       const skill = readSkill(source, skillId);
       if (!skill) continue;
       const board = new Map(((skill["blackboard"] ?? []) as Obj[]).map((b) => [String(b["key"]), b["valueDouble"]]));
@@ -799,8 +800,8 @@ const PHYSICAL_STATUS_TAG = -6380412;
 const BUFF_ADDED_EVENT = 205;
 
 function readSkill(source: SourceName, id: string): Obj | undefined {
-  const file = join(sourceDir("rmxlinux"), "Json", "SkillData", `${id}.json`);
-  if (!existsSync(file)) return undefined;
+  const file = listedFile("SkillData", id);
+  if (!file) return undefined;
   return obj(parseJsonExact(readFileSync(file, "utf8")), { source, path: `SkillData/${id}` });
 }
 
@@ -844,15 +845,12 @@ function damageTakenOf(source: SourceName, id: string, b: Obj): Record<Element, 
  * ×0.05 hit at 39.720 s needs frame 73 inside). Any other shape of such a skill is refused (StageLoad.notRead).
  */
 export function loadEnrageShields(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<EnemyEnrage> {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  const files = existsSync(dir) ? readdirSync(dir) : [];
   return readEach<EnemyAlias, EnemyEnrage>(byEnemy(aliases), (_, alias, out) => {
     const base = `${alias.displayTemplate}_`;
     if (!alias.id.startsWith(base)) return;
-    const suffix = `_${alias.id.slice(base.length)}.json`;
-    for (const file of files) {
-      if (!file.startsWith(base) || !file.endsWith(suffix)) continue;
-      const skillId = file.slice(0, -".json".length);
+    const suffix = `_${alias.id.slice(base.length)}`;
+    for (const skillId of listedFiles("SkillData", base)) {
+      if (!skillId.endsWith(suffix)) continue;
       const skill = readSkill(source, skillId);
       if (!skill) continue;
       const acts = timelineOf(skill);
@@ -960,18 +958,14 @@ const HP_AT_MOST = 1;
  * such skills, or a listener sending two signals, are refused (StageLoad.notRead).
  */
 export function loadRevivals(source: SourceName, aliases: Readonly<Record<string, EnemyAlias>>): StageLoad<EnemyRevival> {
-  const dir = join(sourceDir("rmxlinux"), "Json", "SkillData");
-  const files = existsSync(dir) ? readdirSync(dir) : [];
   const found = new Map<string, { skill: string; signal: string }[]>();
   const of = (template: string): { skill: string; signal: string }[] => {
     const seen = found.get(template);
     if (seen) return seen;
     const out: { skill: string; signal: string }[] = [];
-    for (const file of files) {
-      if (!file.startsWith(`${template}_`) || !file.endsWith(".json")) continue;
-      const text = readFileSync(join(dir, file), "utf8");
+    for (const skillId of listedFiles("SkillData", `${template}_`)) {
+      const text = readFileSync(listedFile("SkillData", skillId) as string, "utf8");
       if (!text.includes("SendBattleSignalToLevel") || !text.includes("CheckHp")) continue;
-      const skillId = file.slice(0, -".json".length);
       const skill = readSkill(source, skillId);
       const passive = ((skill?.["actionGroupData"] as Obj | undefined)?.["passiveEventActions"] ?? []) as Obj[];
       for (const e of passive.filter((x) => x["abilityEvent"] === DAMAGE_TAKEN_EVENT)) {

@@ -792,9 +792,9 @@ scenario says the HP (TimelineScenario.enemyHp).
 
 ## combo-press-in-stop
 
-Read only by the log check's replay (packages/logs replayrun.ts heldPress, through CastSkillOptions.cooldownFrom),
-not by simulations: a simulation's combo starts its cooldown at its press, which is its cast (round 59,
-docs/open-problems.md "Time gates" item 4).
+Read only by a log's replay (packages/logs replayrun.ts heldPress, through CastSkillOptions.cooldownFrom) and, since
+round 124, by the unaided run of a log's presses, not by simulations: a simulation's combo starts its cooldown at its
+press, which is its cast (round 59, docs/open-problems.md "Time gates" item 4).
 
 - `press`: a combo placed inside a teammate's ultimate stop runs its cooldown from the stop's start, its window's
   opening or its own ready frame, whichever is latest. Of the development logs' combo pairs whose next press came

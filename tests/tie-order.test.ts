@@ -2,7 +2,7 @@
 // round-69-team-chains report point 2: the slot and kind probes merged), from kept combo windows.
 import { describe, expect, it } from "vitest";
 import type { GateRow, GateWindow } from "@efsim/logs";
-import { pressesFromKept, tieLabel, tieLines, tiePairs, type TiePress } from "../scripts/probes/timing/tie-order.ts";
+import { pressesFromKept, tieAgreement, tieLabel, tieLines, tiePairs, type TiePress } from "../scripts/probes/timing/tie-order.ts";
 
 const win = (operator: string, from: number, stretch: number, pressed: number | undefined, kind: string, forced = false): GateWindow => ({
   log: "x",
@@ -39,5 +39,14 @@ describe("tie-order", () => {
     expect(lines[0]).toMatch(/by kind: 3 \(beyond 1 s 2\); of the 2 between two labels, the alphabetically first label's first 1 \(beyond 1 s 0 of 1\)/);
     expect(tieLabel("slot", presses[1] as TiePress, ["a", "b"], (o) => o)).toBe("slot 1");
     expect(tieLabel("controlled", presses[1] as TiePress, ["a", "b"], (o) => o)).toBe("controlled ?");
+  });
+});
+
+describe("tieAgreement (--agree)", () => {
+  const pair = (log: string, a: string, b: string) => ({ log, a, b });
+  it("counts the pairs that go their group's way, by fight and over all fights", () => {
+    const pairs = [pair("one", "x", "y"), pair("one", "x", "y"), pair("one", "y", "x"), pair("two", "y", "x"), pair("two", "y", "x"), pair("three", "x", "z")];
+    expect(tieAgreement(pairs, "fight")).toEqual({ groups: 2, pairs: 5, same: 4 });
+    expect(tieAgreement(pairs, "all")).toEqual({ groups: 1, pairs: 5, same: 3 });
   });
 });

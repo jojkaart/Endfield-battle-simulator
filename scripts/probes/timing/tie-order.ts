@@ -23,7 +23,10 @@
 // GateWindow.kind, kept since round 71 (a record kept before has none: there `forced` by its source, and an `ahead`
 // one counted like any other). --fresh replays every log and reads the window history (BuffReplay.windowHistory:
 // every press, the unlogged ones too; `forced` and `ahead` left out), and the controlled operator.
-// Run: node scripts/probes/timing/tie-order.ts [--by slot|pair|kind|opener|controlled[,…]] [--fresh] [--kept-from <ref>] [--list] [ids…]
+// Round 124: is the order the player's? `--agree`: the pairs of two operators a fight has twice or more, how many go
+// that fight's more frequent way, and the same over all fights (a rule of the game would hold across them): all, those
+// pressed 0.2 s apart or more, and those beyond 1 s.
+// Run: node scripts/probes/timing/tie-order.ts [--by slot|pair|kind|opener|controlled[,…]] [--fresh] [--kept-from <ref>] [--list] [--agree] [ids…]
 //   (--by: default slot; --list: each pair)
 // Every development log after `npm run measure`: seconds, no lock. Replaying them (--fresh, or no measure at this code):
 //   node scripts/with-lock.ts --name tie-order --kind single node scripts/probes/timing/tie-order.ts --fresh
@@ -146,9 +149,30 @@ export function tieLines(counts: ReadonlyMap<string, TieCount>, by: readonly Tie
   ];
 }
 
+/** Of the pairs whose group (`key`) has two or more, those that go the group's more frequent way (which operator first). */
+export function tieAgreement(pairs: readonly { readonly log: string; readonly a: string; readonly b: string }[], key: "fight" | "all"): { groups: number; pairs: number; same: number } {
+  const groups = new Map<string, Map<string, number>>();
+  for (const p of pairs) {
+    const k = `${key === "fight" ? p.log : ""}|${[p.a, p.b].sort().join("|")}`;
+    const g = groups.get(k) ?? new Map<string, number>();
+    groups.set(k, g.set(p.a, (g.get(p.a) ?? 0) + 1));
+  }
+  const out = { groups: 0, pairs: 0, same: 0 };
+  for (const g of groups.values()) {
+    const n = [...g.values()].reduce((x, y) => x + y, 0);
+    if (n < 2) continue;
+    out.groups++;
+    out.pairs += n;
+    out.same += Math.max(...g.values());
+  }
+  return out;
+}
+
 function main(): void {
   const args = process.argv.slice(2);
   const near = 1;
+  const agree = args.includes("--agree");
+  const firsts: { log: string; a: string; b: string; gap: number }[] = [];
   const list = args.includes("--list");
   const fresh = args.includes("--fresh");
   const keptFrom = args.includes("--kept-from") ? args[args.indexOf("--kept-from") + 1] : undefined;
@@ -200,10 +224,17 @@ function main(): void {
       const e = counts.get(k) ?? { n: 0, first: 0, far: 0, farFirst: 0 };
       counts.set(k, { n: e.n + v.n, first: e.first + v.first, far: e.far + v.far, farFirst: e.farFirst + v.farFirst });
     }
+    for (const { a, b } of pairs) firsts.push({ log: short, a: a.op, b: b.op, gap: secondsOf(b.press - a.press) });
     if (list) for (const { a, b } of pairs) listed.push(`${short} ${secondsOf(a.open).toFixed(2)}: first ${name(a.op)} (${label(a)}) ${secondsOf(a.press).toFixed(2)}, then ${name(b.op)} (${label(b)}) ${secondsOf(b.press).toFixed(2)}`);
   }
   if (list) process.stdout.write(`${listed.join("\n")}\n`);
   process.stdout.write(`${tieLines(counts, by, near).join("\n")}\n`);
+  if (agree) {
+    for (const [words, gap] of [["all", 0], ["0.2 s apart or more", 0.2], [`beyond ${near} s`, near]] as const) {
+      const [fight, all] = (["fight", "all"] as const).map((k) => tieAgreement(firsts.filter((p) => p.gap >= gap), k)) as [ReturnType<typeof tieAgreement>, ReturnType<typeof tieAgreement>];
+      process.stdout.write(`Two operators' pairs, ${words}: ${fight.same} of ${fight.pairs} go their fight's way (${fight.groups} fight-and-pair groups of two or more), ${all.same} of ${all.pairs} the way of all fights (${all.groups} groups)\n`);
+    }
+  }
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

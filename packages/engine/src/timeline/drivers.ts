@@ -16,7 +16,7 @@ import { createContext, enemyActionsOf, kitSkill, maxPoise, panelAt, skillCosts 
 import { maxEnergy, spAt, spCostAt } from "./resources.ts";
 import { afterCantCast, earliestStart, needsWindow, startFrom, windowKey, windowOpen } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
-import { castSkill, jumpToDive } from "./casting.ts";
+import { castSkill, jumpToDive, type CastSkillOptions } from "./casting.ts";
 import { advance } from "./advance.ts";
 import { ofCast, ofKind, schedule, skippedBy } from "./schedule.ts";
 import { controlChange, teammateStart } from "./teammates.ts";
@@ -113,20 +113,20 @@ export function apply(ctx: TimelineContext, state: TimelineState, action: Rotati
  * (startsNow's comment: startFrom's frame when it's the state's own), so it isn't judged again (round 57: the rule
  * driver's presses, 4% of a run). An action startsNow refused is an error of the caller's, not checked here.
  */
-export function applyNow(ctx: TimelineContext, state: TimelineState, action: RotationAction): TimelineState {
-  return applyAt(ctx, state, action, state.frame);
+export function applyNow(ctx: TimelineContext, state: TimelineState, action: RotationAction, opts: Pick<CastSkillOptions, "cooldownFrom"> = {}): TimelineState {
+  return applyAt(ctx, state, action, state.frame, opts);
 }
 
 /**
  * An action applied from its start frame (apply's second half), with what it lands on that frame: another press on the
  * frame is judged after that (its SP, a hit-stop, what a kit wants), as it is cast after it.
  */
-function applyAt(ctx: TimelineContext, state: TimelineState, action: RotationAction, frame: number): TimelineState {
-  return advance(ctx, begin(ctx, advance(ctx, state, frame), action, frame), frame);
+function applyAt(ctx: TimelineContext, state: TimelineState, action: RotationAction, frame: number, opts: Pick<CastSkillOptions, "cooldownFrom"> = {}): TimelineState {
+  return advance(ctx, begin(ctx, advance(ctx, state, frame), action, frame, opts), frame);
 }
 
 /** An action begun on the state at its start frame. */
-function begin(ctx: TimelineContext, st: TimelineState, action: RotationAction, frame: number): TimelineState {
+function begin(ctx: TimelineContext, st: TimelineState, action: RotationAction, frame: number, opts: Pick<CastSkillOptions, "cooldownFrom"> = {}): TimelineState {
   // The operator left starts attacking on its own (teammates.ts controlChange).
   if (action.skill === "swap") return { ...st, controlled: action.operator, scheduled: controlChange(ctx, st.scheduled, st.controlled, action.operator, frame) };
   const dive = ctx.data.operators[action.operator]?.dive;
@@ -134,7 +134,7 @@ function begin(ctx: TimelineContext, st: TimelineState, action: RotationAction, 
     const j = jumpToDive(ctx, st, action.operator, dive, frame);
     return runTriggers(ctx, j.state, j.events, null);
   }
-  const r = castSkill(ctx, st, action.operator, action.skill, frame, false);
+  const r = castSkill(ctx, st, action.operator, action.skill, frame, false, false, opts);
   return runTriggers(ctx, r.state, r.events, r.origin);
 }
 

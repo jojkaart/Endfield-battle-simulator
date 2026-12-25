@@ -62,9 +62,10 @@ fights:
   fights instead of 5 never break a bar the log broke.
 - Two got worse. 4e5e (−16.5 → −29.3%): its bar now breaks at 29.5 s, as
   the log's does, which had looked like Rhodagn refilling it (21.12 left,
-  a Lift's 10 and the Swordmancer hit's 12). But below 70% HP any damage
-  ends his Stagger at once (in-game test 100, his data), which the engine
-  hasn't: the simulation's lasts 11.7 s with few hits in it. 00ae (−31.6 →
+  a Lift's 10 and the Swordmancer hit's 12). But from 70% HP until his
+  phase change any damage ends his Stagger at once (in-game test 100, his
+  data), which the engine hasn't: the simulation's lasts 11.7 s with few
+  hits in it. 00ae (−31.6 →
   −40.6%): its bar, ahead of the log's before too, breaks at 47.2 instead
   of 53.5 s, the log's at 56.0; its Lifts themselves are exact.
 - Example teams (32 seeds, both starts): the Estella team −1.2% ± 0.5, the

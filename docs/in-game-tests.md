@@ -3921,6 +3921,8 @@ this Kay hit. Kay's data applies the infliction before the Combustion, so the or
 simulation of the logs, firing Liino's first fits her presses better (held by the queue 5 → 2, dropped 3 → 0) but
 moves the team's totals by −1.5 points (docs/tried/2026-12-09-forced-reaction-icon-first.diff); the answer decides
 which way the simulation of the owner's team goes, and whether the rule is the game's or the players' settings.
+Round 124: over every pair of icons lit together, the order is one per fight (163 of 178), not one over all fights
+(181 of 226), which is what a setting looks like; the unaided run takes each fight's order from its log since.
 **How:** with Kay, Liino and Arcane in the team. (a) First, what is your combo priority setting (the game's setting
 for icons that come up together), if you changed it? (b) Control Kay, stack three Hot Edgy Naives (her battle skill's
 thrown weapons, picked up), let every combo cooldown run out, then cast her battle skill on an enemy: three icons
