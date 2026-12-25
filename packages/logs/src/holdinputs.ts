@@ -85,7 +85,7 @@ export function loggedTickFrames(kits: readonly OperatorKit[], casts: readonly R
 /**
  * The frames at which a buff's ticks fired a trigger's hits the log shows, per `owner|buff` (buffs with
  * KitBuff.ticksShownByHits): each placed cast of a trigger on the buff's ticks (`buffTick`), its start (its first logged
- * landing less the landing's frame). Liino's volleys: her
+ * landing less the landing's frame) less the trigger's delay (Liino's volley, launched 28 frames after its tick). Her
  * volley timer ticks every 10 s of her stance's clock, which runs slower than the replay's world time (1.0–11.7 s logged
  * between volleys without a time stop; 9090afbacec9's 10.1–11.2 s with the stops taken out), so the replay's ticks drift
  * a second or more early by the second volley.
@@ -97,7 +97,7 @@ export function loggedTickLandings(kits: readonly OperatorKit[], placement: Plac
     const buff = t.on.buff;
     if (!k.buffs.some((d) => d.id === buff && d.ticksShownByHits)) continue;
     const key = `${k.operator}|${buff}`;
-    const frames = placement.casts.filter((c) => c.operator === k.operator && c.group === `trigger:${t.id}`).map((c) => frameOf(c.start));
+    const frames = placement.casts.filter((c) => c.operator === k.operator && c.group === `trigger:${t.id}`).map((c) => frameOf(c.start) - (t.delay ?? 0));
     if (frames.length) out.set(key, [...(out.get(key) ?? []), ...frames].sort((a, b) => a - b));
   }
   return out;
@@ -106,7 +106,7 @@ export function loggedTickLandings(kits: readonly OperatorKit[], placement: Plac
 /**
  * The starts of the ticks the placement joined to an earlier tick's cast, per `owner|buff` (buffs with
  * KitBuff.ticksShownByHits): each landing of a trigger on the buff's ticks at its first slot's frame that joined a cast
- * placed before it (PlacedHit.joined), its logged frame less that frame. Such a landing is a tick of its own the
+ * placed before it (PlacedHit.joined), its logged frame less that frame and the trigger's delay. Such a landing is a tick of its own the
  * loggedTickLandings starts leave out: 2fd915292bb7's bleed ticks 0.91–0.93 s after a tick logged late in a batch (the
  * log's ms a flush, no earlier than the tick), six of them, which the replay landed 2–4 frames late. A later slot's
  * landing isn't read as a start: Liino's volleys land bunched against their launch frames (24–33: most often four at the
@@ -122,7 +122,7 @@ export function loggedJoinedTicks(kits: readonly OperatorKit[], placement: Place
     const first = allActions(t.do).flatMap((a) => (a.kind === "hits" ? a.hits : []))[0];
     const firstFrame = first?.frames?.[0] ?? 0;
     const frames: number[] = [];
-    for (const [h, p] of placement.hits) if (p.joined && p.cast.operator === k.operator && p.cast.group === group && (p.frame ?? firstFrame) === firstFrame) frames.push(frameOf(h.t) - firstFrame);
+    for (const [h, p] of placement.hits) if (p.joined && p.cast.operator === k.operator && p.cast.group === group && (p.frame ?? firstFrame) === firstFrame) frames.push(frameOf(h.t) - firstFrame - (t.delay ?? 0));
     const key = `${k.operator}|${buff}`;
     if (frames.length) out.set(key, [...new Set([...(out.get(key) ?? []), ...frames])].sort((a, b) => a - b));
   }

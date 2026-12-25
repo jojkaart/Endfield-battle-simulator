@@ -71,6 +71,13 @@
       "note": "buff spelllnfliction_extraattack (with the AuraAction spelllnfliction_check) from frame 45 of the battle skill; ended with the stance. Ticks every atk_trigger (its triggerInterval hit_tigger, 10 s; waitFirstTriggerInterval false: the first at once): each tick launches a volley if the squad is in a fight and a marked enemy is within 20 m (the tick's reaction check, CheckBuffIdInContext spelllnfliction_hit, is disabled: isEnable false). Opened once per cast, not per beat: both are clips of the battle skill's own action (45–1691, autoFinishByAction), and the beats (buff normalskill_music_damage, its soundwave launches) and normalskill_music_tag create neither; normal_skill_combo inherits extraattack (InheritBuffAction) when a combo hands the stance on, so its clock goes on. (The data's timer ends at frame 1691, 4 s before the stance, unless a combo hands it on; approximated by the stance's end, which no tick falls between.) The game's clock for it runs slower than the replay's world time (logged volleys 10.0–11.7 s apart, mean ~10.5 s, also with no time stop between: 1d9198480e75, 891566c224f8, c6d80590f5ea), as her beats' does: `ticksShownByHits` lets the log check's replay take each tick from its logged volley."
     },
     {
+      "id": "volley_launching",
+      "label": "A volley about to launch",
+      "target": "self",
+      "modifiers": [],
+      "note": "The launchers normalskill_music_animation_hitl / hitr, which each tick of spelllnfliction_extraattack creates (asChildBuff) and which throw the six projectiles at their frames 24 to 33. Her combo's frame 0 finishes both by name (combo_cancels_volley), and the stance's end finishes extraattack and them with it (stance_end); what has left by then flies on. Not ended by the combo's end, though the actions say finishWithNextSkillIfNotInherited and the resumed stance's inherit list names only extraattack: volleys ticked inside her combo, launching after the stance resumed at its frame 67, land in the logs (round 129: first hits 86, 92, 93, 94 and 99 frames after the combo's start in bdf2, 4bfc twice, a7a7 and 9847; a volley launched from a tick at the resume would come at 106 or later)."
+    },
+    {
       "id": "cosmovoice_atk",
       "label": "Cosmovoice Stance (ultimate): team ATK",
       "target": "team",
@@ -338,16 +345,35 @@
       "note": "Battle skill frame 45: AuraAction spelllnfliction_check and CreateBuff spelllnfliction_extraattack."
     },
     {
+      "id": "volley_begins",
+      "on": {
+        "event": "buffTick",
+        "buff": "volley_window"
+      },
+      "by": "self",
+      "do": [
+        {
+          "kind": "buff",
+          "buff": "volley_launching"
+        }
+      ],
+      "note": "Each tick creates the launchers (volley_launching)."
+    },
+    {
       "id": "volley",
       "on": {
         "event": "buffTick",
         "buff": "volley_window"
       },
       "by": "self",
+      "delay": 28,
       "skill": "chr_0035_liino_normal_skill",
       "do": [
         {
           "kind": "hits",
+          "if": {
+            "buffActive": "volley_launching"
+          },
           "hits": [
             {
               "id": "volley",
@@ -357,13 +383,17 @@
                 "atk_scale_2"
               ],
               "count": 6,
-              "frames": [41, 41, 43, 43, 47, 47],
+              "frames": [13, 13, 15, 15, 19, 19],
               "events": [
                 "chr_0035_liino_normal_skill_projhit_hit"
               ],
-              "note": "Launched by buff normalskill_music_animation_hitl / hitr at its frames 24, 25, 28, 29, 32 and 33 (projhit_hit, atk_scale_2); these are the landings, a flight of about 15 frames later by the logs (round 128: the data has no speed): 25 casts in 18 logs, counted from the logged start of the stance's own ATK buff (frame 15): medians 85.6, 85.8, 88.0, 88.2, 91.9 and 91.9 frames after the cast's start (quarters 81.9–90.0 for the first, 86.6–96.0 for the last), her first tick at 45. Logs: pairs at +0 / +107 / +234 ms. A trigger's hits take no launch, so combo_cancels_volley and stance_end also drop one already in the air (docs/open-problems.md, \"Known model errors\")."
+              "note": "Launched by buff normalskill_music_animation_hitl / hitr at its frames 24, 25, 28, 29, 32 and 33 (projhit_hit, atk_scale_2), here as one launch at 28 after the tick (the trigger's delay): dropped if the launchers are ended before it, on its way for good after it. The frames are the landings after that launch (41, 41, 43, 43, 47 and 47 after the tick), a flight of about 15 frames later by the logs (round 128: the data has no speed): 25 casts in 18 logs, counted from the logged start of the stance's own ATK buff (frame 15): medians 85.6, 85.8, 88.0, 88.2, 91.9 and 91.9 frames after the cast's start (quarters 81.9–90.0 for the first, 86.6–96.0 for the last), her first tick at 45. Logs: pairs at +0 / +107 / +234 ms."
             }
           ]
+        },
+        {
+          "kind": "endBuff",
+          "buff": "volley_launching"
         }
       ],
       "note": "Each tick of volley_window launches a volley (buff spelllnfliction_extraattack's buffEvent 1, every 10 s). Until 2026-11-18 read as test 26's reading B (an Arts Reaction, then 10 s of cooldown): 9090afbacec9 had 1 of 10 volleys replayed (no reaction hit is logged in the 2 s before its volley at 15.2 s, and its first comes 1.9 s after the cast, before any reaction). Logs: bdf223db8e49 volleys at t=3231 and 14699, 0eef2474a26f at 4187; the 2× volleys of 1d9198480e75 (442, then 886) are the team's buffs (Ardelia's Arts Susceptibility 0.28 and Arts DMG Taken 0.16, Arcane's WILL 0.096, the usp02 set's DMG 0.16) by its second volley at 13.7 s: plain matches."
@@ -379,11 +409,11 @@
       "by": "self",
       "do": [
         {
-          "kind": "cancelHits",
-          "trigger": "volley"
+          "kind": "endBuff",
+          "buff": "volley_launching"
         }
       ],
-      "note": "combo_skill frame 0 FinishBuffAdvanced normalskill_music_animation_hitl / hitr: the volley still to launch is dropped."
+      "note": "combo_skill frame 0 FinishBuffAdvanced normalskill_music_animation_hitl / hitr: the volley still to launch is dropped (endBuff volley_launching), one in the air lands: at 2495 44.60 s two hits come before the combo's press and two pairs 26 and 35 frames after it, at a1aa 50.00 s two pairs 15 and 22 frames after it."
     },
     {
       "id": "stance_resumes",
@@ -445,8 +475,8 @@
           "buff": "volley_window"
         },
         {
-          "kind": "cancelHits",
-          "trigger": "volley"
+          "kind": "endBuff",
+          "buff": "volley_launching"
         },
         {
           "kind": "endAction",
@@ -455,7 +485,7 @@
           }
         }
       ],
-      "note": "normal_skill / normal_skill_combo EventListenerAction on normalskill_end(_active) → JumpTo 1967 (the end of the action). When End Stance or the ultimate ended the stance, the cast already ended the action (stance_action with it). The 1967–2100 tail isn't played (in-game test 17). A volley still to launch is dropped (cancelHits, 2026-12-02): its launchers, buffs normalskill_music_animation_hitl / hitr (their frames 24–33), are child buffs (asChildBuff) of spelllnfliction_extraattack, which ends with the stance's action (autoFinishByAction; End Stance's frame 1967 and the stance's 1691 finish all four by name), as the combo's frame 0 drops them (combo_cancels_volley). 4d60e7fe92c2 154.13 s: a volley tick 24 frames before her ultimate's press at 154.93 s, none of its six logged."
+      "note": "normal_skill / normal_skill_combo EventListenerAction on normalskill_end(_active) → JumpTo 1967 (the end of the action). When End Stance or the ultimate ended the stance, the cast already ended the action (stance_action with it). The 1967–2100 tail isn't played (in-game test 17). A volley still to launch is dropped (endBuff volley_launching): its launchers, buffs normalskill_music_animation_hitl / hitr (their frames 24–33), are child buffs (asChildBuff) of spelllnfliction_extraattack, which ends with the stance's action (autoFinishByAction; End Stance's frame 1967 and the stance's 1691 finish all four by name), as the combo's frame 0 drops them (combo_cancels_volley). 4d60e7fe92c2 154.13 s: a volley tick 24 frames before her ultimate's press at 154.93 s, none of its six logged."
     },
     {
       "id": "ult_replaces_vocalist",

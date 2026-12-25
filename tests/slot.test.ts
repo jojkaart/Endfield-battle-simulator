@@ -294,9 +294,10 @@ describe("the run", () => {
   });
 
   it("the second search has everyone's lists to begin with, the first only the given ones; the better list is played", () => {
-    // Perlica's searches find nothing good, the others' first does.
+    // Perlica's searches find nothing good, the others' first does; the empty slot's a rule less, so that Mimino's own is
+    // clearly the better one for them (with all of it the two were within a percent, and round 129 turned them round).
     const good = fixedRules("akekuri-casual");
-    search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(good, team) : forTeam(weak, team)));
+    search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(team.length < 4 ? ruleLess(good) : good, team) : forTeam(weak, team)));
     const casual = PLAYER_PROFILES.casual;
     const team = scenario.team.map((build) => (build.operator === id("Mimino") ? { ...build, potential: 3 } : build));
     inFolder((out) => {

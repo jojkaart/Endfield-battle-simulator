@@ -409,7 +409,12 @@ When an operator may act again after casting a skill (engine
 - Basic-attack chains: a step (attack2…, set by the loader when an
   earlier-numbered step's window lists it) starts only while the chain
   points at it; an attack input during that window *is* the step, so
-  attack1 waits for the window to close. A skill with `dontInterruptCombo`
+  attack1 waits for the window to close. The game keeps the input for the
+  first next step (`ComboCacheAction`) from before the attack is free, so
+  that step holds attack1 off from the cast on, before its window too
+  (Perlica's attack 1 is free on frame 15, its window opens on 16;
+  round 129, tests/skill-timing-data.test.ts); a second choice of step does only
+  in its own window. A skill with `dontInterruptCombo`
   keeps the chain for 1 s after its exclusive time; other skills clear it.
 - Starting a skill ends the operator's current one: its hits still to land
   are cancelled, except detached ones (dealt from a projectile or entity
@@ -426,7 +431,15 @@ When an operator may act again after casting a skill (engine
   frames the logs say they are: an ultimate starts at once and cuts the
   finisher (SkillTiming channels' `finisher`, timing.ts afterCantCast,
   engine assumption `finisher-ultimate`). Follow-up casts (CastSkill)
-  aren't held.
+  aren't held. A stop moves the action's start by all it takes at once, so
+  its playhead falls back and climbs again; whether it is in such a channel
+  is asked of the playhead as much later as the running stops still take
+  (timing.ts `stillHeld`, `pastChannel`; round 129: a stop on the channel's
+  first frames had let a combo in, one after the channel had shut it again).
+  The jumps already taken move with the start, as a teammate's pause counts
+  from them. That is the frame the skill is on, but where a jump comes due inside a slow-down that isn't a full stop: the
+  engine takes it late. Jumps and windows still go by the playhead alone
+  (open-problems "Jumps and windows read a stopped skill's frame too low").
 - Dive attacks (`skillSpecification` 6, `canCastInAir`): a rotation action
   `{operator, skill: "<op>_plunging_attack_end"}` of the controlled
   operator is a jump, the fall (`plunging_attack_start`, no damage) and the

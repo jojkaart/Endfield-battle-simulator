@@ -1,7 +1,7 @@
 // Liino's kit (chr_0035_liino): what the data says her stances leave behind, on the example scenario's builds
 // (examples/liino-laevatain.scenario.json).
 import { describe, expect, it } from "vitest";
-import { advance, apply, createContext, init, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
+import { advance, apply, applyNow, createContext, init, type LandedHit, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 
@@ -56,6 +56,33 @@ describe("Liino: Vocalist Stance's volley is a 10 s timer, not a reaction's (in-
     const firsts = volleys.filter((h, i) => i % 6 === 0).map((h) => h.frame);
     expect(volleys).toHaveLength(24);
     expect(firsts).toEqual([45 + 41, 345 + 41, 645 + 41, 945 + 41]);
+  });
+
+  /** Pressed after a battle skill at 0 whatever the press would wait for (a combo's window, energy): the volley's landings. */
+  const pressed = (skill: string, frame: number) => {
+    const ctx = createContext(data, scenario);
+    let s = init(ctx);
+    for (const [at, id] of [[0, "normal_skill"], [frame, skill]] as const) s = applyNow(ctx, advance(ctx, s, at), { operator: LI, skill: `${LI}_${id}`, at });
+    s = advance(ctx, s, 600);
+    return { casts: s.casts, volleys: landedHits(s).filter((h) => h.operator === LI && h.hitId === "volley").map((h) => h.frame) };
+  };
+
+  // Known model error 7 until round 129: what ends the launchers (normalskill_music_animation_hitl / hitr) drops a
+  // volley still to launch, 28 frames after its tick, never one in the air.
+  it.each([
+    ["her combo", "combo_skill"],
+    ["End Stance", "normal_skill_end"],
+    ["her ultimate", "ultimate_skill"],
+  ])("%s 27 frames after a tick drops the volley, 28 after it leaves it in the air", (_, skill) => {
+    const second = (after: number) => pressed(skill, 345 + after).volleys.length - 6;
+    expect([second(27), second(28)]).toEqual([0, 6]);
+  });
+
+  it("a tick inside her combo throws its volley after the stance resumes at the combo's frame 67 (bdf2 10.87 s, 4bfc 38.90 and 124.97 s, a7a7 20.87 s, 9847 99.03 s)", () => {
+    const { casts, volleys } = pressed("combo_skill", 300);
+    // The combo at 300 is still running at the tick, and her stance goes on before the volley leaves.
+    expect(casts.some((c) => c.skill === `${LI}_normal_skill_combo` && c.frame < (volleys[6] ?? 0) - 13)).toBe(true);
+    expect(volleys).toHaveLength(12);
   });
 });
 

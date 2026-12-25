@@ -310,10 +310,6 @@ impl Schedule {
         self.entries.retain(|x| x.step != Step::TeammateAttack || x.due.clock != operator);
     }
 
-    pub fn cancel_hits(&mut self, hits: &[HitId]) {
-        self.entries.retain(|x| !matches!(&x.due.what, Coming::Hit(coming) if hits.contains(&coming.hit)));
-    }
-
     /// A cast skips `length` frames of its skill: what hasn't left it goes when it was due among them (`until`, which
     /// counts frames its clock is still to be held), and comes sooner when it was due after.
     pub fn skip(&mut self, cast: CastId, now: Frame, until: Frame, length: Frame) {

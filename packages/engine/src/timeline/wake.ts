@@ -6,7 +6,7 @@ import type { TimelineContext, TimelineState } from "./state.ts";
 import type { StatPanel } from "../stats.ts";
 import { comboReadyFrame, cooldownEndCombos, panelAt, skillCosts, timingOf } from "./context.ts";
 import { spAt, spCostExtraAt, spCostWith, spMax, spReachedAt, spRegenRate } from "./resources.ts";
-import { actionFrame } from "./timing.ts";
+import { actionFrame, pastChannel } from "./timing.ts";
 import { nextEventAfter } from "./advance.ts";
 import { castBound } from "./schedule.ts";
 import { buttonSkills, SKILL_BUTTONS } from "./buttons.ts";
@@ -85,6 +85,7 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
     for (const x of t.channels) {
       w = marked(w, frame, actionFrame(cur, x.from));
       w = marked(w, frame, actionFrame(cur, x.to));
+      w = marked(w, frame, pastChannel(st, k, cur, x, frame));
     }
   }
   w = marked(w, frame, st.spPausedUntil);

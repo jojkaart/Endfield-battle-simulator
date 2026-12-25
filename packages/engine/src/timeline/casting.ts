@@ -15,7 +15,7 @@ import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
 import { showLength, slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, readySettings, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
-import { besideAt, chainAfter, playheadOf, windowKey } from "./timing.ts";
+import { besideAt, chainAfter, playheadOf, stillHeld, windowKey } from "./timing.ts";
 import { situationAt } from "./situation.ts";
 import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { controlChange } from "./teammates.ts";
@@ -458,7 +458,7 @@ export function ultimateChannelHold(ctx: TimelineContext, st: TimelineState, ope
   if (t.specification !== 5) return 0;
   const end = Math.max(0, ...t.channels.filter((c) => c.cantCastSkill).map((c) => c.to));
   let n = 0;
-  for (let p = Math.max(0, playheadOf(cur, frame)); p < end; p++) {
+  for (let p = playheadOf(cur, frame + stillHeld(st, operator, cur, frame)); p < end; p++) {
     let scale = 1;
     for (const s of t.slowdowns) if (p >= s.from && p < s.from + s.scales.length) scale = Math.min(scale, s.scales[p - s.from] as number);
     n += scale;

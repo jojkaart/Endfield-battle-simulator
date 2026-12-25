@@ -672,6 +672,13 @@ shield stacks where the stage gives 3 (docs/friction/2026-12-05-round-49-categor
 
 ## Engine accuracy
 
+**What round 129 left** ([journal](journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md)):
+the detached hits without a launch frame get the data's, one measure over every such kit (open-problems "Known model
+errors" 8); jumps and windows in a stop read the frame the skill is on, as the no-cast channels do since (9); the
+flights of Ardelia's, Mimino's and Xaihi's projectiles once more logs have them; whether Liino's volley outlives her
+own ultimate; Ink Melt's fast list with Liino searched again (−4.1%: Laevatain's attack 4 lands 3 frames later and the
+list's loop falls out of step).
+
 **Time gates (round 43, 2026-12-04, [journal](journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md)):**
 does a simulated operator act as soon as the game does? `efsim zmdlogs gates` (per logged cast the lock its previous
 cast set, the cooldown's slack, the combo's window; per operator the windows opened and used) and measure's "Time

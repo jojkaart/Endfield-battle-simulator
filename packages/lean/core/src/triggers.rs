@@ -151,7 +151,6 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::Apply(applications) => {
             apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, moment);
         }
-        Deed::CancelHits(hits) => fight.schedule.cancel_hits(hits),
         Deed::Cast(skill) => {
             cast(model, fight, *skill, false);
         }

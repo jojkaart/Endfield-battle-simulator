@@ -83,8 +83,9 @@ only where it hides such a mechanism.
   Round 102: the loss by first cause (open-problems "The unaided simulation of the logs"). Round 106: a press uses its
   icon up and an own combo may light it again, in both engines (docs/design/timeline.md). Round 128: an
   ultimate's stop holds what its own operator has thrown ("Time gates" 11), four attacks' projectiles fly; the
-  refusals sorted (no one cause left; perhaps 3 to 6 of the 21 points are a simulation's own error). Next: the
-  cooldown edge ("Time gates" 12), and Zhuang Fangyi's attack 2, held back.
+  refusals sorted (no one cause left; perhaps 3 to 6 of the 21 points are a simulation's own error). Round 129:
+  Rossi's wolves and Laevatain's attack 4 fly; a stop no longer opens or shuts a skill's no-cast frames. Next: known
+  model errors 8 and 9 (shots not yet thrown, jumps and windows in a stop), the cooldown edge ("Time gates" 12), and Zhuang Fangyi's attack 2, held back.
 - **Resources** (rounds 43, 45, 47, 51: `zmdlogs resources`, measure's energy line; Arcane's bar, the Si
   boss's revival (refill, and its level script's SP set and combo reset), a boss rush's or Tower 19's full
   start bar and the battle skills' detached team energy fixed; no operator short in every fight): next a boss

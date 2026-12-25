@@ -61,6 +61,25 @@ Barrage Array's 18 ticks; once per cast is a `cast` trigger with a `delay`
 (the frame of the hit it stands for). Round 50, the round-49-combo-gates
 report point 2.
 
+## Projectiles: launch and landing
+
+The data has a projectile's launch frame and no speed, so a kit written
+from it lands the shot as it leaves. `efsim kit-census` lists every such hit
+("Projectiles that land on their launch frame"). For each one the logs can
+time (a hit of the same cast that doesn't fly, a buff the cast gives, the
+steps before and after): add its line to
+`scripts/probes/timing/flight-times.ts`, and
+
+- where casts of several logs agree on a flight, write the landing in
+  `frames` and the data's frame in `launch`, with `detached: true`, the
+  hit's `events`, `element`, `factor` and `poise` (off the data's frame the
+  loader fills none of them, and doesn't say so for all), `dataOverride.frames`
+  with the reason, and the casts, logs, median and quarters in the note;
+  compare the compiled kit before and after: only frames and launch differ;
+- where the flight is under the log's 0.1 s grain, leave the frame and say
+  that in the note, naming the script: the census then drops the hit;
+- where no anchor exists, leave the hit on the list.
+
 ## Equipment is generic
 
 Any weapon or gear set can be put on any operator (owner, 2026-10-18), and

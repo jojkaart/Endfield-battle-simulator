@@ -95,7 +95,6 @@ export class Hits {
   /** What triggers hear of each when it lands. */
   readonly events: ((crit: boolean) => BattleEvent)[] = [];
   readonly spSources: SpSource[] = [];
-  private readonly byGiver = new Map<string, number[]>();
   private readonly team: Team;
   private readonly expressions: Expressions;
   private readonly applications: Applications;
@@ -210,7 +209,6 @@ export class Hits {
       heals: heals === undefined ? null : healOf(team, heals, kind, operator),
     });
     this.events.push(event);
-    this.givenBy(operator, of.from).push(this.names.length);
     return this.names.push({ operator: team.id(operator), skillId, hitId: id, needsLink: when !== undefined && "castLink" in when, withoutAtk: hit.base !== undefined, ...(byChance && { byChance }) }) - 1;
   }
 
@@ -276,14 +274,6 @@ export class Hits {
       most.set(number, Math.max(most.get(number) ?? 0, used));
     }
     return [...most];
-  }
-
-  /** The hits of a skill or trigger: a list that grows as they are compiled. */
-  givenBy(operator: number, giver: string): number[] {
-    const key = `${operator} ${giver}`;
-    const known = this.byGiver.get(key) ?? [];
-    this.byGiver.set(key, known);
-    return known;
   }
 
   /** The hit's multiplier: what is always so, and what the fight reads before the hit does anything or as it deals its damage. */
