@@ -1,5 +1,5 @@
 // The team pages' numbers by script (scripts/team-pages.ts; docs/design/rules.md "The team pages' numbers").
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -95,12 +95,24 @@ Its timeline: 0<!--ink-melt 60s-->.
     expect(blank(text.join("\n"))).toBe(blank(PAGE));
   });
 
-  it("has shares of both starts: they come to the whole team's damage", () => {
-    const each = ["Laevatain", "Si", "Wulfgard", "Ardelia"].flatMap((name) => ["own", "credited"].map((what) => `0.0%<!--all casual ${name} ${what}-->`));
-    const shares = [...page(each.join(" "), FORMS.replace(/# none[\s\S]*/, "")).filled("", false).matchAll(/([\d.]+)%/g)].map(([, share]) => Number(share));
-    const sum = (from: number) => shares.filter((_, i) => i % 2 === from).reduce((a, b) => a + b, 0);
-    expect(sum(0)).toBeCloseTo(100, 0);
-    expect(sum(1)).toBeCloseTo(100, 0);
+  it("has shares and SP of both starts, on the seeds of their own", () => {
+    const team = ["Laevatain", "Si", "Wulfgard", "Ardelia"];
+    const each = [...team.flatMap((name) => ["own", "credited"].map((what) => `0.0%<!--all casual ${name} ${what}-->`)), "0.0<!--all casual SP-->"];
+    const numbers = [...page(each.join(" "), FORMS.replace(/# none[\s\S]*/, "")).filled("", false).matchAll(/([\d.]+)%?<!--/g)].map(([, number]) => number);
+    const starts = ["", "-zero"].map((start) => rulesFight(readScenario(`examples/ink-melt${start}.scenario.json`)));
+    const ids = (starts[0] as TimelineScenario).team.map(({ operator }) => operator);
+    const [all] = parseForms(FORMS).map(({ list }) => resolveRuleList(data, ids, list)) as [RuleList];
+    const runs = starts.flatMap((scenario) => core.runs({ scenario, list: all, seeds: 2, firstSeed: 9, reactionSeconds: 0.3, player: PLAYER_PROFILES.casual, contribution: true }));
+    const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
+    const reports = runs.map(({ contribution }) => contribution as NonNullable<typeof contribution>);
+    const total = sum(reports.map((report) => report.total));
+    const shares = ids.flatMap((id) => [
+      sum(runs.map(({ perOperator }) => perOperator[id] ?? 0)),
+      sum(reports.flatMap(({ credits, spCredits, energyCredits }) => [...credits, ...spCredits, ...energyCredits].map(({ operator, damage }) => (operator === id ? damage : 0)))),
+    ]);
+    expect(numbers.slice(0, 8)).toEqual(shares.map((damage) => ((100 * damage) / total).toFixed(1)));
+    expect(new Set(numbers.slice(0, 8)).size).toBe(8);
+    expect(Number(numbers[8])).toBeGreaterThan(10);
   });
 
   it("knows what it was filled from, and is played again when that has changed", () => {
@@ -116,6 +128,26 @@ Its timeline: 0<!--ink-melt 60s-->.
     const kitChanged = filled.replace(/kits=\w+/, "kits=0");
     expect(page(kitChanged).behind()).toEqual(["other kits"]);
     expect(page(kitChanged).filled("code at abc", false)).toBe(filled);
+  });
+
+  it("is behind when only its start from zero has changed", () => {
+    const write = (zero: object) => {
+      const team = JSON.parse(readFileSync("examples/ink-melt.scenario.json", "utf8")) as { team: unknown[]; rotation: unknown[] };
+      const alone = { ...team, rotation: [], team: team.team.map((one) => (typeof one === "string" ? join(process.cwd(), "examples", one) : one)) };
+      writeFileSync(join(dir, "t.scenario.json"), JSON.stringify(alone));
+      writeFileSync(join(dir, "t-zero.scenario.json"), JSON.stringify({ ...alone, startEnergy: zero }));
+    };
+    const made = () => page("1<!--all tight-->", FORMS.replace(/# none[\s\S]*/, "").replace("examples/ink-melt", join(dir, "t"))).madeOf();
+    write({ Si: 0 });
+    const was = made();
+    write({ Si: 10 });
+    expect(changes(was, made())).toEqual(["other builds"]);
+  });
+
+  it("knows what its lists compile to, for the player who plays them", () => {
+    const [casual, tight] = ["casual", "tight"].map((player) => page(`1<!--none ${player}-->`).madeOf());
+    expect(casual?.builds).toBe(tight?.builds);
+    expect(casual?.kits).not.toBe(tight?.kits);
   });
 
   it("isn't played for a changed 60 s timeline, which is played already", () => {

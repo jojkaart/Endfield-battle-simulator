@@ -335,8 +335,8 @@ function check(asked: readonly string[]): boolean {
 function fill(asked: readonly string[]): void {
   const data = loadGameData();
   const core = new CorePlayer(data);
-  // Before the first page is written, which would make the tree a changed one.
-  const code = codeProvenance();
+  // A page filled just before, or a doc being written, is no change of the code.
+  const code = codeProvenance(ROOT, ["packages", "examples", "scripts/team-pages.ts"]);
   for (const name of pageNames(asked)) {
     const page = new TeamPage(data, core, name);
     const text = page.filled(code, asked.length > 0);
