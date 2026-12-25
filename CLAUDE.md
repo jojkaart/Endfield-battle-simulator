@@ -1712,7 +1712,7 @@ complex to verify"):
   jq-like path, `[id=…]`; `[*]` and `[?field=value]` name several nodes,
   one edit each, printed as a diff; only the changed node's lines rewritten, in the
   file's style).
-  `npm test` flags a doc with that damage's shapes (scripts/check-links.ts
+  `npm test` flags a doc with that damage's shapes (scripts/damaged-text.ts
   damagedText); `node scripts/bash-guard.ts --check '<cmd>'` says whether
   a command is one of the forbidden forms, and the same script runs as a
   PreToolUse hook on every Bash call (.claude/settings.json, the owner
