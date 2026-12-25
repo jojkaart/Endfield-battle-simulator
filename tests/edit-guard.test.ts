@@ -157,14 +157,16 @@ describe("scripts/edit.ts", () => {
     expect(spawnSync("git", ["apply", "x.diff"], { cwd: dir, encoding: "utf8" }).stderr).toBe("");
     expect([readFileSync(join(dir, "src/a.ts"), "utf8"), readFileSync(join(dir, "src/n.ts"), "utf8")]).toEqual(["const A = 1;\nconst B = `y`;\nconst C = 3;\n", "new file\n"]);
     expect(editsDiff("@@@ src/a.ts\n<<<<<<<\nnot there\n=======\ny\n>>>>>>>\n", read, dir).errors[0]).toMatch(/doesn't match/);
-    // measure --variant-edits / --patch-edits: the option becomes --variant-patch / --patch with the diff's path.
-    const ef = join(dir, "edits-1.txt");
+    // measure's --variant-patch and --patch: an edits file becomes its diff's path, a diff stays.
+    const [ef, bad, diff] = ["edits-1.txt", "bad.txt", "x.diff"].map((n) => join(dir, n)) as [string, string, string];
     writeFileSync(ef, edits);
-    const out = editsArgs(["--logs", "c28e", "--variant-edits", ef, `--patch-edits=${ef}`], read, join(dir, "patches"));
+    const out = editsArgs(["--logs", "c28e", "--variant-patch", ef, `--patch=${ef}`, "--variant-patch", diff], read, join(dir, "patches"));
     expect(out.slice(0, 3)).toEqual(["--logs", "c28e", "--variant-patch"]);
     expect(out[4]).toBe("--patch");
-    expect(readFileSync(out[3] as string, "utf8")).toBe(r.diff);
-    expect(() => editsArgs(["--patch-edits"], read, dir)).toThrow(/takes an edits file/);
+    expect([out[3], out[5]].map((f) => readFileSync(f as string, "utf8"))).toEqual([r.diff, r.diff]);
+    expect(out.slice(6)).toEqual(["--variant-patch", diff]);
+    writeFileSync(bad, "@@@ src/a.ts\n<<<<<<<\nnot there\n=======\ny\n>>>>>>>\n");
+    expect(() => editsArgs(["--patch", bad], read, dir)).toThrow(/--patch .*bad\.txt: .*doesn't match/);
   });
 });
 
