@@ -116,7 +116,7 @@ describe("Rossi's battle skill and talent 1", () => {
     expect(wolves(play(15 * 30), 1)).toBe(4);
   });
 
-  it("on a Vulnerable enemy: four Heat projectiles at frame 52 (jump 37 → 215, launch 230), 56 after the Lift's hit-stop (4 frames at 35); the first gives 10 energy, P1's 10 returned SP and Razor Clawmark", () => {
+  it("on a Vulnerable enemy: four Heat projectiles launched at frame 52 (jump 37 → 215, launch 230), 56 after the Lift's hit-stop (4 frames at 35), landing 12 and 13 later; the first gives 10 energy, P1's 10 returned SP and Razor Clawmark", () => {
     const s = run(scenario(), [r("normal_skill"), r("normal_skill")]);
     const cast = castAt(s, "normal_skill", 1);
     const second = mine(s, "normal_skill").filter((h) => h.frame >= cast && SKILL_HITS.has(h.hitId));
@@ -124,21 +124,21 @@ describe("Rossi's battle skill and talent 1", () => {
       ["charge", 16, "physical"],
       ["charge", 22, "physical"],
       ["lift", 35, "physical"],
-      ["wolf_1", 56, "fire"],
-      ["wolf_2", 56, "fire"],
-      ["wolf_3", 56, "fire"],
-      ["wolf_4", 56, "fire"],
+      ["wolf_1", 68, "fire"],
+      ["wolf_2", 68, "fire"],
+      ["wolf_3", 69, "fire"],
+      ["wolf_4", 69, "fire"],
     ]);
     // atk_scale_3 2.88 × 1.15 (P1) × 0.25 each.
     expect(scale(second.find((h) => h.hitId === "wolf_2"))).toBeCloseTo(2.88 * 1.15 * 0.25, 5);
     const at = (until: number, b: Partial<Build> = {}) => run(scenario(b, "never", { startEnergy: {} }), [r("normal_skill"), r("normal_skill")], until);
-    const justBefore = at(cast + 55);
-    const justAfter = at(cast + 57);
+    const justBefore = at(cast + 67);
+    const justAfter = at(cast + 70);
     // P1: atb_return 10, returned (gives no energy when spent); usp_2 10 energy (× Ultimate Gain Efficiency).
     expect(justAfter.spReturned - justBefore.spReturned).toBeCloseTo(10, 6);
     expect((justAfter.energy[R] ?? 0) - (justBefore.energy[R] ?? 0)).toBeGreaterThan(9.99);
-    const p0 = at(cast + 53, { potential: 0 });
-    expect(p0.spReturned - at(cast + 51, { potential: 0 }).spReturned).toBe(0);
+    const p0 = at(cast + 70, { potential: 0 });
+    expect(p0.spReturned - at(cast + 67, { potential: 0 }).spReturned).toBe(0);
     expect(justAfter.buffs.some((b) => b.id === "razor_clawmark")).toBe(true);
     expect(justBefore.buffs.some((b) => b.id === "razor_clawmark")).toBe(false);
   });
@@ -210,7 +210,7 @@ describe("Rossi's talent 2 (Seething Blood)", () => {
   it("each extra lands inside its crit's handling: right after its projectile, with the Wolven Blood layers it read; the projectiles land 5, 3, 4, 2", () => {
     const s = run(scenario({}, "always"), [r("normal_skill"), r("normal_skill"), r("attack1")]);
     const at = mine(s).filter((h) => h.hitId === "wolf_1").at(-1)?.frame;
-    const batch = mine(s).filter((h) => h.frame === at && (h.hitId.startsWith("wolf_") || h.hitId === "extra"));
+    const batch = mine(s).filter((h) => at !== undefined && h.frame >= at && h.frame <= at + 1 && (h.hitId.startsWith("wolf_") || h.hitId === "extra"));
     expect(batch.map((h) => h.hitId)).toEqual(["wolf_1", "extra", "wolf_2", "extra", "wolf_3", "extra", "wolf_4", "extra"]);
     // 2fd9 44.34 s, 4a64 61.13 s: an extra reads its projectile's layers; the next projectile both crits' more.
     const layers = batch.map((h) => mod(h, "Wolven Blood"));

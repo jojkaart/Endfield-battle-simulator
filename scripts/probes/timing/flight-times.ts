@@ -32,6 +32,8 @@ interface Flight {
   readonly buff?: { readonly id: RegExp; readonly frame: number };
   /** The last frame after the cast's start a hit of it is looked for (60 by default). */
   readonly until?: number;
+  /** Frames the cast jumps over between the anchor and these hits, less its own hit stops there: added to what is measured. */
+  readonly skipped?: number;
 }
 const FLIGHTS: readonly Flight[] = [
   { operator: "Zhuang Fangyi", what: "attack 2's swords", event: /_attack2_sword_projhit$/, hits: 2, own: { event: /_attack2_abilityrange$/, frame: 15, gap: 0 } },
@@ -66,6 +68,10 @@ const FLIGHTS: readonly Flight[] = [
     ],
   },
   { operator: "Liino", what: "battle skill", event: /_normal_skill_projhit(_02)?$/, hits: 6, buff: { id: /_liino_atkup_owner$/, frame: 15 } },
+  // The jump 37 → 215 skips 178 frames; the Lift's own hit stop holds her 4. Launched at 230.
+  { operator: "Rossi", what: "battle skill's wolves", event: /_normal_skill_projhit[2-5]$/, hits: 4, own: { event: /_normal_skill$/, frame: 16, gap: 0 }, until: 110, skipped: 174 },
+  // Launched at 12 and 19; her own hit stop on the slash holds her 1.
+  { operator: "Laevatain", what: "attack 4's projectiles", event: /_attack_5_projhit$/, hits: 2, own: { event: /_attack4$/, frame: 6, gap: 0 }, until: 40, skipped: -1 },
   // The cast's first volley: launched at frames 69, 70, 73, 74, 77 and 78 of it (its window's first tick at 45, the launchers' 24 to 33).
   { operator: "Liino", what: "first volley", event: /_normal_skill_projhit_hit$/, hits: 6, buff: { id: /_liino_atkup_owner$/, frame: 15 }, until: 150 },
 ];
@@ -109,8 +115,8 @@ function main(argv: readonly string[]): void {
         const landed = mine.filter((h) => flight.event.test(h.event) && h.t > s.t - 700 && h.t < s.t + 3500 + ((flight.until ?? 60) - 60) * 100).map((h) => frames(s.t, h.t) + s.shift).filter((f) => f >= 0 && f < (flight.until ?? 60)).slice(0, flight.hits);
         if (landed.length < flight.hits) continue;
         casts++;
-        landed.forEach((f, i) => nth[i]!.push(f));
-        first.push(landed[0]!);
+        landed.forEach((f, i) => nth[i]!.push(f + (flight.skipped ?? 0)));
+        first.push(landed[0]! + (flight.skipped ?? 0));
       }
       if (first.length) fights.push(`${short} ${quantile(first, 0.5).toFixed(1)} (${first.length})`);
     }

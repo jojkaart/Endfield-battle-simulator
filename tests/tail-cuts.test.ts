@@ -90,7 +90,7 @@ describe("unlogged tails (0c14's Rossi)", () => {
   });
 
   it("lands none of its Lift, wolves or bleed; under `kept` they come back", () => {
-    const tail = (hits: typeof replay.hits) => hits.filter((h) => h.operator === ROSSI && h.skillId === SKILL && h.frame >= 1095 && h.frame <= 1120);
+    const tail = (hits: typeof replay.hits) => hits.filter((h) => h.operator === ROSSI && h.skillId === SKILL && h.frame >= 1095 && h.frame <= 1135);
     expect(tail(replay.hits).map((h) => h.hitId)).toEqual([]);
     const kept = logBuffReplay(data, fx, undefined, { assume: { "unlogged-tails": "kept" } }).replay;
     expect(kept.tailCuts).toEqual([]);
