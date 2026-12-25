@@ -51,6 +51,10 @@ goes with it (part 2). Branch: worktree-agent-a0b4333824734450b, base
 - **Weight:** 3
 - **Why it helps:** a timing rule breaks a few far tests nearly every time.
 
+**Outcome (round 127):** done, f53ec183: `lint:changed` names smoke after a timing change until smoke has passed at that
+code, smoke plays search-beams, and the slow files a change reaches are named with their seconds and one command.
+premerge's order stays: short files first would end no premerge earlier, since its verdict comes at the end.
+
 ## 3. The unaided simulation doesn't say when the log's own placement breaks the rule it applies
 
 - **What happened:** the mean got worse with a rule the logs support. The
@@ -105,6 +109,9 @@ goes with it (part 2). Branch: worktree-agent-a0b4333824734450b, base
 - **Weight:** 1
 - **Why it helps:** every engine rule meets it at its first commit.
 
+**Outcome (round 127):** done, bcff6b7a: `--expect` reads a failure's title and its message's first line; 6b95fc41: a
+moved example or kit snapshot says the command that writes it.
+
 ## 6. The answer cache's key doesn't see a data file fetched later
 
 - **What happened:** part 1 added globs to packages/data/tables.json. A
@@ -122,6 +129,10 @@ goes with it (part 2). Branch: worktree-agent-a0b4333824734450b, base
 - **Weight:** 1
 - **Why it helps:** a wrong kept answer would look like a change that does
   nothing.
+
+**Outcome (round 127):** done, aa1c9e6d. It did come back wrong: an answer kept while 52 listed files were missing had
+the same key as with them, and was taken again after the fetch. The keys of kept answers and of test passes now hold which
+listed globs aren't fetched, and a side's data line names them.
 
 ## What worked well
 
