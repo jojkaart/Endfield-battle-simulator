@@ -414,8 +414,11 @@ export function overlay(base: Snapshots, measured: ReadonlyMap<string, Entry>, s
  * job in flight (a worker has one at a time), never looked up by the log's key, and `done` gets that job beside it, an
  * error answer's included (round 71, the round-70-tests-reach-lock report point 2: a map by key would have kept an
  * identity answer under the entry job's cache key). An answer whose key isn't its job's throws.
+ *
+ * A job running past `lateMs` is named on stderr, and again after each `lateMs` more (round 127, the
+ * round-89-ring-hit-stops report point 1: a fight that never ended held the lock an hour without a word).
  */
-export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer, job: MeasureJob) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL): Promise<void> {
+export async function pool(tree: string, jobs: readonly MeasureJob[], workers: number, done: (a: MeasureAnswer, job: MeasureJob) => void, assume: Readonly<Record<string, string>> = {}, cache?: AnswerCache, worker?: URL, lateMs = LATE_JOB_MS): Promise<void> {
   const queue = cache ? jobs.filter((j) => {
     const kept = cache.get(j) as MeasureAnswer | undefined;
     if (kept === undefined) return true;
@@ -428,9 +431,13 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
       // Its young generation (packages/data/src/heap.ts: GC was 14–18% of a replay at the default).
       const w = new Worker(url, { workerData: { tree, assume }, resourceLimits: WORKER_RESOURCE_LIMITS });
       let current: MeasureJob | undefined;
+      let late: NodeJS.Timeout | undefined;
       return new Promise<void>((res, rej) => {
         const next = () => {
+          clearInterval(late);
           current = queue.shift();
+          const [job, start] = [current, performance.now()];
+          if (job) late = setInterval(() => process.stderr.write(`measure: ${isHoldout(job.key) ? "a hold-out log" : job.key} (${job.what}) has run for ${((performance.now() - start) / 60_000).toFixed(0)} min, where the longest take one or two: a fight that never ends?\n`), lateMs).unref();
           if (current) w.postMessage(current);
           else void w.terminate().then(() => res());
         };
@@ -456,6 +463,9 @@ export async function pool(tree: string, jobs: readonly MeasureJob[], workers: n
     }),
   );
 }
+
+/** How long a job runs before pool names it: past any log's time on a loaded machine. */
+const LATE_JOB_MS = 5 * 60_000;
 
 /** The cost of checking a log, for the largest-first order: its time in the last balanced run, else its hit count. */
 export function costs(tree: string, keys: readonly string[]): Map<string, number> {
