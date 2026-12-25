@@ -1,0 +1,90 @@
+zhuangfy attack2 flight (2026-12-25): Zhuang Fangyi's attack 2 lands her two swords at frame 24, not at their launch.
+
+Base: d23d3b7ca4d244372c412b20c61369f7122f9101
+
+What it does: the kit's swords stand at their measured flight (launch 2, landing 24: 58 casts in 7 logs, median 24.3,
+quarters 21.2-25.3, by fight 15.0 to 28.6; scripts/probes/timing/flight-times.ts). In logcasts.ts placeWith,
+unflownStart starts a cast whose projectile came sooner than its median flight from its first hit that doesn't fly
+(c6d8 17.73 s: her attack 2's swords 11 frames after the start its range hits give).
+
+Measured (round 128, apart from the other flights): development unchanged; the hold-outs plain 75.3 -> 74.9%, mean
+|damage error| 2.9 -> 3.5%, all of it one kit fight (67 plain hits fewer, one ultimate more in the replay).
+
+Held back, not refuted: the flight is as well measured as attack 3's. What breaks in that fight isn't known: 154 copies
+of her seven development fights (swords moved, dropped or jittered, range hits dropped, her ultimate's event moved, basic
+hits dropped at random) give the same totals and ultimates with it as without. What would make it work: a development
+log where her attack 2's flight costs a replay its ultimate; look there at what makes one of her ultimate_skill events a
+cast instead of Empyrean's end. In a simulation the swords land 22 frames early until then, their damage the same.
+
+diff --git a/packages/data/kits/operators/chr_0030_zhuangfy.json b/packages/data/kits/operators/chr_0030_zhuangfy.json
+index c4262ac9..1c8856d0 100644
+--- a/packages/data/kits/operators/chr_0030_zhuangfy.json
++++ b/packages/data/kits/operators/chr_0030_zhuangfy.json
+@@ -611,6 +611,7 @@
+   },
+   {
+    "skillId": "chr_0030_zhuangfy_attack2",
++   "dataOverride": { "lands chr_0030_zhuangfy_attack2_sword_projhit": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit." },
+    "label": "Basic attack 2",
+    "damageType": "basic",
+    "available": {
+@@ -624,7 +625,16 @@
+      "id": "sword",
+      "scale": [
+       "atk_scale_sword"
+-     ]
++     ],
++     "frames": [
++      24,
++      24
++     ],
++     "launch": 2,
++     "detached": true,
++     "events": ["chr_0030_zhuangfy_attack2_sword_projhit"],
++     "dataOverride": { "frames": "The landing, not the launch: the swords leave at frame 2 and the data has no speed for them; the logs land them at frame 24 (see the note)." },
++     "note": "Both swords' flight from the logs (round 128): 58 casts in 7 logs, each start from the cast's own first abilityrange hit (frame 15), which doesn't fly: the first sword a median 24.3 frames after the start (quarters 21.2–25.3, tenths 15.0–27.8), both together. The skill saves the distance (`sword_dist`) and sends them at least 14 m far, so at ordinary distances the flight hardly follows it. scripts/probes/timing/flight-times.ts."
+     },
+     {
+      "id": "range",
+diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
+index e5773d0b..ca04f5cd 100644
+--- a/packages/logs/src/logcasts.ts
++++ b/packages/logs/src/logcasts.ts
+@@ -1563,7 +1563,26 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
+       const timing = data.skills[g.skillId]?.timing;
+       const frame = first ? pressedFrame(g, first.frame) : 0;
+       const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
+-      return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? heldOthers.filter((x) => x.kind !== "combo") : heldOthers, eventsOf(g), breaks);
++      if (fromEvent !== null) return { start: fromEvent, fromEvent: true };
++      const at = newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? heldOthers.filter((x) => x.kind !== "combo") : heldOthers, eventsOf(g), breaks);
++      const near = first && g.kind === "basic" ? unflownStart(g, h, first) : null;
++      return near !== null && near > at.start ? { start: near } : at;
++    };
++    // Where a cast starts that a projectile's hit opens before its frame, which is its median flight's (KitHit.launch well
++    // before the landing: the enemy stood nearer): from the cast's first hit that doesn't fly, where the projectile had
++    // left by its own hit then. c6d80590f5ea: Zhuang Fangyi's attack 2 swords at 17.73 s, 11 frames after the start its
++    // range hits from 17.86 s give (frames 15, 24, 27, 30), where they need 24 on the median.
++    const unflownStart = (g: Group, h: LogHit, first: Slot): number | null => {
++      if (!first.hits.every((x) => x.thrown && x.launch !== undefined && x.launch + FLIGHT_FRAMES <= first.frame)) return null;
++      const sure = g.hits.flatMap((x) => {
++        const frame = Math.min(...(loggedFrames(x) ?? [Infinity]));
++        return Number.isFinite(frame) && (x.launch ?? frame) === frame ? [{ x, frame }] : [];
++      }).sort((a, b) => a.frame - b.frame)[0];
++      if (!sure) return null;
++      const next = mine.find((y) => y.t >= h.t && y.t <= h.t + msOf(first.frame) && sure.x.events.includes(y.event));
++      if (!next) return null;
++      const start = castStart(next.t, sure.frame, heldOthers, [], breaks);
++      return start + msOf(Math.max(...first.hits.map((x) => x.launch as number))) <= h.t ? start : null;
+     };
+     /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
+     const pass = (starts: ReadonlyMap<string, readonly number[]> | null) => {
+@@ -2511,6 +2530,9 @@ function allHits(groups: readonly Group[], key: string): KitHit[] {
+ /** How many frames before a trigger's logged firing its landing's start may be read (the log's ms grain: choose). */
+ const FIRED_GRAIN_FRAMES = 4;
+ 
++/** A hit that lands this long (frames) after its projectile left has flown (unflownStart): its frame is a median, not the data's. */
++const FLIGHT_FRAMES = 6;
++
+ /** How far a cast's start may be from its anchor's (a skill's own cast placed from another key, or the skill a trigger fires on). */
+ const ANCHOR_MS = 1500;
+ 
