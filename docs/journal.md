@@ -4,9 +4,59 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 483 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 484 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Round 132: what a change breaks, asked for early and found in one run
+
+Goal: seven friction points of rounds 124, 128 and 129 with one theme: what a change breaks shows only in premerge, one
+failure at a time, 15 to 30 minutes each.
+
+**Two causes underneath.** What was at risk was only named, in lines of up to 319 test files in the middle of
+lint:changed's output, and smoke, the tests that play whole fights, was asked for after a timing rule but not after a
+kit or the lean core. And tests of the tools pinned what one fight of today's kits happens to deal, so a right change
+turned them red.
+
+**What was done**
+
+- smoke runs the slot, rule-list and repair tests too, each part to its end whatever failed before (50 → 53 files,
+  179 s here at a load of 5), and lint:changed asks for it after a changed kit or lean core as after a timing rule.
+- The files lint:changed leaves are its last line: how many, how long, one command. Where they are much of the suites,
+  that is `premerge --only test,logs` before the last measure: every failure in one run, its passes premerge's.
+- The made-up kits' fights about who acts when (600) run at lint:changed for a changed timing rule, compiler or core
+  (tests/lean-made-up-fights.test.ts). The file fails at 21c6cb75, the commit round 129 had to undo, and passes at 62a59c1f.
+- repair's test compares with the total of the same code; the ladder's test says when its fight no longer shows the cut.
+- ESLint refuses `vi.mock`, whose module stays mocked for the worker's later files; the guard refuses a job started with `&`.
+- What a taken jump's frame says stands at the field in both engines, no more: only a teammate's pause reads it as "how
+  long ago", so two fields weren't clearer.
+
+**Against the past** (the premerges kept since 2026-12-24, eight red suite runs, 63 min, 12 failing files): smoke as it is
+now has 5 of them (search-beams, repair, rule-searches, slot, the synchronized loop) and the `vi.mock` rule prevents one
+(rule-searches again). Four of the eight runs would have been green, 30 min. The other 6 (account, policy-combo-cue,
+unaided, a pending log, the core's mutations and its random lists) only the early run of both suites finds, all at once.
+**Added to an ordinary lint:changed:** nothing; for a changed timing rule, compiler or core about 20 s (32 at a load of 6.5).
+Smoke would not have been asked for by name alone: it still has to be run.
+
+**Declined**
+
+- A record of the kits each test plays (round 129 point 1a's own suggestion): a hook in both engines, and by name one
+  kit already leads to 104 files. The tests that play whole fights are the group that matters.
+- A helper that takes the first of several fights that shows a condition (1b): it fits one of the three tests; the other
+  two needed another list and another kit.
+- One function for the frame a skill is on (point 2b): it moves both engines, and belongs with known model error 9.
+- `measure --clean` (point 4): measuring an uncommitted tree is its normal use, and premerge refuses one in seconds. One
+  sentence for CLAUDE.md instead: read a commit's answer before the next call.
+- New double counts in measure, and its test files by what got worse (round 128 point 1): one episode; the early run has both.
+- A script for two test files in a given order, and the files that ran before a failing one (round 128 point 4b, 4c): with `vi.mock`
+  refused, no known way is left for one file to reach another but the switches tests/setup-shared-data.ts names.
+- premerge running the likely files first and stopping at a red: in the same history about 23 min won and 8 lost, and
+  one failure at a time again.
+
+Round 124's points 2 and 5 were done in round 127; the first is carried on here.
+
+**Dead end:** the made-up fights say nothing of round 124's red (they pass at bac1e955): its fault was in the random
+lists' cues, which stay in the logs suite (92 s).
 
 ## 2026-12-25: Round 130: the team pages' numbers by script
 
@@ -656,35 +706,3 @@ Liino), and the Finishers' count.
 - **Dead end that led on:** the overlapping ultimates' stops, "held for
   both or for their union?": the logs say they don't overlap at all; the
   rule is the round's second part.
-
-## 2026-12-25: Round 124: an ultimate logged after another operator's stop
-
-Goal: f00d's unaided run was −30.9%; its first cause was Laevatain's
-ultimate, placed 2 s late.
-
-- **The rule** (packages/logs ultimateevent.ts `ultimateEventRead`): a
-  hitless ultimate's cast event is its press or its stop's end. Where
-  another's stop covers half of its own, it was always read as the press.
-  Now, where that other stop has ended and a teammate's hit comes well
-  inside the stop a start at the event would make, it is the stop's end.
-- **Against round 41's dropped diff**
-  (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff): that one
-  read events still inside the other stop the same way (dbae's Xaihi).
-  They show the same evidence and are read wrongly still; the placement
-  then moves Liino's stop to where her beats refute it, so they stay out.
-- **Moved, 2 casts of the development logs:** f00d 60.78 s, plain 855 →
-  870, unaided −30.9 → −7.3%, an ultimate 140 energy short no longer is,
-  Twilight on its own clock now has the kit's 15 s inside. 04d4 139.87 s,
-  plain 919 → 920, but landings of triggers, statuses and teammates' own
-  that the log lacks 13 → 15, and Snowshine's hit at 140.06 s reads 603
-  for 507, as Purrchena's projectile now lands 0.3 s early (at 358.52 s
-  too). The hold-outs unchanged.
-- **What it uncovered:** f00d's damage 0.1 → −0.5%, one burst of Si's.
-  About 2 s of hold is missing before 65.6 s, near the 1.93 s during which
-  the two ultimates' stops overlap (docs/open-problems.md "f00d's clocks").
-- The review (another agent) found that a start clamped to the other
-  stop's start let the new stop run past the event; fixed with a made-up
-  case as a test. The older branch beside it (logged at the other stop's
-  end) did the same and takes the same fix: one cast, 4d60's Zhuang Fangyi
-  at 157.42 s, plain 989 → 991, damage +1.7 → +1.5%; no other development
-  log and no hold-out moves.

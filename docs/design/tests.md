@@ -635,8 +635,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
 
   A test of the tools that needs a fight to show something (a cut only one
   player makes) reads the number it compares with from the same code, or
-  says in the failure that the fight no longer shows it: of the four red
-  files of rounds 128 and 129 that a kit's timing turned, none was a fault.
+  says in the failure that the fight no longer shows it: the four such
+  files that a kit's timing turned red in rounds 128 and 129 (repair,
+  rule-searches, slot, the synchronized loop) had found no fault.
   `smoke -- --examples` plays the examples alone and ends `EFSIM-DONE
   smoke-examples` (round 127). `efsim repair
   <scenario> --write` for an example that stops playing. Since round 48

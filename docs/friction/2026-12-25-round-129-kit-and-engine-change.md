@@ -35,6 +35,10 @@ merged in defd59c8. Times are the commits' and logs' (UTC).
 - **Why it helps:** the kit's own commit runs them, seconds each but for the loop
   (a minute), instead of a premerge that fails at the end.
 
+Closed by round 132, 0fad5859 and 48ae2aff: smoke has the slot, rule-list and repair tests, and lint:changed asks for it
+after a changed kit. No record of the kits a test plays, and no helper that takes the first fight that shows something: it
+fits one of the three tests (the journal entry says why).
+
 ## 2. A taken jump's frame is read for two things, and every check but one missed it
 
 - **What happened:** the code review asked for two lines: a stop leaves the frame of
@@ -62,6 +66,9 @@ merged in defd59c8. Times are the commits' and logs' (UTC).
 - **Weight:** 3
 - **Why it helps:** (a) alone would have stopped the wrong commit before it was one,
   for under a minute, instead of a measure or a premerge later. (b) moves the engine and needs its own measure.
+
+Closed by round 132 but for (b): b4faa989, the made-up fights at lint:changed (the file fails at 21c6cb75); 60978006, the
+line at both fields. (b) moves both engines: with known model error 9.
 
 ## 3. "The same list at these commits" is a script written again each round
 
@@ -99,6 +106,9 @@ merged in defd59c8. Times are the commits' and logs' (UTC).
 - **Files:** scripts/measure.ts, CLAUDE.md
 - **Why it helps:** a final measure can't stand on code no commit has.
 
+Declined by round 132: measuring an uncommitted tree is measure's normal use, and premerge refuses one in seconds. CLAUDE.md
+gets the sentence: read a commit's answer before the next call.
+
 ## 5. The guard lets `&` through
 
 - **What happened:** CLAUDE.md forbids `&`, and so did my brief. I still started
@@ -111,6 +121,8 @@ merged in defd59c8. Times are the commits' and logs' (UTC).
 - **Files:** scripts/bash-guard.ts, tests/bash-guard.test.ts
 - **Why it helps:** such a job can't be stopped by its id and dies unseen with the
   container.
+
+Closed by round 132, e137631e: refused, with the background mode named.
 
 ## 6. Numbers whose scripts go with the worktree
 
