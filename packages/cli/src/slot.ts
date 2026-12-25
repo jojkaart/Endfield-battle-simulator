@@ -303,7 +303,12 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     ranked.map(({ label, list, fights: [one, two] }) => ({ label, list, scenario: one as TimelineScenario, ...(two && { alsoScenario: two }) })),
     { ...play, seeds: TABLE_SEEDS, firstSeed: TABLE_SEED, ...(second && { also: { scenario: second, label: SECOND_START } }) },
   );
-  const notes = ranked.flatMap(({ row: { who, name } }) => (who === null || who === slot || roster.get(who)?.note === undefined ? [] : [`  ${name}: ${roster.get(who)?.note}`]));
+  const noted = new Map<string, string[]>();
+  for (const { who, name } of ranked.map(({ row }) => row)) {
+    const note = who === null || who === slot ? undefined : roster.get(who)?.note;
+    if (note !== undefined) noted.set(note, [...(noted.get(note) ?? []), name]);
+  }
+  const notes = [...noted].map(([note, names]) => `  ${names.join(", ")}: ${note}`);
   const unplayed = rows.filter(({ searched }) => searched.size === 0).map(({ name }) => name);
   return [
     `Who fits ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}?`,

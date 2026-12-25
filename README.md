@@ -13,6 +13,8 @@ are checked hit by hit against real battle logs.
   included (`efsim rules --contribution`);
 - find a strong rotation, or a simple rule list a player can follow, for a
   fixed team;
+- see who else of your operators would fit a slot of a team, each with a
+  rule list searched for them (`efsim slot`);
 - see which gear suits each operator, from the logs' loadouts or the
   whole game's gear, with the rule list re-searched for it and played by
   a simulated casual player (`efsim gear-loop`).
@@ -21,9 +23,8 @@ Worked examples, a page per team: [docs/teams/](docs/teams/), the newest
 [Si, Mimino, Rossi, Akekuri](docs/teams/si-mimino-rossi-akekuri.md) with every
 owned operator ranked in one slot.
 
-**Not (yet) for:** searching across team compositions on its own, which is
-planned but not built (a slot's candidates are compared by hand, one search
-each). There is no web interface. The rankings are not yet verified
+**Not (yet) for:** searching across whole team compositions, which is
+planned but not built (one slot at a time is). There is no web interface. The rankings are not yet verified
 enough to trust blindly (see Accuracy).
 
 ## Status (December 2026)
@@ -215,6 +216,7 @@ npm run efsim -- compare examples/laevatain-forgeborn.json examples/laevatain-um
 npm run efsim -- simulate examples/typhoeus-arcane-liino-kay.scenario.json --verbose   # a rotation, hit by hit
 npm run efsim -- search examples/laevatain-solo.scenario.json             # beam search for a rotation
 npm run efsim -- rules examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json
+npm run efsim -- slot examples/ink-melt.scenario.json examples/ink-melt.rules.json --slot Wulfgard --with Liino --with Akekuri   # who fits his slot? (minutes; without --with the whole roster, most of an hour)
 npm run efsim -- gear examples/typhoeus-arcane-liino-kay.scenario.json    # gear from logged loadouts
 npm run efsim -- gear-loop examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json --out scratch/kay.rules.json   # gear and rules in turn, a casual player (minutes)
 npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # a logged fight against the engine

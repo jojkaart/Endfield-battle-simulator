@@ -4,9 +4,40 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 473 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 474 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-25: Round 125: efsim slot, who fits this slot of the team
+
+**Goal.** The plan of [the entry before](journal/2026-12-25-04-round-125-the-plan-efsim-slot-who-fits-this-slot-of-the-team.md)
+built: one command for "who would be better here?".
+
+**Done.** `efsim slot` (cli slot.ts; docs/design/rules.md "Who fits this slot"), with the owner's 30 operators
+in examples/roster.json. The guided search, `SearchRuns`, the example checks and `rulesTable` are used as they were.
+In guided.ts, whether a search's list is refused is now said in one place, and `keptList` gives the list to go on with.
+
+**The proof**, on the two slots answered by hand, with every list known for them kept out of the command's sight: the
+found lists were 4.7% short of the best known at most (Arcane beside Si), and beat it for Akekuri, Arcane, Wulfgard and
+nobody in Ink Melt. Whole roster: 42 min on Ink Melt, 36 on the Si team for the casual player. The order at the top is the
+hand-made one: Liino, Akekuri, then Perlica above Gilberta, whose hand-made list had been the weak one; Gilberta, then
+Pogranichnik. No team page quotes these yet: round 124 may change a rule on ultimates that overlap.
+
+**What the first full runs showed**, both mended before the second:
+- A refused search went back to its input as written, without the guards the search itself had put in so that no press cuts
+  an ultimate short. Liino's list beside Si came back failing the example checks.
+- The second search often began with the first one's start in other words (a rule elsewhere, a condition that never
+  matters). A start is now told by what it deals, seed by seed.
+
+**Worth knowing.** On a finished list a guided search mostly keeps nothing (Si team, first pass: 25 of 28), so the row is
+the list carried over; it is the pool and the second search that find more. And the search may sell DPS for plainness:
+Arcane's list beside Si lost 5% for 48 points of complexity. The table shows both numbers.
+
+**Not found by a test, older than this round:** in tests/lean-rulefight.test.ts "names no press after which nothing would
+have read the buff, though it ends it" passes with its own rule broken; another test of the file notices.
+
+**Not done:** both players in one run (one a run, as settled), a cheap first pass that drops candidates (Da Pan was 21st
+of 28 after the first pass on Ink Melt and is 12th at the end).
 
 ## 2026-12-25: Round 125, the plan: efsim slot, who fits this slot of the team
 
@@ -650,30 +681,3 @@ doing, and round 117 found that this number decides between lists.
 Beware: the timing tests of the player are written against a glance (10 frames
 of the test's player) now. Where a real skill lasts longer than a glance a test
 needs a slower one to see it (tests/noticing.test.ts `slow`).
-
-## 2026-12-24: Round 120: the README says how accurate each operator and stage is, and why not
-
-Goal (the owner): the README's accuracy broken down by operator and by stage,
-with where the error comes from when that is understood.
-
-- **Two tables in README.md**, written by scripts/readme-accuracy.ts from the
-  verdict snapshots (`npm run accuracy` and snapshots:update run it), the words
-  from docs/accuracy-causes.json, each with the link that backs it and the error
-  it was written at. The script names the words to read again once the error has
-  moved by half and more than a point. A script of its own because the pending
-  logs' check imports accuracy.ts: every edit there replays those logs.
-- **Sorted by error**, the largest first: the reader asks what not to trust yet,
-  and a name is found by searching. The middle fight stands beside the average,
-  since one fight makes most of the large averages. The two Endministrators are
-  one row. A stage has its own row from five fights or 3%.
-- **Found on the way** (open-problems "Mimino", "Tangtang's and Pogranichnik's",
-  "Gilberta and Camille"): Tower 22's hits at a tenth of their value are its
-  boss's jade orbs, whose DMG Reduction the stage's text ends with a Stagger: all
-  257 such hits lie outside the logged Staggers. That is nearly all of Mimino's
-  error and much of Lifeng's and the Endministrator's. Rossi's worst fight and
-  one of Gilberta's worst are one stack of Link given to the wrong ultimate.
-- **The unaided simulation** isn't in the tables: its runs aren't in the
-  snapshots. One dated sentence instead (−25.3% on the mean fight).
-- **Not understood**, above 3%: Pogranichnik's late Shieldguards, Lifeng in 4aa7,
-  Tangtang's spouts after a dive, Akekuri's one Heat Burst (on the roadmap).
-- README.md lost its dated list of past accuracy fixes: they are in this journal.
