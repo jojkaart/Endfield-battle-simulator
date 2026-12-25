@@ -1,5 +1,5 @@
 // What a made-up fight of who acts, when, and what a cast's path is, is made of (`node scripts/lean.ts random --made-up
-// --paths`; played by lean-made-up.ts): jumps under conditions, ends, launched and detached hits, stops that overlap,
+// --paths`; played by lean-made-up.ts): jumps under conditions, ends, channels, launched and detached hits, stops that overlap,
 // triggers that wait, end or move their operator's skill, cooldown groups, combo windows and chains. Every other fight
 // presses at given frames, whatever a press would wait for; in the others each press comes as soon as it can. Nothing is
 // on the enemy but debuffs: that is what lean-made-up.ts's own fights are about.
@@ -74,7 +74,8 @@ export function pathsFight(draw: Draw): MadeUp {
     const { timing: jumps, ...way } = often(40) ? path(kind) : {};
     const exclusiveFrames = one([8, 15, 25]);
     const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}) }] : [];
-    const timing = { exclusiveFrames, durationFrames: exclusiveFrames + one([0, 10, 30]), slowdowns, ...maybe(10, () => ({ ends: [one([10, 20])] })), ...jumps, ...more.timing };
+    const channel = () => ({ from: one([0, 4, 10]), to: one([14, 20, 28]), cantCastSkill: true, cantSwitch: false, ...maybe(30, () => ({ finisher: true as const })) });
+    const timing = { exclusiveFrames, durationFrames: exclusiveFrames + one([0, 10, 30]), slowdowns, ...maybe(10, () => ({ ends: [one([10, 20])] })), ...maybe(25, () => ({ channels: [channel()] })), ...jumps, ...more.timing };
     return { hits: [hit(), hit()].slice(draw(2)), ...way, ...more, kind, timing };
   };
   const stop = (scale: number, frames: number) => new Array<number>(frames).fill(scale);

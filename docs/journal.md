@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 484 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 485 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -66,6 +66,66 @@ the strong ones did.
 
 **Next:** `complexity` counts each "press it when lit" as a rule of its own, though
 they are one key and one habit: a list with all four pays for it in every search.
+
+## 2026-12-25: Round 132: what a change breaks, asked for early and found in one run
+
+Goal: seven friction points of rounds 124, 128 and 129 with one theme: what a change breaks shows only in premerge, one
+failure at a time, 15 to 30 minutes each.
+
+**Two causes underneath.** What was at risk was only named, in lines of up to 319 test files in the middle of
+lint:changed's output, and smoke, the tests that play whole fights, was asked for after a timing rule but not after a
+kit or the lean core. And tests of the tools pinned what one fight of today's kits happens to deal, so a right change
+turned them red. Of these the ladder's test (tests/rule-searches.test.ts, "has no rung on which its own player cuts an
+ultimate short") still depends on today's kits: another change can take its cut away, and it then says so and asks for
+another list.
+
+**What was done**
+
+- smoke runs the slot, rule-list and repair tests too, each part to its end whatever failed before (50 → 53 files,
+  179 s here at a load of 5).
+- lint:changed ends with what is still to run. For a change that moves fights (a timing rule, a kit, the lean core) these are
+  always two commands in order: smoke, then `premerge --only test,logs` before the last measure, every failure in one
+  run, its passes premerge's. For any other change, the files it reaches without a pass: a few by name, more by that run.
+  smoke names the same command, in place of two without the lock.
+- The made-up kits' fights about who acts when (600) run at lint:changed for a changed timing rule, compiler or core
+  (tests/lean-made-up-fights.test.ts). The file fails at 21c6cb75, the commit round 129 had to undo, and passes at 62a59c1f.
+  A quarter of their skills have a channel now, round 129's case: 1,000 fights, one different, as meant.
+- repair's test compares with the total of the same code; the ladder's test says when its fight no longer shows the cut.
+- ESLint refuses `vi.mock`, whose module stays mocked for the worker's later files; the guard refuses a job started with `&`.
+- What a taken jump's frame says stands at the field in both engines, no more: only a teammate's pause reads it as "how
+  long ago", so two fields weren't clearer.
+
+**Against the past** (the premerges kept since 2026-12-24, eight red suite runs, 63 min, 12 failing files): smoke as it is
+now has 5 of them (search-beams, repair, rule-searches, slot, the synchronized loop) and the `vi.mock` rule prevents one
+(rule-searches again). Four of the eight runs would have been green, 30 min. The other 6 (account, policy-combo-cue,
+unaided, a pending log, the core's mutations and its random lists) only the early run of both suites finds, all at once.
+**Added to an ordinary lint:changed:** nothing; for a changed timing rule, compiler or core about 20 s (32 at a load of 6.5).
+Both runs still have to be started by whoever makes the change.
+
+**The code review** found that the last line said nothing of the early run for a kit alone, where nothing names a test,
+though six of the twelve files are found by it only; that smoke named other commands for it; that repair's second test took any total;
+that no made-up kit had a channel though a doc said so; and `&` in arithmetic and a `case` refused. All fixed. Four faults
+put in (a channel's frame in a stop, no channels in the core, the two others) are each noticed.
+
+**Declined**
+
+- A record of the kits each test plays (round 129 point 1a's own suggestion): a hook in both engines, and by name one
+  kit already leads to 104 files. The tests that play whole fights are the group that matters.
+- A helper that takes the first of several fights that shows a condition (1b): it fits one of the three tests; the other
+  two needed another list and another kit.
+- One function for the frame a skill is on (point 2b): it moves both engines, and belongs with known model error 9.
+- `measure --clean` (point 4): measuring an uncommitted tree is its normal use, and premerge refuses one in seconds. One
+  sentence for CLAUDE.md instead: read a commit's answer before the next call.
+- New double counts in measure, and its test files by what got worse (round 128 point 1): one episode; the early run has both.
+- A script for two test files in a given order, and the files that ran before a failing one (round 128 point 4b, 4c): with `vi.mock`
+  refused, no known way is left for one file to reach another but the switches tests/setup-shared-data.ts names.
+- premerge running the likely files first and stopping at a red: in the same history about 23 min won and 8 lost, and
+  one failure at a time again.
+
+Round 124's points 2 and 5 were done in round 127; the first is carried on here.
+
+**Dead end:** the made-up fights say nothing of round 124's red (they pass at bac1e955): its fault was in the random
+lists' cues, which stay in the logs suite (92 s).
 
 ## 2026-12-25: Round 130: the team pages' numbers by script
 
@@ -684,34 +744,3 @@ seeds) and 2.15% ± 0.19 to her precise one (78,570 → 80,257).
   default; a controlled incumbent's place is tried with each of the new team controlled; Laevatain's row says why it is
   odd. No third start and no battle skill after a combo: the review measured both, neither is worth it.
 - `carried` and the search from a list are plain functions, for a table of what each operator is worth.
-
-## 2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again
-
-Goal: the icon queue's refused presses in the unaided runs (Arclight,
-Liino), and the Finishers' count.
-
-- **A new sign of an icon that isn't there.** Two icons come up on one
-  frame, one is pressed and the other stays: the one that stays should be
-  the later in the order the fight's other such pairs show. Over the
-  development logs 8 do and 27 don't. Ten of the 27 are Liino's, 8 of them
-  in 4bfc and 9d9b; without her Cosmovoice windows those two have 2.
-- **Decided: kit assumption liino-combo-cosmovoice is `vocalist-only`**
-  (docs/in-game-tests.md test 129 says on what; the lead's decision). No
-  verdict of the log check or the hold-outs moves. The 28 unaided fights
-  with her −20.6 → −17.4%.
-- **What it costs the teams with her** (32 seeds, both starts): the Kay
-  team's list −1.56% ± 0.51 (92,414 → 90,976), the Perlica team's −1.41%
-  ± 0.27 (80,469 → 79,330); their casual lists −0.3 to −1.0% (128 seeds).
-  Every one of these lists has one rule for her combo, on its icon, so
-  none is broken by it. Their pages' tables are of before.
-- The Perlica team's 60 s example lost its one combo of hers in
-  Cosmovoice: 5,412,799 → 5,371,793.
-- **The Finishers on an enemy not Staggered yet: 22 → 14**, by the bosses'
-  weakness values: late Staggers, no rule of their own.
-- **Not explained:** the other 17, of them Tangtang's 6 and Perlica's 5.
-  Perlica's come from both of Zhuang Fangyi's attacks that light her
-  combo; the same attacks' windows are pressed elsewhere (36 of 45).
-  Arclight's queue-held presses have no such sign of their own.
-- **Dead end that led on:** the overlapping ultimates' stops, "held for
-  both or for their union?": the logs say they don't overlap at all; the
-  rule is the round's second part.

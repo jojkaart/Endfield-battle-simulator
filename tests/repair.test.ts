@@ -84,7 +84,7 @@ describe("efsim repair", () => {
     expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 780, from: 768 });
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, assume, against: { ref: "there", starts: there.starts } });
-    expect(report).toMatch(/repaired against there: one step set to its start there; total 1,340,100\./);
+    expect(report).toContain(`repaired against there: one step set to its start there; total ${Math.round(simulate(data, read(zero)).total).toLocaleString("en-US")}.`);
     expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26 s \(here it started at 25\.6 s\)$/m);
     expect(simulate(data, read(out)).total).toBeCloseTo(simulate(data, read(zero)).total, 3);
     // No start there that plays: the usual repair, said so.
@@ -117,7 +117,7 @@ describe("efsim repair", () => {
     expect(total).toBeGreaterThan(fixed.repairOnly);
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, reorder: {} });
-    expect(report).toMatch(/reordered: 1 reorder\(s\), then 0 step\(s\) moved, 0 dropped; total 325,595 \(the usual repair [\d,]+\)\./);
+    expect(report).toContain(`reordered: 1 reorder(s), then 0 step(s) moved, 0 dropped; total ${Math.round(total).toLocaleString("en-US")} (the usual repair ${Math.round(fixed.repairOnly).toLocaleString("en-US")}).`);
     expect(report).toMatch(/^ {2}before {2}step 6 \(Estella chr_0021_whiten_combo_skill at 6\.3 s\) → before step 3 \(Gilberta chr_0013_aglina_combo_skill\), untimed: at 2\.8 s$/m);
     expect(simulate(data, readScenario(out)).total).toBeCloseTo(total, 3);
     // Without --reorder, the usual repair, as before.

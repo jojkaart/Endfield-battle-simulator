@@ -98,6 +98,17 @@ export default tseslint.config(
     },
   },
   {
+    // Test files share a worker's modules (vitest.config.ts: isolate false): a mock stays in them for the files after it,
+    // and which those are changes from run to run (round 128: a premerge red over a file that passed alone).
+    files: ["tests/**/*.ts"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        ...["mock", "doMock"].map((property) => ({ object: "vi", property, message: "It outlives this file. vi.spyOn and afterEach(vi.restoreAllMocks), or stand-ins that call the real function again after mockReset in afterAll, with an eslint-disable (tests/slot.test.ts)." })),
+      ],
+    },
+  },
+  {
     // The probes are linted (round 42, the backlog-after-round-40 point 6: three probes read a renamed field for a
     // round, and `npx eslint scripts/probes/` was refused as ignored), without the strict rules a one-off reading of
     // the logs keeps breaking for no gain: non-null assertions, `any`, comma expressions, a value assigned before a

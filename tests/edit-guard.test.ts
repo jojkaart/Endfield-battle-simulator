@@ -225,6 +225,11 @@ describe("scripts/bash-guard.ts", () => {
     for (const c of ["python3 -I scratch/patch.py", "python3 -I -c \"print(1)\"", "node scratch/x.ts --flag", "node scripts/edit.ts scratch/e.txt", "git commit -F scratch/msg.txt -- docs", "npx vitest run tests/x.test.ts -t \"a << b\"".replace("<< b", "<<1"), "echo $((1 << 2))", "bash scratch/x.sh"]) expect(refusal(c), c).toBeUndefined();
   });
 
+  it("refuses a job started with &, and no other use of the sign", () => {
+    for (const c of ["node scratch/a.ts 5 &", "node a.ts & node b.ts & wait", "node a.ts > a.log 2>&1 &", "(sleep 5; ls)&", "nohup node a.ts&", "node a.ts & # later", "ls\nnode a.ts &\nls"]) expect(refusal(c), c).toMatch(/^a job started with &/);
+    for (const c of ["ls && ls", "ls 2>&1 | tail", "ls &> a.log", "ls &>> a.log", "ls >& a.log", "ls |& tail", "cat <&3", "rg 'a & b' docs", 'rg "a & b" docs', "echo a \\& b", "ls # a & b", "curl 'http://x/?a=1&b=2'", "echo a#b && ls", "echo $((5 & 3))", "echo $(( (a & b) | (c & (d | 1)) ))", "if (( x & 1 )); then ls; fi", "case $x in a) ls ;& b) ls ;;& c) ls ;; esac", 'echo "$(rg "a & b" docs)"', 'echo "$(rg "(a & b)" docs) $(ls)"']) expect(refusal(c), c).toBeUndefined();
+  });
+
   // Round 32 (the round-33-stages report point 1): `ls … | head` on the raw-detail cache printed hold-out battle ids.
   it("refuses a command naming the raw-detail cache or a hold-out path, but not an excluding pathspec", () => {
     const cache = "node_modules/.cache/efsim/zmdlogs";
