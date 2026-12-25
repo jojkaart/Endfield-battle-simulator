@@ -1,0 +1,22 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Liino, Ardelia for the precise player: one guided search from Ink Melt's list with Liino in Wulfgard's place (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). 72,008 DPS over 300 s, the mean of both starts, 64 seeds from 70001 (2026-12-25).",
+  "opener": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Si", "cast": "battle"}, {"operator": "Laevatain", "cast": "battle"}],
+  "rules": [
+    {"when": {"not": {"combo": "Liino"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"buff": {"operator": "Liino", "buff": "cosmovoice_amp"}}, "do": {"operator": "Si", "cast": "battle", "shows": "Initial Stroke"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"not": {"infliction": {"element": "heat"}}}]}, "do": {"operator": "Liino", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"status": "combustion"}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"staggered": true}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"all": [{"status": "corrosion"}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Liino"}, {"any": [{"status": "corrosion"}, {"stagger": {"below": 30}}]}]}, "do": [{"operator": "Ardelia", "cast": "battle"}, {"operator": "Liino", "cast": "combo"}]},
+    {"when": {"combo": "Ardelia"}, "do": [{"operator": "Si", "cast": "battle"}, {"operator": "Ardelia", "cast": "combo"}]},
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"infliction": {"element": "heat"}}]}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"not": {"buff": {"operator": "Si", "buff": "inksoul"}}}]}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}}
+  ]
+}
