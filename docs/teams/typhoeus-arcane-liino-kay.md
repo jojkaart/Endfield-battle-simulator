@@ -242,7 +242,8 @@ ground: **+1.6% ± 0.2<!--stronger/casual casual-->** for a casual player, +2.5%
 - **Arcane's ultimate with Nature on the enemy.** Whichever part her button
   shows.
 
-As a list, the first that applies:
+As a list, the first that applies. The combo key fires the combo that lit up first, so the combo lines aren't an order
+among combos: a line's place says only which other presses go before it.
 
 1. Typhoeus's combo when it lights up, then Arcane's battle skill, then Arcane's
    combo, as one movement.

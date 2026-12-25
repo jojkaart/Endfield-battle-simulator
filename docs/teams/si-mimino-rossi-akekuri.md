@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 21df2d4a with uncommitted changes; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=28d5bbf1b9 builds=930bdbf628 player=b4c416fd1a kits=b4431bdf26 core=f288fa54ac -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at b7bebdac with uncommitted changes; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=b21f648ece builds=930bdbf628 player=b4c416fd1a kits=4e0c1cbebb core=f288fa54ac -->
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 **In short** (round 126, 2026-12-25): new lists, found with one ultimate at a time.
@@ -6,8 +6,8 @@ For a casual player [8 plain rules beside Mimino](#with-mimino), 66,742<!--mimin
 300 s, and [9 beside Gilberta](#with-gilberta), 75,249<!--gilberta casual--> (+12.7%<!--gilberta/mimino casual-->). For a player who
 reacts to everything in 0.3 s lists of their own, 88,308<!--mimino-fast tight--> beside
 [Mimino](#if-you-react-fast-beside-mimino) and 101,636<!--gilberta-fast tight--> beside
-[Gilberta](#if-you-react-fast-beside-gilberta), where there are also [nine plain
-rules](#the-plain-one-nine-rules) for fast reactions. The two casual ones are the
+[Gilberta](#if-you-react-fast-beside-gilberta), where there are also [six plain
+rules](#the-plain-one-six-rules) for fast reactions. The two casual ones are the
 plain versions, the ones to play first; one thing more to watch for,
 [the 200 SP](#one-thing-more-the-200-sp), is beside them.
 
@@ -150,7 +150,8 @@ enemy, **the Stagger bar at half**:
 - **From half on: Si's battle skill when the button offers it**, and Rossi's while it
   shows Initial Stroke, as in the casual list.
 
-As a list, the first that applies; else Si's basic attacks:
+As a list, the first that applies; else Si's basic attacks. The combo key fires the combo that lit up first, so the combo lines aren't an order
+among combos: a line's place says only which other presses go before it.
 
 1. Mimino's combo.
 2. The Stagger bar is less than half full: Rossi's battle skill.
@@ -250,7 +251,7 @@ more than 1%, but for [the 200 SP](#one-thing-more-the-200-sp).
 
 [The list](../../examples/variants/si-gilberta-rossi-akekuri-precise-stronger.rules.json)
 (round 126): 11 rules, no opener. If that is too much at first, there is
-[a plain one of nine](#the-plain-one-nine-rules). The combos and Rossi's finish are
+[a plain one of six](#the-plain-one-six-rules). The combos and Rossi's finish are
 those of the casual list. What comes on top:
 
 - **Gilberta's combo lights up and you have 150 SP: Akekuri's battle skill first,
@@ -262,7 +263,8 @@ those of the casual list. What comes on top:
 - **Rossi's finish waits while Rossi's combo is lit**: the combo first.
 - **At 250 SP Rossi's battle skill too**, whatever Si's button shows.
 
-As a list, the first that applies; else Si's basic attacks:
+As a list, the first that applies; else Si's basic attacks. The combo key fires the combo that lit up first, so the combo lines aren't an order
+among combos: a line's place says only which other presses go before it.
 
 1. Gilberta's combo is lit and you have 150 SP: Akekuri's battle skill.
 2. Gilberta's combo.
@@ -282,7 +284,7 @@ casual player: 512):
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s | as in the logs | casual |
 |---|---|---|---|---|---|---|---|
 | this list | 99,422<!--gilberta-fast 0.1--> | 99,114<!--gilberta-fast 0.2--> | **101,636<!--gilberta-fast tight-->** | 97,469<!--gilberta-fast 0.45--> | 94,473<!--gilberta-fast 0.6--> | 81,850<!--gilberta-fast logs--> | 75,778<!--gilberta-fast casual--> |
-| [the plain one](#the-plain-one-nine-rules) | 94,897<!--gilberta-plain 0.1--> | 95,689<!--gilberta-plain 0.2--> | 95,776<!--gilberta-plain tight--> | 94,757<!--gilberta-plain 0.45--> | 92,070<!--gilberta-plain 0.6--> | 77,255<!--gilberta-plain logs--> | 71,748<!--gilberta-plain casual--> |
+| [the plain one](#the-plain-one-six-rules) | 94,913<!--gilberta-plain 0.1--> | 95,341<!--gilberta-plain 0.2--> | 95,507<!--gilberta-plain tight--> | 94,984<!--gilberta-plain 0.45--> | 92,755<!--gilberta-plain 0.6--> | 77,628<!--gilberta-plain logs--> | 71,810<!--gilberta-plain casual--> |
 | the casual list | 89,534<!--gilberta 0.1--> | 90,181<!--gilberta 0.2--> | 89,865<!--gilberta tight--> | 88,087<!--gilberta 0.45--> | 87,624<!--gilberta 0.6--> | 81,155<!--gilberta logs--> | 75,249<!--gilberta casual--> |
 
 A casual player gains +0.7% ± 0.3<!--gilberta-fast/gilberta casual--> with it, which isn't worth learning it for.
@@ -344,36 +346,38 @@ reactions of 0.2 to 0.5 s; some 60 by hand. Searched again on round 129's rules 
 itself, the casual list and its stronger version): nothing better, but the plain one
 below.
 
-#### The plain one: nine rules
+#### The plain one: six rules
 
 [This list](../../examples/variants/si-gilberta-rossi-akekuri-precise.rules.json)
-is easier than the other two beside Gilberta (complexity 43<!--gilberta-plain complexity-->, the one above
-61<!--gilberta-fast complexity-->, the casual one 48<!--gilberta complexity-->) and deals +6.6% ± 0.2<!--gilberta-plain/gilberta tight--> more than
-the casual list to a player who notices everything in 0.3 s, +5.1% ± 0.4<!--gilberta-plain/gilberta 0.6--> more at 0.6 s.
-Against the list above it is −5.8% ± 0.1<!--gilberta-plain/gilberta-fast tight--> at 0.3 s and −2.5% ± 0.5<!--gilberta-plain/gilberta-fast 0.6--> at 0.6 s. Nothing
+is easier than the other two beside Gilberta (complexity 40<!--gilberta-plain complexity-->, the one above
+61<!--gilberta-fast complexity-->, the casual one 48<!--gilberta complexity-->) and deals +6.3% ± 0.1<!--gilberta-plain/gilberta tight--> more than
+the casual list to a player who notices everything in 0.3 s, +5.9% ± 0.4<!--gilberta-plain/gilberta 0.6--> more at 0.6 s.
+Against the list above it is −6.0% ± 0.1<!--gilberta-plain/gilberta-fast tight--> at 0.3 s and −1.8% ± 0.5<!--gilberta-plain/gilberta-fast 0.6--> at 0.6 s. Nothing
 in it asks for an SP count, an ultimate gauge or the enemy's state:
 
-1. Gilberta's combo.
-2. Rossi's combo (both parts).
-3. Si's combo.
-4. Akekuri's ultimate is ready: Akekuri's, then Si's.
-5. Gilberta's ultimate is ready: Gilberta's, then Rossi's.
-6. Si's ultimate, when it is ready.
-7. Si has no Artful Intent up: Si's battle skill.
-8. Artful Intent is up: Rossi's battle skill.
-9. Akekuri's combo, but not while Akekuri's own ultimate lasts.
+1. A combo is lit: press the combo key, whoever's it is (Rossi's both parts).
+2. Akekuri's ultimate is ready: Akekuri's, then Si's.
+3. Gilberta's ultimate is ready: Gilberta's, then Rossi's.
+4. Si's ultimate, when it is ready.
+5. Si has no Artful Intent up: Si's battle skill.
+6. Artful Intent is up: Rossi's battle skill.
+
+Combos fire in the order they lit up, so there is nothing to choose among them, and
+one that isn't pressed holds up all the later ones. That is also why Akekuri's is
+pressed during her own ultimate here, although it ends her flares early: waiting for
+their end gains nothing.
 
 So SP is never saved: Si's battle skill, Rossi's, Si's, Rossi's, as fast as it comes
-in. That is also why it is **not for a casual player** (−4.7% ± 0.3<!--gilberta-plain/gilberta casual--> against the casual
-list, −4.8% ± 0.3<!--gilberta-plain/gilberta logs--> as in the logs): whoever notices late that the SP is there loses
+in. That is also why it is **not for a casual player** (−4.6% ± 0.3<!--gilberta-plain/gilberta casual--> against the casual
+list, −4.3% ± 0.3<!--gilberta-plain/gilberta logs--> as in the logs): whoever notices late that the SP is there loses
 the rhythm it lives on.
 
 | Change | At 0.3 s |
 |---|---|
-| Rossi's battle skill only from 150 SP | −13.6% ± 0.3<!--gilberta-plain.from-150/gilberta-plain tight--> |
-| Si's ultimate only after Akekuri's | −10.3% ± 0.3<!--gilberta-plain.si-ult-with-akekuri/gilberta-plain tight--> |
-| Rossi's ultimate not tied to Gilberta's | −7.4% ± 0.3<!--gilberta-plain.rossi-ult-alone/gilberta-plain tight--> |
-| Akekuri's ultimate without Si's right after | −2.4% ± 0.2<!--gilberta-plain.akekuri-ult-alone/gilberta-plain tight--> |
+| Rossi's battle skill only from 150 SP | −12.6% ± 0.3<!--gilberta-plain.from-150/gilberta-plain tight--> |
+| Si's ultimate only after Akekuri's | −10.1% ± 0.3<!--gilberta-plain.si-ult-with-akekuri/gilberta-plain tight--> |
+| Rossi's ultimate not tied to Gilberta's | −7.2% ± 0.3<!--gilberta-plain.rossi-ult-alone/gilberta-plain tight--> |
+| Akekuri's ultimate without Si's right after | −2.1% ± 0.2<!--gilberta-plain.akekuri-ult-alone/gilberta-plain tight--> |
 
 ### One thing more: the 200 SP
 

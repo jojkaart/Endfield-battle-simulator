@@ -39,11 +39,33 @@ named it): the same DPS at 0.2 to 0.6 s, complexity 64 → 61. The ladder's next
 rung, the finish over Rossi's combo, is even at 0.3 s but costs 1.0 to 1.2% at 0.4
 and 0.5 s: kept.
 
+**The combo rules weren't an order** (the owner, the same day: "you can't choose the
+combo order"). The engine and the core play it so (`combo-queue`: a combo cue holds
+only for the oldest icon), and another order of the three combo rules plays the same
+fights to the digit; but the page wrote them as rules 1, 2, 3 and 9. Asked again with
+that in mind (96 seeds from 31001): all four combos first and without the guard is even
+at 0.3 s (−0.2% ± 0.2), +0.5% ± 0.2 at 0.45 s and +0.7% ± 0.3 at 0.6 s, likely because a combo
+that waits holds up the queue. So the list is six habits, complexity 40; the pages now
+say what a combo line's place means. The check that no press cuts its operator's own
+ultimate passes at 0.3 s and fails for a casual player, for whom the list isn't.
+
+**All four ultimates in one window?** (the owner's idea, the same day.) By hand on the
+six habits and on the casual list, the other rules left as they are, nothing searched
+again; 32 seeds from 31001, both starts. Waiting for all four, the best of six orders:
+−10.3% ± 0.6 at 0.3 s (Gilberta, Si, Akekuri, Rossi), −3.5% ± 1.3 casual (Si, Gilberta,
+Akekuri, Rossi). Each ultimate of Rossi's then deals about 17% more, but there are 7 in
+300 s instead of 10 (hers is ready every 30 s, Si's every 46 s, Akekuri's every 43 s), and
+her battle skills deal 23% less; why those do wasn't followed up. Si's, Gilberta's and
+Rossi's together only when all three happen to be ready (48 seeds): even at 0.3 s, −1.5%
+± 0.7 casual. Not tried: more Ultimate Gain Efficiency on Si and Akekuri, so that the four
+come ready together.
+
 **Learned:** a ladder judged at 0.3 s alone passes over what a condition is for at
 other reactions; and a walk from the plainest list there is found what none from
 the strong ones did.
 
-**Next:** nothing here; the pages stand on today's rules.
+**Next:** `complexity` counts each "press it when lit" as a rule of its own, though
+they are one key and one habit: a list with all four pays for it in every search.
 
 ## 2026-12-25: Round 130: the team pages' numbers by script
 

@@ -258,7 +258,8 @@ combos are the casual list's, no opener. What comes on top is one sign on the en
 - **Typhoeus's combo only once her Hunting Arrows are gone.**
 - Arcane's battle skill at 250 SP instead of 200, and then before the combos.
 
-As a list, the first that applies:
+As a list, the first that applies. The combo key fires the combo that lit up first, so the combo lines aren't an order
+among combos: a line's place says only which other presses go before it.
 
 1. Perlica's ultimate when it's ready and Typhoeus hovers.
 2. Typhoeus's combo when it's lit and she has no Hunting Arrows, then Arcane's battle

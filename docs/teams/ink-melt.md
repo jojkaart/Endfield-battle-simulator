@@ -43,7 +43,8 @@ priorities beat it) and not since.
 Laevatain is the operator you control. There is no opener. At every moment play
 the first of these that applies and can start; when none does, Laevatain's basic
 attacks. One ultimate at a time: while an operator's ultimate is shown, no other
-one can be pressed.
+one can be pressed. The combo key fires the combo that lit up first, so the combo lines aren't an order
+among combos: a line's place says only which other presses go before it.
 
 1. Ardelia's combo when it lights up.
 2. **The enemy has Corrosion: Ardelia's battle skill.** Her combo has just put it

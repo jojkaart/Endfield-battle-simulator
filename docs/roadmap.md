@@ -24,7 +24,7 @@ only where it hides such a mechanism.
   operators of Mimino's slot, the four others tried in Wulfgard's.
 - **The team pages after a changed rule, kit or build**: `node scripts/team-pages.ts` plays and writes their numbers,
   `--check` names those left behind (round 130); all five stand on round 129's rules. Liino's fast list in Ink Melt
-  and Gilberta's were searched again after it; beside Gilberta there is now a plain one of nine rules (`-precise`), the
+  and Gilberta's were searched again after it; beside Gilberta there is now a plain one of six rules (`-precise`), the
   one before it is `-precise-stronger`.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
