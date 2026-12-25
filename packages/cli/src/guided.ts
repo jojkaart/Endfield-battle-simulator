@@ -206,6 +206,11 @@ export interface GuidedResult {
   readonly starts: readonly string[];
   /** The objective's per-seed values (startsObjective over `starts`), and each start's mean. */
   readonly start: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability };
+  /**
+   * What the final list is held against, its DPS and its complexity both: the input list with the guards of round 0, which it
+   * can't do without; the input list itself where it needs none.
+   */
+  readonly given: RuleList;
   readonly final: { readonly list: RuleList; readonly dps: readonly number[]; readonly perStart: readonly number[]; readonly learn: Learnability; readonly fired: readonly number[] };
   /**
    * The final list's rules that fired on no seed of any start (round 60, the round-57-teams report point 2: Ink Melt's
@@ -221,10 +226,10 @@ export interface GuidedResult {
   readonly screenChecks: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] };
   /** The second start's label (GuidedOptions.also), if any. */
   readonly also?: string;
-  /** Final against the input list (with the guards of round 0, if any) on fresh seeds (1001…), paired: the objective, and each start's own. */
+  /** Final against `given` on fresh seeds (1001…), paired: the objective, and each start's own. */
   readonly check: { readonly seeds: number; readonly gain: number; readonly se: number; readonly start: number; readonly final: number; readonly perStart: readonly (Gain & { readonly start: number; readonly final: number })[] } | null;
   /**
-   * The list --out writes (guidedOutList) against the input list, with the guards of round 0 if any, on seeds VERIFY_SEED…
+   * The list --out writes (guidedOutList) against `given` on seeds VERIFY_SEED…
    * (round 62, the round-61-teams report point 3: each guided keep was confirmed by hand on seeds from 2001, and one of
    * four lost there), paired on
    * the objective: `confirmed` when the gain and the `credit` for a plainer list clear twice the gain's standard error
@@ -242,7 +247,7 @@ export interface GuidedResult {
     readonly verify: { readonly runs: number; readonly input: number; readonly final: number; readonly problems: readonly CheckProblem[] } | null;
     readonly pass: boolean;
   } | null;
-  /** The plainer lists under the one --out writes, or under the input list (with the guards of round 0, if any) where that one isn't written (`of`); null: not asked for. */
+  /** The plainer lists under the one --out writes, or under `given` where that one isn't written (`of`); null: not asked for. */
   readonly ladder: (Ladder & { readonly of: "final" | "input" }) | null;
   /** The check under each other reading of the team's kits' open assumptions (GuidedOptions.assumptions). */
   readonly assumptions?: readonly { readonly label: string; readonly gain: number; readonly se: number; readonly holds: "holds" | "flips" | "unclear" }[];
@@ -409,11 +414,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
     }
   }
-  /**
-   * What the final list is held against, its DPS and its complexity both: the input list with the guards it can't do
-   * without, which a search neither pays for nor is paid for dropping what the input never had.
-   */
-  const asGiven = cur;
+  // The search neither pays for the guards nor is paid for dropping what the input never had.
+  const given = cur;
   for (let round = 1; round <= (o.rounds ?? 12); round++) {
     let curDps = objectiveOf(curRuns);
     const cands: Candidate[] = [];
@@ -566,7 +568,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const K = o.checkSeeds ?? C;
   if (K > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`check: start and final on ${K} fresh seeds (${elapsed()})`);
-    const [a, b] = [play(asGiven, K, 1001), play(cur, K, 1001)];
+    const [a, b] = [play(given, K, 1001), play(cur, K, 1001)];
     const pa = objectiveOf(a);
     const pb = objectiveOf(b);
     const [from, to] = [meanPerStart(a), meanPerStart(b)];
@@ -581,9 +583,9 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   let verifyChecks: NonNullable<GuidedResult["checks"]>["verify"] = null;
   if (V > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
-    const [a, b] = [play(asGiven, V, VERIFY_SEED, true), play(outList, V, VERIFY_SEED, true)];
+    const [a, b] = [play(given, V, VERIFY_SEED, true), play(outList, V, VERIFY_SEED, true)];
     const g = pairedGain(objectiveOf(a), objectiveOf(b));
-    const credit = plainerBy(asGiven, outList, price);
+    const credit = plainerBy(given, outList, price);
     verify = { seeds: V, first: VERIFY_SEED, ...g, credit, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(credited(g, credit)) === "gain" };
     const [input, final] = [checksIn(a.flat()), checksIn(b.flat())];
     verifyChecks = { runs: a.flat().length, input: input.fails, final: final.fails, problems: checkProblems(data, final.cuts) };
@@ -602,15 +604,15 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     /** A slower player can cut an ultimate short that the 0.3 s one doesn't (Akekuri's, by her combo in it). */
     const failing = (l: RuleList) => [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
     const fights = { dps: (l: RuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
-    ladder = { ...ladderFrom(data, team, of === "final" ? outList : asGiven, o.ladder ?? 0, fights), of };
+    ladder = { ...ladderFrom(data, team, of === "final" ? outList : given, o.ladder ?? 0, fights), of };
   }
   const assumptions: NonNullable<GuidedResult["assumptions"]>[number][] = [];
   if (check) {
     for (const alt of readings) {
       o.progress?.(`assumption ${alt.id}=${alt.reading}: start and final on ${K} fresh seeds (${elapsed()})`);
       const under = (l: RuleList) => objectiveOf(starts.map((st) => core.play(underAssume(st.scenario, alt.assume), l, K, 1001)));
-      const g = pairedGain(under(asGiven), under(cur));
-      const credit = plainerBy(asGiven, cur, price);
+      const g = pairedGain(under(given), under(cur));
+      const credit = plainerBy(given, cur, price);
       assumptions.push({ label: alt.label, ...g, holds: holds(credited(check, credit), credited(g, credit)) });
     }
   }
@@ -623,6 +625,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     objective,
     starts: starts.map((s) => s.label),
     start,
+    given,
     final,
     unfired,
     rounds,
@@ -651,8 +654,8 @@ const learnWords = (l: Learnability) => `complexity ${l.complexity} (${l.rules} 
 /** What the credit for a plainer list, or for a harder one, adds to a gain in words; nothing where it is as hard. */
 export const creditWords = (credit: number) => (credit === 0 ? "" : `, ${signed(credit, 1)} for a ${credit > 0 ? "plainer" : "harder"} list`);
 
-/** What the final list is held against (GuidedResult.verify). */
-const givenWords = (r: GuidedResult) => `the input list${r.rounds.some(({ round }) => round === 0) ? " with its cuts guarded" : ""}`;
+/** GuidedResult.given in words. */
+const givenWords = (r: GuidedResult) => `the input list${r.given === r.start.list ? "" : " with its cuts guarded"}`;
 
 /** Values per start, labelled ("a on the given start / b on …-zero"). */
 const byStart = (r: GuidedResult, xs: readonly string[]) => xs.map((x, s) => `${x} on ${r.starts[s]}`).join(" / ");
@@ -778,11 +781,8 @@ export function guidedOutList(r: GuidedResult): RuleList {
 /** Whether what a search found isn't to be played: its gain wasn't confirmed, or it fails the example checks more often than its input. */
 const isRefused = ({ verify, checks }: Pick<GuidedResult, "verify" | "checks">): boolean => verify?.confirmed === false || checks?.pass === false;
 
-/** The list to go on with after a search: what it found, or where that is refused its input, with the guards the example checks ask of it. */
-export function keptList(r: GuidedResult): RuleList {
-  const guarded = r.rounds.find(({ round }) => round === 0)?.kept?.list;
-  return isRefused(r) ? (guarded ?? r.start.list) : guidedOutList(r);
-}
+/** The list to go on with after a search: what it found, or where that is refused what it was held against. */
+export const keptList = (r: GuidedResult): RuleList => (isRefused(r) ? r.given : guidedOutList(r));
 
 /** A rule's identity in a diff: its JSON (both lists resolved for the team, as the search's are). */
 const ruleKey = (r: RuleList["rules"][number]) => JSON.stringify(r);

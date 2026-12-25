@@ -211,16 +211,12 @@ describe("what is said of the gaps", () => {
 });
 
 describe("the list to go on with after a search", () => {
-  const result = (verify: boolean | null, checks: boolean | null, rounds: object[] = []) => ({ start: { list: "input" }, final: { list: "found" }, unfired: [], rounds, verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
-  it("is what it found, but its input where the gain isn't confirmed or the example checks fail", () => {
+  const result = (verify: boolean | null, checks: boolean | null) => ({ start: { list: "input" }, given: "guarded", final: { list: "found" }, unfired: [], verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
+  it("is what it found, but what that was held against where the gain isn't confirmed or the example checks fail", () => {
     expect(keptList(result(true, true))).toBe("found");
     expect(keptList(result(null, null))).toBe("found");
-    expect(keptList(result(false, true))).toBe("input");
-    expect(keptList(result(true, false))).toBe("input");
-    // An input that cut an ultimate short comes back with its guards.
-    const edited = { round: 1, kept: { list: "edited" } };
-    expect(keptList(result(false, true, [{ round: 0, kept: { list: "guarded" } }, edited]))).toBe("guarded");
-    expect(keptList(result(false, true, [edited]))).toBe("input");
+    expect(keptList(result(false, true))).toBe("guarded");
+    expect(keptList(result(true, false))).toBe("guarded");
   });
 });
 
@@ -242,9 +238,10 @@ describe("the run", () => {
   const search = (finds: (list: RuleList, team: string[], nth: number) => RuleList = (list) => list, confirmed = true, guards = (list: RuleList) => list) =>
     vi.mocked(guidedSearch).mockImplementation((_data, fight, list, options) => {
       const team = fight.team.map(({ operator }) => operator);
-      if (options?.rounds === 0) return { start: { list }, rounds: [{ round: 0, kept: { list: resolveRuleList(data, team, guards(list)) } }], unfired: [], verify: { confirmed: false } } as unknown as GuidedResult;
+      const given = resolveRuleList(data, team, guards(list));
+      if (options?.rounds === 0) return { given } as unknown as GuidedResult;
       begun.push({ team: team.join(), list: JSON.stringify(list.rules), controlled: fight.controlled, options });
-      return { start: { list }, final: { list: resolveRuleList(data, team, finds(list, team, begun.filter((one) => one.team === team.join()).length)) }, unfired: [], rounds: [], verify: { confirmed } } as unknown as GuidedResult;
+      return { given, final: { list: resolveRuleList(data, team, finds(list, team, begun.filter((one) => one.team === team.join()).length)) }, unfired: [], verify: { confirmed } } as unknown as GuidedResult;
     });
   const ruleLess = (list: RuleList): RuleList => ({ ...list, rules: list.rules.slice(0, -1) });
   /** One rule, and little damage. */

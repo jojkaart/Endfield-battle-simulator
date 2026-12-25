@@ -569,7 +569,7 @@ describe("the guided search's effective change", () => {
     const team = owner.team.map((b) => b.operator);
     const list = resolveRuleList(data, team, fixedRules("estella-flat"));
     const learn = { complexity: 1 };
-    const base = { settings: { seconds: 20, reaction: 0.3 }, confirmSeeds: 2, starts: ["a"], start: { list, dps: [1, 1] }, final: { list, dps: [2, 2], learn }, unfired: [], rounds: [], check: null };
+    const base = { settings: { seconds: 20, reaction: 0.3 }, confirmSeeds: 2, starts: ["a"], start: { list, dps: [1, 1] }, given: list, final: { list, dps: [2, 2], learn }, unfired: [], rounds: [], check: null };
     const dir = mkdtempSync(join(tmpdir(), "efsim-guided-verify-"));
     try {
       const out = join(dir, "out.rules.json");

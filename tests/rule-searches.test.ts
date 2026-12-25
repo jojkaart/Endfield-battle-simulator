@@ -226,6 +226,7 @@ describe("what the guided search keeps", () => {
     expect(g.final.list).toEqual(ultimateAlone);
     const withGuard = g.rounds[0]?.kept?.list as RuleList;
     expect([has(withGuard, "since"), g.rounds[0]?.round]).toEqual([true, 0]);
+    expect(g.given).toEqual(withGuard);
     const gain = expect.closeTo(0.955 / 0.95 - 1, 9) as number;
     expect(g.verify).toMatchObject({ start: expect.closeTo(95, 9) as number, gain, credit: expect.closeTo(0.002 * (learnability(withGuard).complexity - learnability(ultimateAlone).complexity), 9) as number });
     expect(g.check).toMatchObject({ start: expect.closeTo(95, 9) as number, gain });

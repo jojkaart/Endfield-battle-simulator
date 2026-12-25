@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
+  learnability,
   resolveRuleList,
   stepsOf,
   type Build,
@@ -203,10 +204,12 @@ interface Start extends Omit<Known, "who"> {
   readonly dps: readonly number[];
 }
 
-/** A guided search from a list, on the fight's one or two starts; its input where what it found isn't to be played, or no rounds are asked for. */
-export function searchFrom(data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): RuleList {
-  return keptList(guidedSearch(data, scenario as TimelineScenario, list, { ...play, ...(second && { also: { scenario: second, label: SECOND_START } }) }));
-}
+/** A guided search from a list, on the fight's one or two starts. */
+const guided = (data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, play: GuidedOptions) =>
+  guidedSearch(data, scenario as TimelineScenario, list, { ...play, ...(second && { also: { scenario: second, label: SECOND_START } }) });
+
+/** What it found, or its input where that isn't to be played. */
+export const searchFrom = (data: GameData, fights: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): RuleList => keptList(guided(data, fights, list, play));
 
 const SECOND_START = "from zero energy";
 
@@ -276,17 +279,18 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
       if (start === null) continue;
       const { fights, words } = start;
       const path = foundIn(row, pass);
-      const isNew = !existsSync(path);
-      if (isNew) writeFileSync(path, ruleListText(data, searchFrom(data, fights, start.list, play), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
+      const search = existsSync(path) ? null : guided(data, fights, start.list, play);
+      if (search) writeFileSync(path, ruleListText(data, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
       const list = readRules(path, data, teamWith(row.who));
       const dps = dpsOf(fights, list, START_SEEDS, 1);
-      if (isNew) {
+      if (search) {
         found++;
         const minutes = ((performance.now() - began) / 60_000 / found) * (searches - done);
-        progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(mean(start.dps))} -> ${n0(mean(dps))} DPS; about ${Math.ceil(minutes)} min left`);
+        const [before, after] = [mean(start.dps), mean(dps)];
+        progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(before)} -> ${n0(after)} DPS (${percent(after / before - 1)}, complexity ${learnability(start.list).complexity} -> ${learnability(list).complexity}); about ${Math.ceil(minutes)} min left`);
       }
       row.fights = [fights];
-      row.starts.push(passes(fights, start.list) ? start.list : searchFrom(data, fights, start.list, { ...play, rounds: 0 }));
+      row.starts.push(search?.given ?? (passes(fights, start.list) ? start.list : guided(data, fights, start.list, { ...play, rounds: 0 }).given));
       row.searched.add(start.dps.join()).add(dps.join());
       known.push({ list, who: row.who, words: `${row.name}'s list` });
     }
@@ -349,13 +353,14 @@ interface Played {
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);
+const percent = (gain: number) => `${gain < 0 ? "−" : "+"}${Math.abs(100 * gain).toFixed(1)}%`;
 
 /** Who is ahead of the first, the incumbent, and who could be the best, as far as MARGIN lets anyone say. */
 export function verdictLines(rows: readonly { readonly label: string; readonly dps: readonly number[] }[]): string[] {
   const [first, ...others] = rows as [(typeof rows)[number], ...(typeof rows)[number][]];
   const gains = others.map(({ label, dps }) => ({ label, gain: mean(dps) / mean(first.dps) - 1 }));
   const line = (words: string, are: (gain: number) => boolean) => {
-    const some = gains.filter(({ gain }) => are(gain)).map(({ label, gain }) => `${label} ${gain < 0 ? "−" : "+"}${Math.abs(100 * gain).toFixed(1)}%`);
+    const some = gains.filter(({ gain }) => are(gain)).map(({ label, gain }) => `${label} ${percent(gain)}`);
     return some.length > 0 ? [`${words} ${first.label}: ${some.join(", ")}.`] : [];
   };
   const best = rows.reduce((a, b) => (mean(b.dps) > mean(a.dps) ? b : a));
