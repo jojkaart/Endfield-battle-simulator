@@ -97,8 +97,9 @@ On the same seeds the list before had played 50,091 (precise) and 40,373
 (casual) while a pressed combo's icon still stayed up: 2.3% and 0.7% too
 much.
 
-The 60 s timelines in the scenario files (3,878,864 full, 2,998,299 from
-zero) are written down from runs of the lists, not searched.
+The 60 s timelines in the scenario files (3,548,272 full, 3,031,491 from
+zero) are written down from runs of the lists, not searched (the full one
+again in round 124, whose ultimates no longer overlap).
 
 ## Who contributes what
 

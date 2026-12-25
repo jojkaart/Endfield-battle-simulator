@@ -1045,10 +1045,11 @@ ink-melt-akekuri −7.4 → −8.8%, Si-Pogranichnik −7.2 → −8.1%).
     3.03%, 94e2 3.67 → 3.09%).
   - Ultimates only. Combos start inside a stop (59 by their own frames, up to 1.3 s before its end: `--others`).
   - Whether the game holds the press or refuses it isn't decided: the next ultimate starts 0.04–0.5 s after the stop.
-  - **What it costs the unaided simulation of the logs:** its mean error goes −20.8 → −21.4%, most of it in four fights
-    whose pairs the placement still leaves over each other, so their second ultimate waits where the log's didn't: 4a64
-    −26 → −53% (44 hits past the log's end), b6aa −45 → −67%, d9e5 −16 → −36%, dbae −48 → −64%. (2ca3's +0.2 → −3.4%
-    was a false ultimate of Liino's.)
+  - **What it costs the unaided simulation of the logs:** over 97 fights the mean error goes −20.9 → −21.3% (|·| 21.3 →
+    21.9%), 22 fights moved. The losses are where the placement still leaves a pair over each other, so the second
+    ultimate waits though its logged press is placed earlier: 4a64 −26 → −53% (Rossi's by 1.83 s: 44 hits land past the
+    log's end), b6aa −45 → −67%, dbae −48 → −64%; and 2ca3 +0.2 → −3.4%, Typhoeus's by 2.07 s, the pair that doesn't
+    fit. 9847 (−24 → −13%) and 3f78 (−26 → −17%) gain most.
 - `overlaps`: both stops run at once and hold the others for their union (the engine until round 124). It has no check
   of its own: the placement fits it by construction. Nothing in the game's data says it refuses or holds the second.
 

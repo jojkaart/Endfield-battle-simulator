@@ -16,8 +16,7 @@ does while the first one's time stop runs. The engine let both run at once;
 
 **What the logs say:** the second starts when the first's cinematic has
 ended, mostly the length of its stop. Read by hand, all but two of the pairs
-that can be judged have
-room for both in turn. 2ca3's Kay and Typhoeus (15.8 s) are 1.1 s short, in a
+that can be judged have room for both in turn. 2ca3's Kay and Typhoeus (15.8 s) are 1.1 s short, in a
 log with more stops nobody explains; e82d's three are 0.3 s short by the
 stops and 0.06 s by the cinematics, the one log that tells the two apart.
 Where one ultimate stands by its own hit and the other's place follows from
@@ -52,12 +51,19 @@ the round's hand-back; the lists are being searched again). Four example
 timelines stopped playing: three are the best of 96 60 s runs of their own
 list now, si-laevatain-liino-gilberta is repaired.
 
-**The unaided simulation** gets worse on the mean, for a reason outside the
-rule: in 4a64, b6aa, d9e5 and dbae the placement still leaves two ultimates
-over each other, so the second waits in the simulation where it didn't in the
-placed log, and what follows is lost (4a64: 44 hits past the log's end). All
-four fit in turn by hand; where each should stand is in
+**The unaided simulation** gets a little worse on the mean, −20.9 → −21.3%
+over 97 fights since the round's first part. The largest losses are 4a64,
+b6aa and dbae: the placement still leaves two ultimates over each other
+there, so the second waits in the simulation where the placed log has it
+earlier, and what follows is lost (4a64: 44 hits past the log's end). All
+three fit in turn by hand; where each should stand is in
 [open-problems](open-problems.md), "Ultimates still over each other".
+2ca3 loses 3.6 points on the pair that doesn't fit.
+
+**The example lists** (32 seeds, both starts, against the first part): Ink
+Melt −5.5% ± 0.6, Si-Mimino-Rossi-Akekuri −4.7% ± 0.4, Typhoeus-Kay −3.6% ±
+0.5, Estella −2.2% ± 0.4, Typhoeus-Perlica +0.1% ± 0.3. They were searched
+when ultimates could overlap; new searches come next.
 
 **A finding that didn't hold:** three tight chains with Arcane seemed to fit
 only by her cinematic. In one she plays her second ultimate, whose cinematic
