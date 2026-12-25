@@ -350,6 +350,17 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
+    id: "ultimate-in-stop",
+    test: "18",
+    simulationOnly: true,
+    question: "Does an ultimate start while another ultimate's time stop runs (timing.ts ultimateStopOver)?",
+    default: "waits",
+    readings: {
+      waits: "no: it starts once the stop is over, so a team's stops come one after the other (the logs, round 124)",
+      overlaps: "yes: both stops run at once and hold the others only for their union (the engine until round 124)",
+    },
+  },
+  {
     id: "combo-queue",
     test: "126",
     simulationOnly: true,

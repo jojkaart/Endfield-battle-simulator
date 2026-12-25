@@ -322,6 +322,13 @@ describe("time standing still", () => {
     expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
   });
 
+  it("starts an ultimate only once the stops of those before it are over, and any other skill inside one", () => {
+    const free: Act = { ...burst, energy: 0 };
+    const skills = { burst: free, strike, combo: { kind: "combo" } } as const;
+    expect(press({ a: { skills }, b: { skills } }, [["a", "ultimate"], ["b", "ultimate"], ["a", "ultimate"]])).toEqual(["0 a.burst", "30 b.burst", "60 a.burst"]);
+    for (const other of ["battle", "combo"] as const) expect(press({ a: { skills }, b: { skills } }, [["a", "ultimate"], ["b", other]])[1]).toBe(`0 b.${other === "battle" ? "strike" : other}`);
+  });
+
   it("holds from a cast's later stop on what came up before it, and nothing where the cast ends or skips it", () => {
     const later = (more: object = {}): Act => ({ kind: "battle", timing: { slowdowns: [{ from: 20, scales: new Array<number>(30).fill(0) }], ...more } });
     const b = { skills: { strike: { kind: "battle", hits: [{ at: 25 }] } } } as const;

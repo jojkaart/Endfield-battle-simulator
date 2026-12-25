@@ -857,8 +857,10 @@ describe("timeline: an ultimate's time stop", () => {
   const g = "chr_0013_aglina";
   const fx = JSON.parse(readFileSync(new URL("../fixtures/zmdlogs-40d9a3c1da37.json", import.meta.url), "utf8")) as { team: Build[] };
   const team = fx.team.filter((b) => b.operator === op || b.operator === g);
-  const runTo = (rotation: RotationAction[], frame: number) => {
-    const ctx = createContext(data, { ...scenario(rotation), team, controlled: g, startEnergy: { [op]: "full", [g]: "full" } });
+  /** `overlaps`: two ultimates' stops at once, as only a replayed fight still has them (engine assumption ultimate-in-stop). */
+  const runTo = (rotation: RotationAction[], frame: number, turns: "waits" | "overlaps" = "waits") => {
+    const plain = scenario(rotation);
+    const ctx = createContext(data, { ...plain, options: { ...plain.options, assume: { ...plain.options?.assume, "ultimate-in-stop": turns } }, team, controlled: g, startEnergy: { [op]: "full", [g]: "full" } });
     let s = init(ctx);
     for (const a of rotation) s = apply(ctx, s, a);
     return { ctx, s, end: advance(ctx, s, frame) };
@@ -878,7 +880,7 @@ describe("timeline: an ultimate's time stop", () => {
     const ownEnd = (own?.from ?? 0) + (own?.scales.length ?? 0);
     const lUlt = { operator: op, skill: L + "ultimate_skill", at: 10 };
     const plain = landedHits(runTo([gilUlt], 30 * 20).end).filter((h) => h.operator === g).map((h) => h.frame);
-    const both = landedHits(runTo([gilUlt, lUlt], 30 * 20).end).filter((h) => h.operator === g).map((h) => h.frame);
+    const both = landedHits(runTo([gilUlt, lUlt], 30 * 20, "overlaps").end).filter((h) => h.operator === g).map((h) => h.frame);
     // Laevatain's 61 frames from 10: Gilberta loses only those after her own stop ends.
     const held = Math.max(0, 10 + 61 - Math.max(10, ownEnd));
     expect(held).toBeLessThan(61);
@@ -934,10 +936,15 @@ describe("timeline: an ultimate's time stop", () => {
 
   it("overlapping stops cost only what the new one adds", () => {
     // Gilberta's ultimate (0–52) right after Laevatain's (0–61): during the overlap Gilberta is frozen already; Laevatain loses Gilberta's 52 frames.
-    const { ctx, s: both } = runTo([{ operator: op, skill: L + "ultimate_skill" }, { operator: g, skill: "chr_0013_aglina_ultimate_skill", at: 0 }], 0);
+    const { ctx, s: both } = runTo([{ operator: op, skill: L + "ultimate_skill" }, { operator: g, skill: "chr_0013_aglina_ultimate_skill", at: 0 }], 0, "overlaps");
     expect(both.slowdowns.map((x) => [x.start, x.scales.length, x.exempt])).toEqual([[0, 61, op], [0, 52, g]]);
     // SP regenerates through both (rules.ts SP).
     expect(advance(ctx, both, 30).sp).toBeCloseTo(both.sp + SP.perSecond, 6);
+  });
+
+  it("starts an ultimate once another's stop is over (engine assumption ultimate-in-stop)", () => {
+    const two = [{ operator: op, skill: L + "ultimate_skill" }, { operator: g, skill: "chr_0013_aglina_ultimate_skill", at: 0 }];
+    expect(runTo(two, 61).s.slowdowns.filter((x) => x.ultimate).map((x) => [x.start, x.exempt])).toContainEqual([61, g]);
   });
 });
 

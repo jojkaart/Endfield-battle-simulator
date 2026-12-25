@@ -1,5 +1,8 @@
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
+**Numbers from before round 124's rule on chained ultimates; being searched
+again.**
+
 **In short** (round 106, 2026-12-23, the rules since that round: pressing a
 combo uses its icon up): one rule list for everybody,
 [below](#what-to-play), worth 50,863 DPS over 300 s to a player who reacts
