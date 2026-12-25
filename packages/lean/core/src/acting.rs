@@ -23,6 +23,8 @@ pub const MOST_JUMPS: usize = 3;
 
 #[derive(Clone, Copy, Serialize)]
 struct JumpTaken {
+    /// The frame of the jump, later by what held the operator's clock since, as `started` is: how long ago it was. In a
+    /// stop it can lie ahead, and says nothing about whether the jump was taken.
     on: Frame,
     skipped: Skip,
 }
