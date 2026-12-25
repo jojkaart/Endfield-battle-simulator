@@ -31,6 +31,7 @@ const READINGS: Readonly<Record<string, string>> = {
   "status-in-stop": "held",
   "tick-snapshot": "last-tick",
   "trigger-cooldowns": "kit",
+  "ultimate-in-stop": "waits",
 };
 /** Any reading of these will do: the engine's own function answers in the compiler, or what asks for one is refused. */
 const ANY_READING: ReadonlySet<string> = new Set([

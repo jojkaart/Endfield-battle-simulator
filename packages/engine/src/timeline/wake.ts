@@ -17,7 +17,7 @@ import { buttonSkills, SKILL_BUTTONS } from "./buttons.ts";
  * enemy's, teammates' own attacks, buffs' ticks and ends, a combo's cooldown's end: nextEventAfter; one still due at `frame` runs at the next);
  * between those, what is read changes with time alone, at times the state holds: buffs' starts and ends, the enemy's
  * states' ends, Stagger's end, cooldowns, combo and chain windows, the current actions' frames (end, exclusive frame,
- * hit-stop's end, marks, windows, channels), a detached hit's launch, the SP pause, and SP reaching one of `spLevels` or a team
+ * hit-stop's end, marks, windows, channels), an ultimate's cinematic's end, a detached hit's launch, the SP pause, and SP reaching one of `spLevels` or a team
  * skill's cost (from the frame before: a state advanced another way may round SP a hair differently). Early is
  * harmless; a missed frame would change a driver's run (policy.ts checks the stepping against every frame).
  */
@@ -52,6 +52,7 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
     w = marked(w, frame, st.stagger.until);
     w = marked(w, frame, st.stagger.until + 1);
   }
+  w = marked(w, frame, st.showUntil);
   for (const k in st.readyAt) w = marked(w, frame, st.readyAt[k]);
   for (const k in st.comboWindow) {
     const v = st.comboWindow[k];

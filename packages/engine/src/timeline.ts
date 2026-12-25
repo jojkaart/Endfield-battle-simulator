@@ -20,9 +20,9 @@ export { SP, ENERGY, COMBO_WINDOW_FRAMES, timelineAssumptions, DODGE, JUMP, dive
 export { createContext, critTriggers, simulationCritMode, kitAssumptions, allAssumptions, panelAt, enemyActionsOf, enemyHpAt } from "./timeline/context.ts";
 export type { EnergyGrantOptions } from "./timeline/resources.ts";
 export { setPoise, refillPoise, holdStagger, staggerFrames, breakPhasePoise, inBreakPhase } from "./timeline/resources.ts";
-export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, pauseHold } from "./timeline/clock.ts";
+export { breakHold, breakHoldFrames, comboExtraHold, comboOperatorCurveOf, comboOperatorHoldOf, cutAtResets, holdWorld, operatorHeldStops, pathSlowdowns, showLength, pauseHold } from "./timeline/clock.ts";
 export { COMBO_CURVE, COMBO_CURVES, curveReadingOf, curveScales, withCurveReading } from "./timeline/curves.ts";
-export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, skillAvailable, startGateWords, startsBy, unavailableBy, unavailableWords } from "./timeline/timing.ts";
+export { exclusiveUntil, earliestStart, enhancedBasic, lockOnSkill, ownHitsLanded, plannedAction, showOver, skillAvailable, startGateWords, startsBy, unavailableBy, unavailableWords } from "./timeline/timing.ts";
 export { landingDamage, nextRandom, recomputeHit } from "./timeline/landing.ts";
 export { hitSource, skillSource, sourceLabel, statusOfReaction } from "./timeline/sources.ts";
 export { TEAMMATE_OPENING_FRAMES, TEAMMATE_PAUSE_FRAMES, TEAMMATE_START_FRAMES } from "./timeline/teammates.ts";

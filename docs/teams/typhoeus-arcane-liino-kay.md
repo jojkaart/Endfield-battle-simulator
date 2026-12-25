@@ -1,5 +1,8 @@
 # Typhoeus, Arcane (WILL), Liino, Kay (the owner's team)
 
+**Numbers from before round 124's rule on chained ultimates; being searched
+again.**
+
 **In short** (round 118, 2026-12-24): two new lists. For a casual player,
 72,575 DPS over 300 s, 8.4% more than the one before, and easier: combos
 first, then ultimates, then battle skills. For a player who reacts to

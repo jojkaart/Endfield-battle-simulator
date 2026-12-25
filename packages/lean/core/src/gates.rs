@@ -8,12 +8,14 @@ use crate::model::{BasicAttack, Deed, Model};
 use crate::time::Frame;
 
 /// Whether a press of the skill starts it on this frame. The attack button asks on every frame, so what is quick to
-/// ask and mostly says no comes first.
+/// ask and mostly says no comes first. No ultimate starts while another's cinematic runs: the logs have a team's stops
+/// one after the other.
 pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     let Some(press) = &skill.press else { return false };
     lets_go(model, fight, id)
         && usable(model, fight, id)
+        && (skill.kind != SkillKind::Ultimate || fight.now >= fight.stops.show_over)
         && (!skill.finisher
             || fight.stagger.can_be_finished(fight.now) && !attacks_are_enhanced(model, fight, skill.operator))
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))

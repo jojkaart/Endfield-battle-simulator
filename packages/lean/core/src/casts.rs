@@ -62,6 +62,7 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
 /// are.
 fn slow_the_others(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) {
     let skill = &model.skills[id.0];
+    fight.stops.show_over = fight.stops.show_over.max(fight.now + skill.show);
     if let Some(frame) = skill.resets {
         end_slowdowns(model, fight, fight.now + frame);
     }

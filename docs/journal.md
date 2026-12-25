@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 474 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 478 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -49,6 +49,76 @@ have read the buff, though it ends it" passes with its own rule broken; another 
 
 **Not done:** both players in one run (one a run, as settled), a cheap first pass that drops candidates (Da Pan was 21st
 of 28 after the first pass on Ink Melt and is 12th at the end).
+
+## 2026-12-25: Round 124: a team's ultimates stop time one after the other
+
+**Goal:** the review of the ultimate-event rule asked what a second ultimate
+does while the first one's time stop runs. The engine let both run at once;
+18 pairs in the development logs were placed so.
+
+**What the logs say:** the second starts when the first's cinematic has
+ended, mostly the length of its stop. Read by hand, all but two of the pairs
+that can be judged have room for both in turn. 2ca3's Kay and Typhoeus (15.8 s) are 1.1 s short, in a
+log with more stops nobody explains; e82d's three are 0.3 s short by the
+stops and 0.06 s by the cinematics, the one log that tells the two apart.
+Where one ultimate stands by its own hit and the other's place follows from
+its own, the log is quiet there within 0.1 s in 8 of 13 pairs, against 14 of
+100 by chance. The table, pair by pair:
+[ultimate-in-stop](design/assumptions.md#ultimate-in-stop).
+
+**Done**
+
+- **Both engines:** an ultimate starts only once no ultimate's cinematic runs
+  (`ultimate-in-stop`, `waits`; its length from the data, UltimateShowAction).
+  Combos and the rest start inside one as before: 59 combos in the logs do. A
+  replayed fight has its starts from the log and asks nothing.
+- **The player:** who has noticed the ready ultimate presses it as that ends,
+  and one that gets ready meanwhile is noticed as ever. The first
+  version let him notice it anew: a median 1.9 s in the `logs` profile, where
+  the logs show about 0.2, and 13–14% off the casual Si lists.
+- **The placement** (logcasts.ts turnsBefore): a pair still over each other
+  is put in turn where the log leaves the first its one place, chains from the
+  last back. Seven of the 24 pairs on the list.
+- **A late hit no longer makes a second ultimate:** 11 of Liino's 43 placed
+  ultimates and two of Snowshine's were late hits of their last one, held by
+  the stop of the teammate pressed after her. Such a landing joins the cast
+  before it when a new one would start inside the kit's cooldown. Six more
+  overlapping pairs go; one log moves.
+- **The unaided run** makes a dive the log shows by its value at its own
+  frame, and names the gate that holds an ultimate.
+
+**What it moves:** the lists that chain ultimates lose, some a lot, because
+their buffs overlapped for less time than the game gives (the numbers are in
+the round's hand-back; the lists are being searched again). Four example
+timelines stopped playing: three are the best of 96 60 s runs of their own
+list now, si-laevatain-liino-gilberta is repaired.
+
+**The unaided simulation** gets a little worse on the mean, −20.9 → −21.3%
+over 97 fights since the round's first part. The largest losses are 4a64,
+b6aa and dbae: the placement still leaves two ultimates over each other
+there, so the second waits in the simulation where the placed log has it
+earlier, and what follows is lost (4a64: 44 hits past the log's end). All
+three fit in turn by hand; where each should stand is in
+[open-problems](open-problems.md), "Ultimates still over each other".
+2ca3 loses 3.6 points on the pair that doesn't fit.
+
+**The example lists** (32 seeds, both starts, against the first part): Ink
+Melt −5.5% ± 0.6, Si-Mimino-Rossi-Akekuri −4.7% ± 0.4, Typhoeus-Kay −3.6% ±
+0.5, Estella −2.2% ± 0.4, Typhoeus-Perlica +0.1% ± 0.3. They were searched
+when ultimates could overlap; new searches come next.
+
+**The timeline search** (`efsim search`, not the rule lists) finds the better
+order of two ultimates less reliably now; what it returns, the best of three
+widths, still holds. Its strict bound stays on the old reading, the new case
+has a bound of its own ([open-problems](open-problems.md), "The timeline
+search").
+
+**A finding that didn't hold:** three tight chains with Arcane seemed to fit
+only by her cinematic. In one she plays her second ultimate, whose cinematic
+is as long as its stop, and one fits both ways; e82d is the only one left.
+
+**Dead end:** `overlaps` can't be scored beside `waits`: the placement had
+been built to fit it.
 
 ## 2026-12-25: Round 125, the plan: efsim slot, who fits this slot of the team
 
@@ -146,6 +216,95 @@ seeds) and 2.15% ± 0.19 to her precise one (78,570 → 80,257).
   default; a controlled incumbent's place is tried with each of the new team controlled; Laevatain's row says why it is
   odd. No third start and no battle skill after a combo: the review measured both, neither is worth it.
 - `carried` and the search from a list are plain functions, for a table of what each operator is worth.
+
+## 2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again
+
+Goal: the icon queue's refused presses in the unaided runs (Arclight,
+Liino), and the Finishers' count.
+
+- **A new sign of an icon that isn't there.** Two icons come up on one
+  frame, one is pressed and the other stays: the one that stays should be
+  the later in the order the fight's other such pairs show. Over the
+  development logs 8 do and 27 don't. Ten of the 27 are Liino's, 8 of them
+  in 4bfc and 9d9b; without her Cosmovoice windows those two have 2.
+- **Decided: kit assumption liino-combo-cosmovoice is `vocalist-only`**
+  (docs/in-game-tests.md test 129 says on what; the lead's decision). No
+  verdict of the log check or the hold-outs moves. The 28 unaided fights
+  with her −20.6 → −17.4%.
+- **What it costs the teams with her** (32 seeds, both starts): the Kay
+  team's list −1.56% ± 0.51 (92,414 → 90,976), the Perlica team's −1.41%
+  ± 0.27 (80,469 → 79,330); their casual lists −0.3 to −1.0% (128 seeds).
+  Every one of these lists has one rule for her combo, on its icon, so
+  none is broken by it. Their pages' tables are of before.
+- The Perlica team's 60 s example lost its one combo of hers in
+  Cosmovoice: 5,412,799 → 5,371,793.
+- **The Finishers on an enemy not Staggered yet: 22 → 14**, by the bosses'
+  weakness values: late Staggers, no rule of their own.
+- **Not explained:** the other 17, of them Tangtang's 6 and Perlica's 5.
+  Perlica's come from both of Zhuang Fangyi's attacks that light her
+  combo; the same attacks' windows are pressed elsewhere (36 of 45).
+  Arclight's queue-held presses have no such sign of their own.
+- **Dead end that led on:** the overlapping ultimates' stops, "held for
+  both or for their union?": the logs say they don't overlap at all; the
+  rule is the round's second part.
+
+## 2026-12-25: Round 124: an ultimate logged after another operator's stop
+
+Goal: f00d's unaided run was −30.9%; its first cause was Laevatain's
+ultimate, placed 2 s late.
+
+- **The rule** (packages/logs ultimateevent.ts `ultimateEventRead`): a
+  hitless ultimate's cast event is its press or its stop's end. Where
+  another's stop covers half of its own, it was always read as the press.
+  Now, where that other stop has ended and a teammate's hit comes well
+  inside the stop a start at the event would make, it is the stop's end.
+- **Against round 41's dropped diff**
+  (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff): that one
+  read events still inside the other stop the same way (dbae's Xaihi).
+  They show the same evidence and are read wrongly still; the placement
+  then moves Liino's stop to where her beats refute it, so they stay out.
+- **Moved, 2 casts of the development logs:** f00d 60.78 s, plain 855 →
+  870, unaided −30.9 → −7.3%, an ultimate 140 energy short no longer is,
+  Twilight on its own clock now has the kit's 15 s inside. 04d4 139.87 s,
+  plain 919 → 920, but landings of triggers, statuses and teammates' own
+  that the log lacks 13 → 15, and Snowshine's hit at 140.06 s reads 603
+  for 507, as Purrchena's projectile now lands 0.3 s early (at 358.52 s
+  too). The hold-outs unchanged.
+- **What it uncovered:** f00d's damage 0.1 → −0.5%, one burst of Si's.
+  About 2 s of hold is missing before 65.6 s, near the 1.93 s during which
+  the two ultimates' stops overlap (docs/open-problems.md "f00d's clocks").
+- The review (another agent) found that a start clamped to the other
+  stop's start let the new stop run past the event; fixed with a made-up
+  case as a test. The older branch beside it (logged at the other stop's
+  end) did the same and takes the same fix: one cast, 4d60's Zhuang Fangyi
+  at 157.42 s, plain 989 → 991, damage +1.7 → +1.5%; no other development
+  log and no hold-out moves.
+
+## 2026-12-25: Round 124: the bosses' interrupted weaknesses, read from the data
+
+Goal: the Stagger a logged bar loses when the team interrupts a boss's
+weakness, for the bosses whose value wasn't loaded.
+
+- **Two ways in the data.** The interruption creates a buff that deals
+  the Stagger (its value assigned by the skill, or the buff's own), or the
+  weakness has a DamageAction of its own. klbear has both: 20 by the
+  buff, 30 by the action, which is why a bar showed 30 beside the table's
+  20. No factor was needed.
+- **Loaded** (stageRules.ts `loadWeaknessPoise`): klbear 20 and 30 (and
+  40 and 80 of skill05_angry_02, on no bar so far), fdcentur, hvybow and
+  kltdcap 20, jzmking 10 and 25, the bear of Hard 18 also 30, 50 and 100.
+  Every drop the logs show is one interruption at one of these values
+  (new probe: scripts/probes/stagger/interrupts.ts).
+- **Files added to tables.json:** SkillData `eny_0120_klbear_*`,
+  `eny_0125_fdcentur_*`, `eny_0114_jzmking_*`, `eny_0048_hvybow_*`,
+  `eny_0124_kltdcap_*`; BuffData `buff_eny_0125_fdcentur_interrupt`,
+  `buff_eny_0124_kltdcap_interrupt`. With them those bosses' typical
+  attacks in a simulation come from their own skills.
+- **Measured:** the log check and the hold-outs unchanged; the unaided
+  runs −22.5 → −22.1%, 20 fights moved (beff −34.2 → −19.0%, 9090 −30.1
+  → −24.1%; 4d60 worse, −20.0 → −24.6%).
+- Rhodagn's interrupts get no rule in simulated fights (the lead's
+  decision); the numbers are in docs/open-problems.md.
 
 ## 2026-12-24: Round 124: Stagger read from the skill tables and the bosses' own buffs
 
@@ -542,153 +701,3 @@ engine now reads both as the damage is computed.
 **Left.** What takes the 5s and 15s (Arcane's battle skill 26 of 103 times
 +5, Si's fifth attack 18 of 104, Last Rite's fourth 4 of 9); 5082's and
 ad7f's bars still never break.
-
-## 2026-12-24: A Link's bonus is credited to whoever gave the Link (round 122)
-
-Goal: the owner's decision, "all links should be credited to the operator that provided it." The contribution report
-counted what a Link adds as the taker's own damage, so Akekuri got nothing for the one her ultimate gives.
-
-- **The rule** (docs/design/rules.md "The contribution report"): a Link's bonus is the giver's, under the name of the
-  buff that is the Link, and goes through the SP and the energy share as any buff's part. Several Links in one cast share
-  equally: by order the first adds 30% and each later one 15%, but over all orders each adds the same. A cast takes more
-  than the four that count; then all share what four give. A hit that needs a Link to land (Lifeng's ultimate's third)
-  stays the taker's but for the bonus.
-- **The core** says on request which Links each cast took; what raised a landing named only the taker's own buff of them.
-  It has as many lines as before (5188): the taker's buff is now given as every other is. `lean.ts same --against
-  ac84627f`: 545 fights the same. `lean.ts speed --against 87e0b897`: a rule run ×1.006 (0.983 to 1.030), undecided.
-- **What was not done**: the Links kept by the cast as buffs of their own would have needed no record, but each would have
-  had the root of the bonus for a value, a number of the report inside the rules.
-- **What it moves**: the Link is 1.7% of the damage beside Mimino and 0.4% beside Gilberta (casual, full energy). The
-  tables of [the Si team's page](teams/si-mimino-rossi-akekuri.md#who-contributes-what) are played again, with one for
-  Gilberta's team, the owner's strongest: Rossi 36.7%, Si 31.4%, Gilberta 16.9%, Akekuri 15.1%. Nobody gives a Link in the
-  two Typhoeus teams; three operators' shares in a line of Perlica's page were not the current list's. The energy share's
-  worked example is of round 118's list now.
-
-## 2026-12-24: New rotations for the owner's teams (round 118)
-
-Goal: new rule lists for the owner's four teams with the guided search of round
-113, for a casual and a precise player, playable from what one sees; whom to
-control; Estella's and Ink Melt's lists searched once more.
-
-| Team | Casual list | Precise list |
-|---|---|---|
-| Typhoeus, Arcane, Liino, Kay | 72,575 (+8.4%) | 89,321 (+9.3%) |
-| Typhoeus, Arcane, Liino, Perlica | 65,025 (+9.7%) | 81,325 (+9.5%) |
-| Si, Gilberta, Rossi, Akekuri | 75,947 (+7.5%) | 97,664 |
-| Si, Mimino, Rossi, Akekuri | 65,057 (+8.2%) | 79,212 |
-
-DPS over 300 s, both starts, 128 seeds that chose nothing, against the lists
-before; errors, parts and the lists in words on the [team pages](teams/).
-
-- **The casual lists are all of one kind**: 9 to 11 rules, no opener, combos as
-  they light up with a press joined to the one or two that need it, ultimates
-  as they are ready but for one or two worth holding, SP last. They are plain
-  forms cut down by hand from what the walks ended on; a walk from them gained
-  0 to 2.4%, always with harder rules.
-- **A step or two past the search** (the neighbour walk): the guided search
-  alone stops early; docs/design/rules.md "It stops early".
-- **The measure flattered openers**: an opener that can't be pressed from empty
-  bars is waited for 6 s that sustained DPS doesn't count. The casual tables
-  count the whole fight, and no casual list has an opener.
-- **Whom to control**: Typhoeus in both of her teams (the next best costs 20% and
-  28%); Si in the others, where Akekuri costs 3 to 5% and is the one to take
-  who would rather. Lists of their own hardly help but for Liino and Perlica.
-- **Gilberta stays first in Mimino's slot** (+16.7% casual); the other
-  candidates' casual lists were made again in the same shape. Pogranichnik's
-  numbers are of round 121's kit.
-- **One list for both gears** in both Si teams; the advised five pieces are worth
-  +5.2% and +5.5% casual.
-- **Arcane's INT loadout** beside Perlica now pays for a casual player (+3.6% ±
-  0.4, it was nothing with round 106's lists), though the combo cuts their own
-  Amp there; no list was searched for it. A next step.
-- Estella's team has a second list for fast reactions (+6.9%); Ink Melt's
-  stays: the best found was +2.5% and harder to play.
-- **Dropped**: the pairs-of-ultimates edit as a search move (by hand it is in both
-  Si lists); the separate lists for the new gear; the SP-gauge question (point
-  5), which round 119 answered in the player model, after which every casual
-  search was done again.
-
-## 2026-12-24: Round 121: a Link pressed for on its hit's own frame, the Decisive Assault, a dive that hits nothing
-
-Goal: three errors round 120's README table names that a simulation of a team
-would repeat. One of them does; the other two were the log tools' own.
-
-- **Which ultimate takes a Link stack: the one pressed first, all of them, at
-  its cast's start.** The data (the Link buff's handler of the event "casts a
-  skill") and about 28 near pairs of the logs, down to 0.14 s apart, say the
-  same; 4e5e's second ultimate was pressed before the first one's first hit, so
-  it isn't the hit. Both engines had it so; tests/lean-rules.test.ts holds it in
-  the lean core now. The error was the replay's: Camille's Link comes in the
-  same action as her combo's hit, the hit was pinned at its logged frame and the
-  Link was not, 0.2 s later, and the ultimate pressed in between held it for its
-  whole stop. drivers.ts `withItsHit`: a delayed action of the cast's own
-  timeline has come by the logged frame of the hit it shares its frame with.
-  4e5e −3.3 → −0.9%, plain 265 → 292; 40d9's stack is right too, its total
-  0.2 → 0.4%.
-- **Two wider forms of it were worse** (whole measures): moved later as well as
-  sooner, 14 development and 5 hold-out logs (the log stamps a batch at its end,
-  so a late stamp proves nothing: Liino's song began after its own first beat);
-  for projectiles too, 2523 and 9238 (Mimino's bomb only shares the number of a
-  frame with a hit).
-- **Pogranichnik's Decisive Assault strikes 8 world frames after a slash or a
-  teammate's status**, not 25: 13 logged ones at 0.17–0.53 s, median 0.25;
-  paired 8 of 9 (4 before) and 5 of 5 (4). The likeliest cause is the rush's own
-  1 s slow-down, which spares the Shieldguards; nobody else's hits are late
-  after one, though, so the 8 is the logs'. After his own Breach the 25 stays
-  (two cases). In a simulation: his team with Si, Rossi and Akekuri 77,376 →
-  77,830 DPS (±540 on the difference, so nothing certain); no other list has him.
-- **Tangtang's waterspouts are on time.** Where no stop comes between, her
-  spouts are on their kit frames; the late ones follow a combo's slow-down that
-  holds the whole world longer than the replay's, the known excess. The 172
-  against 36 riot spouts of the unaided run were its own: seven of thirteen
-  dives hit nothing and are shown only by what they set off, so nothing pressed
-  them. unaided.ts makes them now: 161. Tangtang −32.1 → −22.1%, the 97 fights
-  −25.3 → −24.7%.
-- **Log-only leftovers** (open-problems): 4aa7's and a9d7's Pogranichnik
-  ultimates that hit nothing; 9238 16.88 s, where a stack goes to an ultimate
-  of the Endministrator's inferred from a Shatter at 13.63 s; de6a 106.74 s, a
-  stack probably from a combo of Lifeng's the log lacks after an away stretch.
-
-## 2026-12-24: The simulated player notices a gauge by where they look (round 119)
-
-Goal: the owner's answer to how soon they notice that there is SP: almost at
-once where a battle skill is what they want next, seconds where it isn't. Until
-now a gauge took one delay (median 3.6 s for `casual`) whatever the player was
-doing, and round 117 found that this number decides between lists.
-
-- **The rule**: while no rule calls for a combo the player looks at the gauges and
-  notices a change after the icon's delay; while one does, after the gauge's own,
-  as before. What a combo itself waits for is always seen at a glance. No new number, one field, both engines. With both of the owner's
-  sentences, the evidence and what it changes: docs/design/rules.md "Where the
-  player looks".
-- **Two reviews of the plan's kind of thing paid off**: a fresh agent found that
-  with SP alone at a glance two wordings of one sign (Si's button) were up to
-  2.4% apart, and that a ready ultimate, unseen, kept the player busy for a
-  fifth of the fight. So the whole class is seen at a glance and only a combo
-  takes the attention.
-- **The code review** found the same rule in both engines, and two things of
-  weight: a combo that waits for a gauge had slowed that gauge by its own call,
-  and the probe behind "the logs fit it better than before" counted presses
-  that hadn't waited for SP.
-- **What it is worth**: casual lists +2 to +14%, `logs` +1 to +12%, the lists
-  made for a precise player most; Gilberta's precise list is now her best in
-  that gear under both. The three best teams stay. Lists searched under `casual` or `logs` before
-  this are to be searched again.
-- **The logs** (50 presses held up by SP) are nearer to the old player: a
-  median 2.4 s and 40% over 5 s, the `logs` player's 2.6 and 25% before, 1.0
-  and 10% now. They can't tell a wait from SP saved on purpose; the rule stands
-  on the owner's account of their own play.
-- **Sequences** (the owner's "single cohesive unit"): a rule's later presses
-  already need no look, the wait for SP included. The logs ask for no more:
-  a skill after the press it usually follows comes 0.53 s after it could, elsewhere
-  0.57 s (433 and 196 presses), and is the quicker in 55 ± 3% of the pairs inside
-  one log. Five presses as two rules (3 + 2, the second's cue `since` the third
-  press) came to 0.0 to +1.1% ± 0.8 against one rule of five on Gilberta's embers list,
-  so the limit of three presses a rule stays.
-- wordings.ts gained the wording by the button, and its "lower SP beside the
-  cost" is now lower than what the rule itself asks for: 99 beside a skill that
-  costs 25 had changed the list.
-
-Beware: the timing tests of the player are written against a glance (10 frames
-of the test's player) now. Where a real skill lasts longer than a glance a test
-needs a slower one to see it (tests/noticing.test.ts `slow`).

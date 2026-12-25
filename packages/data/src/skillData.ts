@@ -258,6 +258,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
   const channels: { from: number; to: number; cantCastSkill: boolean; cantSwitch: boolean; finisher?: true }[] = [];
   const slowdowns: { from: number; scales: number[]; priority?: number; n: number }[] = [];
   const resets: { at: number; priority: number }[] = [];
+  const shows: number[] = [];
   const dilations: SkillDilation[] = [];
   // `conditional`: under a TogglableAction or an IfElse branch, the window is open only when its condition holds (the kit says when).
   const find = (node: unknown, from: number, to: number, conditional = false) => {
@@ -296,6 +297,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
       // (SkillTiming.resets).
       else if (o["useCurveKey"] === true && o["curveKey"] === "RESETto1" && priority !== null) resets.push({ at: from, priority });
     }
+    if (o["isEnable"] !== false && type.includes("UltimateShowAction")) shows.push(to);
     if (o["isEnable"] !== false && type.includes("ChannelingCastingAction")) channels.push({ from, to, cantCastSkill: o["cantCastSkill"] === true, cantSwitch: o["cantSwitchPosition"] === true });
     // A finisher's disable-cast buff for the action's frames blocks casts as a cantCastSkill channel does, but for an
     // ultimate (SkillTiming channels' `finisher`).
@@ -344,6 +346,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     ...(j["normalSkillSubType"] === 1 ? { subSkill: true as const } : {}),
     ...(basicReach(j) ?? {}),
     slowdowns,
+    ...(shows.length ? { showFrames: showFrames(Math.max(...shows), jumps) } : {}),
     ...(resets.length ? { resets: resets.sort((a, b) => a.at - b.at) } : {}),
     jumps: jumps.filter((j, i) => jumps.findIndex((k) => k.at === j.at && k.to === j.to && k.conditional === j.conditional) === i).sort((a, b) => a.at - b.at),
     ends: ends.sort((a, b) => a - b),
@@ -352,6 +355,12 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     ...(inputMap.size ? { inputMap: [...inputMap].sort() } : {}),
   };
   return { timing, defaults, statModifiers, spKinds: spKindsOf(j), spSources: spSourcesOf(j), switchCasts: switchCastsOf(j), dilations };
+}
+
+/** The frames a cinematic to a skill frame takes: less what the jumps every cast takes skip of it (Purrchena's, 67 → 135). */
+function showFrames(end: number, jumps: readonly { readonly at: number; readonly to: number; readonly conditional: boolean }[]): number {
+  const skipped = jumps.filter((j) => !j.conditional && j.at < end).reduce((sum, j) => sum + Math.min(j.to, end) - j.at, 0);
+  return end - skipped;
 }
 
 /** castData.startCdFrame (SkillTiming.startCdFrame): the frames from the cast's start to its cooldown's, where nonzero. */

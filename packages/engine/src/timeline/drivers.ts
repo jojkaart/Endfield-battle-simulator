@@ -57,6 +57,7 @@ function initialState(ctx: TimelineContext): TimelineState {
     comboWindow: {},
     comboTrigger: {},
     spPausedUntil: 0,
+    showUntil: 0,
     // Engine assumption sp-regen: regeneration in ticks every SP.pauseAfterSpendFrames (the interval), or continuous.
     ...(engineReading(ctx.scenario, "sp-regen") === "ticks" ? { spTick: SP.pauseAfterSpendFrames } : {}),
     controlled,

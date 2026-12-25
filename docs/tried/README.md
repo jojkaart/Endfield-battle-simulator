@@ -301,10 +301,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   list with a bare Wulfgard and Ardelia combo after their sequences, under the combo cue that reads the queue:
   −6.54% ± 0.82 (32 fresh seeds, both starts; Wulfgard's alone −6.74% ± 0.78): the combos go out without their
   setup.
-- [2026-12-07-liino-combo-vocalist-only.diff](2026-12-07-liino-combo-vocalist-only.diff): round 59 agent B: Liino's
-  combo window not opened in Cosmovoice (kit assumption liino-combo-cosmovoice `vocalist-only` as the default); no
-  verdict or shut press moved, presses with an older icon up 228 → 215, the Typhoeus teams −1.8 to −2.6% sustained
-  DPS; held back: the Perlica team's example stops playing (in-game test 129 decides).
 - [2026-12-08-operatorbuff-entry-cache.diff](2026-12-08-operatorbuff-entry-cache.diff): round 65 agent B (speed): a
   situation's operatorBuffs entries kept per ActiveBuff in a WeakMap; the lookup cost what the allocation had, replaced
   by listing the ActiveBuffs themselves.
@@ -387,3 +383,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-24-one-running-core.diff](2026-12-24-one-running-core.diff): rounds 109 and 115: one running lean core for all
   fights of a process, loaded anew when another plays: a gear step ×0.97 and ×0.99, a guided search and a candidate
   undecided.
+- [2026-12-25-search-waiting-ultimate.diff](2026-12-25-search-waiting-ultimate.diff): round 124: the timeline search
+  offers an ultimate that waits for another's cinematic beside what can start now: a single width moves both ways, the
+  10 s case it was for doesn't.

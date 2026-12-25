@@ -4,13 +4,14 @@
 // skill's button (30 while a rule calls for a combo), 15 for the Stagger bar, 25 for what is on the enemy and 60 for the small bars in the corner.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import { Attr, type KitBuff, type KitTrigger, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
+import { Attr, FPS, type KitBuff, type KitTrigger, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
 import { LeanCore, builtCore, compileFight, energyAtStart } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { CASUAL, IDS, STEADY, follow, play, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
 
+const framesToSeconds = (frames: number) => frames / FPS;
 const strike: Act = { kind: "battle" };
 const combo: Act = { kind: "combo", cooldown: 5 };
 const buff = (id: string, seconds: number): KitBuff => ({ id, label: id, target: "self", duration: seconds, visible: { on: "glows", off: "doesn't", why: "a test" }, modifiers: [] });
@@ -129,6 +130,29 @@ describe("the player", () => {
     expect(first({ any: [bar, enemy, on] as PolicyRule["when"][] })).toBe(50);
     // The button alone, lit since the start.
     expect(first(always)).toBe(10);
+  });
+
+  it("presses an ultimate it knows to be ready as another's stop ends, and takes it for ready all the while", () => {
+    const ultimate: Act = { kind: "ultimate", energy: 0, timing: { slowdowns: [{ from: 0, scales: new Array<number>(40).fill(0) }] } };
+    const kits = { a: { skills: { ultimate } }, b: { skills: { strike, ultimate } } };
+    const first = { operator: "a", cast: "ultimate" } as const;
+    const ready: PolicyRule["when"] = { ultimate: "b" };
+    const by = (rule: PolicyRule) => frames(kits, { opener: [first], rules: [rule] }, 90)[1];
+    expect(by({ when: ready, do: { operator: "b", cast: "ultimate" } })).toBe(40);
+    expect(by({ when: ready, do: othersStrike })).toBe(10);
+    // The cinematic decides, whether the stop runs on after it or is over before.
+    for (const showFrames of [34, 46]) {
+      const shown = { a: { skills: { ultimate: { ...ultimate, timing: { ...ultimate.timing, showFrames } } } }, b: kits.b };
+      expect(frames(shown, { opener: [first], rules: [{ when: ready, do: { operator: "b", cast: "ultimate" } }] }, 90)[1]).toBe(showFrames);
+    }
+    expect(by({ when: { not: ready }, do: othersStrike })).toBeUndefined();
+    // b's, off its cooldown again inside a's stop (40 to 80), is noticed 20 later as ever: on 60 to be pressed as the
+    // stop ends, on 90 after it.
+    const again = (cooldown: number) => frames({ a: kits.a, b: { skills: { ultimate: { ...ultimate, cooldown } } } }, { opener: [{ operator: "b", cast: "ultimate" }, first], rules: [{ when: ready, do: { operator: "b", cast: "ultimate" } }] }, 110);
+    expect(again(framesToSeconds(40))).toEqual([0, 40, 80]);
+    expect(again(framesToSeconds(70))).toEqual([0, 40, 90]);
+    // Planned after a's: at once, without giving up on it.
+    expect(follow(kits, { rules: [{ when: always, do: [first, { operator: "b", cast: "ultimate" }] }] }, upTo(70))).toEqual({ presses: ["20 a.ultimate", "60 b.ultimate"], givenUp: 0 });
   });
 
   it("notices that something is gone as late as that it is there, and starts anew when it was gone for a moment", () => {

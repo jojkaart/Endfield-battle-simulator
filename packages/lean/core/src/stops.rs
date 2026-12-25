@@ -54,11 +54,13 @@ pub struct Stops {
     running: Vec<Stop>,
     /// The frame of the last reset.
     pub reset: Frame,
+    /// When the last ultimate's cinematic is over: only then can another start.
+    pub show_over: Frame,
 }
 
 impl Stops {
     pub fn new() -> Stops {
-        Stops { running: Vec::with_capacity(32), reset: 0 }
+        Stops { running: Vec::with_capacity(32), reset: 0, show_over: 0 }
     }
 
     pub fn add(&mut self, stop: Stop) {

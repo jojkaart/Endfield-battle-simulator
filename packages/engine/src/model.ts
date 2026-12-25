@@ -128,6 +128,12 @@ export interface SkillTiming {
    */
   readonly slowdowns: readonly { readonly from: number; readonly scales: readonly number[]; readonly priority?: number; readonly n?: number; readonly curve?: string }[];
   /**
+   * How many frames an ultimate's cinematic takes from its start (UltimateShowAction; the longer where it has one for a
+   * controlled caster and one for another): mostly its stop's, for a few less (Arcane's 41 of 47, Tangtang's 75 of 82)
+   * or more (Da Pan's 41 of 36). No other ultimate starts before it is over (timeline/clock.ts showLength).
+   */
+  readonly showFrames?: number;
+  /**
    * Global dilations back to scale 1 (TimeDilationAction, curve RESETto1) at frame `at`: every running slow-down of
    * the same priority ends there, the skill's own too (Arcane's combo at its frame 9; engine assumption combo-reset,
    * timeline/clock.ts resetSlowdowns).

@@ -148,7 +148,7 @@ export function checkAccount(data: GameData, log: string, fx: LogFixture, replay
 }
 
 /** Why the unaided simulation dropped a press, in words. */
-const GATE_WORDS: Readonly<Record<UnaidedGate, string>> = { cooldown: "still on cooldown", lock: "with the operator still busy", sp: "short of SP", energy: "short of energy", window: "without a combo icon", queue: "behind an older combo icon", control: "without control", other: "in a state its kit doesn't allow it in" };
+const GATE_WORDS: Readonly<Record<UnaidedGate, string>> = { cooldown: "still on cooldown", lock: "with the operator still busy", sp: "short of SP", energy: "short of energy", window: "without a combo icon", queue: "behind an older combo icon", show: "inside another ultimate's cinematic", control: "without control", other: "in a state its kit doesn't allow it in" };
 
 /** A press of the unaided simulation (UnaidedPress) for its account: `made`, its cast's index in BuffReplay.made; `forced`: its combo window opened only because the log has the press. */
 export interface UnaidedOutcome {

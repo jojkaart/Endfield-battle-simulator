@@ -2253,7 +2253,12 @@ so it must be worth the same.
   at the exact seconds). That class is left with an attack expected from
   the enemy's rhythm.
 - A combo behind an older icon is noticed as its icon comes up and pressed
-  once the shared key would fire it. A rule set's condition is a condition
+  once the shared key would fire it. So with every button that something
+  only holds: who has already noticed it presses as the hold ends (an
+  ultimate behind another's stop, round 124; the logs' players do so within
+  0.5 s, mostly about 0.2 s, where noticing it anew would take 1.9 s), and
+  one that gets ready during the hold is noticed as ever, its delay running
+  through the hold. A rule set's condition is a condition
   of its rules like any other. What counts the Final Strikes since a rule
   fired starts anew for every rule of that press.
 

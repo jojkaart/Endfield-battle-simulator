@@ -196,6 +196,8 @@ const STATE_KEY: KeyRules<TimelineState> = {
   // Read as max(frame, it) (resources.ts spAt, spReachedAt; timing.ts) and raised with max (casting.ts); under sp-regen
   // `ticks` a past one is the ticks' phase, which the next tick's frame shows.
   spPausedUntil: (f, env) => (f > env.frame ? f : env.scenario.spTick ? (env.frame - f) % env.scenario.spTick : undefined),
+  // Read only as max(frame, it) (timing.ts showOver, wake.ts).
+  showUntil: deadline,
   spTick: "the same in every state of a search (the scenario's sp-regen reading)",
   spStage: "the same in every state of a search (the scenario's stageSp)",
   // Read by every later Vulnerable consumption against an enemy with a stage's status rules (timeline/stagerules.ts).

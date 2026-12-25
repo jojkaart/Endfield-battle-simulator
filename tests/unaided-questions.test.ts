@@ -235,8 +235,8 @@ describe("the view's options", () => {
 
 // Round 84 (the round-74-d-si-rossi report point 1): a queue-held press against the same icon in the log check's replay.
 describe("a queue-held press's icons (UnaidedPress.ahead)", () => {
-  it("keeps the icons as data beside the words, on the queue gate alone (d9e5)", () => {
-    const r = unaidedRun(data, "d9e5", { ...devFixture("d9e5") });
+  it("keeps the icons as data beside the words, on the queue gate alone (3aa6)", () => {
+    const r = unaidedRun(data, "3aa6", { ...devFixture("3aa6") });
     const held = r.presses.filter((p) => p.gate === "queue");
     expect(held.length).toBeGreaterThan(0);
     for (const p of held) expect(p.words).toContain(`older icons up: ${p.ahead?.map((a) => (a.skill !== undefined ? `${a.operator}>${a.skill}` : a.operator)).join(", ")}`);

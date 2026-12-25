@@ -46,20 +46,40 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
     const [a, b] = [(x.start * 1000) / FPS, ((x.start + x.scales.length) * 1000) / FPS];
     return Math.min(b, to) - Math.max(a, from) >= length / 2;
   });
-  if (covering.length === 0) return { start: Math.round(from), rule: `at its stop's end (no hit in the ${(length / 1000).toFixed(2)} s before it, another's at it or inside the stop a start there would make): started ${(length / 1000).toFixed(2)} s before` };
+  const atItsEnd = (why: string) => ({ start: Math.round(from), rule: `at its stop's end (${why}): started ${(length / 1000).toFixed(2)} s before` });
+  if (covering.length === 0) return atItsEnd(`no hit in the ${(length / 1000).toFixed(2)} s before it, another's at it or inside the stop a start there would make`);
   // Logged at the very end of the stop that covers it (within EDGE_MS), it waited for that stop's end to be logged, as a
-  // press during a stop is: it was pressed inside that stop and ran beside it, its own stop overlapping (4d60e7fe92c2:
-  // Zhuang Fangyi's at 157421 ms, Liino's stop ending at 157.47 s; her Empyrean basic attacks land from 158379 ms and
-  // Liino's song beats at 158.66 and 160.03 s, which a stop of 2.6 s from the event would have held). It starts a frame
-  // after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
+  // press during a stop is, so its own stop didn't come after it (4d60e7fe92c2: Zhuang Fangyi's at 157421 ms, Liino's
+  // stop ending at 157.47 s; her Empyrean basic attacks land from 158379 ms and Liino's song beats at 158.66 and
+  // 160.03 s, which a stop of 2.6 s from the event would have held). Read as beside the covering one; in the game it was
+  // before it (engine assumption ultimate-in-stop: 152.32 to 154.84 s has room for it), which nothing here moves yet. It
+  // starts a frame after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
   const atEnd = covering.find((x) => Math.abs(((x.start + x.scales.length) * 1000) / FPS - lc.t) <= EDGE_MS);
-  return atEnd ? { start: Math.max(Math.round(from), Math.round(((atEnd.start + 1) * 1000) / FPS)), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers its own: pressed inside it, started a frame after it` } : at("inside another operator's stop that covers half of its own: its event is its press");
+  if (atEnd) return { start: Math.round(from), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers half of its own: its own stop's end too` };
+  // Another's hit well inside the stop a start at the event would make says the world ran there: the event is its own
+  // stop's end, most of which is read as beside the covering one (round 124, f00dc9b7c13a: Laevatain's at 60.78 s, Camille's
+  // stop ending at 60.67 s, the team's hits from 0.33 s after it; 04d401ad257e: Purrchena's at 139.87 s, Catcher's hits
+  // 1.67 s after it, her own projectile at 1.59 s, her stop 2.30 s; 458b03609665 223.17 s has no hit for 2.14 s after the
+  // event, so there it is the press). Well inside: past LATE_WRITE_MS.
+  // Read so only where the covering stops have ended before the event. That isn't the mechanism: an event still inside
+  // one can show the same (dbaee23b801d 7.61 s: Xaihi's inside Liino's stop, another's hits 0.79 s after it, her Amp
+  // listed from 8.61 s) and is read wrongly as its press. It is left so because the placement's walk back through stops
+  // then moves Liino's to 4.27–6.83 s, which her logged beats refute (docs/tried/2026-12-04-ultimate-event-press-over-hit.diff).
+  const coverEnd = Math.max(...covering.map((x) => ((x.start + x.scales.length) * 1000) / FPS));
+  if (lc.t > coverEnd && hits.some((h) => h.operator !== lc.operator && h.t > lc.t + LATE_WRITE_MS && h.t < lc.t + length - EDGE_MS))
+    return atItsEnd("after another operator's stop that covers half of its own, another's hit inside the stop a start there would make");
+  return at("inside another operator's stop that covers half of its own: its event is its press");
 }
 
 /** How close to a window's edges a logged hit may be and still not count as inside it (ms; loggedCastStart). */
 const EDGE_MS = 100;
 /** How close to a cast event a logged hit is at it (ms; loggedCastStart). */
 const FLUSH_MS = 15;
+/**
+ * A teammate's hit up to this long after a real press may be a late write of one from before it (ms): in 11 of the 518
+ * placed ultimate stops of the development logs the only hits inside come 103–254 ms after the stop's start (round 124).
+ */
+const LATE_WRITE_MS = 300;
 /** How soon after an ultimate's cast event another's hit says the team resumed from its stop (ms; loggedCastStart). */
 const RESUME_MS = 500;
 /** How far past the resume window other operators' stops after the event are counted (ms of log time; ultimateEventRead). */

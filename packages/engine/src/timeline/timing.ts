@@ -114,6 +114,14 @@ export function windowsAhead(ctx: TimelineContext, st: TimelineState, operator: 
     .map((x) => x.key);
 }
 
+/**
+ * The first frame from `frame` on at which no ultimate's cinematic runs: an ultimate starts no earlier (engine assumption
+ * ultimate-in-stop, `waits`). Not in a replayed fight (the log check's): the log decides when a cast was.
+ */
+export function showOver(ctx: TimelineContext, st: TimelineState, frame: number): number {
+  return st.showUntil <= frame || ctx.replayed || engineReading(ctx.scenario, "ultimate-in-stop") === "overlaps" ? frame : st.showUntil;
+}
+
 /** Whether a combo skill needs a window to be cast: one of its own, or its operator's when a trigger opens one; not one cast without it (KitSkill.comboWindow false). */
 export function needsWindow(ctx: TimelineContext, operator: string, skill: KitSkill): boolean {
   if (skill.kind !== "combo" || skill.comboWindow === false) return false;
@@ -394,7 +402,9 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
         ? "its SP cost, reached then"
         : kind !== "ultimate" && (then.acting[operator]?.stoppedUntil ?? 0) >= until
           ? "its operator's own hit-stop, over then"
-          : "a later gate (the running action's own hits, a jump or end on its way, the attack input's mapping)";
+          : kind === "ultimate" && showOver(ctx, state, frame) >= until
+            ? "another's ultimate, whose cinematic runs until then"
+            : "a later gate (the running action's own hits, a jump or end on its way, the attack input's mapping)";
   return { frame: until, words: `${later}; the running action alone would let it start at ${after === frame ? "once" : `frame ${after}`} (${own})` };
 }
 
@@ -719,6 +729,7 @@ function gatesFrom(ctx: TimelineContext, state: TimelineState, action: RotationA
     // As the SP and input-mapping loops below: one that doesn't settle is reported, not taken as it stands.
     if (!settled) return { error: `${action.skill}: its cooldown's end keeps moving with the recovery-rate buffs on the way (frame ${frame} after 8 rounds)` };
   }
+  if (costs.kind === "ultimate") frame = showOver(ctx, state, frame);
   if (frame > limit) return { frame };
   // Without a time, an action waits for the current skill's own hits (interrupting would cancel them); with one, it may
   // interrupt. A skill that runs beside the current one cancels nothing, so it doesn't wait.

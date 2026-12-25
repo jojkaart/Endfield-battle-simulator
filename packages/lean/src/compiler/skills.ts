@@ -4,6 +4,7 @@ import {
   CHAIN_CACHE_FRAMES,
   cutAtResets,
   needsWindow,
+  showLength,
   skillCosts,
   skillSpGain,
   timingOf,
@@ -88,6 +89,7 @@ export class Skills {
       ends: timing.ends,
       slowdowns: this.slowdowns(timing),
       resets: resets[0]?.at ?? null,
+      show: showLength(timing),
       slowsAs: timing.specification === ULTIMATE ? "ultimate" : kind === "combo" ? "combo" : "other",
       chain: this.chain(owned, timing, ways, reader.where),
     };

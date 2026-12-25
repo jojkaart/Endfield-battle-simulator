@@ -990,6 +990,69 @@ window, 97 no press (Liino's 21, Arcane's 22).
   them Liino's, none pressed.) So the two readings differ in about one ultimate of 570: `runs` stays, and nothing in a
   simulation hangs on it.
 
+## ultimate-in-stop
+
+Round 124; in-game test [18](../in-game-tests.md#test-18)'s last part. **The player** (docs/design/rules.md
+"Noticing"): who has noticed the ready ultimate presses it as the cinematic ends. In the logs 382 ultimates come next
+after another operator's, 72 of them within 0.5 s after its stop (14 a tenth of a second, against 2 to 6 later; `node
+scripts/probes/timing/ultimate-turns.ts --after`). Noticing it anew at the stop's end would take a median 1.87 s under
+`logs` and 2.4 s under `casual`, and cost the two casual Si lists 13–14% instead of 3%. Pressing 0.2 s after the stop,
+as the logs' players mostly do, costs the lists it moves most about 1% more (Si-Gilberta precise −17.1 → −18.0%,
+ink-melt-akekuri −7.4 → −8.8%, Si-Pogranichnik −7.2 → −8.1%).
+
+- `waits`: an ultimate starts once no other's cinematic runs. The placement of the 97 development logs had 18 pairs of
+  ultimates whose stops lie over each other; no hit of anyone else lands inside a stop, so each needs a stretch of the
+  log without hits. **Each pair by hand** (the time between the last hit before them and the last stop's end, against
+  the stops' lengths; the log writes hits in batches up to 0.1 s apart, so 0.1 s either way says nothing):
+
+  | Pairs | Room less the stops | |
+  |---|---|---|
+  | 3f78 13.2 s (three), b657 29.0, 7910 45.1, 94e2 27.9, cb92 119.5, d774 119.3 | within ±0.1 s | fit, and placed so |
+  | 4a64 21.1 s (Rossi, Si, Gilberta) | −0.08 s | fits; the first pair placed so |
+  | dbae 2.7 s (Xaihi, Liino) | +1.5 s | fits; Xaihi's Amp, listed from 8.61 s, puts her stop's end right before Liino's start |
+  | b6aa 33.4 s (Si, Arcane) | 0.0 s | fits; Si's two events stand at her stop's end |
+  | f00d 56.2 s (Camille, Laevatain) | +0.27 s | fits |
+  | 4d60 152.3 s (Zhuang Fangyi, Liino) | −0.05 s | fits |
+  | 04d4 453.7 s (Purrchena, Ember) | +0.2 s | fits |
+  | cb92 57.6 s (Arcane, Tangtang), 2ca3 10.4 s (Liino, Arcane), 9c6e 70.4 s (Arcane after Liino) | +0.1 to +0.9 s | fit |
+  | 4a64 62.0 s (Arcane, Gilberta, Si, Rossi) | −0.1 s | fits, if Gilberta's hit on her frame 60 landed inside Si's stop (below); from that hit on 0.31 s short |
+  | d9e5 0.6 s (Gilberta, Typhoeus, Arcane) | before the first hit | nothing against it |
+  | 2ffa 50.5 s (four) | | can't tell: the log puts seven of Si's slashes in one ms |
+  | **e82d 2.3 s** (Xaihi, Arcane, Si) | **−0.30 s**, −0.06 s by the cinematics | against it by the stops |
+  | **2ca3 14.8 s** (Kay, Typhoeus) | **−1.1 s** | **against it.** A quiet stretch of 4 s right after, 8.5 s of hidden holds in that log, unexplained |
+
+  The other pairs were none: bb80's and c3c7's, and those with a late hit of Liino's or Snowshine's read as a second
+  ultimate (open-problems "Ultimates still over each other"). **Covered:** ultimates with a logged hit; 182 of 687 have
+  only an event, whose time is no evidence of when they ran (of those only dbae's, f00d's and 4d60's are above).
+  - **The cinematic, not the stop.** SkillData's UltimateShowAction gives its length: mostly the stop's, but Arcane's 41
+    frames of 47, Tangtang's 75 of 82, Wulfgard's 40 of 46, the Endministrator's 40 of 44; Da Pan's 41 of 36. (Purrchena's
+    135 is in skill frames: hers jumps from 67 to 135.) No log shows a second ultimate start inside the first one's last
+    frames: the soonest starts are 1.6 frames before the stop's end and 1.9 after, and only three or four were to be
+    expected so close. For it: e82d fits only so (Arcane's frame 47 then lands at Si's stop's end, 7.02 s, as logged).
+  - An oddity: in such chains the ultimate's caster before runs on for 3 to 8 frames inside the next one's stop (4a64
+    65.55 s, 40d9, 3f78 17.1 s), where a teammate loses exactly the stop. No tag of the data explains it.
+  - 34 of 176 lone ultimates have room for a second one before them, so room alone says something, not much.
+  - **The check this reading could have lost** (scripts/probes/timing/ultimate-turns.ts at f87d8656's code): where one
+    ultimate stands by its own hit, the other has one possible place before it, by *its* own hit. Of the 13 pairs with
+    such a place inside the fight (2ca3's three counted once), the log is quiet there within 0.1 s in 8 (04d4 46.9 s,
+    3f78, 4a64 23.1 s, 7910 45.1 s, 94e2, b657, cb92 119.5 s, d774); a stop put anywhere finds that 89 times in 1,218
+    (7%; a pair is tried in both orders, so 14% is its chance), and half of those are more than 2.36 s off. The five
+    misses: 4a64 67.1 s (0.25 s off), 9c6e (0.53 s), cb92 60.4 s (0.77 s), 7910 55.1 s (0.80 s), 2ca3's opening
+    (1.07–1.80 s). d9e5's isn't among the 13: before the log's first hit every place is quiet. (In 9c6e, 7910, 2ca3 and
+    04d4 one of the two is no ultimate, see above; without those four 7 of 9.)
+  - Placed so (logcasts.ts turnsBefore), the logs need fewer hidden holds: b657 1.65 → 0.43 s, 7910 3.85 → 2.72 s, 3f78
+    0.56 → 0 s, and the mean error per hit falls in every log it moves both ways (b657 1.13 → 0.55%, 3f78 4.24 →
+    3.03%, 94e2 3.67 → 3.09%).
+  - Ultimates only. Combos start inside a stop (59 by their own frames, up to 1.3 s before its end: `--others`).
+  - Whether the game holds the press or refuses it isn't decided: the next ultimate starts 0.04–0.5 s after the stop.
+  - **What it costs the unaided simulation of the logs:** over 97 fights the mean error goes −20.9 → −21.3% (|·| 21.3 →
+    21.9%), 22 fights moved. The losses are where the placement still leaves a pair over each other, so the second
+    ultimate waits though its logged press is placed earlier: 4a64 −26 → −53% (Rossi's by 1.83 s: 44 hits land past the
+    log's end), b6aa −45 → −67%, dbae −48 → −64%; and 2ca3 +0.2 → −3.4%, Typhoeus's by 2.07 s, the pair that doesn't
+    fit. 9847 (−24 → −13%) and 3f78 (−26 → −17%) gain most.
+- `overlaps`: both stops run at once and hold the others for their union (the engine until round 124). It has no check
+  of its own: the placement fits it by construction. Nothing in the game's data says it refuses or holds the second.
+
 ## combo-queue
 
 Round 51 (open-problems "Time gates" item 9). The owner (2026-12-05): "When something triggers the combo, icons show

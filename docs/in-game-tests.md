@@ -168,7 +168,6 @@ inserts conflict on the whole table).
 | [131](#test-131) Typhoeus's aerial combo with a teammate's icon already up | Typhoeus and any combo teammate | the log records no icons, and her presses disagree with the queue (13 of 36) | `131: Typhoeus's aerial combo first` |
 | [134](#test-134) three icons at once after Kay's battle skill at three Naives: which fires first? | Kay, Liino and Arcane (the owner's team) | the log records no icons and no priority setting; the presses always put Liino first (19 of 19) | `134: Liino, then Kay, then Arcane; my priority: Liino first` |
 | [141](#test-141) the battle-skill button while Typhoeus hovers | Typhoeus (the owner's team) | 12 logged presses in the air made no hit, and the log records no SP | `141: greyed out, nothing happens` |
-| [129](#test-129) Liino's combo in Cosmovoice | Liino and a teammate who makes reactions | the log records no icons; the presses say no (1 of 58 windows pressed, 12 passed over) | `129: stays dark` |
 | [106](#test-106) Yinglung's Edge after a pause; Final Stroke | Estella and Si with 3 pieces each | leaving combat and presses aren't logged; the buff isn't listed | `106: the phase change clears them; Final Stroke counts` |
 | [16](#test-16) a skill pressed during attack 5 | Si (or anyone) | presses aren't logged, and a dropped hit leaves no trace | `16: the Final Strike's number still appears / is gone` |
 | [97](#test-97) dive attacks | anyone | jumps and dashes aren't logged; players never dive | `97: ten dives 11 s; jump cuts a skill yes; no air dash` |
@@ -858,13 +857,15 @@ frozen. Also, in a video: is the SP bar (not full) visibly higher at the
 animation's end than at its start (regen runs: about a twentieth of the
 bar over 2 s), or unchanged (frozen, engine)?
 
-Two ultimates overlapping (since 2026-10-26): the engine doesn't freeze an
-operator whose own ultimate's time stop is still running when another
-ultimate stops time (one log: Si's ultimate slashes landed on time with
-Arcane's ultimate cast inside hers). To check: cast Laevatain's ultimate,
-then at once Gilberta's (or any ultimate) during Laevatain's freeze: does
-Laevatain's animation carry on at its own pace (engine), or pause until
-Gilberta's freeze ends (about 1.7 s longer)?
+Two ultimates pressed together (since 2026-10-26): round 124 reads from the
+logs that the second one starts when the first one's cinematic has ended
+([ultimate-in-stop](design/assumptions.md#ultimate-in-stop)). All pairs but
+one fit that; 2ca3's Kay and Typhoeus at 15.8 s are 1.1 s short of the time
+it needs. **Investigated:** round 124, every pair by hand; that log has more
+time stops nobody explains, so it doesn't settle it. A video of two ready
+ultimates pressed as fast as possible would: does the second one's cinematic
+begin while the first one's still plays, and is a press made during the
+first one kept or ignored?
 
 The caster's own buffs are a second question. The engine freezes them too
 (only the caster's hits and action are exempt), but the data exempts the
@@ -1119,32 +1120,29 @@ Reaction: does a volley follow within about a second (engine), or only at
 the next 10 s mark after the cast (tick)? Trigger a second reaction 3 s
 later: no volley is expected.
 
-### <a id="test-27"></a>27. Liino's combo and energy during Cosmovoice (partly decided by the logs: the combo opens; left: energy and acting after it; ready, if you have Liino)
+### <a id="test-27"></a>27. Liino's combo and energy during Cosmovoice (partly decided by the logs: she can use a combo lit before it, none lights in it; left: energy and acting after it; ready, if you have Liino)
 
-**Decided by the logs (2026-11-18): her combo opens in Cosmovoice.** d774
+**Decided by the logs (2026-11-18): she can use her combo in Cosmovoice.** d774
 logs it at 22.23 and 22.47 s, 7.6 s into her ultimate, under the name of
 the Cosmovoice variant (buff_chr_0035_liino_comboskill_ultskill_hit, which
 the data runs only during Cosmovoice); both hits match the engine plainly,
 and the stance's beats go on after it. One instance (the re-triage's five
 counted combos after a repeat of the ultimate's event, not inside one).
-**Round 59:** that combo's window came from Zhuang Fangyi's reaction at
+**Rounds 59 and 124:** that combo's window came from Zhuang Fangyi's reaction at
 8.90 s, in Vocalist Stance before the ultimate, and was still up at the
-press; whether a reaction in Cosmovoice opens one is
-[test 129](#test-129).
+press; a reaction in Cosmovoice lights none ([test 129](#test-129)).
 **Left for the game:** the energy block (1 s or the whole 15 s: energy
 isn't logged) and whether she can basic attack or swap right after that
 combo (inputs; d774's Liino did neither). Ask only these two.
 
-**Why:** the engine (and the data, likely) lets her combo open during
-Cosmovoice, her ultimate's stance, though the description names only
-Vocalist Stance. The engine blocks her energy for all 15 s of Cosmovoice,
+**Why:** the engine blocks her energy for all 15 s of Cosmovoice,
 the likely reading of the data, though the block buff's own duration says
 1 s. That decides
 whether her 20-energy combo during Cosmovoice counts toward her next
 ultimate.
-**How:** cast her ultimate without Vocalist Stance active, then let
-teammates cause a reaction: does her combo become available? Cast it a
-few seconds into Cosmovoice: does her ultimate gauge rise at once (block
+**How:** have a teammate cause a reaction in Vocalist Stance, so her combo
+icon is up, then cast her ultimate and right after it the combo:
+does her ultimate gauge rise at once (block
 of about 1 s), or only after Cosmovoice ends (about 15 s)? Also, right
 after that combo, can she basic attack or swap at once? The data runs the
 combo beside the ultimate's action, so the engine says no: she stays in
@@ -3803,28 +3801,22 @@ Nature-inflicted enemy, or a Nature burst). After that, only grounded basic atta
 trigger. `shut` (the logs' press order): no icon until a new trigger.
 **Reply, e.g.:** `128: Arclight icon at the cooldown's end` / `128: no icon until a new trigger`.
 
-### <a id="test-129"></a>129. Liino in Cosmovoice: does a teammate's reaction light her combo? (ready, if you have Liino; the owner's team: how often her combo fires)
+### <a id="test-129"></a>129. Liino in Cosmovoice: does a teammate's reaction light her combo? (decided by the logs, 2026-12-25: it doesn't; don't ask)
 
-**Why:** her combo text says "While Vocalist Stance is active, an Arts Reaction is consumed or is applied", and the
-one combo listener the data writes out for her (her trial's) checks a tag only Vocalist Stance carries, not
-Cosmovoice (her ultimate's stance). The engine has opened her combo in both stances since [test 27](#test-27)'s
-d774, the only Cosmovoice combo in the logs; but that window came from a reaction before her ultimate, still up
-when she pressed. Over her 36 development logs (round 59, scripts/probes/timing/window-openers.ts) the windows a
-reaction in Cosmovoice opens were pressed once in 58 and passed over 12 times: another operator's newer icon was
-pressed while hers was up, which one shared key firing the oldest icon ([test 126](#test-126)) can't do if hers
-was there. Vocalist's windows: 90 pressed of 153, 5 passed over. The logs can't show the icon itself, and the
-engine's kit assumption liino-combo-cosmovoice holds both readings.
-**How:** Liino and a teammate who makes reactions (Perlica, Arclight, Zhuang Fangyi, or two elements). End Vocalist
-Stance (or don't start it), let her combo icon go dark, then cast her ultimate. A few seconds into Cosmovoice (after
-the big Electric burst, which is hers and doesn't count), have the teammate cause a reaction (Electrification,
-Corrosion, Combustion…) or consume one. Does Liino's combo icon light up?
-**Predictions:** `opens` (the engine now): it lights. `vocalist-only` (the text, the trial's listener, the logs):
-it stays dark until her next Vocalist Stance. What rides on it (round 61): under `vocalist-only` the Typhoeus-Perlica
-team's round-61 list plays 1.8–2.8% lower and the Kay team's within its error (−0.8% ± 0.7, +0.1% ± 0.5);
-the round-57 lists about 2% lower (docs/teams/typhoeus-arcane-liino-kay.md and
-typhoeus-arcane-liino-perlica.md, "Under liino-combo-cosmovoice=vocalist-only"); every example plays under both
-readings, so the flip is the kit default's alone.
-**Reply, e.g.:** `129: lights in Cosmovoice` / `129: stays dark`.
+**Decided by the logs (2026-12-25, round 124): only a reaction in Vocalist Stance lights it.** The kit assumption
+liino-combo-cosmovoice is `vocalist-only` by default since; `opens` stays as the other reading. What says so:
+
+- her combo text: "While Vocalist Stance is active, an Arts Reaction is consumed or is applied"; and the one combo
+  listener the data writes out for her (her trial's) checks a tag only Vocalist Stance carries;
+- the presses over her 36 development logs (round 59, scripts/probes/timing/window-openers.ts): windows a reaction in
+  Cosmovoice would open were pressed once in 58 and passed over 12 times, another operator's newer icon pressed while
+  hers was up, which one shared key firing the oldest icon ([test 126](#test-126)) can't do if hers was there. That
+  one press (d774, [test 27](#test-27)) took a window from before her ultimate. Vocalist's: 90 of 153 pressed, 5 passed
+  over;
+- two icons that come up on one frame, of which one is pressed and the other stays (round 124): the one that stayed
+  should be the later in the order the fight's other such pairs show. In 4bfc and 9d9b hers were 8 times the earlier
+  one; without the Cosmovoice windows 2 are left;
+- nothing speaks against it: the log check and the hold-outs don't move.
 
 ### <a id="test-130"></a>130. Laevatain's combo at 4 Melting Flame: does Scorching Heart start again? (ready, if you have Laevatain; lower priority: the Ink Melt team's Heat RES ignore, one operator)
 

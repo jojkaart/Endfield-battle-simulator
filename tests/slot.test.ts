@@ -288,11 +288,11 @@ describe("the run", () => {
     const casual = PLAYER_PROFILES.casual;
     const team = scenario.team.map((build) => (build.operator === id("Mimino") ? { ...build, potential: 3 } : build));
     inFolder((out) => {
-      const text = slotTable(data, { ...question, scenario: { ...scenario, team }, list: weak, player: casual }, out);
+      const text = slotTable(data, { ...question, scenario: { ...scenario, team }, list: weak, player: casual, seconds: 20 }, out);
       const from = (file: string) => /found from (.*)\."/.exec(readFileSync(join(out, file), "utf8"))?.[1];
       for (const who of ["mimino", "perlica", "empty-slot"]) expect([who, from(`${who}.1.rules.json`)]).toEqual([who, expect.stringMatching(/^the given list/)]);
       for (const who of ["mimino", "perlica"]) expect([who, from(`${who}.2.rules.json`)]).toEqual([who, expect.stringMatching(/^(Mimino|empty slot)'s list/)]);
-      for (const { options } of begun) expect(options).toMatchObject({ player: casual, seconds: 5, also: { scenario: { durationFrames: scenario.durationFrames } } });
+      for (const { options } of begun) expect(options).toMatchObject({ player: casual, seconds: 20, also: { scenario: { durationFrames: scenario.durationFrames } } });
       expect(begun[1]?.options?.also?.scenario.startEnergy).toBeUndefined();
       const played = resolveRuleList(data, own, readRuleList(join(out, "mimino.rules.json")));
       expect(played.rules).toEqual(resolveRuleList(data, own, forTeam(good, own)).rules);

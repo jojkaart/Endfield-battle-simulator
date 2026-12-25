@@ -723,7 +723,8 @@ function iconOf(env: CueEnv, op: string): ReturnType<typeof comboIcon> {
 
 /**
  * Whether a button shows what a step wants and can be used: ready, its SP or energy there, a combo's icon up (what the
- * player sees light up, policyplayer.ts's classes; whether the operator is busy isn't on the button).
+ * player sees light up, policyplayer.ts's classes). What only holds the press isn't on the button, a busy operator or a
+ * stop: who has already noticed it presses as that ends, and one that gets ready meanwhile is noticed as ever.
  */
 function buttonUsable(env: CueEnv, s: PolicyStep): boolean {
   const { ctx, st, frame } = env;

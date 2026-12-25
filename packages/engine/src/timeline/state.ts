@@ -865,6 +865,8 @@ export interface TimelineState {
    * others every spTick frames from it.
    */
   readonly spPausedUntil: number;
+  /** The frame the last ultimate's cinematic is over, in real time: no ultimate starts before it (timing.ts showOver). */
+  readonly showUntil: number;
   /** Engine assumption `sp-regen` `ticks`: the frames between regeneration ticks (SP.perSecond × spTick / FPS each); absent: continuous. */
   readonly spTick?: number;
   /** The stage's team-SP settings (TimelineScenario.stageSp), which resources.ts's SP functions read: absent, the ordinary rules (rules.ts SP). */
