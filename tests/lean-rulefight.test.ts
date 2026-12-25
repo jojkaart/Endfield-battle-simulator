@@ -87,8 +87,8 @@ describe("cutting one's own ultimate short", () => {
   const cutsOf = (buff: string, xs: readonly CutUltimate[]) => xs.filter((x) => x.buff === buff).map(({ frame, rule, ultimate, ends }) => ({ frame, rule, ultimate, ends }));
 
   it("names the press, the rule it followed, the ultimate and when the buff would have ended", () => {
-    expect(cutsOf("squad_atk", cuts)).toContainEqual({ frame: 141, rule: 10, ultimate: 9, ends: 258 });
-    expect(cuts.find((x) => x.frame === 141)).toMatchObject({ operator: AKEKURI, skill: `${AKEKURI}_normal_skill` });
+    expect(cutsOf("squad_atk", cuts)).toContainEqual({ frame: 305, rule: 10, ultimate: 116, ends: 435 });
+    expect(cuts.find((x) => x.frame === 305)).toMatchObject({ operator: AKEKURI, skill: `${AKEKURI}_normal_skill` });
     expect(core.cutsOwnUltimate(play(fixedRules("akekuri"), 1))).toEqual([]);
   });
 
@@ -96,7 +96,7 @@ describe("cutting one's own ultimate short", () => {
     const pair = (["combo", "battle"] as const).map((cast) => ({ operator: "Akekuri", cast }));
     const during = { buff: { operator: "Akekuri", buff: "zone_hold" } };
     const paired = { ...unguarded, rules: unguarded.rules.map((rule, i) => (i === 7 ? { when: { all: [rule.when, during] }, do: pair } : rule)) };
-    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 2)))).toContainEqual({ frame: 2011, rule: 7, ultimate: 1882, ends: 2115 });
+    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 2)))).toContainEqual({ frame: 2215, rule: 7, ultimate: 2086, ends: 2332 });
   });
 
   it("names no press after which nothing would have read the buff, though it ends it", () => {

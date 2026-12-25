@@ -32,7 +32,7 @@ export const INTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = {
   // skillData.ts timing (windows, locks, channels, time stops) and buffData.ts (basic-attack input, skill switches, cast-attached effects).
   "skillData.ts and buffData.ts": [
     "AllowNextSkillAction", "ChannelingCastingAction", "InterruptCurSkillAction", "MarkCanInterrupt", "TogglableAction", "UltimateTimeAction", "TimeDilationAction", "ComboCacheAction",
-    "ChangeSkillAction", "CreateBuffAttachingSkill", "CheckDamageDecorateMask", "CheckSkillCastId",
+    "ChangeSkillAction", "CreateBuffAttachingSkill", "CheckDamageDecorateMask", "CheckSkillCastId", "UltimateShowAction",
   ],
 };
 
@@ -59,7 +59,7 @@ export const UNINTERPRETED_TYPES: Readonly<Record<string, readonly string[]>> = 
     "ForceHideHeadBarAction", "HideUIAction", "HurtAnimAction", "IgniteBuffTextAction", "ImmuneTextAction", "InheritCCSAction", "LockCameraAimAction", "ModifyWeaponMountPoint",
     "NotifyCharPassiveUIAction", "OverrideCameraFollowAction", "PlayAnimationAction", "PlayAnimationWithStep", "PlayPerfectDodgeAnim", "PlaySoundAction", "RayCastEffectAction",
     "RefreshHeadBarShowHideAction", "SetAnimTimeScaleAction", "SetAnimatorParamAction", "SetSkinEffectKeyAction", "ShakeCountShieldUIAction", "ShowComboRingQte", "ShowComboSkillUI",
-    "ShowHideActorAction", "ShowTyphoeaHudHint", "TriggerLiinoUIEvent", "UltimateShowAction", "VoiceInterruptAction", "VoiceTriggerAction", "SetIgnoreGlobalTimeScaleAction",
+    "ShowHideActorAction", "ShowTyphoeaHudHint", "TriggerLiinoUIEvent", "VoiceInterruptAction", "VoiceTriggerAction", "SetIgnoreGlobalTimeScaleAction",
     "CountShieldUIAction", "EnemyWarningAction",
     "HideDashInfo", "LockLODAction", "HideEffectOnTargetExceptTagAction",
     // Mimino's bomb (buff_chr_0039_mimino_bomb, game 1.7's 2026-12-16 update): a line effect to its centre.

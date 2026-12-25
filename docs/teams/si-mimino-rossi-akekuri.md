@@ -1,5 +1,8 @@
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
+**Numbers from before round 124's rule on chained ultimates; being searched
+again.**
+
 The team the owner plays now (game 1.7), Akekuri in the
 Endministrator's place ([the old team's page](si-mimino-rossi-endmin.md)
 has the sweep that found her, round 80). Rhodagn Lv90, 300 s, with full

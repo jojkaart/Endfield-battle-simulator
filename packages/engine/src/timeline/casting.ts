@@ -12,7 +12,7 @@ import { FINISHER_SP_SOURCE_TYPE } from "../constants.ts";
 import { type Acting, type Cast, type Origin, type PendingEnergy, type PendingHit, type PendingJump, type PendingStop, type Scheduled, type TimelineContext, type TimelineState, windowBefore, withWindowEvent } from "./state.ts";
 import { DIVE, ENERGY, JUMP, linkValue, SP } from "./rules.ts";
 import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
-import { slowDown } from "./clock.ts";
+import { showLength, slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, readySettings, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
 import { besideAt, chainAfter, playheadOf, windowKey } from "./timing.ts";
@@ -417,6 +417,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     frame: Math.max(s.frame, frame),
     // A spend never shortens a pause running longer (one a slow-down lengthened).
     spPausedUntil: costs.spCost > 0 ? Math.max(s.spPausedUntil, frame + SP.pauseAfterSpendFrames) : s.spPausedUntil,
+    showUntil: Math.max(s.showUntil, frame + showLength(full.timing)),
     acting: beside ? (_opts.teammate && s.acting[operator] ? { ...s.acting, [operator]: { ...s.acting[operator], auto: true as const } } : s.acting) : { ...s.acting, [operator]: { skill: skillId, frame, cast: castIndex, ...(openWindows.length ? { windows: openWindows } : {}), ...(_opts.teammate ? { auto: true as const } : {}) } },
     ...(full.timing.specification === 8 ? { stagger: { ...s.stagger, finisherUsed: true } } : {}),
     chainNext: beside ? next.chainNext : chainAfter(ctx, next, operator, skill, frame, openWindows),

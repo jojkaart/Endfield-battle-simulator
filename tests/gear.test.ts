@@ -73,17 +73,17 @@ describe("the ascent", () => {
 
 describe("a repaired replay", () => {
   it("moves later or drops the steps a loadout can't play and scores the rest against the current loadout's replay", () => {
-    // The owner's team: with this Akekuri loadout a few steps fail (where the default allows 20); which one fails first
+    // The owner's team: with Estella's gear on Si a few steps fail (where the default allows 20); which one fails first
     // goes with the example's rotation.
     const scenario = readScenario(new URL("../examples/estella-si-akekuri-arcane.scenario.json", import.meta.url).pathname);
-    const akekuri = "chr_0019_karin";
-    const yinglung = [`${E}atk02_body_02`, `${E}atk02_hand_01`, `${E}atk02_edc_02`, `${E}atb01_edc_01`];
-    const swapped = scenario.team.map((b) => (b.operator === akekuri ? { ...b, gear: yinglung.map((id) => ({ id, artifice: [3, 3, 3] as const })) } : b));
+    const si = "chr_0036_jsspsi";
+    const estellas = (scenario.team.find((b) => b.operator === "chr_0021_whiten")?.gear ?? []).map((g) => g.id);
+    const swapped = scenario.team.map((b) => (b.operator === si ? { ...b, gear: estellas.map((id) => ({ id, artifice: [3, 3, 3] as const })) } : b));
     expect(() => simulate(data, { ...scenario, team: swapped })).toThrow(/^frame \d+: /);
-    const c = gearCandidates(data, scenario, { files: [], extra: { candidates: [{ operator: akekuri, gear: yinglung, source: "site" }] } });
-    const keep = new Set(scenario.team.map((b) => b.operator).filter((op) => op !== akekuri));
+    const c = gearCandidates(data, scenario, { files: [], extra: { candidates: [{ operator: si, gear: estellas, source: "site" }] } });
+    const keep = new Set(scenario.team.map((b) => b.operator).filter((op) => op !== si));
     const r = gearAscent(data, scenario, c, { keep, passes: 1 });
-    const row = (r.tables.get(akekuri) ?? []).find((x) => x.candidate.sources.some((s) => s.label === "site"));
+    const row = (r.tables.get(si) ?? []).find((x) => x.candidate.sources.some((s) => s.label === "site"));
     expect(row?.how).toBe("repaired");
     const changed = (row?.moved ?? 0) + (row?.dropped ?? 0);
     expect(changed).toBeGreaterThanOrEqual(1);

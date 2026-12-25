@@ -200,6 +200,32 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
 
+## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
+
+`efsim search` only (engine planning/search.ts); rule lists and their guided search don't use it. Since an ultimate
+waits for another's cinematic (`ultimate-in-stop`), one beam width alone can find much less than a narrower one. Si and
+Laevatain, both ultimates ready at the start:
+
+| Fight | reading | width 2 | 4 | 8 | 12 | 16 | 24 | 32 |
+|---|---|---|---|---|---|---|---|---|
+| 10 s | `overlaps` | 959,521 | 971,540 | 1,053,826 | 1,058,210 | 1,055,475 | 1,058,210 | 1,058,210 |
+| 10 s | `waits` | 564,877 | 825,618 | **748,915** | 855,845 | 860,756 | 860,756 | 860,756 |
+| 20 s | `overlaps` | 1,568,748 | 1,750,803 | 1,834,540 | 1,873,479 | 1,873,479 | 1,838,923 | 1,838,923 |
+| 20 s | `waits` | 1,326,101 | 1,421,792 | 1,523,069 | 1,518,394 | 1,595,298 | 1,891,047 | **1,751,614** |
+
+At 10 s width 4 begins with Si's ultimate and Laevatain's right after, width 8 with Laevatain's and Si's 4 s later. What
+`efsim search` returns is safer: each of its three widths is guided by the best so far, and it keeps the best (within
+1%, tests/slow/search-beams.test.ts, which also holds the 10 s fight's own bound).
+
+- **Ruled out:** a change of the search's code (`overlaps` gives the old numbers at every width); states taken for equal
+  (the cinematic's end is in the state's key as long as it lies ahead); an order that isn't offered (both are, at frame
+  0, and what the others can do meanwhile is). While something else can start, the waiting ultimate itself isn't offered;
+  offering it leaves the 10 s fight as it is up to width 24 and moves the 20 s one both ways (width 8 1,523,069 →
+  1,654,082, width 24 1,891,047 → 1,667,340: docs/tried/2026-12-25-search-waiting-ultimate.diff).
+- **Still possible:** the ranking. The beam ranks by the damage so far and a small price on what a state holds, and the
+  line that spends 4 s on two cinematics first is behind for as long. A running ultimate's worth, or a rollout, would
+  see it (docs/design/search.md "How far to trust a result").
+
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
 Four logs with her (the only usable ones among 20 screened exports: ZMDLogs has no profile list of her yet),
@@ -3061,9 +3087,8 @@ a8fc 226 (−0.5%), e2db 167 (−4.6%); the other nine as above. What they show,
    ("Tangtang, Last Rite and Kay: what round 31 left").
 7. **Arcane's 25db ultimate lasers** at 53.03 s replay-only against 54.83 s log-only (±0.4%), beff 120.27 s and c77c
    73.42 s combo seals log-only (−0.3, −0.7%): placements.
-8. **Four new overlapping ultimate pairs as placed** (tests/logcasts-stops.test.ts's list): 2ffa Arcane 55.7 s /
-   Last Rite 56.4 s, b657 Rossi 30.8 s / Gilberta 31.2 s, cb92 Last Rite 119.5 s / Tangtang 119.8 s and Tangtang
-   60.4 s / Arcane 61.2 s; not looked into (scripts/probes/placement/ult-overlap.ts prints each pair's evidence).
+8. **Four new overlapping ultimate pairs as placed:** two fixed in round 124 (b657, cb92 119.5 s), two left (2ffa,
+   cb92 60.4 s): "Ultimates still over each other" below.
 
 **For the error-kinds agent's question (listed, not sent):** replay-only **cast tails**: e2db 12.73 s Typhoeus
 floating_attack5 burst (+5.51%) and 21.60 s attack3 wave2 (+0.28%); c28e 21.00–23.87 s Tangtang's battle skill (spout1
@@ -3650,7 +3675,7 @@ What her kit reads right: her basic attacks, the combo hit, the forced Nature Bu
   offsets af7c`: Liino +0.0%, 92% tight). Its OFFSETS_EXPLAINED entry is gone (none at e1ffdf5; round 27 moved the
   open ones to their fixtures' `openOffsets`).
 - **2ca3's opening ultimates** (10–17 s, Liino, Arcane, Kay, Typhoeus) overlap as placed (tests/logcasts-stops.test.ts
-  lists the four pairs); inside that episode the replay grants Kay's ultimate SP at its first landing (18.93 s), while
+  lists the four pairs; "Ultimates still over each other" below); inside that episode the replay grants Kay's ultimate SP at its first landing (18.93 s), while
   the log's Sweet Deal layer (which that natural SP makes) starts at its last, 24.5 s
   (docs/journal/2026-12-01-02-kay-talent-2-s-picnic-waffle-test-114-answered-the-owner-s.md): `zmdlogs check 2ca3`
   shows Sweet Deal's ATK on every operator 22.9–24.4 s that the log doesn't list (fit the log 24 of 24). From 35.8 s on
@@ -7893,13 +7918,48 @@ duration lies in every bracket (f00d's upper 13.93 s against 9c0b's lower 19.30 
 the round-53 scatter, on Twilight's own clock as the gating view reads it. The kit stays as it is (the data's 15 s
 on Twilight's own clock, about 17 s from the press).
 
+## Ultimates still over each other (round 124)
+
+An ultimate starts only once no other's cinematic runs (engine assumption `ultimate-in-stop`: every pair by hand there),
+so every pair the placement leaves over each other (tests/logcasts-stops.test.ts's list, 11) is misplaced. logcasts.ts
+turnsBefore put seven pairs in turn. Where the rest should stand, and what keeps the placement from it:
+
+- **b6aa 35.4 s:** Si 33.36–35.30 s, Arcane 35.41–36.98 s. Si's first slash at 37.56 s says 0.2 s later: a combo's
+  slow-down of Arcane's (37.27 s) and its hidden hold lie between. **cb92 60.4 s:** Arcane's in the quiet 57.55–59.33 s,
+  Tangtang's in 59.43–63.14 s; hidden stops of combos between.
+- **4a64:** 23.1 s, Rossi's, Si's and Gilberta's stops (5.57 s) in 5.48 s: Rossi's and Si's first hits come a frame after
+  the last stop's end, 5 and 6 of their frames early. 67.1 s: Si's from Gilberta's stop's end at 65.28 s, with Gilberta's
+  hit at 65.55 s inside it. 62.0 s is 2 frames.
+- **d9e5's opening:** everything before the first hit (4.42 s) is quiet, so nothing decides it (moving Gilberta's to 0.69
+  s made it worse, docs/tried/2026-11-25-in-turn-chains.diff). **2ffa:** four ultimates, 7.9 s of stops in the 7.0 s
+  quiet before 57.53 s; the first's may be the 1.77 s from 48.76 s.
+- **Ultimates known only by an event** aren't put in turn at all: f00d's Laevatain, 4d60's Zhuang Fangyi, dbae's Xaihi.
+  f00d in turn (Camille 56.19–58.62 s, Laevatain 58.62–60.78 s) goes −0.5 → +0.1% and its dropped hold bounds 10 → 5; the
+  same crude edit for all three made 4d60, 04d4 and dbae worse. **Not tried:** a multi-hit ultimate's slashes as a second
+  clock for where it began.
+- **2ca3 15.8 s (Kay, Typhoeus)** doesn't fit in turn by 1.1 s, the one clear case against the rule. The log has a quiet
+  stretch of 4 s right after it and 8.5 s of hidden holds.
+- **9c6e 70.4 s:** Liino's is no ultimate: hits of a third target, whose keys' slots the other two's hits took.
+
+**Fixed (round 124): a late hit read as a second ultimate.** 11 of Liino's 43 placed ultimates came 1.1 to 5.0 s after
+her last one and two of Snowshine's in 04d4: her soundwaves and finale wait behind the ultimate a teammate presses right
+after hers, too long for her running cast, and the new one's stop stood where the teammate's should. Such a landing now
+joins the cast before it when a new one would start inside the kit's cooldown (no kit shortens an ultimate's). An
+exception for a cast whose own event says it was pressed can't be read for Liino, whose song writes one on every beat,
+and Snowshine's two have none.
+
+**A combo can be pressed inside a stop:** 59 combos and 4 battle skills start before a teammate's ultimate stop has ended
+by their own frames, up to 1.3 s before, with their first landing well after the stop (`node
+scripts/probes/timing/ultimate-turns.ts --others --list`); 26 more land in the batch at its end, which says nothing. So
+only ultimates wait.
+
 **Open, f00d's clocks lose about 2 s before 65.6 s (round 124).** Laevatain's ultimate read at its press (58.73 s,
 inside Camille's stop 58.37–60.67 s) took away the 2 s stop the replay had made after it, which had hidden this: Si's
 Artful Intent of 44.67 s now ends 1.8 s before the log's (its burst at 78.12 s −7%), Camille's wpn_lance_0015 Heat buff
 from 44.34 s is 3.04 s late (1.13 s before) and her ATK one from 49.22 s ends 4.49 s early (0.42 s before). It isn't
 in the Stagger after it: the log's runs 65.60 → 83.41 s allow at most 1.08 s more hold and Laevatain's 72.93 → 85.26 s
-at most 0.46 s. **Still possible:** the two ultimates' stops overlap for 1.93 s, and a buff already running may be held
-for both in full rather than for their union.
+at most 0.46 s. **The likely cause:** the two stops came one after the other (above), 1.93 s more of stop than the
+placement gives them.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 

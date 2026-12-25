@@ -1,0 +1,54 @@
+search waiting ultimate (2026-12-25): the timeline search offers an ultimate that waits for another's cinematic beside what can start now.
+
+Base: c0e399a578334e79b969d16b2a385d91ebabd314
+
+What it does: search.ts legalActions offers only what starts soonest, so an ultimate held until showUntil isn't a choice
+while another skill can start; this makes it one, at the cinematic's end.
+
+Measured: si-laevatain, one width alone, before -> after. 10 s: the same at 2 to 24, 32: 860,756 -> 852,841. 15 s: 8:
+1,179,628 -> 1,306,090, 16: 1,225,222 -> 1,179,628, 24: 1,332,740 -> 1,256,799. 20 s: 8: 1,523,069 -> 1,654,082, 16:
+1,595,298 -> 1,686,817, 24: 1,891,047 -> 1,667,340, 32: 1,751,614 -> 1,675,254. No log check reads it.
+
+Why dropped: it doesn't touch the case it was for (10 s, 4 against 8) and moves the rest both ways: one more choice fills
+a beam that ranks by damage so far. What would make it work: a ranking that sees a running ultimate's worth
+(docs/open-problems.md "The timeline search: the beam loses the better order of two ultimates").
+
+diff --git a/packages/engine/src/planning/search.ts b/packages/engine/src/planning/search.ts
+index 6e3cca75..9e3bf1c4 100644
+--- a/packages/engine/src/planning/search.ts
++++ b/packages/engine/src/planning/search.ts
+@@ -10,7 +10,7 @@
+ // ranks it by a statistic of their damage, and reports the found rotation's
+ // distribution over many more (docs/design/search.md#rotation-search).
+ 
+-import { attackInputSkill, critTriggers, simulationCritMode, diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
++import { attackInputSkill, critTriggers, simulationCritMode, diveOf, nextBasics, EngineError, engineReading, allActions, predicateRefs, advance, apply, createContext, earliestStart, exclusiveUntil, enemyActionsOf, init, memoised, simulate, startsNow, showOver, kitSkill, ofKind, maxPoise, skillCosts, maxEnergy, SP, FPS, windowKey, stateKeyText, type GameData, type CritMode, type RotationAction, type RunSpread, type TimelineContext, type TimelineResult, type TimelineScenario, type TimelineState, type ScenarioKeyFacts, type LandedHit, hitAt, hitCount, withHits, landedHits } from "../core.ts";
+ import { remainingBound, type UpperBound } from "./bound.ts";
+ import { playMacros, type MacroNode } from "./macros.ts";
+ import { setupValue, type SetupTable } from "./setupvalue.ts";
+@@ -114,6 +114,8 @@ export function legalActions(ctx: TimelineContext, state: TimelineState, allow?:
+   const dive = diveOf(ctx.data, state.controlled);
+   const isDive = (a: RotationAction) => a.operator === state.controlled && a.skill === dive;
+   // Swaps and the dive are choices whenever they're legal, and don't count for what's soonest (asides).
++  const over = showOver(ctx, state, state.frame);
++  const waiting = (c: Candidate) => over > state.frame && c.frame === over && kitSkill(ctx, c.action.operator, c.action.skill).kind === "ultimate";
+   const aside = (a: RotationAction) => a.skill === "swap" || isDive(a);
+   const early = (a: RotationAction) => aside(a) || (a.operator === state.controlled && basics.has(a.skill));
+   const judged: (Candidate | null | undefined)[] = actions.map((a) => (early(a) ? judge(ctx, state, a) : undefined));
+@@ -126,12 +128,14 @@ export function legalActions(ctx: TimelineContext, state: TimelineState, allow?:
+   const all: Candidate[] = [];
+   actions.forEach((a, i) => {
+     // Only when nothing can start now: when the others could start.
+-    const c = judged[i] === undefined ? (now ? null : judge(ctx, state, a)) : judged[i];
++    const known = judged[i];
++    const later = known === undefined && (!now || over > state.frame) ? judge(ctx, state, a) : null;
++    const c = known !== undefined ? known : now && later && !waiting(later) ? null : later;
+     if (c) all.push(c);
+   });
+   if (all.length === 0) return [];
+   const soonest = Math.min(...all.filter((c) => !aside(c.action)).map((c) => c.frame));
+-  const out = all.filter((c) => c.frame === soonest || (c.action.operator === state.controlled && basics.has(c.action.skill)) || aside(c.action));
++  const out = all.filter((c) => c.frame === soonest || waiting(c) || (c.action.operator === state.controlled && basics.has(c.action.skill)) || aside(c.action));
+   // Each choice also at the start of a short timing window it reads, when one is on its way (both the hit and the missed ring).
+   return out.flatMap((c) => [c, ...timingChoices(ctx, state, c)]);
+ }

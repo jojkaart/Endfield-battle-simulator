@@ -403,6 +403,59 @@ function inTurnStart(timing: SkillTiming | null | undefined, t: number, frame: n
   return verdict(fits(held) ? held : null, held);
 }
 
+/** How far from where its landing puts it a stop played before another's may lie (ms): turnsBefore. */
+const TURN_NEAR_MS = 100;
+/** How many frames two ultimates' stops may still share after turnsBefore: the log's ms put each a frame or two off. */
+const TURN_SHARED_FRAMES = 3;
+
+/** An ultimate as turnsBefore reads it: its stop as placed (ms), and its first landing's time and frame. */
+interface UltimateTurn {
+  readonly cast: LoggedCast;
+  readonly start: number;
+  readonly length: number;
+  readonly landing: { readonly t: number; readonly frame: number } | null;
+}
+
+/**
+ * The starts (ms) that let `first` play its stop right before `next`'s, and any ultimate it would then lie over right
+ * before its own, down the chain; null where the log speaks against one of them. The game starts no ultimate while
+ * another's stop runs (engine assumption ultimate-in-stop). The frames from `first`'s stop to its first landing ran in
+ * part before `next`'s stop and in part after it, so where `next` stands `first` has one place, and it counts where the
+ * log has no hit inside the stop, TURN_NEAR_MS either way. Round 124: 8 of the logs' 13 pairs this can judge have such
+ * a place, where a stop put anywhere has one 7 times in 100 (scripts/probes/timing/ultimate-turns.ts); 3f78's three
+ * stops of 1.93, 1.90 and 1.73 s fill its three quiet stretches 13.21–15.20–17.10 and 17.18–18.90 s.
+ */
+function turnsBefore(first: UltimateTurn, next: UltimateTurn, all: readonly UltimateTurn[], hits: readonly LogHit[], later: readonly UltimateTurn[] = []): ReadonlyMap<LoggedCast, number> | null {
+  if (!first.landing) return null;
+  const shared = msOf(TURN_SHARED_FRAMES);
+  const t = first.landing.t;
+  const ends = next.start + next.length;
+  // What the chain's stops after `next`'s hold of it (4a64's Rossi: Si's stop, then Gilberta's).
+  const after = t - ends - later.reduce((sum, x) => sum + Math.max(0, Math.min(t, x.start + x.length) - Math.max(ends, x.start)), 0);
+  if (after < -TURN_NEAR_MS) return null;
+  const end = next.start - (msOf(first.landing.frame) - first.length) + after;
+  const at = (stopEnd: number): ReadonlyMap<LoggedCast, number> | null => {
+    const start = stopEnd - first.length;
+    // Before the log's first hit every place is quiet: no evidence.
+    if (stopEnd > next.start + shared || start < (hits[0]?.t ?? 0)) return null;
+    if (hits.some((h) => h.t > start + STOP_EDGE_MS && h.t < stopEnd - STOP_EDGE_MS)) return null;
+    const moved = new Map([[first.cast, start]]);
+    const here = { ...first, start };
+    for (const x of all) {
+      if (x.cast === first.cast || x.cast === next.cast || x.start + x.length <= start + shared || x.start >= stopEnd - shared) continue;
+      const earlier = x.start < first.start && x.cast.operator !== first.cast.operator ? turnsBefore(x, here, all.filter((y) => y !== next), hits, [next, ...later]) : null;
+      if (!earlier) return null;
+      for (const [c, s] of earlier) moved.set(c, s);
+    }
+    return moved;
+  };
+  for (let d = 0; d <= TURN_NEAR_MS; d += 10) {
+    const found = at(end - d) ?? at(end + d);
+    if (found) return found;
+  }
+  return null;
+}
+
 /** inTurnStart's checks of a candidate start (InTurnRecord.checks): each must hold for the move. */
 export interface InTurnChecks {
   /** At least MIN_MOVE_MS before where its landing's frame puts it. */
@@ -435,7 +488,8 @@ export interface InTurnRecord {
  * The placement with each ultimate placed from its landing's frame (not from a cast event or a held start) whose time
  * stop overlaps another operator's ultimate stop moved to where the game played them in turn (inTurnStart): in time
  * order, against the stops of the placement as moved so far (a pair moves one of its two: fc63a2001251's Gilberta, not
- * Perlica, whose own start then stands).
+ * Perlica, whose own start then stands). Then the pairs still over each other, from the last back, where the log leaves
+ * the first its one place right before the second's (turnsBefore, chains too).
  */
 function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement {
   const sorted = [...fx.hits].sort((a, b) => a.t - b.t);
@@ -449,6 +503,7 @@ function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement
   let casts = [...placement.casts];
   const moved = new Map<LoggedCast, LoggedCast>();
   const records: InTurnRecord[] = [];
+  const original = (c: LoggedCast) => [...moved].find(([, to]) => to === c)?.[0] ?? c;
   for (const c of casts.filter((x) => x.kind === "ultimate").sort((a, b) => a.start - b.start)) {
     if (c.fromEvent || c.beforeStop !== undefined) {
       records.push({ cast: c, verdict: c.fromEvent ? "event" : "beforeStop" });
@@ -474,6 +529,44 @@ function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement
     frames.set(next, frames.get(c) ?? []);
     moved.set(c, next);
     records.push({ cast: next, ...r.why });
+  }
+  // The pairs still over each other: the first of a pair right before the second, a chain from its last back.
+  const landings = new Map<LoggedCast, { readonly h: LogHit; readonly p: PlacedHit }>();
+  for (const [h, p] of placement.hits) {
+    if (p.frame === undefined || p.sameAs !== undefined) continue;
+    const cur = landings.get(p.cast);
+    if (!cur || h.t < cur.h.t) landings.set(p.cast, { h, p });
+  }
+  const turns = (): UltimateTurn[] =>
+    casts
+      .filter((x) => x.kind === "ultimate")
+      .flatMap((cast) => {
+        const timing = data.skills[cast.skillId]?.timing;
+        const length = fullStopFrames(timing);
+        const o = landings.get(original(cast));
+        return length === null ? [] : [{ cast, start: cast.start, length: msOf(length), landing: o?.p.frame === undefined ? null : { t: o.h.t, frame: ownStopLoggedFrame(timing, o.p.hits, o.p.frame) } }];
+      })
+      .sort((a, b) => a.start - b.start);
+  const over = (a: UltimateTurn, b: UltimateTurn) => a.cast.operator !== b.cast.operator && Math.min(a.start + a.length, b.start + b.length) - Math.max(a.start, b.start) > msOf(TURN_SHARED_FRAMES);
+  // Placed from a cast event or at another's stop, as above: that evidence stands.
+  const settled = (x: UltimateTurn) => x.cast.fromEvent === true || x.cast.beforeStop !== undefined;
+  for (const last of turns().map((x) => original(x.cast)).reverse()) {
+    const all = turns();
+    const next = all.find((x) => original(x.cast) === last) as UltimateTurn;
+    if (settled(next)) continue;
+    for (const x of all.filter((y) => !settled(y) && y.start <= next.start && y !== next && over(y, next)).reverse()) {
+      // Either of the two may be the first.
+      const starts = turnsBefore(x, next, all, sorted) ?? turnsBefore(next, x, all, sorted);
+      if (!starts) continue;
+      for (const [c, start] of starts) {
+        const to: LoggedCast = { ...c, start: Math.round(start) };
+        casts = casts.map((y) => (y === c ? to : y));
+        frames.set(to, frames.get(c) ?? []);
+        moved.set(original(c), to);
+        records.push({ cast: to, verdict: "moved", candidate: to.start });
+      }
+      break;
+    }
   }
   if (moved.size === 0) return { ...placement, inTurn: records };
   return { ...placement, casts, inTurn: records, hits: new Map([...placement.hits].map(([h, p]) => [h, moved.has(p.cast) ? { ...p, cast: moved.get(p.cast) as LoggedCast } : p])) };
@@ -812,8 +905,9 @@ export interface PlacedHit {
  * point 1: f879's 94.71 s explosion joined its cast 7.6 s late, and which of six conditions did it took a read of
  * placeWith): `span` within the cast's landings' span, `to come` slots to come within the skill's whole action, `paced`
  * a detached series' next landing at its gap, `same ultimate` within an ultimate's action, `delayed` a delayed hit's
- * landing (joinDelayed), `reach` a key's first landing within an earlier cast's reach (joinable). `elapsed` the world
- * ms from the cast's first landing (from its start: delayed, reach), `due` the slot's kit frame from the same point (ms;
+ * landing (joinDelayed), `reach` a key's first landing within an earlier cast's reach (joinable), `cooldown` within a
+ * combo's cooldown (joins.ts cooldownRule), or a key's first landing within its ultimate's. `elapsed` the world
+ * ms from the cast's first landing (from its start: a key's first landing), `due` the slot's kit frame from the same point (ms;
  * absent where the key's slots are unknown). `zmdlogs casts --choices` prints it where elapsed passes due by more than
  * CAST_SLACK_MS.
  */
@@ -1752,7 +1846,15 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const g: Group = late?.g ?? (choice as { g: Group }).g;
         const chosen: CastChoice | null = candidates.length < 2 ? null : late ? { rule: "late", candidates: candidates.map((x) => x.id) } : (choice as { why: CastChoice }).why;
         const s = slots(g, h.event);
-        const joined = late?.cast ?? joinable((opened.get(g.id) ?? []).filter((c) => !landedLater(c, s?.[0]?.frame ?? 0)), h, s?.[0] ? pressedFrame(g, s[0].frame) : 0, stops);
+        const owing = (opened.get(g.id) ?? []).filter((c) => !landedLater(c, s?.[0]?.frame ?? 0));
+        const reached = late?.cast ?? joinable(owing, h, s?.[0] ? pressedFrame(g, s[0].frame) : 0, stops);
+        // An ultimate isn't cast again within its cooldown: a key's first landing that would start one there, later than
+        // its frame, is the cast's before it (2de9's Liino: the finale of her 59.70 s ultimate made one at 62.51 s; 11 of
+        // her 43 placed ultimates, 2 of Snowshine's). The start counts in the log's time, which runs at least as fast as
+        // the cooldown.
+        const again = reached === null && g.kind === "ultimate" ? (owing.filter((c) => c.key !== h.event && c.start <= h.t).sort((a, b) => b.start - a.start)[0] ?? null) : null;
+        const cooling = again !== null && startFor(g, h, s?.[0]).start - again.start < cooldownMs(data, build, panel, g.skillId);
+        const joined = reached ?? (cooling ? again : null);
         // A new cast's first landing on the path a conditional jump goes to, where the skipped path's start is one its
         // operator's previous cast doesn't allow (jumpedFirst): the twin's slot, the start by its frame on that path.
         const jumped = joined === null && s ? jumpedFirst(data, g, h, s, skillCasts, others) : null;
@@ -1802,7 +1904,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const longest = Math.max(span, g.kind !== null ? msOf(Math.min(end, data.skills[g.skillId]?.timing?.durationFrames ?? 0) - (end < Infinity && first ? (first.path?.from ?? 0) : 0)) : 0);
         current.set(h.event, { cast, first: h.t, last: h, index: firstIndex, head: firstIndex, span, longest, slots: onPath, exact: exactSlots(g, h.event), scales: g.scales, ranges: g.ranges });
         // A landing joined to a cast another key opened (joinDelayed, joinable): from the cast's start, against its frame.
-        const via: PlacedJoin | undefined = joined === null ? undefined : { by: late ? "delayed" : "reach", elapsed: worldMs(cast.start, h.t, stops), ...(first ? { due: msOf(first.frame) } : {}) };
+        const via: PlacedJoin | undefined = joined === null ? undefined : { by: late ? "delayed" : cooling ? "cooldown" : "reach", elapsed: worldMs(cast.start, h.t, stops), ...(first ? { due: msOf(first.frame) } : {}) };
         placed.set(h, { cast, index: firstIndex, hits: first ? first.hits : allHits(candidates, h.event), ...(first ? { frame: first.frame, ...(first.at ? { at: first.at } : {}) } : {}), ...(via ? { joined: via } : {}), ...(missed ? { twinMiss: missed } : {}) });
       }
       return placed;

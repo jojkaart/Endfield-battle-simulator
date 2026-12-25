@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-25: Round 124: a team's ultimates stop time one after the other](2026-12-25-05-round-124-a-team-s-ultimates-stop-time-one-after-the-other.md)
 - [2026-12-25: Round 124: Liino's combo lights in Vocalist Stance only; the first causes again](2026-12-25-03-round-124-liino-s-combo-lights-in-vocalist-stance-only-the.md)
 - [2026-12-25: Round 124: an ultimate logged after another operator's stop](2026-12-25-02-round-124-an-ultimate-logged-after-another-s-stop.md)
 - [2026-12-25: Round 124: the bosses' interrupted weaknesses, read from the data](2026-12-25-01-round-124-the-bosses-interrupted-weaknesses-read-from-the.md)

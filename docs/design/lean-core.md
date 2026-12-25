@@ -603,6 +603,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | An operator's own hit-stop slows their running skill, what comes after it and the buffs that end with it, by its scale in each frame; what has left the cast, their other buffs and the world run on | clock.ts dilateClocks, events.ts heldFrames | data and logs (round 91) |
 | A hit nothing says the launch of, though the end of its cast doesn't stop it, leaves after any hit-stop | clock.ts dilateClocks | **no reason found**: what isn't known has to be one or the other |
 | Nothing but an ultimate starts inside its operator's hit-stop, which goes with the cast it is of | timing.ts actionGate | logs (round 91) |
+| No ultimate starts inside another's cinematic, which its stop mostly ends with; any other skill does | `ultimate-in-stop` | logs (round 124) |
 
 **Casts and presses**
 
