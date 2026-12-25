@@ -1,20 +1,29 @@
 // The ladder of plainer lists under a guided search's final list (docs/design/rules.md "What a point is worth, and the
 // ladder"): from the list down, each rung the thing it can do without at the least loss a point of complexity, until the
 // rungs asked for are there or the next would cost too much. The search takes what is worth it at one price; how much DPS
-// an easier list is worth is the player's to say, so each rung is told beside the top one.
+// an easier list is worth is the player's to say, so all are kept, with what each step buys and which one to play.
 //
 // Where a rung's edit is chosen its loss looks smaller than it is, and the more so the longer the ladder, so what is told
-// of a rung, and whether it is one, comes of seeds no choice was made on.
+// of a rung comes of seeds that choose only this: one that costs over MOST_LOST there is passed over for the next cheapest.
 
 import { learnability, pairedGain, plainerEdits, resolveRuleList, type GameData, type RuleList } from "@efsim/engine";
 
 /** The seeds each rung is told on, which no search or comparison of lists plays. */
 export const LADDER_SEED = 7001;
-const FRESH_SEEDS = 96;
+/** 96 gave a step ± 0.4%, and one of them for 0.8% that is worth nothing (0.02 ± 0.24% on 384). */
+const FRESH_SEEDS = 384;
+/** The first of them, enough to pass over what clearly costs too much. */
+const GLANCE = 96;
 /** What the plainer lists are chosen on: all on the first of the search's seeds, the few cheapest on more. */
 const CHOICE = { all: 6, few: 6, seeds: 32 };
 /** The least a rung may keep of the top list's DPS. */
-const MOST_LOST = 0.03;
+export const MOST_LOST = 0.03;
+
+/**
+ * What a point of complexity costs the player whose version is named: 2.0% for 5 points was a "probably" of the
+ * owner's (2026-12-25). The search goes by COMPLEXITY_PRICE, half of it, so that the stronger versions are there too.
+ */
+export const PLAY_PRICE = 0.004;
 
 export interface Rung {
   /** What it does without that the rung above has. */
@@ -25,12 +34,16 @@ export interface Rung {
   readonly gain: number;
   readonly se: number;
   readonly dps: number;
+  /** What the version above gains on this one, on the same seeds. */
+  readonly step: { readonly gain: number; readonly se: number };
 }
 
 export interface Ladder {
   readonly seeds: number;
   readonly top: { readonly complexity: number; readonly dps: number };
   readonly rungs: readonly Rung[];
+  /** The version worth most at PLAY_PRICE: a rung from 1, 0 the top list. */
+  readonly play: number;
   /** Why there is no further one; null: as many as asked for. */
   readonly ends: string | null;
 }
@@ -49,7 +62,12 @@ export function ladderFrom(data: GameData, team: readonly string[], top: RuleLis
   const fresh = dps(top, FRESH_SEEDS, LADDER_SEED);
   const mayFail = failing(top);
   const rungs: Rung[] = [];
-  const said = (ends: string | null): Ladder => ({ seeds: FRESH_SEEDS, top: { complexity: learnability(top).complexity, dps: mean(fresh) }, rungs, ends });
+  const said = (ends: string | null): Ladder => {
+    const { complexity } = learnability(top);
+    const worth = [0, ...rungs.map((rung) => rung.gain + PLAY_PRICE * (complexity - rung.complexity))];
+    return { seeds: FRESH_SEEDS, top: { complexity, dps: mean(fresh) }, rungs, play: worth.indexOf(Math.max(...worth)), ends };
+  };
+  let told = fresh;
   while (rungs.length < most) {
     const above = rungs.at(-1)?.list ?? top;
     const { complexity } = learnability(above);
@@ -61,13 +79,24 @@ export function ladderFrom(data: GameData, team: readonly string[], top: RuleLis
       return [...edits].sort((a, b) => (lost.get(a) as number) - (lost.get(b) as number));
     };
     const few = byPrice(plainer.filter(({ list }) => playable(list)), CHOICE.all).slice(0, CHOICE.few);
-    const next = byPrice(few, CHOICE.seeds).find(({ list }) => failing(list) <= mayFail);
-    if (next === undefined) return said(few.length === 0 ? "there is nothing left to take away" : "whatever goes next, an ultimate is cut short");
-    const played = dps(next.list, FRESH_SEEDS, LADDER_SEED);
-    const rung: Rung = { ...next, complexity: learnability(next.list).complexity, ...pairedGain(fresh, played), dps: mean(played) };
-    // The next cheapest isn't tried instead: which rung it is would be chosen on the seeds it is told on.
-    if (rung.gain < -MOST_LOST) return said(`the next, "${rung.text}", would cost ${(-100 * rung.gain).toFixed(1)}%`);
-    rungs.push(rung);
+    let dear: Rung | null = null;
+    const before = rungs.length;
+    for (const { list, text } of byPrice(few, CHOICE.seeds)) {
+      if (failing(list) > mayFail) continue;
+      const glance = dps(list, GLANCE, LADDER_SEED);
+      const first = pairedGain(fresh.slice(0, GLANCE), glance);
+      const played = first.gain + 2 * first.se < -MOST_LOST ? glance : [...glance, ...dps(list, FRESH_SEEDS - GLANCE, LADDER_SEED + GLANCE)];
+      const rung = { text, list, complexity: learnability(list).complexity, ...pairedGain(fresh.slice(0, played.length), played), dps: mean(played), step: pairedGain(played, told.slice(0, played.length)) };
+      if (rung.gain >= -MOST_LOST) {
+        rungs.push(rung);
+        told = played;
+        break;
+      }
+      dear ??= rung;
+    }
+    if (rungs.length > before) continue;
+    if (dear !== null) return said(`the next, "${dear.text}", would cost ${(-100 * dear.gain).toFixed(1)}%`);
+    return said(few.length === 0 ? "there is nothing left to take away" : "whatever goes next, an ultimate is cut short");
   }
   return said(null);
 }

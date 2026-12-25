@@ -7,6 +7,7 @@ import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
@@ -91,8 +92,9 @@ export default command({
                                           its gain, with --price for each point of complexity saved or less that for
                                           each added, over twice its standard error; the final list to --out
                 [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
-                                          keeps 97% of its DPS (without: four rungs at most); each rung is told on
-                                          fresh seeds, and goes to <out>.rung1, <out>.rung2, … beside --out
+                                          keeps 97% of its DPS (without: four rungs at most); told on fresh seeds
+                                          from the plainest up, with the version to play (a point of complexity at
+                                          ${100 * PLAY_PRICE}%); they go to <out>.rung1, <out>.rung2, … beside --out
                 [--rounds n]              Rounds at most (default 12; 0: only the ladder)
                 [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
                                           ${COMPLEXITY_PRICE}: a list harder by 5 points must gain ${500 * COMPLEXITY_PRICE}%, one plainer by 5 may lose it)

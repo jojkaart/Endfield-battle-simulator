@@ -1803,8 +1803,7 @@ complexity saved, or less that for each added (`COMPLEXITY_PRICE`, `--price`,
 `plainerBy`). So a condition that buys nothing goes, one that costs three
 points and gains 0.3% isn't added, and a list as good and five points plainer
 is written to `--out`. What the example checks refuse is refused at any price.
-`gear-loop` goes by the same worth. Whether 0.2% is right is for the player
-to say: the owner has the last word. A list that fails the example checks is
+`gear-loop` goes by the same worth. A list that fails the example checks is
 guarded first (round 0), and what the search makes of it is held against the
 guarded one, DPS and points both.
 
@@ -1816,18 +1815,33 @@ player, by gain alone, are taken on beside the four best others, by worth;
 each four gives up to three pairs, and all are judged. The pair is
 how two additions that each gain too little for their points get in.
 
-**The ladder** (packages/cli/src/ladder.ts). One price can't tell which list
-to play, so a search ends with a ladder: from the list it writes, the thing
-it can do without at the least loss a point, again and again, four times
-(`--ladder`: as long as a rung keeps 97% of the DPS). They are
-the edits the search itself tries (`plainerEdits`). Each rung is chosen on the search's seeds and *told* on 96 others, from 7001: the best of thirty
-looks better than it is, and four in a row add up (the plan's review: a
-rung said to lose 2.1% lost 4.3%, one said to lose 1.5% lost 3.0%). A rung
-that fails the example checks more often than the top one is passed over; one
-that loses over 3% where it is told ends the ladder, or the next would be
-chosen on those seeds.
-With `--out` the rungs go to `<out>.rung1` and on; `--rounds 0` is the
-ladder of a list as it is.
+**The player's price is higher than the search's.** Asked which version of
+the Gilberta team's casual list to play, 49 points or, 2.0% weaker, 44, the
+owner said (2026-12-25): "Probably the simpler version, but the more complex
+and higher damage versions are worth having in the file as alternatives to
+ponder about." So about 0.4% a point (`PLAY_PRICE`), a "probably" from one
+question. The search keeps 0.2%, or it would lose the stronger versions; the
+0.4% only names the one to play. A rotation is presented the same way,
+in a search's report and on the team pages: the version to play first, then
+the stronger ones, each with what it has you watch for besides and what that
+gains. What gains nothing measurable is no version, it goes.
+
+**The ladder** (packages/cli/src/ladder.ts) is that family: from the list a
+search writes, the thing it can do without at the least loss a point, again
+and again, four times (`--ladder`: as long as a rung keeps 97% of the DPS).
+They are the edits the search itself tries (`plainerEdits`). Each rung is
+chosen on the search's seeds and *told* on 384 others, from 7001: the best of
+thirty looks better than it is, and four in a row add up (the plan's review: a
+rung said to lose 2.1% lost 4.3%, one said to lose 1.5% lost 3.0%). It is
+printed from the plainest up, what each version gains on the one before
+beside what it has more; a gain within twice its standard error reads "not
+measurable". That needs the 384: on 96 the owner's 2.0% for 5 points read as
+0.75 ± 0.42% for three of them and 1.25% for two, and is 0.02 ± 0.24% and
+1.66 ± 0.34%. They cost about 40 s more a search. A rung that fails the
+example checks more often than the top one is passed over, and so is one that
+loses over 3% on these seeds (on the first 96 already, where it is clear):
+the one thing they choose. With `--out` the rungs go to `<out>.rung1` and on;
+`--rounds 0` is the ladder of a list as it is.
 
 **Two edits together** (`mergeEdits`) are merged as text is, by
 the rules each changed, took out or put in: before, only two edits that both

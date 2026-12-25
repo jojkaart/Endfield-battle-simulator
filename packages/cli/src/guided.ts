@@ -67,7 +67,7 @@ import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts
 import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { rolloutEdits } from "./rolloutedits.ts";
-import { ladderFrom, LADDER_SEED, type Ladder } from "./ladder.ts";
+import { ladderFrom, LADDER_SEED, MOST_LOST, PLAY_PRICE, type Ladder } from "./ladder.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
 
@@ -738,14 +738,21 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   return lines.join("\n");
 }
 
-/** The ladder: how hard each list is against what it deals, for whoever plays it to choose from. */
-function ladderLines({ of, seeds, top, rungs, ends }: NonNullable<GuidedResult["ladder"]>): string[] {
+/** The ladder from its plainest list up: what each thing more to watch for buys, and which version to play. */
+export function ladderLines({ of, seeds, top, rungs, play, ends }: NonNullable<GuidedResult["ladder"]>): string[] {
   const topWords = of === "final" ? "the list --out writes" : "the input list (the final one isn't written)";
+  const versions = [{ name: topWords, ...top }, ...rungs.map((rung, i) => ({ name: `rung ${i + 1}`, ...rung }))];
+  const row = (version: (typeof versions)[number], i: number) => {
+    const below = rungs[i];
+    const bought = below === undefined ? "" : Math.abs(below.step.gain) < 2 * below.step.se ? `not measurable (${pm(below.step)})` : pm(below.step);
+    return [i === play ? "play" : "", version.name, String(version.complexity), n0(version.dps), bought, below === undefined ? "" : `rung ${i + 1} is this: ${below.text}`];
+  };
   return [
     "",
-    `Plainer lists, each without one thing more; DPS and its change against ${topWords} on ${seeds} seeds from ${LADDER_SEED}, on which nothing was chosen:`,
-    table(["rung", "complexity", "DPS", "change", "without"], [["", String(top.complexity), n0(top.dps), "", topWords], ...rungs.map((rung, i) => [String(i + 1), String(rung.complexity), n0(rung.dps), pm(rung), rung.text])], ["l", "r", "r", "r", "l"]),
-    ...(ends === null ? [] : [`No further: ${ends}.`]),
+    `The versions, the plainest first, and what each gains on the one before it (${seeds} seeds from ${LADDER_SEED}, which chose nothing but to pass over what costs over ${100 * MOST_LOST}%):`,
+    table(["", "version", "complexity", "DPS", "gains", "what it has more"], versions.map(row).reverse(), ["l", "l", "r", "r", "r", "l"]),
+    `To play: ${versions[play]?.name}, worth most where a point of complexity costs ${100 * PLAY_PRICE}% (the search's own price keeps the stronger ones).`,
+    ...(ends === null ? [] : [`No plainer: ${ends}.`]),
   ];
 }
 
@@ -851,7 +858,7 @@ export function writeGuided(data: GameData, r: GuidedResult, out: string, file: 
   const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
   const path = (v && !v.confirmed) || (r.checks && !r.checks.pass) ? unconfirmedPath(out) : out;
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
-  r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : "the input list"} on ${r.ladder?.seeds} seeds from ${LADDER_SEED}). ${rung.text}.`)));
+  r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : "the input list"} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`)));
   for (let rung = (r.ladder?.rungs.length ?? 0) + 1; existsSync(rungPath(out, rung)); rung++) rmSync(rungPath(out, rung));
   rmSync(partialPath(out), { force: true });
   return path;

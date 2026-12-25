@@ -592,11 +592,11 @@ describe("the guided search's effective change", () => {
       expect(readRuleList(unconfirmedPath(out)).description).toMatch(/; fails the example checks more often than the input list;/);
       expect(checksLines(checks).join("\n")).toMatch(/so --out is not written[\s\S]*the verify runs: the list --out writes fails 3 of 8 runs, the input list 0: Rossi's combo \(rule 4\) cut ult_crit_damage, a state of Rossi's own ultimate \(3 runs\)$/);
       for (const n of [1, 2, 3]) writeFileSync(rungPath(out, n), "an earlier run's");
-      const rung = { text: "Without x", list: { ...list, rules: list.rules.slice(1) }, complexity: 7, gain: -0.012, se: 0.003, dps: 98 };
-      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true }, ladder: { of: "final", seeds: 96, top: { complexity: 9, dps: 100 }, rungs: [rung], ends: null } } as unknown as GuidedResult, out, "in")).toBe(out);
+      const rung = { text: "Without x", list: { ...list, rules: list.rules.slice(1) }, complexity: 7, gain: -0.012, se: 0.003, dps: 98, step: { gain: 0.012, se: 0.003 } };
+      expect(writeGuided(data, { ...cut, checks: { ...checks, pass: true }, ladder: { of: "final", seeds: 96, top: { complexity: 9, dps: 100 }, rungs: [rung], play: 1, ends: null } } as unknown as GuidedResult, out, "in")).toBe(out);
       expect([1, 2, 3].map((n) => existsSync(rungPath(out, n)))).toEqual([true, false, false]);
       const written = readRuleList(rungPath(out, 1));
-      expect([written.rules.length, written.description]).toEqual([list.rules.length - 1, expect.stringMatching(/^Rung 1 .* complexity 7, 98 DPS \(-1\.20% ± 0\.30 against the search's list on 96 seeds from 7001\)\. Without x\.$/)]);
+      expect([written.rules.length, written.description]).toEqual([list.rules.length - 1, expect.stringMatching(/^Rung 1 .* complexity 7, 98 DPS \(-1\.20% ± 0\.30 against the search's list on 96 seeds from 7001\), the version to play\. Without x\.$/)]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
