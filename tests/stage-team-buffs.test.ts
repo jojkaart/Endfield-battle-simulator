@@ -61,8 +61,8 @@ describe("a simulation against the stage's enemy", () => {
   const cast = (frame: number, operator: string, kind: "combo" | "battle") => ({ type: "cast" as const, frame, operator, skillId: "x", kind, finisher: false, controlled: true });
 
   it("has combo casts to read", () => {
-    // Three since round 53 (Liino's combo after her own Cosmovoice bomb left the example: her reaction opens no window of hers).
-    expect(combos.length).toBeGreaterThanOrEqual(3);
+    // Two since round 128 (the timeline repaired for the own ultimate stop).
+    expect(combos.length).toBeGreaterThanOrEqual(2);
   });
 
   it("gives every member's combo hits +0.5 in the DMG-bonus zone, and no other enemy's fight", () => {
