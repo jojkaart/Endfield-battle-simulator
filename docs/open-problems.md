@@ -485,9 +485,9 @@ casts whose start another hit or a listed buff gives (`node
 scripts/probes/timing/flight-times.ts`): Zhuang Fangyi's, Kay's and
 Yvonne's attack 3, Liino's battle skill. The others are under 0.15 s but
 for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58 casts).
-**Held back:** with that one a single hold-out fight's replay makes an
-ultimate too many (hold-outs' mean |error| 2.9 → 3.5%), and no development
-log shows it (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
+**Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
+and no development log shows why
+(docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 **Can't be measured:** Perlica's and Gilberta's chains and most of
 Tangtang's, where every step flies, and what a trigger throws (Liino's
 volley): no hit says when the cast began.

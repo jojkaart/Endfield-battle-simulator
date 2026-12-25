@@ -8,13 +8,13 @@ unflownStart starts a cast whose projectile came sooner than its median flight f
 (c6d8 17.73 s: her attack 2's swords 11 frames after the start its range hits give).
 
 Measured (round 128, apart from the other flights): development unchanged; the hold-outs plain 75.3 -> 74.9%, mean
-|damage error| 2.9 -> 3.5%, all of it one kit fight (67 plain hits fewer, one ultimate more in the replay).
+|damage error| 2.9 -> 3.5%, all of it in the kit fights (1.7 -> 2.9%).
 
-Held back, not refuted: the flight is as well measured as attack 3's. What breaks in that fight isn't known: 154 copies
-of her seven development fights (swords moved, dropped or jittered, range hits dropped, her ultimate's event moved, basic
-hits dropped at random) give the same totals and ultimates with it as without. What would make it work: a development
-log where her attack 2's flight costs a replay its ultimate; look there at what makes one of her ultimate_skill events a
-cast instead of Empyrean's end. In a simulation the swords land 22 frames early until then, their damage the same.
+Held back on the hold-outs' word alone, not refuted: the flight is as well measured as attack 3's. What breaks isn't
+known: 154 altered copies of her seven development fights (her ultimate's event moved, basic hits dropped at random,
+the swords' times jittered) keep their ultimates and their totals within 0.4 points with it. What would make it work: a
+development log that gets worse by it. One guess to look at there: whether one of her ultimate_skill events is read as a
+cast instead of Empyrean's end. In a simulation the swords land 22 frames early until then.
 
 diff --git a/packages/data/kits/operators/chr_0030_zhuangfy.json b/packages/data/kits/operators/chr_0030_zhuangfy.json
 index c4262ac9..1c8856d0 100644

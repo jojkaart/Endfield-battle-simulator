@@ -20,13 +20,16 @@ stage's rule was missing:
   skill (her stance itself comes at the data's frame 15).
 - *Tower 22's extra Stagger* (5 for each skill hit) is read from its stage.
 
-**Numbers.** The unaided mean, −21.3% before: the own stop −21.1; the attack
-3 flights about −20.8 (measured with attack 2's, below), most of it one
-fight, 5082 −71.0 → −41.8%; Liino no change; Tower 22's two fights −23.0 →
-−7.1%. The log check: development as before (85.0% plain, mean error 1.2%).
-**The hold-outs: plain 75.3% → 75.4%, but the mean error 2.6 → 2.9%:** the own stop
-makes one stage fight worse. It stays: the logs decide it 149 to 2, and over the
-103 development logs the landings no logged hit stands for go 4,558 → 4,557.
+**Numbers.** The unaided mean, all of it together: −21.3 → −20.5% (mean size
+21.9 → 20.9), 47 of 97 fights moved; the own stop alone −21.1. Most comes from
+three fights: 5082 −71.0 → −41.8% by Yvonne's flight, Tower 22's two −23.0 →
+−7.1%; Liino alone moves nothing. So the question's gap stands nearly whole.
+The log check: development as before (85.0% plain, mean error 1.2%, 7 logs
+better and 7 worse). **The hold-outs: plain 75.3% → 75.4%, but the mean error 2.6 →
+2.9%:** all from the stage fights (3.5 → 4.1%), with the own stop. It stays, for
+the logs decide it 149 to 2; what goes wrong there isn't known.
+Teams (32 seeds, against the base): five of five within the noise, four of them
+lower by 0.4% (± 0.3 to 0.4).
 
 **Two examples repaired** for the own stop, which cost them presses: Estella
 3,548,272 → 3,529,716, Si-Laevatain-Liino-Gilberta 2,054,729 → 1,486,642. The
@@ -39,9 +42,10 @@ few frames before our gate opens costs its fight 10 to 30 points, and all that
 follows). Team comparisons suffer from the first only.
 
 **Dead ends:**
-- Zhuang Fangyi's attack 2 flies too (58 casts, 22 frames), but one hold-out
-  fight's replay then makes an ultimate too many (mean error 2.9 → 3.5%). 154
-  altered copies of her development fights don't show it. Held back
+- Zhuang Fangyi's attack 2 flies too (58 casts, 22 frames), but the hold-outs
+  get worse by it (plain 75.3 → 74.9%, mean error 2.9 → 3.5%). 154 altered copies
+  of her development fights don't show why: totals within 0.4 points, the
+  ultimates the same. Held back on the hold-outs' word alone
   (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 - Two tail rules beside the own stop, dropped with their diffs.
 - A combo trigger kept in the cooldown's last half second: +3.7 points in one half
