@@ -1,60 +1,57 @@
 ## 2026-12-25: Round 130: the team pages' numbers by script
 
-**Plan** (before the code; docs/friction/2026-12-25-round-126-lists-and-pages.md points 1, 4, 7, 8). After a changed
-rule, kit or build, whoever keeps docs/teams/ runs one command and commits; until then a check names each page that is
-out of date and why.
+**Goal** (docs/friction/2026-12-25-round-126-lists-and-pages.md points 1, 2, 4, 7, 8): a changed rule, kit or build costs
+machine time for docs/teams/, not a day of hand work, and a page that is out of date says so.
 
-**A number and its marker.** `74,527<!--main casual-->`: an HTML comment right after the number says what it is, and the
-script rewrites the number in front of it, in the form it has (`+17.4% ± 0.3` keeps its ±, `+17.4%` stays without).
-GitHub shows nothing of it, in a table and inside bold too. The tokens:
+**What there is now.**
+- `node scripts/team-pages.ts [<page>…]` plays the cases a page asks for and writes its numbers; `--check` plays nothing
+  and says per page what has changed: lists, builds, player, kits, core, 60 s timelines. Premerge prints the check without
+  failing on it: a round that changes the engine can't always play the pages. docs/design/rules.md "The team pages' numbers".
+- `docs/teams/<page>.forms`: the page's cases, in the notation of `efsim rules --forms` (packages/cli/src/forms.ts,
+  docs/design/rules.md "Many lists in one file").
+- `neighbour-walk.ts --bare`, and tests/example-list-readers.test.ts: a test that reads an example's rule list has a line
+  saying why any list will do. Its first count: 23 files.
+- scripts/probes/planning/page-numbers.ts is gone.
 
-| marker | number |
-|---|---|
-| `<case> <player> [full\|zero]` | DPS over 300 s, both starts' mean or one start's; a player is casual, logs, tight or a reaction (`0.45`) |
-| `<case>/<other> <player>` | the gain over another case, on the first one's seeds |
-| `<case> complexity`, `<case> rules` | the list's |
-| `<case> <player> <operator> own\|credited`, `<case> <player> SP` | its row of `rules --contribution`, the team's SP a second |
-| `<scenario> 60s` | an example's total, from tests/snapshots/examples.json: the check compares it by value (point 8) |
+**The marker** is an HTML comment right behind the number: `74,527<!--casual logs-->`. GitHub shows nothing of it, in a
+table and inside bold too. Behind and not in front, because a line that begins with a comment begins an HTML block.
+Weighed: a comment on both sides (twice the noise for nothing, the number's shape finds it); a template beside the page
+(two texts, and an edit made on GitHub goes into the one that is overwritten); a side file that finds numbers by the words
+around them (breaks when the words change); whole generated tables as in the README (these numbers stand in sentences and
+in tables with hand-made columns). The simplest version, round 126's fill script with its templates and list of jobs,
+keeps two copies of each page and says nothing when one is stale.
 
-Weighed: a comment on both sides (twice the noise for nothing: the number's shape finds it); a template beside the page
-(two texts, and an edit made on GitHub goes into the one that is overwritten); a side file that finds numbers by their
-words (breaks when the words change); whole generated tables as in the README (the pages' numbers stand in sentences and
-in tables with hand-made columns).
+**The proof.** With the code of f60ee752 the script wrote 599 numbers into the five pages. 593 are round 126's to the
+digit; the other six differ by one in the last place (three of them a ±), because round 126 rounded printed text a second
+time (Kay's page: SP 14.35 as printed became 14.3, 14.4 now; −3.65% became −3.6%, −3.7% now). Rendered with cmark-gfm, GitHub's
+own renderer, each page is the same HTML with and without its comments.
+After that proof the contribution tables changed: the pages said "both starts", `rules --contribution` counts the full one
+alone, and the script now plays both. One share moved by more than a point: casually, Liino's credited share beside Kay
+21.3 to 20.2%. No SP number moved by more than 0.1.
 
-**Parts.**
-- `packages/cli/src/forms.ts` (new): reads round 126's one-line-a-rule notation, a case a heading: a list's file
-  (`<ref>:<path>` for an old one) or a copy of another case, then replaced, dropped, added and moved rules; also the
-  case's scenario, `controlled:` and `build:` (rules.ts's own variants) and the group's seeds.
-- `docs/teams/<page>.forms` (new, five): the page's cases. No list of what to play: that is what the markers ask for.
-- `efsim rules <scenario> --forms <file>[:<case>,…]`: the same file's cases as rows of the table `rules` has; with one
-  case, `--out` writes it as a rules file. Described in docs/design/rules.md.
-- `scripts/team-pages.ts [--check] [<team>…]` (new): plays a page's cases (SearchRuns, as `rules` does) and writes its
-  numbers. The page's first line, a comment too, says commit, seeds and five short hashes: lists, builds, kits (the
-  compiled models and rules), player, core (the Rust without comments, and contribution.ts). `--check` makes the
-  hashes again, plays nothing, names the causes and ends 1; premerge prints its lines without failing, since a round
-  that changes the engine can't always play the pages. A page at a time, so a stopped run loses one page and two
-  processes share the work by naming teams.
-- `scripts/probes/planning/page-numbers.ts` goes; what it compared, `--check` and the page's diff show.
-- `tests/example-list-readers.test.ts` (point 7): scans tests/ (`// scans:`) for readers of an example's list and holds
-  each to a line saying why. guided-ab.ts's `bare` start is exported and neighbour-walk.ts takes `--bare` (4c, 3 lines).
+**Out of the pages.** A number of an engine older than round 124 can't be made again, so what was measured against one
+is out: the column "before the rule" of all five tables of the new lists against the old, which now compare both on
+today's rules, and the sentences that gave a gain over it (Estella, Ink Melt and Kay "In short", beside Mimino and beside
+Gilberta, Perlica's "lost least by the rule"). What is said above of the rule's cost stands in round 124's and 126's
+entries.
 
-**The past.** An old list on today's rules is played again from its commit. A number of an older engine can't be: it
-stays plain text, and where a gain is measured against it the .forms file keeps its mean and standard error (`kept:`), so
-the gain still moves with the new list. Its ± is then the unpaired one, at most 0.03 points off round 126's.
+**What the script doesn't write**, because it isn't a list played on a team, or was made for one question and stays as old
+as it says: the gear sections and gear tables (`efsim gear`, gear-loop, the logs' roster), the sweep of 26 operators and "Everyone else
+in the slot" (`efsim slot`'s forerunners), "In which order" to farm, "Why it is so far ahead" (64 seeds before round 128),
+payoffs, chains and kit checks of November, the controlled lists of round 118, Mimino's potentials, the known error's size, and ranges and
+round figures in sentences.
 
-**The simplest version considered**: round 126's fill.ts with its templates and a hand-made list of jobs, moved to
-scripts/. It gives the numbers but keeps two copies of each page, a job list to keep in step with the tokens, and says
-nothing when a page is stale.
+**Cost.** All five pages: 27 min in one thread, 15 min as two processes (Si-Mimino-Rossi-Akekuri 10.5, the other four 2.3 to 5.2).
+The check: about 5 s.
 
-**Proof.** The five pages at f2feac88, filled anew, against scratch/r126-end/final to the digit; every number without a
-marker listed with why (gear tables of November, searches' counts, the older engine's); the pages' HTML by a CommonMark
-renderer with tables, before and after, the same once comments are out; a rule of the script broken, a test fails
-(scripts/faults.ts). Estimated cost: some 170,000 fights, 30 to 40 min of one thread.
+**Kept rule runs (point 2): counted, not built.** Over the last ten merges that touched the core, the engine or a kit
+(rounds 118 to 128) the core's Rust was the same in 5, comments aside; by team page model (14 scenarios), 60 of 140 replays would
+have been spared, 43%; over the last 18 merges 116 of 252, 46%. Under the half the point asks for, and nothing in a
+round that changes the core, the usual one.
 
-**Kept rule runs (point 2): counted, not proposed.** Over the last ten merges that touched the core, the engine or a kit
-(rounds 118 to 128) the core's Rust was the same in 5, comments aside; by team page model (14 scenarios), 60 of 140 would
-have been spared, 43%; over the last 18 merges, 116 of 252, 46%. That is under the half the point asks for, and in a
-round that changes the core, the usual one, nothing is spared. Filling is one command either way.
+**Would a test notice?** Of 20 faults put into the two files, five passed at first (own and credited swapped, the full
+start alone, the shares' seeds, a changed start from zero, what the lists compile to). Each has its test now.
 
-**Asked of the lead.** The pages say their contribution tables are of "both starts", but `rules --contribution` counts
-the full start alone. The proof needs the full start; after it I would play both, so that the words become true.
+**Dead ends.** Keeping old means in the .forms file so that a gain over an older engine's number could still move with
+the new list: machinery for numbers that only grow older. The page's head first called the code uncommitted when only
+another page or a doc had changed; it looks at packages/, examples/ and the script now.

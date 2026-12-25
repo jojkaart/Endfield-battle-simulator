@@ -22,6 +22,8 @@ only where it hides such a mechanism.
 - **The six teams' numbers fit the rules of today** (round 126, 2026-12-25): every list searched again for one ultimate
   at a time, all measured at one commit. Left with lists from before: the Endministrator's team and its sweep, the 26
   operators of Mimino's slot, the four others tried in Wulfgard's.
+- **The team pages after a changed rule, kit or build**: `node scripts/team-pages.ts` plays and writes their numbers,
+  `--check` names those left behind (round 130). **Next:** once round 129 is merged, the pages at that code.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")

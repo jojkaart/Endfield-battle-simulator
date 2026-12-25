@@ -93,6 +93,8 @@ premerge's order stays: short files first would end no premerge earlier, since i
 - **Weight:** 1
 - **Why it helps:** the owner reads these pages.
 
+Closed by round 130 for the pages: scripts/team-pages.ts writes the totals from the snapshot, and its `--check` compares them.
+
 ## 5. A timing change can't be committed until `--expect` guesses the right words
 
 - **What happened:** the example totals move with every timing rule, and their
