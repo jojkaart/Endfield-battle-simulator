@@ -8,7 +8,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { readScenario } from "@efsim/cli";
 import { FPS, rulesScenario, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, energyAtStart } from "@efsim/lean";
-import { readFight } from "../scripts/lean.ts";
+import { readFight } from "../scripts/lean-fights.ts";
 import { CEILINGS, coreFiles, kindsOf, sizesOf, stateFieldsOf } from "../scripts/lean-sizes.ts";
 import { supportedFights } from "./helpers/lean.ts";
 import { testTimeout } from "./helpers/timeout.ts";
@@ -130,7 +130,7 @@ describe("playing", () => {
   it("plays the same in four processes at once, and waits for none", async () => {
     const plays = `
       import { LeanCore, USUAL_PLAYER, compileFight, compileRules, energyAtStart } from "@efsim/lean";
-      import { readFight } from "./scripts/lean.ts";
+      import { readFight } from "./scripts/lean-fights.ts";
       const { data, scenario, list } = readFight();
       const { model, names } = compileFight(data, { ...scenario, durationFrames: 900 });
       console.log(JSON.stringify(new LeanCore(model).play([1001], { rules: compileRules(names, list, USUAL_PLAYER) }, { energy: energyAtStart(names, scenario) })));`;

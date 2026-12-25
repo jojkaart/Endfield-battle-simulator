@@ -9,7 +9,7 @@ import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { rotationOf } from "./lean-kits.ts";
 import { ABOUTS, fightIn, madeUp, openerOf } from "./lean-made-up.ts";
 import { countIn, hadWords, randomLists } from "./lean-random.ts";
-import { otherBuilds, readFight, type Fight } from "./lean.ts";
+import { otherBuilds, readFight, type Fight } from "./lean-fights.ts";
 
 export type Player = Pick<typeof Lean, "LeanCore" | "compileFight" | "compileRules" | "pressesOf">;
 

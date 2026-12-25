@@ -37,7 +37,7 @@ const READERS: Readonly<Record<string, string>> = {
   "tests/testlock.test.ts": NAMES,
 };
 
-/** A path to one, or what reads them: scripts/lean.ts readFight, rules.ts exampleTeams, guided-ab.ts allCases, a team page. */
+/** A path to one, or what reads them: scripts/lean-fights.ts readFight, rules.ts exampleTeams, guided-ab.ts allCases, a team page. */
 const READS = /\bexamples\b.*\.rules\.json|\b(?:readFight|exampleTeams|allCases|TeamPage)\(/;
 
 it("each test that reads an example's rule list says why any list will do", () => {

@@ -1,7 +1,7 @@
 // Test helpers for the lean core (@efsim/lean): the compiled fight as places and values, and the changed fight a mutation
 // check plays.
 import { Unsupported, compileFight, type CompiledFight } from "@efsim/lean";
-import { everyKit, type Fight } from "../../scripts/lean.ts";
+import { everyKit, type Fight } from "../../scripts/lean-fights.ts";
 
 /** A number, word or flag of a compiled fight: its place, and the place with every index left out. */
 export interface Leaf {

@@ -8,7 +8,7 @@ import * as lean from "@efsim/lean";
 import { USUAL_PLAYER, builtCore } from "@efsim/lean";
 import { pinCopy, removeAtCommit } from "../../scripts/at-commit.ts";
 import { brokenAt } from "../../scripts/lean-break.ts";
-import { readFight } from "../../scripts/lean.ts";
+import { readFight } from "../../scripts/lean-fights.ts";
 import { sameFights } from "../../scripts/lean-same.ts";
 import { testTimeout } from "../helpers/timeout.ts";
 

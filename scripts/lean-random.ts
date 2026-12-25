@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { Attr, nextRandom, readsEnemyAttacks, visibleBuffs, visibleStacks, type Build, type GameData, type PlayerProfile, type PolicyCue, type PolicyRule, type PolicyStep, type RuleList, type SkillTiming, type SkillType, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, USUAL_PLAYER, Unsupported, compileFight, compileRules, type FightRecord, type Names, type Report, type Run } from "@efsim/lean";
-import { everyKit, supported, type Fight } from "./lean.ts";
+import { everyKit, supported, type Fight } from "./lean-fights.ts";
 
 const FRAMES = 1800;
 

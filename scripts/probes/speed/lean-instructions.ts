@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 import { atCommit, atDir } from "../../at-commit.ts";
 import type { Presses, Report } from "@efsim/lean";
 import { landingsOf } from "../../lean-speed.ts";
-import { TEAM, readFight, type Fight } from "../../lean.ts";
+import { TEAM, readFight, type Fight } from "../../lean-fights.ts";
 import { printHelp } from "../../usage.ts";
 
 const SEEDS = [1001, 1002, 1003, 1004, 1005];

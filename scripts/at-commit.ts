@@ -391,7 +391,8 @@ function main(argv: string[]): number {
     [
       `at-commit: ${ref} (${commit.slice(0, 9)}) in ${dir}${patches.length ? `, with ${patches.join(", then ")} applied` : ""}${sets.length ? ` (the last: --set ${sets.join(", --set ")})` : ""}`,
       `  ${dataLine("it reads", commit)}`,
-      `  its CLI:   node ${join(rel, "packages/cli/src/main.ts")} <command> …`,
+      // One text, not a path of its own: this file runs no CLI, and test-inputs.ts takes a path for one it reads.
+      `  its CLI:   node ${rel}/packages/cli/src/main.ts <command> …`,
       `  its tests: run npx vitest from ${dir}`,
       `  remove:    node scripts/at-commit.ts --remove ${rel}`,
     ].join("\n") + "\n",

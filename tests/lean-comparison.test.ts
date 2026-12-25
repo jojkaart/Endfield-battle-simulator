@@ -8,7 +8,7 @@ import { readScenario } from "@efsim/cli";
 import { createContext, replayStates, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { ComparedFight, LeanCore, USUAL_PLAYER, Unsupported, builtCore, compareFight, compileFight, compileRules, energyAtStart, engineReplay, pressesOf } from "@efsim/lean";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
-import { readFight } from "../scripts/lean.ts";
+import { readFight } from "../scripts/lean-fights.ts";
 
 // Built here, where no time limit of a test counts it.
 builtCore("checked");
