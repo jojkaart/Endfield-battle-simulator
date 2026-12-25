@@ -4,18 +4,22 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
-import { PLAYER_PROFILES, resolveRuleList, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import slotCommand from "../packages/cli/src/commands/slot.ts";
-import { guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
+import { exampleChecks, SearchRuns } from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
+import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 import { MARGIN, carried, inSlot, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 vi.mock("../packages/cli/src/guided.ts", async (original) => ({ ...(await original<object>()), guidedSearch: vi.fn() }));
+vi.mock("../packages/cli/src/ruleruns.ts", async (original) => ({ ...(await original<object>()), exampleChecks: vi.fn() }));
+const { exampleChecks: theChecks } = await vi.importActual<{ exampleChecks: typeof exampleChecks }>("../packages/cli/src/ruleruns.ts");
 
 // Built here, where no time limit of a test counts it.
 builtCore();
@@ -148,6 +152,7 @@ describe("the roster", () => {
   const roster = readRoster(data, ROSTER);
 
   it("has everyone the owner has, and none of those they haven't", () => {
+    // A new operator fails this: ask the owner whether they have them, then add an entry to the roster or the name here.
     const lacking = ["Argent Flow", "Camille", "Mi Fu", "Tangtang", "Yvonne", "Zhuang Fangyi"];
     const names = [...roster.keys()].map((one) => data.operators[one]?.name);
     expect(names.filter((name) => lacking.includes(name ?? ""))).toEqual([]);
@@ -172,6 +177,7 @@ describe("the roster", () => {
     };
     expect(read({})).toThrow(/Si: give "from"/);
     expect(read({ build: { operator: id("Si") } })).toThrow(/Si: .*level/);
+    expect(read({ from: "nowhere.scenario.json" })).toThrow(/Si: there is no file .*nowhere/);
     expect(read({ from: join(ROOT, "examples/ink-melt.scenario.json") })().get(id("Si"))?.build.operator).toBe(id("Si"));
     expect(read({ from: join(ROOT, "examples/typhoeus-arcane-liino-kay.scenario.json") })).toThrow(/Si isn't an operator/);
     rmSync(dir, { recursive: true });
@@ -218,10 +224,11 @@ describe("the run", () => {
   };
   /** Each search's team, the list it began with and how it was asked. */
   let begun: { team: string; list: string; controlled: string | undefined; options: Parameters<typeof guidedSearch>[3] }[] = [];
-  /** What a search finds, from its start, its team and which search of the team's it is; nothing said, its start. */
-  const search = (finds: (list: RuleList, team: string[], nth: number) => RuleList = (list) => list, confirmed = true) =>
+  /** What a search finds, from its start, its team and which search of the team's it is; nothing said, its start. One of no rounds guards its start. */
+  const search = (finds: (list: RuleList, team: string[], nth: number) => RuleList = (list) => list, confirmed = true, guards = (list: RuleList) => list) =>
     vi.mocked(guidedSearch).mockImplementation((_data, fight, list, options) => {
       const team = fight.team.map(({ operator }) => operator);
+      if (options?.rounds === 0) return { start: { list }, rounds: [{ round: 0, kept: { list: resolveRuleList(data, team, guards(list)) } }], unfired: [], verify: { confirmed: false } } as unknown as GuidedResult;
       begun.push({ team: team.join(), list: JSON.stringify(list.rules), controlled: fight.controlled, options });
       return { start: { list }, final: { list: resolveRuleList(data, team, finds(list, team, begun.filter((one) => one.team === team.join()).length)) }, unfired: [], rounds: [], verify: { confirmed } } as unknown as GuidedResult;
     });
@@ -236,8 +243,18 @@ describe("the run", () => {
     run(out);
     rmSync(out, { recursive: true });
   };
+  /** The lists of a finished run, by whose they are and which. */
+  const listIn = (out: string, file: string) => readRuleList(join(out, `${file}.rules.json`));
+  const isWeak = (list: RuleList) => JSON.stringify(list.rules).includes('{"sp":{"atLeast":300}}');
+  /** The example checks, fights of 300 s, find a cut where this says so. */
+  const checks = (fails: (list: RuleList, second: boolean, player: PlayerProfile | undefined) => boolean) =>
+    vi.mocked(exampleChecks).mockImplementation((_data, _given, second, list, player) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
   beforeEach(() => {
     begun = [];
+    checks(() => false);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it("each of them is searched twice, never from a list one of its searches began or ended with: once, where there is no other", () => {
@@ -264,7 +281,7 @@ describe("the run", () => {
     });
   });
 
-  it("the second search has everyone's lists to begin with, the first only the given ones; the better list is played, and the rows are in order", () => {
+  it("the second search has everyone's lists to begin with, the first only the given ones; the better list is played", () => {
     // Perlica's searches find nothing good, the others' first does.
     const good = readRuleList(join(ROOT, "examples/variants/si-mimino-rossi-akekuri-casual.rules.json"));
     search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(good, team) : forTeam(weak, team)));
@@ -282,13 +299,14 @@ describe("the run", () => {
       // Mimino's second search has the best start but the list the first ended with.
       expect(begun[3]?.team).toBe(own.join());
       expect(begun[3]?.list).not.toBe(JSON.stringify(played.rules));
-      expect([...text.matchAll(/^\d {2}(Mimino|Perlica|empty slot) /gm)].map(([, who]) => who)).toEqual(["Mimino", "empty slot", "Perlica"]);
+      expect(text).toContain("player casual");
       // As they are in the team asked about, not as the roster has them.
       expect(readScenario(join(out, "mimino.scenario.json")).team[1]?.potential).toBe(3);
     });
   });
 
   it("a list that passes the example checks is played before one that deals more and doesn't", () => {
+    vi.mocked(exampleChecks).mockImplementation(theChecks);
     search((_list, team, nth) => forTeam(nth === 1 ? weak : fixedRules("akekuri-unguarded"), team));
     inFolder((out) => {
       slotTable(data, { ...question, candidates: [], list: fixedRules("akekuri-unguarded") }, out);
@@ -297,13 +315,78 @@ describe("the run", () => {
     });
   });
 
-  it("one that was stopped goes on with the lists it has, to the same end", () => {
+  it("what a search gave up for a plainer list is played where it deals more, whoever's it is", () => {
+    search((_list, team) => forTeam(weak, team));
+    inFolder((out) => {
+      slotTable(data, question, out);
+      for (const who of ["mimino", "perlica", "empty-slot"]) expect([who, isWeak(listIn(out, `${who}.1`)), isWeak(listIn(out, who))]).toEqual([who, true, false]);
+    });
+  });
+
+  it("a start that cut an ultimate short is played with the guards its search began with", () => {
+    /** Any rule that never fires. */
+    const guard: PolicyRule = { when: { sp: { atLeast: 299 } }, do: { operator: "Rossi", cast: "battle" } };
+    const isGuarded = (list: RuleList) => JSON.stringify(list.rules).includes('{"sp":{"atLeast":299}}');
+    search((_list, team) => forTeam(weak, team), true, (list) => ({ ...list, rules: [...list.rules, guard] }));
+    checks((list) => !isWeak(list) && !isGuarded(list));
+    inFolder((out) => {
+      slotTable(data, question, out);
+      for (const who of ["mimino", "perlica", "empty-slot"]) expect([who, isWeak(listIn(out, who)), isGuarded(listIn(out, who))]).toEqual([who, false, true]);
+    });
+  });
+
+  it("which of its lists a row plays is told on seeds that chose no start", () => {
+    search((_list, team) => forTeam(weak, team));
+    const play = SearchRuns.prototype.play;
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, list, seeds, first, more) {
+      const runs = play.call(this, scenario, list, seeds, first, more);
+      return first === COMPARE_SEED && isWeak(list) ? runs.map((run) => ({ ...run, dps: 100 * run.dps + 1e6 })) : runs;
+    });
+    inFolder((out) => {
+      slotTable(data, question, out);
+      expect(["mimino", "perlica"].map((who) => isWeak(listIn(out, who)))).toEqual([true, true]);
+    });
+  });
+
+  it.each([undefined, PLAYER_PROFILES.casual])("a list is passed over that cuts an ultimate short from the other start alone, whether for the player asked about or the tight one; the rows are in order", (cutsFor) => {
+    search((_list, team) => forTeam(weak, team));
+    // Perlica's good lists, and nobody else's.
+    checks((list, second, player) => !isWeak(list) && JSON.stringify(list).includes(id("Perlica")) && second && player === cutsFor);
+    inFolder((out) => {
+      const text = slotTable(data, { ...question, player: PLAYER_PROFILES.casual }, out);
+      expect(["mimino", "perlica", "empty-slot"].map((who) => isWeak(listIn(out, who)))).toEqual([false, true, false]);
+      expect([...text.matchAll(/^ ?\d {2}(Mimino|Perlica|empty slot) /gm)].map(([, who]) => who)).toEqual(["Mimino", "empty slot", "Perlica"]);
+    });
+  });
+
+  it("whoever can't be played has no row, and is named", () => {
+    search();
+    const lacks = SearchRuns.prototype.lacks;
+    vi.spyOn(SearchRuns.prototype, "lacks").mockImplementation(function (this: SearchRuns, fight, list) {
+      return fight.team.some(({ operator }) => operator === id("Perlica")) ? ["a thing of hers"] : lacks.call(this, fight, list);
+    });
+    inFolder((out) => {
+      const text = slotTable(data, question, out);
+      expect(text).toContain("\nNot played, for the simulator can't play any list of theirs: Perlica.\n");
+      expect([...text.matchAll(/^ ?\d {2}(Mimino|Perlica|empty slot) /gm)].map(([, who]) => who)).toEqual(["Mimino", "empty slot"]);
+    });
+  });
+
+  it("one that was stopped goes on with the lists it has, to the same end, and says whose code found them", () => {
     search(ruleLess);
     inFolder((out) => {
       const [whole, first] = [slotTable(data, question, out), begun];
+      expect(whole).not.toContain("earlier run");
       for (const file of ["mimino.2.rules.json", "perlica.2.rules.json", "mimino.rules.json"]) rmSync(join(out, file));
+      const path = join(out, "perlica.1.rules.json");
+      writeFileSync(path, readFileSync(path, "utf8").replace(codeProvenance(), "code at 1234567"));
       begun = [];
-      expect(slotTable(data, question, out)).toBe(whole);
+      const said: string[] = [];
+      const again = slotTable(data, question, out, (line) => said.push(line));
+      const line = `3 of 6 lists are from an earlier run (${codeProvenance()}, code at 1234567); delete ${out} to search again.`;
+      expect(said[0]).toBe(line);
+      expect(again.split("\n")).toContain(line);
+      expect(again.replace(`${line}\n`, "")).toBe(whole);
       expect(begun).toEqual(first.slice(3, 5));
       expect(() => slotTable(data, { ...question, player: PLAYER_PROFILES.casual }, out)).toThrow(/another question/);
     });
@@ -333,12 +416,16 @@ describe("the run", () => {
     });
   });
 
-  it("the command refuses who isn't in the team, who isn't there to choose, and a folder of examples", () => {
+  it("the command refuses who isn't in the team, who isn't there to choose, and a folder of examples; one named twice is one row", () => {
     const run = (values: object) => () => slotCommand.run({ values: { with: [], lists: [], ...values }, args: [join(ROOT, "examples/ink-melt.scenario.json"), join(ROOT, "examples/ink-melt.rules.json")], data: () => data, need: () => undefined } as unknown as Parameters<typeof slotCommand.run>[0]);
     expect(run({})).toThrow(/--slot/);
     expect(run({ slot: "Rossi" })).toThrow(/Rossi isn't an operator of the team/);
     expect(run({ slot: "Wulfgard", with: ["Yvonne"] })).toThrow(/--with Yvonne/);
     expect(run({ slot: "Wulfgard", with: ["Si"] })).toThrow(/--with Si/);
     expect(run({ slot: "Wulfgard", out: join(ROOT, "examples/slot") })).toThrow(/inside examples/);
+    search();
+    inFolder((out) => {
+      expect((run({ slot: "Wulfgard", with: ["Liino", "liino"], duration: "5", out })() as string).match(/^ ?\d {2}Liino /gm)).toHaveLength(1);
+    });
   });
 });

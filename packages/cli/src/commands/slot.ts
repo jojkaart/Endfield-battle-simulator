@@ -62,7 +62,7 @@ export default command({
         list: readRuleList(rulesFile),
         lists: values.lists.map(readRuleList),
         slot,
-        candidates: values.with.length > 0 ? values.with.map(candidate) : free,
+        candidates: values.with.length > 0 ? [...new Set(values.with.map(candidate))] : free,
         roster,
         player: readPlayer(values.player),
         seconds: wholeAtLeast(values.duration, "duration", 1),

@@ -18,8 +18,8 @@ in examples/roster.json. The guided search, `SearchRuns`, the example checks and
 In guided.ts, whether a search's list is refused is now said in one place, and `keptList` gives the list to go on with.
 
 **The proof**, on the two slots answered by hand, with every list known for them kept out of the command's sight: the
-found lists were 4.7% short of the best known at most (Arcane beside Si), and beat it for Akekuri, Arcane, Wulfgard and
-nobody in Ink Melt. Whole roster: 42 min on Ink Melt, 36 on the Si team for the casual player. The order at the top is the
+rows were 3.5% short of the best known at most (Pogranichnik beside Si), and beat it for Akekuri, Arcane, Wulfgard and
+nobody in Ink Melt and for Arcane beside Si. Whole roster: 42 min on Ink Melt, 36 on the Si team for the casual player. The order at the top is the
 hand-made one: Liino, Akekuri, then Perlica above Gilberta, whose hand-made list had been the weak one; Gilberta, then
 Pogranichnik. No team page quotes these yet: round 124 may change a rule on ultimates that overlap.
 
@@ -29,9 +29,20 @@ Pogranichnik. No team page quotes these yet: round 124 may change a rule on ulti
 - The second search often began with the first one's start in other words (a rule elsewhere, a condition that never
   matters). A start is now told by what it deals, seed by seed.
 
+**What the review found**, mended in one pass, both tables made again from the kept lists (searched nothing anew):
+- The search can sell DPS for plainness, and a row had only what was found: Arcane beside Si 62,591 for a list 48 points
+  plainer. Each row now keeps what its searches began with too, with the guards the search gave it where it cut an
+  ultimate short. Keeping the bare start wasn't enough: hers fails the example checks. Her row is 66,560 (−0.4% on
+  Mimino, before −6.3%). Six other rows moved by −2.2 to +0.8%: 32 seeds choose between a row's lists, and two that are
+  close can come out either way (Chen Qianyu beside Si went down, Da Pan up). Nobody at the top changed place.
+- A folder gone on with under other code said nothing; each list now names the code that found it, and the report counts them.
+- The ladder of a refused search began at its input without the guards.
+- Five faults no test noticed (the choice's seeds, the example checks' player and second start, the table's player, who
+  can't be played); each has a test now.
+
 **Worth knowing.** On a finished list a guided search mostly keeps nothing (Si team, first pass: 25 of 28), so the row is
 the list carried over; it is the pool and the second search that find more. And the search may sell DPS for plainness:
-Arcane's list beside Si lost 5% for 48 points of complexity. The table shows both numbers.
+Arcane's list beside Si lost 5% for 48 points of complexity. The table shows both numbers, and the row plays the stronger.
 
 **Not found by a test, older than this round:** in tests/lean-rulefight.test.ts "names no press after which nothing would
 have read the buff, though it ends it" passes with its own rule broken; another test of the file notices.

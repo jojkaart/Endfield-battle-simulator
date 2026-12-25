@@ -18,14 +18,16 @@ import {
 import { readBuild } from "./commands.ts";
 import { playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { num } from "./format.ts";
-import { COMPARE_SEED, guidedSearch, keptList, objectiveOf } from "./guided.ts";
+import { COMPARE_SEED, guidedSearch, keptList, objectiveOf, type GuidedOptions } from "./guided.ts";
+import { codeProvenance } from "./provenance.ts";
 import { SearchRuns, exampleChecks, type Fight } from "./ruleruns.ts";
 import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from "./rules.ts";
 import { readScenario, scenarioDoc } from "./simulate.ts";
 
 /**
- * What a gap between two rows has to exceed to say which is ahead: how far a found list has fallen short of the best one
- * known for the same operator (docs/design/rules.md "Who fits this slot", its table). The seeds' own error is a tenth of it.
+ * What a gap between two rows has to exceed to say which is ahead. A row's list has fallen up to 3.5% short of the best one
+ * known for the same operator (docs/design/rules.md "Who fits this slot", its table), on 14 rows of two teams, and the best
+ * known isn't the best there is. The seeds' own error is a tenth of it.
  */
 export const MARGIN = 0.05;
 
@@ -33,6 +35,8 @@ export const MARGIN = 0.05;
 const START_SEEDS = 16;
 /** Seeds, from COMPARE_SEED, one of several found lists is chosen on. */
 const CHOICE_SEEDS = 32;
+/** Each row's searches: the first from the lists handed in, the second from everybody's. */
+const PASSES = [1, 2];
 /** The table's seeds, which nothing was chosen on. */
 const TABLE_SEEDS = 64;
 const TABLE_SEED = 9001;
@@ -59,6 +63,7 @@ export function readRoster(data: GameData, file: string): Map<string, Owned> {
       const problem = build && buildProblem(build);
       if (problem) throw new Error(`${file}: ${name}: ${problem}`);
       const there = from === undefined ? "" : resolve(dirname(file), from);
+      if (from !== undefined && !existsSync(there)) throw new Error(`${file}: ${name}: there is no file ${there}`);
       const builds = build ? [build] : there.endsWith(".scenario.json") ? readScenario(there).team : [readBuild(there)];
       const id = teamOperator(data, builds.map(({ operator }) => operator), name);
       return [id, { build: builds.find(({ operator }) => operator === id) as Build, ...(note === undefined ? {} : { note }) }];
@@ -187,6 +192,8 @@ interface Row {
   readonly file: string;
   /** The fight from each start; several of them where who is controlled is to be chosen, until a start was. */
   fights: readonly (readonly TimelineScenario[])[];
+  /** What its searches began with, guarded where it cut an ultimate short: it can deal more than what was found, which may be plainer instead. */
+  readonly starts: RuleList[];
   /** What the lists a search began or ended with deal, seed by seed: one that deals the same is the same list in other words. */
   readonly searched: Set<string>;
 }
@@ -196,8 +203,8 @@ interface Start extends Omit<Known, "who"> {
   readonly dps: readonly number[];
 }
 
-/** A guided search from a list, on the fight's one or two starts; its input where what it found isn't to be played. */
-export function searchFrom(data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, play: PlayOptions): RuleList {
+/** A guided search from a list, on the fight's one or two starts; its input where what it found isn't to be played, or no rounds are asked for. */
+export function searchFrom(data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): RuleList {
   return keptList(guidedSearch(data, scenario as TimelineScenario, list, { ...play, ...(second && { also: { scenario: second, label: SECOND_START } }) }));
 }
 
@@ -229,8 +236,15 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     const build = who === null ? null : who === slot ? (scenario.team.find(({ operator }) => operator === who) as Build) : (roster.get(who) as Owned).build;
     const fights = given.map((fight) => inSlot(fight, slot, build));
     const chosenLater = controlled === slot && who !== slot;
-    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], searched: new Set() };
+    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set() };
   });
+  const foundIn = ({ file }: Row, pass: number) => join(out, `${file}.${pass}.rules.json`);
+  const earlier = earlierLists(out, rows.flatMap((row) => PASSES.map((pass) => foundIn(row, pass))));
+  earlier.forEach(progress);
+
+  /** A slower player can cut short what the one without a profile doesn't. */
+  const passes = ([first, other]: readonly TimelineScenario[], list: RuleList) =>
+    [undefined, player].every((one) => exampleChecks(data, first as TimelineScenario, other, list, one).every((cuts) => cuts.length === 0));
 
   /** The best start no search of this row's began or ended with: every list there is, with the battle skill in each way. */
   const bestStart = ({ who, name, fights, searched }: Row, lists: readonly Known[]): Start | null => {
@@ -251,9 +265,9 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     return best;
   };
 
-  const [began, searches] = [performance.now(), 2 * rows.length];
+  const [began, searches, code] = [performance.now(), PASSES.length * rows.length, codeProvenance()];
   let [done, found] = [0, 0];
-  for (const pass of [1, 2]) {
+  for (const pass of PASSES) {
     // Every row of a pass begins with the same lists: whose turn comes later has no more to choose from.
     const lists = [...known];
     for (const row of rows) {
@@ -261,9 +275,9 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
       const start = bestStart(row, lists);
       if (start === null) continue;
       const { fights, words } = start;
-      const path = join(out, `${row.file}.${pass}.rules.json`);
+      const path = foundIn(row, pass);
       const isNew = !existsSync(path);
-      if (isNew) writeFileSync(path, ruleListText(data, searchFrom(data, fights, start.list, play), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}.`));
+      if (isNew) writeFileSync(path, ruleListText(data, searchFrom(data, fights, start.list, play), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
       const list = readRules(path, data, teamWith(row.who));
       const dps = dpsOf(fights, list, START_SEEDS, 1);
       if (isNew) {
@@ -272,6 +286,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
         progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(mean(start.dps))} -> ${n0(mean(dps))} DPS; about ${Math.ceil(minutes)} min left`);
       }
       row.fights = [fights];
+      row.starts.push(passes(fights, start.list) ? start.list : searchFrom(data, fights, start.list, { ...play, rounds: 0 }));
       row.searched.add(start.dps.join()).add(dps.join());
       known.push({ list, who: row.who, words: `${row.name}'s list` });
     }
@@ -279,10 +294,9 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
 
   const played = rows.filter(({ searched }) => searched.size > 0).map((row): Played => {
     const fights = row.fights[0] as readonly TimelineScenario[];
-    const [first, other] = fights as readonly [TimelineScenario, TimelineScenario?];
-    /** A slower player can cut short what the one without a profile doesn't. */
-    const passes = (list: RuleList) => [undefined, player].every((one) => exampleChecks(data, first, other, list, one).every((cuts) => cuts.length === 0));
-    const own = known.filter(({ who, list }) => who === row.who && plays(fights, list)).map(({ list }) => ({ list, passes: passes(list), dps: mean(dpsOf(fights, list, CHOICE_SEEDS, COMPARE_SEED)) }));
+    const [first] = fights as readonly [TimelineScenario];
+    const its = [...row.starts, ...known.filter(({ who, list }) => who === row.who && plays(fights, list)).map(({ list }) => list)];
+    const own = its.map((list) => ({ list, passes: passes(fights, list), dps: mean(dpsOf(fights, list, CHOICE_SEEDS, COMPARE_SEED)) }));
     const { list } = own.reduce((best, one) => ((one.passes === best.passes ? one.dps > best.dps : one.passes) ? one : best));
     const label = controlled === slot && row.who !== slot ? `${row.name} (${nameOf(first.controlled ?? null)} controlled)` : row.name;
     return { row, fights, list, label, dps: dpsOf(fights, list, TABLE_SEEDS, TABLE_SEED) };
@@ -315,11 +329,12 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     "",
     ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps }))),
     ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
+    ...earlier,
     ...(notes.length > 0 ? ["", "What to know of a build:", ...notes] : []),
     "",
     table,
     "",
-    `Each one's list and fight: ${out}/<who>.rules.json, <who>.scenario.json. Before playing one, efsim rules <who>.scenario.json <who>.rules.json --guided --rounds 0 --ladder with the same --player says it in words and finds its plainer versions.`,
+    `Each one's list and fight: ${out}/<who>.rules.json, <who>.scenario.json. Before playing one, efsim rules <who>.scenario.json <who>.rules.json --guided --rounds 0 --ladder with the same --player and --duration says it in words and finds its plainer versions.`,
   ].join("\n");
 }
 
@@ -350,7 +365,7 @@ export function verdictLines(rows: readonly { readonly label: string; readonly d
     ...line("Can't tell from", (gain) => Math.abs(gain) <= MARGIN),
     ...line("Behind", (gain) => gain < -MARGIN),
     `Best: ${best.label}${near.length > 0 ? `; can't tell from ${near.join(", ")}` : ""}.`,
-    `"Can't tell" is a gap of at most ${100 * MARGIN}%: that far, by the luck of a search, a list found here fell short of the best one known, whatever the ± below says. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
+    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list, by up to 3.5% as measured on 14 rows whose best list was known, a floor. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
   ];
 }
 
@@ -361,6 +376,12 @@ function whoseList(data: GameData, others: readonly string[], known: readonly st
   const named = [...new Set(known)].filter((id) => !others.includes(id) && (all.has(id) || all.has((data.operators[id]?.name ?? id).toLowerCase())));
   if (named.length > 1) throw new Error(`a list handed in names ${named.map((id) => data.operators[id]?.name ?? id).join(" and ")}: only one of them can be in the slot`);
   return named[0] ?? null;
+}
+
+/** What to say of the lists a run is to find that are there already: whatever changed in the code since, they aren't searched again. */
+function earlierLists(out: string, files: readonly string[]): string[] {
+  const codes = files.filter((file) => existsSync(file)).map((file) => /; (code at [^".]*)\."/.exec(readFileSync(file, "utf8"))?.[1] ?? "code not said");
+  return codes.length > 0 ? [`${codes.length} of ${files.length} lists are from an earlier run (${[...new Set(codes)].join(", ")}); delete ${out} to search again.`] : [];
 }
 
 /** The folder of a question's lists, made or gone on with. */

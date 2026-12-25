@@ -14,8 +14,8 @@ played again.
 **Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
 her at P0, and every number on this page was played so. In the team with Akekuri
 P5 is worth +1.55% ± 0.52 casually (66,051 → 67,075) and +2.15% ± 0.19 played
-precisely (78,570 → 80,257; 128 seeds from 1001, both starts); in this team it
-wasn't measured.
+precisely (78,570 → 80,257; 128 seeds from 1001, both starts; before round
+124's rule on ultimates); in this team it wasn't measured.
 
 The team the owner tested from 2026-12-19 (game 1.7). Rhodagn Lv90, expected crits,
 with full ultimate energy at the start and from zero, as the

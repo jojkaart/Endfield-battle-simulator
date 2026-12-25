@@ -17,7 +17,7 @@ for the precise player (the example the tests play).
 her at P0, and every table below was played so. P5 is worth +1.55% ± 0.52 to the
 casual list with the casual player (66,051 → 67,075) and +2.15% ± 0.19 to the
 precise one (78,570 → 80,257; her lists unchanged, 128 seeds from 1001, both
-starts). So the others' leads on her below are about 2 points too large; the
+starts; before round 124's rule on ultimates). So the others' leads on her below are about 2 points too large; the
 order stays.
 
 **Since round 124** a Lift and a Knock Down deal Stagger of their own, which

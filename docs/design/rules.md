@@ -1038,32 +1038,37 @@ controlled, and the row says who it is.
    first search began or ended with deals. What one row finds helps another: on
    Ink Melt this second search is what brought Da Pan from 54,900 to 61,100.
 4. A row plays the best of its lists that pass the example checks, on seeds
-   from 3001; the table is played on 64 seeds from 9001, on which nothing was
+   from 3001. What its searches began with is among them (with the guards,
+   where it cut an ultimate short), for a search can sell DPS for a plainer
+   list. The table is played on 64 seeds from 9001, on which nothing was
    chosen, through the same `rulesTable` as `efsim rules` on several lists.
 
 **What can be told.** The ± of the table is the seeds', and small; what the
 searches happen to find weighs more. So a gap of at most 5% (`MARGIN`) is
-"can't tell". That is how far a row fell short of the best list known for the
-same operator: those of the earlier searches by hand and of the prototype,
-kept out of the command's sight (`node
+"can't tell". Rows fell up to 3.5% short of the best list known for the same
+operator: those of the earlier searches by hand and of the prototype, kept
+out of the command's sight (`node
 scripts/probes/planning/slot-shortfall.ts`, 2026-12-25, code of round 125,
 before round 124's rule on ultimates that overlap):
 
-| Slot, player | The list found, against the best known |
+| Slot, player | The row's list, against the best known |
 |---|---|
 | Wulfgard's in Ink Melt, tight | Akekuri +2.6%, Wulfgard and Arcane +1.6%, nobody +1.1%, Gilberta 0.0%, Antal −0.3%, Liino −2.1%, Perlica −3.1% |
-| Mimino's in the Si team, casual | Gilberta −0.6%, Mimino −0.8%, nobody −0.9%, Perlica −2.0%, Pogranichnik −3.5%, Arcane −4.7% |
+| Mimino's in the Si team, casual | Arcane +1.3%, Gilberta −0.6%, Mimino −0.8%, nobody −0.9%, Perlica −2.0%, Pogranichnik −3.5% |
 
-The best known isn't the best there is, so 5% is a floor. The searches weigh a
-list's complexity as `--guided` does: Arcane's, for one, gave up 5% of the
-DPS for a list 48 points plainer. Rows go by DPS, with the complexity beside
-it.
+It is 5% all the same, for two reasons: the best known isn't the best there
+is, and 14 rows of two teams don't show the worst there can be. The searches
+weigh a list's complexity as `--guided` does; the rows go by DPS, with the
+complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
+a list 48 points plainer, and her row plays what it began with.
 
 **Its cost:** 42 min for the whole roster on Ink Melt, 36 min on the Si team
 under the casual player (28 rows each, one thread), so about a minute and a
 half a row. It takes no lock. Each list found is written as it comes to
 `--out`; the same command again goes on from there, and a folder with
-another question's lists is refused.
+another question's lists is refused. Lists found by other code are gone on
+with too, and the report says how many and which code; to search again,
+delete the folder.
 
 **A stand-in who is dropped early** saves little and costs the good ones: in
 the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So
