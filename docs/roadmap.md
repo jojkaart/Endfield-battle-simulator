@@ -29,8 +29,9 @@ only where it hides such a mechanism.
   it starts from: in Wulfgard's slot, lists begun from forms by hand beat the command's for Liino and Akekuri by 5 to 6%.
   "The team without them" is no table of the pages (the owner, 2026-12-25: a search per operator is more than it's
   worth there).
-- **What the contribution report leaves out, valued by teams without the operator** (the owner's idea, 2026-12-25;
-  details "What the credit leaves out"): a study once over a few teams, not a cost of every report.
+- **What the contribution report leaves out** (the owner's idea, 2026-12-25; round 131 measured it over six teams,
+  details "What the credit leaves out"): no rule found that brings the credit nearer. **Next:** the owner says whether
+  Ink Melt's page gets a sentence that Wulfgard is worth more than the credited 6%.
 - **The gear loop's answers** under `casual` and `logs` for the player of round 119 (docs/design/rules.md "Where the
   player looks"), with round 126's lists.
 - **The README's rows without a cause** (round 120, its tables by operator and stage): Tower 22's jade orbs

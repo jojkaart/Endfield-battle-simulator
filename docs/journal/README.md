@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-25: Round 131: is the contribution report's credit the damage a team gains by an operator?](2026-12-25-14-round-131-is-the-contribution-report-s-credit-the-damage-a.md)
 - [2026-12-25: Round 129: Liino in Wulfgard's slot, her volley in the air, and what an attack press casts](2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md)
 - [2026-12-25: Round 126: every team's list again, for one ultimate at a time](2026-12-25-09-round-126-every-team-s-list-again-for-one-ultimate-at-a-time.md)
 - [2026-12-25: Round 128: why the unaided simulation refuses what players pressed](2026-12-25-08-round-128-why-the-unaided-simulation-refuses-what-players.md)
