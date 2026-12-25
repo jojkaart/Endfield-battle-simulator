@@ -125,8 +125,8 @@ five fights the number means little, and one bad fight can make the average:
 
 | Operator | Fights | Average error | Middle fight | Leans | Where the error comes from |
 |---|---|---|---|---|---|
-| Mimino | 3 (few) | 10.9% | 10.1% |  | Two of the three fights are against Maned Measure (Tower 22), whose jade orbs take off nine tenths of a hit until the boss is Staggered. The simulator doesn't know the orbs, and the log doesn't say which hits they stopped. Mimino's other hits are right to about 1%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
-| Liino | 31 | 8.4% | 2.6% | 7.8% too high | Beats of the Cosmovoice song and volleys of the Vocalist Stance that didn't reach the enemy. They start from where Liino stands, beside the controlled operator, and positions aren't in the logs. The hits that land are right to 1%. ([more](docs/open-problems.md#liino-her-one-sided-landings-and-her-medicant-layers-round-61-2026-12-08)) |
+| Mimino | 3 (few) | 10.5% | 10.1% |  | Two of the three fights are against Maned Measure (Tower 22), whose jade orbs take off nine tenths of a hit until the boss is Staggered. The simulator doesn't know the orbs, and the log doesn't say which hits they stopped. Mimino's other hits are right to about 1%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| Liino | 31 | 8.5% | 2.7% | 8.1% too high | Beats of the Cosmovoice song and volleys of the Vocalist Stance that didn't reach the enemy. They start from where Liino stands, beside the controlled operator, and positions aren't in the logs. The hits that land are right to 1%. ([more](docs/open-problems.md#liino-her-one-sided-landings-and-her-medicant-layers-round-61-2026-12-08)) |
 | Endministrator | 11 | 5.2% | 1.3% |  | One fight against Maned Measure's jade orbs (40% too high, see Mimino). Without it 1.7%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
 | Lifeng | 5 | 5.1% | 0.7% |  | One fight against Maned Measure's jade orbs (17% too high, see Mimino). In a Tower 19 fight an ultimate and the hits around it are too low, after an ultimate of Pogranichnik's that the log doesn't show: perhaps what it gave the team. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
 | Pogranichnik | 11 | 4.4% | 1.1% |  | Two fights against Maned Measure's jade orbs (see Mimino). In a Tower 19 fight his first ultimate hit nothing, so the log doesn't show it, and the replay lacks its Shieldguards. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
@@ -138,8 +138,8 @@ five fights the number means little, and one bad fight can make the average:
 | Camille | 14 | 2.2% | 0.3% |  | Explosions on a slug already dead (Hard 33), and one hit in the same instant as two ultimates, where the log doesn't say which came first. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
 | Perlica | 14 | 2.0% | 0.7% |  | An ultimate that crit where the log doesn't mark it. In one Tower 24 fight Electrification comes out too strong: not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
 | Ardelia | 11 | 1.7% | 0.9% |  | In one fight the ATK that Liino's healing gives: whom the song reaches depends on where they stand. In another one combo hit among several enemies, not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
-| Arcane | 71 | 1.6% | 0.6% |  | Bursts, lasers and explosions that land at another moment than in the fight, because time stops hold them and the log doesn't show every stop. One fight comes out too high and another too low; over all fights they even out. ([more](docs/open-problems.md#arcane-round-61-her-one-sided-landings-by-kind-her-bias-spread-2026-12-08)) |
 | Estella | 6 | 1.6% | 1.1% |  | In two of sixteen combos the Type 50 Yinglung set gave fewer stacks than the simulator counts: not understood yet. ([more](docs/open-problems.md#estella-and-akekuri-round-63-estellas-bias-by-kind-akekuris-one-sided-landings-and-resources-2026-12-08)) |
+| Arcane | 71 | 1.6% | 0.6% |  | Bursts, lasers and explosions that land at another moment than in the fight, because time stops hold them and the log doesn't show every stop. One fight comes out too high and another too low; over all fights they even out. ([more](docs/open-problems.md#arcane-round-61-her-one-sided-landings-by-kind-her-bias-spread-2026-12-08)) |
 | Kay | 14 | 1.6% | 0.8% |  | One Nature Burst in one Tower 24 fight that the log doesn't have: not understood yet. The rest is noise. ([more](docs/open-problems.md#replay-only-and-log-only-trigger-landings-series-out-of-order-hits-held-into-combo-slow-downs-round-37-2026-12-03)) |
 | Wulfgard | 10 | 1.6% | 0.9% | 1.6% too high | Combustion ticks and Heat Bursts at another moment than in the fight, held by time stops the log doesn't show. ([more](docs/open-problems.md#laevatain-and-wulfgard-round-63-the-ink-melt-teams-kits-2026-12-08)) |
 | Arclight | 3 (few) | 1.4% | 0.2% |  | Noise; nothing known. |
@@ -148,13 +148,13 @@ five fights the number means little, and one bad fight can make the average:
 | Last Rite | 10 | 0.9% | 0.5% |  | Noise; nothing known. |
 | Purrchena | 2 (few) | 0.9% | 0.9% |  | Noise; nothing known. |
 | Typhoeus | 25 | 0.9% | 0.5% |  | In one fight Xaihi's Amp starts 1.3 s late in the replay, after two arrow bursts that had it; in another, which of two enemies an arrow struck. Otherwise noise. ([more](docs/open-problems.md#operator-bias-the-signed-error-of-each-operators-matched-landings-round-43-2026-12-04)) |
-| Zhuang Fangyi | 7 | 0.9% | 0.7% |  | Noise; nothing known. |
 | Xaihi | 12 | 0.8% | 0.5% |  | Noise; nothing known. |
 | Mi Fu | 6 | 0.8% | 0.4% |  | Noise; nothing known. |
+| Zhuang Fangyi | 7 | 0.8% | 0.7% |  | Noise; nothing known. |
 | Gilberta | 22 | 0.7% | 0.3% |  | Single hits, a different cause in each fight. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
 | Catcher | 1 (few) | 0.7% | 0.7% |  | Noise; nothing known. |
-| Chen Qianyu | 8 | 0.7% | 0.6% |  | One fight against the slugs of Hard 33; without it 0.6%. ([more](docs/open-problems.md#hard-33s-woodcraft-slugs-eight-targets-under-one-id-7b54-6339)) |
 | Rossi | 16 | 0.7% | 0.4% |  | Noise; nothing known. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
+| Chen Qianyu | 8 | 0.6% | 0.6% |  | One fight against the slugs of Hard 33; without it 0.6%. ([more](docs/open-problems.md#hard-33s-woodcraft-slugs-eight-targets-under-one-id-7b54-6339)) |
 | Snowshine | 2 (few) | 0.6% | 0.6% |  | Noise; nothing known. |
 | Fluorite | 1 (few) | 0.5% | 0.5% |  | Noise; nothing known. |
 | Avywenna | 2 (few) | 0.5% | 0.5% |  | Noise; nothing known. |
@@ -185,13 +185,13 @@ Gloomwald's Rage in the boss rush
 | Fragment Extension: Craghowler | 2 (few) | 3.1% | 3.1% |  | yes | One fight too high and one too low by their operators' errors; nothing of the stage's is known. ([more](docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03)) |
 | Crisis Pandemonium: Rhodagn (Rhodagn the Bonekrushing Fist) | 11 | 1.7% | 0.9% |  | yes | Two fights by single hits: Si's combo and Yvonne's shots (see the operators). Nothing of the stage's. ([more](docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03)) |
 | Crisis Calamity: Si | 9 | 0.4% | 0.3% |  | yes | Noise; nothing known. |
-| **Hard stages (Agony)**, all 11 | 20 | 1.7% | 1.0% |  | 7 of 11 | Fights against several enemies of one name. The replay knows the stage rules met so far, some of them with their start taken from the log. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
+| **Hard stages (Agony)**, all 11 | 20 | 1.6% | 1.0% | 1.2% too high | 7 of 11 | Fights against several enemies of one name. The replay knows the stage rules met so far, some of them with their start taken from the log. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
 | 33, Critters That Dig: Agony (Woodcraft Slug) | 3 (few) | 4.5% | 6.1% |  | no | Eight slugs under one name in the log, some of them shielded: which slug each hit struck has to be guessed. ([more](docs/open-problems.md#hard-33s-woodcraft-slugs-eight-targets-under-one-id-7b54-6339)) |
-| **Towers**, all 9 | 56 | 1.2% | 0.5% |  | 6 of 9 | Tower 22; without it 0.8%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
-| 22, Codex File: Measurer-B (Maned Measure) | 2 (few) | 12.9% | 12.9% |  | yes | The boss's jade orbs take off nine tenths of the hits they stop until it is Staggered. The simulator doesn't know them, so a simulation there reads too high as well. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
-| 19, Construct File: Geist - Brutal (Gloomwald's Rage) | 5 | 1.6% | 0.6% | 1.6% too low | no | One fight 5% too low, in Lifeng's and Pogranichnik's ultimates: one of Pogranichnik's hit nothing, and the log doesn't show it. The others average 0.8%. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
+| **Towers**, all 9 | 56 | 1.2% | 0.5% |  | 5 of 9 | Tower 22; without it 0.8%. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| 22, Codex File: Measurer-B (Maned Measure) | 2 (few) | 12.9% | 12.9% |  | no | The boss's jade orbs take off nine tenths of the hits they stop until it is Staggered. The simulator doesn't know them, so a simulation there reads too high as well. ([more](docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18)) |
+| 19, Construct File: Geist - Brutal (Gloomwald's Rage) | 5 | 1.6% | 0.5% | 1.6% too low | no | One fight 5% too low, in Lifeng's and Pogranichnik's ultimates: one of Pogranichnik's hit nothing, and the log doesn't show it. The others average 0.8%. ([more](docs/open-problems.md#tangtangs-and-pogranichniks-one-sided-landings-what-round-41-left-2026-12-04)) |
 | 24, Siege File: Heavy Armor-B (Bonekrusher Siegeknuckles) | 7 | 1.5% | 1.8% |  | no | The boss's guard cuts hits from one side to a fifth, and the log doesn't say from which side a hit came; one fight's bursts come at other moments. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
-| 25, Pierced File: Ballista-B (Bonekrusher Ballista) | 6 | 0.9% | 1.0% |  | no | Noise; nothing known. The replay knows the stage's team buff. |
+| 25, Pierced File: Ballista-B (Bonekrusher Ballista) | 6 | 0.9% | 0.9% |  | no | Noise; nothing known. The replay knows the stage's team buff. |
 | 15, Blightshade File: Thunderclap - Brutal (Blitzcrash Blightshade) | 17 | 0.6% | 0.5% |  | yes | Noise; nothing known. |
 | 21, Dominance File: Howler-B (Craghowler) | 13 | 0.4% | 0.4% |  | yes | Noise; nothing known. |
 

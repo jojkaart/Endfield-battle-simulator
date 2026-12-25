@@ -34,8 +34,8 @@ stage's rule was missing:
 21.9 → 20.9), 47 of 97 fights moved; the own stop alone −21.1. Most comes from
 three fights: 5082 −71.0 → −41.8% by Yvonne's flight, Tower 22's two −23.0 →
 −7.1%; Liino alone moves nothing. So the question's gap stands nearly whole.
-The log check: development as before (85.0% plain, mean error 1.2%, 8 logs
-better and 6 worse). **The hold-outs: plain 75.3% → 75.4%, but the mean error 2.6 →
+The log check: verified logs 82.8 → 83.7% plain, development as before (85.0% plain, mean error 1.2%, 8 logs
+better and 6 worse). **The hold-outs: plain 75.3% → 75.6%, but the mean error 2.6 →
 2.9%:** all from the stage fights (3.5 → 4.1%), with the own stop. It stays, for
 the logs decide it 149 to 2; what goes wrong there isn't known.
 Teams (32 seeds, against the base): five of five within the noise, four of them

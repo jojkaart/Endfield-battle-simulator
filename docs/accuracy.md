@@ -27,11 +27,11 @@ commit, and how many logs got better or worse.
 
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
-| Verified (fixtures/) | 6 | 804 | 83.0% | 99.3% | 0.0% | 1.1% | 6 | 1 |
+| Verified (fixtures/) | 6 | 804 | 83.7% | 99.3% | 0.0% | 1.1% | 6 | 1 |
 | Development (fixtures/pending, holdout.json `development`) | 68 | 37836 | 85.0% | 92.0% | 5.3% | 1.2% | 66 | 77 |
-| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 30 | 17413 | 75.4% | 86.9% | 10.3% | 2.9% | 25 | 59 |
+| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 30 | 17413 | 75.6% | 87.0% | 10.3% | 2.9% | 25 | 59 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 90.1% | 98.5% | 1.4% | 1.1% | 22 | 45 |
-| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 86.2% | 92.9% | 6.6% | 3.2% | 4 | 14 |
+| Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 86.6% | 92.9% | 6.6% | 3.3% | 4 | 14 |
 | All but the hold-outs | 103 | 51806 | 86.2% | 93.6% | 4.4% | 1.3% | 98 | 137 |
 
 ## By fight category
@@ -48,14 +48,14 @@ their own group (log reconstruction); the By group rows above are unchanged.
 | Logs | Fights | Hits | Plain | Matched | Mismatch | Mean \|damage error\| | Within 5% | As other kit hit |
 |---|---|---|---|---|---|---|---|---|
 | Verified: kit fights | 4 | 568 | 81.0% | 100.0% | 0.0% | 1.1% | 4 | 1 |
-| Verified: stage fights | 2 | 236 | 87.7% | 97.5% | 0.0% | 1.1% | 2 | 0 |
-| Development: kit fights | 36 | 19271 | 88.3% | 95.0% | 2.9% | 0.7% | 36 | 49 |
+| Verified: stage fights | 2 | 236 | 90.3% | 97.5% | 0.0% | 1.1% | 2 | 0 |
+| Development: kit fights | 36 | 19271 | 88.3% | 94.9% | 3.0% | 0.7% | 36 | 49 |
 | Development: stage fights | 32 | 18565 | 81.6% | 88.9% | 7.7% | 1.9% | 30 | 28 |
-| Hold-out (aggregates only): kit fights | 15 | 6805 | 89.3% | 95.4% | 1.6% | 1.7% | 14 | 16 |
+| Hold-out (aggregates only): kit fights | 15 | 6805 | 89.6% | 95.5% | 1.6% | 1.7% | 14 | 16 |
 | Hold-out (aggregates only): stage fights | 15 | 10608 | 66.6% | 81.4% | 15.9% | 4.1% | 11 | 43 |
 | Earlier pending: kit fights | 12 | 7238 | 90.4% | 99.0% | 0.8% | 1.5% | 11 | 32 |
-| Earlier pending: stage fights | 11 | 4498 | 89.5% | 97.7% | 2.3% | 0.6% | 11 | 13 |
-| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.7% | 96.2% | 2.3% | 0.9% | 51 | 82 |
+| Earlier pending: stage fights | 11 | 4498 | 89.6% | 97.7% | 2.3% | 0.7% | 11 | 13 |
+| All but the hold-outs and several targets: kit fights | 52 | 27077 | 88.7% | 96.1% | 2.3% | 0.9% | 51 | 82 |
 | All but the hold-outs and several targets: stage fights | 45 | 23299 | 83.2% | 90.7% | 6.6% | 1.5% | 43 | 41 |
 
 The hold-outs' two rows are aggregates only, each of at least 8 fights.
@@ -69,10 +69,10 @@ over |matched|, so the error is in what lands, not in its scale.
 
 | Logs | Fights | \|Matched\| | Replay-only | Log-only | One-sided |
 |---|---|---|---|---|---|
-| Verified (fixtures/) | 6 | 1.1% | 0.1% | 0.1% | 0 |
-| Development (fixtures/pending, holdout.json `development`) | 68 | 1.0% | 1.0% | 0.6% | 44 |
+| Verified (fixtures/) | 6 | 1.1% | 0.1% | 0.0% | 0 |
+| Development (fixtures/pending, holdout.json `development`) | 68 | 1.0% | 1.0% | 0.6% | 45 |
 | Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 30 | 1.8% | 2.3% | 1.6% | 20 |
-| Earlier pending (imported before the hold-out split) | 23 | 1.0% | 0.6% | 0.3% | 9 |
+| Earlier pending (imported before the hold-out split) | 23 | 1.0% | 0.5% | 0.3% | 9 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 2.1% | 2.5% | 0.9% | 3 |
 
 ## By operator (every log but the hold-outs)
@@ -121,14 +121,14 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0031_mifu (Mi Fu) | 6 | 531 | 93.4% | 0.8% | 11 | 0.8% | 0.4% | 0.8% | 1.3% | 47.7% | d572 0.3 | 0.5% | 0.3% | +0.3% | +0.1% | 0.8% | 0 of 6 |
 | chr_0032_lizhiyan (Arcane) | 71 | 10746 | 89.0% | 2.8% | 33 | 1.6% | 0.6% | 1.5% | 1.7% | 11.0% | 2495 0.3 | 0.9% | 5.0% | −0.4% | +0.0% | 2.5% | 4 of 71 |
 | chr_0033_camille (Camille) | 14 | 1628 | 96.7% | 0.6% | 1 | 2.2% | 0.3% | 1.6% | 1.4% | 6.2% | 40d9 0.9 | 1.2% | 1.3% | +0.8% | +0.0% | 3.5% | 1 of 14 |
-| chr_0034_typhoea (Typhoeus) | 25 | 4368 | 89.0% | 2.1% | 25 | 0.8% | 0.5% | 0.9% | 0.9% | 74.4% | dbae 0.1 | 0.8% | 0.4% | −0.2% | +0.0% | 1.2% | 3 of 25 |
-| chr_0035_liino (Liino) | 31 | 2187 | 84.4% | 4.6% | 11 | 8.7% | 3.1% | 6.1% | 4.6% | 3.7% | 8bca 3.9 | 0.9% | 17.1% | +0.4% | +0.1% | 1.6% | 3 of 31 |
+| chr_0034_typhoea (Typhoeus) | 25 | 4368 | 89.1% | 2.1% | 25 | 0.9% | 0.5% | 0.9% | 0.9% | 74.4% | dbae 0.1 | 0.8% | 0.4% | −0.2% | +0.0% | 1.2% | 3 of 25 |
+| chr_0035_liino (Liino) | 31 | 2187 | 85.0% | 4.8% | 11 | 8.5% | 2.7% | 6.0% | 4.3% | 3.7% | 8bca 4.0 | 0.9% | 13.9% | +0.6% | +0.1% | 1.6% | 4 of 31 |
 | chr_0036_jsspsi (Si) | 48 | 5826 | 84.5% | 1.6% | 0 | 1.4% | 0.6% | 1.6% | 1.4% | 35.9% | e82d 0.2 | 1.3% | 0.7% | +0.3% | +0.1% | 1.4% | 6 of 48 |
 | chr_0038_purrche (Purrchena) | 3 | 290 | 89.3% | 0.0% | 24 | 0.9% | 0.9% | 1.3% | 1.4% | 3.5% | 04d4 0.7 | 3.9% | 30.3% | −1.0% | −1.0% | 1.8% | 1 of 2 |
 | chr_0039_mimino (Mimino) | 3 | 786 | 49.2% | 43.3% | 0 | 10.5% | 10.1% | 9.9% | 10.5% | 5.1% | 2523 6.0 | 10.8% | 6.5% | −0.3% | +0.2% | 1.0% | 0 of 3 |
 | chr_0040_sweetpie (Kay) | 14 | 1070 | 91.6% | 1.3% | 0 | 1.6% | 0.8% | 2.4% | 1.8% | 15.0% | 2495 0.7 | 0.6% | 1.9% | −0.1% | −0.2% | 0.8% | 0 of 14 |
 
-Every operator-fight's bias together: 410 operator-fights, mean +0.0%, median +0.0%, mean |bias| 0.8%, beyond ±2%: 41.
+Every operator-fight's bias together: 410 operator-fights, mean +0.0%, median +0.0%, mean |bias| 0.8%, beyond ±2%: 42.
 
 ## By stage (every log but the hold-outs)
 
@@ -141,9 +141,9 @@ stages --census`), largest mean first.
 |---|---|---|---|---|---|
 | indie_battletower022_ex | 2 | 12.9% | +12.9% | 2523 +17.8% | - |
 | indie_hard033_s | 3 | 4.5% | +4.1% | 7b54 +6.8% | - |
-| dung02_minibossrush01_02 | 2 | 3.3% | +0.4% | 2ca3 +3.6% | - |
+| dung02_minibossrush01_02 | 2 | 3.1% | +0.3% | 2ca3 +3.4% | - |
 | dung02_bossrush01_03 | 1 | 3.0% | +3.0% | 94e2 +3.0% | - |
-| indie_hard031_s | 1 | 2.3% | +2.3% | 9c6e +2.3% | - |
+| indie_hard031_s | 1 | 2.4% | +2.4% | 9c6e +2.4% | - |
 | indie_hard032_s | 2 | 2.3% | +2.3% | 9555 +3.8% | - |
 | indie_hard021_s | 1 | 2.2% | +2.2% | 0eef +2.2% | - |
 | dung02_bossrush03_02 | 1 | 2.1% | +2.1% | c3c7 +2.1% | - |
@@ -164,5 +164,5 @@ stages --census`), largest mean first.
 | indie_battletower021_ex | 13 | 0.4% | -0.1% | af7c -0.7% | - |
 | indie_battletower007_ex | 1 | 0.2% | -0.2% | 8f32 -0.2% | - |
 | indie_hard015_s | 2 | 0.2% | +0.2% | 4e36 +0.2% | - |
-| indie_hard002_s | 1 | 0.0% | +0.0% | 92b4 +0.0% | - |
+| indie_hard002_s | 1 | 0.1% | +0.1% | 92b4 +0.1% | - |
 | indie_hard016_s | 1 | 0.0% | +0.0% | bdf2 +0.0% | - |
