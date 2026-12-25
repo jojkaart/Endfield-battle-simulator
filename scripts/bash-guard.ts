@@ -72,7 +72,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { commandWords } from "./shell-words.ts";
+import { commandWords, startsJob } from "./shell-words.ts";
 import { printHelp } from "./usage.ts";
 import type { Subcommand } from "../packages/cli/src/commands/zmdlogs/subcommand.ts";
 
@@ -123,6 +123,7 @@ export function refusal(command: string): string | undefined {
   if (sedInsertion(command)) return `a sed insertion (a, i or c with a backslash: the harness refuses it as too complex to verify). A line inserted or changed in a file: the Edit tool, or several at once: node scripts/edit.ts <edits file> (its header has the format)`;
   // Backtick substitution anywhere outside single quotes: in a message or a doc's text it runs the span as a command.
   if (liveBacktick(command)) return `a backtick the shell would run as a command (outside single quotes): Markdown code spans in an argument become their command's output. ${SAFE}`;
+  if (startsJob(command)) return "a job started with & (it can't be stopped by its id, and dies unseen with the container). A long run: this call alone in the Bash tool's background mode (run_in_background), a call for each; many short ones: node scripts/with-lock.ts --each <file>";
   return mergeStatRefusal(command) ?? holdoutRefusal(command);
 }
 
