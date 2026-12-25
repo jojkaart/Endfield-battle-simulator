@@ -122,6 +122,11 @@ on the others' hits included):
 | Akekuri | 9.4%<!--list casual Akekuri own--> | 19.0%<!--list casual Akekuri credited--> | 8.5%<!--list tight Akekuri own--> | 19.2%<!--list tight Akekuri credited--> |
 | Arcane | 7.2%<!--list casual Arcane own--> | 18.6%<!--list casual Arcane credited--> | 7.3%<!--list tight Arcane own--> | 19.0%<!--list tight Arcane credited--> |
 
+**Arcane is worth more to this team than the credited share says**: it loses about 27% without
+Arcane, its list searched again (round 131), because the others use up the inflictions
+Arcane puts on the enemy, and that damage counts as theirs. For Estella it is the other
+way round, about 13%: the SP Estella spends would go to the others.
+
 SP: 14.0<!--list casual SP--> a second (casual), 14.4<!--list tight SP--> (at 0.3 s).
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)

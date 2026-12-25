@@ -127,6 +127,10 @@ hits included):
 | Ardelia | 6.7%<!--list casual Ardelia own--> | 19.8%<!--list casual Ardelia credited--> | 6.4%<!--list tight Ardelia own--> | 22.1%<!--list tight Ardelia credited--> |
 | Wulfgard | 9.0%<!--list casual Wulfgard own--> | 6.1%<!--list casual Wulfgard credited--> | 10.3%<!--list tight Wulfgard own--> | 6.6%<!--list tight Wulfgard credited--> |
 
+**Wulfgard is worth more to this team than what he is credited with**: it loses about 14%
+without him, its list searched again (round 131), because the others use up the
+Heat he puts on the enemy, and that damage counts as theirs.
+
 SP: 12.4<!--list casual SP--> a second (casual), 12.5<!--list tight SP--> (fast).
 
 ## Is Wulfgard replaceable? (2026-12-25)

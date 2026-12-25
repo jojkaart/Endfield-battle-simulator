@@ -474,7 +474,15 @@ Open with **Mimino's battle skill**. Then the first that applies; else Si's basi
 - **The owner's idea, ultimates together, holds with Mimino**, in both gears,
   and not with Gilberta: her field does for Rossi's ultimate what Si's Amp
   does beside Mimino, and Rossi's bar fills faster than Si's there (34 s
-  against 47 s, round 104), so waiting costs casts.
+  against 47 s, round 104), so waiting costs casts. **It would pay with every bar
+  as fast as Rossi's**: with some three lines of Ultimate Gain Efficiency
+  each on Si and Akekuri for nothing, all four together deal +12.7% ± 0.8 casually
+  and +5.6% ± 0.4 at 0.3 s (2026-12-25). Gear can't do it: Akekuri already wears the
+  most efficiency that keeps Frontiers, and the best real gear for a list that waits
+  stays 5% (casual) and 9% (fast) behind the best for one that doesn't.
+- **Only beside Gilberta, and only casually**, is another set better on Si:
+  MI Security Overalls, Hands PPE and Armband with the LYNX Slab, +2.6% ± 0.5
+  over the advised one. For the six fast rules it is 4.2% behind, beside Mimino 4.1%.
 - **Si's set** gives Ultimate Gain Efficiency (28% → 46%, gear and set) and
   damage: the AIC Fieldwork set's 20% DMG and the lines.
 - **The gear to farm stays**: `efsim gear-loop`, from today's gear, ended on
