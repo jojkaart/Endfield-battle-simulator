@@ -14,8 +14,9 @@
 //   every load reads) with what tables.json lists and no fetch has brought yet, and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
 //   configs, tests/slow/pending-costs.json), tests/snapshots/ and scripts/probes/ aside.
 // - A probe's data (a study's lists and tables under scripts/probes/<topic>/): an input of the tests whose closure has a
-//   module of that topic, or names its place, from the top or from the module's own (round 133: a study's 13 files ran
-//   all 448 test files again).
+//   module of that topic, or names or imports its place, from the top, from scripts/ or from the module's own (round 133:
+//   a study's 13 files ran all 448 test files again). A test or a script that finds such data by a glob over the tree
+//   or by `git ls-files` names "scripts" as a literal too: nothing else tells its key (ImportGraph.probeData).
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
 //   schemas, scripts, tools, reference, .github) or tests/snapshots adds that folder's git tree id; "docs" also adds
@@ -583,12 +584,20 @@ export class ImportGraph {
     }
     return [...named].sort();
   }
-  /** The probes' data a file may read: its own topic's, as a probe lists its folder, and what a literal names from its place. */
+  /**
+   * The probes' data a file may read: its own topic's, as a probe lists its folder, and what a literal or an import names
+   * from the file's own place or from scripts/ (join(dir, "..", "probes")): a file, a folder, or a name's first part
+   * (`rows-${n}.json`), so by the path's start; too much is a test run again, too little an old pass kept. Not seen, in a
+   * test as in a probe: a path from outside the text (a glob over the tree without "scripts" in it, `git ls-files`).
+   */
   private probeData(f: string): string[] {
-    const topic = /^scripts\/probes\/[^/]+(?=\/)/.exec(f)?.[0];
-    const places = [...(topic ? [topic] : []), ...this.info(f).literals.map((lit) => posix.join(posix.dirname(f), lit)).filter((at) => /^scripts\/probes(?:\/|$)/.test(at))];
+    const m = this.info(f);
+    const named = [...m.literals, ...m.needs.map((n) => n.from), ...m.stars, ...[...m.reexports.values()].map((r) => r.from)];
+    const places = named.flatMap((at) => [posix.join(posix.dirname(f), at), posix.join("scripts", at)]).filter((at) => at.startsWith("scripts/probes"));
+    const topic = /^scripts\/probes\/(?:[^/]+\/)?/.exec(f)?.[0];
+    if (topic) places.push(topic);
     if (places.length === 0) return [];
-    return [...this.tree.blobs.keys()].filter((p) => p.startsWith("scripts/probes/") && isData(p) && places.some((at) => `${p}/`.startsWith(at.replace(/\/?$/, "/"))));
+    return [...this.tree.blobs.keys()].filter((p) => p.startsWith("scripts/probes/") && isData(p) && places.some((at) => p.startsWith(at)));
   }
   private foldersOf(f: string): Set<string> {
     const named = new Set<string>(this.probeData(f));

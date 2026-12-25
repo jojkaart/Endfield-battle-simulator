@@ -2,7 +2,7 @@
 // the key premerge reuses a file's pass by (round 36, the lead's lock theme).
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -120,30 +120,30 @@ describe("test-inputs: the folders and the key", () => {
     const t = treeAt(diskCommit());
     const files = suiteFiles(t);
     const keys = inputKeys(t, files);
-    /** The test files that run again when these docs change. */
+    /** The test files that run again when these docs change, by name: a path here would be an import to the keys (test-inputs.ts). */
     const again = (...docs: string[]) => {
       const blobOf = (p: string) => (docs.includes(p) ? "another" : t.blobOf(p));
       const edited: Tree = { ...t, folders: new Map([...t.folders, ["docs", "another"]]), blobOf };
-      return [...keyReach(t, edited, keys, inputKeys(edited, files)).byFile.keys()];
+      return [...keyReach(t, edited, keys, inputKeys(edited, files)).byFile.keys()].map((f) => basename(f, ".test.ts"));
     };
 
     it("runs its readers again, by whichever path they name it", () => {
       const readers = again("docs/design/assumptions.md");
-      expect(readers).toEqual(expect.arrayContaining(["packages/cli/test/cli.test.ts", "tests/engine-assumptions.test.ts", "tests/doc-links.test.ts"]));
+      expect(readers).toEqual(expect.arrayContaining(["cli", "engine-assumptions", "doc-links"]));
       // One that names the file alone runs for it, and for no other doc.
-      expect(readers).toContain("tests/kit-view.test.ts");
-      expect(again("docs/roadmap.md")).not.toContain("tests/kit-view.test.ts");
+      expect(readers).toContain("kit-view");
+      expect(again("docs/roadmap.md")).not.toContain("kit-view");
     });
 
     it("runs a test that scans its folder again", () => {
-      expect(again("docs/teams/ink-melt.md")).toEqual(expect.arrayContaining(["tests/team-pages.test.ts", "tests/doc-links.test.ts"]));
-      expect(again("docs/friction/a-new-report.md")).toContain("tests/friction.test.ts");
+      expect(again("docs/teams/ink-melt.md")).toEqual(expect.arrayContaining(["team-pages", "doc-links"]));
+      expect(again("docs/friction/a-new-report.md")).toContain("friction");
     });
 
     it("leaves the lean core's tests their passes, where it is the journal's", () => {
       const entry = again("docs/journal.md", "docs/journal/README.md", "docs/journal/2026-12-25-12-an-entry.md");
-      expect(entry).toContain("tests/journal.test.ts");
-      expect(entry.filter((f) => f.includes("/lean-"))).toEqual([]);
+      expect(entry).toContain("journal");
+      expect(entry.filter((f) => f.startsWith("lean-"))).toEqual([]);
     });
   });
 
@@ -162,6 +162,15 @@ describe("test-inputs: the folders and the key", () => {
         "tests/near.test.ts": 'import { rows } from "../scripts/probes/b/near.ts";\n',
         "tests/far.test.ts": 'import { rows } from "../scripts/probes/b/far.ts";\n',
         "tests/tool.test.ts": 'import { rows } from "../scripts/tool.ts";\n',
+        "scripts/probes/b/part.ts": 'export const rows = (n: number) => new URL(`../a/study/ro${n}.json`, import.meta.url);\n',
+        "scripts/probes/b/up.ts": 'export const rows = join(import.meta.dirname, "../..", "probes", "a");\n',
+        "scripts/jobs/up.ts": 'export const rows = join(import.meta.dirname, "..", "probes", "a");\n',
+        "scripts/probes/b/imports.ts": 'import rows from "../a/study/rows.json" with { type: "json" };\nexport const r = rows;\n',
+        "tests/part.test.ts": 'import { rows } from "../scripts/probes/b/part.ts";\n',
+        "tests/up.test.ts": 'import { rows } from "../scripts/probes/b/up.ts";\n',
+        "tests/up-from-jobs.test.ts": 'import { rows } from "../scripts/jobs/up.ts";\n',
+        "tests/imports.test.ts": 'import { r } from "../scripts/probes/b/imports.ts";\n',
+        "tests/imports-itself.test.ts": 'import rows from "../scripts/probes/a/study/rows.json" with { type: "json" };\n',
         "tests/names.test.ts": 'const text = readFileSync("scripts/probes/a/study/rows.json");\n',
         "tests/pieces.test.ts": 'const at = join(ROOT, "scripts", folder);\n',
         "tests/other.test.ts": 'import { own } from "../scripts/probes/b/other.ts";\n',
@@ -173,8 +182,9 @@ describe("test-inputs: the folders and the key", () => {
       for (const changed of [{ ...files, "scripts/probes/a/study/rows.json": "[1, 2]" }, { ...files, "scripts/probes/a/study/new.txt": "2" }]) {
         const tb = tree(changed, { scripts: "s2" });
         const again = [...keyReach(ta, tb, inputKeys(ta, tests), inputKeys(tb, tests)).byFile.keys()];
-        // One file named whole is that file: another beside it is no input.
-        expect(again).toEqual("scripts/probes/a/study/new.txt" in changed ? readers.filter((f) => f !== "tests/names.test.ts") : readers);
+        // One file named whole is that file, and part of a name what starts so: another beside it is no input.
+        const one = ["tests/names.test.ts", "tests/part.test.ts", "tests/imports.test.ts", "tests/imports-itself.test.ts"];
+        expect(again).toEqual("scripts/probes/a/study/new.txt" in changed ? readers.filter((f) => !one.includes(f)) : readers);
       }
     });
 
@@ -184,11 +194,11 @@ describe("test-inputs: the folders and the key", () => {
       const added = "scripts/probes/planning/a-new-study/rows.json";
       const blobs = new Map([...t.blobs, [added, "new"]]);
       const edited: Tree = { ...t, blobs, folders: new Map([...t.folders, ["scripts", "another"]]), blobOf: (p) => (p === added ? "new" : p === "scripts" ? "another" : t.blobOf(p)) };
-      const again = [...keyReach(t, edited, inputKeys(t, files), inputKeys(edited, files)).byFile.keys()];
-      expect(again).toEqual(expect.arrayContaining(["tests/guided-ab.test.ts", "tests/rule-runs.test.ts", "tests/which.test.ts", "tests/script-help.test.ts"]));
+      const again = [...keyReach(t, edited, inputKeys(t, files), inputKeys(edited, files)).byFile.keys()].map((f) => basename(f, ".test.ts"));
+      expect(again).toEqual(expect.arrayContaining(["guided-ab", "rule-runs", "which", "script-help"]));
       // A core test that comes to the whole CLI again would run for every study, 700 s of them: what it wants of a
       // script belongs in a module of its own, as scripts/lean-fights.ts.
-      expect(again.filter((f) => f.includes("/lean-"))).toEqual([]);
+      expect(again.filter((f) => f.startsWith("lean-"))).toEqual([]);
     });
   });
 
