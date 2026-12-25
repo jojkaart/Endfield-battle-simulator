@@ -1323,7 +1323,7 @@ export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture
     for (const def of kit.buffs) {
       if (!def.ticksShownByHits || def.every === undefined) continue;
       const opener = kit.triggers.find((t) => t.on.event === "cast" && t.by === "self" && t.on.skills?.length === 1 && allActions(t.do).some((a) => a.kind === "buff" && a.buff === def.id));
-      const ticks = kit.triggers.filter((t) => t.on.event === "buffTick" && "buff" in t.on && t.on.buff === def.id).map((t) => `trigger:${t.id}`);
+      const ticks = kit.triggers.filter((t) => t.on.event === "buffTick" && "buff" in t.on && t.on.buff === def.id);
       const skillId = opener && "skills" in opener.on ? opener.on.skills?.[0] : undefined;
       const skill = kit.skills.find((x) => x.skillId === skillId);
       if (!opener || !skill || ticks.length === 0) continue;
@@ -1347,9 +1347,10 @@ export function castsBeforeLog(kits: readonly OperatorKit[], fx: Pick<LogFixture
         start = Math.min(...fromListing, before);
         if (casts.some((c) => c.operator === kit.operator && c.skillId === skill.skillId && c.landings.length > 0 && c.start <= start + LOGGED_CAST_MS)) continue;
       } else {
-        const first = placement.casts.filter((c) => c.operator === kit.operator && ticks.includes(c.group)).sort((x, y) => x.start - y.start)[0];
+        const delayOf = (c: LoggedCast) => ((ticks.find((t) => c.group === `trigger:${t.id}`)?.delay ?? 0) * 1000) / FPS;
+        const first = placement.casts.filter((c) => c.operator === kit.operator && ticks.some((t) => c.group === `trigger:${t.id}`)).sort((x, y) => x.start - y.start)[0];
         if (first === undefined || (!def.tickOnApply && typeof def.every !== "number")) continue;
-        const shown = first.start;
+        const shown = first.start - delayOf(first);
         // The tick's own landing: a cast event at its first logged hit's ms is the tick's (Liino's volley), not a cast.
         const landsAt = Math.min(...[...placement.hits].filter(([, p]) => p.cast === first).map(([h]) => h.t));
         const delayMs = ((opener.delay ?? 0) * 1000) / FPS;

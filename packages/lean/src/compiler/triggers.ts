@@ -1,7 +1,7 @@
 // Triggers: when each acts and what it does.
 import { FPS, triggerSkillId, type KitTrigger, type Predicate, type TriggerAction } from "@efsim/engine";
 import type { Action, ActionOf, Compile, Parts } from "./actions.ts";
-import { cancelHits, followUp, hitStop, judgeJump, jumpNow, openCombo, triggerHits } from "./acting.ts";
+import { followUp, hitStop, judgeJump, jumpNow, openCombo, triggerHits } from "./acting.ts";
 import { apply } from "./applies.ts";
 import { NEVER, numbersOf } from "./expressions.ts";
 import { changeCooldowns, endBuff, endControl, extendBuff, gainStacks, giveBuff, giveEnergy, giveHeal, giveSp } from "./giving.ts";
@@ -12,7 +12,6 @@ import type { Owned } from "./team.ts";
 const DEEDS: { readonly [Kind in TriggerAction["kind"]]?: Compile<Kind> } = {
   apply,
   buff: giveBuff,
-  cancelHits,
   cast: followUp,
   choose,
   clearEnergy: () => "clearEnergy",

@@ -96,7 +96,10 @@ describe("cutting one's own ultimate short", () => {
     const pair = (["combo", "battle"] as const).map((cast) => ({ operator: "Akekuri", cast }));
     const during = { buff: { operator: "Akekuri", buff: "zone_hold" } };
     const paired = { ...unguarded, rules: unguarded.rules.map((rule, i) => (i === 7 ? { when: { all: [rule.when, during] }, do: pair } : rule)) };
-    expect(cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, 2)))).toContainEqual({ frame: 2235, rule: 7, ultimate: 2106, ends: 2339 });
+    // Which fights have the rule fire so near an ultimate is chance: one of these does.
+    const ofRule = [1, 2, 3, 4, 5].flatMap((seed) => cutsOf("squad_atk", core.cutsOwnUltimate(play(paired, seed)))).filter((x) => x.rule === 7);
+    expect(ofRule).not.toEqual([]);
+    for (const { frame, ultimate, ends } of ofRule) expect([ultimate < frame, frame < ends]).toEqual([true, true]);
   });
 
   it("names no press after which nothing would have read the buff, though it ends it", () => {

@@ -153,10 +153,19 @@ describe("what a trigger does to its own operator's skills", () => {
     expect(landsOf({ triggers: [onFirst({ ...jump, to: 5, until: 6 })] })).toEqual([[5, "a.long 1"], [25, "a.long 2"]]);
   });
 
-  it("ends it, and takes back hits of another trigger still to come", () => {
+  it("ends it", () => {
     expect(landsOf({ triggers: [onFirst({ kind: "endAction" })] })).toEqual([[5, "a.long 1"]]);
-    const volley = when("volley", onCast("battle"), { kind: "hits", hits: [hitOf("volley", { frames: [3, 9], count: 2, damageType: "none" })] }, { skill: "a.none" });
-    expect(landsOf({ skills: { none }, triggers: [volley, onFirst({ kind: "cancelHits", trigger: "volley" })] })).toEqual([[3, "a.none volley"], [5, "a.long 1"], [25, "a.long 2"]]);
+  });
+
+  // Known model error 7 until round 129 (Liino's volley and her combo): what ends the launcher takes back a volley not
+  // thrown yet, never one in the air.
+  it("keeps a volley in the air when its launcher ends, and drops one not thrown yet", () => {
+    const launching: NonNullable<Kit["buffs"]>[number] = { id: "launching", label: "launching", target: "self", modifiers: [] };
+    const begins = when("begins", onCast("battle"), { kind: "buff", buff: "launching" });
+    const volley = (delay: number) => when("volley", onCast("battle"), { kind: "hits", if: { buffActive: "launching" }, hits: [hitOf("volley", { frames: [3, 9], count: 2, damageType: "none" })] }, { skill: "a.none", delay });
+    const shot = (delay: number) => landsOf({ skills: { none }, buffs: [launching], triggers: [begins, volley(delay), onFirst({ kind: "endBuff", buff: "launching" })] }).filter(([, what]) => what === "a.none volley").map(([frame]) => frame);
+    // The hit on frame 5 ends the launcher: thrown at 4 both land, at 6 neither.
+    expect([shot(4), shot(6)]).toEqual([[7, 13], []]);
   });
 
   it("does one of several things, each as often as its weight says", () => {

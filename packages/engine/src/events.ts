@@ -338,8 +338,6 @@ export type TriggerActionKind =
    * in those 35 frames gives no Wolven Ambrage). Past `at`, or another skill: nothing.
    */
   | { readonly kind: "judgeJump"; readonly skill: string; readonly at: number }
-  /** Drop the owner's hits still to land from one of its triggers (a cast ending a volley on its way: FinishBuff of its launcher). */
-  | { readonly kind: "cancelHits"; readonly trigger: string }
   /**
    * End one of the owner's kit buffs: all of it, or its oldest `layers`.
    * `to: "eventSubject"`: a team buff stops reaching the event's subject only

@@ -199,14 +199,9 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
-7. **Liino's volley is dropped in the air** (round 128). Her stance's
-   volley of six flies about 15 frames, as her soundwaves do, and the kit has
-   it so since. Her combo and the stance's end stop what isn't launched yet
-   (`cancelHits`: the game ends the buffs that launch), but a trigger's
-   hits carry no launch, so the engines drop what is already flying too:
-   a volley of ten seconds for a combo pressed in the half second between.
-   **Fix:** a `launch` on a trigger's hits, and cancelHits sparing what is past
-   it, in both engines. No test pins it.
+7. **Liino's volley is dropped in the air**: fixed (round 129: a volley
+   launches only while its launchers are up, kit buff `volley_launching`;
+   docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
 8. **A shot not yet thrown survives its cast's cut** (round 129). A kit hit
    that is `detached` and names no `launch` is kept by every cut, also one
    before its projectile has left, and the operator's next cast doesn't wait
@@ -519,8 +514,7 @@ launch frame without a measurement in its note.
 and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
-stance ATK's logged start, 25 casts in 18 logs); what is left of it:
-"Known model errors" 7.
+stance ATK's logged start, 25 casts in 18 logs).
 **Can't be measured:** Perlica's, Gilberta's, Mimino's and Wulfgard's
 chains and most of Tangtang's, where every step flies: no hit says when the
 cast began; a combo's projectiles inside its own slow-down, where the

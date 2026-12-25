@@ -1725,28 +1725,6 @@
                 {
                   "type": "object",
                   "required": [
-                    "kind",
-                    "trigger"
-                  ],
-                  "additionalProperties": false,
-                  "properties": {
-                    "kind": {
-                      "const": "cancelHits"
-                    },
-                    "reading": { "$ref": "#/$defs/actionReading" },
-                    "trigger": {
-                      "type": "string",
-                      "description": "One of this kit's triggers: the owner's hits from it still to land are dropped."
-                    },
-                    "if": {
-                      "$ref": "#/$defs/predicate",
-                      "description": "This action only in this situation (judged for the owner when it runs)."
-                    }
-                  }
-                },
-                {
-                  "type": "object",
-                  "required": [
                     "kind"
                   ],
                   "additionalProperties": false,
