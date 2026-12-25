@@ -94,12 +94,9 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
     // Each log on its own game version's data (fixtureData: ultimateOverlaps takes only the data).
     const pairs = devFixtures().flatMap(({ short, fx }) => ultimateOverlaps(fixtureData(data, fx), placeHits(data, fx)).map((o) => `${short} ${o.a.operator}@${(o.a.start / 1000).toFixed(1)} ${o.b.operator}@${(o.b.start / 1000).toFixed(1)}`));
     expect(pairs, "the ultimates whose stops overlap after the in-turn rule changed (efsim zmdlogs placement --all): update the list with the reason").toEqual([
-      "04d4 chr_0009_azrila@135.9 chr_0014_aurora@137.4",
       // 2ca3 (game 1.7, a Kay log of the 2026-11-28 batch, added on merging it): its opening ultimates at 10–17 s overlap
       // as placed; not looked into yet (docs/open-problems.md "Kay (game 1.7)").
       "2ca3 chr_0035_liino@10.4 chr_0032_lizhiyan@12.8",
-      "2ca3 chr_0035_liino@15.4 chr_0034_typhoea@16.2",
-      "2ca3 chr_0035_liino@15.4 chr_0040_sweetpie@15.8",
       "2ca3 chr_0040_sweetpie@15.8 chr_0034_typhoea@16.2",
       // Round 124 (turnsBefore) put 04d4's at 46.9 s, 3f78's chain, 7910's at 45 s, 94e2's, b657's and cb92's at 119.5 s
       // in turn. The rest, each with what stands in the way: docs/open-problems.md "Ultimates still over each other".
@@ -107,17 +104,10 @@ describe("ultimates pressed together play their time stops in turn (logcasts.ts 
       "4a64 chr_0036_jsspsi@23.1 chr_0013_aglina@24.9",
       "4a64 chr_0036_jsspsi@67.1 chr_0028_wulfa@67.3",
       "4a64 chr_0032_lizhiyan@62.0 chr_0013_aglina@63.5",
-      // 7910's Liino@55.2 is back (round 30): her finale at 59.03 s, frame 116, is her 51.65 s ultimate's (its projectiles
-      // logged to 58.81 s across Ardelia's stop), but it joined that cast (joinable, 1.98 s of world time) only across a
-      // phantom stop: Tangtang's early rogue wave at 54.34 s made a pass-1 ultimate at 51.81 s (stop 51.80–54.53 s), gone
-      // since the wave is the dive trigger's (valuefirings.ts). Without it the finale is 4.7 s of world time after the
-      // cast against its frame's 3.87 s: about 0.6 s of hidden holds the placement doesn't have.
-      "7910 chr_0025_ardelia@55.1 chr_0035_liino@55.2",
-      "9c6e chr_0035_liino@71.2 chr_0032_lizhiyan@71.9",
-      "a7a7 chr_0036_jsspsi@45.9 chr_0035_liino@46.9",
+      // Liino's is no ultimate: hits of a third target, of keys whose slots two targets' took.
+      "9c6e chr_0035_liino@70.4 chr_0032_lizhiyan@71.9",
       "b6aa chr_0032_lizhiyan@35.4 chr_0036_jsspsi@35.5",
       "cb92 chr_0027_tangtang@60.4 chr_0032_lizhiyan@61.2",
-      "d774 chr_0032_lizhiyan@120.7 chr_0004_pelica@121.1",
       "d9e5 chr_0034_typhoea@2.3 chr_0013_aglina@4.3",
       "d9e5 chr_0013_aglina@4.3 chr_0032_lizhiyan@4.5",
     ]);
@@ -142,6 +132,24 @@ describe("an ultimate as placed over another's stop, right before it (logcasts.t
 
   it("d9e5: none before the log's first hit (4.42 s), where every place is quiet", () => {
     expect(starts("d9e5", 0, 5_000)).toEqual(["chr_0034_typhoea 2.35", "chr_0013_aglina 4.33", "chr_0032_lizhiyan 4.53"]);
+  });
+});
+
+describe("a key's late first landing within its ultimate's cooldown (logcasts.ts placeWith, round 124)", () => {
+  /** The landings of a key in a stretch (s): when, on which frame of which ultimate, and how it joined that. */
+  const landings = (id: string, key: string, [from, to]: readonly [number, number]) => {
+    const [d] = devFixtures({ ids: [id] });
+    const { fx } = d as NonNullable<typeof d>;
+    const inside = [...placeHits(fixtureData(data, fx), fx).hits].filter(([h]) => h.event === key && h.t >= from * 1000 && h.t < to * 1000);
+    return inside.map(([h, x]) => `${(h.t / 1000).toFixed(2)} s: ${x.frame} of ${(x.cast.start / 1000).toFixed(2)}${x.joined ? `, ${x.joined.by}` : ""}`);
+  };
+
+  it("d774: Liino's finale 7.3 s into her ultimate, two teammates' stops between, is that ultimate's and makes no second", () => {
+    expect(landings("d774", "chr_0035_liino_ultimate_skill_projhit_damage_02", [115, 130])).toEqual(["123.22 s: 116 of 115.93, cooldown"]);
+  });
+
+  it("04d4: the first tick of Snowshine's snow, 6.3 s into her ultimate for its frame 81", () => {
+    expect(landings("04d4", "buff_chr_0014_aurora_ultimate_skill_dmg", [40, 50])).toEqual(["49.64 s: 81 of 43.37, cooldown"]);
   });
 });
 

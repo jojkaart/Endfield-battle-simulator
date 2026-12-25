@@ -902,8 +902,9 @@ export interface PlacedHit {
  * point 1: f879's 94.71 s explosion joined its cast 7.6 s late, and which of six conditions did it took a read of
  * placeWith): `span` within the cast's landings' span, `to come` slots to come within the skill's whole action, `paced`
  * a detached series' next landing at its gap, `same ultimate` within an ultimate's action, `delayed` a delayed hit's
- * landing (joinDelayed), `reach` a key's first landing within an earlier cast's reach (joinable). `elapsed` the world
- * ms from the cast's first landing (from its start: delayed, reach), `due` the slot's kit frame from the same point (ms;
+ * landing (joinDelayed), `reach` a key's first landing within an earlier cast's reach (joinable), `cooldown` within a
+ * combo's cooldown (joins.ts cooldownRule), or a key's first landing within its ultimate's. `elapsed` the world
+ * ms from the cast's first landing (from its start: a key's first landing), `due` the slot's kit frame from the same point (ms;
  * absent where the key's slots are unknown). `zmdlogs casts --choices` prints it where elapsed passes due by more than
  * CAST_SLACK_MS.
  */
@@ -1842,7 +1843,15 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const g: Group = late?.g ?? (choice as { g: Group }).g;
         const chosen: CastChoice | null = candidates.length < 2 ? null : late ? { rule: "late", candidates: candidates.map((x) => x.id) } : (choice as { why: CastChoice }).why;
         const s = slots(g, h.event);
-        const joined = late?.cast ?? joinable((opened.get(g.id) ?? []).filter((c) => !landedLater(c, s?.[0]?.frame ?? 0)), h, s?.[0] ? pressedFrame(g, s[0].frame) : 0, stops);
+        const owing = (opened.get(g.id) ?? []).filter((c) => !landedLater(c, s?.[0]?.frame ?? 0));
+        const reached = late?.cast ?? joinable(owing, h, s?.[0] ? pressedFrame(g, s[0].frame) : 0, stops);
+        // An ultimate isn't cast again within its cooldown: a key's first landing that would start one there, later than
+        // its frame, is the cast's before it (2de9's Liino: the finale of her 59.70 s ultimate made one at 62.51 s; 11 of
+        // her 43 placed ultimates, 2 of Snowshine's). The start counts in the log's time, which runs at least as fast as
+        // the cooldown.
+        const again = reached === null && g.kind === "ultimate" ? (owing.filter((c) => c.key !== h.event && c.start <= h.t).sort((a, b) => b.start - a.start)[0] ?? null) : null;
+        const cooling = again !== null && startFor(g, h, s?.[0]).start - again.start < cooldownMs(data, build, panel, g.skillId);
+        const joined = reached ?? (cooling ? again : null);
         // A new cast's first landing on the path a conditional jump goes to, where the skipped path's start is one its
         // operator's previous cast doesn't allow (jumpedFirst): the twin's slot, the start by its frame on that path.
         const jumped = joined === null && s ? jumpedFirst(data, g, h, s, skillCasts, others) : null;
@@ -1892,7 +1901,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const longest = Math.max(span, g.kind !== null ? msOf(Math.min(end, data.skills[g.skillId]?.timing?.durationFrames ?? 0) - (end < Infinity && first ? (first.path?.from ?? 0) : 0)) : 0);
         current.set(h.event, { cast, first: h.t, last: h, index: firstIndex, head: firstIndex, span, longest, slots: onPath, exact: exactSlots(g, h.event), scales: g.scales, ranges: g.ranges });
         // A landing joined to a cast another key opened (joinDelayed, joinable): from the cast's start, against its frame.
-        const via: PlacedJoin | undefined = joined === null ? undefined : { by: late ? "delayed" : "reach", elapsed: worldMs(cast.start, h.t, stops), ...(first ? { due: msOf(first.frame) } : {}) };
+        const via: PlacedJoin | undefined = joined === null ? undefined : { by: late ? "delayed" : cooling ? "cooldown" : "reach", elapsed: worldMs(cast.start, h.t, stops), ...(first ? { due: msOf(first.frame) } : {}) };
         placed.set(h, { cast, index: firstIndex, hits: first ? first.hits : allHits(candidates, h.event), ...(first ? { frame: first.frame, ...(first.at ? { at: first.at } : {}) } : {}), ...(via ? { joined: via } : {}), ...(missed ? { twinMiss: missed } : {}) });
       }
       return placed;
