@@ -35,7 +35,7 @@ import { holdoutEntry, isHoldoutKey, readSnapshots, type Entry, type Snapshots }
 import { ANSWER_FORMAT, JOB_FORMATS, WORKER_FILES } from "./measure-format.ts";
 import { printHelp } from "./usage.ts";
 
-export { answerCache, answerCacheDir, answerCacheOff, blobId, CACHE_KEEP, cacheStatus, commitAnswerCache, commitBlobs, commitCodeKey, jobFormat, KEY_LEFT_OUT, treeCodeKey, type AnswerCache, type CacheableJob } from "../packages/logs/src/answercache.ts";
+export { answerCache, answerCacheDir, answerCacheOff, blobId, CACHE_KEEP, cacheStatus, commitAnswerCache, commitBlobs, commitCodeKey, jobFormat, KEY_LEFT_OUT, listedNotFetched, readAtCommit, readOnDisk, treeCodeKey, type AnswerCache, type CacheableJob } from "../packages/logs/src/answercache.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

@@ -98,6 +98,7 @@ import { loadavg, tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mainCheckoutOf } from "../packages/data/src/checkout.ts";
+import { listedNotFetched, readOnDisk } from "../packages/logs/src/answercache.ts";
 import { testNumberClashes } from "./check-links.ts";
 import { printHelp } from "./usage.ts";
 import { doneJob, doneLine, PARTIAL, type Runner } from "./done-line.ts";
@@ -208,10 +209,13 @@ export function passesFile(root = ROOT): string | undefined {
   return r.status === 0 ? join(r.stdout.trim(), "efsim-premerge-passes.jsonl") : undefined;
 }
 
-/** The checkout's tree when it is clean (the data links aside), else undefined: only a clean tree's pass is kept or reused. */
+/**
+ * The checkout's tree when it is clean (the data links aside) and every data file it lists is fetched, else undefined:
+ * only such a tree's pass is kept or reused.
+ */
 export function cleanTree(root = ROOT): string | undefined {
   const status = spawnSync("git", ["status", "--porcelain", "--ignore-submodules=all"], { cwd: root, encoding: "utf8" });
-  if (status.status !== 0 || status.stdout.trim()) return undefined;
+  if (status.status !== 0 || status.stdout.trim() || listedNotFetched(readOnDisk(root), root).length) return undefined;
   const tree = spawnSync("git", ["rev-parse", "HEAD^{tree}"], { cwd: root, encoding: "utf8" });
   return tree.status === 0 ? tree.stdout.trim() : undefined;
 }

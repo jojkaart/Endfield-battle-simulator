@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { ENGINE_ASSUMPTIONS, traceReadings } from "@efsim/engine";
 import { readDevFixture, snapshotEntry } from "@efsim/logs";
-import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, snapshotsAgainstKept, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { answerCache, commitLogKeys, decisionLine, keptCountLine, jobFormat, KEY_LEFT_OUT, listedNotFetched, readOnDisk, snapshotsAgainstKept, staleWorkerFiles, treeCodeKey, withWorkerBlobs, workerBlobsNow } from "../scripts/answer-cache.ts";
+import { patternsOf, SUBMODULES } from "../scripts/fetch-data.ts";
 import { JOB_FORMATS, WORKER_FILES } from "../scripts/measure-format.ts";
 import { JOB_KIND_SPECS, JOB_KINDS } from "../scripts/measure-jobs/context.ts";
 import { unaidedJob } from "../scripts/measure-jobs/unaided.ts";
@@ -68,6 +69,40 @@ describe("the answer cache", () => {
     expect(answerCache(moved, {}, dir)?.get({ ...job, fixtures: join(t, "fixtures") })).toBeDefined();
     // File names are hashes: a listing names no log.
     for (const code of readdirSync(dir)) expect(readdirSync(join(dir, code)).every((f) => /^[0-9a-f]{40}\.json$/.test(f))).toBe(true);
+  });
+
+  // Round 127 (the round-124-ultimates-in-turn report point 6): the loaders skip a listed file that isn't there, so
+  // the compiled data of the same code changes when a fetch brings it, and the answer kept before must not come back.
+  it("keys a tree apart while a data file it lists isn't fetched", () => {
+    const t = tree("export const A = 1;\n");
+    const plain = treeCodeKey(t);
+    const pins = { rmxlinux: "a".repeat(40), "555me": "b".repeat(40) };
+    const listed = { tables: ["CharacterTable"], json: { SkillData: ["wpn_*", "eny_0120_klbear_*"], BuffData: ["buff_wpn_*"] } };
+    mkdirSync(join(t, "packages/data"), { recursive: true });
+    writeFileSync(join(t, "packages/data/versions.json"), JSON.stringify({ newest: "9.9", versions: [{ id: "9.9", pins }] }));
+    writeFileSync(join(t, "packages/data/tables.json"), JSON.stringify(listed));
+    const unknown = treeCodeKey(t);
+    expect(unknown).not.toBe(plain);
+    // The patterns fetch-data.ts sets, as it sets them: with all of them nothing is missing, and the key is the tree's own.
+    const fetchedWith = (l: typeof listed) => {
+      for (const s of SUBMODULES) {
+        const git = join(t, s.path, ".git");
+        mkdirSync(join(git, "info"), { recursive: true });
+        mkdirSync(join(t, s.path, s.tableDir), { recursive: true });
+        writeFileSync(join(git, "HEAD"), `${pins[s.source]}\n`);
+        const { files, globs } = patternsOf(l, s.tableDir, s.jsonDir);
+        writeFileSync(join(git, "info/sparse-checkout"), [...files, ...globs].join("\n") + "\n");
+      }
+    };
+    fetchedWith(listed);
+    expect(listedNotFetched(readOnDisk(t), t)).toEqual([]);
+    expect(treeCodeKey(t)).toBe(unknown);
+    fetchedWith({ ...listed, json: { ...listed.json, SkillData: ["wpn_*"] } });
+    expect(listedNotFetched(readOnDisk(t), t)).toEqual(["9.9 /Json/SkillData/eny_0120_klbear_*.json"]);
+    expect(treeCodeKey(t)).not.toBe(unknown);
+    // A checkout without sparse patterns is a whole one.
+    for (const s of SUBMODULES) rmSync(join(t, s.path, ".git/info/sparse-checkout"));
+    expect(treeCodeKey(t)).toBe(unknown);
   });
 
   // Round 30 (round 29's own report point 1): the key reads the worker's answer format, not its text. Round 46 (the

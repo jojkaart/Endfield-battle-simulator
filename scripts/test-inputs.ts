@@ -11,7 +11,7 @@
 //   reaches the whole file. Type-only imports are left out (vitest strips them). Every test file's closure starts with
 //   the suites' setup file (tests/setup-shared-data.ts) and the vitest configs.
 // - Shared inputs (every key): package-lock.json, package.json, tsconfig.json, the data gitlinks (data/: the game data
-//   every load reads), and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
+//   every load reads) with what tables.json lists and no fetch has brought yet, and every file under packages/, tests/ and scripts/ that isn't TypeScript or Markdown (tables,
 //   configs, tests/slow/pending-costs.json), tests/snapshots/ aside.
 // - Folders a file reads at run time: a path-like string literal of the closure (no spaces: "docs", "docs/x.md",
 //   `${ROOT}/fixtures/…`, join(ROOT, "tests", "snapshots")) naming a top-level folder (docs, fixtures, examples,
@@ -99,6 +99,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { listedNotFetched, readAtCommit } from "../packages/logs/src/answercache.ts";
 import { headerScans, REGISTRY_CHECKS } from "./registry-checks.ts";
 import { printHelp } from "./usage.ts";
 
@@ -272,6 +273,9 @@ export function treeAt(ref: string, cwd = ROOT): Tree {
     const m = /^\d+ (\w+) (\w+)\t(.+)$/.exec(line);
     if (m) blobs.set(m[3] as string, m[2] as string);
   }
+  // A pass or a kept step from before a listed data file was fetched isn't one after (round 127; answercache.ts).
+  const missing = listedNotFetched(readAtCommit(commit, cwd), cwd);
+  if (missing.length) blobs.set("data/ not fetched", createHash("sha1").update(missing.join("\n")).digest("hex"));
   const snap = spawnSync("git", ["rev-parse", `${commit}:tests/snapshots`], { cwd, encoding: "utf8" });
   if (snap.status === 0) folders.set("tests/snapshots", snap.stdout.trim());
   const ids = [...blobs].filter(([p]) => p.endsWith(".ts")).map(([, id]) => id);

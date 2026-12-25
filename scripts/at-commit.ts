@@ -48,6 +48,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseRegistry, type Pins } from "../packages/data/src/versions.ts";
+import { listedNotFetched, readAtCommit, readOnDisk } from "../packages/logs/src/answercache.ts";
 import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
 import { setsPatchFile } from "./set-constants.ts";
 import { setupWorktree } from "./worktree-links.ts";
@@ -160,21 +161,21 @@ const short = (p: Pins) => `rmxlinux ${p.rmxlinux.slice(0, 7)}, 555me ${p["555me
 
 /** One line naming the game data a commit's code reads: its registry's versions, or its gitlinks before the registry. */
 export function dataLine(label: string, commit: string, root = ROOT): string {
-  return dataWords(label, commitData(commit, root));
+  return dataWords(label, commitData(commit, root), listedNotFetched(readAtCommit(commit, root), root));
 }
 
 /** dataLine for a checkout as it is on disk (its registry file, its HEAD's gitlinks): team-ab's own tree. */
 export function treeDataLine(label: string, dir: string): string {
   const file = join(dir, "packages", "data", "versions.json");
   const gitlinks = gitlinkPins(dir);
-  if (!existsSync(file)) return dataWords(label, { gitlinks, versions: [] });
+  if (!existsSync(file)) return dataWords(label, { gitlinks, versions: [] }, []);
   const r = parseRegistry(readFileSync(file, "utf8"));
-  return dataWords(label, { gitlinks, versions: r.versions.map((v) => ({ id: v.id, pins: v.pins, newest: v.id === r.newest })) });
+  return dataWords(label, { gitlinks, versions: r.versions.map((v) => ({ id: v.id, pins: v.pins, newest: v.id === r.newest })) }, listedNotFetched(readOnDisk(dir), dir));
 }
 
-function dataWords(label: string, d: TreeData): string {
+function dataWords(label: string, d: TreeData, notFetched: readonly string[]): string {
   if (!d.versions.length) return `data ${label}: one version, its gitlinks' (${short(d.gitlinks)}; no version registry)`;
-  return `data ${label}: ${d.versions.map((v) => `game ${v.id}${v.newest ? " (newest)" : ""} (${short(v.pins)})`).join(", ")}`;
+  return `data ${label}: ${d.versions.map((v) => `game ${v.id}${v.newest ? " (newest)" : ""} (${short(v.pins)})`).join(", ")}${notFetched.length ? `; NOT FETCHED, so read as absent: ${notFetched.join(", ")} (node scripts/fetch-data.ts, in a worktree with --union)` : ""}`;
 }
 
 /**
