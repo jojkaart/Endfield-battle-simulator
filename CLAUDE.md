@@ -551,9 +551,15 @@ fight, by team-ab's `--variant` before its queue: whoever reopens one
 builds it in the core, round 116;
 `--controlled-variant <op>` and `--build-variant <op>.<path>=<v>`: a
 variant of both starts without a file, round 71; lists on different
-teams, "who in this slot?": `efsim rules <scenario.json>:<rules.json>
+teams: `efsim rules <scenario.json>:<rules.json>
 <scenario.json>:<rules.json>…`, each on its own scenario and that from
-zero, paired against the first case, round 84; `--json`: the
+zero, paired against the first case, round 84; "who in this slot?":
+`efsim slot <scenario> <rules> --slot <op> [--with <op>]… [--player
+casual]` (docs/design/rules.md "Who fits this slot": 40 min for the
+whole roster, no lock, taken up again where it was stopped; the
+owner's operators and builds in examples/roster.json, a changed build
+changed there or in the file it names; a gap under 5% is "can't
+tell"; round 125); `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
 team-ab reads, its per-seed totals and `byKind`; `--by-kind`: damage by
 operator and skill kind; every report prints the example checks'
