@@ -420,6 +420,7 @@
       "skillId": "chr_0016_laevat_attack4",
       "label": "Basic attack 4",
       "damageType": "basic",
+      "dataOverride": { "lands chr_0016_laevat_attack_5_projhit": "The kit's hits stand at their landings, a flight after the data's launches (each hit's dataOverride.frames), so the data's landings match no kit hit." },
       "available": {
         "not": {
           "buffActive": "twilight"
@@ -441,10 +442,32 @@
           "scale": [
             "atk_scale"
           ],
+          "frames": [
+            15
+          ],
+          "launch": 12,
+          "detached": true,
           "events": [
             "chr_0016_laevat_attack_5_projhit"
           ],
-          "note": "LaunchProjectile at 12 and 19 → chr_0016_laevat_attack_5_projhit (atk_scale of attack4); travel time isn't in the data, so the launch frame is a lower bound (in-game test 47)."
+          "dataOverride": { "frames": "The landing, not the launch at frame 12: the data has no speed for the projectile (see the note)." },
+          "note": "LaunchProjectile at 12 and 19 → chr_0016_laevat_attack_5_projhit (atk_scale of attack4). The flight is from the logs (round 129, scripts/probes/timing/flight-times.ts): 86 casts in 15 logs, counted from the slash at frame 6 less its hit stop (1): medians 14.8 and 22.4 after the cast's start (quarters 14.2–15.0 and 21.2–24.3), 3 frames after each launch (in-game test 47)."
+        },
+        {
+          "id": "projhit_2",
+          "label": "Projectile",
+          "scale": [
+            "atk_scale"
+          ],
+          "frames": [
+            22
+          ],
+          "launch": 19,
+          "detached": true,
+          "events": [
+            "chr_0016_laevat_attack_5_projhit"
+          ],
+          "dataOverride": { "frames": "The landing, not the launch at frame 19: as the first projectile." }
         }
       ]
     },

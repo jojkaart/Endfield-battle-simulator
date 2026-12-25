@@ -1705,8 +1705,9 @@ up the Nature stack and creates `buff_common_natural_natural_triggered_typhoea`
 on the enemy, which deals the burst after its `triggerInterval` of 0.35 s,
 on the enemy's clock: time stops hold it (the logs: 0.26–0.46 s after the
 arrow, 1–2.5 s across an ultimate or combo). The engine models it
-(`enemyDelay`). Travel time of other projectiles stays open, and
-still can't be timed by hand.
+(`enemyDelay`). Travel time of other projectiles isn't in the data; the
+logs give it where a hit of the same cast or the steps around it don't
+fly (rounds 128 and 129, scripts/probes/timing/flight-times.ts).
 
 ### <a id="test-48"></a>48. Valiant's hit and skill-type bonuses (ready, if you have Estella with Valiant)
 
