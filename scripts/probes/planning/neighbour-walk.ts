@@ -5,9 +5,11 @@
 //
 // Usage: node scripts/probes/planning/neighbour-walk.ts <x.scenario.json> <start.rules.json> --out <y.rules.json>
 //          [--player tight|logs|casual|<profile.json>] [--controlled <operator>] [--minutes 14] [--turns 8]
-//          [--no-guided] [--no-walk] [--hard] [--reactions 0.2,0.3,0.4,0.5] [--seeds-times 1]
+//          [--bare] [--no-guided] [--no-walk] [--hard] [--reactions 0.2,0.3,0.4,0.5] [--seeds-times 1]
 //   both starts where the scenario has its -zero.scenario.json; --out: the best list so far, after every step kept
 //   --player     tight by default (0.3 s, every cue alike)
+//   --bare       from the list's presses alone, each once on its own button: after a changed rule the way from the old list
+//                can be longer than from none (round 126)
 //   --no-guided  the walk alone; --no-walk: the guided search alone, again and again until it keeps nothing
 //   --turns 1    the guided search and one walk
 //   --hard       also the cues that are hard to watch: an ultimate gauge at 50 or 75%, a combo off cooldown
@@ -31,6 +33,7 @@ import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { SearchRuns, cutsOf } from "../../../packages/cli/src/ruleruns.ts";
 import { controlledVariant, readRuleList, ruleListText } from "../../../packages/cli/src/rules.ts";
 import { printHelp } from "../../usage.ts";
+import { bareList } from "./guided-ab.ts";
 
 /** A neighbour is judged on 2 seeds, the better ones on 6 more, the best on 24: the share kept each time. */
 const SCREEN = [[2, 0.12], [6, 0.2], [24, 0.25]] as const;
@@ -161,7 +164,7 @@ function main(): void {
     options: {
       out: { type: "string" }, player: { type: "string", default: "tight" }, controlled: { type: "string" },
       minutes: { type: "string", default: "14" }, turns: { type: "string", default: "8" },
-      "no-guided": { type: "boolean" }, "no-walk": { type: "boolean" }, hard: { type: "boolean" }, reactions: { type: "string", default: "0.3" }, "seeds-times": { type: "string", default: "1" },
+      bare: { type: "boolean" }, "no-guided": { type: "boolean" }, "no-walk": { type: "boolean" }, hard: { type: "boolean" }, reactions: { type: "string", default: "0.3" }, "seeds-times": { type: "string", default: "1" },
     },
   });
   const [scenarioFile, startFile] = positionals;
@@ -194,7 +197,8 @@ function main(): void {
   const cues = walkCues(data, team, values.hard ?? false);
 
   let compared = 0;
-  let current = withoutOwn(resolveRuleList(data, team, readRuleList(resolve(startFile))));
+  const startList = resolveRuleList(data, team, readRuleList(resolve(startFile)));
+  let current = withoutOwn(values.bare ? bareList(startList) : startList);
   const seen = new Set<string>([JSON.stringify(current)]);
   const stages: { readonly name: string; readonly list: RuleList; readonly minutes: number; readonly compared: number }[] = [];
   const stage = (name: string): void => void stages.push({ name, list: current, minutes: cpuMinutes(), compared });
