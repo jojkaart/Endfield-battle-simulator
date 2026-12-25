@@ -1,16 +1,12 @@
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
-**In short** (round 118, 2026-12-24): two new lists. For a casual player
-[10 plain rules](#for-a-casual-player), 65,025 DPS over 300 s, 9.7% more than
-the one before. For a player who reacts to everything in 0.3 s
-[another](#with-fast-reactions), 80,573 DPS, 9.5% more than the one before.
-Control Typhoeus: [nobody else comes near](#who-to-control). Kay in Perlica's
-place plays 72,575 casually, 11.6% more
-([that team](typhoeus-arcane-liino-kay.md)). Since round 123 (2026-12-25) the
-casual list to play is a plainer version of that one, 64,021 DPS;
-[the stronger one](#two-things-more-typhoeus-in-the-air-and-on-the-ground),
-64,909, is beside it. The tables below are of the stronger one, unless they say
-otherwise.
+**In short** (round 126, 2026-12-25), one ultimate at a time: for a casual player
+[10 plain rules](#for-a-casual-player), 63,162 DPS over 300 s; the list is the
+one of before, no search found a better plain one. For a player who reacts to
+everything in 0.3 s [another](#with-fast-reactions), new and much simpler than the one
+before, 79,281 DPS. Control Typhoeus: [nobody else comes near](#who-to-control).
+Kay in Perlica's place plays 74,527 casually, +18.0%
+([that team](typhoeus-arcane-liino-kay.md)).
 
 The owner asked for this team next to the other two, under the same
 conditions: Rhodagn Lv90, 60 s, expected crits, with full ultimate energy at
@@ -83,33 +79,15 @@ line for main attribute +26.9%, an Agility line for more Intellect): **+0.87% ±
 on 8 fresh seeds (damage only, so nearly exact), and +0.3% / +0.6% on the
 examples' 60 s rotations replayed (5,774,076 / 5,019,331).
 
-**Arcane in INT mode for a casual player (round 118): +3.6% ± 0.4.** The new
-[casual list](#for-a-casual-player), played as it is with Arcane on the logs'
-Hot Work loadout (below), makes 67,351 DPS against 65,025 (128 seeds from
-70001; full +4.6% ± 0.6, from zero +2.5% ± 0.6). Arcane's combo then ends
-the second part of their own ultimate's INT Amp in 5 of 6 checked fights; that
-loss is inside the number, and waiting for it (combo only from 12 s after the
-ultimate) gains nothing (+2.3% ± 0.5 against +4.0% ± 0.5, 96 seeds from
-72001). Nobody has searched a list for it, and the precise player's
-comparison below is still of the lists before.
-
-**Arcane in INT mode, rules against rules (round 106's lists): no.**
-With each mode's own searched list the INT team plays 73,087 precisely and
-55,629 casually, **−1.5% ± 0.3 and +0.1% ± 0.6** against the WILL team (128
-seeds from 40001, both starts; full energy −0.3% ± 0.3 precise, +1.4% ± 0.8
-casual; from zero −2.6% ± 0.4 and −1.2% ± 0.8). So the Hot Work loadout
-isn't worth farming for this team, and the example stays WILL.
-[The INT list](../../examples/variants/typhoeus-arcane-int.rules.json) (on
-[its scenario](../../examples/variants/typhoeus-arcane-int.scenario.json))
-is round 106's list of this team with three differences: Arcane's battle
-skill whenever the enemy has no Arts infliction, however many Signs there
-are; Perlica's combo also without Arcane's battle skill first; and
-**Arcane's combo only from 12 s after her ultimate**, because in INT mode
-her combo ends the second part's Amp. The game shows no sign for that last
-one: it is a count in the head, the only one in the team's lists. Until
-round 106 this comparison had an INT list that cut that Amp in most fights
-and wasn't searched under the rules since round 91 (2026-11-22: −1.9% ±
-0.6).
+**Arcane in INT mode (round 126).** With Arcane on the logs' Hot Work loadout (below) this
+team's casual list, with Arcane's battle skill at 150 SP instead of 200, deals 65,552 DPS
+to a casual player, +3.8% ± 0.2 on the WILL team; for the fast player it is
+−6.3% ± 0.1 against the WILL team's fast list. Arcane's combo then has to wait until 12 s
+after her ultimate, or it ends the second part's Amp, and the game shows no sign for that: a
+count in the head. Nobody has searched a list for it. So the Hot Work loadout isn't the
+first thing to farm for this team, and the example stays WILL
+([the INT list](../../examples/variants/typhoeus-arcane-int.rules.json), on
+[its scenario](../../examples/variants/typhoeus-arcane-int.scenario.json)).
 
 **Measured 2026-11-16 (superseded above): Arcane in INT mode.** The ascent's biggest
 gain is Arcane on the logs' Hot Work loadout (Exo-Rig, Hands PPE,
@@ -197,63 +175,28 @@ Labs, and Qingbo loses 5% here.
 ## What to play
 
 Typhoeus is the operator you control. At every moment play the first of
-these that applies and can start; when none does, Typhoeus's basic attacks.
+these that applies and can start; when none does, Typhoeus's basic attacks. One
+ultimate at a time: while an operator's ultimate is shown, no other one can be
+pressed.
 
-### Which of the two lists?
+### Which of the lists?
 
-**It depends on you here.** DPS over the whole 300 s, both starts, 128 seeds
-from 70001:
+The two lists share their combos; the fast one is about when the ultimates go. DPS
+over 300 s, both starts, 512 seeds from 400001 on which nothing was chosen:
 
-| Player | casual list | fast list | the list before (both players') |
+| Player | casual list | [-stronger](#two-things-more-typhoeus-in-the-air-and-on-the-ground) | list for fast reactions |
 |---|---|---|---|
-| casual | **65,025 (+9.7% ± 0.5)** | 58,726 (−0.9% ± 0.6) | 59,279 |
-| between the two (`logs`) | **67,706 (+7.2% ± 0.4)** | 63,801 (+1.0% ± 0.6) | 63,185 |
-| fast (0.3 s) | 74,774 (+1.6% ± 0.3) | **80,573 (+9.5% ± 0.2)** | 73,602 |
-| rules, complexity | 10, 52 | 11, 75 | 11, 71 |
+| casual | 63,162 | **64,206** | 62,444 |
+| as in the logs | 65,907 | **67,213** | 66,119 |
+| everything in 0.3 s | 71,983 | 76,011 | **79,281** |
+| rules, complexity | 10, 46 | 10, 53 | 10, 57 |
 
-So the casual list costs a fast player 7.2% ± 0.2 and the fast list a casual
-player 9.7%. When in doubt take the casual one.
-
-### With fast reactions
-
-Start with **Perlica's ultimate**. Three things to learn, then combos and
-ultimates as they come:
-
-- **Liino sings, then Typhoeus.** Liino's ultimate waits for a Stagger bar
-  70% full and Typhoeus in the air. In the 15 s of her song, as soon as
-  Typhoeus is on the ground: her ultimate and right behind it Arcane's
-  combo. Typhoeus's ultimate waits for the song even when it's ready long
-  before. You know the song by having just pressed it: her battle-skill
-  button shows End Stance then, but also after her battle skill.
-- **Perlica's combo lights up: Arcane's battle skill first, then the
-  combo**, as one movement.
-- **At 8 Signs neither Arcane's nor Typhoeus's battle skill** of its own.
-
-As a list, the first that applies:
-
-1. Liino's combo when it lights up.
-2. Arcane's battle skill when Typhoeus has fewer than 8 Signs and there is
-   no Arts infliction on the enemy.
-3. Liino's ultimate when it's ready, Typhoeus is hovering and the enemy's
-   Stagger bar is at least 70% full.
-4. Perlica's ultimate when it's ready.
-5. Typhoeus's ultimate when it's ready, she is on the ground and Liino is
-   singing (her ultimate); Arcane's combo right after it.
-6. When Perlica's combo lights up: Arcane's battle skill, then the combo.
-7. Typhoeus's combo when it lights up, in the air or on the ground.
-8. Liino's battle skill whenever her button shows it (never End Stance).
-9. Arcane's combo when it lights up.
-10. Arcane's ultimate when it's ready (both parts).
-11. Typhoeus's battle skill when she is on the ground, the enemy has
-    Electrification and she has fewer than 8 Signs.
-
-Never pressed: Perlica's battle skill. 11 rules, complexity 75 (the list
-before: 71).
+When in doubt take the casual one.
 
 ### For a casual player
 
 [The list](../../examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json)
-(round 118, plainer since round 123), close to
+(plain since round 123), close to
 [the Kay team's](typhoeus-arcane-liino-kay.md). Two units:
 
 - **Perlica's combo, then Typhoeus's battle skill**, one movement. This is
@@ -263,7 +206,7 @@ before: 71).
 At every moment the first of these that applies and can start; else
 Typhoeus's basic attacks:
 
-1. A combo lights up: press it, Typhoeus's and Perlica's with **their battle
+1. A combo lights up: press it, Typhoeus's and Perlica's with **the battle
    skill right after**. It doesn't matter whether Typhoeus is in the air.
 2. Liino's ultimate is ready: press it. Perlica's and Arcane's (both parts) the
    same.
@@ -276,142 +219,134 @@ Typhoeus's basic attacks:
 Never pressed: Perlica's battle skill. No opener: with full bars the
 ultimates go off one after another in the first seconds.
 
-#### Two things more: Typhoeus in the air and on the ground
-
-The list above is the plain version, to play first. The stronger one has you
-watch where Typhoeus is (round 123; both starts, 512 seeds from 300001, on which
-nothing was chosen):
-
-| What you watch for besides | Casual | As in the logs | If you react in 0.3 s | List |
-|---|---|---|---|---|
-| nothing: the version to play | **64,021** | 66,861 | 72,925 | [plain](../../examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json) |
-| Perlica's ultimate only while Typhoeus hovers | 64,576 (+0.9% ± 0.2) | 67,230 (+0.5% ± 0.2) | 73,295 (+0.5% ± 0.1) | |
-| and Typhoeus's only when she stands on the ground | 64,909 (**+1.4% ± 0.2**) | 67,744 (**+1.3% ± 0.2**) | 74,803 (**+2.6% ± 0.1**) | [-stronger](../../examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json) |
-
-A search from the stronger list on round 124's Stagger found nothing better. What
-follows is of the stronger list, in round 118.
-
-*What it is worth.* **9.7% ± 0.5 more than the list before** (65,025 against
-59,279 DPS, full and empty start alike), with 10 rules instead of 11 and no
-Signs, Stagger bar or inflictions to read.
-
-*Why it wins.* SP no longer sits at the cap (lost there: 0.07 a second instead
-of 0.45), and the combos of Perlica and Liino come more often
-(12.9 and 11.6 times in five minutes instead of 11.3 and 9.6).
-Typhoeus's basic attacks, in the air above all, deal 11% more, and what
-Perlica gives the others counts for a quarter more.
-
-*What each part is worth* (one rule changed at a time, 96 seeds from 69001;
-± about 0.5):
+*What each part is worth* (one rule changed at a time, both starts, 256 seeds from
+31001):
 
 | Change | Casual player |
 |---|---|
-| Perlica's combo without Typhoeus's battle skill | **−60%** |
-| no Arcane battle skill at 200 SP | −22% |
-| Arcane's battle skill at 100 SP, not 200 | −5.5% |
-| no battle skill of Liino's | −16% |
-| Arcane's battle skill before Perlica's combo, as in the list before | −7.4% |
-| Liino's ultimate waits for a Stagger bar at 70% and Typhoeus in the air, as before | −2.3% |
-| Typhoeus's ultimate with arrows left | −1.6% |
-| Perlica's ultimate at any time | −0.7% (−1.2% ± 0.3 on 192 seeds from 68001) |
-| Typhoeus's combo without Arcane's battle skill | −0.3% |
-| ultimates before combos | +0.3% ± 0.2 |
+| Perlica's combo without Typhoeus's battle skill | −55.4% ± 0.2 |
+| no Arcane battle skill at 200 SP | −20.9% ± 0.4 |
+| Arcane's battle skill at 100 SP / at 250 SP | −5.6% ± 0.3 / −1.5% ± 0.3 |
+| no battle skill of Liino's | −15.8% ± 0.3 |
+| Typhoeus's combo without Arcane's battle skill | −1.7% ± 0.3 |
+| Typhoeus's ultimate with arrows left | −2.8% ± 0.3 |
+| Liino's ultimate waits for a 70% Stagger bar, as beside Kay | −1.5% ± 0.3 |
+| ultimates before combos | +0.1% ± 0.1 |
 
-*How it was found.* About 25,000 lists by search from five starts (the list
-before, the precise one, one made worse on purpose, two plain forms by hand)
-and some 130 by hand. The searches from the older lists ended at 61,300 to
-63,200 with a complexity of 55 to 91 as counted then (this one: 47); the plain forms, taken
-from the Kay team's list, beat them all. The last search, from this list,
-found nothing better; the search from a neighbour ended on a list about 1%
-better with more to read (Perlica's ultimate on either of two signs, a third
-unit, an opener).
+#### Two things more: Typhoeus in the air and on the ground
+
+The list above is the plain version, to play first.
+[The stronger one](../../examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json)
+is **+1.7% ± 0.2** ahead for a casual player, +2.0% ± 0.2 as in the logs and
++5.6% ± 0.1 at 0.3 s. It has you watch where Typhoeus is:
+
+- Perlica's ultimate only while Typhoeus hovers (+0.5% by itself);
+- Typhoeus's only when she stands on the ground (+0.6%);
+- and it opens with Perlica's battle skill (+0.1%).
+
+### With fast reactions
+
+[The list](../../examples/typhoeus-arcane-liino-perlica.rules.json) (round 126). The
+combos are the casual list's, no opener. What comes on top is one sign on the enemy,
+**Electrification**, which Perlica puts there:
+
+- **Liino's ultimate waits for Electrification** on the enemy.
+- **Perlica's ultimate while Typhoeus hovers.**
+- **Typhoeus's ultimate with Electrification on the enemy, when she stands on the
+  ground.** Her arrows don't matter for it.
+- **Typhoeus's combo only once her Hunting Arrows are gone.**
+- Arcane's battle skill at 250 SP instead of 200, and then before the combos.
+
+As a list, the first that applies:
+
+1. Perlica's ultimate when it's ready and Typhoeus hovers.
+2. Typhoeus's combo when it's lit and she has no Hunting Arrows, then Arcane's battle
+   skill.
+3. Arcane's battle skill at 250 SP.
+4. Arcane's combo.
+5. Perlica's combo, then Typhoeus's battle skill.
+6. Liino's combo.
+7. Liino's ultimate when it's ready and the enemy has Electrification.
+8. Arcane's ultimate when it's ready (both parts).
+9. Typhoeus's ultimate when it's ready, the enemy has Electrification and she stands
+   on the ground.
+10. Liino's battle skill whenever her button shows it (never End Stance).
+
+| You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
+|---|---|---|---|---|---|
+| this list | 80,398 | 80,672 | 79,281 | 78,381 | 76,923 |
+| the casual list | 72,101 | 72,282 | 71,983 | 70,905 | 69,831 |
+
+*What each part is worth* (at 0.3 s, 128 seeds from 31001):
+
+| Change | At 0.3 s |
+|---|---|
+| Perlica's combo without Typhoeus's battle skill | −58.8% ± 0.2 |
+| Liino's ultimate whenever it's ready | −5.1% ± 0.2 |
+| Perlica's ultimate whenever it's ready | −0.3% ± 0.2 |
+| Typhoeus's ultimate without Electrification | −5.1% ± 0.2 |
+| … when she has no arrows, instead | −0.4% ± 0.1 |
+| … while Liino sings, instead | −0.6% ± 0.2 |
+| … also in the air | −7.5% ± 0.2 |
+| Typhoeus's combo as soon as it's lit | −0.7% ± 0.2 |
+| Arcane's battle skill at 200 / at 300 SP | −5.3% ± 0.3 / −1.9% ± 0.2 |
 
 ## Numbers
 
-Sustained DPS over 300 s for the precise player (0.3 s), the mean of a full
-and an empty start, 128 seeds from 70001 on which no list was chosen; ±
-paired, against round 106's list:
+"Before the rule": the list there was, while ultimates could overlap (until round
+124). DPS over 300 s, both starts, the same 512 seeds, each list with the player it
+is for:
 
-| List | Both starts | Full energy | From zero |
-|---|---|---|---|
-| round 106's, for both players then | 74,279 | 73,409 | 75,150 |
-| **the precise list** | **81,325 (+9.5% ± 0.2)** | 81,938 (+11.6% ± 0.3) | 80,711 (+7.4% ± 0.4) |
+| List | before the rule | the same list with it | the new list | new against before the rule |
+|---|---|---|---|---|
+| casual | 63,499 | 63,162 | the same | −0.5% ± 0.2 |
+| casual, -stronger | 64,330 | 63,522 | **64,206** | −0.2% ± 0.2 |
+| fast reactions | 79,585 | 79,226 | **79,281** | −0.4% ± 0.1 |
 
-For a casual player see [which of the two lists](#which-of-the-two-lists),
-which counts the whole 300 s: from empty bars the precise list's opener can't
-be pressed, and the 6 s it waits aren't in the numbers here.
+This team lost least by the rule. The new fast list deals as much as the one before (+0.1%), with
+57 points of complexity instead of 75, and more for anyone slower: +6.0% for a
+casual player, +3.0% as in the logs. By start, the casual list plays 64,680 from
+full energy and 61,644 from zero, the fast one 82,108 and 76,453.
 
-**Why it gains.** Typhoeus's ultimate comes three times a fight instead of
-four or five, each time inside Liino's song; the team presses its combos and
-Arcane's ultimate a little more often. Typhoeus's basic attacks deal 62,394
-DPS instead of 53,729 (16 seeds, full energy), and the song's Amp is behind
-7,861 DPS instead of 5,258.
-
-**What each part is worth** (one rule changed at a time, 96 seeds from
-54001, both starts, paired against the list):
-
-| Change to the precise list | Precise player |
-|---|---|
-| Typhoeus's ultimate not only while Liino sings | −8.6% ± 0.2 |
-| Typhoeus's battle skill also at 8 Signs, as before | −7.6% ± 0.2 |
-| Liino's ultimate whenever it's ready | −7.5% ± 0.2 |
-| Arcane's battle skill (rule 2) also at 8 Signs | −6.2% ± 0.3 |
-| Perlica's combo without Arcane's battle skill first | −4.7% ± 0.2 |
-| no opener | −2.3% ± 0.2 |
-| Arcane's combo not right behind Typhoeus's ultimate | −0.7% ± 0.1 |
-| Liino's combo as the last rule | −0.4% ± 0.2 |
-
-**How it was found.** Five searches from three starts (round 106's list,
-one made worse on purpose, one that presses every button as it comes),
-37,000 lists in all, and some 20 by hand; the last search found nothing
-better one step away.
+*How they were found.* Seven searches (round 126), from the three lists there were and
+from forms by hand with an answer to the new rule, and some 60 by hand.
 
 The 60 s timelines in the scenario files (5,945,619 full, 4,112,314 from
 zero) are written down from runs of round 106's lists, not searched (again
 in round 124, whose ultimates no longer overlap; `node
 scripts/probes/planning/timeline-from-list.ts`).
 
+*A known error in these numbers* (round 129, not yet closed): a skill pressed on the first
+frame of a skill that forbids it, inside a combo's slow-down, still goes through. It
+moves them by at most about 0.4%.
+
 ## Who contributes what
 
-`efsim rules --contribution --by-kind`, the precise list, 16 seeds from
-10001, full energy ("credited": the damage an operator is responsible for,
-its buffs on the others' hits included):
+`efsim rules --contribution --by-kind`, both starts, each player's own list, 32 seeds
+from 500001 ("credited": the damage an operator is responsible for, its buffs on the
+others' hits included):
 
-| Operator | Own hits | Credited |
-|---|---|---|
-| Typhoeus | 81.2% | 39.1% |
-| Liino | 3.7% | 23.4% |
-| Arcane | 7.1% | 22.1% |
-| Perlica | 8.0% | 15.4% |
+| Operator | casual: own hits | credited | fast: own hits | credited |
+|---|---|---|---|---|
+| Typhoeus | 79.9% | 41.3% | 81.0% | 39.2% |
+| Liino | 4.0% | 21.1% | 3.5% | 22.7% |
+| Arcane | 7.7% | 21.8% | 7.5% | 23.0% |
+| Perlica | 8.4% | 15.8% | 8.0% | 15.1% |
 
-Typhoeus's basic attacks are 76% of the damage. The casual list under the
-casual player (32 seeds from 1001): Typhoeus 79.5% of the hits and 40.8%
-credited, Arcane 7.4% / 21.4%, Liino 4.2% / 21.6%, Perlica 8.8% / 16.3%.
+SP: 12.9 a second (casual), 13.0 (fast).
 
 ## Who to control
 
-**Typhoeus.** Only the controlled operator gets the shots in the air. The
-casual player, both starts, 128 seeds from 70001; "own list": the best of a
-dozen hand forms and a search from it (2,500 to 7,900 lists each):
+**Typhoeus.** Only the controlled operator gets the shots in the air. The casual
+player with the casual list, both starts, 128 seeds from 400001: Arcane −27.9% ± 0.4, Liino
+−78.3% ± 0.3, Perlica −72.8% ± 0.3.
 
-| Controlled | with the casual list | with an own list |
-|---|---|---|
-| **Typhoeus** | **65,025** | |
-| Arcane | 46,210 (−28.9% ± 0.4) | 46,806 (−28.0% ± 0.4) |
-| Liino | 13,382 (−79.4% ± 0.3) | 40,888 (−37.1% ± 0.4) |
-| Perlica | 18,126 (−72.1% ± 0.3) | 33,016 (−49.2% ± 0.3) |
-
-The casual list isn't made for Liino or Perlica controlled: Typhoeus then has
-arrows left and never gets to the ultimate. The own lists are in
-[examples/variants/controlled](../../examples/variants/controlled/), for the
+The list isn't made for Liino or Perlica controlled: Typhoeus then has
+arrows left and never gets to the ultimate. Lists searched for each in round 118,
+before the rule, brought them to −28% (Arcane), −37% (Liino) and −49% (Perlica); they are
+in [examples/variants/controlled](../../examples/variants/controlled/), for the
 comparison, not to play: they fail the example checks (Typhoeus's combo ends
-the hovering of her own ultimate, in 6, 1 and 1 of 6 runs).
-
-Played precisely (32 seeds from 52001, both starts), the precise list with
-someone else controlled: Arcane −35% ± 0.6, Perlica −78% ± 0.3, Liino −88% ±
-0.3. A list searched for Arcane controlled (one search from this one, 5,600
-lists) reaches 59,607 DPS, 26% behind Typhoeus's 81,043 on the same seeds
-(96 from 30001).
+the hovering of her own ultimate).
 
 ## Payoffs and chains (2026-11-15)
 

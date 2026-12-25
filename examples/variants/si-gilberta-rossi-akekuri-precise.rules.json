@@ -1,19 +1,18 @@
 {
-  "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Gilberta, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the precise player (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 106 (2026-12-23), a combo's press uses its icon up; DPS over 300 s, the mean of both starts, on 128 seeds from 40001 no list was chosen on, against the list before: 95,385 -> 97,752, +2.5% ± 0.2. New: Akekuri's ultimate first whenever Rossi's is ready too, the first part of Rossi's combo before other ultimates, and Rossi's ultimate no longer waits for the Cryo to be gone. The example checks pass.",
-  "opener": [{"operator": "Si", "cast": "ultimate"}],
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Gilberta, Rossi, Akekuri for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"If you react fast, beside Gilberta\"). Round 126 (2026-12-25), found from the casual list after ultimates had to wait for each other: 102,327 DPS at 0.3 s, against 77,039 for the list before (92,819 before that rule) and 88,806 for the casual one; 75,445 under --player casual (the mean of both starts over 300 s on 512 seeds from 400001 no list was chosen on). New: Akekuri's battle skill right before Gilberta's combo, Si's ultimate only on a Staggered enemy, Akekuri's once Gilberta's gauge is half full, Rossi's battle skill also at 250 SP. The example checks pass.",
+  "opener": [],
   "rules": [
-    {"when": {"all": [{"ultimate": "Akekuri"}, {"ultimate": "Rossi"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Si"}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 75}}, {"sp": {"atLeast": 100}}]}, {"not": {"status": "combustion"}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"ultimate": "Rossi"}, "do": {"operator": "Rossi", "cast": "ultimate"}},
-    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo", "shows": "Moment of Blazing Shadow: sequence 1"}},
-    {"when": {"all": [{"ultimate": "Akekuri"}, {"any": [{"stagger": {"below": 70}}, {"combo": "Rossi"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Gilberta"}, {"ultimate": "Rossi"}]}, "do": {"operator": "Gilberta", "cast": "ultimate"}},
+    {"when": {"all": [{"combo": "Gilberta"}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
     {"when": {"combo": "Gilberta"}, "do": {"operator": "Gilberta", "cast": "combo"}},
-    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 250}}, {"not": {"status": "combustion"}}]}, "do": {"operator": "Rossi", "cast": "battle"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
-    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"energy": {"operator": "Rossi", "atLeast": 50}}, {"combo": "Si"}]}]}, "do": {"operator": "Si", "cast": "battle"}},
-    {"when": {"any": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"sp": {"atLeast": 150}}]}, "do": {"operator": "Rossi", "cast": "battle"}}
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"energy": {"operator": "Gilberta", "atLeast": 50}}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"staggered": true}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Gilberta"}, {"ultimate": "Rossi"}, {"not": {"combo": "Rossi"}}]}, "do": [{"operator": "Gilberta", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}}
   ]
 }

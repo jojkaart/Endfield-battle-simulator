@@ -9,7 +9,11 @@ casual player since round 93 the list plays 69,218 precisely and 54,430
 casually (32 seeds from 1001). Under the rules since round 106 the list,
 unchanged, plays 60,506 and 49,609 (128 seeds from 40001), and since round 124
 (over the whole fight) 60,662 and 53,158 (from 70001); the sweep wasn't
-played again.
+played again. This list and those of the sweep were found when two operators'
+ultimates could overlap, and nobody searched them again when round 126 did
+the other teams' (2026-12-25): with lists of their own for one ultimate at a
+time they would deal more. For what the team deals, who contributes what and
+whom to control today, see the Akekuri page.
 
 **Mimino is P5** (the owner: every 5-star is). Until 2026-12-25 the files had
 her at P0, and every number on this page was played so. In the team with Akekuri
@@ -34,12 +38,14 @@ Da Pan ties her, the other 21 of the owner's operators do worse:
 
 The owner's (2026-12-19): level 90, promotion 4, each operator on its
 signature weapon at level 90 with maxed essences ([9, 9, 4]; each dupe
-one more level on the third skill).
+one more level on the third skill). Mimino's was played at 9/9/4 for every
+number of this page; the owner's 5-star weapons are at full dupes
+(2026-12-25), and the example has it so now.
 
 | Slot | Operator | Potential | Skills | Weapon |
 |---|---|---|---|---|
 | 1 | Si | P0 | 12/12/12/12 | Jade Vessel 9/9/4 |
-| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/4 |
+| 2 | Mimino | P5 | 9/12/12/12 | Star of Tomorrow 9/9/9 |
 | 3 | Rossi | P0 | 12/12/12/12 | Lupine Scarlet, one dupe: 9/9/5 |
 | 4 | Endministrator | P4 | 12/12/12/12 | Prominent Edge 9/9/4 |
 

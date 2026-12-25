@@ -1,7 +1,7 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "typhoeus-arcane-liino-perlica-casual.rules.json with two things more to watch for: Perlica's ultimate only while Typhoeus hovers, Typhoeus's only when she stands on the ground (docs/teams/typhoeus-arcane-liino-perlica.md \"For a casual player\"). 64,909 DPS under --player casual, +1.4% ± 0.2 on the main list, and +2.6% ± 0.1 under tight (round 123, 2026-12-25, on round 124's Stagger; the mean of both starts over 300 s on 512 seeds from 300001 no list was chosen on).",
-  "opener": [],
+  "description": "typhoeus-arcane-liino-perlica-casual.rules.json with three things more (docs/teams/typhoeus-arcane-liino-perlica.md \"For a casual player\"): Perlica's battle skill as the first press, Perlica's ultimate only while Typhoeus hovers, Typhoeus's only while she stands on the ground. Round 126 (2026-12-25), searched again with one ultimate at a time; the numbers are on the page.",
+  "opener": [{"operator": "Perlica", "cast": "battle"}],
   "rules": [
     {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}]},
     {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
