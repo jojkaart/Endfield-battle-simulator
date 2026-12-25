@@ -140,6 +140,11 @@ describe("the player", () => {
     const by = (rule: PolicyRule) => frames(kits, { opener: [first], rules: [rule] }, 90)[1];
     expect(by({ when: ready, do: { operator: "b", cast: "ultimate" } })).toBe(40);
     expect(by({ when: ready, do: othersStrike })).toBe(10);
+    // The cinematic decides, whether the stop runs on after it or is over before.
+    for (const showFrames of [34, 46]) {
+      const shown = { a: { skills: { ultimate: { ...ultimate, timing: { ...ultimate.timing, showFrames } } } }, b: kits.b };
+      expect(frames(shown, { opener: [first], rules: [{ when: ready, do: { operator: "b", cast: "ultimate" } }] }, 90)[1]).toBe(showFrames);
+    }
     expect(by({ when: { not: ready }, do: othersStrike })).toBeUndefined();
     // b's, off its cooldown again inside a's stop (40 to 80), is noticed 20 later as ever: on 60 to be pressed as the
     // stop ends, on 90 after it.

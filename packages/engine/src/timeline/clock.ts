@@ -12,6 +12,12 @@ import { ofCast, onOperator, shiftClock } from "./schedule.ts";
 import { engineReading, readingOf } from "../assumptions.ts";
 import { COMBO_CURVE, curveScales } from "./curves.ts";
 
+/** How many frames an ultimate keeps every other from starting: its cinematic's, or its stop's where the timing names none; 0 for any other skill. */
+export function showLength(timing: SkillTiming): number {
+  if (timing.specification !== 5) return 0;
+  return timing.showFrames ?? Math.max(0, ...timing.slowdowns.map((x) => x.from + x.scales.length));
+}
+
 /**
  * A skill's global slow-downs (docs/design/timeline.md "Time"): the world (enemy
  * statuses and timers, every buff, combo windows, SP regen, energy blocks)
@@ -19,10 +25,12 @@ import { COMBO_CURVE, curveScales } from "./curves.ts";
  * action) lose the frames the slow-down takes; cooldowns run on. Where
  * slow-downs overlap the lowest scale counts, so each loses only what the
  * new one adds. An ultimate's time stop doesn't hold an operator whose own
- * ultimate's time stop covers that frame (an interim from one log:
- * e82d45c46040, Arcane's ultimate at 5455 ms inside Si's from 5096 ms; Si's
- * slashes land at her kit's frames, unheld, and her stop's ignoreTargets
- * name the "dazhao" group; in-game test 18). Modelled as shifting
+ * ultimate's time stop covers that frame. In a simulation that is a stop's
+ * last frames after its cinematic (showLength); in a replayed fight also the
+ * ultimates the placement leaves over each other (engine assumption
+ * ultimate-in-stop; e82d45c46040, whose Si's slashes land at her kit's
+ * frames under Arcane's stop, is the open case against it). The stops'
+ * ignoreTargets name the "dazhao" group. Modelled as shifting
  * everything after the slow-down's start by the lost frames: exact for a
  * stop, and for a partial slow-down after it ends.
  */

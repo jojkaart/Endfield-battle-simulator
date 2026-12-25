@@ -45,6 +45,8 @@ pub struct Skill {
     pub ends: Vec<Frame>,
     pub slowdowns: Vec<Slowdown>,
     pub slows_as: SlowdownKind,
+    /// How many frames an ultimate's cinematic takes; 0 for any other skill.
+    pub show: Frame,
     /// On this frame the slow-downs end that a reset ends.
     pub resets: Option<Frame>,
     pub chain: Chain,

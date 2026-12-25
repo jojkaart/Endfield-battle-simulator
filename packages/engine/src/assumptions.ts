@@ -353,10 +353,10 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     id: "ultimate-in-stop",
     test: "18",
     simulationOnly: true,
-    question: "Does an ultimate start while another ultimate's time stop runs (timing.ts ultimateStopOver)?",
+    question: "Does an ultimate start while another ultimate's cinematic runs, about as long as its time stop (timing.ts showOver)?",
     default: "waits",
     readings: {
-      waits: "no: it starts once the stop is over, so a team's stops come one after the other (the logs, round 124)",
+      waits: "no: it starts once the cinematic is over, so a team's stops come one after the other (the logs, round 124)",
       overlaps: "yes: both stops run at once and hold the others only for their union (the engine until round 124)",
     },
   },

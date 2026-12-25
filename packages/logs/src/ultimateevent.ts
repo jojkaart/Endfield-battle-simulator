@@ -49,14 +49,15 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
   const atItsEnd = (why: string) => ({ start: Math.round(from), rule: `at its stop's end (${why}): started ${(length / 1000).toFixed(2)} s before` });
   if (covering.length === 0) return atItsEnd(`no hit in the ${(length / 1000).toFixed(2)} s before it, another's at it or inside the stop a start there would make`);
   // Logged at the very end of the stop that covers it (within EDGE_MS), it waited for that stop's end to be logged, as a
-  // press during a stop is: it was pressed inside that stop and ran beside it, its own stop overlapping (4d60e7fe92c2:
-  // Zhuang Fangyi's at 157421 ms, Liino's stop ending at 157.47 s; her Empyrean basic attacks land from 158379 ms and
-  // Liino's song beats at 158.66 and 160.03 s, which a stop of 2.6 s from the event would have held). It starts a frame
-  // after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
+  // press during a stop is, so its own stop didn't come after it (4d60e7fe92c2: Zhuang Fangyi's at 157421 ms, Liino's
+  // stop ending at 157.47 s; her Empyrean basic attacks land from 158379 ms and Liino's song beats at 158.66 and
+  // 160.03 s, which a stop of 2.6 s from the event would have held). Read as beside the covering one; in the game it was
+  // before it (engine assumption ultimate-in-stop: 152.32 to 154.84 s has room for it), which nothing here moves yet. It
+  // starts a frame after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
   const atEnd = covering.find((x) => Math.abs(((x.start + x.scales.length) * 1000) / FPS - lc.t) <= EDGE_MS);
   if (atEnd) return { start: Math.round(from), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers half of its own: its own stop's end too` };
   // Another's hit well inside the stop a start at the event would make says the world ran there: the event is its own
-  // stop's end, most of which ran beside the covering one (round 124, f00dc9b7c13a: Laevatain's at 60.78 s, Camille's
+  // stop's end, most of which is read as beside the covering one (round 124, f00dc9b7c13a: Laevatain's at 60.78 s, Camille's
   // stop ending at 60.67 s, the team's hits from 0.33 s after it; 04d401ad257e: Purrchena's at 139.87 s, Catcher's hits
   // 1.67 s after it, her own projectile at 1.59 s, her stop 2.30 s; 458b03609665 223.17 s has no hit for 2.14 s after the
   // event, so there it is the press). Well inside: past LATE_WRITE_MS.

@@ -17,7 +17,7 @@
 // (the engine's own teammate attacks stand for them), nor a follow-up the engine casts itself.
 
 import {
-  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, predicateWords, readingOf, replayEvent, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, unavailableBy, windowCombos, windowKey, windowOpen, windowsAhead,
+  advance, allActions, attackInputSkill, applyNow, chainSteps, COMBO_WINDOW_FRAMES, FPS, createContext, earliestStart, enemyOnlyOpener, forceComboWindow, init, kitSkill, landedTotal, needsWindow, parseReactionEvent, predicateWords, readingOf, replayEvent, showOver, simulationCritMode, skillAvailable, skillCosts, spAt, spCostAt, startGateWords, unavailableBy, windowCombos, windowKey, windowOpen, windowsAhead,
   type ClockHold, type GameData, type LandedHit, type RotationAction, type SkillType, type TimelineContext, type TimelineScenario, type TimelineState,
 } from "@efsim/engine";
 import type { LogBuffReplay } from "./logcheck.ts";
@@ -56,9 +56,9 @@ export interface UnaidedIcon {
 }
 
 /** The gate that held a press past its logged frame (or past its operator's previous press). */
-export type UnaidedGate = "cooldown" | "lock" | "sp" | "energy" | "window" | "queue" | "control" | "other";
+export type UnaidedGate = "cooldown" | "lock" | "sp" | "energy" | "window" | "queue" | "show" | "control" | "other";
 
-export const UNAIDED_GATES: readonly UnaidedGate[] = ["cooldown", "lock", "sp", "energy", "window", "queue", "control", "other"];
+export const UNAIDED_GATES: readonly UnaidedGate[] = ["cooldown", "lock", "sp", "energy", "window", "queue", "show", "control", "other"];
 
 /** One logged press in the unaided simulation. */
 export interface UnaidedPress {
@@ -502,6 +502,8 @@ function gateAt(ctx: TimelineContext, st: TimelineState, p: Pending, from: numbe
     const ahead = windowsAhead(ctx, at, p.operator, p.skillId, from);
     if (ahead.length) return { gate: "queue", words: `older icons up: ${ahead.join(", ")}`, ahead };
   }
+  const over = skill.kind === "ultimate" ? showOver(ctx, at, from) : from;
+  if (over > from) return { gate: "show", words: `another's ultimate, whose cinematic runs to frame ${over}` };
   return { gate: "other", words: "a later gate" };
 }
 

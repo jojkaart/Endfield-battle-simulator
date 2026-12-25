@@ -489,7 +489,7 @@ export interface InTurnRecord {
  * stop overlaps another operator's ultimate stop moved to where the game played them in turn (inTurnStart): in time
  * order, against the stops of the placement as moved so far (a pair moves one of its two: fc63a2001251's Gilberta, not
  * Perlica, whose own start then stands). Then the pairs still over each other, from the last back, where the log leaves
- * the first its one place right before the second's (turnsBefore: however the first was placed, chains too).
+ * the first its one place right before the second's (turnsBefore, chains too).
  */
 function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement {
   const sorted = [...fx.hits].sort((a, b) => a.t - b.t);
@@ -548,10 +548,13 @@ function inTurn(data: GameData, fx: LogFixture, placement: Placement): Placement
       })
       .sort((a, b) => a.start - b.start);
   const over = (a: UltimateTurn, b: UltimateTurn) => a.cast.operator !== b.cast.operator && Math.min(a.start + a.length, b.start + b.length) - Math.max(a.start, b.start) > msOf(TURN_SHARED_FRAMES);
+  // Placed from a cast event or at another's stop, as above: that evidence stands.
+  const settled = (x: UltimateTurn) => x.cast.fromEvent === true || x.cast.beforeStop !== undefined;
   for (const last of turns().map((x) => original(x.cast)).reverse()) {
     const all = turns();
     const next = all.find((x) => original(x.cast) === last) as UltimateTurn;
-    for (const x of all.filter((y) => y.start <= next.start && y !== next && over(y, next)).reverse()) {
+    if (settled(next)) continue;
+    for (const x of all.filter((y) => !settled(y) && y.start <= next.start && y !== next && over(y, next)).reverse()) {
       // Either of the two may be the first.
       const starts = turnsBefore(x, next, all, sorted) ?? turnsBefore(next, x, all, sorted);
       if (!starts) continue;

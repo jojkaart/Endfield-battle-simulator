@@ -147,7 +147,7 @@ interface CoreState {
   readonly cooldowns: { readonly over: readonly number[] };
   readonly limits: { readonly waiting: readonly { readonly trigger: number; readonly until: number; readonly on: "Anything" | { readonly By: number } | { readonly Of: number } }[] };
   readonly windows: { readonly open: readonly (OpenWindow | null)[] };
-  readonly stops: { readonly running: readonly { readonly start: number; readonly length: number }[] };
+  readonly stops: { readonly running: readonly { readonly start: number; readonly length: number }[]; readonly show_over: number };
 }
 
 interface Acting {
@@ -332,6 +332,8 @@ interface State {
   /** By operator and the skill or trigger that gave it, so far. */
   readonly spGiven: readonly (readonly [from: string, amount: number])[];
   readonly spLost: number;
+  /** The frame the last ultimate's cinematic is over. */
+  readonly show: number | null;
   /** What the kits count. */
   readonly stacks: readonly number[];
   readonly stagger: readonly (number | null)[];
@@ -387,6 +389,7 @@ function engineWords(state: TimelineState, names: Names): State {
     // Its sources are "hit <skill> <hit>" and "kit:<trigger>".
     spGiven: together(Object.entries(state.spGained).flatMap(([operator, given]) => Object.entries(given).map(([source, sp]) => [`${operator} ${/^hit (\S+)|^kit:(.*)/.exec(source)?.slice(1).join("")}`, sp] as const))),
     spLost: state.spOverflow,
+    show: state.showUntil > state.frame ? state.showUntil : null,
     stacks: names.stacks.map(({ owner, id }) => state.stacks[owner]?.[id] ?? 0),
     stagger: [state.stagger.poise, state.stagger.until ?? null],
     stops: state.slowdowns.map((x) => ({ start: x.start, end: x.start + x.scales.length })).filter((x) => x.end > state.frame).map((x) => `${x.start} to ${x.end}`).sort(),
@@ -463,6 +466,7 @@ function coreWords({ endState, statistics }: Report, names: Names): State {
     sp: [spAtEnd(state), state.sp.returned],
     spGiven: together(sp.map(({ source, amount }) => [`${names.operators[names.spSources[source]?.operator ?? -1]} ${names.spSources[source]?.from}`, amount])),
     spLost: sp.reduce((sum, { lost }) => sum + lost, 0),
+    show: state.stops.show_over > now ? state.stops.show_over : null,
     stacks: state.stacks.counts,
     stagger: [state.stagger.bar, state.stagger.staggered_until],
     stops: state.stops.running.map((x) => ({ start: x.start, end: x.start + x.length })).filter((x) => x.end > now).map((x) => `${x.start} to ${x.end}`).sort(),

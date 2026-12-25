@@ -942,9 +942,9 @@ describe("timeline: an ultimate's time stop", () => {
     expect(advance(ctx, both, 30).sp).toBeCloseTo(both.sp + SP.perSecond, 6);
   });
 
-  it("starts an ultimate once another's stop is over (engine assumption ultimate-in-stop)", () => {
+  it("starts an ultimate once another's cinematic is over, 58 of its stop's 61 frames (engine assumption ultimate-in-stop)", () => {
     const two = [{ operator: op, skill: L + "ultimate_skill" }, { operator: g, skill: "chr_0013_aglina_ultimate_skill", at: 0 }];
-    expect(runTo(two, 61).s.slowdowns.filter((x) => x.ultimate).map((x) => [x.start, x.exempt])).toContainEqual([61, g]);
+    expect(runTo(two, 61).s.slowdowns.filter((x) => x.ultimate).map((x) => [x.start, x.exempt])).toEqual([[0, op], [58, g]]);
   });
 });
 

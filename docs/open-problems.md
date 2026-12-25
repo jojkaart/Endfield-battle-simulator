@@ -7894,31 +7894,37 @@ on Twilight's own clock, about 17 s from the press).
 
 ## Ultimates still over each other (round 124)
 
-An ultimate starts only once no other's stop runs (engine assumption `ultimate-in-stop`, its evidence there), so every
-pair the placement leaves over each other (tests/logcasts-stops.test.ts's list) is misplaced. logcasts.ts turnsBefore put
-seven pairs in turn. What stands in the way of the rest (quiet: a stretch of the log without hits):
+An ultimate starts only once no other's cinematic runs (engine assumption `ultimate-in-stop`: every pair by hand there),
+so every pair the placement leaves over each other (tests/logcasts-stops.test.ts's list, 11) is misplaced. logcasts.ts
+turnsBefore put seven pairs in turn. Where the rest should stand, and what keeps the placement from it:
 
-- **Liino's late hits read as a second ultimate:** 11 of her 43 placed ultimates come 1.1 to 5.0 s after
-  her last one (2ca3 three times, 9d9b twice, 2de9, 7910, 8915, 9c6e, a7a7, d774), which no energy bar allows, and
-  Snowshine's twice in 04d4; no other operator's. Her soundwaves and her finale (frame 116) wait behind a teammate's
-  ultimate pressed right after hers; with the two teammates' stops placed over each other the wait is too long for her
-  running cast, and a new one is made whose stop stands where the teammate's should. d774: her finale comes 4.59 s after
-  her stop, 1.3 s by its frame, and Arcane's and Perlica's stops, each quiet by itself (119.13–120.85 and 120.95–122.67
-  s), take the other 3.34 s. So 7910 55.1 s, 9c6e, a7a7 and part of 2ca3's opening are pairs with an ultimate that never
-  was. The replay skips most of these casts for want of energy; their stops still hold the placement's clocks. **Fix, not
-  tried:** the turns before the joins, or no second ultimate of an operator within her energy's time.
-- **4a64 23.1 s:** Rossi's, Si's and Gilberta's stops (5.57 s) in 5.51 s of quiet, but Rossi's and Si's first hits come
-  a frame after the last stop's end, 5 and 6 of their frames early.
-- **4a64 67.1 s:** 3.83 s of stops in 3.70 s of quiet. **cb92 60.4 s:** Arcane's would fit 57.55–59.33 s, 0.8 s before
-  her hits say. **b6aa:** Si's fits 32.76–35.30 s (her event at 35.30 s, the stop's end) and Arcane's 35.30–36.98 s, but
-  Si's first hit comes 0.2 s later than that leaves, a combo of Arcane's between. **2ffa:** four ultimates, 7.9 s of
-  stops in the 7.0 s quiet before 57.53 s; the first's may be the 1.77 s from 48.76 s.
+- **b6aa 35.4 s:** Si 33.36–35.30 s, Arcane 35.41–36.98 s. Si's first slash at 37.56 s says 0.2 s later: a combo's
+  slow-down of Arcane's (37.27 s) and its hidden hold lie between. **cb92 60.4 s:** Arcane's in the quiet 57.55–59.33 s,
+  Tangtang's in 59.43–63.14 s; hidden stops of combos between.
+- **4a64:** 23.1 s, Rossi's, Si's and Gilberta's stops (5.57 s) in 5.48 s: Rossi's and Si's first hits come a frame after
+  the last stop's end, 5 and 6 of their frames early. 67.1 s: Si's from Gilberta's stop's end at 65.28 s, with Gilberta's
+  hit at 65.55 s inside it. 62.0 s is 2 frames.
 - **d9e5's opening:** everything before the first hit (4.42 s) is quiet, so nothing decides it (moving Gilberta's to 0.69
-  s made it worse, docs/tried/2026-11-25-in-turn-chains.diff). 04d4 135.9 s and 4a64 62.0 s are 2–4 frames.
+  s made it worse, docs/tried/2026-11-25-in-turn-chains.diff). **2ffa:** four ultimates, 7.9 s of stops in the 7.0 s
+  quiet before 57.53 s; the first's may be the 1.77 s from 48.76 s.
+- **Ultimates known only by an event** aren't put in turn at all: f00d's Laevatain, 4d60's Zhuang Fangyi, dbae's Xaihi.
+  f00d in turn (Camille 56.19–58.62 s, Laevatain 58.62–60.78 s) goes −0.5 → +0.1% and its dropped hold bounds 10 → 5; the
+  same crude edit for all three made 4d60, 04d4 and dbae worse. **Not tried:** a multi-hit ultimate's slashes as a second
+  clock for where it began.
+- **2ca3 15.8 s (Kay, Typhoeus)** doesn't fit in turn by 1.1 s, the one clear case against the rule. The log has a quiet
+  stretch of 4 s right after it and 8.5 s of hidden holds.
+- **9c6e 70.4 s:** Liino's is no ultimate: hits of a third target, whose keys' slots the other two's hits took.
 
-**A combo can be pressed inside a stop:** 56 combos and 4 battle skills start before a teammate's ultimate stop has ended
+**Fixed (round 124): a late hit read as a second ultimate.** 11 of Liino's 43 placed ultimates came 1.1 to 5.0 s after
+her last one and two of Snowshine's in 04d4: her soundwaves and finale wait behind the ultimate a teammate presses right
+after hers, too long for her running cast, and the new one's stop stood where the teammate's should. Such a landing now
+joins the cast before it when a new one would start inside the kit's cooldown (no kit shortens an ultimate's). An
+exception for a cast whose own event says it was pressed can't be read for Liino, whose song writes one on every beat,
+and Snowshine's two have none.
+
+**A combo can be pressed inside a stop:** 59 combos and 4 battle skills start before a teammate's ultimate stop has ended
 by their own frames, up to 1.3 s before, with their first landing well after the stop (`node
-scripts/probes/timing/ultimate-turns.ts --others --list`); 24 more land in the batch at its end, which says nothing. So
+scripts/probes/timing/ultimate-turns.ts --others --list`); 26 more land in the batch at its end, which says nothing. So
 only ultimates wait.
 
 **Open, f00d's clocks lose about 2 s before 65.6 s (round 124).** Laevatain's ultimate read at its press (58.73 s,
@@ -7926,8 +7932,8 @@ inside Camille's stop 58.37–60.67 s) took away the 2 s stop the replay had mad
 Artful Intent of 44.67 s now ends 1.8 s before the log's (its burst at 78.12 s −7%), Camille's wpn_lance_0015 Heat buff
 from 44.34 s is 3.04 s late (1.13 s before) and her ATK one from 49.22 s ends 4.49 s early (0.42 s before). It isn't
 in the Stagger after it: the log's runs 65.60 → 83.41 s allow at most 1.08 s more hold and Laevatain's 72.93 → 85.26 s
-at most 0.46 s. **Still possible:** the two ultimates' stops overlap for 1.93 s, and a buff already running may be held
-for both in full rather than for their union.
+at most 0.46 s. **The likely cause:** the two stops came one after the other (above), 1.93 s more of stop than the
+placement gives them.
 
 ## Arcane's Array Arcana on a knife edge (0206, b6aa): closed 2026-11-13
 

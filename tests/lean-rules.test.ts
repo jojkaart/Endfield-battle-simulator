@@ -322,11 +322,26 @@ describe("time standing still", () => {
     expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
   });
 
-  it("starts an ultimate only once the stops of those before it are over, and any other skill inside one", () => {
+  it("starts an ultimate only once the cinematics of those before it are over, and any other skill inside one", () => {
     const free: Act = { ...burst, energy: 0 };
+    const shown = (showFrames: number): Act => ({ ...free, timing: { ...slowdown(30), showFrames } });
+    const turns = (first: Act) => press({ a: { skills: { burst: first } }, b: { skills: { burst: free } } }, [["a", "ultimate"], ["b", "ultimate"], ["a", "ultimate"]]);
+    expect(turns(shown(24))).toEqual(["0 a.burst", "24 b.burst", "54 a.burst"]);
+    expect(turns(shown(36))).toEqual(["0 a.burst", "36 b.burst", "66 a.burst"]);
     const skills = { burst: free, strike, combo: { kind: "combo" } } as const;
     expect(press({ a: { skills }, b: { skills } }, [["a", "ultimate"], ["b", "ultimate"], ["a", "ultimate"]])).toEqual(["0 a.burst", "30 b.burst", "60 a.burst"]);
+    // A combo's slow-down holds no ultimate.
+    expect(press({ a: { skills: { combo: { kind: "combo", timing: slowdown(30) } } }, b: { skills } }, [["a", "combo"], ["b", "ultimate"]])).toEqual(["0 a.combo", "0 b.burst"]);
     for (const other of ["battle", "combo"] as const) expect(press({ a: { skills }, b: { skills } }, [["a", "ultimate"], ["b", other]])[1]).toBe(`0 b.${other === "battle" ? "strike" : other}`);
+  });
+
+  it("holds everyone for both stops where an ultimate starts inside the last frames of another's, its caster only after them", () => {
+    // a's stop from 10 to 40, its cinematic to 34, when b's starts, to 64.
+    const long: Act = { ...burst, hits: [{ at: 40 }, { at: 49 }, { at: 50 }], energy: 0, timing: { ...slowdown(30), showFrames: 24 } };
+    const a: Kit = { skills: { strike, burst: long }, buffs: [raises("second", 0.5, { duration: 1 })], triggers: [when("second", onCast("battle"), gives("second"))] };
+    const { landed } = play({ a, b: { skills: { burst: { ...burst, energy: 0 } } } }, [[0, "a.strike"], [10, "a.burst"], [34, "b.burst"]]);
+    // The buff's second is up on frame 30, held for the 54 frames.
+    expect(landed.filter(([, what]) => what.startsWith("a.burst"))).toEqual([[74, "a.burst 1", 1.5], [83, "a.burst 2", 1.5], [84, "a.burst 3", 1]]);
   });
 
   it("holds from a cast's later stop on what came up before it, and nothing where the cast ends or skips it", () => {

@@ -857,11 +857,15 @@ frozen. Also, in a video: is the SP bar (not full) visibly higher at the
 animation's end than at its start (regen runs: about a twentieth of the
 bar over 2 s), or unchanged (frozen, engine)?
 
-Two ultimates pressed together (since 2026-10-26) need no test any more:
-round 124 read from the logs that the second one starts when the first
-one's freeze has ended ([ultimate-in-stop](design/assumptions.md#ultimate-in-stop)).
-What they don't show is whether the game keeps a press made during the
-freeze or ignores it, a difference of a few tenths of a second.
+Two ultimates pressed together (since 2026-10-26): round 124 reads from the
+logs that the second one starts when the first one's cinematic has ended
+([ultimate-in-stop](design/assumptions.md#ultimate-in-stop)). All pairs but
+one fit that; 2ca3's Kay and Typhoeus at 15.8 s are 1.1 s short of the time
+it needs. **Investigated:** round 124, every pair by hand; that log has more
+time stops nobody explains, so it doesn't settle it. A video of two ready
+ultimates pressed as fast as possible would: does the second one's cinematic
+begin while the first one's still plays, and is a press made during the
+first one kept or ignored?
 
 The caster's own buffs are a second question. The engine freezes them too
 (only the caster's hits and action are exempt), but the data exempts the

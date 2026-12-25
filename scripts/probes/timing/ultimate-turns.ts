@@ -10,11 +10,12 @@
 //              allow from its end: they started before it, or inside it.
 // Run: node scripts/probes/timing/ultimate-turns.ts [--after | --others [--list]] [ids…]   (no replay: about a minute)
 // Round 124, 97 logs, the placement before it: of the 13 pairs that can be tested 8 within 0.1 s, of 1218 phantoms 89
-// (7%), median 2.36 s; misses 9c6e, 7910 (55 s), cb92 (60 s), 4a64 (0.25 s), 2ca3. Since then the placement moves those
-// 8 (logcasts.ts turnsBefore): `node scripts/at-commit.ts f87d8656 --run <this file>` prints the old pairs. --after: 388, 66 of them in the first 0.5 s after the stop (13
-// a tenth of a second), 26 in the next 0.5 s, 25 in the following 1 s, 25 and 28 in each second after that. --others:
-// 74 combos start more than 0.07 s before the stop's end by their own frames, 17 of them with that hit in the batch at
-// the end, which can be a hit held by the stop; the other 57 up to 1.3 s sooner (and three later hits of a long combo).
+// (7%; a pair is tried in both orders, a phantom in one, so 14% is the pairs' chance), median 2.36 s; misses 9c6e, 7910
+// (55 s), cb92 (60 s), 4a64 (0.25 s), 2ca3. Since then the placement moves those 8 (logcasts.ts turnsBefore): `node
+// scripts/at-commit.ts f87d8656 --run <this file>` prints the old pairs. With it, --after: 382, 72 of them in the first
+// 0.5 s after the stop, 26 in the next 0.5 s, 24 in the following 1 s, 27 and 28 in each second after that. --others: 59
+// combos and 4 battle skills start before the stop's end by their own frames, up to 1.3 s; 19 and 7 more land in the
+// batch at its end, which can be a hit held by the stop.
 import { loadGameData } from "@efsim/data";
 import { castTimeStops, devFixtures, placeHits } from "@efsim/logs";
 import { FPS } from "@efsim/engine";
