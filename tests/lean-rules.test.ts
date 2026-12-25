@@ -554,6 +554,19 @@ describe("a cast", () => {
     expect(press({ a: { skills: { jumps, combo } }, b: { skills: { breaks } } }, [["b", "battle"], ["a", "battle"], ["a", "combo"]], {}, "frames").at(-1)).toBe("4 a.combo");
   });
 
+  // The skill had come past a jump before the stop: it stands still past it, not before it (round 129's code review).
+  it("holds a skill off by a channel on the frame a stop found it on after a jump", () => {
+    const start = (channel: readonly [number, number], stop: number) => {
+      const jumps: Act = { kind: "battle", hits: [], timing: { channels: [{ from: channel[0], to: channel[1], cantCastSkill: true, cantSwitch: false }], jumps: [{ at: 4, to: 12, conditional: false }], exclusiveFrames: 100, durationFrames: 120 } };
+      const combo: Act = { kind: "combo", comboWindow: false, hits: [] };
+      const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(20).fill(0) }] } };
+      const wait: Act = { kind: "battle", hits: [{ at: stop }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
+      return press({ a: { skills: { jumps, combo } }, b: { skills: { wait, burst } } }, [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "combo"]], { durationFrames: 200 }, "frames").at(-1);
+    };
+    // On frame 5 it is on its frame 13, twelve short of the channel's end; on 14 on its frame 22, past it.
+    expect([start([6, 25], 5), start([0, 20], 14)]).toEqual(["37 a.combo", "14 a.combo"]);
+  });
+
   it("goes on with the attack chain in the next step's window, and else starts it anew", () => {
     const window = { from: 10, to: 25, skills: ["a.two"] };
     const skills = {

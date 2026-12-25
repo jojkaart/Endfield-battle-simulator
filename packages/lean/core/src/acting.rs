@@ -199,7 +199,7 @@ impl Acts {
         if let Some(acting) = &mut acts.running {
             acting.started += hold.frames;
             hold.delays(&mut acting.stopped_until);
-            acting.jumps.iter_mut().flatten().for_each(|jump| jump.on += hold.frames);
+            acting.jumps.iter_mut().flatten().for_each(|jump| hold.delays(&mut jump.on));
         }
         for step in &mut acts.chain {
             hold.delays(&mut step.from);

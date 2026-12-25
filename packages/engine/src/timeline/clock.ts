@@ -815,7 +815,7 @@ export function shiftOperator(st: TimelineState, operator: string, start: number
   return {
     ...st,
     scheduled: shiftClock(st.scheduled, (c, x) => onOperator(c, operator) && held(x), start, n, by),
-    ...(cur ? { acting: { ...st.acting, [operator]: { ...cur, frame: cur.frame + n, ...(cur.stoppedUntil !== undefined ? { stoppedUntil: later(cur.stoppedUntil) } : {}), ...(cur.skips ? { skips: cur.skips.map((k) => ({ ...k, at: k.at + n })) } : {}) } } } : {}),
+    ...(cur ? { acting: { ...st.acting, [operator]: { ...cur, frame: cur.frame + n, ...(cur.stoppedUntil !== undefined ? { stoppedUntil: later(cur.stoppedUntil) } : {}), ...(cur.skips ? { skips: cur.skips.map((k) => ({ ...k, at: later(k.at) })) } : {}) } } } : {}),
     ...(chain ? { chainNext: { ...st.chainNext, [operator]: { ...shift(chain), ...(chain.alternatives ? { alternatives: chain.alternatives.map(shift) } : {}) } } } : {}),
   };
 }
