@@ -200,14 +200,6 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    18). It costs the driver a look more at a jump. Pinned:
    tests/policy-stepping.test.ts "looks where a jump lands".
 
-7. **An ultimate logged at another stop's end ends later than its event** (round 124, its code review). Where another
-   operator's stop that covers half of an ultimate's own ends within 0.1 s of its cast event, packages/logs
-   ultimateevent.ts `ultimateEventRead` starts it a frame after that stop, though the event is its own stop's end: with
-   the longer own stop, the replay's runs on past the event, over the hits that proved the world ran (made up: 47 frames
-   covering 2.6 s, 1.0 s past it). One development cast: 4d60's Zhuang Fangyi at 157.42 s, 0.15 s. **Fix:**
-   docs/tried/2026-12-25-ultimate-event-at-end-clamp.diff (its start is the event less its stop's length); 4d60 plain
-   989 → 991, damage +1.7 → +1.5%, no other log. Pinned: tests/query.test.ts.
-
 ## Mimino (game 1.7.2): her first logs (batch 6, 2026-12-18)
 
 Four logs with her (the only usable ones among 20 screened exports: ZMDLogs has no profile list of her yet),

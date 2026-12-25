@@ -229,9 +229,8 @@ describe("a cast event's place in its stop (round 11, placement leads report poi
     // A hit up to 300 ms after a real press can be a late write; with nothing else inside, the event is the press.
     expect(read([200, length + 100]).start).toBe(t);
     expect(read([length + 100]).start).toBe(t);
-    // Within 0.1 s of Arcane's stop's end it is read as begun a frame after her stop, so it runs on past the event: known
-    // model error "An ultimate logged at another stop's end ends later than its event" (docs/open-problems.md).
-    expect(read([400, 700], 80).start).toBeGreaterThan(t - length + 900);
+    // Within 0.1 s of Arcane's stop's end it is its own stop's end too.
+    expect(read([400, 700], 80).start).toBe(Math.round(t - length));
   });
 
   it("is in `zmdlogs instances` for a skill that stops the world, with the event's log time from the placed start", () => {

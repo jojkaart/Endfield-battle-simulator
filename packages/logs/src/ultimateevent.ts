@@ -54,7 +54,7 @@ export function ultimateEventRead(data: GameData | undefined, lc: { readonly t: 
   // Liino's song beats at 158.66 and 160.03 s, which a stop of 2.6 s from the event would have held). It starts a frame
   // after the covering stop does, so that one's caster runs on to its own stop's end (clock.ts slowDown).
   const atEnd = covering.find((x) => Math.abs(((x.start + x.scales.length) * 1000) / FPS - lc.t) <= EDGE_MS);
-  if (atEnd) return { start: Math.max(Math.round(from), Math.round(((atEnd.start + 1) * 1000) / FPS)), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers its own: pressed inside it, started a frame after it` };
+  if (atEnd) return { start: Math.round(from), rule: `at the end of ${atEnd.operator}'s ${atEnd.skillId} stop, which covers half of its own: its own stop's end too` };
   // Another's hit well inside the stop a start at the event would make says the world ran there: the event is its own
   // stop's end, most of which ran beside the covering one (round 124, f00dc9b7c13a: Laevatain's at 60.78 s, Camille's
   // stop ending at 60.67 s, the team's hits from 0.33 s after it; 04d401ad257e: Purrchena's at 139.87 s, Catcher's hits

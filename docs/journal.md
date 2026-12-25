@@ -35,8 +35,10 @@ ultimate, placed 2 s late.
   the two ultimates' stops overlap (docs/open-problems.md "f00d's clocks").
 - The review (another agent) found that a start clamped to the other
   stop's start let the new stop run past the event; fixed with a made-up
-  case as a test. The older branch beside it does the same: known model
-  error 7, its fix kept in docs/tried/.
+  case as a test. The older branch beside it (logged at the other stop's
+  end) did the same and takes the same fix: one cast, 4d60's Zhuang Fangyi
+  at 157.42 s, plain 989 → 991, damage +1.7 → +1.5%; no other development
+  log and no hold-out moves.
 
 ## 2026-12-25: Round 124: the bosses' interrupted weaknesses, read from the data
 
