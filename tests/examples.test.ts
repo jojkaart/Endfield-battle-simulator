@@ -4,8 +4,8 @@
 // scans: examples/
 //
 // These are a REGRESSION BASELINE, not values with provenance (docs/design.md principle 11): nothing here says the
-// numbers are right, only that they haven't moved. A change that moves one must be deliberate: regenerate with
-// `npm run snapshots:update` (EFSIM_UPDATE_SNAPSHOTS=1) and commit the snapshot's diff with the reason.
+// numbers are right, only that they haven't moved. A change that moves one must be deliberate: write this file alone
+// (UPDATE: seconds, no lock) and commit the snapshot's diff with the reason.
 
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
@@ -15,7 +15,11 @@ import { afterAll, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { EngineError, FPS, simulate, type LandedHit } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { Snapshot, UPDATE_HINT, UPDATING } from "./snapshot.ts";
+import { Snapshot, UPDATING } from "./snapshot.ts";
+
+/** Round 127 (theme 20): the narrow update, named by the failure itself; three rounds had found it by reading the code. */
+const UPDATE = "EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/examples.test.ts";
+const UPDATE_HINT = `if the change is deliberate, \`${UPDATE}\` writes this snapshot alone, in seconds: commit its diff with the reason`;
 
 const dir = join(resolve(dirname(fileURLToPath(import.meta.url)), ".."), "examples");
 const files = readdirSync(dir).filter((f) => f.endsWith(".scenario.json")).sort();
@@ -54,7 +58,7 @@ describe("example scenarios against their snapshot (a regression baseline, not v
       r = simulate(data, readScenario(join(dir, file)));
     } catch (e) {
       // A timing change that leaves a step unable to start: the example's rotation is repaired by a command, not by hand.
-      if (e instanceof EngineError) throw new Error(`${file} no longer plays (${e.message}): \`npm run -s efsim -- repair examples/${file} --write\`, then \`npm run snapshots:update\``, { cause: e });
+      if (e instanceof EngineError) throw new Error(`${file} no longer plays (${e.message}): \`npm run -s efsim -- repair examples/${file} --write\`, then \`${UPDATE}\``, { cause: e });
       throw e;
     }
     const lines = [...r.hits].sort((a, b) => a.frame - b.frame).map(line);

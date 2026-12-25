@@ -39,7 +39,10 @@ Part of the [design](../design.md): Fixtures, tests, snapshots and the accuracy 
   snapshots:update` (scripts/snapshots.ts: every snapshot emptied and
   written again with `EFSIM_UPDATE_SNAPSHOTS=1`, so the result depends only
   on the code), and the file's diff goes in the commit with the reason.
-  At its end it runs the other test files that read a changed log's
+  The examples' or the kits' file alone, for a commit in the middle of a
+  branch: `EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/examples.test.ts`
+  (or tests/kits.test.ts), seconds and no lock; the test's failure names it.
+  At its end snapshots:update runs the other test files that read a changed log's
   fixture (round 10: a feature test pinning one log's total failed only
   at premerge); a failure there makes the run "fail" with the snapshots
   kept.
