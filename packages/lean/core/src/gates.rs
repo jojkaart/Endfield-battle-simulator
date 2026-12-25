@@ -75,11 +75,11 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })
     };
-    // A stop moves the running skill's start by all it takes at once: where the skill really is adds what is still to
-    // take.
+    // A stop moves the running skill's start and the jumps it took by all it takes at once: where the skill really is,
+    // it shows on the frame that adds what is still to take.
     let still = || fight.stops.still_to_take(model, Some(skill.operator), Some(acting.cast), fight.now);
     let held_off = running.held_off.iter().any(|x| {
-        let reached = playing + rounded(still());
+        let reached = acting.skill_frame(fight.now + rounded(still()));
         x.from <= reached && reached < x.until && !(x.but_ultimates && skill.kind == SkillKind::Ultimate)
     });
     let free = skill.priority > running.priority || acting.free_from(model) <= fight.now || goes_over();

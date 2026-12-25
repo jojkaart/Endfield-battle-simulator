@@ -488,9 +488,9 @@ function ownSlowdownWords(t: SkillTiming, late: number): string {
 }
 
 /**
- * What the stops running at a frame are still to take from an operator's action. A stop moves the action's start by all it
- * takes at once, so its playhead falls back and climbs again: the frame it really is on is the playhead plus this
- * (round 129).
+ * What the stops running at a frame are still to take from an operator's action. A stop moves the action's start and the
+ * jumps it took by all it takes at once, so its playhead falls back and climbs again: the frame it really is on is the
+ * playhead this much later (round 129).
  */
 export function stillHeld(st: TimelineState, operator: string, cur: Acting, frame: number): number {
   return Math.round(stillToTake(st.slowdowns, operator, cur.cast ?? -1, frame));
@@ -503,7 +503,7 @@ export function stillHeld(st: TimelineState, operator: string, cur: Acting, fram
 export function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: { readonly from: number; readonly to: number }, frame: number): number {
   for (let f = frame; ; f++) {
     const still = stillHeld(st, operator, cur, f);
-    const at = playheadOf(cur, f) + still;
+    const at = playheadOf(cur, f + still);
     if (at < channel.from || at >= channel.to) return f;
     if (still === 0) return actionFrame(cur, channel.to);
   }

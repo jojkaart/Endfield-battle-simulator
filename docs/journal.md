@@ -83,7 +83,12 @@ and the example teams by at most 0.08%, within their noise. Jumps and windows
 still read the fallen-back frame: known model error 9. The code review found
 that a stop also moved the jumps its skill had already taken, so it counted as
 not jumped inside the stop, both ways wrong (Ardelia's and Purrchena's ultimates
-can meet it); they stay now, in both engines. Alone, that moves no log and no unaided fight.
+can meet it). Leaving the jump's frame where it was mends that but lets a
+teammate attack a stop's length too early, whose pause counts from the jump
+(`lean.ts random --made-up --paths` found it, seed 242); so the jump still moves
+with the skill's start, and the frame the skill is on is read as much later as
+the stops are still to take. Both forms mend the same cells of the review's
+1,152 (46 left, all slow-downs that aren't a full stop). ALONEGAP
 
 **3. Perlica's chain (known model error 3).** The plan's field is not needed (the
 review): no attack is free before the game keeps its next step's input
