@@ -1,6 +1,6 @@
 // efsim slot, who fits a slot of a team (cli slot.ts; docs/design/rules.md "Who fits this slot"): a list for another in
 // the slot, the fight with them there, the roster, what is said of a gap, and which lists the searches begin with. The
-// searches themselves are stood in for here: tests/guided-search.test.ts and its like have those.
+// searches themselves are stood in for here: tests/rule-searches.test.ts has those.
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
