@@ -197,6 +197,8 @@ One commit of docs. Each cost its report an hour or more, or a wrong conclusion:
   docs/friction-done/2026-12-24-backlog-after-round-110.md point 28,
   docs/friction-done/2026-12-25-round-130-team-pages.md point 5
 
+Closed by round 135, b6f0f26c (rules.md, review.md, tests.md) and f158920d (assumptions.md): the four sentences stand there.
+
 ## 14. `efsim slot` forgets what it ranked and what it cost
 
 - **What happened:** going on from a folder ranks every start again: 74 s for four rows, 9 min for a whole roster, and it

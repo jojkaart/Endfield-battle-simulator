@@ -235,7 +235,7 @@ Its timeline: 0<!--ink-melt 60s-->.
   });
 
   it("says by its rules which list of a file is another than at its last fill, and which is the same and lost over 1%", () => {
-    const forms = "@scenario examples/ink-melt\n@seeds 2 from 5\n# list\nfile: examples/ink-melt.rules.json\n# list-old\nfile: d263f94e:examples/ink-melt.rules.json\n# less\n= list\n-3 Si.u Laevatain.u";
+    const forms = "@scenario examples/ink-melt\n@seeds 2 from 5\n# list\nfile: examples/ink-melt.rules.json\n# list-old\nfile: d263f94e:examples/ink-melt.rules.json\n# less\n= list\nopener: Wulfgard.b";
     const again = (text: string) => {
       const one = page(text, forms);
       return Object.fromEntries(one.write(one.filled("code at abc", true)).map(({ what, lines }) => [what.replace(/[ ,;?(].*/, ""), lines]));
@@ -246,7 +246,8 @@ Its timeline: 0<!--ink-melt 60s-->.
     // Ink Melt's list was another at that commit; what it deals isn't the same list's loss.
     const { these = [], ...others } = again(`<!-- x; code at d263f94e with uncommitted changes; made of lists=0 -->\n${words}`);
     expect(these[0]).toBe("list:");
-    expect(these.slice(1).join("\n")).toMatch(/^ {2}rule \d+ (removed|added): When /m);
+    expect(these[1]).toMatch(/^ {2}opener: Ardelia's battle skill, then Si's battle skill, then Laevatain's battle skill → /);
+    expect(these.slice(2).join("\n")).toMatch(/^ {2}rule \d+ (removed|added): When /m);
     expect(Object.keys(others)).toEqual(["the"]);
     expect(again(`<!-- x; code at 0000000; made of lists=0 -->\n${words}`)).toMatchObject({ these: ["list:", expect.stringMatching(/0000000 isn't a commit/)] });
   });
