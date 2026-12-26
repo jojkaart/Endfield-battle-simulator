@@ -12,7 +12,8 @@ tests without reading the code. The owner asked for a review of both where it ma
 | a changed engine rule; a kit that needs a new feature; a script other work relies on | no | yes |
 | kits within the features there are, rule lists, examples, docs, probes, snapshots | no | no: their own checks decide |
 
-In doubt, the code review. A round that skips a step the table asks for says so in its hand-back, with why.
+In doubt, the code review. A round that skips a step the table asks for says so in its hand-back, with why. A study is
+handed in only once each command its document names was run and the document's numbers found in what it prints.
 
 ## The steps
 
