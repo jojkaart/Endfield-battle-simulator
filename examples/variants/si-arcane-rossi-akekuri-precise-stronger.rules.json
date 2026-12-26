@@ -1,0 +1,16 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Si, Arcane, Rossi, Akekuri, a candidate for Mimino's slot in the owner's team, for the player with fast reactions, the stronger version that asks more (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot?\"). Round 135 (2026-12-26), from efsim slot with the owner's build of Arcane: beside the plain one it watches the Stagger bar, the Solidification and the Vulnerable stacks. The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Rossi", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"stagger": {"below": 50}}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"buff": {"operator": "Si", "buff": "artful_intent"}}, {"not": {"status": "solidification"}}]}, "do": {"operator": "Rossi", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
+    {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"stagger": {"atLeast": 50}}, {"vulnerable": {"below": 3}}]}]}, "do": {"operator": "Si", "cast": "battle"}}
+  ]
+}

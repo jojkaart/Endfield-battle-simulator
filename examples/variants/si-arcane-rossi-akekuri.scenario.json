@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Si, Arcane, Rossi, Akekuri: Arcane in Mimino's slot (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Arcane P0, the Estella team's build, placeholder gear at full artifice. Full ultimate energy at the start. For rule lists only (efsim rules with si-arcane-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
+  "description": "Si, Arcane, Rossi, Akekuri: Arcane in Mimino's slot (docs/teams/si-mimino-rossi-akekuri.md \"Is Mimino the best for her slot? (round 88)\"). Si, Rossi and Akekuri as examples/si-mimino-rossi-akekuri.scenario.json; Arcane P0, the owner's build as in the Estella team (the accessories' Intellect lines at artifice 0: Intellect just below Will, WILL mode). Full ultimate energy at the start. For rule lists only (efsim rules with si-arcane-rossi-akekuri.rules.json, or -precise.rules.json): no timeline rotation.",
   "team": [
     {
       "operator": "chr_0036_jsspsi",
@@ -98,7 +98,7 @@
           "id": "item_equip_t4_suit_usp02_edc_03",
           "artifice": [
             3,
-            3,
+            0,
             3
           ]
         },
@@ -106,7 +106,7 @@
           "id": "item_equip_t4_suit_usp02_edc_03",
           "artifice": [
             3,
-            3,
+            0,
             3
           ]
         }

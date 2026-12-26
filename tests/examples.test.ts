@@ -100,11 +100,6 @@ const OTHER_GEAR: readonly { readonly teams: RegExp; readonly operators: readonl
   { teams: /-new-gear/, operators: ["Si", "Rossi"], why: "what to farm next (docs/teams/si-mimino-rossi-akekuri.md)" },
   { teams: /^ink-melt/, operators: ["Si"], why: "efsim gear's pick for a team the owner doesn't play (docs/teams/ink-melt.md)" },
   { teams: /^typhoeus-arcane-int/, operators: ["Arcane"], why: "the logs' loadout for INT mode, which is what this variant asks" },
-  {
-    teams: /^(estella-si-akekuri-arcane|typhoeus-arcane-liino-|si-mimino-rossi-arcane)/,
-    operators: ["Arcane"],
-    why: "the owner's own artifice, Intellect just below Will (2026-11-15); the roster's file has her at full artifice, which round 135 reported",
-  },
 ];
 
 describe("the owner's builds, one for each operator (examples/roster.json)", () => {

@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at b7bebdac with uncommitted changes; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=b21f648ece builds=930bdbf628 player=b4c416fd1a kits=4e0c1cbebb core=f288fa54ac -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from si-mimino-rossi-akekuri.forms; code at 31c5c623 with uncommitted changes; seeds 512 from 400001, 128 from 400001, 256 from 31001, 128 from 31001, 32 from 500001; made of lists=c10752181a builds=8305c08a5a player=b4c416fd1a kits=fe9449218e core=f288fa54ac -->
 # Si, Mimino, Rossi, Akekuri (the owner's team, 2026-12-21)
 
 **In short** (round 126, 2026-12-25): new lists, found with one ultimate at a time.
@@ -587,15 +587,16 @@ SP a second: 14.9<!--gilberta casual SP--> (casual) and 15.3<!--gilberta-fast ti
 
 **No: Gilberta is, with +12.7%<!--gilberta/mimino casual--> for a casual player.** Five candidates
 for the slot, Si, Rossi and Akekuri unchanged, each with lists of its own for
-each player, all searched in round 126 with one ultimate at a time; the owner's builds.
+each player, searched in round 126 with one ultimate at a time (Arcane's in round 135);
+the owner's builds.
 DPS over 300 s, both starts, 512 seeds from 400001, against Mimino's:
 
 | In the slot | casual | full / from zero | fast (0.3 s) | full / from zero | Lists |
 |---|---|---|---|---|---|
 | **Gilberta** (P2) | **75,249<!--gilberta casual--> (+12.7% ± 0.3<!--gilberta/mimino casual-->)** | +13.2%<!--gilberta/mimino casual full--> / +12.3%<!--gilberta/mimino casual zero--> | **101,636<!--gilberta-fast tight--> (+15.1% ± 0.2<!--gilberta-fast/mimino-fast tight-->)** | +18.6%<!--gilberta-fast/mimino-fast tight full--> / +11.5%<!--gilberta-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-gilberta-rossi-akekuri.rules.json), [fast](../../examples/variants/si-gilberta-rossi-akekuri-precise-stronger.rules.json) |
+| Arcane (P0) | 72,963<!--arcane casual--> (+9.3% ± 0.3<!--arcane/mimino casual-->) | +8.9%<!--arcane/mimino casual full--> / +9.8%<!--arcane/mimino casual zero--> | 95,790<!--arcane-fast tight--> (+8.5% ± 0.1<!--arcane-fast/mimino-fast tight-->) | +8.7%<!--arcane-fast/mimino-fast tight full--> / +8.2%<!--arcane-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [fast](../../examples/variants/si-arcane-rossi-akekuri-precise-stronger.rules.json) |
 | Pogranichnik (P0) | 71,295<!--pogranichnik casual--> (+6.8% ± 0.3<!--pogranichnik/mimino casual-->) | +6.1%<!--pogranichnik/mimino casual full--> / +7.6%<!--pogranichnik/mimino casual zero--> | 88,445<!--pogranichnik-fast tight--> (+0.2% ± 0.2<!--pogranichnik-fast/mimino-fast tight-->) | +0.2%<!--pogranichnik-fast/mimino-fast tight full--> / +0.1%<!--pogranichnik-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-pogranichnik-rossi-akekuri.rules.json), [fast](../../examples/variants/si-pogranichnik-rossi-akekuri-precise.rules.json) |
 | Perlica (P5) | 67,936<!--perlica casual--> (+1.8% ± 0.3<!--perlica/mimino casual-->) | +2.4%<!--perlica/mimino casual full--> / +1.1%<!--perlica/mimino casual zero--> | 92,721<!--perlica-fast tight--> (+5.0% ± 0.1<!--perlica-fast/mimino-fast tight-->) | +5.4%<!--perlica-fast/mimino-fast tight full--> / +4.6%<!--perlica-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-perlica-rossi-akekuri.rules.json), [fast](../../examples/variants/si-perlica-rossi-akekuri-precise.rules.json) |
-| Arcane (P0) | 64,888<!--arcane casual--> (−2.8% ± 0.3<!--arcane/mimino casual-->) | −1.9%<!--arcane/mimino casual full--> / −3.7%<!--arcane/mimino casual zero--> | 82,937<!--arcane-fast tight--> (−6.1% ± 0.2<!--arcane-fast/mimino-fast tight-->) | −1.9%<!--arcane-fast/mimino-fast tight full--> / −10.4%<!--arcane-fast/mimino-fast tight zero--> | [casual](../../examples/variants/si-arcane-rossi-akekuri.rules.json), [fast](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json) |
 | **Mimino** (P5) | 66,742<!--mimino casual--> | 68,047<!--mimino casual full--> / 65,438<!--mimino casual zero--> | 88,308<!--mimino-fast tight--> | 89,394<!--mimino-fast tight full--> / 87,222<!--mimino-fast tight zero--> | [casual](../../examples/variants/si-mimino-rossi-akekuri-casual.rules.json), [fast](../../examples/si-mimino-rossi-akekuri.rules.json) |
 
 - **The casual lists of the other three are Mimino's in shape**: Si's, Akekuri's and
@@ -610,7 +611,14 @@ DPS over 300 s, both starts, 512 seeds from 400001, against Mimino's:
   Pogranichnik's fast list is the hardest of the five
   (complexity 72<!--pogranichnik-fast complexity-->, the others at most 61<!--gilberta-fast complexity-->). His build has Thermite Cutter without
   dupes.
-- **Arcane** is behind Mimino for both players.
+- **Arcane** is second for both players. Until round 135 the row had Arcane behind
+  Mimino: the build was a wrong copy of the owner's, with more Intellect than Will,
+  which makes Arcane play another way. The owner's keeps Intellect just below Will;
+  the lists press Arcane's combo and ultimate, never the battle skill. The fast list
+  asks for complexity 50<!--arcane-fast complexity-->; [the plain one](../../examples/variants/si-arcane-rossi-akekuri-precise.rules.json)
+  (34<!--arcane-plain complexity-->) deals 91,822<!--arcane-plain tight-->, +4.0% ± 0.1<!--arcane-plain/mimino-fast tight--> on Mimino's.
+  Arcane's lists come from today's search and the others' from round 126's, which
+  found less: how far Arcane is ahead of Pogranichnik and Perlica isn't settled.
 - The lists of the three have the [200 SP](#one-thing-more-the-200-sp) in them, worth 1 to
   2% to a casual player; Mimino's and Gilberta's plain ones don't.
 
