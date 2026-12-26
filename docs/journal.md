@@ -4,9 +4,40 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 499 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 500 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 143: three timing rules asked of the logs
+
+Goal: three rules that may be a little wrong in every simulated fight: when a combo's cooldown ends, when Laevatain may
+act after her combo, and what holds Rossi's crit buff. First what each is worth, then what the logs say.
+
+| Question | Worth to the example teams | Answer |
+| --- | --- | --- |
+| Combo cooldowns end 0.1 s sooner, 0.4 s beside a teammate's stop | −1.7 to +1.9%, either sign | Ours is right |
+| Laevatain free 12 frames sooner | +3.1 to 3.4% ± 0.7 for Ink Melt, nothing elsewhere | Open, only the game can say |
+| A combo's slow-down holds its caster's own buffs | +0.1 to +0.4% for Si, Mimino and Rossi, nothing elsewhere | It does: changed |
+
+**The cooldown.** Two populations, and only one is off: cooldowns whose press stood beside a teammate's stop. There the
+log doesn't say when the press was made, and dated by its cast event most of the difference is gone. The 486 others ask
+for nothing. A simulation knows its own presses, so nothing changes in it.
+
+**Laevatain.** No rule fits her and the other combos, the data names no release, and four of her attacks come before any
+frame one could name. A dodge would do that, and logs don't show dodges. In-game test 121 is worth more than it said.
+
+**Rossi's crit buff.** Round 30 had made an exemption: a combo's slow-down doesn't hold what its caster gives herself in
+it. Two errors of the placement hid each other there. Rossi's second sequence stood 0.33 s late until round 89, and Si's
+combos stand 0.27 s late: the log writes her slashes at one ms as the world resumes, and we dated the combo by the first
+of them. Dated by the last (a rule held back since round 38, because it made some fights worse), Si's own buff lasts as
+long as Rossi's does, and the exemption goes, from both engines. Each change alone was worse on the hold-outs; together
+they are level (plain hits 75.5 → 75.6%, mismatch 10.3 → 10.4%, mean damage error 2.8 → 3.0%), and the development logs
+have 19 fights better and 7 worse.
+
+**What it costs:** 802e, whose Rossi loses the buff on her last ultimate hits (0 → −13.3%). They need a hidden hold which
+Si's buff asks for and Corrosion's growth refuses.
+
+**Lesson:** two rules held back for the same losses belong in one measure.
 
 ## 2026-12-26: Round 141: how much of a search's result is luck
 
@@ -362,39 +393,3 @@ ones with the one press left out that no longer starts, so those stay.
 
 **Left.** Pogranichnik's and Perlica's lists for Mimino's slot are of round 126, before
 today's search; `efsim slot` would say who is really behind Arcane.
-
-## 2026-12-26: Round 133: one friction backlog of 16 points, a roadmap of one screen
-
-**Goal:** the paperwork of round 133, docs only: docs/friction/ held 16 files with
-107 numbered points, and docs/roadmap.md, which every agent reads first, was 51 KB
-of "one screen".
-
-**Friction.** Each point was checked against the commits and the code. 58 were done,
-most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](friction-done/2026-12-26-backlog-after-round-133.md), for one
-change often settles several; 19 are dropped, each with its reason; one was done in
-part and one is no longer needed. The 16 files are in docs/friction-done/ with their
-outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
-them. How it was decided:
-
-- A point goes in only if it saves clearly more than it costs, or keeps a wrong number
-  from passing (the owner: complexity has to have a useful purpose). What was hit once
-  and costs a tool to prevent is dropped, not parked; nothing is parked any more.
-- The order is by worth: 1 to 9 are about numbers that can be wrong or misread without
-  a word, the first of them `with-lock --at`, which leaves a scenario's zero-energy file
-  behind and plays one start of two.
-
-**Roadmap.** Now 68 lines: what runs, ten steps in the order of the owner's focus, what
-waits for the owner. The log check on the new core is first (the finest check should
-judge the core we use, and every rule is written twice until then), then what a failed
-dodge costs and the one rule for what a stop holds, for rules come before lists and
-lists before pages. [roadmap-details.md](roadmap-details.md) went from 89 to 15 KB:
-it holds the open leads in the same order and links to the sections of
-open-problems.md for the log's own errors. What was done is out, the journal has it;
-the old text is `git show d4b2a98d:docs/roadmap-details.md`.
-
-**Problems:** the draft of `friction.ts outcomes` read the digits of dates in a From
-line that names several reports as point numbers, so the outcomes were written by hand.
-It is in no backlog: once, and the draft is read anyway.
-
-**Next:** the roadmap's steps; the backlog's points 1 and 2 are small and first.
