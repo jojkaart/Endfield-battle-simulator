@@ -73,3 +73,10 @@ worktree-agent-a01a878708823fb3f. The most costly points come first.
   waited for the lock.
 - The made-up kits (scripts/lean-kits.ts): each rule of credit is a fight whose
   numbers can be worked out on paper.
+
+## Outcome (round 133)
+
+- 1 (Faults can be put into the core, but not into the TypeScript that reads it): done by round 112, 7a87708c: scripts/faults.ts
+- 2 (identity.ts calls a deleted field a change of every log): dropped: one episode, settled on eight development logs; the old engine's records go whole, not field by field
+- 3 (Nothing says how to play a fight on the old engine): no longer needed: round 116, every rule list plays on the core and `rules` has no way back to the old engine
+- 4 (lean-instructions.ts prints two units under each other): carried (2026-12-26-backlog-after-round-133.md point 8)

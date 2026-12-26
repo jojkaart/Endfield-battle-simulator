@@ -130,3 +130,11 @@ declined, since no other file can leave one.
 - `verify-at <base> --test`: it showed that a test I had just written passed
   without the change, so it proved nothing, and I took it out.
 - The guard, which stopped a command naming the hold-out snapshot before it ran.
+
+## Outcome (round 133)
+
+- 1 (The round looked finished at 13:04 and was at 14:31: what the last checks find, they find one at a time): done by round 132, 0fad5859; its parts (a) and (b) declined there
+- 2 (A projectile's landing frame can't be checked with the views we have: they give back what the kit says): done by round 129, ea7ceef9: `kit-census` lists such hits, docs/kit-process.md names the step
+- 3 (A trigger's hits can't say when they were launched, a skill's can): done by round 129, 90e7baa8, with a kit buff in place of a new field: known model error 7 is fixed
+- 4 (A test file's mocks outlive it, and the order of the files decides who is hit): done by round 132, 3cf69b80
+- 5 (The journal took a number nobody had measured): dropped: a mark only helps whoever thinks of it; since 18ce65ba the code review looks up each number

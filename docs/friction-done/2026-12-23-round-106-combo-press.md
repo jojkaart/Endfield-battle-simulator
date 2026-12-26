@@ -77,3 +77,11 @@ worktree-agent-a911571648c3f552a, base 93b22be5.
   diff` and `git apply --3way`.
 - **Files:** docs/design/tests.md
 - **Why it helps:** an hour of a round.
+
+## Outcome (round 133)
+
+- 1 (No command plays every example list for both players at two commits): carried (2026-12-26-backlog-after-round-133.md point 10)
+- 2 (The best list of a neighbour was never tried): done by round 133, 09fa2648: `rules --guided` takes several lists and searches from each
+- 3 (A search's list has to be made plainer by hand): done by round 123, 45c52bd2: the search takes away as well as adds, and ends with a ladder of plainer lists
+- 4 (The branch `main` can be behind the main everybody merges into): dropped: only the lead merges into `main`, and an agent's brief names the base commit
+- 5 (The next change waits while the last one is being tested): carried (2026-12-26-backlog-after-round-133.md point 13)

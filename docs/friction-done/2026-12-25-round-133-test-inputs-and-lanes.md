@@ -80,3 +80,11 @@ Branch: worktree-agent-add147c44ebb54242, base a0114279, tested at a4dd13ff, mer
   command, and its one failure was the file that should fail.
 - `replayArrivals`: every lane rule was tried on real arrivals in seconds, and three of four were dropped before any code.
 - `scripts/faults.ts` on the four lines the review named.
+
+## Outcome (round 133)
+
+- 1 (Closed points still count as open): who writes the closing line: done by the lead, 18ce65ba; the count carried (2026-12-26-backlog-after-round-133.md point 16)
+- 2 (A change to the keys can't be tried on past commits): dropped: a change to the keys is rare, and its report says how the script worked
+- 3 ("The last 72 h" of the lock's history are its last 500 lines): carried (2026-12-26-backlog-after-round-133.md point 8)
+- 4 (split-module.ts rewrites a command in a doc): dropped: one line of one doc, and a split's diff is read before its commit
+- 5 (A number in a comment that its source doesn't hold): done by the lead, 18ce65ba: docs/review.md, the code review looks up each number

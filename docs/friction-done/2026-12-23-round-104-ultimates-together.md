@@ -75,3 +75,11 @@ costly points come first.
   numbers off the page that would have been luck.
 - examples/variants/ with policy-checks: a list on the page is one the tests
   play.
+
+## Outcome (round 133)
+
+- 1 (A search's seed counts outlive the price they were set for): carried (2026-12-26-backlog-after-round-133.md point 5)
+- 2 (No way to check a search against a better answer that is known): carried (2026-12-26-backlog-after-round-133.md point 5)
+- 3 (`--gear-file` drops an operator it doesn't know): carried (2026-12-26-backlog-after-round-133.md point 2)
+- 4 (A result per half-finished state has no command): dropped: `rules --build-variant`, `--scenario-variant` and `--forms` compare setups without a file each
+- 5 (`diagnose` can't play the player the lists are for): done by round 107, b86f8c90: `diagnose --player`

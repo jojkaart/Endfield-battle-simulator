@@ -1,6 +1,6 @@
 ## 2026-12-24: Round 112: the review's text and small tools
 
-Goal: share 2 of [the backlog after round 110](../friction/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
+Goal: share 2 of [the backlog after round 110](../friction-done/2026-12-24-backlog-after-round-110.md), themes 8 to 17, the
 smallest change for each cause.
 
 Done, a commit each; the backlog has a line under every theme. The one new tool is `scripts/faults.ts`: a file of faults

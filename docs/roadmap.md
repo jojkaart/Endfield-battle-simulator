@@ -155,8 +155,7 @@ only where it hides such a mechanism.
 - **Friction rounds** ([friction/](friction/README.md)): the last one
   round 110 (2026-12-24, [summary](friction-done/2026-12-24-round-110.md):
   all 192 points sorted, the lock's queue and the checks before a commit
-  done); next: [its backlog](friction/2026-12-24-backlog-after-round-110.md),
-  six shares, the first three done (rounds 114, 112 and 127);
+  done); next: [the backlog after round 133](friction/2026-12-26-backlog-after-round-133.md);
   the accuracy list ([after round 84](friction-done/2026-12-22-backlog-after-round-84.md))
   adds the landing phases that read only the first target, a tail cut whose cast's own
   actions run on and one rule for what a jump skips (Laevatain; both built in part, held back),

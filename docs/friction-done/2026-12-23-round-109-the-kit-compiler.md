@@ -50,3 +50,8 @@ output, on branch worktree-agent-ad77f9d040f154c18.
   example teams) and `models` both pass with a trigger filed under a wrong
   name. Teams that exist don't show what a new kit would meet.
 - `node scripts/at-commit.ts` copies: two compilers in one process, in turn.
+
+## Outcome (round 133)
+
+- 1 (No command says what each step of a compile costs): dropped: worth it only if the compiler's speed is worked on again, says the report itself
+- 2 (An edits file that deletes can't be taken back): dropped: one episode; git gives the file back

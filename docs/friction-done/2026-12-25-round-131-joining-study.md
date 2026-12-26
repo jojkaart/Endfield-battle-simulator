@@ -111,3 +111,10 @@ Closed by round 133: the paragraph is in scripts/probes/README.md.
 - Scripts that write each result as it is found: three stops and restarts lost at most the search under way.
 - The brief's order (measure, then a rule only if the numbers ask for one, hand back before code) and the owner's
   settled points in it: no rule was built that would have been taken out again.
+
+## Outcome (round 133)
+
+- 1 (One guided search doesn't find a team's list, and everyone who needs one builds the rest again): done by round 133, 09fa2648 and fe1a5aff
+- 2 (A table's data under scripts/probes/ makes every test file run again): done by round 133, 783e7e2e, f576ff67 and 74171ebe
+- 3 (A list with names and a list with ids are the same type): done by round 133, 44bf7528
+- 4 (Nothing says how much of a study's data to keep): done by round 133, 2b3e1599
