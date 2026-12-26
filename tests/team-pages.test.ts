@@ -11,7 +11,7 @@ import { answerCache } from "../packages/logs/src/answercache.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
-import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows } from "../scripts/team-pages.ts";
+import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows, untestedLine } from "../scripts/team-pages.ts";
 
 const data = loadGameData();
 const core = new CorePlayer(data);
@@ -78,6 +78,15 @@ describe("a number the words around it may no longer fit", () => {
     expect(moved("dps", "100,000", "98,900", 0)).toBe("by more than 1%");
     expect(moved("dps", "100,000", "99,100", 0)).toBeUndefined();
     expect(moved("rules", "9", "8", 0)).toBe("another one");
+  });
+});
+
+describe("a fill for a change that no suite has seen", () => {
+  it("says so first where the change moves fights", () => {
+    const kit = "packages/data/kits/operators/chr_0016_laevat.json";
+    expect(untestedLine(["docs/a.md", kit], () => 7)).toMatch(/^team-pages: 7 test file\(s\).*premerge\.ts --only test,logs comes first/);
+    expect(untestedLine([kit], () => 0)).toBeUndefined();
+    expect(untestedLine(["docs/a.md", "examples/ink-melt.rules.json"], () => expect.unreachable("nobody asks"))).toBeUndefined();
   });
 });
 

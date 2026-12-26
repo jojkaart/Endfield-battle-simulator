@@ -39,7 +39,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    wrong result (with the input that gives it); a roundabout way to do something, with the direct one; a broken principle
    (named); something that can be deleted; something it had to puzzle over. Each number a comment or doc of the change
    gives is looked up where it says it comes from (round 133: one written from memory stood in four places).
-6. **Fix, then premerge.** Every finding is fixed or answered in a line. Tests cover the fixes; a second review only when
+6. **Fix, then premerge.** Every finding is fixed or answered in a line. Fixes that touch the engine, the core, the loader or
+   a kit start again at `npm run smoke` and `node scripts/premerge.ts --only test,logs`: the measure and the pages come after
+   them, or a test that then fails makes both void. Tests cover the fixes; a second review only when
    they changed the design. The hand-back lists the findings and what became of them.
 
 The lead starts the reviewers: a sub-agent has no tool for it. It commits what is to be read and hands back "ready for

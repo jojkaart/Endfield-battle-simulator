@@ -43,7 +43,11 @@ import { CorePlayer, withReportCrits, type ListRun } from "../packages/cli/src/r
 import { contributionRecord, readRuleList } from "../packages/cli/src/rules.ts";
 import { scenarioFile } from "../packages/cli/src/simulate.ts";
 import { ROOT } from "./accuracy.ts";
+import { snapshotCommit } from "./at-commit.ts";
 import { doneJob } from "./done-line.ts";
+import { fileReuse } from "./premerge.ts";
+import { BOTH_SUITES, movesFights } from "./smoke.ts";
+import { mainMergeBase } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const PAGES = "docs/teams";
@@ -466,6 +470,26 @@ export function pageNames(asked: readonly string[]): string[] {
   return asked.length > 0 ? [...asked] : all;
 }
 
+/**
+ * Before a fill: whether the change it is for has been through both suites. Twice the pages were filled before a test
+ * then failed (rounds 134 and 139). `changed`: since the merge base with main; `unpassed`: the test files that play
+ * fights and have no pass at this code.
+ */
+export function untestedLine(changed: readonly string[], unpassed: () => number): string | undefined {
+  if (!changed.some(movesFights)) return undefined;
+  const files = unpassed();
+  return files > 0 ? `team-pages: ${files} test file(s) that play fights have no pass at this code, and one that fails may make these numbers void: ${BOTH_SUITES} comes first. Filling all the same` : undefined;
+}
+
+/** The files changed since the merge base with main, committed or not. */
+const changedFiles = () => spawnSync("git", ["diff", "--name-only", mainMergeBase()], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n");
+
+/** The test files that play fights and have no pass with the files as they are, uncommitted ones too. */
+function unpassedTests(): number {
+  const { commit } = snapshotCommit(ROOT, { quiet: true });
+  return (["test", "logs"] as const).flatMap((suite) => fileReuse(suite, ROOT, commit)?.todo ?? []).filter(({ closure }) => closure.some(movesFights)).length;
+}
+
 function check(asked: readonly string[]): boolean {
   const data = loadGameData();
   const core = new CorePlayer(data);
@@ -484,6 +508,8 @@ function check(asked: readonly string[]): boolean {
 }
 
 function fill(asked: readonly string[]): void {
+  const untested = untestedLine(changedFiles(), unpassedTests);
+  if (untested) console.log(untested);
   const data = loadGameData();
   const core = new CorePlayer(data);
   // Whatever is kept goes by the code as it is now, so that has to be the code that plays: any fight loads the core.

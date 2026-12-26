@@ -512,12 +512,12 @@ export const holdLabel = (plans: readonly StepPlan[]): string => `suites ${plans
 
 
 /**
- * A suite's files at HEAD with their input keys (scripts/test-inputs.ts), those without a pass at their key (`todo`),
+ * A suite's files at `ref` with their input keys (scripts/test-inputs.ts), those without a pass at their key (`todo`),
  * and when the latest pass taken was kept; undefined when the keys can't be worked out (the step then runs whole).
  */
-export function fileReuse(suite: SuiteName, root = ROOT): { readonly all: number; readonly todo: readonly InputKey[]; readonly keys: readonly InputKey[]; readonly latest: string; readonly narrow: ReadonlyMap<string, string> } | undefined {
+export function fileReuse(suite: SuiteName, root = ROOT, ref = "HEAD"): { readonly all: number; readonly todo: readonly InputKey[]; readonly keys: readonly InputKey[]; readonly latest: string; readonly narrow: ReadonlyMap<string, string> } | undefined {
   try {
-    const tree = treeAt("HEAD", root);
+    const tree = treeAt(ref, root);
     const keys = inputKeys(tree, suiteFiles(tree, suite));
     // The pending logs' check's files also by their narrow key (round 60: test-inputs.ts logCheckFileKeys).
     const narrow = suite === "logs" ? logCheckFileKeys(tree) : new Map<string, string>();
