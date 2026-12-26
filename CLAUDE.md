@@ -277,7 +277,10 @@ basic chain step's chain goes on through its action (ChainStep.until
 its durationFrames: the logs' 448 next steps against 68 chain heads
 past the window), but a chain head named there waits only for the
 window's end (ChainStep.windowEnd: the reset the engine had before;
-round 69). A predicate decided
+round 69). Which frame a running skill is on is asked of
+timing.ts `skillFrameAt` / `comesTo` (the core's `Fight::skill_frame`),
+never `frame - start`: a stop moves the start at once by all it takes
+(round 134). A predicate decided
 where its context never leaves the call goes through situation.ts
 `decideAt` (a LazyContext: prototype getters, computed when read; never
 spread or stored: a spread drops them; an object literal with getters
@@ -1374,12 +1377,16 @@ test picks its kit there and asserts the hold changed something).
 A kit change to an energy gain or an energy block runs `zmdlogs
 resources` on its operator's logs before and after (round 43: Arcane's
 Gloompurge Arcana kept its block 10 s past the cast that ends it; 11
-short ultimates). A kit's explicit `teamEnergy` part keeps the compiled
-part's `detached` (a grant in a spawned entity's file outlives a cut of
-the cast after the spawn; round 51: Arcane's, Laevatain's, Si's battle
-skills; fc63's three first ultimates); kitMatch compares a part's
-`detached` too (round 52), and a kit that keeps a detached part on the
-cast says why in its skill's dataOverride.teamEnergy (Xaihi, Camille).
+short ultimates). What outlives its cast says from which skill frame on
+by `launch`, its one mark (KitHit.launch, KitTrigger.launch, a
+`teamEnergy` part's; round 134): a projectile's, an ability entity's or a
+buff's frame of leaving, from the data for a hit (kitMatch.ts hitFacts;
+the load fails where neither says it), written for a delayed cast
+trigger. A cut, a jump and a hit-stop go by it (schedule.ts `castBound`),
+so a kit never keeps a hit past a cut that comes before its launch. A
+hit from another file that is its cast's own all the same is `"launch":
+null` with its reason (Ardelia's Mr. Dolly), a grant kept on the cast its
+skill's dataOverride.teamEnergy (Xaihi, Camille).
 A stage's start energy is GameData.stageEnergy
 (tables/enemies.ts loadStageEnergy: boss-rush stages from the logs,
 Tower 19 by its text); the replay reads it through stage.ts

@@ -15,10 +15,8 @@ only where it hides such a mechanism.
 
 ## In progress
 
-- **Round 134**: known model errors 8 and 9 ([open-problems.md](open-problems.md) "Known
-  model errors": a shot not yet thrown survives its cast's cut; jumps and windows read a
-  stopped skill's frame too low) and kit jumps judged too early ("Time gates" 14). All
-  three are hits, SP or energy a simulation gets wrong.
+- **Round 138**: the comparison of step 1.
+- **Round 139**: step 3, both halves.
 
 ## Next steps
 
@@ -26,8 +24,8 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 
 1. **The log check on the new core** ([lean core, stage 5](design/lean-core.md#the-migration)):
    the finest check against the game should judge the core we use, and until then every rule
-   is written twice. First find out whether its needs fit in a driver outside the core
-   ([details](roadmap-details.md#the-lean-core-takes-over-the-log-check)).
+   is written twice. One round plays every log on both engines and names the first state they
+   part at, then a decision by numbers ([the plan](design/lean-core-stage5.md#5-the-round)).
 2. **Dodging, what is left of it**: a failed dodge isn't worth a mechanism
    ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
    what a dodge that works gives and costs, and an enemy that moves
@@ -35,7 +33,9 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 3. **What is made while a stop runs waits out its rest**: one rule for whatever lives on the
    world's clock, in place of cases. Buffs, reactions and bursts do it; an infliction,
    Vulnerable or a combo window made under an ultimate's stop loses what is left of the stop
-   ([details](roadmap-details.md#what-is-made-while-a-stop-runs)).
+   ([details](roadmap-details.md#what-is-made-while-a-stop-runs)). And what falls due inside a
+   combo's slow-down comes as late as the whole of it takes: a cut there can lose a shot
+   already thrown ([open-problems.md](open-problems.md) "Known model errors" 10).
 4. **Errors that shift one operator's teams alike in every fight**: combo cooldowns that end
    too late, Laevatain's lock after her combo and Twilight's length, a boss rush's starting SP,
    Rossi's crit window ([details](roadmap-details.md#engine-and-kit-leads)).
@@ -50,7 +50,8 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 8. **A search whose luck is known**: how far two searches of one team end apart decides which
    gaps between teams mean anything ([the backlog](friction/2026-12-26-backlog-after-round-133.md),
-   point 4; what else the search misses: [details](roadmap-details.md#the-searches)).
+   point 4; what else the search misses: [details](roadmap-details.md#the-searches)). After
+   round 134 the fast lists of Typhoeus-Perlica and Typhoeus-Kay are the ones to search again.
 9. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
