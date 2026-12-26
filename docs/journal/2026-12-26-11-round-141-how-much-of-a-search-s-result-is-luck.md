@@ -15,8 +15,8 @@ searches of ten questions and five runs of `efsim slot`, about six hours of one 
   5% stays for the casual player, 10% for any other.
 - Paired numbers of given lists (a page's "-stronger" rows, a rule left out) don't depend on it.
 - One of the lists found is 11% better than the page's: Akekuri's in Wulfgard's slot at 0.3 s, which brings her level with
-  Arcane and Liino. It is in scripts/probes/planning/found-round-141/; the page isn't changed, for its lists are searched
-  again after round 138.
+  Arcane and Liino. It is in scripts/probes/planning/found-round-141/; the page names it and keeps its numbers, for its
+  lists are searched again after round 138.
 
 **One improvement of the search.** From nothing it now goes twice from the three best simple lists, with other luck: 1.2%
 short of the best found instead of 2.6%, for 616 s instead of 426. Six lists once cost 553 s and gained nothing. The

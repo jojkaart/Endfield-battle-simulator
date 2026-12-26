@@ -12,6 +12,7 @@ import slotCommand from "../packages/cli/src/commands/slot.ts";
 import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
+import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
 import { carried, inSlot, marginFor, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
@@ -208,7 +209,8 @@ describe("what is said of the gaps", () => {
   });
 
   it("the casual player's searches end closer together than those of any other, of whom none but the fast one was measured", () => {
-    expect([PLAYER_PROFILES.casual, undefined, PLAYER_PROFILES.logs].map((player) => marginFor(player))).toEqual([0.05, 0.1, 0.1]);
+    // As the command reads --player.
+    expect(["casual", "tight", undefined, "logs"].map((player) => marginFor(readPlayer(player)))).toEqual([0.05, 0.1, 0.1, 0.1]);
   });
 });
 

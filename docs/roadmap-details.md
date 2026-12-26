@@ -142,9 +142,9 @@ says how long it takes.
 
 - **Luck** ([known since round 141](design/rules.md#how-much-of-it-is-luck-round-141)):
   5% between two searched teams for the casual player and 10% at 0.3 s is "can't tell".
-  To put on the pages: Akekuri's fast list of
+  To put into Ink Melt's page and examples: Akekuri's fast list of
   scripts/probes/planning/found-round-141/ (she is level with Arcane and Liino
-  with it, not 10% behind them), and the slot tables' "under 5%" at 0.3 s. Not
+  with it, not 10% behind them; the page only names it). Not
   tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
   widest).
 - A list judged at more than one reaction: at 0.3 s alone the search finds a
