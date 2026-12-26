@@ -203,6 +203,13 @@ says how long it takes.
   simulation, whether 1.6's Tower 19 opens with 5 shield stacks or 3, bosses'
   phases only the log times (Rhodagn's refill, test 100; the Abyss boss's ×0.1
   until its Stagger in c6d8, the fixture's stageFactors).
+- **Fought enemies whose modifiers can't be told** (`efsim gamedata enemy`,
+  round 135), for their files aren't fetched: SkillData `<template>_*` of
+  eny_0023_aghornb, eny_0027_agscorp, eny_0046_lbshamman, eny_0058_agdisk,
+  eny_0068_lbtough2, eny_0075_lbroshan, eny_0081_ruanyi, eny_0102_hstiger2,
+  eny_0133_inklion; BuffData `buff_eny_klcommon_mech` (Tower 15's klbear, 17
+  logs), `buff_eny_0121_klbud_tdcapeye`, `buff_eny_0125_fdcentur_camera`,
+  `buff_eny_0023_aghornb_*`, `buff_eny_0027_agscorp_*`.
 
 ## Errors only a log's replay has
 

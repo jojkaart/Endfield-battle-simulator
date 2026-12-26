@@ -70,9 +70,9 @@ describe("gamedata enemy and an ability entity's tree", () => {
     expect(of("eny_0090_wgabyss")).toContain(`${calm}: NOT READ`);
     // A value its creator may set, and factors on the damage; a number shield only where one is read.
     expect(of("eny_0120_klbear_cc")).toMatch(/buff_eny_0120_klbear_angry_fx \(by [^)]*\): ATK 0\.1 \[ratio_atk, its default\] in formulaItem 1: NOT READ/);
-    expect(of("eny_0120_klbear_cc")).toContain("buff_eny_0120_klbear_skill06 (by buff_eny_0120_klbear_born_cc): a damage modifier (DamageScaleProcessor): NOT READ");
-    expect(of("eny_0127_bigents")).toMatch(/buff_common_eny_numshield \(by [^)]*\): a damage modifier \(DamageScaleProcessor\): read \(the number shield above\)/);
-    expect(of("eny_0128_babyents")).toMatch(/buff_common_eny_numshield \(by [^)]*\): a damage modifier \(DamageScaleProcessor\): NOT READ/);
+    expect(of("eny_0120_klbear_cc")).toContain("buff_eny_0120_klbear_skill06 (by buff_eny_0120_klbear_born_cc): damage taken -0.9 [ratio_damagetaken, its default] in ProdCalcZone, on a condition: NOT READ");
+    expect(of("eny_0127_bigents")).toMatch(/buff_common_eny_numshield \(by [^)]*\): damage taken -9999 in ProdCalcZone: read \(the number shield above\)/);
+    expect(of("eny_0128_babyents")).toMatch(/buff_common_eny_numshield \(by [^)]*\): damage taken -9999 in ProdCalcZone: NOT READ/);
     // What isn't fetched is said, never taken for nothing.
     expect(of("eny_0120_klbear_tower015")).toContain("not known, not fetched: buff_eny_klcommon_mech");
     expect(of("eny_0075_lbroshan_tower024")).toContain("what a passive one gives (SkillData eny_0075_lbroshan_*)");

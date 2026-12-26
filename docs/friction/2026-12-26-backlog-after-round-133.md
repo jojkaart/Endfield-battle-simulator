@@ -48,9 +48,12 @@ Closed by round 135, 3a9b3269: as suggested, with rules.ts `teamOperator`, which
 - **From:** docs/friction-done/2026-12-24-backlog-after-round-110.md point 35 (the enemy's side)
 
 Closed by round 135, 64b19c26: `gamedata enemy` lists the attribute and damage modifiers of the buffs an enemy has from
-birth, its passive skills' and those they create, each with its loader or NOT READ, and names what isn't fetched. No
-fought enemy has an attribute modifier nobody reads; for eight of their templates the skills aren't fetched, so there
-it isn't known.
+birth, its passive skills' and those they create, each with its loader or NOT READ, and names what isn't fetched. On the
+enemies the development logs and the examples fight, no attribute modifier it can see is unread; of the damage modifiers
+Hard 31's number shield is (docs/open-problems.md has it). What it can't see: nine of their templates have no skills
+fetched (aghornb, agscorp, lbshamman, agdisk, lbtough2, lbroshan, ruanyi, hstiger2, inklion), and five of the enemies are
+born with buffs that aren't, Tower 15's klbear (17 logs) among them; the globs are in docs/roadmap-details.md "New content
+and game versions".
 
 ## 4. How much of a search's result is luck, and one command for its proof
 
@@ -213,8 +216,8 @@ Closed by round 135, b6f0f26c (rules.md, review.md, tests.md) and f158920d (assu
 - **From:** docs/friction-done/2026-12-25-round-125-slot.md point 2,
   docs/friction-done/2026-12-26-round-133-a-searches.md point 5
 
-Closed by round 135, 56dff7fc: each list found has a record beside it (`.search.json`: what the search began with, what
-both deal, its seconds and code), so going on ranks no start twice; the report says what the searches took, by row. The
+Closed by round 135, 56dff7fc: each list found has a record beside it (`.search.json`: what the search began with,
+its seconds and code; what the lists deal is played again), so going on ranks no start twice; the report says what the searches took, by row. The
 minutes stand in `efsim slot`'s usage alone.
 
 ## 15. A command's own lines have no test

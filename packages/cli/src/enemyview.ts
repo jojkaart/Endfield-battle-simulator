@@ -247,6 +247,14 @@ export function enemyModifierLines(alias: EnemyAlias, e: EnemyData | undefined):
     return file ? (parseJsonExact(readFileSync(file, "utf8")) as Record<string, unknown>) : undefined;
   };
   const list = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+  /** A parameter's value, or its blackboard key's default. */
+  const paramOf = (param: unknown, defaults: ReadonlyMap<unknown, unknown>) => {
+    const p = isObj(param) ? param : {};
+    const key = p["useBlackboardKey"] === true ? p["blackboardKey"] : undefined;
+    const raw = key === undefined ? p["value"] : defaults.get(key);
+    const value = typeof raw === "number" ? Math.round(raw * 1e6) / 1e6 : undefined;
+    return { value, words: `${value ?? "?"}${key === undefined ? "" : ` [${String(key)}, its default]`}` };
+  };
   const made = (json: unknown) => actionsOfType(json, "CreateBuffAction").flatMap(({ action }) => list(action["buffs"]));
   const skills = listedFiles("SkillData", `${alias.displayTemplate}_`);
   const from = new Map<string, string>(alias.bornBuffs.map((id) => [id, "born"]));
@@ -261,6 +269,7 @@ export function enemyModifierLines(alias: EnemyAlias, e: EnemyData | undefined):
   const readerOf = (buff: string, attr: number, value: unknown): string | undefined => {
     if (alias.bornBuffs.includes(buff) && attr in scales) return "loadBornStaggerScales";
     if (e?.breakPhases?.some((p) => p.buff === buff)) return "loadBreakPhases";
+    // The calm state's buff isn't kept in the enemy's data, so its factor is known by its value.
     if (attr === Attr.PoiseDamageTakenScalar && e?.breakPhases?.some((p) => p.calmPoiseTaken === value)) return "loadBreakPhases, outside its phase";
     return undefined;
   };
@@ -277,14 +286,19 @@ export function enemyModifierLines(alias: EnemyAlias, e: EnemyData | undefined):
     follow(made(buff), id);
     const defaults = new Map(list(buff["blackboard"]).map((b) => [b["key"], b["valueDouble"]]));
     for (const m of list(isObj(buff["attributeModifier"]) ? buff["attributeModifier"]["attributeModifiers"] : undefined)) {
-      const param = isObj(m["param"]) ? m["param"] : {};
-      const key = param["useBlackboardKey"] === true ? param["blackboardKey"] : undefined;
-      const raw = key === undefined ? param["value"] : defaults.get(key);
-      const value = typeof raw === "number" ? Math.round(raw * 1e6) / 1e6 : undefined;
-      say(id, `${attrLabel(Number(m["attributeType"]) as AttrType)} ${value ?? "?"}${key === undefined ? "" : ` [${String(key)}, its default]`} in formulaItem ${String(m["formulaItem"])}`, readerOf(id, Number(m["attributeType"]), value));
+      const { value, words } = paramOf(m["param"], defaults);
+      say(id, `${attrLabel(Number(m["attributeType"]) as AttrType)} ${words} in formulaItem ${String(m["formulaItem"])}`, readerOf(id, Number(m["attributeType"]), value));
     }
-    const processors = list(buff["damageModifier"]).flatMap((d) => list(d["damageProcessors"])).map((p) => shortType(String(p["$type"])));
-    if (processors.length) say(id, `a damage modifier (${processors.join(", ")})`, id === "buff_common_eny_numshield" && (e?.openingShield || e?.numberShield) ? "the number shield above" : undefined);
+    for (const d of list(buff["damageModifier"])) {
+      for (const p of list(d["damageProcessors"])) {
+        const type = shortType(String(p["$type"]));
+        // What a hit's number looks like.
+        if (type === "DamageTextProcessor") continue;
+        const what = type === "DamageScaleProcessor" ? `${paramOf(p["addition"], defaults).words} in ${String(p["zoneName"])}` : `${type}${"multiplier" in p ? ` ×${paramOf(p["multiplier"], defaults).words}` : ""}`;
+        const condition = isObj(d["condition"]) && list(d["condition"]["actionData"]).length > 0 ? ", on a condition" : "";
+        say(id, `damage ${(p["side"] ?? d["enableSide"]) === 1 ? "taken" : "dealt"} ${what}${condition}`, id === "buff_common_eny_numshield" && (e?.openingShield || e?.numberShield) ? "the number shield above" : undefined);
+      }
+    }
   }
   return [
     `  modifiers of the ${from.size} buffs it has from birth (born with, its passive skills', and what those create, a condition on the way not judged; NOT READ: no simulation against it has that one):${lines.length ? "" : " none"}`,
