@@ -229,6 +229,9 @@ pub fn end_running(model: &Model, fight: &mut Fight, operator: OperatorId) {
     fight.buffs.end(ending, |x| x.ends_with == Some(cast) && x.ends > now);
     let seen_until = fight.acts.running(operator).and_then(Acting::seen_until);
     fight.schedule.cancel(cast, seen_until.map_or(now, |frame| frame.max(now)));
+    if seen_until.is_some() {
+        fight.schedule.let_go(model, cast, now);
+    }
     fight.acts.end(operator);
 }
 
