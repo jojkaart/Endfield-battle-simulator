@@ -31,7 +31,9 @@ export default command({
                                           seeds); stops when another round would change nothing or on an
                                           earlier setup; then the final setup against the start and each operator's
                                           runner-up loadouts against the chosen ones on seeds from 3001: one
-                                          clear best or the tied set. Minutes: run it under node scripts/with-lock.ts
+                                          clear best or the tied set; and the new gear taken apart, each
+                                          operator's change alone and each piece alone, as a table and as cases of
+                                          a .forms file. Minutes: run it under node scripts/with-lock.ts
                 [--player ${PLAYER_NAMES.join("|")}|<profile.json>]  The player model (default casual; efsim player prints them)
                 [--rounds n]              Rounds at most (default 3)
                 [--waiting-starts n]      A loop also from the n best lists in which the teammates' ultimates that buff
@@ -99,7 +101,7 @@ export default command({
       progress: (line) => process.stderr.write(line + "\n"),
     });
     const r = starts.result;
-    let text = [...formatStarts(data(), starts), formatGearLoop(data(), r, `efsim gear-loop ${rulesFile} on ${file}`)].join("\n");
+    let text = [...formatStarts(data(), starts), formatGearLoop(data(), r, `efsim gear-loop ${rulesFile} on ${file}`, { scenario: file, rules: JSON.stringify(r.list) === JSON.stringify(r.startList) ? rulesFile : (out ?? "<the final list: --out writes it>") })].join("\n");
     if (out) {
       writeLoopList(data(), r, out, rulesFile);
       text += `\n\nWrote ${out} (the final list).`;

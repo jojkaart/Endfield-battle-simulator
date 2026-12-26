@@ -51,6 +51,8 @@ Two points, by what they cost.
 - **Why it helps:** Estella's team and Ink Melt get the same question next (roadmap step 6). About 12 cases of 128 seeds, one
   to two minutes.
 
+Closed by round 147 A: `gear-loop` ends with the loadout taken apart, a table and `.forms` cases (packages/cli/src/gearparts.ts).
+
 ## What worked well
 
 - `rules --forms`: any thought about a list has its paired answer in a minute, without a lock. It is also how the wrong

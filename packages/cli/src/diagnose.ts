@@ -300,8 +300,10 @@ export const DROP_Z = 2;
 /** Below that bar: `m` is a paired gain over what the candidate would have to beat. */
 export const dropped = (m: { readonly gain: number; readonly se: number }) => m.gain + DROP_Z * m.se < 0;
 
-/** Whether a measured change is beyond its noise (two standard errors) and at least 0.1%. */
-export const beyondNoise = (m: { readonly gain: number; readonly se: number }) => Math.abs(m.gain) > 2 * m.se && Math.abs(m.gain) >= 0.001;
+/** So many standard errors are beyond the noise, and so much of a gain is worth telling. */
+export const [NOISE_Z, LEAST_GAIN] = [2, 0.001] as const;
+/** Whether a measured change is both. */
+export const beyondNoise = (m: { readonly gain: number; readonly se: number }) => Math.abs(m.gain) > NOISE_Z * m.se && Math.abs(m.gain) >= LEAST_GAIN;
 
 const SOURCE_WORDS = (data: GameData, s: string) => (s === "sp" ? "SP spent" : s === "hits" ? "own hits" : s.startsWith("kit:") ? s.slice(4) : s);
 

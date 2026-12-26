@@ -11,6 +11,7 @@ const CORE = "the core and the engine are compared, or the core with itself: it 
 const NAMES = "names files, reads none";
 
 const READERS: Readonly<Record<string, string>> = {
+  "tests/rule-searches.test.ts": "its path in a forms file's text; the list is only read",
   "tests/gearloop.test.ts": NAMES,
   "tests/guided-ab.test.ts": "that the script finds the example lists, and that a weakened one isn't its original",
   "tests/helpers/start-check.ts": "whatever startsNow allows, earliestStart does: it holds for every list",

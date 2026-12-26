@@ -12,7 +12,9 @@ import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
 import { formatGearLoop, gearLoop, type GearLoopResult, type LoopAlternative } from "../packages/cli/src/gearloop.ts";
 import { TAKE_SEED } from "../packages/cli/src/gearrace.ts";
-import { gearOnRules } from "../packages/cli/src/gearrules.ts";
+import { formRow, parseForms } from "../packages/cli/src/forms.ts";
+import { gearParts, partForms, withPart, type GearPart, type PieceChange } from "../packages/cli/src/gearparts.ts";
+import { gearOnRules, leastSeen, unseenWords } from "../packages/cli/src/gearrules.ts";
 import { formatStarts, gearLoopFromStarts } from "../packages/cli/src/gearstarts.ts";
 import { compareGuided, formatGuided, guidedOutList, guidedSearch, type GuidedOptions } from "../packages/cli/src/guided.ts";
 import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
@@ -28,6 +30,7 @@ const liinos = example("typhoeus-arcane-liino-perlica");
 const fromZero = { scenario: example("typhoeus-arcane-liino-perlica-zero"), label: "zero" };
 const TEAM = liinos.team.map((build) => build.operator);
 const [LIINO, ARCANE, TYPHOEUS] = ["chr_0035_liino", "chr_0032_lizhiyan", "chr_0034_typhoea"] as const;
+const PERLICA = TEAM.find((id) => ![LIINO, ARCANE, TYPHOEUS].some((other) => other === id)) as string;
 
 /** Its search adds Liino's battle skill. */
 const ultimateAlone = resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { ultimate: LIINO }, do: { operator: LIINO, cast: "ultimate" } }] });
@@ -479,6 +482,19 @@ describe("gear on rules", () => {
     expect(r.confirm).toEqual({ start, final, ...paired(start, final) });
     expect(r.lacks).toEqual([{ operator: TYPHOEUS, gear: strange, features: ["buff.madeUp"] }]);
   });
+
+  it("says how small a gain could have been missed: twice the largest error of the loadouts not clearly behind", () => {
+    const row = (gear: readonly string[], gain: number, se: number, behind = false) => ({ gear, sources: ["test"], dps: 1, gain, se, seeds: 6, behind });
+    const team = given.team;
+    const tables = new Map([
+      [TYPHOEUS, [row(herGear, 0, 0), row(["a"], 0.01, 0.012), row(["b"], -0.01, 0.02), row(["c"], -0.02, 0.05, true)]],
+      [ARCANE, [row(["a"], 0.0001, 0.00001)]],
+      [LIINO, [row(team.find((build) => build.operator === LIINO)?.gear.map(({ id }) => id) ?? [], 0, 0)]],
+      [PERLICA, [row(["a"], -0.2, 0.01, true)]],
+    ]);
+    expect([...leastSeen({ team, tables })]).toEqual([[TYPHOEUS, 0.04], [ARCANE, 0.001], [LIINO, Infinity], [PERLICA, 0]]);
+    expect(unseenWords(data, { team, tables })).toMatch(/: Typhoeus 4\.0%, Arcane 0\.1%; .* below that\. Every other one compared was clearly behind: Perlica\. Nothing else was tried: Liino\.$/);
+  });
 });
 
 describe("a change of gear", () => {
@@ -515,6 +531,47 @@ describe("the gear loop", () => {
     expect(r.gain).toMatchObject({ seeds: 3, start: mean(start), final: mean(final), ...paired(start, final) });
   });
 
+  it("tells each change of gear alone against the given gear, both with the final list, and as cases that play the same", async () => {
+    const scenario = "examples/typhoeus-arcane-liino-perlica.scenario.json";
+    const loopOn = (fight: Fight, gear: readonly string[]) => gearLoop(data, fight, whole, new Map([[TYPHOEUS, [from(gear)]]]), { ...onlyHers, rounds: 1, gear: ascent, guided: { rounds: 0 }, finalSeeds: 3, ties: 0, also: fromZero });
+    // Both her kits were healing ones: only they are changes, whatever order the new loadout is written in.
+    const hers = (liinos.team.find((build) => build.operator === TYPHOEUS) as Build).gear;
+    const kitSlots = hers.flatMap(({ id }, i) => (data.gear[id]?.part === 2 ? [i] : []));
+    const worn = { ...liinos, team: liinos.team.map((build) => (build.operator === TYPHOEUS ? { ...build, gear: hers.map((piece, i) => (kitSlots.includes(i) ? { ...healing } : piece)) } : build)) };
+    const r = await loopOn(worn, herGear);
+    expect(r.rounds[0]?.gearChanged).toBe(true);
+    const objective = (team: readonly Build[]) => {
+      const [a, b] = [worn, fromZero.scenario].map((start) => dps({ ...start, team }, r.list, 3, 3001)) as [number[], number[]];
+      return a.map((x, i) => (x + (b[i] as number)) / 2);
+    };
+    const [all, ...single] = r.parts.each;
+    expect(all?.changes.map(({ slot }) => slot).sort()).toEqual(kitSlots);
+    expect(all?.changes.map(({ is }) => is.id).sort()).toEqual(kitSlots.map((slot) => hers[slot]?.id).sort());
+    expect(single.map(({ changes }) => changes)).toEqual(all?.changes.map((change) => [change]));
+    // Which of two kits goes in which of the two places is all the same.
+    const wears = (changes: readonly PieceChange[]) => worn.team.map((build) => (build.operator === TYPHOEUS ? { ...build, gear: build.gear.map((piece, i) => changes.find(({ slot }) => slot === i)?.is ?? piece) } : build));
+    for (const { changes, gain, se } of r.parts.each) expect({ gain, se }).toEqual(paired(objective(worn.team), objective(wears(changes))));
+    expect(new Set(r.parts.each.map(({ gain }) => gain)).size).toBe(3);
+    expect(r.parts.all).toEqual(paired(objective(worn.team), objective(r.team)));
+
+    const text = formatGearLoop(data, r, "t", { scenario, rules: "examples/typhoeus-arcane-liino-perlica.rules.json" });
+    expect(text).toMatch(/The new gear taken apart.*\n.*\n.*\n *Typhoeus .*both pieces/);
+    const forms = parseForms(text.slice(text.indexOf("  @scenario"), text.indexOf("The last round's shortlists")));
+    const builds = forms.slice(1).map((form) => formRow(data, form, () => worn).scenario.team);
+    expect(builds).toEqual(r.parts.each.map(({ changes }) => wears(changes)));
+  });
+
+  it("puts a piece where one of its part was, or at the end where that place was empty", () => {
+    const hers = liinos.team.find((build) => build.operator === TYPHOEUS) as Build;
+    const bare = { ...hers, gear: hers.gear.slice(2) };
+    const parts = gearParts(data, [bare], [{ ...hers, gear: [...hers.gear].reverse() }]);
+    expect(parts.map(({ changes }) => changes.length)).toEqual([2, 1, 1]);
+    const ids = (gear: Build["gear"] | undefined) => gear?.map(({ id }) => id).sort();
+    expect(ids(withPart([bare], parts[0] as GearPart)[0]?.gear)).toEqual(ids(hers.gear));
+    expect(withPart([bare], parts[2] as GearPart)[0]?.gear).toHaveLength(3);
+    expect(partForms(data, parts.slice(0, 1), "x.scenario.json", "y").filter((line) => line.startsWith("build: "))).toEqual([2, 3].map((slot) => expect.stringMatching(new RegExp(`^build: Typhoeus\\.gear\\.${slot}=\\{"id"`)) as unknown));
+  });
+
   it("settles without another ascent once the list search and the ascent's last pass changed nothing", async () => {
     const rounds = async (passes: number) =>
       (await gearLoop(data, inHealingGear, whole, new Map([[TYPHOEUS, [from(herGear)]]]), { ...onlyHers, rounds: 2, gear: { ...ascent, passes }, guided: { rounds: 0 }, finalSeeds: 2, ties: 0 }));
@@ -533,7 +590,7 @@ describe("the gear loop", () => {
   it("says of a runner-up whether it is better, tied or worse", () => {
     const runnerUp = (gain: number, tied: boolean): LoopAlternative => ({ operator: TYPHOEUS, gear: herGear, sources: ["test"], gain, se: 0.001, tied });
     const made = (alternatives: readonly LoopAlternative[], starts = ["given", "zero"]) =>
-      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, tieSeeds: 3, starts, reaction: 0.3, runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
+      ({ rounds: [], stop: "settled", startTeam: liinos.team, startList: ultimateAlone, team: liinos.team, list: ultimateAlone, gain: { gain: 0, se: 0, start: 1, final: 1, seeds: 3, perStart: [] }, alternatives, tieSeeds: 3, parts: { each: [], all: { gain: 0, se: 0 } }, starts, reaction: 0.3, runs: 0, secondsTaken: 0, code: "x" }) satisfies GearLoopResult;
     const words = (...result: Parameters<typeof made>) => formatGearLoop(data, made(...result), "t");
     const [better, tied, worse] = [runnerUp(0.02, false), runnerUp(0.001, true), runnerUp(-0.02, false)];
     const all = words([better, tied, worse]);
