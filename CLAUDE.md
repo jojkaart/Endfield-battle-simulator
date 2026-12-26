@@ -330,7 +330,9 @@ placement. Before measuring a placement rule (logcasts.ts placeWith),
 `node scripts/cli-ab.ts <base> --placement --summary` (a minute, no
 lock; it ends with the test files naming the moved logs): each log and
 operator it moves is a case of the rule or a false
-positive (round 41: Laevatain's Magma Fragments joined as ticks).
+positive (round 41: Laevatain's Magma Fragments joined as ticks); a skill kind
+the rule isn't about only followed, and what a kit times from the moved
+casts is checked with the `landings --firings` command it prints (round 147).
 Before dropping a placement change, `node scripts/cli-ab.ts
 <ref> --hits-zones <fixture>` on each worse log: a loss that reads well
 only with the old misplaced stop names the next error (round 38: Si's
@@ -495,7 +497,9 @@ a log-only correction takes a kit buff of its own)).
 A change to a timing rule, a kit or the lean core takes two runs, which
 lint:changed names: once the behaviour is final and committed, before
 the last measure, `node scripts/premerge.ts --only test,logs` (every
-failure in one run, its passes premerge's; round 132), and before the
+failure in one run, its passes premerge's; round 132; logs moved from their
+snapshots are counted apart, and are no failure where a kept measure of the
+commit has them moved too: a change that moves logs is measured first; round 147), and before the
 first measure, table or search `npm run smoke`
 (`npm run smoke -- --examples`: every example
 played outside the lock, seconds, the tests reading a failing one;
@@ -562,7 +566,8 @@ zero, paired against the first case, round 84; "who in this slot?":
 casual]` (docs/design/rules.md "Who fits this slot": its usage says how
 long it takes, no lock, taken up again where it was stopped; two searches
 each, two more for whoever is within 10% of the operator as they are, round 133; the
-owner's operators and builds in examples/roster.json, a changed build
+owner's operators and builds in examples/roster.json, whose `confirmed` names the
+weapons and gear the owner named: any other is ours, never "the owner's"; a changed build
 changed there or in the file it names, then wherever tests/examples.test.ts
 finds an older copy, its `OTHER_GEAR` the reasons for another; a gap under 5% for the casual player, 10% for any other, is "can't
 tell", and so between two teams' searched lists: docs/design/rules.md "How much of it is luck"; round 141); many forms of a list: `efsim rules <scenario>
