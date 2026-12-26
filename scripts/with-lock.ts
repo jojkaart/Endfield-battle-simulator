@@ -56,10 +56,10 @@
 //                        independent probes queued one behind another); not beside a premerge, a test suite or a long job.
 //                        Round 62 (the backlog-after-round-60 point 3, the lead's decision): one of one thread expected
 //                        under 10 min (its --expect, else the median of its recorded runs; lockqueue.ts singleLane) runs
-//                        as a short job in the side lane, beside a long job; a first run (no record) or a longer one
-//                        stays a single job. Several such jobs at once then take turns in the side lane: --expect 15
-//                        keeps a batch of them side by side in the main lane. Round 72: one of several threads
-//                        (--workers n) too, as a measure always has (below)
+//                        as a short job in the side lane, beside a long job, unless the main lane would start it
+//                        sooner (round 133, lockqueue.ts soonerLane: beside other single jobs), and says so. A first
+//                        run (no record) or a longer one stays a single job. Round 72: one of several threads
+//                        (--workers n) runs as a short job too, as a measure always has (below)
 //        --expect <min>  the job's expected minutes: its ticket's estimate, over the median of its label's recorded runs
 //                        (round 66: Ticket.declared), and a single job's lane (above)
 //        --workers <n>   a job of n threads (a probe's --workers n, a search with workers): a single-threaded job that
@@ -99,15 +99,11 @@
 //                                                  and what ran during the waits (round 29: from the run times)
 //        node scripts/with-lock.ts --history [h] --by-kind   also a table: each waiter kind's wait by the kind
 //                                                  running meanwhile (short behind premerge, …)
-//        node scripts/with-lock.ts --history [h] --what-if   also the round-72 lane rule played on the history's
-//                                                  arrivals (lockqueue.ts replayArrivals): each waiter kind's waits
-//                                                  as queued → with every plain or single job under 10 min a short
-//                                                  job (72 h at round 72: those 12 runs 460 → 90 min, premerges
-//                                                  488 → 454, test suites 433 → 427, short jobs 95 → 170). Since round
-//                                                  73 a history line keeps the ticket's estimate, --expect and
-//                                                  --workers (lockqueue.ts Past): the replay estimates such a run as
-//                                                  queued, and the what-if moves it only for declared threads or
-//                                                  --expect under 10 min (older lines by run time, counted apart)
+//        node scripts/with-lock.ts --history [h] --what-if   also the lane rule of the one-thread jobs under 10 min
+//                                                  played on the history's arrivals (lockqueue.ts whatIfSideLane,
+//                                                  replayArrivals): each waiter kind's waits with them all in the side
+//                                                  lane → in the lane that starts each sooner. A history line keeps
+//                                                  the ticket's estimate, --expect and --workers (round 73: Past)
 // Exit code: the command's.
 
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -118,10 +114,10 @@ import { spawnSync } from "node:child_process";
 import { copyCode, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
-import { jobLabel, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
+import { jobLabel, jobLane, LOCK_KINDS, singleLane, type LockKind, type Past } from "./lockqueue.ts";
 import { PARTIAL } from "./done-line.ts";
 import { codeId } from "./runstate.ts";
-import { historyStatus, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
+import { historyStatus, keptArrival, liveQueue, liveTickets, lockHistory, queueDir, queueEstimate, queueStatus, runLockedAsync, testLockFile } from "./testlock.ts";
 import { printHelp } from "./usage.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
 
@@ -510,10 +506,15 @@ async function main(argv: string[]): Promise<number> {
   if (workers !== undefined && exclusive) throw new Error("--workers runs beside other single-threaded jobs: not with --exclusive");
   let lockKind: LockKind = kind ?? (workers !== undefined ? "single" : "job");
   // Round 62 (the backlog-after-round-60 point 3): a single-threaded job expected under 10 min runs in the side lane as
-  // a short job (lockqueue.ts singleLane); since round 72 one of several threads (--workers n) too.
+  // a short job; since round 72 one of several threads (--workers n) too; since round 133 one of one thread runs in the
+  // lane that starts it sooner (lockqueue.ts jobLane).
   let expected = expect;
   if (lockKind === "single" && !exclusive) {
-    const lane = singleLane(lockHistory(), jobLabel(argv), workers, expect);
+    const { order, history } = liveQueue();
+    const label = jobLabel(argv);
+    const lock = testLockFile();
+    const arrival = lock ? keptArrival(queueDir(lock), { worktree: basename(ROOT), kind: lockKind, label }) : undefined;
+    const lane = jobLane({ label, worktree: basename(ROOT), ...(workers !== undefined ? { workers } : {}), ...(expect !== undefined ? { declared: expect } : {}), ...(arrival !== undefined ? { arrival } : {}) }, order, history);
     process.stderr.write(`with-lock: --${kind === "single" ? "kind single" : `workers ${workers}`}: ${lane.why}\n`);
     lockKind = lane.kind;
     expected = lane.expected;

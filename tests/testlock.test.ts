@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimPlace, claimSlot, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
-import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
+import { claimPlace, claimSlot, keptArrival, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
+import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, jobLane, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, soonerLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
 import { batchWarning, commandFiles, copyIntoCopy, type FileFacts, jsonPaths, optionProblem, parseOptions, plainJobHint, redundantLines, ticketJob, treeNote } from "../scripts/with-lock.ts";
@@ -246,14 +246,11 @@ describe("a short job of several workers", () => {
     // As a short job it goes ahead of the later test suite, which waits its two minutes more.
     expect(waited(moved, "job:efsim rules")).toBe(19 * MIN);
     expect(waited(moved, "tests:snapshots")).toBe(17 * MIN);
-    const lines = whatIfSideLane(runs, 40 * MIN, 1);
-    expect(lines[0]).toMatch(/\(1 run\(s\), 1 of them by run time: their lines, before round 73, keep no threads or estimate\) a short job in the side lane/);
-    expect(lines.find((l) => l.includes("moved to the side lane"))).toMatch(/24 min → 19 min/);
   });
 
   // Round 73 (the round-72-lock-queue report point 1): the history keeps what the queue knew, so the replay estimates a
-  // run as it was estimated, and the what-if moves only the runs whose threads or estimate were declared.
-  it("keeps each run's estimate, declaration and threads, which the replay and the what-if read", () => {
+  // run as it was estimated.
+  it("keeps each run's estimate, declaration and threads, which the replay reads", () => {
     const t = ticket(1, "short", 0, 2 * MIN, { expected: 5.4 * MIN + 0.4, declared: true, workers: 3, label: "efsim rules" });
     expect(pastOf(t, 2 * MIN, 7 * MIN, ["job:x"])).toEqual({ key: "short:efsim rules", ms: 5 * MIN, waited: 2 * MIN, at: 2 * MIN, worktree: "w1", ahead: ["job:x"], expected: 5.4 * MIN, declared: true, workers: 3 });
     expect(pastOf(ticket(2, "job", 0, 0, { expected: MIN }), 0, MIN, [])).toEqual({ key: "job:x", ms: MIN, waited: 0, at: 0, worktree: "w2", ahead: [], expected: MIN });
@@ -267,10 +264,65 @@ describe("a short job of several workers", () => {
     // Without B's recorded estimate, its kind's default (2 min) makes it a quick short job, ahead of A.
     const { expected: _, ...guessedB } = b;
     expect(waits(replayArrivals([c, a, guessedB], kind))).toEqual({ "short:c": 0, "short:a": 10, "short:b": 8 });
-    // The what-if: a 2-min plain job of declared threads moves; one of one thread, or estimated past 10 min, stays.
-    const job = (name: string, more: object) => ({ key: `job:${name}`, ms: 2 * MIN, waited: MIN, at: 2 * MIN, worktree: name, ...more });
-    const lines = whatIfSideLane([job("three", { expected: 2 * MIN, workers: 3 }), job("one", { expected: 2 * MIN }), job("long", { expected: SIDE_SINGLE_MS + MIN, declared: true })], 10 * MIN, 1);
-    expect(lines[0]).toMatch(/\(1 run\(s\)\) a short job in the side lane/);
+  });
+});
+
+// Round 133 (the round-125-slot report point 3): --expect 9 sent two jobs one after the other through the side lane
+// where --expect 15 had started them side by side in the main one.
+describe("a one-thread job of a few minutes", () => {
+  const quarter = { expected: 15 * MIN, declared: true as const };
+  const five = { expected: 5 * MIN, declared: true as const };
+  const mine = ticket(9, "short", 10 * MIN, undefined, five);
+  const lane = (ts: Ticket[]) => soonerLane(ts, mine, [], 10 * MIN);
+
+  it("takes the main lane's free slot when short jobs are ahead of it, the side lane otherwise", () => {
+    const single = ticket(1, "single", 0, 0, quarter);
+    const shorts = [ticket(2, "short", 6 * MIN, 9 * MIN, five), ticket(3, "short", 7 * MIN, undefined, five), ticket(4, "short", 8 * MIN, undefined, five)];
+    // A single job runs 5 min more, a short one beside it, two more short ones wait: 14 min in the side lane, and the
+    // main lane is free when the single job ends.
+    expect(lane([single, ...shorts])).toEqual({ kind: "single", short: 14 * MIN, single: 5 * MIN });
+    // Nothing in the side lane, or an empty queue: a tie, and the main lane's slots stay free.
+    expect(lane([single])).toMatchObject({ kind: "short", short: 0 });
+    expect(lane([])).toEqual({ kind: "short", short: 0, single: 0 });
+    // Behind a plain job only the side lane goes on.
+    expect(lane([ticket(1, "job", 0, 0, quarter), ticket(2, "job", 1 * MIN, undefined, quarter)]).kind).toBe("short");
+  });
+
+  it("is queued so by with-lock's rule: of one thread, at the place it takes", () => {
+    const now = 40 * MIN;
+    const declared = (n: number) => ({ expected: n * MIN, declared: true as const });
+    const job = { label: "probe.ts", worktree: "w9", declared: 5 * MIN };
+    const single = ticket(1, "single", 25 * MIN, 25 * MIN, declared(20));
+    const waiting = [20, 21, 22].map((at, i) => ticket(3 + i, "short", at * MIN, undefined, declared(5)));
+    // The main lane is free in 5 min; the side lane after the running short job (4 min) and the three waiting (15).
+    const queue = queueOrder([single, ticket(2, "short", 19 * MIN, 35 * MIN, declared(9)), ...waiting]);
+    const lane = jobLane(job, queue, [], now);
+    expect(lane).toMatchObject({ kind: "single", expected: 5 * MIN });
+    expect(lane.why).toMatch(/single job in the main lane, which starts it sooner \(in ~5 min, the side lane in ~19 min\)/);
+    // Of three threads it stays in the side lane, and one of ten minutes in the main one.
+    expect(jobLane({ ...job, workers: 3 }, queue, [], now)).toMatchObject({ kind: "short", why: expect.stringMatching(/short job of 3 threads in the side lane/) });
+    expect(jobLane({ ...job, declared: 10 * MIN }, [], [], now).kind).toBe("single");
+    expect(jobLane(job, [], [], now)).toMatchObject({ kind: "short", why: expect.not.stringMatching(/main lane/) });
+    // Queued again at the place it left, ahead of the three: the side lane has it in 4 min.
+    expect(jobLane({ ...job, arrival: 18 * MIN }, queue, [], now).kind).toBe("short");
+  });
+
+  it("is played both ways on the history: all in the side lane, and each in the lane that starts it sooner", () => {
+    const run = (key: string, at: number, ms: number, more: object = {}) => ({ key, ms, waited: 0, at, worktree: key, expected: ms, ...more });
+    // A single job until 11 min, a measure until 10, a smoke behind it until 18: a probe arriving at 3 min starts at 18
+    // in the side lane, at 11 in the main one. The job of three threads and the lock's own short jobs aren't asked.
+    const runs = [
+      run("single:search.ts", 0, 11 * MIN),
+      run("short:measure.ts", MIN, 9 * MIN),
+      run("short:smoke", 2 * MIN, 8 * MIN),
+      run("short:probe.ts", 3 * MIN, 6 * MIN),
+      run("short:three.ts", 4 * MIN, 6 * MIN, { workers: 3 }),
+    ];
+    const played = replayArrivals(runs, (p, sooner) => (p.key === "short:probe.ts" ? sooner() : (p.key.split(":")[0] as LockKind)));
+    expect(played.find((r) => r.past.key === "short:probe.ts")).toMatchObject({ kind: "single", waited: 8 * MIN });
+    const lines = whatIfSideLane(runs, 60 * MIN, 1);
+    expect(lines[0]).toMatch(/each one-thread job under 10 min \(1 run\(s\)\) .* \(1 in the main lane\)$/);
+    expect(lines.find((l) => l.includes("of either lane"))).toMatch(/15 min → 8 min/);
   });
 });
 
@@ -417,6 +469,13 @@ describe("the place a stopped ticket leaves", () => {
       expect(lines).toHaveLength(4);
       expect(lines[1]).toMatch(/^ {2}wt: premerge premerge, queued \d+ min ago, kept for 29 min more$/);
       expect(claimPlace(dir, { worktree: "wt", kind: "job", label: "efsim rules" }, now)).toBe(3000);
+      // A one-thread job stopped in one lane and queued again in the other keeps its place (soonerLane picks anew).
+      writeFileSync(join(dir, "3500-4.json"), JSON.stringify(old(4, "single", "probe.ts", 3500)));
+      expect(liveTickets(dir)).toEqual([]);
+      const probe = { worktree: "wt", kind: "short" as const, label: "probe.ts" };
+      expect([keptArrival(dir, probe), keptArrival(dir, probe)]).toEqual([3500, 3500]); // read, not taken
+      expect(claimPlace(dir, probe, Date.now())).toBe(3500);
+      expect(keptArrival(dir, probe)).toBeUndefined();
       // Another worktree's, another kind's or another label's ticket takes nothing; the first claimant takes it once.
       expect(claimPlace(dir, { worktree: "other", kind: "premerge", label: "premerge" }, now)).toBeUndefined();
       expect(claimPlace(dir, { worktree: "wt", kind: "tests", label: "premerge" }, now)).toBeUndefined();

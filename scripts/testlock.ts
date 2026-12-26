@@ -45,7 +45,7 @@
 // A ticket that ends before its run leaves its place behind (keepPlace: `<queue>.places/`): a restart's (round 70, the
 // round-68-engine report point 1), one stopped or killed while waiting, one that gave up its wait (round 110, the
 // round-85-rollouts report point 1: a fix found meanwhile cost its place in the queue; `measure --repoint`, the way
-// for a measure alone, went). The first new ticket of the same worktree, kind and label queued within PLACE_KEPT_MS
+// for a measure alone, went). The first new ticket of the same worktree, kind (short and single are one) and label queued within PLACE_KEPT_MS
 // takes its arrival, and so its place, saying so (claimPlace); `--status` lists the places not yet taken
 // (keptPlaceLines), and `node scripts/runstate.ts --rerun` names them beside its lines.
 // A waiter says once on stderr who holds the lock and for how long, how many are ahead and the estimated wait (from the
@@ -213,16 +213,28 @@ export function keptPlaces(dir: string, now = Date.now()): { readonly file: stri
   return out.sort((a, b) => a.place.ticket.arrival - b.place.ticket.arrival);
 }
 
+/** A stopped ticket's kind as its place is matched: a short and a single job alike (lockqueue.ts jobLane picks a one-thread job's lane anew). */
+const placeKind = (k: LockKind): LockKind => (k === "single" ? "short" : k);
+
+type PlaceOf = Pick<Ticket, "worktree" | "kind" | "label">;
+
+/** The kept places a new ticket may take, the earliest first: its worktree's, of its kind (placeKind) and label. */
+function placesFor(dir: string, want: PlaceOf, now: number): ReturnType<typeof keptPlaces>[number][] {
+  // A premerge by its kind alone: its label names the suites it still runs (premerge.ts holdLabel), one at a time per worktree.
+  return keptPlaces(dir, now).filter(({ place: { ticket: t } }) => t.worktree === want.worktree && placeKind(t.kind) === placeKind(want.kind) && (want.kind === "premerge" || t.label === want.label));
+}
+
+/** The arrival claimPlace would give a ticket queued now, the place left where it is; undefined when there is none. */
+export function keptArrival(dir: string, want: PlaceOf, now = Date.now()): number | undefined {
+  return placesFor(dir, want, now)[0]?.place.ticket.arrival;
+}
+
 /**
- * The arrival a new ticket takes over from a stopped ticket of the same worktree, kind and label (a premerge's of any
- * label: holdLabel names the suites it still runs), the earliest such
- * place), the place removed; undefined when there is none. Two claimants race by a rename: only the first takes it.
+ * The arrival a new ticket takes over from the earliest place it may take (placesFor), the place removed; undefined when
+ * there is none. Two claimants race by a rename: only the first takes it.
  */
-export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" | "label">, now = Date.now()): number | undefined {
-  for (const { file, place } of keptPlaces(dir, now)) {
-    const t = place.ticket;
-    // A premerge by its kind alone: its label names the suites it still runs (premerge.ts holdLabel), one at a time per worktree.
-    if (t.worktree !== want.worktree || t.kind !== want.kind || (want.kind !== "premerge" && t.label !== want.label)) continue;
+export function claimPlace(dir: string, want: PlaceOf, now = Date.now()): number | undefined {
+  for (const { file, place } of placesFor(dir, want, now)) {
     const mine = `${file}.taken-${process.pid}`;
     try {
       renameSync(file, mine);
@@ -230,7 +242,7 @@ export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" |
       continue; // another claimant took it
     }
     rmSync(mine, { force: true });
-    return t.arrival;
+    return place.ticket.arrival;
   }
   return undefined;
 }
@@ -238,7 +250,7 @@ export function claimPlace(dir: string, want: Pick<Ticket, "worktree" | "kind" |
 /** `--status`'s lines for the places stopped tickets left, not yet taken; none when there are none. */
 export function keptPlaceLines(places: readonly KeptPlace[], now = Date.now()): string[] {
   if (!places.length) return [];
-  return ["Places stopped tickets left (the first new ticket of the same worktree, kind and label takes one):", ...places.map((p) => `  ${p.ticket.worktree}: ${p.ticket.kind} ${p.ticket.label ?? p.ticket.command}, queued ${minutes(now - p.ticket.arrival)} ago, kept for ${minutes(PLACE_KEPT_MS - (now - p.pruned))} more`)];
+  return ["Places stopped tickets left (the first new ticket of the same worktree, kind (short and single are one) and label takes one):", ...places.map((p) => `  ${p.ticket.worktree}: ${p.ticket.kind} ${p.ticket.label ?? p.ticket.command}, queued ${minutes(now - p.ticket.arrival)} ago, kept for ${minutes(PLACE_KEPT_MS - (now - p.pruned))} more`)];
 }
 
 /** The places this worktree's stopped tickets left (runstate.ts --rerun names them), as keptPlaceLines' lines. */

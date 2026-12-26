@@ -77,7 +77,7 @@ function codeRuns(shorts: readonly string[], values: { readonly "against-patch":
   const own = [...values["against-patch"].flatMap((p) => ["--patch", resolve(p)]), ...values["against-set"].flatMap((p) => ["--set", p])];
   const rest = [...shorts, ...Object.entries(assume).flatMap(([k, v]) => ["--assume", `${k}=${v}`]), "--holds", holds, ...(values.strict ? ["--strict"] : [])];
   progress(`unaided --against: the variant's ${shorts.length} fight(s) in a copy of the working tree (scripts/unaided-at.ts)`);
-  const r = spawnSync(process.execPath, [join(ROOT, "scripts", "unaided-at.ts"), ...own, "--", ...rest], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
+  const r = spawnSync(process.execPath, [join(ROOT, "scripts/unaided-at.ts"), ...own, "--", ...rest], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "inherit"] });
   if (r.status !== 0) throw new Error(`zmdlogs unaided --against: scripts/unaided-at.ts failed (exit ${r.status}): its lines above`);
   return r.stdout.split("\n").filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as UnaidedRun);
 }

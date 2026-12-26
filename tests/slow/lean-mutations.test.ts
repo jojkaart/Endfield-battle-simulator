@@ -10,7 +10,7 @@
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
 import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, energyAtStart, type Player } from "@efsim/lean";
-import { readFight } from "../../scripts/lean.ts";
+import { readFight } from "../../scripts/lean-fights.ts";
 import { leavesOf, withLeaf, type Leaf } from "../helpers/lean.ts";
 import { madeUpFights } from "../helpers/lean-rules.ts";
 import { fixedRules } from "../helpers/rule-lists.ts";

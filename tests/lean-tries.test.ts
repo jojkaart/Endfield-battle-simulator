@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { FPS, rolloutCues, type KitTrigger, type PlayerProfile, type PolicyCue, type PolicyStep } from "@efsim/engine";
 import { LeanCore, RuleFight, builtCore, compileFight, compileRules, decisionsOf, energyAtStart, type FightRecord, type Moment, type Tries } from "@efsim/lean";
 import { fightOf } from "../scripts/lean-kits.ts";
-import { readFight } from "../scripts/lean.ts";
+import { readFight } from "../scripts/lean-fights.ts";
 import { CASUAL, IDS, STEADY, UNIT, listOf, type Act, type Kit, type Rules } from "./helpers/lean-rules.ts";
 
 builtCore("checked");

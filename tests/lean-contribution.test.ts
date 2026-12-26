@@ -11,7 +11,7 @@ import { LeanCore, RuleFight, builtCore, compileFight, contributionOf, controlle
 import { readScenario } from "@efsim/cli";
 import { exampleTeams } from "../packages/cli/src/rules.ts";
 import { fightOf, type More, type Name, type Presses } from "../scripts/lean-kits.ts";
-import { readFight } from "../scripts/lean.ts";
+import { readFight } from "../scripts/lean-fights.ts";
 import { IDS, UNIT, gives, hitOf, inflict, onCast, play, raises, strike, when, type Act, type Kit } from "./helpers/lean-rules.ts";
 
 builtCore("checked");

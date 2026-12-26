@@ -6,7 +6,7 @@
 // icon is up for 6 s. The kit compiler refuses a buff nothing gives and a stack nothing gains, here too: `never` gives it.
 import { createContext, type ArtsElement, type GameData, type KitApplication, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type SkillData, type SkillTiming, type SkillType, type StackDef, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, compareFight, compileFight, energyAtStart, engineReplay, pressesOf, type Names, type Presses as CorePresses, type Report } from "@efsim/lean";
-import { readFight } from "./lean.ts";
+import { readFight } from "./lean-fights.ts";
 
 export type Name = "a" | "b";
 

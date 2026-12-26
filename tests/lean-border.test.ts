@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { LeanCore, USUAL_PLAYER, builtCore, compileFight, compileRules, energyAtStart } from "@efsim/lean";
 import { Attr, FPS, type AttrType, type EnemyData, type FoodData, type GameData, type KitApplication, type KitBuff, type KitTrigger, type PolicyCue, type PolicyStep, type RuleList, type TimelineScenario, type ValueExpr } from "@efsim/engine";
-import { census, everyKit, readFight, supported } from "../scripts/lean.ts";
+import { census, everyKit, readFight, supported } from "../scripts/lean-fights.ts";
 import { fightOf } from "../scripts/lean-kits.ts";
 import { IDS, gives, hitOf, inflict, play, raises, strike, when, type Act } from "./helpers/lean-rules.ts";
 import { objectsOf, placeOf, withLeaf } from "./helpers/lean.ts";

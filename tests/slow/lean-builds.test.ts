@@ -3,7 +3,7 @@
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { ComparedFight } from "@efsim/lean";
-import { census, otherBuilds, readFight, supported, type NamedBuild } from "../../scripts/lean.ts";
+import { census, otherBuilds, readFight, supported, type NamedBuild } from "../../scripts/lean-fights.ts";
 
 const fight = readFight();
 const { data, scenario, list } = fight;
