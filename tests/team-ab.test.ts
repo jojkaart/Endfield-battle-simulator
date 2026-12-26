@@ -1,31 +1,24 @@
 // scripts/team-ab.ts: the timelines' comparison, the numbers read from an `efsim rules` run, and the table.
 import { describe, expect, it } from "vitest";
-import { assumeArgs, checkBase, checkMode, checkReadings, compareSides, type CliResult, leftOutTeams, normalized, readRules, type Run, seedsRows, type Side, TEAMS, teamOperators, timelines, variantResults } from "../scripts/team-ab.ts";
+import { assumeArgs, changeText, checkBase, checkMode, checkReadings, compareSides, type CliResult, headRows, leftOutTeams, listRows, normalized, type Played, readRules, runsOf, type Side, TEAMS, teamOperators, timelineCells, variantResults } from "../scripts/team-ab.ts";
 import { SMOKE_FILES } from "../scripts/smoke.ts";
 
 const sample = "Simulation of examples/x.scenario.json; 60 s; code at 70dc452 with uncommitted changes\n\nTotal 3,473,974\n";
 
-/** A rules run's `--json` record. */
-const dealing = (perSeed: readonly number[]) => ({ perSeed, totals: perSeed.map((dps) => 60 * dps), whole: { seconds: 60 } });
-const record = { kind: "rules", ...dealing([61116.6, 62557.4]), dps: {}, robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, reference: { total: 3473974, seconds: 60 }, shares: [{ operator: "a", name: "Si", share: 0.4491 }, { operator: "b", name: "Estella", share: 0.401 }] };
-/** What team-ab reads of it, with some of it changed. */
-const numbers = (change: object = {}) => readRules(JSON.stringify({ ...record, ...change }));
+const [PLAIN, QUEUE] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }] as const satisfies Side[];
+const [BASE, NOW] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }] as const satisfies Side[];
 
 describe("team-ab", () => {
-  it("reads a rules run's record, rounded as the text rounds it", () => {
-    const read = { dps: 61837, sd: 720, bot: 62841, slow: 61208, timeline60: 57900, shares: "Si 44.9%, Estella 40.1%", perSeed: [61116.6, 62557.4] };
-    expect(numbers()).toEqual({ ok: true, numbers: read });
-    // A tree that counted the DPS from the opener's end: the whole fight's instead, and none of its robustness.
-    expect(numbers({ dps: undefined, perSeed: [70_000, 70_000] })).toEqual({ ok: true, numbers: { ...read, bot: null, slow: null } });
-    expect(numbers({ reference: { total: 1, seconds: 300 } })).toEqual({ ok: true, numbers: { ...read, timeline60: null } });
+  it("reads both starts of a rules run's record", () => {
+    const record = { perSeed: [100, 110], secondStart: [80, 90], robust: { bot: 62840.5, normal: 0, slow: 61208.2 }, shares: [{ name: "Si", share: 0.4491 }, { name: "Estella", share: 0.401 }] };
+    expect(readRules(JSON.stringify(record))).toEqual({ starts: [[100, 110], [80, 90]], robust: "62,841 / 61,208", shares: "Si 44.9%, Estella 40.1%" });
+    expect(readRules(JSON.stringify({ ...record, secondStart: null })).starts).toEqual([[100, 110]]);
   });
 
-  // Rule lists play on the lean core since round 103; until round 116 a report fell back to the old engine for some.
-  it("compares no number of the old engine", () => {
-    expect(numbers({ engine: "lean core" }).ok).toBe(true);
-    expect(numbers({ engine: "old engine" })).toEqual({ ok: false, error: expect.stringContaining("on the old engine") });
-    // The commit before the one that brought ruleruns.ts.
-    expect(() => checkBase("3653cd23^")).toThrow(/--base 3653cd23\^: its rule lists play on the old engine.*round 103/);
+  // Until round 123 a DPS was counted from the opener's end; until round 103 the old engine played the lists.
+  it("refuses a base whose DPS is another measure", () => {
+    expect(() => checkBase("870aa994^")).toThrow(/--base 870aa994\^: its DPS isn't the same measure.*round 123/);
+    expect(() => checkBase("870aa994")).not.toThrow();
     expect(() => checkBase("HEAD")).not.toThrow();
   });
 
@@ -38,7 +31,7 @@ describe("team-ab", () => {
   });
 
   it("refuses a reading no list can be played under before anything plays", async () => {
-    const run: Run = { team: "ink-melt", energy: "full", scenario: "examples/ink-melt.scenario.json", rules: "examples/ink-melt.rules.json" };
+    const run = { scenario: "examples/ink-melt.scenario.json", rules: "examples/ink-melt.rules.json" };
     await expect(checkReadings(["combo-queue=free"], [run])).rejects.toThrow("a rule list can't be played with the engine reading combo-queue=free");
   });
 
@@ -55,11 +48,11 @@ describe("team-ab", () => {
 
   // Round 52 (the round-51-combo-queue report point 1): readings on one tree, and an example that stops playing as a row.
   it("takes --base or --variant, one of them, a variant's readings as --assume arguments", () => {
-    expect(checkMode({ base: "abc", variant: [] })).toBe("base");
-    expect(checkMode({ variant: ["combo-queue=queue"] })).toBe("variant");
-    expect(() => checkMode({ base: "abc", variant: ["a=b"] })).toThrow(/not both/);
-    expect(() => checkMode({ variant: [] })).toThrow(/--base <ref>.*--variant/);
-    expect(() => checkMode({ variant: ["queue"] })).toThrow(/<id>=<reading>/);
+    expect(checkMode({ base: ["abc", "def"], variant: [] })).toBe("base");
+    expect(checkMode({ base: [], variant: ["combo-queue=queue"] })).toBe("variant");
+    expect(() => checkMode({ base: ["abc"], variant: ["a=b"] })).toThrow(/not both/);
+    expect(() => checkMode({ base: [], variant: [] })).toThrow(/--base <ref>.*--variant/);
+    expect(() => checkMode({ base: [], variant: ["queue"] })).toThrow(/<id>=<reading>/);
     expect(assumeArgs("a=x,b=y")).toEqual(["--assume", "a=x", "--assume", "b=y"]);
   });
 
@@ -71,72 +64,60 @@ describe("team-ab", () => {
     expect(compareSides(ok("x"), fail("Typhoeus combo isn't available at frame 256"), ["plain", "combo-queue=queue"])).toBe("stops playing under combo-queue=queue: Typhoeus combo isn't available at frame 256");
     expect(compareSides(fail("e"), fail("e"), ["a", "b"])).toBe("the same");
     expect(compareSides(fail("e"), fail("f"), ["a", "b"])).toBe("fails on both sides, differently (a: e; b: f)");
-    const sides: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }];
-    const run = (_tree: string, args: readonly string[]): CliResult => (args.includes("q=queue") ? fail("stops") : ok("x"));
-    expect(timelines(sides, run)({ team: "a-b", energy: "full", scenario: "s", rules: "r" })).toEqual(["stops playing under q=queue: stops"]);
+    const run = (_tree: string, args: readonly string[]): CliResult => (args.includes("q=queue") ? fail("stops") : ok("Simulation\nTotal 3,473,974 damage in 59 s"));
+    expect(timelineCells([PLAIN, QUEUE, PLAIN], "s", run)).toEqual(["3,473,974", "- | stops playing under q=queue: stops", "3,473,974 | the same"]);
   });
 
-  // Round 127 (the round-101-corrosion-stops report point 5): "unchanged" stood on one seed, and 14 of 192 fights moved.
-  it("calls a team unchanged only where every seed of both starts and its timeline are the same, else counts the seeds", () => {
-    const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "a-b", energy: "zero" as const, scenario: "s", rules: "r" }];
-    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const table = (now: readonly number[], timeline = "the same") => seedsRows(two, runs, "1001", (r, s) => numbers(dealing(s.tree === "/b" || r.energy === "full" ? [100, 110, 90] : now)), () => [timeline]);
-    const unchanged = (energy: string) => `| a-b | ${energy} | unchanged (every seed of its list and its scenario's timeline the same: the team page's numbers) | | | |`;
-    expect(table([100, 110, 90]).slice(2)).toEqual([unchanged("full"), unchanged("zero")]);
-    const rare = table([100, 110.001, 90]);
-    expect(rare.filter((l) => l.includes("differs at all"))).toEqual([0, 1].map((n) => `| | | seeds whose total differs at all; the scenario's timeline |  | ${n} of 3; the same |  |`));
-    expect(table([100, 110, 90], "differs").some((l) => l.includes("0 of 3; differs"))).toBe(true);
+  // Round 139: "unchanged" stood on the fast player alone, and was 23 of 64 fights for the casual one.
+  it("says for each player how many fights differ, and what of", () => {
+    const dealt = (...starts: number[][]) => ({ starts });
+    const base = dealt([100, 110, 90, 100], [80, 90, 70, 80]);
+    expect(changeText(base, base)).toBe("0 of 8 fights differ");
+    // A change that rounds away is a fight that differs.
+    expect(changeText(base, dealt([100, 110.001, 90, 100], [80, 90, 70, 80]))).toMatch(/^1 of 8 fights differ: \+0\.00% ± 0\.00/);
+    expect(changeText(base, dealt([102, 112, 92, 102], [80, 91, 69, 80]))).toBe("6 of 8 fights differ: +1.11% ± 0.23 (a gain beyond twice its standard error); full +2.00% ± 0.00, zero +0.00% ± 0.51");
+    expect(changeText(dealt([100, 110]), dealt([102, 112.2]))).toBe("2 of 2 fights differ: +2.00% ± 0.10 (a gain beyond twice its standard error)");
+    const play = (side: Side, player: string): Played => ({ ok: true, dealt: player === "casual" && side === NOW ? dealt([102, 112, 92, 102], [80, 91, 69, 80]) : { ...base, robust: "1 / 2" } });
+    expect(listRows("a-b", [BASE, NOW], play, { "full energy": ["3", "3 | the same"] })).toEqual([
+      "| a-b | tight | 90 | 90 | 0 of 8 fights differ |",
+      "|  | logs | 90 | 90 | 0 of 8 fights differ |",
+      "|  | casual | 90 | 91 | 6 of 8 fights differ: +1.11% ± 0.23 (a gain beyond twice its standard error); full +2.00% ± 0.00, zero +0.00% ± 0.51 |",
+      "|  | 60 s timeline, full energy | 3 | 3 | the same |",
+    ]);
   });
 
-  it("tables every side, its change against the first, and a side whose rules run fails", () => {
-    const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "c-d", energy: "zero" as const, scenario: "s", rules: "r" }];
-    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const alike = () => ["the same", "the same"];
-    const rows = seedsRows(two, runs, "1001", (r, s) => numbers(s.tree === "/b" || r.team === "c-d" ? {} : dealing([61755, 63155])), alike);
-    expect(rows[0]).toBe("| Team | Energy | | Base (x) | Now | Change |");
-    expect(rows[1]).toBe("|---|---|---|---|---|---|");
-    expect(rows[2]).toBe("| a-b | full | DPS (sd) | 61,837 (720) | 62,455 (700) | +1.00% |");
-    expect(rows.find((row) => row.includes("as a bot"))).toBe("| | | as a bot / at 0.6 s | 62,841 / 61,208 | 62,841 / 61,208 | +0.00% / +0.00% |");
-    expect(rows.at(-1)).toMatch(/^\| c-d \| zero \| unchanged .*\| \| \| \|$/);
-    const three: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }, { label: "q=free", tree: "/t", assume: ["--assume", "q=free"] }];
-    const v = seedsRows(three, runs.slice(0, 1), "1001", (_r, s) => (s.label === "q=free" ? { ok: false, error: "no reading free" } : numbers()), alike);
-    expect(v[0]).toBe("| Team | Energy | | plain | q=queue | vs plain | q=free | vs plain |");
-    expect(v[2]).toBe("| a-b | full | DPS (sd) | 61,837 (720) | 61,837 (720) | +0.00% | fails: no reading free | - |");
+  it("has a column a side, a failing one its error, and the fast player's bot and shares where they moved", () => {
+    const sides = [PLAIN, QUEUE, { ...QUEUE, label: "q=free" }];
+    expect(headRows(sides)).toEqual(["| List | | plain | q=queue | against plain | q=free | against plain |", "|---|---|---|---|---|---|---|"]);
+    const play = (side: Side): Played => (side.label === "q=free" ? { ok: false, error: "no reading free" } : { ok: true, dealt: { starts: [[100]], shares: "Si 100%", robust: side === PLAIN ? "1 / 2" : "3 / 2" } });
+    const rows = listRows("a-b", sides, play);
+    expect(rows[0]).toBe("| a-b | tight | 100 | 100 | 0 of 1 fights differ | fails: no reading free | - |");
+    expect(rows[3]).toBe("|  | tight, full energy: as a bot / at 0.6 s | 1 / 2 | 3 / 2 |  | - |  |");
   });
 
-  // Round 60 (the round-59-rule-driver report point 1): each start's paired change ± se and the objective across starts.
-  it("adds the paired change ± se per start and the objective across starts where every side gave its seeds", () => {
-    const runs = [{ team: "a-b", energy: "full" as const, scenario: "s", rules: "r" }, { team: "a-b", energy: "zero" as const, scenario: "s", rules: "r" }];
-    const two: Side[] = [{ label: "Base (x)", tree: "/b", assume: [] }, { label: "Now", tree: "/n", assume: [] }];
-    const base = { full: [100, 110, 90, 100], zero: [80, 90, 70, 80] };
-    const now = { full: [102, 112, 92, 102], zero: [80, 91, 69, 80] };
-    const rows = seedsRows(two, runs, "1001", (r, s) => numbers(dealing((s.tree === "/b" ? base : now)[r.energy])), () => ["the same"]);
-    expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 100 | 102 | +2.00% ± 0.00 (a gain beyond twice its standard error) |");
-    expect(rows).toContain("| | | paired change ± se (seeds 1001–1004) | 80 | 80 | +0.00% ± 0.51 (within the noise) |");
-    expect(rows.at(-1)).toBe("| a-b | across starts | the objective (mean of both starts per seed) | 90 | 91 | +1.11% ± 0.23 (a gain beyond twice its standard error) |");
-    // A side whose run failed: no paired rows.
-    const failed = seedsRows(two, runs, "1001", (r, s) => numbers(s.tree === "/b" ? { engine: "old engine" } : dealing(now[r.energy])), () => ["the same"]);
-    expect(failed.some((l) => l.includes("paired"))).toBe(false);
+  it("plays a team as each commit has it, and a list by this checkout's files", () => {
+    const list = "examples/variants/ink-melt-arcane-precise.rules.json";
+    const [team, own, other] = runsOf(["ink-melt"], [`examples/variants/ink-melt-arcane.scenario.json:${list}`, `examples/ink-melt.scenario.json:${list}`]);
+    expect(team).toEqual({ name: "ink-melt", scenario: "examples/ink-melt.scenario.json", rules: "examples/ink-melt.rules.json", timelines: { "full energy": "examples/ink-melt.scenario.json", "from zero": "examples/ink-melt-zero.scenario.json" } });
+    expect([own?.name, own?.rules.startsWith("/"), own?.rules.endsWith(list), own?.timelines]).toEqual(["ink-melt-arcane-precise", true, true, {}]);
+    expect(other?.name).toBe("ink-melt-arcane-precise");
+    expect(runsOf([], [`examples/estella-si-akekuri-arcane.scenario.json:${list}`])[0]?.name).toBe("ink-melt-arcane-precise on estella-si-akekuri-arcane");
+    expect(runsOf([], ["all"]).length).toBeGreaterThan(TEAMS.length + 20);
+    expect(() => runsOf([], ["x.rules.json"])).toThrow("--list x.rules.json: <scenario.json>:<rules.json>, or all");
+    expect(() => runsOf(["nobody"], [])).toThrow("examples/nobody.scenario.json: no such file");
   });
 
-  it("plays a team under every variant in one table", () => {
-    const sides: Side[] = [{ label: "plain", tree: "/t", assume: [] }, { label: "q=queue", tree: "/t", assume: ["--assume", "q=queue"] }];
-    const runs = (["full", "zero"] as const).map((energy) => ({ team: "a-b", energy, scenario: "s", rules: "r" }));
+  it("plays a list under every variant in one table a player", () => {
+    const run = { name: "a-b", scenario: "examples/a-b.scenario.json", rules: "examples/a-b.rules.json", timelines: {} };
     const asked: string[] = [];
     const table = [{ kind: "rules-table" }, { perSeed: [[100, 120], [80, 80]] }, { perSeed: [[102, 122.4], [80, 80]] }].map((x) => JSON.stringify(x)).join("\n");
-    const results = variantResults(sides, { variant: ["q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (asked.push(args.join(" ")), { ok: true, text: table }));
-    const rows = seedsRows(sides, runs, "1001", results, () => ["the same"]);
-    expect(asked).toEqual(["rules examples/a-b.scenario.json examples/a-b.rules.json --also examples/a-b-zero.scenario.json --variant q=queue --json --seeds 2 --first-seed 1001"]);
-    // A variant that can't play fails its team's table: it is named.
-    const failing = variantResults(sides, { variant: ["q=free", "q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (args.includes("q=queue") ? { ok: false, error: "no reading queue" } : { ok: true, text: table }));
-    expect(failing(runs[0] as (typeof runs)[number], sides[0] as Side)).toEqual({ ok: false, error: "under q=queue: no reading queue" });
-    expect(rows.slice(2).filter((l) => !l.includes("differs at all"))).toEqual([
-      "| a-b | full | DPS (sd) | 110 (10) | 112 (10) | +1.82% |",
-      "| | | paired change ± se (seeds 1001–1002) | 110 | 112 | +2.00% ± 0.18 (a gain beyond twice its standard error) |",
-      "| a-b | zero | DPS (sd) | 80 (0) | 80 (0) | +0.00% |",
-      "| | | paired change ± se (seeds 1001–1002) | 80 | 80 | +0.00% ± 0.00 (within the noise) |",
-      "| a-b | across starts | the objective (mean of both starts per seed) | 95 | 96 | +1.16% ± 0.11 (a gain beyond twice its standard error) |",
-    ]);
+    const results = variantResults([PLAIN, QUEUE], { variant: ["q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (asked.push(args.join(" ")), { ok: true, text: table }));
+    expect([PLAIN, QUEUE].map((side) => results(run, side, "casual"))).toEqual([[[100, 120], [80, 80]], [[102, 122.4], [80, 80]]].map((starts) => ({ ok: true, dealt: { starts } })));
+    results(run, PLAIN, "logs");
+    expect(asked).toEqual(["casual", "logs"].map((player) => `rules examples/a-b.scenario.json examples/a-b.rules.json --variant q=queue --player ${player} --json --seeds 2 --first-seed 1001`));
+    // A variant that can't play fails its list's table: it is named.
+    const failing = variantResults([PLAIN, QUEUE], { variant: ["q=free", "q=queue"], seeds: "2", "first-seed": "1001" }, (_tree, args) => (args.includes("q=queue") ? { ok: false, error: "no reading queue" } : { ok: true, text: table }));
+    expect(failing(run, PLAIN, "tight")).toEqual({ ok: false, error: "under q=queue: no reading queue" });
   });
 
   it("smoke runs files that exist", () => {

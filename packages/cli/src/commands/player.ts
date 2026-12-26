@@ -23,10 +23,10 @@ export default command({
   },
   run: async (ctx) => {
     const { values, args } = ctx;
-    if (values.player === "tight") return "player tight: the driver's one uniform delay (--reaction, default 0.3 s, ± 50%) for every cue: no classes (the examples', tests' and team-ab's numbers).";
+    if (values.player === "tight") return "player tight: the driver's one uniform delay (--reaction, default 0.3 s, ± 50%) for every cue: no classes (the examples' and tests' numbers).";
     const one = readPlayer(values.player);
     const profiles: readonly PlayerProfile[] = one ? [one] : Object.values(PLAYER_PROFILES);
-    const lines: string[] = ["player tight: the driver's one uniform delay (--reaction, default 0.3 s, ± 50%) for every cue, no classes (the default of every command: the examples', tests' and team-ab's numbers)."];
+    const lines: string[] = ["player tight: the driver's one uniform delay (--reaction, default 0.3 s, ± 50%) for every cue, no classes (the default of every command: the examples' and tests' numbers)."];
     for (const p of profiles) {
       lines.push("", `player ${p.name}: ${p.note ?? ""}`);
       lines.push(table(["class", "median s", "mean s", "90% s", "99% s", "missed at first"], profileRows(p), ["l", "r", "r", "r", "r", "r"]));

@@ -705,7 +705,7 @@ played 12,024 DPS against 74,497, Laevatain no longer basic-attacking).
 start's per-seed DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
 variant, `--json` is the plain report's `RulesRecord`, which
-scripts/team-ab.ts reads (its text only for an older base). Since round
+scripts/team-ab.ts reads. Since round
 71 (the si-mimino-rossi-endmin-team report point 4: "how much is
 Mimino's basic attack?" took a scratch replay, which played expected
 crits and gave 14.5M where `efsim rules` said 20.3M) the record also
@@ -2378,8 +2378,8 @@ takes the player's wording from there, not from the kit file).
 
 - **`tight`** has no classes: everything is noticed after the same uniform
   delay (`--reaction`, default 0.3 s ± 50%), buttons included, and a wait is
-  counted exactly. It is every command's default, so the examples, the tests
-  and team-ab play it; a report names the profile only when another is set
+  counted exactly. It is every command's default, so the examples and the
+  tests play it (team-ab all three); a report names the profile only when another is set
   (`gear --rules`, `diagnose`'s header and `gear-loop` always).
 - **`logs`**: the development logs' players, calibrated below.
 - **`casual`**: slower on top of `logs`, from the owner's own account of

@@ -203,7 +203,7 @@ describe("efsim rules --json", () => {
     expect(contribution).toMatch(/^Controlled operator \(each controlled with nonstop basic attacks, seed 1; .*\(controlled\)/m);
     const text = rulesCommand(data, owner, l, "owner", o);
     expect(text).toMatch(/^Example checks \(no press cuts its operator's own ultimate short; .*; the first of these runs\): pass \(2 runs\)$/m);
-    expect(readRules(json)).toMatchObject({ ok: true, numbers: { dps: Math.round(r.dps.mean), perSeed: r.perSeed.map((x) => expect.closeTo(x, 6) as number) } });
+    expect(readRules(json).starts).toEqual([r.perSeed]);
     expect(() => rulesCommand(data, owner, l, "owner", { ...o, json: true, compare: { list: l, file: "x" } })).toThrow(/--json is the plain report's record/);
   }, testTimeout(60_000));
 });

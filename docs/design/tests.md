@@ -658,11 +658,14 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   page's example (by default every examples/ team with a rules file, the
   owner's Typhoeus-Arcane-Liino-Kay among them, round 56; a `--team` list
   leaving out one whose kits changed says so) at the base code and here:
-  every hit of its scenario's timeline and its list on 32 seeds, full
-  energy and from zero. The table says how many of the seeds differ at
-  all; a team with none and the same timeline is an "unchanged" row. One
-  thread for two to four minutes, so no lock (until round 127 one seed decided
-  which teams' 32 ran, in tickets of their own, and missed a rare change).
+  every hit of its scenario's timeline and its list on 32 seeds from both
+  starts, for all three players, a row each. It says how many of the 64
+  fights differ, never "unchanged": a rule about what a slower player can
+  still reach moves nothing for the fast one (round 139), and none of 64
+  leaves room for a rare change. One thread for two to four minutes, so no
+  lock. Which commit cost a list 4%: several `--base`, a column each
+  against the first, and `--list <scenario.json>:<rules.json>` (or `all`:
+  every list of examples/ and its variants) for the same list at each.
   A reading's team
   cost on one tree: `--variant <id>=<r>` (repeatable, instead of
   `--base`; a comma joins readings into one variant) compares the tree

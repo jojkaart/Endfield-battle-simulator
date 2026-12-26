@@ -4,7 +4,6 @@
 // The checks play the lists' own 300 s fight (round 72), which pins docs/open-problems.md:
 // known model error "The Estella example list fails the example checks at 300 s".
 // scans: examples/
-import { existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +11,7 @@ import { loadGameData } from "@efsim/data";
 import { checkProblems, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore, RuleFight } from "@efsim/lean";
-import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { exampleLists, exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns, cutsOf, exampleChecks, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -41,14 +40,11 @@ describe("rules runs: what a player of the list would do", () => {
   });
   // The variants' lists (round 103), each for the players it is for.
   it("a variant's list passes them too", () => {
-    const dir = join(ROOT, "examples/variants");
-    const failing = readdirSync(dir).filter((file) => file.endsWith(".rules.json")).flatMap((file) => {
-      const [, team, kind] = /^(.*?)(-casual|-precise)?(?:-stronger)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
-      const scenarios = existsSync(join(dir, `${team}.scenario.json`)) ? dir : join(ROOT, "examples");
-      const [given, second] = ["", "-zero"].map((start) => readScenario(join(scenarios, `${team}${start}.scenario.json`))) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
-      const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(join(dir, file)));
-      return [undefined, ...(kind === "-precise" ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
-        exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${file} (${player ? "casual" : "tight"})`] : []);
+    const failing = exampleLists().slice(EXAMPLE_TEAMS.length).flatMap(({ rules, scenario, precise }) => {
+      const [given, second] = [scenario, scenario.replace(/(?=\.scenario\.json$)/, "-zero")].map(readScenario) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
+      const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(rules));
+      return [undefined, ...(precise ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
+        exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${rules} (${player ? "casual" : "tight"})`] : []);
     });
     expect(failing).toEqual([]);
   }, testTimeout(60_000));
