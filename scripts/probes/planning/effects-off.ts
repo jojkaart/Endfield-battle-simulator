@@ -27,10 +27,10 @@ import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
 import { pairedGain, rulesFight, stepsOf, type GameData, type PolicyStep, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
-import { objectiveOf } from "../../../packages/cli/src/guided.ts";
+import { keptList, objectiveOf } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { CorePlayer } from "../../../packages/cli/src/ruleruns.ts";
-import { searchFrom } from "../../../packages/cli/src/slot.ts";
+import { searchFrom } from "../../../packages/cli/src/searchstarts.ts";
 import { printHelp } from "../../usage.ts";
 import { mean } from "./team-parts.ts";
 
@@ -139,7 +139,7 @@ function main(): void {
     const ofOthers = (isOn: (hitter: string) => boolean) => points(-others.reduce((sum, one) => sum + lost(one, isOn), 0));
     const { gain, se } = pairedGain(base.dps, now.dps);
     console.log([nameOf(id), name, `${(100 * gain).toFixed(1)} ± ${(100 * se).toFixed(1)}`, points(-lost(id)), ofOthers(own), ofOthers(enabled), others.map((one) => `${nameOf(one)} ${points(-lost(one, enabled))}`).join(", ")].join(" | "));
-    if (search && gain < -0.03) print(id, `${name}, searched again`, its, searchFrom(its, starts, rules, { ...(player && { player }), price: 0 }));
+    if (search && gain < -0.03) print(id, `${name}, searched again`, its, keptList(searchFrom(its, starts, rules, { ...(player && { player }), price: 0 })));
   };
   const wanted = (id: string, name: string) => `${nameOf(id)} ${name}`.includes(values.only);
   for (const id of team) {

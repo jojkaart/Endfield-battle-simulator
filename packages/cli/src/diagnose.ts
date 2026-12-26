@@ -120,6 +120,8 @@ export function wearing(scenario: Omit<TimelineScenario, "rotation">, operator: 
 export interface PlaySettings {
   readonly seconds: number;
   readonly reaction: number;
+  /** Instead of the one, several in turn, seed after seed: a list judged at one alone can be tuned to its rhythm. */
+  readonly reactions?: readonly number[];
   /** The player profile (engine policyplayer.ts; absent: `tight`, the one uniform delay at `reaction`). */
   readonly player?: PlayerProfile;
 }
@@ -175,12 +177,14 @@ export interface PlayOptions {
   readonly seconds?: number;
   /** The one uniform press delay (default the rule driver's POLICY_REACTION_SECONDS; `tight` only). */
   readonly reaction?: number;
+  /** Several of them in turn (PlaySettings.reactions). */
+  readonly reactions?: readonly number[];
   /** The player profile (engine policyplayer.ts; absent: `tight`, the one `reaction` delay). */
   readonly player?: PlayerProfile;
 }
 
 /** Every key of PlayOptions: playOptionsOf copies these (a key left out here fails the typecheck below). */
-export const PLAY_OPTION_KEYS = ["seconds", "reaction", "player"] as const;
+export const PLAY_OPTION_KEYS = ["seconds", "reaction", "reactions", "player"] as const;
 const PLAY_OPTION_KEYS_COMPLETE: Exclude<keyof PlayOptions, (typeof PLAY_OPTION_KEYS)[number]> extends never ? true : false = true;
 void PLAY_OPTION_KEYS_COMPLETE;
 
@@ -211,7 +215,7 @@ export const DIAGNOSE_SECONDS = 300;
 export function playSettings(data: GameData, scenario: Omit<TimelineScenario, "rotation">, o: PlayOptions): { settings: PlaySettings; critNote?: string } {
   const triggers = distributionCritMode(data, scenario) === "distribution" ? critTriggers(data, scenario) : [];
   return {
-    settings: { seconds: o.seconds ?? DIAGNOSE_SECONDS, reaction: o.reaction ?? POLICY_REACTION_SECONDS, ...(o.player ? { player: o.player } : {}) },
+    settings: { seconds: o.seconds ?? DIAGNOSE_SECONDS, reaction: o.reaction ?? POLICY_REACTION_SECONDS, ...(o.reactions && { reactions: o.reactions }), ...(o.player ? { player: o.player } : {}) },
     ...(triggers.length ? { critNote: `crit-triggered effects in the team (${triggers.join(", ")}): the crits they read are rolled (seeded with the delays' seed), so the crit spread mixes into the delays' and differences are less common` } : {}),
   };
 }

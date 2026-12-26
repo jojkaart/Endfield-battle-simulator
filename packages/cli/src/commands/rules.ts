@@ -6,12 +6,18 @@ import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { formRow, readForms } from "../forms.ts";
-import { compareGuided, formatComparison, formatGuided, guidedOutList, guidedSearch, refuseSearch, writeGuided, type GuidedOptions, type GuidedResult } from "../guided.ts";
+import { playOptionsOf, playSettings } from "../diagnose.ts";
+import { formatComparison, formatGuided, writeGuided, type GuidedOptions } from "../guided.ts";
+import { SearchRuns } from "../ruleruns.ts";
+import { bestStarts, plainLists, searchFromEach } from "../searchstarts.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
+
+/** Of the simple lists of a team, how many a search without a list of its own begins with. */
+const SIMPLE_STARTS = 3;
 
 /** What the table of a forms file's cases takes. */
 const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "player", "duration", "reaction", "seeds", "first-seed", "assume", "json"]);
@@ -63,7 +69,9 @@ export default command({
                                           delay for every cue; efsim player prints them): the report, --compare,
                                           several lists or cases, and --guided
                 [--duration s]            Fight length (default 300)
-                [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot)
+                [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot). With --guided
+                                          several, as 0.2,0.3,0.4,0.5: every list is judged at each in turn, seed after
+                                          seed, for at one alone a search finds lists tuned to its rhythm
                 [--seeds k]               Delay seeds (default 48)
                 [--first-seed n]          The first of them (default 1; 1001: fresh seeds, for numbers to write down)
                 [--compare <rules.json>]  Another list against this one: the paired gain ± standard error on seeds
@@ -100,12 +108,17 @@ export default command({
                                           alone (each thing the list could do without, two ultimates together, spare
                                           SP, "shows", a reaction's setup set), screened on common seeds, the best played on more, one kept a round when it is worth it:
                                           its gain, with --price for each point of complexity saved or less that for
-                                          each added, over twice its standard error; the final list to --out
+                                          each added, over twice its standard error. Where a round finds nothing the
+                                          next one tries every list a step away (1,000 and more), until that finds
+                                          nothing either: 1 to 10 minutes. The final list goes to --out.
+                                          Without a rules file it begins with the best simple lists of the team
+                                          (docs/design/rules.md "Where a search begins")
                 [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
                                           keeps 97% of its DPS (without: four rungs at most); told on fresh seeds
                                           from the plainest up, with the version to play (a point of complexity at
                                           ${100 * PLAY_PRICE}%); they go to <out>.rung1, <out>.rung2, … beside --out
-                [--rounds n]              Rounds at most (default 12; 0: only the ladder)
+                [--rounds n]              A quick search of so many rounds at most, none of which tries every list a step
+                                          away (0: only the ladder)
                 [--price p]               What a point of a list's complexity is worth, as a share of its DPS (default
                                           ${COMPLEXITY_PRICE}: a list harder by 5 points must gain ${500 * COMPLEXITY_PRICE}%, one plainer by 5 may lose it)
                 [--screen-seeds k] [--confirm-seeds k] [--extend n]  Seeds each edit is screened on (default 6),
@@ -140,8 +153,8 @@ export default command({
                                           --controlled-variant, --build-variant and --scenario-variant: every list
                                           played on each variant's starts too, scored by the mean over all starts (the
                                           check's per-start lines: which variant a list wins on); several lists (or a
-                                          folder): a search from each, the final lists paired on the verify seeds' count
-                                          from 3001, --out the best one's
+                                          folder): a quick search from each, the lists found paired on the verify seeds'
+                                          count from 3001, and the whole search from the best one's start
 `,
   options: {
     ...FIGHT_OPTIONS,
@@ -188,8 +201,10 @@ export default command({
       if (!(x > 0) || (whole && !Number.isInteger(x))) throw new Error(`--${name} must be a ${whole ? "whole " : ""}number > 0`);
       return x;
     };
-    const reaction = values.reaction === undefined ? undefined : Number(values.reaction);
-    if (reaction !== undefined && !(reaction >= 0)) throw new Error("--reaction must be a number of seconds ≥ 0");
+    const reactions = values.reaction?.split(",").map(Number) ?? [];
+    const [reaction] = reactions;
+    if (reactions.some((one) => !(one >= 0))) throw new Error("--reaction must be a number of seconds ≥ 0");
+    if (reactions.length > 1 && (!values.guided || player)) throw new Error("--reaction takes several only with --guided and no --player: it judges every list at each in turn");
     const read = (f: string) => underAssume(withBattleOptions(values, readScenario(f)), parseAssume(data(), values.assume));
     const playTable = (scenario: TimelineScenario, rows: readonly TableRow[], second?: { readonly scenario: TimelineScenario; readonly label: string }) =>
       rulesTable(data(), scenario, rows, {
@@ -222,7 +237,7 @@ export default command({
     const pairs = ctx.args.flatMap((a) => splitCase(a) ?? []);
     if (pairs.length && pairs.length < ctx.args.length) throw new Error(`rules: every case is <scenario.json>:<rules.json>, or none is (${ctx.args.find((a) => !splitCase(a))} isn't)`);
     const args = pairs.length ? [pairs[0]?.scenario as string, ...pairs.map((p) => p.rules)] : ctx.args;
-    if (pairs.length === 0) ctx.need(2, { atLeast: true });
+    if (pairs.length === 0) ctx.need(values.guided ? 1 : 2, { atLeast: true });
     const price = values.price === undefined ? undefined : Number(values.price);
     if (price !== undefined && !(price >= 0)) throw new Error("--price must be ≥ 0");
     const objective = values.objective;
@@ -306,6 +321,7 @@ export default command({
       const options: GuidedOptions = {
         ...opt("seconds", positive(values.duration, "duration")),
         ...opt("reaction", reaction),
+        ...(reactions.length > 1 && { reactions }),
         ...(player ? { player } : {}),
         ...opt("screenSeeds", count(values["screen-seeds"], "screen-seeds", 2)),
         ...opt("confirmSeeds", count(values["confirm-seeds"], "confirm-seeds", 2)),
@@ -317,7 +333,9 @@ export default command({
         label: args[0] as string,
         ...(objective ? { objective } : {}),
         assumptions: values.assumptions,
-        ...(values.out && files.length === 1 ? { out: values.out } : {}),
+        ...(values.out ? { out: values.out } : {}),
+        // So many rounds are a quick search's; without a number it ends when there is no better list a step away.
+        walk: values.rounds === undefined,
         ...(scenarios.length ? { variants: scenarios } : {}),
         ...opt("extend", count(values.extend, "extend", 1)),
         ladder: values.ladder ? Infinity : 4,
@@ -326,29 +344,12 @@ export default command({
         progress: (line) => process.stderr.write(line + "\n"),
       };
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
-      // Several start lists (round 71, the si-mimino-rossi-endmin-team report point 3): a search from each, the final
-      // lists paired on fresh seeds (compareGuided), --out the best one's (writeGuided, so its own confirmation and
-      // checks decide whether it is written there or beside it).
-      const searched: { file: string; g: GuidedResult }[] = [];
-      const lists = files.map((file) => ({ file, list: readRuleList(file) }));
-      // All of them before the first search, whose result a later refusal would lose.
-      for (const { list } of lists) refuseSearch(data(), scenario, list, options);
-      for (const [i, { file, list }] of lists.entries()) {
-        if (files.length > 1) process.stderr.write(`search ${i + 1} of ${files.length}: from ${file}\n`);
-        searched.push({ file, g: guidedSearch(data(), scenario, list, options) });
-      }
-      const texts = searched.map(({ file, g }) => formatGuided(data(), g, files.length > 1 ? `${title} (from ${file})` : title, file));
-      let best = searched[0] as { file: string; g: GuidedResult };
-      if (searched.length > 1) {
-        const v = count(values["verify-seeds"], "verify-seeds", 0);
-        const c = compareGuided(data(), scenario, searched.map(({ file, g }) => ({ file, list: g.rounds.some((r) => r.kept) ? guidedOutList(g) : g.start.list })), { ...options, ...(v ? { seeds: v } : {}) });
-        best = searched[c.best] as typeof best;
-        texts.push(formatComparison(c).join("\n"));
-      }
-      const g = best.g;
-      let text = [...texts, ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
+      const simple = () =>
+        bestStarts(new SearchRuns(data(), playSettings(data(), scenario, playOptionsOf(options)).settings), plainLists(data(), team).map((list) => ({ list, fights: [scenario, ...(also ? [alsoScenario()] : [])], words: "" })), SIMPLE_STARTS).map(({ list }, i) => ({ file: `simple list ${i + 1}`, list }));
+      const { file, g, compared } = searchFromEach(data(), scenario, files.length > 0 ? files.map((one) => ({ file: one, list: readRuleList(one) })) : simple(), options);
+      let text = [...(compared ? [formatComparison(compared).join("\n")] : []), formatGuided(data(), g, compared ? `${title} (from ${file})` : title, file), ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
       if (values.out) {
-        const wrote = writeGuided(data(), g, values.out, best.file);
+        const wrote = writeGuided(data(), g, values.out, file);
         const why = [
           ...(g.verify && !g.verify.confirmed ? [`the final list wasn't better beyond twice its standard error on the ${g.verify.seeds} seeds from ${g.verify.first}`] : []),
           ...(g.checks && !g.checks.pass ? ["the final list fails the example checks more often than the input list (the Example checks lines above)"] : []),

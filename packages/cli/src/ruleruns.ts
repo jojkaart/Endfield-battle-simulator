@@ -92,6 +92,8 @@ export type Fight = Omit<TimelineScenario, "rotation">;
 export interface SearchSettings {
   readonly seconds: number;
   readonly reaction: number;
+  /** Instead of the one, several in turn, seed after seed: a list judged at one alone can be tuned to its rhythm. */
+  readonly reactions?: readonly number[] | undefined;
   readonly player?: PlayerProfile | undefined;
 }
 
@@ -121,9 +123,17 @@ export class SearchRuns {
 
   /** Seeds first, first + 1, … */
   play(scenario: Fight, list: ResolvedRuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "diagnose" | "checked"> = {}): ListRun[] {
-    const { reaction, player } = this.settings;
+    const { player, reaction, reactions } = this.settings;
     this.count += seeds;
-    return this.core.runs({ scenario: this.fightFrom(scenario), list, seeds, firstSeed: first, reactionSeconds: reaction, player, ...also });
+    const asked = { scenario: this.fightFrom(scenario), list, player, ...also };
+    if (reactions === undefined) return this.core.runs({ ...asked, seeds, firstSeed: first, reactionSeconds: reaction });
+    return Array.from({ length: seeds }, (_, i) => this.core.runs({ ...asked, seeds: 1, firstSeed: first + i, reactionSeconds: this.reactionAt(first + i), checked: (also.checked ?? 0) - i })).flat();
+  }
+
+  /** The reaction delay a seed is played at. */
+  private reactionAt(seed: number): number {
+    const { reaction, reactions } = this.settings;
+    return reactions?.[seed % reactions.length] ?? reaction;
   }
 
   dps(scenario: Fight, list: ResolvedRuleList, seeds: number, first = 1): number[] {
@@ -132,10 +142,11 @@ export class SearchRuns {
 
   /** By seed, what other decisions along the list's fight would have brought, and which of these cues held there. */
   rollouts(scenario: Fight, list: ResolvedRuleList, cues: readonly PolicyCue[], seeds: number, first: number): Tried[][] {
-    const { reaction, player } = this.settings;
+    const fight = this.core.fightOf(this.fightFrom(scenario));
     this.count += seeds;
-    const rollouts = this.core.fightOf(this.fightFrom(scenario)).rollouts(list, scenario, player ?? null, reaction, cues);
-    return Array.from({ length: seeds }, (_, i) => rollouts.sample(first + i));
+    const at = (reaction: number) => fight.rollouts(list, scenario, this.settings.player ?? null, reaction, cues);
+    const one = this.settings.reactions === undefined ? at(this.settings.reaction) : null;
+    return Array.from({ length: seeds }, (_, i) => (one ?? at(this.reactionAt(first + i))).sample(first + i));
   }
 
   private fightFrom(scenario: Fight): TimelineScenario {

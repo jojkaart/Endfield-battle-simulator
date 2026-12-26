@@ -88,6 +88,18 @@ describe("the guided search", () => {
     expect(asked.mock.calls.map(([, , , fights, first]) => [fights, first])).toEqual([[3, 5001], [3, 5001], [3, 5004], [3, 5004]]);
   });
 
+  it("judges a list at several reactions in turn, the same ones for every list", () => {
+    const reactions = [0.2, 0.5];
+    const at = (reaction: number, seed: number) => new SearchRuns(data, { seconds: 20, reaction }).dps(given, whole, 1, seed)[0];
+    const inTurn = [3, 4, 5].map((seed) => at(reactions[seed % 2] as number, seed));
+    const runs = new SearchRuns(data, { seconds: 20, reaction: 0.3, reactions });
+    expect(runs.dps(given, whole, 3, 3)).toEqual(inTurn);
+    expect(runs.play(given, whole, 3, 3, { checked: 2 }).map(({ cuts }) => cuts !== undefined)).toEqual([true, true, false]);
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, rounds: 0, reactions });
+    expect(g.start.dps).toEqual(new SearchRuns(data, { seconds: 20, reaction: 0.3, reactions }).dps(given, ultimateAlone, 4, 1));
+    expect(formatGuided(data, g, "t", "in")).toContain("reaction 0.2, 0.5 s ± 50%");
+  });
+
   it("names what the core lacks, and counts the edits it left out for that", () => {
     speakingFor([{ operator: TYPHOEUS, cast: "dive" }]);
     const g = guidedSearch(data, given, ultimateAlone, { ...search, checkSeeds: 0, verifySeeds: 0 });
@@ -207,6 +219,31 @@ describe("what the guided search keeps", () => {
     const { kept, alternatives } = guidedSearch(data, given, guarded, { ...few, rounds: 1 }).rounds[0] as NonNullable<ReturnType<typeof guidedSearch>["rounds"][number]>;
     expect(kept?.list).toEqual(ultimateAlone);
     expect(Math.max(...alternatives.map((other) => other.judged?.gain ?? 0))).toBeGreaterThan(kept?.judged?.gain as number);
+  });
+
+  describe("where it walks", () => {
+    const walk: GuidedOptions = { ...few, confirmSeeds: 20, maxSeeds: 20, verifySeeds: 0, ladder: 0, walk: true };
+    const opens = (list: RuleList) => list.opener.length === 1;
+    const presses = (list: RuleList) => (Array.isArray(list.rules[0]?.do) ? list.rules[0].do.length : 1);
+
+    it("is found among all lists a step away once a round keeps nothing, on seeds of its own, and the next best one is tried on it", () => {
+      dealing((list) => (opens(list) ? 0.1 : 0) + (presses(list) > 1 ? 0.05 : 0));
+      const g = guidedSearch(data, given, ultimateAlone, walk);
+      expect([opens(g.final.list), presses(g.final.list)]).toEqual([true, 2]);
+      expect(g.rounds.slice(0, 3).map(({ first, wide, kept }) => [first, wide !== undefined, kept?.kind])).toEqual([[1, false, undefined], [11001, true, "near"], [11001, false, "near"]]);
+      expect(g.rounds[2]?.kept?.text).toMatch(/ \(of round 2's list\)$/);
+      // Each time it is stuck, other seeds; the last time nothing is a step away.
+      expect(g.rounds.filter(({ wide }) => wide !== undefined).map(({ first, kept }) => [first, kept !== null])).toEqual([[11001, true], [11101, false]]);
+      expect(g.rounds.at(-1)?.wide).toBeDefined();
+      expect(g.start.dps).toHaveLength(20);
+    });
+
+    it("is none that only the seeds it was picked on speak for", () => {
+      dealing((list, seed) => (opens(list) ? (seed % 100 <= 16 ? 0.1 : -0.02) : 0));
+      const g = guidedSearch(data, given, ultimateAlone, walk);
+      expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null]);
+      expect(formatGuided(data, g, "t", "in")).toMatch(/\nRound 2 \(base 100\): the \d+ best of all \d+ lists a step away, after 2, then 6, then 16 seeds from 11001, the best played on 11001–11020:\n/);
+    });
   });
 
   it("is no list whose guard asks more than it brings", () => {

@@ -1,0 +1,86 @@
+// Where a search for a team's rotation begins (docs/design/rules.md "Where a search begins"). A guided search (guided.ts)
+// ends at the best list near its first one, so which list that is decides as much as the search does: the lists there are,
+// played, and the simple ones any team has.
+import { resolveRuleList, visibleBuffs, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { compareGuided, guidedSearch, keptList, objectiveOf, refuseSearch, type GuidedComparison, type GuidedOptions, type GuidedResult } from "./guided.ts";
+import type { SearchRuns } from "./ruleruns.ts";
+
+/** Seeds a start is chosen on: the search's own, which plays its start again. */
+const START_SEEDS = 16;
+/** Of many starts, the best few after the first seeds are played on them all. */
+const [GLANCE_SEEDS, FEW] = [3, 8];
+
+/** A list to begin with. */
+export interface Start {
+  readonly list: ResolvedRuleList;
+  /** The fight it is for, and that from its other start where there is one. */
+  readonly fights: readonly TimelineScenario[];
+  /** Whose list, in words. */
+  readonly words: string;
+}
+
+/** One with what it deals, seed by seed. */
+export interface PlayedStart extends Start {
+  readonly dps: readonly number[];
+}
+
+/** What a list deals, seed by seed, on the seeds a start is chosen on: one that deals the same is the same list in other words. */
+export const startDps = (runs: SearchRuns, fights: readonly TimelineScenario[], list: ResolvedRuleList, seeds = START_SEEDS): number[] =>
+  objectiveOf(fights.map((fight) => runs.play(fight, list, seeds)));
+
+const mean = (xs: readonly number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
+
+/** The start that deals most of those the core can play; none of those in `searched` (startDps, joined), which a search has begun or ended with. */
+export const bestStart = (runs: SearchRuns, starts: readonly Start[], searched?: ReadonlySet<string>): PlayedStart | null => bestStarts(runs, starts, 1, searched)[0] ?? null;
+
+/** So many of them, the best first, no two of which deal the same. */
+export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: number, searched: ReadonlySet<string> = new Set()): PlayedStart[] {
+  // The same list under several names goes by its first.
+  const distinct = new Map([...starts].reverse().map((start) => [JSON.stringify([start.list.opener, start.list.rules, start.list.sets, start.fights[0]?.controlled]), start])).values();
+  const playable = [...distinct].reverse().filter(({ fights: [fight], list }) => runs.lacks(fight as TimelineScenario, list).length === 0);
+  const played = (few: readonly Start[], seeds: number): PlayedStart[] => few.map((start) => ({ ...start, dps: startDps(runs, start.fights, start.list, seeds) })).sort((a, b) => mean(b.dps) - mean(a.dps));
+  const best: PlayedStart[] = [];
+  const seen = new Set(searched);
+  for (let left: readonly Start[] = playable.length > FEW ? played(playable, GLANCE_SEEDS) : playable; left.length > 0 && best.length < count; left = left.slice(FEW))
+    for (const start of played(left.slice(0, FEW), START_SEEDS)) {
+      if (!seen.has(start.dps.join())) best.push(start);
+      seen.add(start.dps.join());
+    }
+  return best.slice(0, count);
+}
+
+/**
+ * The simple lists of a team: every combo and every ultimate as soon as it is ready, in either order; one battle skill at
+ * 100 SP, alone or after another's that waits for 200 SP or for a state of its operator's own to end (Si's Artful Intent).
+ */
+export function plainLists(data: GameData, team: readonly string[]): ResolvedRuleList[] {
+  const press = (operator: string, cast: PolicyStep["cast"], when: PolicyCue): PolicyRule => ({ when, do: { operator, cast } });
+  const combos = team.map((id) => press(id, "combo", { combo: id }));
+  const ultimates = team.map((id) => press(id, "ultimate", { ultimate: id }));
+  const at = (sp: number, id: string) => press(id, "battle", { sp: { atLeast: sp } });
+  const renewed = team.flatMap((operator) => visibleBuffs(data, operator).map((buff) => press(operator, "battle", { not: { buff: { operator, buff } } })));
+  const battles = team.flatMap((id) => [[], ...team.filter((other) => other !== id).map((other) => [at(200, other)]), ...renewed.map((rule) => [rule])].map((before) => [...before, at(100, id)]));
+  return battles.flatMap((some) => [[...combos, ...ultimates, ...some], [...ultimates, ...combos, ...some]]).map((rules) => resolveRuleList(data, team, { opener: [], rules }));
+}
+
+/** A guided search on the fight's one or two starts. */
+export function searchFrom(data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, options: GuidedOptions): GuidedResult {
+  return guidedSearch(data, scenario as TimelineScenario, list, { ...options, ...(second && { also: { scenario: second, label: SECOND_START } }) });
+}
+
+export const SECOND_START = "from zero energy";
+
+/** A guided search from each of some lists, and once more from the one whose search found most, now walking on (GuidedOptions.walk); from one list only the latter. */
+export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly { readonly file: string; readonly list: RuleList }[], options: GuidedOptions): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
+  // All of them before the first search, whose result a later refusal would lose.
+  for (const { list } of lists) refuseSearch(data, scenario, list, options);
+  const { out: _out, ladder: _ladder, assumptions: _assumptions, ...quick } = options;
+  const found = lists.length === 1 ? [] : lists.map(({ file, list }, i) => {
+    options.progress?.(`search ${i + 1} of ${lists.length + 1}: from ${file}`);
+    return { file, list: keptList(guidedSearch(data, scenario, list, { ...quick, walk: false })) };
+  });
+  const compared = found.length > 0 ? compareGuided(data, scenario, found, { ...options, ...(options.verifySeeds && { seeds: options.verifySeeds }) }) : null;
+  const best = lists[compared?.best ?? 0] as (typeof lists)[number];
+  if (compared) options.progress?.(`search ${lists.length + 1} of ${lists.length + 1}: from ${best.file} again, further`);
+  return { file: best.file, g: guidedSearch(data, scenario, best.list, options), compared };
+}

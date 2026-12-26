@@ -11,10 +11,11 @@
 //             a rule weakened, scripts/probes/planning/weak), "<team> bare" (with each press's own cue alone) or a variant's
 //             file name; --list prints them all
 //   --lists   a folder of rule lists to search from instead (an earlier commit's; each named as its team's is)
+//   --rounds  a quick search of so many (efsim slot's first ones: 12); without it the one of efsim rules, which walks on
 //   --first   the first of the 96 seeds both lists are scored on
 //   --label   what --read calls these rows
 //   --read    each label's searches against the first label's
-// Half a minute to three minutes a list, one thread: under node scripts/with-lock.ts --kind single. The other commit's code:
+// One to four minutes a list, one thread: under node scripts/with-lock.ts --kind single. The other commit's code:
 // node scripts/at-commit.ts <base> --run scripts/probes/planning/guided-ab.ts -- --label base --out <an absolute path> …
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
@@ -98,7 +99,7 @@ interface Row {
 
 const cpuSeconds = () => process.cpuUsage().user / 1e6 + process.cpuUsage().system / 1e6;
 
-async function search(data: GameData, one: Case, playerName: string, side: string, options: { readonly rounds?: number }, first: number): Promise<Row> {
+async function search(data: GameData, one: Case, playerName: string, side: string, options: { readonly rounds?: number; readonly walk?: boolean }, first: number): Promise<Row> {
   const player = readPlayer(playerName);
   const [scenario, zero] = [readScenario(`${one.scenario}.scenario.json`), readScenario(`${one.scenario}-zero.scenario.json`)];
   const before = cpuSeconds();
@@ -150,7 +151,7 @@ async function main(): Promise<void> {
   const named = allCases(values.lists).filter(({ name }) => values.cases.split(",").some((part) => (part.startsWith("=") ? name === part.slice(1) : name.includes(part))));
   const data = loadGameData();
   for (const one of named) {
-    const row = await search(data, one, values.player, values.label, values.rounds === undefined ? {} : { rounds: Number(values.rounds) }, Number(values.first));
+    const row = await search(data, one, values.player, values.label, values.rounds === undefined ? { walk: true } : { rounds: Number(values.rounds) }, Number(values.first));
     appendFileSync(values.out, `${JSON.stringify(row)}\n`);
     print(`${one.name}, ${values.player}, ${values.label}: ${percent(pairedGain(row.input, row.final))}, complexity ${learnability(row.given).complexity} to ${learnability(row.list).complexity}, ${row.kept.length} kept, ${row.cpu.toFixed(0)} s`);
   }

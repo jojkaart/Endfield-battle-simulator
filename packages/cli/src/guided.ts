@@ -5,7 +5,8 @@
 // away from it among them) are screened on a few seeds, the best few played on more, and one is
 // kept when its worth clears the bar (judgeEdit): its gain and COMPLEXITY_PRICE for each point of complexity it saves, or
 // less that for each it adds. The same bar holds for the list as a whole against the input list (GuidedResult.verify). A round that
-// keeps nothing is followed by one that reads other fights; the second in a row ends the search.
+// keeps nothing is followed by one that reads other fights; the second in a row ends the search. Where the search walks
+// (GuidedOptions.walk) that second one tries every list a step away too (nearbyEdits), on seeds of its own.
 //
 // The objective (docs/design/rules.md "The objective across starts", 2026-11-22): with a second start of the fight
 // (the team's zero-energy companion), every list is played on both starts and scored per seed by the mean of the
@@ -30,8 +31,7 @@
 // open needed one search per operator, and each found its own local optimum): GuidedOptions.variants adds each
 // variant's starts (the scenario and its second start) to the starts every list is played on, the objective their
 // mean, so one search scores a candidate under every controlled operator or build at once; the check's per-start
-// lines say which variant a list wins on. Several start lists are the command's: one search from each, the final
-// lists then paired on fresh seeds (compareGuided).
+// lines say which variant a list wins on. Several start lists: searchstarts.ts.
 
 import { existsSync, rmSync, writeFileSync } from "node:fs";
 import {
@@ -41,6 +41,7 @@ import {
   judgeEdit,
   listEdits,
   mergeEdits,
+  nearbyEdits,
   learnability,
   pairedGain,
   resolveRuleList,
@@ -78,6 +79,14 @@ export const VERIFY_SEED = 2001;
 export const VERIFY_SEEDS = 48;
 /** Pairs of edits tried together each round, of those that ask more of a player and of the others. */
 const MERGES = 3;
+/**
+ * The first seed of a wide round (GuidedOptions.walk): it and the rounds after it play the hundred from there, the next wide
+ * round the next hundred, for the best of a thousand lists is in part the one those seeds suit.
+ */
+const WALK_SEED = 11001;
+/** What a wide round's lists are screened on: all on the first seeds, then the most promising few on more. */
+const PICKED_SEEDS = 16;
+const WALK_SCREEN = [{ seeds: 2, most: Infinity }, { seeds: 6, most: 150 }, { seeds: PICKED_SEEDS, most: 36 }] as const;
 
 /**
  * How a list is scored over the fight's starts (docs/design/rules.md "The objective across starts"): `mean` (the
@@ -109,6 +118,11 @@ export interface GuidedOptions extends PlayOptions {
   readonly extend?: number;
   /** Rounds at most (default 12; the second in a row that keeps nothing is the last anyway). */
   readonly rounds?: number;
+  /**
+   * After a round that keeps nothing, one with every list a step away (engine nearbyEdits), and on from what that finds: some
+   * four times the search.
+   */
+  readonly walk?: boolean;
   /** What a point of complexity is worth, as a share of the DPS (default COMPLEXITY_PRICE). */
   readonly price?: number;
   /** Seeds of the final check against the start, fresh (1001…; default the confirm seeds' count; 0: none). */
@@ -154,7 +168,7 @@ type Played = readonly (readonly ListRun[])[];
 /** An edit of the current list. */
 interface Edit {
   readonly text: string;
-  readonly kind: ListEdit["kind"] | "rollout" | "merge" | "guard";
+  readonly kind: ListEdit["kind"] | "rollout" | "merge" | "guard" | "near";
   readonly list: RuleList;
 }
 
@@ -184,8 +198,13 @@ interface Tried extends Candidate {
 export interface GuidedRound {
   /** From 1; 0: the guards on an input list that fails the example checks (GuidedResult.screenChecks), kept before the first. */
   readonly round: number;
+  /** The first of the seeds it played. */
+  readonly first: number;
   readonly base: number;
+  /** A wide round's (GuidedOptions.walk): those left after the first two of its screens. */
   readonly tried: readonly Tried[];
+  /** Of a wide round, how many lists it began with. */
+  readonly wide?: number;
   readonly kept: Tried | null;
   /** Candidates that passed too but weren't chosen (another was worth more). */
   readonly alternatives: readonly Tried[];
@@ -384,10 +403,14 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const tried = new Set<string>([JSON.stringify(cur)]);
   const rounds: GuidedRound[] = [];
   let stuck = false;
+  /** The first of the seeds the current rounds play. */
+  let seed = 1;
+  /** What a wide round found and didn't keep, as edits of the list it had: tried again on the lists after it. */
+  let near: { readonly of: RuleList; readonly round: number; readonly edits: readonly Edit[] } | null = null;
   let alsoBase: number[] | null = null;
   /** A guarded list's runs on the confirm seeds as an edit of the current list. */
   const guardTry = (list: ResolvedRuleList, text: string, kind: Tried["kind"], curDps: readonly number[]): Tried => {
-    const runs = play(list, C);
+    const runs = play(list, C, seed);
     const credit = plainerBy(cur, list, price);
     return {
       text,
@@ -413,7 +436,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       const kept = guardTry(repair.list, `Guards: ${repair.guards.map(guardWords).join("; ")}`, "guard", curDps);
       tried.add(JSON.stringify(kept.list));
       const { runs: _r, ...said } = kept;
-      rounds.push({ round: 0, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
+      rounds.push({ round: 0, first: seed, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
       cur = kept.list;
       curRuns = kept.runs as Played;
       o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${inputChecks.cuts.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
@@ -422,7 +445,15 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   }
   // The search neither pays for the guards nor is paid for dropping what the input never had.
   const given = cur;
-  for (let round = 1; round <= (o.rounds ?? 12); round++) {
+  for (let round = 1; round <= (o.rounds ?? (o.walk ? 30 : 12)); round++) {
+    const isWide = stuck && o.walk === true;
+    if (isWide) {
+      seed = seed === 1 ? WALK_SEED : seed + 100;
+      curRuns = play(cur, C, seed);
+      alsoBase = null;
+    }
+    /** The seeds an edit is picked on. */
+    const picked = isWide ? PICKED_SEEDS : S;
     let curDps = objectiveOf(curRuns);
     const cands: Candidate[] = [];
     /** Adds an edit whose list nobody has tried and the core can play. */
@@ -444,11 +475,17 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round, price);
     o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
     e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
-    o.progress?.(`round ${round}: ${cands.length} candidates × ${S} seeds${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
+    for (const { list, text } of near?.edits ?? []) {
+      const both = mergeEdits((near as NonNullable<typeof near>).of, cur, list);
+      if (both) add({ list: both, kind: "near", text: `${text} (of round ${near?.round}'s list)` });
+    }
+    if (isWide) nearbyEdits(data, team, cur, seenCues, e.samples).forEach((edit) => add({ ...edit, kind: "near" }));
+    const wide = isWide ? cands.length : 0;
+    o.progress?.(`round ${round}: ${cands.length} candidates × ${isWide ? `${WALK_SCREEN[0].seeds} seeds, the best on more` : `${S} seeds`}${starts.length > 1 ? ` × ${starts.length} starts` : ""} (${elapsed()})`);
     /** More seeds of a list, after those it has. */
     const playOn = (list: ResolvedRuleList, have: Played, to: number): Played => {
       const from = (have[0] as readonly ListRun[]).length;
-      const more = play(list, to - from, from + 1);
+      const more = play(list, to - from, seed + from);
       return have.map((rs, s) => [...rs, ...(more[s] as ListRun[])]);
     };
     // An edit that asks more of a player is weighed by its gain alone until the confirm seeds judge it, price and all: its
@@ -463,15 +500,22 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     // below the bar there (DROP_Z) on the rest. A dropped one promises less than nothing, so neither the merges nor the
     // confirm seeds would have taken it on its first seeds' numbers; on the full screen it could have (a false drop:
     // round 81's census found none).
+    const screenedAs = (c: Candidate, runs: Played): Tried => {
+      const screened = (runs[0] as readonly ListRun[]).length;
+      return { ...c, learn: learnability(c.list), credit: plainerBy(cur, c.list, price), screen: pairedGain(curDps.slice(0, screened), objectiveOf(runs)), screened, runs };
+    };
     const screen = (cs: readonly Candidate[]): Tried[] =>
       cs.map((c) => {
-        const credit = plainerBy(cur, c.list, price);
-        const gainOf = (p: Played) => pairedGain(curDps.slice(0, S), objectiveOf(p));
-        const first = play(c.list, F);
-        const runs = F < S && !dropped(promise(gainOf(first), credit)) ? playOn(c.list, first, S) : first;
-        return { ...c, learn: learnability(c.list), credit, screen: gainOf(runs), screened: (runs[0] as readonly ListRun[]).length, runs };
+        const first = screenedAs(c, play(c.list, isWide ? picked : F, seed));
+        return !isWide && F < S && !dropped(promise(first.screen, first.credit)) ? screenedAs(c, playOn(c.list, first.runs as Played, S)) : first;
       });
-    const triedRound: Tried[] = screen(cands);
+    const screenWide = (cs: readonly Candidate[]): Tried[] =>
+      WALK_SCREEN.reduce<readonly Tried[]>((left, { seeds, most }) => {
+        const few = [...left].sort((a, b) => promised(b) - promised(a)).slice(0, most);
+        return few.map((t) => screenedAs(t, t.runs ? playOn(t.list, t.runs, seeds) : play(t.list, seeds, seed)));
+      }, cs.map((c): Tried => ({ ...c, learn: learnability(c.list), credit: 0, screen: { gain: 0, se: Infinity }, screened: 0 }))) as Tried[];
+    const triedRound: Tried[] = isWide ? screenWide(cands) : screen(cands);
+    if (isWide) near = { of: cur, round, edits: triedRound.filter((t) => promised(t) > 0) };
     // Two edits of a kind that change different rules, together: two that add may each gain too little for their points alone.
     const merges = best(triedRound, price).flatMap((good) => {
       const pairs: Candidate[] = [];
@@ -488,17 +532,17 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       ts.forEach((t) => {
         const all = playOn(t.list, t.runs as Played, to);
         const idx = triedRound.indexOf(t);
-        triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), S, t.credit, price), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
+        triedRound[idx] = { ...t, judged: judgeEdit(curDps, objectiveOf(all), picked, t.credit, price), ...(starts.length > 1 ? { perStart: perStartGains(curRuns, all) } : {}), runs: all };
       });
     };
     // One stage (round 81: staged like the screen, after twice the screen seeds, no candidate sent on was below the bar
     // in the censuses, 0 of 13: docs/tried/2026-12-21-guided-confirm-first.diff).
     if (top.length && C > S) extendTo(top, C);
     if (veto && top.length) {
-      alsoBase ??= core.dps(veto.scenario, cur, C);
+      alsoBase ??= core.dps(veto.scenario, cur, C, seed);
       for (const { list } of top) {
         const t = triedRound.find((x) => x.list === list) as Tried;
-        const a = core.dps(veto.scenario, list, C);
+        const a = core.dps(veto.scenario, list, C, seed);
         triedRound[triedRound.indexOf(t)] = { ...t, also: pairedGain(alsoBase, a), alsoRuns: a };
       }
     }
@@ -540,7 +584,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       }
       if (kept) break;
     }
-    rounds.push({ round, base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
+    rounds.push({ round, first: seed, ...(isWide && { wide }), base: mean(curDps), tried: triedRound.map(({ runs: _r, ...t }) => t), kept: kept ? { ...kept, runs: [] } : null, alternatives: passed.filter((t) => t !== kept).map(({ runs: _r, ...t }) => t), refused });
     if (!kept) {
       o.progress?.(`round ${round}: nothing clears the bar (${elapsed()})`);
       // Once more with what other fights speak for, then stop.
@@ -557,6 +601,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
     if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
+  if (seed !== 1) curRuns = play(cur, C);
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
   const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), learn: learnability(cur), fired };
   // Each rule that fired on no seed: the list without it on the same seeds and starts, the same run on every one?
@@ -671,7 +716,7 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   const perStart = r.starts.length > 1;
   const lines = [
     title,
-    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${r.settings.reaction} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain, with ${num(100 * r.price, 1)}% for each point of complexity saved or less that for each added, is over twice its standard error (and a point's worth) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights in ${r.secondsTaken.toFixed(0)} s.`,
+    `${r.code}; ${r.settings.seconds} s fights, ${r.settings.player ? playerWords(r.settings.player) : `reaction ${reactionsOf(r)} s ± 50%`}; common random numbers: candidates screened on seeds 1–${r.screenSeeds} (one below zero by over ${DROP_Z} standard errors on the first ${r.screenFirst} isn't played on the rest: [n seeds]), the best few played on 1–${r.confirmSeeds} (close calls on more); kept when the paired gain, with ${num(100 * r.price, 1)}% for each point of complexity saved or less that for each added, is over twice its standard error (and a point's worth) and positive on seeds ${r.screenSeeds + 1}–${r.confirmSeeds} alone; ${r.runs} fights in ${r.secondsTaken.toFixed(0)} s.`,
     ...(r.lacks.features.length > 0 ? [`Not tried, for the lean core lacks it: ${r.lacks.features.join("; ")}${r.lacks.edits > 0 ? ` (${r.lacks.edits} edit${r.lacks.edits === 1 ? "" : "s"} left out)` : ""}.`] : []),
     r.objective === "mean"
       ? `Objective: the mean DPS over ${r.starts.length} starts (${r.starts.join("; ")}), every list played on each, paired per seed (docs/design/rules.md "The objective across starts").`
@@ -687,15 +732,17 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
       lines.push("", `The input list fails the example checks on ${r.screenChecks.input} of ${r.screenChecks.runs} runs, so the search starts from it with its cuts guarded, whatever that costs (${pm(k.judged as EditJudgement)} over ${(k.judged as EditJudgement).seeds} seeds${k.perStart ? `; by start ${byStart(r, k.perStart.map(pm))}` : ""}). ${k.text}; ${learnWords(k.learn)}.`);
       continue;
     }
-    lines.push("", `Round ${rd.round} (base ${n0(rd.base)}): ${rd.tried.length} edits tried on seeds 1–${r.screenSeeds}${rd.tried.some((t) => t.judged) ? `, the best played on 1–${r.confirmSeeds}` : ""}:`);
+    const [first, screened] = [rd.first, rd.wide === undefined ? r.screenSeeds : PICKED_SEEDS];
+    const how = rd.wide === undefined ? `${rd.tried.length} edits tried on seeds ${first}–${first + screened - 1}` : `the ${rd.tried.length} best of all ${rd.wide} lists a step away, after ${WALK_SCREEN.map(({ seeds }) => seeds).join(", then ")} seeds from ${first}`;
+    lines.push("", `Round ${rd.round} (base ${n0(rd.base)}): ${how}${rd.tried.some((t) => t.judged) ? `, the best played on ${first}–${first + r.confirmSeeds - 1}` : ""}:`);
     const sorted = [...rd.tried].sort((a, b) => b.screen.gain + b.credit - a.screen.gain - a.credit);
     lines.push(
       table(
-        ["edit", "kind", `gain (${r.screenSeeds} seeds)`, `gain (${r.confirmSeeds} seeds)`, "fresh seeds", ...(veto ? ["second start"] : []), ...(perStart ? ["by start"] : []), "complexity", "hardest"],
+        ["edit", "kind", `gain (${screened} seeds)`, `gain (${r.confirmSeeds} seeds)`, "fresh seeds", ...(veto ? ["second start"] : []), ...(perStart ? ["by start"] : []), "complexity", "hardest"],
         sorted.map((t) => [
           t.text.length > 110 ? `${t.text.slice(0, 107)}...` : t.text,
           t.kind,
-          `${pm(t.screen)}${t.screened < r.screenSeeds ? ` [${t.screened} seeds]` : ""}`,
+          `${pm(t.screen)}${t.screened < screened ? ` [${t.screened} seeds]` : ""}`,
           t.judged ? `${pm(t.judged)}${t.judged.seeds !== r.confirmSeeds ? ` [${t.judged.seeds} seeds]` : ""}${t.judged.pass ? (t === rd.kept || (rd.kept && t.text === rd.kept.text) ? " kept" : veto && !(t.also && t.also.gain > -t.also.se) ? " (not on the second start)" : " passed") : ""}` : "",
           t.judged ? signed(t.judged.freshGain) : "",
           ...(veto ? [t.also ? pm(t.also) : ""] : []),
@@ -856,6 +903,8 @@ export function outChangeLines(data: GameData, r: GuidedResult): string[] {
   return lines;
 }
 
+const reactionsOf = ({ settings }: GuidedResult) => settings.reactions?.join(", ") ?? settings.reaction;
+
 /** Where the rounds' partial lists go (GuidedOptions.out): beside --out, which takes only the final list. */
 export const partialPath = (out: string) => `${out}.partial`;
 /** Where a rung of the ladder goes (GuidedResult.ladder), from 1. */
@@ -872,7 +921,7 @@ export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
 export function writeGuided(data: GameData, r: GuidedResult, out: string, file: string): string {
   const dropped = r.unfired.filter((u) => u.same).map((u) => u.index + 1);
   const v = r.verify;
-  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${r.settings.reaction} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
+  const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${reactionsOf(r)} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
   const path = isRefused(r) ? unconfirmedPath(out) : out;
   writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
   r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : givenWords(r)} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`)));

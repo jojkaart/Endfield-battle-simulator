@@ -269,18 +269,34 @@ describe("the run", () => {
     vi.restoreAllMocks();
   });
 
-  it("each of them is searched twice, never from a list one of its searches began or ended with: once, where there is no other", () => {
+  it("each of them is searched four times, the last a walk from its best list, the others never from one a search began or ended with: once less, where there is no other", () => {
     search();
     inFolder((out) => {
       const text = slotTable(data, question, out);
-      expect(begun.map(({ team }) => team.split(",").length)).toEqual([4, 4, 3, 4, 4]);
-      expect(new Set(begun.map(({ team, list }) => team + list)).size).toBe(5);
+      expect(begun.map(({ team, options }) => `${team.split(",").length}${options?.walk ? " walk" : ""}`)).toEqual(["4", "4", "3", "4", "4", "4", "4", "3", "4 walk", "4 walk", "3 walk"]);
+      expect(new Set(begun.slice(0, 8).map(({ team, list }) => team + list)).size).toBe(8);
+      expect(["1", "2", "3", "4"].map((nth) => /found from (.*?)[,;]/.exec(readFileSync(join(out, `mimino.${nth}.rules.json`), "utf8"))?.[1])).toEqual(["the given list", expect.stringMatching(/list$/), "a simple list", "Mimino's list"]);
+      expect(text).not.toContain("Searched twice");
       expect(text).toMatch(/^Who fits Mimino's slot, beside Si, Rossi, Akekuri\?/);
       expect(text).toContain("  Perlica: the Typhoeus team's build");
       for (const who of ["mimino", "perlica", "empty-slot"]) expect(readdirSync(out)).toEqual(expect.arrayContaining([`${who}.rules.json`, `${who}.scenario.json`, `${who}-zero.scenario.json`]));
       const team = readScenario(join(out, "perlica-zero.scenario.json")).team.map(({ operator }) => operator);
       expect(team).toEqual(["Si", "Perlica", "Rossi", "Akekuri"].map(id));
       expect(resolveRuleList(data, team, readRuleList(join(out, "perlica.rules.json"))).rules.length).toBeGreaterThan(5);
+    });
+  });
+
+  it("whoever is far behind after two searches gets no more, but the one whose slot it is; the table says who", () => {
+    // Perlica's team finds the best list there is; the others deal nothing with theirs.
+    search();
+    const play = SearchRuns.prototype.play;
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, ...more) {
+      return play.call(this, scenario, ...more).map((run) => (scenario.team.some(({ operator }) => operator === id("Perlica")) ? { ...run, dps: run.dps * 100 } : run));
+    });
+    inFolder((out) => {
+      const text = slotTable(data, question, out);
+      expect(readdirSync(out).filter((file) => /\.[34]\.rules/.test(file))).toEqual(["mimino.3.rules.json", "mimino.4.rules.json", "perlica.3.rules.json", "perlica.4.rules.json"]);
+      expect(text).toContain("\nSearched twice, not four times, for being over 10% behind the best by then: empty slot.\n");
     });
   });
 
@@ -396,7 +412,7 @@ describe("the run", () => {
       begun = [];
       const said: string[] = [];
       const again = slotTable(data, question, out, (line) => said.push(line));
-      const line = `3 of 6 lists are from an earlier run (${codeProvenance()}, code at 1234567); delete ${out} to search again.`;
+      const line = `9 of 12 lists are from an earlier run (${codeProvenance()}, code at 1234567); delete ${out} to search again.`;
       expect(said[0]).toBe(line);
       expect(again.split("\n")).toContain(line);
       expect(again.replace(`${line}\n`, "")).toBe(whole);
