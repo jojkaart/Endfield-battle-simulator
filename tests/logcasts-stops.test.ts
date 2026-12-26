@@ -161,6 +161,14 @@ describe("a combo's first landings batched inside its own slow-down (logcasts.ts
     // 2ffa 15.35 s: three slashes (frames 14, 17, 20) at one ms.
     expect(Math.abs(startOf("pending/zmdlogs-2ffae48e7d0a.json", J, `${J}_combo_skill`, 14700) - 14683)).toBeLessThan(20);
   });
+  it("dates Mimino's by her barrage's latest tick", () => {
+    // 2523 59.28 s: ten of her barrage's shots at one ms, kit frames 7 to 17; from frame 7 the cast came at 59.05 s, and
+    // her last hit (frame 37, logged at 59.87 s) 24.5 frames after it.
+    expect(Math.abs(startOf("pending/zmdlogs-2523b9b80572.json", "chr_0039_mimino", "chr_0039_mimino_combo_skill", 58720) - 58716)).toBeLessThan(20);
+  });
+  it("takes the latest slot where the batch reaches past the slow-down's end (c7dd 20.63 s: six slashes, to frame 29 of 24)", () => {
+    expect(Math.abs(startOf("pending/zmdlogs-c7dd01bd1772.json", J, `${J}_combo_skill`, 19660) - (20630 - (29 * 1000) / 30))).toBeLessThan(20);
+  });
   it("leaves a first slash logged alone at its frame (0c14's)", () => {
     expect(Math.abs(startOf("pending/zmdlogs-0c14fb3ce77d.json", J, `${J}_combo_skill`, 12480) - 12480)).toBeLessThan(20);
   });
