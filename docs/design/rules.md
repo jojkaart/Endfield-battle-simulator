@@ -1141,10 +1141,10 @@ a list 48 points plainer, and her row plays what it began with.
 row, under its table. The two more searches of a close row are most of it, and
 worth it: on Ink Melt (tight) Gilberta was 8.9% behind Wulfgard after two and is
 1.5% ahead after four. It takes no lock. Each list found is written as it comes
-to `--out`, and beside it (`.search.json`) what the search began with, what both
-deal and its seconds, so the same command again goes on from there without
-ranking a start twice; a folder with another question's lists is refused. Lists
-found by other code are gone on with too, and the report says how many and
+to `--out`, and beside it (`.search.json`) what the search began with and its
+seconds, so the same command again goes on from there without ranking a start
+twice; a folder with another question's lists is refused. Lists found by other
+code are gone on with too, played by today's, and the report says how many and
 which code; to search again, delete the folder.
 
 **A stand-in who is dropped early** saves little and costs the good ones: in
@@ -1229,8 +1229,8 @@ table's order are for whoever fills the page to put right:
 - the numbers whose words may no longer fit: a gain with another sign or on
   the other side of two standard errors, a share or gain moved by more than a
   point, a DPS by more than 1%;
-- each `file:` list that is another than at the commit of the page's last
-  fill, with its changed rules;
+- each `file:` list that is another than at the commit that brought the
+  page's last fill, with its changed rules;
 - rows of a table that have changed places by their last marked number;
 - each `file:` list that is the same and lost over 1%: worth another search?
   Not an ablation, nor a list at a commit.

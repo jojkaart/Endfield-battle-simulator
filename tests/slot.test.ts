@@ -260,6 +260,12 @@ describe("the run", () => {
   /** The example checks, fights of 300 s, find a cut where this says so. */
   const checks = (fails: (list: RuleList, second: boolean, player: PlayerProfile | undefined) => boolean) =>
     vi.mocked(exampleChecks).mockImplementation((_data, _given, second, list, player) => (fails(list, second !== undefined, player) ? [[{} as CutUltimate]] : [[]]));
+  /** What a seed deals beside a team with whoever is named, in their teams' thousands; the empty slot 0.8. */
+  const deals = (share: Readonly<Record<string, number>>) =>
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
+      const [own = 0.8] = fight.team.flatMap(({ operator }) => share[data.operators[operator]?.name ?? ""] ?? []);
+      return Array.from({ length: seeds }, (_, i) => ({ dps: own * (1000 + list.rules.length + (first + i) / 1000), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
+    });
   beforeEach(() => {
     begun = [];
     checks(() => false);
@@ -286,13 +292,8 @@ describe("the run", () => {
   });
 
   it("whoever is far behind the one whose slot it is after two searches gets no more, however far ahead another is; the table says who", () => {
-    // What a seed deals beside Mimino's team: Perlica's a hundred times it.
     search();
-    const share = { [id("Perlica")]: 100, [id("Mimino")]: 1, [id("Gilberta")]: 0.95 };
-    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
-      const [own = 0.8] = fight.team.flatMap(({ operator }) => share[operator] ?? []);
-      return Array.from({ length: seeds }, (_, i) => ({ dps: own * (1000 + list.rules.length + (first + i) / 1000), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
-    });
+    deals({ Perlica: 100, Mimino: 1, Gilberta: 0.95 });
     inFolder((out) => {
       const text = slotTable(data, { ...question, candidates: [id("Perlica"), id("Gilberta")] }, out);
       expect(readdirSync(out).flatMap((file) => /^(.*)\.4\.rules/.exec(file)?.[1] ?? [])).toEqual(["gilberta", "mimino", "perlica"]);
@@ -421,7 +422,23 @@ describe("the run", () => {
     });
   });
 
-  it("one that has all its lists plays no start again, also where who is controlled was chosen, and says what the searches took", () => {
+  it("one that goes on under other code goes by what its lists deal now, not by what they dealt", () => {
+    search();
+    const asked = { ...question, candidates: [id("Perlica"), id("Gilberta")] };
+    const twice = (text: string) => /Searched twice.*by then: (.*)\./.exec(text)?.[1];
+    inFolder((out) => {
+      deals({ Perlica: 1.2, Mimino: 1, Gilberta: 0.95 });
+      expect(twice(slotTable(data, asked, out))).toBe("empty slot");
+      const searches = begun.length;
+      deals({ Perlica: 0.85, Mimino: 1, Gilberta: 0.95 });
+      const now = slotTable(data, asked, out);
+      expect(twice(now)).toBe("Perlica, empty slot");
+      expect(now).toMatch(/^Behind Mimino: Perlica −15\.\d%/m);
+      expect(begun).toHaveLength(searches);
+    });
+  });
+
+  it("one that has all its lists ranks no start again, also where who is controlled was chosen, and says what the searches took", () => {
     search(ruleLess);
     const played = vi.spyOn(SearchRuns.prototype, "play");
     /** The seeds a start is chosen on begin at 1, the others don't. */
@@ -439,7 +456,8 @@ describe("the run", () => {
         if (kept) writeFileSync(join(out, file), JSON.stringify({ ...kept, seconds: file.startsWith("si.") ? 60 : 90 }));
       }
       const again = slotTable(data, asked, out);
-      expect([begun.length, ranking()]).toEqual([searches, ranked]);
+      // Only what each search began with and what it found, from both starts.
+      expect([begun.length, ranking() - ranked]).toEqual([searches, 4 * searches]);
       const rows = (text: string) => text.split("\n").filter((line) => /^( ?\d {2}| {2}#\d)/.test(line));
       expect(rows(again).length).toBeGreaterThan(3);
       expect(rows(again)).toEqual(rows(whole));
