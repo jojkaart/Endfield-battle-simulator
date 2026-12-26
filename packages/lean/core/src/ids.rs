@@ -14,7 +14,7 @@ pub struct HitId(pub usize);
 #[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 pub struct BuffId(pub usize);
 
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 pub struct TriggerId(pub usize);
 
 /// Hits that every modifier treats alike: a damage class (model.rs `DamageClass`).

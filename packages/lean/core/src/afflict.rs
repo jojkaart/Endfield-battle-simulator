@@ -89,7 +89,7 @@ fn burst(model: &Model, fight: &mut Fight, element: Element, by: Origin) {
     fight.events.add(by.operator, 1, Happened::BurstApplied { element, of_hit: false });
     let delay = *model.enemy.burst_delay.of(element);
     let frame = fight.stops.delay_over(model, by.operator, fight.now, delay);
-    let what = Coming::Burst { element, kind: by.kind };
+    let what = Coming::Burst { element, by };
     fight.schedule.add(model, Due { frame, clock: by.operator, cast: None, what });
 }
 

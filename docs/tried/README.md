@@ -397,6 +397,3 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-26-core-check-inputs-off.diff](2026-12-26-core-check-inputs-off.diff): round 138's measurement: a logged fight
   on the lean core counted as the scoreboard counts it, with each thing it is told left out in turn
   ([the numbers](../design/lean-core-stage5.md)).
-- [2026-12-26-status-crits-heard.diff](2026-12-26-status-crits-heard.diff): round 138, held back for round 142: a status's
-  own crit is drawn and heard by the triggers on crits, in both engines ([open-problems.md](../open-problems.md) "Known
-  model errors" 12).

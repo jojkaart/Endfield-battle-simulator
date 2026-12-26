@@ -232,6 +232,13 @@ describe("a Link a kit gives", () => {
     const damage = (fromSelf: boolean) => play({ a: { skills: { call }, triggers: [links({})] }, b: { skills: { jab: { kind: "combo" } }, buffs: [raises("up", 0.5)], triggers: [up(fromSelf)] } }, [[0, "a.call"], [5, "b.jab"]]).landed.map(([, , x]) => x);
     expect([false, true].map(damage)).toEqual([[1.5], [1]]);
   });
+
+  it("sets off all the triggers on it of one who gained it before those of the next", () => {
+    const heard = (id: string, does: KitTrigger["do"][number]) => when(id, { event: "linkGained" }, does, { by: "anyone" });
+    const kit = { skills: { call, jab: { kind: "basic" } }, buffs: [raises("up", 0.5, { maxStacks: 9 })], triggers: [links({}), heard("ends", { kind: "endBuff", buff: "up" }), heard("gives", gives("up"))] } as const;
+    // The next one's first trigger ends what the second of the one before gave.
+    expect(play({ a: kit, b: {} }, [[0, "a.call"], [5, "a.jab"]]).landed.map(([, , x]) => x)).toEqual([1.5]);
+  });
 });
 
 describe("what a buff had left as it ended", () => {

@@ -7,9 +7,9 @@ use crate::damage::{NO_CAST, atk_of_now, land_status, put_atk, zones};
 use crate::events::{Happened, Origin, Phase};
 use crate::fight::Fight;
 use crate::giving::stagger_enemy;
-use crate::ids::{ClassId, OperatorId};
-use crate::kinds::{Element, Physical, Reaction, SkillKind};
-use crate::model::{Application, Model};
+use crate::ids::ClassId;
+use crate::kinds::{Element, Physical, Reaction};
+use crate::model::{Application, Model, StatusHit};
 use crate::statuses::{RunningStatus, Statuses};
 use crate::triggers::act_on;
 use crate::zones::{Zone, Zones};
@@ -112,7 +112,7 @@ pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: O
             let hit = *model.operators[by.operator.0].status_hits.physical.of(status).of(event.count);
             let solidified = afflicted.before.reaction(Reaction::Solidification, fight.now);
             let read = zones_if(model, fight, hit.class, Reaction::Solidification, solidified);
-            land_status(model, fight, hit, read, true);
+            land_heard(model, fight, index, hit, read);
             stagger_by_status(model, fight, status, hit.class, by);
             act_on(model, fight, afflicted.events.clone(), Phase::AfterStatus, Some(by));
         }
@@ -147,18 +147,25 @@ pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
                 now.take(Zone::DamageBonus, before_triggers);
                 now
             };
-            land_status(model, fight, *status, read, true);
+            land_heard(model, fight, index, *status, read);
         } else if let Happened::Physical(Physical::Breach) = event.what {
             let status = hits.physical.of(Physical::Breach).of(event.count);
             let there = fight.statuses.put_breach(None);
             let read = zones(model, fight, status.class, NO_CAST);
             fight.statuses.put_breach(there);
-            land_status(model, fight, *status, read, true);
+            land_heard(model, fight, index, *status, read);
         } else if let Happened::Shatter = event.what {
             let status = hits.shatter.of(event.count);
             let read = zones(model, fight, status.class, NO_CAST);
-            land_status(model, fight, *status, read, true);
+            land_heard(model, fight, index, *status, read);
         }
+    }
+}
+
+/// The own damage of the status an event is about, whose triggers hear of its crit with it.
+fn land_heard(model: &Model, fight: &mut Fight, event: usize, status: StatusHit, zones: Zones) {
+    if land_status(model, fight, status, zones, true) {
+        fight.events.crit(event, status.class);
     }
 }
 
@@ -175,17 +182,16 @@ fn zones_of_reaction(model: &Model, fight: &mut Fight, class: ClassId, reaction:
 
 // Later
 
-/// An Arts Burst, by its operator's own damage; `kind` is of the skill whose infliction made it.
-pub fn land_burst(model: &Model, fight: &mut Fight, operator: OperatorId, element: Element, kind: SkillKind) {
-    let by = Some(Origin { operator, kind, cast: None });
+/// An Arts Burst, by the own damage of the operator whose infliction made it.
+pub fn land_burst(model: &Model, fight: &mut Fight, element: Element, by: Origin) {
     let start = fight.events.end();
-    fight.events.add(operator, 1, Happened::Burst(element));
+    fight.events.add(by.operator, 1, Happened::Burst(element));
     let burst = fight.events.since(start);
-    act_on(model, fight, burst.clone(), Phase::BeforeDamage, by);
-    let status = *model.operators[operator.0].status_hits.burst.of(element);
+    act_on(model, fight, burst.clone(), Phase::BeforeDamage, Some(by));
+    let status = *model.operators[by.operator.0].status_hits.burst.of(element);
     let read = zones(model, fight, status.class, NO_CAST);
-    land_status(model, fight, status, read, true);
-    act_on(model, fight, burst, Phase::AfterDamage, by);
+    land_heard(model, fight, start, status, read);
+    act_on(model, fight, burst, Phase::AfterDamage, Some(by));
     fight.events.forget_from(start);
 }
 

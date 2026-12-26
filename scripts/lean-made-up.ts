@@ -90,7 +90,7 @@ class Maker {
       buffs: [...buffs, raises(FOR_ONE, 0.2, { target: "team", maxStacks: 2 })],
       stacks: [{ id: STACK, label: STACK, max: 4, initial: this.one([0, 0, 2]) }],
       triggers,
-      panel: { [Attr.PhysicalAndSpellInflictionEnhance]: this.one([0, 50]) },
+      panel: { [Attr.PhysicalAndSpellInflictionEnhance]: this.one([0, 50]), [Attr.CriticalRate]: 0.5 },
     });
     return { a: kit(), b: kit() };
   }
@@ -213,11 +213,12 @@ class Maker {
       { event: "shatter" },
       { event: "control" },
       { event: "statusConsumed" },
+      { event: "hit", crit: true },
     ]);
     const by = this.one(["self", "self", "anyone"] as const);
     if (this.applying && this.often(40)) return when(buff, on, { kind: "apply", applies: this.arts() }, { by, cooldown: 0.5 });
     const gains = { kind: "gain", gains: [{ stack: STACK, amount: 1 }] } as const;
-    return when(buff, on, this.often(20) ? gains : gives(buff), { by, ...(on.event !== "shatter" && !this.applying && this.often(50) ? { beforeDamage: true } : {}) });
+    return when(buff, on, this.often(20) ? gains : gives(buff), { by, ...(on.event !== "shatter" && on.event !== "hit" && !this.applying && this.often(50) ? { beforeDamage: true } : {}) });
   }
 
   private hit(): Hit {
@@ -361,13 +362,14 @@ export function madeUp(seed: number, about: About): MadeUp {
 }
 
 const WORTH = "what a buff is worth is read as it is given, after what the triggers before it on the same event did";
+const EACH_ELEMENT = "an infliction of the enemy's element is tried for each element in turn, after what the one before set off";
 /**
  * The fights found so far that differ by something of docs/design/lean-core.md's "Meant differences" or "Changes on their
  * way", each with `keyOf` its differences: any other is an error. A change of what draws the fights deals the seeds anew,
  * and the slow suite then asks for this list's change.
  */
 const MEANT: Partial<Record<About, Meant>> = {
-  applying: { 72: [WORTH, "1670bca7"], 195: [WORTH, "e00ea005"] },
+  applying: { 58: [WORTH, "d4b1b7ff"], 72: [WORTH, "3b325869"], 195: [WORTH, "fecc6ce3"], 1167: [EACH_ELEMENT, "01b409f3"] },
   paths: {
     1751: ["SP below nothing", "ef7115ea"],
   },

@@ -135,7 +135,7 @@ export function formatDistribution(d: DamageDistribution, offCrits: readonly str
   return [
     `Distribution of the total${over}: mean ${n(d.mean)}${d.battles > 1 ? ` (± ${n(d.meanError)} standard error from ${d.battles} battles)` : ""}, standard deviation ${n(d.sd)} (${d.mean ? ((d.sd / d.mean) * 100).toFixed(1) : "0.0"}%);` +
       ` 5–95% ≈ ${n(d.p5)} – ${n(d.p95)} (Cornish–Fisher, skew ${d.skew.toFixed(2)}); bounds ${n(d.min)} – ${n(d.max)} (no crits and fewest random landings / every hit crits and most${boundsOver}).`,
-    ...(d.battles > 1 ? [`  Random outcomes that change what follows (${d.random.join("; ")}): ${d.battles} seeded battles (${seeds}${d.crit === "distribution" ? "; crit distribution: the hits a crit-triggered effect could fire on roll, the others count as distributions" : ""}), combined.${d.illegal ? ` Not legal in ${d.illegal} of them (left out).` : ""}`] : []),
+    ...(d.battles > 1 ? [`  Random outcomes that change what follows (${d.random.join("; ")}): ${d.battles} seeded battles (${seeds}${d.crit === "distribution" ? "; crit distribution: the hits and statuses a crit-triggered effect could fire on roll, the others count as distributions" : ""}), combined.${d.illegal ? ` Not legal in ${d.illegal} of them (left out).` : ""}`] : []),
     ...(offCrits.length ? [`  The total above is one battle with expected crits, in which crit-triggered effects never fire (${offCrits.join("; ")}); the distribution plays them.`] : []),
     ...(d.boundsNote ? [`  Note: ${d.boundsNote}.`] : []),
   ];
