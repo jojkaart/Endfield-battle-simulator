@@ -2,7 +2,7 @@
 // `Watched` takes it. The casts, holds and the crits read from values are the old replay's, which settled them. Of its
 // states only what it read off the log itself: how long a buff was listed, whose infliction a combo repeats. What the log
 // says (choices, pickups, Staggers, the enemy's HP and lives) comes from packages/logs' readers.
-import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, breakHoldFrames, FPS, engineReading, windowKey, skillCosts, spStart, staggerFrames, type GameData, type KitHit, type TimelineScenario } from "@efsim/engine";
+import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, breakHoldFrames, FPS, engineReading, windowKey, spStart, staggerFrames, type GameData, type KitHit, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, SHIELD_BROKEN, compileFight, energyAtStart, type CompiledFight, type Report, type Seen, type SeenHit, type Watched } from "@efsim/lean";
 import {
   awayWindows, breakHoldStarts, fixtureData, fixtureRevivals, frameOf, logClockHolds, loggedBreaks, loggedChoices, loggedEnemyHp, loggedPickups, loggedReactionLevels, loggedStagger,
@@ -64,7 +64,6 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
     say(0, FIRST, { sp: spStart(ctx) });
     say(0, FIRST, { energy: atStart });
   }
-  for (const { frame, operator: id, skillId } of replay.spTopUps) say(frame, FIRST, { sp: skillCosts(ctx, id, skillId, 0).spCost });
   const hits = new PlacedHits(compiled, fx, check, casts);
   const away = awayWindows(fx).map(({ from, to }) => ({ from: frameOf(from), to: frameOf(to) }));
   let inControl = controlled;
@@ -88,7 +87,6 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
     // Of a hit that lands by chance the log shows each that did.
     const byChance = cast.landings.length > 0 ? hits.byChance(skill) : [];
     if (byChance.length > 0) say(frame, CASTS, { misses: byChance });
-    if (cast.unlogged?.hits === "none") say(frame, CASTS, misses);
     // What was still under way as the enemy left, or began before they were back, found nobody.
     const goneAt = away.find(({ to }) => frame < to)?.from;
     if (goneAt !== undefined) say(Math.max(frame, goneAt), CASTS, misses);
@@ -101,7 +99,7 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
   }
   for (const { frame, level } of loggedReactionLevels(data, fx, composed.placement, replay)) say(frame - 1, LAST, { stacks: level });
   const later = (at: number | null) => (at === null ? null : at + lead);
-  for (const { frame, owner, buff, given = null, ends, ticks } of buffClocks(ctx.kits, replay, durationFrames)) {
+  for (const { frame, owner, buff, given = null, ends, ticks } of buffClocks(ctx.kits, replay)) {
     // What one operator alone is given is as many buffs of the core as there are operators.
     const all = names.buffs.flatMap((x, index) => (x.owner === owner && x.id === buff ? [index] : []));
     for (const one of all) say(frame, FIRST, { lasts: { buff: one, given: later(given), ends: later(ends), ticks: later(ticks) } });

@@ -127,7 +127,7 @@ describe("zmdlogs core", () => {
 
   it("prints a line a fight, and of one it can't play, why", async () => {
     const lines = String(await run(["92b4", "aff7", "2495"])).split("\n");
-    expect(lines[1]).toMatch(/^92b4 +49 hits {2}plain 100\.0 \/ \d+\.\d% {2}damage \+0\.1 \/ [+-]\d+\.\d%/);
+    expect(lines[1]).toMatch(/^92b4 +49 hits {2}plain 100\.0 \/ \d+\.\d%/);
     expect(lines.slice(2, 4)).toEqual([
       "aff7  the lean core can't play several targets",
       expect.stringMatching(/^2495 {2}the lean core can't run this team: .*the stage's own rules on statuses/),
@@ -135,10 +135,10 @@ describe("zmdlogs core", () => {
   });
 
   it("gives a fight's record: the hits, what each side comes to, and what is lost first", async () => {
-    const record = JSON.parse(String(await run(["92b4"], true))) as Record<"old" | "core", { readonly plain: Record<string, number> }> & { readonly hits: Record<string, number> };
+    const record = JSON.parse(String(await run(["92b4"], true))) as Record<"hits" | "old" | "core", Record<string, number>>;
     const sum = (counts: Record<string, number>) => Object.values(counts).reduce((a, b) => a + b, 0);
-    expect([sum(record.hits), sum(record.old.plain)]).toEqual([49, 49]);
-    expect(sum(record.core.plain)).toBeGreaterThan(40);
+    expect([sum(record.hits), sum(record.old)]).toEqual([49, 49]);
+    expect(sum(record.core)).toBeGreaterThan(40);
   });
 });
 

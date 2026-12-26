@@ -73,34 +73,19 @@ it("the states of the two engines never part where all the log tells is said (e3
 describe("the two checks' numbers (c779, its first 12 s)", () => {
   const whole = devFixture("c779");
   const hits = whole.hits.filter((x) => x.t < 12000);
-  const sum = (list: readonly LogHit[]) => list.reduce((total, x) => total + x.value, 0);
-  /** What the core's fight comes to in all. */
-  const damage = (list: readonly LogHit[]) => {
-    const check = coreCheck(data, { ...whole, hits: list }, { parts: "none" });
-    return { check, dealt: sum(list) * (1 + check.core.damageError / 100) };
-  };
-  const { check, dealt } = damage(hits);
-  // Avywenna's first shot of her fourth attack, 190, which no crit is known of.
+  const checked = (list: readonly LogHit[]) => coreCheck(data, { ...whole, hits: list }, { parts: "none" });
+  const of = { chr_0006_wolfgd: 5, chr_0016_laevat: 6, chr_0032_lizhiyan: 23, chr_0036_jsspsi: 11 };
+  // Avywenna's first shot of her fourth attack, 190.
   const shot = hits.findIndex((x) => x.event === "chr_0032_lizhiyan_attack4");
+  const { value } = hits[shot] as LogHit;
 
   it("count the hits within ±1, of 46 all but one of Laevatain's that neither comes to", () => {
-    const of = { chr_0006_wolfgd: 5, chr_0016_laevat: 6, chr_0032_lizhiyan: 23, chr_0036_jsspsi: 11 };
-    expect([check.hits, check.old.plain, check.core.plain, check.lost]).toEqual([{ ...of, chr_0016_laevat: 7 }, of, of, []]);
+    const { hits: all, old, core, lost } = checked(hits);
+    expect([all, old, core, lost]).toEqual([{ ...of, chr_0016_laevat: 7 }, of, of, []]);
   });
 
-  it("count a landing nobody logged by its mean", () => {
-    const { value } = hits[shot] as LogHit;
-    const more = damage(hits.filter((_, i) => i !== shot)).dealt - (dealt - value);
-    expect(value).toBe(190);
-    expect(more / value).toBeCloseTo(1 + 0.05 * 0.5, 2);
-  });
-
-  it("count of a hit the enemy had less HP left for what it had left, and what it would have done as the hit", () => {
-    const { value } = hits[shot] as LogHit;
-    const capped = damage(hits.map((x, i) => (i === shot ? { ...x, value: 50, uncapped: value } : x)));
-    // The core makes 189.96 of it.
-    expect(capped.dealt - dealt).toBeCloseTo(50 - value, 1);
-    expect(capped.check.core.plain).toEqual(check.core.plain);
+  it("count a hit the enemy had less HP left for by what it would have done", () => {
+    expect(checked(hits.map((x, i) => (i === shot ? { ...x, value: 50, uncapped: value } : x))).core).toEqual(of);
   });
 });
 
