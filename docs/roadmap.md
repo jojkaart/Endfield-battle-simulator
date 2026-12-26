@@ -25,9 +25,10 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    and Chen, no simulation has it, so their teams should come out too weak
    ([open problem](open-problems.md), "Known model errors" 12). The question before it is closed:
    the log check stays on the old engine ([why](design/lean-core-stage5.md)).
-2. **Dodging, what is left of it**: a failed dodge isn't worth a mechanism
-   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
-   what a dodge that works gives and costs, and an enemy that moves
+2. **Dodging, what is left of it**: neither a failed dodge
+   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)) nor an enemy
+   that moves ([1 to 5% for a casual player, no order turned](design/moving-enemy.md)) is worth a
+   mechanism. Open is what a dodge that works gives and costs
    ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
 3. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
    after her combo and Twilight's length, a boss rush's starting SP ([details](roadmap-details.md#engine-and-kit-leads)).

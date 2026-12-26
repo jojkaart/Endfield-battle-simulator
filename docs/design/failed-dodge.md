@@ -53,17 +53,20 @@ over 103 development fights, each stretch between the moment the
 controlled operator could act and its next press. A Staggered enemy
 doesn't attack, so the stretches inside a Stagger are the player's own
 habit, and what there is more of outside is a ceiling for hits, dodges and
-walking together.
+walking together (what walking alone could cost: [moving-enemy.md](moving-enemy.md)).
 
 | Idle at least | Outside a Stagger (116 min) | Inside (26 min) | More outside, a minute |
 |---|---|---|---|
-| 1 s | 5.40 a minute | 4.70 | 0.70 ± 0.47 |
-| 2 s | 1.71 | 1.02 | 0.68 ± 0.23 |
-| 3 s | 0.54 | 0.15 | 0.39 ± 0.10 |
+| 1 s | 5.31 a minute | 4.63 | 0.68 ± 0.47 |
+| 2 s | 1.65 | 0.95 | 0.70 ± 0.22 |
+| 3 s | 0.52 | 0.15 | 0.37 ± 0.10 |
 
-- By enemy, 2 s and more: Si as a boss 3.0 ± 0.9, Alleikhreos 1.9 ± 0.8,
+(Round 148 took out an error of ours: the pause after Rossi's battle skill was
+counted some 5 s too long.)
+
+- By enemy, 2 s and more: Si as a boss 2.9 ± 0.9, Alleikhreos 1.9 ± 0.8,
   Rhodagn 1.6 ± 0.5, the YSTF Captain 1.1 ± 0.4, the Blitzcrash Blightshade
-  0.8 ± 0.4, a stage boss without a name in our data
+  0.7 ± 0.4, a stage boss without a name in our data
   (`eny_0090_wgabyss_hdg010`, 3 fights) 3.1 ± 1.0; the Craghowler, the
   Siegeknuckles and the Ballista none.
 - Typhoeus: 0.2 ± 0.5 against 0.8 ± 0.3 for everyone else. It fits "she is

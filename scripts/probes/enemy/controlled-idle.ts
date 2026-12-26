@@ -69,9 +69,10 @@ export function moreOutside(rows: readonly Pick<IdleRow, "idle" | "staggered">[]
   return [n / a - m / b, Math.sqrt(n / a ** 2 + m / b ** 2)];
 }
 
-function fightOf(data: GameData, short: string, fx: Parameters<typeof logBuffReplay>[1]): IdleFight {
+/** A fight's rows; `given`: its replay, where the caller has it (missed-hits.ts, beside it). */
+export function idleFight(data: GameData, short: string, fx: Parameters<typeof logBuffReplay>[1], given?: ReturnType<typeof logBuffReplay>["replay"]): IdleFight {
   data = fixtureData(data, fx);
-  const { replay } = logBuffReplay(data, fx);
+  const replay = given ?? logBuffReplay(data, fx).replay;
   const rows = gateRows(data, short, fx, { replay }).rows;
   const enemy = data.enemies[fx.enemy?.id ?? ""]?.name ?? fx.enemy?.id ?? "?";
   const away: { from: number; to: number }[] = [];
@@ -90,15 +91,20 @@ function fightOf(data: GameData, short: string, fx: Parameters<typeof logBuffRep
   const out: IdleRow[] = [];
   for (const r of rows) {
     if (!r.lock || !r.prev || r.lock.slack < 0) continue;
-    const from = r.lock.frame;
-    const [a, b] = [replay.stateAt(r.prev.frame), replay.stateAt(r.frame)];
+    const { prev } = r;
+    // After Rossi's battle skill the view's lock lies some 5 s before the cast itself: its jump goes past the frame that frees
+    // her, and the lock is counted from the start the jump moved. Her last landing of it stands in, a fifth of a second late.
+    const landings = replay.made.find((m) => m.cast.operator === r.operator && m.frame === prev.frame)?.cast.landings ?? [];
+    const from = r.lock.frame < prev.frame ? Math.max(prev.frame, ...landings.map((l) => l.frame)) : r.lock.frame;
+    if (from > r.frame) continue;
+    const [a, b] = [replay.stateAt(prev.frame), replay.stateAt(r.frame)];
     if (!a || !b || a.controlled !== r.operator || b.controlled !== r.operator || replay.stateAt(from)?.controlled !== r.operator) continue;
     if (isAway(from, r.frame)) continue;
     const step = (id: string) => /_attack(\d)$/.exec(id)?.[1];
     out.push({
-      log: short, enemy, operator: r.operator, prev: r.prev.skillId, next: r.skillId, from, idle: Math.round(worldFramesBetween(replay, from, r.frame)),
+      log: short, enemy, operator: r.operator, prev: prev.skillId, next: r.skillId, from, idle: Math.round(worldFramesBetween(replay, from, r.frame)),
       staggered: isStaggered(replay.stateAt(from) ?? a, from),
-      restart: step(r.prev.skillId) !== undefined && step(r.skillId) === "1" && data.skills[`${r.operator}_attack${Number(step(r.prev.skillId)) + 1}`] !== undefined,
+      restart: step(prev.skillId) !== undefined && step(r.skillId) === "1" && data.skills[`${r.operator}_attack${Number(step(prev.skillId)) + 1}`] !== undefined,
       pressed: rows.filter((x) => x.operator !== r.operator && x.kind !== "basic" && x.frame > from && x.frame < r.frame).length,
     });
   }
@@ -147,7 +153,7 @@ function main(argv: readonly string[]): number {
   if (rowsFile) writeFileSync(rowsFile, "");
   if (!from) {
     for (const { short, fx } of devFixtures(ids.length ? { ids } : {}).filter((d) => d.dir !== "multi")) {
-      const f = fightOf(data, short, fx);
+      const f = idleFight(data, short, fx);
       fights.push(f);
       process.stderr.write(`${short} ${f.enemy}: ${f.rows.length} stretches\n`);
       if (rowsFile) appendFileSync(rowsFile, `${JSON.stringify(f)}\n`);

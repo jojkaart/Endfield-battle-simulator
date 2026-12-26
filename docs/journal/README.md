@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built](2026-12-26-19-round-148-an-enemy-that-moves-costs-everyone-about-alike-and.md)
 - [2026-12-26: Round 146: combos pressed without an icon are the log's dating](2026-12-26-17-round-146-combos-pressed-without-an-icon-are-the-log-s.md)
 - [2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming](2026-12-26-15-round-144-the-typhoeus-teams-fast-lists-by-a-plainer-start.md)
 - [2026-12-26: Round 143: three timing rules asked of the logs](2026-12-26-14-round-143-three-timing-rules-asked-of-the-logs.md)

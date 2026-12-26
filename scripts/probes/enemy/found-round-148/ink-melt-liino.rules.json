@@ -1,0 +1,17 @@
+{
+  "$schema": "../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Liino, Ardelia: Ink Melt with Liino in Wulfgard's place, for the player with fast reactions (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). Searched again after round 129 (2026-12-25), judged at reactions of 0.2 to 0.5 s: Laevatain's attack 4 lands 3 frames later, which put the list before it out of step. The numbers are on the page. The example checks pass. Found by efsim rules --guided from examples/variants/ink-melt-liino-precise.rules.json: 72,848 DPS over 300 s at a 0.3 s reaction delay (32 seeds; start 68,766; the mean of examples/variants/ink-melt-liino.scenario.json and examples/variants/ink-melt-liino-zero.scenario.json); on 32 fresh seeds +3.90% ± 1.07; confirmed on 48 seeds from 2001 +4.64% ± 0.79, -0.4% for a harder list against the input list; complexity 63.",
+  "opener": [],
+  "rules": [
+    {"when": {"not": {"combo": "Liino"}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Liino"}, {"sp": {"atLeast": 150}}]}, "do": [{"operator": "Liino", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "battle"}]},
+    {"when": {"all": [{"status": "corrosion"}, {"not": {"combo": "Laevatain"}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}, {"not": {"combo": "Laevatain"}}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
+    {"when": {"combo": "Ardelia"}, "do": [{"operator": "Ardelia", "cast": "combo"}, {"operator": "Ardelia", "cast": "ultimate"}]},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"combo": "Liino"}, "do": {"operator": "Liino", "cast": "combo"}},
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"not": {"combo": "Si"}}, {"not": {"combo": "Ardelia"}}, {"any": [{"infliction": {"element": "heat"}}, {"stagger": {"atLeast": 85}}]}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]}
+  ]
+}

@@ -131,6 +131,7 @@ The design by subsystem (2026-11-16: design.md was one 2,700-line file; its sect
 - [Rotation search](design/search.md): Payoffs and chains; Pruning the search
 - [Gear from the logs](design/gear.md)
 - [What a failed dodge costs](design/failed-dodge.md): the numbers to quote, and why rules runs don't have it (round 137)
+- [What an enemy that moves costs](design/moving-enemy.md): by reach and operator, and why nothing is built for it (round 148)
 - [Rule-based rotations](design/rules.md): the rule driver's speed (rounds 55, 57); Hot-path shapes (what a record's shape costs: a speed brief reads it first)
 - [Damage](design/damage.md): Damage distributions
 - [Fixtures and tests](design/tests.md)
