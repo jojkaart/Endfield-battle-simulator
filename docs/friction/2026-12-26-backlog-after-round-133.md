@@ -19,6 +19,9 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-26-round-133-a-searches.md point 2
 
+Closed by round 135, 962a5e7d: `commandFiles` (bench --at's too) takes the companion of every git-ignored scenario it
+copies, one a JSON file names included.
+
 ## 2. A gear candidates file drops an operator it doesn't know
 
 - **What happened:** the file matches operators by id. One said "Si"; the search ran without that loadout, said nothing,
@@ -28,6 +31,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** packages/cli/src/gear.ts, tests/gear.test.ts
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-23-round-104-ultimates-together.md point 3
+
+Closed by round 135, 3a9b3269: as suggested, with rules.ts `teamOperator`, which reads names as every rules option does.
 
 ## 3. An enemy's buffs that the engine doesn't read are invisible
 
