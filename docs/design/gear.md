@@ -117,7 +117,7 @@ docs/design/rules.md "The player model"), each round
 1. the gear on the current list (`gearOnRules`, above: 6 seeds, 2 passes,
    the zero-energy start's veto);
 2. the list re-searched with that gear (`guidedSearch`: 3 rounds at most, where
-   `rules --guided` has 12, and 24 confirm seeds; kept only when confirmed on 32 seeds
+   `rules --guided` goes on until nothing a step away is better, and 24 confirm seeds; kept only when confirmed on 32 seeds
    from 2001, both starts' mean);
 
 until the list search changes nothing after an ascent whose last pass

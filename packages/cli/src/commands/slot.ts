@@ -15,9 +15,9 @@ export default command({
   usage: `  efsim slot <scenario.json> <rules.json> --slot <operator>  Who fits this operator's slot of the team? Everyone else
                                           of the roster in it, with the build there, the operator as they are and
                                           nobody: each gets two guided searches from lists made of the given one and
-                                          of what the others found; the operator as they are and whoever is within 10%
-                                          of the best by then two more, from the simple lists of the team and from the
-                                          best list they have. Each is played on fresh seeds; who is ahead, who is
+                                          of what the others found; the operator as they are and whoever is no more
+                                          than 10% behind them by then two more, from the simple lists of the team and
+                                          from the best list they have. Each is played on fresh seeds; who is ahead, who is
                                           behind, and where that can't be told (docs/design/rules.md "Who fits this
                                           slot"). A minute or two per operator, and two to ten more for those, in one
                                           thread, without the lock: the whole roster takes most of an hour, more where many

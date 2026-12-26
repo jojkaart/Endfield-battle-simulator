@@ -120,8 +120,8 @@ export interface GuidedOptions extends PlayOptions {
   /** Rounds at most (default 12; the second in a row that keeps nothing is the last anyway). */
   readonly rounds?: number;
   /**
-   * After a round that keeps nothing, one with every list a step away (engine nearbyEdits), and on from what that finds: some
-   * four times the search.
+   * After a round that keeps nothing, one with every list a step away (engine nearbyEdits), and on from what that finds:
+   * three to four times the search.
    */
   readonly walk?: boolean;
   /**

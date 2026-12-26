@@ -115,6 +115,8 @@ the core. All pages are one command and 27 min of one thread; `--check` names th
 
 Closed by round 130 but for (b): `efsim rules --forms <file>` (docs/design/rules.md "Many lists in one file"), and
 `--bare` on neighbour-walk.ts. (b), several starts in one walk, stays open.
+Closed by round 133, 09fa2648, for (b): `rules --guided` takes several lists, searches from each quickly and walks on from
+the best; without a list it begins with the team's simple ones (cli searchstarts.ts). neighbour-walk.ts is gone.
 
 ## 5. A fast player's list tuned to 0.3 s
 
@@ -131,6 +133,9 @@ Closed by round 130 but for (b): `efsim rules --forms <file>` (docs/design/rules
 - **Weight:** 2
 - **Why it helps:** no player has 0.3 s to the frame. A step costs no more: the
   seeds are shared out among the reactions.
+
+Closed by round 133, 09fa2648, but for the default and the last line: `rules --guided --reaction 0.2,0.3,0.4,0.5` judges
+every list at each in turn. One delay stays the default, and the report doesn't print the list at others.
 
 ## 6. One build stands in many files
 

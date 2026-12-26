@@ -8,9 +8,9 @@
 casual]` (docs/design/rules.md "Who fits this slot": 40 min for the
 whole roster, no lock, taken up again where it was stopped; the
 =======
-casual]` (docs/design/rules.md "Who fits this slot": 35 min and
+casual]` (docs/design/rules.md "Who fits this slot": 45 min and
 more for the whole roster, no lock, taken up again where it was stopped; two searches
-each, two more for whoever is within 10% of the best, round 133; the
+each, two more for whoever is within 10% of the operator as they are, round 133; the
 >>>>>>>
 ```
 
@@ -39,5 +39,19 @@ What one costs ("Long runs"):
   a minute or two (round 113). Minutes of
 =======
   1 to 10 minutes (it walks, round 133). Minutes of
+>>>>>>>
+```
+
+Several lists with `--guided` (the same paragraph):
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+several lists searches from each and pairs the final lists on seeds
+from 3001, compareGuided;
+=======
+several lists has a quick search from each, pairs what they found on seeds
+from 3001 (compareGuided), and goes on from the best one's (searchFromEach,
+round 133);
 >>>>>>>
 ```
