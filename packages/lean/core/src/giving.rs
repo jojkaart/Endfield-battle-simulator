@@ -55,7 +55,7 @@ fn give_layer(model: &Model, fight: &mut Fight, id: BuffId, times: &Times, value
 
 /// Puts a control on the enemy.
 pub fn put_control(model: &Model, fight: &mut Fight, buff: BuffId, frames: Frame) {
-    let ends = fight.now + frames + fight.stops.hold_on_new_timer(model, fight.now, None);
+    let ends = fight.now + frames + fight.stops.hold_on_new_timer(model, fight.now);
     let times = Times { ends, next_tick: NEVER, ends_with: None, kept_by: None };
     give_layer(model, fight, buff, &times, worth(model, fight, buff, Moment::with_count(1)));
 }
@@ -85,7 +85,7 @@ fn times(model: &Model, fight: &Fight, giving: &Giving) -> Option<Times> {
         let times = Times { ends: ends.min(over), next_tick, ends_with: Some(acting.cast), kept_by: None };
         return (over > now).then_some(times);
     }
-    let held = fight.stops.hold_on_new_timer(model, now, buff.own.then_some(buff.owner));
+    let held = fight.stops.hold_on_new_timer(model, now);
     let later = |timer: Frame| if timer > now && timer != NEVER { timer + held } else { timer };
     Some(Times { ends: later(ends), next_tick: later(next_tick), ends_with: None, kept_by: None })
 }

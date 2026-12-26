@@ -91,7 +91,7 @@ fn starts(model: &Model, fight: &mut Fight, id: TriggerId, by: OperatorId, cast:
         return false;
     }
     for limit in &trigger.limits {
-        let held = if limit.on_world_clock { fight.stops.hold_on_new_timer(model, now, None) } else { 0 };
+        let held = if limit.on_world_clock { fight.stops.hold_on_new_timer(model, now) } else { 0 };
         let until = limit.frames.map_or(NEVER, |frames| now + frames + held);
         let on = match limit.per {
             Per::Cast => cast.map(What::Of),
@@ -219,7 +219,7 @@ fn open_combo(model: &Model, fight: &mut Fight, opening: &ComboOpening, event: E
     if ready > from {
         return;
     }
-    let until = opening.frames.map_or(NEVER, |frames| from + frames + fight.stops.hold_on_new_timer(model, from, None));
+    let until = opening.frames.map_or(NEVER, |frames| from + frames + fight.stops.hold_on_new_timer(model, from));
     let Event { count, what: by, .. } = event;
     let new = OpenWindow { from, until, count, while_buff: opening.while_buff, by };
     for &window in &opening.windows {

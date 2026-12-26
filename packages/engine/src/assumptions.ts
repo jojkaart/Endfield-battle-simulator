@@ -148,16 +148,6 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
-    id: "own-slowdown",
-    question: "Does a skill's global slow-down (a combo's TimeDilationAction, its caster exempt) hold the buffs on its caster, as it holds the world's (timeline/clock.ts slowDown, heldFromNow; an ultimate's time stop holds every buff)?",
-    default: "created",
-    readings: {
-      created: "a buff its caster creates for herself (target self) inside it isn't held by its rest (buff-in-stop): Rossi's combo crit buff from her combo's frame 0; her own buffs already running are held by it as by any slow-down",
-      holds: "it holds every buff, its caster's own too, a self buff created inside it by its rest: buffs are on the world's clock (the engine until 2026-12-01)",
-      spares: "it doesn't hold its caster's own buffs (target self) at all, those already running included; team buffs stay on the world's clock",
-    },
-  },
-  {
     id: "combo-reset",
     question: "Does a global dilation back to scale 1 (TimeDilationAction, curve RESETto1: Arcane's combo at its frame 9) end the running slow-downs of its priority, its own and a teammate's combo slow-down (timeline/clock.ts cutAtResets, resetSlowdowns)?",
     default: "reaches",

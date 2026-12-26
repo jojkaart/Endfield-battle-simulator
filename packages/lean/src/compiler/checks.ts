@@ -23,7 +23,6 @@ const READINGS: Readonly<Record<string, string>> = {
   "finisher-stagger": "cast",
   "finisher-ultimate": "cuts",
   "freeze-ramp": "statuses",
-  "own-slowdown": "created",
   "sp-regen": "pause",
   "sp-start": "200",
   "stagger-freeze": "held",
