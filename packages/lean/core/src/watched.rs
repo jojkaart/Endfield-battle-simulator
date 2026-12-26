@@ -112,7 +112,6 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
         What::Touched(trigger) => touch(model, fight, *trigger),
     }
     hear_new(model, fight, 0, None);
-    fight.let_go_of_buffs(model);
 }
 
 fn begin(model: &Model, fight: &mut Fight, SeenCast { skill, by_itself, jumps, hits }: &SeenCast) {

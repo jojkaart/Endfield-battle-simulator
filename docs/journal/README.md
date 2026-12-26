@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-26: Round 138: the lean core plays every kept log beside the old check, and both engines stay](2026-12-26-13-round-138-the-lean-core-plays-every-kept-log-beside-the-old.md)
 - [2026-12-26: Round 141: how much of a search's result is luck](2026-12-26-11-round-141-how-much-of-a-search-s-result-is-luck.md)
 - [2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points](2026-12-26-10-round-140-numbers-that-say-what-they-are-of-and-a-friction.md)
 - [2026-12-26: Round 140, agent A: numbers that are of what their line says](2026-12-26-09-round-140-agent-a-numbers-that-are-of-what-their-line-says.md)

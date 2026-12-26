@@ -67,7 +67,6 @@ pub fn touch(model: &Model, fight: &mut Fight, id: TriggerId) {
     if holds && starts(model, fight, id, event.operator, None) {
         act_or_wait(model, fight, id, event, None);
     }
-    hear_new(model, fight, 0, None);
 }
 
 /// `phase` None: every trigger, whatever its phase.

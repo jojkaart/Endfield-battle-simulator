@@ -215,14 +215,19 @@ wrong at any of the causes looked at. What is left, a line each, is small or the
 what a simulation could feel.
 
 **Still possible**
+- A combo pressed out of an icon the core finds out doesn't repeat the infliction that lit it (Arcane's, Xaihi's): 0eef,
+  dbae, 5082, 4d60 and 3f78, some 350 hits and most of Xaihi's bias. The old replay opens such an icon itself, in 82
+  presses: whether the core shuts it too early or the press is placed too late is open. c77c, 6a02 and beff want Tower
+  25's cooldown layers instead.
+- Yvonne's channelled ultimate, cut in the core by a skill of hers that the log has inside it (−12% in both her fights).
+- Liino's volley in the air: `volley_launching` is what 16 fights part on first; few hits hang on it.
+- Arcane's doubled Susceptibility after her combo, a few frames too long or short: first in 10 fights, 136 hits.
 - c7dd: a burst delayed into two stops comes at another time (what falls due inside a stop: "Known model errors" 10).
 - af7c: Arcane's lasers 3 frames early; a launch 3 frames later mends it and makes 1b17 and 489c worse.
 - 4e5e 59.07 s: Rossi's ultimate takes two Links in the old replay and one in the core (26 hits); Camille's second
   combo gives them at 56.83, 57.17 and 58.87 s.
 - Energy and SP apart by a few points: 8f32 (Snowshine 22 against 28), 0eef (Typhoeus 15 against 18), 5903, a9d7.
 - After a stop something can land later than the seen hit that proves it had come (frame 54 against 44 on a made-up kit).
-- The windows: in the core 82 pressed combos find their icon out, where the old replay opens it itself; c77c, 6a02 and beff
-  among them for want of Tower 25's cooldown layers.
 - 6a02: Tower 25's layer for every cast, which a watched fight isn't told (`combo_p2_atk`, 18 hits).
 - c627, 9238: a Stagger that breaks inside an ultimate's stop holds the clocks twice (30 hits).
 - c6d8: a hold at 75.59 s, as the bar reaches 0, that fits no evidence (16 hits).
@@ -231,7 +236,7 @@ what a simulation could feel.
   more.
 - d4fb: Slashing Edge and Fervent Morale; 9238 60.85 s and 25db 22.59 s: not looked at.
 - 40d9 12.95 s: a cast placed later than its own hits allow. 00ae: a burst a frame late.
-- About 40 logged hits the core has no landing for (489c, 4a64, c83c, 1b17).
+- 166 logged hits only the old check comes to, for which the core has no landing, over some 40 fights.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
