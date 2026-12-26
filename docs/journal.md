@@ -43,7 +43,7 @@ INT list too.
 two play alike (+0.01% ± 0.01). Combos stand on the pages as one rule. A tried casual list 0.6% ahead for three points of
 complexity stayed out.
 
-**Main while I worked:** rounds 138 and 145 moved none of these lists' numbers.
+**Main while I worked:** rounds 138, 143 and 145 moved none of these lists' numbers.
 
 **On the way:** the first searches from nothing were queued as one long job each and had to be stopped and cut smaller; some
 4.2 hours of one thread in all.
