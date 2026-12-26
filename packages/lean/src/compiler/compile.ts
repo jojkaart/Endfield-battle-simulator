@@ -14,6 +14,7 @@ import {
   maxEnergy,
   maxPoise,
   skillSpGain,
+  spStart,
   staggerFrames,
   teammatePauseFrames,
   teammateStartFrames,
@@ -89,8 +90,8 @@ export function compileFight(data: GameData, scenario: TimelineScenario, { watch
   const skills = new Skills(team, expressions, hits, buffs);
   // They add their own hits, whose events the listeners are asked for.
   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
-  const listeners = compileListeners(team, { applications, buffs, hits });
   const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes, expressions, hits }, operator));
+  const listeners = compileListeners(team, { applications, buffs, hits });
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,
@@ -107,12 +108,17 @@ export function compileFight(data: GameData, scenario: TimelineScenario, { watch
     windows: skills.windows.map((window) => ({ operator: window.operator, skills: window.skills })),
     fasterCooldowns: buffs.fasterCooldowns(),
     listeners,
-    sp: { start: SP.start, max: SP.max, perFrame: SP.perSecond / FPS, pause: SP.pauseAfterSpendFrames },
+    sp: spRules(ctx),
     enemy,
     links: { battle: links("battle"), ultimate: links("ultimate"), buffs: buffs.links },
   };
   gaps.refuse();
   return { model, names: namesOf(team, { buffs, classes, hits, skills }), ctx };
+}
+
+function spRules(ctx: TimelineContext): object {
+  const { max = SP.max, regenScale = 1 } = ctx.scenario.stageSp ?? {};
+  return { start: spStart(ctx), max, perFrame: (SP.perSecond * regenScale) / FPS, pause: SP.pauseAfterSpendFrames };
 }
 
 /** What a scenario has of its own of a team's compiled fight. */
@@ -182,11 +188,15 @@ function compileOperator(team: Team, { applications, classes, expressions, hits 
   };
 }
 
+/** Of the Stagger bar, for a fight in which somebody saw it break. */
+const NEXT_TO_NOTHING = 1e-9;
+
 function enemyRules(team: Team, skills: Skills): object {
   const { ctx, data } = team;
   const bar = maxPoise(ctx);
   return {
     staggerBar: bar,
+    staggerLeft: team.watched ? bar * NEXT_TO_NOTHING : 0,
     staggerNodes: ctx.enemy.staggerNodes.map((share) => share * bar),
     staggeredFrames: staggerFrames(ctx),
     staggeredMoreDamage: data.constants.staggerDamageTaken,

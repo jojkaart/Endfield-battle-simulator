@@ -26,12 +26,10 @@ pub struct SeenHit {
     pub seen: Seen,
 }
 
-/// Two ways through a skill land the same hit so close to the same moment.
-const ALIKE: Frame = 2;
-
 impl Schedule {
     /// Puts hits of a cast that has just begun on the frames they were seen. The frame of the skill the last of them
-    /// leaves it, if any was: the cast has come to that one.
+    /// leaves it, if any was: the cast has come to that one. A hit that depends on what the cast found is none of it where
+    /// it found something else.
     pub fn put(&mut self, cast: CastId, now: Frame, hits: &[SeenHit]) -> Option<Frame> {
         let mut last = None;
         // Which each is, before any is moved.
@@ -63,7 +61,6 @@ impl Schedule {
             (due.frame < leaves && leaves < due.frame + skip.length()).then_some(skip.length())
         });
         let Some(length) = jumps.next() else { return Some(named.number) };
-        let off = |x: &&Entry| (x.due.frame - named.due.frame - length).abs();
-        Some(hits().filter(|x| off(x) <= ALIKE).min_by_key(off).unwrap_or(named).number)
+        Some(hits().find(|x| x.due.frame == named.due.frame + length).unwrap_or(named).number)
     }
 }

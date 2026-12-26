@@ -131,8 +131,7 @@ export class Skills {
     const amount = own + (timing.specification === FINISHER ? ctx.enemy.finisherSp : 0);
     if (amount === 0) return null;
     if (own > 0) return hits.spGainOf({ fixed: amount }, this.reader(owned), part.kind, { value: { key: "atb" } });
-    const source = hits.spSource({ operator, from: part.skillId, kind: part.kind, natural: true, sourceType: undefined });
-    return { amount: { fixed: amount }, natural: true, source };
+    return hits.spGainFrom({ fixed: amount }, { operator, from: part.skillId, kind: part.kind, natural: true, sourceType: undefined });
   }
 
   /** The jumps on its path: a conditional one only where the kit says when. */

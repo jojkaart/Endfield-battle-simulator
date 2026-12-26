@@ -1,7 +1,6 @@
 // The Rust core in Node: hands a compiled fight over, asks for fights and reads the answer. Everything crosses as one JSON
 // text each way (packages/lean/core/src/border.rs), and nothing crosses while a fight plays.
 import { readFileSync } from "node:fs";
-import { FPS, SP } from "@efsim/engine";
 import { builtCore, type Build } from "./build.ts";
 
 /** What the core lets Node call; border.rs says what each does. */
@@ -41,10 +40,13 @@ export type Seen =
   | { readonly end: number }
   | { readonly enemy: number }
   | { readonly hold: { readonly frames: number; readonly all: boolean } }
-  | { readonly newLife: "begins" | "back" }
+  | { readonly sp: number }
+  | { readonly energy: readonly number[] }
   | { readonly staggered: number }
+  | { readonly ticks: number }
   | { readonly touched: number }
-  | "calm";
+  | "calm"
+  | "combosReady";
 
 export interface SeenCast {
   readonly skill: number;
@@ -218,13 +220,6 @@ function compiledCore(build: Build): WebAssembly.Module {
   const core = compiled.get(build) ?? new WebAssembly.Module(readFileSync(builtCore(build)));
   compiled.set(build, core);
   return core;
-}
-
-/** The team's SP in a state; the core counts what regenerated only when something asks for it. */
-export function spAtEnd(state: unknown): number {
-  const { now, sp } = state as { readonly now: number; readonly sp: { readonly amount: number; readonly counted_at: number; readonly paused_until: number } };
-  const frames = Math.max(0, now - Math.max(sp.counted_at, sp.paused_until));
-  return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
 }
 
 /** The buffs that raised a landing, as often as each is listed. */

@@ -6,7 +6,7 @@ import { compileFight, energyAtStart, type CompiledFight, type Names } from "./c
 import { compileRules } from "./compiler/rules.ts";
 import { CARRIED_LINK, LINK, isOnlyOurs } from "./compiler/team.ts";
 import { Unsupported } from "./compiler/gaps.ts";
-import { LeanCore, NEVER, begins, buffsOf, spAtEnd, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
+import { LeanCore, NEVER, begins, buffsOf, type FightRecord, type Landing, type Presses, type Report, type Run, type Tally } from "./core.ts";
 
 /** How far two sums of the same numbers may lie apart. */
 const TOLERANCE = 1e-9;
@@ -143,7 +143,7 @@ interface CoreState {
   readonly buffs: { readonly active: readonly ActiveBuff[] };
   readonly statuses: Statuses;
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
-  readonly sp: { readonly amount: number; readonly returned: number; readonly counted_at: number; readonly paused_until: number };
+  readonly sp: { readonly amount: number; readonly returned: number };
   readonly energy: readonly number[];
   readonly stacks: { readonly counts: readonly number[] };
   readonly cooldowns: { readonly over: readonly number[] };
@@ -466,7 +466,7 @@ export function coreWords({ endState, statistics }: Report, names: Names): State
     nextAttacks: state.acts.operators.map(({ chain }) => step(chain)),
     reactions: reactions.flatMap((x, i) => (x && x.ends > now ? [`${REACTIONS[i]} ${x.level} to ${x.ends}, next tick ${frameOf(i === 0 ? x.next_tick : undefined)}`] : [])).sort(),
     scheduled: state.schedule.entries.map(({ due }) => due.frame).sort((a, b) => a - b),
-    sp: [spAtEnd(state), state.sp.returned],
+    sp: [state.sp.amount, state.sp.returned],
     spGiven: together(sp.map(({ source, amount }) => [`${names.operators[names.spSources[source]?.operator ?? -1]} ${names.spSources[source]?.from}`, amount])),
     spLost: sp.reduce((sum, { lost }) => sum + lost, 0),
     show: state.stops.show_over > now ? state.stops.show_over : null,

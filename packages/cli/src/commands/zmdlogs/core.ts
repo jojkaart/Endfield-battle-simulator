@@ -29,7 +29,7 @@ export default subcommand({
                                           damage against the log's, the first thing the two states part on for 10
                                           frames; one that can't be played, why. One fixture: also by operator, the
                                           first hit only the old check comes to, the first difference of each
-                                          kind. Several: the totals, by operator, and how many fights each
+                                          kind, and what of the log the core isn't told. Several: the totals, by operator, and how many fights each
                                           difference comes first in
                 [--json]                  A record per fight
 `,
@@ -77,9 +77,34 @@ function lineOf(fight: Fight | NotPlayed): string {
   return `${id}  ${String(hits).padStart(4)} hits  plain ${share(sum(old.plain), hits)} / ${share(sum(core.plain), hits)}%  damage ${signed(old.damageError)} / ${signed(core.damageError)}%  ${first ? wordsOf(first) : "the states never part"}`;
 }
 
-function detailsOf({ firstLost: lost, parts, ...fight }: Fight): string[] {
-  const hit = lost && `the first hit only the old check comes to: ${lost.event} at ${(lost.t / 1000).toFixed(3)} s, logged ${lost.logged}, ${lost.old} / ${lost.core === null ? "no landing" : Math.round(lost.core)}`;
-  return ["", byOperator([fight]), "", hit ?? "every hit the old check comes to the core does too", ...parts.map((part) => `${part.kind}: ${wordsOf(part)}`)];
+function detailsOf(fight: Fight): string[] {
+  const [first] = fight.lost;
+  const hit = first && `the first hit only the old check comes to: ${first.event} at ${(first.t / 1000).toFixed(3)} s, logged ${first.logged}, ${first.old} / ${first.core === null ? "no landing" : Math.round(first.core)}`;
+  return ["", notSaidOf([fight]), "", byOperator([fight]), "", hit ?? "every hit the old check comes to the core does too", ...fight.parts.map((part) => `${part.kind}: ${wordsOf(part)}`), "", ...whyLost([fight])];
+}
+
+/** What the core isn't told of the logs, though the old replay is. */
+function notSaidOf(fights: readonly Fight[]): string {
+  const counts = new Map<string, number>();
+  for (const { notSaid } of fights) for (const [what, n] of Object.entries(notSaid)) counts.set(what, (counts.get(what) ?? 0) + n);
+  const words = [...counts].map(([what, n]) => `${n} ${what}`);
+  return `of the log the old replay is told and the core isn't: ${words.length > 0 ? words.join(", ") : "nothing"}`;
+}
+
+/** What raises the hits only the old check comes to on one side alone: the more hits, the more a cause there costs. */
+function whyLost(fights: readonly Fight[]): string[] {
+  const hits = new Map<string, number>();
+  const ids = new Map<string, Set<string>>();
+  for (const { id, lost } of fights) {
+    for (const { core, apart } of lost) {
+      for (const why of core === null ? ["no landing"] : apart.length > 0 ? apart : ["raised alike"]) {
+        hits.set(why, (hits.get(why) ?? 0) + 1);
+        ids.set(why, (ids.get(why) ?? new Set()).add(id));
+      }
+    }
+  }
+  const rows = [...hits].sort((a, b) => b[1] - a[1]).map(([why, n]) => `${String(n).padStart(5)}  ${why}  ${[...(ids.get(why) as Set<string>)].join(" ")}`);
+  return ["the hits only the old check comes to, by what raises them on one side alone (+: more in the core):", ...rows];
 }
 
 function byOperator(fights: readonly Pick<Fight, "hits" | "old" | "core">[]): string {
@@ -109,7 +134,11 @@ function totalsOf(fights: readonly Fight[]): string[] {
     line("all", fights),
     ...(without.length > 0 && without.length < fights.length ? [line("without a stage's own rules", without)] : []),
     "",
+    notSaidOf(fights),
+    "",
     byOperator(fights),
+    "",
+    ...whyLost(fights),
     "",
     "what the states part on first, by the fights it is that in:",
     ...[...firsts].sort((a, b) => b[1].length - a[1].length).map(([what, ids]) => `${String(ids.length).padStart(3)}  ${what}  ${ids.join(" ")}`),

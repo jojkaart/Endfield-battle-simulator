@@ -232,6 +232,11 @@ impl Buffs {
         *x
     }
 
+    /// A buff ticks on this frame, whenever it would by itself.
+    pub fn tick_now(&mut self, buff: BuffId, now: Frame) {
+        self.active.iter_mut().filter(|x| x.buff == buff && x.is_on(now)).for_each(|x| x.next_tick = now);
+    }
+
     pub fn set_atk_of_last_tick(&mut self, buff: BuffId, given: Frame, atk: AtkOfThen) {
         let same = self.active.iter_mut().filter(|x| x.buff == buff && x.given == given);
         same.for_each(|x| x.atk_of_last_tick = atk);

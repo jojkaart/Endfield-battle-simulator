@@ -7,7 +7,7 @@
 import { skillCosts, skillSource, statusOfReaction, triggerSkillId, type KitTrigger } from "@efsim/engine";
 import type { CompiledFight } from "./compiler/compile.ts";
 import { CARRIED_LINK } from "./compiler/team.ts";
-import { spAtEnd, type FightRecord, type Landing, type Raise, type Report, type StatusEvent, type Suffered } from "./core.ts";
+import type { FightRecord, Landing, Raise, Report, StatusEvent, Suffered } from "./core.ts";
 
 /** One operator's credit from one source in the landings of one hitter. */
 export interface ContributionCredit {
@@ -298,7 +298,8 @@ class Contribution {
     const overflow = sum(sp, ({ lost }) => lost);
     const given = sum(sp, ({ amount }) => amount) - overflow;
     const { sp: { start } } = model as { readonly sp: { readonly start: number } };
-    const regenerated = spAtEnd(this.report.endState) - start + spent - given;
+    const { sp: { amount: left } } = this.report.endState as { readonly sp: { readonly amount: number } };
+    const regenerated = left - start + spent - given;
     return { frames: this.frames, regenerated, attacks: Object.fromEntries(attacks), skills: [...skills.values()], refunds: [...refunds.values()], spent, overflow };
   }
 

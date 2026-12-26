@@ -2,8 +2,8 @@
 // every fight beside it and must agree. A press on frame 10 whose hit is at 5 lands on frame 15.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
-import { builtCore } from "@efsim/lean";
+import type { KitApplication, KitBuff, KitTrigger, StageSp } from "@efsim/engine";
+import { SHIELD_BROKEN, builtCore, type Seen } from "@efsim/lean";
 import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, watch, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
@@ -295,6 +295,13 @@ describe("SP, energy and cooldowns", () => {
     expect(press({ a: { skills } }, [["a", "battle"], ["a", "battle"]], { durationFrames: 900 })).toEqual(["0 a.strike"]);
     const cheaper = { strike: { ...strike, sp: 120 } };
     expect(press({ a: { skills: cheaper } }, [["a", "battle"], ["a", "battle"]])).toEqual(["0 a.strike", "165 a.strike"]);
+  });
+
+  it("has the stage's SP to begin with and at most, and its share of what regenerates and is given", () => {
+    const gives50: Act = { kind: "battle", hits: [{ sp: 50 }] };
+    const after = (durationFrames: number, stageSp: StageSp) => play({ a: { skills: { gives50 } } }, [[0, "a.gives50"]], { durationFrames, stageSp }).state.sp.amount;
+    expect(after(30, { start: 700, max: 900, regenScale: 2, gainScale: 3 })).toBeCloseTo(700 + 16 + 150);
+    expect(after(30, { start: 700, max: 750 })).toBe(750);
   });
 
   it("spends the SP skills gave back first, which gives no ultimate energy", () => {
@@ -762,6 +769,15 @@ describe("a fight somebody watched", () => {
     expect([lands(1, 15), lands(2, 40)]).toEqual([["15 a.two 1"], ["15 a.two 1", "28 a.two x18", "40 a.two 2"]]);
   });
 
+  it("lets a cast cut short jump on its way to that frame, the first jump first", () => {
+    const three: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }, { at: 45 }, { at: 60 }] };
+    const lands = (jumps: readonly (readonly [number, number])[], cut: boolean) =>
+      watch({ a: { skills: { three } } }, (is) => [[10, is.cast("a.three", { jumps, hits: [[3, 41]] })], ...(cut ? [[20, is.end("a")] as const] : [])]).landed.map(([frame, hit]) => `${frame} ${hit.slice(-1)}`);
+    expect([lands([[15, 30]], true), lands([[15, 30]], false)]).toEqual([["15 1", "41 3"], ["15 1", "41 3", "55 4"]]);
+    // The second jump is on frames the first one skips.
+    expect(lands([[15, 30], [22, 100]], true)).toEqual(["15 1", "41 3"]);
+  });
+
   it("takes the jumps a cast was seen to take, whatever the kit says of them, and else judges them", () => {
     const never = { ...jump, conditional: true };
     const skips: Act = { ...two, jumps: [{ at: 3, to: 13, if: { enemyVulnerable: 1 } }], timing: { jumps: [never] } };
@@ -782,7 +798,7 @@ describe("a fight somebody watched", () => {
       const ways: Act = { kind: "battle", hits: [{ at: 5 }, { at }, { at: 25 }] };
       return watch({ a: { skills: { ways } } }, (is) => [[10, is.cast("a.ways", { jumps: [[3, 13]], hits: [[1, 17]] })]]).landed.map(([frame]) => frame);
     };
-    expect([landsWith(17), landsWith(18)], "two ways need not land it on the very same frame").toEqual([[17, 25], [17, 18, 25]]);
+    expect([landsWith(15), landsWith(16)]).toEqual([[17, 25], [16, 17, 25]]);
   });
 
   it("lands the hits of a frame in the order they were seen, before one who uses up an infliction", () => {
@@ -793,6 +809,11 @@ describe("a fight somebody watched", () => {
     };
     expect([order(strike), order(strike, 0, 1), order(strike, 1, 0)]).toEqual(["ab", "ab", "ba"]);
     expect([order(uses), order(uses, 0, 1), order(uses, 1, 0)]).toEqual(["ba", "ab", "ba"]);
+  });
+
+  it("refuses a hit the skill doesn't have", () => {
+    const other = { cast: { skill: 0, byItself: false, jumps: null, hits: [{ hit: 1, nth: 0, frame: 15, seen: { crit: null, place: null } }] } };
+    expect(() => watch({ a: { skills: { strike } }, b: { skills: { strike } } }, () => [[10, other]])).toThrow(/which has none such/);
   });
 
   it("lands a crit where one was seen, no crit where none was, and the mean where nobody knows", () => {
@@ -838,6 +859,16 @@ describe("a fight somebody watched", () => {
     expect(landed.map(([frame, hit]) => `${frame} ${hit.slice(-1)}`)).toEqual(["10 z", "10 x", "50 x", "50 y"]);
   });
 
+  it("ticks a buff whose hits show its ticks when they were seen, while it is on, and any other by itself", () => {
+    const lands = (shown: boolean) => {
+      const ticking = raises("ticking", 0, { duration: 3, every: 1, ...(shown ? { ticksShownByHits: true } : {}) });
+      const hits = when("hits", { event: "buffTick", buff: "ticking" }, { kind: "hits", hits: [hitOf("x", { frames: [0] })] }, { skill: "a.none" });
+      const none: Act = { kind: "battle", hits: [] };
+      return watch({ a: { skills: { none }, buffs: [ticking], triggers: [when("on", onCast("battle"), gives("ticking")), hits] } }, (is) => [[10, is.cast("a.none")], ...(shown ? [36, 81, 110].map((frame) => [frame, is.ticks("a.ticking")] as const) : [])]).landed.map(([frame]) => frame);
+    };
+    expect([lands(true), lands(false)]).toEqual([[36, 81], [40, 70, 100]]);
+  });
+
   it("lets a trigger act on what was picked up, if its condition holds", () => {
     const takes = (needs: number) => when("takes", { event: "pickup", entity: "sword" }, gives("more"), { if: { not: { enemyVulnerable: needs } } });
     const damage = (needs: number) => watch({ a: { skills: { strike }, buffs: [raises("more", 0.5)], triggers: [takes(needs)] } }, (is) => [[10, is.touched("a.takes")], [10, is.cast("a.strike")]]).landed[0]?.[2];
@@ -850,26 +881,30 @@ describe("a fight somebody watched", () => {
     expect(landed.map(([, , damage]) => damage)).toEqual([1, 1, 2]);
   });
 
-  it("starts the combos and the SP again with a new life, and fills the energy as the enemy is back", () => {
+  it("readies the combos, and has the SP and the energy somebody saw", () => {
     const combo: Act = { kind: "combo", cooldown: 60, hits: [] };
     const costs: Act = { kind: "battle", sp: 100, hits: [] };
     const lights = when("lights", { event: "cast", skills: ["a.costs"] }, { kind: "openCombo" }, { by: "anyone" });
     const kit: Kit = { skills: { combo, costs, burst: { ...burst, energy: 80 } } };
-    const after = (...lives: (readonly [number, "begins" | "back"])[]) => {
-      const { state } = watch({ a: kit, b: { skills: { combo }, triggers: [lights] } }, (is) => [[0, is.cast("a.combo")], [10, is.cast("a.costs")], ...lives.map(([frame, newLife]) => [frame, { newLife }] as const)], { durationFrames: 30 });
+    const after = (...seen: readonly Seen[]) => {
+      const { state } = watch({ a: kit, b: { skills: { combo }, triggers: [lights] } }, (is) => [[0, is.cast("a.combo")], [10, is.cast("a.costs")], ...seen.map((what) => [30, what] as const)], { durationFrames: 30 });
       const { over } = (state as unknown as { readonly cooldowns: { readonly over: readonly number[] } }).cooldowns;
       const { open } = (state as unknown as { readonly windows: { readonly open: readonly unknown[] } }).windows;
       return [Math.max(...over), open.some((x) => x !== null), Math.round(state.sp.amount), Math.max(...state.energy) >= 80];
     };
-    const [before, begins, back] = [after(), after([30, "begins"]), after([30, "back"])];
-    expect([before, begins, back]).toEqual([[1800, true, 103, false], [30, false, 200, false], [1800, true, 103, true]]);
+    const [before, ready, has] = [after(), after("combosReady"), after({ sp: 250 }, { energy: [80, 0] })];
+    expect([before, ready, has]).toEqual([[1800, true, 104, false], [30, false, 104, false], [1800, true, 250, true]]);
   });
 
   it("follows whom the player was seen to control, and lets nobody attack who wasn't seen to", () => {
     const attack: Act = { kind: "basic", timing: { inputMap: ["b.attack"] } };
     const follows: Act = { kind: "battle", hits: [{ extraScale: [{ value: 2, if: { controlled: true } }] }] };
-    const takes: Act = { kind: "ultimate", energy: 0, hits: [], takesControl: true };
-    const { landed } = watch({ a: { skills: { attack: { kind: "basic", timing: { inputMap: ["a.attack"] } } } }, b: { skills: { attack, follows, takes } } }, (is) => [[0, is.cast("b.follows")], [30, is.control("b")], [30, is.cast("b.follows")], [60, is.cast("b.attack", { byItself: true })]], { durationFrames: 600 });
+    const { landed } = watch({ a: { skills: { attack: { kind: "basic", timing: { inputMap: ["a.attack"] } } } }, b: { skills: { attack, follows } } }, (is) => [[0, is.cast("b.follows")], [30, is.control("b")], [30, is.cast("b.follows")], [60, is.cast("b.attack", { byItself: true })]], { durationFrames: 600 });
     expect(landed.map(([frame, , damage]) => [frame, damage])).toEqual([[5, 1], [35, 2], [65, 1]]);
+  });
+
+  it("gives the team the SP of the enemy's shield as it is seen to break", () => {
+    const sp = (...seen: readonly number[]) => watch({ a: { skills: { strike } } }, (is) => seen.map((frame) => [frame, is.touched(`a.${SHIELD_BROKEN}`)] as const), { durationFrames: 30, target: { enemy: "eny_0127_bigents_hdg032" } }).state.sp.amount;
+    expect(sp(10) - sp()).toBeCloseTo(20);
   });
 });

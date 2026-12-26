@@ -71,7 +71,7 @@ export function checkFight(ctx: TimelineContext, gaps: Gaps, watched: boolean): 
 
 function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   const where = "the scenario";
-  const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, enemyActions, ...rest } = scenario;
+  const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, stageSp: _sp, enemyActions, ...rest } = scenario;
   gaps.rest(rest, "scenario", where);
   // Its own attacks come as the logs show them (enemy.ts).
   for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
@@ -93,8 +93,6 @@ function checkEnemy(enemy: EnemyData, gaps: Gaps, watched: boolean): void {
   const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, stageStagger, ...rest } = others;
   gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
   gaps.rest(rest, "enemy", id);
-  const { level } = enemy.revival ?? {};
-  gaps.lackIf(watched && level && !(level.comboReset && level.sp === "start"), id, "a revival that doesn't start the combos and SP again");
   if (watched) return;
   gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
   gaps.lackIf(breakPhases, id, "the enemy's break phase");

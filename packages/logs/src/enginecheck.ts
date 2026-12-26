@@ -1310,6 +1310,32 @@ function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
 
 type TotalsContext = ReturnType<typeof totalsContext>;
 
+/** Whether a logged hit counts no more than its logged value: the log says the enemy had less HP left, or the hit ended the fight. */
+const isCapped = ({ killing }: TotalsContext, hit: LogHit) => hit.uncapped !== undefined || killing.has(hit);
+
+/** Why a landing no logged hit stands for deals no damage at a frame, whichever it is (`fixed`: a logged hit of a fixed value does stand for it); null: it does. */
+function leftOutAt({ end, shieldedUntil, isAway, leaveOuts, leaving, kill, killFrame }: TotalsContext, frame: number, fixed = false): { readonly why: string; readonly tallied?: true } | null {
+  if (frame > end) return { why: "past the log's end" };
+  if (shieldedUntil !== null && frame < shieldedUntil) return { why: "shielded" };
+  if (isAway(frame)) return { why: "away" };
+  const span = leaveOuts.find((w) => frame >= w.from && frame <= w.to);
+  if (span) return { why: span.reason, tallied: true };
+  // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
+  // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
+  // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
+  if (!fixed && leaving.has(frame)) return { why: "away" };
+  // A fight that ends in a kill has no HP left for a landing no logged hit stands for at the killing blow's frame or
+  // after it (4360447193ac: Avywenna's four returning lances at the kill's 119.20 s, 0.29M, 6.5% of the fight).
+  if (!fixed && kill !== null && frame >= killFrame) return { why: "after the kill" };
+  return null;
+}
+
+/** fightTotals' rules by themselves, for another engine's landings of the same fight (packages/cli/src/corecheck.ts). */
+export function totalsRules(c: EngineCheck): { readonly isCapped: (hit: LogHit) => boolean; readonly leftOutAt: (frame: number) => string | null } {
+  const ctx = totalsContext(c, new Map());
+  return { isCapped: (hit) => isCapped(ctx, hit), leftOutAt: (frame) => leftOutAt(ctx, frame)?.why ?? null };
+}
+
 /** fightTotals' decisions: the landings that count, in frame order, and why each other one doesn't. */
 interface TotalsDecisions {
   readonly counted: readonly LandedHit[];
@@ -1324,7 +1350,7 @@ interface TotalsDecisions {
  * from a first decision's one-sided rows). No valuation: a per-hit leave-out reruns only this and the sum.
  */
 function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): TotalsDecisions {
-  const { c, matched, cappedHit, fixedHit, absent, end, shielded, shieldedUntil, isAway, leaveOuts, leaving, kill, killFrame } = ctx;
+  const { c, matched, cappedHit, fixedHit, absent, end, shielded } = ctx;
   const counted: LandedHit[] = [];
   const uncounted = new Map<LandedHit, string>();
   const leftOut = new Map<string, { reason: string; landings: number; damage: number }>();
@@ -1349,37 +1375,17 @@ function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): T
       uncounted.set(l, "shielded");
       continue;
     }
-    if (!m && !capped && shieldedUntil !== null && l.frame < shieldedUntil) {
-      uncounted.set(l, "shielded");
-      continue;
-    }
-    if (!m && !capped && isAway(l.frame)) {
-      awayLeftOut++;
-      uncounted.set(l, "away");
-      continue;
-    }
-    // A span's leave-out first, then a whiff the first decision found (whiffsLeftOut, fightTotals).
-    const leave = !m && !capped ? (leaveOuts.find((w) => l.frame >= w.from && l.frame <= w.to) ?? (whiffs?.has(l) ? { reason: "whiff" } : undefined)) : undefined;
+    // Where and when it lands first, then a whiff the first decision found (whiffsLeftOut, fightTotals).
+    const leave = m || capped ? null : (leftOutAt(ctx, l.frame, fixedHit.has(l)) ?? (whiffs?.has(l) ? { why: "whiff", tallied: true } : null));
     if (leave) {
-      const tally = leftOut.get(leave.reason) ?? { reason: leave.reason, landings: 0, damage: 0 };
-      leftOut.set(leave.reason, tally);
-      tally.landings++;
-      tally.damage += landingCheckValue(c, l);
-      uncounted.set(l, leave.reason);
-      continue;
-    }
-    // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
-    // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
-    // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
-    if (!m && !capped && !fixedHit.has(l) && leaving.has(l.frame)) {
-      awayLeftOut++;
-      uncounted.set(l, "away");
-      continue;
-    }
-    // A fight that ends in a kill has no HP left for a landing no logged hit stands for at the killing blow's frame or
-    // after it (4360447193ac: Avywenna's four returning lances at the kill's 119.20 s, 0.29M, 6.5% of the fight).
-    if (kill !== null && !m && !capped && !fixedHit.has(l) && l.frame >= killFrame) {
-      uncounted.set(l, "after the kill");
+      if (leave.why === "away") awayLeftOut++;
+      if (leave.tallied) {
+        const tally = leftOut.get(leave.why) ?? { reason: leave.why, landings: 0, damage: 0 };
+        leftOut.set(leave.why, tally);
+        tally.landings++;
+        tally.damage += landingCheckValue(c, l);
+      }
+      uncounted.set(l, leave.why);
       continue;
     }
     counted.push(l);
@@ -1389,7 +1395,7 @@ function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): T
 
 /** The counted landings valued (a matched reading, a recorded burst's run, a cap) and summed into the simulated totals. */
 function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
-  const { c, primary, matched, cappedHit, fixedHit, fixedAgain, fixedPerTarget, onOthers, killing, end, kill } = ctx;
+  const { c, primary, matched, cappedHit, fixedHit, fixedAgain, fixedPerTarget, onOthers, end, kill } = ctx;
   const { data, fx } = c;
   const add = (o: Record<string, number>, k: string, v: number) => (o[k] = (o[k] ?? 0) + v);
   const sim = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
@@ -1405,7 +1411,7 @@ function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
     const m = matched.get(l);
     const capped = cappedHit.get(l);
     let damage: number;
-    if (m) damage = Math.min(m.predicted, m.hit.uncapped !== undefined || killing.has(m.hit) ? m.hit.value : Infinity);
+    if (m) damage = Math.min(m.predicted, isCapped(ctx, m.hit) ? m.hit.value : Infinity);
     else damage = landingCheckValue(c, l);
     const run = runs.get(l);
     if (run) damage = run.rate * run.landings.reduce((s, x) => s + (valued.get(x) ?? 0), 0);
@@ -1435,7 +1441,7 @@ function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
     count(damage, m?.hit ?? capped ?? fixedHit.get(l), m?.hit);
     for (const o of !m && !capped && fixedPerTarget ? (fixedAgain.get(l) ?? []) : []) count(damage, o, undefined);
     // The same landing on the other targets its logged hits are on (fightTargets).
-    for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, o.hit.uncapped !== undefined || killing.has(o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
+    for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, isCapped(ctx, o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
     // A landing counted more than once (on the other targets its logged hits are on, or a recorded burst logged again
     // on another target): each of its parts is a twin (TotalPart.twin).
     if (parts.length - first > 1) for (let i = first; i < parts.length; i++) parts[i] = { ...(parts[i] as TotalPart), twin: true };

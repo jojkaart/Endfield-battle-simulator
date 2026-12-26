@@ -53,9 +53,9 @@ impl Sp {
         self.paused_until <= now
     }
 
-    /// The team has what it began the fight with.
-    pub fn start_again(&mut self, rules: &SpRules, now: Frame) {
-        *self = Sp { counted_at: now, paused_until: self.paused_until, ..Sp::new(rules) };
+    /// The team has so much of it, none of it returned.
+    pub fn set(&mut self, now: Frame, amount: f64) {
+        *self = Sp { amount, returned: 0.0, counted_at: now, paused_until: self.paused_until };
     }
 
     /// What the full bar doesn't take is returned.

@@ -131,5 +131,7 @@ fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
             (None, Vec::new())
         }
     };
+    // Who reads the end state wants what regenerated in it.
+    fight.sp.regenerate(&model.sp, fight.now);
     Report { statistics: mem::take(&mut fight.statistics), run, buffs, end_state: order.end_state.then_some(fight) }
 }

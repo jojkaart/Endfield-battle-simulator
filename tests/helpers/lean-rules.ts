@@ -51,6 +51,7 @@ export interface SeenKits {
   readonly control: (operator: Name) => Seen;
   readonly end: (operator: Name) => Seen;
   readonly staggered: (by: Name) => Seen;
+  readonly ticks: (buff: string) => Seen;
   readonly touched: (trigger: string) => Seen;
 }
 
@@ -62,6 +63,7 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
   const { data, scenario } = fightOf(kits, more);
   const { model, names } = compileFight(data, scenario, { watched: true });
   const operator = (name: string) => names.operators.indexOf(IDS[name as Name]);
+  const hitsOf = (skill: string) => (model as { readonly skills: readonly { readonly hits: readonly number[] }[] }).skills[names.skills.findIndex((x) => x.id === skill)]?.hits ?? [];
   const trigger = (id: string) => names.triggers.findIndex((x) => x.owner === IDS[id.slice(0, 1) as Name] && x.id === id.slice(2));
   const by: Player = {
     watched: seen({
@@ -70,9 +72,9 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
           skill: names.skills.findIndex((x) => x.id === skill),
           byItself,
           jumps: jumps?.map(([from, to]) => ({ from, to })) ?? null,
-          // A hit whose damage comes later is two of the core's; the cast has the one.
+          // A hit whose damage comes later is two of the core's: the cast has the one.
           hits: hits.flatMap(([hit, frame, { nth = 0, crit, place } = {}]) =>
-            names.hits.flatMap((x, i) => (x.skillId === skill && x.hitId === String(hit) ? [{ hit: i, nth, frame, seen: { crit: crit ?? null, place: place ?? null } }] : [])),
+            names.hits.flatMap((x, i) => (x.skillId === skill && x.hitId === String(hit) && hitsOf(skill).includes(i) ? [{ hit: i, nth, frame, seen: { crit: crit ?? null, place: place ?? null } }] : [])),
           ),
         },
       }),
@@ -80,6 +82,7 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
       control: (name) => ({ control: operator(name) }),
       end: (name) => ({ end: operator(name) }),
       staggered: (name) => ({ staggered: operator(name) }),
+      ticks: (id) => ({ ticks: names.buffs.findIndex((x) => x.owner === IDS[id.slice(0, 1) as Name] && x.id === id.slice(2)) }),
       touched: (id) => ({ touched: trigger(id) }),
     }),
   };
