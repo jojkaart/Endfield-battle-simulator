@@ -480,8 +480,9 @@ frames) and Laevatain's attack 4 (3; both round 129). The others are under
 0.15 s but for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58
 casts). `efsim kit-census` lists every projectile that still lands on its
 launch frame without a measurement in its note.
-**Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
-and no development log shows why
+**Held back:** that one makes the hold-outs worse (mean |error| 2.8 → 3.4%,
+the same in round 134 with every shot's launch from the data: one fight of the
+30), and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
 stance ATK's logged start, 25 casts in 18 logs).
@@ -2249,11 +2250,11 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    25 shut windows of the unaided simulation hang on it ("Round 128: which refusals cost").
 13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
    no trigger without it (round 102). Not looked into.
-14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change** (round 77 fixed Rossi's;
-   the others not checked): Wulfgard's battle skill jumps at 31 on Combustion or Electrification, after his Heat hit
-   at 23, which can make a Combustion. Also Ikut 4, Laevatain 30 and 24 (Twilight), Ardelia's ultimate 171, Mi Fu 7.
-   For each: where the data's check sits, and what the logs' casts did. A wrong one is a hit, SP or energy in every
-   simulation. `efsim kit`'s jump line should say that its `if` is judged at the cast's start.
+14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change**: none but Rossi's, fixed
+   in round 77 (round 134: the data sets the flag the others' jumps read on frame 0, Wulfgard's, Arclight's and both
+   of Laevatain's, and Ardelia's is her potential; Mi Fu's reads the enemy's Super Armor on frame 7, which only a
+   Stagger changes. In the logs all 13 of Wulfgard's shots at a reaction had the additional shot and none of the 3
+   others, one of which made a Combustion itself, 4e36 60.76 s). `efsim kit` says when a jump's `if` is judged.
 15. **Rules marked [ASSUMED] that no reading names** (round 110's triage: 34 lines of docs/engine-rules.md, 29 of
    docs/combat-mechanics.md, less those with a reading or an old tag): nobody doubted them, so `efsim assumptions`
    doesn't list them and no round checks them. K20, "an own combo doesn't open its own window", was wrong for Kay and

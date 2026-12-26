@@ -1,6 +1,6 @@
 zhuangfy attack2 flight (2026-12-25): Zhuang Fangyi's attack 2 lands her two swords at frame 24, not at their launch.
 
-Base: d23d3b7ca4d244372c412b20c61369f7122f9101
+Base: 83fe8fef0d81311625c2d94aeca000088fc1679f
 
 What it does: the kit's swords stand at their measured flight (launch 2, landing 24: 58 casts in 7 logs, median 24.3,
 quarters 21.2-25.3, by fight 15.0 to 28.6; scripts/probes/timing/flight-times.ts). In logcasts.ts placeWith,
@@ -16,8 +16,14 @@ the swords' times jittered) keep their ultimates and their totals within 0.4 poi
 development log that gets worse by it. One guess to look at there: whether one of her ultimate_skill events is read as a
 cast instead of Empyrean's end. In a simulation the swords land 22 frames early until then.
 
+Round 134, with every shot's launch frame from the data (a shot not yet thrown is lost with its cast): measured again at
+83fe8fe, as it is and as the kit's flight alone, without unflownStart (which leaves the earlier logs a little worse
+too). Both ways the hold-outs plain 75.6 -> 75.1%, mean |damage error| 2.8 -> 3.4%, all of it one fight; 3aa6 and c6d8
+move by 0.1 points the wrong way, the first other logs to: start there. That rule doesn't make it right: it is about
+casts that are cut, this about where a shot lands.
+
 diff --git a/packages/data/kits/operators/chr_0030_zhuangfy.json b/packages/data/kits/operators/chr_0030_zhuangfy.json
-index c4262ac9..1c8856d0 100644
+index f34b01e4..39776063 100644
 --- a/packages/data/kits/operators/chr_0030_zhuangfy.json
 +++ b/packages/data/kits/operators/chr_0030_zhuangfy.json
 @@ -611,6 +611,7 @@
@@ -47,10 +53,10 @@ index c4262ac9..1c8856d0 100644
      {
       "id": "range",
 diff --git a/packages/logs/src/logcasts.ts b/packages/logs/src/logcasts.ts
-index e5773d0b..ca04f5cd 100644
+index d5245230..0b1dcc18 100644
 --- a/packages/logs/src/logcasts.ts
 +++ b/packages/logs/src/logcasts.ts
-@@ -1563,7 +1563,26 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
+@@ -1564,7 +1564,26 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
        const timing = data.skills[g.skillId]?.timing;
        const frame = first ? pressedFrame(g, first.frame) : 0;
        const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
@@ -78,7 +84,7 @@ index e5773d0b..ca04f5cd 100644
      };
      /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
      const pass = (starts: ReadonlyMap<string, readonly number[]> | null) => {
-@@ -2511,6 +2530,9 @@ function allHits(groups: readonly Group[], key: string): KitHit[] {
+@@ -2512,6 +2531,9 @@ function allHits(groups: readonly Group[], key: string): KitHit[] {
  /** How many frames before a trigger's logged firing its landing's start may be read (the log's ms grain: choose). */
  const FIRED_GRAIN_FRAMES = 4;
  

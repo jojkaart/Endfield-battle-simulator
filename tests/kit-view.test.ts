@@ -39,6 +39,12 @@ describe("efsim kit: paths and triggers' actions (round 10)", () => {
     expect(text).toMatch(/^ {2}counter: on \{"event":"attacked"\}; by self\n {6}jump chr_0014_aurora_normal_skill: from frame 0 until 51 to 107$/m);
   });
 
+  // The data sets Wulfgard's flag on frame 0, before his own Heat; Rossi's is set on 35 (round 134).
+  it("says when a kit jump's condition is judged", () => {
+    expect(kitView(data, "Wulfgard", /_normal_skill$/)).toMatch(/kit: jump at frame 31 if \{[^\n;]*\}, judged at the cast's start;/);
+    expect(kitView(data, "Rossi", /_normal_skill$/)).toMatch(/kit: jump at frame 37 [^\n;]*, judged at the cast's start and again 35 frames after it \(trigger follow_attack_check\)/);
+  });
+
   it("prints a trigger's hits as a skill's, with their conditions (Si's Artful Intent bursts)", () => {
     const text = kitView(data, "Si");
     expect(text).toMatch(/^ {6}hits if \{"buffActive":"inksoul"\}:\n {8}burst_inksoul "[^"]+"; frames \d+; battle cryst; keys /m);
