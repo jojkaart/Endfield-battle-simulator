@@ -198,8 +198,8 @@ describe("the roster", () => {
   it("says which weapons and gear the owner named, and which doc has it", () => {
     const named = (part: "weapon" | "gear") => [...roster].flatMap(([one, { confirmed }]) => (confirmed?.[part] === undefined ? [] : [data.operators[one]?.name])).sort();
     // To add one: the owner said so, and a doc has the day.
-    expect(named("gear")).toEqual(["Akekuri", "Arcane", "Gilberta", "Mimino", "Rossi", "Si"]);
-    expect(named("weapon")).toEqual(["Akekuri", "Arcane", "Endministrator", "Gilberta", "Kay", "Mimino", "Rossi", "Si"]);
+    expect(named("gear")).toEqual(["Akekuri", "Arcane", "Endministrator", "Estella", "Gilberta", "Mimino", "Rossi", "Si"]);
+    expect(named("weapon")).toEqual(["Akekuri", "Arcane", "Endministrator", "Estella", "Gilberta", "Kay", "Mimino", "Rossi", "Si"]);
     for (const [one, { confirmed }] of roster) {
       for (const said of Object.values(confirmed ?? {})) {
         const [day, doc] = said.split(", ") as [string, string];
