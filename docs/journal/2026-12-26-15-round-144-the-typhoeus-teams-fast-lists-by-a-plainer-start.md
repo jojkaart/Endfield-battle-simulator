@@ -14,8 +14,9 @@ searched again under today's rules and today's player. Round 134 had cost their 
 
 - **From the finished lists the search found little** (nothing beside Kay, Perlica's ultimate at once for +1.9%), and from
   nothing it ended 2 to 5% short at 0.3 s and 5 to 8% short for the casual player.
-- **What helped was another order by hand**: the present list with combos first and each ultimate a rule of its own (Perlica's also with
-  fewer signs), itself about 1% ahead. Two searches from that form per team gave the new lists, the other luck one 1 to 1.5% behind. In docs/design/rules.md "How much
+- **What helped were changes the search can't find**, put in by hand: beside Kay her ultimate as a rule of its own instead of right behind
+  Liino's (+1.1%; the search has no such edit), beside Perlica two changes that each lose alone and gain together. Two searches from each
+  such form gave the new lists, the other luck one 1 to 1.5% behind. The order of the rules, which I first thought it was, gives nothing. In docs/design/rules.md "How much
   of it is luck".
 - The new lists are for fast reactions alone: the casual player loses 1.9% (Kay) and 0.9% (Perlica) with them.
 

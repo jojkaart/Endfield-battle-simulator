@@ -221,9 +221,9 @@ By start, the casual list plays 63,627<!--casual casual full--> from
 full energy and 60,287<!--casual casual zero--> from zero, the fast one 83,402<!--fast tight full--> and 75,066<!--fast tight zero-->.
 
 *How the fast one was found* (round 144). Three searches from the list before each found one
-thing, Perlica's ultimate at once, +1.9%; two from nothing ended 2% short of the list before. A
-form by hand, plainer and in the order of the Kay team's list, gave two more searches their start,
-and one of them this list.
+thing, Perlica's ultimate at once, +1.9%; two from nothing ended 2% short of the list before. Two
+changes that each lose by themselves gain together, Typhoeus's ultimate by the song and Liino's
+without waiting; put in by hand they gave two more searches their start, and one of them this list.
 
 The 60 s timelines in the scenario files (5,774,376<!--typhoeus-arcane-liino-perlica 60s--> full, 4,164,037<!--typhoeus-arcane-liino-perlica-zero 60s--> from
 zero) are the best of 48 runs of each of today's lists, not searched

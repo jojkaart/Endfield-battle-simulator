@@ -255,9 +255,9 @@ The list for fast reactions at 0.3 s, 128 seeds from 31001:
 | no battle skill of Liino's at the start | −0.6% ± 0.2<!--fast.no-opener/fast tight--> |
 
 **How the fast one was found** (round 144). Three searches from the list before found nothing
-better, one from nothing ended 4.7% short. The same list put in another order by hand, all
-combos first and Kay's ultimate a rule of its own, was hardly better itself; two searches
-from there gave this list and one 1% behind it.
+better, one from nothing ended 4.7% short. What it can't try is Kay's ultimate as a
+rule of its own instead of right behind Liino's. Put in by hand that gave 1.1%, and two
+searches from there gave this list and one 1% behind it.
 
 ## Who contributes what
 
