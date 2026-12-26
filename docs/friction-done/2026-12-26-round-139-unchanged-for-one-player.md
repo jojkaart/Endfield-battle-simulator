@@ -123,3 +123,10 @@ Nothing. The rejected mapping is in docs/tried/. The other files of scratch/prot
 hits, the icons, the waits each alone) and are superseded by the merged code or refuted by the logs; the counters are what
 point 2 makes unneeded. scratch/players-ab.ts, 22 lines, is point 1's table: whoever builds that writes it into team-ab, and
 `efsim rules --player` gives the same numbers until then.
+
+## Outcome (round 140)
+
+- 1 (team-ab says "unchanged" of one player, and a decision was taken on it): done by agent A, 87e67c5a: the line under the point says how
+- 2 (`lean.ts same` doesn't compare what a fight ends with, so a changed timer reads as no change): done by agent A, 65352cb0: the line under the point says how
+- 3 (The unaided simulation gives up a combo by the gate's name, not by what holds it): done by agent A, 262bde29: the line under the point says how
+- 4 (The run that names every failure came last once more): done by agent B, 2ed71ec5: team-pages.ts counts the test files without a pass at the code it is about to play, names the run, and goes on

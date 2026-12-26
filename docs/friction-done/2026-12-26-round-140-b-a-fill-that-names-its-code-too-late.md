@@ -43,3 +43,8 @@ Closed by the lead: the key is read first in `fill`.
 
 - `lint:changed` and `premerge` with passes that count again: the whole premerge took 12.5 minutes.
 - Trying the claim of a report before writing it: point 2 came out of the trial of point 1.
+
+## Outcome (round 140)
+
+- 1 (A page's fill can keep the old code's numbers under the new code's key): done by the lead, 4da4b44a: `fill` reads the key before it loads anything
+- 2 (A fill can't be stopped by the usual signal): carried (2026-12-26-backlog-after-round-140.md point 3)

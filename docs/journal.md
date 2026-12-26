@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 498 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 499 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -36,6 +36,28 @@ numbers are of three lucks a question, the pairs of them not independent.
 
 **Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
 to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
+
+## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
+
+**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
+the two agents built is in their entries of today;
+[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
+
+**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
+part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
+141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
+points of one weight each. Four more are about how the old engine places a log, and wait
+for round 138's decision whether that code stays.
+
+**Decisions.**
+
+- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
+  more than it costs. Dropped so: a helper for calling a command from a test, a list of
+  who names a file, a hint about a job's guessed minutes, one test a list.
+- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
+  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
+
+**Checks:** scripts/friction.ts and documents alone, so no snapshots run.
 
 ## 2026-12-26: Round 140, agent A: numbers that are of what their line says
 
@@ -300,7 +322,7 @@ isn't in the patch.
 ## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
 
 **Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
-[the backlog after round 133](friction/2026-12-26-backlog-after-round-133.md), each
+[the backlog after round 133](friction-done/2026-12-26-backlog-after-round-133.md), each
 the simplest thing that settles it; then the two wrong builds point 7 found.
 
 **The points** (how each was closed stands under it in the backlog):
@@ -349,7 +371,7 @@ of "one screen".
 
 **Friction.** Each point was checked against the commits and the code. 58 were done,
 most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](friction/2026-12-26-backlog-after-round-133.md), for one
+of [the new backlog](friction-done/2026-12-26-backlog-after-round-133.md), for one
 change often settles several; 19 are dropped, each with its reason; one was done in
 part and one is no longer needed. The 16 files are in docs/friction-done/ with their
 outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
@@ -376,55 +398,3 @@ line that names several reports as point numbers, so the outcomes were written b
 It is in no backlog: once, and the draft is read anyway.
 
 **Next:** the roadmap's steps; the backlog's points 1 and 2 are small and first.
-
-## 2026-12-26: Round 133, A: one search from several starts that walks on
-
-Goal: one search that finds a team's rotation well, for everyone who needs one. Until now a guided search stopped at the
-best list near its first one, and every round built "several starts, then a walk" by hand.
-
-**What there is now** (docs/design/rules.md "Where a search begins", "The walk", "Who fits this slot"):
-
-- `efsim rules --guided` *walks*: after a round that keeps nothing it plays every list a step away, on seeds of their own,
-  and ends when that finds nothing. `--rounds n` is the quick search it was. Without a rules file it begins with the best
-  three of the team's simple lists; several lists get a quick search each, and the best one's goes on.
-- `efsim slot` gives the operator as they are, and whoever is no more than 10% behind them, two more searches: from the
-  simple lists, and a walk from their best list.
-- Both and the probe team-parts.ts take their starts from one place, cli searchstarts.ts. neighbour-walk.ts is gone.
-- `GuidedResult.given` names the list a result is held against; `ResolvedRuleList` is a list with ids, another type than one
-  with names.
-
-**What it brings:**
-
-- 31 whole searches at both commits' code, on 96 fresh seeds: +1.6 ± 0.7% DPS and 3.8 points plainer. From finished lists
-  +0.5%, from weakened ones +6.6%. A search takes 170 s of CPU, before 48.
-- `slot` against lists of hours by hand, 20 rows of three teams: the mean shortfall went from 3.0 to 1.5%. In Wulfgard's slot
-  of Ink Melt, tight: Akekuri −4.6 → −1.5%, Liino −10.3 → −6.1%. The team it wasn't tuned on, Typhoeus's: Kay casual −2.8 →
-  −0.5%, nothing worse.
-- The whole roster takes about 45 min on Ink Melt, 26 of them the first two searches. Gilberta in Wulfgard's slot went from
-  −8.9% to +1.5% by her two further ones.
-
-**The code review** found nothing that blocks. What changed for it:
-
-- The round after a wide one plays new seeds, not those its candidates were picked on. As good (−0.1 ± 0.3% over the 16
-  lists it touches), for a fifth less CPU.
-- `slot`'s "close" is measured from the incumbent, against whom the verdict is given, not from the best row. Pogranichnik
-  beside Si went from −2.0% to +0.9% on Mimino: still "can't tell".
-- A walk refuses fewer than 32 confirm seeds or more than 100; a team the core can't play is refused before its simple lists
-  are ranked; several searches no longer play the winner's rounds twice.
-- A wide round's own gain is about a quarter too high, for it counts the seeds it picked on. The docs say which numbers are
-  the honest ones; the rule stays.
-
-**Tried and dropped:** confirming a wide round's best on 96 seeds (six lists: three the same, +0.3, −0.5 and −4.3%, 18% more
-CPU). Simple lists among the starts of slot's first two searches: Gilberta ended 15.5% short, for one that dealt more kept
-her search from the list that ends higher.
-
-**Left open:**
-
-- *Liino in Wulfgard's slot, tight: still 6.1% behind the list made by hand* (77,020 against 82,053). The walk ends at 77,300
-  to 78,500 from two starts and at 73,100 to 74,200 from two others. The hand list differs by several things at once: her
-  battle skill unless her own combo is lit, her ultimate held for 150 SP, Si's and Laevatain's ultimates only while a state
-  holds. A walk takes one step at a time, each worth its bar by itself, and got to none of these; that they only pay
-  together is a guess. Gilberta in Mimino's slot, casual, is 8.1% behind; not looked into.
-- A better precise list for the owner's Gilberta team is kept in scripts/probes/planning/found-round-133/, not in the
-  examples: the owner has been asked.
-- Theme 23 of the backlog (an unconfirmed search leaves what was good): not done, no weight left.

@@ -148,8 +148,7 @@ says how long it takes.
   tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
   widest).
 - A list judged at more than one reaction: at 0.3 s alone the search finds a
-  rhythm ([rules.md](design/rules.md), "It stops early"; the backlog's
-  point 9).
+  rhythm ([rules.md](design/rules.md), "It stops early").
 - More plain versions beside the strong lists: 0.4% a point of complexity is
   one "probably" of the owner's; ask about another team's.
 - The timeline search (`efsim search`), little used since rule lists do the

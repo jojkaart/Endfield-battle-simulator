@@ -85,14 +85,15 @@
 //     report point 5: one engine-record point carried STATE_KEY, identity, smoke, team-ab and a test per reader, and
 //     its agent's context ran out after the eighth of nine points); the decision reads the weighted total. A point's
 //     own `- **Weight:** n` line (its author's estimate: a search, a new rule, anything measured on examples or logs)
-//     wins over both (round 58, the round-56-cli-paperwork report point 2: a search-sized point weighed 1).
+//     wins over both (round 58, the round-56-cli-paperwork report point 2: a search-sized point weighed 1). A point
+//     with a "Closed by" line isn't counted but named apart, unless the line leaves something open (closedBy).
 //   node scripts/friction.ts size [<report.md…>] --split <agent>=<report words>.<n>,… [--split …]
 //     a split's weighted total per agent (round 54, the round-52-views-records report point 4: about 15 weighted
 //     points ran an agent's context out after its third engine record), each point named by a unique part of its
 //     report's file name and its number (`round-53-stage.1`, `backlog-after-round-52.4`; joined by "+", one theme
 //     several reports name, weighed once: `round-53-stage.2+round-53-laevatain.2`); exit 1 where an agent takes
 //     more than AGENT_POINTS (12) weighted points, a point goes to two agents or a name matches none; the points no
-//     agent takes are listed (the backlog's). The paperwork is a fresh agent's after the round's merges, no split's
+//     agent takes are listed (the backlog's); a closed point is refused with its closing line. The paperwork is a fresh agent's after the round's merges, no split's
 //     (round 64, the round-62-guards-paperwork report point 1: the paperwork agent's context ran out right before it,
 //     after a share of points two lighter); `--paperwork` is refused saying so.
 //
@@ -1074,21 +1075,36 @@ export function pointWeight(p: Point): number {
   return statedWeight(p) ?? (/packages\/engine\/src\/(?:timeline\/|model\.ts|state\.ts)|TimelineState|STATE_KEY/.test(filesOf(p)) ? 2 : 1);
 }
 
+/**
+ * What closed a point: the paragraph under it that starts "Closed by" (docs/friction/README.md step 4), or null. One that
+ * leaves something open ("but for", "in part", "still open") closes nothing: the point is counted until it is done.
+ */
+export function closedBy(p: Point): string | null {
+  const at = p.body.findIndex((l) => /^(?:- )?Closed by /.test(l));
+  if (at < 0) return null;
+  const rest = p.body.slice(at);
+  const end = rest.findIndex((l, i) => i > 0 && (l.trim() === "" || l.startsWith("- ")));
+  const text = rest.slice(0, end < 0 ? undefined : end).map((l) => l.trim()).join(" ").replace(/^- /, "");
+  return /\b(?:but for|in part|still open)\b/.test(text) ? null : text;
+}
+
 /** The mark a weighed point carries in size's lists: "" for 1, " (×n)" otherwise. */
 const weightMark = (p: Point) => (pointWeight(p) === 1 ? "" : ` (×${pointWeight(p)})`);
 
-/** `size`: each file's point count, the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
+/** `size`: each file's count of open points (the closed ones named apart), the total, and one round or two (more than SPLIT_POINTS); `files`: each point's Files line. */
 export function sizeReport(reports: readonly { readonly name: string; readonly text: string }[], files = false, flagsOf?: (filesLine: string) => readonly string[]): string {
   const lines: string[] = [];
   let count = 0;
   let total = 0;
   for (const r of reports) {
-    const ps = points(r.text);
+    const all = points(r.text);
+    const ps = all.filter((p) => closedBy(p) === null);
+    const closed = all.filter((p) => !ps.includes(p)).map((p) => p.n);
     const heavy = ps.filter((p) => statedWeight(p) === null && pointWeight(p) === 2).length;
     const stated = ps.filter((p) => statedWeight(p) !== null).length;
     count += ps.length;
     total += ps.reduce((s, p) => s + pointWeight(p), 0);
-    const notes = [...(heavy ? [`${heavy} touching the engine's state or records: ×2`] : []), ...(stated ? [`${stated} with a Weight line`] : [])];
+    const notes = [...(closed.length ? [`closed, not counted: ${closed.join(", ")}`] : []), ...(heavy ? [`${heavy} touching the engine's state or records: ×2`] : []), ...(stated ? [`${stated} with a Weight line`] : [])];
     lines.push(`${String(ps.length).padStart(3)} point${ps.length === 1 ? " " : "s"}  ${r.name}${notes.length ? ` (${notes.join("; ")})` : ""}`);
     if (files)
       for (const p of ps) {
@@ -1109,8 +1125,8 @@ export const AGENT_POINTS = 12;
  * `size --split <agent>=<ref>,…` (round 54, the round-52-views-records report point 4: twelve points with three engine
  * records, about 15 weighted, ran an agent's context out after the third): each agent's weighted total from its points
  * (`<report words>.<n>`: a part of the report's file name, unique, and the point's number), refused (ok false) where
- * one exceeds AGENT_POINTS, a ref names no point, or a point goes to two
- * agents; the points no agent took are listed.
+ * one exceeds AGENT_POINTS, a ref names no point or a closed one, or a point goes to two
+ * agents; the open points no agent took are listed.
  */
 export function splitReport(reports: readonly { readonly name: string; readonly text: string }[], split: readonly (readonly [string, readonly string[]])[]): { readonly ok: boolean; readonly text: string } {
   const all = reports.flatMap((r) => points(r.text).map((p) => ({ report: r.name, p, key: `${r.name}#${p.n}` })));
@@ -1131,6 +1147,8 @@ export function splitReport(reports: readonly { readonly name: string; readonly 
           problems.push(`${agent}: ${ref} names no one point (<report words>.<n>: ${!m ? "no .<n>" : files.length ? `${files.length} reports match ${m[1]}` : `no report matches ${m[1]}`})`);
           continue;
         }
+        const closed = closedBy(hit.p);
+        if (closed !== null) problems.push(`${agent}: ${hit.report} point ${hit.p.n} is closed: "${closed}"`);
         if (owner.has(hit.key)) problems.push(`${hit.report} point ${hit.p.n} goes to ${owner.get(hit.key)} and ${agent}`);
         owner.set(hit.key, agent);
         hits.push(hit);
@@ -1143,7 +1161,7 @@ export function splitReport(reports: readonly { readonly name: string; readonly 
     lines.push(`${agent}: ${total} weighted point(s) (at most ${AGENT_POINTS}): ${taken.join(", ") || "none"}`);
     if (total > AGENT_POINTS) problems.push(`${agent} takes ${total} weighted points, more than ${AGENT_POINTS}: move points to another agent or to the next round's backlog`);
   }
-  const left = all.filter((x) => !owner.has(x.key));
+  const left = all.filter((x) => !owner.has(x.key) && closedBy(x.p) === null);
   if (left.length) lines.push(`no agent takes ${left.length} point(s) (carried: the backlog): ${left.map((x) => `${x.report.replace(/\.md$/, "")} ${x.p.n}${weightMark(x.p)}`).join(", ")}`);
   if (problems.length) lines.push("", "refused:", ...problems.map((p) => `  ${p}`));
   return { ok: !problems.length, text: lines.join("\n") };

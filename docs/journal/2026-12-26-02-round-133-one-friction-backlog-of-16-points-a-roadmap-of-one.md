@@ -6,7 +6,7 @@ of "one screen".
 
 **Friction.** Each point was checked against the commits and the code. 58 were done,
 most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](../friction/2026-12-26-backlog-after-round-133.md), for one
+of [the new backlog](../friction-done/2026-12-26-backlog-after-round-133.md), for one
 change often settles several; 19 are dropped, each with its reason; one was done in
 part and one is no longer needed. The 16 files are in docs/friction-done/ with their
 outcomes, and [the round's summary](../friction-done/2026-12-26-round-133.md) beside

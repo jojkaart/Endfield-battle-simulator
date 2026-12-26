@@ -108,3 +108,11 @@ Closed by round 140 A, 4c0de591: as suggested; `refresh −-from-copy` not built
 - `replay.stateAt`, `playOne` with a shorter fight and `endState`: cheap enough to ask at every landing of 59 fights.
 - `measure` with one need of the old check switched off at a time gave the rows of the plan's table their weight.
 - `npm run merge -- --resolve` solved the one merge, and premerge took two minutes for a branch of docs.
+
+## Outcome (round 140)
+
+- 1 (Which files name this file: no command says so, and three counts gave three answers): dropped: asked once, answered by 20 lines, and the list of deletions was checked before anything went. Looked at for this: of 984 citations of a probe by its path, no standing document names a gone one without saying so
+- 2 (A prototype's average hid that its main input did harm): done by agent B, 5a01b9da: docs/review.md, for the plan and for its reviewer
+- 3 (Two fights were compared by their hits, though the words for their states were there): done by agent B, 5a01b9da: a row in docs/design/data.md's question table
+- 4 (A prototype in a patched copy: edited by scripts, and the copy is handed out as if it were untouched): done by agent A, 4c0de591: `tried.ts new --from-copy`, and a copy edited since says so; `refresh --from-copy` isn't built, nobody needed it yet
+- 5 ("What gives the order of two hits of one frame?" has its answer in the code only): done by agent B, 5a01b9da: docs/design/lean-core.md's rows name what the logs say

@@ -141,3 +141,13 @@ Of this worktree; copy it before the worktree goes, or let point 2 replace it:
 - **scratch/adopt.ts** `<found list> <example> <words file>`: only until point 6.
 - **Lists:** all that count are committed. scratch/r135/arcane-casual.rules.json (complexity 44, about 1% over the
   committed plain one of 40) isn't, for the ladder's price speaks against it.
+
+## Outcome (round 140)
+
+- 1 (A search guards the list it is given and not the one it finds, and with the dearer of two guards): done by agent A, e0b8f69b: the line under the point says how
+- 2 (The ladder calls a version "the one to play" without its checks): done by agent A, e0b8f69b: the line under the point says how
+- 3 (The roster's own copy was the wrong one, and nothing in the file says who confirmed what): carried (2026-12-26-backlog-after-round-140.md point 2)
+- 4 (After a changed mode a search from the old list ends too low, and says "confirmed"): done by agent B, 5a01b9da: the sentence stands in docs/design/rules.md
+- 5 (A page is filled whole each time, so I filled two pages twice): done by agent B, ea5f8974: a fill plays only cases whose inputs are new (Typhoeus-Perlica's page 5 min 12 s, then 2 s), a 60 s total is played and not read from a snapshot, a new list is called new. The key is all code of packages/, not only core and kits
+- 6 (The way from a found list to an example is five steps, two of them scripts of mine): done in part by agent B, f184f4b5: the timelines, by `efsim repair`; the schema path and the "Found by" sentence carried (2026-12-26-backlog-after-round-140.md point 5)
+- 7 (One test plays every variant list and is near its limit): dropped: a file that only timed out is run again alone with a 300 s limit by premerge, smoke and lint:changed, so it blocks nothing. Whoever adds the next team there can make it `it.each`
