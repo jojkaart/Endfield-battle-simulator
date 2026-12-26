@@ -94,6 +94,25 @@ describe("cli-ab --placement (round 17, the Zhuang Fangyi and Liino report point
     expect(testsNamingLogs(["zmdlogs-9a8097fcf351"], [{ path: "tests/x.test.ts", text: "fixtures/pending/zmdlogs-9a8097fcf351.json" }, { path: "tests/y.test.ts", text: "'9a80'" }, { path: "tests/z.test.ts", text: "9a80" }])).toEqual(["tests/x.test.ts", "tests/y.test.ts"]);
   });
 
+  // Round 143: "2 of Wulfgard's casts start sooner" was read into a count; one came later, both only followed another.
+  it("says by kind which way an operator's casts went, and the view for hits a kit times from such a start", () => {
+    const record = (t: number, operator: string, name: string, kind: string) => JSON.stringify({ log: "zmdlogs-ab12", kind: "CAST", t, operator, name, skill: `${operator}_${kind === "battle" ? "normal" : kind}_skill`, castKind: kind, key: "k", rule: "-", text: `CAST   ${name} ${kind}` });
+    const side = (combos: readonly number[], battles: readonly number[], ultimates: readonly number[]) =>
+      [
+        JSON.stringify({ log: "zmdlogs-ab12", kind: "HEADER", text: "zmdlogs-ab12: placement (logcasts.ts placeHits); times in s" }),
+        ...combos.map((t) => record(t, "chr_0039_mimino", "Mimino", "combo")),
+        ...ultimates.map((t) => record(t, "chr_0039_mimino", "Mimino", "ultimate")),
+        ...battles.map((t) => record(t, "chr_0006_wolfgd", "Wulfgard", "battle")),
+      ].join("\n");
+    const out = placementOutputsDiff(side([10_000, 20_000, 30_000, 40_000], [5_000, 15_000], []), side([9_700, 19_600, 40_000], [4_900, 15_200], [60_000]), { summary: true });
+    expect(out).toContain("      combo: 2 sooner (median 12 frames), 1 gone");
+    expect(out).toContain("      ultimate: 1 new");
+    expect(out).toContain("      battle: 1 sooner (median 3 frames), 1 later (median 6 frames)");
+    expect(out.at(-1)).toBe('  npm run -s efsim -- zmdlogs landings ab12 --firings "armed_zone_explosion"');
+    // Hunting Hour gives no hit, so a moved battle skill of Wulfgard's alone names no view.
+    expect(placementOutputsDiff(side([], [5_000], []), side([], [4_900], []), { summary: true }).at(-1)).toBe("      battle: 1 sooner (median 3 frames)");
+  });
+
   // Round 18 (round 17's own report point 2): placement-lines prints records (views.ts castsRecords), compared by their
   // fields: a skill id without an underscore parses, and a note added to a line's text (a HIT's [joined: …]) moves nothing.
   it("compares records by their fields, prints the view's text, and falls back to the text for an older side", () => {
