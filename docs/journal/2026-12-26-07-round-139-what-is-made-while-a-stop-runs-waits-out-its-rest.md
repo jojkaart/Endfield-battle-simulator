@@ -18,7 +18,7 @@ infliction, Vulnerable, a Breach, a control, an icon, the old engine's Link)
 waits out the stop's rest, by the function each engine had for buffs
 ([timeline.md](../design/timeline.md) "What is made inside a stop"). The guess
 that found the new reactions afterwards (`holdNewStatuses`) and its reading
-`status-in-stop` went. Both engines ended shorter: 11 lines fewer in the
+`status-in-stop` went. Both engines ended shorter: 13 lines fewer in the
 engine, one in the core.
 
 **What was not, and why.** The whole mapping (what falls due inside a
