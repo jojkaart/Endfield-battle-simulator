@@ -26,14 +26,15 @@ first call to the merge, 288 min of them in `runstate.ts wait` for searches.
 
 ## 2. `with-lock --at` leaves a scenario's zero-energy file behind, and the run answers another question
 
-- **What happened:** two jobs died in their first second on a missing `<name>-zero.scenario.json`, one of them after 17 min in
-  the queue. Looking for the cause for this report I found the worse case, which says nothing: `efsim rules
+- **What happened:** a walk of mine died in its first second on a missing `<name>-zero.scenario.json`, after 17 min in the
+  queue. Looking for the cause for this report I found the worse case, which says nothing: `efsim rules
   scratch/…/liino.scenario.json …` under `with-lock --at HEAD` played the full-energy start alone. The same command outside
   it plays both starts and prints their mean (tried today, 20 s and 2 seeds: only the second has "from empty ultimate
   bars … the mean of both starts").
 - **Cause:** scripts/with-lock.ts copies the git-ignored files a command names. The companion is found by its name (cli
   assume.ts `zeroCompanion`: none there, none played), so no command names it. Tracked scenarios are safe, and so are
-  absolute paths. My round's numbers used those.
+  absolute paths. One early trial of this round (neighbour-walk.ts from slot's Liino list) must have played one start this
+  way, by its command and the script's code; no number in the docs comes from it.
 - **Suggestion:** a git-ignored `<x>.scenario.json` a command names brings `<x>-zero.scenario.json` along where there is
   one, by `zeroCompanion` itself, as a JSON's named files come along now (`commandFiles`, whose tests are in
   tests/testlock.test.ts).
