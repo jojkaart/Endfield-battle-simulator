@@ -216,7 +216,7 @@ npm run efsim -- compare examples/laevatain-forgeborn.json examples/laevatain-um
 npm run efsim -- simulate examples/typhoeus-arcane-liino-kay.scenario.json --verbose   # a rotation, hit by hit
 npm run efsim -- search examples/laevatain-solo.scenario.json             # beam search for a rotation
 npm run efsim -- rules examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json
-npm run efsim -- slot examples/ink-melt.scenario.json examples/ink-melt.rules.json --slot Wulfgard --with Liino --with Akekuri   # who fits his slot? (minutes; without --with the whole roster, most of an hour)
+npm run efsim -- slot examples/ink-melt.scenario.json examples/ink-melt.rules.json --slot Wulfgard --with Liino --with Akekuri   # who fits his slot? (without --with the whole roster)
 npm run efsim -- gear examples/typhoeus-arcane-liino-kay.scenario.json    # gear from logged loadouts
 npm run efsim -- gear-loop examples/typhoeus-arcane-liino-kay.scenario.json examples/typhoeus-arcane-liino-kay.rules.json --out scratch/kay.rules.json   # gear and rules in turn, a casual player (minutes)
 npm run efsim -- zmdlogs check fixtures/zmdlogs-40d9a3c1da37.json         # a logged fight against the engine

@@ -40,7 +40,7 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    too late, Laevatain's lock after her combo and Twilight's length, a boss rush's starting SP,
    Rossi's crit window ([details](roadmap-details.md#engine-and-kit-leads)).
 5. **The team pages' slots, with the new search**: `efsim slot` says who would be better in a
-   slot, in about an hour. Two rows it still finds too weak: Liino in Wulfgard's slot, Gilberta
+   slot. Two rows it still finds too weak: Liino in Wulfgard's slot, Gilberta
    in Mimino's ([details](roadmap-details.md#the-team-pages-slots)).
 6. **Laevatain in Mimino's slot of the Si team**: her number there is an artefact of the old
    player, who made no basic attacks any more after her ultimate

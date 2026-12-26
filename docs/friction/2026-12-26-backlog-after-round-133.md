@@ -134,6 +134,9 @@ own Arcane (full artifice, so INT mode; the owner's is 3/0/3 on the accessories,
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-25-round-126-lists-and-pages.md point 5 (the last lines at other delays)
 
+Closed by round 135, fe5dcbcd: `rules --guided` at one delay plays the confirmation's comparison at 0.2, 0.3 and 0.45 s too
+(those of them it wasn't searched at) and prints a line each; it decides nothing.
+
 ## 10. "These lists at these commits" is a script written again each round
 
 - **What happened:** rounds 98, 106 and 129 each built it: every example list for both players at two commits; which commit

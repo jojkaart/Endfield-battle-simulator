@@ -1137,16 +1137,15 @@ weigh a list's complexity as `--guided` does; the rows go by DPS, with the
 complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
 a list 48 points plainer, and her row plays what it began with.
 
-**Its cost:** about 45 min of one thread for the whole roster on Ink Melt (tight,
-28 rows, round 133), eight of them close to Wulfgard. Gilberta was 8.9% behind him
-after two searches and is 1.5% ahead after four. The two more searches of a
-close row take 2 to 10 min, longest for the casual player and beside Typhoeus. The
-six questions above, with 18 of their 20 rows close, went from 42 min to about two
-hours in all, so a slot with many close rows takes over an hour. It takes no lock.
-Each list found is written as it comes to `--out`; the same command again goes on from there, and a folder with
-another question's lists is refused. Lists found by other code are gone on
-with too, and the report says how many and which code; to search again,
-delete the folder.
+**Its cost** is in its usage (`efsim slot`), and what a run's searches took, by
+row, under its table. The two more searches of a close row are most of it, and
+worth it: on Ink Melt (tight) Gilberta was 8.9% behind Wulfgard after two and is
+1.5% ahead after four. It takes no lock. Each list found is written as it comes
+to `--out`, and beside it (`.search.json`) what the search began with, what both
+deal and its seconds, so the same command again goes on from there without
+ranking a start twice; a folder with another question's lists is refused. Lists
+found by other code are gone on with too, and the report says how many and
+which code; to search again, delete the folder.
 
 **A stand-in who is dropped early** saves little and costs the good ones: in
 the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So

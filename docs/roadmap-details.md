@@ -119,8 +119,8 @@ the words in quotes.
 
 ## The team pages' slots
 
-`efsim slot` ([rules.md](design/rules.md#who-fits-this-slot-round-125)): about 45 min
-of one thread for the roster, over an hour where many rows are close.
+`efsim slot` ([rules.md](design/rules.md#who-fits-this-slot-round-125)); its usage
+says how long it takes.
 
 - Which slots: Mimino's in the owner's Si team, whose sweep of 26 is older
   than round 97, Wulfgard's in Ink Melt (four rows of the page's table are from
