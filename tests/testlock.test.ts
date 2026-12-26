@@ -574,6 +574,11 @@ describe("with-lock --at and the tree note", () => {
       expect(copied("--also", "scratch/a-zero.scenario.json", "scratch/a.scenario.json")).toEqual(["scratch/a-zero.scenario.json", "scratch/a.scenario.json"]);
       expect(copied("scratch/b.scenario.json")).toEqual(["scratch/b.scenario.json"]);
       expect(copied("scratch/spec.json")).toEqual(["scratch/spec.json", "scratch/a.scenario.json", "scratch/a-zero.scenario.json"]);
+      // A tracked scenario's: one not committed yet, or changed since, is refused or said as if it had been named.
+      const tracked = (zeroAt: string | null) => commandFiles(["efsim", "rules", "scratch/a.scenario.json"], "abcdef1234", { ignored: () => false, blobAt: (_commit, rel) => (rel.includes("-zero") ? zeroAt : "same"), blobNow: () => "same" }, root, root);
+      expect(tracked("same")).toEqual({ copy: [], refuse: [], warn: [] });
+      expect(tracked(null)).toEqual({ copy: [], refuse: [expect.stringMatching(/^scratch\/a-zero\.scenario\.json isn't in the copy's commit/)], warn: [] });
+      expect(tracked("other")).toEqual({ copy: [], refuse: [], warn: [expect.stringMatching(/^scratch\/a-zero\.scenario\.json differs from the copy's commit/)] });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

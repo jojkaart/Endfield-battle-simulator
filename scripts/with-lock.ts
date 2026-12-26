@@ -193,7 +193,7 @@ const SCRIPT = /\.(ts|mts|js|mjs|cjs)$/;
  * at-commit `--run` does); one the commit hasn't is refused (`refuse`: commit it, or `--at worktree`); one that differs
  * from the commit's is said (`warn`: the copy runs the commit's). A script given by an absolute path into this
  * checkout is refused: it would run this checkout's file, its `@efsim/*` imports this checkout's packages, not the
- * copy's. A git-ignored scenario brings its zero-energy companion, which a command finds by its name and names nowhere:
+ * copy's. A scenario's zero-energy companion, which a command finds by its name and names nowhere, counts as named:
  * without it `efsim rules` played one start of two and said nothing (round 135).
  */
 export function commandFiles(argv: readonly string[], commit: string, facts: FileFacts, root = ROOT, cwd = process.cwd()): { readonly copy: readonly string[]; readonly refuse: readonly string[]; readonly warn: readonly string[] } {
@@ -201,13 +201,11 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
   const refuse: string[] = [];
   const warn: string[] = [];
   const seen = new Set<string>();
-  const take = (path: string, rel: string): void => {
-    copy.push(rel);
-    const zero = zeroCompanion(path);
-    if (zero === undefined || seen.has(relative(root, zero))) return;
-    seen.add(relative(root, zero));
-    copy.push(relative(root, zero));
-  };
+  const withCompanions = (words: readonly string[]) =>
+    words.flatMap((word) => {
+      const zero = zeroCompanion(resolve(cwd, word));
+      return zero === undefined ? [word] : [word, zero];
+    });
   const kindOf = (path: string): "file" | "dir" | null => {
     try {
       if (!existsSync(path)) return null;
@@ -231,10 +229,10 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
         return true;
       }
     }
-    take(path, rel);
+    copy.push(rel);
     return true;
   };
-  for (const value of pathWords(argv, cwd)) {
+  for (const value of withCompanions(pathWords(argv, cwd))) {
     const path = resolve(cwd, value);
     const rel = relative(root, path);
     if (rel.startsWith("..") || isAbsolute(rel) || !rel || seen.has(rel)) continue;
@@ -251,8 +249,8 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
       continue;
     }
     if (facts.ignored(rel)) {
-      take(path, rel);
-      for (const named of jsonPaths(path)) {
+      copy.push(rel);
+      for (const named of withCompanions(jsonPaths(path))) {
         const p = resolve(cwd, named);
         const r = relative(root, p);
         if (r.startsWith("..") || isAbsolute(r) || !r || seen.has(r)) continue;
