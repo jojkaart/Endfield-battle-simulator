@@ -5,7 +5,7 @@
 // the one before, the press's own cast event. The presses with a lit icon are kept too (their delay from the trigger is
 // what an ordinary press looks like).
 // Run: node scripts/with-lock.ts --name shut-icons --kind single --expect 8 node scripts/probes/timing/shut-icons.ts --out <absolute file.jsonl> [ids…]
-//        a replay per development log
+//        a replay per development log; icon-life.ts reads the same rows
 //      node scripts/probes/timing/shut-icons.ts --from <file.jsonl> [--list [<group>]]
 //        the shape (how long after its trigger an icon is pressed), the groups (groupOf) by operator, and how the
 //        opener's hit and the press are written in the group "same moment"; --list each press, of one group
@@ -17,7 +17,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadGameData } from "@efsim/data";
 import { allActions, COMBO_WINDOW_FRAMES, enemyOnlyOpener, FPS, windowCombos, windowKey } from "@efsim/engine";
-import { devFixtures, fixtureData, logBuffReplay, openerWords, worldFramesBetween, type BuffReplay } from "@efsim/logs";
+import { devFixtures, fixtureData, logBuffReplay, openerWords, replayHolds, worldFramesBetween, type BuffReplay, type LogFixture } from "@efsim/logs";
 import { printHelp } from "../../usage.ts";
 
 /** A trigger's event: its frame, the trigger, the battle event in words, and the world frames from it to the press. */
@@ -39,8 +39,12 @@ export interface ShutRow {
   readonly prev?: number;
   /** The combo's ready frame in the state before the press. */
   readonly ready: number;
-  /** The last trigger that lit the icon before the press, and how that icon ended. */
-  readonly last?: EventRow & { readonly end: number; readonly how: string; readonly pastEnd: number };
+  /**
+   * The last trigger that lit the icon before the press (`on`: the kind of its event), whether an earlier press had used
+   * that icon up, and how it ended. World frames from the trigger to the press's cast event (`toEvent`) and from the
+   * icon's end to the press (`pastEnd`); `held`: what held its life, in frames.
+   */
+  readonly last?: EventRow & { readonly on: string; readonly used: boolean; readonly end: number; readonly how: string; readonly pastEnd: number; readonly toEvent?: number; readonly held: Held };
   /** Triggers inside the cooldown since the previous press, each with the cooldown's end as it stood then. */
   readonly swallowed: readonly (EventRow & { readonly ready: number })[];
   /** The next trigger of its icon after the press (up to 3 s, whatever became of it). */
@@ -50,6 +54,22 @@ export interface ShutRow {
   /** The stops of others running at the press or in the second before it, and the same at the previous press. */
   readonly stops: readonly string[];
   readonly prevStops: readonly string[];
+}
+
+export interface Held { readonly stops: number; readonly breaks: number; readonly hidden: number; readonly pauses: number }
+
+/** The frames of [from, to) that casts' stops, a break, the hidden holds and the log's pauses held. */
+function heldIn(replay: BuffReplay, fx: LogFixture, from: number, to: number): Held {
+  const by = (breaks: boolean) => {
+    let n = 0;
+    for (let f = from; f < to; f++) n += 1 - Math.min(1, ...replay.appliedStops.filter((s) => (s.operator === "stagger-break") === breaks && s.start <= f && f < s.start + s.scales.length).map((s) => s.scales[f - s.start] as number));
+    return Math.round(n * 10) / 10;
+  };
+  return {
+    stops: by(false), breaks: by(true),
+    hidden: Math.round(replayHolds(replay).filter((h) => h.frame >= from && h.frame < to).reduce((a, h) => a + h.frames, 0) * 10) / 10,
+    pauses: Math.round((fx.pauses ?? []).map((p) => ({ at: (p.at * FPS) / 1000, frames: (p.ms * FPS) / 1000 })).filter((p) => p.at >= from && p.at < to).reduce((a, p) => a + p.frames, 0)),
+  };
 }
 
 /** The others' stops that overlap [from, to]. */
@@ -97,7 +117,11 @@ function collect(out: string, ids: readonly string[], assume: Readonly<Record<st
         icon: at ? (at.kind === "ahead" ? "ahead" : "shut") : "lit",
         ...(event !== undefined ? { event: Math.round(event * 10) / 10 } : {}), ...(land !== undefined ? { land } : {}), ...(prev !== undefined ? { prev } : {}),
         ready: Math.ceil(st?.readyAt[m.skillId] ?? 0),
-        ...(real && lit ? { last: { ...row(lit), end: real.end.frame, how: real.end.how, pastEnd: world(real.end.frame, f) } } : {}),
+        ...(real && lit ? { last: {
+          ...row(lit), on: lit.event ? [lit.event.type, lit.event.kind].filter(Boolean).join(" ") : "no event", used: real.press !== undefined && real.press.frame < f,
+          end: real.end.frame, how: real.end.how, pastEnd: world(real.end.frame, f), ...(event !== undefined ? { toEvent: world(lit.frame, Math.round(event)) } : {}),
+          held: heldIn(replay, fx, lit.frame, Math.min(f, Math.max(lit.frame, real.end.frame))),
+        } } : {}),
         swallowed: mine.filter((e) => e.kind === "shut" && e.frame <= f && e.frame > (prev ?? -1)).map((e) => ({ ...row(e), ready: Math.ceil(e.ready ?? 0) })),
         ...(after ? { next: row(after) } : {}),
         refused: (replay.triggerRefusals ?? []).filter((r) => r.owner === operator && r.frame > f - 6 * FPS && r.frame <= f + 10).map((r) => `${r.frame} ${r.trigger} ${r.event}: ${r.reason} ${r.detail}`),
