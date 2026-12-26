@@ -53,7 +53,8 @@ It is worth asking again once the old engine has to be rewritten for a reason of
 `zmdlogs core --all`, five minutes.
 
 **The crits of statuses** are heard in both engines since round 142, but a watched fight isn't told which of them the log
-shows: the core rolls them, so it now has such a layer at about the right number of moments, not at the right ones.
+shows: the core rolls them, so it now has such a layer at about the right number of moments, not at the right ones
+(82.4% plain over the 85 fights, 82.3% before).
 Saying them is some seventy lines, driver and core, for about 0.9 points of the hits exact; it was built and
 measured once (`git show c41cd068:docs/tried/2026-12-26-status-crits-heard.diff`, its input `crits`) and waits for the
 question above.

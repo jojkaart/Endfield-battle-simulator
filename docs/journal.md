@@ -4,9 +4,37 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 502 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 503 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 142: a status's own crit is heard, in both engines
+
+Goal: a Lift's or a reaction's own damage rolls a crit in the game, and the effects "on any crit" of its operator hear it;
+no rule list's fight had that. It could only make Rossi and Chen too weak.
+
+- **Who hears it, by the data** ([engine-rules](engine-rules.md) C4, C11): every status's damage can crit at its
+  operator's Crit Rate, only Combustion's ticks can't. Of the four listeners to a crit (abilityEvent 44) two have no
+  damage mask and hear all of them: Lupine Scarlet's layer and MI Security's ATK. Artzy Tyrannical's names battle and combo
+  skills and hears none, nor does Rossi's Seething Blood (event 43, masked). The logs agree where they can: at 51 moments with a Lift Lupine Scarlet gained as
+  many layers as there were crits, every time (scripts/probes/crits/status-crit-layers.ts); MI Security's layers aren't listed.
+- **Built**: a status rolls its crit where rules are played (`distribution`) if a trigger could act on it; the trigger hears it with
+  the others of that status, in the kit's order. A team without such an effect plays every fight as before, to the last draw.
+  In the core the crit is a field of the status's event; as an event of its own it acted in another order.
+- **Why the held-back patch parted on two landings**: its core heard a reaction's crit before the hit's own triggers, the old
+  engine after them, so an extra hit of Rossi's already had the final's bonus. The old order stays: in the logs it only
+  happens at full layers, where nobody can tell.
+- **The teams** (team-ab, 15 lists with Rossi, 256 fights each against round 143): +0.16% ± 0.02 over all, by player
+  tight +0.13, logs +0.15, casual +0.19 (each ± 0.04); no list by more than 0.41. A fight of Rossi's has 26 to 31 crits of
+  statuses beside 610 to 830 of hits: the 16 layers come a little sooner, no more. One cell is a loss beyond twice its
+  error (si-mimino-rossi-akekuri-casual-stronger under the tight player, −0.40% ± 0.17): one of 45, and the same list gains under the
+  other two. No list with Chen exists.
+- **The logs**: no log's verdict moved. The check takes its crits from the log and never rolls, so nothing counts twice.
+  An expected-value run rolls none, `mutedCritTriggers` goes by the team's triggers and named these two already.
+- **Not built**: telling a watched fight on the core which status crits the log shows ([why](design/lean-core-stage5.md)). It
+  rolls them: 82.4% of the hits exact against 82.3% before.
+- A dead end: a second event for the crit in the core, equal on every example team, apart on made-up kits. The kits made at
+  random found it, not the examples.
 
 ## 2026-12-26: Round 143: three timing rules asked of the logs
 
@@ -354,43 +382,3 @@ The 60 s timelines of the Estella and the Typhoeus-Perlica team lost 5 and 17%
 to steps that no longer fit; a search from nothing found worse ones. After the merge
 `timeline-from-list.ts` (scripts/probes/planning/) found better ones for Typhoeus-Perlica
 in seconds, taken: 5,654,203 full, 3,888,692 from zero.
-
-## 2026-12-26: Round 136: can the log check play on the lean core, planned
-
-**Goal.** Find out, on paper and with throwaway prototypes, whether the log check can move to the lean core through a
-driver outside it, so that the old engine and the second copy of every rule go.
-
-**What was done.** The plan is [docs/design/lean-core-stage5.md](design/lean-core-stage5.md): what the check needs, with
-its weight; which views and probes are used; the design; the proof; the one round that decides; the alternative.
-
-- Each thing the replay forces was switched off on the old engine and measured. Hidden holds weigh most (plain 85.0 →
-  74.7%), then the landings' logged frames and the logged Stagger; the absent enemy and tails move the damage, not the hits.
-- A copy of the core with six inputs (+190 lines) played the old placement's casts of 98 of the 103 development logs. On
-  the 59 where nothing is left out 79.4% of the hits lie within ±1 of the log (73.8% before the review): 89.0% on the old
-  check, 57.7% with presses alone.
-
-**The review** (a fresh agent, who built the prototype again) and what became of its findings:
-
-- The way a cast went was missing: right, and the largest loss. Most of it was not that the core judged the way wrongly but
-  that a given landing was put on a hit the cast skips; it is now found on the way taken. Telling the core the jumps helps
-  five fights more and hurts two.
-- Damage that shows later than its hit acts, and the order inside a frame: both taken over. The order is in the log after
-  all, not in its rows but in the Stagger bars written with the hits.
-- Two rules in the prototype that decided things (waiting for a combo's opener, a busy operator): dropped, nothing lost. So
-  was "keeps the hits before", which a given landing makes needless.
-- Compare states, not only hits: done in the prototype. It names d4fb's first error at frame 1417 instead of 260 hits
-  from frame 2600 on. Five of the 59 fights part nowhere; in the others the first difference is mostly energy, Liino's launch
-  buff, Rossi's sword or Typhoeus's Signs. That is the round's work list.
-- One round and one decision; the stop rule counts missing hits and landings nobody logged; the stages that delete the old
-  engine left the plan; the alternative is said with what `match` and the logs' presses test today: all taken over.
-- 71 probes to delete: my count was wrong. All but three are the source of a number in a standing doc, a test or the
-  code. Two are deleted.
-
-**Decisions.** One round with both checks side by side, then a decision by numbers written down beforehand (the plan's
-section 5, also that round's brief). Several targets, Si beside Tangtang and Tower 24 stay out: 15 fights. Stage factors are
-put on outside the core, since damage changes nothing in it.
-
-**Problems.** Which engine is right where the states part isn't known. Where the log orders two hits of a frame it
-contradicts the core's own order in c4f3 and 802e: the round counts how often. Deleting the old engine takes more than the
-log check: 137 test files, `simulate` and the timeline search play on it. The prototype is kept as
-[a diff](tried/2026-12-26-log-check-on-the-lean-core.diff), to have its numbers again.
