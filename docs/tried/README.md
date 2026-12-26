@@ -396,3 +396,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-26-log-check-on-the-lean-core.diff](2026-12-26-log-check-on-the-lean-core.diff): round 136: a logged fight's
   placed casts played on the lean core, a sketch for [the plan of its stage 5](../design/lean-core-stage5.md): 79.4% of
   the hits within ±1 on 59 fights, the old check 89.0%; `--states` says where the two engines' states first part.
+- [2026-12-26-knocked-down.diff](2026-12-26-knocked-down.diff): round 137's experiment: an enemy's attack puts the
+  controlled operator down for a while; 2% of a team's DPS for each such hit a minute, 3 to 4% with Laevatain
+  ([failed-dodge.md](../design/failed-dodge.md)).

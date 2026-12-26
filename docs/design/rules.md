@@ -2024,7 +2024,8 @@ twilights, kay-weapons, pickup-value, alloc-census) and some fifteen test
 files. No command plays a list there since round 116, so the pool of
 worker threads is gone too.
 
-**A player who anticipates, a failed dodge that costs time**: both would be
+**A player who anticipates, a failed dodge that costs time**: neither is
+built (the second [isn't worth it](failed-dodge.md), round 137). Both would be
 in the core, and a rollout goes on with copies of the fight and the player, so
 it has them without a line. Two things to mind. A press that is tried is made at once, which is
 an anticipating player's; for one who doesn't, the gain read is too high,
@@ -2682,9 +2683,12 @@ Before round 97 the Akekuri list lost −7.8% by the same change; why it is
 less now wasn't looked into.
 
 Reports flag the hard classes a list reads (corner, timer: `efsim player`,
-gear-loop's report), since dodging isn't modelled and the owner's cost of
-looking at a corner bar (a missed dodge) isn't counted: prefer a list
-without them at the same damage.
+gear-loop's report), since the owner's cost of looking at a corner bar (a
+missed dodge) isn't counted: prefer a list without them at the same
+damage. What it is worth: 2 s on the ground once a minute costs about 2%
+of a team's DPS, 3 to 4% where Laevatain is controlled
+([failed-dodge.md](failed-dodge.md)), so a rule that costs one dodge a
+minute has to gain more than that.
 
 **A press timed by a ring** (round 89; KitSkill.pressRing, buttons.ts
 `pressRing`). The game closes a ring on Rossi's sequence 2 icon

@@ -29,24 +29,21 @@ numbers it decides.
   rule for what a jump skips, the own-stop rule, a whole situation per
   target, chances read from the log. Better built right than mended twice.
 
-## What a failed dodge or a hit costs
+## Dodges that work, and an enemy that moves
 
-Every rules run meets the enemy's typical attacks, all dodged at no cost
-(round 82). The owner (2026-12-22): a heavy hit on the controlled operator is
-"at worst several seconds of being unable to perform skills".
+What a failed dodge costs is answered, and not worth a mechanism:
+[failed-dodge.md](design/failed-dodge.md) has the numbers and what would
+reopen it. Left:
 
-- **How long** is the enemy's data: what its attacks do to an operator they hit.
-- **How often** is the player profile's.
-- **The check** is the logs' gaps where nobody casts and the controlled chain
-  breaks off.
-- A team with Typhoeus or a shield gains from it, so today's comparisons
-  leave out part of what they are played for.
-- In the same round: `--dodge` for a list (the core refuses it), the cues
-  `attack` and `rhythm`, an enemy that moves, a look at a corner bar that
-  costs a missed dodge, whether a perfect dodge lights Ember's and
-  Purrchena's combos ([test 53](in-game-tests.md#test-53)), and what to mind
-  in a search's rollouts ([rules.md](design/rules.md), "A player who
-  anticipates, a failed dodge that costs time").
+- A dodge that works gives 7 SP and breaks off a cast; a rules run has
+  neither, 6 attacks a minute at most. First the size, as a throwaway: does it
+  differ between teams? If not, nothing to build here either.
+- An enemy that moves, and the operators it leaves out of reach. Not
+  looked into. It may weigh more than dodges: some of the idle stretches the
+  logs show may be walking.
+- The cues `attack` and `rhythm`, once a list wants to wait for an attack.
+- Whether a perfect dodge lights Ember's and Purrchena's combos:
+  [test 53](in-game-tests.md#test-53).
 
 ## What is made while a stop runs
 

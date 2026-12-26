@@ -1875,8 +1875,20 @@ a dodge, but they agree with "taken" for Ember: each of her 8 combos in
 04d4 comes 1.8 to 2.7 s after a listed start of her ATK talent, which only
 a hit taken gives. If a perfect dodge counts as attacked, a player who
 dodges lights them as the simulation does; if not, a team relying on
-Ember's or Purrchena's combo pays a hit per press (not
-valued). Still out of the queue (the owner doesn't use them).
+Ember's or Purrchena's combo pays a hit per press (about
+2% of its DPS for one a minute that puts the operator down for 2 s:
+[failed-dodge.md](design/failed-dodge.md)). Still out of the queue (the
+owner doesn't use them).
+
+**Investigated:** round 137 ([failed-dodge.md](design/failed-dodge.md)):
+the perfect dodge itself answers to the game's "is hit" event (abilityEvent
+101, `buff_common_dash_behit_listener`), so a dodged hit raises that event
+too, and what listens to it (Snowshine's, Catcher's and Purrchena's battle
+skills, Ember's guard) could answer; but a dash ends those skills. What
+lights Ember's and Purrchena's combos is in the game's code. In 04d4 every
+Ember combo follows a hit she took herself by 1.8 to 2.7 s, but in 2fd9,
+99fb and 7e19 some come before any: someone else was controlled then, and no
+log says whether that operator was hit or dodged. So the logs can't decide.
 
 ### <a id="test-54"></a>54. Can a dash cancel a battle skill or combo at any moment? (ready; higher priority: affects every operator)
 

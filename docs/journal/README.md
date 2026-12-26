@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-26: Round 136: can the log check play on the lean core, planned](2026-12-26-05-round-136-can-the-log-check-play-on-the-lean-core-planned.md)
+- [2026-12-26: Round 137: a failed dodge costs 2% of a team's DPS, and isn't built](2026-12-26-04-round-137-a-failed-dodge-costs-2-of-a-team-s-dps-and-isn-t.md)
 - [2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri](2026-12-26-03-round-135-eight-tool-points-two-builds-put-right-arcane.md)
 - [2026-12-26: Round 133: one friction backlog of 16 points, a roadmap of one screen](2026-12-26-02-round-133-one-friction-backlog-of-16-points-a-roadmap-of-one.md)
 - [2026-12-26: Round 133, A: one search from several starts that walks on](2026-12-26-01-round-133-a-one-search-from-several-starts-that-walks-on.md)
