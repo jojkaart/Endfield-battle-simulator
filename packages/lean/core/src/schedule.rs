@@ -292,9 +292,17 @@ impl Schedule {
         self.sort();
     }
 
-    /// A cast is cut short: what hasn't left it goes.
-    pub fn cancel(&mut self, cast: CastId, now: Frame) {
-        let stays = |x: &Entry, of: OfCast| of.leaves <= now && x.step != Step::SkillPath;
+    /// A cast is cut short: what hasn't left it by a frame goes. That can be a later one, which it was seen to come to:
+    /// then by the jumps it had before that.
+    pub fn cancel(&mut self, cast: CastId, mut until: Frame) {
+        let next_jump = |x: &Entry| matches!(x.due.what, Coming::Jump(_)) && x.of_cast(cast).is_some();
+        while let Some(at) = self.entries.iter().rposition(|x| next_jump(x) && x.due.frame < until) {
+            let due = self.entries.remove(at).due;
+            let Coming::Jump(skipped) = due.what else { unreachable!() };
+            self.skip(cast, due.frame, due.frame + skipped.length(), skipped.length());
+            until = (until - skipped.length()).max(due.frame);
+        }
+        let stays = |x: &Entry, of: OfCast| of.leaves <= until && x.step != Step::SkillPath;
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
     }
 
