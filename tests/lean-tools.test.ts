@@ -152,6 +152,29 @@ describe("same --against", () => {
     expect(said).toMatch(/\nnot compared: statuses at the end\.only \(there alone\) in \d\d+\n/);
   }, testTimeout(30_000));
 
+  // Round 142: a status's crit, null in nearly every event, made every fight another.
+  it("is so for one whose events lack a field, and says how often there is something in it", () => {
+    const telling = (crit: (nth: number) => boolean | null, damage = 0): Player => ({
+      ...lean,
+      LeanCore: class extends lean.LeanCore {
+        override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+          const { statistics, ...report } = super.playOne(...args);
+          const { landings, ...record } = statistics.record as lean.FightRecord;
+          const events = landings.map((landing, i) => ({ ...landing, burstCrit: crit(i), damage: landing.damage + damage }));
+          return { ...report, statistics: { ...statistics, record: { ...record, landings: events } as unknown as lean.FightRecord } };
+        }
+      },
+    });
+    const empty = against(telling(() => null));
+    expect(empty.isSame, empty.said).toBe(true);
+    expect(empty.said).toMatch(/\nnot compared: landings\[\]\.burstCrit \(there alone\) in \d\d+, always empty\n/);
+    let fights = 0;
+    const once = against(telling((nth) => (nth === 0 && fights++ === 0 ? true : null)));
+    expect(once.isSame, once.said).toBe(true);
+    expect(once.said).toMatch(/landings\[\]\.burstCrit \(there alone\) in \d\d+, not empty in 1\n/);
+    expect(against(telling(() => null, 1)).said).toContain("made-up kits: 0 the same, 8 different (landings in 8)");
+  }, testTimeout(60_000));
+
   it("isn't where a field is called something else, or another differs beside a new one", () => {
     const renamed = against(ending(({ schedule: { entries, ...schedule }, ...state }) => ({ ...state, schedule: { ...schedule, due: entries } })));
     expect(renamed.said).toContain("made-up kits: 0 the same, 8 different (schedule at the end in 8)");
