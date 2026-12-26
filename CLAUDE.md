@@ -549,11 +549,12 @@ teams: `efsim rules <scenario.json>:<rules.json>
 <scenario.json>:<rules.json>…`, each on its own scenario and that from
 zero, paired against the first case, round 84; "who in this slot?":
 `efsim slot <scenario> <rules> --slot <op> [--with <op>]… [--player
-casual]` (docs/design/rules.md "Who fits this slot": 45 min and
-more for the whole roster, no lock, taken up again where it was stopped; two searches
+casual]` (docs/design/rules.md "Who fits this slot": its usage says how
+long it takes, no lock, taken up again where it was stopped; two searches
 each, two more for whoever is within 10% of the operator as they are, round 133; the
 owner's operators and builds in examples/roster.json, a changed build
-changed there or in the file it names; a gap under 5% is "can't
+changed there or in the file it names, then wherever tests/examples.test.ts
+finds an older copy, its `OTHER_GEAR` the reasons for another; a gap under 5% is "can't
 tell"; round 125); many forms of a list: `efsim rules <scenario>
 --forms <file>` (docs/design/rules.md "Many lists in one file": a line
 a rule, a form another one with a rule changed; round 130); `--json`: the
@@ -626,9 +627,10 @@ numbers of a page of docs/teams/ with a comment behind them are written by
 one thread, no lock) from the page's cases in `<page>.forms`, never by hand;
 `--check` (seconds, premerge prints it) says which pages a changed list,
 build, kit, player or core left behind; after a round that changes one they
-are filled once, at its merge, and whoever fills them reads again the words
-around each number the fill prints (docs/design/rules.md "The team pages'
-numbers", round 130). A list put into an example goes on with its page: a
+are filled once, at its merge, and whoever fills them reads again what the
+fill prints: numbers, other lists, turned rows, lists to search again
+(docs/design/rules.md "The team pages' numbers", which has a refresh's
+order too; rounds 130 and 135). A list put into an example goes on with its page: a
 .forms line whose rule number now means another rule is refused. A
 background test run: add `--reporter=default
 --reporter=./scripts/vitest-progress.ts` (a line per finished file, a FAIL
@@ -1242,7 +1244,8 @@ print `refused: …`), `holds <fixture> --steps <from>-<to>` (the
 hidden holds' per-frame steps); `efsim gamedata enemy <enemy|fixture>`
 (an enemy's tables and its stage's text, with a stage's candidate buffs
 by their keys: read it first for a stage log; each stage param "read"
-by its reader or NOT READ; `gamedata stages --census`: every unread
+by its reader or NOT READ, and so each modifier the enemy has from
+birth, round 135; `gamedata stages --census`: every unread
 param over the development logs), `zmdlogs targets
 <fixture>` (`--carriers`: which targets each enemy-side kit buff's
 applying landing reached; a several-targets fight's targets as spans: first and last
@@ -1818,8 +1821,8 @@ complex to verify"):
   the command in an at-commit copy
   made at queue time, removed after; relative paths in the command are
   the copy's: a git-ignored file or folder it names (a scratch/ script,
-  scratch/r61/), and the git-ignored paths a git-ignored JSON file of it
-  names, are copied in at queue time (a path in a script's own code
+  scratch/r61/), the git-ignored paths a git-ignored JSON file of it
+  names, and a scenario's `-zero` companion, are copied in at queue time (a path in a script's own code
   isn't: give it absolute), one the commit lacks refused before the queue;
   what it writes there under scratch/, or at a path it names, comes back
   after the run, under scratch/from-copy/ where that would overwrite
