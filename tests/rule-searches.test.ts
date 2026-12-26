@@ -104,7 +104,7 @@ describe("the guided search", () => {
     speakingFor([{ operator: TYPHOEUS, cast: "dive" }]);
     const g = guidedSearch(data, given, ultimateAlone, { ...search, checkSeeds: 0, verifySeeds: 0 });
     expect(g.lacks.features).toEqual(["a dive press"]);
-    expect(g.lacks.edits).toBeGreaterThan(0);
+    expect(g.lacks.lists.length).toBeGreaterThan(0);
     expect(formatGuided(data, g, "t", "in")).toMatch(/\nNot tried, for the lean core lacks it: a dive press \(\d+ edits? left out\)\.\n/);
   });
 
@@ -222,7 +222,7 @@ describe("what the guided search keeps", () => {
   });
 
   describe("where it walks", () => {
-    const walk: GuidedOptions = { ...few, confirmSeeds: 20, maxSeeds: 20, verifySeeds: 0, ladder: 0, walk: true };
+    const walk: GuidedOptions = { ...few, confirmSeeds: 32, maxSeeds: 32, verifySeeds: 0, ladder: 0, walk: true };
     const opens = (list: RuleList) => list.opener.length === 1;
     const presses = (list: RuleList) => (Array.isArray(list.rules[0]?.do) ? list.rules[0].do.length : 1);
     /** Any list deals half as much again on a wide round's seeds, so two are told apart on the same ones alone. */
@@ -232,19 +232,32 @@ describe("what the guided search keeps", () => {
       dealing((list, seed) => lucky(seed) + (opens(list) ? 0.1 : 0) + (presses(list) > 1 ? 0.05 : 0));
       const g = guidedSearch(data, given, ultimateAlone, walk);
       expect([opens(g.final.list), presses(g.final.list)]).toEqual([true, 2]);
-      expect(g.rounds.slice(0, 3).map(({ first, wide, kept }) => [first, wide !== undefined, kept?.kind])).toEqual([[1, false, undefined], [11001, true, "near"], [11001, false, "near"]]);
+      expect(g.rounds.slice(0, 3).map(({ first, wide, kept }) => [first, wide !== undefined, kept?.kind])).toEqual([[1, false, undefined], [11001, true, "near"], [11101, false, "near"]]);
       expect(g.rounds[2]?.kept?.text).toMatch(/ \(of round 2's list\)$/);
       // Each time it is stuck, other seeds; the last time nothing is a step away.
-      expect(g.rounds.filter(({ wide }) => wide !== undefined).map(({ first, kept }) => [first, kept !== null])).toEqual([[11001, true], [11101, false]]);
+      expect(g.rounds.filter(({ wide }) => wide !== undefined).map(({ first, kept }) => [first, kept !== null])).toEqual([[11001, true], [11201, false]]);
       expect(g.rounds.at(-1)?.wide).toBeDefined();
-      for (const [{ dps }, dealt] of [[g.start, 100], [g.final, 115]] as const) expect(dps).toEqual(Array.from({ length: 20 }, () => expect.closeTo(dealt, 9) as number));
+      for (const [{ dps }, dealt] of [[g.start, 100], [g.final, 115]] as const) expect(dps).toEqual(Array.from({ length: 32 }, () => expect.closeTo(dealt, 9) as number));
+    });
+
+    it("keeps nothing of the next best ones that only the seeds they were found on speak for", () => {
+      dealing((list, seed) => lucky(seed) + (opens(list) ? 0.1 : 0) + (presses(list) > 1 && seed > 11000 && seed <= 11016 ? 0.05 : 0));
+      const g = guidedSearch(data, given, ultimateAlone, walk);
+      expect([opens(g.final.list), presses(g.final.list)]).toEqual([true, 1]);
+      expect(g.rounds[2]?.tried.some(({ text }) => text.endsWith(" (of round 2's list)"))).toBe(true);
+    });
+
+    it("takes enough seeds to judge what it picked, and no more than a round has", () => {
+      const refused = /takes 32 to 100 seeds, not (\d+) \(--confirm-seeds\) to (\d+) \(--max-seeds\)/;
+      for (const [confirmSeeds, maxSeeds] of [[31, 64], [32, 101]] as const) expect(() => guidedSearch(data, given, ultimateAlone, { ...walk, confirmSeeds, maxSeeds })).toThrow(refused);
+      expect(() => guidedSearch(data, given, ultimateAlone, { ...walk, confirmSeeds: 2, maxSeeds: 2, rounds: 0, walk: false })).not.toThrow();
     });
 
     it("is none that only the seeds it was picked on speak for", () => {
       dealing((list, seed) => lucky(seed) + (opens(list) ? (seed % 100 <= 16 ? 0.1 : -0.02) : 0));
       const g = guidedSearch(data, given, ultimateAlone, walk);
       expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null]);
-      expect(formatGuided(data, g, "t", "in")).toMatch(/\nRound 2 \(base 150\): the \d+ best of all \d+ lists a step away, after 2, then 6, then 16 seeds from 11001, the best played on 11001–11020:\n/);
+      expect(formatGuided(data, g, "t", "in")).toMatch(/\nRound 2 \(base 150\): the \d+ best of all \d+ lists a step away, after 2, then 6, then 16 seeds from 11001, the best played on 11001–11032:\n/);
     });
   });
 

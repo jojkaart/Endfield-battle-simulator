@@ -2,7 +2,7 @@
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim/engine";
+import { COMPLEXITY_PRICE, resolveRuleList, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
 import { formRow, readForms } from "../forms.ts";
@@ -344,8 +344,14 @@ export default command({
         progress: (line) => process.stderr.write(line + "\n"),
       };
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
-      const simple = () =>
-        bestStarts(new SearchRuns(data(), playSettings(data(), scenario, playOptionsOf(options)).settings), plainLists(data(), team).map((list) => ({ list, fights: [scenario, ...(also ? [alsoScenario()] : [])], words: "" })), SIMPLE_STARTS).map(({ list }, i) => ({ file: `simple list ${i + 1}`, list }));
+      const simple = () => {
+        const runs = new SearchRuns(data(), playSettings(data(), scenario, playOptionsOf(options)).settings);
+        const fights = [scenario, ...(also ? [alsoScenario()] : [])];
+        const lists = plainLists(data(), team);
+        // Before they are ranked, which leaves out those it can't play.
+        runs.refuse(fights, lists[0] as ResolvedRuleList);
+        return bestStarts(runs, lists.map((list) => ({ list, fights, words: "" })), SIMPLE_STARTS).map(({ list }, i) => ({ file: `simple list ${i + 1}`, list }));
+      };
       const { file, g, compared } = searchFromEach(data(), scenario, files.length > 0 ? files.map((one) => ({ file: one, list: readRuleList(one) })) : simple(), options);
       let text = [...(compared ? [formatComparison(compared).join("\n")] : []), formatGuided(data(), g, compared ? `${title} (from ${file})` : title, file), ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");
       if (values.out) {

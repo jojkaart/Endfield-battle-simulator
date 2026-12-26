@@ -10,7 +10,7 @@ import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile,
 import { builtCore } from "@efsim/lean";
 import slotCommand from "../packages/cli/src/commands/slot.ts";
 import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
-import { exampleChecks, SearchRuns } from "../packages/cli/src/ruleruns.ts";
+import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
@@ -286,17 +286,18 @@ describe("the run", () => {
     });
   });
 
-  it("whoever is far behind after two searches gets no more, but the one whose slot it is; the table says who", () => {
-    // Perlica's team finds the best list there is; the others deal nothing with theirs.
+  it("whoever is far behind the one whose slot it is after two searches gets no more, however far ahead another is; the table says who", () => {
+    // What a seed deals beside Mimino's team: Perlica's a hundred times it.
     search();
-    const play = SearchRuns.prototype.play;
-    vi.spyOn(SearchRuns.prototype, "play").mockImplementation(function (this: SearchRuns, scenario, ...more) {
-      return play.call(this, scenario, ...more).map((run) => (scenario.team.some(({ operator }) => operator === id("Perlica")) ? { ...run, dps: run.dps * 100 } : run));
+    const share = { [id("Perlica")]: 100, [id("Mimino")]: 1, [id("Gilberta")]: 0.95 };
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
+      const [own = 0.8] = fight.team.flatMap(({ operator }) => share[operator] ?? []);
+      return Array.from({ length: seeds }, (_, i) => ({ dps: own * (1000 + list.rules.length + (first + i) / 1000), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
     });
     inFolder((out) => {
-      const text = slotTable(data, question, out);
-      expect(readdirSync(out).filter((file) => /\.[34]\.rules/.test(file))).toEqual(["mimino.3.rules.json", "mimino.4.rules.json", "perlica.3.rules.json", "perlica.4.rules.json"]);
-      expect(text).toContain("\nSearched twice, not four times, for being over 10% behind the best by then: empty slot.\n");
+      const text = slotTable(data, { ...question, candidates: [id("Perlica"), id("Gilberta")] }, out);
+      expect(readdirSync(out).flatMap((file) => /^(.*)\.4\.rules/.exec(file)?.[1] ?? [])).toEqual(["gilberta", "mimino", "perlica"]);
+      expect(text).toContain("\nSearched twice, not four times, for being over 10% behind Mimino by then: empty slot.\n");
     });
   });
 

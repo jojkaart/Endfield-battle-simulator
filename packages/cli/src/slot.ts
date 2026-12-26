@@ -28,12 +28,10 @@ import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from 
 import { SECOND_START, bestStart, plainLists, searchFrom, startDps, type Start } from "./searchstarts.ts";
 import { readScenario, scenarioDoc } from "./simulate.ts";
 
-/**
- * What a gap between two rows has to exceed to say which is ahead. Of 20 rows of three teams 18 fell under 4% short of the
- * best list known for the same operator, two 6 and 8% (docs/design/rules.md "Who fits this slot", its table), and the best
- * known isn't the best there is. The seeds' own error is a tenth of it.
- */
+/** What a gap between two rows has to exceed to say which is ahead, by SHORTFALLS; the seeds' own error is a tenth of it. */
 export const MARGIN = 0.05;
+/** How far rows fell short of the best list known for the same operator, which isn't the best there is (docs/design/rules.md "Who fits this slot", its table). */
+const SHORTFALLS = "Of 20 rows whose best list was known, 18 did by under 4%, one by 6% and one by 8%.";
 
 /** Seeds, from COMPARE_SEED, one of several found lists is chosen on. */
 const CHOICE_SEEDS = 32;
@@ -47,7 +45,7 @@ type Pass = (typeof PASSES)[number];
 const PASS_WORDS: Readonly<Record<Pass, string>> = { given: "a search", all: "another", simple: "a third", walk: "a walk" };
 /** What each takes of a row's time. */
 const COST: Readonly<Record<Pass, number>> = { given: 1, all: 1, simple: 1, walk: 3 };
-/** How far behind the best one a row can be after two searches and still be close: what more of them bring is less. */
+/** How far behind the incumbent, against whom the rows are judged, one can be after two searches and still be close: what more of them bring is less. */
 const REACH = 0.1;
 /** The table's seeds, which nothing was chosen on. */
 const TABLE_SEEDS = 64;
@@ -262,8 +260,8 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   let [done, left] = [0, rows.length * PASSES.reduce((sum, pass) => sum + COST[pass], 0)];
   for (const pass of PASSES) {
     if (pass === "simple") {
-      const best = Math.max(...rows.map((row) => row.dps));
-      near = rows.filter((row) => row.searched.size > 0 && (row.who === slot || row.dps >= best * (1 - REACH)));
+      const [incumbent] = rows as [Row, ...Row[]];
+      near = rows.filter((row) => row.searched.size > 0 && row.dps >= incumbent.dps * (1 - REACH));
       left = near.length * (COST.simple + COST.walk);
     }
     // Every row of a pass begins with the same lists: whose turn comes later has no more to choose from.
@@ -330,7 +328,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     "",
     ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps }))),
     ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
-    ...(far.length > 0 ? [`Searched twice, not four times, for being over ${100 * REACH}% behind the best by then: ${far.join(", ")}.`] : []),
+    ...(far.length > 0 ? [`Searched twice, not four times, for being over ${100 * REACH}% behind ${nameOf(slot)} by then: ${far.join(", ")}.`] : []),
     ...earlier,
     ...(notes.length > 0 ? ["", "What to know of a build:", ...notes] : []),
     "",
@@ -368,7 +366,7 @@ export function verdictLines(rows: readonly { readonly label: string; readonly d
     ...line("Can't tell from", (gain) => Math.abs(gain) <= MARGIN),
     ...line("Behind", (gain) => gain < -MARGIN),
     `Best: ${best.label}${near.length > 0 ? `; can't tell from ${near.join(", ")}` : ""}.`,
-    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list. Of 20 rows whose best list was known, 18 did by under 4%, one by 6% and one by 8%. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
+    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list. ${SHORTFALLS} Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
   ];
 }
 

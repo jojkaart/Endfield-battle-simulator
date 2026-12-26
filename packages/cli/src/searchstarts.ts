@@ -35,9 +35,14 @@ export const bestStart = (runs: SearchRuns, starts: readonly Start[], searched?:
 
 /** So many of them, the best first, no two of which deal the same. */
 export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: number, searched: ReadonlySet<string> = new Set()): PlayedStart[] {
-  // The same list under several names goes by its first.
-  const distinct = new Map([...starts].reverse().map((start) => [JSON.stringify([start.list.opener, start.list.rules, start.list.sets, start.fights[0]?.controlled]), start])).values();
-  const playable = [...distinct].reverse().filter(({ fights: [fight], list }) => runs.lacks(fight as TimelineScenario, list).length === 0);
+  const named = new Set<string>();
+  const playable = starts.filter(({ fights: [fight], list }) => {
+    const one = JSON.stringify([list.opener, list.rules, list.sets, fight?.controlled]);
+    // The same list under several names goes by its first.
+    if (named.has(one)) return false;
+    named.add(one);
+    return runs.lacks(fight as TimelineScenario, list).length === 0;
+  });
   const played = (few: readonly Start[], seeds: number): PlayedStart[] => few.map((start) => ({ ...start, dps: startDps(runs, start.fights, start.list, seeds) })).sort((a, b) => mean(b.dps) - mean(a.dps));
   const best: PlayedStart[] = [];
   const seen = new Set(searched);
@@ -70,17 +75,18 @@ export function searchFrom(data: GameData, [scenario, second]: readonly Timeline
 
 export const SECOND_START = "from zero energy";
 
-/** A guided search from each of some lists, and once more from the one whose search found most, now walking on (GuidedOptions.walk); from one list only the latter. */
+/** A quick guided search from each of some lists; the one that found most goes on, walking where the options say so (GuidedOptions.walk). From one list, the search the options say. */
 export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly { readonly file: string; readonly list: RuleList }[], options: GuidedOptions): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
   // All of them before the first search, whose result a later refusal would lose.
   for (const { list } of lists) refuseSearch(data, scenario, list, options);
   const { out: _out, ladder: _ladder, assumptions: _assumptions, ...quick } = options;
   const found = lists.length === 1 ? [] : lists.map(({ file, list }, i) => {
-    options.progress?.(`search ${i + 1} of ${lists.length + 1}: from ${file}`);
-    return { file, list: keptList(guidedSearch(data, scenario, list, { ...quick, walk: false })) };
+    options.progress?.(`search ${i + 1} of ${lists.length + 1}: a quick one from ${file}`);
+    return { file, g: guidedSearch(data, scenario, list, { ...quick, walk: false }) };
   });
-  const compared = found.length > 0 ? compareGuided(data, scenario, found, { ...options, ...(options.verifySeeds && { seeds: options.verifySeeds }) }) : null;
-  const best = lists[compared?.best ?? 0] as (typeof lists)[number];
-  if (compared) options.progress?.(`search ${lists.length + 1} of ${lists.length + 1}: from ${best.file} again, further`);
-  return { file: best.file, g: guidedSearch(data, scenario, best.list, options), compared };
+  const compared = found.length > 0 ? compareGuided(data, scenario, found.map(({ file, g }) => ({ file, list: keptList(g) })), { ...options, ...(options.verifySeeds && { seeds: options.verifySeeds }) }) : null;
+  const at = compared?.best ?? 0;
+  const { file, list } = lists[at] as (typeof lists)[number];
+  if (compared) options.progress?.(`search ${lists.length + 1} of ${lists.length + 1}: on from ${file}'s`);
+  return { file, g: guidedSearch(data, scenario, list, { ...options, ...(found[at] && { from: found[at].g }) }), compared };
 }
