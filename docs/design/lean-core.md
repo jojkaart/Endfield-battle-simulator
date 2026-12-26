@@ -245,15 +245,15 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
 | 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; what it can't play is refused by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis (gone in [round 113](rules.md#what-a-guided-search-tries-round-113), nothing of it moved), the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
-| 5. One engine | the log check (its pinned hits, hidden holds and several targets) on the lean core, through a driver of its own | decided after stage 3, on what the check would need inside the core: if it can stay outside the core, the old engine goes |
+| 5. One engine ([the plan](lean-core-stage5.md)) | the log check on the lean core, through a driver of its own: first beside the old check, then in its place | decided by numbers after two or three rounds side by side; then the old engine goes |
 
 From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
 above means equal but for the meant differences.
 
 Stage 5 is the open one, and the aim. Round 87 left the log check on the old engine, because a log replay would hardly get
 faster. But speed isn't the reason to move it: the finest check against the game, hit by hit, should judge the core we use, and
-as long as the old engine lives, every rule is written twice. What has to be found out is
-whether the check's needs fit in a driver, or would bring back the complexity these principles keep out.
+as long as the old engine lives, every rule is written twice. Whether the check's needs fit in a driver was tried in round
+136 ([the plan](lean-core-stage5.md)): they do, in eight inputs, but the check isn't as exact there yet.
 
 ## What there is
 

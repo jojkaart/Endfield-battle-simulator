@@ -13,11 +13,10 @@ Stage 5 of [the migration](design/lean-core.md#the-migration), the last one.
 Whatever plays a rule list plays on the new core: the reports, the guided
 search, gear, the example checks. The log check, a single rotation
 (`efsim simulate`), the timeline search (stage 4's open part), some probes
-and tests still play on the old engine. The question to answer first, on
-paper: what does the check need inside the core (hits pinned to the log's
-times, hidden holds, several targets, a life's end, the stages' own rules),
-and can a driver outside it do that? If it can, the old engine goes, and with
-it the second copy of every rule.
+and tests still play on the old engine. [The plan](design/lean-core-stage5.md)
+(round 136): a driver outside the core can do it, with eight inputs told to
+the core; on a prototype 74% of the hits are exact against the old check's
+89%. So both checks side by side first, then the decision.
 
 - What the core refuses until then, and who meets it:
   [the table "What is refused"](design/lean-core.md).

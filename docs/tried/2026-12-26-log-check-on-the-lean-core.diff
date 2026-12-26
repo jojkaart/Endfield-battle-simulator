@@ -1,0 +1,660 @@
+A log's fight played on the lean core: the presses the old placement made, given to the core at their frames with what the
+log knows (each landing's frame and crit, control, a cast's end, the Stagger bar's breaks and end, holds, the options a
+trigger chose), and each logged hit compared. Round 136's prototype for the plan docs/design/lean-core-stage5.md, whose
+section "The proof" has its numbers: 98 of the 103 development logs play, 59 of them with nothing left out; there 73.8% of
+the hits lie within ±1 of the log, against the old check's 89.0% and 57.7% with the presses alone.
+Kept so that the numbers can be had again, not to build on: the core's half is a sketch (schedule.rs, play.rs), the
+driver's one long function. To run it: `node scripts/at-commit.ts b5028b9b --patch` with this file, then
+`node <that folder>/scripts/probes/lean/log-on-core.ts 40d9 c779 --quiet`.
+Base: b5028b9b
+
+diff --git a/packages/lean/core/src/border.rs b/packages/lean/core/src/border.rs
+index 7d80f893..5cd98da3 100644
+--- a/packages/lean/core/src/border.rs
++++ b/packages/lean/core/src/border.rs
+@@ -6,7 +6,7 @@
+ use crate::buffs::ActiveBuff;
+ use crate::fight::Fight;
+ use crate::model::Model;
+-use crate::play::{Planned, play_presses};
++use crate::play::{Planned, Watched, play_presses, play_seen};
+ use crate::player::{Run, play_rules};
+ use crate::rules::RuleList;
+ use crate::statistics::{Record, Statistics};
+@@ -43,6 +43,7 @@ struct Order {
+ enum Player {
+     Presses(Planned),
+     Rules(RuleList),
++    Seen(Watched),
+ }
+ 
+ /// One fight, played with one of the seeds.
+@@ -122,6 +123,10 @@ fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
+     let mut fight = Fight::new(model, seed, &order.energy, Statistics::new(model, record));
+     let (run, buffs) = match &order.by {
+         Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
++        Player::Seen(watched) => {
++            play_seen(model, &mut fight, watched);
++            (None, Vec::new())
++        }
+         Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed, order.looks)), Vec::new()),
+     };
+     Report { statistics: mem::take(&mut fight.statistics), run, buffs, end_state: order.end_state.then_some(fight) }
+diff --git a/packages/lean/core/src/casts.rs b/packages/lean/core/src/casts.rs
+index e545b23b..89606dbf 100644
+--- a/packages/lean/core/src/casts.rs
++++ b/packages/lean/core/src/casts.rs
+@@ -170,6 +170,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
+             brings_sp_of,
+             read,
+             not_raised_by: None,
++            given: None,
+         });
+         let cast = Some(OfCast { cast, leaves });
+         fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
+diff --git a/packages/lean/core/src/damage.rs b/packages/lean/core/src/damage.rs
+index c435161c..7f218c4a 100644
+--- a/packages/lean/core/src/damage.rs
++++ b/packages/lean/core/src/damage.rs
+@@ -95,6 +95,8 @@ pub struct Strike {
+     pub crit_damage: f64,
+     /// Its crit is rolled; else the damage is the mean of both.
+     pub rolls: bool,
++    /// Its crit as the caller has seen it.
++    pub given: Option<bool>,
+     /// What raised it, where a report asks.
+     pub raises: Vec<Raise>,
+ }
+@@ -102,8 +104,9 @@ pub struct Strike {
+ /// Deals it; whether it crit.
+ pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
+     let rate = strike.crit_rate.clamp(0.0, 1.0);
+-    let crit = strike.rolls && fight.crits.draw() < rate;
+-    let share = if strike.rolls { f64::from(u8::from(crit)) } else { rate };
++    let drawn = strike.rolls && fight.crits.draw() < rate;
++    let crit = strike.given.unwrap_or(drawn);
++    let share = if strike.rolls || strike.given.is_some() { f64::from(u8::from(crit)) } else { rate };
+     let damage = strike.damage * (1.0 + share * strike.crit_damage);
+     fight.buffs.record(model, damage, fight.now);
+     fight.statistics.landed(Landing {
+@@ -153,6 +156,6 @@ pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zone
+     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
+     let crit_rate = zones.of(Zone::CritRate);
+     let source = Source::Status(status.class);
+-    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, raises: zones.raises };
++    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, given: None, raises: zones.raises };
+     land(model, fight, strike);
+ }
+diff --git a/packages/lean/core/src/fight.rs b/packages/lean/core/src/fight.rs
+index 8291d049..b2cf8f2a 100644
+--- a/packages/lean/core/src/fight.rs
++++ b/packages/lean/core/src/fight.rs
+@@ -15,7 +15,18 @@ use crate::statuses::Statuses;
+ use crate::stops::Stops;
+ use crate::time::{Frame, NEVER};
+ use crate::windows::Windows;
+-use serde::Serialize;
++use crate::ids::TriggerId;
++use serde::{Deserialize, Serialize};
++
++/// What a trigger's choice came to between two frames.
++#[derive(Clone, Copy, Deserialize)]
++#[serde(deny_unknown_fields, rename_all = "camelCase")]
++pub struct SeenChoice {
++    pub trigger: TriggerId,
++    pub from: Frame,
++    pub to: Frame,
++    pub option: usize,
++}
+ 
+ #[derive(Clone, Serialize)]
+ pub struct Fight {
+@@ -39,6 +50,9 @@ pub struct Fight {
+     pub crits: Random,
+     /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
+     pub chances: Random,
++    /// What the caller has seen of a trigger's choices.
++    #[serde(skip)]
++    pub seen: Vec<SeenChoice>,
+     #[serde(skip)]
+     pub events: Events,
+     /// What happened so far; no rule reads it.
+@@ -67,6 +81,7 @@ impl Fight {
+             limits: Limits::new(),
+             crits: Random::new(seed, CRITS),
+             chances: Random::new(seed, CHANCES),
++            seen: Vec::new(),
+             events: Events::default(),
+             statistics,
+         }
+diff --git a/packages/lean/core/src/holds.rs b/packages/lean/core/src/holds.rs
+index 8a2b3e98..f77c665b 100644
+--- a/packages/lean/core/src/holds.rs
++++ b/packages/lean/core/src/holds.rs
+@@ -57,6 +57,16 @@ pub fn stop_for_break(model: &Model, fight: &mut Fight) {
+     }
+ }
+ 
++/// The world stands still for so long, and with it everyone's skills where the caller says so.
++pub fn hold_for(model: &Model, fight: &mut Fight, frames: Frame, operators_too: bool) {
++    let hold = Hold { start: fight.now, frames };
++    hold_world(model, fight, hold);
++    if operators_too {
++        fight.stops.hold(fight.now, frames);
++        (0..model.operators.len()).for_each(|operator| hold_operator(model, fight, OperatorId(operator), hold));
++    }
++}
++
+ fn add_stop(model: &Model, fight: &mut Fight, mut stop: Stop) {
+     let world = Hold { start: stop.start, ..held_by(model, fight, &stop, None) };
+     hold_world(model, fight, world);
+diff --git a/packages/lean/core/src/landing.rs b/packages/lean/core/src/landing.rs
+index 9dcec014..9e74d097 100644
+--- a/packages/lean/core/src/landing.rs
++++ b/packages/lean/core/src/landing.rs
+@@ -138,6 +138,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
+         crit_rate: read.of(Zone::CritRate),
+         crit_damage: read.of(Zone::CritDamage),
+         rolls: hit.rolls,
++        given: coming.given.and_then(|given| given.crit),
+         raises: read.raises,
+     };
+     land(model, fight, strike)
+diff --git a/packages/lean/core/src/play.rs b/packages/lean/core/src/play.rs
+index 73a60ea1..a9a0a860 100644
+--- a/packages/lean/core/src/play.rs
++++ b/packages/lean/core/src/play.rs
+@@ -1,18 +1,18 @@
+ //! Playing a fight: whatever comes next, in its order, up to a frame.
+ 
+ use crate::buffs::ActiveBuff;
+-use crate::casts::{end_cast, jump, take_control};
++use crate::casts::{end_cast, end_running, jump, take_control};
+ use crate::damage::atk_of_now;
+ use crate::events::Happened;
+-use crate::fight::Fight;
++use crate::fight::{Fight, SeenChoice};
+ use crate::gates::can_start;
+-use crate::giving::gain_energy;
+-use crate::holds::slow_down;
++use crate::giving::{gain_energy, stagger_enemy};
++use crate::holds::{hold_for, slow_down};
+ use crate::ids::{CastId, OperatorId, SkillId};
+ use crate::kinds::Attack;
+ use crate::landing::land_hit;
+ use crate::model::{FasterCooldowns, Model};
+-use crate::schedule::{Coming, Due, Step};
++use crate::schedule::{Coming, Due, GivenLanding, Step};
+ use crate::statistics::EnergyFrom;
+ use crate::status_damage::{land_burst, land_combustion_tick};
+ use crate::teammates;
+@@ -42,6 +42,78 @@ pub struct Planned {
+     buffs_at: Vec<Frame>,
+ }
+ 
++/// What the caller has seen happen, at its frame after everything else of it.
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields, rename_all = "camelCase")]
++pub enum Seen {
++    #[serde(rename_all = "camelCase")]
++    Cast { skill: SkillId, by_itself: bool, keeps_previous: bool, landings: Vec<GivenLanding> },
++    Control(OperatorId),
++    /// The operator's skill is cut short.
++    End(OperatorId),
++    /// The Stagger bar breaks, by this operator, until a frame.
++    Break(OperatorId, Frame),
++    Bar(f64),
++    /// The world stands still for so many frames, and with it everyone's skills if so said.
++    Hold(Frame, bool),
++}
++
++/// A fight as it was seen.
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields, rename_all = "camelCase")]
++pub struct Watched {
++    seen: Vec<(Frame, Seen)>,
++    choices: Vec<SeenChoice>,
++}
++
++/// A combo seen before its window opens is pressed as that opens, if it does before the combo's first hit.
++fn wait_for_opener(model: &Model, fight: &mut Fight, skill: SkillId, landings: &[GivenLanding]) {
++    let Some(window) = model.skills[skill.0].window else { return };
++    let open = |fight: &Fight| fight.windows.opened(window).is_some_and(|x| x.until >= fight.now);
++    let first = landings.iter().filter_map(|x| x.at).min().unwrap_or(fight.now + 15).min(fight.now + 40);
++    let mut ahead = fight.clone();
++    while !open(&ahead) && ahead.now < first {
++        let next = ahead.now + 1;
++        advance(model, &mut ahead, next);
++    }
++    if open(&ahead) {
++        advance(model, fight, ahead.now);
++    }
++}
++
++pub fn play_seen(model: &Model, fight: &mut Fight, watched: &Watched) {
++    fight.seen.clone_from(&watched.choices);
++    start(model, fight);
++    for (frame, what) in &watched.seen {
++        advance(model, fight, (*frame).max(fight.now));
++        match what {
++            Seen::Cast { skill, by_itself, keeps_previous, landings } => {
++                let own = &model.skills[skill.0];
++                wait_for_opener(model, fight, *skill, landings);
++                let chained = fight.acts.next_steps(own.operator).any(|x| x.skill == *skill && x.from <= fight.now);
++                let busy = !chained && fight.acts.running(own.operator).is_some_and(|x| x.free_from(model) > fight.now);
++                let before = fight.acts.last_cast(own.operator).filter(|_| *keeps_previous || busy);
++                before.into_iter().for_each(|before| fight.schedule.let_go(before));
++                let cast = CastId(fight.casts);
++                cast_skill(model, fight, *skill, *by_itself);
++                fight.schedule.give(cast, fight.now, landings);
++            }
++            Seen::Control(operator) => take_control(model, fight, *operator),
++            Seen::End(operator) => end_running(model, fight, *operator),
++            Seen::Break(by, until) => {
++                let start = fight.events.end();
++                fight.stagger.is_seen_at(1.0);
++                stagger_enemy(model, fight, *by, 1.0);
++                fight.stagger.ends_at(*until);
++                hear_new(model, fight, start, None);
++            }
++            Seen::Bar(bar) => fight.stagger.is_seen_at(*bar),
++            Seen::Hold(frames, operators_too) => hold_for(model, fight, *frames, *operators_too),
++        }
++    }
++    advance(model, fight, model.fight_frames);
++}
++
+ /// Plays a fight in which these are pressed; the buffs at the frames asked for.
+ pub fn play_presses(model: &Model, fight: &mut Fight, planned: &Planned) -> Vec<Vec<ActiveBuff>> {
+     let mut frames = planned.buffs_at.iter().copied().peekable();
+diff --git a/packages/lean/core/src/schedule.rs b/packages/lean/core/src/schedule.rs
+index 7fadcc28..24429a1c 100644
+--- a/packages/lean/core/src/schedule.rs
++++ b/packages/lean/core/src/schedule.rs
+@@ -7,7 +7,7 @@ use crate::kinds::{Clock, Element, SkillKind};
+ use crate::model::{Model, Slowdown, SlowdownKind};
+ use crate::time::{Frame, Hold};
+ use crate::zones::AtkOfThen;
+-use serde::Serialize;
++use serde::{Deserialize, Serialize};
+ use std::cmp::Reverse;
+ 
+ /// The order of what falls on one frame. The logs settle it (docs/design/lean-core.md, "Settled rules").
+@@ -100,6 +100,23 @@ pub struct ComingHit {
+     pub read: Read,
+     /// A buff's tick at its very start isn't raised by that buff, given at this frame.
+     pub not_raised_by: Option<(BuffId, Frame)>,
++    /// Where the caller said when it lands: nothing holds, cuts or skips it, and its crit, if the caller knows that.
++    pub given: Option<Given>,
++}
++
++#[derive(Clone, Copy, Serialize)]
++pub struct Given {
++    pub crit: Option<bool>,
++}
++
++/// A hit of a cast as the caller has seen it: the nth of that hit lands at a frame, or not at all (None).
++#[derive(Deserialize)]
++#[serde(deny_unknown_fields, rename_all = "camelCase")]
++pub struct GivenLanding {
++    pub hit: HitId,
++    pub nth: usize,
++    pub at: Option<Frame>,
++    pub crit: Option<bool>,
+ }
+ 
+ /// What a hit's trigger read at its event, or its combo of its window.
+@@ -159,8 +176,8 @@ impl Entry {
+     }
+ 
+     fn move_to(&mut self, later: impl Fn(Frame) -> Frame) {
+-        // No stop holds a cooldown.
+-        if self.step == Step::ComboCooldownEnd {
++        // No stop holds a cooldown, nor what the caller gave a frame.
++        if self.step == Step::ComboCooldownEnd || self.is_given() {
+             return;
+         }
+         self.due.frame = later(self.due.frame);
+@@ -169,6 +186,10 @@ impl Entry {
+         }
+     }
+ 
++    fn is_given(&self) -> bool {
++        matches!(self.due.what, Coming::Hit(ComingHit { given: Some(_), .. }))
++    }
++
+     /// Whose time it is on.
+     fn clock(&self, model: &Model, now: Frame) -> Clock {
+         let Coming::Hit(coming) = self.due.what else { return Clock::Own };
+@@ -209,6 +230,34 @@ impl Schedule {
+         self.added += 1;
+     }
+ 
++    /// A cast's hits and what its triggers wait to do come though another cast follows it.
++    pub fn let_go(&mut self, cast: CastId) {
++        let of = self.entries.iter_mut().filter(|x| x.step == Step::Hit);
++        of.filter_map(|x| x.due.cast.as_mut()).filter(|of| of.cast == cast).for_each(|of| of.leaves = None);
++    }
++
++    /// Puts a cast's hits where the caller has seen them.
++    pub fn give(&mut self, cast: CastId, now: Frame, landings: &[GivenLanding]) {
++        let mut gone = Vec::new();
++        for landing in landings {
++            let is = |x: &&mut Entry| {
++                x.of_cast(cast).is_some() && matches!(x.due.what, Coming::Hit(coming) if coming.hit == landing.hit)
++            };
++            let Some(entry) = self.entries.iter_mut().rev().filter(is).nth(landing.nth) else { continue };
++            let Some(frame) = landing.at else {
++                gone.push(entry.number);
++                continue;
++            };
++            entry.due.frame = frame.max(now);
++            entry.due.cast = Some(OfCast { cast, leaves: None });
++            if let Coming::Hit(coming) = &mut entry.due.what {
++                coming.given = Some(Given { crit: landing.crit });
++            }
++        }
++        self.entries.retain(|x| !gone.contains(&x.number));
++        self.sort();
++    }
++
+     /// The next to come: its number in the schedule for `take`, its frame and its step.
+     pub fn next(&self, model: &Model) -> Option<(usize, Frame, Step)> {
+         let first = self.entries.last()?;
+diff --git a/packages/lean/core/src/stagger.rs b/packages/lean/core/src/stagger.rs
+index 6e90009a..4a286b69 100644
+--- a/packages/lean/core/src/stagger.rs
++++ b/packages/lean/core/src/stagger.rs
+@@ -62,6 +62,16 @@ impl Stagger {
+         Blow { nodes: passed.count(), taken: before - self.bar, broke }
+     }
+ 
++    /// The bar is at so much now, or its Stagger ends at a frame, as the caller has seen them.
++    pub fn is_seen_at(&mut self, bar: f64) {
++        self.bar = bar;
++        self.staggered_until = None;
++    }
++
++    pub fn ends_at(&mut self, frame: Frame) {
++        self.staggered_until = Some(frame);
++    }
++
+     /// The enemy's clock stands still.
+     pub fn hold(&mut self, hold: Hold) {
+         self.staggered_until.iter_mut().for_each(|end| hold.delays(end));
+diff --git a/packages/lean/core/src/triggers.rs b/packages/lean/core/src/triggers.rs
+index e9e3ab64..29d882e3 100644
+--- a/packages/lean/core/src/triggers.rs
++++ b/packages/lean/core/src/triggers.rs
+@@ -156,7 +156,9 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
+         }
+         Deed::ChangeCooldowns(change) => change_cooldowns(model, fight, change, *moment),
+         Deed::Choose(choices) => {
+-            if let Some(choice) = choose(fight, choices, *moment) {
++            let drawn = choose(fight, choices, *moment);
++            let seen = fight.seen.iter().find(|x| x.trigger == trigger && x.from <= fight.now && fight.now <= x.to);
++            if let Some(choice) = seen.map(|x| &choices[x.option]).or(drawn) {
+                 act_all(model, fight, &choice.actions, cause, moment);
+             }
+         }
+@@ -259,6 +261,7 @@ fn coming_hit(model: &Model, fight: &Fight, triggered: &TriggeredHit, event: Eve
+         brings_sp_of: None,
+         read,
+         not_raised_by: None,
++        given: None,
+     };
+     let Happened::BuffTick { buff, at_its_start, atk_of_last_tick } = event.what else { return hit };
+     let not_raised_by = at_its_start.then_some((buff, fight.now));
+diff --git a/packages/lean/src/compiler/checks.ts b/packages/lean/src/compiler/checks.ts
+index 9b6cdce1..4e31fd36 100644
+--- a/packages/lean/src/compiler/checks.ts
++++ b/packages/lean/src/compiler/checks.ts
+@@ -91,11 +91,11 @@ function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
+   // interrupted attack costs its Stagger bar, what the end of its life brings the team, which no fight here reaches.
+   const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, revival: _revival, attacks: _attacks, ...others } = more;
+   const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, stageStagger, ...rest } = others;
+-  gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
+-  gaps.lackIf(breakPhases, id, "the enemy's break phase");
+-  gaps.lackIf(openingShield ?? numberShield, id, "the enemy's shield that lets no damage through");
+-  gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
+-  gaps.lackIf(teamBuff, id, "the stage's buff on the team");
+-  gaps.lackIf(stageStagger, id, "the stage's own Stagger on the enemy");
++  if (!process.env.STAGES_OUTSIDE) gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
++  if (!process.env.STAGES_OUTSIDE) gaps.lackIf(breakPhases, id, "the enemy's break phase");
++  if (!process.env.STAGES_OUTSIDE) gaps.lackIf(openingShield ?? numberShield, id, "the enemy's shield that lets no damage through");
++  if (!process.env.STAGES_OUTSIDE) gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
++  if (!process.env.STAGES_OUTSIDE) gaps.lackIf(teamBuff, id, "the stage's buff on the team");
++  if (!process.env.STAGES_OUTSIDE) gaps.lackIf(stageStagger, id, "the stage's own Stagger on the enemy");
+   gaps.rest(rest, "enemy", id);
+ }
+diff --git a/packages/lean/src/core.ts b/packages/lean/src/core.ts
+index 48b95789..3100b711 100644
+--- a/packages/lean/src/core.ts
++++ b/packages/lean/src/core.ts
+@@ -258,7 +258,7 @@ export class LeanCore {
+ 
+ /** What the core is asked, as it reads it (border.rs Order). */
+ export function orderOf(seeds: readonly number[], by: Player, { energy, record = false, looks = false, endState = false }: How): object {
+-  if ("rules" in by) return { seeds, energy, by, record, looks, endState };
++  if ("rules" in by || "seen" in by) return { seeds, energy, by, record, looks, endState };
+   const { presses, onlyWhatStarts = false, buffsAt = [] } = by;
+   const planned = { presses: presses.map(([frame, skill]) => [frame, skill]), onlyWhatStarts, buffsAt };
+   return { seeds, energy, by: { presses: planned }, record, looks, endState };
+diff --git a/scripts/probes/lean/log-on-core.ts b/scripts/probes/lean/log-on-core.ts
+new file mode 100644
+index 00000000..6bd5c3aa
+--- /dev/null
++++ b/scripts/probes/lean/log-on-core.ts
+@@ -0,0 +1,212 @@
++// A logged fight's casts, as the old log check placed them, played on the lean core at their frames, and its hits
++// compared with the log's beside the old engine's (round 136's prototype: docs/design/lean-core-stage5.md).
++//   node scripts/probes/lean/log-on-core.ts <id…> [--quiet] [--list] [--out=<file>] [--bare]
++//     [--no-pins] [--no-stagger] [--no-holds] [--no-cuts] [--no-choices] [--no-crits] [--no-control] [--no-keep]
++// STAGES_OUTSIDE=1: also enemies with a stage's rules, which are left out of the core; the old check's stage factors count.
++import { Attr, parseReactionEvent, type TimelineScenario } from "@efsim/engine";
++import { loadGameData } from "@efsim/data";
++import { devFixtures, fixtureData, frameOf, hitsOf, logBuffReplay, loggedChoices, loggedStagger, unaidedScenario } from "@efsim/logs";
++import { appendFileSync } from "node:fs";
++const off = (what: string) => process.argv.includes("--no-" + what) || process.argv.includes("--bare");
++const quiet = process.argv.includes("--quiet");
++const out = process.argv.find((x) => x.startsWith("--out="))?.slice(6);
++import { LeanCore, compileFight, energyAtStart, type Landing } from "@efsim/lean";
++
++const list = process.argv.includes("--list");
++const ids = process.argv.slice(2).filter((x) => !x.startsWith("--"));
++const data0 = loadGameData();
++const NO_ATTACKS = 1e8;
++/** How far a logged hit may lie from the core's landing. */
++const NEAR = 15;
++const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
++const bare = (s: string) => s.replace(/chr_\d+_/g, "");
++type Zones = Record<string, number>;
++const factor = (z: Zones) => z.atk! * z.attributeBonus! * z.damageBonus! * z.amp! * z.susceptibility! * z.damageTaken! * z.resistance! * z.multiplicative!;
++const ZONE: Record<string, [string, number]> = { atk: ["atk", 1], attribute: ["attributeBonus", 1], damageBonus: ["damageBonus", 1], amp: ["amp", 1], susceptibility: ["susceptibility", 1], damageTaken: ["damageTaken", 1], ignoreResistance: ["resistance", 0.01], critRate: ["critRate", 1], critDamage: ["critDamage", 1], artsIntensity: ["artsIntensity", 0.01], multiplicative: ["multiplicative", 1] };
++const raise = (z: Zones, zone: string, amount: number) => { z[zone] = zone === "multiplicative" ? z[zone]! * (1 + amount) : z[zone]! + amount; };
++
++for (const id of ids) {
++ try {
++  const [{ short, fx }] = devFixtures({ ids: [id] }) as [ReturnType<typeof devFixtures>[number]];
++  const data = fixtureData(data0, fx);
++  const t0 = performance.now();
++  const replay = logBuffReplay(data0, fx).replay;
++  const t1 = performance.now();
++  const records = await hitsOf(() => data0, id);
++  const made = replay.made;
++  const controlled = made.find((m) => m.cast.kind === "basic" && !m.cast.teammate)?.cast.operator;
++  const full = unaidedScenario(data, fx, controlled);
++  const before = replay.beforeLog ?? [];
++  const lead = Math.max(0, ...before.map((b) => -frameOf(b.start)));
++  const scenario: TimelineScenario = {
++    team: full.team, target: full.target, durationFrames: full.durationFrames + lead + 30, rotation: [],
++    options: { crit: "distribution", teammateAttacks: true },
++    ...(controlled ? { controlled } : {}), ...(full.startEnergy ? { startEnergy: full.startEnergy } : {}),
++  };
++  const { model, names, ctx } = compileFight(data, scenario);
++  const m = model as { operators: { openingDelay: number; attackDelay: number }[]; hits: { class: number }[]; classes: { start: Zones; ofStatus: boolean }[] };
++  for (const o of m.operators) Object.assign(o, { openingDelay: NO_ATTACKS, attackDelay: NO_ATTACKS });
++  const def = ctx.enemy.levels[scenario.target.level - 1]![Attr.Def] as number;
++  const defence = def >= 0 ? 1 / (1 + data.constants.efficiencyOfDEF * def) : 2 - Math.pow(0.99, -def);
++  const baseAtk = new Map([...ctx.panels].map(([op, p]) => { const a = ((p as { panel?: unknown }).panel ?? p) as { atk: { operatorBase: number; weaponBase: number } }; return [op, (a.atk.operatorBase + a.atk.weaponBase) * defence]; }));
++  // What the kits give themselves the core has already, though the old check reads some of it from the log's listing.
++  const ofKits = new Set([...ctx.kits.values()].flatMap((k) => (k.buffs ?? []).flatMap((b) => { const g = (b as { gameBuff?: string | readonly string[] }).gameBuff; return g === undefined ? [] : typeof g === "string" ? [g] : [...g]; })));
++  const number = (operator: string, skill: string) => names.skills.findIndex((s) => s.id === skill && names.operators[s.operator] === operator);
++  const seen: { frame: number; rank: number; what: unknown }[] = [];
++  const say = (frame: number, rank: number, what: unknown) => { seen.push({ frame: lead + Math.max(-lead, Math.round(frame)), rank, what }); };
++  const opOf = (operator: string) => names.operators.indexOf(operator);
++  const presses: [number, number | null][] = [];
++  let swaps = 0, teammate = 0, notMade = 0;
++  let last = controlled;
++  const hitNumbers = (operator: string, skill: string, hit: string) => names.hits.flatMap((h, i) => (h.operator === operator && h.skillId === skill && h.hitId === hit ? [i] : []));
++  let pinned = 0;
++  const landingsOf = (c: { operator: string; landings: readonly { hitId: string; nth: number; frame: number; ref: string }[] }, skill: string) => (off("pins") ? [] : (c.landings ?? []).flatMap((x) => hitNumbers(c.operator, skill, x.hitId).map((hit) => {
++    pinned += 1;
++    const crit = fx.hits[Number(x.ref)]?.crit;
++    return { hit, nth: x.nth, at: lead + x.frame, crit: off("crits") || typeof crit !== "boolean" ? null : crit };
++  })));
++  for (const b of before) { presses.push([lead + frameOf(b.start), number(b.operator, b.skillId)]); say(frameOf(b.start), 1, { cast: { skill: number(b.operator, b.skillId), byItself: false, keepsPrevious: false, landings: landingsOf(b as never, b.skillId) } }); }
++  for (const x of made) {
++    const skill = number(x.cast.operator, x.skillId);
++    const followUp = ctx.kits.get(x.cast.operator)?.skills.find((s) => s.skillId === x.skillId)?.followUpOnly;
++    if (skill < 0 || followUp || x.cast.expires) { notMade += 1; continue; }
++    if (x.cast.teammate) teammate += 1;
++    if (x.cast.kind === "basic" && !x.cast.teammate && x.cast.operator !== last) { swaps += 1; last = x.cast.operator; if (!off("control")) say(x.frame, 1, { control: opOf(x.cast.operator) }); }
++    presses.push([lead + Math.max(0, x.frame), skill]);
++    say(Math.max(0, x.frame), 1, { cast: { skill, byItself: x.cast.teammate === true, keepsPrevious: x.cast.keepPrevious && !off("keep"), landings: landingsOf(x.cast as never, x.skillId) } });
++    if (x.cast.cutAt !== undefined && !off("cuts")) say(Math.max(x.frame + 1, x.cast.cutAt), 0, { end: opOf(x.cast.operator) });
++  }
++  presses.sort((a, b) => a[0] - b[0]);
++  const enemy = (model as { enemy: { staggerBar: number; staggeredFrames: number } }).enemy;
++  let breaks = 0;
++  if (!off("stagger")) {
++    enemy.staggerBar = 1e9;
++    // Each run of moments whose hits list Stagger, from the hit that emptied the bar.
++    const state = loggedStagger(fx).staggerState;
++    const empty = fx.hits.filter((h) => h.poise?.bar === 0).map((h) => ({ frame: frameOf(h.t), operator: h.operator }));
++    let run: { from: number; to: number; by: string } | null = null;
++    const close = (calm: number) => { if (run) { breaks += 1; say(run.from, 3, { break: [opOf(run.by), lead + Math.max(run.to + 1, run.from + enemy.staggeredFrames)] }); if (calm < 800000) say(Math.max(run.from + 2, calm), 0, { bar: 1e9 }); run = null; } };
++    let closed = -1;
++    for (const x of state) {
++      if (x.through !== undefined) {
++        const by = empty.filter((e) => e.frame <= x.frame + 1 && e.frame > closed && e.frame >= x.frame - 120).at(-1);
++        run ??= { from: by?.frame ?? x.frame, to: x.through, by: by?.operator ?? fx.hits.find((h) => frameOf(h.t) >= x.frame)!.operator };
++        run.to = Math.max(run.to, x.through);
++      } else { if (run) closed = x.frame; close(x.frame); }
++    }
++    close(Infinity);
++  }
++  const holds = off("holds") ? [] : (replay.hiddenHolds?.holds ?? []);
++  for (const h of holds) say(h.frame, 0, { hold: [h.frames, false] });
++  for (const p of fx.pauses ?? []) if (!off("holds")) say(frameOf(p.at), 0, { hold: [frameOf(p.ms), true] });
++  const choices = off("choices") ? [] : loggedChoices(data, fx).flatMap((c) => { const t = names.triggers.findIndex((x) => x.owner === c.owner && x.id === c.trigger); return t < 0 ? [] : [{ trigger: t, from: c.from + lead, to: c.to + lead, option: c.option }]; });
++  seen.sort((a, b) => a.frame - b.frame || a.rank - b.rank);
++  const by = { seen: { seen: seen.filter((x) => x.frame <= scenario.durationFrames).map((x) => [x.frame, x.what]), choices } } as never;
++  const core = new LeanCore(model, "checked");
++  core.playOne(1, by, { energy: energyAtStart(names, scenario) });
++  const t2 = performance.now();
++  const report = core.playOne(1, by, { energy: energyAtStart(names, scenario), record: true, looks: true });
++  const t3 = performance.now();
++  const landings = (report.statistics.record?.landings ?? []).map((l) => ({ ...l, frame: l.frame - lead }));
++  const keyOf = (l: Landing) => {
++    if ("hit" in l.source) { const h = names.hits[l.source.hit]!; return `${h.operator}|${h.skillId}|${h.hitId}`; }
++    const c = names.classes[l.source.status]!;
++    return `${names.operators[c.operator]}|reaction:${c.kind}|${c.element}`;
++  };
++  const byKey = new Map<string, { l: (typeof landings)[number]; taken: boolean }[]>();
++  for (const l of landings) byKey.set(keyOf(l), [...(byKey.get(keyOf(l)) ?? []), { l, taken: false }]);
++  const tally = { plain: 0, matched: 0, noOld: 0, noCore: 0, coreFit: 0, near1: 0, near5: 0, old1: 0, old5: 0, both: 0, onlyOld: 0, onlyCore: 0 };
++  let sumLog = 0, sumOld = 0, sumCore = 0, logOnly = 0;
++  const why = new Map<string, number>();
++  const missing = new Map<string, number>();
++  const lines: string[] = [];
++  const shifts: number[] = [];
++  for (const r of records) {
++    const value = r.graded?.logged ?? r.value;
++    const fits = r.class === "plain" || r.class === "assumed";
++    if (r.class === "plain") tally.plain += 1;
++    if (r.verdict === "match") tally.matched += 1;
++    if (!r.landing) { tally.noOld += 1; continue; }
++    const reaction = parseReactionEvent(r.event);
++    const key = reaction ? `${r.operator}|${r.landing.skillId}|${reaction.element}` : `${r.landing.operator}|${r.landing.skillId}|${r.landing.hitId}`;
++    const at = frameOf(r.t);
++    const free = (byKey.get(key) ?? []).filter((x) => !x.taken && Math.abs(x.l.frame - at) <= NEAR).sort((a, b) => Math.abs(a.l.frame - at) - Math.abs(b.l.frame - at))[0];
++    if (!free) {
++      tally.noCore += 1;
++      if (fits) why.set(`no landing: ${bare(key)}`, (why.get(`no landing: ${bare(key)}`) ?? 0) + 1);
++      lines.push(`${(r.t / 1000).toFixed(2)} ${key} ${value} (${r.class}): no landing in the core; its landings near: ${(byKey.get(key) ?? []).map((x) => x.l.frame).filter((f) => Math.abs(f - at) < 90).join(",")} against ${at}`);
++      continue;
++    }
++    free.taken = true;
++    const l = free.l;
++    shifts.push(l.frame - at);
++    // The damage formula again outside the core: the class's start, the core's raises, and what only the log shows.
++    const cls = m.classes["hit" in l.source ? m.hits[l.source.hit]!.class : l.source.status]!;
++    const z = { ...cls.start };
++    for (const x of l.raises) raise(z, x.zone, x.amount);
++    const was = factor(z) * (cls.ofStatus ? z.artsIntensity! : 1);
++    // A buff the presses can't tell of (who was healed): as the log lists it, in place of the core's.
++    const unjudged = (x: (typeof l.raises)[number]) => typeof x.by === "object" && replay.unjudgedKitBuffs.has(`${names.buffs[x.by.buff]!.owner}:${names.buffs[x.by.buff]!.id}`);
++    Object.assign(z, cls.start);
++    for (const x of l.raises) if (!unjudged(x)) raise(z, x.zone, x.amount);
++    const extra = (r.landing.modifiers ?? []).filter((x) => /^log buff|^stage/i.test(x.source) || (process.env.STAGES_OUTSIDE && !x.kitBuff && !/^stat panel|^Corrosion|^Breach|^Electrification|^Stagger|^Link/i.test(x.source)));
++    void ofKits;
++    if (extra.length) logOnly += 1;
++    for (const x of extra) { const [zone, per] = ZONE[x.zone] ?? ["", 0]; if (zone) raise(z, zone, x.value * (zone === "atk" ? baseAtk.get(r.operator)! : per)); }
++    const now = factor(z) * (cls.ofStatus ? z.artsIntensity! : 1);
++    const plain = l.without_crit * (now / was);
++    const crit = plain * (1 + z.critDamage!);
++    const readings = r.crit === true ? [crit] : r.crit === false ? [plain] : [plain, crit];
++    const ok = (x: number) => Math.abs(x - value) <= 1.01;
++    const best = readings.reduce((a, b) => (Math.abs(b - value) < Math.abs(a - value) ? b : a));
++    const old = r.verdictReading ?? r.landing.exact;
++    if (ok(best)) tally.coreFit += 1;
++    const offBy = Math.abs(best / value - 1), oldBy = Math.abs(old / value - 1);
++    if (ok(best) || offBy <= 0.01) tally.near1 += 1; if (ok(best) || offBy <= 0.05) tally.near5 += 1; if (oldBy <= 0.01) tally.old1 += 1; if (oldBy <= 0.05) tally.old5 += 1;
++    if (ok(best) && fits) tally.both += 1;
++    if (ok(best) && !fits) tally.onlyCore += 1;
++    if (!ok(best) && fits) tally.onlyOld += 1;
++    sumLog += value; sumOld += old; sumCore += best;
++    if (!ok(best)) {
++      const STATUS = ["breach", "corrosion", "electrification", "stagger"];
++      // A buff's value and how often, so that a layer too many shows as well.
++      const count = (all: string[]) => { const c = new Map<string, number>(); for (const x of all) c.set(x, (c.get(x) ?? 0) + 1); return c; };
++      const theirs = count((r.landing.modifiers ?? []).flatMap((x) => (x.kitBuff ? [`${x.kitBuff}`] : STATUS.filter((s) => x.source.toLowerCase().includes(s)).slice(0, 1))));
++      const ours = count(l.raises.filter((x) => !unjudged(x)).map((x) => (typeof x.by === "object" ? `${names.buffs[x.by.buff]!.owner}:${names.buffs[x.by.buff]!.id}` : x.by)));
++      const oldOnly = [...theirs.keys()].filter((x) => !ours.has(x));
++      const coreOnly = [...ours.keys()].filter((x) => !theirs.has(x));
++      const enemyThen = (r.landing.enemy ?? []).map((e) => `${e.status}${e.level}`).join(",");
++      void enemyThen;
++      if (fits) {
++        why.set(`value: ${bare(key)}`, (why.get(`value: ${bare(key)}`) ?? 0) + 1);
++        for (const x of oldOnly.map((y) => `− ${bare(y)}`).concat(coreOnly.map((y) => `+ ${bare(y)}`))) missing.set(x, (missing.get(x) ?? 0) + 1);
++        if (!oldOnly.length && !coreOnly.length) {
++          const sums = (all: [string, number][]) => { const c = new Map<string, number>(); for (const [k, v] of all) c.set(k, (c.get(k) ?? 0) + v); return c; };
++          const t2 = sums((r.landing.modifiers ?? []).filter((x) => x.kitBuff).map((x) => [`${x.kitBuff}`, x.zone === "atk" ? x.value * (baseAtk.get(r.operator) ?? 1) : x.value * ((ZONE[x.zone] ?? ["", 1])[1] || 1)] as [string, number]));
++          const o2 = sums(l.raises.filter((x) => typeof x.by === "object").map((x) => { const b = names.buffs[(x.by as { buff: number }).buff]!; return [`${b.owner}:${b.id}`, x.amount] as [string, number]; }));
++          const d = [...t2].filter(([k, v]) => o2.has(k) && Math.abs(o2.get(k)! - v) > 1e-3 * Math.max(1, Math.abs(v))).map(([k]) => k);
++          const what = d.length ? `amount of ${bare(d[0]!)}` : "same buffs and amounts";
++          missing.set(what, (missing.get(what) ?? 0) + 1);
++          if (!d.length) lines.push(`SAME ${key} log ${value} core ${best.toFixed(1)} × ${(best / value).toFixed(3)} raises ${l.raises.filter((x) => typeof x.by !== "object").map((x) => `${JSON.stringify(x.by)}/${x.zone}/${x.amount.toFixed(3)}`).join(" ")} old ${(r.landing.modifiers ?? []).filter((x) => !x.kitBuff).map((x) => `${x.source}/${x.zone}/${x.value.toFixed(3)}`).join("; ").slice(0, 300)}`);
++        }
++      }
++      lines.push(`${(r.t / 1000).toFixed(2)} ${key} crit ${r.crit} (${r.class}): log ${value}, old ${old?.toFixed(1)}, core ${best.toFixed(1)} (×${(best / value).toFixed(3)}), frames ${r.landing.frame} / ${l.frame}; − ${oldOnly.join(" ")} + ${coreOnly.join(" ")}`);
++    }
++  }
++  const n = records.length;
++  const free = [...byKey.values()].flat().filter((x) => !x.taken && x.l.frame <= frameOf(records.at(-1)!.t));
++  shifts.sort((a, b) => a - b);
++  const total = records.reduce((a, r) => a + (r.graded?.logged ?? r.value), 0);
++  const top = (x: Map<string, number>, k: number) => [...x].sort((a, b) => b[1] - a[1]).slice(0, k).map(([w, c]) => `${w} ×${c}`).join(", ");
++  if (out) appendFileSync(out, JSON.stringify({ short, n, ...tally, breaks, holds: holds.length, choices: choices.length, pinned, swaps, sumLog, sumOld, sumCore, freeDamage: free.reduce((a, x) => a + x.l.damage, 0), total, missing: Object.fromEntries(missing), ms: t3 - t2, oldMs: t1 - t0 }) + "\n");
++  if (quiet) { console.log(`${short}: ${n} hits, old plain ${pct(tally.plain, n)} matched ${pct(tally.matched, n)}; core ${pct(tally.coreFit, n)}, no landing ${tally.noCore}; damage ÷ log ${(sumCore / sumLog).toFixed(4)}; ${pinned} pins, ${breaks} breaks, ${holds.length} holds, ${choices.length} choices, ${swaps} swaps`); continue; }
++  console.log(`${short}: ${n} hits, ${presses.length} presses (${teammate} teammates' own attacks, ${notMade} left to the kit's triggers, ${swaps} control changes, ${before.length} before the log), ${replay.hiddenHolds?.holds?.length ?? 0} hidden holds in the old replay`);
++  console.log(`  old check: plain ${pct(tally.plain, n)}, matched ${pct(tally.matched, n)}, ${tally.noOld} hits without a landing`);
++  console.log(`  core: ${tally.coreFit} hits within ±1 (${pct(tally.coreFit, n)}), ${tally.onlyCore} of them the old check only assumes or misses; ${tally.onlyOld} the old check fits and the core doesn't, ${tally.noCore} without a landing; ${logOnly} hits take an effect only the log shows`);
++  console.log(`  damage of the hits both have: old ÷ log ${(sumOld / sumLog).toFixed(4)}, core ÷ log ${(sumCore / sumLog).toFixed(4)}; core landings no logged hit takes: ${free.length}, ${pct(free.reduce((a, x) => a + x.l.damage, 0), total)} of the damage`);
++  console.log(`  the core's landing against the logged frame (5, 25, 50, 75, 95%): ${[0.05, 0.25, 0.5, 0.75, 0.95].map((q) => shifts[Math.floor(q * (shifts.length - 1))]).join(" ")}; time: the old replay ${((t1 - t0) / 1000).toFixed(1)} s, the core ${(t3 - t2).toFixed(1)} ms`);
++  console.log(`  lost against the old check, by hit: ${top(why, 8)}`);
++  console.log(`  and by buff: ${top(missing, 8)}`);
++  if (list) for (const l of lines) console.log(`    ${bare(l)}`);
++ } catch (e) { console.log(`${id}: ${(e as Error).stack!.slice(0, 600)}`); }
++}
