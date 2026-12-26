@@ -180,6 +180,17 @@ describe("a hit's crits", () => {
     expect(credits["b buff:bonus on a"]).toBeGreaterThan(credits["a buff:own on a"] as number);
   });
 
+  it("are shared alike where a status's own are rolled", () => {
+    const rolled: More = { options: { crit: "distribution" }, durationFrames: 12 };
+    const hears = when("hears", { event: "hit", crit: true }, gives("own"));
+    const all = kits(2, 0.5);
+    const breaks = applies({ kind: "physicalStatus", status: "lift", forced: true });
+    const lifts = { a: { ...all.a, skills: { breaks }, triggers: [...(all.a?.triggers ?? []), hears] }, b: all.b as Kit };
+    const ofLift = Object.fromEntries(Object.entries(credited(lifts, [[0, "a.breaks"]], rolled)).filter(([key]) => key === "a status:lift on a"));
+    const mean = credited({ ...lifts, a: { ...lifts.a, triggers: all.a?.triggers ?? [] } }, [[0, "a.breaks"]], rolled);
+    expect(ofLift["a status:lift on a"]).toBeCloseTo(mean["a status:lift on a"] as number, 6);
+  });
+
   it("give no more than a rate of 100% does", () => {
     expect(total(credited(kits(2, 0), once)) / total(credited(kits(0.95, 0), once))).toBeCloseTo(1, 9);
     expect(credited(kits(2, 0), once)["b buff:bonus on a"]).toBeCloseTo(credited(kits(0.95, 0), once)["b buff:bonus on a"] as number, 9);

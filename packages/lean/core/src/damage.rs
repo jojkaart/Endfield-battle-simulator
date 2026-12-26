@@ -148,14 +148,15 @@ pub fn factor(model: &Model, class: ClassId, zones: &mut Zones, staggered: bool)
     zones.factor() * intensity
 }
 
-/// A status's own damage: never raised by what a cast used up.
-pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zones: Zones, can_crit: bool) {
+/// A status's own damage: never raised by what a cast used up. Whether it crit, which only somebody who hears it asks.
+pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zones: Zones, can_crit: bool) -> bool {
     let staggered = fight.stagger.staggered(fight.now);
     let damage = factor(model, status.class, &mut zones, staggered) * status.strength;
     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
     let crit_rate = zones.of(Zone::CritRate);
     let source = Source::Status(status.class);
     let raises = zones.raises;
-    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, seen: None, raises };
-    land(model, fight, strike);
+    let rolls = !model.listeners.status_crit[status.class.0].is_empty();
+    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls, seen: None, raises };
+    land(model, fight, strike)
 }

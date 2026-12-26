@@ -406,6 +406,24 @@ describe("Rossi's equipment kits", () => {
     expect(layers).toBe(kitHits + 1);
   });
 
+  it("Lupine Scarlet: under crit `distribution`, what rule lists play, a Lift's crit is rolled and adds its layer; without a trigger on crits nothing is rolled for it", () => {
+    const steps = [r("normal_skill"), r("normal_skill", 4 * 30)];
+    const seeds = Array.from({ length: 40 }, (_, i) => i + 1);
+    const lifted = seeds.map((seed) => {
+      const sc = scenario({}, "distribution");
+      const s = run({ ...sc, options: { ...sc.options, seed } }, steps, 6 * 30);
+      const [lift] = mine(s).filter((h) => h.skillId === "reaction:lift");
+      // Rolled: its damage is that of a crit or of none, no mean of both.
+      expect(lift?.critSpread).toBeUndefined();
+      expect(s.buffs.filter((b) => b.id === "wpn_sword_0022.layer")).toHaveLength(mine(s).filter((h) => h.crit).length);
+      return lift?.crit === true;
+    });
+    expect(new Set(lifted)).toEqual(new Set([true, false]));
+    // A trigger on the crits of a skill's hits alone (Seething Blood) never hears a status's: none to roll.
+    const plain = run(scenario({ weapon: { id: "wpn_sword_0011", level: 90, skillLevels: [9, 9, 9] }, gear: [] }, "distribution"), steps, 6 * 30);
+    expect(mine(plain).find((h) => h.skillId === "reaction:lift")?.critSpread).toBeDefined();
+  });
+
   it("Rapid Ascent: battle-skill and ultimate Physical DMG +0.42; DMG +0.98 against a Staggered enemy on every hit (interim: the data's reading)", () => {
     const ra = { weapon: { id: "wpn_sword_0011", level: 90, skillLevels: [9, 9, 9] } };
     const s = run(scenario(ra), [r("attack1"), r("normal_skill"), r("normal_skill")]);

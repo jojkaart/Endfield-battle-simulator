@@ -262,9 +262,11 @@ export function recordStatus(ctx: TimelineContext, st: TimelineState, events: re
     if (e.kind === "inflicted" || e.kind === "burstApplied") continue;
     const record: ReactionRecord = target !== undefined ? { ...e, target } : e;
     records.push(record);
-    // Every damaging event draws its crit roll (a tick that can't crit too: the stream doesn't depend on what crits).
+    // Every damaging event draws its crit roll (a tick that can't crit too: the stream doesn't depend on what crits);
+    // under `distribution` those a trigger on crits could act on, as a hit does (critMatters).
     let roll: number | undefined;
-    if (ctx.scenario.options.crit === "rolled" && dealsDamage(e)) ({ value: roll, state: next } = draw(ctx, next, "crit"));
+    const { crit } = ctx.scenario.options;
+    if ((crit === "rolled" && dealsDamage(e)) || (crit === "distribution" && statusCritMatters(ctx, e))) ({ value: roll, state: next } = draw(ctx, next, "crit"));
     // Corrosion's own hit comes before its status (eventDamage), so before what the status's application triggers ahead
     // of the forming hit's damage (3f78ceb15bc3 at 1334 and 46994 ms, 4a64e58e75ad at 4517 ms: Hot Work's Nature DMG,
     // created on the Corrosion, is on Arcane's hit that forms it, ×1.5, not on the Corrosion's own hit). Other reactions'
@@ -377,6 +379,15 @@ function critMatters(ctx: TimelineContext, e: BattleEvent): boolean {
     const { crit: _crit, ...on } = t.on;
     return eventMatches(on, e, owner, {}) && causeMatches(t.by, e, owner, t.on);
   });
+}
+
+/** The same of the own damage of a status (events.ts statusCritMatches); Combustion's ticks can't crit. */
+function statusCritMatters(ctx: TimelineContext, e: StatusEvent): boolean {
+  if (!ctx.critListeners || e.kind === "combustionTick") return false;
+  const reaction = eventReaction(e);
+  if (!reaction) return false;
+  const event: BattleEvent = { type: "status", frame: e.frame, operator: e.operator, event: e, fromKind: "none", crit: { element: reaction.element } };
+  return ctx.critListeners.some(({ owner, trigger: t }) => eventMatches(t.on, event, owner, {}) && causeMatches(t.by, event, owner, t.on));
 }
 
 /**

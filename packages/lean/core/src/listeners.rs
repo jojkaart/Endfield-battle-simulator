@@ -10,6 +10,8 @@ use serde::Deserialize;
 pub struct Listeners {
     /// By hit, then whether it crit.
     pub hit: Vec<[Vec<TriggerId>; 2]>,
+    /// By the class of a status's own damage that crit: the triggers on crits.
+    pub status_crit: Vec<Vec<TriggerId>>,
     /// By skill, then whether it was cast beside another.
     pub cast: Vec<[Vec<TriggerId>; 2]>,
     /// By the operator whose combo it is.

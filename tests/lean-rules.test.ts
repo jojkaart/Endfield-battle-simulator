@@ -2,7 +2,7 @@
 // every fight beside it and must agree. A press on frame 10 whose hit is at 5 lands on frame 15.
 // scans: packages/lean/
 import { describe, expect, it } from "vitest";
-import type { KitApplication, KitBuff, KitTrigger, StageSp } from "@efsim/engine";
+import { Attr, type KitApplication, type KitBuff, type KitTrigger, type StageSp } from "@efsim/engine";
 import { SHIELD_BROKEN, builtCore, type Seen } from "@efsim/lean";
 import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, watch, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
@@ -20,6 +20,9 @@ describe("damage", () => {
     const triggers = [when("sure", onCast("battle"), gives("sure")), when("crit", { event: "hit", crit: true }, { kind: "hits", hits: [hitOf("more")] }, { skill: "a.none" })];
     const landed = (crit: "distribution" | "expected") => play({ a: { skills: { strike, none: { kind: "battle", hits: [] } }, buffs, triggers } }, [[0, "a.strike"]], { durationFrames: 12, options: { crit } }).landed;
     expect([landed("distribution").length, landed("expected").length]).toEqual([2, 1]);
+    const lift: Act = { kind: "battle", hits: [{ applies: [{ kind: "physicalStatus", status: "lift", forced: true }] }] };
+    const lifted = (crit: "distribution" | "expected") => play({ a: { skills: { lift, none: { kind: "battle", hits: [] } }, buffs, triggers } }, [[0, "a.lift"]], { durationFrames: 12, options: { crit } }).landed;
+    expect([lifted("distribution").length, lifted("expected").length]).toEqual([4, 2]);
   });
 
   it("multiplies a hit by one more number while its condition holds, judged before the hit does anything", () => {
@@ -244,6 +247,71 @@ describe("the enemy's statuses", () => {
     const { landed, state } = play({ a: { skills } }, [[0, "a.fire"], [40, "a.take"]]);
     expect(landed.at(-1)).toEqual([45, "a.take 1", 3]);
     expect(state.statuses.infliction).toBeNull();
+  });
+
+  describe("whose own damage crits", () => {
+    const ALWAYS = { [Attr.CriticalRate]: 1 };
+    const layer = raises("layer", 0.5, { duration: 10, maxStacks: 9 });
+    const hears = (id: string, on: Partial<Extract<KitTrigger["on"], { event: "hit" }>> = {}) => when(id, { event: "hit", crit: true, ...on }, gives("layer"));
+    const skills = {
+      fire: applies(inflict("fire")),
+      cryst: applies(inflict("cryst")),
+      weak: applies({ kind: "vulnerable" }),
+      lift: applies({ kind: "physicalStatus", status: "lift" }),
+      breach: applies({ kind: "physicalStatus", status: "breach" }),
+    };
+    /** Everything crits, and each crit that is heard gives a layer. */
+    const layers = (presses: readonly (readonly [number, string])[], kit: Kit = { triggers: [hears("crit")] }, more = {}) =>
+      play({ a: { skills, buffs: [layer], panel: ALWAYS, ...kit } }, presses, { options: { crit: "distribution" }, ...more });
+    const ended = ({ state }: { readonly state: EndState }) => state.buffs.active.length;
+
+    it("tells a trigger on crits, a Lift's before the hit behind it lands", () => {
+      const { landed } = layers([[0, "a.weak"], [40, "a.lift"]], undefined, { durationFrames: 60 });
+      expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.weak 1"], [45, "a lift physical"], [45, "a.lift 1"]]);
+      // The first hit's layer raises the Lift's hit, and so does the Lift's own.
+      expect((landed[2]?.[2] as number) / (landed[0]?.[2] as number)).toBeCloseTo(2, 3);
+    });
+
+    it.each([
+      ["a reaction", [[0, "a.fire"], [40, "a.cryst"]], 3],
+      ["a Breach", [[0, "a.weak"], [40, "a.breach"]], 3],
+      ["a Shatter", [[0, "a.fire"], [40, "a.cryst"], [80, "a.weak"]], 5],
+      ["a burst, a while after its hit,", [[0, "a.fire"], [40, "a.fire"]], 3],
+    ] as const)("tells it of %s after the hit behind it", (_, presses, crits) => {
+      const played = layers(presses, undefined, { durationFrames: 100 });
+      expect(ended(played)).toBe(crits);
+      expect(played.landed).toHaveLength(crits);
+    });
+
+    it("lets a trigger's hit on the crit of the hit land without the layer of its reaction's crit", () => {
+      const extra = { kind: "hits", now: true, hits: [hitOf("extra", { frames: [0], damageType: "none" })] } as const;
+      const triggers = [hears("crit"), when("extra", { event: "hit", crit: true, kinds: ["battle"] }, extra, { skill: "a.none" })];
+      const { landed } = layers([[0, "a.fire"], [40, "a.cryst"]], { skills: { ...skills, none: { kind: "battle", hits: [] } }, triggers }, { durationFrames: 60 });
+      expect(landed.map(([, what]) => what)).toEqual(["a.fire 1", "a.none extra", "a.cryst 1", "a reaction cryst", "a.none extra"]);
+      // The layers of the first hit, its extra one and the second hit.
+      expect((landed[4]?.[2] as number) / (landed[0]?.[2] as number)).toBeCloseTo(2.5, 3);
+    });
+
+    it("tells no trigger that asks for the hit's skill, nor a teammate's, nor of a tick of Combustion", () => {
+      const presses = [[0, "a.cryst"], [40, "a.fire"]] as const;
+      const more = { durationFrames: 120 };
+      expect(ended(layers(presses, { triggers: [hears("crit")] }, more))).toBe(3);
+      expect(ended(layers(presses, { triggers: [hears("crit", { kinds: ["battle"] })] }, more))).toBe(2);
+      const teammates = play({ a: { skills, panel: ALWAYS }, b: { buffs: [layer], triggers: [hears("crit")] } }, presses, { options: { crit: "distribution" }, ...more });
+      expect(ended(teammates)).toBe(0);
+    });
+
+    it("lets the triggers on the status and on its crit act in the kit's order, before what either sets off", () => {
+      const more = (id: string, on: KitTrigger["on"], then = {}) => when(id, on, { kind: "gain", gains: [{ stack: "n", amount: 1 }] }, then);
+      const kit = { stacks: [{ id: "n", label: "n", max: 9 }], buffs: [layer, raises("late", 1)] };
+      const triggers = [more("burst", { event: "burst" }), when("late", { event: "stackAtLeast", stack: "n", atLeast: 1 }, gives("late"), { if: { buffLayers: "layer", atLeast: 3 } }), hears("crit")];
+      const { state } = layers([[0, "a.fire"], [40, "a.fire"]], { ...kit, triggers }, { durationFrames: 80 });
+      // Three layers, the burst's among them, by the time what its trigger gained is heard.
+      expect(state.buffs.active).toHaveLength(4);
+      // The burst's own layer too is there to be ended.
+      const ends = [hears("crit"), when("burst", { event: "burst" }, { kind: "endBuff", buff: "layer" })];
+      expect(ended(layers([[0, "a.fire"], [40, "a.fire"]], { triggers: ends }, { durationFrames: 80 }))).toBe(0);
+    });
   });
 
   it("holds the enemy's inflictions through a freeze, and not its reactions", () => {
