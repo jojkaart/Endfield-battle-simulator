@@ -55,6 +55,9 @@ right by the general rule: measured again, one hold-out fight still gets worse
 ([diff](../tried/2026-12-25-zhuangfy-attack2-flight.diff)). Taking the field
 `detached` off Tangtang's waterspouts made six logs worse: they are a
 trigger's hits, and the log placement alone read it there; they say `launch` 0.
+So does the made-over Laevatain of the synchronized loop's slow test, whose hits no
+cut ever took: on her real ones that search finds no exact loop within 12 rounds
+(beams 6 and 8), as before this round with her projectiles in flight.
 The 60 s timelines of the Estella and the Typhoeus-Perlica team lost 5 and 17%
 to steps that no longer fit; a search from nothing found worse ones, so the
 repaired ones stay.
