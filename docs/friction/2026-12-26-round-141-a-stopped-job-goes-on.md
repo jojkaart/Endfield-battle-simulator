@@ -22,6 +22,9 @@ Three points, by worth. The first is a fault on main that concerns every job und
 - **Why it helps:** what goes on takes a thread, may write its output over that of the run started in its place, and holds up
   whoever needs that lock, while `--status` says it is free.
 
+Closed by round 145, 92d396a8: a stop ends everything the job started, then the ticket goes (scripts/stop-started.ts).
+`--no-fork` alone would have reached the command and nothing it started.
+
 ## 2. `with-lock --each` can't be told how many of its jobs may run at once
 
 - **What happened:** the brief allowed me one or two lanes of three. `--each` queues the next line as soon as the one before
@@ -31,6 +34,8 @@ Three points, by worth. The first is a fault on main that concerns every job und
 - **Files:** scripts/lock-each.ts, scripts/with-lock.ts, tests/testlock-hold.test.ts
 - **Weight:** 1
 - **Why it helps:** a round with three agents gives lanes in its briefs, and a batch of long searches is what `--each` is for.
+
+Closed by round 145, eb133ca3: `--lanes <n>`.
 
 ## 3. A page ranks teams by gaps that are luck, and a fill doesn't say so
 
@@ -46,6 +51,8 @@ Three points, by worth. The first is a fault on main that concerns every job und
 - **Weight:** 1
 - **Why it helps:** the pages are what the owner chooses an operator by. Worth doing before the fast lists are searched again
   (roadmap step 7), not after.
+
+Closed by round 145, 3fa7b856: named after a fill and by `--check`, those between a table's rows as well.
 
 ## What worked well
 

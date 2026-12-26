@@ -22,6 +22,7 @@ import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process"
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { endRun, startRun } from "./runstate.ts";
+import { stopStarted } from "./stop-started.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -65,11 +66,11 @@ export async function doneJob(job: string, note: string | undefined, body: (run:
   const onSignal = (sig: Sig) => {
     if (stopping) return;
     stopping = true;
-    // TERM whatever the signal: a background child ignores INT. Then wait for them (a few seconds at most), so the
-    // cleanups run after they stopped writing (snapshots puts the files back) and they don't linger as zombies.
+    // The steps with all they started, before the cleanups: those put files back (snapshots) and release the lock
+    // (holdLock). Then their exits are waited for, so they don't linger as zombies.
     const running = [...children].filter((c) => c.exitCode === null && c.signalCode === null);
     const exited = running.map((c) => new Promise<void>((r) => c.once("exit", () => r())));
-    for (const c of running) c.kill("SIGTERM");
+    stopStarted();
     process.stderr.write(`${job}: stopped by ${sig}\n`);
     void Promise.race([Promise.all(exited), new Promise<void>((r) => setTimeout(r, STOP_WAIT_MS))]).then(() => {
       for (const c of cleanups) {
