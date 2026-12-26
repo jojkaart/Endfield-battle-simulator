@@ -20,9 +20,8 @@ export interface RolloutEdits {
   readonly rollouts: number;
 }
 
-/** The edits the list's own fights speak for, on every start, other fights in every round; `cues`: what their conditions can be made of; `price`: a point of complexity's. */
-export function rolloutEdits(data: GameData, runs: SearchRuns, starts: readonly Fight[], list: ResolvedRuleList, cues: readonly PolicyCue[], round: number, price: number): RolloutEdits {
-  const first = FIRST_SEED + FIGHTS * (round - 1);
+/** The edits the list's own fights speak for, FIGHTS from the seed `first` on, on every start; `cues`: what their conditions can be made of; `price`: a point of complexity's. */
+export function rolloutEdits(data: GameData, runs: SearchRuns, starts: readonly Fight[], list: ResolvedRuleList, cues: readonly PolicyCue[], first: number, price: number): RolloutEdits {
   const samples = starts.flatMap((start, s) => runs.rollouts(start, list, cues, FIGHTS, first).flatMap((fight, i) => fight.map((sample) => ({ ...sample, fight: `${s}:${i}` }))));
   const proposals = proposeRules(data, list, cues, samples, { weight: 1 / sampledShare(runs.settings.seconds * FPS), most: MOST_EDITS, price });
   return { proposals, samples, fights: starts.length * FIGHTS, moments: new Set(samples.map(({ fight, frame }) => `${fight} ${frame}`)).size, rollouts: samples.length };

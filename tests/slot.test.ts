@@ -12,9 +12,10 @@ import slotCommand from "../packages/cli/src/commands/slot.ts";
 import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
 import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
+import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
-import { MARGIN, carried, inSlot, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
+import { carried, inSlot, marginFor, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 // The next test file runs in the same worker with the same modules (vitest.config.ts: isolate false), guided.ts holding
@@ -201,13 +202,15 @@ describe("the roster", () => {
 
 describe("what is said of the gaps", () => {
   it("ahead and behind only beyond the margin, and everyone who could be the best", () => {
-    const rows = [["Old", 100], ["A", 100 * (1 + MARGIN) + 5], ["B", 100 * (1 + MARGIN) + 1], ["C", 100 * (1 + MARGIN) - 1], ["D", 100 * (1 - MARGIN) - 1]] as const;
-    expect(verdictLines(rows.map(([label, dps]) => ({ label, dps: [dps - 10, dps + 10] }))).slice(0, 4)).toEqual([
-      "Ahead of Old: A +10.0%, B +6.0%.",
-      "Can't tell from Old: C +4.0%.",
-      "Behind Old: D −6.0%.",
-      "Best: A; can't tell from B.",
-    ]);
+    const rows = [["Old", 100], ["A", 110], ["B", 106], ["C", 104], ["D", 94]] as const;
+    const said = (margin: number) => verdictLines(rows.map(([label, dps]) => ({ label, dps: [dps - 10, dps + 10] })), margin).slice(0, -1);
+    expect(said(0.05)).toEqual(["Ahead of Old: A +10.0%, B +6.0%.", "Can't tell from Old: C +4.0%.", "Behind Old: D −6.0%.", "Best: A; can't tell from B."]);
+    expect(said(0.08)).toEqual(["Ahead of Old: A +10.0%.", "Can't tell from Old: B +6.0%, C +4.0%, D −6.0%.", "Best: A; can't tell from B, C."]);
+  });
+
+  it("the casual player's searches end closer together than those of any other, of whom none but the fast one was measured", () => {
+    // As the command reads --player.
+    expect(["casual", "tight", undefined, "logs"].map((player) => marginFor(readPlayer(player)))).toEqual([0.05, 0.1, 0.1, 0.1]);
   });
 });
 
@@ -427,6 +430,19 @@ describe("the run", () => {
       expect(begun).toEqual(first.slice(3, 5));
       expect(() => slotTable(data, { ...question, player: PLAYER_PROFILES.casual }, out)).toThrow(/another question/);
     });
+  });
+
+  it("with other luck its searches and all it chooses by are other fights, the table the same", () => {
+    const firsts = (luck?: number) => {
+      begun = [];
+      search(ruleLess);
+      const played = deals({ Perlica: 1.2, Mimino: 1 });
+      inFolder((out) => slotTable(data, { ...question, ...(luck !== undefined && { luck }) }, out));
+      return { luck: [...new Set(begun.map(({ options }) => options?.luck))], played: new Set(played.mock.calls.map(([, , , first = 1]) => first)) };
+    };
+    expect(firsts()).toEqual({ luck: [undefined], played: new Set([1, COMPARE_SEED, 9001]) });
+    vi.restoreAllMocks();
+    expect(firsts(2)).toEqual({ luck: [2], played: new Set([200_001, 200_000 + COMPARE_SEED, 9001]) });
   });
 
   it("one that goes on under other code goes by what its lists deal now, not by what they dealt", () => {

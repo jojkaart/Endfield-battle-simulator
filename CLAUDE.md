@@ -559,8 +559,8 @@ long it takes, no lock, taken up again where it was stopped; two searches
 each, two more for whoever is within 10% of the operator as they are, round 133; the
 owner's operators and builds in examples/roster.json, a changed build
 changed there or in the file it names, then wherever tests/examples.test.ts
-finds an older copy, its `OTHER_GEAR` the reasons for another; a gap under 5% is "can't
-tell"; round 125); many forms of a list: `efsim rules <scenario>
+finds an older copy, its `OTHER_GEAR` the reasons for another; a gap under 5% for the casual player, 10% for any other, is "can't
+tell", and so between two teams' searched lists: docs/design/rules.md "How much of it is luck"; round 141); many forms of a list: `efsim rules <scenario>
 --forms <file>` (docs/design/rules.md "Many lists in one file": a line
 a rule, a form another one with a rule changed; round 130); `--json`: the
 per-seed rows, and with one list the report's RulesRecord, which
@@ -585,7 +585,7 @@ the guided search is measured by whole searches at both commits' code, `node
 scripts/probes/planning/guided-ab.ts --cases <names> --out <file>` here
 and through at-commit at the base (finished, weakened and bare lists; both
 final lists on 96 fresh seeds, each search's CPU; one search is mostly
-chance, so 20 lists and more; round 113); `--guided` walks: after a round
+chance, so 20 lists and more, or the same with other luck, `--luck 0,1,2`; round 141); `--guided` walks: after a round
 that keeps nothing it plays every list a step away (`--rounds <n>`: the quick
 search without it), and without a rules file it begins with the team's best
 simple lists; several starts, a probe's too, go through cli searchstarts.ts,

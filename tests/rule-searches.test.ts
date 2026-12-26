@@ -280,6 +280,30 @@ describe("what the guided search keeps", () => {
     });
   });
 
+  it("is judged on other fights with other luck, each of its own, and confirmed on the same", () => {
+    /** The first of the seeds of each time it plays or tries something, with a kept edit in a wide round and in the one after. */
+    const firsts = (luck?: number) => {
+      vi.restoreAllMocks();
+      const better = (list: RuleList) => (list.opener.length === 1 ? 0.1 : 0) + (Array.isArray(list.rules[0]?.do) && list.rules[0].do.length > 1 ? 0.05 : 0);
+      dealing((list) => better(list));
+      const options: GuidedOptions = { ...few, confirmSeeds: 32, maxSeeds: 32, checkSeeds: 2, ladder: 0, walk: true, ...(luck !== undefined && { luck }) };
+      const { rounds, check, verify, final } = guidedSearch(data, given, ultimateAlone, options);
+      const compared = compareGuided(data, given, [{ file: "a", list: final.list }], options);
+      expect(rounds.filter(({ kept }) => kept).length).toBe(2);
+      expect([check?.gain, verify?.first]).toEqual([expect.closeTo(0.15, 9) as number, 2001]);
+      // One seed alone is an example check's (exampleChecks).
+      return { played: vi.mocked(SearchRuns.prototype.play).mock.calls.flatMap(([, , seeds, first = 1]) => (seeds === 1 ? [] : first)), tried: vi.mocked(SearchRuns.prototype.rollouts).mock.calls.map(([, , , , first]) => first), rounds: rounds.map(({ first }) => first), compared: compared.first };
+    };
+    const [usual, other] = [firsts(), firsts(2)];
+    const moved = (first: number) => first + 200_000;
+    /** The check's, the confirmation's. */
+    const stay = new Set([1001, 2001]);
+    expect([...stay, 1, 11001].filter((first) => !usual.played.includes(first))).toEqual([]);
+    expect(other).toEqual({ played: usual.played.map((first) => (stay.has(first) ? first : moved(first))), tried: usual.tried.map(moved), rounds: usual.rounds.map(moved), compared: moved(usual.compared) });
+    expect(usual.tried[0]).toBe(5001);
+    expect(firsts(0)).toEqual(usual);
+  });
+
   it("is no list whose guard asks more than it brings", () => {
     const isGuarded = (list: RuleList) => JSON.stringify(list).includes('"since"');
     const cuts = (list: RuleList) => (list.rules.length > 1 && !isGuarded(list) ? [{ ...cut, rule: 1 }] : []);

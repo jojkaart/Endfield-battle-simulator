@@ -4,9 +4,38 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 498 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 499 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 141: how much of a search's result is luck
+
+Goal: a search always ends the same way, and nobody knew how far another run of luck would have ended. So which gaps
+between teams, operators and lists mean anything?
+
+**How it was measured.** `GuidedOptions.luck` moves every seed a search decides on, never those of its confirmation; 0
+is the search of before, bit for bit (one whole walked search at both commits: the same edits, list and DPS on every seed). Some 40 whole
+searches of ten questions and five runs of `efsim slot`, about six hours of one thread, scored on seeds nothing was chosen on.
+
+**What came out** (docs/design/rules.md "How much of it is luck"):
+
+- From a finished list a search ends within 1.4% whatever the luck (spread 0.6%). From nothing the spread is 1.8% for the
+  casual player and 4.4% at 0.3 s, where two ends were up to 12.8% apart.
+- A row's gap in `efsim slot` moves by 2.7% (casual) and 5.4% (0.3 s) when it is asked again. Its margin is twice that:
+  5% stays for the casual player, 10% for any other.
+- Paired numbers of given lists (a page's "-stronger" rows, a rule left out) don't depend on it.
+- One of the lists found is 11% better than the page's: Akekuri's in Wulfgard's slot at 0.3 s, which brings her level with
+  Arcane and Liino. It is in scripts/probes/planning/found-round-141/; the page names it and keeps its numbers, for its
+  lists are searched again after round 138.
+
+**One improvement of the search.** From nothing it now goes twice from the three best simple lists, with other luck: 1.2%
+short of the best found instead of 2.6%, for 616 s instead of 426. Six lists once cost 553 s and gained nothing. The
+numbers are of three lucks a question, the pairs of them not independent.
+
+**Not done:** the same for `efsim slot`'s close rows, which would double its hour.
+
+**Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
+to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
 
 ## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
 
@@ -369,55 +398,3 @@ line that names several reports as point numbers, so the outcomes were written b
 It is in no backlog: once, and the draft is read anyway.
 
 **Next:** the roadmap's steps; the backlog's points 1 and 2 are small and first.
-
-## 2026-12-26: Round 133, A: one search from several starts that walks on
-
-Goal: one search that finds a team's rotation well, for everyone who needs one. Until now a guided search stopped at the
-best list near its first one, and every round built "several starts, then a walk" by hand.
-
-**What there is now** (docs/design/rules.md "Where a search begins", "The walk", "Who fits this slot"):
-
-- `efsim rules --guided` *walks*: after a round that keeps nothing it plays every list a step away, on seeds of their own,
-  and ends when that finds nothing. `--rounds n` is the quick search it was. Without a rules file it begins with the best
-  three of the team's simple lists; several lists get a quick search each, and the best one's goes on.
-- `efsim slot` gives the operator as they are, and whoever is no more than 10% behind them, two more searches: from the
-  simple lists, and a walk from their best list.
-- Both and the probe team-parts.ts take their starts from one place, cli searchstarts.ts. neighbour-walk.ts is gone.
-- `GuidedResult.given` names the list a result is held against; `ResolvedRuleList` is a list with ids, another type than one
-  with names.
-
-**What it brings:**
-
-- 31 whole searches at both commits' code, on 96 fresh seeds: +1.6 ± 0.7% DPS and 3.8 points plainer. From finished lists
-  +0.5%, from weakened ones +6.6%. A search takes 170 s of CPU, before 48.
-- `slot` against lists of hours by hand, 20 rows of three teams: the mean shortfall went from 3.0 to 1.5%. In Wulfgard's slot
-  of Ink Melt, tight: Akekuri −4.6 → −1.5%, Liino −10.3 → −6.1%. The team it wasn't tuned on, Typhoeus's: Kay casual −2.8 →
-  −0.5%, nothing worse.
-- The whole roster takes about 45 min on Ink Melt, 26 of them the first two searches. Gilberta in Wulfgard's slot went from
-  −8.9% to +1.5% by her two further ones.
-
-**The code review** found nothing that blocks. What changed for it:
-
-- The round after a wide one plays new seeds, not those its candidates were picked on. As good (−0.1 ± 0.3% over the 16
-  lists it touches), for a fifth less CPU.
-- `slot`'s "close" is measured from the incumbent, against whom the verdict is given, not from the best row. Pogranichnik
-  beside Si went from −2.0% to +0.9% on Mimino: still "can't tell".
-- A walk refuses fewer than 32 confirm seeds or more than 100; a team the core can't play is refused before its simple lists
-  are ranked; several searches no longer play the winner's rounds twice.
-- A wide round's own gain is about a quarter too high, for it counts the seeds it picked on. The docs say which numbers are
-  the honest ones; the rule stays.
-
-**Tried and dropped:** confirming a wide round's best on 96 seeds (six lists: three the same, +0.3, −0.5 and −4.3%, 18% more
-CPU). Simple lists among the starts of slot's first two searches: Gilberta ended 15.5% short, for one that dealt more kept
-her search from the list that ends higher.
-
-**Left open:**
-
-- *Liino in Wulfgard's slot, tight: still 6.1% behind the list made by hand* (77,020 against 82,053). The walk ends at 77,300
-  to 78,500 from two starts and at 73,100 to 74,200 from two others. The hand list differs by several things at once: her
-  battle skill unless her own combo is lit, her ultimate held for 150 SP, Si's and Laevatain's ultimates only while a state
-  holds. A walk takes one step at a time, each worth its bar by itself, and got to none of these; that they only pay
-  together is a guess. Gilberta in Mimino's slot, casual, is 8.1% behind; not looked into.
-- A better precise list for the owner's Gilberta team is kept in scripts/probes/planning/found-round-133/, not in the
-  examples: the owner has been asked.
-- Theme 23 of the backlog (an unconfirmed search leaves what was good): not done, no weight left.

@@ -1,0 +1,18 @@
+{
+  "$schema": "../../../../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Akekuri, Ardelia, for the player with fast reactions; found by efsim slot's searches in round 141 with the luck they always have. Against examples/variants/ink-melt-akekuri-precise.rules.json, both starts: +11.1% at a reaction of 0.3 s (256 seeds from 51001), +11.9% at 0.2 s and +5.3% at 0.5 s (64 from 52001), 10 points harder; 3.9% worse for the casual player. The example checks pass. Played by hand by nobody yet.",
+  "opener": [{"operator": "Laevatain", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Laevatain"}, {"not": {"combo": "Laevatain"}}]}, "do": [{"operator": "Laevatain", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "combo"}]},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"status": "corrosion"}, {"sp": {"below": 250}}]}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"stagger": {"below": 85}}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Ardelia"}, {"ultimate": "Ardelia"}]}, "do": [{"operator": "Ardelia", "cast": "combo"}, {"operator": "Ardelia", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "battle"}]},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}},
+    {"when": {"sp": {"below": 250}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"all": [{"sp": {"atLeast": 100}}, {"not": {"status": "combustion"}}]}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}}
+  ]
+}

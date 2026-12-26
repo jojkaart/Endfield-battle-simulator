@@ -144,8 +144,13 @@ DPS over 300 s, both starts, 512 seeds from 400001, against Wulfgard's list abov
 |---|---|---|---|
 | **Arcane** (P0, WILL) | **67,830<!--arcane casual-->** (+15.6% ± 0.2<!--arcane/list casual-->) | 70,688<!--arcane logs--> (+14.6% ± 0.2<!--arcane/list logs-->) | **81,706<!--arcane-fast tight-->** (+20.4% ± 0.2<!--arcane-fast/list tight-->) |
 | **Liino** (P0) | **66,111<!--liino casual-->** (+12.7% ± 0.3<!--liino/list casual-->) | 68,948<!--liino logs--> (+11.8% ± 0.2<!--liino/list logs-->) | **80,983<!--liino-fast tight-->** (+19.3% ± 0.2<!--liino-fast/list tight-->) |
-| Akekuri (P5) | 64,354<!--akekuri casual--> (+9.7% ± 0.2<!--akekuri/list casual-->) | 66,865<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 74,112<!--akekuri-fast tight--> (+9.2% ± 0.2<!--akekuri-fast/list tight-->) |
+| Akekuri (P5) | 64,354<!--akekuri casual--> (+9.7% ± 0.2<!--akekuri/list casual-->) | 66,865<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 74,112<!--akekuri-fast tight--> (+9.2% ± 0.2<!--akekuri-fast/list tight-->); [a list 11% better](../../scripts/probes/planning/found-round-141/ink-melt-akekuri-precise.rules.json) is known |
 | Wulfgard (P5) | 58,679<!--list casual--> | 61,669<!--list logs--> | 67,865<!--list tight--> |
+
+**At 0.3 s the three are about level**: with the list round 141 found, not on this page yet,
+Akekuri is as far ahead of Wulfgard as Arcane and Liino. A gap between two of them means
+something from about 5% for a casual player and 10% at 0.3 s
+([why](../design/rules.md#how-much-of-it-is-luck-round-141)).
 
 Each has a list for the casual player (played as in the logs too) and one for fast
 reactions: [Arcane's](../../examples/variants/ink-melt-arcane.rules.json) and
@@ -213,7 +218,8 @@ her ultimate), Frontiers' damage bonus and SP.
 ### Everyone else in the slot (2026-12-26)
 
 `efsim slot` over the whole roster (docs/design/rules.md "Who fits this slot"): two to four
-searches each, 64 seeds, both starts, against the best list it has for Wulfgard. Under 5% it can't tell.
+searches each, 64 seeds, both starts, against the best list it has for Wulfgard. Under 5% (casual) and
+10% (at 0.3 s) it can't tell. Akekuri's better list (above) isn't in it.
 
 | In the slot | Casual | At 0.3 s |
 |---|---|---|

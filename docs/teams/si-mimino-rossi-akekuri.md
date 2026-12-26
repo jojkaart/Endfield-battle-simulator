@@ -606,13 +606,16 @@ DPS over 300 s, both starts, 512 seeds from 400001, against Mimino's:
   SP. Holding the field for Rossi's ultimate is what helps both players.
 - **Gilberta has been first with every list tried**, in rounds 86, 98, 106,
   118 and 126. How far first depends on the lists.
-- **Pogranichnik and Perlica** are both ahead of Mimino for a casual player,
-  Pogranichnik by more; for a fast one Perlica is, and Pogranichnik is about level with
-  Mimino.
+- **What can't be told**: a gap under 5% for a casual player or under 10% for a fast one,
+  for another search can turn it round
+  ([why](../design/rules.md#how-much-of-it-is-luck-round-141)). So for a fast player only
+  Gilberta is surely ahead of Mimino.
+- **Pogranichnik** is ahead of Mimino for a casual player; Perlica is too close to tell,
+  and for a fast player both are.
   Pogranichnik's fast list is the hardest of the five
   (complexity 72<!--pogranichnik-fast complexity-->, the others at most 61<!--gilberta-fast complexity-->). His build has Thermite Cutter without
   dupes.
-- **Arcane** is second for both players. Until round 135 the row had Arcane behind
+- **Arcane** is second for both players, for a fast one by too little to be sure. Until round 135 the row had Arcane behind
   Mimino: the build was a wrong copy of the owner's, with more Intellect than Will,
   which makes Arcane play another way. The owner's keeps Intellect just below Will;
   the lists press Arcane's combo and ultimate, never the battle skill. The fast list
@@ -669,8 +672,8 @@ lists gain as much.
 | 26 | Fluorite (P5) | −14.74% ± 0.85 | | | |
 | 27 | Laevatain (P0) | −34.95% ± 1.10 | | | an artefact; −11.46% ± 0.94 without her ultimate |
 
-Mimino, Xaihi, Wulfgard, Da Pan and the Endministrator are close to one
-another (the 6th to 10th places are nearly a tie).
+One search each, at fast reactions: a gap under 10% can't be told, so of the places only Gilberta's
+and those from Ardelia down stand against Mimino.
 
 **What the slot needs, and why Mimino falls short.** Rossi deals over
 half of the damage and lives on SP. Mimino's battle skill takes a net 50
