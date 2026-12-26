@@ -75,6 +75,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stopStarted } from "./stop-started.ts";
 import { printHelp } from "./usage.ts";
 import { LOCK_KINDS, type LockKind, type Past, type Ticket, type TicketAnswers, describeTicket, estimateWait, expectedMs, historyReport, jobLabel, keyOf, mayGo, minutes, whatIfSideLane, overdueMs, overdueNote, overrunning, pastOf, queueOrder, runSchedule, same, sideLaneHolders, startedAt, waitingFor } from "./lockqueue.ts";
 
@@ -562,7 +563,8 @@ const SIGNALS = { SIGINT: 2, SIGTERM: 15, SIGHUP: 1 } as const;
  * Runs a command under the lock: waits for its turn in the queue (with heartbeat lines through `say`, stderr by
  * default), then runs it under its lane's flock(s) with EFSIM_TEST_LOCK_HELD=1; without a lock to take, just the
  * command. Returns the exit status (1 when it failed to start). Asynchronous, so a signal (a `timeout`, Ctrl-C, the
- * Bash tool stopping a background job) is handled: the ticket is released, the command (if running) gets the same signal, `EFSIM-DONE <done> killed` is
+ * Bash tool stopping a background job) is handled: the command (if running) is ended with all it started
+ * (stop-started.ts), the ticket is released only then, `EFSIM-DONE <done> killed` is
  * printed on stdout (`doneTo` "stderr": there) when `done` names the job, and the process exits with 128 + the
  * signal's number.
  */
@@ -570,11 +572,10 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
   const lock = testLockFile();
   const env = { ...(opts.env ?? process.env), EFSIM_TEST_LOCK_HELD: "1" };
   const w = lock ? new Waiter(lock, command, opts) : undefined;
-  let child: ChildProcess | undefined;
   let claimed: number | undefined;
   const onSignal = (sig: keyof typeof SIGNALS) => {
+    stopStarted();
     w?.finish(claimed);
-    if (child && child.exitCode === null) child.kill(sig);
     const queued = claimed === undefined && w !== undefined;
     const where = queued ? ` (in the queue after ${minutes(Date.now() - w.mine.arrival)}: nothing ran; queued again within ${minutes(PLACE_KEPT_MS)}, it keeps its place)` : "";
     if (opts.done) (opts.doneTo === "stderr" ? process.stderr : process.stdout).write(`EFSIM-DONE ${opts.done} killed${where}\n`);
@@ -603,7 +604,7 @@ export async function runLockedAsync(command: readonly string[], opts: LockOptio
     claimed = w ? w.markRunning() : Date.now();
     const [cmd, ...args] = (w ? w.chain(command) : [...command]) as [string, ...string[]];
     return await new Promise<number>((done) => {
-      child = spawn(cmd, args, { cwd: opts.cwd ?? ROOT, stdio: "inherit", env });
+      const child = spawn(cmd, args, { cwd: opts.cwd ?? ROOT, stdio: "inherit", env });
       child.on("error", () => done(1));
       child.on("exit", (code) => done(code ?? 1));
     });

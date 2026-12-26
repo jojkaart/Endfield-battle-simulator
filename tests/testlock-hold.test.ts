@@ -3,7 +3,7 @@
 // (testlock.ts holdLock, one ticket held across its suites) and keeps a budget (premerge.ts Budget), ending "partial"
 // rather than killed.
 
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -113,6 +113,40 @@ describe.skipIf(!hasFlock)("holdLock: one ticket across several commands", () =>
     expect(history.map((p) => p.key)).toEqual(["premerge:suites test+logs"]);
     await hold.release(); // a second release (a signal's cleanup after the end) adds nothing
     expect(readFileSync(`${lock}.history.jsonl`, "utf8").trim().split("\n")).toHaveLength(1);
+  }, testTimeout(30_000));
+
+  // Round 145: a stopped search went on without a ticket. The job here is a process that starts another and passes no
+  // signal on (npm, npx); that one takes 0.6 s to end, and says so.
+  const inner = (said: string) => `const f = require("node:fs"); process.on("SIGTERM", () => setTimeout(() => { f.appendFileSync(${JSON.stringify(said)}, " ended"); process.exit(); }, 600)); setInterval(() => {}, 1000); f.writeFileSync(${JSON.stringify(said)}, String(process.pid))`;
+  const job = (said: string) => ["-e", `require("node:child_process").spawn(process.execPath, ["-e", ${JSON.stringify(inner(said))}], { stdio: "inherit" })`];
+  it.each([
+    ["with-lock", (said: string) => [join(import.meta.dirname, "../scripts/with-lock.ts"), "--name", "stopped", "--kind", "single", process.execPath, ...job(said)]],
+    ["a job that holds the lock over its steps", (said: string) => {
+      const file = join(dir, "job.mjs");
+      writeFileSync(file, `import { doneJob } from ${JSON.stringify(join(import.meta.dirname, "../scripts/done-line.ts"))}; import { holdLock } from ${JSON.stringify(join(import.meta.dirname, "../scripts/testlock.ts"))};
+await doneJob("test-hold", undefined, async (run, register) => { await holdLock(["steps"], { kind: "premerge", who: "test", register }); return run([process.execPath, ...${JSON.stringify(job(said))}]); });`);
+      return [file];
+    }],
+  ])("%s, stopped: all it started ends before its ticket goes, and nothing else does", async (_name, args) => {
+    const said = join(dir, "said");
+    const beside = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"]);
+    const stopped = spawn(process.execPath, args(said), { env: process.env, stdio: "ignore" });
+    const exit = new Promise((done) => stopped.once("exit", done));
+    const tickets = () => readdirSync(queueDir(lock)).filter((f) => f.endsWith(".json")).length;
+    try {
+      while (!existsSync(said) || readFileSync(said, "utf8") === "") await new Promise((r) => setTimeout(r, 50));
+      expect([lockedNow(), tickets()]).toEqual([true, 1]);
+      stopped.kill("SIGTERM");
+      while (tickets() > 0) await new Promise((r) => setTimeout(r, 10));
+      expect(readFileSync(said, "utf8")).toMatch(/^\d+ ended$/);
+      expect(await exit).toBe(143);
+      expect(lockedNow()).toBe(false);
+      expect([beside.exitCode, beside.signalCode]).toEqual([null, null]);
+    } finally {
+      beside.kill();
+      stopped.kill();
+      spawnSync("kill", ["-9", readFileSync(said, "utf8").split(" ")[0] as string]); // it, where the test failed
+    }
   }, testTimeout(30_000));
 
   // Round 84 (the round-80-slot-swap report point 5): 27 one-minute searches took 27 calls of the same line.
