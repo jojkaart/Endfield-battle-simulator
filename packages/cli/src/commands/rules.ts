@@ -111,7 +111,7 @@ export default command({
                                           next one tries every list a step away (1,000 and more), until that finds
                                           nothing either: 1 to 10 minutes. The final list goes to --out.
                                           Without a rules file it begins with the best simple lists of the team
-                                          (docs/design/rules.md "Where a search begins")
+                                          (docs/design/rules.md "Where a search begins"): 5 to 25 minutes
                 [--ladder]                The ladder of plainer lists under the final one goes on as long as a rung
                                           keeps 97% of its DPS (without: four rungs at most); told on fresh seeds
                                           from the plainest up, with the version to play (a point of complexity at

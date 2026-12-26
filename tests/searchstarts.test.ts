@@ -63,11 +63,19 @@ describe("the best start", () => {
     expect(played.mock.calls.map(([, , seeds]) => seeds)).toEqual([...sps.map(() => 3), ...Array<number>(8).fill(16)]);
   });
 
-  it("is told on other seeds with other luck, of the team's simple lists too", () => {
+  it("is told on other seeds with other luck", () => {
     const played = dealing(spOf);
     bestStarts(runs, startsOf([120, 150]), 1, undefined, 3);
-    expect(simpleStarts(data, runs, [scenario], 3).map(({ file }) => file)).toEqual(["simple list 1", "simple list 2"]);
     expect(new Set(played.mock.calls.map(([, , , first]) => first))).toEqual(new Set([300_001]));
+  });
+
+  it("without a list is one of the best simple ones, twice, each time told and searched from with other luck", () => {
+    const played = dealing(spOf);
+    const starts = simpleStarts(data, runs, [scenario]);
+    // Two of them are worth something else here.
+    expect(starts.map(({ file, luck }) => [file, luck])).toEqual([["simple list 1", 0], ["simple list 2", 0], ["simple list 3", 1], ["simple list 4", 1]]);
+    expect(new Set(played.mock.calls.map(([, , , first]) => first))).toEqual(new Set([1, 100_001]));
+    expect(simpleStarts(data, runs, [scenario], 3).map(({ luck }) => luck)).toEqual([6, 6, 7, 7]);
   });
 
   it("is none that a search has begun or ended with, in whatever words, and no two are the same", () => {
@@ -105,6 +113,16 @@ describe("a search from each of some lists", () => {
     expect(alone.rounds.some(({ wide, kept }) => wide !== undefined && kept !== null)).toBe(true);
     const found = ({ start, given, final, rounds, unfired, screenChecks, check, verify, checks, lacks }: typeof g) => ({ start, given, final, rounds, unfired, screenChecks, check, verify, checks, lacks: { ...lacks, lists: [...lacks.lists].sort() } });
     expect(found(g)).toEqual(found(alone));
+  });
+
+  it("searches from a list with the luck named beside it, and goes on with it", () => {
+    pressing();
+    const { file, g } = searchFromEach(data, scenario, [{ file: "a", list: waiting(100), luck: 0 }, { file: "b", list: waiting(190), luck: 1 }], options);
+    expect(file).toBe("b");
+    const [own, other] = [1, 0].map((luck) => guidedSearch(data, scenario, waiting(190), { ...options, luck }));
+    expect(g.start).toEqual(own?.start);
+    expect(g.rounds).toEqual(own?.rounds);
+    expect(g.rounds).not.toEqual(other?.rounds);
   });
 
   it("ends with that search where it isn't to walk", () => {

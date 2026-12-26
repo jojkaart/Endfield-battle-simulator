@@ -68,14 +68,27 @@ export function plainLists(data: GameData, team: readonly string[]): ResolvedRul
   return battles.flatMap((some) => [[...combos, ...ultimates, ...some], [...ultimates, ...combos, ...some]]).map((rules) => resolveRuleList(data, team, { opener: [], rules }));
 }
 
-/** Of the simple lists of a team, how many a search without a list of its own begins with. */
-const SIMPLE_STARTS = 3;
-/** The best of a team's simple lists, for searchFromEach; what the core can't play of the team is refused. */
-export function simpleStarts(data: GameData, runs: SearchRuns, fights: readonly TimelineScenario[], luck?: number): { readonly file: string; readonly list: ResolvedRuleList }[] {
+/** A list to search from under its name; `luck`: the search's (GuidedOptions.luck), where it isn't the options'. */
+interface From {
+  readonly file: string;
+  readonly list: RuleList;
+  readonly luck?: number;
+}
+
+/**
+ * Of the simple lists of a team, how many a search without a list of its own begins with, and how often, each time with
+ * other luck: twice from three ends 1.5% higher than once from six (docs/design/rules.md "How much of it is luck").
+ */
+const [SIMPLE_STARTS, TIMES] = [3, 2];
+/** The best of a team's simple lists, for searchFromEach; what the core can't play of the team is refused. `luck`: another whole number, other searches. */
+export function simpleStarts(data: GameData, runs: SearchRuns, fights: readonly TimelineScenario[], luck = 0): From[] {
   const lists = plainLists(data, (fights[0] as TimelineScenario).team.map(({ operator }) => operator));
   // Before they are ranked, which leaves out those it can't play.
   runs.refuse(fights, lists[0] as ResolvedRuleList);
-  return bestStarts(runs, lists.map((list) => ({ list, fights, words: "" })), SIMPLE_STARTS, undefined, luck).map(({ list }, i) => ({ file: `simple list ${i + 1}`, list }));
+  const starts = lists.map((list) => ({ list, fights, words: "" }));
+  return Array.from({ length: TIMES }, (_, i) => TIMES * luck + i)
+    .flatMap((its) => bestStarts(runs, starts, SIMPLE_STARTS, undefined, its).map(({ list }) => ({ list, luck: its })))
+    .map((start, i) => ({ file: `simple list ${i + 1}`, ...start }));
 }
 
 /** A guided search on the fight's one or two starts. */
@@ -86,17 +99,17 @@ export function searchFrom(data: GameData, [scenario, second]: readonly Timeline
 export const SECOND_START = "from zero energy";
 
 /** A quick guided search from each of some lists; the one that found most goes on, walking where the options say so (GuidedOptions.walk). From one list, the search the options say. */
-export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly { readonly file: string; readonly list: RuleList }[], options: GuidedOptions): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
+export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly From[], options: GuidedOptions): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
   // All of them before the first search, whose result a later refusal would lose.
   for (const { list } of lists) refuseSearch(data, scenario, list, options);
   const { out: _out, ladder: _ladder, assumptions: _assumptions, delays: _delays, ...quick } = options;
-  const found = lists.length === 1 ? [] : lists.map(({ file, list }, i) => {
+  const found = lists.length === 1 ? [] : lists.map(({ file, list, luck = options.luck }, i) => {
     options.progress?.(`search ${i + 1} of ${lists.length + 1}: a quick one from ${file}`);
-    return { file, g: guidedSearch(data, scenario, list, { ...quick, walk: false }) };
+    return { file, g: guidedSearch(data, scenario, list, { ...quick, walk: false, ...(luck !== undefined && { luck }) }) };
   });
   const compared = found.length > 0 ? compareGuided(data, scenario, found.map(({ file, g }) => ({ file, list: keptList(g) })), { ...options, ...(options.verifySeeds && { seeds: options.verifySeeds }) }) : null;
   const at = compared?.best ?? 0;
-  const { file, list } = lists[at] as (typeof lists)[number];
+  const { file, list, luck = options.luck } = lists[at] as From;
   if (compared) options.progress?.(`search ${lists.length + 1} of ${lists.length + 1}: on from ${file}'s`);
-  return { file, g: guidedSearch(data, scenario, list, { ...options, ...(found[at] && { from: found[at].g }) }), compared };
+  return { file, g: guidedSearch(data, scenario, list, { ...options, ...(luck !== undefined && { luck }), ...(found[at] && { from: found[at].g }) }), compared };
 }
