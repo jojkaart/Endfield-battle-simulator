@@ -99,6 +99,7 @@ const OTHER_GEAR: readonly { readonly teams: RegExp; readonly operators: readonl
   { teams: /^si-mimino-rossi-endmin(-zero)?$/, operators: ["Si", "Mimino", "Rossi", "Endministrator"], why: "placeholders the owner asked for (2026-12-19); -owner-gear has theirs" },
   { teams: /-new-gear/, operators: ["Si", "Rossi"], why: "what to farm next (docs/teams/si-mimino-rossi-akekuri.md)" },
   { teams: /^ink-melt/, operators: ["Si"], why: "efsim gear's pick for a team the owner doesn't play (docs/teams/ink-melt.md)" },
+  { teams: /^typhoeus-.*-new-gear/, operators: ["Typhoeus", "Arcane"], why: "what to farm next (docs/teams/typhoeus-arcane-liino-kay.md)" },
   { teams: /^typhoeus-arcane-int/, operators: ["Arcane"], why: "the logs' loadout for INT mode, which is what this variant asks" },
 ];
 
