@@ -75,11 +75,12 @@
 //                        beside: `with-lock --workers 3 --expect 3 npm run -s efsim -- gear-loop …`. A plain job (no
 //                        --kind, no --workers) whose record is under 10 min stays in the main lane and says so
 //        --exclusive     a timing run (npm run bench): no short job runs beside it
-//        node scripts/with-lock.ts --each <file> [--from <n>] [--out-dir <dir>] --name <prefix> [the options above]
+//        node scripts/with-lock.ts --each <file> [--lanes <n>] [--from <n>] [--out-dir <dir>] --name <prefix> [the options above]
 //                        many jobs from one call (round 84, scripts/lock-each.ts): each line of the file is one command
 //                        (no shell in it; blank and `#` lines skipped) and its own ticket `<prefix>-<n>` with these
 //                        options, its output in <dir>/<prefix>-<n>.log (default scratch/each/<prefix>/). The next line
-//                        queues only when the one before has its turn, so others' jobs go between them; `--at`'s code
+//                        queues only when the one before has its turn, so others' jobs go between them; single jobs so
+//                        take every lane that is free, and at most n with --lanes <n>, of all this call's; `--at`'s code
 //                        is the first line's for all. Ends `EFSIM-DONE <prefix> exit 0|1`, or `partial` (exit 75) when
 //                        a next line no longer fits in 110 min, under the Bash tool's limit: it names the first line
 //                        left, and the same call with --from <n> runs from there. A signal stops them all
@@ -323,6 +324,7 @@ export interface WithLockOptions {
   /** `--each <file>`: a file of commands in place of one, a ticket each (lock-each.ts), their logs in `--out-dir <dir>`. */
   each: string | undefined;
   from: number | undefined;
+  lanes: number | undefined;
   outDir: string | undefined;
 }
 
@@ -343,7 +345,7 @@ export function optionWords(o: WithLockOptions, at = o.at): string[] {
 
 /** Parses with-lock's options off the front of `argv` (mutated: the command is what is left). */
 export function parseOptions(argv: string[]): WithLockOptions {
-  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined, each: undefined, from: undefined, outDir: undefined };
+  const o: WithLockOptions = { kind: undefined, workers: undefined, batch: false, exclusive: false, name: "with-lock", at: undefined, patches: [], sets: [], keep: false, expect: undefined, each: undefined, from: undefined, lanes: undefined, outDir: undefined };
   while (argv[0]?.startsWith("--")) {
     const flag = argv.shift() as string;
     if (flag === "--kind") {
@@ -376,15 +378,16 @@ export function parseOptions(argv: string[]): WithLockOptions {
       if (!f || f.startsWith("--")) throw new Error(`${flag} takes a ${flag === "--each" ? "file of commands, one a line" : "folder"}`);
       if (flag === "--each") o.each = f;
       else o.outDir = f;
-    } else if (flag === "--from") {
-      o.from = Number(argv.shift());
-      if (!Number.isInteger(o.from) || o.from < 1) throw new Error("--from takes the number of a line of --each's file, 1 or more");
+    } else if (flag === "--from" || flag === "--lanes") {
+      const n = Number(argv.shift());
+      if (!Number.isInteger(n) || n < 1) throw new Error(`${flag} takes ${flag === "--from" ? "the number of a line of --each's file" : "how many of --each's lines may run at once"}, 1 or more`);
+      o[flag === "--from" ? "from" : "lanes"] = n;
     } else if (flag === "--keep") o.keep = true;
     else if (flag === "--") break;
     else throw new Error(`with-lock: unknown option ${flag}`);
   }
   if (o.at === undefined && (o.patches.length || o.sets.length || o.keep)) throw new Error(`with-lock: ${o.patches.length ? "--patch" : o.sets.length ? "--set" : "--keep"} goes with --at <ref>`);
-  if ((o.outDir !== undefined || o.from !== undefined) && o.each === undefined) throw new Error(`with-lock: ${o.from !== undefined ? "--from" : "--out-dir"} goes with --each <file>`);
+  if ((o.outDir ?? o.from ?? o.lanes) !== undefined && o.each === undefined) throw new Error(`with-lock: ${o.from !== undefined ? "--from" : o.lanes !== undefined ? "--lanes" : "--out-dir"} goes with --each <file>`);
   if (o.each !== undefined && argv.length) throw new Error(`with-lock: --each's commands are its file's lines: not with a command (${argv.join(" ")})`);
   return o;
 }
@@ -500,13 +503,14 @@ async function main(argv: string[]): Promise<number> {
       options: optionWords(options, ref),
       outDir: resolve(options.outDir ?? join(ROOT, "scratch", "each", name)),
       ...(options.from !== undefined ? { from: options.from } : {}),
+      ...(options.lanes !== undefined ? { lanes: options.lanes } : {}),
       ...(expect !== undefined ? { expected: expect } : {}),
     });
     process.stderr.write(`EFSIM-DONE ${name} ${failed ? "exit 1" : left ? "partial" : "exit 0"}\n`);
     return failed ? 1 : left ? PARTIAL : 0;
   }
   if (!argv.length) {
-    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --each <file> [--from <n>] [--out-dir <dir>] … | --status | --history [hours]\n");
+    process.stderr.write("usage: node scripts/with-lock.ts [--kind job|short|single|tests|premerge] [--workers <n>] [--expect <min>] [--exclusive] [--name <job>] [--batch] [--at <ref>|worktree [--patch <diff>]… [--set <file>:<CONST>=<value>]… [--keep]] <command> [args…] | --each <file> [--lanes <n>] [--from <n>] [--out-dir <dir>] … | --status | --history [hours]\n");
     return 2;
   }
   if (workers !== undefined && kind !== undefined && kind !== "single") throw new Error(`--workers declares a single-threaded job's threads: not with --kind ${kind}`);

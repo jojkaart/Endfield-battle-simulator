@@ -11,6 +11,8 @@
 // stops queueing once another line no longer fits its budget, ends "partial" and names the first line left, where
 // `--from <n>` goes on.
 //
+// Round 145 (the round-141 report point 2): `--lanes <n>` holds a sweep of long jobs to its share of the lock's three lanes.
+//
 // Usage: a library (scripts/with-lock.ts --each); no command of its own.
 
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
@@ -62,6 +64,8 @@ export interface EachOptions {
   /** with-lock's own options, the same for every line (no --name). */
   readonly options: readonly string[];
   readonly outDir: string;
+  /** How many lines may be queued or running at once (--lanes); as many as get a turn by default. */
+  readonly lanes?: number;
   /** The first line to run (--from), 1 by default. */
   readonly from?: number;
   /** Each line's expected run (--expect, ms), else its label's recorded runs. */
@@ -97,6 +101,7 @@ export async function runEach(o: EachOptions): Promise<{ readonly failed: number
   let longest = 0;
   let left = 0;
   for (const [i, words] of o.commands.entries()) {
+    while (running.size >= (o.lanes ?? Infinity)) await wait(o.pollMs ?? 1000);
     if (stopped || left) break;
     if (i + 1 < from) continue;
     const name = `${o.name}-${i + 1}`;

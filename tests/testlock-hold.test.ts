@@ -192,6 +192,17 @@ await doneJob("test-hold", undefined, async (run, register) => { await holdLock(
     await expect(runEach({ ...each, from: 3 })).rejects.toThrow(/--from 3: the file holds 2/);
   }, testTimeout(60_000));
 
+  it("with-lock --each runs no more lines at once than --lanes allows, where more would get a turn", async () => {
+    const times = join(dir, "times");
+    const say = `const f = require("node:fs"), add = (w) => f.appendFileSync(${JSON.stringify(times)}, w); add("<"); setTimeout(() => add(">"), 1500)`;
+    const each = { commands: [1, 2, 3].map(() => [process.execPath, "-e", say]), name: "lanes", options: ["--kind", "single", "--expect", "20"], outDir: join(dir, "logs"), pollMs: 50 };
+    expect(await runEach({ ...each, lanes: 1 })).toEqual({ failed: 0, left: 0 });
+    expect(readFileSync(times, "utf8")).toBe("<><><>");
+    rmSync(times);
+    await runEach(each);
+    expect(readFileSync(times, "utf8")).toContain("<<");
+  }, testTimeout(60_000));
+
   it("with-lock --each refuses a line that needs a shell, and gives each line the options but the name", () => {
     expect(eachCommands(`# x\n\nnode a.ts --rows "scratch/a b.json"\n  npm run -s efsim -- search x\n`)).toEqual([["node", "a.ts", "--rows", "scratch/a b.json"], ["npm", "run", "-s", "efsim", "--", "search", "x"]]);
     expect(() => eachCommands("node a.ts > scratch/x")).toThrow(/line 1: `>` needs a shell/);
@@ -204,6 +215,8 @@ await doneJob("test-hold", undefined, async (run, register) => { await holdLock(
     expect(() => parseOptions(["--out-dir", "d", "node", "x.ts"])).toThrow(/goes with --each/);
     expect(() => parseOptions(["--from", "2", "node", "x.ts"])).toThrow(/--from goes with --each/);
     expect(() => parseOptions(["--from", "0", "--each", "f.txt"])).toThrow(/1 or more/);
+    expect(parseOptions(["--each", "f.txt", "--lanes", "2"]).lanes).toBe(2);
+    expect(() => parseOptions(["--lanes", "2", "node", "x.ts"])).toThrow(/--lanes goes with --each/);
   });
 
   it("gives up the wait when its check says so, nothing held and its ticket gone", async () => {
