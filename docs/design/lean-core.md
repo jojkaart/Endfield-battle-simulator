@@ -578,7 +578,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | It is over the frame after that hit, so what the hit sets off still has it | casting.ts settleCastBuffs | test of the engine; the game's buff goes by its cast's id |
 | A battle skill or ultimate takes every Link | casting.ts castSkill | logs, Mechanics 7.6 |
 | A ticking buff's first tick doesn't have the buff, its last comes on the frame it ends | advance.ts | logs, Mechanics 8.3 |
-| A buff given while a stop runs waits for the rest of it, but one a combo's caster gives themself inside their own | `buff-in-stop`, `own-slowdown` | logs |
+| A buff given while a stop runs waits for the rest of it, a combo's own caster's too | `buff-in-stop` | logs |
 
 **The enemy's statuses**
 

@@ -3636,7 +3636,7 @@ or 16 stacks), cast when its AI decides; none of the seven logs shows one (their
 stops). If a shield comes back during a fight, note the time, the number on it and what emptied it.
 **Reply, e.g.:** `120: battle skill −1, ultimate −1, Final Strike −1`.
 
-### <a id="test-121"></a>121. Laevatain's combo: how soon can she attack after it? (ready, if you have Laevatain; one ZMDLogs upload; lower priority: up to 0.4 s per combo, one operator)
+### <a id="test-121"></a>121. Laevatain's combo: how soon can she attack after it? (ready, if you have Laevatain; one ZMDLogs upload; 3% of her team's DPS)
 
 **Why:** the data lets her next action start at her combo's frame 57 (about 1.9 s after the press), but in the logs
 her basic attack often comes sooner: inside Twilight (her ultimate) mostly at frame 42–45 (about 1.4–1.5 s), outside
@@ -3646,6 +3646,9 @@ release from a dodge-cancel (open-problems "Time gates" item 1).
 controlled: (1) outside Twilight, cast her combo and keep tapping the attack button, without dodging or jumping,
 until she attacks; do it three times. (2) The same during Twilight. Upload the fight to ZMDLogs; the log gives the
 gap to the frame.
+**Investigated:** round 143: her attack after 40 logged combos, each read by its own hit, against every other combo's:
+no rule fits hers and theirs, the data names no release, and four attacks come sooner than any candidate frame, as only
+a dodge or jump allows; the logs record neither.
 **Predictions:** the data: her attack starts about 1.9 s after the combo's press in both. The Twilight logs: about
 1.5 s in Twilight. If outside Twilight it is also 1.9 s, the logs' early attacks there were dodge-cancels (test 54).
 **Reply, e.g.:** `121: uploaded, no dodges; 3 outside, 3 in Twilight`.

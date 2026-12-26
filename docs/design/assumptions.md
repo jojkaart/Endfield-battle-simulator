@@ -95,31 +95,11 @@ did a growth some frames late.
 
 - `held`: (Laevatain's Twilight, created at her ultimate's frame 0, lasts 15 s after her own stop: every closed
   Twilight window in the logs ends later than 15 s from the press allows; Typhoeus's Hail of Arrows window created
-  inside Gilberta's and Arcane's stops, d9e59d0fb737) (2026-11-18)
+  inside Gilberta's and Arcane's stops, d9e59d0fb737) (2026-11-18). Its caster's own combo holds what it gives her too
+  (round 143; docs/open-problems.md "Rossi's combo Crit DMG window"): Rossi's crit buff and Si's ATK, both from their
+  combo's frame 0
 - `ultimates`: measured 2026-11-18 against held: development plain 50.0 → 49.8%, hold-out 66.1 → 65.9%, 11 development
   logs worse, 3 better
-
-## own-slowdown
-
-Round 30 (2026-12-01): Rossi's Moment of Blazing Shadow crit buff (buff_chr_0028_wulfa_combo_criticalrate, no log lists
-it) read from her crit hits' damage (×(C ± 0.5) / C off the replay's side), 32 windows in 13 development logs, against
-the replay's stops (scripts/probes/rossi/combo-crit-holds.ts); the listed buffs' runs against their holders' own
-slow-downs (scripts/probes/buffs/own-slowdowns.ts: barely tell the readings apart, the hidden holds absorb 0.4 s); the
-hold placement's agreement over the 85 development logs (dropped bounds and their asks per reading).
-
-- `created`: 1 of the 32 windows fits no hidden hold (8f32 85.30 s, off by 8 s: a refresh the replay makes); the hold
-  placement drops 355 bounds (asks 167.6 s; `holds` 357, 169.2 s), 3.6 s more hold over 85 logs. Measured at 9bb6a2f
-  against `holds`: development plain 83.2 → 83.1%, mean |damage error| 1.8 → 1.7% (802e −10.0 → −0.1%; 4d60, 7910,
-  9a80 better; c703 661 → 642 and 9555 273 → 252 plain, both a hold unit moved where the clocks place it more widely,
-  c627 −6); hold-outs plain 73.3 → 73.5%, mismatch 11.9 → 11.4%, mean |damage error| 7.4 → 7.0% (1 better, 2 worse);
-  earlier pending 86.5 → 86.3%
-- `holds`: 6 of the 32 windows end before the replay's expiry with no hidden hold at all (2fd9 29.18, 489c 99.90,
-  99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s: her crit hits ×0.750 there)
-- `spares`: the 32 windows as `created` (her combo_2 slow-downs inside them change none); the listed own buffs ask
-  more hold (median 0.10 → 0.63 s over 279 runs with their owner's slow-downs inside), the placement drops 359 bounds
-  (asks 183.3 s) with 23 s more hold, and the extra holds move other clocks (c703's Combustion ticks 0.1–0.37 s late,
-  00ae's Gilberta Susceptibility at another Vulnerable count): development plain 83.2 → 82.7% (00ae 705 → 599),
-  hold-outs mean |damage error| 7.4 → 6.8%, mismatch 11.5% (6 better, 6 worse)
 
 ## combo-reset
 
@@ -663,7 +643,7 @@ reading resamples it for the timeline (createContext) and the log tools' stop li
 withCurveReading). Simulations read it too.
 
 - `middle`: measured again 2026-12-03 (round 38, with Si's combo starts from their batched slashes:
-  docs/tried/2026-12-03-si-batched-combo-starts.diff; scratch/measure/2026-12-03T19-35-45's variant 1) against `guess`: verified plain
+  scratch/measure/2026-12-03T19-35-45's variant 1) against `guess`: verified plain
   78.9 → 76.7%, development 85.1 → 84.0% (13 better, 24 worse), hold-out 76.3 → 75.4%. Si's casts 8 frames earlier
   didn't make a later ramp fit, though db87's Laevatain (pressed 0.12 s before Si's combo at 40.90 s, her frame-13 hit
   logged at 42.00 s) and 6a02's Corrosion (a tick ahead at Si's slashes) ask for the world held longer there
@@ -682,7 +662,7 @@ at 40.90 s under `4f` and `plateau-0.7`, 40.78 s under `flat`).
   earlier pending 67.3 → 66.4%
 - `plateau-0.6`: (the world keeps combo-curve's: 0.01 to 40%); about 2.4 frames more on a 24-frame combo, in
   proportion to its length
-- `4f`: measured again 2026-12-03 (round 38, on Si's combo starts from their batched slashes, docs/tried/2026-12-03-si-batched-combo-starts.diff;
+- `4f`: measured again 2026-12-03 (round 38, on Si's combo starts from their batched slashes;
   scratch/measure/2026-12-03T19-35-45's variant 2) against `none`: verified plain 78.9 → 78.1%, development 85.1 →
   85.0% (6 better, 14 worse), hold-out 76.3 → 76.2%, earlier pending 86.8 → 85.6%
 - `plateau-0.7`: measured 2026-12-03 (the same run's variant 3) against `none`: verified plain 78.9 → 78.6%,
@@ -695,8 +675,8 @@ at 40.90 s under `4f` and `plateau-0.7`, 40.78 s under `flat`).
   replay's landings are pinned to the log, and the hold moves what of a cast isn't pinned, Zhuang Fangyi's strike_n
   stack on her clock (3aa6 21.26 and 32.90 s: the strike's `if` fails, and every later strike takes the one before's
   value), while her strike at 21.26 s after Arclight's combo lands where `none` puts it (−10 ms): not every
-  operator's cast is held more. `6f-episode` measured again 2026-12-04 (round 39, on the batch rule of
-  docs/tried/2026-12-03-si-batched-combo-starts.diff; scratch/measure/2026-12-04T04-14-08's variant 2) against the
+  operator's cast is held more. `6f-episode` measured again 2026-12-04 (round 39, on the batch rule of Si's
+  combos; scratch/measure/2026-12-04T04-14-08's variant 2) against the
   rule alone: verified unchanged, development plain 86.0 → 85.9% (7 better, 17 worse, 5 mixed), hold-out 76.0 →
   75.9%, |damage error| 3.7 → 3.8% (2 better, 7 worse), earlier pending 86.8 → 85.9%
 - `6f`: measured 2026-12-04 (round 39, the same run's variant 1, placement and replay both reading it) against the

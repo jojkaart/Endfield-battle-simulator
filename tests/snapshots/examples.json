@@ -433,18 +433,18 @@
   ]
  },
  "rossi-gilberta.scenario.json": {
-  "total": 1114540.057,
+  "total": 1120989.335,
   "hits": 170,
   "casts": 37,
   "perOperator": {
-   "chr_0028_wulfa": 1075836.136,
+   "chr_0028_wulfa": 1082285.414,
    "chr_0013_aglina": 38703.921
   },
-  "digest": "c1ad46602e53",
+  "digest": "b8ceda6d7a7e",
   "windows": [
    "16172c0a9390",
    "4a6745f1cc1b",
-   "a183a01dce9b",
+   "9ed653d7b2a0",
    "f6b4af1db592"
   ]
  },

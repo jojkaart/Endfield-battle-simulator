@@ -16,9 +16,9 @@
       "at": 5.7
     },
     "Endministrator": {
-      "why": "One fight against Maned Measure's jade orbs (40% too high, see Mimino). Without it 1.7%.",
+      "why": "One fight against Maned Measure's jade orbs (36% too high, see Mimino). Without it 1.7%.",
       "link": "docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18",
-      "at": 5.2
+      "at": 4.8
     },
     "Pogranichnik": {
       "why": "Two fights against Maned Measure's jade orbs (see Mimino). In a Tower 19 fight his first ultimate hit nothing, so the log doesn't show it, and the replay lacks its Shieldguards.",
@@ -106,9 +106,9 @@
       "at": 1.2
     },
     "Rossi": {
-      "why": "Noise; nothing known.",
-      "link": "docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08",
-      "at": 0.6
+      "why": "One Tower 21 fight, where the crit buff of her second combo ends just before the hits of her ultimate: a time stop the log doesn't show held it a little longer. Without it 0.5%.",
+      "link": "docs/open-problems.md#the-buff-clock-unlogged-world-holds-keep-buffs-past-their-end-2026-11-22-test-111",
+      "at": 1.6
     },
     "Typhoeus": {
       "why": "In one fight Xaihi's Amp starts 1.3 s late in the replay, after two arrow bursts that had it; in another, which of two enemies an arrow struck. Otherwise noise.",
@@ -129,7 +129,7 @@
   "stages": {
     "Boss rushes": { "why": "Mostly the operators in each fight, not the stages.", "link": "docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03", "at": 1.3 },
     "Hard stages (Agony)": { "why": "Fights against several enemies of one name. The replay knows the stage rules met so far, some of them with their start taken from the log.", "link": "docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06", "at": 1.8 },
-    "Towers": { "why": "Tower 22; without it 0.8%.", "link": "docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18", "at": 1.2 },
+    "Towers": { "why": "Tower 22, and one fight of Tower 21; without them 0.8%.", "link": "docs/open-problems.md#mimino-game-172-her-first-logs-batch-6-2026-12-18", "at": 1.4 },
     "dung02_minibossrush01_02": {
       "why": "One fight too high and one too low by their operators' errors; nothing of the stage's is known.",
       "link": "docs/open-problems.md#stages-that-err-one-way-what-round-38-found-2026-12-03",
@@ -163,6 +163,10 @@
     },
     "indie_battletower025_ex": { "why": "Noise; nothing known. The replay knows the stage's team buff.", "at": 0.9 },
     "indie_battletower015_ex": { "why": "Noise; nothing known.", "at": 0.6 },
-    "indie_battletower021_ex": { "why": "Noise; nothing known.", "at": 0.3 }
+    "indie_battletower021_ex": {
+      "why": "One fight, 13% too low: Rossi's crit buff ends just before the hits of her ultimate (see Rossi). Without it 0.4%. Nothing of the stage's.",
+      "link": "docs/open-problems.md#the-buff-clock-unlogged-world-holds-keep-buffs-past-their-end-2026-11-22-test-111",
+      "at": 1.4
+    }
   }
 }
