@@ -121,7 +121,12 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   can't play is refused before the first fight, in one line saying what to
   do instead (`CorePlayer.refuse`; docs/design/rules.md "What can't be
   played"; round 116); what a kept list misses is still
-  the old engine's; a table of `diagnose` or of `rules --contribution`
+  the old engine's, and so is the log check (round 138:
+  docs/design/lean-core-stage5.md); `efsim zmdlogs core <fixture>` plays
+  a log on the core beside it and names the first hit and the first state
+  the two part on; what the driver says to the core is what the log and
+  the placement show, never the old engine's states, and has a log that
+  loses something without it (tests/slow/watched-inputs.test.ts); a table of `diagnose` or of `rules --contribution`
   comes from what the core recorded (packages/lean diagnosis.ts,
   contribution.ts), its test on a fight small enough to count by hand
   (tests/lean-diagnosis.test.ts, tests/lean-contribution.test.ts);
@@ -1839,7 +1844,8 @@ complex to verify"):
   another file (copy-outputs.ts bringBack, round 84); many short jobs from
   one call: `with-lock --each <file> --name <prefix>`, a command a line,
   each its own ticket and log, the next queued when the one before has its
-  turn; it ends `partial` before the 2 h limit, and `--from <n>` runs what is
+  turn, `--lanes <n>`: at most n at once, where a brief gives lanes; it ends
+  `partial` before the 2 h limit, and `--from <n>` runs what is
   left (lock-each.ts); `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run

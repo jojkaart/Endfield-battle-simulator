@@ -4,9 +4,79 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 499 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 501 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 138: the lean core plays every kept log beside the old check, and both engines stay
+
+**Goal.** Stage 5's question, in one round: play every recorded fight on the
+lean core beside the old log check, look at where the two part, and decide by
+four numbers written down before whether the old engine can go.
+
+**The answer: no.** Over the 85 development logs that play, the core comes to
+82.3% of the hits exactly, the old check to 86.2%; three points were allowed.
+A fight's damage is 1.99% off against 1.19%, which would do; five operators
+are more than a point off, which wouldn't. The hold-outs say
+the same: 78.3 against 73.8% exact, 3.14 against 4.19% off.
+[What was asked, the numbers and what would reopen it](design/lean-core-stage5.md).
+
+**What was built.** A player in the core that is told what somebody saw of a
+fight (watched.rs), a driver that makes that from a log (packages/cli/src
+watchedlog.ts, watchedbuffs.ts, castpath.ts), and `efsim zmdlogs core`: per
+fight the exact hits of both, the first hit and the first buff, stack, status,
+SP or energy the two part on. It stays, as a second check of the core.
+
+**What the causes were.** About twenty: whatever parted the two first was
+something the driver had left out or said wrongly (who is controlled, a stage's
+SP, what a dive met, how long the log lists a buff, the levels of reactions,
+hits of a cut cast). No rule of either engine was wrong at one, but for one
+wrong in both: a status's own crit is heard by no trigger, and the logs show it
+is. That changes simulations, so it is round 142's, with a patch to begin from
+("Known model errors" 12 in [open-problems.md](open-problems.md)).
+
+**What nearly went wrong.** With more and more said the core rose from 77.6 to
+84.6% and met all four numbers. The review showed why: four of the things said
+were the old engine's own answers, read from its states, so the old engine was
+compared with itself. Without them the numbers are the ones above. Nor does the
+share of exact hits see SP, energy or the Stagger bar at all: with the core's
+SP gains switched off it doesn't move. `node scripts/lean.ts match` holds the
+core to the old engine there.
+
+**The order of two hits on one frame.** The logs contradict the core's about
+as often as not and know no better one: no kind of hit goes first by both the
+milliseconds and the Stagger bar. Turned round it moves the example lists by
+0.0 to 0.3%, one by 1.5%.
+
+**Decisions.** The driver may say what the log shows and the placement read
+from it, never what the old engine worked out; and what it says needs a log
+that loses something without it, or it goes. The rule lists play as before,
+every landing, and as fast. The counting that the decision needed is
+[kept as a patch](tried/2026-12-26-core-check-inputs-off.diff), not in the
+code.
+
+## 2026-12-26: Round 145: a stop that stops, and gaps no page should rank
+
+Goal: the three points of round 141's friction report.
+
+- **A stopped job ends with all it started.** The signal went to the direct child alone, `flock` or npx, and what that had
+  started went on without a ticket. scripts/stop-started.ts now finds every process under the stopped one, holds them still
+  until the list is whole, sends SIGTERM to each and waits for their ends; what is left after 5 s is killed. with-lock and
+  every job with a done line (premerge, smoke, snapshots: those that hold the lock over several steps) use it, and the
+  ticket goes only then.
+- **Why that and not a lock held while something runs:** Node doesn't hand the locked file on to what it starts, so under
+  npm or vitest the lock would have been free with half of the job running. And whoever stops a job wants it gone.
+- **Tried** on queue files of their own: `npm run efsim` in a guided search, the same in a copy (`--at`), `npx vitest` while
+  it built the core with cargo (16 processes), smoke, and a shell that ignores SIGTERM (gone after 5.1 s). Each time nothing
+  was left and the locks were free. Two tests hold it; both fail on the code before.
+- **What it can't do:** a with-lock ended by SIGKILL stops nothing, as before. The lock then stays held while its command
+  runs, though its ticket is gone.
+- **`with-lock --each --lanes <n>`** runs at most n of its lines at once.
+- **The team pages' script names the gaps no words should rank**, after a fill and with `--check`: between two teams, within
+  `marginFor`, a table's rows included. Today 21, eight on Ink Melt's page and 13 on Mimino's. It doesn't see a gap between
+  two pages.
+
+Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.
 
 ## 2026-12-26: Round 141: how much of a search's result is luck
 
@@ -318,83 +388,3 @@ how often the owner goes down, a question for the owner (the roadmap).
 [Test 53](in-game-tests.md#test-53) has its "Investigated" line: the logs
 can't decide it. The lists weren't searched again under hits, and the armor
 isn't in the patch.
-
-## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
-
-**Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
-[the backlog after round 133](friction-done/2026-12-26-backlog-after-round-133.md), each
-the simplest thing that settles it; then the two wrong builds point 7 found.
-
-**The points** (how each was closed stands under it in the backlog):
-
-- `with-lock --at` treats a scenario's `-zero` file as if the command had named it.
-- A gear candidates file, and a list handed to a command, may not name an unknown
-  operator.
-- `efsim gamedata enemy` lists the modifiers an enemy has from birth, each with its
-  loader or NOT READ. On the enemies the logs and examples fight, only Hard 31's
-  number shield is unread; for nine templates and five born buffs the files aren't
-  fetched ([roadmap-details.md](roadmap-details.md) has the globs).
-- A test holds the owner's builds together: `OTHER_GEAR` in tests/examples.test.ts says
-  why a team wears something else than [the roster](../examples/roster.json).
-- A guided search ends with its list at other delays.
-- `efsim slot` keeps the lists it began with and says what it cost. It keeps no
-  number: the review showed one report mixing what two codes had said.
-- A page's fill prints what its words may no longer fit: moved numbers, other lists,
-  turned rows, lists worth another search.
-
-**Two builds were wrong, one of them the roster's own.** Arcane had full artifice
-beside Si, Rossi and Akekuri, so Intellect above Will, another mode than the owner plays;
-Akekuri had two old pieces in the Estella team. Put right, their lists were searched
-again:
-
-- **Arcane is second for Mimino's slot**, not behind Mimino: +9.3% for the casual player
-  (before −2.8%), +8.5% at 0.3 s (before −6.1%), behind Gilberta's +12.7% and +15.1%. For
-  fast reactions `efsim slot` found a better list than a search from the list of the
-  other mode: a changed mode wants other starts, not only a longer search.
-- **The Estella list for everybody** cut Akekuri's ultimate short with Akekuri's combo in
-  nearly every fight at 0.3 s. The new one deals +3.5% for the casual player and as
-  much as before at 0.3 s (−0.5%); the one for fast reactions +3.6%, a stronger one beside it
-  +2.0% more. With the right gear the team deals less to a fast player than the page
-  said (49,636, before 52,169).
-
-**Dead ends.** Writing the 60 s timelines anew from the new lists gave less than the old
-ones with the one press left out that no longer starts, so those stay.
-
-**Left.** Pogranichnik's and Perlica's lists for Mimino's slot are of round 126, before
-today's search; `efsim slot` would say who is really behind Arcane.
-
-## 2026-12-26: Round 133: one friction backlog of 16 points, a roadmap of one screen
-
-**Goal:** the paperwork of round 133, docs only: docs/friction/ held 16 files with
-107 numbered points, and docs/roadmap.md, which every agent reads first, was 51 KB
-of "one screen".
-
-**Friction.** Each point was checked against the commits and the code. 58 were done,
-most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](friction-done/2026-12-26-backlog-after-round-133.md), for one
-change often settles several; 19 are dropped, each with its reason; one was done in
-part and one is no longer needed. The 16 files are in docs/friction-done/ with their
-outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
-them. How it was decided:
-
-- A point goes in only if it saves clearly more than it costs, or keeps a wrong number
-  from passing (the owner: complexity has to have a useful purpose). What was hit once
-  and costs a tool to prevent is dropped, not parked; nothing is parked any more.
-- The order is by worth: 1 to 9 are about numbers that can be wrong or misread without
-  a word, the first of them `with-lock --at`, which leaves a scenario's zero-energy file
-  behind and plays one start of two.
-
-**Roadmap.** Now 68 lines: what runs, ten steps in the order of the owner's focus, what
-waits for the owner. The log check on the new core is first (the finest check should
-judge the core we use, and every rule is written twice until then), then what a failed
-dodge costs and the one rule for what a stop holds, for rules come before lists and
-lists before pages. [roadmap-details.md](roadmap-details.md) went from 89 to 15 KB:
-it holds the open leads in the same order and links to the sections of
-open-problems.md for the log's own errors. What was done is out, the journal has it;
-the old text is `git show d4b2a98d:docs/roadmap-details.md`.
-
-**Problems:** the draft of `friction.ts outcomes` read the digits of dates in a From
-line that names several reports as point numbers, so the outcomes were written by hand.
-It is in no backlog: once, and the draft is read anyway.
-
-**Next:** the roadmap's steps; the backlog's points 1 and 2 are small and first.

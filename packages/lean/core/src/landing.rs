@@ -119,7 +119,8 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
         HitDamage::Later { hit: damage, after } => {
             let what =
                 Coming::Hit(ComingHit { hit: damage, read: Read::Consumed(consumed), brings_sp_of: None, ..coming });
-            fight.schedule.add(model, Due { frame: fight.now + after, clock: hit.operator, cast: None, what });
+            let frame = coming.seen.and_then(|seen| seen.damage).unwrap_or(fight.now + after);
+            fight.schedule.add(model, Due { frame, clock: hit.operator, cast: None, what });
             return false;
         }
         HitDamage::OnlyStagger => return false,
@@ -138,6 +139,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
         crit_rate: read.of(Zone::CritRate),
         crit_damage: read.of(Zone::CritDamage),
         rolls: hit.rolls,
+        seen: coming.seen.and_then(|seen| seen.crit),
         raises: read.raises,
     };
     land(model, fight, strike)

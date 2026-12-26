@@ -7,27 +7,28 @@ the [journal](journal.md), an error's evidence in
 holds is a line and a link here, never a copy. (Cut down on 2026-12-26; the
 long text of before: `git show d4b2a98d:docs/roadmap-details.md`.)
 
-## The lean core takes over the log check
+## Two engines, and a status's crit
 
-Stage 5 of [the migration](design/lean-core.md#the-migration), the last one.
-Whatever plays a rule list plays on the new core: the reports, the guided
-search, gear, the example checks. The log check, a single rotation
-(`efsim simulate`), the timeline search (stage 4's open part), some probes
-and tests still play on the old engine. [The plan](design/lean-core-stage5.md)
-(round 136): a driver outside the core can do it, with eight inputs told to
-the core; on a prototype 79% of the hits are exact against the old check's
-89%. Next: one round with both checks side by side, comparing their states,
-not only their hits; its section 5 is that round's brief and says by which
-numbers it decides.
+Round 138 played every kept log on the lean core beside the old check: not
+equal, so both engines stay ([the numbers and what would reopen
+it](design/lean-core-stage5.md)). Whatever plays a rule list plays on the
+new core; the log check, a single rotation (`efsim simulate`), the timeline
+search (stage 4's open part), some probes and tests on the old engine.
 
-- What the core refuses until then, and who meets it:
+- The status's crit: the patch to begin with, the failing comparison and the
+  logs to look at are in "Known model errors" 12 of
+  [open-problems.md](open-problems.md). It wants `team-ab` for the teams with
+  Rossi and Chen, and a review.
+- What the core still gets wrong on a log, small things:
+  "Where the lean core and the old check part on a log" there.
+- What the core refuses, and who meets it:
   [the table "What is refused"](design/lean-core.md).
-- Reading for its plan: the accuracy list of
+- Reading for whoever works on the old check: the accuracy list of
   [the backlog after round 84](friction-done/2026-12-22-backlog-after-round-84.md).
   Nearly all of it is about how a log is replayed and placed: one model of a
   fight's lives, hidden holds per stretch, a tail cut whose cast runs on, one
   rule for what a jump skips, the own-stop rule, a whole situation per
-  target, chances read from the log. Better built right than mended twice.
+  target, chances read from the log.
 
 ## Dodges that work, and an enemy that moves
 
@@ -197,7 +198,7 @@ says how long it takes.
 ## Errors only a log's replay has
 
 Worth a round only where one hides a kit's value or blocks measuring it (the
-owner's focus), and most would be built anew with stage 5. Each has its
+owner's focus). Each has its
 section in [open-problems.md](open-problems.md), where the ruled-out causes
 are; the live ones by their words there:
 

@@ -3,7 +3,7 @@
 use crate::ids::{CastId, OperatorId, SkillId};
 use crate::model::{Chain, ChainStep, Model, Skill};
 use crate::time::{Frame, Hold};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Serialize)]
 pub struct Acting {
@@ -11,6 +11,10 @@ pub struct Acting {
     pub cast: CastId,
     /// A teammate's own attack, which any skill of theirs can cut short.
     pub by_itself: bool,
+    /// Its path was seen.
+    pub keeps_to_path: bool,
+    /// The frame of the skill a hit that was seen leaves it: it came to that one, whatever cuts it short.
+    seen_to: Option<Frame>,
     /// The frame it began, later by what held its operator's clock.
     started: Frame,
     /// The end of its last hit-stop: only an ultimate cuts one short.
@@ -30,10 +34,18 @@ struct JumpTaken {
 }
 
 /// A jump from one frame of a skill to another: those between are skipped.
-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Skip {
     pub from: Frame,
     pub to: Frame,
+}
+
+/// The jumps a cast takes. `seen`: in a fight somebody watched, so no trigger changes them.
+#[derive(Clone, Copy)]
+pub struct Path {
+    pub jumps: [Option<Skip>; MOST_JUMPS],
+    pub seen: bool,
 }
 
 impl Skip {
@@ -47,8 +59,14 @@ impl Skip {
 }
 
 impl Acting {
-    pub fn new(skill: SkillId, cast: CastId, now: Frame, by_itself: bool) -> Acting {
-        Acting { skill, cast, by_itself, started: now, stopped_until: now, jumps: [None; MOST_JUMPS] }
+    pub fn new(skill: SkillId, cast: CastId, now: Frame, by_itself: bool, keeps_to_path: bool) -> Acting {
+        let jumps = [None; MOST_JUMPS];
+        Acting { skill, cast, by_itself, keeps_to_path, seen_to: None, started: now, stopped_until: now, jumps }
+    }
+
+    /// Until when it would have done, as fast as it goes now, all it was seen to come to.
+    pub fn seen_until(&self) -> Option<Frame> {
+        self.seen_to.map(|frame| self.frame_of(frame))
     }
 
     pub fn in_hit_stop(&self, now: Frame) -> bool {
@@ -192,6 +210,13 @@ impl Acts {
         let running = self.operators[operator.0].running.as_mut().expect("a jump of an operator without a skill");
         let free = running.jumps.iter_mut().find(|jump| jump.is_none()).expect("too many jumps in a cast");
         *free = Some(JumpTaken { on: now, skipped });
+    }
+
+    /// The running skill was seen to come to one of its frames.
+    pub fn saw(&mut self, operator: OperatorId, cast: CastId, skill_frame: Option<Frame>) {
+        if let Some(acting) = self.operators[operator.0].running.as_mut().filter(|acting| acting.cast == cast) {
+            acting.seen_to = skill_frame;
+        }
     }
 
     /// The running skill has a hit-stop; one it is in already may last longer.

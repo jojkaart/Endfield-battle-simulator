@@ -95,6 +95,8 @@ pub struct Strike {
     pub crit_damage: f64,
     /// Its crit is rolled; else the damage is the mean of both.
     pub rolls: bool,
+    /// Whether it crit, where that was seen.
+    pub seen: Option<bool>,
     /// What raised it, where a report asks.
     pub raises: Vec<Raise>,
 }
@@ -102,8 +104,8 @@ pub struct Strike {
 /// Deals it; whether it crit.
 pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
     let rate = strike.crit_rate.clamp(0.0, 1.0);
-    let crit = strike.rolls && fight.crits.draw() < rate;
-    let share = if strike.rolls { f64::from(u8::from(crit)) } else { rate };
+    let crit = strike.seen.or_else(|| strike.rolls.then(|| fight.crits.draw() < rate));
+    let share = crit.map_or(rate, |crit| f64::from(u8::from(crit)));
     let damage = strike.damage * (1.0 + share * strike.crit_damage);
     fight.buffs.record(model, damage, fight.now);
     fight.statistics.landed(Landing {
@@ -111,12 +113,12 @@ pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
         source: strike.source,
         cast: strike.cast,
         damage,
-        crit,
-        crit_chance: if strike.rolls || strike.crit_damage == 0.0 { 0.0 } else { rate },
+        crit: crit == Some(true),
+        crit_chance: if crit.is_some() || strike.crit_damage == 0.0 { 0.0 } else { rate },
         without_crit: strike.damage,
         raises: strike.raises,
     });
-    crit
+    crit == Some(true)
 }
 
 /// Damage read from an event, which nothing raises: no crit, and no buff records it again.
@@ -153,6 +155,7 @@ pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zone
     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
     let crit_rate = zones.of(Zone::CritRate);
     let source = Source::Status(status.class);
-    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, raises: zones.raises };
+    let raises = zones.raises;
+    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, seen: None, raises };
     land(model, fight, strike);
 }

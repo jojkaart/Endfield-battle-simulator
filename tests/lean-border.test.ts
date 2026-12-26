@@ -204,7 +204,7 @@ describe("the kit compiler", () => {
       [{ options: { ...options, modifiers: [{ zone: "amp", value: 1, source: "test" }] } }, "the scenario: fight-wide modifiers"],
       [{ options: { ...options, assume: { "sp-start": "full" } } }, "the scenario: engine reading sp-start=full"],
       ...["attack", "charge", "enrage", "revival", "breakPhase", "recover"].map((kind) => [{ enemyActions: [{ kind, at: [30] }] }, `the scenario: an enemy action ${kind} at a time of its own`] as const),
-      ...["startStacks", "enemyHp", "enemyAway", "clockHolds", "damageFactors", "stageSp", "keepInputs"].map((field) => [{ [field]: [] }, `the scenario: scenario.${field}`] as const),
+      ...["startStacks", "enemyHp", "enemyAway", "clockHolds", "damageFactors", "keepInputs"].map((field) => [{ [field]: [] }, `the scenario: scenario.${field}`] as const),
     ];
     for (const [change, lacks] of refused) expect(() => compileFight(data, { ...scenario, ...change })).toThrow(`${lacks} isn't supported`);
   });

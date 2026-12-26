@@ -1,6 +1,6 @@
 // The team being compiled: the engine's own fight context (builds, panels, kits with their equipment and readings) and the
 // number of each operator, skill, buff and trigger. The rest of the compiler reads names through it.
-import { FPS, LINK_FRAMES, allActions, type Build, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StackDef, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
+import { FPS, LINK_FRAMES, allActions, type Build, type EnemyData, type GameData, type KitBuff, type KitHit, type KitSkill, type KitTrigger, type OperatorKit, type StackDef, type StatPanel, type TimelineContext, type TriggerAction, type TriggerOn } from "@efsim/engine";
 import type { Gaps } from "./gaps.ts";
 
 /** A part of an operator's kit (or its equipment's), with the operator it belongs to. */
@@ -41,6 +41,8 @@ export class Team {
   /** The operator the player plays, for the whole fight. */
   readonly controlled: number;
   /** The teammates with a skill that puts them under the player's control. */
+  readonly takingControlBySkill: readonly number[];
+  /** Whoever else than the first can come under it. */
   readonly takingControl: readonly number[];
   readonly skills: readonly Owned<KitSkill>[];
   readonly buffs: readonly OwnedBuff[];
@@ -49,18 +51,23 @@ export class Team {
   readonly triggers: readonly Owned<KitTrigger>[];
   /** By operator, every action of their triggers. */
   readonly actions: readonly (readonly TriggerAction[])[];
+  /** Whether somebody says what happened in the fight (compile.ts). */
+  readonly watched: boolean;
   private readonly skillsBy: readonly (readonly number[])[];
 
-  constructor(ctx: TimelineContext, gaps: Gaps) {
+  constructor(ctx: TimelineContext, gaps: Gaps, watched: boolean) {
     this.ctx = ctx;
+    this.watched = watched;
     this.data = ctx.data;
     this.gaps = gaps;
     this.builds = ctx.scenario.team;
-    this.kits = this.builds.map((build) => withControls(withLinks(withEnergyBlocks(ctx.kits.get(build.operator) as OperatorKit))));
+    this.kits = this.builds.map((build) => withControls(withLinks(withEnergyBlocks(withStage(ctx.enemy, ctx.kits.get(build.operator) as OperatorKit)))));
     this.panels = this.builds.map((build) => ctx.panels.get(build.operator) as StatPanel);
     const controlled = ctx.scenario.controlled ?? this.builds[0]?.operator;
     this.controlled = this.builds.findIndex((build) => build.operator === controlled);
-    this.takingControl = this.kits.flatMap((kit, operator) => (operator !== this.controlled && kit.skills.some((skill) => skill.takesControl) ? [operator] : []));
+    const others = this.kits.flatMap((_, operator) => (operator === this.controlled ? [] : [operator]));
+    this.takingControlBySkill = others.filter((operator) => this.kit(operator).skills.some((skill) => skill.takesControl));
+    this.takingControl = watched ? others : this.takingControlBySkill;
     this.actions = this.kits.map(actionsOf);
     this.skills = this.owned((kit) => kit.skills);
     this.skillsBy = this.kits.map((_, operator) => this.skills.flatMap((skill, number) => (skill.operator === operator ? [number] : [])));
@@ -69,7 +76,8 @@ export class Team {
     this.stacks = this.owned((kit) => kit.stacks);
     const actions = this.actions.flat();
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
-    this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
+    const isCaused = (event: TriggerOn["event"]) => (watched && event === "pickup") || (CAUSED[event]?.({ hits, actions }) ?? true);
+    this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => isCaused(on.event)));
   }
 
   private owned<T>(parts: (kit: OperatorKit) => readonly T[]): Owned<T>[] {
@@ -129,6 +137,18 @@ export const CARRIED_LINK = "link";
 const CONTROL = " on the enemy";
 /** The engine has it, but not as a buff. */
 export const isOnlyOurs = (buff: string) => buff === LINK || [ENERGY_BLOCK, CONTROL].some((end) => buff.endsWith(end));
+
+/** The trigger that gives the team the SP of a shield the enemy was born with, as it breaks. */
+export const SHIELD_BROKEN = "the enemy's shield is broken";
+
+/** What a stage gives the team SP for is a trigger of each operator's; one of them breaks the shield. */
+function withStage({ teamBuff, openingShield }: EnemyData, kit: OperatorKit): OperatorKit {
+  const { onCast } = teamBuff ?? {};
+  const triggers = [...kit.triggers];
+  if (onCast) triggers.push({ id: "the stage's SP", on: { event: "cast", kinds: [onCast.skillType] }, by: "self", do: [{ kind: "sp", value: onCast.sp, spKind: onCast.spKind }] });
+  if (openingShield) triggers.push({ id: SHIELD_BROKEN, on: { event: "pickup", entity: openingShield.buff }, by: "anyone", do: [{ kind: "sp", value: openingShield.zeroSp, spKind: openingShield.spKind }] });
+  return { ...kit, triggers };
+}
 
 /** A control the kit asks for is a buff on the enemy, whoever puts it there. */
 function withControls(kit: OperatorKit): OperatorKit {

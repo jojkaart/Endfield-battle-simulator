@@ -62,8 +62,9 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
 
 /** A trigger on an event that isn't among those above would never act. */
 function checkTriggers(team: Team, asked: readonly BattleEvent[]): void {
-  // Only the controls the team applies were asked for: a trigger on another never acts either.
-  const known = new Set<TriggerOn["event"]>(["control", "stackAtLeast"]);
+  // Only the controls the team applies were asked for: a trigger on another never acts either. Who watches a fight names
+  // the trigger of what was picked up.
+  const known = new Set<TriggerOn["event"]>(["control", "pickup", "stackAtLeast"]);
   const isAsked = (kind: TriggerOn["event"]) => {
     const anyOfItsKind = { event: kind } as TriggerOn;
     if (!known.has(kind) && asked.some((event) => event.type === kind || eventMatches(anyOfItsKind, event, "", {}))) known.add(kind);

@@ -245,15 +245,15 @@ A round may be one agent or several. Each stage is merged on its own, and the ol
 | 2. Every kit (rounds 96 and 100: done; dives come with the first list for Tangtang) | the common features first (trigger cooldowns, a hit's conditions, stacks, all four reactions, forced ones, the physical statuses), then those of one or two kits; crit modes, dives, dodges, food, enemy attacks | every kept kit and the logs' presses, played as simulations, compare equal on both engines, or are refused for a reason written here |
 | 3. In use ([the plan](lean-core-stage3.md)) | rule lists, the example checks, every statistic today's reports show, contribution and the gear loop play on it; what it can't play is refused by name | `efsim rules` and `gear-loop` use it by default; what they used of the old engine is deleted |
 | 4. The searches | the guided search's analysis (gone in [round 113](rules.md#what-a-guided-search-tries-round-113), nothing of it moved), the rollouts ([done](rules.md#rollouts-on-the-lean-core-round-111), round 111), the tree search | the planning code no longer reads old engine states, and those are deleted |
-| 5. One engine ([the plan](lean-core-stage5.md)) | the log check on the lean core, through a driver of its own, beside the old check | one round side by side, then a decision by numbers written down before it; only if the two come out equal does the old engine go |
+| 5. One engine? ([decided in round 138: no](lean-core-stage5.md)) | the log check on the lean core, through a driver of its own, beside the old check | one round side by side, then a decision by numbers written down before it: the two didn't come out equal, so the old engine stays for the log check |
 
 From stage 2 on, each stage also reports how close the new core comes to the logs beside the old engine, and "compare equal"
 above means equal but for the meant differences.
 
-Stage 5 is the open one, and the aim. Round 87 left the log check on the old engine, because a log replay would hardly get
-faster. But speed isn't the reason to move it: the finest check against the game, hit by hit, should judge the core we use, and
-as long as the old engine lives, every rule is written twice. Whether the check's needs fit in a driver was tried in round
-136 ([the plan](lean-core-stage5.md)): they do, in eight inputs, but the check isn't as exact there yet. One round decides.
+Stage 5 is answered. The finest check against the game, hit by hit, should judge the core we use, and with two engines every
+rule is written twice; so round 138 played every kept log on the core, beside the old check. The core comes to fewer hits
+exactly, by more than was allowed ([the numbers, why both stay, what would reopen it](lean-core-stage5.md)). `efsim zmdlogs
+core` stays, a second check of the core beside `lean.ts match`.
 
 ## What there is
 
@@ -352,14 +352,14 @@ What it takes now, and what is left of it: "Speed" below.
    each feature and not once at a stage's end. And `sizes`: a ceiling it passes is raised in the same commit, with what was
    tried instead ("Sizes" below).
 
-Until stage 5 a changed rule of the old engine goes into the lean core in the same round, or the lean core refuses it.
+As long as there are two engines a changed rule of the old one goes into the lean core in the same round, or the lean core refuses it.
 
 **Sizes** (principle 13; `node scripts/lean.ts sizes`), each its own ceiling: what a feature adds is paid for by what it
 makes needless, or the commit that raises the ceiling says what was tried instead.
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5202 | 117 | 128 | 300 |
+| 5499 | 117 | 137 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -376,7 +376,12 @@ cues from what the list's own run notes before each press, which has no rule tha
 second delay it gives a gauge, and that a combo's own wait is watched. Tried instead
 ([why not](rules.md#where-the-player-looks-round-119-2026-12-24)): whether SP is the last thing a rule lacks and whether what
 each thing was seen as is remembered, both longer and no better; without the gauge's own delay as the longest it takes, two
-lines less, some lists stop.
+lines less, some lists stop. They were 5212 and 129 until a logged fight could be watched (round 138,
+[what each input means](lean-core-stage5.md)): what was seen of a fight is said to the core, and the rules it replaces are
+passed by. The things said were cut again to those a log needs (5545 lines before). The state fields are what such a fight remembers: the path and the last seen frame of a cast, a hit's crit and
+place, the options seen, the enemy's HP and who ends a Stagger. Less was tried: a cast that is cut short without the frame a
+seen hit had brought it to loses what its triggers do before that hit, and a second player that places hits by itself would
+have needed a copy of the cast.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -646,7 +651,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | The steps of a frame | schedule.ts IN_FRAME | the engine's from the start; the logs only for hits before jumps and bursts before ticks |
 | On one frame the hits of an operator with one that uses up an infliction come first | schedule.ts consumerOperators | one log |
 | The enemy's attacks come at drawn times and are held by whatever holds the enemy; what the team does never changes which come | timeline/enemyattacks.ts | assumed: a rhythm fitted to the logs (timeline.md) |
-| Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter. The logs give the order, of the row above too, where hits of one ms carry Stagger bars (castassembly.ts batchOrder): c4f3 and 802e contradict it, and how often is to be counted ([lean-core-stage5.md](lean-core-stage5.md)) |
+| Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter. The logs know no better rule: it is right in about half the pairs they order, no kind of hit goes first in them, and with the operators turned round a rule list's damage moves by 0.0 to 0.3%, once 1.5% ([round 138](lean-core-stage5.md#5-what-the-round-found)) |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
 | But what a status it applies sets off acts at once, before the trigger's next action | landing.ts landTriggerStatuses | as a hit's own statuses do; no log decides it (round 97) |
@@ -682,8 +687,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 **Doubts**, for the accuracy rounds:
 
 - *SP of a hit whose condition fails.* It comes, and no trigger hears it. No kit has such a hit.
-- *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, though
-  the game rolls one; the mean of damage is right and the trigger too rare.
+- *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, in
+  either engine; the logs show that it should ([open-problems.md](../open-problems.md) "Known model errors" 12).
 - *Vulnerable in a stop*: above.
 - *The Stagger bar after a Stagger.* From its end to the next hit that takes any, the player's cue reads the bar as full,
   in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an
@@ -747,9 +752,9 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | Refused | Who meets it | Until |
 |---|---|---|
 | Enemy without attributes at the fight's level (20 of 451), without a Stagger bar (14) | nobody: no log fights one | never: there is no fight to compare |
-| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24), `stageStagger` (Tower 22) | 6, 7 and 2 logs | stage 5 |
+| Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24), `stageStagger` (Tower 22) | 6, 7 and 2 logs; `zmdlogs core` plays the first and the last | someone wants a list for one |
 | Enemy with a shield that takes whole hits, at the start (Gloomwald's Rage, also in Hard 32 and Tower 19) or by count (Hard 33's slug), one that halves damage (Hard 18's boss), or a break phase (Hard 10's and Hard 11's bosses) | 10, 3, 1 and 3 logs | someone wants a list for one: no simulation of a list has them |
-| Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
+| Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations. `zmdlogs core` says these to the core as they were seen | never |
 | `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | someone needs it: a failed dodge moves no comparison ([failed-dodge.md](failed-dodge.md)) |
 | An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
 | A crit mode but `expected` and `distribution`, start stacks, landed counts, fight-wide modifiers, teammates who don't attack | one example, a rotation; tests | never |

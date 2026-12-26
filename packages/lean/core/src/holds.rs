@@ -47,13 +47,20 @@ pub fn stop_for_break(model: &Model, fight: &mut Fight) {
     let stop = Stop::new(model, now, model.enemy.break_curve, SlowdownKind::Other, fight.casts);
     fight.stops.drop_over(now);
     if fight.stops.speed_of(model, None, now) < 1.0 {
-        fight.stops.hold(now, stop.length);
-        let hold = Hold { start: now, frames: stop.length };
-        hold_world(model, fight, hold);
-        (0..model.operators.len()).for_each(|operator| hold_operator(model, fight, OperatorId(operator), hold));
+        stand_still(model, fight, stop.length, true);
         fight.stops.add(stop);
     } else {
         add_stop(model, fight, stop);
+    }
+}
+
+/// A stop no rule of the fight makes: the world's clock stands still, or `all` do, the slow-downs too.
+pub fn stand_still(model: &Model, fight: &mut Fight, frames: Frame, all: bool) {
+    let hold = Hold { start: fight.now, frames };
+    hold_world(model, fight, hold);
+    if all {
+        fight.stops.hold(fight.now, frames);
+        (0..model.operators.len()).for_each(|operator| hold_operator(model, fight, OperatorId(operator), hold));
     }
 }
 

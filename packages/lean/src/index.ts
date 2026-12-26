@@ -4,6 +4,7 @@ export { builtCore, lintCore, type Build } from "./build.ts";
 export * from "./comparison.ts";
 export { compileFight, energyAtStart, type CompiledFight, type Names, type Start } from "./compiler/compile.ts";
 export { Unsupported, type Gap } from "./compiler/gaps.ts";
+export { SHIELD_BROKEN } from "./compiler/team.ts";
 export { compileRules } from "./compiler/rules.ts";
 export * from "./core.ts";
 export { contributionOf, spIncomeTotal, type ContributionCredit, type ContributionReport, type SpGrant, type SpIncome } from "./contribution.ts";

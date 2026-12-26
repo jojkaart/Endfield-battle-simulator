@@ -53,6 +53,11 @@ impl Sp {
         self.paused_until <= now
     }
 
+    /// The team has so much of it, none of it returned.
+    pub fn set(&mut self, now: Frame, amount: f64) {
+        *self = Sp { amount, returned: 0.0, counted_at: now, paused_until: self.paused_until };
+    }
+
     /// What the full bar doesn't take is returned.
     pub fn gain(&mut self, rules: &SpRules, now: Frame, gain: f64, natural: bool) -> f64 {
         self.regenerate(rules, now);

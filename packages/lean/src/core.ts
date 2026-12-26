@@ -1,7 +1,6 @@
 // The Rust core in Node: hands a compiled fight over, asks for fights and reads the answer. Everything crosses as one JSON
 // text each way (packages/lean/core/src/border.rs), and nothing crosses while a fight plays.
 import { readFileSync } from "node:fs";
-import { FPS, SP } from "@efsim/engine";
 import { builtCore, type Build } from "./build.ts";
 
 /** What the core lets Node call; border.rs says what each does. */
@@ -30,7 +29,47 @@ export type Presses = readonly (MadePress | readonly [frame: number, skill: numb
  * Who plays: the player of a compiled rule list, or these presses, whatever a press would wait for. `onlyWhatStarts`: a
  * press that wouldn't start is left out instead. `buffsAt`: frames, in order, at whose end to look at the buffs.
  */
-export type Player = { readonly presses: Presses; readonly onlyWhatStarts?: boolean; readonly buffsAt?: readonly number[] } | { readonly rules: object };
+export type Player = { readonly presses: Presses; readonly onlyWhatStarts?: boolean; readonly buffsAt?: readonly number[] } | { readonly rules: object } | { readonly watched: readonly Watched[] };
+
+/** What somebody saw of a fight, by frame, for one compiled to be watched (watched.rs says what each does). */
+export type Watched = readonly [frame: number, what: Seen];
+export type Seen =
+  | { readonly cast: SeenCast }
+  | { readonly chose: { readonly trigger: number; readonly options: readonly number[] } }
+  | { readonly control: number }
+  | { readonly misses: readonly number[] }
+  | { readonly enemy: number }
+  | { readonly hold: { readonly frames: number; readonly all: boolean } }
+  | { readonly sp: number }
+  | { readonly energy: readonly number[] }
+  | { readonly stacks: number }
+  | { readonly staggered: { readonly by: number; readonly stops: boolean } }
+  | { readonly lasts: { readonly buff: number; readonly given: number | null; readonly ends: number | null; readonly ticks: number | null } }
+  | { readonly touched: number }
+  | "calm";
+
+export interface SeenCast {
+  readonly skill: number;
+  readonly byItself: boolean;
+  /** The jumps it took, at most MOST_JUMPS; null: the core judges them. */
+  readonly jumps: readonly { readonly from: number; readonly to: number }[] | null;
+  readonly hits: readonly SeenHit[];
+}
+
+/** A hit of a cast, the `nth` landing it has there, on the frame it did what it does. */
+export interface SeenHit {
+  readonly hit: number;
+  readonly nth: number;
+  readonly frame: number;
+  /**
+   * Whether it was critical, its place among the hits of its frame, and the frame of its damage where that comes later;
+   * null: not known.
+   */
+  readonly seen: { readonly crit: boolean | null; readonly place: number | null; readonly damage: number | null };
+}
+
+/** As many jumps as the core keeps of a cast (acting.rs): the test on three jumps in tests/lean-rules.test.ts holds the two together. */
+export const MOST_JUMPS = 3;
 
 /** How a fight played by rules went (player.rs). */
 export interface Run {
@@ -186,13 +225,6 @@ function compiledCore(build: Build): WebAssembly.Module {
   return core;
 }
 
-/** The team's SP in a state; the core counts what regenerated only when something asks for it. */
-export function spAtEnd(state: unknown): number {
-  const { now, sp } = state as { readonly now: number; readonly sp: { readonly amount: number; readonly counted_at: number; readonly paused_until: number } };
-  const frames = Math.max(0, now - Math.max(sp.counted_at, sp.paused_until));
-  return Math.min(SP.max, sp.amount + (frames * SP.perSecond) / FPS);
-}
-
 /** The buffs that raised a landing, as often as each is listed. */
 export function buffsOf({ raises }: Pick<Landing, "raises">): number[] {
   return raises.flatMap(({ by }) => (typeof by === "object" ? [by.buff] : []));
@@ -259,9 +291,18 @@ export class LeanCore {
 /** What the core is asked, as it reads it (border.rs Order). */
 export function orderOf(seeds: readonly number[], by: Player, { energy, record = false, looks = false, endState = false }: How): object {
   if ("rules" in by) return { seeds, energy, by, record, looks, endState };
+  if ("watched" in by) return { seeds, energy, by: { watched: { seen: by.watched.map(([frame, what]) => [frame, withPath(what)]) } }, record, looks, endState };
   const { presses, onlyWhatStarts = false, buffsAt = [] } = by;
   const planned = { presses: presses.map(([frame, skill]) => [frame, skill]), onlyWhatStarts, buffsAt };
   return { seeds, energy, by: { presses: planned }, record, looks, endState };
+}
+
+/** The core has a place for each jump. */
+function withPath(what: Seen): object | string {
+  if (typeof what === "string" || !("cast" in what) || what.cast.jumps === null) return what;
+  const { jumps } = what.cast;
+  if (jumps.length > MOST_JUMPS) throw new Error(`a cast with ${jumps.length} jumps: the core keeps ${MOST_JUMPS}`);
+  return { cast: { ...what.cast, jumps: Array.from({ length: MOST_JUMPS }, (_, i) => jumps[i] ?? null) } };
 }
 
 /** Calls the core with a text; its answer. The core's memory moves when it grows, so each look at it is a new one. */

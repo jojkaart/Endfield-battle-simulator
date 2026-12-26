@@ -6,7 +6,7 @@ use crate::model::{Buff, Buttons, Model};
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
 use crate::zones::AtkOfThen;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A buff that was given. It is on until its time is over; a cast that uses it up keeps it for its own hits alone,
 /// until the last of them landed, and lets it go then.
@@ -37,6 +37,22 @@ pub struct Ending<'a> {
     pub events: &'a mut Events,
     pub now: Frame,
     pub used_up: bool,
+}
+
+/// How near its own end one of a buff's layers has to be for the end it was seen to have: the clocks of a watched fight
+/// part by so many frames at most.
+const NEAR: Frame = 20;
+
+/// What was seen of a buff: when it ends and next ticks, as far as that is known.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Lasts {
+    buff: BuffId,
+    /// The one given on this frame, if its own end is near: one that is far off is a rule's to answer for. None: any
+    /// there is.
+    given: Option<Frame>,
+    ends: Option<Frame>,
+    ticks: Option<Frame>,
 }
 
 impl ActiveBuff {
@@ -230,6 +246,16 @@ impl Buffs {
         let every = model.buffs[x.buff.0].ticks.as_ref().expect("a buff without ticks ticked").every;
         x.next_tick += every;
         *x
+    }
+
+    /// A buff that is on ends and next ticks when it was seen to.
+    pub fn lasts(&mut self, now: Frame, &Lasts { buff, given, ends, ticks }: &Lasts) {
+        let is_near = |x: &ActiveBuff| given.is_none_or(|frame| x.given == frame && x.ends <= now + NEAR);
+        let is = |x: &ActiveBuff| x.buff == buff && x.is_on(now) && is_near(x);
+        for on in self.active.iter_mut().filter(|x| is(x)) {
+            on.ends = ends.unwrap_or(on.ends);
+            on.next_tick = ticks.unwrap_or(on.next_tick);
+        }
     }
 
     pub fn set_atk_of_last_tick(&mut self, buff: BuffId, given: Frame, atk: AtkOfThen) {

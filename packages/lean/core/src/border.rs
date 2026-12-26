@@ -11,6 +11,7 @@ use crate::player::{Run, play_rules};
 use crate::rules::RuleList;
 use crate::statistics::{Record, Statistics};
 use crate::tries::{Tries, play_tries};
+use crate::watched::{Watched, play_watched};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
@@ -43,6 +44,8 @@ struct Order {
 enum Player {
     Presses(Planned),
     Rules(RuleList),
+    /// Nobody: what was seen of a fight is said to it.
+    Watched(Watched),
 }
 
 /// One fight, played with one of the seeds.
@@ -123,6 +126,12 @@ fn play_one(model: &Model, order: &Order, seed: u32) -> Report {
     let (run, buffs) = match &order.by {
         Player::Presses(planned) => (None, play_presses(model, &mut fight, planned)),
         Player::Rules(list) => (Some(play_rules(model, list, &mut fight, seed, order.looks)), Vec::new()),
+        Player::Watched(watched) => {
+            play_watched(model, &mut fight, watched);
+            (None, Vec::new())
+        }
     };
+    // Who reads the end state wants what regenerated in it.
+    fight.sp.regenerate(&model.sp, fight.now);
     Report { statistics: mem::take(&mut fight.statistics), run, buffs, end_state: order.end_state.then_some(fight) }
 }

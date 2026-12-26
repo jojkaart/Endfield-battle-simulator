@@ -1,0 +1,593 @@
+core check inputs off (2026-12-26): the measurement round 138's decision rests on; no change to keep.
+
+Base: 85b462d41a08e7014b4fa892840254cdc88bca1b
+
+What it does: counts a logged fight on the lean core as the scoreboard counts it (a fight's damage, the operators' bias,
+missing hits and landings nobody logged; corecheck.ts, packages/logs enginecheck.ts totalsRules), and lets the driver leave
+out one kind of what it says (globalThis.OFF). The probe it brings runs every development log so, or with --holdouts the
+hold-outs as means alone; run it with
+node scripts/with-lock.ts --name inputs-off --kind single --workers 3 --expect 6 --at HEAD --patch <this file> node scripts/probes/check/core-inputs.ts
+(it doesn't typecheck: the view core.ts takes the shorter record; nothing it runs reads that).
+
+Measured: docs/design/lean-core-stage5.md, sections 1 and 4.
+
+Why it isn't in the code: the question is answered. `zmdlogs core` keeps what finds a cause: the plain hits and the states.
+To ask it again, apply it to the code of then.
+
+diff --git a/packages/cli/src/corecheck.ts b/packages/cli/src/corecheck.ts
+index 218ff648..14c365e1 100644
+--- a/packages/cli/src/corecheck.ts
++++ b/packages/cli/src/corecheck.ts
+@@ -1,17 +1,27 @@
+ // A logged fight on the lean core beside the old log check (docs/design/lean-core-stage5.md): how many logged hits each
+-// comes to within ±1. The core plays what watchedlog.ts says was seen; the damage formula is worked out again from what
+-// it says raised each landing, with what only the log or the stage's rules can tell.
++// comes to within ±1 and how far off the fight's damage is, counted as the scoreboard counts it. The core plays what
++// watchedlog.ts says was seen; the damage formula is worked out again from what it says raised each landing, with what
++// only the log or the stage's rules can tell.
+ import { Attr, FPS, kitHitEntries, landingDamage, parseReactionEvent, type GameData, type LandedHit, type Modifier } from "@efsim/engine";
+ import type { Landing } from "@efsim/lean";
+-import { composeCheck, frameOf, primaryCritRead, stageFactorAt, type CheckComposition, type LogFixture, type LogHit } from "@efsim/logs";
++import { composeCheck, engineReport, frameOf, operatorBias, primaryCritRead, stageFactorAt, totalsRules, type CheckComposition, type LogFixture, type LogHit, type OperatorBias, type TotalPart } from "@efsim/logs";
+ import { partings, type Parting } from "./corestates.ts";
+ import { playWatched, watchLog, type WatchedLog } from "./watchedlog.ts";
+ 
++/** One side's numbers of a fight. */
++export interface Side {
++  /** The logged hits it comes to within ±1, as it is, by operator. */
++  readonly plain: Readonly<Record<string, number>>;
++  /** What the fight's damage comes to in all, in % above the log's. */
++  readonly damageError: number;
++  readonly bias: Readonly<Record<string, OperatorBias>>;
++}
++
+ export interface CoreCheck {
+-  /** The logged hits by operator, and those of them each check comes to within ±1. */
++  /** The logged hits by operator. */
+   readonly hits: Readonly<Record<string, number>>;
+-  readonly old: Readonly<Record<string, number>>;
+-  readonly core: Readonly<Record<string, number>>;
++  readonly old: Side;
++  readonly core: Side;
+   /** The logged hits only the old check comes to, by time. */
+   readonly lost: readonly LostHit[];
+   /** By kind, the first thing the states part on. */
+@@ -38,10 +48,13 @@ const NEAR = 15;
+ export function coreCheck(raw: GameData, fx: LogFixture, { parts = "each kind" }: { readonly parts?: "each kind" | "first" | "none" } = {}): CoreCheck {
+   const composed = composeCheck(raw, fx);
+   const log = watchLog(raw, fx, composed);
+-  return { ...compareHits(composed, fx, log), parts: parts === "none" ? [] : partings(composed, log, parts === "first"), notSaid: log.notSaid };
++  const compared = new ComparedLog(composed, fx, log);
++  return { ...compared.numbers(), parts: parts === "none" ? [] : partings(composed, log, parts === "first"), notSaid: log.notSaid };
+ }
+ 
+-export const compareHits = (composed: CheckComposition, fx: LogFixture, log: WatchedLog) => new ComparedLog(composed, fx, log).numbers();
++export function onceMore(composed: CheckComposition, raw: GameData, fx: LogFixture) {
++  return new ComparedLog(composed, fx, watchLog(raw, fx, composed)).numbers();
++}
+ 
+ type Zones = Readonly<Record<string, number>>;
+ 
+@@ -66,12 +79,19 @@ const ZONES: Readonly<Record<string, readonly [zone: string, scale: number]>> =
+   susceptibility: ["susceptibility", 1],
+ };
+ 
++/** A landing's damage, worked out again. */
++interface Dealt {
++  readonly plain: number;
++  readonly critical: number;
++  readonly mean: number;
++}
++
+ interface CoreLanding {
+   readonly landing: Landing;
+   readonly key: string;
+   /** In the log's frames. */
+   readonly frame: number;
+-  /** A logged hit is this landing already. */
++  /** What it is a landing of already: a logged hit, or one of the old replay's. */
+   taken: boolean;
+ }
+ 
+@@ -81,6 +101,8 @@ class ComparedLog {
+   private readonly log: WatchedLog;
+   private readonly model: DamageModel;
+   private readonly landings: readonly CoreLanding[];
++  /** The old replay's landings a logged hit is, which the core has one for too. */
++  private readonly paired = new Set<LandedHit>();
+   private readonly baseAtk: ReadonlyMap<string, number>;
+   private readonly keysOfEvent: ReadonlyMap<string, readonly string[]>;
+ 
+@@ -98,26 +120,43 @@ class ComparedLog {
+   }
+ 
+   numbers(): Omit<CoreCheck, "parts" | "notSaid"> {
+-    const { byHit, verdicts } = this.composed;
++    const { composed, fx } = this;
++    const { data, replay, byHit, verdicts } = composed;
++    const report = engineReport(data, fx, replay, byHit, verdicts);
+     const [hits, oldPlain, corePlain] = [new Map<string, number>(), new Map<string, number>(), new Map<string, number>()];
+     const lost: LostHit[] = [];
++    const values = new Map<LogHit, number>();
++    const recorded = new Map(report.totals.recordedValues.map(({ operator, t, counted, own }) => [`${operator}|${t}`, counted / own]));
+     // By time, so that two hits of a kind find their landings in their order.
+     for (const verdict of [...verdicts].sort((a, b) => a.hit.t - b.hit.t)) {
+       const { hit } = verdict;
+       const dealt = this.dealtBy(hit);
++      // Damage that sums what others dealt: what the check adds to theirs is added here in proportion.
++      if (dealt !== null) values.set(hit, dealt.counted * (recorded.get(`${hit.operator}|${hit.t}`) ?? 1));
+       const logged = hit.uncapped ?? hit.value;
+-      const fits = dealt !== null && Math.abs(Math.round(dealt.damage) - logged) <= 1;
++      const fits = dealt !== null && Math.abs(Math.round(dealt.read) - logged) <= 1;
+       const old = verdict.kind === "match" && verdict.class === "plain";
+       count(hits, hit.operator);
+       if (old) count(oldPlain, hit.operator);
+       if (fits) count(corePlain, hit.operator);
+-      if (old && !fits) lost.push({ t: hit.t, event: hit.event, logged, old: byHit.get(hit)?.primary ?? logged, core: dealt?.damage ?? null, apart: dealt?.apart() ?? [] });
++      if (old && !fits) lost.push({ t: hit.t, event: hit.event, logged, old: byHit.get(hit)?.primary ?? logged, core: dealt?.read ?? null, apart: dealt?.apart() ?? [] });
+     }
+-    return { hits: Object.fromEntries(hits), old: Object.fromEntries(oldPlain), core: Object.fromEntries(corePlain), lost };
++    const parts = this.countedParts(report.totals.parts, values);
++    const { recordedShifts } = report.totals;
++    const damage = parts.reduce((sum, part) => sum + part.damage, 0);
++    return {
++      hits: Object.fromEntries(hits),
++      old: { plain: Object.fromEntries(oldPlain), damageError: errorOf(report.totals.simulated.damage, report.totals.logged.damage), bias: operatorBias(data, fx, report.totals) },
++      core: { plain: Object.fromEntries(corePlain), damageError: errorOf(damage, report.totals.logged.damage), bias: operatorBias(data, fx, { parts, recordedShifts }) },
++      lost,
++    };
+   }
+ 
+-  /** What the core makes of a logged hit, critical if the old check takes it so. Null: nothing of the core stands for it. */
+-  private dealtBy(hit: LogHit): { readonly damage: number; readonly apart: () => string[] } | null {
++  /**
++   * What the core makes of a logged hit: `read` as the check reads it, `counted` as the totals count it. Whether it was
++   * critical is taken as the old check takes it. Null: nothing of the core stands for it.
++   */
++  private dealtBy(hit: LogHit): { readonly read: number; readonly counted: number; readonly apart: () => string[] } | null {
+     const { composed } = this;
+     const reading = composed.byHit.get(hit);
+     const old = reading && !("unknown" in reading.landing) ? reading.landing : this.oldOf(hit);
+@@ -125,10 +164,15 @@ class ComparedLog {
+     const keys = old ? [keyOfOld(old, reaction?.element)] : (this.keysOfEvent.get(`${hit.operator}|${hit.event}`) ?? []);
+     const found = this.take(keys, old?.frame ?? frameOf(hit.t));
+     if (!found) return null;
++    if (old) this.paired.add(old);
+     const apart = () => (old ? this.apart(old, found.landing) : []);
+-    if (old?.fixed) return { damage: found.landing.damage, apart };
+-    const critical = hit.crit ?? primaryCritRead(composed.check(), hit) ?? false;
+-    return { damage: this.damageOf(found.landing, this.onlyTheLogKnows(hit), critical), apart };
++    if (old?.fixed) return { read: found.landing.damage, counted: found.landing.damage, apart };
++    const dealt = this.dealt(found.landing, this.onlyTheLogKnows(hit));
++    const critical = hit.crit ?? primaryCritRead(composed.check(), hit);
++    const read = critical ? dealt.critical : dealt.plain;
++    if (hit.crit !== null) return { read, counted: reading?.primary && reading.expected !== undefined ? (read * reading.expected) / reading.primary : read, apart };
++    if (reading?.totalsCrit === "expected") return { read, counted: dealt.mean, apart };
++    return { read, counted: nearest(hit.value, dealt.plain, dealt.critical), apart };
+   }
+ 
+   /** What raised two landings of the same hit by different amounts. */
+@@ -160,8 +204,38 @@ class ComparedLog {
+     return best;
+   }
+ 
++  /**
++   * The landings the totals count, by the old check's rules (enginecheck.ts totalsRules): a logged hit's, no more than
++   * the HP a killing one found; one nobody logged where the old check counts it too, or has none like it left and an
++   * enemy was there.
++   */
++  private countedParts(old: readonly TotalPart[], values: ReadonlyMap<LogHit, number>): TotalPart[] {
++    const { composed } = this;
++    const { isCapped, leftOutAt } = totalsRules(composed.check());
++    const parts = old.flatMap((part): TotalPart[] => {
++      if (!part.logged) return [];
++      const value = values.get(part.logged);
++      if (value === undefined) return [];
++      return [{ ...part, damage: isCapped(part.logged) ? Math.min(value, part.logged.value) : value }];
++    });
++    // The old check has no landing for some: what the core has for them counts all the same.
++    const counted = new Set(old.map((x) => x.logged));
++    for (const [hit, value] of values) if (!counted.has(hit)) parts.push({ operator: hit.operator, skillId: "", hitId: "", frame: frameOf(hit.t), damage: isCapped(hit) ? Math.min(value, hit.value) : value });
++    const unlogged = new Set(old.filter((x) => !x.logged).map((x) => `${x.operator}|${x.skillId}|${x.hitId}|${x.frame}`));
++    const others = composed.replay.replay.hits.map((hit) => ({ hit, key: keyOfOld(hit), taken: this.paired.has(hit) }));
++    for (const x of this.landings) {
++      if (x.taken) continue;
++      const like = others.filter((y) => !y.taken && y.key === x.key && Math.abs(y.hit.frame - x.frame) <= NEAR).sort((a, b) => Math.abs(a.hit.frame - x.frame) - Math.abs(b.hit.frame - x.frame))[0];
++      if (like) like.taken = true;
++      const { operator, skillId, hitId, frame } = like?.hit ?? { ...this.partOf(x), frame: x.frame };
++      const counts = like ? unlogged.has(`${operator}|${skillId}|${hitId}|${frame}`) : x.frame >= 0 && leftOutAt(x.frame) === null;
++      if (counts) parts.push({ operator, skillId, hitId, frame: x.frame, damage: this.dealt(x.landing, this.ofTheStage(x.frame)).mean });
++    }
++    return parts;
++  }
++
+   /** Work out a landing's damage from what raised it. */
+-  private damageOf(landing: Landing, more: readonly Modifier[], critical: boolean): number {
++  private dealt(landing: Landing, more: readonly Modifier[]): Dealt {
+     const { names } = this.log.compiled;
+     const { hits, classes } = this.model;
+     const { start, ofStatus } = classes["hit" in landing.source ? (hits[landing.source.hit]?.class as number) : landing.source.status] as DamageModel["classes"][number];
+@@ -182,7 +256,9 @@ class ComparedLog {
+       add(is, ours, value * (zone === "atk" ? (this.baseAtk.get(operator) as number) : scale));
+     }
+     const plain = landing.without_crit === 0 ? 0 : landing.without_crit * (product(is, ofStatus) / product(was, ofStatus));
+-    return critical ? plain * (1 + (is["critDamage"] ?? 0)) : plain;
++    const critDamage = is["critDamage"] ?? 0;
++    const chance = Math.min(1, Math.max(0, is["critRate"] ?? 0));
++    return { plain, critical: plain * (1 + critDamage), mean: plain * (1 + chance * critDamage) };
+   }
+ 
+   /** What the log lists at a hit and no kit's trigger tells, and the stage's rules on its damage: as the old check reads them. */
+@@ -205,18 +281,21 @@ class ComparedLog {
+   }
+ 
+   private keyOf(landing: Landing): string {
+-    const { names } = this.log.compiled;
+-    const operator = this.operatorOf(landing);
+-    if ("status" in landing.source) {
+-      const { kind, element } = names.classes[landing.source.status] as (typeof names.classes)[number];
+-      return `${operator}|reaction:${kind}|${element}`;
+-    }
+-    const { skillId, hitId } = names.hits[landing.source.hit] as (typeof names.hits)[number];
++    const { operator, skillId, hitId } = this.partOf({ landing });
+     return `${operator}|${skillId}|${hitId}`;
+   }
++
++  private partOf({ landing }: Pick<CoreLanding, "landing">): Pick<TotalPart, "operator" | "skillId" | "hitId"> {
++    const { names } = this.log.compiled;
++    if ("hit" in landing.source) return names.hits[landing.source.hit] as { operator: string; skillId: string; hitId: string };
++    const { kind, element } = names.classes[landing.source.status] as (typeof names.classes)[number];
++    return { operator: this.operatorOf(landing), skillId: `reaction:${kind}`, hitId: element };
++  }
+ }
+ 
+ const count = (counts: Map<string, number>, key: string) => counts.set(key, (counts.get(key) ?? 0) + 1);
++const errorOf = (damage: number, logged: number) => 100 * (damage / logged - 1);
++const nearest = (value: number, a: number, b: number) => (Math.abs(a - value) <= Math.abs(b - value) ? a : b);
+ 
+ function add(zones: Record<string, number>, zone: string, amount: number): void {
+   const before = zones[zone];
+diff --git a/packages/cli/src/watchedbuffs.ts b/packages/cli/src/watchedbuffs.ts
+index 378d9923..c936d368 100644
+--- a/packages/cli/src/watchedbuffs.ts
++++ b/packages/cli/src/watchedbuffs.ts
+@@ -21,7 +21,9 @@ type Replay = EngineCheck["replay"];
+ type Kits = CompiledFight["ctx"]["kits"];
+ 
+ export function buffClocks(kits: Kits, placement: Placement, replay: Replay): BuffClock[] {
+-  return [...endsListed(replay), ...endsShown(replay), ...ticksByHits(kits, placement)];
++  const off = (what: string) => ((globalThis as any).OFF as Set<string> | undefined)?.has(what) ?? false;
++  if (off("lasts")) return [];
++  return [...(off("listed") ? [] : endsListed(replay)), ...(off("shown") ? [] : endsShown(replay)), ...(off("ticksByHits") ? [] : ticksByHits(kits, placement))];
+ }
+ 
+ /** The ends of buffs the log lists for longer than they last by themselves; when that is over, the old replay tells. */
+diff --git a/packages/cli/src/watchedlog.ts b/packages/cli/src/watchedlog.ts
+index b1650b16..4621e9d4 100644
+--- a/packages/cli/src/watchedlog.ts
++++ b/packages/cli/src/watchedlog.ts
+@@ -39,6 +39,9 @@ const LAST = 2;
+ /** Frames after the last logged hit that are played too: a landing may come a little later in the core. */
+ const AFTER_THE_LOG = FPS;
+ 
++const off = (what: string) => ((globalThis as any).OFF as Set<string> | undefined)?.has(what) ?? false;
++const counted = (what: string, n = 1) => { const c = ((globalThis as any).SAID ??= {}) as Record<string, number>; c[what] = (c[what] ?? 0) + n; };
++
+ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckComposition): WatchedLog {
+   const data = fixtureData(raw, fx);
+   if (fx.severalTargets) throw new Error("the lean core can't play several targets");
+@@ -83,11 +86,13 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
+     // What was still under way as the enemy left, or began before they were back, found nobody.
+     const goneAt = away.find(({ to }) => frame < to)?.from;
+     if (goneAt !== undefined) say(Math.max(frame, goneAt), CASTS, misses);
+-    if (cast.cutAt === undefined) continue;
++    if (cast.cutAt === undefined || off("cuts")) continue;
++    counted("cuts");
+     // Nor does what the skill has left behind come any more.
+     say(cast.whiffs ? cast.cutAt : Math.max(frame + 1, cast.cutAt), FIRST, misses);
+   }
+-  for (const { frame, level } of loggedReactionLevels(data, fx, composed.placement, replay)) say(frame - 1, LAST, { stacks: level });
++  counted("levels", loggedReactionLevels(data, fx, composed.placement, replay).length);
++  if (!off("levels")) for (const { frame, level } of loggedReactionLevels(data, fx, composed.placement, replay)) say(frame - 1, LAST, { stacks: level });
+   const later = (at: number | null) => (at === null ? null : at + lead);
+   for (const { frame, owner, buff, given = null, ends, ticks } of buffClocks(ctx.kits, composed.placement, replay)) {
+     // What one operator alone is given is as many buffs of the core as there are operators.
+@@ -97,7 +102,7 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
+   const breakFrames = breakHoldFrames(undefined);
+   // The log has some breaks a while after the clocks stood still for them.
+   const early = breakHoldStarts(fx, breakFrames, undefined).filter((x) => x.from < x.at);
+-  for (const { frame, frames, clocks } of logClockHolds(fx, { hidden: replay.hiddenHolds?.holds ?? [], breaks: early, breakFrames })) say(frame, FIRST, { hold: { frames, all: clocks === "all" } });
++  for (const { frame, frames, clocks } of logClockHolds(fx, { hidden: off("hidden") ? [] : (replay.hiddenHolds?.holds ?? []), breaks: early, breakFrames })) say(frame, FIRST, { hold: { frames, all: clocks === "all" } });
+   for (const { from, by, calm } of staggersOf(fx, staggerFrames(ctx))) {
+     say(from, LAST, { staggered: { by: operator(by), stops: !early.some((x) => x.at === from) } });
+     say(calm, FIRST, "calm");
+@@ -144,7 +149,13 @@ const takesControl = (cast: ReplayedCast) => cast.kind === "basic" && !cast.team
+ function placedCasts({ data, fx, replay }: EngineCheck): PlacedCast[] {
+   const followsAnother = new Set(fx.team.flatMap(({ operator }) => (data.kits.operators[operator]?.skills ?? []).filter((x) => x.followUpOnly).map((x) => x.skillId)));
+   const before = (replay.beforeLog ?? []).map((cast) => ({ cast: { ...cast, landings: [] }, skillId: cast.skillId, frame: frameOf(cast.start) }));
+-  const made = replay.made.filter(({ cast, skillId }) => !cast.expires && !followsAnother.has(skillId)).map(({ cast, skillId, frame }) => ({ cast, skillId, frame: Math.max(0, frame) }));
++  const made = replay.made.filter(({ cast, skillId }) => !cast.expires && !followsAnother.has(skillId)).map(({ cast, skillId, frame, rule }: any) => {
++    const placed = cast.skillId as string;
++    const byState = ["chain-state", "same-keys", "unseen-variant"].includes(rule) || cast.unlogged !== undefined;
++    if (placed !== skillId) counted(`skill ${rule ?? "unlogged"}`);
++    counted("casts");
++    return { cast, skillId: off("skillState") && byState && data.kits.operators[cast.operator]?.skills.some((x) => x.skillId === placed) ? placed : skillId, frame: Math.max(0, frame) };
++  });
+   return [...before, ...made];
+ }
+ 
+@@ -228,7 +239,11 @@ class PlacedHits {
+ 
+   /** Where neither the log nor what a crit sets off shows one, there was none. */
+   private critOf(hit: LogHit | undefined): boolean | null {
+-    return hit === undefined ? null : (hit.crit ?? primaryCritRead(this.check, hit));
++    if (hit === undefined) return null;
++    const source = hit.crit === null ? this.check.replay.critSource(hit) : "log";
++    counted(`crit ${source}`);
++    if (off("crits")) return hit.crit ?? source === "shown";
++    return hit.crit ?? primaryCritRead(this.check, hit);
+   }
+ }
+ 
+diff --git a/packages/lean/src/compiler/buffs.ts b/packages/lean/src/compiler/buffs.ts
+index 3fa2853a..0b8664bc 100644
+--- a/packages/lean/src/compiler/buffs.ts
++++ b/packages/lean/src/compiler/buffs.ts
+@@ -105,7 +105,8 @@ export class Buffs {
+     // Instances are layers that end as one; 0: any number of them. No layers: a new one replaces the old.
+     const limit = instances === undefined ? (number(maxStacks, "a number of layers") ?? 1) : (number(instances, "a number of instances") ?? 0);
+     // Ticks whose hits show when they came are the watcher's to say.
+-    const interval = this.team.watched && part.ticksShownByHits ? NO_FRAME : Math.round((number(every, "a tick interval") ?? 0) * FPS);
++    const off = (globalThis as any).OFF as Set<string> | undefined;
++    const interval = this.team.watched && part.ticksShownByHits && !off?.has("lasts") && !off?.has("ticksByHits") ? NO_FRAME : Math.round((number(every, "a tick interval") ?? 0) * FPS);
+     const { rate, ...ofRecording } = records ?? {};
+     this.gaps.rest(ofRecording, "records", where);
+     const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
+diff --git a/packages/logs/src/enginecheck.ts b/packages/logs/src/enginecheck.ts
+index 4ca68497..661d2004 100644
+--- a/packages/logs/src/enginecheck.ts
++++ b/packages/logs/src/enginecheck.ts
+@@ -1310,6 +1310,32 @@ function totalsContext(c: EngineCheck, primary: TotalsPrimary) {
+ 
+ type TotalsContext = ReturnType<typeof totalsContext>;
+ 
++/** Whether a logged hit counts no more than its logged value: the log says the enemy had less HP left, or the hit ended the fight. */
++const isCapped = ({ killing }: TotalsContext, hit: LogHit) => hit.uncapped !== undefined || killing.has(hit);
++
++/** Why a landing no logged hit stands for deals no damage at a frame, whichever it is (`fixed`: a logged hit of a fixed value does stand for it); null: it does. */
++function leftOutAt({ end, shieldedUntil, isAway, leaveOuts, leaving, kill, killFrame }: TotalsContext, frame: number, fixed = false): { readonly why: string; readonly tallied?: true } | null {
++  if (frame > end) return { why: "past the log's end" };
++  if (shieldedUntil !== null && frame < shieldedUntil) return { why: "shielded" };
++  if (isAway(frame)) return { why: "away" };
++  const span = leaveOuts.find((w) => frame >= w.from && frame <= w.to);
++  if (span) return { why: span.reason, tallied: true };
++  // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
++  // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
++  // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
++  if (!fixed && leaving.has(frame)) return { why: "away" };
++  // A fight that ends in a kill has no HP left for a landing no logged hit stands for at the killing blow's frame or
++  // after it (4360447193ac: Avywenna's four returning lances at the kill's 119.20 s, 0.29M, 6.5% of the fight).
++  if (!fixed && kill !== null && frame >= killFrame) return { why: "after the kill" };
++  return null;
++}
++
++/** fightTotals' rules by themselves, for another engine's landings of the same fight (packages/cli/src/corecheck.ts). */
++export function totalsRules(c: EngineCheck): { readonly isCapped: (hit: LogHit) => boolean; readonly leftOutAt: (frame: number) => string | null } {
++  const ctx = totalsContext(c, new Map());
++  return { isCapped: (hit) => isCapped(ctx, hit), leftOutAt: (frame) => leftOutAt(ctx, frame)?.why ?? null };
++}
++
+ /** fightTotals' decisions: the landings that count, in frame order, and why each other one doesn't. */
+ interface TotalsDecisions {
+   readonly counted: readonly LandedHit[];
+@@ -1324,7 +1350,7 @@ interface TotalsDecisions {
+  * from a first decision's one-sided rows). No valuation: a per-hit leave-out reruns only this and the sum.
+  */
+ function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): TotalsDecisions {
+-  const { c, matched, cappedHit, fixedHit, absent, end, shielded, shieldedUntil, isAway, leaveOuts, leaving, kill, killFrame } = ctx;
++  const { c, matched, cappedHit, fixedHit, absent, end, shielded } = ctx;
+   const counted: LandedHit[] = [];
+   const uncounted = new Map<LandedHit, string>();
+   const leftOut = new Map<string, { reason: string; landings: number; damage: number }>();
+@@ -1349,37 +1375,17 @@ function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): T
+       uncounted.set(l, "shielded");
+       continue;
+     }
+-    if (!m && !capped && shieldedUntil !== null && l.frame < shieldedUntil) {
+-      uncounted.set(l, "shielded");
+-      continue;
+-    }
+-    if (!m && !capped && isAway(l.frame)) {
+-      awayLeftOut++;
+-      uncounted.set(l, "away");
+-      continue;
+-    }
+-    // A span's leave-out first, then a whiff the first decision found (whiffsLeftOut, fightTotals).
+-    const leave = !m && !capped ? (leaveOuts.find((w) => l.frame >= w.from && l.frame <= w.to) ?? (whiffs?.has(l) ? { reason: "whiff" } : undefined)) : undefined;
++    // Where and when it lands first, then a whiff the first decision found (whiffsLeftOut, fightTotals).
++    const leave = m || capped ? null : (leftOutAt(ctx, l.frame, fixedHit.has(l)) ?? (whiffs?.has(l) ? { why: "whiff", tallied: true } : null));
+     if (leave) {
+-      const tally = leftOut.get(leave.reason) ?? { reason: leave.reason, landings: 0, damage: 0 };
+-      leftOut.set(leave.reason, tally);
+-      tally.landings++;
+-      tally.damage += landingCheckValue(c, l);
+-      uncounted.set(l, leave.reason);
+-      continue;
+-    }
+-    // The enemy leaves with an away stretch's first logged hit (its last before the stretch): a landing no logged hit
+-    // stands for at that hit's frame found no one, as one after a kill (pending/zmdlogs-4a64e58e75ad.json 29.15 s, Si's
+-    // first life's end: Rossi's ultimate slash2, whose Seething Blood extra at the slash's ms every other slash2 has).
+-    if (!m && !capped && !fixedHit.has(l) && leaving.has(l.frame)) {
+-      awayLeftOut++;
+-      uncounted.set(l, "away");
+-      continue;
+-    }
+-    // A fight that ends in a kill has no HP left for a landing no logged hit stands for at the killing blow's frame or
+-    // after it (4360447193ac: Avywenna's four returning lances at the kill's 119.20 s, 0.29M, 6.5% of the fight).
+-    if (kill !== null && !m && !capped && !fixedHit.has(l) && l.frame >= killFrame) {
+-      uncounted.set(l, "after the kill");
++      if (leave.why === "away") awayLeftOut++;
++      if (leave.tallied) {
++        const tally = leftOut.get(leave.why) ?? { reason: leave.why, landings: 0, damage: 0 };
++        leftOut.set(leave.why, tally);
++        tally.landings++;
++        tally.damage += landingCheckValue(c, l);
++      }
++      uncounted.set(l, leave.why);
+       continue;
+     }
+     counted.push(l);
+@@ -1389,7 +1395,7 @@ function countedLandings(ctx: TotalsContext, whiffs?: ReadonlySet<LandedHit>): T
+ 
+ /** The counted landings valued (a matched reading, a recorded burst's run, a cap) and summed into the simulated totals. */
+ function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
+-  const { c, primary, matched, cappedHit, fixedHit, fixedAgain, fixedPerTarget, onOthers, killing, end, kill } = ctx;
++  const { c, primary, matched, cappedHit, fixedHit, fixedAgain, fixedPerTarget, onOthers, end, kill } = ctx;
+   const { data, fx } = c;
+   const add = (o: Record<string, number>, k: string, v: number) => (o[k] = (o[k] ?? 0) + v);
+   const sim = { damage: 0, perOperator: {} as Record<string, number>, perKind: {} as Record<string, number>, hits: 0, statusHits: 0, crits: 0, known: 0, staggered: 0, last: 0 };
+@@ -1405,7 +1411,7 @@ function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
+     const m = matched.get(l);
+     const capped = cappedHit.get(l);
+     let damage: number;
+-    if (m) damage = Math.min(m.predicted, m.hit.uncapped !== undefined || killing.has(m.hit) ? m.hit.value : Infinity);
++    if (m) damage = Math.min(m.predicted, isCapped(ctx, m.hit) ? m.hit.value : Infinity);
+     else damage = landingCheckValue(c, l);
+     const run = runs.get(l);
+     if (run) damage = run.rate * run.landings.reduce((s, x) => s + (valued.get(x) ?? 0), 0);
+@@ -1435,7 +1441,7 @@ function sumLandings(ctx: TotalsContext, decided: TotalsDecisions) {
+     count(damage, m?.hit ?? capped ?? fixedHit.get(l), m?.hit);
+     for (const o of !m && !capped && fixedPerTarget ? (fixedAgain.get(l) ?? []) : []) count(damage, o, undefined);
+     // The same landing on the other targets its logged hits are on (fightTargets).
+-    for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, o.hit.uncapped !== undefined || killing.has(o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
++    for (const o of m ? (onOthers.get(l) ?? []) : []) count(Math.min(o.predicted, isCapped(ctx, o.hit) ? o.hit.value : Infinity), o.hit, o.hit);
+     // A landing counted more than once (on the other targets its logged hits are on, or a recorded burst logged again
+     // on another target): each of its parts is a twin (TotalPart.twin).
+     if (parts.length - first > 1) for (let i = first; i < parts.length; i++) parts[i] = { ...(parts[i] as TotalPart), twin: true };
+diff --git a/scripts/probes/check/core-inputs.ts b/scripts/probes/check/core-inputs.ts
+new file mode 100644
+index 00000000..a756f50b
+--- /dev/null
++++ b/scripts/probes/check/core-inputs.ts
+@@ -0,0 +1,121 @@
++// What the log check on the lean core comes to without some of what it is told (round 138): every development log, the
++// hits within ±1, the mean |damage error| and the operators' bias of the old check and of the core, with each input
++// switched off, and how often each is said. The counting and the switches are only in the diff that brings this file.
++//
++// Usage: node scripts/probes/check/core-inputs.ts [--only <short>,…] [--rows <file>] [--holdouts]   (6 min on three threads, under the lock)
++//   --rows: a line of JSON per fight and set
++//   --holdouts: the hold-outs in place of the development logs, as counts and means alone, as it is and with nothing the old engine helped to read
++import { spawn } from "node:child_process";
++import { writeFileSync } from "node:fs";
++import { join, resolve } from "node:path";
++import { createInterface } from "node:readline";
++import { fileURLToPath } from "node:url";
++import { loadGameData } from "@efsim/data";
++import { HOLDOUT_DIR, biasPct, composeCheck, devFixtures, fightCategory, readLogFixture, readLogSplit, type LogFixture } from "@efsim/logs";
++import { onceMore } from "../../../packages/cli/src/corecheck.ts";
++import { printHelp } from "../../usage.ts";
++
++const ROOT = resolve(fileURLToPath(import.meta.url), "../../../..");
++/** What the log shows only where the old engine's states or values help to read it. */
++const READ_WITH_THE_ENGINE = ["lasts", "crits", "levels", "skillState"];
++const SETS: Record<string, readonly string[]> = {
++  "all said": [],
++  "without what the old engine helped to read": READ_WITH_THE_ENGINE,
++  ...Object.fromEntries(READ_WITH_THE_ENGINE.map((x) => [`without ${x}`, [x]])),
++  ...Object.fromEntries(["listed", "shown", "ticksByHits"].map((x) => [`  of lasts, without ${x}`, [x]])),
++  ...Object.fromEntries(["cuts", "hidden"].map((x) => [`of the placement, without ${x}`, [x]])),
++};
++const FOR_HOLDOUTS = 2;
++
++interface Row {
++  /** None of a hold-out. */
++  readonly id: string;
++  readonly name: string;
++  readonly stage: boolean;
++  readonly hits: number;
++  readonly plain: readonly [old: number, core: number];
++  readonly damage: readonly [old: number, core: number];
++  /** By operator; none of a hold-out. */
++  readonly bias: Readonly<Record<string, readonly [old: number, core: number]>>;
++  readonly said: Readonly<Record<string, number>>;
++}
++
++const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
++const mean = (xs: readonly number[]) => sum(xs) / Math.max(1, xs.length);
++const switches = globalThis as unknown as { OFF?: ReadonlySet<string>; SAID?: Record<string, number> };
++
++function rowsOf(fx: LogFixture, sets: Readonly<Record<string, readonly string[]>>, holdout: boolean): Row[] {
++  const data = loadGameData();
++  const composed = composeCheck(data, fx);
++  const stage = fightCategory(data, fx).category === "stage";
++  return Object.entries(sets).map(([name, off]) => {
++    switches.OFF = new Set(off);
++    switches.SAID = {};
++    const { hits, old, core } = onceMore(composed, data, fx);
++    const bias = Object.keys(hits).flatMap((op): [string, readonly [number, number]][] => {
++      const [a, b] = [old, core].map((side) => (side.bias[op] ? biasPct(side.bias[op].all) : null));
++      return a == null || b == null || holdout ? [] : [[op, [a, b]]];
++    });
++    return { id: holdout ? "" : fx.id, name, stage, hits: sum(Object.values(hits)), plain: [sum(Object.values(old.plain)), sum(Object.values(core.plain))], damage: [old.damageError, core.damageError], bias: Object.fromEntries(bias), said: switches.SAID };
++  });
++}
++
++function printSets(rows: readonly Row[], holdout: boolean): void {
++  const said: Record<string, number> = {};
++  for (const row of rows) if (row.name === "all said") for (const [what, n] of Object.entries(row.said)) said[what] = (said[what] ?? 0) + n;
++  if (!holdout) process.stdout.write(`said: ${Object.entries(said).map(([what, n]) => `${what} ${n}`).join(", ")}\n`);
++  for (const name of new Set(rows.map((x) => x.name))) {
++    const parts = [true, false].map((withStages) => {
++      const some = rows.filter((x) => x.name === name && (withStages || !x.stage));
++      const share = (side: 0 | 1) => ((100 * sum(some.map((x) => x.plain[side]))) / sum(some.map((x) => x.hits))).toFixed(1);
++      const error = (side: 0 | 1) => mean(some.map((x) => Math.abs(x.damage[side]))).toFixed(2);
++      const moved = [...new Set(some.flatMap((x) => Object.keys(x.bias)))].map((op) => {
++        const of = some.flatMap((x) => (x.bias[op] ? [x.bias[op]] : []));
++        return { op, by: mean(of.map((x) => x[1])) - mean(of.map((x) => x[0])) };
++      });
++      const most = moved.sort((a, b) => Math.abs(b.by) - Math.abs(a.by)).slice(0, 2).map(({ op, by }) => `${op} ${by.toFixed(2)}`);
++      const bias = moved.length === 0 ? "" : `, bias by more than 1 of ${moved.filter(({ by }) => Math.abs(by) > 1).length} (${most.join(", ")})`;
++      return `${some.length} fights ${sum(some.map((x) => x.hits))} hits: plain ${share(0)} / ${share(1)}, damage ${error(0)} / ${error(1)}${bias}`;
++    });
++    process.stdout.write(`${name}\n    ${parts.join("\n    without stage fights ")}\n`);
++  }
++}
++
++function fixtures(holdout: boolean, only: string | undefined): LogFixture[] {
++  if (holdout) return [...readLogSplit().holdout].sort().map((id) => readLogFixture(join(ROOT, HOLDOUT_DIR, `${id}.json`)));
++  return devFixtures().filter((x) => !only || only.split(",").includes(x.short)).map((x) => x.fx);
++}
++
++async function main(args: readonly string[]): Promise<void> {
++  const holdout = args.includes("--holdouts");
++  const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : undefined;
++  if (args.includes("--part")) {
++    const part = Number(args[args.indexOf("--part") + 1]);
++    const sets = holdout ? Object.fromEntries(Object.entries(SETS).slice(0, FOR_HOLDOUTS)) : SETS;
++    for (const [i, fx] of fixtures(holdout, only).entries()) {
++      if (i % 3 !== part) continue;
++      let line = "refused";
++      try {
++        line = JSON.stringify(rowsOf(fx, sets, holdout));
++      } catch {
++        // Which fights don't play `zmdlogs core` says; of a hold-out only how many.
++      }
++      process.stdout.write(`${line}\n`);
++    }
++    return;
++  }
++  const rows: Row[] = [];
++  let refused = 0;
++  await Promise.all([0, 1, 2].map(async (part) => {
++    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args, "--part", String(part)], { stdio: ["ignore", "pipe", "ignore"] });
++    for await (const line of createInterface({ input: child.stdout })) if (line === "refused") refused++; else rows.push(...(JSON.parse(line) as Row[]));
++  }));
++  if (!holdout && args.includes("--rows")) writeFileSync(args[args.indexOf("--rows") + 1] as string, `${rows.map((row) => JSON.stringify(row)).join("\n")}\n`);
++  process.stdout.write(`${refused} fights don't play\n`);
++  printSets(rows, holdout);
++}
++
++if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
++  await main(process.argv.slice(2));
++}

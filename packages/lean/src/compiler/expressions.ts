@@ -9,7 +9,7 @@ export type Condition = object | "breached" | "staggered" | null;
 /** One that never holds: whoever finds it leaves out what waits for it. */
 export const NEVER: Condition = { any: [] };
 /** A value the core works out (model.rs Value). */
-export type Value = { readonly fixed: number } | object | EventNumber | "vulnerableStacks";
+export type Value = { readonly fixed: number } | object | EventNumber | "enemyHp" | "vulnerableStacks";
 
 /** Something is at least so much. */
 export function enough(value: Value, number: number): object {
@@ -44,6 +44,7 @@ const FIELDS: Readonly<Record<string, readonly string[]>> = {
   currentAction: [],
   enemyBuff: [],
   enemyControl: [],
+  enemyHpBelow: [],
   enemyInfliction: ["minStacks"],
   enemyInflictionStacks: [],
   enemyModifier: [],
@@ -156,7 +157,7 @@ export class Expressions {
     return evalContext(data, this.team.build(operator), this.team.panel(operator), skillId, {
       team: builds,
       ...(this.team.takingControl.length === 0 ? { controlled: this.team.id(this.team.controlled) } : {}),
-      enemyHp: 1,
+      ...(this.team.watched ? {} : { enemyHp: 1 }),
       ...(rank !== undefined ? { enemyRank: rank } : {}),
       ...(superArmor && superArmor.initial === superArmor.staggered ? { enemySuperArmor: superArmor.initial } : {}),
     });
@@ -233,6 +234,7 @@ export class Expressions {
     if ("enemyStaggered" in predicate) return "staggered";
     if ("enemyControl" in predicate) return { anyBuff: [team.buffOfControl(predicate.enemyControl) as number] };
     if ("enemyVulnerable" in predicate) return enough("vulnerableStacks", predicate.enemyVulnerable);
+    if ("enemyHpBelow" in predicate) return { not: enough("enemyHp", this.mustBeFixed(predicate.enemyHpBelow, reader, "a share of the enemy's HP")) };
     if ("enemyInfliction" in predicate) return enough({ inflictionStacks: predicate.enemyInfliction }, predicate.minStacks ?? 1);
     return this.lackCondition(predicate, reader);
   }
