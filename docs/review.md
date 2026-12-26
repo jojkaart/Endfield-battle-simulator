@@ -19,7 +19,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
 1. **Plan.** At most a page, in the branch's journal entry: what the change must do and for whom, the parts and which file
    owns each, what it replaces and deletes, the simplest version considered and why it isn't enough, how it will be proven.
    A prototype's number comes with the cases its change makes worse, each with its cause or "not looked at" (round 136: an
-   average that rose hid 14 fights that got worse, a mistake in the prototype).
+   average that rose hid 14 fights that got worse, a mistake in the prototype). Where one thing is checked against another,
+   the first number comes with what each input is worth (left out alone) and which of them the other side worked out: an
+   answer told to its own check raises the share and looks like success (round 138, found by the second review).
 2. **Plan review**, before the code: a fresh agent that gets the plan, the principles and the code as it is, not the
    author's reasons in chat. **Its first question is whether the way is too complex or convoluted** (the owner, 2026-12-22):
    it says in a few sentences how it would do the same job itself, as simply as it can, and compares. Signs to look for:
