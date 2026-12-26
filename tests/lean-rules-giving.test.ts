@@ -392,7 +392,9 @@ describe("a buff on an attribute", () => {
     const dear: Act = { kind: "battle", hits: [], sp: 150 };
     const kit = (more: number) => ({ skills: { dear, call: { kind: "combo", hits: [] } } as const, buffs: [attribute("cheap", 45, more)], triggers: [when("cheap", onCast("combo"), gives("cheap"))] });
     const left = (more: number) => play({ a: kit(more) }, [[0, "a.call"], [30, "a.dear"]], { durationFrames: 31 }).state.sp.amount;
-    expect([left(-60) - left(0), left(-400) - left(0)]).toEqual([60, 150]);
+    // What costs nothing leaves the regeneration going, one frame of it here.
+    expect(left(-60) - left(0)).toBeCloseTo(60);
+    expect(left(-400) - left(0)).toBeCloseTo(150 + 8 / 30);
     const second = (more: number) => press({ a: kit(more) }, [["a", "battle"], ["a", "combo"], ["a", "battle"]])[2];
     expect([second(-400), second(-90)]).toEqual(["20 a.dear", "53 a.dear"]);
   });

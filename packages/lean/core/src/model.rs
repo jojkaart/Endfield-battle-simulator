@@ -184,6 +184,8 @@ pub struct SpRules {
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct EnemyRules {
     pub stagger_bar: f64,
+    /// What no hit takes off the bar: where there is any, it breaks only when somebody saw it break.
+    pub stagger_left: f64,
     /// The bar's height at each node.
     pub stagger_nodes: Vec<f64>,
     pub staggered_frames: Frame,

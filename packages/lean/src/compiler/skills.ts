@@ -11,6 +11,7 @@ import {
   type KitSkill,
   type SkillTiming,
 } from "@efsim/engine";
+import { MOST_JUMPS } from "../core.ts";
 import type { Buffs } from "./buffs.ts";
 import { isFixed, sumOf, type Expressions, type Value } from "./expressions.ts";
 import { FINISHER, type Giver, type Hits, type Jump } from "./hits.ts";
@@ -22,9 +23,6 @@ const ULTIMATE = 5;
 
 /** The game's number for the slow-downs of the combos, of which it keeps the latest (SkillTiming.slowdowns). */
 const COMBO_PRIORITY = -593023102;
-
-/** As many as the core keeps of a cast (acting.rs): the test on three jumps in tests/lean-rules.test.ts holds the two together. */
-const MOST_JUMPS = 3;
 
 const atLeastNone = (value: Value): Value => (isFixed(value) ? { fixed: Math.max(0, value.fixed) } : { max: [{ fixed: 0 }, value] });
 
@@ -133,8 +131,7 @@ export class Skills {
     const amount = own + (timing.specification === FINISHER ? ctx.enemy.finisherSp : 0);
     if (amount === 0) return null;
     if (own > 0) return hits.spGainOf({ fixed: amount }, this.reader(owned), part.kind, { value: { key: "atb" } });
-    const source = hits.spSource({ operator, from: part.skillId, kind: part.kind, natural: true, sourceType: undefined });
-    return { amount: { fixed: amount }, natural: true, source };
+    return hits.spGainFrom({ fixed: amount }, { operator, from: part.skillId, kind: part.kind, natural: true, sourceType: undefined });
   }
 
   /** The jumps on its path: a conditional one only where the kit says when. */

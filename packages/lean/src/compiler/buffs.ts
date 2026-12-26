@@ -4,6 +4,7 @@ import { isKnown, raisingAttributes } from "./attributes.ts";
 import { ALL_HITS, classOfHit, concerns, isZone, zoneOf, type Classes, type DamageClass, type Modifier } from "./classes.ts";
 import { NEVER, NUMBERS_OF_A_HIT, isFixed, numbersOf, productOf, sumOf, times, type Expressions, type Reader, type Value } from "./expressions.ts";
 import type { Gaps } from "./gaps.ts";
+import { NEVER as NO_FRAME } from "../core.ts";
 import { CARRIED_LINK, hitsOf, type Owned, type OwnedBuff, type Team } from "./team.ts";
 
 /** How a kit gives a buff, where it isn't as the buff itself says. */
@@ -103,7 +104,8 @@ export class Buffs {
 
     // Instances are layers that end as one; 0: any number of them. No layers: a new one replaces the old.
     const limit = instances === undefined ? (number(maxStacks, "a number of layers") ?? 1) : (number(instances, "a number of instances") ?? 0);
-    const interval = Math.round((number(every, "a tick interval") ?? 0) * FPS);
+    // Ticks whose hits show when they came are the watcher's to say.
+    const interval = this.team.watched && part.ticksShownByHits ? NO_FRAME : Math.round((number(every, "a tick interval") ?? 0) * FPS);
     const { rate, ...ofRecording } = records ?? {};
     this.gaps.rest(ofRecording, "records", where);
     const reaches = this.team.builds.map((_, holder) => target === "enemy" || this.expressions.reaches(owned, holder));
@@ -123,7 +125,7 @@ export class Buffs {
       ranked: stackGroup === undefined || !this.isRead(stackGroup) ? null : { group: this.group(stackGroup), priority: this.priority(priority, value, readers, where) },
       usedUpBy: consumedBy ?? [],
       whileCasting: consumedScope === "whileCasting",
-      ticks: interval === 0 ? null : { first: tickOnApply ? 0 : interval, every: interval, atItsEnd: noTickAtEnd !== true, atkOfLastTick: this.lastTickClass(operator, id, where) },
+      ticks: interval === 0 ? null : { first: tickOnApply && interval !== NO_FRAME ? 0 : interval, every: interval, atItsEnd: noTickAtEnd !== true, atkOfLastTick: this.lastTickClass(operator, id, where) },
       runsThroughFreeze: runsThroughFreeze === true,
       link: link === true,
       blocksEnergy: blocksEnergy === true,

@@ -15,16 +15,16 @@ only where it hides such a mechanism.
 
 ## In progress
 
-- **Round 138**: the comparison of step 1. **Round 141**: step 7.
+- **Round 141**: step 7.
 
 ## Next steps
 
 Rules come before lists, lists before the pages: a changed rule makes both old.
 
-1. **The log check on the new core** ([lean core, stage 5](design/lean-core.md#the-migration)):
-   the finest check against the game should judge the core we use, and until then every rule
-   is written twice. One round plays every log on both engines and names the first state they
-   part at, then a decision by numbers ([the plan](design/lean-core-stage5.md#5-the-round)).
+1. **A status's own crit, heard by the triggers on crits** (round 142): the logs show it for Rossi
+   and Chen, no simulation has it, so their teams should come out too weak
+   ([open problem](open-problems.md), "Known model errors" 12). The question before it is closed:
+   the log check stays on the old engine ([why](design/lean-core-stage5.md)).
 2. **Dodging, what is left of it**: a failed dodge isn't worth a mechanism
    ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
    what a dodge that works gives and costs, and an enemy that moves
@@ -48,7 +48,7 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
 9. **The friction backlog**: [5 small points](friction/2026-12-26-backlog-after-round-140.md), and
-   four that wait for step 1's decision.
+   four about how the old engine replays a log, which stays.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
 longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).

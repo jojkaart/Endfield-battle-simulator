@@ -50,7 +50,7 @@ export function waysOver(team: Team, expressions: Expressions, { part }: Owned<K
 
 /** When a skill makes way for another. */
 export function interruptions(team: Team, operator: number, timing: SkillTiming, ways: readonly WayOver[], where: string): object {
-  team.gaps.lackIf(team.takingControl.includes(operator) && timing.channels.some((x) => x.cantSwitch), where, "a skill that holds off a swap from who takes control");
+  team.gaps.lackIf(team.takingControlBySkill.includes(operator) && !team.watched && timing.channels.some((x) => x.cantSwitch), where, "a skill that holds off a swap from who takes control");
   const goesOver = ways.map(({ from, to, skills, condition }) => {
     const all = team.skillsOf(operator, (skill) => skills.includes(skill.skillId));
     // The chain's next step has judged the condition; nothing else the core has remembers it.

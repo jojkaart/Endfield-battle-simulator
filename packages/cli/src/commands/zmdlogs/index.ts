@@ -19,6 +19,7 @@ import clock from "./clock.ts";
 import clocks from "./clocks.ts";
 import control from "./control.ts";
 import cooldowns from "./cooldowns.ts";
+import core from "./core.ts";
 import counterfactuals from "./counterfactuals.ts";
 import decisions from "./decisions.ts";
 import differences from "./differences.ts";
@@ -79,6 +80,7 @@ export const SUBCOMMANDS: readonly Subcommand[] = [
   clocks,
   control,
   cooldowns,
+  core,
   counterfactuals,
   decisions,
   differences,

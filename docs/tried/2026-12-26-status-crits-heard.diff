@@ -1,0 +1,480 @@
+status crits heard (2026-12-26): a status's own crit is drawn and the triggers on crits hear it. Held back for round 142.
+
+Base: 530ac014060b54a699ded8d9db8b07c847b97aa4
+
+What it does: the engine rolls a crit for a Lift's or a Knock Down's own hit where a kit in the team listens to crits
+(landing.ts statusCritMatters) and raises the event; the lean core the same (event StatusCrit, its listeners in the
+compiler); a watched fight is told which of an operator's statuses were critical in the log (input Crits), so that the
+core draws none there. The Base is a commit of round 138's branch; the input's neighbours in watched.rs and watchedlog.ts
+have changed since (`tried.ts refresh` names the hunk).
+
+Measured, on the logged fights played by the lean core, against the state before it: about +0.9 points of the hits
+exact, +0.5 without the stage fights (a9d7 +158 hits, 1b17 +65, 0c14 +32, 3f78 +21, d572 +19, 2fd9 +17). At this Base:
+a9d7 76.8% (old check 90.4), 1b17 95.6 (96.9), d572 95.1 (95.3).
+
+Why held back: it is a rule that changes simulations, so it takes a round with team-ab and a review. Open:
+tests/lean-comparison.test.ts "plays examples/si-mimino-rossi-akekuri as the engine does" fails with it (two landings
+raised differently, 22,741,626 against 22,742,766 damage); it has no test of its own yet. What would
+make it work: find what the two engines draw differently there.
+
+diff --git a/packages/cli/src/watchedlog.ts b/packages/cli/src/watchedlog.ts
+index 7d7a5128..a3ddf1d5 100644
+--- a/packages/cli/src/watchedlog.ts
++++ b/packages/cli/src/watchedlog.ts
+@@ -2,8 +2,8 @@
+ // `Watched` takes it. The casts, holds and the crits read from values are the old replay's, which settled them. Of its
+ // states only what it read off the log itself: how long a buff was listed, whose infliction a combo repeats. What the log
+ // says (choices, pickups, Staggers, the enemy's HP and lives) comes from packages/logs' readers.
+-import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, breakHoldFrames, FPS, engineReading, windowKey, spStart, staggerFrames, type GameData, type KitHit, type TimelineScenario } from "@efsim/engine";
+-import { LeanCore, SHIELD_BROKEN, compileFight, energyAtStart, type CompiledFight, type Report, type Seen, type SeenHit, type Watched } from "@efsim/lean";
++import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, breakHoldFrames, FPS, engineReading, kitHitEntries, parseReactionEvent, windowKey, spStart, staggerFrames, type GameData, type KitHit, type TimelineScenario } from "@efsim/engine";
++import { LeanCore, SHIELD_BROKEN, compileFight, energyAtStart, type CompiledFight, type Report, type Seen, type SeenHit, type Source, type Watched } from "@efsim/lean";
+ import {
+   awayWindows, breakHoldStarts, fixtureData, fixtureRevivals, frameOf, logClockHolds, loggedBreaks, loggedChoices, loggedEnemyHp, loggedPickups, loggedReactionLevels, loggedStagger,
+   primaryCritRead, unaidedScenario, valueFirings,
+@@ -97,6 +97,7 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
+     const isLast = !casts.some((x) => x.cast.operator === cast.operator && frame < x.frame && x.frame <= over);
+     if (!cast.whiffs && isLast) say(over, FIRST, { end: operator(cast.operator) });
+   }
++  for (const { frame, of, crits } of hits.critsOfTheRest()) say(frame, FIRST, { crits: { of, crits } });
+   for (const { frame, level } of loggedReactionLevels(data, fx, composed.placement, replay)) say(frame - 1, LAST, { stacks: level });
+   const later = (at: number | null) => (at === null ? null : at + lead);
+   for (const { frame, owner, buff, given = null, ends, ticks } of buffClocks(ctx.kits, replay)) {
+@@ -204,15 +205,20 @@ function choicesOf(choices: ReturnType<typeof loggedChoices>, trigger: (owner: s
+ 
+ interface HitsOfModel {
+   readonly skills: readonly { readonly hits: readonly number[] }[];
+-  readonly hits: readonly { readonly otherwise: number | null; readonly damage: { readonly later?: { readonly after: number } } | null }[];
++  readonly hits: readonly { readonly otherwise: number | null; readonly damage: { readonly later?: { readonly hit: number; readonly after: number } } | null }[];
+ }
+ 
++/** Damage of one kind whose logged hits lie no further apart came of one thing. */
++const TOGETHER = 10;
++
+ /** The hits a cast was seen to land, on the frames the core lands them. */
+ class PlacedHits {
+   private readonly compiled: CompiledFight;
+   private readonly fx: LogFixture;
+   private readonly check: EngineCheck;
+   private readonly places: ReadonlyMap<string, number>;
++  /** Those a cast landed. */
++  private readonly ofCasts = new Set<string>();
+   /** How many landings were of what a skill's triggers deal, which the core deals by itself. */
+   notOfTheirCast = 0;
+ 
+@@ -232,6 +238,7 @@ class PlacedHits {
+         this.notOfTheirCast++;
+         return [];
+       }
++      this.ofCasts.add(ref);
+       // The log has the frame its damage came. Where a stop lay in between, what the cast had leave it on the same
+       // frame shows when it landed.
+       const after = hits[hit]?.damage?.later?.after;
+@@ -241,6 +248,53 @@ class PlacedHits {
+     });
+   }
+ 
++  /**
++   * The crits of what no cast landed: what triggers deal, and the statuses. Those of one kind that came together are said
++   * once, a little before the first: nobody knows which landing of the core each will be.
++   */
++  critsOfTheRest(): { readonly frame: number; readonly of: Source; readonly crits: readonly boolean[] }[] {
++    const sources = this.otherSources();
++    const said: { frame: number; of: Source; crits: boolean[] }[] = [];
++    const last = new Map<string, { readonly frame: number; readonly crits: boolean[][] }>();
++    this.fx.hits.forEach((hit, i) => {
++      if (this.ofCasts.has(String(i))) return;
++      const key = `${hit.operator}|${hit.event}`;
++      const frame = frameOf(hit.t);
++      const before = last.get(key);
++      const together = before && frame - before.frame <= TOGETHER ? before.crits : (sources.get(key) ?? []).map((of): boolean[] => {
++        const crits: boolean[] = [];
++        said.push({ frame: Math.max(frame - TOGETHER, (before?.frame ?? 0) + 1), of, crits });
++        return crits;
++      });
++      for (const crits of together) crits.push(this.critOf(hit) ?? false);
++      last.set(key, { frame, crits: together });
++    });
++    return said;
++  }
++
++  /** What no cast lands of the core's damage, by its operator and the events it is logged as. */
++  private otherSources(): Map<string, Source[]> {
++    const { model, names, ctx } = this.compiled;
++    const { hits, skills } = model as HitsOfModel;
++    const landed = new Set<number>();
++    for (const first of skills.flatMap((skill) => skill.hits)) for (let hit: number | null = first; hit !== null; hit = hits[hit]?.otherwise ?? null) landed.add(hit).add(hits[hit]?.damage?.later?.hit ?? hit);
++    const sources = new Map<string, Source[]>();
++    const add = (key: string, source: Source) => sources.set(key, [...(sources.get(key) ?? []), source]);
++    names.hits.forEach(({ operator, skillId, hitId }, hit) => {
++      if (landed.has(hit)) return;
++      const events = kitHitEntries(ctx.kits.get(operator)).flatMap((x) => (x.skillId === skillId && x.hit.id === hitId ? x.hit.events : []));
++      for (const event of new Set(events)) add(`${operator}|${event}`, { hit });
++    });
++    for (const { operator, event } of this.fx.hits) {
++      const reaction = parseReactionEvent(event);
++      if (!reaction || sources.has(`${operator}|${event}`)) continue;
++      names.classes.forEach((x, status) => {
++        if (x.ofStatus && names.operators[x.operator] === operator && x.kind === reaction.kind && x.element === reaction.element) add(`${operator}|${event}`, { status });
++      });
++    }
++    return sources;
++  }
++
+   all(skill: number): readonly number[] {
+     return (this.compiled.model as HitsOfModel).skills[skill]?.hits ?? [];
+   }
+diff --git a/packages/engine/src/timeline/landing.ts b/packages/engine/src/timeline/landing.ts
+index 00e3cfdb..d7ead3d6 100644
+--- a/packages/engine/src/timeline/landing.ts
++++ b/packages/engine/src/timeline/landing.ts
+@@ -262,9 +262,11 @@ export function recordStatus(ctx: TimelineContext, st: TimelineState, events: re
+     if (e.kind === "inflicted" || e.kind === "burstApplied") continue;
+     const record: ReactionRecord = target !== undefined ? { ...e, target } : e;
+     records.push(record);
+-    // Every damaging event draws its crit roll (a tick that can't crit too: the stream doesn't depend on what crits).
++    // Every damaging event draws its crit roll (a tick that can't crit too: the stream doesn't depend on what crits);
++    // under `distribution` those a trigger on crits could act on, as a hit does (critMatters).
+     let roll: number | undefined;
+-    if (ctx.scenario.options.crit === "rolled" && dealsDamage(e)) ({ value: roll, state: next } = draw(ctx, next, "crit"));
++    const { crit } = ctx.scenario.options;
++    if (dealsDamage(e) && (crit === "rolled" || (crit === "distribution" && statusCritMatters(ctx, e)))) ({ value: roll, state: next } = draw(ctx, next, "crit"));
+     // Corrosion's own hit comes before its status (eventDamage), so before what the status's application triggers ahead
+     // of the forming hit's damage (3f78ceb15bc3 at 1334 and 46994 ms, 4a64e58e75ad at 4517 ms: Hot Work's Nature DMG,
+     // created on the Corrosion, is on Arcane's hit that forms it, ×1.5, not on the Corrosion's own hit). Other reactions'
+@@ -280,6 +282,15 @@ export function recordStatus(ctx: TimelineContext, st: TimelineState, events: re
+   return records.length ? addHits({ ...next, reactions: [...next.reactions, ...records] }, landed) : st;
+ }
+ 
++/** Whether a crit of a status's own damage could set off a trigger on crits. */
++function statusCritMatters(ctx: TimelineContext, e: StatusEvent): boolean {
++  if (!ctx.critListeners || e.kind === "combustionTick") return false;
++  const reaction = eventReaction(e);
++  if (!reaction) return false;
++  const event: BattleEvent = { type: "status", frame: e.frame, operator: e.operator, event: e, fromKind: "none", crit: { element: reaction.element } };
++  return ctx.critListeners.some(({ owner, trigger: t }) => eventMatches(t.on, event, owner, {}) && causeMatches(t.by, event, owner, t.on));
++}
++
+ /** The status events whose own damage crit (recordStatus fills it), with its element: their battle events say so (asEvents). */
+ export type StatusCrits = Map<StatusEvent, Element>;
+ 
+diff --git a/packages/lean/core/src/damage.rs b/packages/lean/core/src/damage.rs
+index fa6bc4b7..766a3730 100644
+--- a/packages/lean/core/src/damage.rs
++++ b/packages/lean/core/src/damage.rs
+@@ -104,7 +104,8 @@ pub struct Strike {
+ /// Deals it; whether it crit.
+ pub fn land(model: &Model, fight: &mut Fight, strike: Strike) -> bool {
+     let rate = strike.crit_rate.clamp(0.0, 1.0);
+-    let crit = strike.seen.or_else(|| strike.rolls.then(|| fight.crits.draw() < rate));
++    let seen = strike.seen.or_else(|| fight.crit_seen(strike.source));
++    let crit = seen.or_else(|| strike.rolls.then(|| fight.crits.draw() < rate));
+     let share = crit.map_or(rate, |crit| f64::from(u8::from(crit)));
+     let damage = strike.damage * (1.0 + share * strike.crit_damage);
+     fight.buffs.record(model, damage, fight.now);
+@@ -148,14 +149,14 @@ pub fn factor(model: &Model, class: ClassId, zones: &mut Zones, staggered: bool)
+     zones.factor() * intensity
+ }
+ 
+-/// A status's own damage: never raised by what a cast used up.
+-pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zones: Zones, can_crit: bool) {
++/// A status's own damage: never raised by what a cast used up. Whether it crit.
++pub fn land_status(model: &Model, fight: &mut Fight, status: StatusHit, mut zones: Zones, can_crit: bool) -> bool {
+     let staggered = fight.stagger.staggered(fight.now);
+     let damage = factor(model, status.class, &mut zones, staggered) * status.strength;
+     let crit_damage = if can_crit { zones.of(Zone::CritDamage) } else { 0.0 };
+     let crit_rate = zones.of(Zone::CritRate);
+     let source = Source::Status(status.class);
+     let raises = zones.raises;
+-    let strike = Strike { source, cast: None, damage, crit_rate, crit_damage, rolls: false, seen: None, raises };
+-    land(model, fight, strike);
++    let rolls = can_crit && !model.listeners.status_crit[status.class.0].is_empty();
++    land(model, fight, Strike { source, cast: None, damage, crit_rate, crit_damage, rolls, seen: None, raises })
+ }
+diff --git a/packages/lean/core/src/events.rs b/packages/lean/core/src/events.rs
+index afd386f4..7a29c55f 100644
+--- a/packages/lean/core/src/events.rs
++++ b/packages/lean/core/src/events.rs
+@@ -1,6 +1,6 @@
+ //! What happens in a fight that triggers can hear: one queue of events, and who hears each.
+ 
+-use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, StackId, TriggerId};
++use crate::ids::{BuffId, CastId, ClassId, ControlId, HitId, OperatorId, SkillId, SpSourceId, StackId, TriggerId};
+ use crate::kinds::{Attack, Element, Physical, Reaction, SkillKind};
+ use crate::model::Model;
+ use crate::time::Frame;
+@@ -73,6 +73,8 @@ pub enum Happened {
+     StackChanged(StackId),
+     StaggerNode,
+     Staggered,
++    /// The damage of a status did.
++    StatusCrit(ClassId),
+     /// Somebody walked onto what a kit left on the ground: only a watched fight tells, and the one trigger it is for.
+     Touched,
+     Vulnerable {
+@@ -225,6 +227,7 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
+         Happened::StackChanged(stack) => &heard.stack_changed[stack.0],
+         Happened::StaggerNode => &heard.stagger_node[by],
+         Happened::Staggered => &heard.staggered[by],
++        Happened::StatusCrit(class) => &heard.status_crit[class.0],
+         Happened::Touched => &[],
+         Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],
+     }
+diff --git a/packages/lean/core/src/fight.rs b/packages/lean/core/src/fight.rs
+index c514e747..766d8a05 100644
+--- a/packages/lean/core/src/fight.rs
++++ b/packages/lean/core/src/fight.rs
+@@ -11,7 +11,7 @@ use crate::random::{CHANCES, CRITS, Random};
+ use crate::resources::{Cooldowns, Energy, Sp, Stacks};
+ use crate::schedule::Schedule;
+ use crate::stagger::Stagger;
+-use crate::statistics::Statistics;
++use crate::statistics::{Source, Statistics};
+ use crate::statuses::Statuses;
+ use crate::stops::Stops;
+ use crate::time::{Frame, NEVER, rounded};
+@@ -42,6 +42,8 @@ pub struct Fight {
+     pub chances: Random,
+     /// What was seen instead: the options some triggers take next, one after the other.
+     pub choices: Vec<(TriggerId, usize)>,
++    /// And the crits of damage that is no hit of a cast's.
++    pub crits_seen: Vec<(Source, bool)>,
+     /// Of the enemy's whole: only a watched fight says when it is less.
+     pub enemy_hp: f64,
+     #[serde(skip)]
+@@ -73,6 +75,7 @@ impl Fight {
+             crits: Random::new(seed, CRITS),
+             chances: Random::new(seed, CHANCES),
+             choices: Vec::new(),
++            crits_seen: Vec::new(),
+             enemy_hp: 1.0,
+             events: Events::default(),
+             statistics,
+@@ -85,6 +88,12 @@ impl Fight {
+         Some(self.choices.remove(next).1)
+     }
+ 
++    /// Whether some damage crits, where it was seen.
++    pub fn crit_seen(&mut self, source: Source) -> Option<bool> {
++        let next = self.crits_seen.iter().position(|&(of, _)| of == source)?;
++        Some(self.crits_seen.remove(next).1)
++    }
++
+     /// The frame of its skill a running one is on. A stop moves its start and the jumps it took by all it takes at once:
+     /// where it really is, it shows on the frame that adds what is still to take.
+     pub fn skill_frame(&self, model: &Model, acting: &Acting) -> Frame {
+diff --git a/packages/lean/core/src/listeners.rs b/packages/lean/core/src/listeners.rs
+index aec80fed..ca507711 100644
+--- a/packages/lean/core/src/listeners.rs
++++ b/packages/lean/core/src/listeners.rs
+@@ -10,6 +10,8 @@ use serde::Deserialize;
+ pub struct Listeners {
+     /// By hit, then whether it crit.
+     pub hit: Vec<[Vec<TriggerId>; 2]>,
++    /// By the damage class of a status whose own damage crit.
++    pub status_crit: Vec<Vec<TriggerId>>,
+     /// By skill, then whether it was cast beside another.
+     pub cast: Vec<[Vec<TriggerId>; 2]>,
+     /// By the operator whose combo it is.
+diff --git a/packages/lean/core/src/statistics.rs b/packages/lean/core/src/statistics.rs
+index b22cd45e..bac2db64 100644
+--- a/packages/lean/core/src/statistics.rs
++++ b/packages/lean/core/src/statistics.rs
+@@ -6,7 +6,7 @@ use crate::ids::{BuffId, CastId, ClassId, HitId, OperatorId, SpSourceId, Trigger
+ use crate::model::Model;
+ use crate::time::Frame;
+ use crate::zones::Raise;
+-use serde::Serialize;
++use serde::{Deserialize, Serialize};
+ 
+ /// A hit that landed, or a status's damage.
+ #[derive(Clone, Serialize)]
+@@ -24,7 +24,7 @@ pub struct Landing {
+     pub raises: Vec<Raise>,
+ }
+ 
+-#[derive(Clone, Copy, Serialize)]
++#[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+ #[serde(rename_all = "camelCase")]
+ pub enum Source {
+     Hit(HitId),
+diff --git a/packages/lean/core/src/status_damage.rs b/packages/lean/core/src/status_damage.rs
+index 43ef3436..ea864d69 100644
+--- a/packages/lean/core/src/status_damage.rs
++++ b/packages/lean/core/src/status_damage.rs
+@@ -9,9 +9,9 @@ use crate::fight::Fight;
+ use crate::giving::stagger_enemy;
+ use crate::ids::{ClassId, OperatorId};
+ use crate::kinds::{Element, Physical, Reaction, SkillKind};
+-use crate::model::{Application, Model};
++use crate::model::{Application, Model, StatusHit};
+ use crate::statuses::{RunningStatus, Statuses};
+-use crate::triggers::act_on;
++use crate::triggers::{act_on, hear_new};
+ use crate::zones::{Zone, Zones};
+ use std::ops::Range;
+ use std::slice::from_ref;
+@@ -112,7 +112,7 @@ pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: O
+             let hit = *model.operators[by.operator.0].status_hits.physical.of(status).of(event.count);
+             let solidified = afflicted.before.reaction(Reaction::Solidification, fight.now);
+             let read = zones_if(model, fight, hit.class, Reaction::Solidification, solidified);
+-            land_status(model, fight, hit, read, true);
++            deal(model, fight, hit, read);
+             stagger_by_status(model, fight, status, hit.class, by);
+             act_on(model, fight, afflicted.events.clone(), Phase::AfterStatus, Some(by));
+         }
+@@ -147,21 +147,30 @@ pub fn land_reactions(model: &Model, fight: &mut Fight, afflicted: &Afflicted) {
+                 now.take(Zone::DamageBonus, before_triggers);
+                 now
+             };
+-            land_status(model, fight, *status, read, true);
++            deal(model, fight, *status, read);
+         } else if let Happened::Physical(Physical::Breach) = event.what {
+             let status = hits.physical.of(Physical::Breach).of(event.count);
+             let there = fight.statuses.put_breach(None);
+             let read = zones(model, fight, status.class, NO_CAST);
+             fight.statuses.put_breach(there);
+-            land_status(model, fight, *status, read, true);
++            deal(model, fight, *status, read);
+         } else if let Happened::Shatter = event.what {
+             let status = hits.shatter.of(event.count);
+             let read = zones(model, fight, status.class, NO_CAST);
+-            land_status(model, fight, *status, read, true);
++            deal(model, fight, *status, read);
+         }
+     }
+ }
+ 
++/// The damage of a status that can crit: who waits for a crit of any kind acts at once.
++fn deal(model: &Model, fight: &mut Fight, status: StatusHit, read: Zones) {
++    if land_status(model, fight, status, read, true) {
++        let start = fight.events.end();
++        fight.events.add(model.classes[status.class.0].operator, 1, Happened::StatusCrit(status.class));
++        hear_new(model, fight, start, None);
++    }
++}
++
+ /// A reaction's own damage comes before what the reaction does to the enemy: Corrosion's and Electrification's sees the
+ /// one that ran before, Solidification's none.
+ fn zones_of_reaction(model: &Model, fight: &mut Fight, class: ClassId, reaction: Reaction, before: &Statuses) -> Zones {
+@@ -184,7 +193,7 @@ pub fn land_burst(model: &Model, fight: &mut Fight, operator: OperatorId, elemen
+     act_on(model, fight, burst.clone(), Phase::BeforeDamage, by);
+     let status = *model.operators[operator.0].status_hits.burst.of(element);
+     let read = zones(model, fight, status.class, NO_CAST);
+-    land_status(model, fight, status, read, true);
++    deal(model, fight, status, read);
+     act_on(model, fight, burst, Phase::AfterDamage, by);
+     fight.events.forget_from(start);
+ }
+diff --git a/packages/lean/core/src/watched.rs b/packages/lean/core/src/watched.rs
+index 1c547064..fc9b830d 100644
+--- a/packages/lean/core/src/watched.rs
++++ b/packages/lean/core/src/watched.rs
+@@ -15,6 +15,7 @@ use crate::model::{Model, Skill};
+ use crate::play::{advance, start};
+ use crate::resources::Energy;
+ use crate::schedule::SeenHit;
++use crate::statistics::Source;
+ use crate::statuses::Infliction;
+ use crate::time::{Frame, NEVER};
+ use crate::triggers::{hear_cast, hear_new, touch};
+@@ -49,6 +50,12 @@ enum What {
+         trigger: TriggerId,
+         options: Vec<usize>,
+     },
++    /// Whether the next damage of a hit that is no cast's, or of a status, is critical, one after the other; what was
++    /// said of it before is over.
++    Crits {
++        of: Source,
++        crits: Vec<bool>,
++    },
+     /// The player controls them.
+     Control(OperatorId),
+     /// The operator's running skill is over.
+@@ -112,6 +119,10 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
+             fight.choices.retain(|(of, _)| of != trigger);
+             fight.choices.extend(options.iter().map(|&option| (*trigger, option)));
+         }
++        What::Crits { of, crits } => {
++            fight.crits_seen.retain(|(source, _)| source != of);
++            fight.crits_seen.extend(crits.iter().map(|&crit| (*of, crit)));
++        }
+         What::Control(operator) => take_control(model, fight, *operator),
+         What::End(operator) => end_running(model, fight, *operator),
+         What::Enemy(share) => fight.enemy_hp = *share,
+diff --git a/packages/lean/src/compiler/compile.ts b/packages/lean/src/compiler/compile.ts
+index c7bd7537..fe04f0e6 100644
+--- a/packages/lean/src/compiler/compile.ts
++++ b/packages/lean/src/compiler/compile.ts
+@@ -91,7 +91,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario, { watch
+   // They add their own hits, whose events the listeners are asked for.
+   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
+   const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes, expressions, hits }, operator));
+-  const listeners = compileListeners(team, { applications, buffs, hits });
++  const listeners = compileListeners(team, { applications, buffs, classes, hits });
+   const enemy = enemyRules(team, skills);
+   const model = {
+     fightFrames: scenario.durationFrames,
+diff --git a/packages/lean/src/compiler/listeners.ts b/packages/lean/src/compiler/listeners.ts
+index f8b02091..d46c7ea4 100644
+--- a/packages/lean/src/compiler/listeners.ts
++++ b/packages/lean/src/compiler/listeners.ts
+@@ -11,12 +11,14 @@ import {
+   type StatusEvent,
+   type TriggerOn,
+ } from "@efsim/engine";
++import type { Element } from "@efsim/engine";
+ import type { Buffs } from "./buffs.ts";
++import type { Classes } from "./classes.ts";
+ import { FINISHER, type Hits } from "./hits.ts";
+ import { LINK, type Team } from "./team.ts";
+ import { LEVELS, byElement, byPhysical, byReaction, bySkillKind } from "./words.ts";
+ 
+-export function compileListeners(team: Team, { applications, buffs, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly hits: Hits }): object {
++export function compileListeners(team: Team, { applications, buffs, classes, hits }: { readonly applications: Applications; readonly buffs: Buffs; readonly classes: Classes; readonly hits: Hits }): object {
+   const asked: BattleEvent[] = [];
+   const waiting = team.triggers.map(({ operator, part }, number) => {
+     // Which kind of skill is behind an event, and whether its operator is the controlled one, the fight knows
+@@ -40,6 +42,11 @@ export function compileListeners(team: Team, { applications, buffs, hits }: { re
+     byOperator((operator) => ({ type: "status", frame: 0, operator, event: event(operator), fromKind: "none" }));
+   const listeners = {
+     hit: hits.events.map((event) => [hear(event(false)), hear(event(true))]),
++    // An event of that status would be heard by those who wait for the status too: they are told of it apart.
++    statusCrit: classes.list.map(({ operator, element, ofStatus }) => {
++      const event: BattleEvent = { type: "status", frame: 0, operator: team.id(operator), event: { kind: "shatter", frame: 0, operator: team.id(operator), level: 1 }, fromKind: "none", crit: { element: element as Element } };
++      return ofStatus ? hear(event).filter((number) => team.triggers[number]?.part.on.event === "hit") : [];
++    }),
+     sp: hits.spSources.map(({ operator, kind, natural, sourceType }) =>
+       hear({ type: "sp", frame: 0, operator: team.id(operator), amount: 1, kind, natural, ...(sourceType !== undefined ? { sourceType } : {}) }),
+     ),
+diff --git a/packages/lean/src/core.ts b/packages/lean/src/core.ts
+index 21114396..5f7144da 100644
+--- a/packages/lean/src/core.ts
++++ b/packages/lean/src/core.ts
+@@ -36,6 +36,7 @@ export type Watched = readonly [frame: number, what: Seen];
+ export type Seen =
+   | { readonly cast: SeenCast }
+   | { readonly chose: { readonly trigger: number; readonly options: readonly number[] } }
++  | { readonly crits: { readonly of: Source; readonly crits: readonly boolean[] } }
+   | { readonly control: number }
+   | { readonly end: number }
+   | { readonly goesOn: number }
+@@ -53,6 +54,9 @@ export type Seen =
+   | "calm"
+   | "combosReady";
+ 
++/** What deals damage: a hit, or a status, by its damage class. */
++export type Source = { readonly hit: number } | { readonly status: number };
++
+ export interface SeenCast {
+   readonly skill: number;
+   readonly byItself: boolean;
+@@ -126,7 +130,7 @@ export interface Tally {
+ 
+ export interface Landing {
+   readonly frame: number;
+-  readonly source: { readonly hit: number } | { readonly status: number };
++  readonly source: Source;
+   readonly cast: number | null;
+   readonly damage: number;
+   readonly crit: boolean;

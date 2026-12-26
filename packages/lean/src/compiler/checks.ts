@@ -42,10 +42,10 @@ const ANY_READING: ReadonlySet<string> = new Set([
   "window-reaction",
 ]);
 
-/** Everything about the fight the core doesn't know, but for its kits. */
-export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
+/** Everything about the fight the core doesn't know, but for its kits. `watched`: compile.ts. */
+export function checkFight(ctx: TimelineContext, gaps: Gaps, watched: boolean): void {
   checkScenario(ctx.scenario, gaps);
-  checkEnemy(ctx.enemy, gaps);
+  checkEnemy(ctx.enemy, gaps, watched);
   gaps.lackIf(!Number.isFinite(maxPoise(ctx)), ctx.enemy.id, "an enemy without a Stagger bar");
   gaps.lackIf(!ctx.enemy.levels[ctx.scenario.target.level - 1], ctx.enemy.id, `an enemy without attributes at level ${ctx.scenario.target.level}`);
   for (const { id } of SIMULATION_ASSUMPTIONS) {
@@ -69,7 +69,7 @@ export function checkFight(ctx: TimelineContext, gaps: Gaps): void {
 
 function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   const where = "the scenario";
-  const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, enemyActions, ...rest } = scenario;
+  const { team: _team, target, durationFrames: _duration, rotation: _rotation, options, controlled: _controlled, comboPriority: _priority, startEnergy: _energy, stageSp: _sp, enemyActions, ...rest } = scenario;
   gaps.rest(rest, "scenario", where);
   // Its own attacks come as the logs show them (enemy.ts).
   for (const action of enemyActions ?? []) gaps.lackIf(!action.typical, where, `an enemy action ${action.kind} at a time of its own`);
@@ -83,17 +83,18 @@ function checkScenario(scenario: TimelineScenario, gaps: Gaps): void {
   gaps.lackIf(modifiers?.length, where, "fight-wide modifiers");
 }
 
-function checkEnemy(enemy: EnemyData, gaps: Gaps): void {
+function checkEnemy(enemy: EnemyData, gaps: Gaps, watched: boolean): void {
   const { id, controlImmune: _immune, name: _name, levels: _levels, staticAttrs: _attributes, resistance: _resistance, finisherSp: _sp, staggerNodes: _nodes, ...more } = enemy;
   // The first two only conditions of a kit read; the others only an enemy action the scenario would name (above): what an
   // interrupted attack costs its Stagger bar, what the end of its life brings the team, which no fight here reaches.
   const { rank: _rank, superArmor: _armor, weaknessPoise: _poise, revival: _revival, attacks: _attacks, ...others } = more;
   const { enrage, breakPhases, openingShield, numberShield, statusRules, teamBuff, stageStagger, ...rest } = others;
+  gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
+  gaps.rest(rest, "enemy", id);
+  if (watched) return;
   gaps.lackIf(enrage, id, "the enemy's shield that halves damage");
   gaps.lackIf(breakPhases, id, "the enemy's break phase");
   gaps.lackIf(openingShield ?? numberShield, id, "the enemy's shield that lets no damage through");
-  gaps.lackIf(statusRules, id, "the stage's own rules on statuses");
   gaps.lackIf(teamBuff, id, "the stage's buff on the team");
   gaps.lackIf(stageStagger, id, "the stage's own Stagger on the enemy");
-  gaps.rest(rest, "enemy", id);
 }

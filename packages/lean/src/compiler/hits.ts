@@ -171,8 +171,9 @@ export class Hits {
     });
     const { always, before, atDamage } = this.strength(hit, reader, finisher);
     team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? requires ?? sp), reader.where, "a hit that lands by chance and does more than damage");
-    const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
-    const share = byChance?.scale ?? 1;
+    // Of a fight somebody watched it is known which came.
+    const byChance = landedCount && !team.watched && this.landingsByChance(landedCount, landings.frames, jumps, reader);
+    const share = byChance ? byChance.scale : 1;
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;
@@ -375,14 +376,19 @@ export class Hits {
     return this.spGainOf(amount, reader, kind, { value, given });
   }
 
-  spGainOf(amount: Value, reader: Giver, kind: SkillType | "none", expression: { readonly value: ValueExpr; readonly given?: SpKind | undefined }): object {
-    const grant = spGrantOf(this.team.ctx, reader.skillId, expression.value, expression.given);
-    const natural = grant.kind === "natural";
-    const source = this.spSource({ operator: reader.operator, from: reader.from, kind, natural, sourceType: grant.sourceType });
-    return { amount, natural, source };
+  spGainOf(amount: Value, { operator, skillId, from }: Giver, kind: SkillType | "none", expression: { readonly value: ValueExpr; readonly given?: SpKind | undefined }): object {
+    const grant = spGrantOf(this.team.ctx, skillId, expression.value, expression.given);
+    return this.spGainFrom(amount, { operator, from, kind, natural: grant.kind === "natural", sourceType: grant.sourceType });
   }
 
-  spSource(wanted: SpSource): number {
+  /** What the stage leaves of it, for the statistics and the triggers from there. */
+  spGainFrom(amount: Value, from: SpSource): object {
+    const { gainScale = 1, filteredGain: some } = this.team.ctx.scenario.stageSp ?? {};
+    const isOne = some && from.sourceType !== undefined && some.kinds.includes(from.natural ? "natural" : "returned") && some.sourceTypes.includes(from.sourceType);
+    return { amount: times(amount, gainScale * (isOne ? some.scale : 1)), natural: from.natural, source: this.spSource(from) };
+  }
+
+  private spSource(wanted: SpSource): number {
     const { operator, from, kind, natural, sourceType } = wanted;
     const known = this.spSources.findIndex((x) => x.from === from && x.operator === operator && x.kind === kind && x.natural === natural && x.sourceType === sourceType);
     return known >= 0 ? known : this.spSources.push(wanted) - 1;

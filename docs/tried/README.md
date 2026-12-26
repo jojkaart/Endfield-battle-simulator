@@ -386,7 +386,7 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-25-tail-guards-unheld.diff](2026-12-25-tail-guards-unheld.diff): round 128: the tail guards ask for a throw's
   frame without its own operator's ultimate's stop; two development fights and one hold-out worse, none better.
 - [2026-12-26-log-check-on-the-lean-core.diff](2026-12-26-log-check-on-the-lean-core.diff): round 136: a logged fight's
-  placed casts played on the lean core, a sketch for [the plan of its stage 5](../design/lean-core-stage5.md): 79.4% of
+  placed casts played on the lean core, a sketch for [round 138](../design/lean-core-stage5.md): 79.4% of
   the hits within ±1 on 59 fights, the old check 89.0%; `--states` says where the two engines' states first part.
 - [2026-12-26-knocked-down.diff](2026-12-26-knocked-down.diff): round 137's experiment: an enemy's attack puts the
   controlled operator down for a while; 2% of a team's DPS for each such hit a minute, 3 to 4% with Laevatain
@@ -394,3 +394,9 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-26-due-by-what-was-held.diff](2026-12-26-due-by-what-was-held.diff): round 139's prototype in the core: what
   falls due inside a slow-down comes by what it has held until then, not by all it takes; five teams −0.27 to +0.30%
   under the fast player, and the logs can't tell ([open-problems.md](../open-problems.md) "Known model errors" 10).
+- [2026-12-26-core-check-inputs-off.diff](2026-12-26-core-check-inputs-off.diff): round 138's measurement: a logged fight
+  on the lean core counted as the scoreboard counts it, with each thing it is told left out in turn
+  ([the numbers](../design/lean-core-stage5.md)).
+- [2026-12-26-status-crits-heard.diff](2026-12-26-status-crits-heard.diff): round 138, held back for round 142: a status's
+  own crit is drawn and heard by the triggers on crits, in both engines ([open-problems.md](../open-problems.md) "Known
+  model errors" 12).
