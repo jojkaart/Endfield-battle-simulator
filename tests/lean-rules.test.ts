@@ -292,11 +292,12 @@ describe("the enemy's statuses", () => {
       expect((landed[4]?.[2] as number) / (landed[0]?.[2] as number)).toBeCloseTo(2.5, 3);
     });
 
-    it("tells no trigger that asks for the hit's skill, nor a teammate's, nor of a tick of Combustion", () => {
+    it("tells no trigger that asks for the hit's skill or for a status, nor a teammate's, nor of a tick of Combustion", () => {
       const presses = [[0, "a.cryst"], [40, "a.fire"]] as const;
       const more = { durationFrames: 120 };
       expect(ended(layers(presses, { triggers: [hears("crit")] }, more))).toBe(3);
       expect(ended(layers(presses, { triggers: [hears("crit", { kinds: ["battle"] })] }, more))).toBe(2);
+      expect(ended(layers(presses, { triggers: [when("shatter", { event: "shatter" }, gives("layer"))] }, more))).toBe(0);
       const teammates = play({ a: { skills, panel: ALWAYS }, b: { buffs: [layer], triggers: [hears("crit")] } }, presses, { options: { crit: "distribution" }, ...more });
       expect(ended(teammates)).toBe(0);
     });
