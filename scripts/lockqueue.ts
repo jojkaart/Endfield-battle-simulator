@@ -625,7 +625,7 @@ export function singleLane(history: readonly Past[], label: string, workers: num
  * point 3: two jobs waited 4 min with `--expect 15`, beside a running single job, and 13 and 21 min in the side lane
  * with `--expect 9`). A tie stays in the side lane, which leaves the main lane's slots to the longer ones. A job of several
  * threads isn't asked: in the main lane it takes the single jobs' slots, and the 804 runs of the 72 h to 2026-12-25 22:00
- * (the history file whole, where --what-if reads its last 500 lines) waited 7136 min with neither asked, 6053 with the
+ * waited 7136 min with neither asked, 6053 with the
  * one-thread jobs, 6736 with both.
  */
 export function soonerLane(order: readonly Ticket[], mine: Ticket, history: readonly Past[], now = Date.now()): { readonly kind: "short" | "single"; readonly short: number; readonly single: number } {

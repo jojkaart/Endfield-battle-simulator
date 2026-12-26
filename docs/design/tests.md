@@ -718,7 +718,7 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   declared 9 min waited 13 and 21 where the same two declared 15 had
   waited 4 (the round-125-slot report point 3).
   `with-lock --history 72 --what-if` plays the history's
-  arrivals both ways (its last 500 lines): 94 such jobs, those queued
+  arrivals both ways (then only its last 500 lines): 94 such jobs, those queued
   with `--kind short` among them though the rule asks only `--kind
   single`, waited 771 → 380 min, every job 3544 →
   2897, no kind more than before, no longest wait longer. Ordering the

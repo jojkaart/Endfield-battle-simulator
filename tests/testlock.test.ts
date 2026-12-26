@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claimPlace, claimSlot, keptArrival, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
+import { claimPlace, claimSlot, historyStatus, keptArrival, keptPlaceLines, keptPlaces, limitAdvice, liveTickets, lockChain, lockHistory, PLACE_KEPT_MS, queueTotalLines, statusLines, ticketEndsIn } from "../scripts/testlock.ts";
 import { describeTicket, estimateWait, expectedMs, FAIR_MS, historyReport, jobLabel, jobLane, mayGo, measuredCommits, OVERRUN_MIN_MS, overdueMs, overdueNote, overrunning, pastOf, PRIORITY_MS, QUICK_HEAD_START, QUICK_MS, queueOrder, runSchedule, SIDE_SINGLE_MS, sideLaneHolders, SINGLE_SLOTS, replayArrivals, singleLane, soonerLane, startedAt, waitingFor, waitOverlaps, weightOf, whatIfSideLane, type LockKind, type Ticket } from "../scripts/lockqueue.ts";
 import { coveringPeers } from "../scripts/measure-queue.ts";
 import { bringBack, bringBackLines, copyState, namedPaths } from "../scripts/copy-outputs.ts";
@@ -344,6 +344,23 @@ describe("the lock's history report", () => {
     expect(lines).toContain("the waits (40 min in all) were spent behind: premerge:vitest 25 min, tests:snapshots 15 min");
     // Runs older than the window are left out.
     expect(historyReport(history, now + 48 * 60 * MIN, 24).join("\n")).toMatch(/1 run\(s\)/);
+  });
+
+  // Round 133: 72 h asked for were the 43 h of the 500 lines an estimate reads.
+  it("reads every run of the hours asked for, more than an estimate's 500", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-history-"));
+    const before = process.env.EFSIM_TEST_LOCK_FILE;
+    process.env.EFSIM_TEST_LOCK_FILE = join(dir, "lock");
+    try {
+      const run = JSON.stringify({ key: "short:x.ts", ms: MIN, waited: 0, at: Date.now() - MIN, worktree: "a", ahead: [] });
+      writeFileSync(join(dir, "lock.history.jsonl"), `${run}\n`.repeat(501));
+      expect(historyStatus(1)).toMatch(/: 501 run\(s\)/);
+      expect(lockHistory()).toHaveLength(500);
+    } finally {
+      if (before === undefined) delete process.env.EFSIM_TEST_LOCK_FILE;
+      else process.env.EFSIM_TEST_LOCK_FILE = before;
+      rmSync(dir, { recursive: true });
+    }
   });
 
   // Round 29 (round 28's own report point 1): what ran while a job waited, from the run times, not the queue at arrival.

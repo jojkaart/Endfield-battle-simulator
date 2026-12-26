@@ -12,6 +12,13 @@ const data = loadGameData();
 const rounded = (f: CensusFight | null): unknown => (f ? JSON.parse(JSON.stringify({ ...f, keys: [...f.keys].sort((a, b) => a.key.localeCompare(b.key)) }, (_k, v: unknown) => (typeof v === "number" ? Math.round(v * 100) / 100 + 0 : v))) : null);
 
 describe("the modifier census's rows", () => {
+  // Round 84: c6d8's ×0.1 stood as two of its three largest keys, one the check's and one the simulation's.
+  it("give a stage's factor one name, and tell a hit that both sides scale the same as no difference (c6d8)", () => {
+    const key = censusFight(data, "c6d8", devFixture("c6d8")).keys.filter((k) => /stage factor|break phase/.test(k.key));
+    expect(key.map((k) => k.key)).toEqual(["stage factor"]);
+    expect(key[0]).toMatchObject({ simEver: true, checkEver: true, both: 0 });
+  });
+
   it("answer one operator as its own replay does (b7b3), and refuse rows written before", () => {
     const fx = devFixture("b7b3");
     const whole = JSON.parse(JSON.stringify(censusFight(data, "b7b3", fx))) as CensusFight;

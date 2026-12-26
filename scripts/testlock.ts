@@ -84,7 +84,7 @@ const POLL_MS = 1000;
 
 const historyFile = (lock: string) => `${lock}.history.jsonl`;
 
-function readHistory(lock: string): Past[] {
+function readHistory(lock: string, last = 500): Past[] {
   try {
     return readFileSync(historyFile(lock), "utf8")
       .split("\n")
@@ -96,7 +96,7 @@ function readHistory(lock: string): Past[] {
           return [];
         }
       })
-      .slice(-500);
+      .slice(-last);
   } catch {
     return [];
   }
@@ -326,7 +326,8 @@ export async function waitForTickets(pids: readonly number[], beat: (left: reado
 /** The history report (historyReport) of this repository's lock, for `node scripts/with-lock.ts --history [hours]`. */
 export function historyStatus(hours = 24, now = Date.now(), opts: { readonly byKind?: boolean; readonly whatIf?: boolean } = {}): string {
   const lock = testLockFile() ?? join(gitCommonDir() ?? "", "efsim-tests.lock");
-  const history = readHistory(lock);
+  // Whole, not the runs an estimate reads: 72 h asked for were 43 h read (round 133).
+  const history = readHistory(lock, Infinity);
   return [...historyReport(history, now, hours, opts), ...(opts.whatIf ? whatIfSideLane(history, now, hours) : [])].join("\n");
 }
 
