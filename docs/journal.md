@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 500 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 501 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -50,6 +50,29 @@ which Si's buff asks for and Corrosion's growth refuses. The development logs ha
 **The review** (a fresh agent, on the code) had the batch rule kept to combos and to a cast's own hits, and found the bomb.
 
 **Lesson:** two rules held back for the same losses belong in one measure.
+
+## 2026-12-26: Round 145: a stop that stops, and gaps no page should rank
+
+Goal: the three points of round 141's friction report.
+
+- **A stopped job ends with all it started.** The signal went to the direct child alone, `flock` or npx, and what that had
+  started went on without a ticket. scripts/stop-started.ts now finds every process under the stopped one, holds them still
+  until the list is whole, sends SIGTERM to each and waits for their ends; what is left after 5 s is killed. with-lock and
+  every job with a done line (premerge, smoke, snapshots: those that hold the lock over several steps) use it, and the
+  ticket goes only then.
+- **Why that and not a lock held while something runs:** Node doesn't hand the locked file on to what it starts, so under
+  npm or vitest the lock would have been free with half of the job running. And whoever stops a job wants it gone.
+- **Tried** on queue files of their own: `npm run efsim` in a guided search, the same in a copy (`--at`), `npx vitest` while
+  it built the core with cargo (16 processes), smoke, and a shell that ignores SIGTERM (gone after 5.1 s). Each time nothing
+  was left and the locks were free. Two tests hold it; both fail on the code before.
+- **What it can't do:** a with-lock ended by SIGKILL stops nothing, as before. The lock then stays held while its command
+  runs, though its ticket is gone.
+- **`with-lock --each --lanes <n>`** runs at most n of its lines at once.
+- **The team pages' script names the gaps no words should rank**, after a fill and with `--check`: between two teams, within
+  `marginFor`, a table's rows included. Today 21, eight on Ink Melt's page and 13 on Mimino's. It doesn't see a gap between
+  two pages.
+
+Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.
 
 ## 2026-12-26: Round 141: how much of a search's result is luck
 
@@ -361,47 +384,3 @@ how often the owner goes down, a question for the owner (the roadmap).
 [Test 53](in-game-tests.md#test-53) has its "Investigated" line: the logs
 can't decide it. The lists weren't searched again under hits, and the armor
 isn't in the patch.
-
-## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
-
-**Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
-[the backlog after round 133](friction-done/2026-12-26-backlog-after-round-133.md), each
-the simplest thing that settles it; then the two wrong builds point 7 found.
-
-**The points** (how each was closed stands under it in the backlog):
-
-- `with-lock --at` treats a scenario's `-zero` file as if the command had named it.
-- A gear candidates file, and a list handed to a command, may not name an unknown
-  operator.
-- `efsim gamedata enemy` lists the modifiers an enemy has from birth, each with its
-  loader or NOT READ. On the enemies the logs and examples fight, only Hard 31's
-  number shield is unread; for nine templates and five born buffs the files aren't
-  fetched ([roadmap-details.md](roadmap-details.md) has the globs).
-- A test holds the owner's builds together: `OTHER_GEAR` in tests/examples.test.ts says
-  why a team wears something else than [the roster](../examples/roster.json).
-- A guided search ends with its list at other delays.
-- `efsim slot` keeps the lists it began with and says what it cost. It keeps no
-  number: the review showed one report mixing what two codes had said.
-- A page's fill prints what its words may no longer fit: moved numbers, other lists,
-  turned rows, lists worth another search.
-
-**Two builds were wrong, one of them the roster's own.** Arcane had full artifice
-beside Si, Rossi and Akekuri, so Intellect above Will, another mode than the owner plays;
-Akekuri had two old pieces in the Estella team. Put right, their lists were searched
-again:
-
-- **Arcane is second for Mimino's slot**, not behind Mimino: +9.3% for the casual player
-  (before −2.8%), +8.5% at 0.3 s (before −6.1%), behind Gilberta's +12.7% and +15.1%. For
-  fast reactions `efsim slot` found a better list than a search from the list of the
-  other mode: a changed mode wants other starts, not only a longer search.
-- **The Estella list for everybody** cut Akekuri's ultimate short with Akekuri's combo in
-  nearly every fight at 0.3 s. The new one deals +3.5% for the casual player and as
-  much as before at 0.3 s (−0.5%); the one for fast reactions +3.6%, a stronger one beside it
-  +2.0% more. With the right gear the team deals less to a fast player than the page
-  said (49,636, before 52,169).
-
-**Dead ends.** Writing the 60 s timelines anew from the new lists gave less than the old
-ones with the one press left out that no longer starts, so those stay.
-
-**Left.** Pogranichnik's and Perlica's lists for Mimino's slot are of round 126, before
-today's search; `efsim slot` would say who is really behind Arcane.

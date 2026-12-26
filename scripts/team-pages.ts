@@ -8,8 +8,10 @@
 //                                                has all its cases, and
 //                                                what to read again is printed: each number that the words around it may no longer
 //                                                fit, each list that is another than the page described, rows of a table that have
-//                                                changed places, lists that lost over 1% and may be worth another search
-//        node scripts/team-pages.ts --check [<page>…]   play nothing; a line a page: what has changed since it was filled (exit 1)
+//                                                changed places, lists that lost over 1% and may be worth another search,
+//                                                gaps between two teams that another search could close
+//        node scripts/team-pages.ts --check [<page>…]   play nothing; a line a page: what has changed since it was filled
+//                                                (exit 1), and those gaps as they stand
 //
 // A marker is a comment right behind its number, no space between and none at its start: 74,527<!--casual logs-->. GitHub
 // shows none of it. A new number starts as any of the same shape. With <case> a name in the page's .forms file:
@@ -42,6 +44,7 @@ import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { CorePlayer, withReportCrits, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { contributionRecord, readRuleList } from "../packages/cli/src/rules.ts";
 import { scenarioFile } from "../packages/cli/src/simulate.ts";
+import { marginFor } from "../packages/cli/src/slot.ts";
 import { ROOT } from "./accuracy.ts";
 import { snapshotCommit } from "./at-commit.ts";
 import { doneJob } from "./done-line.ts";
@@ -184,6 +187,34 @@ export function turnedRows(page: string, numbers: readonly Filled[]): string[] {
     const by = (of: "was" | "now") => numberOf(one[of])[0] - numberOf(next[of])[0];
     return by("was") * by("now") < 0 ? [`${one.line} and ${next.line}: ${one.was} and ${next.was} → ${one.now} and ${next.now}`] : [];
   });
+}
+
+/**
+ * The gaps on a page between two different teams that are within what the luck of their searches makes (slot.ts marginFor),
+ * so that no words should rank the two: each gap it names, and in a table from each number to the next lower one of the
+ * same player. `teamOf`: a case's operators. Two lists of one team are left out: they are compared on the same seeds.
+ */
+export function tooClose(page: string, numbers: readonly Omit<Filled, "was">[], teamOf: (name: string) => string): string[] {
+  const text = page.split("\n");
+  const found = new Map<string, string>();
+  const see = (line: number, player: string, one: string, other: string, gap: number) => {
+    const key = [player, ...[one, other].sort()].join(" ");
+    if (teamOf(one) === teamOf(other) || !(Math.abs(gap) <= marginFor(playerOf(player)?.player)) || found.has(key)) return;
+    found.set(key, `${line}: ${one} and ${other}, ${player}: ${percent(Math.abs(gap))}`);
+  };
+  const tables = new Map<string, { readonly name: string; readonly player: string; readonly dps: number; readonly line: number }[]>();
+  for (const { marker: { kind, of: name, other, player = "", start }, now, line } of numbers) {
+    if (start !== undefined) continue;
+    if (kind === "gain" && other !== undefined) see(line, player, name, other, numberOf(now)[0] / 100);
+    let first = line;
+    while (text[first - 1]?.startsWith("|")) first--;
+    if (kind === "dps" && first < line) tables.set(`${first} ${player}`, [...(tables.get(`${first} ${player}`) ?? []), { name, player, dps: numberOf(now)[0], line }]);
+  }
+  for (const rows of tables.values()) {
+    rows.sort((a, b) => b.dps - a.dps);
+    for (const [i, { name, player, dps, line }] of rows.slice(1).entries()) see(line, player, (rows[i] as (typeof rows)[number]).name, name, (rows[i] as (typeof rows)[number]).dps / dps - 1);
+  }
+  return [...found.values()];
 }
 
 /**
@@ -421,6 +452,14 @@ export class TeamPage {
     }));
   }
 
+  /** What no words should rank (tooClose), as the page stands or with other numbers. */
+  tooClose(text = this.text): Again {
+    const numbers: Omit<Filled, "was">[] = [];
+    mapNumbers(text, (marker, now, line) => void numbers.push({ marker, now, line }));
+    const lines = tooClose(text, numbers, (name) => this.case(name).fights[0].team.map(({ operator }) => operator).sort().join());
+    return lines.length > 0 ? [{ what: "too close to say which of the two teams is ahead: another search of either could turn them round", lines: lines.map((line) => `${this.name}.md:${line}`) }] : [];
+  }
+
   /** Writes the filled page, unless someone else has meanwhile; what of it to read again. */
   write(filled: string): Again {
     if (readFileSync(this.path, "utf8") !== this.text) throw new Error(`${this.name}.md was changed while its numbers were played: nothing is written, fill it again`);
@@ -490,14 +529,20 @@ function unpassedTests(): number {
   return (["test", "logs"] as const).flatMap((suite) => fileReuse(suite, ROOT, commit)?.todo ?? []).filter(({ closure }) => closure.some(movesFights)).length;
 }
 
+const tell = (again: Again) => {
+  for (const { what, lines } of again) console.log([`  ${what}:`, ...lines.map((line) => `    ${line}`)].join("\n"));
+};
+
 function check(asked: readonly string[]): boolean {
   const data = loadGameData();
   const core = new CorePlayer(data);
   const coreMade = coreHash();
   const behind = pageNames(asked).map((name) => {
     try {
-      const changed = new TeamPage(data, core, coreMade, name).behind();
+      const page = new TeamPage(data, core, coreMade, name);
+      const changed = page.behind();
       console.log(changed.length === 0 ? `team-pages: ${name}: its numbers are today's` : `team-pages: ${name}: BEHIND: ${changed.join(", ")} (node scripts/team-pages.ts ${name})`);
+      tell(page.tooClose());
       return changed.length > 0;
     } catch (error) {
       console.log(`team-pages: ${name}: BROKEN: ${(error as Error).message}`);
@@ -525,7 +570,7 @@ function fill(asked: readonly string[]): void {
     const text = page.filled(code, asked.length > 0);
     const again = text === page.text ? [] : page.write(text);
     console.log(`team-pages: ${name}: ${text === page.text ? "nothing to change" : "written"}${page.earlierWords()}`);
-    for (const { what, lines } of again) console.log([`  ${what}:`, ...lines.map((line) => `    ${line}`)].join("\n"));
+    tell([...again, ...page.tooClose(text)]);
   }
 }
 

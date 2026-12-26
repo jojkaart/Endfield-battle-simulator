@@ -11,7 +11,7 @@ import { answerCache } from "../packages/logs/src/answercache.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
-import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows, untestedLine } from "../scripts/team-pages.ts";
+import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, tooClose, turnedRows, untestedLine } from "../scripts/team-pages.ts";
 
 const data = loadGameData();
 const core = new CorePlayer(data);
@@ -102,6 +102,24 @@ describe("two rows of a table", () => {
     expect(turnedRows(table, [first as NonNullable<typeof first>, ...numbers(["5", "4"], ["5", "4"])])).toEqual([]);
     expect(turnedRows(table, numbers(["5", "4"], ["4", "5"], ["a tight", "b rules"]))).toEqual([]);
     expect(turnedRows("head\na\nb", numbers(["5", "4"], ["4", "5"]))).toEqual([]);
+  });
+});
+
+describe("a gap between two teams that luck alone can make", () => {
+  const close = (page: string) => {
+    const numbers: Parameters<typeof tooClose>[1][number][] = [];
+    mapNumbers(page, (marker, now, line) => void numbers.push({ marker, now, line }));
+    return tooClose(page, numbers, (name) => name.split(".")[0] as string);
+  };
+  it("is up to 5% for the casual player and up to 10% for any other", () => {
+    expect(close("+4.9%<!--a/b casual-->, −5.1% ± 0.1<!--a/c casual-->, −9.9%<!--a/b tight-->, +9.9%<!--a/b 0.6-->, +10.1%<!--a/b logs-->")).toEqual(["1: a and b, casual: 4.9%", "1: a and b, tight: 9.9%", "1: a and b, 0.6: 9.9%"]);
+  });
+  it("isn't one between two lists of a team, nor from one start alone", () => {
+    expect(close("+0.4%<!--a.x/a casual-->, +0.4%<!--a/b casual full-->")).toEqual([]);
+  });
+  it("is found in a table from each number to the next lower of the same player, once", () => {
+    const table = "| 100<!--a casual--> | 100<!--a tight--> |\n| 90<!--b casual--> | 93<!--b tight--> |\n| 97<!--c casual--> | 90<!--c tight--> (−10.0%<!--c/a tight-->) |\n| 100<!--a.x casual--> | |";
+    expect(close(`${table}\n\n99<!--d casual-->`)).toEqual(["3: c and a, tight: 10.0%", "3: a.x and c, casual: 3.1%", "2: a and b, tight: 7.5%", "3: b and c, tight: 3.3%"]);
   });
 });
 
