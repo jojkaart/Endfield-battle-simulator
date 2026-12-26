@@ -48,6 +48,13 @@ describe("the jumps a cast took", () => {
     expect(names(teammates?.[0])).not.toEqual(names(own?.[0]));
   });
 
+  // Off her ring's beat Rossi's second sequence is her late hit, 212 frames on; on it, the skill ends before that frame.
+  it("are the ones whose hits come before the skill ends (c7dd)", () => {
+    const [cast] = paths("c7dd", "chr_0028_wulfa_combo_3_skill");
+    expect(cast?.landings.map((x) => x.hitId)).toEqual(["perfect"]);
+    expect(cast?.jumps).toEqual([]);
+  });
+
   // Her combo's slashes depend on the Vulnerable stacks it used up, which the core counts as well as the placement does.
   it("are left to the core where the hits fit two ways that a buff chooses between (d4fb)", () => {
     expect(new Set(paths("d4fb", "chr_0029_pograni_combo_skill").map((x) => x.jumps))).toEqual(new Set([null]));

@@ -41,7 +41,8 @@ interface SeenCast<Hit extends NamedHit> {
 export function pathOf<Hit extends NamedHit>(ctx: TimelineContext, { operator, skillId, controlled, chance, landings }: SeenCast<Hit>): { readonly jumps: Way["taken"] | null; readonly landings: readonly Hit[] } {
   const kit = ctx.kits.get(operator)?.skills.find((x) => x.skillId === skillId);
   const byChance = chanceJumpsOf(ctx.kits.get(operator)?.triggers ?? [], skillId).filter(({ trigger }) => chance[trigger] !== undefined);
-  const ofSkill = timingOf(ctx, skillId).jumps.flatMap(({ at, to, conditional }) => {
+  const { ends, jumps: ofTimeline } = timingOf(ctx, skillId);
+  const ofSkill = ofTimeline.flatMap(({ at, to, conditional }) => {
     const ofKit = kit?.jumps?.find((x) => x.at === at && (x.to ?? to) === to);
     return to > at && (!conditional || ofKit) ? [{ at, to, conditional, taken: conditional ? byControl(ofKit?.if, controlled) : true }] : [];
   });
@@ -49,7 +50,7 @@ export function pathOf<Hit extends NamedHit>(ctx: TimelineContext, { operator, s
   if (!kit || !jumps.some(({ conditional }) => conditional)) return { jumps: null, landings };
   const all = kit.hits.flatMap(({ id, frames, events }): KitLanding[] => (frames ?? []).map((frame, nth) => ({ hitId: id, nth, frame, events })));
   const open = jumps.filter(({ taken }) => taken === null);
-  const ways = Array.from({ length: 1 << open.length }, (_, set) => wayOf(jumps.filter((jump) => jump.taken ?? set & (1 << open.indexOf(jump)))));
+  const ways = Array.from({ length: 1 << open.length }, (_, set) => wayOf(jumps.filter((jump) => jump.taken ?? set & (1 << open.indexOf(jump))), ends));
   const onWays = ways.map((way) => {
     const named = landings.map((landing) => ({ landing, on: onWay(way, all, landing) }));
     const renamed = named.filter(({ landing, on }) => on && (on.hitId !== landing.hitId || on.nth !== landing.nth)).length;
@@ -82,7 +83,7 @@ function onWay({ taken, plays }: Way, all: readonly KitLanding[], { hitId, nth }
   return alike.filter(({ frame }) => jump && frame >= jump.to && plays(frame))[turn];
 }
 
-function wayOf(jumps: readonly { readonly at: number; readonly to: number }[]): Way {
+function wayOf(jumps: readonly { readonly at: number; readonly to: number }[], ends: readonly number[]): Way {
   const taken: { from: number; to: number }[] = [];
   let at = 0;
   for (const jump of [...jumps].sort((a, b) => a.at - b.at)) {
@@ -90,6 +91,8 @@ function wayOf(jumps: readonly { readonly at: number; readonly to: number }[]): 
     taken.push({ from: jump.at, to: jump.to });
     at = jump.to;
   }
-  return { taken, plays: (frame) => !taken.some(({ from, to }) => frame >= from && frame < to) };
+  const skips = (frame: number) => taken.some(({ from, to }) => frame >= from && frame < to);
+  const over = Math.min(...ends.filter((end) => !skips(end)));
+  return { taken, plays: (frame) => !skips(frame) && frame <= over };
 }
 

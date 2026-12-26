@@ -6,7 +6,7 @@ use crate::model::{Buff, Buttons, Model};
 use crate::schedule::Step;
 use crate::time::{Frame, Hold, NEVER};
 use crate::zones::AtkOfThen;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A buff that was given. It is on until its time is over; a cast that uses it up keeps it for its own hits alone,
 /// until the last of them landed, and lets it go then.
@@ -37,6 +37,17 @@ pub struct Ending<'a> {
     pub events: &'a mut Events,
     pub now: Frame,
     pub used_up: bool,
+}
+
+/// What was seen of a buff: when it ends and next ticks, as far as that is known.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Lasts {
+    buff: BuffId,
+    /// The one given on this frame; None: any there is.
+    given: Option<Frame>,
+    ends: Option<Frame>,
+    ticks: Option<Frame>,
 }
 
 impl ActiveBuff {
@@ -232,9 +243,13 @@ impl Buffs {
         *x
     }
 
-    /// A buff ticks on this frame, whenever it would by itself.
-    pub fn tick_now(&mut self, buff: BuffId, now: Frame) {
-        self.active.iter_mut().filter(|x| x.buff == buff && x.is_on(now)).for_each(|x| x.next_tick = now);
+    /// A buff that is on ends and next ticks when it was seen to.
+    pub fn lasts(&mut self, now: Frame, &Lasts { buff, given, ends, ticks }: &Lasts) {
+        let is = |x: &ActiveBuff| x.buff == buff && x.is_on(now) && given.is_none_or(|frame| x.given == frame);
+        for on in self.active.iter_mut().filter(|x| is(x)) {
+            on.ends = ends.unwrap_or(on.ends);
+            on.next_tick = ticks.unwrap_or(on.next_tick);
+        }
     }
 
     pub fn set_atk_of_last_tick(&mut self, buff: BuffId, given: Frame, atk: AtkOfThen) {

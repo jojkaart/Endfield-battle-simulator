@@ -50,13 +50,13 @@ export interface SeenKits {
   readonly chose: (trigger: string, ...options: number[]) => Seen;
   readonly control: (operator: Name) => Seen;
   readonly end: (operator: Name) => Seen;
-  readonly ended: (buff: string) => Seen;
   readonly goesOn: (operator: Name) => Seen;
-  readonly misses: (operator: Name) => Seen;
+  /** Hits of the skill by their places in it, from 1. */
+  readonly misses: (skill: string, ...hits: number[]) => Seen;
   readonly lit: (skill: string, element: string) => Seen;
   readonly stacks: (stacks: number) => Seen;
   readonly staggered: (by: Name) => Seen;
-  readonly ticks: (buff: string) => Seen;
+  readonly lasts: (buff: string, when: { readonly given?: number; readonly ends?: number; readonly ticks?: number }) => Seen;
   readonly touched: (trigger: string) => Seen;
   readonly undone: (trigger: string, until: number) => Seen;
 }
@@ -88,13 +88,12 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
       chose: (id, ...options) => ({ chose: { trigger: trigger(id), options } }),
       control: (name) => ({ control: operator(name) }),
       end: (name) => ({ end: operator(name) }),
-      ended: (id) => ({ ended: buff(id) }),
       goesOn: (name) => ({ goesOn: operator(name) }),
-      misses: (name) => ({ misses: operator(name) }),
+      misses: (skill, ...hits) => ({ misses: hitsOf(skill).filter((x) => hits.includes(Number(names.hits[x]?.hitId))) }),
       lit: (skill, element) => ({ lit: { window: names.windows.findIndex(({ skills }) => skills.includes(skill)), element } }),
       stacks: (stacks) => ({ stacks }),
       staggered: (name) => ({ staggered: operator(name) }),
-      ticks: (id) => ({ ticks: buff(id) }),
+      lasts: (id, { given = null, ends = null, ticks = null }) => ({ lasts: { buff: buff(id), given, ends, ticks } }),
       touched: (id) => ({ touched: trigger(id) }),
       undone: (id, until) => ({ undone: { trigger: trigger(id), until } }),
     }),

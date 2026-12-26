@@ -171,8 +171,9 @@ export class Hits {
     });
     const { always, before, atDamage } = this.strength(hit, reader, finisher);
     team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? requires ?? sp), reader.where, "a hit that lands by chance and does more than damage");
-    const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
-    const share = byChance?.scale ?? 1;
+    // Of a fight somebody watched it is known which came.
+    const byChance = landedCount && !team.watched && this.landingsByChance(landedCount, landings.frames, jumps, reader);
+    const share = byChance ? byChance.scale : 1;
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
     const applied = this.applications.ofHit(half === "damage" ? [] : (applies ?? []), reader);
     const burstOf = reaction?.kind === "burst" ? reaction.element : undefined;

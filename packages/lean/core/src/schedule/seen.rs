@@ -2,6 +2,7 @@
 
 use super::{Coming, Entry, OfCast, Schedule, Step};
 use crate::ids::{CastId, HitId, TriggerId};
+use crate::model::{Deed, Model};
 use crate::time::Frame;
 use serde::{Deserialize, Serialize};
 
@@ -29,9 +30,9 @@ pub struct SeenHit {
 }
 
 impl Schedule {
-    /// Puts hits of a cast that has just begun on the frames they were seen. The frame of the skill the last of them
-    /// leaves it, if any was: the cast has come to that one. A hit that depends on what the cast found is none of it where
-    /// it found something else.
+    /// Puts hits of a cast that has just begun on the frames they were seen. One that depends on what the cast found is
+    /// none of it where it found something else. If any was seen, how far the cast has come at least: to the frame of
+    /// the skill after the last of them left it, on which a kit has what a hit sets off do it.
     pub fn put(&mut self, cast: CastId, now: Frame, hits: &[SeenHit]) -> Option<Frame> {
         let mut last = None;
         // Which each is, before any is moved.
@@ -43,7 +44,7 @@ impl Schedule {
                 coming.seen = Some(*seen);
             }
             entry.due.frame = *frame;
-            last = last.max(entry.due.cast.map(|of| of.leaves - now));
+            last = last.max(entry.due.cast.map(|of| of.leaves - now + 1));
             entry.due.cast = Some(OfCast { cast, leaves: now });
             entry.order = seen.place.unwrap_or(entry.order);
         }
@@ -51,15 +52,26 @@ impl Schedule {
         last
     }
 
-    /// The hits of a cast that nobody saw never come.
-    pub fn miss(&mut self, cast: CastId) {
-        self.entries.retain(|x| x.step != Step::Hit || x.of_cast(cast).is_none() || x.seen().is_some());
+    /// Of these hits those that nobody saw never come.
+    pub fn miss(&mut self, hits: &[HitId]) {
+        let is = |x: &Entry| matches!(&x.due.what, Coming::Hit(coming) if hits.contains(&coming.hit));
+        self.entries.retain(|x| !is(x) || x.seen().is_some());
     }
 
     /// What a trigger was to do up to a frame doesn't come.
     pub fn undo(&mut self, of: TriggerId, until: Frame) {
         let is = |x: &Entry| matches!(x.due.what, Coming::Actions { trigger, .. } if trigger == of);
         self.entries.retain(|x| !is(x) || x.due.frame > until);
+    }
+
+    /// What a cast cut short was seen to come to doesn't stop the operator or cast another skill: they are at the next.
+    pub fn let_go(&mut self, model: &Model, cast: CastId, now: Frame) {
+        let of_the_skill = |x: &Entry| {
+            let Coming::Actions { trigger, .. } = x.due.what else { return false };
+            let actions = &model.triggers[trigger.0].actions;
+            actions.iter().any(|action| matches!(action.what, Deed::HitStop(_) | Deed::Cast(_)))
+        };
+        self.entries.retain(|x| !of_the_skill(x) || x.of_cast(cast).is_none_or(|of| of.leaves <= now));
     }
 
     /// The hit of a cast that was seen: one on frames the cast skips is the one that comes at the same moment after the

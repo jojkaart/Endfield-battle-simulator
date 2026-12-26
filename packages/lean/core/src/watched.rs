@@ -2,14 +2,14 @@
 //! asked (docs/design/lean-core-stage5.md, section 3).
 
 use crate::acting::{MOST_JUMPS, Path, Skip};
-use crate::buffs::Ending;
+use crate::buffs::Lasts;
 use crate::casts::{cast, end_running, take_control};
 use crate::events::Happened;
 use crate::fight::Fight;
 use crate::gates::is_open;
 use crate::giving::{bar_broke, move_combo_cooldown_end};
 use crate::holds::stand_still;
-use crate::ids::{BuffId, OperatorId, SkillId, TriggerId, WindowId};
+use crate::ids::{HitId, OperatorId, SkillId, TriggerId, WindowId};
 use crate::kinds::{Element, SkillKind};
 use crate::model::{Model, Skill};
 use crate::play::{advance, start};
@@ -65,8 +65,8 @@ enum What {
         window: WindowId,
         element: Element,
     },
-    /// What is still to come of the operator's running hits finds nothing, but for those seen to land.
-    Misses(OperatorId),
+    /// What is still to come of these hits finds nothing, but for those seen to land.
+    Misses(Vec<HitId>),
     /// What this trigger was to do up to a frame doesn't come.
     Undone {
         trigger: TriggerId,
@@ -86,10 +86,7 @@ enum What {
     Staggered(OperatorId),
     /// The bar is full, and a Stagger over.
     Calm,
-    /// A buff's time is over, if it is on.
-    Ended(BuffId),
-    /// A buff ticks.
-    Ticks(BuffId),
+    Lasts(Lasts),
     /// What this trigger waits for came: somebody walked onto it, or the enemy's shield broke.
     Touched(TriggerId),
 }
@@ -117,7 +114,7 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
         What::Enemy(share) => fight.enemy_hp = *share,
         What::Hold { frames, all } => stand_still(model, fight, *frames, *all),
         What::Lit { window, element } => light(fight, *window, *element),
-        What::Misses(operator) => fight.acts.last_cast(*operator).into_iter().for_each(|x| fight.schedule.miss(x)),
+        What::Misses(hits) => fight.schedule.miss(hits),
         What::Undone { trigger, until } => fight.schedule.undo(*trigger, *until),
         What::GoesOn(operator) => fight.acts.goes_on(model, *operator),
         What::Sp(amount) => fight.sp.set(fight.now, *amount),
@@ -133,12 +130,7 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
             bar_broke(model, fight, *by);
         }
         What::Calm => fight.stagger.calm(&model.enemy),
-        What::Ended(buff) => {
-            let now = fight.now;
-            let ending = Ending { model, events: &mut fight.events, now, used_up: false };
-            fight.buffs.end(ending, |x| x.buff == *buff && x.is_on(now));
-        }
-        What::Ticks(buff) => fight.buffs.tick_now(*buff, fight.now),
+        What::Lasts(seen) => fight.buffs.lasts(fight.now, seen),
         What::Touched(trigger) => touch(model, fight, *trigger),
     }
     hear_new(model, fight, 0, None);

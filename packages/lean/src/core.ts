@@ -38,9 +38,8 @@ export type Seen =
   | { readonly chose: { readonly trigger: number; readonly options: readonly number[] } }
   | { readonly control: number }
   | { readonly end: number }
-  | { readonly ended: number }
   | { readonly goesOn: number }
-  | { readonly misses: number }
+  | { readonly misses: readonly number[] }
   | { readonly enemy: number }
   | { readonly hold: { readonly frames: number; readonly all: boolean } }
   | { readonly lit: { readonly window: number; readonly element: string } }
@@ -48,7 +47,7 @@ export type Seen =
   | { readonly energy: readonly number[] }
   | { readonly stacks: number }
   | { readonly staggered: number }
-  | { readonly ticks: number }
+  | { readonly lasts: { readonly buff: number; readonly given: number | null; readonly ends: number | null; readonly ticks: number | null } }
   | { readonly touched: number }
   | { readonly undone: { readonly trigger: number; readonly until: number } }
   | "calm"
