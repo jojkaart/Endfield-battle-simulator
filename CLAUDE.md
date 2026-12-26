@@ -548,8 +548,9 @@ teams: `efsim rules <scenario.json>:<rules.json>
 <scenario.json>:<rules.json>…`, each on its own scenario and that from
 zero, paired against the first case, round 84; "who in this slot?":
 `efsim slot <scenario> <rules> --slot <op> [--with <op>]… [--player
-casual]` (docs/design/rules.md "Who fits this slot": 40 min for the
-whole roster, no lock, taken up again where it was stopped; the
+casual]` (docs/design/rules.md "Who fits this slot": 45 min and
+more for the whole roster, no lock, taken up again where it was stopped; two searches
+each, two more for whoever is within 10% of the operator as they are, round 133; the
 owner's operators and builds in examples/roster.json, a changed build
 changed there or in the file it names; a gap under 5% is "can't
 tell"; round 125); many forms of a list: `efsim rules <scenario>
@@ -577,7 +578,12 @@ the guided search is measured by whole searches at both commits' code, `node
 scripts/probes/planning/guided-ab.ts --cases <names> --out <file>` here
 and through at-commit at the base (finished, weakened and bare lists; both
 final lists on 96 fresh seeds, each search's CPU; one search is mostly
-chance, so 20 lists and more; round 113); in every round `--guided` also asks
+chance, so 20 lists and more; round 113); `--guided` walks: after a round
+that keeps nothing it plays every list a step away (`--rounds <n>`: the quick
+search without it), and without a rules file it begins with the team's best
+simple lists; several starts, a probe's too, go through cli searchstarts.ts,
+never a loop of its own (docs/design/rules.md "Where a search begins"; round
+133); in every round `--guided` also asks
 the list's own fights with other decisions tried along them
 (docs/design/rules.md "Rollouts from the list's own fight"; a
 change to which decisions they try is measured with `node
@@ -605,8 +611,9 @@ and only when it fails the example checks no more often than the input
 list, a candidate failing them more often refused or tried with a
 `since` guard, policydiag.ts guardEdits, round 71; `--guided` with the
 variant options scores a list on every variant's starts, and with
-several lists searches from each and pairs the final lists on seeds
-from 3001, compareGuided;
+several lists has a quick search from each, pairs what they found on seeds
+from 3001 (compareGuided), and goes on from the best one's (searchFromEach,
+round 133);
 `efsim search --assume <id>=<r>` searches a timeline under a reading). team-ab's default teams are every examples/ team
 with a rules file (five: Estella, Ink Melt, Si-Mimino-Rossi-Endmin,
 Typhoeus-Kay, Typhoeus-Perlica; a `--team` that leaves out one whose
@@ -1803,7 +1810,7 @@ complex to verify"):
   (measure-queue.ts coveringPeers, at most PEER_WAIT_MAX_MS; `--no-wait-peer`
   replays at once; round 64). `efsim rules` without `--guided`, and
   `diagnose`, take seconds to a minute of one thread: no lock; `rules --guided`
-  a minute or two (round 113). Minutes of
+  1 to 10 minutes (it walks, round 133). Minutes of
   CPU (`gear-loop`, a searches' batch: `--kind single`): `node scripts/with-lock.ts --name <job>
   <command>` (it reads the tree when its turn comes: `--at
   HEAD|worktree|<ref> [--patch f] [--set <file>:<CONST>=<value>]` runs
