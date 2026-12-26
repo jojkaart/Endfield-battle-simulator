@@ -15,8 +15,10 @@ search, gear, the example checks. The log check, a single rotation
 (`efsim simulate`), the timeline search (stage 4's open part), some probes
 and tests still play on the old engine. [The plan](design/lean-core-stage5.md)
 (round 136): a driver outside the core can do it, with eight inputs told to
-the core; on a prototype 74% of the hits are exact against the old check's
-89%. So both checks side by side first, then the decision.
+the core; on a prototype 79% of the hits are exact against the old check's
+89%. Next: one round with both checks side by side, comparing their states,
+not only their hits; its section 5 is that round's brief and says by which
+numbers it decides.
 
 - What the core refuses until then, and who meets it:
   [the table "What is refused"](design/lean-core.md).

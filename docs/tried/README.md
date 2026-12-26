@@ -394,5 +394,5 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-25-tail-guards-unheld.diff](2026-12-25-tail-guards-unheld.diff): round 128: the tail guards ask for a throw's
   frame without its own operator's ultimate's stop; two development fights and one hold-out worse, none better.
 - [2026-12-26-log-check-on-the-lean-core.diff](2026-12-26-log-check-on-the-lean-core.diff): round 136: a logged fight's
-  placed casts played on the lean core, a sketch for [the plan of its stage 5](../design/lean-core-stage5.md): 73.8% of
-  the hits within ±1 on 59 fights, the old check 89.0%.
+  placed casts played on the lean core, a sketch for [the plan of its stage 5](../design/lean-core-stage5.md): 79.4% of
+  the hits within ±1 on 59 fights, the old check 89.0%; `--states` says where the two engines' states first part.

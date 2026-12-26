@@ -1,13 +1,27 @@
 A log's fight played on the lean core: the presses the old placement made, given to the core at their frames with what the
-log knows (each landing's frame and crit, control, a cast's end, the Stagger bar's breaks and end, holds, the options a
-trigger chose), and each logged hit compared. Round 136's prototype for the plan docs/design/lean-core-stage5.md, whose
-section "The proof" has its numbers: 98 of the 103 development logs play, 59 of them with nothing left out; there 73.8% of
-the hits lie within ±1 of the log, against the old check's 89.0% and 57.7% with the presses alone.
-Kept so that the numbers can be had again, not to build on: the core's half is a sketch (schedule.rs, play.rs), the
-driver's one long function. To run it: `node scripts/at-commit.ts b5028b9b --patch` with this file, then
+log knows (each landing's frame, crit and place in its frame, the jumps a cast took, control, a cast's end, the Stagger
+bar's breaks and end, holds, the options a trigger chose), and each logged hit compared. Round 136's prototype for the plan
+docs/design/lean-core-stage5.md, whose section "The proof" has its numbers. `--states` compares the two engines' states
+instead and says where they first part.
+Kept so that the numbers can be had again, not to build on: the core's half is a sketch (schedule.rs, play.rs, casts.rs),
+the driver's one long function. Its first version (without the jumps, the order and `--states`) is in git at 84f18d6a.
+To run it: `node scripts/at-commit.ts b5028b9b --patch` with this file, then
 `node <that folder>/scripts/probes/lean/log-on-core.ts 40d9 c779 --quiet`.
 Base: b5028b9b
 
+diff --git a/packages/lean/core/src/acting.rs b/packages/lean/core/src/acting.rs
+index c5f259cc..866c408a 100644
+--- a/packages/lean/core/src/acting.rs
++++ b/packages/lean/core/src/acting.rs
+@@ -30,7 +30,7 @@ struct JumpTaken {
+ }
+ 
+ /// A jump from one frame of a skill to another: those between are skipped.
+-#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
++#[derive(Clone, Copy, PartialEq, Eq, Serialize, serde::Deserialize)]
+ pub struct Skip {
+     pub from: Frame,
+     pub to: Frame,
 diff --git a/packages/lean/core/src/border.rs b/packages/lean/core/src/border.rs
 index 7d80f893..5cd98da3 100644
 --- a/packages/lean/core/src/border.rs
@@ -41,9 +55,42 @@ index 7d80f893..5cd98da3 100644
      };
      Report { statistics: mem::take(&mut fight.statistics), run, buffs, end_state: order.end_state.then_some(fight) }
 diff --git a/packages/lean/core/src/casts.rs b/packages/lean/core/src/casts.rs
-index e545b23b..89606dbf 100644
+index e545b23b..df8ce7d4 100644
 --- a/packages/lean/core/src/casts.rs
 +++ b/packages/lean/core/src/casts.rs
+@@ -28,7 +28,7 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
+     } else {
+         end_running(model, fight, operator);
+     }
+-    let path = judge_path(model, fight, id);
++    let path = fight.path.take().unwrap_or_else(|| judge_path(model, fight, id));
+     let is_open = |step: &ChainStep| met(fight, step.condition.as_ref(), Moment::with_count(1));
+     let next = fight.acts.next_after(skill, fight.now, is_open);
+     let (count, opener) = skill.window.map_or((1, None), |window| fight.windows.press(window, fight.now));
+@@ -41,7 +41,7 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
+     use_up_buffs(model, fight, id, cast);
+     use_up_links(model, fight, id, cast);
+     if !beside {
+-        schedule_path(model, fight, id, cast, path);
++        schedule_path(model, fight, id, cast, &path);
+         fight.acts.start(operator, Acting::new(id, cast, fight.now, by_itself), next);
+     }
+     if skill.finisher {
+@@ -106,10 +106,10 @@ pub fn busy_until(model: &Model, fight: &Fight, operator: OperatorId) -> Option<
+ }
+ 
+ /// The jumps it takes, judged as it starts, as one number: the first of `Skill.jumps` counts 1, the next 2, then 4.
+-fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
+-    let jumps = model.skills[id.0].jumps.iter().enumerate();
+-    let taken = jumps.filter(|(_, jump)| met(fight, jump.condition.as_ref(), Moment::with_count(1)));
+-    taken.map(|(index, _)| 1 << index).sum()
++fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> Vec<Skip> {
++    let jumps = model.skills[id.0].jumps.iter();
++    let taken = jumps.filter(|jump| met(fight, jump.condition.as_ref(), Moment::with_count(1)));
++    taken.map(|jump| Skip { from: jump.at, to: jump.to }).collect()
+ }
+ 
+ /// Spends what the press waited for, its SP and ultimate energy, before it ends anything that made it cheaper; the
 @@ -170,6 +170,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
              brings_sp_of,
              read,
@@ -52,6 +99,19 @@ index e545b23b..89606dbf 100644
          });
          let cast = Some(OfCast { cast, leaves });
          fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
+@@ -177,10 +178,9 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
+ }
+ 
+ /// The jumps the cast takes, and its end.
+-fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, path: usize) {
++fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, path: &[Skip]) {
+     let skill = &model.skills[id.0];
+-    let jumps = skill.jumps.iter().enumerate().filter(|(index, _)| path & (1 << index) != 0);
+-    let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
++    let jumps = path.iter().map(|jump| (jump.from, Coming::Jump(*jump)));
+     for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
+         let frame = fight.now + frame;
+         let cast = Some(OfCast { cast, leaves: Some(frame) });
 diff --git a/packages/lean/core/src/damage.rs b/packages/lean/core/src/damage.rs
 index c435161c..7f218c4a 100644
 --- a/packages/lean/core/src/damage.rs
@@ -86,7 +146,7 @@ index c435161c..7f218c4a 100644
      land(model, fight, strike);
  }
 diff --git a/packages/lean/core/src/fight.rs b/packages/lean/core/src/fight.rs
-index 8291d049..b2cf8f2a 100644
+index 8291d049..44fc134b 100644
 --- a/packages/lean/core/src/fight.rs
 +++ b/packages/lean/core/src/fight.rs
 @@ -15,7 +15,18 @@ use crate::statuses::Statuses;
@@ -109,21 +169,25 @@ index 8291d049..b2cf8f2a 100644
  
  #[derive(Clone, Serialize)]
  pub struct Fight {
-@@ -39,6 +50,9 @@ pub struct Fight {
+@@ -39,6 +50,12 @@ pub struct Fight {
      pub crits: Random,
      /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
      pub chances: Random,
 +    /// What the caller has seen of a trigger's choices.
 +    #[serde(skip)]
 +    pub seen: Vec<SeenChoice>,
++    /// The jumps of the next cast the caller knows, and which of them it takes.
++    #[serde(skip)]
++    pub path: Option<Vec<crate::acting::Skip>>,
      #[serde(skip)]
      pub events: Events,
      /// What happened so far; no rule reads it.
-@@ -67,6 +81,7 @@ impl Fight {
+@@ -67,6 +84,8 @@ impl Fight {
              limits: Limits::new(),
              crits: Random::new(seed, CRITS),
              chances: Random::new(seed, CHANCES),
 +            seen: Vec::new(),
++            path: None,
              events: Events::default(),
              statistics,
          }
@@ -161,7 +225,7 @@ index 9dcec014..9e74d097 100644
      };
      land(model, fight, strike)
 diff --git a/packages/lean/core/src/play.rs b/packages/lean/core/src/play.rs
-index 73a60ea1..a9a0a860 100644
+index 73a60ea1..8e5180e0 100644
 --- a/packages/lean/core/src/play.rs
 +++ b/packages/lean/core/src/play.rs
 @@ -1,18 +1,18 @@
@@ -188,7 +252,7 @@ index 73a60ea1..a9a0a860 100644
  use crate::statistics::EnergyFrom;
  use crate::status_damage::{land_burst, land_combustion_tick};
  use crate::teammates;
-@@ -42,6 +42,78 @@ pub struct Planned {
+@@ -42,6 +42,58 @@ pub struct Planned {
      buffs_at: Vec<Frame>,
  }
  
@@ -197,7 +261,7 @@ index 73a60ea1..a9a0a860 100644
 +#[serde(deny_unknown_fields, rename_all = "camelCase")]
 +pub enum Seen {
 +    #[serde(rename_all = "camelCase")]
-+    Cast { skill: SkillId, by_itself: bool, keeps_previous: bool, landings: Vec<GivenLanding> },
++    Cast { skill: SkillId, by_itself: bool, path: Option<Vec<crate::acting::Skip>>, landings: Vec<GivenLanding> },
 +    Control(OperatorId),
 +    /// The operator's skill is cut short.
 +    End(OperatorId),
@@ -216,35 +280,15 @@ index 73a60ea1..a9a0a860 100644
 +    choices: Vec<SeenChoice>,
 +}
 +
-+/// A combo seen before its window opens is pressed as that opens, if it does before the combo's first hit.
-+fn wait_for_opener(model: &Model, fight: &mut Fight, skill: SkillId, landings: &[GivenLanding]) {
-+    let Some(window) = model.skills[skill.0].window else { return };
-+    let open = |fight: &Fight| fight.windows.opened(window).is_some_and(|x| x.until >= fight.now);
-+    let first = landings.iter().filter_map(|x| x.at).min().unwrap_or(fight.now + 15).min(fight.now + 40);
-+    let mut ahead = fight.clone();
-+    while !open(&ahead) && ahead.now < first {
-+        let next = ahead.now + 1;
-+        advance(model, &mut ahead, next);
-+    }
-+    if open(&ahead) {
-+        advance(model, fight, ahead.now);
-+    }
-+}
-+
 +pub fn play_seen(model: &Model, fight: &mut Fight, watched: &Watched) {
 +    fight.seen.clone_from(&watched.choices);
 +    start(model, fight);
 +    for (frame, what) in &watched.seen {
 +        advance(model, fight, (*frame).max(fight.now));
 +        match what {
-+            Seen::Cast { skill, by_itself, keeps_previous, landings } => {
-+                let own = &model.skills[skill.0];
-+                wait_for_opener(model, fight, *skill, landings);
-+                let chained = fight.acts.next_steps(own.operator).any(|x| x.skill == *skill && x.from <= fight.now);
-+                let busy = !chained && fight.acts.running(own.operator).is_some_and(|x| x.free_from(model) > fight.now);
-+                let before = fight.acts.last_cast(own.operator).filter(|_| *keeps_previous || busy);
-+                before.into_iter().for_each(|before| fight.schedule.let_go(before));
++            Seen::Cast { skill, by_itself, path, landings } => {
 +                let cast = CastId(fight.casts);
++                fight.path.clone_from(path);
 +                cast_skill(model, fight, *skill, *by_itself);
 +                fight.schedule.give(cast, fight.now, landings);
 +            }
@@ -268,7 +312,7 @@ index 73a60ea1..a9a0a860 100644
  pub fn play_presses(model: &Model, fight: &mut Fight, planned: &Planned) -> Vec<Vec<ActiveBuff>> {
      let mut frames = planned.buffs_at.iter().copied().peekable();
 diff --git a/packages/lean/core/src/schedule.rs b/packages/lean/core/src/schedule.rs
-index 7fadcc28..24429a1c 100644
+index 7fadcc28..b4ad306b 100644
 --- a/packages/lean/core/src/schedule.rs
 +++ b/packages/lean/core/src/schedule.rs
 @@ -7,7 +7,7 @@ use crate::kinds::{Clock, Element, SkillKind};
@@ -280,7 +324,7 @@ index 7fadcc28..24429a1c 100644
  use std::cmp::Reverse;
  
  /// The order of what falls on one frame. The logs settle it (docs/design/lean-core.md, "Settled rules").
-@@ -100,6 +100,23 @@ pub struct ComingHit {
+@@ -100,6 +100,26 @@ pub struct ComingHit {
      pub read: Read,
      /// A buff's tick at its very start isn't raised by that buff, given at this frame.
      pub not_raised_by: Option<(BuffId, Frame)>,
@@ -291,20 +335,23 @@ index 7fadcc28..24429a1c 100644
 +#[derive(Clone, Copy, Serialize)]
 +pub struct Given {
 +    pub crit: Option<bool>,
++    pub ordered: bool,
 +}
 +
-+/// A hit of a cast as the caller has seen it: the nth of that hit lands at a frame, or not at all (None).
++/// A hit of a cast as the caller has seen it: the nth of that hit lands at a frame.
 +#[derive(Deserialize)]
 +#[serde(deny_unknown_fields, rename_all = "camelCase")]
 +pub struct GivenLanding {
 +    pub hit: HitId,
 +    pub nth: usize,
-+    pub at: Option<Frame>,
++    pub at: Frame,
++    /// Its place among the hits of its frame, where the caller knows one.
++    pub order: Option<usize>,
 +    pub crit: Option<bool>,
  }
  
  /// What a hit's trigger read at its event, or its combo of its window.
-@@ -159,8 +176,8 @@ impl Entry {
+@@ -159,8 +179,8 @@ impl Entry {
      }
  
      fn move_to(&mut self, later: impl Fn(Frame) -> Frame) {
@@ -315,7 +362,7 @@ index 7fadcc28..24429a1c 100644
              return;
          }
          self.due.frame = later(self.due.frame);
-@@ -169,6 +186,10 @@ impl Entry {
+@@ -169,6 +189,10 @@ impl Entry {
          }
      }
  
@@ -326,41 +373,49 @@ index 7fadcc28..24429a1c 100644
      /// Whose time it is on.
      fn clock(&self, model: &Model, now: Frame) -> Clock {
          let Coming::Hit(coming) = self.due.what else { return Clock::Own };
-@@ -209,6 +230,34 @@ impl Schedule {
+@@ -209,6 +233,32 @@ impl Schedule {
          self.added += 1;
      }
  
-+    /// A cast's hits and what its triggers wait to do come though another cast follows it.
-+    pub fn let_go(&mut self, cast: CastId) {
-+        let of = self.entries.iter_mut().filter(|x| x.step == Step::Hit);
-+        of.filter_map(|x| x.due.cast.as_mut()).filter(|of| of.cast == cast).for_each(|of| of.leaves = None);
-+    }
-+
 +    /// Puts a cast's hits where the caller has seen them.
 +    pub fn give(&mut self, cast: CastId, now: Frame, landings: &[GivenLanding]) {
-+        let mut gone = Vec::new();
++        let jumps: Vec<_> = self.entries.iter().filter(|x| x.of_cast(cast).is_some()).filter_map(|x| {
++            if let Coming::Jump(skip) = x.due.what { Some((x.due.frame, x.due.frame + skip.length())) } else { None }
++        }).collect();
++        let was: Vec<(usize, HitId, Frame)> = self.entries.iter().rev().filter(|x| x.of_cast(cast).is_some()).filter_map(|x| {
++            if let Coming::Hit(coming) = x.due.what { Some((x.number, coming.hit, x.due.frame)) } else { None }
++        }).collect();
 +        for landing in landings {
-+            let is = |x: &&mut Entry| {
-+                x.of_cast(cast).is_some() && matches!(x.due.what, Coming::Hit(coming) if coming.hit == landing.hit)
-+            };
-+            let Some(entry) = self.entries.iter_mut().rev().filter(is).nth(landing.nth) else { continue };
-+            let Some(frame) = landing.at else {
-+                gone.push(entry.number);
-+                continue;
-+            };
-+            entry.due.frame = frame.max(now);
++            // One on frames the cast skips is the hit that comes there instead.
++            let named = was.iter().filter(|(_, hit, _)| *hit == landing.hit).nth(landing.nth);
++            let place = named.and_then(|&(_, _, frame)| {
++                let Some(&(from, to)) = jumps.iter().find(|&&(from, to)| from <= frame && frame < to) else { return named };
++                was.iter().find(|&&(_, _, other)| other == frame + to - from)
++            });
++            let Some(entry) = place.and_then(|(number, _, _)| self.entries.iter_mut().find(|x| x.number == *number)) else { continue };
++            entry.due.frame = landing.at.max(now);
++            entry.order = landing.order.unwrap_or(entry.order);
 +            entry.due.cast = Some(OfCast { cast, leaves: None });
 +            if let Coming::Hit(coming) = &mut entry.due.what {
-+                coming.given = Some(Given { crit: landing.crit });
++                coming.given = Some(Given { crit: landing.crit, ordered: landing.order.is_some() });
 +            }
 +        }
-+        self.entries.retain(|x| !gone.contains(&x.number));
 +        self.sort();
 +    }
 +
      /// The next to come: its number in the schedule for `take`, its frame and its step.
      pub fn next(&self, model: &Model) -> Option<(usize, Frame, Step)> {
          let first = self.entries.last()?;
+@@ -221,6 +271,9 @@ impl Schedule {
+         let hits =
+             || self.entries.iter().enumerate().rev().take_while(|(_, x)| (x.due.frame, x.step) == (frame, Step::Hit));
+         let consumes = |x: &Entry| matches!(x.due.what, Coming::Hit(coming) if model.hits[coming.hit.0].consumes);
++        if hits().any(|(_, x)| matches!(x.due.what, Coming::Hit(ComingHit { given: Some(Given { ordered: true, .. }), .. }))) {
++            return None;
++        }
+         let (_, consumer) = hits().find(|(_, x)| consumes(x))?;
+         hits().find(|(_, x)| x.due.clock == consumer.due.clock).map(|(index, _)| index)
+     }
 diff --git a/packages/lean/core/src/stagger.rs b/packages/lean/core/src/stagger.rs
 index 6e90009a..4a286b69 100644
 --- a/packages/lean/core/src/stagger.rs
@@ -405,6 +460,37 @@ index e9e3ab64..29d882e3 100644
      };
      let Happened::BuffTick { buff, at_its_start, atk_of_last_tick } = event.what else { return hit };
      let not_raised_by = at_its_start.then_some((buff, fight.now));
+diff --git a/packages/lean/src/comparison.ts b/packages/lean/src/comparison.ts
+index 64bb51fe..fe3fc9b7 100644
+--- a/packages/lean/src/comparison.ts
++++ b/packages/lean/src/comparison.ts
+@@ -308,7 +308,7 @@ function coreLanding(names: Names, landing: Landing): ComparedLanding {
+ const eachOnce = (names: readonly string[]) => [...new Set(names)].sort();
+ 
+ /** What the two states are compared by, in numbers and words a reader knows. */
+-interface State {
++export interface State {
+   /** By operator. */
+   readonly acting: readonly string[];
+   readonly buffs: readonly string[];
+@@ -353,7 +353,7 @@ function buffWords(name: string, buff: { readonly given: number; readonly ends:
+   return [`${name} from ${buff.given} to ${frameOf(buff.ends)}, next tick ${frameOf(buff.nextTick)}, recorded ${buff.recorded.toPrecision(8)}`];
+ }
+ 
+-function engineWords(state: TimelineState, names: Names): State {
++export function engineWords(state: TimelineState, names: Names): State {
+   const { infliction, vulnerable, statuses, physical } = state.enemy;
+   const windowOf = (window: Names["windows"][number]) => {
+     const operator = names.operators[window.operator] as string;
+@@ -429,7 +429,7 @@ function together(amounts: readonly (readonly [from: string, amount: number])[])
+   return [...sums].sort(([a], [b]) => (a < b ? -1 : 1));
+ }
+ 
+-function coreWords({ endState, statistics }: Report, names: Names): State {
++export function coreWords({ endState, statistics }: Report, names: Names): State {
+   const state = endState as CoreState;
+   const { now, statuses } = state;
+   const { sp, energy } = statistics.record as FightRecord;
 diff --git a/packages/lean/src/compiler/checks.ts b/packages/lean/src/compiler/checks.ts
 index 9b6cdce1..4e31fd36 100644
 --- a/packages/lean/src/compiler/checks.ts
@@ -442,23 +528,27 @@ index 48b95789..3100b711 100644
    return { seeds, energy, by: { presses: planned }, record, looks, endState };
 diff --git a/scripts/probes/lean/log-on-core.ts b/scripts/probes/lean/log-on-core.ts
 new file mode 100644
-index 00000000..6bd5c3aa
+index 00000000..e1b178e8
 --- /dev/null
 +++ b/scripts/probes/lean/log-on-core.ts
-@@ -0,0 +1,212 @@
+@@ -0,0 +1,296 @@
 +// A logged fight's casts, as the old log check placed them, played on the lean core at their frames, and its hits
 +// compared with the log's beside the old engine's (round 136's prototype: docs/design/lean-core-stage5.md).
 +//   node scripts/probes/lean/log-on-core.ts <id…> [--quiet] [--list] [--out=<file>] [--bare]
-+//     [--no-pins] [--no-stagger] [--no-holds] [--no-cuts] [--no-choices] [--no-crits] [--no-control] [--no-keep]
++//     [--states] [--no-pins] [--no-stagger] [--no-holds] [--no-cuts] [--no-choices] [--no-crits] [--no-control]
++//     [--no-path] [--no-order] [--no-later]
++// --states: instead of the hits, the first moment the old replay's state and the core's part for 10 frames, by kind.
++// --no-order: hits of one frame in the core's own order, not the log's (its ms, then the Stagger bars). --no-later: a hit's logged frame is its
++// landing's, not its damage's.
 +// STAGES_OUTSIDE=1: also enemies with a stage's rules, which are left out of the core; the old check's stage factors count.
-+import { Attr, parseReactionEvent, type TimelineScenario } from "@efsim/engine";
++import { Attr, timingOf, parseReactionEvent, type TimelineScenario } from "@efsim/engine";
 +import { loadGameData } from "@efsim/data";
 +import { devFixtures, fixtureData, frameOf, hitsOf, logBuffReplay, loggedChoices, loggedStagger, unaidedScenario } from "@efsim/logs";
 +import { appendFileSync } from "node:fs";
 +const off = (what: string) => process.argv.includes("--no-" + what) || process.argv.includes("--bare");
 +const quiet = process.argv.includes("--quiet");
 +const out = process.argv.find((x) => x.startsWith("--out="))?.slice(6);
-+import { LeanCore, compileFight, energyAtStart, type Landing } from "@efsim/lean";
++import { LeanCore, coreWords, engineWords, compileFight, energyAtStart, type Landing } from "@efsim/lean";
 +
 +const list = process.argv.includes("--list");
 +const ids = process.argv.slice(2).filter((x) => !x.startsWith("--"));
@@ -507,13 +597,48 @@ index 00000000..6bd5c3aa
 +  let swaps = 0, teammate = 0, notMade = 0;
 +  let last = controlled;
 +  const hitNumbers = (operator: string, skill: string, hit: string) => names.hits.flatMap((h, i) => (h.operator === operator && h.skillId === skill && h.hitId === hit ? [i] : []));
-+  let pinned = 0;
++  let pinned = 0, laters = 0;
++  let decided = 0;
++  // The jumps a cast took, where its logged hits leave one way to land them all; null: the core judges it by the fight.
++  const pathOf = (index: number, operator: string, skill: string) => {
++    const kit = ctx.kits.get(operator)!.skills.find((s) => s.skillId === skill)!;
++    const jumps = timingOf(ctx, skill).jumps.filter((j) => j.to > j.at && (!j.conditional || (kit.jumps ?? []).some((k) => k.at === j.at && (k.to === undefined || k.to === j.to))));
++    if (!jumps.length || off("path")) return null;
++    const on = (mask: number) => {
++      const spans: [number, number][] = []; let pos = 0;
++      for (const [i, j] of jumps.map((j, i) => [i, j] as const).sort((a, b) => a[1].at - b[1].at)) if ((mask & (1 << i)) && j.at >= pos) { spans.push([pos, j.at]); pos = j.to; }
++      spans.push([pos, Infinity]);
++      return (f: number) => spans.some(([a, b]) => f >= a && f < b);
++    };
++    // A logged landing a path skips, with no hit of the skill at the same moment after its jump, speaks against that path.
++    const named = (made.find((x) => x.index === index)!.cast.landings as any[]).filter((x) => x.hitId).map((x) => (kit.hits.find((h) => h.id === x.hitId)?.frames ?? [])[x.nth]).filter((f) => f !== undefined) as number[];
++    const cost = (mask: number) => { const is = on(mask); const taken = jumps.filter((_j, i) => mask & (1 << i)); return named.filter((f) => !is(f) && !taken.some((j) => f >= j.at && f < j.to && is(f + j.to - j.at) && kit.hits.some((h) => (h.frames ?? []).includes(f + j.to - j.at)))).length; };
++    const all = Array.from({ length: 1 << jumps.length }, (_x, mask) => mask);
++    const least = Math.min(...all.map(cost));
++    const best = all.filter((mask) => cost(mask) === least);
++    const plays = (mask: number) => { const is = on(mask); return kit.hits.flatMap((h) => (h.frames ?? []).map((f) => (is(f) ? 1 : 0))).join(""); };
++    const one = best.length < all.length && new Set(best.map(plays)).size === 1;
++    if (one) decided += 1;
++    return one ? jumps.filter((_j, i) => best[0]! & (1 << i)).map((j) => ({ from: j.at, to: j.to })) : null;
++  };
 +  const landingsOf = (c: { operator: string; landings: readonly { hitId: string; nth: number; frame: number; ref: string }[] }, skill: string) => (off("pins") ? [] : (c.landings ?? []).flatMap((x) => hitNumbers(c.operator, skill, x.hitId).map((hit) => {
 +    pinned += 1;
 +    const crit = fx.hits[Number(x.ref)]?.crit;
-+    return { hit, nth: x.nth, at: lead + x.frame, crit: off("crits") || typeof crit !== "boolean" ? null : crit };
++    const later = off("later") ? 0 : ((m.hits[hit] as any).damage?.later?.after ?? 0);
++    if (later) laters += 1;
++    return { hit, order: off("order") ? null : orderOf(String(x.ref)), nth: x.nth, at: lead + x.frame - later, crit: off("crits") || typeof crit !== "boolean" ? null : crit };
 +  })));
-+  for (const b of before) { presses.push([lead + frameOf(b.start), number(b.operator, b.skillId)]); say(frameOf(b.start), 1, { cast: { skill: number(b.operator, b.skillId), byItself: false, keepsPrevious: false, landings: landingsOf(b as never, b.skillId) } }); }
++  // A frame's hits in the log's order, where it gives one: their ms, then the Stagger bars written with them.
++  const places = new Map<string, number>();
++  const together = new Map<number, { ref: string; ms: number; order: number; operator: string }[]>();
++  for (const x of made) for (const l of (x.cast.landings ?? []) as any[]) together.set(l.frame, [...(together.get(l.frame) ?? []), { ref: String(l.ref), ms: l.ms ?? 0, order: l.order ?? 1e9, operator: x.cast.operator }]);
++  for (const all of together.values()) {
++    if (new Set(all.map((x) => x.ms + "|" + x.order)).size < 2) continue;
++    all.sort((a, b) => a.ms - b.ms || a.order - b.order || (a.operator < b.operator ? -1 : a.operator > b.operator ? 1 : 0)).forEach((x, i) => places.set(x.ref, i));
++  }
++  const orderOf = (ref: string) => { const place = places.get(ref); if (place !== undefined) ordered += 1; return place ?? null; };
++  let ordered = 0;
++  for (const b of before) { presses.push([lead + frameOf(b.start), number(b.operator, b.skillId)]); say(frameOf(b.start), 1, { cast: { skill: number(b.operator, b.skillId), byItself: false, path: null, landings: landingsOf(b as never, b.skillId) } }); }
 +  for (const x of made) {
 +    const skill = number(x.cast.operator, x.skillId);
 +    const followUp = ctx.kits.get(x.cast.operator)?.skills.find((s) => s.skillId === x.skillId)?.followUpOnly;
@@ -521,7 +646,8 @@ index 00000000..6bd5c3aa
 +    if (x.cast.teammate) teammate += 1;
 +    if (x.cast.kind === "basic" && !x.cast.teammate && x.cast.operator !== last) { swaps += 1; last = x.cast.operator; if (!off("control")) say(x.frame, 1, { control: opOf(x.cast.operator) }); }
 +    presses.push([lead + Math.max(0, x.frame), skill]);
-+    say(Math.max(0, x.frame), 1, { cast: { skill, byItself: x.cast.teammate === true, keepsPrevious: x.cast.keepPrevious && !off("keep"), landings: landingsOf(x.cast as never, x.skillId) } });
++    const path = pathOf(x.index, x.cast.operator, x.skillId);
++    say(Math.max(0, x.frame), 1, { cast: { skill, byItself: x.cast.teammate === true, path, landings: landingsOf(x.cast as never, x.skillId) } });
 +    if (x.cast.cutAt !== undefined && !off("cuts")) say(Math.max(x.frame + 1, x.cast.cutAt), 0, { end: opOf(x.cast.operator) });
 +  }
 +  presses.sort((a, b) => a[0] - b[0]);
@@ -552,6 +678,50 @@ index 00000000..6bd5c3aa
 +  const by = { seen: { seen: seen.filter((x) => x.frame <= scenario.durationFrames).map((x) => [x.frame, x.what]), choices } } as never;
 +  const core = new LeanCore(model, "checked");
 +  core.playOne(1, by, { energy: energyAtStart(names, scenario) });
++  {
++    // The old replay's state against the core's fight cut there, at each frame something landed on.
++    if (process.argv.includes("--states")) {
++    const frames = [...new Set((replay as any).hits.map((h: any) => h.frame as number))].filter((f: any) => f > 0).sort((a: any, b: any) => a - b) as number[];
++    const nameOf = (w: string) => w.replace(/ (from|kept) .*$/, "").replace(" ", ":");
++    const facts = (s: any) => {
++      const m = new Map<string, string>();
++      for (const w of s.buffs as string[]) { if (/ kept by a cast/.test(w)) continue; const k = nameOf(w); if (replay.unjudgedKitBuffs.has(k as never)) continue; m.set("buff " + k, String(Number(m.get("buff " + k) ?? 0) + 1)); }
++      (s.stacks as number[]).forEach((n, i) => { if (n) m.set("stack " + names.stacks[i]!.owner + ":" + names.stacks[i]!.id, n.toFixed(2)); });
++      if (s.infliction) m.set("status infliction", s.infliction.slice(0, 2).join(" "));
++      if (s.vulnerable) m.set("status vulnerable", String(s.vulnerable[0]));
++      if (s.breach) m.set("status breach", String(s.breach[0]));
++      for (const r of s.reactions as string[]) { const [k, l] = r.split(" "); m.set("status " + k, l!); }
++      m.set("control", String(s.controlled));
++      return m;
++    };
++    const numbers = (s: any) => ({ sp: s.sp[0] as number, energy: s.energy as number[] });
++    const at = (f: number) => {
++      const old = replay.stateAt(f); if (!old) return null;
++      const cut = new LeanCore({ ...(model as object), fightFrames: f + lead } as never, "checked").playOne(1, { seen: { ...(by as any).seen, seen: (by as any).seen.seen.filter((x: any) => x[0] <= f + lead) } } as never, { energy: energyAtStart(names, scenario), record: true, endState: true });
++      const [a, b] = [engineWords(old, names), coreWords(cut, names)];
++      const [x, y] = [facts(a), facts(b)];
++      const d = [...new Set([...x.keys(), ...y.keys()])].filter((k) => x.get(k) !== y.get(k)).map((k) => k + ": " + (x.get(k) ?? "none") + " / " + (y.get(k) ?? "none"));
++      const [p, q] = [numbers(a), numbers(b)];
++      if (Math.abs(p.sp - q.sp) > 2) d.push("SP: " + p.sp.toFixed(0) + " / " + q.sp.toFixed(0));
++      p.energy.forEach((e, i) => { if (Math.abs(e - q.energy[i]!) > 2) d.push("energy " + names.operators[i] + ": " + e.toFixed(0) + " / " + q.energy[i]!.toFixed(0)); });
++      return d;
++    };
++    const kind = (d: string) => d.split(":")[0]!.split(" ")[0]!;
++    const told = new Map<string, string>();
++    const t = performance.now();
++    let same = 0, looked = 0;
++    for (const f of frames) {
++      const d = at(f); if (!d) continue;
++      looked += 1; if (!d.some((x) => !/^(SP|energy)/.test(x))) same += 1;
++      const news = d.filter((x) => !told.has(kind(x)));
++      if (!news.length) continue;
++      const later = at(f + 10) ?? [];
++      for (const x of news) if (!told.has(kind(x)) && later.some((y) => y.split(":").slice(0, 2).join(":") === x.split(":").slice(0, 2).join(":") || y === x)) told.set(kind(x), f + " " + bare(x));
++    }
++    console.log("STATES " + short + " " + JSON.stringify({ looked, same, first: Object.fromEntries(told), ms: Math.round(performance.now() - t) }));
++    continue;
++    }
++  }
 +  const t2 = performance.now();
 +  const report = core.playOne(1, by, { energy: energyAtStart(names, scenario), record: true, looks: true });
 +  const t3 = performance.now();
@@ -647,7 +817,7 @@ index 00000000..6bd5c3aa
 +  const total = records.reduce((a, r) => a + (r.graded?.logged ?? r.value), 0);
 +  const top = (x: Map<string, number>, k: number) => [...x].sort((a, b) => b[1] - a[1]).slice(0, k).map(([w, c]) => `${w} ×${c}`).join(", ");
 +  if (out) appendFileSync(out, JSON.stringify({ short, n, ...tally, breaks, holds: holds.length, choices: choices.length, pinned, swaps, sumLog, sumOld, sumCore, freeDamage: free.reduce((a, x) => a + x.l.damage, 0), total, missing: Object.fromEntries(missing), ms: t3 - t2, oldMs: t1 - t0 }) + "\n");
-+  if (quiet) { console.log(`${short}: ${n} hits, old plain ${pct(tally.plain, n)} matched ${pct(tally.matched, n)}; core ${pct(tally.coreFit, n)}, no landing ${tally.noCore}; damage ÷ log ${(sumCore / sumLog).toFixed(4)}; ${pinned} pins, ${breaks} breaks, ${holds.length} holds, ${choices.length} choices, ${swaps} swaps`); continue; }
++  if (quiet) { console.log(`${short}: ${n} hits, old plain ${pct(tally.plain, n)} matched ${pct(tally.matched, n)}; core ${pct(tally.coreFit, n)}, no landing ${tally.noCore}; damage ÷ log ${(sumCore / sumLog).toFixed(4)}; ${pinned} pins, ${breaks} breaks, ${holds.length} holds, ${choices.length} choices, ${swaps} swaps; ${laters} later, ${decided} paths, ${ordered} ordered`); continue; }
 +  console.log(`${short}: ${n} hits, ${presses.length} presses (${teammate} teammates' own attacks, ${notMade} left to the kit's triggers, ${swaps} control changes, ${before.length} before the log), ${replay.hiddenHolds?.holds?.length ?? 0} hidden holds in the old replay`);
 +  console.log(`  old check: plain ${pct(tally.plain, n)}, matched ${pct(tally.matched, n)}, ${tally.noOld} hits without a landing`);
 +  console.log(`  core: ${tally.coreFit} hits within ±1 (${pct(tally.coreFit, n)}), ${tally.onlyCore} of them the old check only assumes or misses; ${tally.onlyOld} the old check fits and the core doesn't, ${tally.noCore} without a landing; ${logOnly} hits take an effect only the log shows`);
