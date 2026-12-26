@@ -401,6 +401,7 @@
           "hits": [
             {
               "id": "riot_spout1_first",
+              "launch": 0,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -436,6 +437,7 @@
             },
             {
               "id": "riot_spout1",
+              "launch": 0,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -475,6 +477,7 @@
             },
             {
               "id": "riot_spout2_first",
+              "launch": 0,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -521,6 +524,7 @@
             },
             {
               "id": "riot_spout2",
+              "launch": 0,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -580,6 +584,7 @@
             },
             {
               "id": "riot_spout3_first",
+              "launch": 0,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -620,6 +625,7 @@
             },
             {
               "id": "riot_spout3",
+              "launch": 0,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
