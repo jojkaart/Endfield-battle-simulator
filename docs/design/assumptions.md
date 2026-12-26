@@ -44,6 +44,9 @@ In short, for a new reading (round 23, the combo-hold report point 4: both rules
   --variants-read-by <logs>` measures every other reading of what those logs read, against the plain tree (round 33,
   the round-35-several-targets report point 1: vesperwings-move-cast `battle` kept by a claim a later commit broke).
 
+A count of presses for or against a reading comes with how often the ordinary case is pressed: seldom pressed may be how
+often anything is. A reading became the default without that once (round 49).
+
 Check this file in seconds, before a premerge: `npm run lint:changed` runs the form's tests whenever this file
 changed (scripts/registry-checks.ts REGISTRY_CHECKS: tests/engine-assumptions.test.ts and `efsim assumptions`' view in
 tests/kit-view.test.ts), or `npx vitest run tests/engine-assumptions.test.ts tests/kit-view.test.ts`.
