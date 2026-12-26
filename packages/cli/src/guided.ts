@@ -77,6 +77,8 @@ import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts
 export const VERIFY_SEED = 2001;
 /** The confirmation's seeds by default. */
 export const VERIFY_SEEDS = 48;
+/** The delays a list found at one alone is held against its input at (GuidedOptions.delays): lists that led at 0.3 s have been behind at 0.45 s. */
+const OTHER_DELAYS = [0.2, 0.3, 0.45];
 /** Pairs of edits tried together each round, of those that ask more of a player and of the others. */
 const MERGES = 3;
 /**
@@ -138,6 +140,8 @@ export interface GuidedOptions extends PlayOptions {
    * list --out writes against the input list, written to --out only when its worth clears twice its standard error.
    */
   readonly verifySeeds?: number;
+  /** Whether what was found for one delay, by a player without a profile, is confirmed at others too (OTHER_DELAYS); it decides nothing. */
+  readonly delays?: boolean;
   /** Rungs of the ladder of plainer lists at most (ladder.ts; default 0: none). */
   readonly ladder?: number;
   readonly out?: string;
@@ -267,6 +271,8 @@ export interface GuidedResult {
    * (assume.ts verdict); null when nothing was kept or GuidedOptions.verifySeeds is 0.
    */
   readonly verify: { readonly seeds: number; readonly first: number; readonly gain: number; readonly se: number; readonly credit: number; readonly start: number; readonly final: number; readonly confirmed: boolean } | null;
+  /** `verify`'s comparison at each other delay (GuidedOptions.delays); empty where it wasn't made. */
+  readonly delays: readonly (Gain & { readonly delay: number; readonly start: number; readonly final: number })[];
   /**
    * The example checks of the list --out writes against the input list's (null when nothing was kept): `example` the
    * test's runs (exampleChecks), `verify` the verify runs (null without them), each list's failing runs
@@ -650,6 +656,8 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const drop = new Set(unfired.filter((u) => u.same).map((u) => u.index));
   const outList = drop.size ? { ...cur, rules: cur.rules.filter((_, i) => !drop.has(i)) } : cur;
   let verifyChecks: NonNullable<GuidedResult["checks"]>["verify"] = null;
+  const delays: GuidedResult["delays"][number][] = [];
+  let delayedFights = 0;
   if (V > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
     const [a, b] = [play(given, V, VERIFY_SEED, true), play(outList, V, VERIFY_SEED, true)];
@@ -658,6 +666,15 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     verify = { seeds: V, first: VERIFY_SEED, ...g, credit, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(credited(g, credit)) === "gain" };
     const [input, final] = [checksIn(a.flat()), checksIn(b.flat())];
     verifyChecks = { runs: a.flat().length, input: input.fails, final: final.fails, problems: checkProblems(data, final.cuts) };
+    if (o.delays && !settings.player && !settings.reactions) {
+      for (const delay of OTHER_DELAYS.filter((one) => one !== settings.reaction)) {
+        o.progress?.(`verify: the same at a delay of ${delay} s (${elapsed()})`);
+        const delayed = new SearchRuns(data, { ...settings, reaction: delay });
+        const [from, to] = [given, outList].map((list) => objectiveOf(starts.map((st) => delayed.play(st.scenario, list, V, VERIFY_SEED)))) as [number[], number[]];
+        delays.push({ delay, ...pairedGain(from, to), start: mean(from), final: mean(to) });
+        delayedFights += delayed.count;
+      }
+    }
   }
   if (rounds.some((r) => r.kept)) {
     o.progress?.(`checks: the example checks' runs (exampleChecks) of the input list and the list --out writes (${elapsed()})`);
@@ -701,10 +718,11 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     screenChecks: { runs: inputChecks.cuts.length, input: inputChecks.fails, final: finalChecks.fails, problems: checkProblems(data, finalChecks.cuts) },
     check,
     verify,
+    delays,
     checks,
     ladder,
     lacks: { features: [...lacking].sort(), lists: [...leftOut] },
-    runs: core.count + (o.from?.runs ?? 0),
+    runs: core.count + delayedFights + (o.from?.runs ?? 0),
     secondsTaken: (performance.now() - t0) / 1000 + (o.from?.secondsTaken ?? 0),
     code: codeProvenance(),
     ...(o.also ? { also: o.also.label } : {}),
@@ -785,6 +803,10 @@ export function formatGuided(data: GameData, r: GuidedResult, title: string, fil
   if (r.verify) {
     const v = r.verify;
     lines.push(`${v.confirmed ? "Confirmed" : "Not confirmed"} on ${v.seeds} seeds from ${v.first} (never played by the search or the check), the list --out writes against ${givenWords(r)}: ${n0(v.start)} → ${n0(v.final)}: ${pm(v)}${r.starts.length > 1 ? " (the objective)" : ""}${creditWords(v.credit)}: ${v.confirmed ? "better beyond twice its standard error" : "not better beyond twice its standard error, so --out is not written (the list goes beside it, <out>.unconfirmed)"}.`);
+  }
+  if (r.delays.length > 0) {
+    lines.push(`The same lists and seeds at other delays than the ${r.settings.reaction} s it was searched at (it decides nothing; a gain that goes there is tuned to that rhythm: --reaction 0.2,0.3,0.4,0.5 searches at each):`);
+    for (const at of r.delays) lines.push(`  ${at.delay} s: ${n0(at.start)} → ${n0(at.final)}: ${pm(at)}`);
   }
   if (r.checks) lines.push(...checksLines(r.checks));
   if (r.screenChecks.final > 0) lines.push(`The final list still fails the example checks on ${r.screenChecks.final} of the ${r.screenChecks.runs} screening runs (the input list on ${r.screenChecks.input}): ${r.screenChecks.problems.map((p) => `${p.text} (${p.runs} run${p.runs === 1 ? "" : "s"})`).join("; ")}.`);

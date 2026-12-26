@@ -72,7 +72,8 @@ export default command({
                 [--duration s]            Fight length (default 300)
                 [--reaction s]            Reaction delay (default 0.3, jittered ±50%, seeded; 0: a bot). With --guided
                                           several, as 0.2,0.3,0.4,0.5: every list is judged at each in turn, seed after
-                                          seed, for at one alone a search finds lists tuned to its rhythm
+                                          seed, for at one alone a search finds lists tuned to its rhythm; after a
+                                          search at one its gain is told at 0.2, 0.3 and 0.45 s
                 [--seeds k]               Delay seeds (default 48)
                 [--first-seed n]          The first of them (default 1; 1001: fresh seeds, for numbers to write down)
                 [--compare <rules.json>]  Another list against this one: the paired gain ± standard error on seeds
@@ -334,6 +335,7 @@ export default command({
         label: args[0] as string,
         ...(objective ? { objective } : {}),
         assumptions: values.assumptions,
+        delays: true,
         ...(values.out ? { out: values.out } : {}),
         // So many rounds are a quick search's; without a number it ends when there is no better list a step away.
         walk: values.rounds === undefined,

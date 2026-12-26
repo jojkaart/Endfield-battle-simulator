@@ -1451,7 +1451,9 @@ objective paired: `--out` is written only when the list's worth clears twice
 its standard error (since round 123 the worth, not the gain: a list as good
 and plainer is a better one), else the list goes to `<out>.unconfirmed` and `--out`
 stays as it was; the rounds' kept lists go to `<out>.partial`, removed
-at the end.
+at the end. A search at one delay then plays both lists on those seeds at
+0.2, 0.3 and 0.45 s too (round 135): it decides nothing, and shows a list
+tuned to the delay it was found at.
 
 **The bar is the noise**: a paired difference's standard error is
 0.5–1.2% at 32 seeds (the fight is chaotic: a held ultimate moves every

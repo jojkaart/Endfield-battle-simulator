@@ -79,7 +79,7 @@ export const SECOND_START = "from zero energy";
 export function searchFromEach(data: GameData, scenario: TimelineScenario, lists: readonly { readonly file: string; readonly list: RuleList }[], options: GuidedOptions): { readonly file: string; readonly g: GuidedResult; readonly compared: GuidedComparison | null } {
   // All of them before the first search, whose result a later refusal would lose.
   for (const { list } of lists) refuseSearch(data, scenario, list, options);
-  const { out: _out, ladder: _ladder, assumptions: _assumptions, ...quick } = options;
+  const { out: _out, ladder: _ladder, assumptions: _assumptions, delays: _delays, ...quick } = options;
   const found = lists.length === 1 ? [] : lists.map(({ file, list }, i) => {
     options.progress?.(`search ${i + 1} of ${lists.length + 1}: a quick one from ${file}`);
     return { file, g: guidedSearch(data, scenario, list, { ...quick, walk: false }) };

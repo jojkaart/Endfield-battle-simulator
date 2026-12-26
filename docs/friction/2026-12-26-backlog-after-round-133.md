@@ -105,10 +105,9 @@ it isn't known.
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-25-round-126-lists-and-pages.md point 6
 
-Closed by round 135, "Every team's builds are the roster's": tests/examples.test.ts compares each team scenario's builds
-(those with a rule list, and variants/) with the roster's; only gear differs, and `OTHER_GEAR` says why. It found one copy
-that is wrong, the roster's own Arcane (full artifice, so INT mode; the owner's is 3/0/3 on the accessories, WILL):
-reported to the lead, not changed.
+Closed by round 135, 677c8b97: tests/examples.test.ts compares each team scenario's builds (those with a rule list, and
+variants/) with the roster's; only gear differs, and `OTHER_GEAR` says why. It found one copy that is wrong, the roster's
+own Arcane (full artifice, so INT mode; the owner's is 3/0/3 on the accessories, WILL): reported to the lead, not changed.
 
 ## 8. Three reports whose numbers are of something else than their line says
 
