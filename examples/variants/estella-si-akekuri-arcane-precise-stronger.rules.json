@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Estella, Si, Akekuri, Arcane for a player with fast reactions, the stronger version that asks more (docs/teams/estella-si-akekuri-arcane.md \"If you react fast\"). Round 135 (2026-12-26), searched again with Akekuri in the gear the owner has, judged at reactions of 0.2 to 0.5 s: beside the plain one it watches SP for Akekuri's ultimate and the Stagger bar for Akekuri's battle skill. The numbers are on the page. The example checks pass.",
+  "opener": [{"operator": "Akekuri", "cast": "ultimate"}],
+  "rules": [
+    {"when": {"all": [{"ultimate": "Si"}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Estella"}, {"staggered": true}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"sp": {"below": 100}}, {"any": [{"staggered": false}, {"combo": "Si"}]}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 200}}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}, {"any": [{"comboCooldown": "Si"}, {"stagger": {"atLeast": 70}}]}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
+    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}}
+  ]
+}
