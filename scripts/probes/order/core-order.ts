@@ -1,4 +1,4 @@
-// The order two operators' hits of one frame land in (round 138, docs/design/lean-core-stage5.md step 6): how often the
+// The order two operators' hits of one frame land in (round 138, docs/design/lean-core-stage5.md section 5): how often the
 // log's is the lean core's own, and how much of a rule list's damage hangs on it.
 // Run: node scripts/probes/order/core-order.ts [<fixture id>…]   the logs (all of them: under the lock)
 //      node scripts/probes/order/core-order.ts --lists [seeds]   every example list, the operators' order turned round

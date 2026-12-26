@@ -1,6 +1,6 @@
 # Backlog after round 140 (2026-12-26)
 
-Task: 5 small points and four that wait. A point is here only if doing it keeps a wrong number from passing, or saves
+Task: 5 small points and four about the old engine's replay. A point is here only if doing it keeps a wrong number from passing, or saves
 clearly more than it costs; the order is by worth. What was dropped, and why, stands in each report's "Outcome (round
 140)" in docs/friction-done/.
 
@@ -59,10 +59,10 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-26-round-135-silent-numbers.md point 6 (the schema path and the "Found by" sentence)
 
-## Waiting for round 138's decision
+## Points again since round 138's decision
 
-Four points about how the old engine places and replays a log. Whether that code stays is what round 138 decides
-([the plan, section 5](../design/lean-core-stage5.md#5-the-round)); after it they become points again or go. In full:
+Four points about how the old engine places and replays a log. That code stays
+([round 138](../design/lean-core-stage5.md)), so they are points again. In full:
 [the backlog after round 133](../friction-done/2026-12-26-backlog-after-round-133.md) points 11 (a test that the placement
 expects a hit where the engine lands it) and 12 (the unaided mean with and without the placement's own overlaps), and [the
 round 134 report](../friction-done/2026-12-26-round-134-a-field-s-hidden-readers.md) points 2 (a placed cast against the

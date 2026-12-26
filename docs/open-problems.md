@@ -194,6 +194,44 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (6 logged: of three on its first frame two were held in full, one by half,
    one 3 frames in mostly, two late in it free) seem to have come before it.
    At most 14 frames, once a break; not built (round 139).
+12. **A status's own crit is heard by no trigger**: open, for a round of its own (142). The game rolls a crit for the
+   hit of a Lift or a Knock Down, and the triggers on "any crit" of the operator who made it hear it. The logs: Chen's
+   Lifts in a9d7 (201 hits hang on it), Rossi's Lift in d572 at 5.50 s (her sword layer is there without another
+   crit), crit Lifts in 4e5e and c4f3. Neither engine's simulation hears one; the log check is told the layers it
+   makes by the log's listing. It reaches the layer of the weapon wpn_sword_0022 (Rossi, Chen) and the ATK of the gear
+   set suit_criti01, probably Rossi's Razor Clawmark, Chen's Breach in a9d7 (46 hits) and Fervent Morale.
+   **Fix:** a draw for the status's crit in landing.ts and an event its triggers hear; in the lean core the event, its
+   listeners in the compiler, and the draw. Kept as a patch, not finished: docs/tried/2026-12-26-status-crits-heard.diff
+   (with it the comparison of the two engines still parts on 2 landings of examples/si-mimino-rossi-akekuri).
+   **Moves:** rule lists with Rossi or Chen (team-ab says how much; unmeasured). On the logged fights played by the core it
+   gave about 0.9 points of the hits exact (0.5 without the stage fights), measured between two states of round 138: a9d7
+   +158 hits, 1b17 +65, 0c14 +32, 3f78 +21. In a9d7 a second error hides behind it: not telling the core which hits
+   found nothing raises that fight, so expect it to look worse for a while.
+
+## Where the lean core and the old check part on a log (round 138, 2026-12-26)
+
+`efsim zmdlogs core <fixture>` names the first hit and the first state of each kind they part on. No rule of the core was
+wrong at any of the causes looked at. What is left, a line each, is small or the reconstruction of one log; the order is by
+what a simulation could feel.
+
+**Still possible**
+- c7dd: a burst delayed into two stops comes at another time (what falls due inside a stop: "Known model errors" 10).
+- af7c: Arcane's lasers 3 frames early; a launch 3 frames later mends it and makes 1b17 and 489c worse.
+- 4e5e 59.07 s: Rossi's ultimate takes two Links in the old replay and one in the core (26 hits); Camille's second
+  combo gives them at 56.83, 57.17 and 58.87 s.
+- Energy and SP apart by a few points: 8f32 (Snowshine 22 against 28), 0eef (Typhoeus 15 against 18), 5903, a9d7.
+- After a stop something can land later than the seen hit that proves it had come (frame 54 against 44 on a made-up kit).
+- The windows: in the core 82 pressed combos find their icon out, where the old replay opens it itself; c77c, 6a02 and beff
+  among them for want of Tower 25's cooldown layers.
+- 6a02: Tower 25's layer for every cast, which a watched fight isn't told (`combo_p2_atk`, 18 hits).
+- c627, 9238: a Stagger that breaks inside an ultimate's stop holds the clocks twice (30 hits).
+- c6d8: a hold at 75.59 s, as the bar reaches 0, that fits no evidence (16 hits).
+- 1d91 2.00 s: whom Liino's heal reached, a draw the log leaves open.
+- A hit against the Stagger's break on its own frame: a27b 64.14 s, 9090 52.72 s, 8555 47.73 s, c4f3 7.05 s and three
+  more.
+- d4fb: Slashing Edge and Fervent Morale; 9238 60.85 s and 25db 22.59 s: not looked at.
+- 40d9 12.95 s: a cast placed later than its own hits allow. 00ae: a burst a frame late.
+- About 40 logged hits the core has no landing for (489c, 4a64, c83c, 1b17).
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
