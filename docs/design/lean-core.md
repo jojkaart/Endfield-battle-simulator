@@ -767,12 +767,12 @@ examples/ and examples/variants/ play, from both starts, tight and as `logs` and
 | Enemy with `teamBuff` (Tower 25), `statusRules` (Tower 24), `stageStagger` (Tower 22) | 6, 7 and 2 logs | stage 5 |
 | Enemy with a shield that takes whole hits, at the start (Gloomwald's Rage, also in Hard 32 and Tower 19) or by count (Hard 33's slug), one that halves damage (Hard 18's boss), or a break phase (Hard 10's and Hard 11's bosses) | 10, 3, 1 and 3 logs | someone wants a list for one: no simulation of a list has them |
 | Stage factors, clock holds, stage SP, an absent enemy, HP thresholds (`enemyHp`), an enemy action at a time of its own | simulations of logs; the actions also `--attack-every` in six examples, all rotations | stage 5; for a list never |
-| `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | the round on what a dodge and a failed one cost |
+| `--dodge` | no list; of the kits only Purrchena's reads a perfect dodge | someone needs it: a failed dodge moves no comparison ([failed-dodge.md](failed-dodge.md)) |
 | An engine reading other than the default (`--assume`), but for seven that play in any: `combo-curve`, `combo-reset`, `follower-reach`, `stagger-recovery`, `teammate-pause`, `teammate-start`, `window-reaction` | `team-ab --variant`, `rules --assume` | the round that reopens the reading builds it |
 | A crit mode but `expected` and `distribution`, start stacks, landed counts, fight-wide modifiers, teammates who don't attack | one example, a rotation; tests | never |
 | Food that ends before the fight does | a `--duration` over 300 s | never |
 | Dives | a list for Tangtang, whose ultimate a dive ends with a bigger bang; only her teams plausibly need one (the owner, 2026-12-23). A list's dive is refused; a scenario's own rotation with one isn't yet (`rotationDamage`): the core dives without the jump before it, so near the fight's end the reference can count a dive the engine doesn't land (round 124: +0.4%) | her first list |
-| Cues `attack` and `rhythm` | no list | with dodges |
+| Cues `attack` and `rhythm` | no list | a list waits for an attack |
 | Cues Lift, Knock Down, Crush, Breach of level 2 | no list; the first three are over at once | never |
 | A list's mistakes: a basic attack or finisher of someone not controlled, an unknown skill, buff or stack, a cue with more than 32 ways to meet it | whoever writes one | never |
 | Si beside Tangtang: a control that can end early | 5 logs | Tangtang's first list |

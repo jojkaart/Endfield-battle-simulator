@@ -393,3 +393,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   still drops the cast's throws once an ultimate has ended the cast; no log needs it.
 - [2026-12-25-tail-guards-unheld.diff](2026-12-25-tail-guards-unheld.diff): round 128: the tail guards ask for a throw's
   frame without its own operator's ultimate's stop; two development fights and one hold-out worse, none better.
+- [2026-12-26-knocked-down.diff](2026-12-26-knocked-down.diff): round 137's experiment: an enemy's attack puts the
+  controlled operator down for a while; 2% of a team's DPS for each such hit a minute, 3 to 4% with Laevatain
+  ([failed-dodge.md](../design/failed-dodge.md)).

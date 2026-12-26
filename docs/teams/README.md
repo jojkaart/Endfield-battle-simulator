@@ -7,6 +7,11 @@ Combos fire in the order they lit up, whichever one a list names first (the
 simulator plays them so): the place of a combo line in a list says only which
 other presses go before it. One that a list lets wait holds up the later ones.
 
+Every number assumes each attack is dodged. Going down for two seconds once
+a minute costs a team about 2% of its DPS, Ink Melt 3 to 4%: it plays
+through Laevatain, whose long sequences a hit breaks off
+([why](../design/failed-dodge.md)).
+
 | Team | What to play |
 |---|---|
 | [Si, Gilberta, Rossi, Akekuri](si-mimino-rossi-akekuri.md) (on Mimino's page) | [the rotation](si-mimino-rossi-akekuri.md#with-gilberta), with fast reactions [six plain rules](si-mimino-rossi-akekuri.md#the-plain-one-six-rules) or [the stronger list](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-gilberta) |

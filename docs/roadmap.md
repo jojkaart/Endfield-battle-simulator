@@ -28,10 +28,10 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    the finest check against the game should judge the core we use, and until then every rule
    is written twice. First find out whether its needs fit in a driver outside the core
    ([details](roadmap-details.md#the-lean-core-takes-over-the-log-check)).
-2. **What a failed dodge or a hit costs the player**: "at worst several seconds of being
-   unable to perform skills" (the owner). It costs nothing today, so a team with a shield or
-   Typhoeus is worth more than our numbers say
-   ([details](roadmap-details.md#what-a-failed-dodge-or-a-hit-costs)).
+2. **Dodging, what is left of it**: a failed dodge isn't worth a mechanism
+   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
+   what a dodge that works gives and costs, and an enemy that moves
+   ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
 3. **What is made while a stop runs waits out its rest**: one rule for whatever lives on the
    world's clock, in place of cases. Buffs, reactions and bursts do it; an infliction,
    Vulnerable or a combo window made under an ultimate's stop loses what is left of the stop
@@ -65,4 +65,6 @@ longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).
 - Whether the stronger precise list for the Gilberta team replaces the one on its page
   (scripts/probes/planning/found-round-133/); which other teams should have a plainer
   version of their list beside the strong one.
+- How often an attack puts the owner on the ground in a boss fight: three times a minute or
+  more would make failed dodges worth simulating ([why](design/failed-dodge.md)).
 - The in-game tests, ranked: [in-game-tests.md](in-game-tests.md).
