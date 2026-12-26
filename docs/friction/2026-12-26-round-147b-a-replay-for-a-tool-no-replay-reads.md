@@ -27,6 +27,10 @@ Two points, by what they cost me.
 - **Weight:** 2
 - **Why it helps:** a round on the CLI, the searches or the core measures against its base from the cache, without the
   lock; and premerge's sorting finds the base's answers instead of asking for a measure.
+- **Closed by** worktree-agent-a0743e2db211a9f6a, 1b399815 (round 150). The claim holds by the imports, by the paths the
+  code names, and by the files two workers opened over every kind of job (strace): nothing of the two packages, and no
+  process started. Only team-pages.ts keeps fights played by the CLI and the core; it has the whole key, the same as
+  before. Smoke compares logs, so the smaller key is right for it.
 
 ## 2. CLAUDE.md takes a large part of an agent's context, and comes back after each summary
 
