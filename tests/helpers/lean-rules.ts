@@ -50,13 +50,19 @@ export interface SeenKits {
   readonly chose: (trigger: string, ...options: number[]) => Seen;
   readonly control: (operator: Name) => Seen;
   readonly end: (operator: Name) => Seen;
+  readonly ended: (buff: string) => Seen;
+  readonly goesOn: (operator: Name) => Seen;
+  readonly misses: (operator: Name) => Seen;
+  readonly lit: (skill: string, element: string) => Seen;
+  readonly stacks: (stacks: number) => Seen;
   readonly staggered: (by: Name) => Seen;
   readonly ticks: (buff: string) => Seen;
   readonly touched: (trigger: string) => Seen;
+  readonly undone: (trigger: string, until: number) => Seen;
 }
 
 /** The hit's place in its skill, from 1. */
-export type SeenHitOf = readonly [hit: number, frame: number, seen?: { readonly nth?: number; readonly crit?: boolean; readonly place?: number }];
+export type SeenHitOf = readonly [hit: number, frame: number, seen?: { readonly nth?: number; readonly crit?: boolean; readonly place?: number; readonly damage?: number }];
 
 /** The core alone plays what was seen of a fight: the engine has no such player. */
 export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => readonly Watched[], more: More = {}): { readonly landed: Landed[]; readonly state: EndState } {
@@ -65,6 +71,7 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
   const operator = (name: string) => names.operators.indexOf(IDS[name as Name]);
   const hitsOf = (skill: string) => (model as { readonly skills: readonly { readonly hits: readonly number[] }[] }).skills[names.skills.findIndex((x) => x.id === skill)]?.hits ?? [];
   const trigger = (id: string) => names.triggers.findIndex((x) => x.owner === IDS[id.slice(0, 1) as Name] && x.id === id.slice(2));
+  const buff = (id: string) => names.buffs.findIndex((x) => x.owner === IDS[id.slice(0, 1) as Name] && x.id === id.slice(2));
   const by: Player = {
     watched: seen({
       cast: (skill, { byItself = false, jumps, hits = [] } = {}) => ({
@@ -73,17 +80,23 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
           byItself,
           jumps: jumps?.map(([from, to]) => ({ from, to })) ?? null,
           // A hit whose damage comes later is two of the core's: the cast has the one.
-          hits: hits.flatMap(([hit, frame, { nth = 0, crit, place } = {}]) =>
-            names.hits.flatMap((x, i) => (x.skillId === skill && x.hitId === String(hit) && hitsOf(skill).includes(i) ? [{ hit: i, nth, frame, seen: { crit: crit ?? null, place: place ?? null } }] : [])),
+          hits: hits.flatMap(([hit, frame, { nth = 0, crit, place, damage } = {}]) =>
+            names.hits.flatMap((x, i) => (x.skillId === skill && x.hitId === String(hit) && hitsOf(skill).includes(i) ? [{ hit: i, nth, frame, seen: { crit: crit ?? null, place: place ?? null, damage: damage ?? null } }] : [])),
           ),
         },
       }),
       chose: (id, ...options) => ({ chose: { trigger: trigger(id), options } }),
       control: (name) => ({ control: operator(name) }),
       end: (name) => ({ end: operator(name) }),
+      ended: (id) => ({ ended: buff(id) }),
+      goesOn: (name) => ({ goesOn: operator(name) }),
+      misses: (name) => ({ misses: operator(name) }),
+      lit: (skill, element) => ({ lit: { window: names.windows.findIndex(({ skills }) => skills.includes(skill)), element } }),
+      stacks: (stacks) => ({ stacks }),
       staggered: (name) => ({ staggered: operator(name) }),
-      ticks: (id) => ({ ticks: names.buffs.findIndex((x) => x.owner === IDS[id.slice(0, 1) as Name] && x.id === id.slice(2)) }),
+      ticks: (id) => ({ ticks: buff(id) }),
       touched: (id) => ({ touched: trigger(id) }),
+      undone: (id, until) => ({ undone: { trigger: trigger(id), until } }),
     }),
   };
   const energy = energyAtStart(names, scenario);

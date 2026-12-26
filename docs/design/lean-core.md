@@ -359,7 +359,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5470 | 117 | 137 | 300 |
+| 5520 | 117 | 137 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -376,7 +376,7 @@ cues from what the list's own run notes before each press, which has no rule tha
 second delay it gives a gauge, and that a combo's own wait is watched. Tried instead
 ([why not](rules.md#where-the-player-looks-round-119-2026-12-24)): whether SP is the last thing a rule lacks and whether what
 each thing was seen as is remembered, both longer and no better; without the gauge's own delay as the longest it takes, two
-lines less, some lists stop. They were 5202 and 128 until a logged fight could be watched (round 138,
+lines less, some lists stop. They were 5212 and 129 until a logged fight could be watched (round 138,
 [what each input means](lean-core-stage5.md)): what was seen of a fight is said to the core, and the rules it replaces are
 passed by. The state fields are what such a fight remembers: the path and the last seen frame of a cast, a hit's crit and
 place, the options seen, the enemy's HP and who ends a Stagger. Less was tried: a cast that is cut short without the frame a

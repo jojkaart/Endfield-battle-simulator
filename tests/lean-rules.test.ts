@@ -812,7 +812,7 @@ describe("a fight somebody watched", () => {
   });
 
   it("refuses a hit the skill doesn't have", () => {
-    const other = { cast: { skill: 0, byItself: false, jumps: null, hits: [{ hit: 1, nth: 0, frame: 15, seen: { crit: null, place: null } }] } };
+    const other = { cast: { skill: 0, byItself: false, jumps: null, hits: [{ hit: 1, nth: 0, frame: 15, seen: { crit: null, place: null, damage: null } }] } };
     expect(() => watch({ a: { skills: { strike } }, b: { skills: { strike } } }, () => [[10, other]])).toThrow(/which has none such/);
   });
 
@@ -822,9 +822,10 @@ describe("a fight somebody watched", () => {
     expect([mean, critical].map((x) => x / plain)).toEqual([expect.closeTo(1.025, 3), expect.closeTo(1.5, 3)]);
   });
 
-  it("deals damage that comes later at its moment after the frame its hit was seen", () => {
+  it("deals damage that comes later when it was seen, else at its moment after its hit", () => {
     const later: Act = { kind: "battle", hits: [{ enemyDelay: 10 }] };
-    expect(watch({ a: { skills: { later } } }, (is) => [[10, is.cast("a.later", { hits: [[1, 20]] })]]).landed.map(([frame]) => frame)).toEqual([30]);
+    const lands = (damage?: number) => watch({ a: { skills: { later } } }, (is) => [[10, is.cast("a.later", { hits: [[1, 20, damage === undefined ? {} : { damage }]] })], [25, { hold: { frames: 7, all: false } }]]).landed.map(([frame]) => frame);
+    expect([lands(), lands(47)]).toEqual([[30], [47]]);
   });
 
   it("ends a Stagger when that was seen, whatever held the clocks since, and staggers the enemy at no other time", () => {
@@ -867,6 +868,54 @@ describe("a fight somebody watched", () => {
       return watch({ a: { skills: { none }, buffs: [ticking], triggers: [when("on", onCast("battle"), gives("ticking")), hits] } }, (is) => [[10, is.cast("a.none")], ...(shown ? [36, 81, 110].map((frame) => [frame, is.ticks("a.ticking")] as const) : [])]).landed.map(([frame]) => frame);
     };
     expect([lands(true), lands(false)]).toEqual([[36, 81], [40, 70, 100]]);
+  });
+
+  it("lands none of a cast's hits from the frame they were seen to miss, but one that was seen, and goes on with the skill", () => {
+    const three: Act = { kind: "battle", hits: [{ at: 5 }, { at: 10 }, { at: 15 }], timing: { durationFrames: 40 } };
+    const after = when("after", onCast("battle"), { kind: "hits", hits: [hitOf("x")] }, { delay: 20, skill: "a.three" });
+    const lands = (from: number) => watch({ a: { skills: { three }, triggers: [after] } }, (is) => [[10, is.cast("a.three", { hits: [[3, 27]] })], [from, is.misses("a")]]).landed.map(([frame]) => frame);
+    expect([lands(10), lands(15), lands(30)]).toEqual([[27, 35], [15, 27, 35], [15, 20, 27, 35]]);
+  });
+
+  it("lets a skill come to its end that was seen to go on beside the one cast in it", () => {
+    const long: Act = { kind: "ultimate", hits: [{ at: 5 }, { at: 40 }], timing: { durationFrames: 60, jumps: [{ at: 20, to: 30, conditional: false }] } };
+    const after = when("after", onCast("ultimate"), { kind: "hits", hits: [hitOf("x")] }, { delay: 50, skill: "a.long" });
+    const lands = (goesOn: boolean) => watch({ a: { skills: { long, strike }, triggers: [after] } }, (is) => [[0, is.cast("a.long")], ...(goesOn ? [[10, is.goesOn("a")] as const] : []), [10, is.cast("a.strike")]]).landed.map(([frame]) => frame);
+    expect([lands(true), lands(false)]).toEqual([[5, 15, 30, 45], [5, 15]]);
+  });
+
+  it("leaves undone what a trigger was seen not to do up to a frame, and does the rest", () => {
+    const first: Act = { kind: "battle", hits: [{ at: 5 }] };
+    const second: Act = { ...first, followUpOnly: true };
+    const casts = when("casts", { event: "cast", skills: ["a.first"] }, { kind: "cast", skill: "a.second" }, { delay: 20 });
+    const lands = (until: number) => watch({ a: { skills: { first, second }, triggers: [casts] } }, (is) => [[10, is.cast("a.first")], [25, is.undone("a.casts", until)]]).landed.map(([at]) => at);
+    expect([lands(30), lands(29)]).toEqual([[15], [15, 35]]);
+  });
+
+  it("repeats with a combo the infliction its icon was seen lit by, unless something lit it here", () => {
+    const again: Act = { kind: "combo", cooldown: 5, hits: [{ at: 20, applies: [{ kind: "infliction", element: "window" }] }] };
+    const fire: Act = { kind: "battle", hits: [{ applies: [{ kind: "infliction", element: "fire" }] }] };
+    const lights = when("lights", { event: "inflictionApplied" }, { kind: "openCombo" });
+    const met = (lit: boolean, before: boolean) => {
+      const { state } = watch({ a: { skills: { again, fire }, triggers: [lights] } }, (is) => [...(before ? [[5, is.cast("a.fire")] as const] : []), ...(lit ? [[10, is.lit("a.again", "cryst")] as const] : []), [10, is.cast("a.again")]]);
+      return state.statuses.infliction?.element;
+    };
+    expect([met(true, false), met(false, false), met(false, true), met(true, true)]).toEqual(["cryst", undefined, "fire", "fire"]);
+  });
+
+  it("ends a buff as it was seen to, if it is on, and hears that end once", () => {
+    const starts = when("starts", onCast("battle"), gives("mark"));
+    const after = when("after", { event: "buffEnded", buff: "mark" }, { kind: "hits", hits: [hitOf("x")] }, { skill: "a.none" });
+    const none: Act = { kind: "battle", hits: [] };
+    const lands = (...ends: number[]) => watch({ a: { skills: { none }, buffs: [raises("mark", 0.5, { duration: 2 })], triggers: [starts, after] } }, (is) => [...(ends[0] === 5 ? [[5, is.ended("a.mark")] as const] : []), [10, is.cast("a.none")], ...ends.filter((frame) => frame > 5).map((frame) => [frame, is.ended("a.mark")] as const)]).landed.map(([frame]) => frame);
+    const byItself = lands();
+    expect([lands(30), lands(5), lands(30, 40)]).toEqual([[(byItself[0] as number) - 40], byItself, [(byItself[0] as number) - 40]]);
+  });
+
+  it("makes a reaction of as many stacks as the enemy was seen to have, if it has an infliction", () => {
+    const [fire, cryst] = (["fire", "cryst"] as const).map((element): Act => ({ kind: "battle", hits: [{ applies: [{ kind: "infliction", element }] }] })) as [Act, Act];
+    const met = (before: boolean) => watch({ a: { skills: { fire, cryst } } }, (is) => [...(before ? [[5, is.cast("a.fire")] as const] : []), [10, is.stacks(3)], [10, is.cast("a.cryst")]]).state.statuses;
+    expect([met(true).reactions.find((x) => x)?.level, met(false).infliction?.stacks]).toEqual([3, 1]);
   });
 
   it("lets a trigger act on what was picked up, if its condition holds", () => {

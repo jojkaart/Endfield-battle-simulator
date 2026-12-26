@@ -219,6 +219,13 @@ impl Acts {
         }
     }
 
+    /// The running skill was seen to come to its last frame.
+    pub fn goes_on(&mut self, model: &Model, operator: OperatorId) {
+        if let Some(acting) = self.operators[operator.0].running.as_mut() {
+            acting.seen_to = Some(model.skills[acting.skill.0].duration);
+        }
+    }
+
     /// The running skill has a hit-stop; one it is in already may last longer.
     pub fn stop(&mut self, operator: OperatorId, until: Frame) {
         if let Some(acting) = &mut self.operators[operator.0].running {

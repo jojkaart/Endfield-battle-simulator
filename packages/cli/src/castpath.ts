@@ -1,6 +1,6 @@
 // The way a logged cast took through its skill: the jumps, and which of the hits logged alike each of its hits is
 // (docs/design/lean-core-stage5.md, section 3).
-import { timingOf, type Predicate, type TimelineContext } from "@efsim/engine";
+import { chanceJumpsOf, timingOf, type Predicate, type TimelineContext } from "@efsim/engine";
 
 /** A hit of a cast as the placement names it. */
 export interface NamedHit {
@@ -27,6 +27,8 @@ interface SeenCast<Hit extends NamedHit> {
   readonly operator: string;
   readonly skillId: string;
   readonly controlled: boolean;
+  /** The jumps its triggers leave to chance that were seen to come, or not. */
+  readonly chance: Readonly<Record<string, boolean>>;
   readonly landings: readonly Hit[];
 }
 
@@ -36,12 +38,14 @@ interface SeenCast<Hit extends NamedHit> {
  * to it. The log names several hits alike, so a hit seen may be another than the placement took it for: on frames a way
  * skips it is the one logged alike that comes in its turn after the jump, and is named so.
  */
-export function pathOf<Hit extends NamedHit>(ctx: TimelineContext, { operator, skillId, controlled, landings }: SeenCast<Hit>): { readonly jumps: Way["taken"] | null; readonly landings: readonly Hit[] } {
+export function pathOf<Hit extends NamedHit>(ctx: TimelineContext, { operator, skillId, controlled, chance, landings }: SeenCast<Hit>): { readonly jumps: Way["taken"] | null; readonly landings: readonly Hit[] } {
   const kit = ctx.kits.get(operator)?.skills.find((x) => x.skillId === skillId);
-  const jumps = timingOf(ctx, skillId).jumps.flatMap(({ at, to, conditional }) => {
+  const byChance = chanceJumpsOf(ctx.kits.get(operator)?.triggers ?? [], skillId).filter(({ trigger }) => chance[trigger] !== undefined);
+  const ofSkill = timingOf(ctx, skillId).jumps.flatMap(({ at, to, conditional }) => {
     const ofKit = kit?.jumps?.find((x) => x.at === at && (x.to ?? to) === to);
     return to > at && (!conditional || ofKit) ? [{ at, to, conditional, taken: conditional ? byControl(ofKit?.if, controlled) : true }] : [];
   });
+  const jumps = [...byChance.map(({ trigger, at, to }) => ({ at, to, conditional: true, taken: chance[trigger] === true })), ...ofSkill];
   if (!kit || !jumps.some(({ conditional }) => conditional)) return { jumps: null, landings };
   const all = kit.hits.flatMap(({ id, frames, events }): KitLanding[] => (frames ?? []).map((frame, nth) => ({ hitId: id, nth, frame, events })));
   const open = jumps.filter(({ taken }) => taken === null);

@@ -28,7 +28,7 @@ describe("the jumps a cast took", () => {
   /** Of each cast of a skill, in turn, for a player who controls its operator or doesn't. */
   const paths = (id: string, skillId: string, controlled = true) => {
     const { check, log } = watched(id);
-    return check.replay.made.flatMap(({ cast, skillId: made }) => (made === skillId ? [pathOf(log.compiled.ctx, { operator: cast.operator, skillId, controlled, landings: cast.landings })] : []));
+    return check.replay.made.flatMap(({ cast, skillId: made }) => (made === skillId ? [pathOf(log.compiled.ctx, { operator: cast.operator, skillId, controlled, chance: {}, landings: cast.landings })] : []));
   };
 
   // Naming the way without the jump, since its frames are the logged hits', cost 14 hits there: Wulfgard's fourth shot is

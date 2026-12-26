@@ -38,13 +38,19 @@ export type Seen =
   | { readonly chose: { readonly trigger: number; readonly options: readonly number[] } }
   | { readonly control: number }
   | { readonly end: number }
+  | { readonly ended: number }
+  | { readonly goesOn: number }
+  | { readonly misses: number }
   | { readonly enemy: number }
   | { readonly hold: { readonly frames: number; readonly all: boolean } }
+  | { readonly lit: { readonly window: number; readonly element: string } }
   | { readonly sp: number }
   | { readonly energy: readonly number[] }
+  | { readonly stacks: number }
   | { readonly staggered: number }
   | { readonly ticks: number }
   | { readonly touched: number }
+  | { readonly undone: { readonly trigger: number; readonly until: number } }
   | "calm"
   | "combosReady";
 
@@ -61,8 +67,11 @@ export interface SeenHit {
   readonly hit: number;
   readonly nth: number;
   readonly frame: number;
-  /** Whether it was critical, and its place among the hits of its frame; null: not known. */
-  readonly seen: { readonly crit: boolean | null; readonly place: number | null };
+  /**
+   * Whether it was critical, its place among the hits of its frame, and the frame of its damage where that comes later;
+   * null: not known.
+   */
+  readonly seen: { readonly crit: boolean | null; readonly place: number | null; readonly damage: number | null };
 }
 
 /** As many jumps as the core keeps of a cast (acting.rs): the test on three jumps in tests/lean-rules.test.ts holds the two together. */

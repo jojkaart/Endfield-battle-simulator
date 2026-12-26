@@ -1,7 +1,7 @@
 //! The hits of a watched fight whose frame is known (watched.rs).
 
 use super::{Coming, Entry, OfCast, Schedule, Step};
-use crate::ids::{CastId, HitId};
+use crate::ids::{CastId, HitId, TriggerId};
 use crate::time::Frame;
 use serde::{Deserialize, Serialize};
 
@@ -13,6 +13,8 @@ pub struct Seen {
     pub crit: Option<bool>,
     /// Its place among the hits of its frame, where that is known.
     pub place: Option<usize>,
+    /// The frame of its damage, for one whose damage comes later.
+    pub damage: Option<Frame>,
 }
 
 /// A hit of a cast on the frame it was seen.
@@ -47,6 +49,17 @@ impl Schedule {
         }
         self.sort();
         last
+    }
+
+    /// The hits of a cast that nobody saw never come.
+    pub fn miss(&mut self, cast: CastId) {
+        self.entries.retain(|x| x.step != Step::Hit || x.of_cast(cast).is_none() || x.seen().is_some());
+    }
+
+    /// What a trigger was to do up to a frame doesn't come.
+    pub fn undo(&mut self, of: TriggerId, until: Frame) {
+        let is = |x: &Entry| matches!(x.due.what, Coming::Actions { trigger, .. } if trigger == of);
+        self.entries.retain(|x| !is(x) || x.due.frame > until);
     }
 
     /// The hit of a cast that was seen: one on frames the cast skips is the one that comes at the same moment after the

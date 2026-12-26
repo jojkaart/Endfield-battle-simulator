@@ -2,11 +2,11 @@
 // `Watched` takes it. The casts, holds and the crits read from values are the old replay's, which settled them; its
 // landings and states are not read here. What the log itself says (choices, pickups, Staggers, the enemy's HP and lives)
 // comes from packages/logs' readers.
-import { FPS, engineReading, skillCosts, spStart, staggerFrames, type GameData, type TimelineScenario } from "@efsim/engine";
+import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, FPS, engineReading, windowKey, skillCosts, spStart, staggerFrames, type GameData, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, SHIELD_BROKEN, compileFight, energyAtStart, type CompiledFight, type Report, type Seen, type SeenHit, type Watched } from "@efsim/lean";
 import {
-  awayWindows, fixtureData, fixtureRevivals, frameOf, logClockHolds, loggedChoices, loggedEnemyHp, loggedJoinedTicks, loggedPickups, loggedReactionLevels, loggedStagger, loggedTickLandings,
-  primaryCritRead, unaidedScenario,
+  awayWindows, fixtureData, fixtureRevivals, frameOf, logClockHolds, loggedChoices, loggedEnemyHp, loggedPickups, loggedReactionLevels, loggedStagger,
+  primaryCritRead, unaidedScenario, valueFirings,
   type CheckComposition, type EngineCheck, type LogFixture, type LogHit,
 } from "@efsim/logs";
 import { pathOf } from "./castpath.ts";
@@ -47,7 +47,7 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
   const lead = Math.max(0, ...casts.map(({ frame }) => -frame));
   const controlled = casts.find(({ cast, frame }) => frame >= 0 && takesControl(cast))?.cast.operator;
   const { team, target, durationFrames, startEnergy, stageSp } = unaidedScenario(data, fx, controlled);
-  const scenario: TimelineScenario = { team, target, durationFrames: durationFrames + lead + AFTER_THE_LOG, rotation: [], options: { crit: "distribution", teammateAttacks: true }, ...(controlled && { controlled }), ...(startEnergy && { startEnergy }), ...(stageSp && { stageSp }) };
+  const scenario: TimelineScenario = { team, target, durationFrames: durationFrames + lead + AFTER_THE_LOG, rotation: [], options: { crit: "distribution", teammateAttacks: true, reachShare: 1 }, ...(controlled && { controlled }), ...(startEnergy && { startEnergy }), ...(stageSp && { stageSp }) };
   const compiled = compileFight(data, scenario, { watched: true });
   const { names, ctx } = compiled;
 
@@ -73,20 +73,30 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
       inControl = cast.operator;
       say(frame, CASTS, { control: operator(cast.operator) });
     }
-    const { jumps, landings } = pathOf(ctx, { operator: cast.operator, skillId, controlled: cast.operator === inControl, landings: cast.landings });
+    const lit = cast.kind !== "combo" ? undefined : litBy(replay, ctx, cast.operator, skillId, frame);
+    const window = names.windows.findIndex((x) => names.operators[x.operator] === cast.operator && x.skills.includes(skillId));
+    if (lit !== undefined && window >= 0) say(frame, CASTS, { lit: { window, element: lit } });
+    const { jumps, landings } = pathOf(ctx, { operator: cast.operator, skillId, controlled: cast.operator === inControl, chance: cast.chanceJumps ?? {}, landings: cast.landings });
+    for (const id of followUpsTo(ctx, cast)) say(frame - FOLLOW_UP_FRAMES, LAST, { undone: { trigger: trigger(cast.operator, id), until: frame + lead } });
+    // The game wouldn't have let the one cut the other: they go on side by side.
+    const before = frame > 0 ? replay.stateAt(frame - 1) : null;
+    if (before && afterCantCast(ctx, before, cast.operator, frame, cast.kind ?? undefined) > frame) say(frame, CASTS, { goesOn: operator(cast.operator) });
     say(frame, CASTS, { cast: { skill, byItself: cast.teammate === true, jumps, hits: hits.of(skill, landings, frame + lead, lead) } });
-    if (cast.cutAt !== undefined) say(Math.max(frame + 1, cast.cutAt), FIRST, { end: operator(cast.operator) });
+    if (cast.unlogged?.hits === "none") say(frame, CASTS, { misses: operator(cast.operator) });
+    if (cast.cutAt !== undefined) say(cast.whiffs ? cast.cutAt : Math.max(frame + 1, cast.cutAt), FIRST, cast.whiffs ? { misses: operator(cast.operator) } : { end: operator(cast.operator) });
   }
-  const kits = [...ctx.kits.values()];
-  for (const ticks of [loggedTickLandings(kits, composed.placement), loggedJoinedTicks(kits, composed.placement)]) {
-    for (const [key, frames] of ticks) for (const frame of frames) say(frame, FIRST, { ticks: names.buffs.findIndex(({ owner, id }) => key === `${owner}|${id}`) });
-  }
+  for (const { frame, level } of loggedReactionLevels(data, fx, composed.placement, replay)) say(frame - 1, LAST, { stacks: level });
+  const buffOf = (owner: string, id: string) => names.buffs.findIndex((x) => x.owner === owner && x.id === id);
+  for (const { frame, owner, buff } of shownTicks(ctx.kits, replay)) say(frame, FIRST, { ticks: buffOf(owner, buff) });
+  for (const { cast, frame } of replay.skipped) if (cast.expires && cast.whileBuff) say(frame, FIRST, { ended: buffOf(cast.operator, cast.whileBuff.buff) });
   for (const { frame, frames, clocks } of logClockHolds(fx, { hidden: replay.hiddenHolds?.holds ?? [] })) say(frame, FIRST, { hold: { frames, all: clocks === "all" } });
   for (const { from, by, calm } of staggersOf(fx, staggerFrames(ctx))) {
     say(from, LAST, { staggered: operator(by) });
     say(calm, FIRST, "calm");
   }
   for (const { owner, trigger: { id }, at } of loggedPickups(data, fx)) if (trigger(owner, id) >= 0) say(frameOf(at), FIRST, { touched: trigger(owner, id) });
+  // A dive that hit nothing, which only what it set off shows.
+  for (const { owner, trigger: { id }, fired } of valueFirings(data, fx)) if (trigger(owner, id) >= 0) say(frameOf(fired), FIRST, { touched: trigger(owner, id) });
   // The first hit the log has is the first the enemy's shield let through.
   const shield = names.triggers.findIndex(({ id }) => id === SHIELD_BROKEN);
   if (shield >= 0) say(frameOf(Math.min(...fx.hits.map(({ t }) => t))), FIRST, { touched: shield });
@@ -102,13 +112,12 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
   return { compiled, seen: seen.map(({ frame, what }) => [frame, what]), energy: atStart, lead, notSaid: notSaidOf(data, fx, composed, hits.notOfTheirCast) };
 }
 
+/** What of the log the old replay is told and the core isn't. */
 function notSaidOf(data: GameData, fx: LogFixture, { placement, replay: { replay } }: CheckComposition, notOfTheirCast: number): Readonly<Record<string, number>> {
   const counts = {
     "hits of a cast's triggers": notOfTheirCast,
     "crits the log shows of what no cast lands": fx.hits.filter((hit) => hit.crit && (placement.hits.get(hit)?.cast.group ?? "trigger:").startsWith("trigger:")).length,
     "stretches the enemy was away": awayWindows(fx).length,
-    "cut casts whose hits found nothing": replay.tailCuts.filter(({ whiff }) => whiff).length,
-    "levels of reactions": loggedReactionLevels(data, fx, placement, replay).length,
     "layers the stage gives the team": data.enemies[fx.enemy.id]?.teamBuff?.onCast?.layer ? 1 : 0,
     "casts the old replay couldn't make": replay.failed.length,
   };
@@ -123,6 +132,8 @@ export function playWatched({ compiled, seen, energy, lead }: WatchedLog, until?
   return new LeanCore(model).playOne(1, { watched }, { energy, record: true, looks: true, endState: true });
 }
 
+const FOLLOW_UP_FRAMES = 10;
+
 const takesControl = (cast: ReplayedCast) => cast.kind === "basic" && !cast.teammate;
 
 /** What was cast, by frame. Not what a kit's triggers cast by themselves: that a buff ran out, or what follows a skill. */
@@ -131,6 +142,53 @@ function placedCasts({ data, fx, replay }: EngineCheck): PlacedCast[] {
   const before = (replay.beforeLog ?? []).map((cast) => ({ cast: { ...cast, landings: [] }, skillId: cast.skillId, frame: frameOf(cast.start) }));
   const made = replay.made.filter(({ cast, skillId }) => !cast.expires && !followsAnother.has(skillId)).map(({ cast, skillId, frame }) => ({ cast, skillId, frame: Math.max(0, frame) }));
   return [...before, ...made];
+}
+
+/**
+ * The infliction a combo repeats that was pressed with no icon lit in the core: that of what lit it in the old replay or
+ * would have but for its cooldown, else the one the enemy has when it hits. The log shows the press, so the icon was
+ * lit; what by, no hit says.
+ */
+function litBy(replay: EngineCheck["replay"], ctx: CompiledFight["ctx"], operator: string, skillId: string, frame: number): string | undefined {
+  const key = windowKey(ctx, operator, skillId);
+  const touched = replay.hits.find((hit) => hit.operator === operator && hit.skillId === skillId && hit.frame >= frame)?.frame;
+  const state = touched === undefined ? null : replay.stateAt(touched - 1);
+  const latest = state?.comboTrigger[key];
+  const source = latest !== undefined && frame - latest.frame <= COMBO_WINDOW_FRAMES ? latest.source : state?.enemy.infliction;
+  return source && "element" in source ? source.element : undefined;
+}
+
+/**
+ * Its operator's triggers that cast a skill logged alike a while after another: a cast the log shows within
+ * FOLLOW_UP_FRAMES of when they would is theirs, a little later.
+ */
+function followUpsTo(ctx: CompiledFight["ctx"], { operator, key, slot, landings }: ReplayedCast): string[] {
+  const kit = ctx.kits.get(operator);
+  if (!kit || slot || key === undefined || landings.length === 0) return [];
+  const isLoggedAlike = (skill: string) => kit.skills.find((x) => x.skillId === skill)?.hits.some(({ events }) => events.includes(key)) ?? false;
+  return kit.triggers.filter((x) => x.delay && allActions(x.do).some((action) => action.kind === "cast" && isLoggedAlike(action.skill))).map(({ id }) => id);
+}
+
+interface Tick {
+  readonly frame: number;
+  readonly owner: string;
+  readonly buff: string;
+}
+
+/** The ticks the log shows by their hits alone, when the old replay had them, which holds them to those hits. */
+function shownTicks(kits: CompiledFight["ctx"]["kits"], replay: EngineCheck["replay"]): Tick[] {
+  const ticks = new Map<string, Tick>();
+  for (const { operator, fired } of replay.hits) {
+    const kit = kits.get(operator);
+    const { on, delay = 0 } = (fired && kit?.triggers.find(({ id }) => id === fired.trigger)) ?? {};
+    if (!fired || on?.event !== "buffTick" || !("buff" in on) || !kit?.buffs.find(({ id }) => id === on.buff)?.ticksShownByHits) continue;
+    const waits = (frame: number) => replay.stateAt(frame)?.scheduled.some((x) => x.kind === "action" && x.owner === operator && x.trigger === fired.trigger) ?? false;
+    // A trigger that acts a while after the tick waits for it, longer where a stop holds it.
+    let frame = fired.frame - delay;
+    while (delay > 0 && frame > 0 && waits(frame - 1)) frame--;
+    ticks.set(`${frame} ${operator} ${on.buff}`, { frame, owner: operator, buff: on.buff });
+  }
+  return [...ticks.values()];
 }
 
 /** What a trigger was seen to choose, as one list a cast: the choices it makes there one after the other. */
@@ -177,10 +235,19 @@ class PlacedHits {
         this.notOfTheirCast++;
         return [];
       }
-      // The log has the frame its damage came.
-      const landed = frame + lead - (hits[hit]?.damage?.later?.after ?? 0);
-      return [{ hit, nth, frame: Math.max(start, landed), seen: { crit: this.critOf(this.fx.hits[Number(ref)]), place: this.places.get(ref) ?? null } }];
+      // The log has the frame its damage came. Where a stop lay in between, what the cast had leave it on the same
+      // frame shows when it landed.
+      const after = hits[hit]?.damage?.later?.after;
+      const beside = after === undefined ? undefined : landings.find((x) => x.hitId !== hitId && x.nth === nth && x.frame <= frame - after && this.leaves(skill, x.hitId) === this.leaves(skill, hitId))?.frame;
+      const landed = lead + (beside ?? frame - (after ?? 0));
+      return [{ hit, nth, frame: Math.max(start, landed), seen: { crit: this.critOf(this.fx.hits[Number(ref)]), place: after === undefined ? (this.places.get(ref) ?? null) : null, damage: after === undefined ? null : frame + lead } }];
     });
+  }
+
+  private leaves(skill: number, hitId: string): number | undefined {
+    const { ctx, names } = this.compiled;
+    const { operator = 0, id } = names.skills[skill] ?? {};
+    return ctx.kits.get(names.operators[operator] as string)?.skills.find((x) => x.skillId === id)?.hits.find((x) => x.id === hitId)?.frames?.[0];
   }
 
   /** Whether a hit, or one that lands in its place where its condition doesn't hold, is the kit's. */
