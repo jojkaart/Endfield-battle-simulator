@@ -209,9 +209,10 @@ what a simulation could feel.
 
 **Still possible**
 - A combo pressed out of an icon the core finds out doesn't repeat the infliction that lit it (Arcane's, Xaihi's): 0eef,
-  dbae, 5082, 4d60 and 3f78, some 350 hits and most of Xaihi's bias. The old replay opens such an icon itself, in 82
-  presses: whether the core shuts it too early or the press is placed too late is open. c77c, 6a02 and beff want Tower
-  25's cooldown layers instead.
+  dbae, 5082, 4d60 and 3f78, some 350 hits and most of Xaihi's bias. The old replay opens such an icon itself. **The core's
+  rule is right** (round 146, "Time gates" 17): in 0eef and dbae the log writes the opener after the press it lit, in the
+  other three the press before is placed late. What is left is the watched fight's own: hand the core such an icon as the
+  old replay does. c77c, 6a02 and beff want Tower 25's cooldown layers instead.
 - Yvonne's channelled ultimate, cut in the core by a skill of hers that the log has inside it (−12% in both her fights).
 - Liino's volley in the air: `volley_launching` is what 16 fights part on first; few hits hang on it.
 - Arcane's doubled Susceptibility after her combo, a few frames too long or short: first in 10 fights, 136 hits.
@@ -2063,9 +2064,7 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    Ruled out: `ready` for every operator again (combo-window-cooldown `ready`, 20 → 11 and 10 → 6, one hold-out
    stage fight worse by its totals, 5.6 → 5.7%; the probe's 36 against 4 stand). 9c6e 26.13 s: Ardelia's 25.77 s
    press in the same fight is shut too, as all her three there (the several-targets assignment, above): one cause,
-   not judged. One each, unexamined: Akekuri 458b 87.47 and f574 39.10 s, Alesh 8f32 1.30 and 27.73 s, Gilberta 9a80
-   1.20 and d572 127.63 s, Rossi d572 128.00 s, Lifeng d4fb 33.00 s, Perlica 00ae 54.33 s, Snowshine 2fd9 60.33 s, Xaihi
-   bb80 17.13 s.
+   not judged. The single ones of other operators: item 17.
    **Round 55 (Typhoeus's three left, the journal entry "Round 55 … agent B"):** **Fixed: 9c6e 53.98 s** (placed
    53.47 s), the count. Her 49.95 s plain shot landed on T4 (its first target, no Nature) and T3 (one stack): each
    target's projectile hit makes its own consumption check in the data (floating_attack1_01_projhit creates
@@ -2308,6 +2307,42 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
      and not at 32.47 s, so her combo finds none.
    - 6a02 38.33 s: Gilberta's ultimate makes a Corrosion at 37.67 s in the log. The simulation's one before it came at
      29.63 s and not at 28.50 s, so her Nature finds nothing to react with.
+17. **Combos the logs press without an icon by our rules: the log's dating, not a rule** (round 146). 1458 combo presses
+   of 90 logs, 100 without a lit icon. Left out: Tower 25's 218, 55 of fights read per target, 38 of icons only an
+   enemy's attack lights, which no log records. `node scripts/probes/timing/shut-icons.ts --from <rows>`, `--list`:
+
+   | What lies around the press | presses | what it is |
+   | --- | --- | --- |
+   | the opener is logged just after the press | 51 | dating: the log writes them at one moment |
+   | a trigger inside our cooldown, less than 6 s before | 35 | dating: mostly the combo's previous press, placed late |
+   | the icon ran out up to 2 s before | 8 | six by at most 0.2 s; Typhoeus's two by 0.7 and 1.1 s |
+   | nothing near | 6 | four known, two unexplained |
+
+   - **The same moment.** Hits held by a slow-down reach the log together. The opener's comes a median 0.43 s after the
+     placed press; where the combo has a cast event of its own, 15 of 19 stand within a frame and a half of the opener's.
+     Many operators and kinds of opener, none gathered.
+   - **The cooldown.** Ours ends where the game's does. Triggers followed by a press within 1.5 s, by their seconds from
+     our end (`cooldown-ends.ts report`):
+
+     | around the press that set the cooldown | −3 to −1.5 | −1.5 to −0.5 | −0.5 to −0.3 | −0.3 to 0 | 0 to 0.3 | 0.3 to 3 |
+     | --- | --- | --- | --- | --- | --- | --- |
+     | no teammate's stop | 0 of 44 | 1 of 26 | 1 of 4 | 6 of 16 | 8 of 13 | 93 of 117 |
+     | a teammate's stop | 1 of 61 | 13 of 42 | 4 of 7 | 6 of 9 | 21 of 27 | 99 of 124 |
+
+     Without a stop it is an edge, a few tenths of a second wide. With one it has a tail to one side: that press was made
+     up to 1.5 s before we place it. 23 of the 35 have such a stop, 8 of the other 12 a trigger at most 0.4 s before
+     the end. **That speaks against a grace** at the cooldown's end: without a stop only 6 of the 16
+     triggers in its last 0.3 s were pressed, where an ordinary icon is four times in five.
+   - **The icon's 6 s stand.** Presses on one icon thin out evenly to its end, 4 in the last half second; past it six
+     within 0.2 s, each with a stop or a hidden hold inside the icon's life, then Typhoeus's two (00ae 54.97 s, inside by
+     its cast event, and fc63 35.97 s: item 5). The files have no other length and nothing that holds its clock.
+   - **No opener is missing.** The six with nothing near are of six operators. Known: 1cd1 10.33 s Ardelia (no hit
+     logged before), 3aa6 41.30 s Arclight (item 13), 4aa7 90.17 s Mimino ([test 137](in-game-tests.md#test-137)), 458b
+     87.47 s Akekuri (the Stagger that lights her icon is set from the log's list, and that raises no event).
+     **Unexplained:** 1a77 72.30 s Si, 4d60 36.20 s Zhuang Fangyi.
+   - **Still possible:** the clock of an icon held a few frames more through a slow-down's end (worth nothing to a team);
+     c779 42.20 s, Wulfgard's press at his cooldown's end, 1.4 s after the trigger, the one case a kept trigger would fit
+     better; whether Si's ultimate resets his combo before or after his grenade lights it (8056 29.80 s, a7a7 49.50 s).
 
 The simulation's own gaps (the README's opening shield) were not looked into; the owner's team's examples still
 play (`npm run smoke`).

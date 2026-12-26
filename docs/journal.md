@@ -4,9 +4,34 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 504 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 505 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 146: combos pressed without an icon are the log's dating
+
+**Goal:** the logs press combos when our rules say their icon is out. Is a rule wrong, or the press dated wrong? A
+simulation presses only a lit icon, so a wrong rule would cost every team combos.
+
+**Answer:** the dating. No rule changed, no number of a team moves. 100 of 1458 presses have no lit icon:
+
+- 51 have their opener logged just after the press: the log writes both at one moment.
+- 35 come after a trigger that fell inside our cooldown. The cooldown ends where the game's does, a sharp edge, unless a
+  teammate's stop lies around the combo's previous press; then that press was made up to 1.5 s before we place it.
+- 8 come after the icon's 6 s, six of them by at most 0.2 s.
+- 6 have nothing near, on six operators; four known, two unexplained.
+
+The table and what stays possible: [open problems](open-problems.md) "Time gates" 17.
+
+**Done:** scripts/probes/timing/shut-icons.ts lists and groups the presses; cooldown-ends.ts prints the share of triggers
+pressed by their time from our cooldown's end. The game's files say nothing new about the icon: one 6 s setting in native
+code, and nothing that holds its clock.
+
+**Decisions:** no reading and no patch, as data and logs point to no other rule. The lean core shuts these icons
+rightly; for a watched log it needs the icon handed to it, as the old replay opens it.
+
+**Limits:** a grace of a tenth or two at the cooldown's end can't be told from our own error there. Tower 25, fights read
+per target and icons that only an enemy's attack lights are left out.
 
 ## 2026-12-26: Round 142: a status's own crit is heard, in both engines
 
@@ -317,50 +342,3 @@ documents, each the simplest thing that settles it.
 of the CLI, the other agent's files this round. Nor does snapshots:update's
 preflight ask for the suites' pass (round 134's point 4): the fill is the long run,
 and a second place to say it would only repeat it.
-
-## 2026-12-26: Round 139: what is made while a stop runs waits out its rest
-
-**Goal.** One rule, in both engines, for what is made or falls due while time
-is stopped or slowed: known model error 10
-([open-problems](open-problems.md)) and the roadmap's "What is made while a
-stop runs".
-
-**What the logs say.** `scripts/probes/timing/made-in-stop.ts` measured each
-case on the development logs. What an operator does runs free: a cast pressed
-inside a teammate's slow-down (7 of 11 within 2 frames of it, none waiting) and
-a trigger's own hit (11 of 16; Si's four bursts to the frame). For an
-infliction, Vulnerable, a Link and a combo's icon they can't tell: no end is
-listed, and of 134 presses out of such icons none came between the two ends.
-The data gives those timers the clock of the reactions, which do wait.
-
-**What was built.** A timer on the world's clock made while a stop runs (an
-infliction, Vulnerable, a Breach, a control, an icon, the old engine's Link)
-waits out the stop's rest, by the function each engine had for buffs
-([timeline.md](design/timeline.md) "What is made inside a stop"). The guess
-that found the new reactions afterwards (`holdNewStatuses`) and its reading
-`status-in-stop` went. Both engines ended shorter: 13 lines fewer in the
-engine, one in the core.
-
-**What was not, and why.** The whole mapping (what falls due inside a
-slow-down comes by what the stop has held until then) stood in the plan. As a
-prototype in the core it moved the five example teams by −0.3 to +0.3% under
-the fast player, within two standard errors, and in 79 logged landings both
-answers miss by the same 4.8 frames. The lead decided it isn't worth its code;
-the diff is [kept](tried/2026-12-26-due-by-what-was-held.diff). Nor was a
-Stagger whose break comes inside a slow-down, −0.19 to +0.07%, which the logs
-don't settle.
-
-**What it moved.** The log check: nothing. The rule lists on 96 seeds from
-both starts: under the fast player 5 of 960 fights, no mean; under `logs` 74 and
-under `casual` 133, the largest means +0.52 ± 0.26% (Si's team, `logs`) and
-+0.42 ± 0.18% (Estella's, `casual`). The team pages, filled again: every
-list's number −0.1 to +0.35%, no row turned. The unaided simulation −21.2 →
-−21.4%, nearly all of it one 15 s fight, d9e5, and there the view's own flaw:
-it drops a combo that waits behind an icon which outlasts the fight ("The
-unaided simulation of the logs" in open-problems).
-
-**A claim corrected on the way.** "Every seed of every team the same" was true
-of the fast player on 32 seeds only. The prototype did act: 3 to 20 timers a
-fight ended later, but he renews, uses or presses nearly every one before its
-old end. A slower player presses icons in the frames they gain. So a rule on
-an icon's length is measured under all three players.
