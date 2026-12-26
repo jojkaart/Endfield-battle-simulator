@@ -1204,7 +1204,12 @@ without "nobody", whose gap moves by 0.4%. What follows:
 - **A search from a finished list ends beside it**, whatever the luck. That says the list is
   the best near it, not that there is no better one elsewhere: the first of those Akekuri lists
   deals 11% more than the one on her page's row, which had its own searches
-  (scripts/probes/planning/found-round-141/).
+  (scripts/probes/planning/found-round-141/). Two such lists were found in round 144, 2.5 and 1%
+  above where the search stopped, each by a change it can't make: a movement of two presses taken
+  apart (Kay's ultimate a rule of its own in Liino's song, not right behind hers: 1.1% by itself, for
+  8 points of complexity), and two changes that lose 0.5 and 4.9% alone and gain 0.7% together
+  (Typhoeus's ultimate by the song, Liino's without waiting). Another order of the rules gave
+  nothing (scripts/probes/planning/found-round-144/).
 
 **Another luck or more starts?** From nothing at about the same time (`node
 scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the
@@ -2955,9 +2960,8 @@ profile file changes any of it.
 (5–8, Akekuri's also reading her ultimate's own state) and gauges (9–12,
 SP and Si's button), with one corner bar since round 88 (rule 10, Rossi's
 ultimate gauge at half). The
-Typhoeus–Kay list reads gauges (Typhoeus's hovering is shown), icons,
-Stagger and one corner bar (rule 6, Arcane's ultimate gauge below half);
-the Typhoeus–Perlica list the same corner bar (rule 8) and two enemy
-statuses; Estella's list, since round 88, enemy statuses, two timers
+Typhoeus–Kay list reads gauges (Typhoeus's arrows and hovering, SP), icons,
+Liino's and Kay's own states and one enemy status (Nature); the
+Typhoeus–Perlica list gauges, icons and Liino's song; Estella's list, since round 88, enemy statuses, two timers
 (rules 3 and 11) and a corner bar (rule 5, Si's combo's cooldown), its
 -casual variant none of them; Ink Melt none hard.

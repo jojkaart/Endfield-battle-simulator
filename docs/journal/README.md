@@ -9,6 +9,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 ## 2026-12
 
 - [2026-12-26: Round 142: a status's own crit is heard, in both engines](2026-12-26-16-round-142-a-status-s-own-crit-is-heard-in-both-engines.md)
+- [2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming](2026-12-26-15-round-144-the-typhoeus-teams-fast-lists-by-a-plainer-start.md)
 - [2026-12-26: Round 143: three timing rules asked of the logs](2026-12-26-14-round-143-three-timing-rules-asked-of-the-logs.md)
 - [2026-12-26: Round 138: the lean core plays every kept log beside the old check, and both engines stay](2026-12-26-13-round-138-the-lean-core-plays-every-kept-log-beside-the-old.md)
 - [2026-12-26: Round 145: a stop that stops, and gaps no page should rank](2026-12-26-12-round-145-a-stop-that-stops-and-gaps-no-page-should-rank.md)

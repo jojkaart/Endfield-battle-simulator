@@ -1,0 +1,22 @@
+// Typhoeus-Arcane-Liino-Kay, fast reactions: which change made round 144's list 2.5% better than the one before, which
+// three searches from the old list didn't find (docs/design/rules.md "How much of it is luck").
+// npm run -s efsim -- rules --forms scripts/probes/planning/found-round-144/kay.forms --seeds 128 --first-seed 120001
+@scenario examples/typhoeus-arcane-liino-kay
+# old
+file: f7dbfea6:examples/typhoeus-arcane-liino-kay.rules.json
+// Another order alone gives nothing.
+# combos-first
+= old
+mv 8 3 Kay.c
+mv 5 4 Liino.c
+// Kay's ultimate a rule of its own, in Liino's song, instead of right behind hers.
+# split
+= old
+5 Liino.u Kay.u: u:Liino & stk:Typhoeus.arrows>=1 > Liino.u
+u:Kay & bf:Liino.cosmovoice_amp > Kay.u
+# new
+file: 747d4e05:examples/typhoeus-arcane-liino-kay.rules.json
+# new-joined
+= new
+7 Liino.u: u:Liino & stk:Typhoeus.arrows>=1 > Liino.u Kay.u
+-11 Kay.u
