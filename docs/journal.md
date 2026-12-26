@@ -33,7 +33,7 @@ searched again under today's rules and today's player. Round 134 had cost their 
 Comms and Rift Trekker HVY Gauntlets for Typhoeus, +2.4% in both teams; one Eternal Xiranite Bracing Slab for Arcane, +2.0%
 beside Kay and +1.4% beside Perlica; together +4.6% and +3.8%. The list stays the same on them. Perlica's Qingbo set gains 3.3% for a
 casual player and costs a fast one 2.4%; Kay's and Liino's gear isn't worth changing. What a change must gain to be seen: 0.5% where
-it moves the timing, a hundredth where it doesn't. The examples keep the owner's gear; the pages have a section "Gear: what to farm
+it moves the timing, a hundredth where it doesn't. The examples keep their gear, of which only Arcane's is known to be the owner's; the pages have a section "Gear: what to farm
 next", played live from `build:` lines of their `.forms`, instead of the tables of November and December.
 
 **Arcane in INT mode beside Kay**, the roadmap's open question: −2 to −5%, with their combo and battle skill waiting as in the

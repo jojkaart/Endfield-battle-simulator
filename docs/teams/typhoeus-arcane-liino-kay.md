@@ -66,7 +66,7 @@ player with their own list, 256 seeds from 31001:
 
 What can be seen: a change that leaves every press where it was, as Typhoeus's does, shows to
 a hundredth of a percent. One that moves the fight, as Arcane's does, from about half a
-percent on. The examples keep the gear the owner has.
+percent on. The examples keep the gear of the table above. Only Arcane's is known to be the owner's: what Typhoeus gains is against gear we chose for her.
 
 Kay's Picnic Snacks and talent 2's waffles aren't eaten (kit assumption
 `kay-pickups` `none`, the owner 2026-12-01: a pickup is a rare detour);
