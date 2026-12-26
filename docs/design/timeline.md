@@ -559,7 +559,8 @@ docs/tried/2026-12-23-press-uses-icon-up-the-kept-window.diff), and an own combo
 
 A trigger that comes before the press on its frame is used with it; one after it is lost to the cooldown. A window the
 log replay forces or takes from an opener ahead of its press closes at the press like any other. The presses the rule leaves
-without an icon are errors of the replay that the open window had hidden: [open problems](../open-problems.md) "Time gates" 11 to 13.
+without an icon are errors of the replay that the open window had hidden: [open problems](../open-problems.md) "Time gates" 11 to 13
+and, for all of them together, 17 (round 146: the log's dating; the 6 s and the lost trigger stand).
 
 ## Simulation model
 
