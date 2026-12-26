@@ -333,6 +333,9 @@ function replayGate(run: Pick<ReplayRun, "ctx" | "checkpoints">, operator: strin
   let gate: { frame: number; words: string } | undefined;
   for (let i = 0; i < GATE_ROUNDS; i++) {
     gate = lockOnSkill(run.ctx, st, operator, skillId, from);
+    // No action frees anyone before it began (round 149: Rossi's battle skill had, 142 frames before its own cast, and a
+    // table of pauses counted from there read well).
+    if (gate.frame < from) throw new Error(`${action.skill} cast at frame ${from} would free ${operator} for ${skillId} at frame ${gate.frame}, before the cast itself: its planned path is wrong (timing.ts plannedAction; ${gate.words})`);
     const probe = Math.min(gate.frame, until) - 1;
     if (probe <= st.frame) break;
     // Followed while the action still runs there and has moved since (a hold shifted it, a jump skipped frames).

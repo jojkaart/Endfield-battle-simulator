@@ -71,9 +71,7 @@ the words in quotes.
   leaves out matches valued at another landing; a hold inside a Stagger that
   isn't a combo's ([test 125](in-game-tests.md#test-125)). Measured by
   `node scripts/probes/bias/operator-bias.ts --fights`.
-- **Small ones of the old engine**, which go with it at the latest: the lock
-  `zmdlogs gates` gives after Rossi's battle skill lies 5 s before the cast itself
-  (489c 61.14 s: its jump goes past the frame that frees her; engine lockOnSkill); a buff
+- **Small ones of the old engine**, which go with it at the latest: a buff
   kept for a whole cast (Aspirant, Glorious Memory: `whileCasting.until`)
   isn't held with the cast by a teammate's stop; `exclusiveUntil` frees a
   teammate from the jump, not from the skill's moved start (no kit has it).

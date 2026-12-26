@@ -275,12 +275,7 @@ export interface GateRows {
  */
 function lockOf(replay: BuffReplay, a: MadeCast, b: MadeCast & { readonly skillId: string }): { frame: number; words: string; chainFrom?: number } | undefined {
   const op = b.cast.operator;
-  let gate: ReturnType<NonNullable<BuffReplay["gateAt"]>> | undefined;
-  try {
-    gate = replay.gateAt?.(op, b.skillId, a.frame, b.frame);
-  } catch {
-    return undefined;
-  }
+  const gate = replay.gateAt?.(op, b.skillId, a.frame, b.frame);
   if (!gate || gate.skill !== a.skillId || (gate.cast !== undefined && gate.cast !== a.index)) return undefined;
   // A basic-attack chain step: the chain's window for it, as the state just before b has it.
   const before = replay.stateAt(b.frame - 1);

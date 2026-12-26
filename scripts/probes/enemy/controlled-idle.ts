@@ -92,11 +92,7 @@ export function idleFight(data: GameData, short: string, fx: Parameters<typeof l
   for (const r of rows) {
     if (!r.lock || !r.prev || r.lock.slack < 0) continue;
     const { prev } = r;
-    // After Rossi's battle skill the view's lock lies some 5 s before the cast itself: its jump goes past the frame that frees
-    // her, and the lock is counted from the start the jump moved. Her last landing of it stands in, a fifth of a second late.
-    const landings = replay.made.find((m) => m.cast.operator === r.operator && m.frame === prev.frame)?.cast.landings ?? [];
-    const from = r.lock.frame < prev.frame ? Math.max(prev.frame, ...landings.map((l) => l.frame)) : r.lock.frame;
-    if (from > r.frame) continue;
+    const from = r.lock.frame;
     const [a, b] = [replay.stateAt(prev.frame), replay.stateAt(r.frame)];
     if (!a || !b || a.controlled !== r.operator || b.controlled !== r.operator || replay.stateAt(from)?.controlled !== r.operator) continue;
     if (isAway(from, r.frame)) continue;

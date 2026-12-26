@@ -36,6 +36,17 @@ describe("time gates", () => {
     expect(r?.lock?.slack).toBe(-24);
     expect(r?.lock?.words).toMatch(/uncuttable frames to its frame 223/);
   });
+
+  // Round 149: Rossi's battle skill jumps 37 → 215 on a Vulnerable enemy, past the end at 214 of its path without the jump.
+  // plannedAction took both, and the lock came out 142 frames before the cast: no error, a press "7.57 s late".
+  it("reads the lock past an end the cast's own jump skips: 489c's Rossi attack 1 after her battle skill's 37 → 215 jump", () => {
+    const { rows } = gateRows(data, "489c", readLogFixture(join(ROOT, "fixtures/pending/zmdlogs-489c0be3e162.json")));
+    const r = rows.find((x) => x.operator === "chr_0028_wulfa" && x.prev?.skillId === "chr_0028_wulfa_normal_skill" && x.kind === "basic");
+    expect(r?.skillId).toBe("chr_0028_wulfa_attack1");
+    // Its exclusive frame 272, less the 178 skipped, and 4 frames of the Lift's own hit-stop.
+    expect((r?.lock?.frame as number) - (r?.prev?.frame as number)).toBe(98);
+    expect(r?.lock?.words).toMatch(/uncuttable frames to its frame 272/);
+  });
 });
 
 describe("time gates: the combo icons up at a press (combo-queue)", () => {

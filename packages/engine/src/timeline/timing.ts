@@ -438,13 +438,15 @@ export function plannedAction(ctx: TimelineContext, state: TimelineState, operat
     // A pinned end is the log replay's tail cut (drivers.ts replayCast `endsAt`: after the cast's last logged landing),
     // not the kit's path: the lock stays the kit's, as the press after it may be what cut it.
     if (j.end && j.pinned) continue;
+    // Never reached: an earlier planned jump skips it, an end as well as a jump (Rossi's battle skill jumps 37 → 215, past
+    // the end at 214 of the path without it).
+    if (skips.slice(taken.length).some((k) => j.from > k.from && j.from < k.to)) continue;
     const at = j.pinned ? j.frame : j.frame - shift;
     if (j.end || j.then !== undefined) {
       const p = playheadOf({ ...cur, skips }, at);
       if (p < duration) skips.push({ from: p, to: duration, at, length: duration - p });
       break;
     }
-    if (skips.slice(taken.length).some((k) => j.from > k.from && j.from < k.to)) continue;
     skips.push({ from: j.from, to: j.to, at, length: j.to - j.from });
     shift += j.to - j.from;
   }
