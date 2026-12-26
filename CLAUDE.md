@@ -46,8 +46,9 @@ After that milestone, a `dev` branch takes over the role `main` has now.
   docs/journal.md): `npm run journal:adopt` (or `-- --from MERGE_HEAD`).
   Cite an entry by its file (`docs/journal/2026-11-16-03-….md`), never by a
   line of docs/journal.md.
-- Update the roadmap's next steps: a line or two each, the rest in
-  roadmap-details.md.
+- Update the roadmap's next steps: a line or two each, the open rest in
+  roadmap-details.md. Only what is open stands in either: a finished step
+  goes out (the journal has it), it isn't rewritten as "done".
 - Keep [README.md](README.md) current for a passerby deciding "could this
   be useful for me?" (the owner, 2026-12-01): purpose, current state and
   capabilities, what it isn't for yet, concise. After a milestone (a merged
