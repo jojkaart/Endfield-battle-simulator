@@ -2059,7 +2059,9 @@ points and gains 0.3% isn't added, and a list as good and five points plainer
 is written to `--out`. What the example checks refuse is refused at any price.
 `gear-loop` goes by the same worth. A list that fails the example checks is
 guarded first (round 0), and what the search makes of it is held against the
-guarded one, DPS and points both.
+guarded one, DPS and points both. A final list that the 48 verify seeds a start
+are the first to see cut an ultimate short is guarded too, as a last round, and
+then confirmed (round 140). The guard offered first is that the state isn't on.
 
 **Two pools.** The price is charged where an edit is judged, on the 32 seeds. On
 the 6 seeds before, where a gain is known to ± 2%, it would settle most
@@ -2094,7 +2096,8 @@ beside what it has more; a gain within twice its standard error reads "not
 measurable". That needs the 384: on 96 the owner's 2.0% for 5 points read as
 0.75 ± 0.42% for three of them and 1.25% for two, and is 0.02 ± 0.24% and
 1.66 ± 0.34%. They cost about 40 s more a search. A rung that fails the
-example checks more often than the top one is passed over, and so is one that
+example checks more often than the top one, on their three runs and the verify
+seeds', is passed over (so the one to play has passed them), and so is one that
 loses over 3% on these seeds (on the first 96 already, where it is clear):
 the one thing they choose. With `--out` the rungs go to `<out>.rung1` and on;
 `--rounds 0` is the ladder of a list as it is.

@@ -520,8 +520,8 @@ describe("the guided search from a list that cuts its operator's own ultimate st
     expect(g.screenChecks).toEqual({ runs: 2, input: 2, final: 0, problems: [] });
     const zero = g.rounds[0];
     expect([zero?.round, zero?.kept?.kind]).toEqual([0, "guard"]);
-    expect(zero?.kept?.text).toMatch(/^Guards: rule 1 only \d+ s after Liino's ultimate$/);
-    expect(JSON.stringify(g.final.list.rules[0]?.when)).toContain('"since"');
+    expect(zero?.kept?.text).toMatch(/^Guards: rule 1 only when .*Liino.*$/);
+    expect(JSON.stringify(zero?.kept?.list.rules[0]?.when)).toContain('"not":{"buff"');
     const text = formatGuided(data, g, "t", "in");
     expect(text).toMatch(/\nThe input list fails the example checks on 2 of 2 runs, so the search starts from it with its cuts guarded, whatever that costs \([^)]*\)\. Guards: rule 1 only/);
     expect(text).toMatch(/\nafter the guards: /);
@@ -538,9 +538,9 @@ describe("the guided search from a list that cuts its operator's own ultimate st
       const cuts = [...cut(0, "a", 6, 150), ...cut(1, "b", 3, 90)];
       return { fails: cuts.length > 0 ? 1 : 0, cuts: [cuts] };
     };
-    const r = repairInput(list, checksOf(list), checksOf);
+    const r = repairInput(data, list, checksOf(list), checksOf);
     expect([r.fails, wait(r.list, 0), wait(r.list, 1)]).toEqual([0, 7, 3]);
-    expect(r.guards.map((x) => [x.rule, x.operator, x.seconds])).toEqual([[0, "a", 7], [1, "b", 3]]);
+    expect(r.guards.map((x) => [x.rule, x.operator, x.cue])).toEqual([[0, "a", 7], [1, "b", 3]].map(([rule, operator, atLeast]) => [rule, operator, { since: { operator, cast: "ultimate", atLeast } }]));
   });
 });
 

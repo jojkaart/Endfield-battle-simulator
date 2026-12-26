@@ -63,11 +63,20 @@ describe("rules runs: what a player of the list would do", () => {
     expect(c.every((x) => x.rule === 0 && x.ends > x.frame && x.ultimate < x.frame)).toBe(true);
     expect(checkProblems(data, [c, c]).map((p) => p.runs)).toEqual([2]);
     expect(checkProblems(data, [c])[0]?.text).toMatch(/^Liino's battle \(rule 1\) cut cosmovoice_amp, .*states of Liino's own ultimate$/);
-    const guards = guardEdits(l, [c]);
-    expect(guards.map((g) => [g.rule, g.operator, g.seconds - (guards[0]?.seconds ?? 0)])).toEqual([[0, "chr_0035_liino", 0], [0, "chr_0035_liino", 2]]);
-    const guarded = guards[0]?.list.rules[0]?.when;
-    expect(guarded).toEqual({ all: [{ buff: { operator: "chr_0035_liino", buff: "cosmovoice_amp" } }, { since: { operator: "chr_0035_liino", cast: "ultimate", atLeast: guards[0]?.seconds } }] });
-    expect(cutsBy(guards[1]?.list as typeof l)).toEqual([]);
+    const guards = guardEdits(data, l, [c]);
+    const LIINO = "chr_0035_liino";
+    const wait = Math.ceil(Math.max(...c.map((x) => x.ends - x.ultimate)) / 30);
+    // First the state the game shows, of those it cut (round 135), then the seconds.
+    expect(new Set(c.map((x) => x.buff)).size).toBeGreaterThan(1);
+    expect(guards.map((g) => [g.rule, g.operator, g.cue])).toEqual([
+      [0, LIINO, { not: { buff: { operator: LIINO, buff: "cosmovoice_amp" } } }],
+      ...[wait, wait + 2].map((atLeast) => [0, LIINO, { since: { operator: LIINO, cast: "ultimate", atLeast } }]),
+    ]);
+    for (const g of guards) expect(g.list.rules[0]?.when).toEqual({ all: [{ buff: { operator: LIINO, buff: "cosmovoice_amp" } }, g.cue] });
+    expect([0, 2].map((i) => cutsBy(guards[i]?.list as typeof l))).toEqual([[], []]);
+    // A rule that asks it already is offered the seconds alone.
+    const again = guardEdits(data, guards[0]?.list as typeof l, [c]);
+    expect(again.map((g) => Object.keys(g.cue))).toEqual([["since"], ["since"]]);
   });
   // Round 71 (the si-mimino-rossi-endmin-team report point 4): a scratch replay of playRules on rulesFight played
   // expected crits, which mute Rossi's crit triggers; rulesScenario is the fight with `efsim rules`' crit mode.
