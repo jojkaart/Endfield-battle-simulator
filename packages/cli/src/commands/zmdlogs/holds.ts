@@ -1,7 +1,7 @@
 // `efsim zmdlogs holds`: the fight's hidden holds the replay places (packages/logs views.ts holdsView, holdsSteps,
 // droppedView). A module of its own since round 30 (the backlog's point 1: the older views move here one by one, their
-// usage and output the same), with `--against <id>=<reading>` (the backlog after round 29 point 4: own-slowdown
-// `spares` cost 00ae 106 plain hits through the holds, and which units and bounds moved took a `hits --against` run per
+// usage and output the same), with `--against <id>=<reading>` (the backlog after round 29 point 4: a reading
+// had cost 00ae 106 plain hits through the holds, and which units and bounds moved took a `hits --against` run per
 // log): the view under the run's readings and under them plus --against's, the lines that differ keyed as
 // scripts/cli-ab.ts --holds keys them (packages/logs outputdiff.ts HOLDS_KEY: a unit by its middle, a bound by its tag).
 

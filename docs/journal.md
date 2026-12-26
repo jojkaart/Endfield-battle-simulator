@@ -4,9 +4,52 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 501 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 502 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 143: three timing rules asked of the logs
+
+Goal: three rules that may be a little wrong in every simulated fight: when a combo's cooldown ends, when Laevatain may
+act after her combo, and what holds Rossi's crit buff. First what each is worth, then what the logs say.
+
+| Question | Worth to the example teams | Answer |
+| --- | --- | --- |
+| Combo cooldowns end 0.1 s sooner, 0.4 s beside a teammate's stop | −1.7 to +1.9%, either sign | Ours is right |
+| Laevatain free 12 frames sooner | +3.1 to 3.4% ± 0.7 for Ink Melt, nothing elsewhere | Open, only the game can say |
+| A combo's slow-down holds its caster's own buffs | +0.1 to +0.4% for Si, Mimino and Rossi, nothing elsewhere | It does: changed |
+
+**The cooldown.** Two populations, and only one is off: cooldowns whose press stood beside a teammate's stop. There the
+log doesn't say when the press was made, and dated by its cast event most of the difference is gone. The 486 others ask
+for nothing. A simulation knows its own presses, so nothing changes in it.
+
+**Laevatain.** No rule fits her and the other combos, the data names no release, and four of her attacks come before any
+frame one could name. A dodge would do that, and logs don't show dodges. In-game test 121 is worth more than it said.
+
+**Rossi's crit buff.** Round 30 had made an exemption: a combo's slow-down doesn't hold what its caster gives herself in
+it. Two errors of the placement hid each other there. Rossi's second sequence stood 0.33 s late until round 89, and Si's
+combos stand 0.27 s late: the log writes her slashes at one ms as the world resumes, and we dated the combo by the first
+of them. Dated by the last (a rule held back since round 38, because it made some fights worse), Si's own buff lasts as
+long as Rossi's does, and the exemption goes, from both engines.
+
+**What it costs.** The hold-outs are a little worse, 4 fights better and 8 worse, and nearly all of that is the date of
+Si's combos:
+
+| Hold-outs | Before | Si's combos dated by the last hit | and the exemption gone |
+| --- | --- | --- | --- |
+| Plain hits | 75.5% | 75.5% | 75.6% |
+| Mismatch | 10.3% | 10.5% | 10.4% |
+| Mean damage error | 2.8% | 3.0% | 3.0% |
+
+We keep it because the date is right: from the first hit those combos stood 8 frames behind all their later ones. What
+now shows was wrong before and hidden: 9238 loses 17 plain hits, about half to Mimino's bomb, which goes off 10 frames early
+in our kit (worth nothing to a team, left open), and f00d gains 11 mismatches on hits that were off by the same 5% before.
+The exemption's end costs 802e, whose Rossi loses the buff on her last ultimate hits (0 → −13.3%): they need a hidden hold
+which Si's buff asks for and Corrosion's growth refuses. The development logs have 19 fights better and 7 worse.
+
+**The review** (a fresh agent, on the code) had the batch rule kept to combos and to a cast's own hits, and found the bomb.
+
+**Lesson:** two rules held back for the same losses belong in one measure.
 
 ## 2026-12-26: Round 138: the lean core plays every kept log beside the old check, and both engines stay
 
@@ -351,40 +394,3 @@ put on outside the core, since damage changes nothing in it.
 contradicts the core's own order in c4f3 and 802e: the round counts how often. Deleting the old engine takes more than the
 log check: 137 test files, `simulate` and the timeline search play on it. The prototype is kept as
 [a diff](tried/2026-12-26-log-check-on-the-lean-core.diff), to have its numbers again.
-
-## 2026-12-26: Round 137: a failed dodge costs 2% of a team's DPS, and isn't built
-
-**Goal.** Every rules run dodges every attack at no cost. What does a
-failed dodge cost, and should a simulation have it? A study, no engine code.
-
-**Answer** ([failed-dodge.md](design/failed-dodge.md)). Down for 2 s once
-a minute costs a team about 2% of its DPS, a team that plays through
-Laevatain 3 to 4%. The logs' players go down less than once a minute.
-At that rate no comparison moves by the 5% our numbers can tell, so nothing
-is built; the numbers are quoted instead (rules.md, the team pages' index).
-
-**How.**
-
-- The enemies' skill files: 344 of 607 reactions throw the operator down. How
-  long the player has no control is in the game's code, so the cost was
-  played for 0.5, 1, 2 and 4 s. A shield doesn't stop a blow, an ultimate
-  does, an operator's armor sometimes.
-- No export and no raw battle shows a hit taken. The new probe
-  `enemy/controlled-idle.ts` measures how late the controlled operator's next
-  press comes, outside a Stagger against inside one, where no enemy attacks:
-  0.68 ± 0.23 more stretches of 2 s a minute. That is a ceiling: walking is
-  in it.
-- The cost: a throwaway patch of the core on a copy
-  ([diff](tried/2026-12-26-knocked-down.diff)), ten teams, the casual
-  player, 128 seeds, both starts (`enemy/knocked-down.ts`).
-
-**What surprised.** The share of basic attacks doesn't matter: Typhoeus deals
-three quarters of her team's damage with hers and loses what Si does. What
-matters is whether the damage comes in long sequences a hit can break.
-
-**Not done, and why.** No in-game test was added: the length and the dash out
-of a knock-down change the sizes, not the verdict. What would change it is
-how often the owner goes down, a question for the owner (the roadmap).
-[Test 53](in-game-tests.md#test-53) has its "Investigated" line: the logs
-can't decide it. The lists weren't searched again under hits, and the armor
-isn't in the patch.

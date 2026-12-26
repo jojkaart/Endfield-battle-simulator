@@ -344,6 +344,11 @@ describe("time standing still", () => {
   const slowdown = (frames: number) => ({ slowdowns: [{ from: 0, scales: new Array<number>(frames).fill(0) }] });
   const burst: Act = { kind: "ultimate", timing: slowdown(30) };
 
+  it("holds a buff given inside it for the rest of it, the caster's own in their own combo too", () => {
+    const kit: Kit = { skills: { call: { kind: "combo", hits: [], timing: slowdown(10) }, strike }, buffs: [raises("own", 0.5, { duration: 1 })], triggers: [when("own", onCast("combo"), gives("own"))] };
+    expect([34, 35].map((at) => play({ a: kit }, [[0, "a.call"], [at, "a.strike"]]).landed.at(-1))).toEqual([[39, "a.strike 1", 1.5], [40, "a.strike 1", 1]]);
+  });
+
   it("holds teammates and buffs through an ultimate, and not who cast it", () => {
     const buffs = [raises("short", 0.5, { duration: 1, target: "team" })];
     const triggers = [when("short", onCast("battle"), gives("short"))];

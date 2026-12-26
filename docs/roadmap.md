@@ -29,9 +29,8 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
    what a dodge that works gives and costs, and an enemy that moves
    ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
-3. **Errors that shift one operator's teams alike in every fight**: combo cooldowns that end
-   too late, Laevatain's lock after her combo and Twilight's length, a boss rush's starting SP,
-   Rossi's crit window ([details](roadmap-details.md#engine-and-kit-leads)).
+3. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
+   after her combo and Twilight's length, a boss rush's starting SP ([details](roadmap-details.md#engine-and-kit-leads)).
 4. **The team pages' slots, with the new search**: `efsim slot` says who would be better in a
    slot. Two rows it still finds too weak: Liino in Wulfgard's slot, Gilberta
    in Mimino's ([details](roadmap-details.md#the-team-pages-slots)).

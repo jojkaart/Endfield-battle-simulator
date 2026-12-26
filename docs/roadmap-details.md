@@ -52,12 +52,9 @@ What makes one operator or one mechanism wrong in every simulation, the
 larger first. The evidence is in [open-problems.md](open-problems.md) under
 the words in quotes.
 
-- **Combo cooldowns that end too late** ("Time gates" 12): the end fits the
-  logs best 0.1 s sooner, 0.4 s beside a teammate's stop; 25 shut windows of
-  the unaided simulation hang on it. A teammate's combo slow-down moving the
-  others' ready frames ("Time gates" 8) may be the same question.
 - **Laevatain** ("Time gates" 1; "Laevatain's Twilight runs longer than its
-  model"): her combo frees her about 12 frames before its exclusive frame
+  model"): her combo may free her about 12 frames before its exclusive frame,
+  3% of her team's DPS, which only the game can say
   ([test 121](in-game-tests.md#test-121)); Twilight's length scatters ±1.5 s
   around the model, and in f00d ours is at least 1.1 s too long.
 - **Resources** ("Resources"): a boss rush's starting SP
@@ -65,10 +62,6 @@ the words in quotes.
   200 and paid from 300), what the Si boss's combo reset resets
   ([test 122](in-game-tests.md#test-122)), Wulfgard's gain up to 18% high (six
   presses, more logs decide).
-- **`own-slowdown`** ("Rossi's combo Crit DMG window"): her crit buff's logged
-  ends fit `holds` since her combo is placed 10 frames sooner; the hold-outs'
-  listed buffs say the default. Perhaps the slow-down holds what her second
-  sequence makes and not a plain combo's buffs.
 - **Flights**: Zhuang Fangyi's attack 2 (22 frames by 58 casts, held back:
   the hold-outs get worse); Ardelia's, Mimino's and Xaihi's once more logs
   have them; whether Liino's volley outlives her own ultimate.

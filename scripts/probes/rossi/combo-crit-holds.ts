@@ -3,14 +3,15 @@
 // (logged ÷ predicted at the replay's crit: ×1 the replay's side, its Crit DMG's ×(C ± 0.5)/C the other), so the last hit
 // with it and the first hit without it after that; then, for each rule of what holds it, the hidden hold that window
 // asks: [need, allow] (s) past the end the rule's stops give with no hidden hold. allow < 0: no hidden hold can fit
-// ("!"). Rules: A every stop (the engine until round 30), B not her own slow-downs (her combos': own-slowdown `spares`),
+// ("!"). Rules: A every stop (the engine's, but for rounds 30 to 142), B not her own slow-downs (her combos'),
 // C none of her own stops (her ultimate's time stop too). The replay's applied stops and its placed holds (printed).
 //
 //   node scripts/probes/rossi/combo-crit-holds.ts [fixture…]
 //
 // Development logs with Rossi (devFixtures). Writes nothing. 2026-12-01 at 3792ee1: A 6 of 32 windows allow no hidden
 // hold, B 1 (8f32 85.30 s, off by 8 s: a refresh the replay makes, not the clock), C 1, but C asks 2–6 s of hidden hold
-// in every window with her ultimate.
+// in every window with her ultimate. Read before round 89 placed her sequence 2 where it is: 0.33 s too late, which is what
+// A misses.
 import { loadGameData } from "@efsim/data";
 import { FPS } from "@efsim/engine";
 import { devFixtures, hitsOf, logBuffReplay } from "@efsim/logs";

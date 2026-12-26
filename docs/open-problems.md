@@ -291,6 +291,15 @@ hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimi
   137 asks a nearby case (an icon lit before MOVE 2, pressed after it; the owner guesses no icon without a Defender,
   2026-12-19), not this one: the replay finds no opener of her window from 75.39 s to the 90.75 s press (`zmdlogs
   replay 4aa7d619dcbd --windows Mimino`), so the press's opener is open too.
+- **Open: the Armed DEF-Zone explodes about 10 frames sooner in the replay than in the logs** (round 143, seen once her
+  combos stood right). In the 7 combos with no other stop near (2523, 4aa7) the logged explosion comes 45 to 51 frames
+  after the start and 9.5 to 14.4 after her combo's last hit; the kit has both at frame 37 (the bomb leaves at 7, its
+  own frame 30). What the data offers falls short: held by the rest of her slow-down, 5.6 frames, the bomb comes at 43,
+  and the slow-down's own list spares what she has spawned (ignoreTargets, spawnedObjectType 512). Hits other triggers
+  make inside a stop run free (docs/design/timeline.md "What is made inside a stop"). At 47 frames the plain hits go
+  456 → 469 (2523) and 358 → 366 (9238), at 43 to 462 and 367. **Worth nothing to a team**: at 47 the Si, Mimino and
+  Rossi list moves by +0.21% ± 0.23, −0.16% ± 0.76 and +0.46% ± 0.82, so the kit stays. **Still possible:** the first
+  shot's flight, slowed too (no file has its speed), or a clock on the entity itself; the text says 1.5 s.
 - **Open: 4aa7's other stretches** (Tower 19): her ultimate's first projectiles ×1.31 (19.70–20.61 s, Lifeng too), the
   Temp zone after MOVE 2 at 26.10 s ×0.94 on her and the Endministrator (the log shows no Amp there; in 2523 and 9238
   the Temp zone's few hits fit), ×1.10 on the teammates' hits without a zone at 64.6–65.8 and 114.5–118.5 s. One
@@ -497,11 +506,9 @@ making these presses alone gives back, points of the mean ± se):
 | (i) a battle skill cut by a basic attack placed inside it | 2 | 0.01 | 0 |
 
 (f) is fixed (docs/design/timeline.md "What an operator has thrown under
-their own stop"). (a) is "Time gates" item 12: as if our cooldowns ended
-about 0.1 s late with no teammate's stop beside the press that set them
-(3 of 476 combo presses came earlier still) and 0.4 s late beside one (11
-of 606 earlier): the placement puts such a press late, most likely. Not
-checked case by case; the rival reading, a trigger in the cooldown's last
+their own stop"). (a) is "Time gates" item 12: the press that
+set the cooldown stands beside a teammate's stop, and the placement has it
+too late, which only a log's replay meets; the rival reading, a trigger in the cooldown's last
 0.5 s is kept, gave −27.0 points in one half of the fights and +3.7 in the
 other. (b) has 1cd1's Ardelia at 10.33 s, 28.7 points of her fight and the
 largest single one but for 5082's: nothing is logged before 10.99 s (the boss's opening
@@ -1895,35 +1902,19 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
 
 **Still possible:**
 
-1. **Laevatain's combo frees her before its exclusive frame 57.** Combo → her next basic attack: 40 pairs in the
-   development logs, the gap's mode 45 frames (7 pairs, in 7 logs; 3 at 32, one at 57), whatever the attack (attack
-   1–4, Twilight's ult_attack1–4: the chain goes on, dontInterruptCombo). 12 frames is her combo's own slow-down hold
-   (18 frames at 0.01: 11.8 world frames, `efsim kit Laevatain`), but other combos don't show theirs: Arcane (lock 23,
-   gaps from 26), Perlica (45, gaps 45–49), Typhoeus (57, gaps 52–57) press at the lock; Wulfgard (30: gaps 21–27,
-   hold 11.8), Ardelia (40: 34–40, hold 15.8) and Si (35: 23–38, hold 15.8) before it. **Ruled out:** the combo's
-   placement from its event: every one of the 47 combos followed by a basic attack in ten of her logs (012a, 1a77,
-   458b, 9c0b, c83c, db87, f00d, 8056, e989, f879) has its hit logged, so its start is the hit less frame 41 (her
-   combo_skill_start buff, made at frame 20, deals it 0.70 s later); the lock is 16 frames after that hit in the
-   kit, the basic attack 4 frames after it at the mode, whichever clock the combo's own frames run on.
-   **Candidates:** the game reading the exclusive frame on another clock (the combo's own slow-down, frames 0–18 at
-   0.01, counted in the caster's frames: 57 − 11.8 = 45); the combo's hit-stop (buff_chr_0016_laevat_combo_skill_hitstop,
-   a HitStopAction on the target at its frames 25–28, 0.2 s) read by the engine on her clock; the chain input
-   (dontInterruptCombo: the basic attack after her combo goes on with the chain, attack 4 or Twilight's) released by
-   another rule. A simulated Laevatain loses up to 0.4 s per combo if the game's is right.
-   **Round 45** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md; measure's gate
-   rows at 43d2eb9; `zmdlogs gates --operator Laevatain`): 64 combo → basic pairs, 33 early (below
-   frame 57). They split by Twilight: in it (ult_attack1–4, 17 pairs) 10 come at 42–45 frames (45 ×6), one at 57;
-   outside it (attack1–4, power_attack, 14 below 57) they spread over 32–56 with no peak. **Ruled out:** every clock
-   reading of the exclusive frame (her combo's own slow-down ends at frame 18, before the hit's buff starts at 20:
-   hit → lock is 16 frames on any clock, hit → basic 4 at the mode); a late start (the combo's event lags its placed
-   start by +0.36 s in log time, +0.03 s in world time, as every combo's own slow-down); one rule "the exclusive
-   frame less the combo's own hold" across operators (Arcane, Perlica and Typhoeus press at the kit's lock, the
-   chain steps and the ultimates too); a frame-45 action in her combo's SkillData (the only AllowNextSkill is 41–85
-   for the battle skill; the ComboCacheAction 0–85 caches only the battle skill). **Still possible:** in Twilight,
-   a release near frame 45 the data doesn't name (the combo re-creates show_weapon and ult_end every 0.1 s to frame
-   57); outside it, a dash cancel (test 54) or a jump before the attack, neither logged, which a spread fits better
-   than a gate. In-game: [test 121](in-game-tests.md#test-121) (one ZMDLogs upload: mash the attack button through
-   her combo, no dodge, in and out of Twilight). No kit change: no mechanism yet.
+1. **Laevatain's combo frees her before its exclusive frame 57.** Worth 3.1 to 3.4% ± 0.7 on the Ink Melt team if 12
+   frames are too many, nothing on the other example teams (round 143). Of the 33 basic attacks her logs have before
+   that frame, those in Twilight pile up at 42 to 45 frames, those outside it spread over 32 to 56 with no peak.
+   **Ruled out:** one rule for every combo, the exclusive frame less the combo's own slow-down (Perlica's, Arcane's,
+   Chen's and Typhoeus's next attacks start at the lock; Si's came at 25 to 32 frames of 35 only because her combos
+   were placed 8 frames late, and start at 34 since round 143 but for two; Wulfgard 3 of 13 and Ardelia 4 of 15 come up to 9
+   frames early, too few for a rule); any clock for the exclusive frame (her slow-down is over before the hit, which
+   is 16 frames before the lock and 4 before the attack at the mode); her combo placed late (its hit is logged every
+   time); a release in the data (the only AllowNextSkill, 41 to 85, is the battle skill's); a frame she is always
+   free from (four attacks come at 32 to 39 frames, before any candidate, and three players' fights, f879, f4d7
+   and c83c, have none early).
+   **Still possible:** dodges or jumps, which no log shows, outside Twilight; in it, a release near frame 45 the data
+   doesn't name. [Test 121](in-game-tests.md#test-121) tells. No kit change without a mechanism.
 2. **Fixed: Si's Final Stroke runs beside her action** (docs/journal/2026-12-04-19-round-45-time-gates-final-stroke-beside-her-action.md):
    its SkillData switchToBuffConfig casts the inkboom (asSkillCast) and plays no timeline, so its empty window 9–38
    is never read for her. Still possible: Purrchena's Finisher's empty window (37–56): no logged pair after it
@@ -2258,12 +2249,9 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    running faster through ultimates' stops (×0.05 −3.2, ×0.1 −4.1, ×0.5 −23.2) or combos' (×0.1 −0.5, ×0.5 −20.4;
    ×0.05 has +11.0 from three cooldowns alone whose trigger lies a frame or two before our end), a cooldown 3% shorter
    (−5.2) or 5% (−18.1), a start-frame constant (a frame sooner −5.7, three −10.6).
-   **Open, log-only: how late the press was placed.** The combo's cast event is a second clock (the log writes it as the
-   combo's own stop ends). At its operator's usual lag (75 cooldowns) no shift of our end helps (0.2 s −1.4, 0.5 s
-   −6.5). Sooner than usual (81, by a mean 0.51 s) the press moved earlier by just that scores best (+10.5; half of it
-   +4.4, 1.5× −2.3, the other way −47.2), but all of it on one half of the logs: half a −3.4, half b +13.9. Not
-   established, so not built. It would be settled by more logs with cast events beside teammates' stops, or by the 81
-   judged on another clock than the next press (the combo's own ticks or its buff's listed start). **Unexplained:** 4d60
+   **Open, log-only: how late the press was placed.** The combo's cast event is a second clock. At its operator's usual
+   lag no shift of our end helps; sooner than usual (84 cooldowns, by a mean 0.48 s) the press moved earlier by just
+   that scores best (+14.5), but all of it on one half of the logs (−0.1 and +14.6): not built. **Unexplained:** 4d60
    Arcane, 80.13 → 97.00 s; her attack 4's hits keep the first press at 79.72 s or later, so at most
    17.28 s for an 18 s cooldown, Liino's ultimate starting right after the press.
 10. **A combo window under its operator's own ultimate** (round 71; the owner, 2026-12-19: Rossi's combo icon stays,
@@ -2300,14 +2288,13 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    (docs/tried/2026-12-25-tail-guards-unheld.diff).
    **Still possible:** Laevatain's and Yvonne's combo hits come from a buff whose holder the files don't settle
    (targetSource 4 in a projectile's or an entity's own file), so they still go on inside their own ultimate.
-12. **Combo cooldowns that end too late in the replay** (round 102; the late placing of round 95, item 9): 8bca Kay
-   79.40, aff7 Kay 35.00 and c28e Tangtang 118.40 s are pressed 0.47, 0.37 and 1.4 s before our end, their triggers
-   0.3 to 1.0 s earlier still. Kay's triggers 0.1 to 0.23 s before our end (6271 72.57, c77c 99.93, c627 63.07 s) are likely
-   the same edge. **Ruled out:** one shift for every cooldown (of the triggers in the last 0.1 s before our end only 8 of 19 were
-   pressed). **Still possible:** the press that set the cooldown placed late beside another's combo or ultimate (8 of
-   17 early ones pressed there, 2 of 11 elsewhere). Round 128: over all presses the end fits best 0.1 s sooner with no
-   teammate's stop beside the press that set it (3 of 476 come earlier still) and 0.4 s sooner beside one (11 of 606);
-   25 shut windows of the unaided simulation hang on it ("Round 128: which refusals cost").
+12. **Combo cooldowns that end too late in the replay: the placement's error, not the cooldown's** (round 143). The end
+   of a cooldown whose press has no teammate's stop beside it is right: 486 cooldowns ask for no shift (2 pressed
+   early), whichever clock or start is tried (item 9). Beside a teammate's stop 609 ask for 0.4 s sooner (10 pressed
+   early), because the log can't say when that press was made: dated by its cast event instead of its hits it takes most
+   of that away. A simulation presses at its cast's frame and never meets it. Si's combos were one part of it, placed 8
+   frames late until round 143. Worth nothing consistent either: the example teams with every such end sooner by those
+   amounts move by −1.7 to +1.9%, with either sign (every combo cooldown 0.4 s shorter: −0.9 to +3.1%).
 13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
    no trigger without it (round 102). Not looked into.
 14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change**: none but Rossi's, fixed
@@ -2869,26 +2856,27 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    docs/journal/2026-12-03-11-round-38-slow-downs-si-s-batched-combo-slashes-the-fight-s.md): Si's combos were placed
    8 frames late.** Her slashes at frames 14, 17, 20 and 23 land inside her 24-frame slow-down and the log writes
    them at one ms as the world resumes (53 of her 60 isolated development combos; her cast event with them, +0.67 s
-   median lag), and the placement dates the batch by its first slot. **Held back** (tried:
-   docs/tried/2026-12-03-si-batched-combo-starts.diff): dated by its latest slot, batched first − reference 273 → −5 ms
-   (scripts/probes/combo-hold/batched-starts.ts; the later slashes fit: c83c 82.13 s, frame 23 at 82.94 s, before the
-   old stop's end), ad7f's explosion pairs (11.30 s against 11.49 s; 2ffa's is still 1–2 frames before her stop); but
-   on main at f3b624c development plain 86.1 → 86.0%, hold-out mismatch 8.8 → 8.9%, |damage error| 3.6 → 3.7%: its
-   losses (below) read well only with the late stop. Kept from it: advance.ts drops a tail cut's detached landing a
-   hold moved past the cut (c83c's Si final). **Ruled out:** a series paired out of order (item 1);
+   median lag), and the placement dates the batch by its first slot. **Fixed (round 143):** dated by its latest slot (logcasts.ts
+   `ownSlowdownBatchFrame`), 113 of Si's combos and 13 of Mimino's; in the combos with nobody else's stop near, all that
+   scripts/probes/combo-hold/batched-starts.ts reads, Si's stand 273 → −5 ms and Mimino's 309 → 30 ms off what their later
+   hits say. **It costs the logs' check** (alone, before the rule of "Rossi's combo Crit DMG window"): hold-outs mismatch
+   10.3 → 10.5% and mean |damage error| 2.8 → 3.0%, plain 75.5% as before. What is left of it on the development logs:
+   9238 (−17 plain, 8 of them back with the bomb of "Mimino (game 1.7.2)" 10 frames later), db87's 41.04 s Laevatain press (−10), f00d
+   (mismatch 1 → 12: Si's slashes at 98.42–99.55 s read three layers of her set's edge the log doesn't list; wrong before
+   too, and let pass because one began within 500 ms), Corrosion a step off in 802e and c7dd. **Ruled out:** a series
+   paired out of order (item 1);
    the deep phase as a pause of the log only (other operators' logged hits in an isolated combo's deep phase: Kay 8
    of 37 stops, Wulfgard 7 of 19, the others next to none: scratch count over `castTimeStops`); a later combo curve
-   or a longer operator hold for every combo, re-measured on top of the held-back rule (combo-curve `middle`,
+   or a longer operator hold for every combo, re-measured on top of the rule (combo-curve `middle`,
    combo-operator-hold `4f`, `plateau-0.7`: each worse, docs/design/assumptions.md). **Not built:** a pairing window
    reaching back from a logged hit inside a slow-down to the stop's start (it would pair them and hide the timing).
    **Round 39 (2026-12-04, the combo-hold agent, base 4283614; docs/journal/2026-12-04-04-round-39-combo-hold-si-s-hold-is-every-combo-s-liino-s-beats.md):
    no hold of Si's own.** Her combo's TimeDilationAction is the ComboSkill curve for 0.8 s (SkillData clip 0–21,
-   ignoring herself and her spawned objects), as Ardelia's (0.8 s) and near Perlica's (0.833 s); under the held-back
+   ignoring herself and her spawned objects), as Ardelia's (0.8 s) and near Perlica's (0.833 s); under the
    rule the teammates' landings after her stop run 232 ms late within 0.8 s of its end (12; 226 ms over 17), as after
    Camille's 191, Laevatain's 179, Arcane's 9-frame combo's 210, Liino's 263, Tangtang's 245 ms
    (scripts/probes/combo-hold/edges.ts --by-op): the operators' excess every combo shows ("The enemy's clock"), Si's no
-   larger. The rule re-measured against 4283614 (docs/tried/2026-12-03-si-batched-combo-starts.diff, refreshed there):
-   the same groups as round 38 (development plain 86.1 → 86.0%, hold-out |damage error| 3.6 → 3.7%). Its losses split
+   larger. The rule's losses split
    in two: db87's 41.04 s asks for that excess (combo-operator-hold `6f` puts it back, 224 → 234 plain), and 6a02,
    c7dd and 802e are the Corrosion ramp a step off both ways (c7dd gains 6 such hits and loses 14), at hits far from
    Si's combos too, with the hidden holds placed again (6a02 3.23 → 2.99 s): no hold of hers asked for. **Ruled out
@@ -3325,27 +3313,10 @@ OFFSETS_EXPLAINED entries in packages/logs/src/buildoffsets.ts; a fit or a stage
    once their ×0.1 phase was in (the stages round's entry: 74 of 77, 38 of 40). aff7's JET combo buff: the log
    stops listing it after 19.1 s though Kay's later combos should refresh it, and her later hits fit with it on (a
    listing gap, not a kit error).
-7. Fixed: 802e's Rossi −13.0% (the fight −10.0 → −0.1%): her combo crit buff, created at her combo's frame 0, isn't
-   held by that combo's own slow-down (own-slowdown `created`) —
-   docs/journal/2026-12-01-13-rossi-s-combo-crit-buff-her-own-slow-down-doesn-t-hold-what.md. **e30b's Typhoeus
+7. 802e's Rossi −13.0% is a hidden hold's ("Rossi's combo Crit DMG window"). **e30b's Typhoeus
    −10.3%**: the Amp fixed (round 30,
    docs/journal/2026-12-01-12-round-30-team-buffs-tangtang-s-dive-that-hit-nothing-xaihi-s.md); Arcane's Corrosion left.
 
-**Rossi's combo crit buff: which stops hold a self buff (round 30, 2026-12-01; the fix above).** Its end read from her
-crit hits' damage over 32 windows in 13 logs (scripts/probes/rossi/combo-crit-holds.ts). **Ruled out:** every stop
-holding it as the world's buffs (6 windows end before the replay's expiry with no hidden hold: 2fd9 29.18, 489c 99.90,
-99fb 31.93, d572 92.30 and 146.40 s, 1b17 72.09 s); none of her own stops holding it (her ultimate's time stop does:
-without it every window with one asks 2–6 s of hidden hold); a slow-down of Rossi's combo that holds the world less
-(the enemy's ticks across her combos run late, +32 to +692 ms, `zmdlogs clocks --all`, not early); her own slow-downs
-holding none of her buffs (`spares`: the listed own buffs then ask 0.5 s more hold each, the placement drops more bounds
-and moves other clocks: docs/design/assumptions.md); her unlisted buff as a clock of the holds by its damage
-(docs/tried/2026-12-01-damage-clocks.diff). **Still possible:** the early windows' holds (802e 4.33 s asks 2.4–2.8 s of
-hidden hold where 1.1 s is placed, 9a80 6.83 s 3.2–3.5 s against 1.4 s: the placement's least total misses holds no
-listed clock sees, the fights' first 25 s); 8f32 85.30 s (the replay's combo_3 there refreshes it, the game's buff is
-gone by 92.61 s); c703's and 9555's plain lost to a hold unit the clocks now place more widely (9555's at 86.10 s, its
-window's midpoint) — the placement's, not the rule's; why a listed self buff created inside its owner's combo (Si's
-combo_p2_atk, Wulfgard's Scorching Fangs) doesn't show the same 0.4 s (their runs are bracketed 0.1–0.5 s wide, about
-the effect).
 
 **The stages against their BuffData** (round 30, docs/journal/2026-12-01-11-round-30-stages-tower-24-s-and-tower-21-s-rules-from-their.md):
 Tower 24's rule now read from its born and team buffs (shape and values as the text; its SP natural, not returned:
@@ -4628,8 +4599,8 @@ projectiles before the fight's first logged hit). 2ca3, 8bca, 1cd1, 1d91 and af7
 beats: 30 of 38 behind Typhoeus (Σ 3.58), 3 behind Arcane, 3 behind Zhuang Fangyi, 1 behind Perlica; her twin-like
 beats (4 replay-only, 4 log-only behind Typhoeus, ±0.5) are timing, not reach. Round 38's lead 1 (hits held into a
 combo's slow-down) explains little of it: 11 of the 73 stop twins are hers (8 volleys, 3 beats, held into Kay's,
-Liino's own, Typhoeus's and Avywenna's combos: scripts/probes/onesided/stop-twins.ts), and round 38's held-back rule (Si's
-batched combo starts) moves none of them. **Weighed, not
+Liino's own, Typhoeus's and Avywenna's combos: scripts/probes/onesided/stop-twins.ts), and dating Si's
+batched combos by their last slash moves none of them. **Weighed, not
 built: an exemption** for a follower's projectile out of reach (the owner: her distance to the enemy, which no log
 records), as the general reason "a replay-only hit whose effects the log also lacks" (the several-targets agent's
 cast tails are the same reason), judged per hit by the effects the kit attaches to that hit: a beat's are its damage
@@ -7918,7 +7889,20 @@ keeps a listed buff to its listing's end.
 - The other direction: runs that end before the replay's expiry (about 7%: a refresh or a cut the replay doesn't make,
   or a kit's duration).
 - Liino's beats running fast (4d60 1.36 s for 1.5) are the other direction: not a hold.
-- Rossi's combo Crit DMG window both longer and shorter than the replay's (round 30: its own combo's slow-down doesn't hold it as it is created, own-slowdown `created`; "The 1.7 log refresh" above); **round 91: longer.** Round 89 places her sequence 2 0.33 s sooner (its hit-stop), and round 30's bounds were read against the later start. Now the logs' end (`zmdlogs clock --kit-buff chr_0028_wulfa:combo_crit --all --by-damage`) is later than the replay's in 16 of 23 windows, by 0.2 to 0.7 s, and under own-slowdown `holds` (13 frames more) in 4 (one sooner): 489c's 6 mismatches → 3, 747 → 752 plain, which is what round 89 lost there. Not changed: over every log `holds` reads the listed buffs worse (hold-out mismatch 10.4 → 11.2%, development mean |damage error| 1.3 → 1.4%). **Still possible:** the slow-down holds what sequence 2 creates and not a plain combo's buffs; her combo's two dilations (0.4 and 0.633 s) apart; the round-30 evidence of the other holders read again; Gilberta's 5 s Susceptibility listed
+- **Rossi's combo Crit DMG window: fixed (round 143, both engines).** A combo's slow-down holds the buffs its caster
+  gives herself in it, as it holds every other, a self buff's first tick too; round 30 had exempted them on two readings
+  that were the placement's. What decides it: of the ten ends of Rossi's buff known to 0.6 s, five fit the rule with no
+  hidden hold, where the exemption asks for 0.2 to 0.4 s at least in each, the rest of her slow-down
+  (scripts/probes/rossi/combo-crit-holds.ts; her second sequence had stood 0.33 s late until round 89). All 37 windows
+  don't separate the two: each leaves one it can't explain (8f32 84.97 s). Si's listed ATK buff (combo_p2_atk) seemed to
+  end 0.3 s too soon because her combos stood 0.27 s late (the batched slashes, "Replay-only and log-only trigger landings"
+  item 2); now one run needs the rule (f4d7 57.53 s) and one ends 0.1 s too soon for it (a7a7 21.60 s). On top of the batch
+  rule it moves the hold-outs' mismatch 10.5 → 10.4%, their mean |damage error| stays 3.0%. Worth +0.1 to +0.4% on the Si,
+  Mimino and Rossi team, nothing elsewhere. **Still open, the
+  hidden holds' placement:** 802e loses the buff on Rossi's last ultimate hits (59.0 s, the fight −13.3%), which need 0.47 s
+  of hidden hold after 33.17 s: Si's buff asks for it too, Corrosion's growth refuses it; early windows ask more than is placed
+  (802e 4.33 s: 1.7 to 2.1 against 1.1 s, 9a80 7.30 s: 2.2 to 2.6 against 1.4 s).
+- Gilberta's 5 s Susceptibility listed
   8.6–12.5 s (beyond 40%: a refresh?); her Vulnerable stacks outliving 20 s by 0.4–1.6 s on the tower bosses: within
   what dodges hold (4360 fixed 2026-11-23: an instance buff's run as a clock; 9847 open, "Gilberta's Susceptibility").
 

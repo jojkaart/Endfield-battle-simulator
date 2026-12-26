@@ -31,8 +31,6 @@ pub struct Buff {
     /// By operator: whether they have it.
     pub reaches: Vec<bool>,
     pub on_enemy: bool,
-    /// Only its owner has it, so the stop of their own combo doesn't hold it.
-    pub own: bool,
 
     /// How many can be on at once; None: any number.
     pub limit: Option<usize>,
