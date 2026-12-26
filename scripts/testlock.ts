@@ -82,9 +82,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEARTBEAT_MS = 5 * 60_000;
 const POLL_MS = 1000;
 
+const ESTIMATE_RUNS = 500;
+
 const historyFile = (lock: string) => `${lock}.history.jsonl`;
 
-function readHistory(lock: string, last = 500): Past[] {
+function readHistory(lock: string, last: number = ESTIMATE_RUNS): Past[] {
   try {
     return readFileSync(historyFile(lock), "utf8")
       .split("\n")
@@ -102,11 +104,11 @@ function readHistory(lock: string, last = 500): Past[] {
   }
 }
 
-/** This repository's lock history (the last 500 runs), [] without a lock file. */
-export function lockHistory(): Past[] {
-  if (process.env.EFSIM_TEST_LOCK_FILE) return readHistory(process.env.EFSIM_TEST_LOCK_FILE);
+/** This repository's lock history (its last runs, those an estimate reads), [] without a lock file. */
+export function lockHistory(last: number = ESTIMATE_RUNS): Past[] {
+  if (process.env.EFSIM_TEST_LOCK_FILE) return readHistory(process.env.EFSIM_TEST_LOCK_FILE, last);
   const dir = gitCommonDir();
-  return dir ? readHistory(join(dir, "efsim-tests.lock")) : [];
+  return dir ? readHistory(join(dir, "efsim-tests.lock"), last) : [];
 }
 
 function gitCommonDir(): string | undefined {
@@ -325,9 +327,8 @@ export async function waitForTickets(pids: readonly number[], beat: (left: reado
 
 /** The history report (historyReport) of this repository's lock, for `node scripts/with-lock.ts --history [hours]`. */
 export function historyStatus(hours = 24, now = Date.now(), opts: { readonly byKind?: boolean; readonly whatIf?: boolean } = {}): string {
-  const lock = testLockFile() ?? join(gitCommonDir() ?? "", "efsim-tests.lock");
   // Whole, not the runs an estimate reads: 72 h asked for were 43 h read (round 133).
-  const history = readHistory(lock, Infinity);
+  const history = lockHistory(Infinity);
   return [...historyReport(history, now, hours, opts), ...(opts.whatIf ? whatIfSideLane(history, now, hours) : [])].join("\n");
 }
 
