@@ -429,6 +429,19 @@ describe("the run", () => {
     });
   });
 
+  it("with other luck its searches and all it chooses by are other fights, the table the same", () => {
+    const firsts = (luck?: number) => {
+      begun = [];
+      search(ruleLess);
+      const played = deals({ Perlica: 1.2, Mimino: 1 });
+      inFolder((out) => slotTable(data, { ...question, ...(luck !== undefined && { luck }) }, out));
+      return { luck: [...new Set(begun.map(({ options }) => options?.luck))], played: new Set(played.mock.calls.map(([, , , first = 1]) => first)) };
+    };
+    expect(firsts()).toEqual({ luck: [undefined], played: new Set([1, COMPARE_SEED, 9001]) });
+    vi.restoreAllMocks();
+    expect(firsts(2)).toEqual({ luck: [2], played: new Set([200_001, 200_000 + COMPARE_SEED, 9001]) });
+  });
+
   it("one that goes on under other code goes by what its lists deal now, not by what they dealt", () => {
     search();
     const asked = { ...question, candidates: [id("Perlica"), id("Gilberta")] };

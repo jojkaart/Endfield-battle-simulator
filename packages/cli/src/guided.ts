@@ -146,8 +146,8 @@ export interface GuidedOptions extends PlayOptions {
    */
   readonly verifySeeds?: number;
   /**
-   * Another whole number, another run of luck (default 0): all the search decides on is other fights, those of the check and
-   * the confirmation aren't. No option of a command: scripts/probes/planning/guided-ab.ts measures how far searches end apart by it.
+   * Another whole number, another run of luck (default 0): all the search decides on is other fights, those of the check, the
+   * confirmation and the ladder aren't. No option of a command: scripts/probes/planning/guided-ab.ts measures how far searches end apart by it.
    */
   readonly luck?: number;
   /** Whether what was found for one delay, by a player without a profile, is confirmed at others too (OTHER_DELAYS); it decides nothing. */

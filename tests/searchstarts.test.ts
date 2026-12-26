@@ -10,7 +10,7 @@ import { builtCore } from "@efsim/lean";
 import rulesCommand from "../packages/cli/src/commands/rules.ts";
 import { guidedSearch } from "../packages/cli/src/guided.ts";
 import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
-import { bestStarts, plainLists, searchFromEach, type Start } from "../packages/cli/src/searchstarts.ts";
+import { bestStarts, plainLists, searchFromEach, simpleStarts, type Start } from "../packages/cli/src/searchstarts.ts";
 import { ROOT } from "./logverdicts.ts";
 
 builtCore();
@@ -61,6 +61,13 @@ describe("the best start", () => {
     // The same list twice is played once.
     expect(bestStarts(runs, startsOf([...sps, 100]), 2).map(({ words }) => words)).toEqual(["190", "180"]);
     expect(played.mock.calls.map(([, , seeds]) => seeds)).toEqual([...sps.map(() => 3), ...Array<number>(8).fill(16)]);
+  });
+
+  it("is told on other seeds with other luck, of the team's simple lists too", () => {
+    const played = dealing(spOf);
+    bestStarts(runs, startsOf([120, 150]), 1, undefined, 3);
+    expect(simpleStarts(data, runs, [scenario], 3).map(({ file }) => file)).toEqual(["simple list 1", "simple list 2"]);
+    expect(new Set(played.mock.calls.map(([, , , first]) => first))).toEqual(new Set([300_001]));
   });
 
   it("is none that a search has begun or ended with, in whatever words, and no two are the same", () => {

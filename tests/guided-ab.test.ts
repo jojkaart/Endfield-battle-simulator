@@ -4,7 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { allCases, listOf, tableLines } from "../scripts/probes/planning/guided-ab.ts";
+import { allCases, listOf, spreadLines, tableLines } from "../scripts/probes/planning/guided-ab.ts";
+import { trustLines } from "../scripts/probes/planning/slot-shortfall.ts";
+
+const listOfPresses = (presses: number) => ({ opener: Array.from({ length: presses }, () => ({ operator: "a", cast: "battle" as const })), rules: [] });
 
 describe("guided-ab", () => {
   it("has each weakened and each bare list beside the finished one it is made from, all of them other lists", () => {
@@ -21,12 +24,31 @@ describe("guided-ab", () => {
   });
 
   it("pairs each side's final lists with the first side's by seed", () => {
-    const listOfPresses = (presses: number) => ({ opener: Array.from({ length: presses }, () => ({ operator: "a", cast: "battle" as const })), rules: [] });
     const row = (name: string, side: string, final: readonly number[], cpu: number) => ({ case: name, player: "tight", side, cpu, fights: 1, kept: [], input: [100, 100], final, given: listOfPresses(6), list: listOfPresses(side === "base" ? 3 : 2) });
     const lines = tableLines([row("a", "base", [100, 110], 10), row("b", "base", [100, 100], 10), row("a", "tree", [103, 113], 2), row("b", "tree", [99, 99], 2)]);
     expect(lines[2]).toMatch(/^a, tight +5\.00 ± 5\.00 +8\.00 ± 5\.00 +2\.86 ± 0\.00 +0\.2 +3\.1 +6, 3, 2; 10, 2$/);
     expect(lines[4]).toBe("mean of 2: 0.93 ± 1.93; worst -1.00 ± 0.00; worth 1.13 ± 1.93, 0 worse by over 3% beyond the price; complexity 6.0, 3.0, 2.0; CPU 20 s against 4 s");
     const lost = (dps: number) => tableLines([row("a", "base", [100, 100], 1), row("a", "tree", [dps, dps], 1)])[3];
     expect([lost(96.9), lost(96.7)].map((line) => line?.match(/, (\d) worse by over/)?.[1])).toEqual(["0", "1"]);
+  });
+
+  it("tells how far the lucks of one search end apart, the quick searches' for themselves, and over all of them", () => {
+    const row = (name: string, luck: number, dps: number, presses: number, quick?: number) => ({ case: name, player: "tight", side: "tree", luck, cpu: 10, fights: 1, kept: [], input: [100], given: listOfPresses(1), final: [dps - 10, dps + 10], list: listOfPresses(presses), ...(quick !== undefined && { quick: { cpu: 3, final: [quick], list: listOfPresses(1) } }) });
+    const lines = spreadLines([row("a", 0, 98, 1, 90), row("a", 1, 102, 11, 110), row("b", 0, 100, 1), row("b", 1, 100, 1), row("b", 2, 100, 1), row("alone", 0, 100, 1)]);
+    // The harder one deals 4% more for 10 points, 2% of them their price.
+    expect(lines[2]).toMatch(/^a, tight, tree +2 +100 +2\.83 +1\.41 +4\.00 +10 {2}-2\.0 \(1\), 2\.0 \(11\)$/);
+    expect(lines[4]).toBe("all 2: spread 1.63, of worth 0.82; two ends of one search are 0.0 apart in half of 4 pairs, over 4.0 in a tenth, at most 4.0");
+    expect(lines.slice(6).join("\n")).toMatch(/^The quick searches.*\n.*\na, tight, tree +2 +100 +14\.14 .*\nall 1: spread 14\.14/);
+    expect(lines.join("\n")).not.toContain("alone");
+  });
+});
+
+describe("slot-shortfall", () => {
+  it("tells how far a row's gap to who is there comes out apart, and how far the rows are short of the best list known", () => {
+    const row = (who: string, dps: readonly number[], known?: number) => ({ question: "q", who, incumbent: who === "old", dps, known });
+    const lines = trustLines([row("old", [100, 200], 200), row("new", [110, 212], 100), row("other", [90, 180])]);
+    expect(lines.slice(1, 4).map((line) => line.replace(/ +/g, " "))).toEqual(["q, old there: 100 200; −50.0% +0.0%", "q, new 2.8% +10.0% +6.0%; +10.0% +112.0%", "q, other 0.0% −10.0% −10.0%"]);
+    expect(lines[4]).toBe("The same gap asked again: a spread of 2.00% over 2 rows; two answers are 4.0 apart in half of 2 pairs, over 4.0 in a tenth, at most 4.0");
+    expect(lines[5]).toBe("Short of the best list known, 0 for one that is ahead: 12.5% in the mean of 4, over 5% in 1, at most 50.0%");
   });
 });
