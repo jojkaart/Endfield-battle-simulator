@@ -200,7 +200,8 @@ describe("the enemy's statuses", () => {
   it.each<[string, KitTrigger["do"][number], (state: EndState) => number | undefined]>([
     ["an infliction", { kind: "apply", applies: [inflict("fire")] }, (state) => state.statuses.infliction?.ends],
     ["Vulnerable", { kind: "apply", applies: [{ kind: "vulnerable" }] }, (state) => state.statuses.vulnerable?.ends],
-    ["a Breach", { kind: "apply", applies: [{ kind: "physicalStatus", status: "breach" }] }, (state) => state.statuses.breach?.ends],
+    // The Lift, not a forced one, finds no Vulnerable left and does nothing to the Breach.
+    ["a Breach", { kind: "apply", applies: [{ kind: "physicalStatus", status: "breach" }, { kind: "physicalStatus", status: "lift" }] }, (state) => state.statuses.breach?.ends],
     ["a combo's icon", { kind: "openCombo" }, (state) => state.windows.open[0]?.until],
     ["a Link", { kind: "link" }, (state) => state.buffs.active[0]?.ends],
   ])("starts the time of %s after the stop it is made in", (_, does, ends) => {

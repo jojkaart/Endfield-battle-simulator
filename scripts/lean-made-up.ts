@@ -367,7 +367,7 @@ const WORTH = "what a buff is worth is read as it is given, after what the trigg
  * and the slow suite then asks for this list's change.
  */
 const MEANT: Partial<Record<About, Meant>> = {
-  applying: { 72: [WORTH, "68ff74b3"], 195: [WORTH, "e00ea005"] },
+  applying: { 72: [WORTH, "1670bca7"], 195: [WORTH, "e00ea005"] },
   paths: {
     1751: ["SP below nothing", "ef7115ea"],
   },
