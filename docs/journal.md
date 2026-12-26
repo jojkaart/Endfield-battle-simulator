@@ -30,12 +30,24 @@ frame one could name. A dodge would do that, and logs don't show dodges. In-game
 it. Two errors of the placement hid each other there. Rossi's second sequence stood 0.33 s late until round 89, and Si's
 combos stand 0.27 s late: the log writes her slashes at one ms as the world resumes, and we dated the combo by the first
 of them. Dated by the last (a rule held back since round 38, because it made some fights worse), Si's own buff lasts as
-long as Rossi's does, and the exemption goes, from both engines. Each change alone was worse on the hold-outs; together
-they are level (plain hits 75.5 → 75.6%, mismatch 10.3 → 10.4%, mean damage error 2.8 → 3.0%), and the development logs
-have 19 fights better and 7 worse.
+long as Rossi's does, and the exemption goes, from both engines.
 
-**What it costs:** 802e, whose Rossi loses the buff on her last ultimate hits (0 → −13.3%). They need a hidden hold which
-Si's buff asks for and Corrosion's growth refuses.
+**What it costs.** The hold-outs are a little worse, 4 fights better and 8 worse, and nearly all of that is the date of
+Si's combos:
+
+| Hold-outs | Before | Si's combos dated by the last hit | and the exemption gone |
+| --- | --- | --- | --- |
+| Plain hits | 75.5% | 75.5% | 75.6% |
+| Mismatch | 10.3% | 10.5% | 10.4% |
+| Mean damage error | 2.8% | 3.0% | 3.0% |
+
+We keep it because the date is right: from the first hit those combos stood 8 frames behind all their later ones. What
+now shows was wrong before and hidden: 9238 loses 17 plain hits, about half to Mimino's bomb, which goes off 10 frames early
+in our kit (worth nothing to a team, left open), and f00d gains 11 mismatches on hits that were off by the same 5% before.
+The exemption's end costs 802e, whose Rossi loses the buff on her last ultimate hits (0 → −13.3%): they need a hidden hold
+which Si's buff asks for and Corrosion's growth refuses. The development logs have 19 fights better and 7 worse.
+
+**The review** (a fresh agent, on the code) had the batch rule kept to combos and to a cast's own hits, and found the bomb.
 
 **Lesson:** two rules held back for the same losses belong in one measure.
 

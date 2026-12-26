@@ -248,6 +248,15 @@ hold-out. The export lists none of her own buffs (no lane of `buff_chr_0039_mimi
   137 asks a nearby case (an icon lit before MOVE 2, pressed after it; the owner guesses no icon without a Defender,
   2026-12-19), not this one: the replay finds no opener of her window from 75.39 s to the 90.75 s press (`zmdlogs
   replay 4aa7d619dcbd --windows Mimino`), so the press's opener is open too.
+- **Open: the Armed DEF-Zone explodes about 10 frames sooner in the replay than in the logs** (round 143, seen once her
+  combos stood right). In the 7 combos with no other stop near (2523, 4aa7) the logged explosion comes 45 to 51 frames
+  after the start and 9.5 to 14.4 after her combo's last hit; the kit has both at frame 37 (the bomb leaves at 7, its
+  own frame 30). What the data offers falls short: held by the rest of her slow-down, 5.6 frames, the bomb comes at 43,
+  and the slow-down's own list spares what she has spawned (ignoreTargets, spawnedObjectType 512). Hits other triggers
+  make inside a stop run free (docs/design/timeline.md "What is made inside a stop"). At 47 frames the plain hits go
+  456 → 469 (2523) and 358 → 366 (9238), at 43 to 462 and 367. **Worth nothing to a team**: at 47 the Si, Mimino and
+  Rossi list moves by +0.21% ± 0.23, −0.16% ± 0.76 and +0.46% ± 0.82, so the kit stays. **Still possible:** the first
+  shot's flight, slowed too (no file has its speed), or a clock on the entity itself; the text says 1.5 s.
 - **Open: 4aa7's other stretches** (Tower 19): her ultimate's first projectiles ×1.31 (19.70–20.61 s, Lifeng too), the
   Temp zone after MOVE 2 at 26.10 s ×0.94 on her and the Endministrator (the log shows no Amp there; in 2523 and 9238
   the Temp zone's few hits fit), ×1.10 on the teammates' hits without a zone at 64.6–65.8 and 114.5–118.5 s. One
@@ -2805,11 +2814,14 @@ her combo explosion 9, Tangtang's riot spouts 47, Rossi's bleed 16, Liino's voll
    8 frames late.** Her slashes at frames 14, 17, 20 and 23 land inside her 24-frame slow-down and the log writes
    them at one ms as the world resumes (53 of her 60 isolated development combos; her cast event with them, +0.67 s
    median lag), and the placement dates the batch by its first slot. **Fixed (round 143):** dated by its latest slot (logcasts.ts
-   `ownSlowdownBatchFrame`), batched first − reference 273 → −5 ms, Mimino's 309 → 30 ms (scripts/probes/combo-hold/batched-starts.ts):
-   113 of Si's combos, 13 of Mimino's, 2 of Wulfgard's and 1 of Laevatain's start sooner. Held back until then, because the
-   exemption of "Rossi's combo Crit DMG window" and it hid each other. Left with it: db87's 41.04 s Laevatain press (−10 plain),
-   9238 (−17), Corrosion a step off in 802e and c7dd; hold-out plain 75.5% as before, mismatch 10.3 → 10.4%, mean |damage
-   error| 2.8 → 3.0% with both. **Ruled out:** a series paired out of order (item 1);
+   `ownSlowdownBatchFrame`), 113 of Si's combos and 13 of Mimino's; in the combos with nobody else's stop near, all that
+   scripts/probes/combo-hold/batched-starts.ts reads, Si's stand 273 → −5 ms and Mimino's 309 → 30 ms off what their later
+   hits say. **It costs the logs' check** (alone, before the rule of "Rossi's combo Crit DMG window"): hold-outs mismatch
+   10.3 → 10.5% and mean |damage error| 2.8 → 3.0%, plain 75.5% as before. What is left of it on the development logs:
+   9238 (−17 plain, 8 of them back with the bomb of "Mimino (game 1.7.2)" 10 frames later), db87's 41.04 s Laevatain press (−10), f00d
+   (mismatch 1 → 12: Si's slashes at 98.42–99.55 s read three layers of her set's edge the log doesn't list; wrong before
+   too, and let pass because one began within 500 ms), Corrosion a step off in 802e and c7dd. **Ruled out:** a series
+   paired out of order (item 1);
    the deep phase as a pause of the log only (other operators' logged hits in an isolated combo's deep phase: Kay 8
    of 37 stops, Wulfgard 7 of 19, the others next to none: scratch count over `castTimeStops`); a later combo curve
    or a longer operator hold for every combo, re-measured on top of the rule (combo-curve `middle`,
@@ -7835,16 +7847,17 @@ keeps a listed buff to its listing's end.
   or a kit's duration).
 - Liino's beats running fast (4d60 1.36 s for 1.5) are the other direction: not a hold.
 - **Rossi's combo Crit DMG window: fixed (round 143, both engines).** A combo's slow-down holds the buffs its caster
-  gives herself in it, as it holds every other; round 30 had exempted them on two readings that were the placement's.
-  Rossi's second sequence stood 0.33 s late until round 89: one of her 37 windows now ends too soon for the rule (8f32
-  84.97 s, 8 s too soon for any), where round 30 found 6 of 32 (scripts/probes/rossi/combo-crit-holds.ts), and of the
-  ten ends known to 0.6 s five need no hidden hold, where the exemption asks 0.2 to 0.4 s at least in each of them, the
-  rest of her slow-down. Si's listed ATK buff
-  (combo_p2_atk) seemed to end 0.3 s too soon for it because her combos stood 0.27 s late (the batched slashes, "Replay-only
-  and log-only trigger landings" item 2). Alone the rule cost the hold-outs 10.3 → 11.2% mismatch, with her combos in place
-  it gives 10.5 → 10.4%. Worth +0.1 to +0.4% on the Si, Mimino and Rossi team, nothing elsewhere. **Still open, the
-  hidden holds':** 802e loses the buff on Rossi's last ultimate hits (59.0 s, the fight −13.3%), which need 0.47 s of
-  hidden hold after 33.17 s: Si's buff asks for it too, Corrosion's growth refuses it; early windows ask more than is placed
+  gives herself in it, as it holds every other, a self buff's first tick too; round 30 had exempted them on two readings
+  that were the placement's. What decides it: of the ten ends of Rossi's buff known to 0.6 s, five fit the rule with no
+  hidden hold, where the exemption asks for 0.2 to 0.4 s at least in each, the rest of her slow-down
+  (scripts/probes/rossi/combo-crit-holds.ts; her second sequence had stood 0.33 s late until round 89). All 37 windows
+  don't separate the two: each leaves one it can't explain (8f32 84.97 s). Si's listed ATK buff (combo_p2_atk) seemed to
+  end 0.3 s too soon because her combos stood 0.27 s late (the batched slashes, "Replay-only and log-only trigger landings"
+  item 2); now one run needs the rule (f4d7 57.53 s) and one ends 0.1 s too soon for it (a7a7 21.60 s). On top of the batch
+  rule it moves the hold-outs' mismatch 10.5 → 10.4%, their mean |damage error| stays 3.0%. Worth +0.1 to +0.4% on the Si,
+  Mimino and Rossi team, nothing elsewhere. **Still open, the
+  hidden holds' placement:** 802e loses the buff on Rossi's last ultimate hits (59.0 s, the fight −13.3%), which need 0.47 s
+  of hidden hold after 33.17 s: Si's buff asks for it too, Corrosion's growth refuses it; early windows ask more than is placed
   (802e 4.33 s: 1.7 to 2.1 against 1.1 s, 9a80 7.30 s: 2.2 to 2.6 against 1.4 s).
 - Gilberta's 5 s Susceptibility listed
   8.6–12.5 s (beyond 40%: a refresh?); her Vulnerable stacks outliving 20 s by 0.4–1.6 s on the tower bosses: within
