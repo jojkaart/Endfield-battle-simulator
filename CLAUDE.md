@@ -528,9 +528,10 @@ against one enemy for a stage or enemy test: `efsim examples --against
 engine change's team numbers: `node scripts/team-ab.ts --base <ref>`
 (`--variant <id>=<r>[,…]` instead: a reading's team numbers on one tree;
 an example that stops playing is a row, not a failure) (two to four minutes of
-one thread, so no lock: how many of the 32 seeds differ at all, each
-start's paired change ± se and the objective across starts; a `--base`
-before round 103, whose lists the old engine played, is refused; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
+one thread, so no lock: per list a row for each of the three players, how
+many of 64 fights differ and the paired change ± se; several `--base`, and
+`--list <scenario>:<rules>` or `all`: which commit moved a list; a `--base`
+before round 123 is refused; `npm run measure -- --with-smoke --with-team-ab <ref>` runs smoke
 and team-ab after the measure inside its one lock ticket at its pinned
 code (`--with-team-ab-variant <id>=<r>`, repeatable: team-ab --variant
 in the same ticket; `npm run smoke -- --at <ref>` alone; `--with-named-tests`:
@@ -573,8 +574,8 @@ planning/policyplayer.ts's PlayerProfile (PolicyOptions.player; `--player
 tight|logs|casual|<profile.json>` on `rules`, `gear
 --rules`, `diagnose` and `gear-loop`; `efsim player [<rules.json>…]` prints the profiles and a
 list's rules by cue class): `tight`, no profile, the 0.3 s ± 50% every
-cue alike, stays every command's default (the examples', tests' and
-team-ab's numbers), and a new delay rule is a profile class, never a
+cue alike, stays every command's default (the examples' and tests'
+numbers), and a new delay rule is a profile class, never a
 draw of its own (docs/design/rules.md "The player model", round 71); a
 new play option (the options a rule run is played under) is a field of
 packages/cli/src/diagnose.ts `PlayOptions` and a key of
@@ -614,8 +615,8 @@ the one that asks more as `-stronger`), and writes `--out` only when the list
 is worth it on 48 seeds from 2001 (`--verify-seeds`), else
 `<out>.unconfirmed`, its rounds' lists in `<out>.partial`; round 62;
 and only when it fails the example checks no more often than the input
-list, a candidate failing them more often refused or tried with a
-`since` guard, policydiag.ts guardEdits, round 71; `--guided` with the
+list, a candidate or final list failing them more often tried with a
+guard, policydiag.ts guardEdits, rounds 71 and 140; `--guided` with the
 variant options scores a list on every variant's starts, and with
 several lists has a quick search from each, pairs what they found on seeds
 from 3001 (compareGuided), and goes on from the best one's (searchFromEach,
@@ -1888,7 +1889,8 @@ complex to verify"):
   scratch/at/ with its own packages linked; `--set` as measure's,
   scripts/set-constants.ts, written as one more patch;
   a patched copy is `scratch/at/<hash>-p<patches' hash>`, never the
-  plain copy smoke and verify-at use;
+  plain copy smoke and verify-at use; opening a file of a copy loads this
+  whole page again: read the tree's own and the patch, or `git show`;
   `--remove <dir>` after), then bench both CLIs or both test runs
   (`"cd scratch/at/<hash> && npx vitest run <file>"`); a probe or scratch
   script of this checkout against that commit's code: `--run <script> [--
