@@ -1289,7 +1289,10 @@ table's order are for whoever fills the page to put right:
   page's last fill, with its changed rules;
 - rows of a table that have changed places by their last marked number;
 - each `file:` list that is the same and lost over 1%: worth another search?
-  Not an ablation, nor a list at a commit.
+  Not an ablation, nor a list at a commit;
+- each gap between two teams within `marginFor` ("How much of it is luck"), those
+  of a table's rows included: no words should rank the two. `--check` prints
+  these as well. A gap between two pages isn't seen.
 
 **After a changed build.** A changed mode, weapon or set asks for
 `efsim slot --slot <op> --with <op>` with the old lists as `--lists`, not for
