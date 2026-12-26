@@ -2018,10 +2018,11 @@ multipliers, the owner's idea the search began with) and "Achievement".
 what, not what a missing buff would have added.
 
 **What the old engine's rule player is still for** (`playRules`): the
-comparison of the engines (packages/lean comparison.ts, `match`), eight
-probes (rule-runs, timeline-from-list, allocations, press-value,
+comparison of the engines (packages/lean comparison.ts, `match`), `efsim
+repair` (an example's timeline from its list's runs), seven
+probes (rule-runs, allocations, press-value,
 twilights, kay-weapons, pickup-value, alloc-census) and some fifteen test
-files. No command plays a list there since round 116, so the pool of
+files. No other command plays a list there since round 116, so the pool of
 worker threads is gone too.
 
 **A player who anticipates, a failed dodge that costs time**: neither is
