@@ -22,6 +22,9 @@
 //     reverted since, is `--commits HEAD..<x>`, the diff that puts it back on HEAD, `Base: HEAD` (round 56, the
 //     round-55-laevatain report point 5: a reset and a temporary commit for what this one command writes). Mind
 //     the paths' later commits: the diff also undoes what HEAD changed there after <x> (comments naming the diff).
+//   node scripts/tried.ts new <slug> --from-copy <dir> [-- <path…>]
+//     the change made in an at-commit copy, its patches included and new files too, `Base:` the copy's commit (round
+//     136: a prototype in files another agent held, its diff made by three scratch scripts).
 //   node scripts/tried.ts new <slug> --set <file>:<CONST>=<value>… [--at <ref>]
 //     the diff of a constant's value, made as measure's --set makes it (each one-line declaration `[export] const
 //     CONST = …;` set on <ref>'s file, default HEAD), `Base: <ref>`: a dropped value kept without editing the tree
@@ -73,7 +76,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { atCommit, removeAtCommit } from "./at-commit.ts";
+import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { editsDiff } from "./edit.ts";
 import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { editAll, parseEditSpec, textDiff } from "./kit-edit.ts";
@@ -393,14 +396,15 @@ function main(argv: readonly string[]): number {
   if (argv[0] === "new") {
     const slug = argv[1];
     const sep = argv.indexOf("--");
-    const paths = sep >= 0 ? argv.slice(sep + 1) : [];
     const before = sep >= 0 ? argv.slice(2, sep) : argv.slice(2);
+    const copy = optionValues(before, "--from-copy")[0];
+    const paths = sep >= 0 ? argv.slice(sep + 1) : copy !== undefined ? [".", ...HOLDOUT_PATHSPECS] : [];
     const ci = before.indexOf("--commits");
     const sets = optionValues(before, "--set");
     const edits = optionValues(before, "--edits");
     const kitEdits = optionValues(before, "--kit-edit");
     if (!slug || slug.startsWith("-") || !/^[a-z0-9-]+$/.test(slug) || (!paths.length && !sets.length && !edits.length && !kitEdits.length) || (ci >= 0 && before[ci + 1] === undefined))
-      throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] | new <slug> --edits <file>… [--at <ref>] | new <slug> --kit-edit '<kit.json> <path> --set <json>'… [--at <ref>] (a slug of a-z, 0-9 and -)");
+      throw new Error("usage: node scripts/tried.ts new <slug> [--commits <base>..<ref>] -- <path…> | new <slug> --from-copy <dir> [-- <path…>] | new <slug> --set <file>:<CONST>=<value>… [--at <ref>] | new <slug> --edits <file>… [--at <ref>] | new <slug> --kit-edit '<kit.json> <path> --set <json>'… [--at <ref>] (a slug of a-z, 0-9 and -)");
     if (sets.length && (paths.length || ci >= 0 || edits.length || kitEdits.length)) throw new Error("tried new --set writes the constants' diff on its own: not with --commits, --edits, --kit-edit or paths");
     if (edits.length && (paths.length || ci >= 0 || kitEdits.length)) throw new Error("tried new --edits writes the edits file's diff on its own: not with --commits, --kit-edit or paths");
     if (kitEdits.length && (paths.length || ci >= 0)) throw new Error("tried new --kit-edit writes the kit edits' diff on its own: not with --commits or paths");
@@ -430,11 +434,13 @@ function main(argv: readonly string[]): number {
       process.stdout.write(`wrote docs/tried/${date}-${slug}.diff (${sets.join(", ")} on ${base.slice(0, 7)}): fill in its header, add its line to docs/tried/README.md, name it in its open-problems.md paragraph\n`);
       return 0;
     }
-    const src = newSource(ci >= 0 ? before[ci + 1] : undefined, resolveRef);
+    if (copy !== undefined && ci >= 0) throw new Error("tried new --from-copy takes the diff from the copy: not with --commits");
+    const made = copy === undefined ? undefined : snapshotCommit(resolve(copy), { quiet: true });
+    const src = newSource(made ? `${made.head}..${made.commit}` : ci >= 0 ? before[ci + 1] : undefined, resolveRef);
     const r = spawnSync("git", [...src.diffArgs, "--", ...paths], { cwd: ROOT, encoding: "utf8" });
     if (r.status !== 0) throw new Error(`git diff failed: ${r.stderr}`);
     if (!r.stdout.trim()) {
-      const committed = ci < 0 ? spawnSync("git", ["diff", "--quiet", "HEAD", "--", ...paths], { cwd: ROOT }).status === 0 : false;
+      const committed = ci < 0 && !made ? spawnSync("git", ["diff", "--quiet", "HEAD", "--", ...paths], { cwd: ROOT }).status === 0 : false;
       throw new Error(`git ${src.diffArgs.join(" ")} -- ${paths.join(" ")} is empty: nothing to keep${committed ? " (the working tree is clean there: a change already committed is kept with --commits <base>..<ref>, its Base the base; one committed and reverted since, with --commits HEAD..<the commit that had it>)" : ""}`);
     }
     writeFileSync(file, headerSkeleton(slug, date, src.base || undefined) + r.stdout, { flag: "wx" });

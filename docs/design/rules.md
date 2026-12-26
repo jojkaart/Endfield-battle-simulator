@@ -478,9 +478,10 @@ on it) the tools apply the same check. A cut records its rule, the
 ultimate's frame and when the buff would have ended (`ends`);
 `checkProblems` puts a set of runs' failures in words, by press and rule
 ("Akekuri's combo (rule 10) cut squad_atk, zone_hold, states of
-Akekuri's own ultimate (4 runs)"); `guardEdits` makes such a rule wait
-`since` that operator's ultimate for as long as the cut buffs would have
-lasted, and two seconds more. `efsim rules` prints the verdict on its
+Akekuri's own ultimate (4 runs)"); `guardEdits` has such a rule read only
+while the state isn't on, where the game shows it, else wait `since` that
+operator's ultimate for as long as the cut buffs would have lasted, or two
+seconds more. `efsim rules` prints the verdict on its
 first `REPORT_CHECKED` (10) seeds' runs (an "Example checks" line,
 RulesRecord `checks`; they can take several times the run), and with
 several lists a `checks` column from each list's first
