@@ -38,7 +38,8 @@ import {
 } from "@efsim/engine";
 import { Unsupported, controlledAttackSp, spIncomeTotal, type ContributionReport } from "@efsim/lean";
 import { num, pct, signedPct, table } from "./format.ts";
-import { alternatives, gainText, holds, underAssume, verdict, zeroCompanion } from "./assume.ts";
+import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
+import { zeroCompanion } from "./companion.ts";
 import { paired } from "./diagnose.ts";
 import { CorePlayer, cutsOf, type Asked, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";

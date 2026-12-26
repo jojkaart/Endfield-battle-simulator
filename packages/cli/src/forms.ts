@@ -3,7 +3,7 @@
 // scripts/team-pages.ts the ones a team page's numbers ask for.
 import { readFileSync } from "node:fs";
 import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { zeroCompanion } from "./assume.ts";
+import { zeroCompanion } from "./companion.ts";
 import { PLAYER_NAMES } from "./player.ts";
 import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
 import { scenarioFile } from "./simulate.ts";

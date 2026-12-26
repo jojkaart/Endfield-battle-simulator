@@ -3,7 +3,6 @@
 // with every end of Artful Intent?). A command runs under chosen readings (--assume <id>=<reading>) and, with
 // --assumptions, says whether its conclusion holds or flips under each other reading of an assumption the team has.
 
-import { existsSync } from "node:fs";
 import { allAssumptions, kitAssumptions, readingProblem, type GameData, type TimelineScenario } from "@efsim/engine";
 
 /**
@@ -50,17 +49,6 @@ export function alternatives(data: GameData, scenario: Omit<TimelineScenario, "r
         .filter(([r]) => r !== (now[a.id] ?? a.default))
         .map(([reading, words]) => ({ id: a.id, reading, label: `${a.test ? `test ${a.test}'s alternative` : a.id} (${reading}: ${words})`, assume: { ...now, [a.id]: reading } })),
     );
-}
-
-/**
- * The zero-energy companion of a scenario file (examples/<team>-zero.scenario.json beside examples/<team>.scenario.json),
- * if there is one: the guided search and gear on rules judge their changes on it too by default (the owner's teams start
- * fights both ways; changes that won with full energy lost from zero, 2026-11-16).
- */
-export function zeroCompanion(file: string): string | undefined {
-  if (!file.endsWith(".scenario.json") || file.endsWith("-zero.scenario.json")) return undefined;
-  const zero = file.replace(/\.scenario\.json$/, "-zero.scenario.json");
-  return existsSync(zero) ? zero : undefined;
 }
 
 /** A paired comparison's verdict: beyond twice its standard error (and 0.1%) a gain or a loss, else noise. */

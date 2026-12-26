@@ -559,6 +559,26 @@ describe("with-lock --at and the tree note", () => {
     }
   });
 
+  // Round 135: a command finds a scenario's zero-energy companion by its name, so `rules` in a copy played one start of two.
+  it("copies the zero-energy companion of a git-ignored scenario along, once, also of one a spec names", () => {
+    const root = mkdtempSync(join(tmpdir(), "efsim-with-lock-zero-"));
+    try {
+      mkdirSync(join(root, "scratch"));
+      for (const f of ["a", "a-zero", "b"]) writeFileSync(join(root, `scratch/${f}.scenario.json`), "{}");
+      writeFileSync(join(root, "scratch/x.rules.json"), "{}");
+      writeFileSync(join(root, "scratch/spec.json"), JSON.stringify({ scenario: "scratch/a.scenario.json" }));
+      const facts: FileFacts = { ignored: (rel) => rel.startsWith("scratch"), blobAt: () => "same", blobNow: () => "same" };
+      const copied = (...words: string[]) => commandFiles(["efsim", "rules", ...words], "abcdef1234", facts, root, root).copy;
+      expect(copied("scratch/a.scenario.json", "scratch/x.rules.json")).toEqual(["scratch/a.scenario.json", "scratch/a-zero.scenario.json", "scratch/x.rules.json"]);
+      expect(copied("scratch/a.scenario.json:scratch/x.rules.json", "--also", "scratch/a-zero.scenario.json")).toEqual(["scratch/a.scenario.json", "scratch/a-zero.scenario.json", "scratch/x.rules.json"]);
+      expect(copied("--also", "scratch/a-zero.scenario.json", "scratch/a.scenario.json")).toEqual(["scratch/a-zero.scenario.json", "scratch/a.scenario.json"]);
+      expect(copied("scratch/b.scenario.json")).toEqual(["scratch/b.scenario.json"]);
+      expect(copied("scratch/spec.json")).toEqual(["scratch/spec.json", "scratch/a.scenario.json", "scratch/a-zero.scenario.json"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   // Round 62 (the round-61-teams report point 4): a scratch spec named lists in its folder, which the copy hadn't.
   it("copies a git-ignored folder the command names, and the git-ignored paths a git-ignored JSON file of it names", () => {
     const root = mkdtempSync(join(tmpdir(), "efsim-with-lock-dirs-"));

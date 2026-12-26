@@ -111,6 +111,7 @@ import { loadavg } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
+import { zeroCompanion } from "../packages/cli/src/companion.ts";
 import { copyCode, pinCopy, removeAtCommit, type PinnedCopy } from "./at-commit.ts";
 import { bringBack, bringBackLines, copyState, pathWords } from "./copy-outputs.ts";
 import { eachCommands, pinnedRef, runEach } from "./lock-each.ts";
@@ -192,13 +193,21 @@ const SCRIPT = /\.(ts|mts|js|mjs|cjs)$/;
  * at-commit `--run` does); one the commit hasn't is refused (`refuse`: commit it, or `--at worktree`); one that differs
  * from the commit's is said (`warn`: the copy runs the commit's). A script given by an absolute path into this
  * checkout is refused: it would run this checkout's file, its `@efsim/*` imports this checkout's packages, not the
- * copy's.
+ * copy's. A git-ignored scenario brings its zero-energy companion, which a command finds by its name and names nowhere:
+ * without it `efsim rules` played one start of two and said nothing (round 135).
  */
 export function commandFiles(argv: readonly string[], commit: string, facts: FileFacts, root = ROOT, cwd = process.cwd()): { readonly copy: readonly string[]; readonly refuse: readonly string[]; readonly warn: readonly string[] } {
   const copy: string[] = [];
   const refuse: string[] = [];
   const warn: string[] = [];
   const seen = new Set<string>();
+  const take = (path: string, rel: string): void => {
+    copy.push(rel);
+    const zero = zeroCompanion(path);
+    if (zero === undefined || seen.has(relative(root, zero))) return;
+    seen.add(relative(root, zero));
+    copy.push(relative(root, zero));
+  };
   const kindOf = (path: string): "file" | "dir" | null => {
     try {
       if (!existsSync(path)) return null;
@@ -222,7 +231,7 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
         return true;
       }
     }
-    copy.push(rel);
+    take(path, rel);
     return true;
   };
   for (const value of pathWords(argv, cwd)) {
@@ -242,7 +251,7 @@ export function commandFiles(argv: readonly string[], commit: string, facts: Fil
       continue;
     }
     if (facts.ignored(rel)) {
-      copy.push(rel);
+      take(path, rel);
       for (const named of jsonPaths(path)) {
         const p = resolve(cwd, named);
         const r = relative(root, p);
