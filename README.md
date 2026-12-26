@@ -137,7 +137,7 @@ five fights the number means little, and one bad fight can make the average:
 | Alesh | 5 | 2.7% | 0.6% |  | One hit in one fight: whether the combo hooks a Rare Fin is chance, and the log doesn't say what it hooked. ([more](docs/open-problems.md#missed-hits-which-whiffs-the-totals-leave-out-round-49-2026-12-05)) |
 | Camille | 14 | 2.2% | 0.3% |  | Explosions on a slug already dead (Hard 33), and one hit in the same instant as two ultimates, where the log doesn't say which came first. ([more](docs/open-problems.md#gilberta-and-camille-round-63-the-widest-bias-spreads-2026-12-08)) |
 | Perlica | 14 | 2.0% | 0.7% |  | An ultimate that crit where the log doesn't mark it. In one Tower 24 fight Electrification comes out too strong: not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
-| Ardelia | 11 | 1.7% | 0.9% |  | In one fight the ATK that Liino's healing gives: whom the song reaches depends on where they stand. In another one combo hit among several enemies, not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
+| Ardelia | 11 | 1.6% | 0.9% |  | In one fight the ATK that Liino's healing gives: whom the song reaches depends on where they stand. In another one combo hit among several enemies, not understood yet. ([more](docs/open-problems.md#mismatched-kits-avywenna-ardelia-zhuang-fangyi-chen-qianyu-perlica-round-49-2026-12-05)) |
 | Estella | 6 | 1.6% | 1.1% |  | In two of sixteen combos the Type 50 Yinglung set gave fewer stacks than the simulator counts: not understood yet. ([more](docs/open-problems.md#estella-and-akekuri-round-63-estellas-bias-by-kind-akekuris-one-sided-landings-and-resources-2026-12-08)) |
 | Arcane | 71 | 1.6% | 0.6% |  | Bursts, lasers and explosions that land at another moment than in the fight, because time stops hold them and the log doesn't show every stop. One fight comes out too high and another too low; over all fights they even out. ([more](docs/open-problems.md#arcane-round-61-her-one-sided-landings-by-kind-her-bias-spread-2026-12-08)) |
 | Kay | 14 | 1.6% | 0.8% |  | One Nature Burst in one Tower 24 fight that the log doesn't have: not understood yet. The rest is noise. ([more](docs/open-problems.md#replay-only-and-log-only-trigger-landings-series-out-of-order-hits-held-into-combo-slow-downs-round-37-2026-12-03)) |
@@ -193,7 +193,7 @@ Gloomwald's Rage in the boss rush
 | 24, Siege File: Heavy Armor-B (Bonekrusher Siegeknuckles) | 7 | 1.5% | 1.8% |  | no | The boss's guard cuts hits from one side to a fifth, and the log doesn't say from which side a hit came; one fight's bursts come at other moments. ([more](docs/open-problems.md#the-hold-outs-stage-fights-what-round-53-found-2026-12-06)) |
 | 25, Pierced File: Ballista-B (Bonekrusher Ballista) | 6 | 0.9% | 0.9% |  | no | Noise; nothing known. The replay knows the stage's team buff. |
 | 15, Blightshade File: Thunderclap - Brutal (Blitzcrash Blightshade) | 17 | 0.6% | 0.5% |  | yes | Noise; nothing known. |
-| 21, Dominance File: Howler-B (Craghowler) | 13 | 0.3% | 0.4% |  | yes | Noise; nothing known. |
+| 21, Dominance File: Howler-B (Craghowler) | 13 | 0.4% | 0.4% |  | yes | Noise; nothing known. |
 
 <!-- /accuracy:stages -->
 

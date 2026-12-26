@@ -29,7 +29,7 @@ commit, and how many logs got better or worse.
 |---|---|---|---|---|---|---|---|---|
 | Verified (fixtures/) | 6 | 804 | 83.7% | 99.3% | 0.0% | 1.1% | 6 | 1 |
 | Development (fixtures/pending, holdout.json `development`) | 68 | 37836 | 85.0% | 92.0% | 5.3% | 1.2% | 66 | 77 |
-| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 30 | 17413 | 75.6% | 87.0% | 10.3% | 2.8% | 25 | 59 |
+| Hold-out (fixtures/holdout, holdout.json `holdout`; aggregates only) | 30 | 17413 | 75.5% | 87.0% | 10.3% | 2.8% | 25 | 59 |
 | Earlier pending (imported before the hold-out split) | 23 | 11736 | 90.1% | 98.5% | 1.4% | 1.1% | 22 | 45 |
 | Several targets under one enemy id (fixtures/pending, the fixture's `severalTargets`) | 6 | 1430 | 86.6% | 92.9% | 6.6% | 3.2% | 4 | 14 |
 | All but the hold-outs | 103 | 51806 | 86.2% | 93.6% | 4.4% | 1.3% | 98 | 137 |
@@ -51,7 +51,7 @@ their own group (log reconstruction); the By group rows above are unchanged.
 | Verified: stage fights | 2 | 236 | 90.3% | 97.5% | 0.0% | 1.1% | 2 | 0 |
 | Development: kit fights | 36 | 19271 | 88.4% | 94.9% | 3.0% | 0.7% | 36 | 49 |
 | Development: stage fights | 32 | 18565 | 81.6% | 88.9% | 7.7% | 1.9% | 30 | 28 |
-| Hold-out (aggregates only): kit fights | 15 | 6805 | 89.6% | 95.5% | 1.6% | 1.7% | 14 | 16 |
+| Hold-out (aggregates only): kit fights | 15 | 6805 | 89.5% | 95.5% | 1.6% | 1.7% | 14 | 16 |
 | Hold-out (aggregates only): stage fights | 15 | 10608 | 66.6% | 81.4% | 15.9% | 3.9% | 11 | 43 |
 | Earlier pending: kit fights | 12 | 7238 | 90.4% | 99.0% | 0.8% | 1.5% | 11 | 32 |
 | Earlier pending: stage fights | 11 | 4498 | 89.6% | 97.7% | 2.3% | 0.7% | 11 | 13 |
@@ -112,7 +112,7 @@ the same way in every fight skews a team comparison; per skill kind: scripts/pro
 | chr_0021_whiten (Estella) | 6 | 352 | 88.9% | 0.3% | 1 | 1.6% | 1.1% | 1.6% | 1.6% | 19.6% | ad7f 0.8 | 1.6% | 0.0% | +0.3% | −0.5% | 2.3% | 2 of 6 |
 | chr_0022_bounda (Fluorite) | 1 | 56 | 91.1% | 0.0% | 0 | 0.5% | 0.5% | 0.5% | 0.5% | 2.0% | abfd 0.5 | 0.5% | 0.0% | +0.5% | +0.5% | - | 0 of 1 |
 | chr_0024_deepfin (Alesh) | 5 | 234 | 94.4% | 0.0% | 0 | 2.7% | 0.6% | 2.2% | 2.7% | 5.4% | ad7f 1.9 | 0.9% | 2.0% | +0.3% | −0.4% | 1.5% | 1 of 5 |
-| chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.3% | 9.4% | 2 | 1.7% | 0.9% | 1.4% | 1.7% | 8.0% | 9c6e 0.7 | 1.1% | 0.7% | +0.1% | +0.0% | 0.9% | 1 of 11 |
+| chr_0025_ardelia (Ardelia) | 11 | 1470 | 83.3% | 9.4% | 2 | 1.6% | 0.9% | 1.4% | 1.6% | 8.0% | 9c6e 0.7 | 1.1% | 0.7% | +0.1% | +0.0% | 0.9% | 1 of 11 |
 | chr_0026_lastrite (Last Rite) | 10 | 456 | 77.2% | 1.1% | 5 | 0.9% | 0.5% | 1.1% | 1.0% | 34.6% | 9555 0.3 | 0.8% | 0.7% | −0.3% | −0.2% | 0.8% | 0 of 10 |
 | chr_0027_tangtang (Tangtang) | 10 | 2576 | 82.1% | 4.9% | 6 | 3.3% | 1.6% | 2.8% | 2.6% | 33.5% | 94e2 1.1 | 1.5% | 3.9% | −0.1% | −0.4% | 1.9% | 1 of 10 |
 | chr_0028_wulfa (Rossi) | 16 | 3658 | 83.7% | 2.7% | 1 | 0.7% | 0.4% | 0.6% | 0.6% | 61.6% | d572 0.1 | 0.6% | 0.7% | +0.0% | −0.1% | 0.7% | 0 of 16 |
@@ -161,7 +161,7 @@ stages --census`), largest mean first.
 | dung02_minibossrush03_02 | 1 | 0.6% | +0.6% | b657 +0.6% | - |
 | indie_battletower016_ex | 4 | 0.5% | +0.5% | 1d91 +1.0% | - |
 | dung02_bossrush04_03 | 9 | 0.4% | +0.1% | a9d7 -1.1% | - |
-| indie_battletower021_ex | 13 | 0.3% | -0.1% | af7c -0.6% | - |
+| indie_battletower021_ex | 13 | 0.4% | -0.1% | a1aa -0.6% | - |
 | indie_battletower007_ex | 1 | 0.2% | -0.2% | 8f32 -0.2% | - |
 | indie_hard015_s | 2 | 0.2% | +0.2% | 4e36 +0.2% | - |
 | indie_hard002_s | 1 | 0.1% | +0.1% | 92b4 +0.1% | - |
