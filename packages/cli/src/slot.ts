@@ -61,17 +61,32 @@ const mean = (xs: readonly number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.l
 
 // --- The roster ---------------------------------------------------------------------------------------------------
 
+/** What of a build the owner has to name; level, skills and potentials follow their rule for everyone (tests/slot.test.ts). */
+const PARTS = ["weapon", "gear"] as const;
+
 export interface Owned {
   readonly build: Build;
   /** What a reader should know of the build: that it's a default, say. */
   readonly note?: string;
+  /** The parts the owner named: when, and the doc that says so. */
+  readonly confirmed?: { readonly [part in (typeof PARTS)[number]]?: string };
 }
 
-/** The operators of a roster file by id: `{"<name>": {"from": "<scenario or build file beside it>"} | {"build": {…}}}`, each with a `note` or none. */
+/** What of the builds the owner never named, a line for each such part or parts: "weapon and gear: Liino, Typhoeus". */
+export function notConfirmed(builds: readonly { readonly name: string; readonly own: Owned }[]): string[] {
+  const lacking = new Map<string, string[]>();
+  for (const { name, own } of builds) {
+    const parts = PARTS.filter((part) => own.confirmed?.[part] === undefined).join(" and ");
+    if (parts !== "") lacking.set(parts, [...(lacking.get(parts) ?? []), name]);
+  }
+  return [...lacking].map(([parts, names]) => `${parts} not confirmed by the owner: ${names.join(", ")}`);
+}
+
+/** The operators of a roster file by id: `{"<name>": {"from": "<scenario or build file beside it>"} | {"build": {…}}}`, each with a `note` or none, and what the owner `confirmed` of it. */
 export function readRoster(data: GameData, file: string): Map<string, Owned> {
-  const entries = Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, { from?: string; build?: Build; note?: string }>);
+  const entries = Object.entries(JSON.parse(readFileSync(file, "utf8")) as Record<string, { from?: string; build?: Build } & Omit<Owned, "build">>);
   return new Map(
-    entries.map(([name, { from, build, note }]) => {
+    entries.map(([name, { from, build, note, confirmed }]) => {
       if ((from === undefined) === (build === undefined)) throw new Error(`${file}: ${name}: give "from" (a file with the build) or "build"`);
       const problem = build && buildProblem(build);
       if (problem) throw new Error(`${file}: ${name}: ${problem}`);
@@ -79,7 +94,7 @@ export function readRoster(data: GameData, file: string): Map<string, Owned> {
       if (from !== undefined && !existsSync(there)) throw new Error(`${file}: ${name}: there is no file ${there}`);
       const builds = build ? [build] : there.endsWith(".scenario.json") ? readScenario(there).team : [readBuild(there)];
       const id = teamOperator(data, builds.map(({ operator }) => operator), name);
-      return [id, { build: builds.find(({ operator }) => operator === id) as Build, ...(note === undefined ? {} : { note }) }];
+      return [id, { build: builds.find(({ operator }) => operator === id) as Build, ...(note === undefined ? {} : { note }), ...(confirmed === undefined ? {} : { confirmed }) }];
     }),
   );
 }
@@ -360,12 +375,10 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     ranked.map(({ label, list, fights: [one, two] }) => ({ label, list, scenario: one as TimelineScenario, ...(two && { alsoScenario: two }) })),
     { ...play, seeds: TABLE_SEEDS, firstSeed: TABLE_SEED, ...(second && { also: { scenario: second, label: SECOND_START } }) },
   );
+  const standIns = ranked.flatMap(({ row: { who, name } }) => (who === null || who === slot ? [] : [{ name, own: roster.get(who) as Owned }]));
   const noted = new Map<string, string[]>();
-  for (const { who, name } of ranked.map(({ row }) => row)) {
-    const note = who === null || who === slot ? undefined : roster.get(who)?.note;
-    if (note !== undefined) noted.set(note, [...(noted.get(note) ?? []), name]);
-  }
-  const notes = [...noted].map(([note, names]) => `  ${names.join(", ")}: ${note}`);
+  for (const { name, own } of standIns) if (own.note !== undefined) noted.set(own.note, [...(noted.get(own.note) ?? []), name]);
+  const notes = [...[...noted].map(([note, names]) => `${names.join(", ")}: ${note}`), ...notConfirmed(standIns)].map((line) => `  ${line}`);
   const minutes = (of: readonly Row[]) => (of.reduce((sum, { seconds: took }) => sum + took, 0) / 60).toFixed(1);
   const unplayed = rows.filter(({ searched }) => searched.size === 0).map(({ name }) => name);
   const far = rows.filter((row) => row.searched.size > 0 && !near.includes(row)).map(({ name }) => name);
@@ -434,7 +447,7 @@ function earlierLists(out: string, files: readonly string[]): string[] {
 
 /** The folder of a question's lists, made or gone on with. */
 function openFolder(out: string, question: SlotQuestion): void {
-  const asked = JSON.stringify({ ...question, roster: [...question.roster.values()] });
+  const asked = JSON.stringify({ ...question, roster: [...question.roster.values()].map(({ build }) => build) });
   const path = join(out, "asked.json");
   if (existsSync(path) && readFileSync(path, "utf8") !== asked) throw new Error(`${out} has the lists of another question (a file, an operator, a build or the player was another): delete it, or give another --out`);
   mkdirSync(out, { recursive: true });

@@ -27,6 +27,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** examples/roster.json, packages/cli/src/slot.ts, tests/slot.test.ts
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-26-round-135-silent-numbers.md point 3
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 62a8599e (round 147): `confirmed` in examples/roster.json, for the
+  weapon and the gear apart; potentials and dupes follow the owner's rule for all, which tests/slot.test.ts holds.
 
 ## 3. A page's fill can't be stopped by the usual signal
 
@@ -38,6 +40,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** scripts/team-pages.ts, tests/team-pages.test.ts
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-26-round-140-b-a-fill-that-names-its-code-too-late.md point 2
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 0f024977 (round 147): as suggested. No other job that `doneJob` runs
+  plays in its own process.
 
 ## 4. A study's document names a command that doesn't print its numbers
 
@@ -48,6 +52,8 @@ A branch that closes a point adds a line under it: "Closed by <branch>, <commit>
 - **Needs:** docs/review.md
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-26-round-137-failed-dodge.md point 3 (the sentence in docs/review.md)
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 97eb6cc2 (round 147): the sentence stands under the table of which
+  changes are reviewed, since a study's code isn't.
 
 ## 5. A list a search wrote is mended by hand before it is an example
 

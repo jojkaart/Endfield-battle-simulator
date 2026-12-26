@@ -15,7 +15,7 @@ import { readRuleList } from "../packages/cli/src/rules.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
-import { carried, inSlot, marginFor, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
+import { carried, inSlot, marginFor, notConfirmed, readRoster, slotTable, verdictLines, type Owned, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 // The next test file runs in the same worker with the same modules (vitest.config.ts: isolate false), guided.ts holding
@@ -183,6 +183,35 @@ describe("the roster", () => {
       expect([name, build.level, build.gear.length, build.weapon !== null]).toEqual([name, 90, 4, true]);
       for (const piece of build.gear) expect(data.gear[piece.id], `${name}: ${piece.id}`).toBeDefined();
     }
+  });
+
+  it("with the owner's dupes: a 5★ weapon has them all, a 6★ one none but for three", () => {
+    // Estella's is only on the page of her team, as the owner's of 2026-11-14.
+    const one = ["Rossi", "Akekuri", "Estella"];
+    for (const [operator, { build }] of roster) {
+      const name = data.operators[operator]?.name as string;
+      const { rarity } = data.weapons[build.weapon?.id as string] as { rarity: number };
+      if (rarity >= 5) expect([name, build.weapon?.skillLevels]).toEqual([name, [9, 9, rarity === 5 ? 9 : one.includes(name) ? 5 : 4]]);
+    }
+  });
+
+  it("says which weapons and gear the owner named, and which doc has it", () => {
+    const named = (part: "weapon" | "gear") => [...roster].flatMap(([one, { confirmed }]) => (confirmed?.[part] === undefined ? [] : [data.operators[one]?.name])).sort();
+    // To add one: the owner said so, and a doc has the day.
+    expect(named("gear")).toEqual(["Akekuri", "Arcane", "Gilberta", "Mimino", "Rossi", "Si"]);
+    expect(named("weapon")).toEqual(["Akekuri", "Arcane", "Endministrator", "Gilberta", "Kay", "Mimino", "Rossi", "Si"]);
+    for (const [one, { confirmed }] of roster) {
+      for (const said of Object.values(confirmed ?? {})) {
+        const [day, doc] = said.split(", ") as [string, string];
+        expect(day).toMatch(/^2026-\d\d-\d\d$/);
+        expect(readFileSync(join(ROOT, doc), "utf8"), `${doc} on ${data.operators[one]?.name}`).toContain(data.operators[one]?.name);
+      }
+    }
+  });
+
+  it("tells what of a build isn't the owner's", () => {
+    const builds = ["Typhoeus", "Si", "Kay", "Liino"].map((name) => ({ name, own: roster.get(id(name)) as Owned }));
+    expect(notConfirmed(builds)).toEqual(["weapon and gear not confirmed by the owner: Typhoeus, Liino", "gear not confirmed by the owner: Kay"]);
   });
 
   it("an entry gives a file or a build, a build that is one", () => {

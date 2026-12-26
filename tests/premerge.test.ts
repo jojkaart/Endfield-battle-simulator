@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LABELS_CLEAN_SINCE } from "../scripts/test-times.ts";
-import { filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, stepRunOf, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
+import { awaitedNote, awaitedVerdicts, filePassRecords, findPass, GATES, holdKind, locked, missingJournal, namedEstimateMs, preflightProblems, recordPass, REUSED, SHORT_HOLD_MS, slowest, stepRunOf, STEPS, stopsForMain, table, type VitestReport } from "../scripts/premerge.ts";
 import { mainMoved, mainMovedLine, stopForMain } from "../scripts/test-inputs.ts";
 import { codeKey, codeKeyAt, codeMoved, MEASURED_CODE, measuredCode, measureMoved, notMeasured, publishStaged, runMoved, runReads, snapshotsCount, testsNaming, testsOverEveryLog } from "../scripts/snapshots.ts";
 
@@ -34,6 +34,44 @@ describe("a suite's row in the step runs", () => {
     expect(stepRunOf(run, false, { failed: [b], timedOut: [b] })).toEqual({ ...run, ok: false, timeouts: 1, failed: [b] });
     // The re-run of the timed out alone is never one to run again.
     expect(stepRunOf({ ...run, rerun: true }, false, { failed: [b], timedOut: [b] })).toEqual({ ...run, rerun: true, ok: false, failed: [b] });
+  });
+});
+
+// Round 143: 61 of 63 failures were logs whose snapshots weren't regenerated yet, as they can't be at that step.
+describe("premerge --only's failures before snapshots:update", () => {
+  const failed = (file: string, test: string, error: string) => ({ what: `${file} > ${test}`, error });
+  const pending = (log: string) => failed("tests/slow/logs-pending-2.test.ts", `${log} checks as its snapshot says`, "verdict counts or totals moved from the snapshot (by the fit measure better): expected [ 'plain 5 → 6' ] to deeply equal []");
+  const verified = failed("tests/logs.test.ts", "zmdlogs-aa.json is verified, and its verdict counts don't fall behind the snapshot", "total damage error 0.1% → 0.4% (if the change is deliberate): expected 0.4 to be less than or equal to 0.2");
+  const run = (failing: readonly { readonly what: string; readonly error: string }[]) => ({ ended: true, unhandled: [], failing });
+  const kept = { development: ["pending/zmdlogs-bb.json", "zmdlogs-aa.json"], holdouts: 1 };
+  const all = [pending("pending/zmdlogs-bb.json"), pending("hold-out log 7"), verified];
+
+  it("await it where a kept measure has the same logs moved, and the step passes", () => {
+    const awaited = awaitedVerdicts(run(all), kept);
+    expect(awaited).toEqual({ measured: 3, unmeasured: 0, rest: [], passes: true });
+    expect(awaitedNote(awaited)).toBe("3 log(s) await snapshots:update, moved in the kept measure of this code too");
+  });
+
+  it("fail it without such a measure, for a log it hasn't moved, and for more hold-outs than it has", () => {
+    expect(awaitedVerdicts(run(all), undefined)).toMatchObject({ measured: 0, unmeasured: 3, passes: false });
+    expect(awaitedVerdicts(run([...all, pending("pending/zmdlogs-cc.json")]), { ...kept, holdouts: 5 })).toMatchObject({ measured: 3, unmeasured: 1, passes: false });
+    expect(awaitedVerdicts(run([...all, pending("hold-out log 8")]), kept)).toMatchObject({ measured: 3, unmeasured: 1, passes: false });
+  });
+
+  it("are told apart from any other, which fails it: another test, another error of these, a run cut short", () => {
+    const others = [failed("tests/cooldowns-view.test.ts", "names the combo's start", "expected 53.98 to be 53.71"), failed("tests/slow/logs-pending-2.test.ts", "pending/zmdlogs-bb.json checks as its snapshot says", "Cannot read properties of undefined"), failed("tests/logs.test.ts", "zmdlogs-aa.json is verified", "total damage error 3.1%: expected 3.1 to be less than or equal to 1")];
+    const awaited = awaitedVerdicts(run([...all, ...others]), kept);
+    expect(awaited).toEqual({ measured: 3, unmeasured: 0, rest: others, passes: false });
+    expect(awaitedNote(awaited)).toContain("3 other failure(s), named above");
+    expect(awaitedVerdicts({ ...run(all), ended: false }, kept).passes).toBe(false);
+    expect(awaitedVerdicts({ ...run(all), unhandled: ["it broke"] }, kept).passes).toBe(false);
+    expect(awaitedVerdicts(run([]), kept).passes).toBe(false);
+  });
+
+  it("are known by what the tests say", () => {
+    expect(readFileSync("tests/slow/pending.ts", "utf8")).toContain("`verdict counts or totals moved from the snapshot (");
+    const text = readFileSync("tests/logs.test.ts", "utf8");
+    for (const words of ["`verdict counts fell behind the snapshot (", "`total damage error ${was}% → "]) expect(text).toContain(words);
   });
 });
 

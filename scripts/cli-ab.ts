@@ -23,9 +23,12 @@
 //                                                     process per side): per log the CAST and HIT lines that
 //                                                     differ, paired by a HIT's logged hit and a CAST's start and
 //                                                     operator, then counts per log, per rule (this tree's ← the
-//                                                     ref's) and per operator; --summary only the counts, --operator
+//                                                     ref's) and per operator, by skill kind which way its casts went
+//                                                     and by how many frames; --summary only the counts, --operator
 //                                                     only its lines (round 17, the Zhuang Fangyi and Liino report
 //                                                     point 2: a placement rule's false positives before a measure);
+//                                                     then, for hits a kit gives a time after the start of a cast that
+//                                                     moved, the view that compares that time with the logs;
 //                                                     --joins: each HIT's join too (its rule and window: PlacedJoin
 //                                                     rule and by) and each CAST's join rules that refused it
 //                                                     (LoggedCast.notJoined), with a count per join change (this
@@ -82,6 +85,8 @@ import { spawnSync } from "node:child_process";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { rawKitFile } from "@efsim/data";
+import { FPS } from "@efsim/engine";
 import { CASTS_RECORD_ADDED, HOLDS_KEY, outputDiff } from "@efsim/logs";
 import { atCommit, outputInTree, removeAtCommit, treeDataLine } from "./at-commit.ts";
 import { runCommands } from "./test-inputs.ts";
@@ -149,6 +154,7 @@ interface PlacementRecord {
   readonly log: string;
   readonly kind: string;
   readonly t?: number;
+  readonly operator?: string;
   readonly name?: string;
   readonly skill?: string;
   readonly castKind?: string | null;
@@ -306,7 +312,7 @@ export function placementOutputsDiff(was: string, now: string, opts: PlacementOp
   // A diff line's text as the view has it: `~` / `+` / `now:` from this tree's records, `-` / `was:` from the ref's.
   // The fields left out are said only where the comparison would read them (a CAST's refusing rules: --joins).
   const notes = opts.joins ? common.notes : [];
-  return [...notes, ...placementDiff(x.text, y.text, opts)].map((l) => {
+  return [...notes, ...placementDiff(x.text, y.text, { timedHits: timedHitsOf([...a, ...b]), ...opts })].map((l) => {
     const m = /^(~ |\+ |- | {4}was: | {4}now: )(.*)$/.exec(l);
     if (!m) return l;
     const [prefix, rest] = [m[1] as string, m[2] as string];
@@ -316,11 +322,81 @@ export function placementOutputsDiff(was: string, now: string, opts: PlacementOp
   });
 }
 
-/** A CAST line's rule ("anchor", "window", …: the bracket logcasts.ts choose writes), operator and skill. */
-function castFacts(line: string): { readonly rule: string; readonly operator: string; readonly skill: string } | null {
-  const m = /^\s*[0-9.]+\s+CAST\s+(.+?) (\S+) \([a-z]+\).*?(?:\[(\w+)[:\]]|$)/.exec(line);
-  return m ? { operator: (m[1] as string).trim(), skill: m[2] as string, rule: m[3] ?? "-" } : null;
+/** A CAST line's start (s), rule ("anchor", "window", …: the bracket logcasts.ts choose writes), operator, skill and kind. */
+interface CastFacts {
+  readonly t: number;
+  readonly rule: string;
+  readonly operator: string;
+  readonly skill: string;
+  readonly kind: string;
 }
+
+function castFacts(line: string): CastFacts | null {
+  const m = /^\s*([0-9.]+)\s+CAST\s+(.+?) (\S+) \(([a-z]+)\).*?(?:\[(\w+)[:\]]|$)/.exec(line);
+  return m ? { t: Number(m[1]), operator: (m[2] as string).trim(), skill: m[3] as string, kind: m[4] as string, rule: m[5] ?? "-" } : null;
+}
+
+/** A cast as the two sides have it; null: that side has none. */
+interface MovedCast {
+  readonly was: CastFacts | null;
+  readonly now: CastFacts | null;
+}
+
+/** A cast gone at one start and new at another, of one operator and skill, is one that moved: the nearest two first. */
+function pairedCasts(casts: readonly MovedCast[]): MovedCast[] {
+  const [gone, added] = [casts.filter((c) => !c.now), casts.filter((c) => !c.was)] as [{ was: CastFacts }[], { now: CastFacts }[]];
+  const pairs = gone.flatMap((from) => added.filter(({ now }) => now.operator === from.was.operator && now.skill === from.was.skill).map((to) => ({ from, to })));
+  const used = new Set<object>();
+  const moved = pairs.sort((a, b) => Math.abs(a.to.now.t - a.from.was.t) - Math.abs(b.to.now.t - b.from.was.t)).flatMap(({ from, to }) => {
+    if (used.has(from) || used.has(to)) return [];
+    used.add(from).add(to);
+    return [{ was: from.was, now: to.now }];
+  });
+  return [...moved, ...casts.filter((c) => !used.has(c))];
+}
+
+/** Which way casts went and how far: "113 sooner (median 8 frames), 1 later (median 3 frames), 2 at the same start, 1 gone". */
+function directionWords(casts: readonly MovedCast[]): string {
+  const by = casts.flatMap(({ was, now }) => (was && now ? [(now.t - was.t) * FPS] : []));
+  const words = (of: readonly number[], way: string) => {
+    const far = of.map(Math.abs).sort((a, b) => a - b);
+    return far.length ? [`${far.length} ${way} (median ${Math.round(far[far.length >> 1] as number)} frames)`] : [];
+  };
+  const count = (n: number, what: string) => (n ? [`${n} ${what}`] : []);
+  return [
+    ...words(by.filter((x) => x < 0), "sooner"),
+    ...words(by.filter((x) => x > 0), "later"),
+    ...count(by.filter((x) => x === 0).length, "at the same start"),
+    ...count(casts.filter((c) => !c.was).length, "new"),
+    ...count(casts.filter((c) => !c.now).length, "gone"),
+  ].join(", ");
+}
+
+/** By operator's name and short skill id, the kit triggers that deal hits a time after such a cast's start. */
+function timedHitsOf(records: readonly PlacementRecord[]): NonNullable<PlacementOpts["timedHits"]> {
+  const operators = new Map(records.flatMap((r) => (r.kind === "CAST" && r.operator && r.name ? [[r.name, r.operator] as const] : [])));
+  return (name, skill) => {
+    const operator = operators.get(name);
+    let triggers: readonly TimedTrigger[];
+    try {
+      triggers = (operator === undefined ? [] : (rawKitFile(operator).raw["triggers"] ?? [])) as readonly TimedTrigger[];
+    } catch {
+      // An operator without a kit.
+      return [];
+    }
+    return triggers.filter((x) => x.on.event === "cast" && x.on.skills?.some((id) => short(id) === skill) && x.delay && x.do.some((action) => action.kind === "hits")).map(({ id }) => id);
+  };
+}
+
+interface TimedTrigger {
+  readonly id: string;
+  readonly on: { readonly event: string; readonly skills?: readonly string[] };
+  readonly delay?: number;
+  readonly do: readonly { readonly kind: string }[];
+}
+
+/** So many logs a view replays outside the lock. */
+const LOGS_AT_ONCE = 10;
 
 /** A HIT line's operator (the words before its event id). */
 const hitOperator = (line: string) => /^\s*[0-9.]+\s+HIT\s+(.+?) \S+ \d+ → /.exec(line)?.[1]?.trim() ?? "?";
@@ -343,6 +419,9 @@ export function placementDiff(was: string, now: string, opts: PlacementOpts = {}
   const joins = new Map<string, number>();
   const ops = new Map<string, { casts: number; hits: number }>();
   const op = (name: string) => ops.get(name) ?? (ops.set(name, { casts: 0, hits: 0 }).get(name) as { casts: number; hits: number });
+  const movedCasts: MovedCast[] = [];
+  /** By trigger, the logs where a cast it times its hits from moved. */
+  const timed = new Map<string, Set<string>>();
   for (const [id, text] of b) {
     const before = a.get(id);
     if (before === undefined) {
@@ -361,7 +440,7 @@ export function placementDiff(was: string, now: string, opts: PlacementOpts = {}
     if (!kept.length) continue;
     lines = kept.flat();
     let hits = 0;
-    const casts: { was: ReturnType<typeof castFacts>; now: ReturnType<typeof castFacts> }[] = [];
+    const casts: MovedCast[] = [];
     for (const g of kept) {
       if (/\bCAST\b/.test(g[0] as string)) {
         const was = g.find((l) => /^ {4}was: |^- /.test(l));
@@ -375,16 +454,10 @@ export function placementDiff(was: string, now: string, opts: PlacementOpts = {}
         if (jw !== jn) joins.set(`${jn ?? "no join"} ← ${jw ?? "no join"}`, (joins.get(`${jn ?? "no join"} ← ${jw ?? "no join"}`) ?? 0) + 1);
       }
     }
-    // A cast gone at one start and new at another, of one operator and skill: one cast moved.
-    const paired: typeof casts = [];
-    for (const c of casts) {
-      const twin = c.now && !c.was ? paired.find((p) => p.was && !p.now && p.was.operator === c.now?.operator && p.was.skill === c.now?.skill) : c.was && !c.now ? paired.find((p) => p.now && !p.was && p.now.operator === c.was?.operator && p.now.skill === c.was?.skill) : undefined;
-      if (twin) {
-        twin.was ??= c.was;
-        twin.now ??= c.now;
-      } else paired.push({ ...c });
-    }
+    const paired = pairedCasts(casts);
+    movedCasts.push(...paired);
     for (const c of paired) {
+      if (c.now && c.now.t !== c.was?.t) for (const trigger of opts.timedHits?.(c.now.operator, c.now.skill) ?? []) timed.set(trigger, (timed.get(trigger) ?? new Set()).add(id.slice(8, 12)));
       const k = `${c.now?.rule ?? "gone"} ← ${c.was?.rule ?? "new"}${c.now && c.was && c.now.skill === c.was.skill ? " (same skill)" : ""}`;
       rules.set(k, (rules.get(k) ?? 0) + 1);
       op((c.now ?? c.was)?.operator ?? "?").casts++;
@@ -400,25 +473,39 @@ export function placementDiff(was: string, now: string, opts: PlacementOpts = {}
   const reading = opts.tests ? opts.tests(moved) : [];
   const testLines = opts.tests ? (reading.length ? [`Tests naming these logs (${reading.length}: a placement change can move what one pins in a log whose verdicts stay, round 49's 9a80; run them before premerge):`, ...runCommands(reading).map((l) => `  ${l}`)] : ["Tests naming these logs: none"]) : [];
   const sorted = (m: Map<string, number>) => [...m].sort((x, y) => y[1] - x[1]);
+  const kindsOf = (name: string) => {
+    const own = movedCasts.filter((c) => (c.now ?? c.was)?.operator === name);
+    const kinds = [...new Set(own.map((c) => (c.now ?? c.was)?.kind))];
+    return kinds.map((kind) => own.filter((c) => (c.now ?? c.was)?.kind === kind)).sort((x, y) => y.length - x.length).map((of) => `      ${(of[0]?.now ?? of[0]?.was)?.kind}: ${directionWords(of)}`);
+  };
+  const timedLogs = [...new Set([...timed.values()].flatMap((logs) => [...logs]))];
+  const timedLines = timed.size
+    ? [
+        `Hits a kit gives a time after the start of a cast that moved (${timedLogs.length} log(s)${timedLogs.length > LOGS_AT_ONCE ? `, ${LOGS_AT_ONCE} of them here` : ""}): a time that fitted the old starts may be wrong by as much. Do the logged hits come when the kit says?`,
+        `  npm run -s efsim -- zmdlogs landings ${timedLogs.slice(0, LOGS_AT_ONCE).join(" ")} --firings "${[...timed.keys()].join("|")}"`,
+      ]
+    : [];
   return [
     `Logs whose placement differs (${perLog.length} of ${b.size}):`,
     ...perLog,
     "By rule (a cast that differs, paired by its start or as one operator's same skill gone at one start and new at another: this tree's rule ← the ref's; new / gone: on one side only; `-`: no rule, the key names one skill):",
     ...sorted(rules).map(([k, n]) => `  ${String(n).padStart(4)}  ${k}`),
     ...(joins.size ? ["By join (a HIT whose join's rule or window differs, --joins: this tree's ← the ref's; `-`: no rule, stage 4's delayed or reach):", ...sorted(joins).map(([k, n]) => `  ${String(n).padStart(4)}  ${k}`)] : []),
-    "By operator (casts and HIT lines that differ):",
-    ...[...ops].sort((x, y) => y[1].casts + y[1].hits - (x[1].casts + x[1].hits)).map(([name, c]) => `  ${name.padEnd(16)} ${String(c.casts).padStart(4)} casts ${String(c.hits).padStart(5)} hits`),
+    "By operator (casts and HIT lines that differ; by skill kind which way the casts went. A kind the change isn't about follows another cast):",
+    ...[...ops].sort((x, y) => y[1].casts + y[1].hits - (x[1].casts + x[1].hits)).flatMap(([name, c]) => [`  ${name.padEnd(16)} ${String(c.casts).padStart(4)} casts ${String(c.hits).padStart(5)} hits`, ...kindsOf(name)]),
+    ...timedLines,
     ...testLines,
     ...(opts.summary ? [] : ["", ...detail]),
   ];
 }
 
-/** placementDiff's options: --summary, --operator, --joins, and the tests naming a moved log (main passes testsNamingLogs). */
+/** placementDiff's options: --summary, --operator, --joins, the tests naming a moved log (main passes testsNamingLogs), and timedHitsOf's answer for an operator's name and a skill. */
 export interface PlacementOpts {
   readonly summary?: boolean;
   readonly operator?: string;
   readonly joins?: boolean;
   readonly tests?: (logs: readonly string[]) => readonly string[];
+  readonly timedHits?: (operator: string, skill: string) => readonly string[];
 }
 
 /**

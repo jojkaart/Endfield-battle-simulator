@@ -89,7 +89,8 @@ often hundreds of hits before the first wrong one.
 
 A rule kept from the round: the driver says what the log shows, and the placement read from it, never what the old engine
 worked out. An input gets a log that loses something without it (tests/slow/watched-inputs.test.ts, watched-cases.test.ts),
-or it goes.
+or it goes. Each line of the driver that takes something from the old replay is listed with why in
+tests/old-replay-readers.test.ts.
 
 ## 4. Each thing it is told
 

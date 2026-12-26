@@ -25,6 +25,8 @@ Two points, by what they cost me.
 - **Weight:** 1
 - **Why it helps:** every placement rule moves followers and every kit time that was fitted on the old starts. The next
   one is read from the same summary.
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 7ca88e4a (round 147): as suggested, the trigger's hits by the kit's
+  own delay.
 
 ## 2. `premerge --only test,logs` before the last measure is red for every change that moves a log
 
@@ -43,6 +45,8 @@ Two points, by what they cost me.
 - **Weight:** 2
 - **Why it helps:** the run is there to name every real failure at once, and today two of them stand among 61 that aren't.
   The risk is calling a real one stale; asking for the measure's own verdict, not just "it is a snapshot test", keeps that out.
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 23958734 (round 147): as suggested; a log's name is held against the
+  measure's, a hold-out only by their number.
 
 ## What worked well
 

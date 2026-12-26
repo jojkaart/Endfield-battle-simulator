@@ -4,8 +4,9 @@
 //
 // Five minutes and more, in background mode:
 //   npx vitest run --config vitest.logs.config.ts tests/slow/lean-mutations.test.ts --reporter=default --reporter=./scripts/vitest-progress.ts
-// and with EFSIM_LEAN_PLACES='<regexp>' before it, some seconds: only the places it matches, as `triggers\[\]\.cooldown`,
-// those listed below too, and which of them have no other value to try.
+// and with EFSIM_LEAN_PLACES='<regexp>' before it, some seconds: only the places it matches, as `triggers\[\]\.cooldown`.
+// It fails as the whole run would, and prints which of them are among those listed below or have no other value to try.
+// lint:changed runs it so for what a change adds to the core's border.
 // scans: packages/lean/
 import { expect, it } from "vitest";
 import { resolveRuleList } from "@efsim/engine";
@@ -73,12 +74,13 @@ it("changes a fight with every entry of its tables but the listed ones", () => {
   const told = (of: readonly string[]) => of.map((place) => tried.get(place));
   if (ASKED !== undefined) {
     const all = new Set(places.flatMap((x) => [...x.keys()]));
-    expect(all.size, `places that ${ASKED} matches`).toBeGreaterThan(0);
-    expect({ unseen: told(unseen), untried: [...all].filter((place) => !tried.has(place)) }).toEqual({ unseen: [], untried: [] });
-    return;
+    const listed = told(unseen.filter(isListed));
+    const untried = [...all].filter((place) => !tried.has(place));
+    process.stdout.write([`${all.size} place(s) match ${ASKED}`, ...listed.map((place) => `listed as seen in no fight: ${place}`), ...untried.map((place) => `no other value to try: ${place}`)].map((line) => `lean-mutations: ${line}\n`).join(""));
   }
-  expect(tried.size).toBeGreaterThan(250);
   expect(told(unseen.filter((place) => !isListed(place)))).toEqual([]);
+  if (ASKED !== undefined) return;
+  expect(tried.size).toBeGreaterThan(250);
   expect(UNSEEN.filter(([known]) => !unseen.some((place) => known.test(place)))).toEqual([]);
 });
 

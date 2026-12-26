@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { againDetail, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, restLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
+import { againDetail, borderEntries, borderPlaces, brokenExamples, budgetedTests, budgetWords, changedKitIds, closingLines, eslintSummary, examplesDue, failingDetail, restLines, fixtureDataStep, helperReachLines, inPaths, journalNote, judged, keepRecord, lintArgs, logReachLine, moveSources, namesTests, ownTest, planningReach, recordedFiles, registryRuns, rerunLine, runErrors, typeErrorsIn, vitestWithRerun, type VitestRunner } from "../scripts/lint-changed.ts";
 import type { RunRecord } from "../scripts/vitest-progress.ts";
 import { fixtureDataOffenders, takersOf } from "../scripts/fixture-data-scan.ts";
 import { missingJournal } from "../scripts/premerge.ts";
@@ -20,6 +20,50 @@ const ROOT = resolve(import.meta.dirname, "..");
 describe("lint:changed's kit chooses", () => {
   it("reads the ids of the changed operator and equipment kit files", () => {
     expect(changedKitIds(["packages/data/kits/operators/chr_0035_liino.json", "packages/data/kits/equipment/suit_agi01.json", "packages/data/kits/README.md", "packages/data/kits/operators/chr_9999_gone.json", "scripts/x.ts"])).toEqual(["chr_0035_liino", "suit_agi01"]);
+  });
+});
+
+describe("lint:changed's check of what a change hands the lean core", () => {
+  const rust = [
+    "#[derive(Deserialize)]",
+    '#[serde(deny_unknown_fields, rename_all = "camelCase")]',
+    "pub struct Hold {",
+    "    /// Says how long: so many frames.",
+    "    pub all_of_it: Frame,",
+    "    #[serde(default)]",
+    "    by: Option<OperatorId>,",
+    "}",
+    "",
+    "struct Own {",
+    "    unread: Frame,",
+    "}",
+    "",
+    "#[derive(Clone, Deserialize)]",
+    "enum What {",
+    "    Calm,",
+    "    ChangeAll(Hold),",
+    "    Lasts {",
+    "        for_ever: bool,",
+    "    },",
+    "}",
+    "",
+  ].join("\n");
+
+  it("finds the fields and the variants that hold something, by their names in JSON", () => {
+    expect(borderEntries(rust)).toEqual(["Hold.allOfIt", "Hold.by", "What.changeAll", "What.lasts", "What.forEver"]);
+  });
+
+  it("finds those of the core's own sources", () => {
+    const entries = ["border.rs", "model.rs", "watched.rs"].flatMap((file) => borderEntries(readFileSync(join(ROOT, "packages/lean/core/src", file), "utf8")));
+    for (const entry of ["Order.endState", "Player.watched", "Model.fightFrames", "SeenCast.byItself", "What.staggered", "What.stops"]) expect(entries).toContain(entry);
+    expect(entries).not.toContain("Report.buffs");
+  });
+
+  it("asks for the places of the new ones, not of a type that moved to another file", () => {
+    expect(borderPlaces([rust, ""], ["", rust])).toBeUndefined();
+    const more = rust.replace("    by:", "    by_whom: OperatorId,\n    by:").replace("    Lasts {", "    Ends(Frame),\n    Lasts {");
+    expect(borderPlaces([rust], [more])).toBe("\\.(byWhom|ends)\\b");
+    expect(new RegExp(borderPlaces([rust], [more]) as string).test(".by.watched[][].hold.byWhom")).toBe(true);
   });
 });
 

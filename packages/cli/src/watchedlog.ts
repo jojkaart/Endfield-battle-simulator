@@ -23,7 +23,7 @@ export interface WatchedLog {
 }
 
 type MadeCast = EngineCheck["replay"]["made"][number]["cast"];
-type ReplayedCast = Pick<MadeCast, "operator" | "landings"> & Partial<MadeCast>;
+type ReplayedCast = Pick<MadeCast, "operator" | "landings"> & Partial<Pick<MadeCast, "kind" | "teammate" | "chanceJumps" | "cutAt" | "whiffs" | "expires">>;
 type PlacedHit = ReplayedCast["landings"][number];
 interface PlacedCast {
   readonly cast: ReplayedCast;
