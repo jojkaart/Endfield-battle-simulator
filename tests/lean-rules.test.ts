@@ -882,6 +882,12 @@ describe("a fight somebody watched", () => {
     expect([layers(), layers(40)]).toEqual([1, 2]);
   });
 
+  it("tells the triggers on a Stagger whose hit was seen to break the bar", () => {
+    const kit: Kit = { skills: { strike }, buffs: [raises("after", 0.5, { duration: 99 })], triggers: [when("after", { event: "staggered" }, gives("after"))] };
+    const layers = (by: "a" | "b") => watch({ a: kit, b: { skills: { strike } } }, (is) => [[10, is.staggered(by)]]).state.buffs.active.length;
+    expect([layers("a"), layers("b")]).toEqual([1, 0]);
+  });
+
   it("stops the world's clock for so long, or everyone's", () => {
     const kit: Kit = { skills: { two }, buffs: [raises("one", 0.5, { duration: 1 })], triggers: [when("one", onCast("battle"), gives("one"))] };
     const lands = (all: boolean, frames = 10) => {
