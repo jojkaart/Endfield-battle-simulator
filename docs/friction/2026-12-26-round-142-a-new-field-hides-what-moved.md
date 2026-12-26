@@ -20,6 +20,11 @@ Two points, by what they cost me.
 - **Files:** scripts/lean-same.ts, tests/lean-tools.test.ts
 - **Why it helps:** whoever adds a field to an event or to the state asks this question, and today the answer is a
   patched core or a guess from the list of parts.
+- **Closed by** worktree-agent-ab41b9d6286f873eb, 08572228 (round 147): an event's fields were covered by the
+  round-138 report's point 3; the line now also says in how many fights the new field isn't empty. A field with a
+  value and nothing else changed is still "the same": it is counted there. Against d3b2a76b it says 26 random lists
+  and 36 made-up fights moved, as the patched core did, and one of each more for a field of the scheduled burst that
+  was called something else.
 
 ## 2. The made-up kits have few of a trigger's options, and adding one loses their pinned seeds
 

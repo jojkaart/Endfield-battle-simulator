@@ -4,9 +4,47 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 505 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 506 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 147: checks that say which way, which log and whose build
+
+**Goal** (agent B): the points on the checking tools in the reports of
+[round 138](friction/2026-12-26-round-138-an-answer-told-to-its-own-check.md),
+[142](friction/2026-12-26-round-142-a-new-field-hides-what-moved.md) and
+[143](friction/2026-12-26-round-143-moved-casts-with-no-direction.md), and points 2, 3 and 4 of
+[the backlog](friction/2026-12-26-backlog-after-round-140.md). Under each stands how it was closed.
+
+**Done.**
+
+- **The old replay is no quiet input of the core's check.** A test lists every line of the driver's files that reads
+  it, each with why.
+- **A new entry of the core's border** is asked by `lint:changed` whether it matters in a fight, not first by premerge.
+- **`lean.ts same` compares field by field.** What only one version tells is named, with the number of fights and of
+  those where it isn't empty. On round 142's change it now says by itself what took a patched core: 26 random lists and
+  36 made-up fights moved. One more of each differs because a field of the scheduled burst got another name.
+- **`cli-ab --placement --summary`** says by skill kind how many casts start sooner or later and by how much, and prints
+  the `zmdlogs landings` command that checks what a kit times from them. On round 143's change: Si's combo 113 sooner,
+  9 frames in the median; the three battle skills beside it only followed.
+- **`premerge --only`** counts the logs that differ from their snapshots apart, names what else failed, and passes where
+  a kept measure of the commit has the same logs moved. The whole premerge judges as before.
+- **examples/roster.json has `confirmed`**: which weapon and gear the owner named, on which day and in which doc.
+  `efsim slot` says of every other build that it isn't confirmed.
+- **A page's fill stops at SIGTERM**: it played in the process that listens for the signal.
+- docs/review.md: each command a study names is run, and the study's numbers found in it, before it is handed in.
+
+**Decisions.** `premerge --only` asks for the measure's verdict, never only "it is a snapshot test", so a change that
+moves logs is measured before that run. A log is held against the measure by its name, a hold-out by their number
+alone. In `same`, a new field with a value is counted, no difference: the parts only one version tells were that already.
+
+**The docs say more of the owner's builds than the roster marks**; it marks only what this round's brief lists:
+
+- Estella's gear and JET 9/9/5 are "the owner's" on her team's page and in the entries of 2026-11-14 and 2026-11-15.
+- The Endministrator's gear is one "the owner reported" on 2026-12-20, its Push Knives a reading.
+- The scenario of Si's team still calls Mimino's pieces, plain and not T1, "not confirmed".
+
+**Left.** The owner's word on those three.
 
 ## 2026-12-26: Round 146: combos pressed without an icon are the log's dating
 
@@ -310,35 +348,3 @@ squad_atk is no state a player sees. It takes only shown ones.
 **Not built.** Copies without CLAUDE.md (their suite's link checks read it),
 `refresh --from-copy`, a "cuts" column for the ladder (a rung that cuts more
 isn't on it) or for `rules <a> <b>`.
-
-## 2026-12-26: Round 140, B: a broken timeline taken from the team's lists, a page filled only where it changed
-
-**Goal:** the friction points of rounds 134 to 139 on examples, team pages and
-documents, each the simplest thing that settles it.
-
-- **`efsim repair` plays the team's rule lists too** (16 seeds, three reactions) and
-  keeps the best run where a repaired timeline deals less, or where one that still
-  plays deals over 1% less. The probe that did this apart is gone. Over the examples
-  with a list it raised three 60 s timelines: Ink Melt from zero +20.7%,
-  Typhoeus-Perlica +2.1%, from zero +7.1%. The two Estella ones gain under 1% and
-  Ink Melt's full one is better than its list's: left.
-- **`gamedata find` says what is near** where it finds nothing: how many there are
-  without the filters, or the types with that text in their name; a field asked for
-  is printed whatever it holds. "None" had been taken for an answer.
-- **A page's fill plays only new cases.** What a case came to is kept in measure's
-  answer cache, under all code of packages/, the data, and the case's list, team,
-  player and seeds. Any edit of code voids all of it: judging which edit matters
-  would be the way to a wrong "still today's". Typhoeus-Perlica's page: 5 min 12 s,
-  then 2 s. A 60 s total is played, not read from a snapshot that may be old
-  (round 135: old totals written into the Estella page).
-- **A fill says first** when the branch moves fights and test files have no pass at
-  the code it plays, and goes on. docs/review.md names where fixes start again.
-- **Documents:** a prototype's worse cases in a plan, where two plays of one fight
-  part, what the logs say of the order inside a frame, `efsim slot` after a changed
-  build.
-
-**Not done:** of round 135's point 6 only what `repair` brings. A found list's
-`$schema` path and its old "Found by" sentence are written in guided.ts and rules.ts
-of the CLI, the other agent's files this round. Nor does snapshots:update's
-preflight ask for the suites' pass (round 134's point 4): the fill is the long run,
-and a second place to say it would only repeat it.

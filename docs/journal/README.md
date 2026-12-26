@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-26: Round 147: checks that say which way, which log and whose build](2026-12-26-18-round-147-checks-that-say-which-way-which-log-and-whose.md)
 - [2026-12-26: Round 146: combos pressed without an icon are the log's dating](2026-12-26-17-round-146-combos-pressed-without-an-icon-are-the-log-s.md)
 - [2026-12-26: Round 142: a status's own crit is heard, in both engines](2026-12-26-16-round-142-a-status-s-own-crit-is-heard-in-both-engines.md)
 - [2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming](2026-12-26-15-round-144-the-typhoeus-teams-fast-lists-by-a-plainer-start.md)
