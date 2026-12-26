@@ -774,7 +774,6 @@
         }
       },
       "delay": 61,
-      "detached": true,
       "launch": 17,
       "skill": "chr_0038_purrche_combo_skill",
       "do": [
@@ -1050,7 +1049,6 @@
         ]
       },
       "delay": 265,
-      "detached": true,
       "launch": 221,
       "skill": "chr_0038_purrche_combo_skill",
       "do": [
@@ -1326,7 +1324,6 @@
         ]
       },
       "delay": 325,
-      "detached": true,
       "launch": 281,
       "skill": "chr_0038_purrche_combo_skill",
       "do": [
@@ -1786,7 +1783,6 @@
       "by": "self",
       "skill": "chr_0038_purrche_ultimate_skill",
       "delay": 138,
-      "detached": true,
       "launch": 138,
       "do": [
         {

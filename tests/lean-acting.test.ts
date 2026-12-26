@@ -334,7 +334,7 @@ describe("whom the player controls", () => {
 
   it("counts for a cast's hits as it began, whoever is controlled when they land", () => {
     const ofWhom = { if: { controlled: true }, then: 2, else: 1 } as const;
-    const slow: Act = { kind: "battle", hits: [{ at: 40, detached: true, poise: 10, poiseControlledOnly: true, sp: ofWhom, extraScale: [{ if: { controlled: true }, value: 3 }] }] };
+    const slow: Act = { kind: "battle", hits: [{ at: 40, launch: 0, poise: 10, poiseControlledOnly: true, sp: ofWhom, extraScale: [{ if: { controlled: true }, value: 3 }] }] };
     const mine = raises("mine", 1, { modifiers: [{ zone: "damageBonus", value: 1, if: { controlled: true } }] });
     const { landed } = play({ a: { skills: { slow }, buffs: [mine], triggers: [when("mine", onCast("battle"), gives("mine"))] }, b: { skills: { slow, takes } } }, [[0, "a.slow"], [1, "b.slow"], [20, "b.takes"]]);
     // Three times a hit that is twice as strong; its SP and Stagger, which only a.slow gives, are the engine's.
@@ -342,7 +342,7 @@ describe("whom the player controls", () => {
   });
 
   it("is asked by a trigger on a Final Strike as that lands", () => {
-    const strikes: Act = { kind: "basic", hits: [{ at: 40, detached: true, finalStrike: true }], timing: { inputMap: ["none"] } };
+    const strikes: Act = { kind: "basic", hits: [{ at: 40, launch: 0, finalStrike: true }], timing: { inputMap: ["none"] } };
     const heard = hits("more", { event: "hit", finalStrike: true }, { by: "controlled" });
     const more = (presses: readonly (readonly [number, string])[]) => framesOf(play({ a: { skills: { strikes, none }, triggers: [heard] }, b: { skills: { strikes, takes } } }, presses, { durationFrames: 90 }).landed, "more").length;
     expect(more([[0, "a.strikes"]])).toBe(1);
@@ -513,7 +513,7 @@ describe("a hit", () => {
     const field: Act = { kind: "battle", hits: [{ at: 40, launch: 10, world: true }, { at: 41, launch: 10 }] };
     const ofField = { kind: "hits", world: true, hits: [hitOf("trigger's", { frames: [42] })] } as const;
     const own = hits("own", onCast("battle"));
-    const kit: Kit = { skills: { field, none, burst: { ...standsStill(30), beside: true } }, triggers: [when("field", onCast("battle"), ofField, { skill: "a.none" }), { ...own, delay: 43, detached: true }] };
+    const kit: Kit = { skills: { field, none, burst: { ...standsStill(30), beside: true } }, triggers: [when("field", onCast("battle"), ofField, { skill: "a.none" }), { ...own, delay: 43 }] };
     expect(lands(kit, [[0, "a.field"], [20, "a.burst"]])).toEqual([["2", 41], ["own", 43], ["1", 70], ["trigger's", 72]]);
     expect(lands(kit, [[0, "a.field"], [5, "a.burst"]])).toEqual([["1", 40], ["2", 41], ["own", 43], ["trigger's", 72]]);
   });

@@ -123,7 +123,6 @@
       "on": { "event": "cast", "skills": ["chr_0033_camille_combo_skill"] },
       "by": "self",
       "delay": 48,
-      "detached": true,
       "launch": 47,
       "skill": "chr_0033_camille_combo_skill",
       "do": [
@@ -173,7 +172,6 @@
       "on": { "event": "cast", "skills": ["chr_0033_camille_combo_skill_2"] },
       "by": "self",
       "delay": 71,
-      "detached": true,
       "launch": 70,
       "skill": "chr_0033_camille_combo_skill_2",
       "do": [{ "kind": "heal", "target": "self", "healKind": "combo", "if": { "talentAtLeast": [0, 1] } }],

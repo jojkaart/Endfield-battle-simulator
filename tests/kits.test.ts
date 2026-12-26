@@ -8,9 +8,9 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { compileSkill, loadGameData, matchSkill, rawKitFile } from "@efsim/data";
+import { compileSkill, loadGameData, loadOperatorKitFile, matchSkill, rawKitFile } from "@efsim/data";
 import { canonicalJson as canonical } from "@efsim/cli";
 import { Snapshot, UPDATING } from "./snapshot.ts";
 
@@ -139,8 +139,12 @@ describe("when a hit leaves its cast (KitHit.launch, kitMatch.ts hitFacts; round
     expect(launchIn("chr_0017_yvonne", "normal_skill", "bomb")).toBe(5);
   });
 
-  it("is known of every hit a cut of its cast can leave", () => {
-    const unknown = Object.values(operators).flatMap((kit) => (kit?.skills ?? []).flatMap((s) => s.hits.filter((h) => h.detached && h.launch === undefined).map((h) => `${s.skillId}/${h.id}`)));
-    expect(unknown).toEqual([]);
+  it("is asked for where neither the kit nor the data says it", () => {
+    const { file, raw } = rawKitFile("chr_0003_endminf");
+    const kit = structuredClone(raw) as { skills: { hits: { id: string; launch?: null }[] }[] };
+    const shatter = kit.skills.flatMap((s) => s.hits).find((h) => h.id === "shatter");
+    expect(shatter?.launch).toBeNull();
+    delete shatter?.launch;
+    expect(() => loadOperatorKitFile(data, basename(file), kit)).toThrow(/hit shatter: another file deals it, and the data doesn't say when that leaves the cast/);
   });
 });

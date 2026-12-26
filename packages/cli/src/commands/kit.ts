@@ -71,7 +71,7 @@ function hitLine(h: KitHit, indent = "      "): string {
     ...(h.energy !== undefined ? [`energy ${valueWords(h.energy)}`] : []),
     ...(h.poise !== undefined ? [`poise ${JSON.stringify(h.poise)}${h.poiseControlledOnly ? " (controlled only)" : ""}`] : []),
     ...(h.enemyDelay !== undefined ? [`lands ${h.enemyDelay} frames after (enemyDelay)`] : []),
-    ...(h.detached ? ["detached"] : []),
+    ...(h.launch !== undefined ? [`out at ${[h.launch].flat().join(",")}`] : []),
     ...(h.world ? ["on the world's clock (an entity's ticks: a `hit` trigger on its skill fires on each)"] : []),
     ...(h.finalStrike ? ["final strike"] : []),
     ...(h.if !== undefined ? [`if ${pred(h.if)}`] : []),

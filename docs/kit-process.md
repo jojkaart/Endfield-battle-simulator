@@ -22,7 +22,7 @@ sets they use), in phases that repeat until nothing is missing:
 5. **Kits:** write or update the batch's kits (now mostly data), verify
    them against the logs, then the [pattern review](kit-abstractions.md#repeating-the-review).
    Leave out what the loader takes from the compiled SkillData (frames,
-   count, events, factor, element, poise, detached, energy, team energy,
+   count, events, factor, element, poise, launch, energy, team energy,
    energy blocks: [design.md](design/data.md#skills-and-buffs-from-skilldata--buffdata),
    "Kits and the game data"); `efsim kit-trim --write` removes what was
    written anyway. A value that differs from the data's on purpose is
@@ -71,10 +71,10 @@ steps before and after): add its line to
 `scripts/probes/timing/flight-times.ts`, and
 
 - where casts of several logs agree on a flight, write the landing in
-  `frames`, with `detached: true` (the loader fills the data's `launch`), the
-  hit's `events`, `element`, `factor` and `poise` (off the data's frame the
-  loader fills none of them, and doesn't say so for all), `dataOverride.frames`
-  with the reason, and the casts, logs, median and quarters in the note;
+  `frames` (the loader fills the data's `launch`), the hit's `events`,
+  `element`, `factor` and `poise` (off the data's frame the loader fills none
+  of them, and doesn't say so for all), `dataOverride.frames` with the
+  reason, and the casts, logs, median and quarters in the note;
   compare the compiled kit before and after: only frames and launch differ;
 - where the flight is under the log's 0.1 s grain, leave the frame and say
   that in the note, naming the script: the census then drops the hit;

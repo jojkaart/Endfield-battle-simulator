@@ -1244,14 +1244,10 @@
             "type": "boolean",
             "description": "With delay: at its frame the actions run after the hits landing then (default: before them). The game runs a skill's clips starting on one frame in file order: a clip listed after the damage clip it starts with takes this. With delay 0: at the event's own frame, after its hits."
           },
-          "detached": {
-            "type": "boolean",
-            "description": "A delayed cast trigger's actions happen even if the cast is cut short (by default they are the cast's own and are dropped with it)."
-          },
           "launch": {
             "type": "integer",
             "minimum": 0,
-            "description": "A detached cast trigger's launch (skill frames after the cast, at most `delay`): until then its actions are the cast's own (a cut or a jump over it drops them, a jump before it moves them); after it, they run whatever happens."
+            "description": "A delayed cast trigger whose actions come from something the skill leaves behind: the skill frame, at most `delay`, on which that comes out. Until then the actions are the cast's own (a cut or a jump over it drops them, a jump before it moves them); after it, they run whatever happens."
           },
           "awaited": {
             "type": "boolean",
@@ -3742,7 +3738,7 @@
           "type": "object",
           "description": "Fields in which this hit differs from the compiled SkillData on purpose (a value the kit writes that isn't the data's, or one it leaves out that the data has), each with the reason: the loader neither fills these in from the data nor refuses the difference (docs/design/data.md, \"Kits and the game data\").",
           "propertyNames": {
-            "enum": ["frames", "count", "events", "scale", "factor", "element", "poise", "poiseControlledOnly", "finalStrike", "detached", "launch", "energy", "sp", "spBeforeDamage", "latest"]
+            "enum": ["frames", "count", "events", "scale", "factor", "element", "poise", "poiseControlledOnly", "finalStrike", "launch", "energy", "sp", "spBeforeDamage", "latest"]
           },
           "additionalProperties": {
             "type": "string",
@@ -3773,10 +3769,6 @@
           "const": true,
           "description": "The hit's sp comes before its damage (ObtainCostAction before the DamageAction in the same tick): triggers on that SP act before the damage, so a buff they apply counts for this hit. Default: after the damage."
         },
-        "detached": {
-          "type": "boolean",
-          "description": "Lands even if the skill is interrupted before it, once it is out (`launch`: a projectile, an ability entity, a buff); other hits still to land are cancelled when the operator starts another skill."
-        },
         "thrown": {
           "const": true,
           "description": "What deals it isn't on its operator's body (a projectile, an entity, a buff on the enemy), so their own ultimate's stop holds it. The loader reads it from the skill's files; written only where they don't lead to it (Camille's bats explode by an entity's own passive)."
@@ -3801,13 +3793,14 @@
         "launch": {
           "anyOf": [
             { "type": "integer", "minimum": 0 },
-            { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }
+            { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } },
+            { "type": "null" }
           ],
-          "description": "The skill frame a detached hit leaves the cast on (its LaunchProjectile, SpawnAbilityEntity or CreateBuff), one for all its landings or one each: until then the cast's own (a cut cast or a jump over it drops it; a jump before it moves it); after it, it lands whatever happens. Implies detached. The loader takes it from the data; written only where the data's landings don't say it."
+          "description": "The skill frame on which what deals the hit leaves the cast (a LaunchProjectile, SpawnAbilityEntity or CreateBuff), one for all its landings or one each: until then the cast's own (a cut cast or a jump over it drops it; a jump before it moves it); after it, it lands whatever happens. null: the cast's own until it lands, though another file deals it. The loader takes it from the data; written only where the data's landings don't say it."
         },
         "world": {
           "const": true,
-          "description": "A detached hit a buff's timeline deals (a buff the cast puts on its operator, whose triggers strike): on the world's clock, so every slow-down holds it, the operator's own ultimate stop too (Zhuang Fangyi's Thunder Strikes). As a trigger's `world` hits."
+          "description": "A hit a buff's timeline deals (a buff the cast puts on its operator, whose triggers strike): on the world's clock, so every slow-down holds it, the operator's own ultimate stop too (Zhuang Fangyi's Thunder Strikes). As a trigger's `world` hits."
         },
         "poise": {
           "$ref": "#/$defs/valueExpr",

@@ -122,7 +122,6 @@
       "by": "self",
       "delay": 30,
       "launch": 9,
-      "detached": true,
       "skill": "chr_0039_mimino_normal_skill",
       "do": [{ "kind": "buff", "buff": "defender" }],
       "note": "MOVE 1's projectile (buff_chr_0039_mimino_normal_skill_projectile to frame 9, then LaunchProjectile projectile_chr_0039_mimino_normal_skill → normal_skill_projhit: InterruptAction, no damage) sticks to the enemy: the Defender at frame 30 (the compiler's placement). One enemy is always hit: the data's other path (the projectile blocked, abilityrange01: 1.0 Physical DMG, Vulnerable and a Temp DEF-Zone at once) isn't taken."
@@ -168,7 +167,6 @@
       "if": { "buffActive": "defender" },
       "delay": 37,
       "launch": 7,
-      "detached": true,
       "skill": "chr_0039_mimino_normal_skill",
       "do": [
         {

@@ -27,7 +27,7 @@ function main(): void {
     const byCast = new Map<unknown, { operator: string; skill: string; hits: { t: number; frame: number }[] }>();
     for (const [h, p] of placed.hits) {
       const kitHit = p.hits[0]!;
-      if (p.cast.kind === null || p.frame === undefined || p.sameAs || kitHit.world || kitHit.enemyDelay || kitHit.detached) continue;
+      if (p.cast.kind === null || p.frame === undefined || p.sameAs || kitHit.world || kitHit.enemyDelay || kitHit.launch !== undefined) continue;
       const frame = hitLandingFrames(kitHit)[loggedFrames(kitHit)?.indexOf(p.frame) ?? -1];
       if (frame === undefined || !p.cast.skillId) continue;
       const c = byCast.get(p.cast) ?? { operator: p.cast.operator, skill: p.cast.skillId, hits: [] };

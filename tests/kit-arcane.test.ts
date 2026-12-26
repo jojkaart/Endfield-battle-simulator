@@ -9,15 +9,15 @@ const data = loadGameData();
 const ARCANE = "chr_0032_lizhiyan";
 
 describe("Arcane's combo", () => {
-  // The data makes the buff that hits on the combo's frame 9; in the logs her ultimate 0 to 7 frames after the combo's
-  // start (e82d 5.46 s, af7b 66.72 s, db87 11.52 s) still finds the hit, as its stop ends.
-  it.each([1, 4, 20])("her ultimate %i frames after its start keeps the Tactical Doubles hit", (later) => {
+  // The buff that hits, and that holds the Susceptibility, is made on the combo's frame 9.
+  it.each([[1, 0], [4, 0], [30, 1]])("her ultimate %i frames after its start: %i hit and Susceptibility", (later, comes) => {
     const full = readScenario(join(import.meta.dirname, "../examples/typhoeus-arcane-liino-kay.scenario.json"));
     const team = full.team.filter((b) => b.operator === ARCANE);
     const ctx = createContext(data, { ...full, team, controlled: ARCANE, rotation: [], options: { crit: "never" } });
     const combo = replayCast(ctx, init(ctx), ARCANE, `${ARCANE}_combo_skill`, 30, {});
     const after = replayCast(ctx, combo, ARCANE, `${ARCANE}_ultimate_skill`, 30 + later, {});
     const next = replayCast(ctx, after, ARCANE, `${ARCANE}_attack1`, 30 + 150, {});
-    expect(landedHits(next).filter((h) => h.hitId === "touch")).toHaveLength(1);
+    expect(landedHits(next).filter((h) => h.hitId === "touch")).toHaveLength(comes);
+    expect(next.buffs.filter((b) => b.id === "doubles_susceptibility")).toHaveLength(comes);
   });
 });

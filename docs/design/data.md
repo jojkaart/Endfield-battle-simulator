@@ -153,8 +153,9 @@ one branch path). Then:
   without frames takes the landings of its key and events when they are
   one branch path no other hit takes landings of; a skill hit must end up
   with frames), events, factor, element, poise and poiseControlledOnly,
-  detached, the launch frame of what outlives its cast (`launch`, one per
-  landing where they differ; a kit writes it only where the data can't say,
+  the launch frame of what outlives its cast (`launch`, one per
+  landing where they differ, `null` for a hit from another file that is its
+  cast's own all the same; a kit writes it only where the data can't say,
   and the load fails where neither does; round 134), energy, a capped
   channel's end (`latest` → KitHit.latestFrame,
   round 22 also in a buff's or entity's own file); `count` defaults to the number of frames; the skill's

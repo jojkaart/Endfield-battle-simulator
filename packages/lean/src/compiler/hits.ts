@@ -84,7 +84,7 @@ export interface Jump {
 
 /** The fields of a kit's hit that something here reads: one listed here that nothing reads would be passed over without a word. */
 const OF_A_HIT: ReadonlySet<string> = new Set<keyof KitHit>([
-  ...(["applies", "atkSnapshot", "base", "bonuses", "branch", "buffs", "count", "damageType", "detached", "dive", "element", "energy", "extraScale"] as const),
+  ...(["applies", "atkSnapshot", "base", "bonuses", "branch", "buffs", "count", "damageType", "dive", "element", "energy", "extraScale"] as const),
   ...(["factor", "finalStrike", "fixedDamage", "followsControlled", "frames", "framesEvery", "world", "gains", "heals", "id", "if", "landedCount"] as const),
   ...(["launch", "poise", "poiseControlledOnly", "poiseOnly", "reaction", "requires", "scale", "scaleValue", "sp", "spBeforeDamage", "spKind", "status", "thrown", "zoneScale"] as const),
 ]);
@@ -132,7 +132,7 @@ export class Hits {
     const { enemyDelay, enemyHeld: _ofTheHitStop, poise: _poise, poiseControlledOnly: _controlled, extraScale: _extra, ...landing } = hit;
     const { buffs, enemyDelay: _delay, enemyHeld: _held, energy: _energy, gains: _gains, heals, if: _if, requires: _requires, sp, ...damage } = hit;
     this.team.gaps.lackIf(buffs ?? heals ?? sp ?? hit.fixedDamage ?? hit.poiseOnly, `${owner.reader.where} hit ${hit.id}`, "damage that comes later, of a hit that gives more");
-    const later = this.addPart({ ...damage, detached: true }, owner, null, "damage");
+    const later = this.addPart(damage, owner, null, "damage");
     return this.addPart(landing, owner, otherwise, { later: { hit: later, after: enemyDelay } });
   }
 
@@ -142,7 +142,7 @@ export class Hits {
     const { operator, skillId } = of;
     const where = `${of.where} hit ${hit.id}`;
     const reader = { ...of, where, event: ofSkill ? NUMBERS_OF_A_HIT.ofSkill : NUMBERS_OF_A_HIT.ofTrigger };
-    const { applies, atkSnapshot, branch, buffs, damageType, detached, dive, element, energy, finalStrike, fixedDamage, world, gains, heals, id, if: when } = hit;
+    const { applies, atkSnapshot, branch, buffs, damageType, dive, element, energy, finalStrike, fixedDamage, world, gains, heals, id, if: when } = hit;
     const { landedCount, launch, poise, poiseControlledOnly, poiseOnly, reaction, requires, sp, spBeforeDamage, spKind, thrown } = hit;
     team.gaps.unknown(hit, OF_A_HIT, "hit", reader.where);
     const { kind: _burstOrReaction, element: _itsElement, level: _level, ...restOfReaction } = reaction ?? {};
@@ -170,7 +170,7 @@ export class Hits {
       ...(reaction ? { reaction: true } : {}),
     });
     const { always, before, atDamage } = this.strength(hit, reader, finisher);
-    team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? launch ?? requires ?? sp ?? detached), reader.where, "a hit that lands by chance and does more than damage");
+    team.gaps.lackIf(landedCount && (applies ?? buffs ?? energy ?? gains ?? heals ?? landings.times ?? requires ?? sp), reader.where, "a hit that lands by chance and does more than damage");
     const byChance = landedCount && this.landingsByChance(landedCount, landings.frames, jumps, reader);
     const share = byChance?.scale ?? 1;
     const ofClass = classOfHit(operator, hit, finisher, this.ofItsOwn(hit, reader));
@@ -410,8 +410,8 @@ export class Hits {
 
 /** What an entry of the schedule says of its hit, the same for all of a branch. */
 function comesAs(hit: KitHit): string {
-  const { count, detached, frames, framesEvery, launch, requires, thrown, world } = hit;
-  return JSON.stringify([count, detached, frames, framesEvery, launch, requires, thrown, world, usesUpInfliction(hit)]);
+  const { count, frames, framesEvery, launch, requires, thrown, world } = hit;
+  return JSON.stringify([count, frames, framesEvery, launch, requires, thrown, world, usesUpInfliction(hit)]);
 }
 
 function usesUpInfliction(hit: KitHit): boolean {

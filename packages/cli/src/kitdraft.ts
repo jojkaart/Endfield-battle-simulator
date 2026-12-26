@@ -1,7 +1,7 @@
 // efsim kit-draft (v2): a kit skeleton in the current kit format, compiled
 // from the operator's SkillData (packages/data skillCompile.ts): hits with
 // frames, counts, log event keys, factors, element, stagger, bonuses,
-// inflictions, forced reactions and physical statuses, energy, SP, detached
+// inflictions, forced reactions and physical statuses, energy, SP, launch
 // and Final Strike per landing; alternatives of one landing as `branch` hits,
 // conditions the compiler can say as `if`; the skill's team-energy frame and
 // energy block; what happens with no landing (energy, a hitless skill's SP,
@@ -11,7 +11,7 @@
 // log fixtures.
 
 import type { GameData, Predicate } from "@efsim/engine";
-import { allOf, compileOperatorSkill, foldPoise, formatCompiledValue, prefixOf, valueExpr as dataValueExpr, type BranchStep, type CompiledCost, type CompiledEffect, type CompiledJump, type CompiledLanding, type CompiledPoiseLanding, type CompiledSkill, type CompiledValue, type Placement } from "@efsim/data";
+import { allOf, compileOperatorSkill, foldPoise, formatCompiledValue, launchesOf, launchFrame, prefixOf, valueExpr as dataValueExpr, type BranchStep, type CompiledCost, type CompiledEffect, type CompiledJump, type CompiledLanding, type CompiledPoiseLanding, type CompiledSkill, type CompiledValue, type Placement } from "@efsim/data";
 
 const FPS = 30;
 const round = (n: number, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
@@ -20,6 +20,12 @@ type Json = string | number | boolean | null | Json[] | { [k: string]: Json };
 
 /** Puts arrays of plain values (frames, keys, events) on one line. */
 const compactArrays = (text: string) => text.replace(/\[\n\s+([^[\]{}]*?)\n\s*\]/g, (_m, inner: string) => `[${inner.split(/,\n\s+/).join(", ")}]`);
+
+/** When landings at these frames leave their cast, as a kit's `launch`, where one does. */
+const launched = (landings: Parameters<typeof launchesOf>[0], frames: readonly number[]): { launch?: Json } => {
+  const launch = launchesOf(landings, frames) ?? null;
+  return launch === null ? {} : { launch: launch as Json };
+};
 
 /** A value as a kit ValueExpr (kitMatch.ts valueExpr), or null when it's an expression. */
 const valueExpr = (v: CompiledValue, coefficient = 1): Json | null => dataValueExpr(v, coefficient) as Json | null;
@@ -190,7 +196,6 @@ function draftHits(c: CompiledSkill, skillType: string, logged: ReadonlyMap<stri
       if (heals) hit["heals"] = heals;
       if (poise !== null) hit["poise"] = poise;
       if (l.poise?.controlledOnly) hit["poiseControlledOnly"] = true;
-      if (l.detached) hit["detached"] = true;
       if (finalStrike !== null) hit["finalStrike"] = finalStrike;
       groups.push(g);
     }
@@ -252,6 +257,7 @@ function draftHits(c: CompiledSkill, skillType: string, logged: ReadonlyMap<stri
       scale: scale as Json,
       ...(frames.length > 1 ? { count: frames.length } : {}),
       frames,
+      ...launched(g.landings, frames),
       events: [first.file],
       ...rest,
       note,
@@ -299,11 +305,11 @@ function poiseHits(c: CompiledSkill, rest: readonly CompiledPoiseLanding[], take
       scale: [],
       ...(frames.length > 1 ? { count: frames.length } : {}),
       frames,
+      ...launched(ps, frames),
       events: [first.file],
       poiseOnly: true,
       poise: poise ?? 0,
       ...(first.poise.controlledOnly ? { poiseControlledOnly: true } : {}),
-      ...(first.detached ? { detached: true } : {}),
       note: notes.join("; "),
     };
   });
@@ -365,14 +371,14 @@ function draftSkill(compiled: CompiledSkill, groupType: string, logged: Readonly
 
   // What happens with no landing: a cast trigger at its frame when its conditions can be said (energy and applications; SP only for a skill without hits, whose own atb the engine doesn't give).
   const label = c.skillId.replace(`${operator}_`, "");
-  const atFrame = new Map<number, { do: Json[]; notes: string[]; detached: boolean }>();
+  const atFrame = new Map<number, { do: Json[]; notes: string[]; launch: number | null }>();
   const later = (p: Placement, action: Record<string, Json>, text: string): boolean => {
     const pred = p.steps.length ? allOf(p.steps.map((s) => s.pred)) : undefined;
     if (pred === null) return false;
-    const slot = atFrame.get(p.frame) ?? { do: [], notes: [], detached: false };
+    const slot = atFrame.get(p.frame) ?? { do: [], notes: [], launch: null };
     slot.do.push(pred ? { ...action, if: pred as unknown as Json } : action);
     slot.notes.push(`${text} at ${placeText(p)}`);
-    slot.detached ||= p.detached;
+    slot.launch ??= launchFrame(p);
     atFrame.set(p.frame, slot);
     return true;
   };
@@ -422,7 +428,7 @@ function draftSkill(compiled: CompiledSkill, groupType: string, logged: Readonly
     by: "self",
     skill: c.skillId,
     ...(frame > 0 ? { delay: frame } : {}),
-    ...(slot.detached ? { detached: true } : {}),
+    ...(frame > 0 && slot.launch !== null ? { launch: slot.launch } : {}),
     do: slot.do,
     note: `No landing at this frame: ${slot.notes.join("; ")}`,
   }));

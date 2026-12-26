@@ -19,7 +19,7 @@ const ENTITY_EVENT_MS = 1000 / FPS;
 
 /**
  * Whether a logged cast event of skill S is an ability entity's start (above), not a press: a detached kit trigger of
- * S (KitTrigger.skill S, `detached`: the entity's or its projectile's landings) has a hit keyed as an event the
+ * S (KitTrigger.skill S, with a `launch`: the entity's or its projectile's landings) has a hit keyed as an event the
  * operator has a logged hit of at the event's ms (within a frame), that key's first landing since the operator's
  * previous event of S, which came within S's cooldown. 99fb3c35fda2 40.09 s: Purrchena's combo event at her giftbox's first
  * Handicraft hit, 3.84 s after her 36.25 s press (cooldown 22–24 s); 46.54 s her ultimate's at the Prezzies' first black
@@ -53,7 +53,7 @@ export function entityEventKind(data: GameData, fx: Pick<LogFixture, "casts" | "
   }
   const events = new Set(
     kit.triggers
-      .filter((t) => t.skill === lc.skill && t.detached)
+      .filter((t) => t.skill === lc.skill && t.launch !== undefined)
       .flatMap((t) => allActions(t.do).flatMap((a) => (a.kind === "hits" ? a.hits.flatMap((h) => h.events) : []))),
   );
   if (events.size === 0) return null;

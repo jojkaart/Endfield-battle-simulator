@@ -773,8 +773,6 @@ export interface KitHit {
    * nodes and `staggered` events, no damage, crit or `hit` event; `scale` is empty.
    */
   readonly poiseOnly?: true;
-  /** Lands even if the skill is interrupted once it is out (`launch`): a projectile, an ability entity's hit or a buff's. */
-  readonly detached?: boolean;
   /**
    * Its frame is its projectile's launch, not its landing: the kit compiler sets it for a hit logged under a skill its
    * skill (or a file it reaches) launches with LaunchProjectile (packages/data skillData.ts projectileSkills), which
@@ -799,11 +797,12 @@ export interface KitHit {
    */
   readonly followsControlled?: FollowerShares;
   /**
-   * A detached hit's launch: the skill frame its projectile, entity or buff leaves the skill's timeline on, one for each
+   * Of a hit a projectile, an ability entity or a buff deals, the skill frame that leaves the skill's timeline on, one for each
    * landing or one for all. Until then it's the cast's own, so cutting the cast or a jump over the launch drops it and a
-   * jump before it moves it; after it, it lands whatever happens. Implies `detached`; without it, a detached hit is on
-   * its way from the cast's frame 0. The kit loader reads it from the data (packages/data kitMatch.ts hitFacts), so a
-   * shot not yet thrown never outlives its cast: in the logs none does (scripts/probes/timing/cut-shots.ts).
+   * jump before it moves it; after it, it lands whatever happens. The kit loader reads it from the data
+   * (packages/data kitMatch.ts hitFacts) and refuses a skill's hit from another file without it, so a shot not yet thrown
+   * never outlives its cast: in the logs none due over 15 frames after the cut landed (scripts/probes/timing/cut-shots.ts;
+   * docs/design/timeline.md "Starting a skill ends the operator's current one").
    *
    * It also delays the operator's next cast: another cast may cut this one only once its own launches are out
    * (timing.ts ownHitsLanded), so a late launch holds back every later cast of the operator that isn't `beside` it or
@@ -819,7 +818,7 @@ export interface KitHit {
    */
   readonly latestFrame?: number;
   /**
-   * A detached hit a buff's timeline deals (a buff the cast puts on its operator whose triggers strike): on the
+   * A hit a buff's timeline deals (a buff the cast puts on its operator whose triggers strike): on the
    * world's clock, so every slow-down holds it, the operator's own ultimate stop too (Zhuang Fangyi's Thunder Strikes
    * from buff_chr_0030_zhuangfy_normal_skill_trigger_sword: the logs resume them at her ultimate's end, d774 102.17 s,
    * 4d60 157.42 s). As a trigger's `world` hits (docs/design/timeline.md "Waiting on the enemy's clock").
@@ -976,10 +975,9 @@ export function landingFrames(hit: Pick<KitHit, "id" | "frames" | "framesEvery">
 }
 
 /** The skill frame a hit's landing `i` leaves its cast on (KitHit.launch), or null where only its landing does. */
-export function launchOf(hit: Pick<KitHit, "detached" | "launch">, i: number): number | null {
-  const { detached, launch } = hit;
-  if (launch === undefined) return detached ? 0 : null;
-  return typeof launch === "number" ? launch : (launch[Math.min(i, launch.length - 1)] as number);
+export function launchOf({ launch }: Pick<KitHit, "launch">, i: number): number | null {
+  if (launch === undefined || typeof launch === "number") return launch ?? null;
+  return launch[Math.min(i, launch.length - 1)] as number;
 }
 
 /**
@@ -1305,9 +1303,10 @@ export interface KitSkill {
    * When the team's energy for the SP it spends comes, in parts (SkillData
    * CreateBuff buff_common_obtain_ultimate_sp, each with its `ratio`): frames
    * from the cast; a part the cast is cut short before, or whose `if` (for
-   * the caster) doesn't hold at its frame, gives nothing; a `detached` part
-   * comes from something the skill left behind (an ability entity), so a cut
-   * or a jump doesn't drop it. All at the cast when absent.
+   * the caster) doesn't hold at its frame, gives nothing; a part with a
+   * `launch` comes from something the skill leaves behind on that frame (an
+   * ability entity), so a cut or a jump after it doesn't drop it. All at the
+   * cast when absent.
    */
   readonly teamEnergy?: readonly { readonly frame: number; readonly ratio: number; readonly if?: Predicate; readonly launch?: number }[];
   /**

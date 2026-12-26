@@ -107,8 +107,7 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
     let trigger = &model.triggers[id.0];
     let Some(delay) = &trigger.delay else { return act(model, fight, id, event, by) };
     let frame = fight.now + delay.frames;
-    let of_cast = |cast: CastId| OfCast { cast, leaves: fight.now + delay.leaves };
-    let cast = event.what.cast().filter(|_| delay.of_cast).map(of_cast);
+    let cast = event.what.cast().map(|cast| OfCast { cast, leaves: fight.now + delay.leaves });
     let clock = if cast.is_some() { event.operator } else { trigger.owner };
     let what = Coming::Actions { trigger: id, event, by, awaited: delay.awaited, after_hits: delay.after_hits };
     fight.schedule.add(model, Due { frame, clock, cast, what });

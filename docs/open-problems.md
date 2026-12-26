@@ -182,15 +182,25 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 10. **What falls due inside a slow-down comes as late as the whole of it
    takes** (written down in round 134). A stop moves everything still to
    come on a clock by all it takes. For a full stop that is right; in a
-   combo's slow-down, where the clock runs on slowly, a hit or a jump of the
-   skill it slows that is due inside comes up to its whole hold (18 frames
-   at most) later, not by what it has held until then, and with a jump a
-   channel it jumps past. What comes after the slow-down is right, so it
-   moves single landings against a buff's end, not the fight. The log check
-   lands hits on their logged frames and doesn't show it. **Fix:** an own
-   hit-stop's way (schedule.ts `shiftClock`'s `by`), in both engines, with
-   what a reset gives back and a slow-down inside another counted the same
-   way. No test pins it.
+   combo's slow-down, where the clock runs on slowly, what the skill it
+   slows does inside comes up to its whole hold (18 frames at most) later,
+   not by what it has held until then. What comes after the slow-down is
+   right. Two things it gets wrong beside single landings, since a skill's
+   own frame does run on through the slow-down (timing.ts `skillFrameAt`):
+   - a launch falls due too late, so a cut inside the slow-down loses a
+     shot already thrown: Typhoeus's attack 1 (arrows out at 5 and 8) with
+     Perlica's combo at its frame 7 is on frame 8 or 9 when cut 6 to 16
+     frames later, and its second arrow never lands; a jump falls due as
+     late, and with it a channel it jumps past;
+   - a teammate's own next attack waits for the end of the running one's
+     exclusive time by its start alone (timeline/teammates.ts
+     `teammateAttack`, the core's casts.rs `busy_until`), not by the frame
+     it is on, as a press since round 134.
+
+   The log check lands hits on their logged frames and doesn't show it.
+   **Fix:** an own hit-stop's way (schedule.ts `shiftClock`'s `by`), in both
+   engines, with what a reset gives back and a slow-down inside another
+   counted the same way. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -1480,6 +1490,13 @@ run one fight's (1d91, 2495 and 2ffa ×0.200, 8bca attack 1 ×1.430 six hits).
 **Her resources and gates read right:** 53 later ultimates, 1 short by 1 energy (9090, a misplaced cast), least
 bar/cost 0.99, median 1.62; one TOPUP (9c6e, 35 SP); 6 COOLDOWN lines, 4 Tower 25's rate, 1 Zhuang Fangyi's
 Empyrean rate.
+
+**Three combos placed about 11 frames late** (round 134's code review): e82d 3.90 s, af7b 66.58 s, db87 11.29 s, each
+cut by her ultimate before its touch lands (logged as the ultimate's stop ends). Nothing else of theirs is logged, so
+the placement takes the log's cast event as the start; but the Susceptibility their frame 11 gives is listed within
+0.1 s of that event (3.983, 66.575, 11.400 s), and in her other combos the event comes 0.27 to 0.30 s after the start.
+**Still possible:** her combo's event is always that late (another check of a press by it), or only where it is cut;
+the way out is a start from the first buff a cast lists of its own.
 
 **Still possible (gates):** her INT battle skill pressed during ultimate 2 before its window: c77c 70.37 and 127.67 s,
 a7a7 55.67 s, slack −0.70 to −1.27 s against the window at frame 60 (AllowNextSkillAction 60–91, the

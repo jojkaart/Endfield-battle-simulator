@@ -4,8 +4,9 @@
 // hits from its start until its operator's next cast with that key, at most FLIGHT frames after its last launch, given
 // to its shots in order. The placement takes a cast's start from its first landing at the launch frame, so a cut reads
 // up to a flight (3 to 8 frames) too early: a shot 0 to 10 frames after it may have been out. A cast whose first shot
-// lands over 5 frames before it can have left is placed too late, so its cut's frame says nothing: tallied apart in the
-// last lines (Typhoeus's combo, whose whole volley mostly lands before the cut).
+// lands over 5 frames before it can have left (Typhoeus's combo, whose whole volley mostly lands before the cut), or one
+// cut where the game lets its operator cast nothing (a cantCastSkill channel: 2ca3's Liino ultimate at 6.96 s, whose 21
+// shots land 7 s later), is misplaced, so its cut's frame says nothing: tallied apart in the last lines.
 // Teammates' stops are taken out (world time). Development logs of one target.
 // Run: node scripts/probes/timing/cut-shots.ts [--list]   (--list: each cast, its launches and landings)
 import { loadGameData } from "@efsim/data";
@@ -58,13 +59,14 @@ for (const { fx, short } of devFixtures({})) {
       const landings = fx.hits.filter((h) => h.operator === operator && events.has(h.event) && h.t >= c.start - 100 && h.t < until && h.t < c.start + 6000).map((h) => frames(c.start, h.t));
       const landed = landings.filter((f) => f <= last + FLIGHT);
       if (list) process.stdout.write(`${short} ${operator} ${c.skillId} ${(c.start / 1000).toFixed(2)} → ${next.skillId} after ${cut.toFixed(1)}: out at ${launches.map((x) => x.leaves).join(",")}; landed at ${landed.map((f) => f.toFixed(0)).join(",")}\n`);
-      const misplaced = (landed[0] ?? Infinity) < Math.min(...launches.map((x) => x.leaves)) - 5;
+      const cantCast = data.skills[c.skillId as string]?.timing?.channels.some((x) => x.cantCastSkill && cut >= x.from && cut < x.to - 5);
+      const misplaced = cantCast === true || (landed[0] ?? Infinity) < Math.min(...launches.map((x) => x.leaves)) - 5;
       for (const [k, x] of launches.entries()) shots.push({ misplaced, operator, next: next.kind ?? "?", after: x.leaves - cut, landed: k < landed.length });
     }
   }
 }
 
-const MISPLACED = "all, placed too late";
+const MISPLACED = "all, misplaced";
 for (const operator of [...new Set(shots.map((x) => x.operator)), "all", MISPLACED]) {
   for (const next of [...new Set(shots.map((x) => x.next))]) {
     const of = shots.filter((x) => (!data.operators[operator] || x.operator === operator) && x.next === next && x.misplaced === (operator === MISPLACED));

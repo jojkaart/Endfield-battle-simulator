@@ -143,9 +143,7 @@ pub struct Delay {
     pub frames: Frame,
     /// Once the hits of that frame have landed.
     pub after_hits: bool,
-    /// They belong to the cast that is their event.
-    pub of_cast: bool,
-    /// The frame they leave the cast, whose end doesn't stop them from then on.
+    /// The frame they leave the cast that is their event, whose end doesn't stop them from then on.
     pub leaves: Frame,
     /// A teammate's own attacks wait for them.
     pub awaited: bool,

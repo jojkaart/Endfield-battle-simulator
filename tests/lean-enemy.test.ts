@@ -619,7 +619,7 @@ describe("what a trigger applies", () => {
 
 describe("damage that comes later than its hit", () => {
   const bursts: Act = { kind: "battle", hits: [{
-    enemyDelay: 10, detached: true, element: "natural", reaction: { kind: "burst", element: "natural" },
+    enemyDelay: 10, launch: 0, element: "natural", reaction: { kind: "burst", element: "natural" },
     applies: [{ kind: "consumeInfliction", elements: ["natural"], stacks: 1 }],
     extraScale: [{ value: 2, if: { consumedAtLeast: 1 } }], poise: 10, energy: { if: { consumedAtLeast: 1 }, then: 7 },
   }] };

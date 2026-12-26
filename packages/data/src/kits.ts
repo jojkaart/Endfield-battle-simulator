@@ -45,10 +45,10 @@ interface RawHit {
   energy?: ValueExpr;
   sp?: ValueExpr;
   heals?: "self" | "controlled" | "team";
-  detached?: boolean;
   /** KitHit.followsControlled: a projectile its operator launches off the field, aimed by no press of hers: its landing shares. */
   followsControlled?: FollowerShares;
-  launch?: number | readonly number[];
+  /** KitHit.launch; null: the cast's own until it lands. */
+  launch?: number | readonly number[] | null;
   /** From the data only (HitFacts.latest): never written in a kit. split:channel-end */
   latestFrame?: number;
   world?: true;
@@ -67,7 +67,7 @@ interface RawHit {
 /**
  * A random landed count (KitHit.landedCount): a skill's hit with a fixed number of landings, each observed count a
  * whole number from 0 to them, potentials 1–5; a hit whose landings deal only damage and Stagger (the expected count
- * scales both: what else a landing did would happen on every planned landing), not alternatives, not detached.
+ * scales both: what else a landing did would happen on every planned landing), not alternatives.
  */
 function checkLandedCount(h: RawHit, count: ValueExpr, triggered: boolean, where: string): void {
   const lc = h.landedCount as LandedCount;
@@ -80,8 +80,8 @@ function checkLandedCount(h: RawHit, count: ValueExpr, triggered: boolean, where
     const bad = list.filter((c) => !Number.isInteger(c) || c < 0 || c > count);
     if (bad.length) throw new Error(`${where}: landedCount ${name} has ${bad.join(", ")}: each count is a whole number from 0 to the hit's ${count} landings`);
   }
-  const effects = (["applies", "gains", "buffs", "energy", "sp", "heals", "requires", "branch", "enemyDelay", "fixedDamage", "launch", "poiseOnly"] as const).filter((k) => h[k] !== undefined);
-  if (effects.length || h.detached) throw new Error(`${where}: a landed-count hit deals only damage and Stagger, on the cast's own timeline (drop ${[...effects, ...(h.detached ? ["detached"] : [])].join(", ")})`);
+  const effects = (["applies", "gains", "buffs", "energy", "sp", "heals", "requires", "branch", "enemyDelay", "fixedDamage", "poiseOnly"] as const).filter((k) => h[k] !== undefined);
+  if (effects.length) throw new Error(`${where}: a landed-count hit deals only damage and Stagger (drop ${effects.join(", ")})`);
 }
 
 type RawAction =
@@ -792,12 +792,10 @@ function kitChecker(scope: KitScope) {
         ...(h.poiseControlledOnly ? { poiseControlledOnly: true } : {}),
         ...(h.poiseOnly ? { poiseOnly: true as const } : {}),
         ...(h.heals ? { heals: h.heals } : {}),
-        // A hit dealt from another SkillData file (a projectile or ability entity) is on its way and survives an interrupt.
-        ...((h.detached ?? (h.launch !== undefined || (src.defaultEvent !== undefined && events.length > 0 && !events.includes(src.defaultEvent)))) ? { detached: true } : {}),
         // Logged under a skill its skill launches as a projectile: it flies to the enemy after its frame.
         ...(events.length > 0 && events.every((e) => projectileSkills(src.skillId).has(e)) ? { travels: true as const } : {}),
         ...(h.thrown || events.some((e) => thrownFrom(src.skillId).has(e)) ? { thrown: true as const } : {}),
-        ...(h.launch !== undefined ? { launch: h.launch } : {}),
+        ...(h.launch !== undefined && h.launch !== null ? { launch: h.launch } : {}),
         ...(h.followsControlled ? { followsControlled: h.followsControlled } : {}),
         ...(h.latestFrame !== undefined ? { latestFrame: h.latestFrame } : {}), // split:channel-end
         ...(h.world ? { world: true as const } : {}),
@@ -826,11 +824,10 @@ function kitChecker(scope: KitScope) {
     if ("gameBuffs" in t.on) for (const id of t.on.gameBuffs) if (!isBuffFileListed(id) || !existsSync(buffFilePath(id))) throw new Error(`${where}: ${id} is no fetched BuffData file`);
     if (t.beforeDamage && !(STATUS_EVENTS as readonly string[]).includes(t.on.event)) throw new Error(`${where}: only status-event triggers can act before their hit's damage`);
     if (t.maxPerCast !== undefined && !(t.maxPerCast >= 1)) throw new Error(`${where}: maxPerCast must be at least 1`);
-    if (t.detached && !(t.delay && t.on.event === "cast")) throw new Error(`${where}: only a delayed cast trigger can be detached from its cast`);
-    if (t.awaited && !(t.delay && t.on.event === "cast" && !t.detached)) throw new Error(`${where}: only a delayed cast trigger that belongs to its cast can be awaited`);
+    if (t.awaited && !(t.delay && t.on.event === "cast" && t.launch === undefined)) throw new Error(`${where}: only a delayed cast trigger that belongs to its cast can be awaited`);
     if (t.loggedCastEvent !== undefined && !(t.delay && t.on.event === "cast" && t.loggedCastEvent.startsWith(`${scope.owner}_`))) throw new Error(`${where}: loggedCastEvent names a SkillData skill of ${scope.owner}, on a delayed cast trigger`);
     if (t.afterHits && t.delay === undefined) throw new Error(`${where}: afterHits orders delayed actions (it needs a delay, 0 for the event's own frame)`);
-    if (t.launch !== undefined && !(t.detached && t.delay && Number.isInteger(t.launch) && t.launch >= 0 && t.launch <= t.delay)) throw new Error(`${where}: a launch frame needs a detached delayed cast trigger, at or before its delay`);
+    if (t.launch !== undefined && !(t.on.event === "cast" && t.delay && Number.isInteger(t.launch) && t.launch >= 0 && t.launch <= t.delay)) throw new Error(`${where}: a launch frame needs a delayed cast trigger, at or before its delay`);
     if (t.if) checkPredicate(t.if, where, skillId);
     if (t.cooldown !== undefined) checkValue(t.cooldown, skillId, `${where} cooldown`);
     if (t.chance !== undefined) checkValue(t.chance, skillId, `${where} chance`);
@@ -1128,7 +1125,7 @@ function checkEquipmentData(data: KitData, kit: RawEquipmentKit, triggers: reado
 /**
  * A skill hit with the fields it leaves out taken from what the data says of
  * its landings (hitFacts): frames, events, factor, element (when it isn't the
- * kit's), stagger and whether only while controlled, detached and its launch, energy.
+ * kit's), stagger and whether only while controlled, its launch, energy.
  */
 function withDataFacts(h: RawHit, all: HitFacts, kitElement: Element | undefined): RawHit {
   const f = Object.fromEntries(Object.entries(all).filter(([k]) => h.dataOverride?.[k as DataField] === undefined)) as HitFacts;
@@ -1141,8 +1138,7 @@ function withDataFacts(h: RawHit, all: HitFacts, kitElement: Element | undefined
     ...(h.element === undefined && f.element !== undefined && f.element !== kitElement ? { element: f.element } : {}),
     ...(h.poise === undefined && poise !== undefined ? { poise } : {}),
     ...(h.poiseControlledOnly === undefined && poise !== undefined && f.poiseControlledOnly ? { poiseControlledOnly: true } : {}),
-    ...(h.detached === undefined && f.detached !== undefined ? { detached: f.detached } : {}),
-    ...(h.launch === undefined && (h.detached ?? f.detached) === true && f.launch !== undefined && f.launch !== null ? { launch: f.launch } : {}),
+    ...(h.launch === undefined && f.launch !== undefined ? { launch: f.launch } : {}),
     ...(f.latest !== undefined ? { latestFrame: f.latest } : {}), // split:channel-end
     ...(h.energy === undefined && f.energy !== undefined && f.energy !== null ? { energy: f.energy as ValueExpr } : {}),
     ...(h.sp === undefined && f.sp !== undefined && f.sp !== null ? { sp: f.sp as ValueExpr, ...(h.spBeforeDamage === undefined && f.spBeforeDamage ? { spBeforeDamage: true as const } : {}) } : {}),
@@ -1279,8 +1275,9 @@ function loadOperatorKit(data: KitData, file: string, kit: RawKit, options: KitL
       if (off !== undefined && h.events !== undefined) throw new Error(`${where} hit ${h.id}: its events aren't the data's keys for its landings (${off}), so the data can't place them: write its \`frames\` and mark \`events\` in its dataOverride with the reason (a key another skill logs it under; frames need no mark when the data's agree)`);
       throw new Error(`${where} hit ${h.id}: no frames, and the data's landings for it ${compiled ? "aren't one branch path of its own (write its frames)" : "aren't known (no SkillData file)"}`);
     }
+    // A hit from another file (a projectile's, an ability entity's, a buff's) outlives its cast, from a frame that has to be known.
+    for (const h of rawHits) if (h.launch === undefined && h.events?.length && !h.events.includes(s.skillId)) throw new Error(`${where} hit ${h.id}: another file deals it, and the data doesn't say when that leaves the cast: write its \`launch\` (null: the cast's own until it lands)`);
     const hits = c.normalizeHits(rawHits, hitSource, where);
-    for (const h of hits) if (h.detached && h.launch === undefined) throw new Error(`${where} hit ${h.id}: it leaves the cast (detached), and the data doesn't say when: write its \`launch\``);
     // What still differs from the data must be marked, with the reason (dataOverride): checked once the triggers are (a cast trigger's hits and actions are the skill's).
     if (compiled) dataChecks.push((triggers) => checkSkillData(compiled, s, hits, teamEnergy, energyBlockSeconds, triggers, kit, where, options));
     return {

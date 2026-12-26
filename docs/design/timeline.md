@@ -278,7 +278,7 @@ hits a buff's or an ability entity's timeline deals, as Arcane's Cluster
 Strike lasers and her INT early end's lasers): they run on the world's
 clock, so the owner's own ultimate stop holds them too, where hits on the
 owner's clock aren't (2026-11-18: a7a7a40c97ed's lasers after her
-Gloompurge Arcana's stop). A skill's detached hit can be marked `world`
+Gloompurge Arcana's stop). A skill's hit can be marked `world`
 the same way (KitHit.world: a buff the cast puts on its operator deals
 it; Zhuang Fangyi's Thunder Strikes, which the logs resume at her
 ultimate's end, d774 102.17 s and 4d60 157.42 s, 2026-11-22). One with a
@@ -422,8 +422,12 @@ When an operator may act again after casting a skill (engine
   entity's hit or a buff's is out from its `launch` frame (KitHit.launch,
   from the data: the first launch, spawn or buff on the way to its damage)
   and lands whatever its cast does since; one not yet thrown is lost like
-  any other (round 134: in the logs no shot due over 15 frames after the
-  cut landed, of 53, `node scripts/probes/timing/cut-shots.ts`). So are the
+  any other (round 134, `node scripts/probes/timing/cut-shots.ts`: in the
+  logs none of the 32 shots of 8 casts due over 15 frames after the cut
+  landed, and 6 of 29 due 10 to 15 frames after it, about what a cut placed
+  a flight too early leaves). A player lets the last shot out before a
+  press of their own cuts the cast, so the rule costs a simulated team not
+  hits but those frames of waiting. Lost like the hits are the
   buffs that end with it (`endsWithCast`:
   CreateBuffAction `autoFinishByAction`, which also end at the skill's
   `durationFrame`). A recorded action without a time therefore waits for
@@ -449,8 +453,9 @@ When an operator may act again after casting a skill (engine
   stop's end and as long again as the skill had needed to that frame).
   The jumps already taken move with the start, as a teammate's pause counts
   from them. What falls due inside a slow-down that isn't a full stop comes
-  as late as the whole takes (open-problems "What falls due inside a
-  slow-down").
+  as late as the whole takes, a launch too, so a cut inside it can lose a
+  shot the skill has thrown by its own frame (open-problems "What falls due
+  inside a slow-down").
 - Dive attacks (`skillSpecification` 6, `canCastInAir`): a rotation action
   `{operator, skill: "<op>_plunging_attack_end"}` of the controlled
   operator is a jump, the fall (`plunging_attack_start`, no damage) and the

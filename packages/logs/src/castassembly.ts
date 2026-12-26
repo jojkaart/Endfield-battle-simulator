@@ -970,7 +970,7 @@ export function castsFromKillingStatuses(data: GameData, fx: LogFixture, kits: r
     let best: { frame: number; unconditional: boolean } | null = null;
     for (const p of paths) {
       const onPath = p.frameOn;
-      const frames = (h: KitHit) => hitLandingFrames(h).flatMap((f) => (h.detached ? [] : [onPath(f)])).filter((f): f is number => f !== null);
+      const frames = (h: KitHit) => hitLandingFrames(h).flatMap((f) => (h.launch !== undefined ? [] : [onPath(f)])).filter((f): f is number => f !== null);
       const first = (h: KitHit) => Math.min(...frames(h));
       const own = appliers(s, status).filter((h) => frames(h).length > 0);
       if (!own.length) continue;

@@ -183,7 +183,6 @@
       "by": "self",
       "skill": "chr_0027_tangtang_combo_skill",
       "delay": 26,
-      "detached": true,
       "launch": 26,
       "do": [
         {
@@ -310,7 +309,6 @@
       "by": "self",
       "skill": "chr_0027_tangtang_ultimate_skill",
       "delay": 76,
-      "detached": true,
       "launch": 76,
       "do": [
         {
@@ -403,7 +401,6 @@
           "hits": [
             {
               "id": "riot_spout1_first",
-              "detached": true,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -439,7 +436,6 @@
             },
             {
               "id": "riot_spout1",
-              "detached": true,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -479,7 +475,6 @@
             },
             {
               "id": "riot_spout2_first",
-              "detached": true,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -526,7 +521,6 @@
             },
             {
               "id": "riot_spout2",
-              "detached": true,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -586,7 +580,6 @@
             },
             {
               "id": "riot_spout3_first",
-              "detached": true,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
@@ -627,7 +620,6 @@
             },
             {
               "id": "riot_spout3",
-              "detached": true,
               "scale": [],
               "scaleValue": {
                 "key": "normalskill_atk_scale01",
