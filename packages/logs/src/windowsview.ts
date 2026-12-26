@@ -7,7 +7,7 @@
 // did, each window's end (used by a cast, ran out, its buff's end), and each combo skill's ready frame as casts and
 // holds set it.
 
-import { FPS, type GameData, type QueueContext, type WindowEvent, type WindowOpener } from "@efsim/engine";
+import { allActions, FPS, type GameData, onEventTypes, type QueueContext, type WindowEvent, type WindowOpener } from "@efsim/engine";
 import type { BuffReplay, ReplayOptions } from "./buffreplay.ts";
 import { operatorLabel, shortSkill, secondsText as s } from "./labels.ts";
 import { sourceWords } from "./replayrecord.ts";
@@ -182,7 +182,8 @@ export function windowPressesJson(data: GameData, logs: readonly { readonly shor
 /**
  * The WINDOW lines of `operator` from the replay's window history (BuffReplay.windowHistory and windowEvents: the
  * engine's own record, round 52; the window traces' state diffs before) and its made combos: openings, refreshes, an
- * event the cooldown kept out, presses, ends (used, ran out, its buff's end, a revival's reset); the combo skills'
+ * event the cooldown kept out, a Stagger set from the log that no trigger hears, presses, ends (used, ran out, its buff's
+ * end, a revival's reset); the combo skills'
  * ready frames from a replay traced with `window:<operator>` (replayrecord.ts WindowTrace `ready`); and each press with
  * the window it found: an open one with how many frames before the press its last opening or refresh came and by what,
  * and where a reaction made that event (BuffReplay.reactions at its frame), the element it consumed beside its own
@@ -190,7 +191,7 @@ export function windowPressesJson(data: GameData, logs: readonly { readonly shor
  * per log, the replay placing a combo from its touch 5–34 frames after the Corrosion it should read). `combos`: the
  * operator's combo skill IDs (the ready frames shown). Within `f`'s window (ms).
  */
-export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made"> & Partial<Pick<BuffReplay, "reactions" | "stateAt" | "windowHistory" | "windowEvents" | "context">>, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
+export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTraces" | "made"> & Partial<Pick<BuffReplay, "reactions" | "stateAt" | "windowHistory" | "windowEvents" | "context" | "staggerHolds">>, operator: string, combos: readonly string[], f: { readonly from?: number; readonly to?: number } = {}, pressNote?: PressNote): WindowLine[] {
   const out: WindowLine[] = [];
   const name = data.operators[operator]?.name ?? operator;
   const keyWords = (key: string) => (key === operator ? name : `${name}'s ${shortSkill(key.slice(operator.length + 1))}`);
@@ -241,6 +242,9 @@ export function windowLines(data: GameData, replay: Pick<BuffReplay, "windowTrac
     if (e.kind !== "shut" || windowOperator(e.key) !== operator) continue;
     out.push({ t: msOf(e.frame), text: `WINDOW ${keyWords(e.key)}: an event at ${at(e.frame)} (${e.source ? sourceWords(e.source) : e.by !== undefined ? `trigger ${e.by}` : "no source"}) kept shut by the cooldown (${combos.map(shortSkill).join(", ")} ready at ${at(e.ready ?? e.frame)})${eventWords(e)}` });
   }
+  // A Stagger the replay's own bar didn't reach: engine holdStagger sets the state and raises no `staggered` event.
+  const breakOpeners = (data.kits.operators[operator]?.triggers ?? []).filter((t) => onEventTypes(t.on).includes("staggered") && allActions(t.do).some((a) => a.kind === "openCombo")).map((t) => t.id);
+  if (breakOpeners.length) for (const h of replay.staggerHolds ?? []) if (h.engineUntil === null) out.push({ t: msOf(h.frame), text: `WINDOW ${name}: the log's Stagger begins at ${at(h.frame)} with the replay's own bar not yet empty: set from the log's hits, it is no event, so trigger ${breakOpeners.join(", ")} doesn't hear it` });
   // Each press with the window it found (MadeCast.window: null, shut; replayCast then opens one counting 1), and for an
   // open one its last opening's distance and event.
   const opening = (frame: number) => {
