@@ -1120,7 +1120,7 @@ a row had until then):
 | Mimino's in the Si team, tight | Arcane +1.8%, Gilberta −2.1%, Mimino 0.0%, Perlica −1.7%, Pogranichnik −1.9% | Arcane +1.8%, Gilberta +4.4%, Mimino 0.0%, Perlica +0.1%, Pogranichnik −1.9% |
 | the same, casual | Arcane −6.6%, Gilberta −11.9%, Mimino −3.5%, Perlica −4.8%, Pogranichnik −6.1% | Arcane −3.6%, **Gilberta −8.1%**, Mimino +1.3%, Perlica +2.2%, Pogranichnik −2.8% |
 
-The 20 rows' mean shortfall (0 for one that is ahead) went from 3.1 to 1.5%, and
+The 20 rows' mean shortfall (0 for one that is ahead) went from 3.0 to 1.5%, and
 those over 5% from four to two. Which searches a row gets was settled on Ink
 Melt, but for one thing: simple lists among the starts of the first two
 searches, tried first, left Gilberta 15.5% short in the Si team (tight),
@@ -1133,9 +1133,11 @@ weigh a list's complexity as `--guided` does; the rows go by DPS, with the
 complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
 a list 48 points plainer, and her row plays what it began with.
 
-**Its cost:** 42 min for the whole roster on Ink Melt, 36 min on the Si team
-under the casual player (28 rows each, one thread), so about a minute and a
-half a row. It takes no lock. Each list found is written as it comes to
+**Its cost:** 36 min of one thread for the whole roster on Ink Melt (tight, 28
+rows, round 133), four of them close to the best. The two more searches of a
+close row took 2 to 5 min in five of the six questions above, and 7 min in the
+last (the Si team, casual); the 20 rows, all of them close, went from 42 to 121 min
+in all. So a slot with many close rows takes over an hour. It takes no lock. Each list found is written as it comes to
 `--out`; the same command again goes on from there, and a folder with
 another question's lists is refused. Lists found by other code are gone on
 with too, and the report says how many and which code; to search again,

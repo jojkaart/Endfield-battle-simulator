@@ -79,7 +79,9 @@ describe("a search from each of some lists", () => {
   it("goes on from the list whose search found most, which alone walks", () => {
     dealing(spOf);
     vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, ___, fights) => Array.from({ length: fights }, () => []));
-    const { file, g, compared } = searchFromEach(data, scenario, [100, 190, 150].map((sp) => ({ file: `${sp}`, list: waiting(sp) })), options);
+    const said: string[] = [];
+    const { file, g, compared } = searchFromEach(data, scenario, [100, 190, 150].map((sp) => ({ file: `${sp}`, list: waiting(sp) })), { ...options, progress: (line) => said.push(line) });
+    expect(said.filter((line) => line.includes("the best on more"))).toHaveLength(1);
     expect([file, compared?.rows.map((row) => row.file), g.rounds.map(({ wide }) => wide !== undefined)]).toEqual(["190", ["100", "190", "150"], [false, true]]);
   });
 
