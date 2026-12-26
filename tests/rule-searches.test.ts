@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
-import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, PLAYER_PROFILES, resolveRuleList, type Build, type CutUltimate, type EquipmentKit, type GameData, type PlayerProfile, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
 import { diagnose, gearProbes, paired, probePiece, wearing } from "../packages/cli/src/diagnose.ts";
@@ -42,8 +42,8 @@ const search: GuidedOptions = { ...short, screenSeeds: 2, confirmSeeds: 4, maxSe
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** The DPS of seeds first, first + 1, …, by what no search has a hand in. */
-const dps = (scenario: Fight, list: RuleList, seeds: number, first: number, of: GameData = data, seconds = 20) => new SearchRuns(of, { seconds, reaction: 0.3 }).dps(scenario, list, seeds, first);
-const bothStarts = (list: RuleList, seeds: number, first: number) => {
+const dps = (scenario: Fight, list: ResolvedRuleList, seeds: number, first: number, of: GameData = data, seconds = 20) => new SearchRuns(of, { seconds, reaction: 0.3 }).dps(scenario, list, seeds, first);
+const bothStarts = (list: ResolvedRuleList, seeds: number, first: number) => {
   const [a, b] = [given, fromZero.scenario].map((scenario) => dps(scenario, list, seeds, first)) as [number[], number[]];
   return a.map((x, i) => (x + (b[i] as number)) / 2);
 };
@@ -88,11 +88,23 @@ describe("the guided search", () => {
     expect(asked.mock.calls.map(([, , , fights, first]) => [fights, first])).toEqual([[3, 5001], [3, 5001], [3, 5004], [3, 5004]]);
   });
 
+  it("judges a list at several reactions in turn, the same ones for every list", () => {
+    const reactions = [0.2, 0.5];
+    const at = (reaction: number, seed: number) => new SearchRuns(data, { seconds: 20, reaction }).dps(given, whole, 1, seed)[0];
+    const inTurn = [3, 4, 5].map((seed) => at(reactions[seed % 2] as number, seed));
+    const runs = new SearchRuns(data, { seconds: 20, reaction: 0.3, reactions });
+    expect(runs.dps(given, whole, 3, 3)).toEqual(inTurn);
+    expect(runs.play(given, whole, 3, 3, { checked: 2 }).map(({ cuts }) => cuts !== undefined)).toEqual([true, true, false]);
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, rounds: 0, reactions });
+    expect(g.start.dps).toEqual(new SearchRuns(data, { seconds: 20, reaction: 0.3, reactions }).dps(given, ultimateAlone, 4, 1));
+    expect(formatGuided(data, g, "t", "in")).toContain("reaction 0.2, 0.5 s ± 50%");
+  });
+
   it("names what the core lacks, and counts the edits it left out for that", () => {
     speakingFor([{ operator: TYPHOEUS, cast: "dive" }]);
     const g = guidedSearch(data, given, ultimateAlone, { ...search, checkSeeds: 0, verifySeeds: 0 });
     expect(g.lacks.features).toEqual(["a dive press"]);
-    expect(g.lacks.edits).toBeGreaterThan(0);
+    expect(g.lacks.lists.length).toBeGreaterThan(0);
     expect(formatGuided(data, g, "t", "in")).toMatch(/\nNot tried, for the lean core lacks it: a dive press \(\d+ edits? left out\)\.\n/);
   });
 
@@ -209,6 +221,46 @@ describe("what the guided search keeps", () => {
     expect(Math.max(...alternatives.map((other) => other.judged?.gain ?? 0))).toBeGreaterThan(kept?.judged?.gain as number);
   });
 
+  describe("where it walks", () => {
+    const walk: GuidedOptions = { ...few, confirmSeeds: 32, maxSeeds: 32, verifySeeds: 0, ladder: 0, walk: true };
+    const opens = (list: RuleList) => list.opener.length === 1;
+    const presses = (list: RuleList) => (Array.isArray(list.rules[0]?.do) ? list.rules[0].do.length : 1);
+    /** Any list deals half as much again on a wide round's seeds, so two are told apart on the same ones alone. */
+    const lucky = (seed: number) => (seed > 11000 ? 0.5 : 0);
+
+    it("is found among all lists a step away once a round keeps nothing, on seeds of its own, and the next best one is tried on it", () => {
+      dealing((list, seed) => lucky(seed) + (opens(list) ? 0.1 : 0) + (presses(list) > 1 ? 0.05 : 0));
+      const g = guidedSearch(data, given, ultimateAlone, walk);
+      expect([opens(g.final.list), presses(g.final.list)]).toEqual([true, 2]);
+      expect(g.rounds.slice(0, 3).map(({ first, wide, kept }) => [first, wide !== undefined, kept?.kind])).toEqual([[1, false, undefined], [11001, true, "near"], [11101, false, "near"]]);
+      expect(g.rounds[2]?.kept?.text).toMatch(/ \(of round 2's list\)$/);
+      // Each time it is stuck, other seeds; the last time nothing is a step away.
+      expect(g.rounds.filter(({ wide }) => wide !== undefined).map(({ first, kept }) => [first, kept !== null])).toEqual([[11001, true], [11201, false]]);
+      expect(g.rounds.at(-1)?.wide).toBeDefined();
+      for (const [{ dps }, dealt] of [[g.start, 100], [g.final, 115]] as const) expect(dps).toEqual(Array.from({ length: 32 }, () => expect.closeTo(dealt, 9) as number));
+    });
+
+    it("keeps nothing of the next best ones that only the seeds they were found on speak for", () => {
+      dealing((list, seed) => lucky(seed) + (opens(list) ? 0.1 : 0) + (presses(list) > 1 && seed > 11000 && seed <= 11016 ? 0.05 : 0));
+      const g = guidedSearch(data, given, ultimateAlone, walk);
+      expect([opens(g.final.list), presses(g.final.list)]).toEqual([true, 1]);
+      expect(g.rounds[2]?.tried.some(({ text }) => text.endsWith(" (of round 2's list)"))).toBe(true);
+    });
+
+    it("takes enough seeds to judge what it picked, and no more than a round has", () => {
+      const refused = /takes 32 to 100 seeds, not (\d+) \(--confirm-seeds\) to (\d+) \(--max-seeds\)/;
+      for (const [confirmSeeds, maxSeeds] of [[31, 64], [32, 101]] as const) expect(() => guidedSearch(data, given, ultimateAlone, { ...walk, confirmSeeds, maxSeeds })).toThrow(refused);
+      expect(() => guidedSearch(data, given, ultimateAlone, { ...walk, confirmSeeds: 2, maxSeeds: 2, rounds: 0, walk: false })).not.toThrow();
+    });
+
+    it("is none that only the seeds it was picked on speak for", () => {
+      dealing((list, seed) => lucky(seed) + (opens(list) ? (seed % 100 <= 16 ? 0.1 : -0.02) : 0));
+      const g = guidedSearch(data, given, ultimateAlone, walk);
+      expect(g.rounds.map(({ kept }) => kept)).toEqual([null, null]);
+      expect(formatGuided(data, g, "t", "in")).toMatch(/\nRound 2 \(base 150\): the \d+ best of all \d+ lists a step away, after 2, then 6, then 16 seeds from 11001, the best played on 11001–11032:\n/);
+    });
+  });
+
   it("is no list whose guard asks more than it brings", () => {
     const isGuarded = (list: RuleList) => JSON.stringify(list).includes('"since"');
     const cuts = (list: RuleList) => (list.rules.length > 1 && !isGuarded(list) ? [{ ...cut, rule: 1 }] : []);
@@ -226,6 +278,7 @@ describe("what the guided search keeps", () => {
     expect(g.final.list).toEqual(ultimateAlone);
     const withGuard = g.rounds[0]?.kept?.list as RuleList;
     expect([has(withGuard, "since"), g.rounds[0]?.round]).toEqual([true, 0]);
+    expect(g.given).toEqual(withGuard);
     const gain = expect.closeTo(0.955 / 0.95 - 1, 9) as number;
     expect(g.verify).toMatchObject({ start: expect.closeTo(95, 9) as number, gain, credit: expect.closeTo(0.002 * (learnability(withGuard).complexity - learnability(ultimateAlone).complexity), 9) as number });
     expect(g.check).toMatchObject({ start: expect.closeTo(95, 9) as number, gain });
@@ -272,7 +325,7 @@ describe("what the guided search keeps", () => {
     const fight = example("si-mimino-rossi-akekuri");
     const list = resolveRuleList(data, fight.team.map((build) => build.operator), fixedRules("akekuri-casual"));
     const player = PLAYER_PROFILES.casual as PlayerProfile;
-    const failing = (l: RuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
+    const failing = (l: ResolvedRuleList, by?: PlayerProfile) => exampleChecks(data, fight, undefined, l, by).filter((cuts) => cuts.length > 0).length;
     /** Her combo, whether or not she is in her ultimate. */
     const combo = { combo: "chr_0019_karin" };
     const without = { ...list, rules: list.rules.map((rule) => (JSON.stringify(rule.when).includes(JSON.stringify(combo)) ? { ...rule, when: combo } : rule)) };
@@ -475,7 +528,7 @@ describe("the gear loop from waiting lists", () => {
     expect(r.ends.map((x) => x.text)).toEqual(["the given list", r.screened.find((x) => x.gain === best)?.text]);
 
     const [first, second] = r.ends.map((x) => x.result);
-    const on = (setup: { team: readonly Build[]; list: RuleList } | undefined, seeds: number, from1: number) => dps({ ...worn, team: setup?.team ?? [] }, setup?.list ?? list, seeds, from1);
+    const on = (setup: { team: readonly Build[]; list: ResolvedRuleList } | undefined, seeds: number, from1: number) => dps({ ...worn, team: setup?.team ?? [] }, setup?.list ?? list, seeds, from1);
     expect(r.ends[1]).toMatchObject(paired(on(first, 4, 4001), on(second, 4, 4001)));
     expect(r.kept).toBe(1);
     expect(r.result.list).toEqual(second?.list);

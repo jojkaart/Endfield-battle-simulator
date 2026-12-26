@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { learnability, PLAYER_PROFILES, pairedGain, resolveRuleList, rulesFight, startsObjective, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, PLAYER_PROFILES, pairedGain, resolveRuleList, rulesFight, startsObjective, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
@@ -124,8 +124,8 @@ Its timeline: 0<!--ink-melt 60s-->.
   it("gets the numbers of its cases, played over both starts, and keeps its words", () => {
     const starts = ["", "-zero"].map((start) => rulesFight(readScenario(`examples/ink-melt${start}.scenario.json`)));
     const team = (starts[0] as TimelineScenario).team.map(({ operator }) => operator);
-    const [all, none] = parseForms(FORMS).map(({ list }) => resolveRuleList(data, team, list)) as [RuleList, RuleList];
-    const dps = (list: RuleList, player: string | number) =>
+    const [all, none] = parseForms(FORMS).map(({ list }) => resolveRuleList(data, team, list)) as [ResolvedRuleList, ResolvedRuleList];
+    const dps = (list: ResolvedRuleList, player: string | number) =>
       starts.map((scenario) => core.runs({ scenario, list, seeds: 3, firstSeed: 5, reactionSeconds: Number(player) || 0.3, player: PLAYER_PROFILES[player] }).map((run) => run.dps));
     const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b) / xs.length;
     const [with_, without] = [dps(all, "casual"), dps(none, "casual")];
@@ -148,7 +148,7 @@ Its timeline: 0<!--ink-melt 60s-->.
     const numbers = [...page(each.join(" "), FORMS.replace(/# none[\s\S]*/, "")).filled("", false).matchAll(/([\d.]+)%?<!--/g)].map(([, number]) => number);
     const starts = ["", "-zero"].map((start) => rulesFight(readScenario(`examples/ink-melt${start}.scenario.json`)));
     const ids = (starts[0] as TimelineScenario).team.map(({ operator }) => operator);
-    const [all] = parseForms(FORMS).map(({ list }) => resolveRuleList(data, ids, list)) as [RuleList];
+    const [all] = parseForms(FORMS).map(({ list }) => resolveRuleList(data, ids, list)) as [ResolvedRuleList];
     const runs = starts.flatMap((scenario) => core.runs({ scenario, list: all, seeds: 2, firstSeed: 9, reactionSeconds: 0.3, player: PLAYER_PROFILES.casual, contribution: true }));
     const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
     const reports = runs.map(({ contribution }) => contribution as NonNullable<typeof contribution>);

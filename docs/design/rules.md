@@ -1077,7 +1077,7 @@ the operator's place in the team, start energy, combo priority and
 control. In the controlled operator's slot each of the new team is tried
 controlled, and the row says who it is.
 
-**The searches.** All rows get the same, the operator who is there too:
+**The searches.** All rows get the first two, the operator who is there too:
 
 1. The lists there are (the given one, any `--lists`) are carried over to
    the row's team (`carried`): the old one's presses and conditions become
@@ -1093,7 +1093,11 @@ controlled, and the row says who it is.
    goes once more; never from a list that deals, seed by seed, what one its
    first search began or ended with deals. What one row finds helps another: on
    Ink Melt this second search is what brought Da Pan from 54,900 to 61,100.
-4. A row plays the best of its lists that pass the example checks, on seeds
+4. The operator as they are, and whoever is no more than 10% (`REACH`) behind
+   them by now, get two more: one from the best of the team's *simple lists*
+   ("Where a search begins", below), and one from the best list the row has,
+   which *walks* ("The guided rule search"). The report says who didn't.
+5. A row plays the best of its lists that pass the example checks, on seeds
    from 3001. What its searches began with is among them (with the guards,
    where it cut an ultimate short), for a search can sell DPS for a plainer
    list. The table is played on 64 seeds from 9001, on which nothing was
@@ -1101,27 +1105,45 @@ controlled, and the row says who it is.
 
 **What can be told.** The ± of the table is the seeds', and small; what the
 searches happen to find weighs more. So a gap of at most 5% (`MARGIN`) is
-"can't tell". Rows fell up to 3.5% short of the best list known for the same
-operator: those of the earlier searches by hand and of the prototype, kept
-out of the command's sight (`node
-scripts/probes/planning/slot-shortfall.ts`, 2026-12-25, code of round 125,
-before round 124's rule on ultimates that overlap):
+"can't tell". How far rows fall short of the best list known for the same
+operator, those of the team pages, which took hours by hand and which the
+command isn't given (`node scripts/probes/planning/slot-shortfall.ts`,
+2026-12-26, round 133; `--with` the operators named; before: the two searches
+a row had until then):
 
-| Slot, player | The row's list, against the best known |
-|---|---|
-| Wulfgard's in Ink Melt, tight | Akekuri +2.6%, Wulfgard and Arcane +1.6%, nobody +1.1%, Gilberta 0.0%, Antal −0.3%, Liino −2.1%, Perlica −3.1% |
-| Mimino's in the Si team, casual | Arcane +1.3%, Gilberta −0.6%, Mimino −0.8%, nobody −0.9%, Perlica −2.0%, Pogranichnik −3.5% |
+| Slot, player | Before | Now |
+|---|---|---|
+| Wulfgard's in Ink Melt, tight | Akekuri −4.6%, Liino −10.3%, Wulfgard +0.5% | Akekuri −1.5%, **Liino −6.1%**, Wulfgard +2.4% |
+| the same, casual | Akekuri −0.3%, Liino −0.4%, Wulfgard 0.0% | the same |
+| Kay's in the Typhoeus team, tight | Kay 0.0%, Perlica −1.1% | Kay +0.6%, Perlica −1.1% |
+| the same, casual | Kay −2.8%, Perlica −2.8% | Kay −0.5%, Perlica −2.8% |
+| Mimino's in the Si team, tight | Arcane +1.8%, Gilberta −2.1%, Mimino 0.0%, Perlica −1.7%, Pogranichnik −1.9% | Arcane +1.8%, Gilberta +4.4%, Mimino 0.0%, Perlica +0.3%, Pogranichnik +0.9% |
+| the same, casual | Arcane −6.6%, Gilberta −11.9%, Mimino −3.5%, Perlica −4.8%, Pogranichnik −6.1% | Arcane −3.8%, **Gilberta −8.1%**, Mimino −0.9%, Perlica −2.6%, Pogranichnik −1.8% |
 
-It is 5% all the same, for two reasons: the best known isn't the best there
-is, and 14 rows of two teams don't show the worst there can be. The searches
+The 20 rows' mean shortfall (0 for one that is ahead) went from 3.0 to 1.5%, and
+those over 5% from four to two. Which searches a row gets was settled on Ink
+Melt, but for one thing: simple lists among the starts of the first two
+searches, tried first, left Gilberta 15.5% short in the Si team (tight),
+so they have a search of their own. The Typhoeus team's rows chose nothing.
+Two rows were over 10% behind and got no more searches: Perlica in the Typhoeus
+team, for either player. The walks were made twice, the first time with another
+rule for the seeds ("The walk", below): the same rows then ended up to 5%
+elsewhere, 0.4% higher on average, so much is luck.
+
+So the margin doesn't cover every row, and a gap of 5 to 8% can still be the
+luck of a search. A row that matters and stands within 10% is worth a search of
+its own: `efsim rules <out>/<who>.scenario.json <lists…> --guided`. The searches
 weigh a list's complexity as `--guided` does; the rows go by DPS, with the
 complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
 a list 48 points plainer, and her row plays what it began with.
 
-**Its cost:** 42 min for the whole roster on Ink Melt, 36 min on the Si team
-under the casual player (28 rows each, one thread), so about a minute and a
-half a row. It takes no lock. Each list found is written as it comes to
-`--out`; the same command again goes on from there, and a folder with
+**Its cost:** about 45 min of one thread for the whole roster on Ink Melt (tight,
+28 rows, round 133), eight of them close to Wulfgard. Gilberta was 8.9% behind him
+after two searches and is 1.5% ahead after four. The two more searches of a
+close row take 2 to 10 min, longest for the casual player and beside Typhoeus. The
+six questions above, with 18 of their 20 rows close, went from 42 min to about two
+hours in all, so a slot with many close rows takes over an hour. It takes no lock.
+Each list found is written as it comes to `--out`; the same command again goes on from there, and a folder with
 another question's lists is refused. Lists found by other code are gone on
 with too, and the report says how many and which code; to search again,
 delete the folder.
@@ -1129,6 +1151,28 @@ delete the folder.
 **A stand-in who is dropped early** saves little and costs the good ones: in
 the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So
 nobody is; `--with` names the few one wants to know of.
+
+### Where a search begins (round 133)
+
+A guided search ends at the best list near its first one. In round 131 the best
+of three starts was over 5% above the first in 22 of 84 team parts, and a walk
+from it added over 3% in 28; each round had built both by hand. They are in one
+place now, cli searchstarts.ts, which `efsim rules --guided`, `efsim slot` and
+the probe team-parts.ts use:
+
+- **The lists there are**, played on 16 seeds, the best first (`bestStarts`).
+- **The simple lists of the team** (`plainLists`): every combo and ultimate as it
+  gets ready, in either order, and one battle skill at 100 SP, alone, after
+  another's that waits for 200 SP, or after one that waits for a state of its
+  operator's own to end: 56 for a team with Si, seconds to play.
+- **Several of them** (`searchFromEach`): a quick search from each, the lists
+  found paired on seeds from 3001, and the best one's search goes on, walking
+  unless `--rounds` is given. It ends with the list a single search from that
+  start would have.
+
+`efsim rules <scenario> --guided` without a rules file begins with the three
+best simple lists. A start is chosen by its DPS alone, on the scenario and its
+zero-energy start: neither its complexity nor a `--scenario-variant` counts.
 
 ### Adding an example team (round 71)
 
@@ -1339,7 +1383,7 @@ structured change, and a random walk over cues and presses rarely makes it.
    biases those six up); among several, the one worth most (the
    others are reported beside it).
    Then the next round from the kept list, until two rounds in a row
-   keep nothing; edits of a round that were worth it and change different
+   keep nothing, the second of them *wide* (below); edits of a round that were worth it and change different
    rules are also tried together; finally the start and final lists on
    32 fresh seeds (1001…). With `--also <scenario>` (the team's
    zero-energy start) the edits played on
@@ -1349,6 +1393,44 @@ structured change, and a random walk over cues and presses rarely makes it.
    the default second start when it exists, and with `--out` the list
    kept so far is written after each round that keeps one (a long run's
    partial result; since round 62 to `<out>.partial`, below).
+
+**The walk** (round 133; `GuidedOptions.walk`): after a round that keeps nothing
+the next one also takes every list a step away (engine ruleproposals.ts
+`nearbyEdits`: a rule at another place, a condition added or put in another's
+place, a press joined to a rule, an opener; what drops something is among any
+round's edits, `listEdits`), some 1,000 to 1,300. All are played on 2 seeds, the most
+promising 150 on 6, 36 on 16, and the best as any round's; what one finds and
+doesn't keep is tried again on the list after it. A wide round begins a new hundred
+seeds (from 11001), and so does the round after it, so neither goes on with a list
+because the seeds it was found on suit it. The best of a thousand is still in part
+the one its own 16 seeds suit, and the gain a wide round reports counts those
+too: 11 kept edits promised +2.15% on average and gave +1.66% on fresh seeds, none
+less than nothing. So a wide round's gain is about a quarter too high. The honest
+numbers are the report's last ones, on seeds from 1001 and 2001, which no edit
+was chosen on. For the seeds a walk needs, it refuses `--confirm-seeds` under 32 and
+`--max-seeds` over 100. The
+search ends where a wide round keeps nothing. `efsim rules --guided` walks unless
+`--rounds` is given, which makes it the quick search it was, as is `efsim
+gear-loop`'s. Whole searches from 31 lists, without the walk (the base,
+a0114279) and with it, on 96 fresh seeds (guided-ab.ts, 2026-12-26):
+
+| Began with | Lists | DPS | CPU a search |
+|---|---|---|---|
+| a finished list | 17 | +0.5% on average, 0 to +3.3% | 17 s, now 113 s |
+| one with a rule weakened | 5 | +6.6%, −4.2 to +13.7% (the −4.2% is 46 points plainer) | 77 s, now 308 s |
+| each press's own cue alone | 9 | +0.8%, −1.4 to +5.5% | 89 s, now 201 s |
+| all | 31 | **+1.6 ± 0.7%**, and 3.8 points plainer | 48 s, now 170 s |
+
+None ended worse by over 3% beyond what its points are worth. Most of it is the
+weakened lists': from a list that was searched already the walk mostly says that
+nothing is near. In a first version the round after a wide one stayed on that
+one's seeds, and four edits it kept so promised +1.20% and gave +0.42%. With a
+new hundred the 16 lists that find something by walking end as high (−0.1 ± 0.3%)
+for a fifth less CPU.
+
+Confirming a wide round's best on 96 seeds in place of 32 was tried from six lists
+of Liino's and Akekuri's: three ended where they did, one 0.3% higher, one 0.5%
+and one 4.3% lower, for 18% more CPU.
 
 The report: each round's edits with their
 gains on 6 / 32 / 64 seeds, the fresh seeds' gain, complexity and
@@ -1888,7 +1970,8 @@ by hand: "when both are ready: Si's ultimate, then Akekuri's" (usual player).
 **It stops early** (round 118; what became of it: the next section). A probe goes on where it ends: it plays every
 list one step away (a rule or condition dropped, swapped or added, a rule
 moved, a press joined to a rule), takes the best, again and again (a walk),
-then searches again (scripts/probes/planning/neighbour-walk.ts). The usual
+then searches again (a probe, neighbour-walk; since round 133 the search itself
+does it, "The walk" under "The guided rule search"). The usual
 player, from the lists of before the round, one thread, on 96 seeds from
 30001; se 0.2 to 0.4 points:
 
@@ -1949,7 +2032,8 @@ The walk's other steps are nearly all a condition swapped for another or
 added, among some 2,000 there are; no cheap way to pick them was found
 (the rollouts rank the good ones 54th to 1,944th; 200 random ones, tried when
 stuck, helped one start in six at most; more patience cost 2 to 3 times the
-CPU for little), so the walk stays a probe.
+CPU for little), so the walk stayed a probe until round 133, when the search got
+one of its own for three to four times its CPU ("The walk").
 
 **One price.** An edit, a pair of them and the list as a whole are judged by
 one number, their *worth*: the gain in DPS and 0.2% for each point of
@@ -2076,9 +2160,10 @@ and `--scenario-variant`: each variant's scenario and its second start
 join the starts (guided.ts `guidedStarts`), every list played on each
 and scored by the mean over all of them, so the check's per-start lines
 say which variant a list wins on (`--objective first` refuses them).
-Several lists (or a folder) with `--guided` search from each, then pair
-the final lists on fresh seeds from 3001 on every start
-(`compareGuided`), and `--out` is the best one's. Measured on the five
+Several lists (or a folder) with `--guided` search from each, pair
+what they found on fresh seeds from 3001 on every start
+(`compareGuided`) and go on from the best one's (since round 133: "Where a
+search begins"), which `--out` gets. Measured on the five
 example teams (a scratch script, not kept; a with-lock ticket: 2 rounds, 12 directed
 and 2 random edits, 4 / 12 / 16 seeds, 3 workers, each team plain against
 one controlled-operator variant, the team's first operator that isn't

@@ -1,7 +1,7 @@
 // The rule edits that explain what other decisions gained (engine planning/ruleproposals.ts; docs/design/rules.md
 // "Rollouts from the list's own fight", round 85): they name the cue that tells the gaining moments from the losing ones.
 import { describe, expect, it } from "vitest";
-import { proposeRules, type DeviationSample, type PolicyCue, type RuleList } from "@efsim/engine";
+import { nearbyEdits, proposeRules, type DeviationSample, type PolicyCue, type RuleList } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 
 const data = loadGameData();
@@ -46,5 +46,42 @@ describe("rule proposals", () => {
     expect(best?.kind).toBe("press");
     expect(best?.list.rules[1]).toEqual({ when: { sp: { atLeast: 200 } }, do: press });
     expect(proposeRules(data, rules, pool, samples.map((s) => ({ ...s, gain: -Math.abs(s.gain) })))).toEqual([]);
+  });
+});
+
+describe("every list a step away", () => {
+  const list: RuleList = {
+    opener: [],
+    rules: [
+      { when: { all: [{ ultimate: "A" }, { sp: { atLeast: 100 } }] }, do: { operator: "A", cast: "ultimate" } },
+      { when: { combo: "B" }, do: { operator: "B", cast: "combo" } },
+      { when: { sp: { atLeast: 100 } }, do: { operator: "B", cast: "battle" } },
+    ],
+  };
+  const cues: PolicyCue[] = [{ staggered: true }, { sp: { atLeast: 200 } }, { comboCooldown: "A" }];
+  const sample = (rule: number, ...holds: boolean[]): DeviationSample => ({ fight: "f", frame: 0, cues: holds, rule, gain: 0 });
+  /** The Stagger comes and goes at the first rule's presses and is up at the third's; the SP are never at 200. */
+  const samples = [sample(0, true, false, true), sample(0, false, false, false), sample(2, true, false, false)];
+  const edits = nearbyEdits(data, ["A", "B"], list, cues, samples);
+  const whens = (rule: number) => edits.filter((edit) => edit.list.rules.length === 3 && edit.list.rules.every((r, i) => i === rule || r === list.rules[i])).map((edit) => edit.list.rules[rule]).filter((r) => r !== list.rules[rule] && r?.do === list.rules[rule]?.do).map((r) => r?.when);
+  const [staggered, not] = [{ staggered: true }, { staggered: false }];
+
+  it("has each rule in every other place", () => {
+    const orders = edits.filter((edit) => edit.list.rules.every((rule) => list.rules.includes(rule)) && edit.list.opener.length === 0).map((edit) => edit.list.rules.map((rule) => list.rules.indexOf(rule)).join(""));
+    expect([...new Set(orders)].sort()).toEqual(["021", "102", "120", "201"]);
+  });
+
+  it("asks a rule for one more sign, or for that instead of one it has but its own button's: of the easy ones that come and go, what holds it back", () => {
+    const [own, sp] = [{ ultimate: "A" }, { sp: { atLeast: 100 } }];
+    expect(whens(0)).toEqual([{ all: [own, sp, staggered] }, { all: [own, staggered] }, { all: [own, sp, not] }, { all: [own, not] }]);
+    // The third's presses all have the Stagger: asking for it changes nothing.
+    expect(whens(2)).toEqual([staggered, { all: [sp, not] }, not]);
+  });
+
+  it("puts another press after a rule's own, a battle skill before it, and one press before everything", () => {
+    const steps = (rule: number) => edits.map((edit) => edit.list.rules[rule]?.do).filter(Array.isArray).map((presses) => (presses as { operator: string; cast: string }[]).map(({ operator, cast }) => `${operator} ${cast}`).join(", "));
+    expect(steps(2)).toEqual(["A battle", "A combo", "A ultimate", "B combo", "B ultimate"].map((press) => `B battle, ${press}`));
+    expect(steps(1)).toEqual(["B combo, A battle", "A battle, B combo", "B combo, A combo", "B combo, A ultimate", "B combo, B battle", "B battle, B combo", "B combo, B ultimate"]);
+    expect(edits.flatMap((edit) => edit.list.opener)).toEqual(["A", "B"].flatMap((operator) => ["battle", "ultimate"].map((cast) => ({ operator, cast }))));
   });
 });

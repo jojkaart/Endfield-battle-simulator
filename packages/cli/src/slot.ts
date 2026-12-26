@@ -1,9 +1,11 @@
 // efsim slot: who fits a slot of a team (docs/design/rules.md "Who fits this slot"). Everyone who could take it, the
 // incumbent and nobody among them, gets the same: starting lists made from the ones there are, a guided search from the
-// best of them, and once more when all have found a list. Then the lists on seeds that chose nothing.
+// best of them, and once more when all have found a list; whoever could still be the best, two more. Then the lists on
+// seeds that chose nothing.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
+  learnability,
   resolveRuleList,
   stepsOf,
   type Build,
@@ -12,31 +14,39 @@ import {
   type PolicyCue,
   type PolicyRule,
   type PolicyStep,
+  type ResolvedRuleList,
   type RuleList,
   type TimelineScenario,
 } from "@efsim/engine";
 import { readBuild } from "./commands.ts";
 import { playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { num } from "./format.ts";
-import { COMPARE_SEED, guidedSearch, keptList, objectiveOf, type GuidedOptions } from "./guided.ts";
+import { COMPARE_SEED, keptList, objectiveOf } from "./guided.ts";
 import { codeProvenance } from "./provenance.ts";
 import { SearchRuns, exampleChecks, type Fight } from "./ruleruns.ts";
 import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from "./rules.ts";
+import { SECOND_START, bestStart, plainLists, searchFrom, startDps, type Start } from "./searchstarts.ts";
 import { readScenario, scenarioDoc } from "./simulate.ts";
 
-/**
- * What a gap between two rows has to exceed to say which is ahead. A row's list has fallen up to 3.5% short of the best one
- * known for the same operator (docs/design/rules.md "Who fits this slot", its table), on 14 rows of two teams, and the best
- * known isn't the best there is. The seeds' own error is a tenth of it.
- */
+/** What a gap between two rows has to exceed to say which is ahead, by SHORTFALLS; the seeds' own error is a tenth of it. */
 export const MARGIN = 0.05;
+/** How far rows fell short of the best list known for the same operator, which isn't the best there is (docs/design/rules.md "Who fits this slot", its table). */
+const SHORTFALLS = "Of 20 rows whose best list was known, 18 did by under 4%, one by 6% and one by 8%.";
 
-/** Seeds a start is chosen on: the search's own, which plays its start again. */
-const START_SEEDS = 16;
 /** Seeds, from COMPARE_SEED, one of several found lists is chosen on. */
 const CHOICE_SEEDS = 32;
-/** Each row's searches: the first from the lists handed in, the second from everybody's. */
-const PASSES = [1, 2];
+/**
+ * A row's searches: from the lists handed in, then from everybody's. The last two only of those who are close: from the
+ * simple ones, whatever they deal beside the others (started among those, one that dealt more kept Gilberta's search from the
+ * list that ends 14% higher), and from the row's best list by then, which walks (GuidedOptions.walk).
+ */
+const PASSES = ["given", "all", "simple", "walk"] as const;
+type Pass = (typeof PASSES)[number];
+const PASS_WORDS: Readonly<Record<Pass, string>> = { given: "a search", all: "another", simple: "a third", walk: "a walk" };
+/** What each takes of a row's time. */
+const COST: Readonly<Record<Pass, number>> = { given: 1, all: 1, simple: 1, walk: 3 };
+/** How far behind the incumbent, against whom the rows are judged, one can be after two searches and still be close: what more of them bring is less. */
+const REACH = 0.1;
 /** The table's seeds, which nothing was chosen on. */
 const TABLE_SEEDS = 64;
 const TABLE_SEED = 9001;
@@ -94,7 +104,7 @@ export function inSlot<S extends Fight>(fight: S, from: string, build: Build | n
 
 /** When the operator in the slot casts the battle skill. */
 export type BattleSkill = "as the list has it" | "never" | "at 200 SP" | "once in 20 s";
-const BATTLE_SKILL: readonly BattleSkill[] = ["as the list has it", "never", "at 200 SP", "once in 20 s"];
+export const BATTLE_SKILL: readonly BattleSkill[] = ["as the list has it", "never", "at 200 SP", "once in 20 s"];
 
 /** A cue with `to` in `from`'s place; null: crossed out, for nobody has what it asks for. */
 function cueFor(cue: PolicyCue, from: string, to: Who): PolicyCue | null {
@@ -126,7 +136,7 @@ function whenReady({ operator, cast }: PolicyStep): PolicyCue {
  * for what only `from` has, which is crossed out. With what every list needs added where it is missing: `to`'s ultimate,
  * and each combo of the team, for one nobody presses blocks the newer ones.
  */
-export function carried(list: RuleList, team: readonly string[], from: Who, to: Who, battle: BattleSkill = "as the list has it"): RuleList {
+export function carried(list: ResolvedRuleList, team: readonly string[], from: Who, to: Who, battle: BattleSkill = "as the list has it"): ResolvedRuleList {
   const cue = (when: PolicyCue) => (from === null || from === to ? when : cueFor(when, from, to));
   const step = (press: PolicyStep): PolicyStep[] => {
     const its = from === null || press.operator !== from || from === to ? press : to === null ? null : { operator: to, cast: press.cast };
@@ -178,7 +188,7 @@ export interface SlotQuestion {
 
 /** A list, and who was in the slot. */
 interface Known {
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   readonly who: Who;
   /** Whose list, in words. */
   readonly words: string;
@@ -193,22 +203,12 @@ interface Row {
   /** The fight from each start; several of them where who is controlled is to be chosen, until a start was. */
   fights: readonly (readonly TimelineScenario[])[];
   /** What its searches began with, guarded where it cut an ultimate short: it can deal more than what was found, which may be plainer instead. */
-  readonly starts: RuleList[];
+  readonly starts: ResolvedRuleList[];
   /** What the lists a search began or ended with deal, seed by seed: one that deals the same is the same list in other words. */
   readonly searched: Set<string>;
+  /** The most a list of its searches deals, on the seeds a start is chosen on. */
+  dps: number;
 }
-
-interface Start extends Omit<Known, "who"> {
-  readonly fights: readonly TimelineScenario[];
-  readonly dps: readonly number[];
-}
-
-/** A guided search from a list, on the fight's one or two starts; its input where what it found isn't to be played, or no rounds are asked for. */
-export function searchFrom(data: GameData, [scenario, second]: readonly TimelineScenario[], list: RuleList, play: GuidedOptions): RuleList {
-  return keptList(guidedSearch(data, scenario as TimelineScenario, list, { ...play, ...(second && { also: { scenario: second, label: SECOND_START } }) }));
-}
-
-const SECOND_START = "from zero energy";
 
 /** Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them. */
 export function slotTable(data: GameData, question: SlotQuestion, out: string, progress: (line: string) => void = () => {}): string {
@@ -222,8 +222,8 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   const given = [scenario, ...(second ? [second] : [])];
 
   const core = new SearchRuns(data, playSettings(data, scenario, playOptionsOf(play)).settings);
-  const dpsOf = (fights: readonly TimelineScenario[], list: RuleList, seeds: number, first: number) => objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first)));
-  const plays = ([fight]: readonly TimelineScenario[], list: RuleList) => core.lacks(fight as TimelineScenario, list).length === 0;
+  const dpsOf = (fights: readonly TimelineScenario[], list: ResolvedRuleList, seeds: number, first: number) => objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first)));
+  const plays = ([fight]: readonly TimelineScenario[], list: ResolvedRuleList) => core.lacks(fight as TimelineScenario, list).length === 0;
 
   const known: Known[] = [question.list, ...question.lists].map((list, i) => {
     const who = i === 0 ? slot : whoseList(data, others, [slot, ...roster.keys()], list);
@@ -236,57 +236,55 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     const build = who === null ? null : who === slot ? (scenario.team.find(({ operator }) => operator === who) as Build) : (roster.get(who) as Owned).build;
     const fights = given.map((fight) => inSlot(fight, slot, build));
     const chosenLater = controlled === slot && who !== slot;
-    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set() };
+    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set(), dps: 0 };
   });
-  const foundIn = ({ file }: Row, pass: number) => join(out, `${file}.${pass}.rules.json`);
+  const foundIn = ({ file }: Row, pass: Pass) => join(out, `${file}.${PASSES.indexOf(pass) + 1}.rules.json`);
   const earlier = earlierLists(out, rows.flatMap((row) => PASSES.map((pass) => foundIn(row, pass))));
   earlier.forEach(progress);
 
   /** A slower player can cut short what the one without a profile doesn't. */
-  const passes = ([first, other]: readonly TimelineScenario[], list: RuleList) =>
+  const passes = ([first, other]: readonly TimelineScenario[], list: ResolvedRuleList) =>
     [undefined, player].every((one) => exampleChecks(data, first as TimelineScenario, other, list, one).every((cuts) => cuts.length === 0));
 
-  /** The best start no search of this row's began or ended with: every list there is, with the battle skill in each way. */
-  const bestStart = ({ who, name, fights, searched }: Row, lists: readonly Known[]): Start | null => {
+  /** A row's starts for a search: every list there is, with the battle skill in each way; the simple ones; for the walk its own lists. */
+  const startsOf = ({ who, name, fights }: Row, pass: Pass, lists: readonly Known[]): Start[] => {
     const team = teamWith(who);
-    const seen = new Set<string>();
-    let best: Start | null = null;
-    for (const from of lists) {
-      for (const battle of BATTLE_SKILL) {
-        const list = resolveRuleList(data, team, carried(from.list, team, from.who, who, battle));
-        if (seen.has(JSON.stringify(list))) continue;
-        seen.add(JSON.stringify(list));
-        for (const one of fights.filter((each) => plays(each, list))) {
-          const dps = dpsOf(one, list, START_SEEDS, 1);
-          if (!searched.has(dps.join()) && (best === null || mean(dps) > mean(best.dps))) best = { fights: one, list, dps, words: `${from.words}${battle === BATTLE_SKILL[0] ? "" : `, ${name}'s battle skill ${battle}`}` };
-        }
-      }
-    }
-    return best;
+    const its = lists.filter((one) => one.who === who);
+    const from = lists.flatMap(({ list, who: whose, words }) => BATTLE_SKILL.map((battle) => ({ list: carried(list, team, whose, who, battle), words: `${words}${battle === BATTLE_SKILL[0] ? "" : `, ${name}'s battle skill ${battle}`}` })));
+    const simple = plainLists(data, team).map((list) => ({ list, words: "a simple list" }));
+    return (pass === "walk" ? its : pass === "simple" ? simple : from).flatMap((start) => fights.map((one) => ({ list: start.list, words: start.words, fights: one })));
   };
 
-  const [began, searches, code] = [performance.now(), PASSES.length * rows.length, codeProvenance()];
-  let [done, found] = [0, 0];
+  const [began, code] = [performance.now(), codeProvenance()];
+  let near: readonly Row[] = rows;
+  let [done, left] = [0, rows.length * PASSES.reduce((sum, pass) => sum + COST[pass], 0)];
   for (const pass of PASSES) {
+    if (pass === "simple") {
+      const [incumbent] = rows as [Row, ...Row[]];
+      near = rows.filter((row) => row.searched.size > 0 && row.dps >= incumbent.dps * (1 - REACH));
+      left = near.length * (COST.simple + COST.walk);
+    }
     // Every row of a pass begins with the same lists: whose turn comes later has no more to choose from.
     const lists = [...known];
-    for (const row of rows) {
-      done++;
-      const start = bestStart(row, lists);
+    for (const row of near) {
+      left -= COST[pass];
+      const start = bestStart(core, startsOf(row, pass, lists), pass === "walk" ? new Set() : row.searched);
       if (start === null) continue;
       const { fights, words } = start;
       const path = foundIn(row, pass);
-      const isNew = !existsSync(path);
-      if (isNew) writeFileSync(path, ruleListText(data, searchFrom(data, fights, start.list, play), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
+      const search = existsSync(path) ? null : searchFrom(data, fights, start.list, { ...play, walk: pass === "walk" });
+      if (search) writeFileSync(path, ruleListText(data, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
       const list = readRules(path, data, teamWith(row.who));
-      const dps = dpsOf(fights, list, START_SEEDS, 1);
-      if (isNew) {
-        found++;
-        const minutes = ((performance.now() - began) / 60_000 / found) * (searches - done);
-        progress(`slot: ${done} of ${searches}: ${row.name}, from ${words}: ${n0(mean(start.dps))} -> ${n0(mean(dps))} DPS; about ${Math.ceil(minutes)} min left`);
+      const dps = startDps(core, fights, list);
+      if (search) {
+        done += COST[pass];
+        const minutes = ((performance.now() - began) / 60_000 / done) * left;
+        const [before, after] = [mean(start.dps), mean(dps)];
+        progress(`slot: ${row.name}, ${PASS_WORDS[pass]} from ${words}: ${n0(before)} -> ${n0(after)} DPS (${percent(after / before - 1)}, complexity ${learnability(start.list).complexity} -> ${learnability(list).complexity}); at most ${Math.ceil(minutes)} min left`);
       }
       row.fights = [fights];
-      row.starts.push(passes(fights, start.list) ? start.list : searchFrom(data, fights, start.list, { ...play, rounds: 0 }));
+      row.dps = Math.max(row.dps, mean(start.dps), mean(dps));
+      row.starts.push(search?.given ?? (passes(fights, start.list) ? start.list : searchFrom(data, fights, start.list, { ...play, rounds: 0 }).given));
       row.searched.add(start.dps.join()).add(dps.join());
       known.push({ list, who: row.who, words: `${row.name}'s list` });
     }
@@ -324,11 +322,13 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   }
   const notes = [...noted].map(([note, names]) => `  ${names.join(", ")}: ${note}`);
   const unplayed = rows.filter(({ searched }) => searched.size === 0).map(({ name }) => name);
+  const far = rows.filter((row) => row.searched.size > 0 && !near.includes(row)).map(({ name }) => name);
   return [
     `Who fits ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}?`,
     "",
     ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps }))),
     ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
+    ...(far.length > 0 ? [`Searched twice, not four times, for being over ${100 * REACH}% behind ${nameOf(slot)} by then: ${far.join(", ")}.`] : []),
     ...earlier,
     ...(notes.length > 0 ? ["", "What to know of a build:", ...notes] : []),
     "",
@@ -342,20 +342,21 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
 interface Played {
   readonly row: Row;
   readonly fights: readonly TimelineScenario[];
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** The name, and who is controlled where that was chosen. */
   readonly label: string;
   readonly dps: readonly number[];
 }
 
 const n0 = (x: number) => num(Math.round(x), 0);
+const percent = (gain: number) => `${gain < 0 ? "−" : "+"}${Math.abs(100 * gain).toFixed(1)}%`;
 
 /** Who is ahead of the first, the incumbent, and who could be the best, as far as MARGIN lets anyone say. */
 export function verdictLines(rows: readonly { readonly label: string; readonly dps: readonly number[] }[]): string[] {
   const [first, ...others] = rows as [(typeof rows)[number], ...(typeof rows)[number][]];
   const gains = others.map(({ label, dps }) => ({ label, gain: mean(dps) / mean(first.dps) - 1 }));
   const line = (words: string, are: (gain: number) => boolean) => {
-    const some = gains.filter(({ gain }) => are(gain)).map(({ label, gain }) => `${label} ${gain < 0 ? "−" : "+"}${Math.abs(100 * gain).toFixed(1)}%`);
+    const some = gains.filter(({ gain }) => are(gain)).map(({ label, gain }) => `${label} ${percent(gain)}`);
     return some.length > 0 ? [`${words} ${first.label}: ${some.join(", ")}.`] : [];
   };
   const best = rows.reduce((a, b) => (mean(b.dps) > mean(a.dps) ? b : a));
@@ -365,7 +366,7 @@ export function verdictLines(rows: readonly { readonly label: string; readonly d
     ...line("Can't tell from", (gain) => Math.abs(gain) <= MARGIN),
     ...line("Behind", (gain) => gain < -MARGIN),
     `Best: ${best.label}${near.length > 0 ? `; can't tell from ${near.join(", ")}` : ""}.`,
-    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list, by up to 3.5% as measured on 14 rows whose best list was known, a floor. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
+    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list. ${SHORTFALLS} Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
   ];
 }
 

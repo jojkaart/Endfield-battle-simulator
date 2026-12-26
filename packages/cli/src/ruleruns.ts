@@ -10,7 +10,7 @@ import {
   type GameData,
   type PlayerProfile,
   type PolicyCue,
-  type RuleList,
+  type ResolvedRuleList,
   type TimelineScenario,
 } from "@efsim/engine";
 import { LeanCore, RuleFight, Unsupported, compileFight, energyAtStart, pressesOf, type Gap, type RuleRun, type Tried } from "@efsim/lean";
@@ -18,7 +18,7 @@ import { LeanCore, RuleFight, Unsupported, compileFight, energyAtStart, pressesO
 /** Fights of a list, one a seed. */
 export interface Asked {
   readonly scenario: TimelineScenario;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** Seeds firstSeed, firstSeed + 1, … */
   readonly seeds: number;
   readonly firstSeed: number;
@@ -43,7 +43,7 @@ export interface ListRun extends Omit<RuleRun, "seed" | "energy" | "presses"> {
 /** A list that will be played on a scenario. */
 export interface Planned {
   readonly scenario: TimelineScenario;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** Which of several it is, for a refusal. */
   readonly named?: string;
 }
@@ -92,6 +92,8 @@ export type Fight = Omit<TimelineScenario, "rotation">;
 export interface SearchSettings {
   readonly seconds: number;
   readonly reaction: number;
+  /** Instead of the one, several in turn, seed after seed: a list judged at one alone can be tuned to its rhythm. */
+  readonly reactions?: readonly number[] | undefined;
   readonly player?: PlayerProfile | undefined;
 }
 
@@ -110,32 +112,41 @@ export class SearchRuns {
   }
 
   /** What the core lacks to play a list there. */
-  lacks(scenario: Fight, list: RuleList): string[] {
+  lacks(scenario: Fight, list: ResolvedRuleList): string[] {
     return this.core.gaps(this.fightFrom(scenario), list, this.settings.player).map((gap) => inWords(this.data, gap));
   }
 
   /** Throws what of a list can't be played on one of the scenarios. */
-  refuse(scenarios: readonly Fight[], list: RuleList): void {
+  refuse(scenarios: readonly Fight[], list: ResolvedRuleList): void {
     this.core.refuse(scenarios.map((scenario) => ({ scenario: this.fightFrom(scenario), list })), this.settings.player);
   }
 
   /** Seeds first, first + 1, … */
-  play(scenario: Fight, list: RuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "diagnose" | "checked"> = {}): ListRun[] {
-    const { reaction, player } = this.settings;
+  play(scenario: Fight, list: ResolvedRuleList, seeds: number, first = 1, also: Pick<Asked, "record" | "diagnose" | "checked"> = {}): ListRun[] {
+    const { player, reaction, reactions } = this.settings;
     this.count += seeds;
-    return this.core.runs({ scenario: this.fightFrom(scenario), list, seeds, firstSeed: first, reactionSeconds: reaction, player, ...also });
+    const asked = { scenario: this.fightFrom(scenario), list, player, ...also };
+    if (reactions === undefined) return this.core.runs({ ...asked, seeds, firstSeed: first, reactionSeconds: reaction });
+    return Array.from({ length: seeds }, (_, i) => this.core.runs({ ...asked, seeds: 1, firstSeed: first + i, reactionSeconds: this.reactionAt(first + i), checked: (also.checked ?? 0) - i })).flat();
   }
 
-  dps(scenario: Fight, list: RuleList, seeds: number, first = 1): number[] {
+  /** The reaction delay a seed is played at. */
+  private reactionAt(seed: number): number {
+    const { reaction, reactions } = this.settings;
+    return reactions?.[seed % reactions.length] ?? reaction;
+  }
+
+  dps(scenario: Fight, list: ResolvedRuleList, seeds: number, first = 1): number[] {
     return this.play(scenario, list, seeds, first).map((run) => run.dps);
   }
 
   /** By seed, what other decisions along the list's fight would have brought, and which of these cues held there. */
-  rollouts(scenario: Fight, list: RuleList, cues: readonly PolicyCue[], seeds: number, first: number): Tried[][] {
-    const { reaction, player } = this.settings;
+  rollouts(scenario: Fight, list: ResolvedRuleList, cues: readonly PolicyCue[], seeds: number, first: number): Tried[][] {
+    const fight = this.core.fightOf(this.fightFrom(scenario));
     this.count += seeds;
-    const rollouts = this.core.fightOf(this.fightFrom(scenario)).rollouts(list, scenario, player ?? null, reaction, cues);
-    return Array.from({ length: seeds }, (_, i) => rollouts.sample(first + i));
+    const at = (reaction: number) => fight.rollouts(list, scenario, this.settings.player ?? null, reaction, cues);
+    const one = this.settings.reactions === undefined ? at(this.settings.reaction) : null;
+    return Array.from({ length: seeds }, (_, i) => (one ?? at(this.reactionAt(first + i))).sample(first + i));
   }
 
   private fightFrom(scenario: Fight): TimelineScenario {
@@ -153,7 +164,7 @@ export const EXAMPLE_CHECK_RUNS: readonly { readonly start: 0 | 1; readonly seed
 ];
 
 /** The checks every example list passes (docs/design/rules.md "Checks on a run"): each run's cuts. Without a `second` start its run plays the given one; without a player's profile the player who has none does. */
-export function exampleChecks(data: GameData, given: Fight, second: Fight | undefined, list: RuleList, player?: PlayerProfile): (readonly CutUltimate[])[] {
+export function exampleChecks(data: GameData, given: Fight, second: Fight | undefined, list: ResolvedRuleList, player?: PlayerProfile): (readonly CutUltimate[])[] {
   const runs = new SearchRuns(data, { seconds: EXAMPLE_CHECK_SECONDS, reaction: POLICY_REACTION_SECONDS, player });
   return EXAMPLE_CHECK_RUNS.flatMap(({ start, seed }) => runs.play((start === 1 && second) || given, list, 1, seed, { checked: 1 })).map(cutsOf);
 }
@@ -198,7 +209,7 @@ export class CorePlayer {
   }
 
   /** What the core can't play of a list there. */
-  gaps(scenario: TimelineScenario, list: RuleList, player: PlayerProfile | undefined): readonly Gap[] {
+  gaps(scenario: TimelineScenario, list: ResolvedRuleList, player: PlayerProfile | undefined): readonly Gap[] {
     try {
       this.fightOf(scenario).list(list, player ?? null);
       return [];

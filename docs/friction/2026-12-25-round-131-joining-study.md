@@ -32,6 +32,10 @@ to the first hand-back, searches running for nearly all of it.
   search misses. Cost: three searches and a walk are several times one search, so slot needs an option for the quick
   answer.
 
+Closed by round 133, 09fa2648 and fe1a5aff: the walk is `GuidedOptions.walk`, the starts are cli searchstarts.ts, and
+`efsim slot`, `rules --guided` and team-parts.ts use both (docs/design/rules.md "Where a search begins"). No option for a
+quick answer in slot: who is over 10% behind gets two searches, the others four.
+
 ## 2. A table's data under scripts/probes/ makes every test file run again
 
 - **What happened:** the branch changes docs and probes alone, and its premerge ran 417 of 426 and 18 of 22 test files,
@@ -79,6 +83,8 @@ reads scripts/ whole, and the tests of the CLI with it: no line exempts it.
 - **Weight:** 2
 - **Why it helps:** the mistake fails while typing instead of in a job, and in `carried` it could go unseen where the
   list isn't resolved afterwards. A list read back from JSON has no mark, so it has to be resolved, which is right.
+
+Closed by round 133, 44bf7528: `ResolvedRuleList`, as suggested.
 
 ## 4. Nothing says how much of a study's data to keep
 

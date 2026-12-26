@@ -31,6 +31,7 @@ import {
   type PlayerProfile,
   type PolicyCue,
   type PolicyRun,
+  type ResolvedRuleList,
   type RuleList,
   type DpsDistribution,
   type TimelineScenario,
@@ -95,7 +96,7 @@ export function checkedRuleList(raw: unknown, where: string): RuleList {
  * readRuleList returns names as written, and playRules threw "Liino has no battle skill" until resolveRuleList ran):
  * the engine's input for playRules, in one call. `team`: operator ids, or a scenario's builds.
  */
-export function readRules(file: string, data: GameData, team: readonly (string | { readonly operator: string })[]): RuleList {
+export function readRules(file: string, data: GameData, team: readonly (string | { readonly operator: string })[]): ResolvedRuleList {
   return resolveRuleList(data, team.map((b) => (typeof b === "string" ? b : b.operator)), readRuleList(file));
 }
 
@@ -801,7 +802,7 @@ export function rulesCommand(data: GameData, scenario: TimelineScenario, rawList
 
   // Another list on common seeds: the report's and fresh ones (a list found or judged on seeds 1…k is biased up there).
   const fresh = options.fresh ?? 32;
-  const dpsOf = (l: RuleList, sc: TimelineScenario, n: number, first: number) => core.runs({ scenario: sc, list: l, seeds: n, firstSeed: first, reactionSeconds: reaction, player }).map((r) => r.dps);
+  const dpsOf = (l: ResolvedRuleList, sc: TimelineScenario, n: number, first: number) => core.runs({ scenario: sc, list: l, seeds: n, firstSeed: first, reactionSeconds: reaction, player }).map((r) => r.dps);
   let comparison: { usual: { gain: number; se: number }; fresh: { gain: number; se: number } | null } | null = null;
   if (options.compare && other) {
     options.progress?.(`compare: ${options.compare.file} on seeds ${usualSeeds}${fresh ? ` and ${FRESH_SEED}–${FRESH_SEED + fresh - 1}` : ""}`);

@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
 import {
   FPS, PLAYER_PROFILES, advance, apply, createContext, distributionCritMode, init, kitAssumptions, playRules, policyDistribution, resolveRuleList, rulesFight, simulate,
-  type PlayerProfile, type PolicyRun, type RuleList, type TimelineScenario,
+  type PlayerProfile, type PolicyRun, type ResolvedRuleList, type RuleList, type TimelineScenario,
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
@@ -529,7 +529,7 @@ describe("the guided search from a list that cuts its operator's own ultimate st
   }, testTimeout(120_000));
 
   it("takes the guards one at a time while a cut goes away, and a longer guard replaces the rule's own", () => {
-    const list: RuleList = { opener: [], rules: ["a", "b"].map((operator) => ({ when: { combo: operator }, do: { operator, cast: "combo" as const } })) };
+    const list = { opener: [], rules: ["a", "b"].map((operator) => ({ when: { combo: operator }, do: { operator, cast: "combo" as const } })) } as RuleList as ResolvedRuleList;
     const wait = (l: RuleList, i: number) => Number(/"atLeast":(\d+)/.exec(JSON.stringify(l.rules[i]))?.[1] ?? 0);
     // Rule 1 cuts until it waits 6 s (its first guard is 5), rule 2 until 3; a run fails while either cuts.
     const checksOf = (l: RuleList) => {
@@ -569,7 +569,7 @@ describe("the guided search's effective change", () => {
     const team = owner.team.map((b) => b.operator);
     const list = resolveRuleList(data, team, fixedRules("estella-flat"));
     const learn = { complexity: 1 };
-    const base = { settings: { seconds: 20, reaction: 0.3 }, confirmSeeds: 2, starts: ["a"], start: { list, dps: [1, 1] }, final: { list, dps: [2, 2], learn }, unfired: [], rounds: [], check: null };
+    const base = { settings: { seconds: 20, reaction: 0.3 }, confirmSeeds: 2, starts: ["a"], start: { list, dps: [1, 1] }, given: list, final: { list, dps: [2, 2], learn }, unfired: [], rounds: [], check: null };
     const dir = mkdtempSync(join(tmpdir(), "efsim-guided-verify-"));
     try {
       const out = join(dir, "out.rules.json");

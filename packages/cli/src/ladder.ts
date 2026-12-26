@@ -6,7 +6,7 @@
 // Where a rung's edit is chosen its loss looks smaller than it is, and the more so the longer the ladder, so what is told
 // of a rung comes of seeds that choose only this: one that costs over MOST_LOST there is passed over for the next cheapest.
 
-import { learnability, pairedGain, plainerEdits, resolveRuleList, type GameData, type RuleList } from "@efsim/engine";
+import { learnability, pairedGain, plainerEdits, resolveRuleList, type GameData, type ResolvedRuleList } from "@efsim/engine";
 
 /** The seeds each rung is told on, which no search or comparison of lists plays. */
 export const LADDER_SEED = 7001;
@@ -28,7 +28,7 @@ export const PLAY_PRICE = 0.004;
 export interface Rung {
   /** What it does without that the rung above has. */
   readonly text: string;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   readonly complexity: number;
   /** Against the top list, on the seeds from LADDER_SEED. */
   readonly gain: number;
@@ -50,15 +50,15 @@ export interface Ladder {
 
 export interface LadderFights {
   /** A list's DPS by seed, the starts' mean. */
-  readonly dps: (list: RuleList, seeds: number, first: number) => readonly number[];
+  readonly dps: (list: ResolvedRuleList, seeds: number, first: number) => readonly number[];
   /** The runs of the example checks it fails. */
-  readonly failing: (list: RuleList) => number;
-  readonly playable: (list: RuleList) => boolean;
+  readonly failing: (list: ResolvedRuleList) => number;
+  readonly playable: (list: ResolvedRuleList) => boolean;
 }
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-export function ladderFrom(data: GameData, team: readonly string[], top: RuleList, most: number, { dps, failing, playable }: LadderFights): Ladder {
+export function ladderFrom(data: GameData, team: readonly string[], top: ResolvedRuleList, most: number, { dps, failing, playable }: LadderFights): Ladder {
   const fresh = dps(top, FRESH_SEEDS, LADDER_SEED);
   const mayFail = failing(top);
   const rungs: Rung[] = [];
@@ -74,7 +74,7 @@ export function ladderFrom(data: GameData, team: readonly string[], top: RuleLis
     const base = dps(above, CHOICE.seeds, 1);
     const plainer = plainerEdits(data, above).map(({ list, text }) => ({ list: resolveRuleList(data, team, list), text }));
     /** The cheapest first: what each loses for a point of complexity. */
-    const byPrice = (edits: readonly { readonly list: RuleList; readonly text: string }[], seeds: number) => {
+    const byPrice = (edits: readonly { readonly list: ResolvedRuleList; readonly text: string }[], seeds: number) => {
       const lost = new Map(edits.map((edit) => [edit, -pairedGain(base.slice(0, seeds), dps(edit.list, seeds, 1)).gain / (complexity - learnability(edit.list).complexity)]));
       return [...edits].sort((a, b) => (lost.get(a) as number) - (lost.get(b) as number));
     };

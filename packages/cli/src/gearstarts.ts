@@ -5,7 +5,7 @@
 // Each choice has seeds of its own: the waiting lists' screen from SCREEN_SEED, the loops' ends from CHOICE_SEED; the
 // result is told on the loop's own final seeds (gearloop.ts FINAL_SEED), where no choice was made.
 
-import { Attr, resolveRuleList, type Build, type GameData, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { Attr, resolveRuleList, type Build, type GameData, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { beyondNoise, gearProbes, mvText, paired, playOptionsOf, playSettings, probePiece, wearing, type Probe } from "./diagnose.ts";
 import type { GearCandidate } from "./gear.ts";
 import { FINAL_SEED, gearLoop, type GearLoopOptions, type GearLoopResult } from "./gearloop.ts";
@@ -83,7 +83,7 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
   let looped = 0;
   const spent = () => ({ runs: looped + core.count, secondsTaken: (performance.now() - t0) / 1000 });
   /** A setup's runs per start, on n seeds from `first`; `lines`: operators with one line of efficiency more. */
-  const play = (team: readonly Build[], played: RuleList, n: number, first: number, lines: readonly string[] = []): ListRun[][] =>
+  const play = (team: readonly Build[], played: ResolvedRuleList, n: number, first: number, lines: readonly string[] = []): ListRun[][] =>
     fights.map((f) => core.play(lines.reduce<Fight>((s, op) => wearing(s, op, [line.id]), { ...f, team: [...team] }), played, n, first));
   const objective = (per: readonly (readonly ListRun[])[]) => (per[0] ?? []).map((_, s) => mean(per.map((r) => (r[s] as ListRun).dps)));
 
@@ -100,13 +100,13 @@ export async function gearLoopFromStarts(data: GameData, scenario: Fight, rawLis
     main = scenario.team.map((b) => b.operator).reduce((a, b) => (dealt(b) > dealt(a) ? b : a));
     const all = waitingLists(data, scenario, list, main);
     // The list search keeps no edit that fails the example checks more often than the list it is given: nor may that one.
-    const failing = (l: RuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0).length;
+    const failing = (l: ResolvedRuleList) => exampleChecks(data, scenario, o.also?.scenario, l).filter((cuts) => cuts.length > 0).length;
     const given = all.lists.length ? failing(list) : 0;
     const sound = all.lists.filter((l) => failing(l.list) <= given);
     made = { ...all, lists: sound, left: [...all.left, ...all.lists.filter((l) => !sound.includes(l)).map((l) => `${l.text}: it cuts an operator's own ultimate short more often than the given list`)] };
     if (made.lists.length) {
       o.progress?.(`gear-loop: ${made.lists.length} waiting lists screened on ${seeds} seeds`);
-      const lined = (x: RuleList) => objective(play(scenario.team, x, seeds, SCREEN_SEED, made.givers.map((g) => g.operator)));
+      const lined = (x: ResolvedRuleList) => objective(play(scenario.team, x, seeds, SCREEN_SEED, made.givers.map((g) => g.operator)));
       const base = lined(list);
       screened = made.lists
         .map((l) => ({ ...l, ...paired(base, lined(l.list)) }))

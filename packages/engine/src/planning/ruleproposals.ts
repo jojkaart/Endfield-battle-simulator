@@ -115,6 +115,63 @@ export function negate(cue: PolicyCue): PolicyCue {
   return { [kind]: { ...rest, ...(atLeast !== undefined ? { below: atLeast } : { atLeast: below }) } } as unknown as PolicyCue;
 }
 
+/** A cue harder to watch than an ultimate's icon is in no list a step away: rank 5 and up are gauges, cooldowns and timers. */
+const EASY_RANK = 4;
+
+/**
+ * Every list one step from this one, but those with something taken away or two ultimates pressed together, which any
+ * search tries (ruleedits.ts listEdits): a rule at another place, with a condition more or another instead of one of its
+ * own, with a press more; an opener of one press. Over a thousand, none with a reason. `samples` (of the list's own
+ * fights) leave out what would change nothing: a condition that always or never holds, or that holds at each press of
+ * the rule it is added to.
+ */
+export function nearbyEdits(data: GameData, team: readonly string[], list: RuleList, cues: readonly PolicyCue[], samples: readonly DeviationSample[]): { readonly list: RuleList; readonly text: string }[] {
+  const edits: { list: RuleList; text: string }[] = [];
+  const pressed = (step: PolicyStep) => describeStep(data, step);
+  const said = (cue: PolicyCue) => `"${describeCue(data, cue)}"`;
+  const conditions = cues.flatMap((cue, i) => {
+    if (cueCost(cue).rank > EASY_RANK) return [];
+    const holding = samples.filter((s) => s.cues[i]);
+    if (holding.length === 0 || holding.length === samples.length) return [];
+    const at = (among: readonly DeviationSample[]) => new Set(among.map(({ rule }) => rule));
+    const missing = at(samples.filter((s) => !s.cues[i]));
+    // A sign and its opposite, each with the rules it would hold back.
+    return [{ cue, holdsBack: missing }, { cue: negate(cue), holdsBack: at(holding) }];
+  });
+  list.rules.forEach((rule, i) => {
+    const steps = stepsOf(rule);
+    const [first] = steps as readonly [PolicyStep, ...PolicyStep[]];
+    const named = `rule ${i + 1} (${steps.map(pressed).join(", then ")})`;
+    const others = list.rules.filter((_, j) => j !== i);
+    others.forEach((_, j) => {
+      const to = j < i ? j : j + 1;
+      edits.push({ list: { ...list, rules: [...others.slice(0, to), rule, ...others.slice(to)] }, text: `Rule ${i + 1} (${steps.map(pressed).join(", then ")}) as rule ${to + 1}` });
+    });
+    const instead = (changed: PolicyRule, text: string) => edits.push({ list: { ...list, rules: list.rules.map((r, j) => (j === i ? changed : r)) }, text });
+    const parts = partsOf(rule.when);
+    /** The icon its own button lights up. */
+    const isOwn = (cue: PolicyCue) => ("ultimate" in cue && first.cast === "ultimate" && cue.ultimate === first.operator) || ("combo" in cue && first.cast === "combo" && cue.combo === first.operator);
+    for (const { cue, holdsBack } of conditions) {
+      if (parts.some((part) => JSON.stringify(part) === JSON.stringify(cue))) continue;
+      if (parts.filter((part) => !isOwn(part)).length < 3 && holdsBack.has(i)) instead({ ...rule, when: allOf([...parts, cue]) }, `Only while ${said(cue)}: ${named}`);
+      parts.forEach((part, k) => {
+        if (!isOwn(part)) instead({ ...rule, when: allOf(parts.map((x, j) => (j === k ? cue : x))) }, `${said(cue)} instead of ${said(part)}: ${named}`);
+      });
+    }
+    if (steps.length < 3) {
+      for (const operator of team)
+        for (const cast of ["battle", "combo", "ultimate"] as const) {
+          const step: PolicyStep = { operator, cast };
+          if (steps.some((x) => x.operator === operator && x.cast === cast)) continue;
+          instead({ ...rule, do: [...steps, step] }, `${pressed(step)} after ${named}`);
+          if (cast === "battle" && first.cast !== "battle") instead({ ...rule, do: [step, ...steps] }, `${pressed(step)} before ${named}`);
+        }
+    }
+  });
+  for (const operator of team) for (const cast of ["battle", "ultimate"] as const) edits.push({ list: { ...list, opener: [{ operator, cast }] }, text: `An opener of ${pressed({ operator, cast })}` });
+  return edits;
+}
+
 const stats = (xs: readonly number[]) => {
   const n = xs.length;
   const mean = xs.reduce((a, x) => a + x, 0) / Math.max(1, n);

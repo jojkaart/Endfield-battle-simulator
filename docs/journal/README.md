@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-26: Round 133, A: one search from several starts that walks on](2026-12-26-01-round-133-a-one-search-from-several-starts-that-walks-on.md)
 - [2026-12-25: Round 133, B: a change runs the tests that can read it, a short job takes the lane that starts it sooner](2026-12-25-16-round-133-b-a-change-runs-the-tests-that-can-read-it-a-short.md)
 - [2026-12-25: All four ultimates together beside Gilberta: free efficiency pays, gear can't give it](2026-12-25-15-all-four-ultimates-together-beside-gilberta-free-efficiency.md)
 - [2026-12-25: Round 131: is the contribution report's credit the damage a team gains by an operator?](2026-12-25-14-round-131-is-the-contribution-report-s-credit-the-damage-a.md)

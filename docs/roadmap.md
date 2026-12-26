@@ -29,8 +29,10 @@ only where it hides such a mechanism.
 - **`own-slowdown`** (open-problems "Rossi's combo Crit DMG window"): once her combo is placed 10 frames sooner, her
   crit buff's logged ends fit `holds`, not the default; the listed buffs of the hold-outs say the default.
 - **Who fits each slot, for the team pages**: `efsim slot` (round 125; docs/design/rules.md "Who fits this slot")
-  answers it in 40 min a slot. **Next:** run it for the pages' slots from round 126's lists. Its answers lean on the list
-  it starts from: in Wulfgard's slot, lists begun from forms by hand beat the command's for Liino and Akekuri by 5 to 6%.
+  answers it. **Next:** run it for the pages' slots from round 126's lists. Since round 133 whoever is close gets two more
+  searches: of 20 rows with a list known from hours by hand, 18 come within 4% of it; Liino in Wulfgard's slot (tight, −6%)
+  and Gilberta in Mimino's (casual, −8%) don't. **For the owner's Gilberta team** a better precise list is saved, not put
+  in (scripts/probes/planning/found-round-133/).
   "The team without them" is no table of the pages (the owner, 2026-12-25: a search per operator is more than it's
   worth there).
 - **What the contribution report leaves out** (the owner's idea, 2026-12-25; round 131 measured it over six teams,

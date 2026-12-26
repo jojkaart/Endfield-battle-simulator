@@ -1,0 +1,139 @@
+// Where a search for a rotation begins (cli searchstarts.ts; docs/design/rules.md "Where a search begins"): the simple lists of a
+// team, the best of several starts, and the search from each of some lists.
+import { join } from "node:path";
+import { parseArgs } from "node:util";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { loadGameData, operatorId } from "@efsim/data";
+import { resolveRuleList, stepsOf, type ResolvedRuleList, type RuleList } from "@efsim/engine";
+import { readScenario } from "@efsim/cli";
+import { builtCore } from "@efsim/lean";
+import rulesCommand from "../packages/cli/src/commands/rules.ts";
+import { guidedSearch } from "../packages/cli/src/guided.ts";
+import { SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
+import { bestStarts, plainLists, searchFromEach, type Start } from "../packages/cli/src/searchstarts.ts";
+import { ROOT } from "./logverdicts.ts";
+
+builtCore();
+const data = loadGameData();
+const id = (name: string) => operatorId(data, name);
+const scenario = readScenario(join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"));
+const TEAM = scenario.team.map(({ operator }) => operator);
+
+/** A list told from others by the SP its one press waits for. */
+const waiting = (sp: number): ResolvedRuleList => resolveRuleList(data, TEAM, { opener: [], rules: [{ when: { sp: { atLeast: sp } }, do: { operator: "Rossi", cast: "battle" } }] });
+const spOf = (list: RuleList) => Number(/"atLeast":(\d+)/.exec(JSON.stringify(list.rules))?.[1]);
+/** Fights nobody plays. */
+const dealing = (dps: (list: RuleList, seed: number) => number) =>
+  vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds, first = 1) => Array.from({ length: seeds }, (__, i) => ({ dps: dps(list, first + i), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun));
+afterEach(() => void vi.restoreAllMocks());
+
+describe("the simple lists of a team", () => {
+  const lists = plainLists(data, TEAM);
+
+  it("press every combo and ultimate as soon as it is ready, in either order, and one battle skill at 100 SP last", () => {
+    for (const { opener, rules } of lists) {
+      expect(opener).toEqual([]);
+      const casts = rules.map((rule) => stepsOf(rule).map(({ cast }) => cast).join());
+      expect(casts.slice(0, 8).sort()).toEqual([...Array<string>(4).fill("combo"), ...Array<string>(4).fill("ultimate")]);
+      expect(rules.at(-1)).toMatchObject({ when: { sp: { atLeast: 100 } }, do: [{ cast: "battle" }] });
+    }
+    expect(new Set(lists.map(({ rules }) => stepsOf(rules[0] as RuleList["rules"][number])[0]?.cast))).toEqual(new Set(["combo", "ultimate"]));
+    expect(new Set(lists.map(({ rules }) => JSON.stringify(rules.at(-1)?.do)))).toEqual(new Set(TEAM.map((operator) => JSON.stringify([{ operator, cast: "battle" }]))));
+  });
+
+  it("have before it nothing, another's at 200 SP, or the one that renews a state its operator shows", () => {
+    const before = lists.map(({ rules }) => rules.slice(8, -1));
+    expect(before.every((some) => some.length < 2)).toBe(true);
+    const when = before.flat().map((rule) => JSON.stringify(rule.when));
+    expect(when).toContain('{"sp":{"atLeast":200}}');
+    expect(when.some((one) => one.startsWith(`{"not":{"buff":{"operator":"${id("Si")}"`))).toBe(true);
+  });
+});
+
+describe("the best start", () => {
+  const runs = new SearchRuns(data, { seconds: 5, reaction: 0.3 });
+  const startsOf = (sps: readonly number[]): Start[] => sps.map((sp) => ({ list: waiting(sp), fights: [scenario], words: `${sp}` }));
+
+  it("is told on 16 seeds, the best eight of many after three", () => {
+    // On the first seeds alone 100 is the best.
+    const played = dealing((list, seed) => spOf(list) + (spOf(list) === 100 && seed <= 3 ? 100 : 0));
+    const sps = [100, 110, 120, 130, 140, 150, 160, 170, 180, 190];
+    // The same list twice is played once.
+    expect(bestStarts(runs, startsOf([...sps, 100]), 2).map(({ words }) => words)).toEqual(["190", "180"]);
+    expect(played.mock.calls.map(([, , seeds]) => seeds)).toEqual([...sps.map(() => 3), ...Array<number>(8).fill(16)]);
+  });
+
+  it("is none that a search has begun or ended with, in whatever words, and no two are the same", () => {
+    dealing((list) => Math.min(spOf(list), 150));
+    const [best, next] = bestStarts(runs, startsOf([120, 150, 160]), 3);
+    expect([best?.words, next?.words]).toEqual(["150", "120"]);
+    expect(bestStarts(runs, startsOf([120, 150, 160]), 3, new Set([(best?.dps ?? []).join()])).map(({ words }) => words)).toEqual(["120"]);
+  });
+
+  it("is none that the core can't play", () => {
+    dealing(spOf);
+    vi.spyOn(SearchRuns.prototype, "lacks").mockImplementation((_, list) => (spOf(list) === 200 ? ["a thing"] : []));
+    expect(bestStarts(runs, startsOf([100, 200]), 3).map(({ words }) => words)).toEqual(["100"]);
+  });
+});
+
+describe("a search from each of some lists", () => {
+  const options = { seconds: 5, screenSeeds: 2, confirmSeeds: 32, maxSeeds: 32, extend: 1, rounds: 4, checkSeeds: 0, verifySeeds: 2, walk: true };
+  /** Of these lists 190 deals most, and an opener, which only a walk tries, a tenth more; any other list next to nothing. */
+  const pressing = () => {
+    const begun = [100, 190, 150];
+    dealing((list) => (list.rules.length === 1 && begun.includes(spOf(list)) ? spOf(list) : 10) * (list.opener.length > 0 ? 1.1 : 1));
+    vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, ___, fights) => Array.from({ length: fights }, () => []));
+  };
+  const lists = [100, 190, 150].map((sp) => ({ file: `${sp}`, list: waiting(sp) }));
+
+  it("goes on from what the search that found most has, and finds what one search from that list does", () => {
+    pressing();
+    const said: string[] = [];
+    const { file, g, compared } = searchFromEach(data, scenario, lists, { ...options, progress: (line) => said.push(line) });
+    expect([file, compared?.rows.map((row) => row.file)]).toEqual(["190", ["100", "190", "150"]]);
+    // The quick searches' first two rounds each, and what the walk adds.
+    expect(said.filter((line) => /^round \d+: \d+ candidates/.test(line)).map((line) => line.includes("the best on more"))).toEqual([...Array<boolean>(6).fill(false), ...g.rounds.slice(1).map(({ wide }) => wide !== undefined)]);
+    const alone = guidedSearch(data, scenario, waiting(190), options);
+    expect(alone.rounds.some(({ wide, kept }) => wide !== undefined && kept !== null)).toBe(true);
+    const found = ({ start, given, final, rounds, unfired, screenChecks, check, verify, checks, lacks }: typeof g) => ({ start, given, final, rounds, unfired, screenChecks, check, verify, checks, lacks: { ...lacks, lists: [...lacks.lists].sort() } });
+    expect(found(g)).toEqual(found(alone));
+  });
+
+  it("ends with that search where it isn't to walk", () => {
+    pressing();
+    const said: string[] = [];
+    const quick = { ...options, walk: false };
+    const { g } = searchFromEach(data, scenario, lists, { ...quick, ladder: 1, progress: (line) => said.push(line) });
+    expect(said.filter((line) => /^round \d+: \d+ candidates/.test(line))).toHaveLength(6);
+    expect(g.rounds).toEqual(guidedSearch(data, scenario, waiting(190), quick).rounds);
+    expect(g.ladder).not.toBeNull();
+  });
+
+  it("from one is one search", () => {
+    pressing();
+    const said: string[] = [];
+    const { file, compared } = searchFromEach(data, scenario, [{ file: "100", list: waiting(100) }], { ...options, progress: (line) => said.push(line) });
+    expect([file, compared, said.filter((line) => line.startsWith("start:")).length]).toEqual(["100", null, 1]);
+  });
+});
+
+describe("efsim rules --guided without a rules file", () => {
+  const run = async (...more: string[]) => {
+    const { values, positionals } = parseArgs({ args: [join(ROOT, "examples/si-mimino-rossi-akekuri.scenario.json"), "--guided", "--duration", "5", "--verify-seeds", "2", ...more], options: rulesCommand.options, allowPositionals: true });
+    return rulesCommand.run({ values, args: positionals, data: () => data, need: () => undefined } as unknown as Parameters<typeof rulesCommand.run>[0]);
+  };
+  const silent = () => vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+  it("begins with the best simple lists of the team", async () => {
+    silent();
+    expect(await run("--rounds", "0")).toMatch(/simple list 1[^]*simple list 2[^]*simple list 3[^]*\(from simple list [123]\)/);
+  });
+
+  it("says what the core can't play before it ranks them", async () => {
+    silent();
+    const played = vi.spyOn(SearchRuns.prototype, "play");
+    await expect(run("--rounds", "0", "--assume", "combo-queue=free")).rejects.toThrow("a rule list can't be played with the engine reading combo-queue=free");
+    expect(played).not.toHaveBeenCalled();
+  });
+});

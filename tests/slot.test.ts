@@ -6,11 +6,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadGameData, operatorId } from "@efsim/data";
-import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { PLAYER_PROFILES, resolveRuleList, type CutUltimate, type PlayerProfile, type PolicyCue, type PolicyRule, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
 import slotCommand from "../packages/cli/src/commands/slot.ts";
 import { COMPARE_SEED, guidedSearch, keptList, type GuidedResult } from "../packages/cli/src/guided.ts";
-import { exampleChecks, SearchRuns } from "../packages/cli/src/ruleruns.ts";
+import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
@@ -43,7 +43,8 @@ const ROSTER = join(ROOT, "examples/roster.json");
 const id = (name: string) => operatorId(data, name);
 
 describe("a list for another in the slot", () => {
-  const list = (rules: PolicyRule[], more: Partial<RuleList> = {}): RuleList => ({ opener: [], rules, ...more });
+  /** Its operators' ids are of no game data. */
+  const list = (rules: PolicyRule[], more: Partial<RuleList> = {}) => ({ opener: [], rules, ...more }) as RuleList as ResolvedRuleList;
   /** Every button the two others have, so that nothing is missing. */
   const rest: PolicyRule[] = [
     { when: { ultimate: "new" }, do: { operator: "new", cast: "ultimate" } },
@@ -211,16 +212,12 @@ describe("what is said of the gaps", () => {
 });
 
 describe("the list to go on with after a search", () => {
-  const result = (verify: boolean | null, checks: boolean | null, rounds: object[] = []) => ({ start: { list: "input" }, final: { list: "found" }, unfired: [], rounds, verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
-  it("is what it found, but its input where the gain isn't confirmed or the example checks fail", () => {
+  const result = (verify: boolean | null, checks: boolean | null) => ({ start: { list: "input" }, given: "guarded", final: { list: "found" }, unfired: [], verify: verify === null ? null : { confirmed: verify }, checks: checks === null ? null : { pass: checks } }) as unknown as GuidedResult;
+  it("is what it found, but what that was held against where the gain isn't confirmed or the example checks fail", () => {
     expect(keptList(result(true, true))).toBe("found");
     expect(keptList(result(null, null))).toBe("found");
-    expect(keptList(result(false, true))).toBe("input");
-    expect(keptList(result(true, false))).toBe("input");
-    // An input that cut an ultimate short comes back with its guards.
-    const edited = { round: 1, kept: { list: "edited" } };
-    expect(keptList(result(false, true, [{ round: 0, kept: { list: "guarded" } }, edited]))).toBe("guarded");
-    expect(keptList(result(false, true, [edited]))).toBe("input");
+    expect(keptList(result(false, true))).toBe("guarded");
+    expect(keptList(result(true, false))).toBe("guarded");
   });
 });
 
@@ -242,9 +239,10 @@ describe("the run", () => {
   const search = (finds: (list: RuleList, team: string[], nth: number) => RuleList = (list) => list, confirmed = true, guards = (list: RuleList) => list) =>
     vi.mocked(guidedSearch).mockImplementation((_data, fight, list, options) => {
       const team = fight.team.map(({ operator }) => operator);
-      if (options?.rounds === 0) return { start: { list }, rounds: [{ round: 0, kept: { list: resolveRuleList(data, team, guards(list)) } }], unfired: [], verify: { confirmed: false } } as unknown as GuidedResult;
+      const given = resolveRuleList(data, team, guards(list));
+      if (options?.rounds === 0) return { given } as unknown as GuidedResult;
       begun.push({ team: team.join(), list: JSON.stringify(list.rules), controlled: fight.controlled, options });
-      return { start: { list }, final: { list: resolveRuleList(data, team, finds(list, team, begun.filter((one) => one.team === team.join()).length)) }, unfired: [], rounds: [], verify: { confirmed } } as unknown as GuidedResult;
+      return { given, final: { list: resolveRuleList(data, team, finds(list, team, begun.filter((one) => one.team === team.join()).length)) }, unfired: [], verify: { confirmed } } as unknown as GuidedResult;
     });
   const ruleLess = (list: RuleList): RuleList => ({ ...list, rules: list.rules.slice(0, -1) });
   /** One rule, and little damage. */
@@ -271,18 +269,35 @@ describe("the run", () => {
     vi.restoreAllMocks();
   });
 
-  it("each of them is searched twice, never from a list one of its searches began or ended with: once, where there is no other", () => {
+  it("each of them is searched four times, the last a walk from its best list, the others never from one a search began or ended with: once less, where there is no other", () => {
     search();
     inFolder((out) => {
       const text = slotTable(data, question, out);
-      expect(begun.map(({ team }) => team.split(",").length)).toEqual([4, 4, 3, 4, 4]);
-      expect(new Set(begun.map(({ team, list }) => team + list)).size).toBe(5);
+      expect(begun.map(({ team, options }) => `${team.split(",").length}${options?.walk ? " walk" : ""}`)).toEqual(["4", "4", "3", "4", "4", "4", "4", "3", "4 walk", "4 walk", "3 walk"]);
+      expect(new Set(begun.slice(0, 8).map(({ team, list }) => team + list)).size).toBe(8);
+      expect(["1", "2", "3", "4"].map((nth) => /found from (.*?)[,;]/.exec(readFileSync(join(out, `mimino.${nth}.rules.json`), "utf8"))?.[1])).toEqual(["the given list", expect.stringMatching(/list$/), "a simple list", "Mimino's list"]);
+      expect(text).not.toContain("Searched twice");
       expect(text).toMatch(/^Who fits Mimino's slot, beside Si, Rossi, Akekuri\?/);
       expect(text).toContain("  Perlica: the Typhoeus team's build");
       for (const who of ["mimino", "perlica", "empty-slot"]) expect(readdirSync(out)).toEqual(expect.arrayContaining([`${who}.rules.json`, `${who}.scenario.json`, `${who}-zero.scenario.json`]));
       const team = readScenario(join(out, "perlica-zero.scenario.json")).team.map(({ operator }) => operator);
       expect(team).toEqual(["Si", "Perlica", "Rossi", "Akekuri"].map(id));
       expect(resolveRuleList(data, team, readRuleList(join(out, "perlica.rules.json"))).rules.length).toBeGreaterThan(5);
+    });
+  });
+
+  it("whoever is far behind the one whose slot it is after two searches gets no more, however far ahead another is; the table says who", () => {
+    // What a seed deals beside Mimino's team: Perlica's a hundred times it.
+    search();
+    const share = { [id("Perlica")]: 100, [id("Mimino")]: 1, [id("Gilberta")]: 0.95 };
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
+      const [own = 0.8] = fight.team.flatMap(({ operator }) => share[operator] ?? []);
+      return Array.from({ length: seeds }, (_, i) => ({ dps: own * (1000 + list.rules.length + (first + i) / 1000), fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
+    });
+    inFolder((out) => {
+      const text = slotTable(data, { ...question, candidates: [id("Perlica"), id("Gilberta")] }, out);
+      expect(readdirSync(out).flatMap((file) => /^(.*)\.4\.rules/.exec(file)?.[1] ?? [])).toEqual(["gilberta", "mimino", "perlica"]);
+      expect(text).toContain("\nSearched twice, not four times, for being over 10% behind Mimino by then: empty slot.\n");
     });
   });
 
@@ -398,7 +413,7 @@ describe("the run", () => {
       begun = [];
       const said: string[] = [];
       const again = slotTable(data, question, out, (line) => said.push(line));
-      const line = `3 of 6 lists are from an earlier run (${codeProvenance()}, code at 1234567); delete ${out} to search again.`;
+      const line = `9 of 12 lists are from an earlier run (${codeProvenance()}, code at 1234567); delete ${out} to search again.`;
       expect(said[0]).toBe(line);
       expect(again.split("\n")).toContain(line);
       expect(again.replace(`${line}\n`, "")).toBe(whole);

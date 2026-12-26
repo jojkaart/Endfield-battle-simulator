@@ -1,40 +1,37 @@
 // What each operator adds to a team, measured by leaving operators out (round 131): the DPS of every part of the team (15
-// of four operators), each part with lists searched for it from three starts, for scripts/probes/planning/joining.ts to
-// make the average gain over every order of joining from and to hold it beside the contribution report's credit.
+// of four operators), each part with four searches for its list, for scripts/probes/planning/joining.ts to make the average
+// gain over every order of joining from and to hold it beside the contribution report's credit.
 //
-// Usage: node scripts/probes/planning/team-parts.ts <x.scenario.json> <y.rules.json> --out <file.json> [--player casual] [--price 0] [--walk]
+// Usage: node scripts/probes/planning/team-parts.ts <x.scenario.json> <y.rules.json> --out <file.json> [--player casual] [--price 0]
 //   --price  what a point of a list's complexity must gain in the searches, as a share of the DPS (0: the most DPS)
-// The three starts of a part: "larger", the best of the lists found for every part one operator larger, less that operator;
-// "any", the best of all lists found for any part, with the operators it lacks added; "plain", each press on its own
-// button, the best of who may spend the SP. Whoever of a part does best at that is controlled; in the whole team, who is
-// there. --walk: after them each part's best list is walked on (scripts/probes/planning/neighbour-walk.ts, two turns), as
-// the examples' own lists were; without it the whole team's list has had more searching than its parts'.
+// The four begin with (packages/cli/src/searchstarts.ts bestStart): "larger", the best of the lists found for every part one
+// operator larger, less that operator; "any", the best of all lists found for any part, with the operators it lacks added;
+// "plain", the simple lists of any team; "walked", the best of the three's, which walks on (guided.ts GuidedOptions.walk).
+// Whoever of a part does best at that is controlled; in the whole team, who is there.
 // Both starts of the fight (full and empty ultimate energy), 300 s. One thread, one to two hours a team; every list
 // is written as it is found, and the same command goes on from there.
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readRules, readScenario } from "@efsim/cli";
-import { resolveRuleList, type PolicyCue, type PolicyRule, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { objectiveOf } from "../../../packages/cli/src/guided.ts";
+import { type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
+import { keptList, objectiveOf } from "../../../packages/cli/src/guided.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
 import { SearchRuns } from "../../../packages/cli/src/ruleruns.ts";
-import { ruleListText } from "../../../packages/cli/src/rules.ts";
-import { carried, inSlot, searchFrom, type BattleSkill } from "../../../packages/cli/src/slot.ts";
+import { bestStart, plainLists, searchFrom, type Start } from "../../../packages/cli/src/searchstarts.ts";
+import { BATTLE_SKILL, carried, inSlot } from "../../../packages/cli/src/slot.ts";
 import { printHelp } from "../../usage.ts";
 
 export type StartName = "given" | "larger" | "any" | "plain" | "walked";
-const SEARCHES: readonly StartName[] = ["larger", "any", "plain"];
-const BATTLE_SKILL: readonly BattleSkill[] = ["as the list has it", "never", "at 200 SP", "once in 20 s"];
+const SEARCHES: readonly StartName[] = ["larger", "any", "plain", "walked"];
 
 /** A list for a part of the team. */
 export interface FoundList {
   readonly from: StartName;
   readonly controlled: string;
-  readonly list: RuleList;
+  readonly list: ResolvedRuleList;
   /** What it dealt on 64 seeds from 9001, both starts. */
   readonly dps: number;
   /** What its search began with dealt there. */
@@ -63,24 +60,9 @@ export function fightOf(scenario: TimelineScenario, part: readonly string[], con
   return controlled === undefined ? fight : { ...fight, controlled };
 }
 
-/** Lists with each press on its own button: who spends the SP at 100, who before that at 200 or, after Si, whenever Si's battle skill is out. */
-function plainLists(part: readonly string[]): RuleList[] {
-  const press = (operator: string, cast: "battle" | "combo" | "ultimate", when: PolicyCue): PolicyRule => ({ when, do: { operator, cast } });
-  const combos = part.map((id) => press(id, "combo", { combo: id }));
-  const ultimates = part.map((id) => press(id, "ultimate", { ultimate: id }));
-  const at = (sp: number) => (id: string) => press(id, "battle", { sp: { atLeast: sp } });
-  const si = part.find((id) => id === "chr_0036_jsspsi");
-  const intent: PolicyCue | null = si === undefined ? null : { not: { buff: { operator: si, buff: "artful_intent" } } };
-  const battles = part.flatMap((first) => {
-    const others = part.filter((id) => id !== first);
-    return [[at(100)(first)], ...others.map((id) => [at(200)(id), at(100)(first)]), ...(si !== undefined && intent !== null ? [[press(si, "battle", intent), at(100)(first)]] : [])];
-  });
-  return battles.flatMap((some) => [[...combos, ...ultimates, ...some], [...ultimates, ...combos, ...some]]).map((rules) => ({ opener: [], rules }));
-}
-
 function main(): void {
   if (printHelp(process.argv.slice(2), import.meta.url)) return;
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, player: { type: "string", default: "casual" }, price: { type: "string", default: "0" }, walk: { type: "boolean" } } });
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { out: { type: "string" }, player: { type: "string", default: "casual" }, price: { type: "string", default: "0" } } });
   const [scenarioFile, rulesFile] = positionals;
   if (!scenarioFile || !rulesFile || !values.out) throw new Error("a scenario, a rules file and --out; --help says the rest");
   const { out, player: playerName } = values;
@@ -95,10 +77,10 @@ function main(): void {
   const known: TeamParts = existsSync(out) ? (JSON.parse(readFileSync(out, "utf8")) as TeamParts) : { scenario: scenarioFile, rules: rulesFile, player: playerName, parts: {} };
   const save = () => writeFileSync(out, `${JSON.stringify(known)}\n`);
 
-  const dpsOf = (fights: readonly TimelineScenario[], list: RuleList, seeds: number, first: number) => mean(objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first))));
+  const dpsOf = (fights: readonly TimelineScenario[], list: ResolvedRuleList, seeds: number, first: number) => mean(objectiveOf(fights.map((fight) => core.play(fight, list, seeds, first))));
   const whole = known.parts[team.join("+")] ?? [];
   if (whole.length === 0) {
-    const list = resolveRuleList(data, team, readRules(rulesFile, data, scenario.team));
+    const list = readRules(rulesFile, data, scenario.team);
     const dps = dpsOf(starts, list, 64, 9001);
     whole.push({ from: "given", controlled: scenario.controlled ?? (team[0] as string), list, dps, before: dps });
     known.parts[team.join("+")] = whole;
@@ -106,8 +88,8 @@ function main(): void {
   }
 
   /** The lists a search could begin with, for the part's own team. */
-  const startsFor = (part: readonly string[], from: StartName): RuleList[] => {
-    if (from === "plain") return plainLists(part);
+  const listsFor = (part: readonly string[], from: StartName): ResolvedRuleList[] => {
+    if (from === "plain") return plainLists(data, part);
     return Object.entries(known.parts).flatMap(([key, found]) => {
       const others = key.split("+");
       const [more, lacking] = [others.filter((id) => !part.includes(id)), part.filter((id) => !others.includes(id))];
@@ -126,45 +108,16 @@ function main(): void {
       if (found.some((one) => one.from === from)) continue;
       const isWhole = part.length === team.length;
       const controlled = isWhole ? [scenario.controlled ?? (team[0] as string)] : part;
-      const lists = new Map(startsFor(part, from).map((list) => resolveRuleList(data, part, list)).map((list) => [JSON.stringify(list), list]));
-      // A search from a list one before it ended with finds nothing new.
-      for (const { list } of from === "larger" ? [] : found) lists.delete(JSON.stringify(list));
-      const tried = [...lists.values()].flatMap((list) =>
-        controlled.map((id) => {
-          const fights = starts.map((start) => fightOf(start, part, id));
-          return core.lacks(fights[0] as TimelineScenario, list).length > 0 ? { list, id, fights, dps: 0 } : { list, id, fights, dps: dpsOf(fights, list, 16, 1) };
-        }),
-      );
-      const best = tried.sort((a, b) => b.dps - a.dps)[0];
-      if (!best || best.dps === 0) continue;
-      const list = searchFrom(data, best.fights, best.list, play);
+      const startOf = (list: ResolvedRuleList, id: string): Start => ({ list, fights: starts.map((start) => fightOf(start, part, id)), words: id });
+      const lists = from === "walked" ? [] : listsFor(part, from).filter((list) => from === "larger" || !found.some((one) => JSON.stringify(one.list) === JSON.stringify(list)));
+      const best = bestStart(core, from === "walked" ? found.map(({ list, controlled: id }) => startOf(list, id)) : lists.flatMap((list) => controlled.map((id) => startOf(list, id))));
+      if (best === null) continue;
+      const list = keptList(searchFrom(data, best.fights, best.list, { ...play, walk: from === "walked" }));
       const [before, dps] = [best.list, list].map((one) => Math.round(dpsOf(best.fights, one, 64, 9001))) as [number, number];
-      found.push({ from, controlled: best.id, list, dps, before });
+      found.push({ from, controlled: best.words, list, dps, before });
       save();
-      console.log(`${from}: ${part.map(nameOf).join("+")}, ${nameOf(best.id)} controlled: ${before} -> ${dps} (${(process.cpuUsage().user / 6e7).toFixed(1)} min CPU)`);
+      console.log(`${from}: ${part.map(nameOf).join("+")}, ${nameOf(best.words)} controlled: ${before} -> ${dps} (${(process.cpuUsage().user / 6e7).toFixed(1)} min CPU)`);
     }
-  }
-  const folder = `${out}.walks`;
-  if (values.walk) mkdirSync(folder, { recursive: true });
-  for (const part of values.walk ? partsOf(team) : []) {
-    const found = known.parts[part.join("+")] as FoundList[];
-    if (found.some(({ from }) => from === "walked")) continue;
-    const { controlled, list, dps: before } = [...found].sort((a, b) => b.dps - a.dps)[0] as FoundList;
-    const at = `${folder}/${part.join("-")}`;
-    for (const zero of ["", "-zero"]) {
-      const file = JSON.parse(readFileSync(scenarioFile.replace(".scenario.json", `${zero}.scenario.json`), "utf8")) as TimelineScenario;
-      writeFileSync(`${at}${zero}.scenario.json`, JSON.stringify({ ...fightOf(file, part, controlled), $schema: undefined, rotation: [] }));
-    }
-    writeFileSync(`${at}.rules.json`, ruleListText(data, list));
-    const walk = ["scripts/probes/planning/neighbour-walk.ts", `${at}.scenario.json`, `${at}.rules.json`, "--out", `${at}.walked.rules.json`, "--player", playerName, "--minutes", "12", "--turns", "2"];
-    const { status, stderr } = spawnSync("node", walk, { encoding: "utf8", stdio: ["ignore", "ignore", "pipe"] });
-    if (status !== 0) throw new Error(`the walk of ${part.map(nameOf).join("+")} failed: ${stderr}`);
-    const fights = starts.map((start) => fightOf(start, part, controlled));
-    const walked = existsSync(`${at}.walked.rules.json`) ? resolveRuleList(data, part, readRules(`${at}.walked.rules.json`, data, (fights[0] as TimelineScenario).team)) : list;
-    const dps = Math.round(dpsOf(fights, walked, 64, 9001));
-    found.push({ from: "walked", controlled, list: walked, dps, before });
-    save();
-    console.log(`walked: ${part.map(nameOf).join("+")}, ${nameOf(controlled)} controlled: ${Math.round(before)} -> ${dps}`);
   }
   console.log("EFSIM-DONE team-parts pass");
 }
