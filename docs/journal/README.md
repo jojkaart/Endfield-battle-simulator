@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-26: Round 141: how much of a search's result is luck](2026-12-26-11-round-141-how-much-of-a-search-s-result-is-luck.md)
 - [2026-12-26: Round 140, agent A: numbers that are of what their line says](2026-12-26-09-round-140-agent-a-numbers-that-are-of-what-their-line-says.md)
 - [2026-12-26: Round 140, B: a broken timeline taken from the team's lists, a page filled only where it changed](2026-12-26-08-round-140-b-a-broken-timeline-taken-from-the-team-s-lists-a.md)
 - [2026-12-26: Round 139: what is made while a stop runs waits out its rest](2026-12-26-07-round-139-what-is-made-while-a-stop-runs-waits-out-its-rest.md)

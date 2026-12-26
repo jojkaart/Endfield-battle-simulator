@@ -41,10 +41,10 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 6. **The gear loop under today's player**, with today's lists: the Typhoeus teams' gear was
    last searched in November and December, before the player and the rules changed
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
-7. **A search whose luck is known**: how far two searches of one team end apart decides which
-   gaps between teams mean anything ([the backlog](friction/2026-12-26-backlog-after-round-133.md),
-   point 4; what else the search misses: [details](roadmap-details.md#the-searches)). After
-   round 134 the fast lists of Typhoeus-Perlica and Typhoeus-Kay are the ones to search again.
+7. **The fast lists searched again**, each with more than one luck: a page's can be 10% short
+   ([round 141](design/rules.md#how-much-of-it-is-luck-round-141)). First Akekuri's in Wulfgard's
+   slot, where a list 11% better is found, then Typhoeus-Perlica's and Typhoeus-Kay's; what else
+   the search misses: [details](roadmap-details.md#the-searches).
 8. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).

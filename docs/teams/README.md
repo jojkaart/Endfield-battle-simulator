@@ -12,6 +12,12 @@ a minute costs a team about 2% of its DPS, Ink Melt 3 to 4%: it plays
 through Laevatain, whose long sequences a hit breaks off
 ([why](../design/failed-dodge.md)).
 
+**What a gap means.** Between two lists for one team it is what it says, however
+small. Between two teams, or two operators in a slot, each side has the best list a
+search found, and another search might have found a better one: there a gap
+means something from about 5% for a casual player and 10% with fast reactions
+([why](../design/rules.md#how-much-of-it-is-luck-round-141)).
+
 | Team | What to play |
 |---|---|
 | [Si, Gilberta, Rossi, Akekuri](si-mimino-rossi-akekuri.md) (on Mimino's page) | [the rotation](si-mimino-rossi-akekuri.md#with-gilberta), with fast reactions [six plain rules](si-mimino-rossi-akekuri.md#the-plain-one-six-rules) or [the stronger list](si-mimino-rossi-akekuri.md#if-you-react-fast-beside-gilberta) |

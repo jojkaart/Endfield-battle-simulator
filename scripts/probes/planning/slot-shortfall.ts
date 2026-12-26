@@ -1,5 +1,5 @@
-// How far one can trust efsim slot's rows: the evidence for its margin (packages/cli/src/slot.ts MARGIN; docs/design/rules.md
-// "Who fits this slot"). Six questions whose rows have lists found by hand or by longer searches (examples/, examples/variants/).
+// How far one can trust efsim slot's rows: the evidence for its margin (packages/cli/src/slot.ts marginFor; docs/design/rules.md
+// "How much of it is luck"). Six questions whose rows have lists found by hand or by longer searches (examples/, examples/variants/).
 // Each is asked several times, every time with other luck (GuidedOptions.luck), and then: how far apart a row's gap to the
 // operator who is there comes out, and how far the rows fall short of the best list known for the same operator.
 //
@@ -96,18 +96,21 @@ function askedIn(data: GameData, folders: readonly string[]): Asked[] {
   });
 }
 
-/** The table: per row its gap to who is there by each luck and how far short of the best known, and what the gaps' spread is over all. */
+/** Nobody in the slot: the gap hardly moves, so it isn't counted with the others'. */
+const NOBODY = "empty-slot";
+
+/** The table: per row its gap to who is there by each luck and how far short of the best known, and per question the gaps' spread. */
 export function trustLines(rows: readonly Asked[]): string[] {
   const lines = [`${"question, who is in the slot".padEnd(34)}${"spread".padStart(8)}  the gap to the operator who is there, by luck; against the best list known`];
-  const spreads: { readonly square: number; readonly free: number }[] = [];
+  const spreads: { readonly question: string; readonly square: number; readonly free: number }[] = [];
   const pairs: number[] = [];
   const shorts: number[] = [];
   for (const { question, who, incumbent, dps, known } of rows) {
     const there = rows.find((row) => row.question === question && row.incumbent)?.dps as readonly number[];
     const gaps = dps.map((x, i) => x / (there[i] as number) - 1);
     const square = gaps.reduce((sum, gap) => sum + (gap - mean(gaps)) ** 2, 0);
-    if (!incumbent && gaps.length > 1) {
-      spreads.push({ square, free: gaps.length - 1 });
+    if (!incumbent && who !== NOBODY && gaps.length > 1) {
+      spreads.push({ question, square, free: gaps.length - 1 });
       gaps.forEach((a, i) => gaps.slice(i + 1).forEach((b) => pairs.push(Math.abs(a - b))));
     }
     const short = known === undefined ? [] : dps.map((x) => x / known - 1);
@@ -115,11 +118,15 @@ export function trustLines(rows: readonly Asked[]): string[] {
     const spread = incumbent || gaps.length < 2 ? "" : `${(100 * Math.sqrt(square / (gaps.length - 1))).toFixed(1)}%`;
     lines.push(`${`${question}, ${who}`.padEnd(34)}${spread.padStart(8)}  ${incumbent ? `there: ${dps.map((x) => Math.round(x)).join(" ")}` : gaps.map(percent).join(" ")}${short.length > 0 ? `; ${short.map(percent).join(" ")}` : ""}`);
   }
-  const sum = (of: (one: (typeof spreads)[number]) => number) => spreads.reduce((all, one) => all + of(one), 0);
+  for (const question of new Set(spreads.map((one) => one.question))) {
+    const its = spreads.filter((one) => one.question === question);
+    const sum = (of: (one: (typeof spreads)[number]) => number) => its.reduce((all, one) => all + of(one), 0);
+    lines.push(`${question}, asked again: a gap's spread is ${(100 * Math.sqrt(sum(({ square }) => square) / sum(({ free }) => free))).toFixed(1)}% over ${its.length} rows`);
+  }
   if (pairs.length > 0) {
     pairs.sort((a, b) => a - b);
     const at = (share: number) => (100 * (pairs[Math.min(pairs.length - 1, Math.floor(share * pairs.length))] as number)).toFixed(1);
-    lines.push(`The same gap asked again: a spread of ${(100 * Math.sqrt(sum(({ square }) => square) / sum(({ free }) => free))).toFixed(2)}% over ${spreads.length} rows; two answers are ${at(0.5)} apart in half of ${pairs.length} pairs, over ${at(0.9)} in a tenth, at most ${at(1)}`);
+    lines.push(`Two answers are ${at(0.5)} apart in half of ${pairs.length} pairs, over ${at(0.9)} in a tenth, at most ${at(1)}`);
   }
   if (shorts.length > 0) lines.push(`Short of the best list known, 0 for one that is ahead: ${(100 * mean(shorts.map((x) => Math.max(0, -x)))).toFixed(1)}% in the mean of ${shorts.length}, over 5% in ${shorts.filter((x) => x < -0.05).length}, at most ${(100 * Math.max(...shorts.map((x) => -x))).toFixed(1)}%`);
   return lines;

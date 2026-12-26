@@ -4,9 +4,38 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 497 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 498 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 141: how much of a search's result is luck
+
+Goal: a search always ends the same way, and nobody knew how far another run of luck would have ended. So which gaps
+between teams, operators and lists mean anything?
+
+**How it was measured.** `GuidedOptions.luck` moves every seed a search decides on, never those of its confirmation; 0
+is the search of before, bit for bit (one whole walked search at both commits: the same edits, list and DPS on every seed). Some 40 whole
+searches of ten questions and five runs of `efsim slot`, about six hours of one thread, scored on seeds nothing was chosen on.
+
+**What came out** (docs/design/rules.md "How much of it is luck"):
+
+- From a finished list a search ends within 1.4% whatever the luck (spread 0.6%). From nothing the spread is 1.8% for the
+  casual player and 4.4% at 0.3 s, where two ends were up to 12.8% apart.
+- A row's gap in `efsim slot` moves by 2.7% (casual) and 5.4% (0.3 s) when it is asked again. Its margin is twice that:
+  5% stays for the casual player, 10% for any other.
+- Paired numbers of given lists (a page's "-stronger" rows, a rule left out) don't depend on it.
+- One of the lists found is 11% better than the page's: Akekuri's in Wulfgard's slot at 0.3 s, which brings her level with
+  Arcane and Liino. It is in scripts/probes/planning/found-round-141/; the page isn't changed, for its lists are searched
+  again after round 138.
+
+**One improvement of the search.** From nothing it now goes twice from the three best simple lists, with other luck: 1.2%
+short of the best found instead of 2.6%, for 616 s instead of 426. Six lists once cost 553 s and gained nothing. The
+numbers are of three lucks a question, the pairs of them not independent.
+
+**Not done:** the same for `efsim slot`'s close rows, which would double its hour.
+
+**Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
+to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
 
 ## 2026-12-26: Round 140, agent A: numbers that are of what their line says
 
@@ -399,59 +428,3 @@ her search from the list that ends higher.
 - A better precise list for the owner's Gilberta team is kept in scripts/probes/planning/found-round-133/, not in the
   examples: the owner has been asked.
 - Theme 23 of the backlog (an unconfirmed search leaves what was good): not done, no weight left.
-
-## 2026-12-25: Round 133, B: a change runs the tests that can read it, a short job takes the lane that starts it sooner
-
-
-Goal: a change runs the tests it can break and no others. Six friction points of rounds 124 to 131, two themes of the
-backlog; three of them were done already.
-
-**A probe's data was an input of every test** (round 131's joining study, point 2; theme 38). Between 04eb7d6c and
-491adb3d, the two commits of that report, all 448 test files ran again for 13 data files; now 72. As summed file time,
-each file's last recorded seconds added up and not what a run takes on the wall: 2,352 s, now 185. None of the 72 is the
-lean core's.
-
-- A file under scripts/probes/ that is neither code nor prose counts for the tests that reach a module of its topic, or
-  whose code names or imports its place (scripts/test-inputs.ts `probeData`). The log check's own exception for the
-  probes went: every key has it now.
-- Two wrong dependencies removed instead of exempted: three CLI modules named one script in pieces, which reads as all of
-  scripts/, and the lean tests took their fights from scripts/lean.ts and with it the whole CLI (now
-  scripts/lean-fights.ts).
-- Proof: the default suite in a copy without the 28 data files: 425 of 426 pass, and the one that fails,
-  tests/guided-ab.test.ts, still has them in its key. The slow suite wasn't run so.
-- 64 of the 72 run because which.ts lists scripts/. That is true, so no line exempts it.
-
-**A one-thread job of a few minutes takes the lane that starts it sooner** (round 125, point 3; theme 34).
-`with-lock --kind single` under 10 min always went to the side lane, where short jobs take turns. It now plays the queue
-forward in both (lockqueue.ts `jobLane`). `with-lock --history 72 --what-if` plays the history's last 500 runs both ways:
-such jobs waited 771 → 380 min, premerges 175 → 134, all 3,544 → 2,897; no kind of job waits longer in sum, and no
-longest wait grew. The tickets' format is as it was.
-
-**How much of a study's data to keep** (round 131, point 4): a paragraph in scripts/probes/README.md.
-
-**Done before this round:** what a kit change moves shows early (rounds 127 and 132), `vi.mock` refused (132), the answer
-cache's key and data fetched later (127).
-
-**The code review** found nothing that blocks and five points, all fixed:
-
-- Three ordinary ways to read a probe's data kept an old pass: an imported JSON, a template holding part of a file's
-  name, "../.." and then "probes". No file does so today; the test has them now. A glob over the tree and `git ls-files`
-  can't be seen, and the rule says so where it stands.
-- A job queued again chose its lane as if it arrived now, then took the place it had left: about 10 min in the main lane
-  where the side lane gave it 2. The kept place is looked up first.
-- No test held the line that applies the lane rule. The choice is one pure function now; four faults put in (never the
-  main lane, several threads asked too, the place ignored, a place kept for one lane only) are each noticed.
-- Numbers without what they were counted over, a lane said twice, and "kind" where short and single now share a place.
-- The new test's paths were imports to the keys, so some 36 test files reached tests/guided-ab.test.ts. It compares names;
-  the docs' tests beside it did the same and do now too.
-
-**Tried and dropped**, played on the history (804 runs, 7,136 min of waits as queued):
-
-- An order by time waited over time expected: 7,263 min for the short jobs, 7,889 with the single ones.
-- The same choice of lane for jobs of several threads: 6,736 min against 6,053 with the one-thread jobs alone. In the main
-  lane they take the single jobs' slots.
-- A premerge as a short job from 5 min instead of 2: one run of 61 moved in 72 h, nothing saved; in the week before two of
-  65, 5,502 → 5,430 min.
-
-**Dead ends:** the first rule for the probes' data took "." and "/" for places (100 files). A test's path string as a file
-instead of a module: 72 → 71 files, no seconds.

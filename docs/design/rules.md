@@ -1105,12 +1105,13 @@ controlled, and the row says who it is.
    chosen, through the same `rulesTable` as `efsim rules` on several lists.
 
 **What can be told.** The ± of the table is the seeds', and small; what the
-searches happen to find weighs more. So a gap of at most 5% (`MARGIN`) is
-"can't tell". How far rows fall short of the best list known for the same
-operator, those of the team pages, which took hours by hand and which the
-command isn't given (`node scripts/probes/planning/slot-shortfall.ts`,
-2026-12-26, round 133; `--with` the operators named; before: the two searches
-a row had until then):
+searches happen to find weighs more. So a gap of at most 5% for the casual
+player and 10% for any other (`marginFor`) is "can't tell": twice what the same
+gap moves by when it is searched again ("How much of it is luck", below). How far
+rows fell short in round 133 of the best list known for the same operator, those of
+the team pages, which took hours by hand and which the command isn't given
+(`node scripts/probes/planning/slot-shortfall.ts` asks these questions again; before:
+the two searches a row had until then):
 
 | Slot, player | Before | Now |
 |---|---|---|
@@ -1131,8 +1132,7 @@ team, for either player. The walks were made twice, the first time with another
 rule for the seeds ("The walk", below): the same rows then ended up to 5%
 elsewhere, 0.4% higher on average, so much is luck.
 
-So the margin doesn't cover every row, and a gap of 5 to 8% can still be the
-luck of a search. A row that matters and stands within 10% is worth a search of
+A row that matters and that the margin leaves open is worth a search of
 its own: `efsim rules <out>/<who>.scenario.json <lists…> --guided`. The searches
 weigh a list's complexity as `--guided` does; the rows go by DPS, with the
 complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
@@ -1171,8 +1171,52 @@ the probe team-parts.ts use:
   start would have.
 
 `efsim rules <scenario> --guided` without a rules file begins with the three
-best simple lists. A start is chosen by its DPS alone, on the scenario and its
+best simple lists, twice, the second time told and searched from on other seeds
+(why: the next section). A start is chosen by its DPS alone, on the scenario and its
 zero-energy start: neither its complexity nor a `--scenario-variant` counts.
+
+### How much of it is luck (round 141)
+
+A search plays fixed seeds, so it always ends the same way. `GuidedOptions.luck`
+(no option of a command) moves all the seeds it decides on, and the same question
+searched with several lucks says how far its answer can be trusted. Spread: the
+standard deviation of an end, in % of its DPS on 96 seeds nothing was chosen on:
+
+| Searched | How often | Spread | Furthest apart |
+|---|---|---|---|
+| from a finished list, the pages' (2 casual, 2 at 0.3 s) | 4 × 3 | **0.6%** | 1.4% |
+| from nothing, casual (Ink Melt, Si-Mimino) | 2 × 3 | **1.8%** | 4.5% |
+| from nothing, at 0.3 s (those, Estella, Typhoeus-Kay) | 4 × 3 | **4.4%** | 12.8% |
+| `efsim slot`, a row's gap to who is there, casual (Mimino's slot, 4 rows) | 2 | **2.7%** | 5.0% |
+| the same at 0.3 s (Wulfgard's slot, 2 rows) | 3 | **5.4%** | 12.8% |
+
+Each spread is itself known to a quarter or a third only. The slot's rows are
+without "nobody", whose gap moves by 0.4%. What follows:
+
+- **Two given lists** played on the same seeds: the gap is a fact, its ± the seeds'.
+  "This list deals 1% more than that one" stands, so do a page's "-stronger" rows, a rule
+  left out, another gear set under the same list.
+- **Two teams, or two operators in a slot**, each with a list searched for it: the
+  gap means something from **5% for the casual player** and **10% at fast reactions**, twice
+  the spread of such a gap. Below that another search can turn it round. In
+  Wulfgard's slot at 0.3 s Akekuri came out 18.9, 6.1 and 6.9% ahead of him, and
+  Liino 9.5, 13.9 and 9.3%: ahead both, the better one a matter of luck.
+- **A search from a finished list ends beside it**, whatever the luck. That says the list is
+  the best near it, not that there is no better one elsewhere: the first of those Akekuri lists
+  deals 11% more than the one on her page's row, which had its own searches
+  (scripts/probes/planning/found-round-141/).
+
+**Another luck or more starts?** From nothing at about the same time (`node
+scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the
+best any search found, a walk from the best at the end): three simple lists
+once, the rule until then, 2.6% (426 s); six of them once, 2.7% (553 s); three of them
+twice, with other luck, **1.2%** (616 s). The gain is where the luck is: +4.3% on
+Si-Mimino, +3.5% on Estella and +1.3% on Typhoeus-Kay at 0.3 s, −0.8% on Ink Melt, about
+half a percent for the casual player. So a search from nothing goes twice. `efsim slot`'s don't: its
+rows begin with lists found for others, and twice would double its hour.
+
+Asked again: `node scripts/probes/planning/guided-ab.ts --luck 0,1,2` and `--spread`
+for a list, `slot-shortfall.ts --ask <question> --luck <n>` for a slot.
 
 ### Adding an example team (round 71)
 

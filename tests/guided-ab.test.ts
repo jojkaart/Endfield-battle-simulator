@@ -46,9 +46,9 @@ describe("guided-ab", () => {
 describe("slot-shortfall", () => {
   it("tells how far a row's gap to who is there comes out apart, and how far the rows are short of the best list known", () => {
     const row = (who: string, dps: readonly number[], known?: number) => ({ question: "q", who, incumbent: who === "old", dps, known });
-    const lines = trustLines([row("old", [100, 200], 200), row("new", [110, 212], 100), row("other", [90, 180])]);
+    const lines = trustLines([row("old", [100, 200], 200), row("new", [110, 212], 100), row("other", [90, 180]), row("empty-slot", [50, 180]), { ...row("old", [100, 100]), question: "p" }, { ...row("new", [110, 110]), question: "p" }]);
     expect(lines.slice(1, 4).map((line) => line.replace(/ +/g, " "))).toEqual(["q, old there: 100 200; −50.0% +0.0%", "q, new 2.8% +10.0% +6.0%; +10.0% +112.0%", "q, other 0.0% −10.0% −10.0%"]);
-    expect(lines[4]).toBe("The same gap asked again: a spread of 2.00% over 2 rows; two answers are 4.0 apart in half of 2 pairs, over 4.0 in a tenth, at most 4.0");
-    expect(lines[5]).toBe("Short of the best list known, 0 for one that is ahead: 12.5% in the mean of 4, over 5% in 1, at most 50.0%");
+    expect(lines.slice(7, 10)).toEqual(["q, asked again: a gap's spread is 2.0% over 2 rows", "p, asked again: a gap's spread is 0.0% over 1 rows", "Two answers are 0.0 apart in half of 3 pairs, over 4.0 in a tenth, at most 4.0"]);
+    expect(lines[10]).toBe("Short of the best list known, 0 for one that is ahead: 12.5% in the mean of 4, over 5% in 1, at most 50.0%");
   });
 });

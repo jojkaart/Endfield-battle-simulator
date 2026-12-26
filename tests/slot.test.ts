@@ -14,7 +14,7 @@ import { exampleChecks, SearchRuns, type ListRun } from "../packages/cli/src/rul
 import { readRuleList } from "../packages/cli/src/rules.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { readScenario } from "../packages/cli/src/simulate.ts";
-import { MARGIN, carried, inSlot, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
+import { carried, inSlot, marginFor, readRoster, slotTable, verdictLines, type SlotQuestion } from "../packages/cli/src/slot.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 
 // The next test file runs in the same worker with the same modules (vitest.config.ts: isolate false), guided.ts holding
@@ -201,13 +201,14 @@ describe("the roster", () => {
 
 describe("what is said of the gaps", () => {
   it("ahead and behind only beyond the margin, and everyone who could be the best", () => {
-    const rows = [["Old", 100], ["A", 100 * (1 + MARGIN) + 5], ["B", 100 * (1 + MARGIN) + 1], ["C", 100 * (1 + MARGIN) - 1], ["D", 100 * (1 - MARGIN) - 1]] as const;
-    expect(verdictLines(rows.map(([label, dps]) => ({ label, dps: [dps - 10, dps + 10] }))).slice(0, 4)).toEqual([
-      "Ahead of Old: A +10.0%, B +6.0%.",
-      "Can't tell from Old: C +4.0%.",
-      "Behind Old: D −6.0%.",
-      "Best: A; can't tell from B.",
-    ]);
+    const rows = [["Old", 100], ["A", 110], ["B", 106], ["C", 104], ["D", 94]] as const;
+    const said = (margin: number) => verdictLines(rows.map(([label, dps]) => ({ label, dps: [dps - 10, dps + 10] })), margin).slice(0, -1);
+    expect(said(0.05)).toEqual(["Ahead of Old: A +10.0%, B +6.0%.", "Can't tell from Old: C +4.0%.", "Behind Old: D −6.0%.", "Best: A; can't tell from B."]);
+    expect(said(0.08)).toEqual(["Ahead of Old: A +10.0%.", "Can't tell from Old: B +6.0%, C +4.0%, D −6.0%.", "Best: A; can't tell from B, C."]);
+  });
+
+  it("the casual player's searches end closer together than those of any other, of whom none but the fast one was measured", () => {
+    expect([PLAYER_PROFILES.casual, undefined, PLAYER_PROFILES.logs].map((player) => marginFor(player))).toEqual([0.05, 0.1, 0.1]);
   });
 });
 

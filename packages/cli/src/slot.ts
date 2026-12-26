@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
+  PLAYER_PROFILES,
   learnability,
   resolveRuleList,
   stepsOf,
@@ -28,10 +29,12 @@ import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from 
 import { SECOND_START, bestStart, plainLists, searchFrom, startDps, type Start } from "./searchstarts.ts";
 import { readScenario, scenarioDoc } from "./simulate.ts";
 
-/** What a gap between two rows has to exceed to say which is ahead, by SHORTFALLS; the seeds' own error is a tenth of it. */
-export const MARGIN = 0.05;
-/** How far rows fell short of the best list known for the same operator, which isn't the best there is (docs/design/rules.md "Who fits this slot", its table). */
-const SHORTFALLS = "Of 20 rows whose best list was known, 18 did by under 4%, one by 6% and one by 8%.";
+/**
+ * What a gap between two rows has to exceed to say which is ahead: twice what the same gap moves by when the searches run
+ * again with other luck, 2.7% for the casual player and 5.4% without a profile (docs/design/rules.md "How much of it is
+ * luck"); no other player was measured, so they get the wider one. The seeds' own error is a tenth of it.
+ */
+export const marginFor = (player?: PlayerProfile): number => (player === PLAYER_PROFILES.casual ? 0.05 : 0.1);
 
 /** Seeds, from COMPARE_SEED, one of several found lists is chosen on. */
 const CHOICE_SEEDS = 32;
@@ -369,7 +372,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   return [
     `Who fits ${nameOf(slot)}'s slot, beside ${others.map(nameOf).join(", ")}?`,
     "",
-    ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps }))),
+    ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps })), marginFor(player)),
     ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
     ...(far.length > 0 ? [`Searched twice, not four times, for being over ${100 * REACH}% behind ${nameOf(slot)} by then: ${far.join(", ")}.`] : []),
     ...earlier,
@@ -395,8 +398,8 @@ interface Played {
 const n0 = (x: number) => num(Math.round(x), 0);
 const percent = (gain: number) => `${gain < 0 ? "−" : "+"}${Math.abs(100 * gain).toFixed(1)}%`;
 
-/** Who is ahead of the first, the incumbent, and who could be the best, as far as MARGIN lets anyone say. */
-export function verdictLines(rows: readonly { readonly label: string; readonly dps: readonly number[] }[]): string[] {
+/** Who is ahead of the first, the incumbent, and who could be the best, as far as the margin (marginFor) lets anyone say. */
+export function verdictLines(rows: readonly { readonly label: string; readonly dps: readonly number[] }[], margin: number): string[] {
   const [first, ...others] = rows as [(typeof rows)[number], ...(typeof rows)[number][]];
   const gains = others.map(({ label, dps }) => ({ label, gain: mean(dps) / mean(first.dps) - 1 }));
   const line = (words: string, are: (gain: number) => boolean) => {
@@ -404,13 +407,13 @@ export function verdictLines(rows: readonly { readonly label: string; readonly d
     return some.length > 0 ? [`${words} ${first.label}: ${some.join(", ")}.`] : [];
   };
   const best = rows.reduce((a, b) => (mean(b.dps) > mean(a.dps) ? b : a));
-  const near = rows.filter((row) => row !== best && mean(row.dps) >= mean(best.dps) * (1 - MARGIN)).map(({ label }) => label);
+  const near = rows.filter((row) => row !== best && mean(row.dps) >= mean(best.dps) * (1 - margin)).map(({ label }) => label);
   return [
-    ...line("Ahead of", (gain) => gain > MARGIN),
-    ...line("Can't tell from", (gain) => Math.abs(gain) <= MARGIN),
-    ...line("Behind", (gain) => gain < -MARGIN),
+    ...line("Ahead of", (gain) => gain > margin),
+    ...line("Can't tell from", (gain) => Math.abs(gain) <= margin),
+    ...line("Behind", (gain) => gain < -margin),
     `Best: ${best.label}${near.length > 0 ? `; can't tell from ${near.join(", ")}` : ""}.`,
-    `"Can't tell" is a gap of at most ${100 * MARGIN}%, whatever the ± below says: by the luck of a search a row can fall short of its best list. ${SHORTFALLS} Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
+    `"Can't tell" is a gap of at most ${100 * margin}%, whatever the ± below says: searched again with other luck, a gap moves by about half of that. Rows go by DPS; the searches weigh what a list asks of a player, as always. Healing and shields count for nothing.`,
   ];
 }
 
