@@ -4,9 +4,53 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 490 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 491 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
+
+**Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
+[the backlog after round 133](friction/2026-12-26-backlog-after-round-133.md), each
+the simplest thing that settles it; then the two wrong builds point 7 found.
+
+**The points** (how each was closed stands under it in the backlog):
+
+- `with-lock --at` treats a scenario's `-zero` file as if the command had named it.
+- A gear candidates file, and a list handed to a command, may not name an unknown
+  operator.
+- `efsim gamedata enemy` lists the modifiers an enemy has from birth, each with its
+  loader or NOT READ. On the enemies the logs and examples fight, only Hard 31's
+  number shield is unread; for nine templates and five born buffs the files aren't
+  fetched ([roadmap-details.md](roadmap-details.md) has the globs).
+- A test holds the owner's builds together: `OTHER_GEAR` in tests/examples.test.ts says
+  why a team wears something else than [the roster](../examples/roster.json).
+- A guided search ends with its list at other delays.
+- `efsim slot` keeps the lists it began with and says what it cost. It keeps no
+  number: the review showed one report mixing what two codes had said.
+- A page's fill prints what its words may no longer fit: moved numbers, other lists,
+  turned rows, lists worth another search.
+
+**Two builds were wrong, one of them the roster's own.** Arcane had full artifice
+beside Si, Rossi and Akekuri, so Intellect above Will, another mode than the owner plays;
+Akekuri had two old pieces in the Estella team. Put right, their lists were searched
+again:
+
+- **Arcane is second for Mimino's slot**, not behind Mimino: +9.3% for the casual player
+  (before −2.8%), +8.5% at 0.3 s (before −6.1%), behind Gilberta's +12.7% and +15.1%. For
+  fast reactions `efsim slot` found a better list than a search from the list of the
+  other mode: a changed mode wants other starts, not only a longer search.
+- **The Estella list for everybody** cut Akekuri's ultimate short with Akekuri's combo in
+  nearly every fight at 0.3 s. The new one deals +3.5% for the casual player and as
+  much as before at 0.3 s (−0.5%); the one for fast reactions +3.6%, a stronger one beside it
+  +2.0% more. With the right gear the team deals less to a fast player than the page
+  said (49,636, before 52,169).
+
+**Dead ends.** Writing the 60 s timelines anew from the new lists gave less than the old
+ones with the one press left out that no longer starts, so those stay.
+
+**Left.** Pogranichnik's and Perlica's lists for Mimino's slot are of round 126, before
+today's search; `efsim slot` would say who is really behind Arcane.
 
 ## 2026-12-26: Round 133: one friction backlog of 16 points, a roadmap of one screen
 
@@ -713,67 +757,3 @@ had made two, 3 frames apart, of one logged volley.
 them before they leave (known model error 8). The logs' late hits after a combo
 (0.6 to 1.2 s) look like the export's batches in a stop, which nothing here
 decides.
-
-## 2026-12-25: Round 126: every team's list again, for one ultimate at a time
-
-**Goal:** since round 124 an ultimate waits until another operator's is over.
-Every list was found when they could overlap, so no two teams could be
-compared fairly.
-
-**Done:** the six teams of docs/teams/ and the stand-ins for Mimino's and
-Wulfgard's slots have new lists; all numbers of the pages come from one
-commit, 512 seeds nothing was chosen on, today's builds. DPS over 300 s,
-both starts, before the rule → the old list under it → the new one:
-
-| Team | casual | fast (0.3 s) |
-|---|---|---|
-| Si, Gilberta, Rossi, Akekuri | 76,783 → 74,747 → 75,209 | 92,819 → 77,163 → 102,227 |
-| Typhoeus, Arcane, Liino, Kay | 72,548 → 72,199 → 74,527 | 91,015 → 87,533 → 93,452 |
-| Si, Mimino, Rossi, Akekuri | 69,146 → 67,032 → 66,791 | 82,698 → 78,082 → 88,276 |
-| Typhoeus, Arcane, Liino, Perlica | 63,499 → 63,162 → 63,162 | 79,585 → 79,226 → 79,281 |
-| Estella, Si, Akekuri, Arcane | 43,483 → 43,390 → 43,563 | 52,764 → 51,120 → 53,258 |
-| Ink Melt | 50,355 → 50,233 → 58,947 | 56,375 → 55,362 → 68,274 |
-
-**What the lists have in common.** The support's ultimate goes first and the
-damage dealer's waits for it: Gilberta's field before Rossi's, Si's before
-Laevatain's. Gilberta's precise list gained most, its field now lies over
-nearly all of Rossi's ultimate. Where ultimates chained freely before, the
-old lists let one fire into the other's stop and arrive late.
-
-**Decisions**
-
-- *Forms by hand first, then a search from the best.* A guided search from
-  the old list stayed near it; plain forms with an answer to the new rule,
-  and a walk over every small change from the best (neighbour-walk), went
-  further and ended simpler.
-- *Precise lists are judged at 0.2 to 0.5 s*, not at 0.3 s alone: some tuned
-  at 0.3 s fell apart at 0.45 s.
-- *The casual list where both do about as well.* Ink Melt keeps one list for
-  both players.
-- *Not searched again:* the Endministrator's team (replaced) and the INT
-  loadout, which plays the team's casual list.
-
-**On the way**
-
-- The owner's 5-star weapons are at full dupes and Wulfgard is P5: Star of
-  Tomorrow and Rational Farewell at 9/9/9 in the examples, a commit of its
-  own. No list lost to a small change by it (788 and 869 tried for Mimino).
-- Round 128 (what an operator has thrown stands still in their own ultimate's
-  stop) moved no list by more than 1.7%. Searched once more under it: Perlica's
-  fast list, and the four for Wulfgard's slot, each with the same walk (Rational
-  Farewell, Star of Tomorrow, Akekuri, Liino, casual and fast). Only Liino's
-  fast one gained enough to change (+3.8% at 0.3 s).
-- The 20 s rotation of Si, Laevatain, Liino and Gilberta, searched again:
-  2,364,563 against 1,487,477 for the repaired one.
-- A known error stays in the numbers (round 129: a press on the first frame of
-  a skill that forbids it, inside a combo's slow-down); the pages say how much
-  it moves. No list opens with such a press.
-- tests/slot.test.ts read the examples' lists and broke with them; it reads
-  fixed ones now.
-
-**Dead ends:** a mental timer of 20 s in Mimino's list (too much to ask of a
-player); a second casual walk for Ink Melt, no better; one more for its new
-builds, +1.4% casual but −3.5% at 0.3 s, left out.
-
-**Next:** the gear loop with these lists; `efsim slot` for the pages' other
-slots.
