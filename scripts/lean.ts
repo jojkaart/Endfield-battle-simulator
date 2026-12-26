@@ -24,7 +24,7 @@
 //   models   --against <ref>: whether that commit's compiler makes the same of every team, byte by byte: the examples, the
 //            census' teams, `builds`' ones, and --lists n random teams, kits with one thing changed and made-up kits
 //   same     --against <ref>: whether that commit's compiler, player and core play the same fights, every landing, gain and
-//            press exactly: the example teams (--seeds n), `builds`' ones, --lists n random lists and n made-up kits of
+//            press and the state at the end exactly: the example teams (--seeds n), `builds`' ones, --lists n random lists and n made-up kits of
 //            each kind; else which fights differ and in what. It ends with what the fights had, as `random`
 //   sizes    the core's lines, kinds and state fields, each against its ceiling
 //   break <file.rs>:<a line's number or a text of it>… [--with <new text>]   is there a test that holds this rule? Each
