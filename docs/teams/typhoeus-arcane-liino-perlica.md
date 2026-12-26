@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 4767a878; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=47409fa8ab builds=e5d3749bef player=b4c416fd1a kits=fdc78ea673 core=9ed5df34f4 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at ac6d6bc0; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=47409fa8ab builds=e5d3749bef player=b4c416fd1a kits=fe2815a2ca core=9b821c9bc0 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 144, 2026-12-26). For a casual player

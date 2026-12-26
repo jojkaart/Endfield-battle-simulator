@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 0efb144c; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=8891d28de6 builds=cd3b9df80d player=40b92d04b7 kits=299f3838a5 core=268e4193ea -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at ac6d6bc0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=8891d28de6 builds=cd3b9df80d player=40b92d04b7 kits=8564fcebd9 core=9b821c9bc0 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 126, 2026-12-25): one new list for every player,
@@ -95,8 +95,8 @@ throughout, which that list was not made for:
 | Player | the list before | **the new list** | the new one against it |
 |---|---|---|---|
 | casual | 50,012<!--list-old casual--> | **58,679<!--list casual-->** | **+17.3% ± 0.3<!--list/list-old casual-->** |
-| as in the logs | 51,782<!--list-old logs--> | **61,669<!--list logs-->** | +19.1% ± 0.2<!--list/list-old logs--> |
-| everything in 0.3 s | 56,491<!--list-old tight--> | **67,865<!--list tight-->** | **+20.1% ± 0.2<!--list/list-old tight-->** |
+| as in the logs | 51,783<!--list-old logs--> | **61,669<!--list logs-->** | +19.1% ± 0.2<!--list/list-old logs--> |
+| everything in 0.3 s | 56,492<!--list-old tight--> | **67,865<!--list tight-->** | **+20.1% ± 0.2<!--list/list-old tight-->** |
 
 By start: casual 61,001<!--list casual full--> from full energy and 56,357<!--list casual zero--> from
 zero, at 0.3 s 70,177<!--list tight full--> and 65,553<!--list tight zero-->. By reaction (128 seeds): 65,342<!--list 0.1-->
@@ -144,7 +144,7 @@ DPS over 300 s, both starts, 512 seeds from 400001, against Wulfgard's list abov
 |---|---|---|---|
 | **Arcane** (P0, WILL) | **67,830<!--arcane casual-->** (+15.6% ± 0.2<!--arcane/list casual-->) | 70,688<!--arcane logs--> (+14.6% ± 0.2<!--arcane/list logs-->) | **81,706<!--arcane-fast tight-->** (+20.4% ± 0.2<!--arcane-fast/list tight-->) |
 | **Liino** (P0) | **66,111<!--liino casual-->** (+12.7% ± 0.3<!--liino/list casual-->) | 68,948<!--liino logs--> (+11.8% ± 0.2<!--liino/list logs-->) | **80,983<!--liino-fast tight-->** (+19.3% ± 0.2<!--liino-fast/list tight-->) |
-| Akekuri (P5) | 64,354<!--akekuri casual--> (+9.7% ± 0.2<!--akekuri/list casual-->) | 66,865<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 74,112<!--akekuri-fast tight--> (+9.2% ± 0.2<!--akekuri-fast/list tight-->); [a list 11% better](../../scripts/probes/planning/found-round-141/ink-melt-akekuri-precise.rules.json) is known |
+| Akekuri (P5) | 64,355<!--akekuri casual--> (+9.7% ± 0.2<!--akekuri/list casual-->) | 66,866<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 74,112<!--akekuri-fast tight--> (+9.2% ± 0.2<!--akekuri-fast/list tight-->); [a list 11% better](../../scripts/probes/planning/found-round-141/ink-melt-akekuri-precise.rules.json) is known |
 | Wulfgard (P5) | 58,679<!--list casual--> | 61,669<!--list logs--> | 67,865<!--list tight--> |
 
 **At 0.3 s the three are about level**: with the list round 141 found, not on this page yet,
@@ -200,7 +200,7 @@ lit, whatever is on the enemy, with no rule of its own at 250 SP.
 buffs have no element: her weapon's (Bedazzling Night Debut: each heal raises the
 healed operator's ATK, stacked and nearly always up; checked by damage on
 the logs, [open problems](../open-problems.md), "Liino: her one-sided
-landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.5% ± 0.0<!--liino.jet/liino casual-->
+landings and her Medicant layers") and those of her two stances. **Much of the lead is that weapon**: another one costs her team, with JET −8.4% ± 0.0<!--liino.jet/liino casual-->
 (casual) and −9.4% ± 0.0<!--liino-fast.jet/liino-fast tight--> (at 0.3 s), with Valiant −13.0% ± 0.1<!--liino.valiant/liino casual--> and −13.3% ± 0.0<!--liino-fast.valiant/liino-fast tight-->,
 the lists unchanged. No development log has Laevatain and
 Liino in one team, so nothing real confirms this pairing yet. On an enemy with more Heat

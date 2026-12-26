@@ -1,9 +1,9 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 0efb144c; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=17ac17eec0 builds=ab3d7ce401 player=b4c416fd1a kits=1dc81f303a core=268e4193ea -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at ac6d6bc0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=17ac17eec0 builds=ab3d7ce401 player=b4c416fd1a kits=7bad9f60f6 core=9b821c9bc0 -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
 **In short** (round 135, 2026-12-26): one rule list for everybody,
 [below](#what-to-play), searched again because the files had Akekuri in two pieces the
-owner doesn't wear. It deals 43,966<!--list casual--> DPS over 300 s to
+owner doesn't wear. It deals 43,971<!--list casual--> DPS over 300 s to
 a casual player and 49,630<!--list tight--> to one who reacts to everything in 0.3 s.
 
 Files:
@@ -62,7 +62,7 @@ ultimate short in nearly every fight of a fast player.
 |---|---|---|
 | Arcane's combo without Estella's battle skill | −49.9% ± 0.3<!--arcane-combo-alone/list casual--> | −52.7% ± 0.2<!--arcane-combo-alone/list tight--> |
 | no battle skill of Akekuri's | −26.9% ± 0.4<!--no-akekuri-battle/list casual--> | −26.3% ± 0.2<!--no-akekuri-battle/list tight--> |
-| Akekuri's battle skill at 150 SP / at 250 SP | −0.3% ± 0.4<!--akekuri-battle-150/list casual--> / −3.2% ± 0.4<!--akekuri-battle-250/list casual--> | −1.2% ± 0.2<!--akekuri-battle-150/list tight--> / +0.4% ± 0.2<!--akekuri-battle-250/list tight--> |
+| Akekuri's battle skill at 150 SP / at 250 SP | −0.3% ± 0.4<!--akekuri-battle-150/list casual--> / −3.2% ± 0.4<!--akekuri-battle-250/list casual--> | −1.2% ± 0.2<!--akekuri-battle-150/list tight--> / +0.5% ± 0.2<!--akekuri-battle-250/list tight--> |
 | Si's battle skill at 100 SP / at 200 SP | −0.3% ± 0.4<!--si-battle-100/list casual--> / −3.0% ± 0.4<!--si-battle-200/list casual--> | −1.0% ± 0.3<!--si-battle-100/list tight--> / −7.2% ± 0.3<!--si-battle-200/list tight--> |
 | Si's and Estella's ultimates only on a Staggered enemy | −0.4% ± 0.4<!--si-ult-staggered/list casual--> | +1.0% ± 0.3<!--si-ult-staggered/list tight--> |
 | Estella's ultimate alone waits for the Stagger | +1.0% ± 0.4<!--estella-ult-staggered/list casual--> | +2.5% ± 0.2<!--estella-ult-staggered/list tight--> |
@@ -97,18 +97,18 @@ before": round 126's, played with today's gear, for which it wasn't searched:
 
 | Player | List | the list before | **the new list** | the new one against it |
 |---|---|---|---|---|
-| casual | for everybody | 42,668<!--list-old casual--> | **43,966<!--list casual-->** | +3.0% ± 0.2<!--list/list-old casual--> |
-| as in the logs | for everybody | 45,021<!--list-old logs--> | **46,312<!--list logs-->** | +2.9% ± 0.2<!--list/list-old logs--> |
+| casual | for everybody | 42,673<!--list-old casual--> | **43,971<!--list casual-->** | +3.0% ± 0.2<!--list/list-old casual--> |
+| as in the logs | for everybody | 45,026<!--list-old logs--> | **46,318<!--list logs-->** | +2.9% ± 0.2<!--list/list-old logs--> |
 | everything in 0.3 s | for everybody | 50,224<!--list-old tight--> | **49,630<!--list tight-->** | −1.2% ± 0.1<!--list/list-old tight--> |
-| everything in 0.3 s | for fast reactions | 50,365<!--fast-old tight--> | **52,089<!--fast tight-->** | +3.4% ± 0.1<!--fast/fast-old tight--> |
+| everything in 0.3 s | for fast reactions | 50,366<!--fast-old tight--> | **52,089<!--fast tight-->** | +3.4% ± 0.1<!--fast/fast-old tight--> |
 
-By start, the list for everybody: casual 44,581<!--list casual full--> from full energy and
-43,350<!--list casual zero--> from zero, at 0.3 s 50,447<!--list tight full--> and 48,813<!--list tight zero-->.
+By start, the list for everybody: casual 44,587<!--list casual full--> from full energy and
+43,356<!--list casual zero--> from zero, at 0.3 s 50,447<!--list tight full--> and 48,813<!--list tight zero-->.
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
 |---|---|---|---|---|---|
-| for everybody | 49,964<!--list 0.1--> | 49,441<!--list 0.2--> | 49,630<!--list tight--> | 49,507<!--list 0.45--> | 49,302<!--list 0.6--> |
-| for fast reactions | 52,497<!--fast 0.1--> | 52,671<!--fast 0.2--> | 52,089<!--fast tight--> | 52,014<!--fast 0.45--> | 51,413<!--fast 0.6--> |
+| for everybody | 49,964<!--list 0.1--> | 49,441<!--list 0.2--> | 49,630<!--list tight--> | 49,507<!--list 0.45--> | 49,304<!--list 0.6--> |
+| for fast reactions | 52,497<!--fast 0.1--> | 52,671<!--fast 0.2--> | 52,089<!--fast tight--> | 52,015<!--fast 0.45--> | 51,417<!--fast 0.6--> |
 
 *How they were found.* Two searches (round 135) from the two lists of before, one for
 the casual player and one for fast ones; both lists are the plainest version worth
