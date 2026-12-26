@@ -38,18 +38,11 @@ pub struct Due {
 }
 
 /// The cast something belongs to: it goes when the cast is cut short before the frame it leaves it (a projectile's
-/// launch; its own frame for what never does). None: no cut stops it, and when it leaves isn't known.
+/// launch; its own frame for what never does).
 #[derive(Clone, Copy, Serialize)]
 pub struct OfCast {
     pub cast: CastId,
-    pub leaves: Option<Frame>,
-}
-
-impl OfCast {
-    /// The cast can still be cut short or skip frames before this leaves it.
-    fn still_leaves(&self, now: Frame) -> Option<Frame> {
-        self.leaves.filter(|&frame| frame > now)
-    }
+    pub leaves: Frame,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -165,7 +158,7 @@ impl Entry {
         }
         self.due.frame = later(self.due.frame);
         if let Some(of) = &mut self.due.cast {
-            of.leaves = of.leaves.map(later);
+            of.leaves = later(of.leaves);
         }
     }
 
@@ -176,7 +169,7 @@ impl Entry {
     }
 
     fn has_left(&self, now: Frame) -> bool {
-        self.due.cast.is_none_or(|of| of.still_leaves(now).is_none())
+        self.due.cast.is_none_or(|of| of.leaves <= now)
     }
 
     /// Its operator has thrown it by now. What a trigger waits to do is thrown where something of its cast's is to do it.
@@ -270,12 +263,9 @@ impl Schedule {
         self.hold_entries(hold, |x| x.due.clock == operator && !of_it(x) && x.is_thrown(model, hold.start));
     }
 
-    /// A hit-stop slows an operator's cast: what hasn't left it by `now` comes at a `later` frame. A hit whose launch
-    /// nobody knows still leaves here, while for the end of its cast it has left: what isn't known has to be one or the
-    /// other, and the engine takes it so.
+    /// A hit-stop slows an operator's cast: what hasn't left it by `now` comes at a `later` frame.
     pub fn hit_stop(&mut self, operator: OperatorId, cast: CastId, now: Frame, later: impl Fn(Frame) -> Frame) {
-        let still_leaves = |of: OfCast| of.leaves.is_none_or(|frame| frame > now);
-        self.move_entries(later, |x| x.due.clock == operator && x.of_cast(cast).is_some_and(still_leaves));
+        self.move_entries(later, |x| x.due.clock == operator && x.of_cast(cast).is_some_and(|of| of.leaves > now));
     }
 
     fn hold_entries(&mut self, hold: Hold, held: impl Fn(&Entry) -> bool) {
@@ -291,7 +281,7 @@ impl Schedule {
 
     /// A cast is cut short: what hasn't left it goes.
     pub fn cancel(&mut self, cast: CastId, now: Frame) {
-        let stays = |x: &Entry, of: OfCast| of.still_leaves(now).is_none() && x.step != Step::SkillPath;
+        let stays = |x: &Entry, of: OfCast| of.leaves <= now && x.step != Step::SkillPath;
         self.entries.retain(|x| x.of_cast(cast).is_none_or(|of| stays(x, of)));
     }
 
@@ -313,12 +303,12 @@ impl Schedule {
     /// A cast skips `length` frames of its skill: what hasn't left it goes when it was due among them (`until`, which
     /// counts frames its clock is still to be held), and comes sooner when it was due after.
     pub fn skip(&mut self, cast: CastId, now: Frame, until: Frame, length: Frame) {
-        let still_leaves = |x: &Entry| x.of_cast(cast)?.still_leaves(now);
+        let still_leaves = |x: &Entry| x.of_cast(cast).map(|of| of.leaves).filter(|&frame| frame > now);
         self.entries.retain(|x| still_leaves(x).is_none_or(|frame| frame >= until));
         for entry in &mut self.entries {
             let Some(leaves) = still_leaves(entry) else { continue };
             entry.due.frame -= length;
-            entry.due.cast = Some(OfCast { cast, leaves: Some(leaves - length) });
+            entry.due.cast = Some(OfCast { cast, leaves: leaves - length });
         }
         self.sort();
     }
@@ -351,7 +341,7 @@ impl Schedule {
         let awaited = self
             .of_cast(cast)
             .filter(|(_, due)| matches!(due.what, Coming::Hit(_) | Coming::Actions { awaited: true, .. }));
-        let leaves = awaited.filter_map(|(of, _)| of.leaves).filter(|&frame| end.is_none_or(|end| frame <= end));
+        let leaves = awaited.map(|(of, _)| of.leaves).filter(|&frame| end.is_none_or(|end| frame <= end));
         leaves.filter(|&frame| !self.jumps_past(cast, frame)).max()
     }
 

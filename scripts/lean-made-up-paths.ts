@@ -1,5 +1,5 @@
 // What a made-up fight of who acts, when, and what a cast's path is, is made of (`node scripts/lean.ts random --made-up
-// --paths`; played by lean-made-up.ts): jumps under conditions, ends, channels, launched and detached hits, stops that overlap,
+// --paths`; played by lean-made-up.ts): jumps under conditions, ends, channels, launched hits, stops that overlap,
 // triggers that wait, end or move their operator's skill, cooldown groups, combo windows and chains. Every other fight
 // presses at given frames, whatever a press would wait for; in the others each press comes as soon as it can. Nothing is
 // on the enemy but debuffs: that is what lean-made-up.ts's own fights are about.
@@ -51,10 +51,11 @@ export function pathsFight(draw: Draw): MadeUp {
     return {
       at,
       ...maybe(20, () => ({ launch: one([0, Math.min(3, at), at]) })),
-      ...maybe(10, () => ({ detached: true })),
-      ...maybe(25, () => ({ detached: true, thrown: true as const })),
+      ...maybe(10, () => ({ launch: 0 })),
+      ...maybe(25, () => ({ launch: 0, thrown: true as const })),
       ...maybe(15, () => ({ if: condition() })),
       ...maybe(8, () => ({ count: number() })),
+      ...maybe(8, () => ({ frames: [at, at + 3], count: 2, launch: [one([0, at]), one([at, at + 3])] })),
       ...maybe(20, () => ({ gains: [{ stack: STACK, amount: one([1, 2, -1]) }] })),
       ...maybe(20, () => ({ buffs: [{ buff: one(BUFFS), beforeDamage: often(50) }] })),
       ...maybe(15, () => ({ sp: 5 })),
@@ -145,8 +146,7 @@ export function pathsFight(draw: Draw): MadeUp {
       ...maybe(20, () => ({ afterHits: true })),
       ...maybe(20, () => ({ if: condition() })),
       ...maybe(10, () => ({ maxCount: 1 })),
-      ...maybe(10, () => ({ detached: true })),
-      ...(delay.delay !== undefined && heard.event === "cast" ? maybe(30, () => ({ detached: true, launch: one([0, 1, delay.delay as number]) })) : {}),
+      ...(delay.delay !== undefined && heard.event === "cast" ? maybe(30, () => ({ launch: one([0, 1, delay.delay as number]) })) : {}),
     });
   };
 

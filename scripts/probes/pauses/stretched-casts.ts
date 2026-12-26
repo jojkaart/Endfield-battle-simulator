@@ -1,6 +1,6 @@
 // Round 28: `efsim zmdlogs away <fixture…|--all> --casts` (packages/logs/src/awayview.ts stretchedCasts) is this probe as
 // a view, a basic cast listed only across 2 s without a hit.
-// Casts whose own (non-detached) landings lie further apart in the log than their kit frames, beyond the stops between
+// Casts whose own landings (none they have thrown) lie further apart in the log than their kit frames, beyond the stops between
 // them (2026-12-01, round 29's Typhoeus branch: 2ca3's pause, LogFixture.pauses): an unlogged hold of the caster's own
 // clock (a whole-game pause holds every clock, the casters' too). Every development log (devFixtures); prints each pair
 // stretched by more than MIN s (argument, default 0.8), the stops between and the longest stretch without anyone's
@@ -51,7 +51,7 @@ for (const { short, fx } of devFixtures({})) {
       .map((l) => {
         const h = skill.hits.find((x) => x.id === l.hitId);
         const kf = h?.frames?.[l.nth];
-        return h && !h.detached && kf !== undefined ? { l, kf } : null;
+        return h && h.launch === undefined && kf !== undefined ? { l, kf } : null;
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => a.l.ms - b.l.ms);

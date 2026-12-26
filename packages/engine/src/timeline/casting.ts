@@ -2,7 +2,7 @@
 
 import type { Build } from "../build.ts";
 import { decide, evalContext, hitAvailable, type Situation } from "../damage.ts";
-import { type KitHit, type KitSkill, landedCountsAt, type LandedCount, landingFrames, type SkillTiming, type StackRequirement } from "../model.ts";
+import { type KitHit, type KitSkill, landedCountsAt, type LandedCount, landingFrames, launchOf, type SkillTiming, type StackRequirement } from "../model.ts";
 import { EngineError } from "../errors.ts";
 import { allActions, type BattleEvent } from "../events.ts";
 import { type EvalContext, evaluate } from "../expr.ts";
@@ -15,7 +15,7 @@ import { kitSkill, panelAt, skillCosts, timingOf } from "./context.ts";
 import { showLength, slowDown } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { castCooldowns, gainEnergy, readySettings, rebaseCooldowns, skillSpGain, spAt, spCostAt, spGrantOf } from "./resources.ts";
-import { besideAt, chainAfter, playheadOf, stillHeld, windowKey } from "./timing.ts";
+import { besideAt, chainAfter, playheadOf, skillFrameAt, windowKey } from "./timing.ts";
 import { situationAt } from "./situation.ts";
 import { cancelCast, jumpCast, ofCast, ofKind, schedule } from "./schedule.ts";
 import { controlChange } from "./teammates.ts";
@@ -313,17 +313,18 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
   const countEc = () => (countEcKept ??= evalContext(ctx.data, ctx.builds.get(operator) as Build, panel, skill.skillId, { ...situationThen(), ...castSituation }));
   for (const h of skill.hits.filter((x) => !x.requires || inRange(x.requires))) {
     const frames = typeof h.count === "number" ? (h.frames ?? Array.from({ length: h.count }, () => 0)) : landingFrames(h, evaluate(h.count, countEc()));
-    frames.forEach((f, i) =>
+    frames.forEach((f, i) => {
+      const launch = launchOf(h, i);
       pending.push({
         // A buff's timeline (KitHit.world) is held by every slow-down, the caster's own too; one with a launch only from
         // its launch (ScheduledHeader.worldFromLaunch: until then it's the cast's own, on the caster's clock).
         kind: "hit", frame: frame + f, clock: h.world && h.launch === undefined ? "world" : h.thrown ? { operator, thrown: true } : clock, operator, skillId: skill.skillId, hitId: h.id, sp: 0, controlledAtCast: s.controlled, cast: castRef,
         ...(h.world && h.launch !== undefined ? { worldFromLaunch: true as const } : {}),
-        ...(usesAtHit(h.id).length && i === 0 ? { usesUp: usesAtHit(h.id) } : {}), ...(h.detached || h.launch !== undefined ? { detached: true as const } : {}),
-        ...(h.launch !== undefined ? { launchAt: frame + h.launch } : {}),
+        ...(usesAtHit(h.id).length && i === 0 ? { usesUp: usesAtHit(h.id) } : {}),
+        ...(launch !== null ? { launchAt: frame + launch } : {}),
         ...(windowCount !== undefined ? { eventCount: windowCount } : {}), ...(windowSource ? { eventSource: windowSource } : {}), ...(h.branch ? { branch: `${castIndex}:${h.branch}:${i}` } : {}),
-      }),
-    );
+      });
+    });
   }
   // A skill whose kit names the hit that returns SP gets it there, not on its first hit; a finisher also gets the enemy's finisher SP (GainBreakingAttackAtb).
   const finisherSp = full.timing.specification === 8 && !followUp ? ctx.enemy.finisherSp : 0;
@@ -348,7 +349,7 @@ export function castSkill(ctx: TimelineContext, advanced: TimelineState, operato
     else
       for (const part of skill.teamEnergy) {
         const at = frame + part.frame;
-        const grants = ctx.scenario.team.map((b): PendingEnergy => ({ kind: "energy", frame: at, clock, operator: b.operator, amount: natural * ENERGY.perNaturalSp * part.ratio, cast: castRef, ...(part.detached ? { detached: true } : {}), ...(part.if ? { if: part.if } : {}) }));
+        const grants = ctx.scenario.team.map((b): PendingEnergy => ({ kind: "energy", frame: at, clock, operator: b.operator, amount: natural * ENERGY.perNaturalSp * part.ratio, cast: castRef, ...(part.launch !== undefined ? { launchAt: frame + part.launch } : {}), ...(part.if ? { if: part.if } : {}) }));
         next = schedule(next, grants);
       }
   }
@@ -458,7 +459,7 @@ export function ultimateChannelHold(ctx: TimelineContext, st: TimelineState, ope
   if (t.specification !== 5) return 0;
   const end = Math.max(0, ...t.channels.filter((c) => c.cantCastSkill).map((c) => c.to));
   let n = 0;
-  for (let p = playheadOf(cur, frame + stillHeld(st, operator, cur, frame)); p < end; p++) {
+  for (let p = skillFrameAt(st, operator, cur, frame); p < end; p++) {
     let scale = 1;
     for (const s of t.slowdowns) if (p >= s.from && p < s.from + s.scales.length) scale = Math.min(scale, s.scales[p - s.from] as number);
     n += scale;

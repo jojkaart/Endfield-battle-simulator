@@ -5,7 +5,7 @@
 import { activeAt } from "../buffs.ts";
 import type { PendingAuto, Scheduled, TimelineContext, TimelineScenario, TimelineState } from "./state.ts";
 import { timingOf } from "./context.ts";
-import { exclusiveUntil, ownHitsLanded } from "./timing.ts";
+import { freeFrom, ownHitsLanded } from "./timing.ts";
 import { runTriggers } from "./actions.ts";
 import { castSkill } from "./casting.ts";
 import { schedule } from "./schedule.ts";
@@ -112,7 +112,7 @@ export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: Pendi
   const away = delay > 0 ? awayUntil(ctx.scenario, x.frame) : undefined;
   if (away !== undefined) return schedule(st, [{ ...x, frame: away + 1, step: x.step === "opening" ? "opening" : "start" }]);
   const cur = st.acting[op];
-  const end = cur && !cur.auto ? Math.max(exclusiveUntil(ctx, { ...st, frame: cur.frame }, op), ownHitsLanded(st, op)) : -Infinity;
+  const end = cur && !cur.auto ? Math.max(freeFrom(ctx, cur), ownHitsLanded(st, op)) : -Infinity;
   const fresh = x.step === "start" ? x.frame + delay : x.step === "opening" ? x.frame + teammateStartFrames(ctx, op, true) : -Infinity;
   const go = Math.max(end + delay, fresh);
   if (go > x.frame) return schedule(st, [{ ...x, frame: go, step: delay > 0 ? "again" : "start" }]);
@@ -126,6 +126,6 @@ export function teammateAttack(ctx: TimelineContext, st: TimelineState, x: Pendi
   const r = castSkill(ctx, st, op, skill, x.frame, false, false, { teammate: true });
   let s: TimelineState = r.state;
   const after = s.chainNext[op];
-  s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : { ...x, frame: exclusiveUntil(ctx, s, op) + teammatePauseFrames(ctx), step: "again" }]);
+  s = schedule(s, [after ? { ...x, frame: Math.max(x.frame + 1, after.from), step: "next" } : { ...x, frame: x.frame + teammatePauseFrames(ctx), step: "again" }]);
   return runTriggers(ctx, s, r.events, r.origin);
 }

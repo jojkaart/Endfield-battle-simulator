@@ -322,13 +322,13 @@ describe("time standing still", () => {
     expect(landed).toEqual([[15, "a.burst 1", 1.5], [58, "b.long 1", 1.5]]);
   });
 
-  const throws: Act = { kind: "battle", hits: [{ at: 28, detached: true, thrown: true }] };
+  const throws: Act = { kind: "battle", hits: [{ at: 28, launch: 0, thrown: true }] };
 
   it("holds what the caster of an ultimate has thrown, for all of its stop, and neither what is on their body nor what this cast throws", () => {
     const lands = (kind: Act["kind"], thrown = throws) =>
-      play({ a: { skills: { throws: thrown, stops: { kind, hits: [{ at: 12, detached: true, thrown: true }], timing: slowdown(30) } } } }, [[0, "a.throws"], [10, "a.stops"]]).landed.map(([frame, what]) => [frame, what]);
+      play({ a: { skills: { throws: thrown, stops: { kind, hits: [{ at: 12, launch: 0, thrown: true }], timing: slowdown(30) } } } }, [[0, "a.throws"], [10, "a.stops"]]).landed.map(([frame, what]) => [frame, what]);
     expect(lands("ultimate")).toEqual([[22, "a.stops 1"], [58, "a.throws 1"]]);
-    expect(lands("ultimate", { kind: "battle", hits: [{ at: 28, detached: true }] })).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
+    expect(lands("ultimate", { kind: "battle", hits: [{ at: 28, launch: 0 }] })).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
     // A combo's slow-down names what its caster has thrown.
     expect(lands("combo")).toEqual([[22, "a.stops 1"], [28, "a.throws 1"]]);
   });
@@ -343,9 +343,7 @@ describe("time standing still", () => {
     expect(lands(when("throws", onCast("battle"), thrown, { skill: "a.throws" }), 10)).toBe(55);
     const waits = (more: Partial<KitTrigger>) => when("waits", onCast("battle"), onArrival, { skill: "a.throws", delay: 25, ...more });
     // The ultimate cuts its cast short, so what hasn't left it by then never comes.
-    expect([lands(waits({ detached: true, launch: 10 }), 10), lands(waits({ detached: true, launch: 11 }), 10), lands(waits({}), 10)]).toEqual([55, undefined, undefined]);
-    // Of what nobody says left the cast, nobody says it is thrown.
-    expect(lands(waits({ detached: true }), 10)).toBe(25);
+    expect([lands(waits({ launch: 0 }), 10), lands(waits({ launch: 10 }), 10), lands(waits({ launch: 11 }), 10), lands(waits({}), 10)]).toEqual([55, 55, undefined, undefined]);
   });
 
   it("holds a throw for each frame once, whichever stops share it", () => {
@@ -404,13 +402,13 @@ describe("time standing still", () => {
   const hitStop = (frame: number, scales: readonly number[]): KitTrigger => when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.strike", frame, scales, operator: true, target: false }, { delay: frame });
 
   it("moves what a skill still has to do by what its hit-stop has taken by then, and not what has left it", () => {
-    const hits = [{ at: 5 }, { at: 6 }, { at: 25 }, { at: 25, detached: true }, { at: 25, launch: 4 }];
+    const hits = [{ at: 5 }, { at: 6 }, { at: 25 }, { at: 26, launch: 6 }, { at: 25, launch: 5 }];
     const { landed } = play({ a: { skills: { strike: { kind: "battle", hits } }, triggers: [hitStop(5, [0, 0, 0.5, 0.5, 0.5, 0.5])] } }, [[0, "a.strike"]]);
-    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [29, "a.strike 4"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [30, "a.strike 4"]]);
   });
 
   it("holds nothing that comes on the first frame of its hit-stop", () => {
-    const hits = [{ at: 5 }, { at: 5, detached: true }, { at: 6 }];
+    const hits = [{ at: 5 }, { at: 5, launch: 0 }, { at: 6 }];
     const { landed } = play({ a: { skills: { strike: { kind: "battle", hits } }, triggers: [hitStop(5, [0, 0, 0])] } }, [[0, "a.strike"]]);
     expect(landed.map(([frame]) => frame)).toEqual([5, 5, 9]);
   });
@@ -456,15 +454,28 @@ describe("time standing still", () => {
 
 describe("a cast", () => {
   it("loses the hits that haven't left it when another skill starts", () => {
-    const long: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }, { at: 26, detached: true }, { at: 27, launch: 8 }] };
+    const long: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }, { at: 26, launch: 10 }, { at: 27, launch: 11 }] };
     const { landed } = play({ a: { skills: { long, call: { kind: "combo", hits: [] } } } }, [[0, "a.long"], [10, "a.call"]]);
-    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.long 1"], [26, "a.long 3"], [27, "a.long 4"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.long 1"], [26, "a.long 3"]]);
+  });
+
+  it("loses of a volley the shots not yet thrown, and a player lets the last one out first", () => {
+    const volley: Act = { kind: "battle", hits: [{ frames: [10, 12, 30], count: 3, launch: [4, 8, 20] }] };
+    const team: { a: Kit } = { a: { skills: { volley, call: { kind: "combo", hits: [] } } } };
+    expect(play(team, [[0, "a.volley"], [8, "a.call"]]).landed.map(([frame]) => frame)).toEqual([10, 12]);
+    expect(press(team, [["a", "battle"], ["a", "combo"]])).toEqual(["0 a.volley", "20 a.call"]);
   });
 
   it("skips the frames of a jump", () => {
     const skips: Act = { kind: "battle", hits: [{ at: 5 }, { at: 15 }, { at: 25 }], timing: { jumps: [{ at: 10, to: 20, conditional: false }] } };
     const { landed } = play({ a: { skills: { skips } } }, [[0, "a.skips"]]);
     expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.skips 1"], [15, "a.skips 3"]]);
+  });
+
+  it("throws a shot as much sooner as a jump before it skips", () => {
+    const skips: Act = { kind: "battle", hits: [{ at: 40, launch: 30 }], timing: { jumps: [{ at: 10, to: 20, conditional: false }] } };
+    const cutAt = (frame: number) => play({ a: { skills: { skips, call: { kind: "combo", hits: [] } } } }, [[0, "a.skips"], [frame, "a.call"]]).landed.map(([lands]) => lands);
+    expect([cutAt(19), cutAt(20)]).toEqual([[], [30]]);
   });
 
   it("never comes to a jump among the frames another one skips", () => {
@@ -518,16 +529,17 @@ describe("a cast", () => {
   // Round 129: a stop moves a running skill's start at once by all it holds. Channel 0–20 in a skill of 120 frames, a
   // teammate's stop of 30.
   it("holds a skill off on a channel's frames as the stop found them: before it, inside it and after it", () => {
-    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 0, to: 20, cantCastSkill: true, cantSwitch: false }], exclusiveFrames: 100, durationFrames: 120 } };
     const combo: Act = { kind: "combo", comboWindow: false, hits: [] };
     const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }] } };
-    const starts = (stop: number) => {
+    const starts = (stop: number, from = 0) => {
+      const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from, to: 20, cantCastSkill: true, cantSwitch: false }], exclusiveFrames: 100, durationFrames: 120 } };
       const wait: Act = { kind: "battle", hits: [{ at: stop }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
       const presses = [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "combo"]] as const;
       return press({ a: { skills: { holds, combo } }, b: { skills: { wait, burst } } }, presses, { durationFrames: 200 }, "frames").at(-1);
     };
-    expect([5, 15, 19].map(starts)).toEqual(["50 a.combo", "50 a.combo", "50 a.combo"]);
-    expect([20, 21, 30, 45, 60].map(starts)).toEqual(["20 a.combo", "21 a.combo", "30 a.combo", "45 a.combo", "60 a.combo"]);
+    expect([5, 15, 19].map((stop) => starts(stop))).toEqual(["50 a.combo", "50 a.combo", "50 a.combo"]);
+    expect([5, 9, 10].map((stop) => starts(stop, 10))).toEqual(["5 a.combo", "9 a.combo", "50 a.combo"]);
+    expect([20, 21, 30, 45, 60].map((stop) => starts(stop))).toEqual(["20 a.combo", "21 a.combo", "30 a.combo", "45 a.combo", "60 a.combo"]);
   });
 
   it("ends a channel in a slow-down where the skill gets to its end, whether every frame is asked or only those that change something", () => {
@@ -565,6 +577,33 @@ describe("a cast", () => {
     };
     // On frame 5 it is on its frame 13, twelve short of the channel's end; on 14 on its frame 22, past it.
     expect([start([6, 25], 5), start([0, 20], 14)]).toEqual(["37 a.combo", "14 a.combo"]);
+  });
+
+  // Round 134: whatever is asked of the frame a skill is on is asked of the one the stop found it on.
+  it("lets a skill go where the stop found it: before a window, inside it, past it and once it is free", () => {
+    const long: Act = { kind: "battle", hits: [], timing: { windows: [{ from: 10, to: 20, skills: ["a.long"] }], exclusiveFrames: 40, durationFrames: 60 } };
+    const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }] } };
+    const start = (stop: number) => {
+      const wait: Act = { kind: "battle", hits: [{ at: stop }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
+      const presses = [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "battle"]] as const;
+      return press({ a: { skills: { long } }, b: { skills: { wait, burst } } }, presses, { durationFrames: 200 }, "frames").at(-1);
+    };
+    expect([5, 10, 20, 21, 39, 40, 59].map(start)).toEqual(["40 a.long", "10 a.long", "20 a.long", "70 a.long", "70 a.long", "40 a.long", "59 a.long"]);
+  });
+
+  it("jumps from the frame a stop found the skill on, or not at all once that is past", () => {
+    const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }], exclusiveFrames: 1, durationFrames: 2 } };
+    const b: Kit = { skills: { burst, call: { kind: "combo", comboWindow: false, hits: [] } } };
+    const landed = (a: Kit, skill: string, stop: number) => play({ a, b }, [[0, skill], [stop, "b.burst"], [stop + 5, "b.call"]], { durationFrames: 200 }).landed.map(([frame]) => frame);
+    const whenCalled = (...actions: KitTrigger["do"]): KitTrigger => ({ id: "called", on: { event: "cast", kinds: ["combo"] }, by: "teammate", do: actions });
+    const long: Act = { kind: "battle", hits: [{ at: 50 }], timing: { exclusiveFrames: 100, durationFrames: 120 } };
+    const jumps: Kit = { skills: { long }, triggers: [whenCalled({ kind: "jump", skill: "a.long", from: 10, until: 30, to: 45 })] };
+    // From its frame 20 to 45, five short of the hit; on 38 it is past the part it jumps from.
+    expect([landed(jumps, "a.long", 20), landed(jumps, "a.long", 38)]).toEqual([[55], [80]]);
+    const skips: Act = { ...long, hits: [{ at: 15 }], jumps: [{ at: 7, to: 20, if: { buffActive: "mark" } }], timing: { ...long.timing, jumps: [{ at: 7, to: 20, conditional: true }] } };
+    const judges: Kit = { skills: { skips }, buffs: [raises("mark", 0)], triggers: [whenCalled(gives("mark"), { kind: "judgeJump", skill: "a.skips", at: 7 })] };
+    // Judged again on its frame 5, and on 10, when it has gone past the jump.
+    expect([landed(judges, "a.skips", 5), landed(judges, "a.skips", 10)]).toEqual([[], [45]]);
   });
 
   it("goes on with the attack chain in the next step's window, and else starts it anew", () => {

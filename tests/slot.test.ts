@@ -311,10 +311,17 @@ describe("the run", () => {
   });
 
   it("the second search has everyone's lists to begin with, the first only the given ones; the better list is played", () => {
-    // Perlica's searches find nothing good, the others' first does; the empty slot's a rule less, so that Mimino's own is
-    // clearly the better one for them (with all of it the two were within a percent, and round 129 turned them round).
+    // Perlica's searches find nothing good, the others' first does. What a list deals is told, not played: the good one
+    // 5% more than any other (played, it and a start made of it were within a percent, and rounds turned them round).
     const good = fixedRules("akekuri-casual");
-    search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(team.length < 4 ? ruleLess(good) : good, team) : forTeam(weak, team)));
+    search((_list, team, nth) => (nth === 1 && !team.includes(id("Perlica")) ? forTeam(good, team) : forTeam(weak, team)));
+    vi.spyOn(SearchRuns.prototype, "play").mockImplementation((fight, list, seeds, first = 1) => {
+      const goods = JSON.stringify(resolveRuleList(data, own, forTeam(good, own)).rules);
+      const text = JSON.stringify(list.rules);
+      // Another list deals something else (its length), or the slot takes it for the same.
+      const dps = (fight.team.length === 4 && text === goods ? 1050 : 1000) + text.length / 1e4;
+      return Array.from({ length: seeds }, (_, i) => ({ dps: dps + (first + i) / 1000, fired: list.rules.map(() => 1), cuts: [] }) as unknown as ListRun);
+    });
     const casual = PLAYER_PROFILES.casual;
     const team = scenario.team.map((build) => (build.operator === id("Mimino") ? { ...build, potential: 3 } : build));
     inFolder((out) => {
@@ -450,10 +457,14 @@ describe("the run", () => {
       expect(ranked).toBeGreaterThan(searches);
       // Nobody's second search has a start left: it isn't looked for again either.
       expect(readFileSync(join(out, "empty-slot.2.search.json"), "utf8")).toBe("null");
+      const minutes = { si: 0, perlica: 0, "empty-slot": 0 };
       for (const file of readdirSync(out).filter((name) => name.endsWith(".search.json"))) {
         const kept = JSON.parse(readFileSync(join(out, file), "utf8")) as { seconds: number } | null;
         expect(kept?.seconds ?? 1).toBeGreaterThan(0);
-        if (kept) writeFileSync(join(out, file), JSON.stringify({ ...kept, seconds: file.startsWith("si.") ? 60 : 90 }));
+        const who = file.split(".")[0] as keyof typeof minutes;
+        const took = who === "si" ? 1 : 1.5;
+        if (kept) writeFileSync(join(out, file), JSON.stringify({ ...kept, seconds: took * 60 }));
+        if (kept) minutes[who] += took;
       }
       const again = slotTable(data, asked, out);
       // Only what each search began with and what it found, from both starts.
@@ -461,7 +472,9 @@ describe("the run", () => {
       const rows = (text: string) => text.split("\n").filter((line) => /^( ?\d {2}| {2}#\d)/.test(line));
       expect(rows(again).length).toBeGreaterThan(3);
       expect(rows(again)).toEqual(rows(whole));
-      expect(again).toContain("\nThe searches took 14.5 min of one thread: Si 4.0, Perlica 6.0, empty slot 4.5.\n");
+      const { si, perlica, "empty-slot": empty } = minutes;
+      expect(Math.min(si, perlica, empty)).toBeGreaterThan(0);
+      expect(again).toContain(`\nThe searches took ${(si + perlica + empty).toFixed(1)} min of one thread: Si ${si.toFixed(1)}, Perlica ${perlica.toFixed(1)}, empty slot ${empty.toFixed(1)}.\n`);
     });
   });
 

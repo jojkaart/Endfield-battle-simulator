@@ -14,11 +14,9 @@ pub struct Hit {
     /// The skill it counts as, for the triggers it sets off.
     pub kind: SkillKind,
     pub class: ClassId,
-    /// Its landings, by the frame of the skill.
-    pub frames: Vec<Frame>,
+    pub landings: Vec<Landing>,
     /// How often it lands on each, read as the cast starts; None: once.
     pub times: Option<Value>,
-    pub leaves: Leaves,
     /// Whose time it is on once it has left its cast.
     pub clock: Clock,
     /// On its operator's time, but not on their body.
@@ -55,14 +53,13 @@ pub struct Hit {
     pub heals: Option<Heal>,
 }
 
-/// When a hit leaves its cast, which neither stops nor slows it from then on.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Leaves {
-    AsItLands,
-    At(Frame),
-    /// The end of the cast doesn't stop it, and nothing says from when: it is taken to leave after any hit-stop.
-    Unknown,
+/// By the frames of the skill.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Landing {
+    pub at: Frame,
+    /// When it leaves the cast (a projectile's launch), which neither stops nor slows it from then on.
+    pub leaves: Frame,
 }
 
 #[derive(Deserialize)]

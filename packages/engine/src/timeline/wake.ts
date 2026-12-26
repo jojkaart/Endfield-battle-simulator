@@ -6,7 +6,7 @@ import type { TimelineContext, TimelineState } from "./state.ts";
 import type { StatPanel } from "../stats.ts";
 import { comboReadyFrame, cooldownEndCombos, panelAt, skillCosts, timingOf } from "./context.ts";
 import { spAt, spCostExtraAt, spCostWith, spMax, spReachedAt, spRegenRate } from "./resources.ts";
-import { actionFrame, pastChannel } from "./timing.ts";
+import { comesTo } from "./timing.ts";
 import { nextEventAfter } from "./advance.ts";
 import { castBound } from "./schedule.ts";
 import { buttonSkills, SKILL_BUTTONS } from "./buttons.ts";
@@ -74,18 +74,18 @@ export function nextChangeAfter(ctx: TimelineContext, st: TimelineState, frame: 
     const cur = st.acting[k];
     if (!cur) continue;
     const t = timingOf(ctx, cur.skill);
-    w = marked(w, frame, actionFrame(cur, t.durationFrames));
-    w = marked(w, frame, actionFrame(cur, t.exclusiveFrames));
+    const comes = comesTo(st, k, cur, frame);
+    w = marked(w, frame, comes(t.durationFrames));
+    w = marked(w, frame, comes(t.exclusiveFrames));
     w = marked(w, frame, cur.stoppedUntil);
-    for (const m of t.interruptibleFrom ?? []) w = marked(w, frame, actionFrame(cur, m));
+    for (const m of t.interruptibleFrom ?? []) w = marked(w, frame, comes(m));
     for (const x of t.windows) {
-      w = marked(w, frame, actionFrame(cur, x.from));
-      w = marked(w, frame, actionFrame(cur, x.to + 1));
+      w = marked(w, frame, comes(x.from));
+      w = marked(w, frame, comes(x.to + 1));
     }
     for (const x of t.channels) {
-      w = marked(w, frame, actionFrame(cur, x.from));
-      w = marked(w, frame, actionFrame(cur, x.to));
-      w = marked(w, frame, pastChannel(st, k, cur, x, frame));
+      w = marked(w, frame, comes(x.from));
+      w = marked(w, frame, comes(x.to));
     }
   }
   w = marked(w, frame, st.spPausedUntil);

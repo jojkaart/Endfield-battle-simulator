@@ -248,7 +248,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
     // A delayed hit's logged frame is its damage's (KitHit.enemyDelay): its landing stays at its kit frame (pinLanding).
     const delayed = new Set(skill.hits.filter((h) => h.enemyDelay !== undefined).map((h) => h.id));
     const pin = (h: PendingHit, m: PinAt): PendingHit => pinLanding(h, m, delayed.has(h.hitId));
-    for (const [h, m] of moved) if (!delayed.has(h.hitId) && !h.detached) loggedAt.set(h.frame - frame, Math.min(m.frame, loggedAt.get(h.frame - frame) ?? Infinity));
+    for (const [h, m] of moved) if (!delayed.has(h.hitId) && h.launchAt === undefined) loggedAt.set(h.frame - frame, Math.min(m.frame, loggedAt.get(h.frame - frame) ?? Infinity));
     // A hit with a random landed count (KitHit.landedCount) lands as often as the log shows: its other planned landings
     // didn't (5082ceaffad1: 10 of Ardelia's 14 sheep). Not one that carries SP or uses stacks up.
     const random = new Set(skill.hits.filter((h) => h.landedCount !== undefined).map((h) => h.id));
@@ -340,7 +340,7 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   if (takenJumps.length) st = schedule(st, takenJumps);
   const decidedIds = new Set(decided.map((c) => c.trigger));
   const ran = runTriggers(ctx, st, r.events, r.origin, decidedIds.size ? (t) => !decidedIds.has(t.id) : undefined);
-  return loggedAt.size ? { ...ran, scheduled: ran.scheduled.map((x) => (x.kind === "action" && x.event.type === "cast" && !x.detached && ofCast(x, operator, index) ? withItsHit(x, frame, loggedAt) : x)) } : ran;
+  return loggedAt.size ? { ...ran, scheduled: ran.scheduled.map((x) => (x.kind === "action" && x.event.type === "cast" && x.launchAt === undefined && ofCast(x, operator, index) ? withItsHit(x, frame, loggedAt) : x)) } : ran;
 }
 
 /**

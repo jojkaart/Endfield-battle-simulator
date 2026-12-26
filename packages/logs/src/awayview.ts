@@ -71,7 +71,7 @@ export function awayStretches(data: GameData, fx: LogFixture, assume: Readonly<R
 }
 
 /**
- * Two consecutive own landings of one cast (not detached) logged further apart than their kit frames by more than the
+ * Two consecutive own landings of one cast (none it has thrown) logged further apart than their kit frames by more than the
  * stops of other operators' casts between them hold (round 28, the hover report point 2: 2ca3's 5 s hover past the
  * data's idle was a whole-game pause of 3.96 s without a hit, under the away screen's 6 s, found by a probe):
  * an unlogged hold of the caster's own clock. A pause holds every clock, the casters' too, so several operators'
@@ -140,7 +140,7 @@ export function stretchedCasts(data: GameData, fx: LogFixture, min = STRETCH_MIN
       .flatMap((l) => {
         const h = skill.hits.find((x) => x.id === l.hitId);
         const kf = h?.frames?.[l.nth];
-        return h && !h.detached && kf !== undefined ? [{ l, kf }] : [];
+        return h && h.launch === undefined && kf !== undefined ? [{ l, kf }] : [];
       })
       .sort((a, b) => a.l.ms - b.l.ms);
     for (let i = 1; i < own.length; i++) {

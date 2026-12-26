@@ -37,7 +37,7 @@ function main(): void {
     const hits = new Map<unknown, { t: number; frame: number }[]>();
     for (const [h, p] of placed.hits) {
       const k = p.hits[0]!;
-      if (p.frame === undefined || p.sameAs || k.world || k.enemyDelay || k.detached || k.launch !== undefined) continue;
+      if (p.frame === undefined || p.sameAs || k.world || k.enemyDelay || k.launch !== undefined) continue;
       const frame = hitLandingFrames(k)[loggedFrames(k)?.indexOf(p.frame) ?? -1];
       if (frame !== undefined) hits.set(p.cast, [...(hits.get(p.cast) ?? []), { t: h.t, frame }].sort((a, b) => a.t - b.t));
     }

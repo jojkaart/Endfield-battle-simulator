@@ -446,7 +446,6 @@
             15
           ],
           "launch": 12,
-          "detached": true,
           "events": [
             "chr_0016_laevat_attack_5_projhit"
           ],
@@ -463,7 +462,6 @@
             22
           ],
           "launch": 19,
-          "detached": true,
           "events": [
             "chr_0016_laevat_attack_5_projhit"
           ],
@@ -525,13 +523,6 @@
       ],
       "label": "Battle skill",
       "damageType": "battle",
-      "teamEnergy": [
-        {
-          "frame": 22,
-          "ratio": 1,
-          "detached": true
-        }
-      ],
       "available": {
         "not": {
           "buffActive": "twilight"
@@ -544,7 +535,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 4,
           "gains": [
             {
               "stack": "melting_flame"
@@ -557,8 +547,7 @@
           "label": "Burn tick",
           "scale": [
             "atk_scale_2"
-          ],
-          "launch": 4
+          ]
         },
         {
           "id": "empowered_extra",

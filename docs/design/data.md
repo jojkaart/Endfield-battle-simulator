@@ -153,7 +153,11 @@ one branch path). Then:
   without frames takes the landings of its key and events when they are
   one branch path no other hit takes landings of; a skill hit must end up
   with frames), events, factor, element, poise and poiseControlledOnly,
-  detached, energy, a capped channel's end (`latest` → KitHit.latestFrame,
+  the launch frame of what outlives its cast (`launch`, one per
+  landing where they differ, `null` for a hit from another file that is its
+  cast's own all the same; a kit writes it only where the data can't say,
+  and the load fails where neither does; round 134), energy, a capped
+  channel's end (`latest` → KitHit.latestFrame,
   round 22 also in a buff's or entity's own file); `count` defaults to the number of frames; the skill's
   teamEnergy and energyBlockSeconds (unless an energy-blocking buff of its
   own cast trigger blocks it); SP: the grant going with each landing (one
@@ -209,8 +213,8 @@ one branch path). Then:
   without interpretation, with why): a patch that adds one fails
   `skillTypes.test.ts`.
 
-Not yet from the data (compared where written): launch frames,
-applications, bonuses, buff durations (a kit buff without one lasts until
+Not yet from the data (compared where written): applications, bonuses,
+buff durations (a kit buff without one lasts until
 ended, so "left out" can't mean "the data's"); SP where the data doesn't
 place all of a skill's grants on its hits (hitless skills, grants on
 branches): there the engine still adds the skill's `atb` on its first hit.

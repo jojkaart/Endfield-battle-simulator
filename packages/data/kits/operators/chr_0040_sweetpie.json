@@ -191,10 +191,8 @@
         {
           "id": "projhit",
           "scale": ["atk_scale"],
-          "count": 4,
           "frames": [18, 19, 20, 21],
           "launch": 9,
-          "detached": true,
           "events": ["chr_0040_sweetpie_attack2_projhit"],
           "element": "physical",
           "dataOverride": { "frames": "The compiler follows one LaunchProjectile at frame 9 to one attack2_projhit landing; every logged attack 3 lands four (af7ca2c6337c: 4 per cast, 0.15 each; SkillPatchTable display_atk_scale 0.6 = 4 × 0.15), logged under attack2_projhit. The landing, not the launch: the data has no speed for them (see the note)." },
@@ -261,7 +259,6 @@
           "id": "projhit",
           "scale": ["atk_scale"],
           "frames": [16],
-          "launch": 9,
           "sp": "atb",
           "spBeforeDamage": true,
           "applies": [{ "kind": "forcedBurst", "element": "natural" }],
@@ -271,8 +268,6 @@
         {
           "id": "projhit_2",
           "scale": ["atk_scale"],
-          "frames": [209],
-          "launch": 201,
           "sp": "atb",
           "spBeforeDamage": true,
           "events": ["chr_0040_sweetpie_combo_skill_projhit_2"],
@@ -283,8 +278,6 @@
         {
           "id": "projhit_3",
           "scale": ["atk_scale"],
-          "frames": [436],
-          "launch": 427,
           "sp": "atb",
           "spBeforeDamage": true,
           "events": ["chr_0040_sweetpie_combo_skill_projhit_3"],

@@ -106,7 +106,7 @@ describe("cutting one's own ultimate short", () => {
     const rossi = operatorId(data, "Rossi");
     const zero = { scenario: fromZero.scenario, core: new RuleFight(data, fromZero.scenario) };
     const seen = play(unguarded, 1, zero);
-    const pressed = seen.presses.find(([frame, skill]) => frame === 1395 && skill !== null && zero.core.names.skills[skill]?.id === `${rossi}_normal_skill`);
+    const pressed = seen.presses.find(([frame, skill]) => frame === 1372 && skill !== null && zero.core.names.skills[skill]?.id === `${rossi}_normal_skill`);
     expect(pressed).toBeDefined();
     expect(cutsOf("ult_crit_damage", zero.core.cutsOwnUltimate(seen))).toEqual([]);
   });

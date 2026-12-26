@@ -19,7 +19,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
     match applied {
         Applied::Burst(element) => burst(model, fight, *element, by),
         Applied::Consume { elements, stacks } => {
-            let stacks = amount(fight, stacks, moment) as i32;
+            let stacks = amount(model, fight, stacks, moment) as i32;
             return consume(fight, elements, stacks, by.operator);
         }
         Applied::ConsumeReactions(reactions) => consume_reactions(fight, reactions, by.operator),
@@ -31,7 +31,7 @@ pub fn apply(model: &Model, fight: &mut Fight, applied: &Applied, by: Origin, mo
             fight.events.add(by.operator, 1, Happened::Control { control: *control, freezes });
         }
         Applied::Infliction { element, stacks } => {
-            let stacks = known_level(fight, amount(fight, stacks, moment), by.operator);
+            let stacks = known_level(fight, amount(model, fight, stacks, moment), by.operator);
             inflict(model, fight, *element, stacks, by);
         }
         Applied::BurstBegins(element) => {
@@ -150,7 +150,7 @@ fn intensity_effect(model: &Model, fight: &Fight, class: ClassId) -> f64 {
 }
 
 fn force_reaction(model: &Model, fight: &mut Fight, forced: &ForcedReaction, by: OperatorId, moment: Moment) {
-    let level = amount(fight, &forced.level, moment);
+    let level = amount(model, fight, &forced.level, moment);
     if level == 0.0 {
         return;
     }

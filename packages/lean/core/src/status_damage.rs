@@ -39,7 +39,7 @@ pub fn afflict(
     }
     let before = fight.statuses.clone();
     for application in applications {
-        if met(fight, application.condition.as_ref(), *moment) {
+        if met(model, fight, application.condition.as_ref(), *moment) {
             moment.consumed += apply(model, fight, &application.what, by, *moment);
         }
     }
@@ -122,7 +122,8 @@ pub fn land_first(model: &Model, fight: &mut Fight, afflicted: &Afflicted, by: O
 
 /// Half as much of the Arts Intensity raises it as raises their damage.
 fn stagger_by_status(model: &Model, fight: &mut Fight, status: Physical, class: ClassId, by: Origin) {
-    let stagger = amount(fight, model.operators[by.operator.0].status_hits.stagger.of(status), Moment::with_count(0));
+    let stagger =
+        amount(model, fight, model.operators[by.operator.0].status_hits.stagger.of(status), Moment::with_count(0));
     if stagger > 0.0 {
         let intensity = zones(model, fight, class, NO_CAST).of(Zone::ArtsIntensity) - 1.0;
         let events = stagger_enemy(model, fight, by.operator, stagger * (1.0 + intensity / 2.0));

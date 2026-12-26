@@ -25,7 +25,7 @@ export const DATA_DERIVABLE: ReadonlySet<string> = new Set([
   "hit.element",
   "hit.poise",
   "hit.poiseControlledOnly",
-  "hit.detached",
+  "hit.launch",
   "hit.energy",
   "hit.sp",
   "hit.spBeforeDamage",

@@ -278,7 +278,7 @@ hits a buff's or an ability entity's timeline deals, as Arcane's Cluster
 Strike lasers and her INT early end's lasers): they run on the world's
 clock, so the owner's own ultimate stop holds them too, where hits on the
 owner's clock aren't (2026-11-18: a7a7a40c97ed's lasers after her
-Gloompurge Arcana's stop). A skill's detached hit can be marked `world`
+Gloompurge Arcana's stop). A skill's hit can be marked `world`
 the same way (KitHit.world: a buff the cast puts on its operator deals
 it; Zhuang Fangyi's Thunder Strikes, which the logs resume at her
 ultimate's end, d774 102.17 s and 4d60 157.42 s, 2026-11-22). One with a
@@ -416,11 +416,19 @@ When an operator may act again after casting a skill (engine
   round 129, tests/skill-timing-data.test.ts); a second choice of step does only
   in its own window. A skill with `dontInterruptCombo`
   keeps the chain for 1 s after its exclusive time; other skills clear it.
-- Starting a skill ends the operator's current one: its hits still to land
-  are cancelled, except detached ones (dealt from a projectile or entity
-  file, by their log event keys), and so are its delayed cast-trigger
-  actions (a skill's own effects at frames, unless the trigger is
-  `detached`) and the buffs that end with it (`endsWithCast`:
+- Starting a skill ends the operator's current one: what it hasn't sent
+  out yet is lost, its hits still to land, its delayed cast-trigger actions
+  (a skill's own effects at frames) and its later energy. A shot, an
+  entity's hit or a buff's is out from its `launch` frame (KitHit.launch,
+  from the data: the first launch, spawn or buff on the way to its damage)
+  and lands whatever its cast does since; one not yet thrown is lost like
+  any other (round 134, `node scripts/probes/timing/cut-shots.ts`: in the
+  logs none of the 32 shots of 8 casts due over 15 frames after the cut
+  landed, and 6 of 29 due 10 to 15 frames after it, about what a cut placed
+  a flight too early leaves). A player lets the last shot out before a
+  press of their own cuts the cast, so the rule costs a simulated team not
+  hits but those frames of waiting. Lost like the hits are the
+  buffs that end with it (`endsWithCast`:
   CreateBuffAction `autoFinishByAction`, which also end at the skill's
   `durationFrame`). A recorded action without a time therefore waits for
   the current skill's own hits; one with `at` may interrupt.
@@ -431,15 +439,23 @@ When an operator may act again after casting a skill (engine
   frames the logs say they are: an ultimate starts at once and cuts the
   finisher (SkillTiming channels' `finisher`, timing.ts afterCantCast,
   engine assumption `finisher-ultimate`). Follow-up casts (CastSkill)
-  aren't held. A stop moves the action's start by all it takes at once, so
-  its playhead falls back and climbs again; whether it is in such a channel
-  is asked of the playhead as much later as the running stops still take
-  (timing.ts `stillHeld`, `pastChannel`; round 129: a stop on the channel's
-  first frames had let a combo in, one after the channel had shut it again).
+  aren't held.
+- A stop moves the action's start by all it takes at once, so its playhead
+  falls back and climbs again. Where the action really is, is the playhead
+  as much later as the running stops still take (timing.ts `skillFrameAt`,
+  the core's `Fight::skill_frame`); when it comes to a frame, `comesTo`:
+  at once where it has come to it already. Whatever asks about now asks
+  these: the windows, the exclusive frame and the end that let another
+  skill in, the channels that let none, a kit's jump from or judged at a
+  frame, a counter's range, a condition on the running action (round 129
+  the channels, round 134 the rest: a stop after a window had opened it
+  again, one after the exclusive frame had held the next skill until the
+  stop's end and as long again as the skill had needed to that frame).
   The jumps already taken move with the start, as a teammate's pause counts
-  from them. That is the frame the skill is on, but where a jump comes due inside a slow-down that isn't a full stop: the
-  engine takes it late. Jumps and windows still go by the playhead alone
-  (open-problems "Jumps and windows read a stopped skill's frame too low").
+  from them. What falls due inside a slow-down that isn't a full stop comes
+  as late as the whole takes, a launch too, so a cut inside it can lose a
+  shot the skill has thrown by its own frame (open-problems "What falls due
+  inside a slow-down").
 - Dive attacks (`skillSpecification` 6, `canCastInAir`): a rotation action
   `{operator, skill: "<op>_plunging_attack_end"}` of the controlled
   operator is a jump, the fall (`plunging_attack_start`, no damage) and the
@@ -717,13 +733,15 @@ of them).
 delayed trigger actions, team energy given later, jumps and ends on casts'
 timelines, Arts Bursts and the enemy's actions are one list. Each item has
 a header — its frame, the clock it runs on (`world`, `enemy` or an
-operator's), the cast it belongs to (`{operator, index}`), `detached`,
-`launchAt`, `pinned` — and a payload by kind. The header is all that a
+operator's), the cast it belongs to (`{operator, index}`), `launchAt`,
+`pinned` — and a payload by kind. The header is all that a
 slow-down (`shiftClock`: the items on a stopped clock after its start
 come later, a launch with them; pinned ones stay), an interrupt
 (`cancelCast`) and a jump (`jumpCast`) read, one pass each for every kind:
-what's bound to a cast is decided by its launch if it has one, else by its
-own frame, and nothing is for what's detached from the start (`castBound`).
+an item leaves its cast at its launch if it has one, else at its own frame
+(`castBound`), and a cut, a jump and the operator's own hit-stop each take
+what hasn't left yet. What is out from the start has its launch on the
+cast's first frame.
 Before, each of five lists had its own copy in each of these, and both
 time-stop bugs of 2026-10-24 were a list missing from one.
 

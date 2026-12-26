@@ -165,64 +165,42 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
      compiled skill's hitStops has; clock.ts `dilateClocks` holds the
      operator's running cast, not the one that made the stop (they differ
      only in a replay's kept tail).
-6. **The rule player overlooks a way on whose first frame a jump skipped**
-   (round 100, the lean core's code review). By events, the default of
-   `efsim rules`, the driver looks only where something can change
-   (timeline/wake.ts `nextChangeAfter`), and the start of a window of a
-   running skill is one such time, where the skill reaches it. If a jump
-   skipped that frame, the window opens where the jump lands (timing.ts
-   `windowReached`), and wake.ts names the jump's own frame. The two
-   differ when a stop begins on the jump's frame: a combo that jumps
-   4 → 15 with a way into a battle skill from its frame 10, all stopped
-   for 14 frames from frame 4, lets it go at 18; by events it is pressed
-   at 53, when the combo is over; frame by frame (`stepping: "frames"`)
-   at 18. Kits with such a window: Laevatain's battle skill in her
-   ultimate (33–75, its jump 24 → 75), Alesh's combo, Purrchena's looping
-   battle skill. **What it is worth:** nothing in a list's own fights:
-   Ink Melt, three players, both starts, 16 seeds each, 300 s: the same
-   presses both ways in all 96. With another press tried in them it shows
-   (round 111): in 2 of 2,545 rollouts Ardelia's ultimate stops
-   Laevatain's attack in her ultimate, and the next press comes 40 frames
-   late, up to 1.3% of the fight's damage; with the fix none of them
-   differs from the core. Rollouts are the core's since, so what is left
-   of it goes with the old player. **Fix:** wake.ts marks each skipped stretch's end too
-   (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
-   18). It costs the driver a look more at a jump. Pinned:
-   tests/policy-stepping.test.ts "looks where a jump lands".
+6. **The rule player overlooks a way on whose first frame a jump skipped**:
+   fixed (round 134, with 9: the way on is open on the jump's own frame,
+   where the driver looks, whatever stop begins there;
+   tests/policy-stepping.test.ts "looks where a jump lands").
 7. **Liino's volley is dropped in the air**: fixed (round 129: a volley
    launches only while its launchers are up, kit buff `volley_launching`;
    docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
-8. **A shot not yet thrown survives its cast's cut** (round 129). A kit hit
-   that is `detached` and names no `launch` is kept by every cut, also one
-   before its projectile has left, and the operator's next cast doesn't wait
-   for it. 100 hits that land after frame 0 are so: Perlica's, Xaihi's,
-   Gilberta's, Fluorite's, Antal's, Mimino's and Typhoeus's shots, Ardelia's
-   and Zhuang Fangyi's (attacks 1 and 2) basics, Liino's attacks 3 and 4 and
-   her ultimate, Yvonne's bomb, Arcane's battle skill and combo touch, Si's
-   three skills, Laevatain's combo, Snowshine's, Catcher's and both
-   Endministrators' ultimates. What a cut would change: 91 land inside their
-   skill's exclusive frames, so only a skill of a higher priority (a combo, an
-   ultimate, a dodge) or a teammate's attack cut short by one can come before
-   them; the 9 past it (Snowshine's zone, Yvonne's bomb, Catcher's last
-   shockwave, Fluorite's explosion, Si's combo and ultimate) can be cut by any
-   next skill, but are an entity's or a buff's by their kits' notes, which
-   a cut leaves (Si's entities stand from frame 0: right as they are).
-   **Fix:** the loader gives a flying hit the data's launch
-   frame where the kit writes none (skillData.ts knows it), the others each by
-   their kit's spawn frame; one measure, as it moves every such kit. No test
-   pins it.
-9. **Jumps and windows read a stopped skill's frame too low** (round 129).
-   A stop moves a cast's start by all it takes at once, so inside it the
-   skill's frame falls back by that much and climbs again. The channels that
-   let no skill start add what the stop is still to take (timing.ts
-   `pastChannel`, the core's gates.rs `lets_go`); a counter's range
-   (`counters`), a jump or an end between two frames (actions.ts, the core's
-   triggers.rs) and a window's last frame (gates.rs `goes_over`) still go by
-   the fallen-back one: a press that would come too late for a window in the
-   game can still have it inside the stop. A jump due inside a slow-down that
-   isn't a full stop comes late for the same reason, and with it a channel
-   it jumps past. **Fix:** the same term there, in both engines, measured
-   alone. No test pins it.
+8. **A shot not yet thrown survives its cast's cut**: fixed (round 134:
+   every hit that outlives its cast has its launch frame, from the data;
+   docs/journal/2026-12-26-06-round-134-a-cut-a-jump-and-a-stop-take-of-a-cast-what-has.md).
+9. **Jumps and windows read a stopped skill's frame too low**: fixed (round
+   134: whatever asks where a skill is, asks timing.ts `skillFrameAt`, the
+   core's `Fight::skill_frame`; docs/design/timeline.md "A stop moves the
+   action's start").
+10. **What falls due inside a slow-down comes as late as the whole of it
+   takes** (written down in round 134). A stop moves everything still to
+   come on a clock by all it takes. For a full stop that is right; in a
+   combo's slow-down, where the clock runs on slowly, what the skill it
+   slows does inside comes up to its whole hold (18 frames at most) later,
+   not by what it has held until then. What comes after the slow-down is
+   right. Two things it gets wrong beside single landings, since a skill's
+   own frame does run on through the slow-down (timing.ts `skillFrameAt`):
+   - a launch falls due too late, so a cut inside the slow-down loses a
+     shot already thrown: Typhoeus's attack 1 (arrows out at 5 and 8) with
+     Perlica's combo at its frame 7 is on frame 8 or 9 when cut 6 to 16
+     frames later, and its second arrow never lands; a jump falls due as
+     late, and with it a channel it jumps past;
+   - a teammate's own next attack waits for the end of the running one's
+     exclusive time by its start alone (timeline/teammates.ts
+     `teammateAttack`, the core's casts.rs `busy_until`), not by the frame
+     it is on, as a press since round 134.
+
+   The log check lands hits on their logged frames and doesn't show it.
+   **Fix:** an own hit-stop's way (schedule.ts `shiftClock`'s `by`), in both
+   engines, with what a reset gives back and a slow-down inside another
+   counted the same way. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -512,8 +490,9 @@ frames) and Laevatain's attack 4 (3; both round 129). The others are under
 0.15 s but for Zhuang Fangyi's attack 2, whose swords fly 22 frames (58
 casts). `efsim kit-census` lists every projectile that still lands on its
 launch frame without a measurement in its note.
-**Held back:** that one makes the hold-outs worse (mean |error| 2.9 → 3.5%),
-and no development log shows why
+**Held back:** that one makes the hold-outs worse (mean |error| 2.8 → 3.4%,
+the same in round 134 with every shot's launch from the data: one fight of the
+30), and no development log shows why
 (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
 Liino's volley, thrown by a trigger, flies 15 frames too (counted from her
 stance ATK's logged start, 25 casts in 18 logs).
@@ -1512,6 +1491,13 @@ run one fight's (1d91, 2495 and 2ffa ×0.200, 8bca attack 1 ×1.430 six hits).
 bar/cost 0.99, median 1.62; one TOPUP (9c6e, 35 SP); 6 COOLDOWN lines, 4 Tower 25's rate, 1 Zhuang Fangyi's
 Empyrean rate.
 
+**Three combos placed about 11 frames late** (round 134's code review): e82d 3.90 s, af7b 66.58 s, db87 11.29 s, each
+cut by her ultimate before its touch lands (logged as the ultimate's stop ends). Nothing else of theirs is logged, so
+the placement takes the log's cast event as the start; but the Susceptibility their frame 11 gives is listed within
+0.1 s of that event (3.983, 66.575, 11.400 s), and in her other combos the event comes 0.27 to 0.30 s after the start.
+**Still possible:** her combo's event is always that late (another check of a press by it), or only where it is cut;
+the way out is a start from the first buff a cast lists of its own.
+
 **Still possible (gates):** her INT battle skill pressed during ultimate 2 before its window: c77c 70.37 and 127.67 s,
 a7a7 55.67 s, slack −0.70 to −1.27 s against the window at frame 60 (AllowNextSkillAction 60–91, the
 ChannelingCastingAction cantCastSkill to 63); the battle skill's hit lands within 0.13 s of ultimate 2's own (frame
@@ -2281,11 +2267,11 @@ docs/journal/2026-12-04-14-round-43-cast-lengths-and-time-gates.md.
    25 shut windows of the unaided simulation hang on it ("Round 128: which refusals cost").
 13. **3aa6: Zhuang Fangyi's battle skill** is logged at 40.41 s and placed at 42.89 s; Arclight's combo at 41.30 s has
    no trigger without it (round 102). Not looked into.
-14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change** (round 77 fixed Rossi's;
-   the others not checked): Wulfgard's battle skill jumps at 31 on Combustion or Electrification, after his Heat hit
-   at 23, which can make a Combustion. Also Ikut 4, Laevatain 30 and 24 (Twilight), Ardelia's ultimate 171, Mi Fu 7.
-   For each: where the data's check sits, and what the logs' casts did. A wrong one is a hit, SP or energy in every
-   simulation. `efsim kit`'s jump line should say that its `if` is judged at the cast's start.
+14. **Kit jumps judged at the cast's start that an earlier hit of the same skill can change**: none but Rossi's, fixed
+   in round 77 (round 134: the data sets the flag the others' jumps read on frame 0, Wulfgard's, Arclight's and both
+   of Laevatain's, and Ardelia's is her potential; Mi Fu's reads the enemy's Super Armor on frame 7, which only a
+   Stagger changes. In the logs all 13 of Wulfgard's shots at a reaction had the additional shot and none of the 3
+   others, one of which made a Combustion itself, 4e36 60.76 s). `efsim kit` says when a jump's `if` is judged.
 15. **Rules marked [ASSUMED] that no reading names** (round 110's triage: 34 lines of docs/engine-rules.md, 29 of
    docs/combat-mechanics.md, less those with a reading or an old tag): nobody doubted them, so `efsim assumptions`
    doesn't list them and no round checks them. K20, "an own combo doesn't open its own window", was wrong for Kay and

@@ -201,7 +201,7 @@ export const remainderRule: JoinRule = {
   id: "remainder",
   by: () => "remainder",
   conditions: [
-    { name: "its slots to come all detached (a series)", reach: true, test: (x) => !!x.cur.slots && x.cur.index + 1 < x.cur.slots.length && x.cur.slots.slice(x.cur.index + 1).every((s) => s.hits.every((k) => k.detached === true)) },
+    { name: "its slots to come all detached (a series)", reach: true, test: (x) => !!x.cur.slots && x.cur.index + 1 < x.cur.slots.length && x.cur.slots.slice(x.cur.index + 1).every((s) => s.hits.every((k) => k.launch !== undefined)) },
     notPressed,
     { name: "the series' remainder (remainder)", test: (x) => x.remainder() === null, failed: (x) => `not its remainder: ${x.remainder()}` },
   ],

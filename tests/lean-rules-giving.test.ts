@@ -112,7 +112,7 @@ describe("ultimate energy", () => {
 describe("a buff a cast keeps", () => {
   it("raises, where its kit says so, all its operator does until the cast is over", () => {
     const buffs = [raises("next", 0.5, { consumedBy: ["battle"], consumedScope: "whileCasting" })];
-    const drops = [31, 60].map((delay) => when(`drops-${delay}`, onCast("combo"), { kind: "hits", hits: [hitOf(String(delay), { frames: [0] })] }, { skill: "a.call", delay, detached: true, launch: 1 }));
+    const drops = [31, 60].map((delay) => when(`drops-${delay}`, onCast("combo"), { kind: "hits", hits: [hitOf(String(delay), { frames: [0] })] }, { skill: "a.call", delay, launch: 1 }));
     const triggers = [when("next", onCast("combo"), gives("next")), ...drops];
     const skills = { call: { kind: "combo", hits: [], timing: { durationFrames: 20 } }, strike } as const;
     const { landed } = play({ a: { skills, buffs, triggers }, b: { skills: { strike } } }, [[0, "a.call"], [21, "a.strike"], [22, "b.strike"]]);

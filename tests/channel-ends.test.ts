@@ -29,7 +29,7 @@ describe("a capped channel's end from the data (KitHit.latestFrame)", () => {
   // Last Rite's 12.30–15.13 s ultimate stop, 7910 47.78–51.32 s).
   it("a channel in a detached file: Tangtang's ultimate stare to frame 196", () => {
     const h = kitHit("chr_0027_tangtang", "chr_0027_tangtang_ultimate_skill", "stare");
-    expect(h?.detached).toBe(true);
+    expect(h?.launch).toBeDefined();
     expect(h?.latestFrame).toBe(196);
   });
 

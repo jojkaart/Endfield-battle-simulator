@@ -16,7 +16,7 @@ import { DODGE, JUMP } from "./rules.ts";
 import { enemyHpAt, kitSkill, panelAt, timingOf } from "./context.ts";
 import { isStaggered } from "./resources.ts";
 import { breakPhaseModifiers, enrageModifiers } from "./stagerules.ts";
-import { actionFrame } from "./timing.ts";
+import { skillFrameAt } from "./timing.ts";
 
 /**
  * An operator's attacker-side buff modifiers at a frame (effects.ts
@@ -379,9 +379,10 @@ function currentActionOf(ctx: TimelineContext, st: TimelineState, operator: stri
   const cur = st.acting[operator];
   if (!cur) return null;
   const t = timingOf(ctx, cur.skill);
-  if (frame >= actionFrame(cur, t.durationFrames)) return null;
+  const on = skillFrameAt(st, operator, cur, frame);
+  if (on >= t.durationFrames) return null;
   const kind = cur.skill === DODGE || cur.skill === JUMP ? "none" : kitSkill(ctx, operator, cur.skill).kind;
-  return { kind, beforeExclusive: frame < actionFrame(cur, t.exclusiveFrames) };
+  return { kind, beforeExclusive: on < t.exclusiveFrames };
 }
 
 /**

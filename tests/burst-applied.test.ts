@@ -37,7 +37,7 @@ describe("a burst's application (burstApplied)", () => {
 
   it("0eef's floating combo at 6.77 s, pressed between a shot's arrow and its burst, is no longer inside a shut window", () => {
     const fx = readLogFixture(new URL("../fixtures/zmdlogs-0eef2474a26f.json", import.meta.url).pathname);
-    const flags = logBuffReplay(data, fx).replay.castFlags.filter((x) => x.kind === "inside" && x.cast.operator === T);
+    const flags = logBuffReplay(data, fx).replay.castFlags.filter((x) => x.kind === "inside" && x.skillId.startsWith(`${T}_combo_skill`));
     expect(flags).toEqual([]);
   });
 

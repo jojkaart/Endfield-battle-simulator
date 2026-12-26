@@ -1,4 +1,4 @@
-// Where the logs land what an operator has thrown (their detached hits) when their own ultimate starts before it lands:
+// Where the logs land what an operator has thrown (their hits with a launch) when their own ultimate starts before it lands:
 // inside the ultimate's stop, as both engines did until round 128, or after it, spread as it would have come
 // (docs/design/timeline.md "What an operator has thrown under their own stop"). A hit logged in the ms the stop ends ran on
 // inside it, as the log puts everything there that happens inside a stop.
@@ -41,7 +41,7 @@ function main(): void {
       const others = stops.filter((s) => s.operator !== ultimate.operator);
       for (const [hit, { cast, frame, hits: slots, sameAs }] of hits) {
         const thrown = cast.operator === ultimate.operator && cast.kind !== "ultimate" && cast.start < ultimate.start && ultimate.start - cast.start < LONGEST_MS;
-        if (!thrown || frame === undefined || sameAs !== undefined || !slots.length || !slots.every((x) => x.detached)) continue;
+        if (!thrown || frame === undefined || sameAs !== undefined || !slots.length || !slots.every((x) => x.launch !== undefined)) continue;
         const needed = (frame * 1000) / FPS - worldMs(cast.start, ultimate.start, others);
         const due = ultimate.start + needed;
         if (hit.t < ultimate.start || due < ultimate.start + EDGE_MS || due > over - EDGE_MS) continue;
@@ -58,7 +58,7 @@ function main(): void {
   for (const [key, { inside, after, casts, late }] of [...counts].sort(([, a], [, b]) => b.after - a.after)) console.log(`${key}: ${casts.size} casts, ${inside} hits inside the stop, ${after} after it; came − needed ${quantile(late, 0.5)} ms (the middle half ${quantile(late, 0.25)} to ${quantile(late, 0.75)})`);
   for (const [operator, { skills }] of Object.entries(data.kits.operators)) {
     if (!skills.some((s) => s.kind === "ultimate" && stopOf(s.skillId) > 0)) continue;
-    const kinds = new Set(skills.filter((s) => s.kind !== "ultimate" && s.hits.some((h) => h.detached)).map((s) => s.kind));
+    const kinds = new Set(skills.filter((s) => s.kind !== "ultimate" && s.hits.some((h) => h.launch !== undefined)).map((s) => s.kind));
     if (kinds.size) console.log(`kit: ${name(operator)} throws with ${[...kinds].join(", ")}`);
   }
 }

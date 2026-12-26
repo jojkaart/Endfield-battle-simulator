@@ -374,7 +374,7 @@ const MEANT: Partial<Record<About, Meant>> = {
   hits: { 738: [UNHELD, "6d3a603c"], 767: [UNHELD, "ad403349"], 2038: [UNHELD, "0817f1de"] },
   applying: { 72: [WORTH, "68ff74b3"], 195: [WORTH, "e00ea005"] },
   paths: {
-    106: ["when a teammate is free whose skill jumped past the frame that frees them, and is held only after that", "6c03a402"],
+    1751: ["SP below nothing", "ef7115ea"],
   },
 };
 

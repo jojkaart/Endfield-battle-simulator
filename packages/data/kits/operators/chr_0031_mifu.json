@@ -212,7 +212,7 @@
       "available": { "all": [{ "not": { "buffActive": "trail_ready" } }, { "not": { "buffActive": "splitter_ready" } }] },
       "jumps": [{ "at": 7, "if": { "enemySuperArmor": { "atLeast": 30 } } }],
       "hits": [{ "id": "hit", "scale": ["atk_scale"] }],
-      "note": "f7: DamageAction atk_scale (mask 4352), buff_common_obtain_ultimate_sp, then IfElse CheckSuperArmor (target, compareType 3 ≥, 30) → JumpToAction 105 (the heavy path: no pull, she closes in; windows 115–131, i.e. real frames 17–33), else PullAction (the pull path: windows 11–30, MarkCanInterrupt 25, JumpToAction 104 → 204). Rhodagn (initialSuperArmor 30) and 62 of 149 enemy templates take the jump. The 11–30 windows a jump skips stay closed (S9b)."
+      "note": "f7: DamageAction atk_scale (mask 4352), buff_common_obtain_ultimate_sp, then IfElse CheckSuperArmor (target, compareType 3 ≥, 30) → JumpToAction 105 (the heavy path: no pull, she closes in; windows 115–131, i.e. real frames 17–33), else PullAction (the pull path: windows 11–30, MarkCanInterrupt 25, JumpToAction 104 → 204). Rhodagn (initialSuperArmor 30) and 62 of 149 enemy templates take the jump. The 11–30 windows a jump skips stay closed (S9b). The kit judges the check at the cast's start: only a Stagger beginning or ending in the 7 frames between would change it (round 134)."
     },
     {
       "skillId": "chr_0031_mifu_normalskill_2",

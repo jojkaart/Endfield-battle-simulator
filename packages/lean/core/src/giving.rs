@@ -17,7 +17,7 @@ use std::ops::Range;
 /// Gives a buff; `by` is who the event of it names.
 pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: OperatorId, moment: Moment) {
     let Some(times) = times(model, fight, giving) else { return };
-    let layers = rounded(amount(fight, &giving.layers, moment));
+    let layers = rounded(amount(model, fight, &giving.layers, moment));
     // Of several layers none sees those given with it.
     let worth = worth(model, fight, giving.buff, moment);
     let mut is_given = false;
@@ -31,7 +31,7 @@ pub fn give_buff(model: &Model, fight: &mut Fight, giving: &Giving, by: Operator
 
 /// What the effects of a buff given now are multiplied by.
 fn worth(model: &Model, fight: &Fight, id: BuffId, moment: Moment) -> f64 {
-    model.buffs[id.0].value.as_ref().map_or(1.0, |value| amount(fight, value, moment))
+    model.buffs[id.0].value.as_ref().map_or(1.0, |value| amount(model, fight, value, moment))
 }
 
 /// Whether it stays.
@@ -99,10 +99,10 @@ pub fn end_buff(fight: &mut Fight, id: BuffId, layers: Option<usize>, by: Operat
 /// Gives an operator more of what their kit counts; only a stack that changed has an event.
 pub fn gain_stacks(model: &Model, fight: &mut Fight, gains: &[StackGain], by: OperatorId, moment: Moment) {
     for StackGain { stack, amount: more, condition } in gains {
-        if !met(fight, condition.as_ref(), moment) {
+        if !met(model, fight, condition.as_ref(), moment) {
             continue;
         }
-        let more = amount(fight, more, moment);
+        let more = amount(model, fight, more, moment);
         if fight.stacks.add(model, *stack, more) {
             fight.events.add(by, 1, Happened::StackChanged(*stack));
         }
@@ -111,7 +111,7 @@ pub fn gain_stacks(model: &Model, fight: &mut Fight, gains: &[StackGain], by: Op
 
 /// Gives the team SP; `by` is who the event of it names.
 pub fn gain_sp(model: &Model, fight: &mut Fight, gain: &SpGain, by: OperatorId, moment: Moment) {
-    let sp = amount(fight, &gain.amount, moment);
+    let sp = amount(model, fight, &gain.amount, moment);
     if sp <= 0.0 {
         return;
     }
@@ -138,7 +138,7 @@ pub fn gain_energy_unblocked(model: &Model, fight: &mut Fight, operator: Operato
 
 pub fn change_cooldowns(model: &Model, fight: &mut Fight, change: &CooldownChange, moment: Moment) {
     for (skill, frames) in &change.skills {
-        let frames = rounded(amount(fight, frames, moment));
+        let frames = rounded(amount(model, fight, frames, moment));
         if change.set {
             fight.cooldowns.start(*skill, fight.now, frames);
         } else {

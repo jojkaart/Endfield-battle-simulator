@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type KitSkill, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, launchOf, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type KitSkill, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -222,9 +222,9 @@ export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits:
   if (!timing || hits.length === 0) return frame;
   const launch = hits[0]?.launch;
   // A world-clock entity's hit: from its launch, that many frames after the stop's end; another detached one as it is.
-  const world = launch !== undefined && hits.every((h) => h.world && h.launch === launch);
-  if (!world && hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
-  const at = world ? (launch as number) : frame;
+  const world = typeof launch === "number" && hits.every((h) => h.world && h.launch === launch);
+  if (!world && hits.some((h) => h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
+  const at = world ? launch : frame;
   for (const d of timing.slowdowns) {
     const i = at - d.from;
     if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1 + (frame - at);
@@ -623,7 +623,7 @@ function beforeOwnUltimate(data: GameData, fx: LogFixture, placement: Placement)
     const stop = fullStopFrames(timing);
     if (!ultimate || !timing || stop === null) continue;
     const [first] = [...placement.hits].filter(([, p]) => p.cast === c && p.frame !== undefined && p.sameAs === undefined).sort(([a], [b]) => a.t - b.t);
-    if (!first || !first[1].hits.every((h) => h.detached)) continue;
+    if (!first || !first[1].hits.every((h) => h.launch !== undefined)) continue;
     const others = stops.filter((s) => s.operator !== c.operator);
     const inside = worldMs(ultimate.start, c.start, others) < msOf(comboFrom(timing, c.skillId) - 1);
     const over = ultimate.start + msOf(stop);
@@ -1299,15 +1299,16 @@ const msOf = (frames: number) => (frames * 1000) / FPS;
  * clock, a delay on the enemy's clock or a random count): it comes at its own frame after the launch, whatever the
  * cast does since. Not one the log keys as a buff's (a buff's timeline the cast creates, which the world's holds and
  * the enemy's state can hold: 9a8097fcf351's Rossi combo afterhits, buff_chr_0028_wulfa_combo_2_damage, the third 3.7 s
- * after the second).
+ * after the second), nor one out from the cast's first frame, which the logs give late with the cast's own (Si's combo:
+ * 9a8097fcf351's at 25.00 s lands its last four strikes 2.6 s of the world's time after its first, not 1.2 s).
  */
 function onEntityClock(h: KitHit): boolean {
-  return h.detached === true && h.launch !== undefined && h.travels === undefined && h.world === undefined && h.enemyDelay === undefined && h.landedCount === undefined && h.events.every((e) => !e.startsWith("buff_"));
+  return (launchOf(h, 0) ?? 0) > 0 && h.travels === undefined && h.world === undefined && h.enemyDelay === undefined && h.landedCount === undefined && h.events.every((e) => !e.startsWith("buff_"));
 }
 
 /**
  * Whether a group's landings of a key are all known in number: every hit with the key has frames and a literal count (or
- * none). A landing on its way (`detached`, `launch`) may come late, but a cast still makes that many. Alternatives at one
+ * none). A landing on its way (`launch`) may come late, but a cast still makes that many. Alternatives at one
  * frame are one slot (slotsOf).
  */
 function exactSlots(g: Group, key: string): boolean {
@@ -1562,7 +1563,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
     const startAt = (g: Group, h: LogHit, first: Slot | undefined): Pick<LoggedCast, "start" | "beforeStop" | "fromEvent"> => {
       const timing = data.skills[g.skillId]?.timing;
       const frame = first ? pressedFrame(g, first.frame) : 0;
-      const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.detached || x.landedCount !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
+      const fromEvent = g.kind === "ultimate" && first && first.hits.every((x) => x.travels || x.launch !== undefined) ? eventStopStart(timing, build.operator, h.t, frame, others, eventsOf(g), sorted, !first.hits.every((x) => x.travels)) : null;
       return fromEvent !== null ? { start: fromEvent, fromEvent: true } : newCastStart(h.t, first ? (g.kind === null ? frame : ownStopLoggedFrame(timing, first.hits, first.frame) - (first.frame - frame)) : 0, g.kind === "combo" ? heldOthers.filter((x) => x.kind !== "combo") : heldOthers, eventsOf(g), breaks);
     };
     /** One pass over the operator's logged hits; `starts` (by skill) picks among groups sharing a key. */
@@ -1680,7 +1681,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // Even a landing on its way isn't an older cast's once a newer cast of a skill with its key has started (3aa6ab93bad4:
         // Zhuang Fangyi's attack 4 at 98.59 s, cut after two range ticks, took attack 2's at 106.11 s, whose swords at that
         // ms had opened attack 2; attack 4 lasts 170 frames).
-        const onItsWay = next !== undefined && next.hits.some((x) => x.detached || x.launch !== undefined);
+        const onItsWay = next !== undefined && next.hits.some((x) => x.launch !== undefined);
         // Only one later than its frame by CAST_SLACK_MS: a projectile from the cast before lands after the next cast's
         // start (Yvonne's ultimate shots, 5082ceaffad1 42.44 s, abfd4b7478ec 35.99 s).
         const overdue = next !== undefined && head !== undefined && elapsed > msOf(next.frame - head.frame) + CAST_SLACK_MS;
@@ -1778,7 +1779,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         // (fc63a2001251: Typhoeus's Barrage Array, 18 ticks from 81.47 s, its 18th at 94.26 s after her ultimate's stop,
         // 0.34 s after the 17th, was placed as a combo of its own, whose hovering conversion gave three Hunting Arrows).
         const atSlot = cur?.slots?.[cur.index];
-        const paced = cur !== undefined && next !== undefined && atSlot !== undefined && next.hits.every((x) => x.detached) && worldMs(cur.last.t, h.t, others) <= msOf(next.frame - atSlot.frame) + ON_TIME_MS;
+        const paced = cur !== undefined && next !== undefined && atSlot !== undefined && next.hits.every((x) => x.launch !== undefined) && worldMs(cur.last.t, h.t, others) <= msOf(next.frame - atSlot.frame) + ON_TIME_MS;
         // The join to the running cast: the first of joins.ts JOIN_RULES that holds (each rule's conditions and cases
         // there), what it read placeWith's facts above and these.
         const exclusive = cur?.cast.kind === "battle" ? data.skills[cur.cast.skillId]?.timing?.exclusiveFrames : undefined; // split:own-uncuttable
@@ -1786,7 +1787,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
         const remainderMiss = (c: NonNullable<typeof cur>): string | null => {
           if (!c.slots || used || pressed) return "no slots, used up or pressed";
           const rest = c.slots.slice(c.index + 1);
-          if (rest.length === 0 || !rest.every((x) => x.hits.every((k) => k.detached === true))) return "its slots to come not all detached";
+          if (rest.length === 0 || !rest.every((x) => x.hits.every((k) => k.launch !== undefined))) return "its slots to come not all detached";
           if (!fitsNextSlot(c, h, critFactor, groups.find((x) => x.id === c.cast.group))) return "its value doesn't fit the next slot's (fitsNextSlot)";
           const o = openChoice();
           if (o.late || !o.choice) return "no new cast of its own to open (a delayed join)";
@@ -1794,7 +1795,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
           const s = slots(g, h.event);
           if (!s?.length) return "the new cast has no slots of its key";
           const start = h.t - msOf(s[0]?.frame ?? 0);
-          const own = g.hits.filter((k) => k.detached !== true && !k.poiseOnly && !k.events.includes(h.event));
+          const own = g.hits.filter((k) => k.launch === undefined && !k.poiseOnly && !k.events.includes(h.event));
           if (own.length === 0) return "the new cast has no landings of its own on its operator's timeline";
           const ownEnd = Math.max(...own.map((k) => k.latestFrame ?? Math.max(0, ...(landingFrames(k) ?? []))));
           const ownKeys = new Set(own.flatMap((k) => k.events));
@@ -1826,7 +1827,7 @@ function placeWith(data: GameData, fx: LogFixture, stops: readonly TimeStop[], a
             const by = n ? ` (${n.skillId.replace(/^chr_\d+_[a-z]+_/, "")}@${(n.start / 1000).toFixed(2)} s)` : "";
             return rekeyed ? `superseded: a newer cast of a skill with its key started${by}, overdue though on its way (rekeyed)` : `superseded: a newer cast of the operator's started${by}, the landing neither at its next slot's frame (onTime) nor on its way${starts !== null && next !== undefined ? ", nor kept by its value (keptByValue)" : ""}`;
           },
-          windowWords: () => `not within its landings' span (elapsed ${elapsed} ms > span ${cur.span} + ${CAST_SLACK_MS} ms slack) nor to come (${entityLate ? "every landing to come an entity's, late on the world's clock (entityLate)" : `${entityElapsed !== elapsed ? "entity elapsed" : "elapsed"} ${entityElapsed} ms > the skill's whole action ${cur.longest} + ${CAST_SLACK_MS} ms slack`}; elapsed holds only the other operators' stops, her own run on${entityElapsed !== elapsed ? ", entity elapsed her own ultimate's too" : ""})${next?.hits.every((x) => x.detached) ? ", nor paced (its next slot's gap)" : ""}`,
+          windowWords: () => `not within its landings' span (elapsed ${elapsed} ms > span ${cur.span} + ${CAST_SLACK_MS} ms slack) nor to come (${entityLate ? "every landing to come an entity's, late on the world's clock (entityLate)" : `${entityElapsed !== elapsed ? "entity elapsed" : "elapsed"} ${entityElapsed} ms > the skill's whole action ${cur.longest} + ${CAST_SLACK_MS} ms slack`}; elapsed holds only the other operators' stops, her own run on${entityElapsed !== elapsed ? ", entity elapsed her own ultimate's too" : ""})${next?.hits.every((x) => x.launch !== undefined) ? ", nor paced (its next slot's gap)" : ""}`,
         };
         const join = joining && !used ? joinRule(joining) : null;
         if (cur && join) { // split:channel-end

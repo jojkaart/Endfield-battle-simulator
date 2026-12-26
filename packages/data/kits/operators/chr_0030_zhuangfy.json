@@ -636,8 +636,7 @@
       24,
       27,
       30
-     ],
-     "launch": 15
+     ]
     }
    ]
   },
@@ -667,7 +666,6 @@
       38
      ],
      "launch": 14,
-     "detached": true,
      "dataOverride": { "frames": "The landing, not the launch: the swords leave two at frame 14 and two at frame 16 and the data has no speed for them; the logs land them at frames 35 and 38 (see the note)." },
      "note": "The swords' flight from the logs (round 128): 8 casts in 6 logs whose start the steps before and after fix within 3 frames, each by an abilityrange hit that doesn't fly: medians 34.4, 35.0, 37.6 and 37.6 frames after the start (quarters 34.1–38.0), the flight attack 2's swords have. scripts/probes/timing/flight-times.ts."
     }
@@ -694,8 +692,7 @@
       20,
       23,
       26
-     ],
-     "launch": 11
+     ]
     }
    ]
   },
@@ -718,7 +715,6 @@
      "frames": [
       20
      ],
-     "launch": 20,
      "sp": {
       "if": {
        "controlled": true
@@ -791,8 +787,7 @@
       "chr_0030_zhuangfy_attack1_ult_2_abilityrange",
       "chr_0030_zhuangfy_attack1_ult_3_abilityrange",
       "chr_0030_zhuangfy_attack1_ult_4_abilityrange"
-     ],
-     "launch": 12
+     ]
     }
    ]
   },
@@ -818,8 +813,7 @@
       "chr_0030_zhuangfy_attack1_ult_2_abilityrange",
       "chr_0030_zhuangfy_attack1_ult_3_abilityrange",
       "chr_0030_zhuangfy_attack1_ult_4_abilityrange"
-     ],
-     "launch": 10
+     ]
     }
    ]
   },
@@ -840,7 +834,6 @@
      "frames": [
       33
      ],
-     "launch": 3,
      "sp": {
       "if": {
        "controlled": true
@@ -1779,7 +1772,6 @@
      "frames": [
       27
      ],
-     "launch": 15,
      "if": {
       "stack": "strike_n",
       "atLeast": 2,

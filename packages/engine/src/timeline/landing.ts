@@ -912,10 +912,10 @@ export function landHit(ctx: TimelineContext, state: TimelineState, hit: Pending
   };
   if (!withDamage && !away) {
     // Its damage, on the enemy's clock (a replay's at its logged frame); its landing is past, cut casts or not.
-    const { branch: _b, launchAt: _l, damageFrame, pinned: _p, ...rest } = hit;
+    const { branch: _b, damageFrame, pinned: _p, ...rest } = hit;
     const at = damageFrame ?? hit.frame + (kitHit.enemyDelay as number);
     const others = otherLandings.map((o) => ({ target: o.target, consumed: o.consumed ?? 0 }));
-    st = schedule(st, [{ ...rest, frame: at, clock: "enemy", detached: true, deferred: { consumed, ...(others.length ? { others } : {}) }, ...(damageFrame !== undefined ? { pinned: true as const } : {}) }]);
+    st = schedule(st, [{ ...rest, frame: at, clock: "enemy", launchAt: hit.frame, deferred: { consumed, ...(others.length ? { others } : {}) }, ...(damageFrame !== undefined ? { pinned: true as const } : {}) }]);
   }
   const all: BattleEvent[] = [
     ...(withDamage && !away ? [hitEvent] : []), ...asEvents(afterEvents, kind, castIndex, crits), ...asEvents(burst, kind, castIndex), ...asEvents(lateEvents, kind, castIndex, crits), ...asEvents(otherEvents, kind, castIndex, crits), ...poiseEvents, ...events, ...spEvents,

@@ -203,14 +203,12 @@
         {
           "id": "dash",
           "scale": ["atk_scale1"],
-          "launch": 54,
           "applies": [{ "kind": "infliction", "element": "pulse" }],
           "note": "Entity frame 7: SpellInfliction type 1 (Electric), then DamageAction atk_scale1 damageType 3 mask 4608 + poise1."
         },
         {
           "id": "explosion",
           "scale": ["atk_scale2"],
-          "launch": 54,
           "applies": [
             { "kind": "consumeInfliction", "elements": ["pulse"], "afterDamage": true },
             { "kind": "forcedReaction", "status": "electrification", "level": { "consumed": true }, "afterDamage": true }

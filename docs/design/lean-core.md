@@ -603,7 +603,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | What an operator has thrown, by a hit or by a trigger that has sent something out, is held by their own ultimate, as everybody else is, but for what the ultimate throws itself; a buff on their body that deals a hit goes on with them | clock.ts slowDown | data (whom a stop spares) and logs: 149 of 151 hits |
 | An Arts Burst on its way is held by every ultimate, its operator's too, and by no hit-stop | `burst-stops`, clock.ts dilateClocks | logs |
 | An operator's own hit-stop slows their running skill, what comes after it and the buffs that end with it, by its scale in each frame; what has left the cast, their other buffs and the world run on | clock.ts dilateClocks, events.ts heldFrames | data and logs (round 91) |
-| A hit nothing says the launch of, though the end of its cast doesn't stop it, leaves after any hit-stop | clock.ts dilateClocks | **no reason found**: what isn't known has to be one or the other |
+| What a cast sends out leaves it at one frame, a hit's `launch` or its landing: a cut, a jump and its operator's hit-stop take only what hasn't left, and a player lets the last of it out before an ultimate or a combo of their own | schedule.ts castBound, timing.ts ownHitsLanded | data (the launch, spawn or buff frame) and logs: of 32 shots of 8 casts due over 15 frames after a cut none landed, of 29 due 10 to 15 after it 6 (round 134) |
 | Nothing but an ultimate starts inside its operator's hit-stop, which goes with the cast it is of | timing.ts actionGate | logs (round 91) |
 | No ultimate starts inside another's cinematic, which its stop mostly ends with; any other skill does | `ultimate-in-stop` | logs (round 124) |
 

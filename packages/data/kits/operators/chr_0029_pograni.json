@@ -125,7 +125,6 @@
       "by": "self",
       "delay": 77,
       "launch": 74,
-      "detached": true,
       "do": [{ "kind": "buff", "buff": "banner" }, { "kind": "gain", "gains": [{ "stack": "steel_oath", "amount": { "sum": [5, { "product": [-1, { "stackCount": "steel_oath" }] }] } }] }],
       "note": "SpawnAbilityEntity at the ultimate's frame 74; the entity creates the state at its frame 3 (skill frame 77): the banner and 5 Steel Oath points (`count` 5 of buff_chr_0029_pograni_ultimate_skill, a literal in its blackboard: \"generating 5 points of Steel Oath\"); the stack is set to 5."
     },

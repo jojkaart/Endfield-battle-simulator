@@ -1,12 +1,12 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 2f258d13; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=701a587d23 builds=ea8aafe7f3 player=b4c416fd1a kits=0e2c5c890c core=f288fa54ac -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 27e7ae46; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=701a587d23 builds=ea8aafe7f3 player=b4c416fd1a kits=4b7adcc866 core=c8cfa674f8 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 126, 2026-12-25), one ultimate at a time: for a casual player
-[10 plain rules](#for-a-casual-player), 63,206<!--casual casual--> DPS over 300 s; the list is the
+[10 plain rules](#for-a-casual-player), 61,960<!--casual casual--> DPS over 300 s; the list is the
 one of before, no search found a better plain one. For a player who reacts to
 everything in 0.3 s [another](#with-fast-reactions), new and much simpler than the one
-before, 79,319<!--fast tight--> DPS. Control Typhoeus: [nobody else comes near](#who-to-control).
-Kay in Perlica's place plays 74,504<!--kay casual--> casually, +17.9%<!--kay/casual casual-->
+before, 77,009<!--fast tight--> DPS. Control Typhoeus: [nobody else comes near](#who-to-control).
+Kay in Perlica's place plays 73,323<!--kay casual--> casually, +18.3%<!--kay/casual casual-->
 ([that team](typhoeus-arcane-liino-kay.md)).
 
 The owner asked for this team next to the other two, under the same
@@ -81,9 +81,9 @@ on 8 fresh seeds (damage only, so nearly exact), and +0.3% / +0.6% on the
 examples' 60 s rotations replayed (5,774,076 / 5,019,331).
 
 **Arcane in INT mode (round 126).** With Arcane on the logs' Hot Work loadout (below) this
-team's casual list, with Arcane's battle skill at 150 SP instead of 200, deals 65,564<!--arcane-int casual--> DPS
-to a casual player, +3.7% ± 0.2<!--arcane-int/casual casual--> on the WILL team; for the fast player it is
-−6.3% ± 0.1<!--arcane-int/fast tight--> against the WILL team's fast list. Arcane's combo then has to wait until 12 s
+team's casual list, with Arcane's battle skill at 150 SP instead of 200, deals 64,503<!--arcane-int casual--> DPS
+to a casual player, +4.1% ± 0.2<!--arcane-int/casual casual--> on the WILL team; for the fast player it is
+−4.5% ± 0.1<!--arcane-int/fast tight--> against the WILL team's fast list. Arcane's combo then has to wait until 12 s
 after her ultimate, or it ends the second part's Amp, and the game shows no sign for that: a
 count in the head. Nobody has searched a list for it. So the Hot Work loadout isn't the
 first thing to farm for this team, and the example stays WILL
@@ -187,9 +187,9 @@ over 300 s, both starts, 512 seeds from 400001 on which nothing was chosen:
 
 | Player | casual list | [-stronger](#two-things-more-typhoeus-in-the-air-and-on-the-ground) | list for fast reactions |
 |---|---|---|---|
-| casual | 63,206<!--casual casual--> | **64,246<!--stronger casual-->** | 62,503<!--fast casual--> |
-| as in the logs | 65,977<!--casual logs--> | **67,247<!--stronger logs-->** | 66,105<!--fast logs--> |
-| everything in 0.3 s | 72,006<!--casual tight--> | 76,043<!--stronger tight--> | **79,319<!--fast tight-->** |
+| casual | 61,960<!--casual casual--> | **63,108<!--stronger casual-->** | 61,687<!--fast casual--> |
+| as in the logs | 65,016<!--casual logs--> | **66,237<!--stronger logs-->** | 65,781<!--fast logs--> |
+| everything in 0.3 s | 71,746<!--casual tight--> | 73,944<!--stronger tight--> | **77,009<!--fast tight-->** |
 | rules, complexity | 10<!--casual rules-->, 46<!--casual complexity--> | 10<!--stronger rules-->, 53<!--stronger complexity--> | 10<!--fast rules-->, 57<!--fast complexity--> |
 
 When in doubt take the casual one.
@@ -225,24 +225,24 @@ ultimates go off one after another in the first seconds.
 
 | Change | Casual player |
 |---|---|
-| Perlica's combo without Typhoeus's battle skill | −55.4% ± 0.2<!--casual.perlica-combo-alone/casual casual--> |
-| no Arcane battle skill at 200 SP | −21.3% ± 0.4<!--casual.no-arcane-200/casual casual--> |
-| Arcane's battle skill at 100 SP / at 250 SP | −5.4% ± 0.3<!--casual.arcane-100/casual casual--> / −1.5% ± 0.3<!--casual.arcane-250/casual casual--> |
-| no battle skill of Liino's | −15.9% ± 0.3<!--casual.no-liino-battle/casual casual--> |
-| Typhoeus's combo without Arcane's battle skill | −1.7% ± 0.3<!--casual.typhoeus-combo-alone/casual casual--> |
-| Typhoeus's ultimate with arrows left | −2.9% ± 0.3<!--casual.typhoeus-ult-with-arrows/casual casual--> |
-| Liino's ultimate waits for a 70% Stagger bar, as beside Kay | −1.5% ± 0.3<!--casual.liino-ult-70/casual casual--> |
+| Perlica's combo without Typhoeus's battle skill | −55.0% ± 0.2<!--casual.perlica-combo-alone/casual casual--> |
+| no Arcane battle skill at 200 SP | −20.7% ± 0.4<!--casual.no-arcane-200/casual casual--> |
+| Arcane's battle skill at 100 SP / at 250 SP | −5.1% ± 0.3<!--casual.arcane-100/casual casual--> / −1.2% ± 0.3<!--casual.arcane-250/casual casual--> |
+| no battle skill of Liino's | −16.6% ± 0.3<!--casual.no-liino-battle/casual casual--> |
+| Typhoeus's combo without Arcane's battle skill | −1.5% ± 0.3<!--casual.typhoeus-combo-alone/casual casual--> |
+| Typhoeus's ultimate with arrows left | −2.7% ± 0.3<!--casual.typhoeus-ult-with-arrows/casual casual--> |
+| Liino's ultimate waits for a 70% Stagger bar, as beside Kay | −1.4% ± 0.2<!--casual.liino-ult-70/casual casual--> |
 | ultimates before combos | 0.0% ± 0.1<!--casual.ults-first/casual casual--> |
 
 #### Two things more: Typhoeus in the air and on the ground
 
 The list above is the plain version, to play first.
 [The stronger one](../../examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json)
-is **+1.6% ± 0.2<!--stronger/casual casual-->** ahead for a casual player, +1.9% ± 0.2<!--stronger/casual logs--> as in the logs and
-+5.6% ± 0.1<!--stronger/casual tight--> at 0.3 s. It has you watch where Typhoeus is:
+is **+1.9% ± 0.2<!--stronger/casual casual-->** ahead for a casual player, +1.9% ± 0.2<!--stronger/casual logs--> as in the logs and
++3.1% ± 0.1<!--stronger/casual tight--> at 0.3 s. It has you watch where Typhoeus is:
 
-- Perlica's ultimate only while Typhoeus hovers (+0.4%<!--casual.hover/casual casual--> by itself);
-- Typhoeus's only when she stands on the ground (+0.6%<!--casual.ground/casual casual-->);
+- Perlica's ultimate only while Typhoeus hovers (+1.1%<!--casual.hover/casual casual--> by itself);
+- Typhoeus's only when she stands on the ground (+0.4%<!--casual.ground/casual casual-->);
 - and it opens with Perlica's battle skill (+0.2%<!--casual.opener/casual casual-->).
 
 ### With fast reactions
@@ -276,22 +276,27 @@ among combos: a line's place says only which other presses go before it.
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
 |---|---|---|---|---|---|
-| this list | 80,263<!--fast 0.1--> | 80,754<!--fast 0.2--> | 79,319<!--fast tight--> | 78,395<!--fast 0.45--> | 76,978<!--fast 0.6--> |
-| the casual list | 72,696<!--casual 0.1--> | 72,328<!--casual 0.2--> | 72,006<!--casual tight--> | 71,015<!--casual 0.45--> | 69,760<!--casual 0.6--> |
+| this list | 77,139<!--fast 0.1--> | 77,037<!--fast 0.2--> | 77,009<!--fast tight--> | 75,777<!--fast 0.45--> | 75,298<!--fast 0.6--> |
+| the casual list | 72,313<!--casual 0.1--> | 72,222<!--casual 0.2--> | 71,746<!--casual tight--> | 70,454<!--casual 0.45--> | 69,354<!--casual 0.6--> |
 
 *What each part is worth* (at 0.3 s, 128 seeds from 31001):
 
 | Change | At 0.3 s |
 |---|---|
-| Perlica's combo without Typhoeus's battle skill | −58.8% ± 0.2<!--fast.perlica-combo-alone/fast tight--> |
-| Liino's ultimate whenever it's ready | −5.3% ± 0.2<!--fast.liino-ult-ready/fast tight--> |
-| Perlica's ultimate whenever it's ready | −0.4% ± 0.2<!--fast.perlica-ult-ready/fast tight--> |
-| Typhoeus's ultimate without Electrification | −5.1% ± 0.2<!--fast.typhoeus-no-elec/fast tight--> |
-| … when she has no arrows, instead | −0.4% ± 0.1<!--fast.typhoeus-no-arrows/fast tight--> |
-| … while Liino sings, instead | −0.6% ± 0.2<!--fast.typhoeus-song/fast tight--> |
-| … also in the air | −7.5% ± 0.2<!--fast.typhoeus-in-air/fast tight--> |
-| Typhoeus's combo as soon as it's lit | −0.8% ± 0.2<!--fast.typhoeus-combo-lit/fast tight--> |
-| Arcane's battle skill at 200 / at 300 SP | −5.4% ± 0.3<!--fast.arcane-200/fast tight--> / −1.9% ± 0.2<!--fast.arcane-300/fast tight--> |
+| Perlica's combo without Typhoeus's battle skill | −57.7% ± 0.2<!--fast.perlica-combo-alone/fast tight--> |
+| Liino's ultimate whenever it's ready | −4.4% ± 0.2<!--fast.liino-ult-ready/fast tight--> |
+| Perlica's ultimate whenever it's ready | +1.6% ± 0.2<!--fast.perlica-ult-ready/fast tight--> |
+| Typhoeus's ultimate without Electrification | −7.2% ± 0.2<!--fast.typhoeus-no-elec/fast tight--> |
+| … when she has no arrows, instead | −0.4% ± 0.2<!--fast.typhoeus-no-arrows/fast tight--> |
+| … while Liino sings, instead | 0.0% ± 0.2<!--fast.typhoeus-song/fast tight--> |
+| … also in the air | −6.3% ± 0.2<!--fast.typhoeus-in-air/fast tight--> |
+| Typhoeus's combo as soon as it's lit | −0.3% ± 0.2<!--fast.typhoeus-combo-lit/fast tight--> |
+| Arcane's battle skill at 200 / at 300 SP | −3.6% ± 0.3<!--fast.arcane-200/fast tight--> / −0.1% ± 0.2<!--fast.arcane-300/fast tight--> |
+
+Since round 134 changed what a cut and a stop take from a cast, three signs of this list
+no longer pay: Perlica's ultimate is better pressed at once than kept for the hovering,
+Typhoeus's combo needn't wait for the last arrow, and 250 or 300 SP is the same. The list
+hasn't been searched again since.
 
 ## Numbers
 
@@ -301,19 +306,19 @@ is for:
 
 | List | the list before | the new list | the new one against it |
 |---|---|---|---|
-| casual | 63,206<!--casual casual--> | the same | |
-| casual, -stronger | 63,533<!--stronger-old casual--> | **64,246<!--stronger casual-->** | +1.1% ± 0.2<!--stronger/stronger-old casual--> |
-| fast reactions | 79,242<!--fast-old tight--> | **79,319<!--fast tight-->** | +0.1% ± 0.1<!--fast/fast-old tight--> |
+| casual | 61,960<!--casual casual--> | the same | |
+| casual, -stronger | 62,643<!--stronger-old casual--> | **63,108<!--stronger casual-->** | +0.7% ± 0.2<!--stronger/stronger-old casual--> |
+| fast reactions | 77,045<!--fast-old tight--> | **77,009<!--fast tight-->** | 0.0% ± 0.1<!--fast/fast-old tight--> |
 
-The new fast list deals as much as the one before (+0.1%<!--fast/fast-old tight-->), with
-57<!--fast complexity--> points of complexity instead of 75<!--fast-old complexity-->, and more for anyone slower: +6.1%<!--fast/fast-old casual--> for a
-casual player, +3.1%<!--fast/fast-old logs--> as in the logs. By start, the casual list plays 64,765<!--casual casual full--> from
-full energy and 61,647<!--casual casual zero--> from zero, the fast one 82,125<!--fast tight full--> and 76,514<!--fast tight zero-->.
+The new fast list deals as much as the one before (0.0%<!--fast/fast-old tight-->), with
+57<!--fast complexity--> points of complexity instead of 75<!--fast-old complexity-->, and more for anyone slower: +7.1%<!--fast/fast-old casual--> for a
+casual player, +4.9%<!--fast/fast-old logs--> as in the logs. By start, the casual list plays 63,617<!--casual casual full--> from
+full energy and 60,304<!--casual casual zero--> from zero, the fast one 80,261<!--fast tight full--> and 73,756<!--fast tight zero-->.
 
 *How they were found.* Seven searches (round 126), from the three lists there were and
 from forms by hand with an answer to the new rule, and some 60 by hand.
 
-The 60 s timelines in the scenario files (5,941,343<!--typhoeus-arcane-liino-perlica 60s--> full, 4,113,941<!--typhoeus-arcane-liino-perlica-zero 60s--> from
+The 60 s timelines in the scenario files (4,903,998<!--typhoeus-arcane-liino-perlica 60s--> full, 3,697,047<!--typhoeus-arcane-liino-perlica-zero 60s--> from
 zero) are written down from runs of round 106's lists, not searched (again
 in round 124, whose ultimates no longer overlap; `node
 scripts/probes/planning/timeline-from-list.ts`).
@@ -326,18 +331,18 @@ others' hits included):
 
 | Operator | casual: own hits | credited | fast: own hits | credited |
 |---|---|---|---|---|
-| Typhoeus | 79.8%<!--casual casual Typhoeus own--> | 41.8%<!--casual casual Typhoeus credited--> | 81.2%<!--fast tight Typhoeus own--> | 40.0%<!--fast tight Typhoeus credited--> |
-| Liino | 4.0%<!--casual casual Liino own--> | 20.5%<!--casual casual Liino credited--> | 3.5%<!--fast tight Liino own--> | 21.9%<!--fast tight Liino credited--> |
-| Arcane | 7.7%<!--casual casual Arcane own--> | 21.8%<!--casual casual Arcane credited--> | 7.4%<!--fast tight Arcane own--> | 22.9%<!--fast tight Arcane credited--> |
-| Perlica | 8.5%<!--casual casual Perlica own--> | 15.8%<!--casual casual Perlica credited--> | 8.0%<!--fast tight Perlica own--> | 15.2%<!--fast tight Perlica credited--> |
+| Typhoeus | 79.8%<!--casual casual Typhoeus own--> | 41.7%<!--casual casual Typhoeus credited--> | 81.2%<!--fast tight Typhoeus own--> | 40.3%<!--fast tight Typhoeus credited--> |
+| Liino | 4.0%<!--casual casual Liino own--> | 20.7%<!--casual casual Liino credited--> | 3.6%<!--fast tight Liino own--> | 22.4%<!--fast tight Liino credited--> |
+| Arcane | 7.8%<!--casual casual Arcane own--> | 21.7%<!--casual casual Arcane credited--> | 7.5%<!--fast tight Arcane own--> | 23.1%<!--fast tight Arcane credited--> |
+| Perlica | 8.5%<!--casual casual Perlica own--> | 15.9%<!--casual casual Perlica credited--> | 7.8%<!--fast tight Perlica own--> | 14.3%<!--fast tight Perlica credited--> |
 
-SP: 13.0<!--casual casual SP--> a second (casual), 13.1<!--fast tight SP--> (fast).
+SP: 12.9<!--casual casual SP--> a second (casual), 13.1<!--fast tight SP--> (fast).
 
 ## Who to control
 
 **Typhoeus.** Only the controlled operator gets the shots in the air. The casual
-player with the casual list, both starts, 128 seeds from 400001: Arcane −28.2% ± 0.4<!--casual.arcane-controlled/casual casual-->, Liino
-−78.4% ± 0.3<!--casual.liino-controlled/casual casual-->, Perlica −21.4% ± 0.4<!--casual.perlica-controlled/casual casual-->.
+player with the casual list, both starts, 128 seeds from 400001: Arcane −27.4% ± 0.4<!--casual.arcane-controlled/casual casual-->, Liino
+−78.3% ± 0.4<!--casual.liino-controlled/casual casual-->, Perlica −20.5% ± 0.4<!--casual.perlica-controlled/casual casual-->.
 
 (Perlica was at −73% until round 129, which put her attack chain right.) The list
 isn't made for Liino controlled: Typhoeus then has arrows left and never gets to the

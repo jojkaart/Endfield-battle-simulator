@@ -866,7 +866,6 @@
           ],
           "poise": "poise",
           "launch": 12,
-          "detached": true,
           "dataOverride": { "frames": "The landing, not the launch: the projectiles leave two each at frames 12, 14 and 16 and the data has no speed for them; the logs land them at frames 29 and 32 (see the first hit's note)." },
           "note": "The six projectiles' flight from the logs (round 128): 21 casts in 15 logs, each start from the logged start of the stance's own ATK buff (frame 15), which doesn't fly: medians 28.6, 28.7, 28.9, 31.4, 31.6 and 32.1 frames after the cast's start (quarters 27.5–31.4 for the first three, 30.2–34.6 for the rest), this one nearly always in the second group. Her logged cast events as the start give the same within a frame. scripts/probes/timing/flight-times.ts."
         },
@@ -888,7 +887,6 @@
           ],
           "poise": "poise",
           "launch": 12,
-          "detached": true,
           "dataOverride": { "frames": "The landing, not the launch: the projectiles leave two each at frames 12, 14 and 16 and the data has no speed for them; the logs land them at frames 29 and 32 (see the first hit's note)." }
         }
       ]
@@ -962,14 +960,13 @@
       "hits": [
         {
           "id": "finale",
+          "launch": 0,
+          "dataOverride": { "launch": "The data launches it at 508. Only her own End Stance can end the stance before that, and it drops the finale by itself (cosmovoice_cut); with 508 a player who presses it would first wait out the whole song (timing.ts ownHitsLanded)." },
           "followsControlled": { "melee": 0.91, "ranged": 0.84, "far": 0.51, "close": 0.91 },
           "label": "Finale (3 × a beat)",
           "scale": [
             "atk_scale_3",
             "final_value"
-          ],
-          "frames": [
-            508
           ],
           "events": [
             "chr_0035_liino_ultimate_skill_soundwave_02_projhit"
@@ -986,7 +983,7 @@
               "if": { "not": { "buffActive": "cosmovoice_amp" } }
             }
           ],
-          "note": "Cosmovoice at its landing (2026-12-02): the stance's aura (ultskill_music_tag) is the ultimate's CreateBuffAction 77–527, autoFinishByAction, so it ends at the ultimate's frame 527, 19 frames after this hit's launch at 508 on the same timeline: it is on when the finale lands. Every logged finale lists her Cosmovoice ATK and Amp (9 in 8 development logs, scripts/probes/liino/finale-cosmovoice.ts), and the next hits of others list it to 0.12 s after the finale at most and not from 0.19–0.42 s after it (2de9 79.57 s listed, 4d60 100.06 s, 9090 80.14 s, 9c6e 94.01 s not): the stance ends 4–6 frames after the landing, so the projectile flies 13–15 of the 19. Where the replay's own clock ended the stance before the finale's pinned landing (2de98a441f77 79.45 s, 9090afbacec9 79.82 s, 9c6e97486a9d 93.67 s, 2ca3fd1b7041 42.01 s: ×1.37–1.66 low), the landing gives both for those 5 frames (`buffs`: kit buff cosmovoice_at_finale, only when the Amp is off; in a simulation the finale lands at 508 inside the stance and it does nothing). The ultimate's own hit (until 2026-11-22 trigger ult_song's, under buffActive cosmovoice_amp as it landed). Not after End Stance in Cosmovoice (cosmovoice_cut: the game's JumpTo 540 skips its launch); else it lands wherever the log check's replay pins it to its logged landing, Cosmovoice's own end in the replay or not (a launch frame, KitHit.launch, would hold her combo beside the ultimate until it: the engine doesn't cut a cast's own hits before their launch): the logs have it 14.3–14.75 s of world time after the first beat (the kit 14.37 s: the ultimate's timeline, not the song's clock: 4d60e7fe92c2's ten beats took 13.0 s), while the replay's own time stops left it 0.8–2 s early (9090afbacec9, 891566c224f8, 4bfc6f3e84b8). Frame 508: atk_scale_4 = atk_scale_3 × final_value (SimpleCalcBB; final_value 3), then the soundwave_02 projectile. Logged 3 × a beat (4d60e7fe92c2 13043 against 4348, 9090afbacec9 7294 against 2431). Skipped when the stance is ended early (End Stance → JumpTo 540)."
+          "note": "Cosmovoice at its landing (2026-12-02): the stance's aura (ultskill_music_tag) is the ultimate's CreateBuffAction 77–527, autoFinishByAction, so it ends at the ultimate's frame 527, 19 frames after this hit's launch at 508 on the same timeline: it is on when the finale lands. Every logged finale lists her Cosmovoice ATK and Amp (9 in 8 development logs, scripts/probes/liino/finale-cosmovoice.ts), and the next hits of others list it to 0.12 s after the finale at most and not from 0.19–0.42 s after it (2de9 79.57 s listed, 4d60 100.06 s, 9090 80.14 s, 9c6e 94.01 s not): the stance ends 4–6 frames after the landing, so the projectile flies 13–15 of the 19. Where the replay's own clock ended the stance before the finale's pinned landing (2de98a441f77 79.45 s, 9090afbacec9 79.82 s, 9c6e97486a9d 93.67 s, 2ca3fd1b7041 42.01 s: ×1.37–1.66 low), the landing gives both for those 5 frames (`buffs`: kit buff cosmovoice_at_finale, only when the Amp is off; in a simulation the finale lands at 508 inside the stance and it does nothing). The ultimate's own hit (until 2026-11-22 trigger ult_song's, under buffActive cosmovoice_amp as it landed). Not after End Stance in Cosmovoice (cosmovoice_cut: the game's JumpTo 540 skips its launch); else it lands wherever the log check's replay pins it to its logged landing, Cosmovoice's own end in the replay or not: the logs have it 14.3–14.75 s of world time after the first beat (the kit 14.37 s: the ultimate's timeline, not the song's clock: 4d60e7fe92c2's ten beats took 13.0 s), while the replay's own time stops left it 0.8–2 s early (9090afbacec9, 891566c224f8, 4bfc6f3e84b8). Frame 508: atk_scale_4 = atk_scale_3 × final_value (SimpleCalcBB; final_value 3), then the soundwave_02 projectile. Logged 3 × a beat (4d60e7fe92c2 13043 against 4348, 9090afbacec9 7294 against 2431). Skipped when the stance is ended early (End Stance → JumpTo 540)."
         },
         {
           "id": "projectiles_first",

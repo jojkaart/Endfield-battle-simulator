@@ -24,8 +24,8 @@ for (const [op, kit] of Object.entries(data.kits.operators)) {
     const kitParts = s.teamEnergy ?? [];
     if (!parts.length && !kitParts.length) continue;
     const d = parts.map((p) => `${p.frame}${p.detached ? "D" : ""}${p.branch.length ? "?" : ""}[${p.file.replace(/^chr_\d+_[a-z0-9]+_/, "")} via ${p.via.join(" | ")}]`).join(" ");
-    const k = kitParts.map((p) => `${p.frame}${p.detached ? "D" : ""}`).join(" ");
-    const flagged = parts.some((p) => p.detached) && kitParts.length > 0 && !kitParts.some((p) => p.detached);
+    const k = kitParts.map((p) => `${p.frame}${p.launch !== undefined ? "D" : ""}`).join(" ");
+    const flagged = parts.some((p) => p.detached) && kitParts.length > 0 && !kitParts.some((p) => p.launch !== undefined);
     if (flaggedOnly && !flagged) continue;
     process.stdout.write(`${op} ${s.skillId}: kit ${k || "(at cast)"} | data ${d}${flagged ? "  <-- data detached, kit not" : ""}\n`);
   }

@@ -1323,13 +1323,13 @@ describe("timeline: what ends with a cast, cast blocks, mid-air, control immunit
   };
   const mark: KitBuff = { id: "mark", label: "mark", target: "self", duration: 20, modifiers: [] };
 
-  it("a delayed cast trigger's actions are dropped when the cast is cut short, unless detached", () => {
-    const later = (detached: boolean): KitTrigger => ({ id: "later", on: { event: "cast", skills: [L + "attack1"] }, by: "self", delay: 8, ...(detached ? { detached } : {}), do: [{ kind: "buff", buff: "mark" }] });
-    const marked = (detached: boolean, rotation: RotationAction[]) => run(withKit({ buffs: [...kit.buffs, mark], triggers: [...kit.triggers, later(detached)] }), rotation, 40).buffs.some((b) => b.id === "mark");
-    expect(marked(false, [a("attack1")])).toBe(true);
+  it("a delayed cast trigger's actions are dropped when the cast is cut short, unless out by then", () => {
+    const later = (launch: { launch?: number }): KitTrigger => ({ id: "later", on: { event: "cast", skills: [L + "attack1"] }, by: "self", delay: 8, ...launch, do: [{ kind: "buff", buff: "mark" }] });
+    const marked = (launch: { launch?: number }, rotation: RotationAction[]) => run(withKit({ buffs: [...kit.buffs, mark], triggers: [...kit.triggers, later(launch)] }), rotation, 40).buffs.some((b) => b.id === "mark");
+    expect(marked({}, [a("attack1")])).toBe(true);
     // The battle skill at frame 5 cuts attack1 short (it outranks a basic attack).
-    expect(marked(false, [a("attack1"), a("normal_skill", 5)])).toBe(false);
-    expect(marked(true, [a("attack1"), a("normal_skill", 5)])).toBe(true);
+    expect(marked({}, [a("attack1"), a("normal_skill", 5)])).toBe(false);
+    expect(marked({ launch: 0 }, [a("attack1"), a("normal_skill", 5)])).toBe(true);
   });
 
   it("a buff that ends with its cast ends at the skill's end or the next cast; a buffEnded trigger reads the time it had left", () => {
@@ -1427,7 +1427,7 @@ describe("timeline: recording buffs and Fixed DMG; talent values", () => {
     const skills = kit.skills.map((s) => (s.skillId === L + "attack1" ? { ...s, hits: s.hits.map((h) => ({ ...h, buffs: [{ buff: "record", beforeDamage: true }] })) } : s));
     const burst: KitTrigger = {
       id: "burst", on: { event: "buffEnded", buff: "record" }, by: "self", delay: 13,
-      do: [{ kind: "hits", hits: [{ id: "burst", label: "burst", scale: [], count: 1, frames: [0], events: [], damageType: "battle", element: "cryst", fixedDamage: { eventRecorded: true }, detached: true }] }],
+      do: [{ kind: "hits", hits: [{ id: "burst", label: "burst", scale: [], count: 1, frames: [0], events: [], damageType: "battle", element: "cryst", fixedDamage: { eventRecorded: true } }] }],
     };
     const end: KitTrigger = { id: "end", on: { event: "cast", kinds: ["battle"] }, by: "self", do: [{ kind: "endBuff", buff: "record" }] };
     const g: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills, buffs: [...kit.buffs, record], triggers: [...kit.triggers, burst, end] } } } };
@@ -1463,7 +1463,7 @@ describe("timeline: ending an action; reaction hit filter", () => {
     const ctx = createContext(g, scenario([]));
     const s = advance(ctx, apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }), 10);
     expect(s.acting[op]).toBeUndefined();
-    expect(s.scheduled.some((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && !h.detached)).toBe(false);
+    expect(s.scheduled.some((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && h.launchAt === undefined)).toBe(false);
     expect(earliestStart(ctx, s, { operator: op, skill: L + "attack1" })).toEqual({ frame: 10 });
     // The gate sees the end coming: from the cast itself, the next action may start when it's due.
     const cast = apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" });
@@ -1585,7 +1585,7 @@ describe("timeline: pass-3 gaps (set cooldowns, heal kinds, follow-ups, buffs be
     const left = (beside: boolean) => {
       const ctx = createContext(ultBeside(beside), { ...scenario([]), startStacks: { [op]: { melting_flame: 4 } } });
       const s = apply(ctx, apply(ctx, init(ctx), a("normal_skill")), a("ultimate_skill", 10));
-      return { acting: s.acting[op]?.skill, battleHits: s.scheduled.filter((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && !h.detached).length };
+      return { acting: s.acting[op]?.skill, battleHits: s.scheduled.filter((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && h.launchAt === undefined).length };
     };
     expect(left(false)).toMatchObject({ acting: L + "ultimate_skill" });
     const kept = left(true);
@@ -1602,11 +1602,12 @@ describe("timeline: team energy at a skill's frames", () => {
     const s = apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" });
     expect(s.scheduled.filter((x) => x.kind === "energy").length).toBe(1);
     expect(apply(ctx, s, { operator: op, skill: L + "ultimate_skill", at: 10 }).scheduled.filter((x) => x.kind === "energy").length).toBe(0);
-    // A detached part (from an entity the skill left) stays.
-    const d: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills: kit.skills.map((x) => (x.skillId === L + "normal_skill" ? { ...x, teamEnergy: [{ frame: 50, ratio: 1, detached: true }] } : x)) } } } };
+    // A part from an entity the skill left stays once that is out.
+    const d: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills: kit.skills.map((x) => (x.skillId === L + "normal_skill" ? { ...x, teamEnergy: [{ frame: 50, ratio: 1, launch: 10 }] } : x)) } } } };
     const dctx = createContext(d, scenario([]));
     const ds = apply(dctx, init(dctx), { operator: op, skill: L + "normal_skill" });
-    expect(apply(dctx, ds, { operator: op, skill: L + "ultimate_skill", at: 10 }).scheduled.filter((x) => x.kind === "energy").length).toBe(1);
+    const leftAt = (at: number) => apply(dctx, ds, { operator: op, skill: L + "ultimate_skill", at }).scheduled.filter((x) => x.kind === "energy").length;
+    expect([leftAt(10), leftAt(9)]).toEqual([1, 0]);
   });
 
   it("comes in parts, each its ratio of the whole; a part whose condition fails at its frame gives nothing", () => {
@@ -2116,10 +2117,10 @@ describe("jumps in a skill's timeline", () => {
     expect(cutAt(5)).toBe(true);
   });
 
-  it("a detached cast trigger's actions are the cast's own until their launch: a cut or a jump over it drops them, a jump before it moves them", () => {
+  it("a cast trigger's actions with a launch are the cast's own until then: a cut or a jump over it drops them, a jump before it moves them", () => {
     const shot: KitHit = { id: "launched", label: "launched", scale: ["atk_scale"], count: 1, frames: [0], events: [], damageType: "none", element: "fire" };
     const at = (launch: number, cutAt?: number) => {
-      const t: KitTrigger = { id: "out", on: { event: "cast", kinds: ["battle"] }, by: "self", delay: 250, detached: true, launch, skill: L + "normal_skill", do: [{ kind: "hits", hits: [shot] }] };
+      const t: KitTrigger = { id: "out", on: { event: "cast", kinds: ["battle"] }, by: "self", delay: 250, launch, skill: L + "normal_skill", do: [{ kind: "hits", hits: [shot] }] };
       const g: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, triggers: [...kit.triggers, t] } } } };
       const rotation: RotationAction[] = [{ operator: op, skill: L + "normal_skill" }, ...(cutAt !== undefined ? [{ operator: op, skill: L + "ultimate_skill", at: cutAt }] : [])];
       const r = simulate(g, { ...scenario(rotation), startEnergy: { [op]: "full" as const } });

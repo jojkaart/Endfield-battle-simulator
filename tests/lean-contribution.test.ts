@@ -235,7 +235,7 @@ describe("a status's damage", () => {
   });
 
   it("is an Arts Burst's own maker's where no infliction bursts, or the burst is a hit of its own", () => {
-    const own: Act = { kind: "battle", hits: [{ enemyDelay: 10, detached: true, element: "fire", reaction: { kind: "burst", element: "fire" } }] };
+    const own: Act = { kind: "battle", hits: [{ enemyDelay: 10, launch: 0, element: "fire", reaction: { kind: "burst", element: "fire" } }] };
     const skills = { fire: applies(inflict("fire")), forced: applies({ kind: "forcedBurst", element: "fire" }), own };
     const of = (...presses: Presses) => credited({ a: { skills }, b: { skills } }, [[0, "b.fire"], ...presses]);
     const [first, second] = [of([10, "a.fire"]), of([10, "a.fire"], [40, "a.forced"])];

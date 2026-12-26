@@ -39,7 +39,7 @@ export function energyLine(data: GameData, s: KitSkill, kit: OperatorKit): strin
   const keyed = (v: unknown) => (typeof v === "string" && top?.blackboard[v] !== undefined ? `${v} (${top.blackboard[v]} at level ${top.level})` : valueWords(v));
   if (hits.length) parts.push(`its hits ${hits.map((h) => `${h.id} ${keyed(h.energy)}`).join(", ")} (source \`hits\`, scaled by Ultimate Gain Efficiency)`);
   const spCost = data.skills[s.skillId]?.levels.some((l) => l.costType === 1 && l.costValue > 0);
-  if (spCost) parts.push(`its SP cost's natural part ×${ENERGY.perNaturalSp} to each teammate${s.teamEnergy ? ` at frame ${s.teamEnergy.map((p) => `${p.frame} (×${p.ratio}${p.detached ? ", detached" : ""}${p.if !== undefined ? ` if ${pred(p.if)}` : ""})`).join(", ")}` : " at the cast"} (source \`sp\`)`);
+  if (spCost) parts.push(`its SP cost's natural part ×${ENERGY.perNaturalSp} to each teammate${s.teamEnergy ? ` at frame ${s.teamEnergy.map((p) => `${p.frame} (×${p.ratio}${p.launch !== undefined ? `, out at ${p.launch}` : ""}${p.if !== undefined ? ` if ${pred(p.if)}` : ""})`).join(", ")}` : " at the cast"} (source \`sp\`)`);
   if (s.energyBlockSeconds) parts.push(`blocks its operator's gain for ${s.energyBlockSeconds} s after the cast (energyBlockSeconds)`);
   const triggers = kit.triggers.flatMap((t) => {
     const on = t.on as { readonly skills?: readonly string[] };
@@ -71,7 +71,7 @@ function hitLine(h: KitHit, indent = "      "): string {
     ...(h.energy !== undefined ? [`energy ${valueWords(h.energy)}`] : []),
     ...(h.poise !== undefined ? [`poise ${JSON.stringify(h.poise)}${h.poiseControlledOnly ? " (controlled only)" : ""}`] : []),
     ...(h.enemyDelay !== undefined ? [`lands ${h.enemyDelay} frames after (enemyDelay)`] : []),
-    ...(h.detached ? ["detached"] : []),
+    ...(h.launch !== undefined ? [`out at ${[h.launch].flat().join(",")}`] : []),
     ...(h.world ? ["on the world's clock (an entity's ticks: a `hit` trigger on its skill fires on each)"] : []),
     ...(h.finalStrike ? ["final strike"] : []),
     ...(h.if !== undefined ? [`if ${pred(h.if)}`] : []),
@@ -183,6 +183,11 @@ export function cooldownLines(t: KitTrigger): string[] {
   return [`      cooldown ${JSON.stringify(t.cooldown)} on ${clock}: ${why} (engine assumption trigger-cooldowns can put every trigger on one clock)`];
 }
 
+/** The triggers that judge a kit jump's `if` once more, where the data's check runs later than the cast's start (judgeJump). */
+function judgedAgain(kit: OperatorKit, skillId: string, at: number): string {
+  return kit.triggers.flatMap((t) => (t.do.some((a) => a.kind === "judgeJump" && a.skill === skillId && a.at === at) ? [` and again ${t.delay ?? 0} frames after it (trigger ${t.id})`] : [])).join("");
+}
+
 /** The triggers' jumps and end-actions on a skill (they move or end its playhead from outside its own timeline). */
 function triggerJumps(kit: OperatorKit, skillId: string): string[] {
   return kit.triggers.flatMap((t) =>
@@ -263,7 +268,7 @@ function skillLines(data: GameData, operator: string, s: KitSkill, kit: Operator
   // end or inside a jump never lands, without a word in the replay (physical-statuses report point 2).
   const paths = [
     ...(t?.jumps ?? []).map((j) => `jump at frame ${j.at} to ${j.to}${j.conditional ? " (conditional)" : ""}`),
-    ...(s.jumps ?? []).map((j) => `kit: jump at frame ${j.at}${j.to !== undefined ? ` to ${j.to}` : ""}${j.if ? ` if ${pred(j.if)}` : ""}${j.reading ? ` under ${j.reading.assumption} ${j.reading.reading}` : ""}`),
+    ...(s.jumps ?? []).map((j) => `kit: jump at frame ${j.at}${j.to !== undefined ? ` to ${j.to}` : ""}${j.if ? ` if ${pred(j.if)}, judged at the cast's start${judgedAgain(kit, s.skillId, j.at)}` : ""}${j.reading ? ` under ${j.reading.assumption} ${j.reading.reading}` : ""}`),
     ...(t?.ends.length ? [`ends at frame ${t.ends.join(", ")}`] : []),
     ...(t?.recasts?.length ? [`casts its next skill at frame ${t.recasts.join(", ")}`] : []),
     ...(t?.interruptibleFrom?.length ? [`interruptible from frame ${t.interruptibleFrom.join(", ")}`] : []),

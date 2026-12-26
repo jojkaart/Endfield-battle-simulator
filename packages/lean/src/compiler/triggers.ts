@@ -80,7 +80,6 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     cooldownClock: _cooldownClock,
     cooldownPer: _cooldownPer,
     delay,
-    detached,
     launch,
     awaited,
     maxCount: _maxCount,
@@ -100,7 +99,6 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
   const reader: Giver = { operator, skillId: triggerSkillId(team.id(operator), part), from: id, where, readsFight: true, event: numbersOf(on) };
   // An action knows what those before it used up.
   const ofActions: Giver = { ...reader, event: [...reader.event, "consumed"] };
-  const ofCast = !detached || launch !== undefined;
   return {
     owner: operator,
     beforeDamage,
@@ -109,7 +107,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     condition: expressions.condition(allOf(part), reader),
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
-    delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
+    delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, leaves: launch ?? delay ?? 0, awaited: awaited === true || launch !== undefined } : null,
     actions: actions.flatMap((action) => compileAction(parts, action, ofActions)),
   };
 }

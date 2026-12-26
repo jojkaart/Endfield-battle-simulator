@@ -135,13 +135,20 @@ export function foldPoise(c: CompiledSkill): { skill: CompiledSkill; rest: Compi
 // Matching a kit skill's hits to the compiled landings.
 
 /** What the matcher reads of a kit hit (a loaded KitHit). */
-export type MatchHit = Pick<KitHit, "id" | "scale" | "scaleValue" | "events" | "frames" | "count" | "factor" | "element" | "poise" | "poiseControlledOnly" | "poiseOnly" | "finalStrike" | "reaction" | "energy" | "applies" | "detached" | "launch" | "sp" | "spBeforeDamage" | "latestFrame">;
+export type MatchHit = Pick<KitHit, "id" | "scale" | "scaleValue" | "events" | "frames" | "count" | "factor" | "element" | "poise" | "poiseControlledOnly" | "poiseOnly" | "finalStrike" | "reaction" | "energy" | "applies" | "launch" | "sp" | "spBeforeDamage" | "latestFrame">;
+
+/** A part of the team's energy for a skill's SP (KitSkill.teamEnergy): `launch` where something the skill left behind gives it. */
+export interface TeamEnergy {
+  readonly frame: number;
+  readonly ratio: number;
+  readonly launch?: number;
+}
 
 /** What the matcher reads of a kit skill. */
 export interface MatchSkill {
   readonly skillId: string;
   readonly hits: readonly MatchHit[];
-  readonly teamEnergy?: readonly { readonly frame: number; readonly ratio: number; readonly detached?: boolean }[];
+  readonly teamEnergy?: readonly TeamEnergy[];
   readonly energyBlockSeconds?: number;
 }
 
@@ -221,7 +228,7 @@ function firstValueKey(v: unknown): string | undefined {
 /** A grant the kit gives only in a situation (`{if, then}`, no `else`): its value, which the data has on a branch of its own. */
 const grantText = (v: unknown) => (v !== null && typeof v === "object" && "then" in v && !("else" in v) ? valueText(v.then) : valueText(v));
 /** The frame a landing's file was launched from the skill's own timeline (its first hop: LaunchProjectile@f, SpawnAbilityEntity@f, CreateBuff@f, CastSkill@f), or null for the skill's own. */
-const launchFrame = (l: CompiledLanding): number | null => {
+export const launchFrame = (l: { readonly via: readonly string[] }): number | null => {
   const m = /@(\d+)/.exec(l.via[0] ?? "");
   return m ? Number(m[1]) : null;
 };
@@ -246,8 +253,8 @@ const spGrantsText = (c: CompiledSkill) => c.sp.map((e) => `${formatCompiledValu
 const branchText = (b: readonly string[] | undefined) => (b?.length ? ` (${b.slice(0, 2).join(", ")}${b.length > 2 ? ", …" : ""})` : "");
 
 /** Team energy parts as kit-draft reads them: unconditional ones, the first alone when they add up to more than the whole. */
-export function dataTeamEnergy(c: CompiledSkill): { frame: number; ratio: number; detached: boolean }[] {
-  const team = c.teamEnergy.filter((t) => t.branch.length === 0).map((t) => ({ frame: t.frame, ratio: t.ratio ?? 1, detached: t.detached }));
+export function dataTeamEnergy(c: CompiledSkill): TeamEnergy[] {
+  const team = c.teamEnergy.filter((t) => t.branch.length === 0).map((t) => ({ frame: t.frame, ratio: t.ratio ?? 1, ...(t.detached ? { launch: launchFrame(t) as number } : {}) }));
   return team.reduce((x, t) => x + t.ratio, 0) > 1 + 1e-9 ? team.slice(0, 1).map((t) => ({ ...t, ratio: 1 })) : team;
 }
 
@@ -287,11 +294,11 @@ export function matchSkill(compiled: CompiledSkill, s: MatchSkill, kitBlock: num
   const block = dataEnergyBlock(c);
   const kitBlockR = kitBlock === null ? null : round(kitBlock, 3);
   if (block !== kitBlockR) skill("energyBlockSeconds", `${where} energyBlockSeconds: kit ${kitBlockR ?? "-"}, data ${block ?? "-"}`);
-  // All at the cast when none. A part's `detached` too (round 52, the round-51-energy report point 1: a kit's explicit
+  // All at the cast when none. A part's `launch` too (round 52, the round-51-energy report point 1: a kit's explicit
   // teamEnergy dropped it unseen, and a cut after the spawn lost the grant; a kit that keeps it on the cast on purpose
   // says why in its skill's dataOverride.teamEnergy).
   const team = dataTeamEnergy(c);
-  const partsText = (parts: readonly { frame: number; ratio: number; detached?: boolean }[]) => (parts.length ? parts : [{ frame: 0, ratio: 1 }]).map((t) => `${t.ratio}@${t.frame}${t.detached ? " detached" : ""}`).join(", ");
+  const partsText = (parts: readonly TeamEnergy[]) => (parts.length ? parts : [{ frame: 0, ratio: 1 }]).map((t: TeamEnergy) => `${t.ratio}@${t.frame}${t.launch !== undefined ? ` out at ${t.launch}` : ""}`).join(", ");
   if (partsText(team) !== partsText(s.teamEnergy ?? [])) skill("teamEnergy", `${where} teamEnergy: kit ${partsText(s.teamEnergy ?? [])}, data ${partsText(team)}`);
   const claimed = new Set<CompiledLanding>();
   const kitApps = new Map<number, Set<string>>();
@@ -358,7 +365,7 @@ export function matchSkill(compiled: CompiledSkill, s: MatchSkill, kitBlock: num
     // (hitFacts needs HitMatch.onPath), so a field the kit leaves out reads its default, and the message says why
     // (round 27, the Typhoeus ranking report point 2: Typhoeus's arrows moved to frames 5 / 10 read "factor: kit 1,
     // data 0.5", the factor never touched; three edits and a failed measure).
-    const offPath = h.frames && !path ? ` (its frames [${want.join(", ")}] are off the data's path [${frames(best).join(", ")}], so the loader filled no field from the data: write ${h.factor === undefined ? `factor ${factors.join(" | ")}` : "it"} in the kit, and its events [${[...new Set(cand.map((l) => l.file))].join(", ")}] and detached ${[...new Set(cand.map((l) => String(l.detached)))].join(" | ")} where they matter)` : "";
+    const offPath = h.frames && !path ? ` (its frames [${want.join(", ")}] are off the data's path [${frames(best).join(", ")}], so the loader filled no field from the data: write ${h.factor === undefined ? `factor ${factors.join(" | ")}` : "it"} in the kit, and its events [${[...new Set(cand.map((l) => l.file))].join(", ")}] and launch ${[...new Set(cand.map((l) => String(launchFrame(l))))].join(" | ")} where they matter)` : "";
     if (!factors.includes(kitFactor)) hit(h.id, "factor", `${tag} factor: kit ${kitFactor}${h.factor === undefined ? " (none written)" : ""}, data ${factors.join(" | ")}${offPath}`);
     if (!h.frames) hit(h.id, "frames", `${tag} frames: kit none (count ${valueText(h.count)}), data [${frames(best).join(", ")}]${branchText(best[0]?.branch)}`);
     else if (!path) hit(h.id, "frames", `${tag} frames: kit [${want.join(", ")}], data [${frames(best).join(", ")}]${branchText(best[0]?.branch)}`);
@@ -383,18 +390,17 @@ export function matchSkill(compiled: CompiledSkill, s: MatchSkill, kitBlock: num
     if (h.finalStrike && fs.includes(false)) hit(h.id, "finalStrike", `${tag} finalStrike: kit all ${valueText(h.count)} landings, data only at [${at.filter((l) => l.finalStrike).map((l) => l.frame).join(", ")}]`);
     if (!h.finalStrike && fs.includes(true)) hit(h.id, "finalStrike", `${tag} finalStrike: kit none, data at [${at.filter((l) => l.finalStrike).map((l) => l.frame).join(", ")}]`);
     if (h.frames && path) {
-      // Dealt from another file (a projectile, entity, buff or helper skill), and when it left the skill's own timeline.
-      // (A trigger's hits: the trigger says whether its actions are the cast's.)
-      const det = [...new Set(at.map((l) => l.detached))];
-      if (!triggerHit && det.length === 1 && det[0] !== (h.detached ?? false)) hit(h.id, "detached", `${tag} detached: kit ${String(h.detached ?? false)}, data ${String(det[0])}`);
+      // Dealt from another file (a projectile, entity, buff or helper skill): when that left the skill's own timeline.
+      // (A trigger's hits: the trigger says it of its actions.)
+      if (!triggerHit) {
+        const launches = [...new Set(at.map(launchFrame))];
+        const mine = [h.launch ?? null].flat();
+        if (!mine.every((x) => launches.includes(x))) hit(h.id, "launch", `${tag} launch: kit ${mine.map((x) => x ?? "none").join(", ")}, data ${launches.map((x) => x ?? "none").join(" | ")}`);
+      }
       // A capped channel's end (CompiledLanding.latest; the loader fills KitHit.latestFrame from it): one the kit leaves
       // out on purpose is marked (Typhoeus's Barrage Array, whose ticks the logs have past it). split:channel-detached
       const latest = [...new Set(at.map((l) => l.latest))];
       if (latest.length === 1 && latest[0] !== h.latestFrame) hit(h.id, "latest", `${tag} latest: kit ${h.latestFrame ?? "none"}, data ${latest[0] ?? "none"} (a capped channel's end)`);
-      if (h.launch !== undefined) {
-        const launches = [...new Set(at.map(launchFrame))];
-        if (!launches.includes(h.launch)) hit(h.id, "launch", `${tag} launch: kit ${h.launch}, data ${launches.map((x) => x ?? "-").join(" | ")}`);
-      }
       // A hand-written SP grant: one at its frames with its value (a grant only while controlled, as `{if: {controlled: true}, then: v}`), and whether it comes before the damage.
       if (h.sp !== undefined) {
         const kit = spGrant(h.sp);
@@ -463,7 +469,7 @@ function same<T>(items: readonly T[]): T | undefined {
 }
 
 /** The hit fields the loader compares with the compiled data (and fills in where a kit leaves them out); a kit hit's `dataOverride` names the ones it differs in on purpose. */
-export const DATA_FIELDS = ["frames", "count", "events", "scale", "factor", "element", "poise", "poiseControlledOnly", "finalStrike", "detached", "launch", "energy", "sp", "spBeforeDamage", "latest"] as const;
+export const DATA_FIELDS = ["frames", "count", "events", "scale", "factor", "element", "poise", "poiseControlledOnly", "finalStrike", "launch", "energy", "sp", "spBeforeDamage", "latest"] as const;
 export type DataField = (typeof DATA_FIELDS)[number];
 
 /** What the data says of a kit hit, field by field, where its landings agree (HitMatch). */
@@ -477,8 +483,8 @@ export interface HitFacts {
   /** Their stagger as a kit value, or null when none of them staggers. */
   readonly poise?: unknown;
   readonly poiseControlledOnly?: boolean;
-  /** Dealt from another file than the skill's own. */
-  readonly detached?: boolean;
+  /** The frame each landing's projectile, entity or buff leaves the skill's own timeline on, one for all where they agree; null where none does. */
+  readonly launch?: number | readonly number[] | null;
   /** Ultimate energy each landing grants (one unconditional ObtainCostAction costType 0 going with it, a kit value); null when none does. */
   readonly energy?: unknown;
   /** SP each landing grants (one ObtainCostAction costType 1 going with it, with no condition of its own but "while controlled": then `{if: {controlled: true}, then: v}`); null when none does. */
@@ -500,10 +506,11 @@ export const HIT_FACTS_ARE_DATA_FIELDS: [FactsNotDataFields] extends [never] ? t
 
 /**
  * The facts of a hit's landings (HitMatch.landings, from matchSkill on the
- * folded skill): each field only when every landing says the same. A hit
- * with frames needs them on one branch path (HitMatch.onPath).
+ * folded skill): each field only when every landing says the same, but the
+ * launch, which each landing has its own of. A hit with frames (`written`)
+ * needs them on one branch path (HitMatch.onPath).
  */
-export function hitFacts(folded: CompiledSkill, m: HitMatch | undefined): HitFacts {
+export function hitFacts(folded: CompiledSkill, m: HitMatch | undefined, written: readonly number[] | undefined): HitFacts {
   if (!m || !(m.onPath || m.whole) || !m.landings.length) return {};
   const ls = m.landings;
   const out: { -readonly [K in keyof HitFacts]: HitFacts[K] } = {};
@@ -518,8 +525,8 @@ export function hitFacts(folded: CompiledSkill, m: HitMatch | undefined): HitFac
   if (poise !== undefined) out.poise = poise;
   const ctl = same(ls.map((l) => l.poise?.controlledOnly ?? false));
   if (ctl !== undefined) out.poiseControlledOnly = ctl;
-  const detached = same(ls.map((l) => l.detached));
-  if (detached !== undefined) out.detached = detached;
+  const launch = launchesOf(ls, written ?? frames(ls));
+  if (launch !== undefined) out.launch = launch;
   const latest = same(ls.map((l) => l.latest));
   if (latest !== undefined) out.latest = latest; // split:channel-end
   // Energy: one grant going with each landing, with no condition of its own.
@@ -544,6 +551,20 @@ export function hitFacts(folded: CompiledSkill, m: HitMatch | undefined): HitFac
     if (v !== undefined && v !== null && before !== undefined) out.spBeforeDamage = before;
   }
   return out;
+}
+
+/** The launch of the landing at each frame, one number where they are all the same; null where none has one, undefined where only some do. */
+export function launchesOf(landings: readonly Pick<CompiledLanding, "frame" | "via">[], at: readonly number[]): number | readonly number[] | null | undefined {
+  const left = [...landings];
+  const launches = at.map((frame) => {
+    const i = left.findIndex((l) => l.frame === frame);
+    // More landings of the kit than of the data at a frame (one projectile that hits twice): the last one's again.
+    const l = i >= 0 ? left.splice(i, 1)[0] : landings.findLast((x) => x.frame === frame);
+    return l === undefined ? null : launchFrame(l);
+  });
+  const known = launches.filter((x) => x !== null);
+  if (known.length < launches.length) return known.length ? undefined : null;
+  return same(known) ?? known;
 }
 
 /** The SP grant going with a landing as a kit value, null when none does, undefined when it can't be said (several, a percentage, another condition, an expression). */

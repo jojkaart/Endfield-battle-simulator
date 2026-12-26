@@ -20,7 +20,7 @@ interface DraftHit {
   factor?: number;
   energy?: unknown;
   finalStrike?: boolean;
-  detached?: boolean;
+  launch?: number | number[];
   applies?: { kind: string; element?: string; status?: string }[];
   element?: string;
   poise?: unknown;
@@ -55,12 +55,12 @@ describe("kit-draft v2", () => {
     expect(ok ? [] : validate.errors).toEqual([]);
   });
 
-  it("carries frames, event keys, detached and Final Strike per landing", () => {
+  it("carries frames, event keys, launches and Final Strike per landing", () => {
     const { skills } = draft("chr_0016_laevat");
     const a4 = skill(skills, "chr_0016_laevat_attack4");
-    expect(a4.hits.map((h) => [h.frames, h.events, h.detached ?? false])).toEqual([
-      [[6], ["chr_0016_laevat_attack4"], false],
-      [[12, 19], ["chr_0016_laevat_attack_5_projhit"], true],
+    expect(a4.hits.map((h) => [h.frames, h.events, h.launch])).toEqual([
+      [[6], ["chr_0016_laevat_attack4"], undefined],
+      [[12, 19], ["chr_0016_laevat_attack_5_projhit"], [12, 19]],
     ]);
     const a5 = skill(skills, "chr_0016_laevat_attack5");
     expect(a5.hits.map((h) => [h.frames, h.finalStrike])).toEqual([

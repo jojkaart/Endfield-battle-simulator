@@ -169,17 +169,24 @@ function exclusiveOf(ct: SkillTiming, cur: Acting): number {
   return mark !== undefined ? Math.min(ct.exclusiveFrames, mark) : ct.exclusiveFrames;
 }
 
+/** The skill frame from which an action no longer holds what doesn't outrank it: its exclusive frame, or its end. */
+function freeAt(ctx: TimelineContext, cur: Acting): number {
+  const ct = timingOf(ctx, cur.skill);
+  return Math.min(ct.durationFrames, exclusiveOf(ct, cur));
+}
+
+/** When an action comes to that frame (freeAt), or came to it, by its operator's clock as the stops so far have moved it. */
+export const freeFrom = (ctx: TimelineContext, cur: Acting): number => actionFrame(cur, freeAt(ctx, cur));
+
 /**
  * The frame from which an operator's current action no longer holds what
- * doesn't outrank it (its exclusive frame, or its end), at least the
- * state's frame: for a driver that doesn't cancel a skill with a dive's
- * jump (search.ts).
+ * doesn't outrank it (freeAt), at least the state's frame: for a driver
+ * that doesn't cancel a skill with a dive's jump (search.ts).
  */
 export function exclusiveUntil(ctx: TimelineContext, state: TimelineState, operator: string): number {
   const cur = state.acting[operator];
   if (!cur || cur.auto) return state.frame;
-  const ct = timingOf(ctx, cur.skill);
-  return Math.max(state.frame, Math.min(actionFrame(cur, ct.durationFrames), actionFrame(cur, exclusiveOf(ct, cur))));
+  return comesTo(state, operator, cur, state.frame)(freeAt(ctx, cur));
 }
 
 /**
@@ -201,15 +208,17 @@ function actionGate(ctx: TimelineContext, st: TimelineState, operator: string, s
   const cur = st.acting[operator]?.auto ? undefined : st.acting[operator];
   if (cur) {
     const ct = timingOf(ctx, cur.skill);
-    const at = (x: number) => actionFrame(cur, x);
-    const options = [Math.max(frame, at(ct.durationFrames)), Math.max(frame, at(exclusiveOf(ct, cur)))];
+    const comes = comesTo(st, operator, cur, frame);
+    const options = [comes(freeAt(ctx, cur))];
     if (priorityOf(nt) > priorityOf(ct)) options.push(frame);
     ct.windows.forEach((w, i) => {
       // A conditional window only if its kit condition held at the cast; only from the first frame the playhead plays.
       // An entry naming another operator's skill opens nothing (Mi Fu's dive landing lists Ember's attack1: a data quirk).
       if (!w.skills.includes(skillId) || (w.conditional && !cur.windows?.includes(i))) return;
       const from = windowReached(cur, w.from, w.to);
-      if (from !== null && Math.max(frame, at(from)) <= at(w.to)) options.push(Math.max(frame, at(from)));
+      if (from === null) return;
+      const open = comes(from);
+      if (skillFrameAt(st, operator, cur, open) <= w.to) options.push(open);
     });
     frame = Math.min(...options);
     // Frozen in its own hit-stop, the operator casts nothing before its end: in the development logs 4 of the 87 battle
@@ -306,13 +315,12 @@ export function ownHitsLanded(st: TimelineState, operator: string): number {
   // What a jump still due on the cast will skip never happens, so nothing waits for it either (batch 3 S2: Wulfgard's plain
   // battle skill launches no frame-141 shot past its 117 → 247 jump).
   const skipped = next !== null ? skippedByJumps(st, operator, cast) : undefined;
-  // A detached hit is the cast's own until its launch: interrupting before it would cancel it (one on its way from frame 0 waits for nothing).
+  // A detached hit is the cast's own until its launch: interrupting before it would cancel it.
   for (const x of st.scheduled) {
     if (!ofCast(x, operator, cast)) continue;
-    let f: number | null = null;
-    if (x.kind === "hit") f = castBound(x);
-    else if (x.kind === "action" && (x.awaited || x.launchAt !== undefined)) f = x.launchAt ?? x.frame;
-    if (f !== null && f <= until && !(skipped !== undefined && skipped(f))) last = Math.max(last, f);
+    if (x.kind !== "hit" && !(x.kind === "action" && (x.awaited || x.launchAt !== undefined))) continue;
+    const f = castBound(x);
+    if (f <= until && !(skipped !== undefined && skipped(f))) last = Math.max(last, f);
   }
   ownHitsLandedCache.set(st, { operator, frame: last });
   return last;
@@ -341,8 +349,8 @@ export function playheadOf(cur: Acting, frame: number): number {
  * Whether an attack on the operator now would set off its current skill's counter: an `attacked` trigger with a
  * `jump` of this skill in range, or a range of the skill the operator doesn't dodge in (KitSkill.noDodge).
  */
-export function counters(ctx: TimelineContext, operator: string, cur: Acting, frame: number): boolean {
-  const p = playheadOf(cur, frame);
+export function counters(ctx: TimelineContext, st: TimelineState, operator: string, cur: Acting, frame: number): boolean {
+  const p = skillFrameAt(st, operator, cur, frame);
   const guard = ctx.kits.get(operator)?.skills.find((s) => s.skillId === cur.skill)?.noDodge;
   if (guard && p >= guard[0] && p < guard[1]) return true;
   return (ctx.kits.get(operator)?.triggers ?? []).some(
@@ -361,13 +369,13 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
   const cur = state.acting[operator];
   if (!cur || cur.auto) return { frame, words: "no running action of its own holds it" };
   const [ct, nt] = [timingOf(ctx, cur.skill), timingOf(ctx, skillId)];
-  const at = (x: number) => actionFrame(cur, x);
+  const comes = comesTo(state, operator, cur, frame);
   const ex = exclusiveOf(ct, cur);
   const [pn, pc] = [priorityOf(nt), priorityOf(ct)];
   const rank = `priority ${pn} (skillSpecification ${nt.specification}) against its ${pc} (${ct.specification})`;
   const options: { frame: number; words: string }[] = [
-    { frame: Math.max(frame, at(ct.durationFrames)), words: `${cur.skill}'s end (its frame ${ct.durationFrames})` },
-    { frame: Math.max(frame, at(ex)), words: `${cur.skill}'s uncuttable frames to its frame ${ex}${ex !== ct.exclusiveFrames ? ` (a MarkCanInterrupt; exclusiveFrame ${ct.exclusiveFrames})` : ""}, ${rank}` },
+    { frame: comes(ct.durationFrames), words: `${cur.skill}'s end (its frame ${ct.durationFrames})` },
+    { frame: comes(ex), words: `${cur.skill}'s uncuttable frames to its frame ${ex}${ex !== ct.exclusiveFrames ? ` (a MarkCanInterrupt; exclusiveFrame ${ct.exclusiveFrames})` : ""}, ${rank}` },
   ];
   if (pn > pc) options.push({ frame, words: `its ${rank}: it outranks the running action` });
   ct.windows.forEach((w, i) => {
@@ -377,7 +385,9 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
       return;
     }
     const from = windowReached(cur, w.from, w.to);
-    if (from !== null && Math.max(frame, at(from)) <= at(w.to)) options.push({ frame: Math.max(frame, at(from)), words: `window ${i} of ${cur.skill} (its frames ${w.from}–${w.to})` });
+    if (from === null) return;
+    const open = comes(from);
+    if (skillFrameAt(state, operator, cur, open) <= w.to) options.push({ frame: open, words: `window ${i} of ${cur.skill} (its frames ${w.from}–${w.to})` });
   });
   const best = options.reduce((a, b) => (b.frame < a.frame ? b : a));
   const kind = kitSkill(ctx, operator, skillId).kind;
@@ -488,25 +498,36 @@ function ownSlowdownWords(t: SkillTiming, late: number): string {
 }
 
 /**
- * What the stops running at a frame are still to take from an operator's action. A stop moves the action's start and the
- * jumps it took by all it takes at once, so its playhead falls back and climbs again: the frame it really is on is the
- * playhead this much later (round 129).
+ * The frame of its skill an operator's action is on. A stop moves the action's start and the jumps it took by all it
+ * takes at once, so its playhead falls back and climbs again: where the action really is, is the playhead as much later
+ * as the running stops are still to take (round 129; every question about now asks this one since round 134). Its own
+ * hit-stop isn't among them: while one runs only an ultimate starts, whatever the frame (actionGate).
  */
-export function stillHeld(st: TimelineState, operator: string, cur: Acting, frame: number): number {
-  return Math.round(stillToTake(st.slowdowns, operator, cur.cast ?? -1, frame));
+export function skillFrameAt(st: TimelineState, operator: string, cur: Acting, frame: number): number {
+  return playheadOf(cur, frame + Math.round(stillToTake(st.slowdowns, operator, cur.cast ?? -1, frame)));
 }
 
-/**
- * The first frame from `frame` on outside a channel of an operator's action (stillHeld). An action's own hit-stop isn't among them, which only an ultimate cuts short: of the skills with
- * such a channel only ultimates have one (tests/skill-timing-data.test.ts).
- */
-export function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: { readonly from: number; readonly to: number }, frame: number): number {
-  for (let f = frame; ; f++) {
-    const still = stillHeld(st, operator, cur, f);
-    const at = playheadOf(cur, f + still);
-    if (at < channel.from || at >= channel.to) return f;
-    if (still === 0) return actionFrame(cur, channel.to);
-  }
+/** When an operator's action comes to a frame of its skill, asked at `frame`: at once where it has come to it already. */
+export function comesTo(st: TimelineState, operator: string, cur: Acting, frame: number): (x: number) => number {
+  const now = skillFrameAt(st, operator, cur, frame);
+  const held = st.slowdowns.some((s) => s.start + s.scales.length > frame);
+  return (x) => {
+    if (now >= x) return frame;
+    let after = actionFrame(cur, x);
+    if (!held) return after;
+    // In a slow-down it may come to it before the whole of that is taken; it never falls back from it.
+    for (let before = frame; after - before > 1; ) {
+      const f = Math.floor((before + after) / 2);
+      if (skillFrameAt(st, operator, cur, f) >= x) after = f;
+      else before = f;
+    }
+    return after;
+  };
+}
+
+/** The first frame from `frame` on outside a channel of an operator's action. */
+function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: { readonly from: number; readonly to: number }, frame: number): number {
+  return skillFrameAt(st, operator, cur, frame) < channel.from ? frame : comesTo(st, operator, cur, frame)(channel.to);
 }
 
 /**
@@ -519,7 +540,9 @@ export function afterCantCast(ctx: TimelineContext, state: TimelineState, operat
   if (!cur || cur.auto) return frame;
   const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
   let f = frame;
-  for (const c of [...timingOf(ctx, cur.skill).channels].sort((a, b) => a.from - b.from)) if (c.cantCastSkill && !(through && c.finisher)) f = pastChannel(state, operator, cur, c, f);
+  for (const c of [...timingOf(ctx, cur.skill).channels].sort((a, b) => a.from - b.from)) {
+    if (c.cantCastSkill && !(through && c.finisher)) f = pastChannel(state, operator, cur, c, f);
+  }
   return f;
 }
 

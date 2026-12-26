@@ -422,10 +422,10 @@ function cooldownOver(names: Names, { now, buffs }: CoreState, over: number, ski
   return atThisSpeed <= ends ? atThisSpeed : over - faster.by * (ends - now);
 }
 
-/** Amounts with a name each, those of one name added up; none of 0. */
+/** Amounts with a name each, those of one name added up; none of 0, nor of what rounding leaves of one (an energy cost paid back to the bar). */
 function together(amounts: readonly (readonly [from: string, amount: number])[]): [string, number][] {
   const sums = new Map<string, number>();
-  for (const [from, amount] of amounts) if (amount !== 0) sums.set(from, (sums.get(from) ?? 0) + amount);
+  for (const [from, amount] of amounts) if (Math.abs(amount) > 1e-9) sums.set(from, (sums.get(from) ?? 0) + amount);
   return [...sums].sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
