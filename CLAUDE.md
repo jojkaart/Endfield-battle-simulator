@@ -1839,7 +1839,8 @@ complex to verify"):
   another file (copy-outputs.ts bringBack, round 84); many short jobs from
   one call: `with-lock --each <file> --name <prefix>`, a command a line,
   each its own ticket and log, the next queued when the one before has its
-  turn; it ends `partial` before the 2 h limit, and `--from <n>` runs what is
+  turn, `--lanes <n>`: at most n at once, where a brief gives lanes; it ends
+  `partial` before the 2 h limit, and `--from <n>` runs what is
   left (lock-each.ts); `--history [hours]`: what the queue's waits were spent
   behind; `--by-kind`: by waiter kind and the kind running meanwhile;
   `--kind single` for a single-threaded job: up to three run
