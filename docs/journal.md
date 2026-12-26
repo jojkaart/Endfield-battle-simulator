@@ -4,9 +4,32 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 499 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 500 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 145: a stop that stops, and gaps no page should rank
+
+Goal: the three points of round 141's friction report.
+
+- **A stopped job ends with all it started.** The signal went to the direct child alone, `flock` or npx, and what that had
+  started went on without a ticket. scripts/stop-started.ts now finds every process under the stopped one, holds them still
+  until the list is whole, sends SIGTERM to each and waits for their ends; what is left after 5 s is killed. with-lock and
+  every job with a done line (premerge, smoke, snapshots: those that hold the lock over several steps) use it, and the
+  ticket goes only then.
+- **Why that and not a lock held while something runs:** Node doesn't hand the locked file on to what it starts, so under
+  npm or vitest the lock would have been free with half of the job running. And whoever stops a job wants it gone.
+- **Tried** on queue files of their own: `npm run efsim` in a guided search, the same in a copy (`--at`), `npx vitest` while
+  it built the core with cargo (16 processes), smoke, and a shell that ignores SIGTERM (gone after 5.1 s). Each time nothing
+  was left and the locks were free. Two tests hold it; both fail on the code before.
+- **What it can't do:** a with-lock ended by SIGKILL stops nothing, as before. The lock then stays held while its command
+  runs, though its ticket is gone.
+- **`with-lock --each --lanes <n>`** runs at most n of its lines at once.
+- **The team pages' script names the gaps no words should rank**, after a fill and with `--check`: between two teams, within
+  `marginFor`, a table's rows included. Today 21, eight on Ink Melt's page and 13 on Mimino's. It doesn't see a gap between
+  two pages.
+
+Dropped: `flock --no-fork`, the report's own suggestion. It reaches the command itself, and nothing the command started.
 
 ## 2026-12-26: Round 141: how much of a search's result is luck
 
@@ -362,39 +385,3 @@ ones with the one press left out that no longer starts, so those stay.
 
 **Left.** Pogranichnik's and Perlica's lists for Mimino's slot are of round 126, before
 today's search; `efsim slot` would say who is really behind Arcane.
-
-## 2026-12-26: Round 133: one friction backlog of 16 points, a roadmap of one screen
-
-**Goal:** the paperwork of round 133, docs only: docs/friction/ held 16 files with
-107 numbered points, and docs/roadmap.md, which every agent reads first, was 51 KB
-of "one screen".
-
-**Friction.** Each point was checked against the commits and the code. 58 were done,
-most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](friction-done/2026-12-26-backlog-after-round-133.md), for one
-change often settles several; 19 are dropped, each with its reason; one was done in
-part and one is no longer needed. The 16 files are in docs/friction-done/ with their
-outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
-them. How it was decided:
-
-- A point goes in only if it saves clearly more than it costs, or keeps a wrong number
-  from passing (the owner: complexity has to have a useful purpose). What was hit once
-  and costs a tool to prevent is dropped, not parked; nothing is parked any more.
-- The order is by worth: 1 to 9 are about numbers that can be wrong or misread without
-  a word, the first of them `with-lock --at`, which leaves a scenario's zero-energy file
-  behind and plays one start of two.
-
-**Roadmap.** Now 68 lines: what runs, ten steps in the order of the owner's focus, what
-waits for the owner. The log check on the new core is first (the finest check should
-judge the core we use, and every rule is written twice until then), then what a failed
-dodge costs and the one rule for what a stop holds, for rules come before lists and
-lists before pages. [roadmap-details.md](roadmap-details.md) went from 89 to 15 KB:
-it holds the open leads in the same order and links to the sections of
-open-problems.md for the log's own errors. What was done is out, the journal has it;
-the old text is `git show d4b2a98d:docs/roadmap-details.md`.
-
-**Problems:** the draft of `friction.ts outcomes` read the digits of dates in a From
-line that names several reports as point numbers, so the outcomes were written by hand.
-It is in no backlog: once, and the draft is read anyway.
-
-**Next:** the roadmap's steps; the backlog's points 1 and 2 are small and first.

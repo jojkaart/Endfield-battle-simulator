@@ -333,7 +333,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   (scripts/lock-each.ts; round 84, the round-80-slot-swap report point 5:
   27 one-minute searches were 27 calls paced by hand); past 110 min it queues
   no further line, ends `partial` and names the first line left, where the
-  same call with `--from <n>` goes on (round 110, the round-88-casual-lists report point 4: the Bash tool's
+  same call with `--from <n>` goes on; `--lanes <n>` keeps it to n at once,
+  for a brief that gives an agent one lane (round 110, the round-88-casual-lists report point 4: the Bash tool's
   2 h limit killed chains with a half-hour search running). A plain with-lock command says at queue time, when a wait
   is expected, that it reads the tree when its turn comes. `npm run
   bench -- --lock --at <A> "<cmd>" --at <B> "<cmd>"` is a paired A/B of
@@ -1002,7 +1003,8 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   Since round 10 premerge and snapshots are TypeScript throughout
   (scripts/premerge.ts with its preconditions, scripts/snapshots.ts;
   `doneJob` runs every step as a child it can stop): on a signal the running
-  step gets TERM and up to 5 s to end, then the job's cleanups run
+  step and all it started get TERM and up to 5 s to end, else KILL
+  (scripts/stop-started.ts, with-lock's too), then the job's cleanups run
   (snapshots puts its files back) and the `killed` line follows. No shell
   script holds logic: a tracked `.sh` is one `exec node <script>.ts` line
   (scripts/premerge.sh for habits, .claude/hooks/session-start.sh for the
