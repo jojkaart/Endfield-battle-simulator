@@ -4,7 +4,7 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 496 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 497 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
 
@@ -46,6 +46,38 @@ squad_atk is no state a player sees. It takes only shown ones.
 **Not built.** Copies without CLAUDE.md (their suite's link checks read it),
 `refresh --from-copy`, a "cuts" column for the ladder (a rung that cuts more
 isn't on it) or for `rules <a> <b>`.
+
+## 2026-12-26: Round 140, B: a broken timeline taken from the team's lists, a page filled only where it changed
+
+**Goal:** the friction points of rounds 134 to 139 on examples, team pages and
+documents, each the simplest thing that settles it.
+
+- **`efsim repair` plays the team's rule lists too** (16 seeds, three reactions) and
+  keeps the best run where a repaired timeline deals less, or where one that still
+  plays deals over 1% less. The probe that did this apart is gone. Over the examples
+  with a list it raised three 60 s timelines: Ink Melt from zero +20.7%,
+  Typhoeus-Perlica +2.1%, from zero +7.1%. The two Estella ones gain under 1% and
+  Ink Melt's full one is better than its list's: left.
+- **`gamedata find` says what is near** where it finds nothing: how many there are
+  without the filters, or the types with that text in their name; a field asked for
+  is printed whatever it holds. "None" had been taken for an answer.
+- **A page's fill plays only new cases.** What a case came to is kept in measure's
+  answer cache, under all code of packages/, the data, and the case's list, team,
+  player and seeds. Any edit of code voids all of it: judging which edit matters
+  would be the way to a wrong "still today's". Typhoeus-Perlica's page: 5 min 12 s,
+  then 2 s. A 60 s total is played, not read from a snapshot that may be old
+  (round 135: old totals written into the Estella page).
+- **A fill says first** when the branch moves fights and test files have no pass at
+  the code it plays, and goes on. docs/review.md names where fixes start again.
+- **Documents:** a prototype's worse cases in a plan, where two plays of one fight
+  part, what the logs say of the order inside a frame, `efsim slot` after a changed
+  build.
+
+**Not done:** of round 135's point 6 only what `repair` brings. A found list's
+`$schema` path and its old "Found by" sentence are written in guided.ts and rules.ts
+of the CLI, the other agent's files this round. Nor does snapshots:update's
+preflight ask for the suites' pass (round 134's point 4): the fill is the long run,
+and a second place to say it would only repeat it.
 
 ## 2026-12-26: Round 139: what is made while a stop runs waits out its rest
 
@@ -423,44 +455,3 @@ cache's key and data fetched later (127).
 
 **Dead ends:** the first rule for the probes' data took "." and "/" for places (100 files). A test's path string as a file
 instead of a module: 72 → 71 files, no seconds.
-
-## 2026-12-25: All four ultimates together beside Gilberta: free efficiency pays, gear can't give it
-
-**Goal:** the owner's question whether Si's, Gilberta's, Akekuri's and Rossi's
-ultimates belong in one window, and then whether gear could bring them ready
-together ("Test synced ultimates"). With the gear as it is, waiting costs (the entry
-of the fast lists, the same day).
-
-**Free Ultimate Gain Efficiency** (`scripts/probes/gear/ultimate-window.ts`; 96 seeds
-from 40001, both starts, against today's team and list). The lists beside the probe's
-own: the team's list with its ultimate rules replaced by "all four ready: Gilberta's,
-Si's, Akekuri's" (or Si's, Gilberta's, Akekuri's) and "Rossi's ready and the other
-three bars under half: Rossi's". Akekuri's right before Rossi's was better in every
-setup than Gilberta's there.
-
-| Lines given for nothing | casual: today's list | casual: all four | at 0.3 s: today's list | at 0.3 s: all four |
-|---|---|---|---|---|
-| none | 75,535 | −3.1% ± 0.8 | 95,661 | about −10% (24 seeds) |
-| Si +1, Akekuri +1 | +2.7% ± 0.7 | +2.3% ± 0.8 | −3.2% ± 0.4 | −3.3% ± 0.3 |
-| Si +2, Akekuri +2 | +5.4% ± 0.9 | **+10.4% ± 0.9** | +0.1% ± 0.3 | **+3.8% ± 0.4** |
-| Si +2.4 or 2.9, Akekuri +3.3: every bar in Rossi's time | +7.1% ± 0.8 | **+12.7% ± 0.8** | −7.2% ± 0.4 | **+5.6% ± 0.4** |
-| Si alone, +2.5 | +3.3% ± 0.8 | three together, Akekuri's when ready: +5.7% ± 0.7 | +1.8% ± 0.4 | worse than today's list |
-
-**Real gear** (`team-gear.ts`, Gilberta's, Si's, Akekuri's before Rossi's, 2,160 teams
-and lists, 256 seeds from 60001). The best gear for a list that waits comes to +1.5%
-± 0.4 casual and −5.0% ± 0.2 at 0.3 s; the best for today's list to +6.8% ± 0.4 and
-+4.8% ± 0.0. The reason is Akekuri: her gear has 2.9 lines of efficiency already, the most
-that keeps Frontiers, and the loadouts with more lose 3% and up. Si has 1.0 and could
-have 3.6 for −0.6% ± 0.7 at 0.3 s. No weapon was tried on either.
-
-**A find beside it:** Si in MI Security (Overalls, Hands PPE, Armband) with the LYNX
-Slab. Against the advised AIC Fieldwork set, 192 seeds from 500001: beside Gilberta
-+2.6% ± 0.5 casual, +0.7% ± 0.4 as in the logs, −4.2% ± 0.3 for the six fast rules;
-beside Mimino −4.1% ± 0.5 casual. The advice stays: AIC Fieldwork is the one that is
-good everywhere. Rossi's Redeemer Gloves for hers are within 0.6% either way.
-
-**Limits:** team-gear.ts keeps five loadouts an operator, chosen alone and with
-today's list, which doesn't favour efficiency; the lists that wait weren't searched.
-
-**Next:** worth another look when an operator, a weapon or a set gives Akekuri or the
-team Ultimate Gain Efficiency: two lines each on Si and Akekuri is what it takes.

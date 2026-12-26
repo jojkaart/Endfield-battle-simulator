@@ -3,7 +3,9 @@
 // round-126-lists-and-pages report points 1 and 8). The words are the page's own, and so is every number without a marker.
 //
 // Usage: node scripts/team-pages.ts [<page>…]    play the named pages, or without a name those that are behind; background mode, some
-//                                                minutes a page in one thread; a page is written once all its cases are played, and
+//                                                minutes a page in one thread, less where an earlier fill of the same code has
+//                                                played a case (EFSIM_NO_ANSWER_CACHE=1 plays them all); a page is written once it
+//                                                has all its cases, and
 //                                                what to read again is printed: each number that the words around it may no longer
 //                                                fit, each list that is another than the page described, rows of a table that have
 //                                                changed places, lists that lost over 1% and may be worth another search
@@ -17,7 +19,7 @@
 //   <case> <player> <Operator> own        the operator's share of the damage, by who hit                 0.0%
 //   <case> <player> <Operator> credited   the same by who is responsible (rules --contribution)          0.0%
 //   <case> <player> SP                    the team's SP a second                                         0.0
-//   <example> 60s                         examples/<example>.scenario.json's timeline (tests/snapshots)  1,000
+//   <example> 60s                         examples/<example>.scenario.json's timeline                    1,000
 // <player>: casual, logs or tight, or a reaction in seconds (0.45) for the player who takes it for everything. The .forms
 // file says the seeds, the shares' and the SP's under the name `shares`. The page's first line, a comment too, says the
 // commit and the seeds, and what the numbers are made of, for --check.
@@ -30,8 +32,9 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
-import { learnability, pairedGain, PLAYER_PROFILES, POLICY_REACTION_SECONDS, rulesFight, startsObjective, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
+import { learnability, pairedGain, PLAYER_PROFILES, POLICY_REACTION_SECONDS, rulesFight, simulate, startsObjective, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { compileFight, compileRules } from "@efsim/lean";
+import { answerCache, treeCodeKey, type AnswerCache } from "../packages/logs/src/answercache.ts";
 import { formRow, isReaction, readForms, type Form, type Seeds } from "../packages/cli/src/forms.ts";
 import { ruleListDiff } from "../packages/cli/src/guided.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
@@ -40,7 +43,11 @@ import { CorePlayer, withReportCrits, type ListRun } from "../packages/cli/src/r
 import { contributionRecord, readRuleList } from "../packages/cli/src/rules.ts";
 import { scenarioFile } from "../packages/cli/src/simulate.ts";
 import { ROOT } from "./accuracy.ts";
+import { snapshotCommit } from "./at-commit.ts";
 import { doneJob } from "./done-line.ts";
+import { fileReuse } from "./premerge.ts";
+import { BOTH_SUITES, movesFights } from "./smoke.ts";
+import { mainMergeBase } from "./test-inputs.ts";
 import { printHelp } from "./usage.ts";
 
 const PAGES = "docs/teams";
@@ -221,9 +228,13 @@ export class TeamPage {
   private readonly markers: Marker[] = [];
   /** What was played, by case, player and seeds: each start's runs. */
   private readonly kept = new Map<string, unknown>();
+  /** What earlier fills have played with this very code and data (answercache.ts: any other makes it empty). */
+  private readonly earlier: AnswerCache | undefined;
+  private asEarlier = 0;
 
   /** Throws where the page's markers and its cases don't fit each other. */
-  constructor(data: GameData, core: CorePlayer, coreMade: string, name: string, folder = PAGES) {
+  constructor(data: GameData, core: CorePlayer, coreMade: string, name: string, folder = PAGES, earlier?: AnswerCache) {
+    this.earlier = earlier;
     this.data = data;
     this.core = core;
     this.coreMade = coreMade;
@@ -321,29 +332,39 @@ export class TeamPage {
 
   /** A number no fight is played for; undefined: one of the others. */
   private unplayed({ kind, of }: Marker): string | undefined {
-    if (kind === "60s") return total60(of);
+    if (kind === "60s") return total60(this.data, of);
     if (kind === "complexity") return String(learnability(this.case(of).list).complexity);
     return kind === "rules" ? String(this.case(of).list.rules.length) : undefined;
   }
 
-  private runs(name: string, player: string, seeds: Seeds, contribution = false): ListRun[][] {
-    const { list, fights } = this.case(name);
-    const as = playerOf(player) as NonNullable<ReturnType<typeof playerOf>>;
-    return fights.map((scenario) => this.core.runs({ scenario, list, seeds: seeds.count, firstSeed: seeds.first, contribution, ...as }));
-  }
-
-  private keep<T>(key: string, made: () => T): T {
+  /** What `told` makes of a case's runs, played once: by what `key` calls it here, and by all it is made of between fills. */
+  private keep<T>(key: string, name: string, player: string, seeds: Seeds, contribution: boolean, told: (perStart: ListRun[][]) => T): T {
     if (!this.kept.has(key)) {
-      const from = performance.now();
-      this.kept.set(key, made());
-      process.stderr.write(`team-pages: ${this.name}: ${key} (${((performance.now() - from) / 1000).toFixed(1)} s)\n`);
+      const { list, fights } = this.case(name);
+      const as = playerOf(player) as NonNullable<ReturnType<typeof playerOf>>;
+      // With the cache's own key, of all code under packages/ and the game data, this is everything the runs depend on.
+      const asked = createHash("sha256").update(JSON.stringify([readFileSync(fileURLToPath(import.meta.url), "utf8"), listText(list), fights, as, seeds, contribution])).digest("hex");
+      const job = { key: asked, what: "team-page" };
+      let answer = this.earlier?.get(job) as T | undefined;
+      if (answer === undefined) {
+        const from = performance.now();
+        answer = told(fights.map((scenario) => this.core.runs({ scenario, list, seeds: seeds.count, firstSeed: seeds.first, contribution, ...as })));
+        this.earlier?.put(job, answer);
+        process.stderr.write(`team-pages: ${this.name}: ${key} (${((performance.now() - from) / 1000).toFixed(1)} s)\n`);
+      } else this.asEarlier++;
+      this.kept.set(key, answer);
     }
     return this.kept.get(key) as T;
   }
 
+  /** What wasn't played again, if anything. */
+  earlierWords(): string {
+    return this.asEarlier > 0 ? ` (${this.asEarlier} of ${this.kept.size} cases as an earlier fill played them, with the same code, data, list, team, player and seeds)` : "";
+  }
+
   /** Per seed, the DPS of one start or of both together. */
   private dps(name: string, player: string, seeds: Seeds, start: number | undefined): readonly number[] {
-    const perStart = this.keep(`${name} ${player}, ${seeds.count} seeds from ${seeds.first}`, () => this.runs(name, player, seeds).map((runs) => runs.map((run) => run.dps)));
+    const perStart = this.keep(`${name} ${player}, ${seeds.count} seeds from ${seeds.first}`, name, player, seeds, false, (each) => each.map((runs) => runs.map((run) => run.dps)));
     return start === undefined ? startsObjective(perStart) : (perStart[start] as number[]);
   }
 
@@ -354,8 +375,8 @@ export class TeamPage {
 
   /** Who did the damage and who is responsible for it, over both starts. */
   private shares(name: string, player: string): ReturnType<typeof contributionRecord> {
-    return this.keep(`${name} ${player}, shares`, () => {
-      const runs = this.runs(name, player, this.seeds(this.case(name), "shares"), true).flat();
+    return this.keep(`${name} ${player}, shares`, name, player, this.seeds(this.case(name), "shares"), true, (each) => {
+      const runs = each.flat();
       return contributionRecord(this.data, runs.map((run) => run.contribution as NonNullable<ListRun["contribution"]>), runs.map((run) => run.perOperator));
     });
   }
@@ -394,7 +415,8 @@ export class TeamPage {
         const changed = ruleListDiff(this.data, bare(`${since}:${file}`), bare(file));
         return changed.length > 0 ? [[file, changed]] : [];
       } catch (error) {
-        return [[file, [(error as Error).message]]];
+        const { message } = error as Error;
+        return [[file, [message.includes(` has no ${file}`) ? "new" : message]]];
       }
     }));
   }
@@ -432,14 +454,13 @@ export class TeamPage {
 const textOf = ({ kind, of, other, player, start, operator }: Marker): string =>
   [other === undefined ? of : `${of}/${other}`, player, start === undefined ? undefined : STARTS[start], operator, ["dps", "gain"].includes(kind) ? undefined : kind].filter((word) => word !== undefined).join(" ");
 
-let examples: Readonly<Record<string, { readonly total: number }>> | undefined;
+const timelines = new Map<string, string>();
 
-/** An example's damage in its own timeline, the snapshots' (npm run snapshots:update). */
-function total60(example: string): string {
-  examples ??= JSON.parse(readFileSync(join(ROOT, "tests/snapshots/examples.json"), "utf8")) as NonNullable<typeof examples>;
-  const played = examples[`${example}.scenario.json`];
-  if (!played) throw new Error(`tests/snapshots/examples.json has no ${example}`);
-  return whole(played.total);
+/** An example's damage in its own timeline, played: a snapshot not yet updated once gave a page the old one. */
+function total60(data: GameData, example: string): string {
+  const total = timelines.get(example) ?? whole(simulate(data, readScenario(join(ROOT, "examples", `${example}.scenario.json`))).total);
+  timelines.set(example, total);
+  return total;
 }
 
 export function pageNames(asked: readonly string[]): string[] {
@@ -447,6 +468,26 @@ export function pageNames(asked: readonly string[]): string[] {
   const unknown = asked.filter((name) => !all.includes(name));
   if (unknown.length > 0) throw new Error(`no page ${unknown.join(", ")} (${all.join(", ")})`);
   return asked.length > 0 ? [...asked] : all;
+}
+
+/**
+ * Before a fill: whether the change it is for has been through both suites. Twice the pages were filled before a test
+ * then failed (rounds 134 and 139). `changed`: since the merge base with main; `unpassed`: the test files that play
+ * fights and have no pass at this code.
+ */
+export function untestedLine(changed: readonly string[], unpassed: () => number): string | undefined {
+  if (!changed.some(movesFights)) return undefined;
+  const files = unpassed();
+  return files > 0 ? `team-pages: ${files} test file(s) that play fights have no pass at this code, and one that fails may make these numbers void: ${BOTH_SUITES} comes first. Filling all the same` : undefined;
+}
+
+/** The files changed since the merge base with main, committed or not. */
+const changedFiles = () => spawnSync("git", ["diff", "--name-only", mainMergeBase()], { cwd: ROOT, encoding: "utf8" }).stdout.split("\n");
+
+/** The test files that play fights and have no pass with the files as they are, uncommitted ones too. */
+function unpassedTests(): number {
+  const { commit } = snapshotCommit(ROOT, { quiet: true });
+  return (["test", "logs"] as const).flatMap((suite) => fileReuse(suite, ROOT, commit)?.todo ?? []).filter(({ closure }) => closure.some(movesFights)).length;
 }
 
 function check(asked: readonly string[]): boolean {
@@ -467,16 +508,23 @@ function check(asked: readonly string[]): boolean {
 }
 
 function fill(asked: readonly string[]): void {
+  // Whatever is kept goes by the code as it is now, so that has to be the code that plays: read before anything is loaded.
+  const [now, earlier] = [treeCodeKey(ROOT), answerCache(ROOT, {})];
+  const untested = untestedLine(changedFiles(), unpassedTests);
+  if (untested) console.log(untested);
   const data = loadGameData();
   const core = new CorePlayer(data);
+  // Any fight loads the core.
+  core.rotationDamage(readScenario(join(ROOT, "examples/ink-melt.scenario.json")));
   const coreMade = coreHash();
+  if (treeCodeKey(ROOT) !== now) throw new Error("the code was changed while it was loaded: start again");
   // A page filled just before, or a doc being written, is no change of the code.
   const code = codeProvenance(ROOT, ["packages", "examples", "scripts/team-pages.ts"]);
   for (const name of pageNames(asked)) {
-    const page = new TeamPage(data, core, coreMade, name);
+    const page = new TeamPage(data, core, coreMade, name, PAGES, earlier);
     const text = page.filled(code, asked.length > 0);
     const again = text === page.text ? [] : page.write(text);
-    console.log(`team-pages: ${name}: ${text === page.text ? "nothing to change" : "written"}`);
+    console.log(`team-pages: ${name}: ${text === page.text ? "nothing to change" : "written"}${page.earlierWords()}`);
     for (const { what, lines } of again) console.log([`  ${what}:`, ...lines.map((line) => `    ${line}`)].join("\n"));
   }
 }

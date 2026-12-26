@@ -1,7 +1,7 @@
 // `efsim gamedata tree / who` (packages/cli/src/gamedata.ts): the compact tree of a raw data file and the reverse
 // index of who names a buff.
 import { describe, expect, it } from "vitest";
-import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActions, formatFound, formatHandlers, formatTargetedDilations, gamedataTree, parseJsonPath, renderTree, shortType, targetedDilations, whoMentions } from "../packages/cli/src/gamedata.ts";
+import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActions, formatFound, formatHandlers, formatTargetedDilations, gamedataTree, noneFound, parseJsonPath, renderTree, shortType, targetedDilations, whoMentions } from "../packages/cli/src/gamedata.ts";
 import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
 import { actionsOfType, buffActions, dilationCurve, loadEnemyAliases, loadGameData, type EnemyAlias } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
@@ -173,6 +173,20 @@ describe("finding actions by type", () => {
     expect(gamedataTree("buff_chr_0032_lizhiyan_combo_skill_seal")).toContain("abilityEvent 8 (owner defeated?)");
     // A buff's stacking type with the engine's reading of it (round 16, docs/game-data-format.md "stackingType readings").
     expect(gamedataTree("buff_chr_0032_lizhiyan_combo_skill_seal")).toMatch(/stackingType 0 \(instances add up/);
+  });
+
+  // Round 140 (the round-137-failed-dodge report point 1): each of these had read as "the data has none".
+  it("says what is near where it finds none, takes a file as it prints it, and shows a field asked for whatever it holds", () => {
+    expect(noneFound({ type: "SuperArmor" })).toMatch(/^0 actions of the type SuperArmor .*types whose name has it: .*SetSuperArmorAction \(\d+\)/);
+    expect(noneFound({ type: "NoSuchThing" })).toMatch(/no type's name has it either$/);
+    expect(noneFound({ type: "SetSuperArmor", file: "^no_such_file$", enabled: false })).toMatch(/^0 actions of the type SetSuperArmor with --file \^no_such_file\$; without it [1-9]\d* action\(s\) in \d+ file\(s\)$/);
+    const at = { type: "SetSuperArmor", file: "chr_0016_laevat_normal_skill$" };
+    expect(findActions(at).length).toBeGreaterThan(0);
+    const said = (fields: string[]) => formatFound(findActions({ ...at, fields }), { fields });
+    expect(formatFound(findActions(at))).toContain("superArmorValue: 30");
+    expect(said(["targetSettings"])).toMatch(/targetSettings \{"advancedDirection":/);
+    expect(said(["noSuchField"])).toContain("noSuchField (absent)");
+    expect(formatFound(findActions({ ...at, fields: ["priorityLevel"] }), { count: "priorityLevel" })).toMatch(/\d {2}priorityLevel 0$/);
   });
 
   // Round 21 (the target-statuses report point 3): an action under a disabled IfElseAction is switched off too.

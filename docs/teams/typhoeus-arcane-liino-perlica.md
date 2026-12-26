@@ -318,10 +318,9 @@ full energy and 60,287<!--casual casual zero--> from zero, the fast one 80,261<!
 *How they were found.* Seven searches (round 126), from the three lists there were and
 from forms by hand with an answer to the new rule, and some 60 by hand.
 
-The 60 s timelines in the scenario files (5,654,203<!--typhoeus-arcane-liino-perlica 60s--> full, 3,888,692<!--typhoeus-arcane-liino-perlica-zero 60s--> from
-zero) are the best of 48 runs of each of today's lists, not searched (after
-round 134's rule for cuts, which had left the ones before 13% and 5% lower; `node
-scripts/probes/planning/timeline-from-list.ts`).
+The 60 s timelines in the scenario files (5,774,376<!--typhoeus-arcane-liino-perlica 60s--> full, 4,164,037<!--typhoeus-arcane-liino-perlica-zero 60s--> from
+zero) are the best of 48 runs of each of today's lists, not searched
+(`efsim repair`).
 
 ## Who contributes what
 

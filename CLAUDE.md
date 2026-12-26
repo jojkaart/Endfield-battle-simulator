@@ -506,7 +506,8 @@ when a timeline/ or assumptions.ts change reaches the whole suite, at
 queue time; it also runs the tests that
 read a changed example by path, test-inputs.ts `--related`'s "by path"
 group: tests/team-order); an example that stops
-playing: `npm run -s efsim -- repair examples/<file> --write`
+playing: `npm run -s efsim -- repair examples/<file> --write`, which keeps
+the best run of the team's rule lists where that deals more
 (`simulate` and `repair` read `<ref>:examples/<file>`, its builds at
 that commit, under scratch/at-files/: an example's earlier version)
 (`--against <ref>`: each moved step at its start at <ref> first,
@@ -626,8 +627,9 @@ kits changed says so; rules.ts `exampleTeams`, which
 tests/policy-checks.test.ts and policy-stepping read too: a new team's
 steps are docs/design/rules.md "Adding an example team", round 71). The
 numbers of a page of docs/teams/ with a comment behind them are written by
-`node scripts/team-pages.ts [<page>…]` (background mode, 3 to 12 min a page,
-one thread, no lock) from the page's cases in `<page>.forms`, never by hand;
+`node scripts/team-pages.ts [<page>…]` (after `premerge --only test,logs`;
+background mode, 3 to 12 min a page after a change of code, else only its
+changed cases, one thread, no lock) from the page's cases in `<page>.forms`, never by hand;
 `--check` (seconds, premerge prints it) says which pages a changed list,
 build, kit, player or core left behind; after a round that changes one they
 are filled once, at its merge, and whoever fills them reads again what the
