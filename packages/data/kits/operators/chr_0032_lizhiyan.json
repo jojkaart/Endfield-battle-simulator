@@ -1327,6 +1327,8 @@
       "hits": [
         {
           "id": "touch",
+          "launch": 0,
+          "dataOverride": { "launch": "The data makes seal_total at 9. Only her own ultimate can cut the combo before 16, and in the logs the hit lands all the same, as the ultimate's stop ends: cut 0 to 7 frames after the combo's start in e82d (5.46 s), af7b (66.72 s) and db87 (11.52 s), 3 of 3 (round 134). Nothing in the data says why." },
           "label": "Tactical Doubles hit",
           "scale": [
             "atk_scale_touch"
