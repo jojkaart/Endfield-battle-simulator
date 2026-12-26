@@ -71,7 +71,7 @@ steps before and after): add its line to
 `scripts/probes/timing/flight-times.ts`, and
 
 - where casts of several logs agree on a flight, write the landing in
-  `frames` and the data's frame in `launch`, with `detached: true`, the
+  `frames`, with `detached: true` (the loader fills the data's `launch`), the
   hit's `events`, `element`, `factor` and `poise` (off the data's frame the
   loader fills none of them, and doesn't say so for all), `dataOverride.frames`
   with the reason, and the casts, logs, median and quarters in the note;

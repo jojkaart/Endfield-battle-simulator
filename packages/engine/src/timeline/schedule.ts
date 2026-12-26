@@ -193,12 +193,11 @@ export function onOperator(clock: Clock, operator: string): clock is Exclude<Clo
 }
 
 /**
- * The frame that decides what happens to an item of a cast when the cast is cut short or jumps: its launch, when it
- * has one (it's the cast's own until then), else its own frame; null when it's detached from the start (it goes on
- * whatever the cast does).
+ * The frame an item leaves its cast on, which decides what happens to it when the cast is cut short, jumps or is held
+ * by a hit-stop: its launch, else its own frame.
  */
-export function castBound(x: Scheduled): number | null {
-  return x.launchAt ?? (x.detached ? null : x.frame);
+export function castBound(x: Scheduled): number {
+  return x.launchAt ?? x.frame;
 }
 
 /**
@@ -226,7 +225,7 @@ export function shiftClock(list: readonly Scheduled[], on: (c: Clock, x: Schedul
  * (castBound past it); a jump on its timeline goes even at the frame (it would come after everything else there).
  */
 export function cancelCast(list: readonly Scheduled[], operator: string, index: number, frame: number, kept: (x: Scheduled) => boolean = () => false): readonly Scheduled[] {
-  return list.filter((x) => kept(x) || !(ofCast(x, operator, index) && (x.kind === "jump" || (x.frame > frame && (castBound(x) ?? -Infinity) > frame))));
+  return list.filter((x) => kept(x) || !(ofCast(x, operator, index) && (x.kind === "jump" || (x.frame > frame && castBound(x) > frame))));
 }
 
 /**
@@ -240,15 +239,14 @@ export function jumpCast(list: readonly Scheduled[], operator: string, index: nu
   return list.flatMap((x) => {
     if (x.pinned || !ofCast(x, operator, index)) return [x];
     if (skippedBy({ at, length: length + held }, x)) return [];
-    const bound = castBound(x);
-    if (bound === null || bound <= at) return [x];
+    if (castBound(x) <= at) return [x];
     return [{ ...x, frame: x.frame - length, ...(x.launchAt !== undefined ? { launchAt: x.launchAt - length } : {}) }];
   });
 }
 
 /**
  * Whether a jump at `at` that skips `length` frames of its cast's timeline skips an item of that cast: one bound to the
- * cast (castBound: a launched item by its launch, a detached one never) inside the skipped frames, after the jump's own
+ * cast (castBound: a launched item by its launch) inside the skipped frames, after the jump's own
  * frame (a jump comes after everything else in its frame). The one rule for what a jump skips (round 55, the
  * round-53-laevatain report point 3): jumpCast drops what it says, and the log check's replayCast judges a jump by the
  * logged landings it says (JUMPDROP) and a later jump by an earlier kept one. Until round 55 replayCast judged a landing
@@ -257,5 +255,5 @@ export function jumpCast(list: readonly Scheduled[], operator: string, index: nu
  */
 export function skippedBy(jump: { readonly at: number; readonly length: number }, x: Scheduled): boolean {
   const bound = castBound(x);
-  return bound !== null && bound > jump.at && bound < jump.at + jump.length;
+  return bound > jump.at && bound < jump.at + jump.length;
 }

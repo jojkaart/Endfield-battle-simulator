@@ -306,13 +306,12 @@ export function ownHitsLanded(st: TimelineState, operator: string): number {
   // What a jump still due on the cast will skip never happens, so nothing waits for it either (batch 3 S2: Wulfgard's plain
   // battle skill launches no frame-141 shot past its 117 → 247 jump).
   const skipped = next !== null ? skippedByJumps(st, operator, cast) : undefined;
-  // A detached hit is the cast's own until its launch: interrupting before it would cancel it (one on its way from frame 0 waits for nothing).
+  // A detached hit is the cast's own until its launch: interrupting before it would cancel it.
   for (const x of st.scheduled) {
     if (!ofCast(x, operator, cast)) continue;
-    let f: number | null = null;
-    if (x.kind === "hit") f = castBound(x);
-    else if (x.kind === "action" && (x.awaited || x.launchAt !== undefined)) f = x.launchAt ?? x.frame;
-    if (f !== null && f <= until && !(skipped !== undefined && skipped(f))) last = Math.max(last, f);
+    if (x.kind !== "hit" && !(x.kind === "action" && (x.awaited || x.launchAt !== undefined))) continue;
+    const f = castBound(x);
+    if (f <= until && !(skipped !== undefined && skipped(f))) last = Math.max(last, f);
   }
   ownHitsLandedCache.set(st, { operator, frame: last });
   return last;

@@ -300,7 +300,6 @@
           "poise": { "product": ["poise_2", 0.25] },
           "frames": [242],
           "launch": 230,
-          "detached": true,
           "energy": "usp_2",
           "sp": { "if": { "potentialAtLeast": 1 }, "then": "atb_return", "else": 0 },
           "events": ["chr_0028_wulfa_normal_skill_projhit5"],
@@ -308,9 +307,9 @@
           "dataOverride": { "frames": "The landing, not the launch at frame 230: the data has no speed for the projectile (see the note).", "energy": "The data's usp_2, at the landing instead of the launch; each projectile has it behind the wolf_timer gate, so the first to land gives it." },
           "note": "The flight is from the logs (round 129, scripts/probes/timing/flight-times.ts): 34 casts in 15 logs, counted from the Charge's first hit less the jump's 178 frames and the Lift's hit stop (4): medians 242.1, 242.5, 243.0 and 243.4 after the cast's start (quarters 238.6–243.3 to 240.6–246.2), 12 to 13 frames after the launch. Frame 37 JumpToAction → 215 when FollowAttackTrigger is set (jumps: judged at the cast as a forecast, then at frame 35 as the data does, trigger follow_attack_check: a Vulnerable stack added or expiring in those 35 frames flips it); frame 230 four LaunchProjectiles (projhit2–5), each atk_scale_3 × 0.25 Heat (damageType 2, mask 4352), poise_2 × 0.25. The first one to land (gate: buff_chr_0028_wulfa_normal_wolf_timer = 1, then finished) gives Rossi usp_2 and P1's atb_return (atbGainMethod 1: returned SP) and, with talent 1 (talent_1_x > 0.5), creates Razor Clawmark before its DamageAction. Landing order projhit5, projhit3, projhit4, projhit2 (wolf_1–4): the data has no flight times (the projectiles' definitions aren't in it), the logs show the order: {3, 5} at one logged ms and {2, 4} at the next where they split (2fd9, 3f78, 4e5e, d572), and within a ms the Wolven Blood layers each reads rise in that order wherever the values can read them (2fd9 43.68 / 44.34, 3f78 17.18, 4a64 18.78 / 61.13, 4e5e 13.31, 8f32 11.02, 9a80 10.84 s; scripts/probes/same-ms/wolves.ts)."
         },
-        { "id": "wolf_2", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "element": "fire", "factor": 0.25, "frames": [242], "launch": 230, "detached": true, "poise": { "product": ["poise_2", 0.25] }, "events": ["chr_0028_wulfa_normal_skill_projhit3"], "dataOverride": { "frames": "The landing, not the launch at frame 230: as the first projectile." } },
-        { "id": "wolf_3", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "element": "fire", "factor": 0.25, "frames": [243], "launch": 230, "detached": true, "poise": { "product": ["poise_2", 0.25] }, "events": ["chr_0028_wulfa_normal_skill_projhit4"], "dataOverride": { "frames": "The landing, not the launch at frame 230: as the first projectile." } },
-        { "id": "wolf_4", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "element": "fire", "factor": 0.25, "frames": [243], "launch": 230, "detached": true, "poise": { "product": ["poise_2", 0.25] }, "events": ["chr_0028_wulfa_normal_skill_projhit2"], "dataOverride": { "frames": "The landing, not the launch at frame 230: as the first projectile." } }
+        { "id": "wolf_2", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "element": "fire", "factor": 0.25, "frames": [242], "launch": 230, "poise": { "product": ["poise_2", 0.25] }, "events": ["chr_0028_wulfa_normal_skill_projhit3"], "dataOverride": { "frames": "The landing, not the launch at frame 230: as the first projectile." } },
+        { "id": "wolf_3", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "element": "fire", "factor": 0.25, "frames": [243], "launch": 230, "poise": { "product": ["poise_2", 0.25] }, "events": ["chr_0028_wulfa_normal_skill_projhit4"], "dataOverride": { "frames": "The landing, not the launch at frame 230: as the first projectile." } },
+        { "id": "wolf_4", "label": "Wolven Ambrage", "scale": ["atk_scale_3"], "element": "fire", "factor": 0.25, "frames": [243], "launch": 230, "poise": { "product": ["poise_2", 0.25] }, "events": ["chr_0028_wulfa_normal_skill_projhit2"], "dataOverride": { "frames": "The landing, not the launch at frame 230: as the first projectile." } }
       ]
     },
     {
@@ -327,7 +326,6 @@
           "label": "Sequence 1: afterhits",
           "scale": ["atk_scale"],
           "frames": [33, 37, 41],
-          "launch": 24,
           "note": "Frame 24: CreateBuff buff_chr_0028_wulfa_combo_2_damagewait (atk_scale_once = atk_scale × 0.1, trigger_times 3, damage_interval 0.125 s, after 0.3 s) → buff_chr_0028_wulfa_combo_2_damage: 3 ticks, landing even if the combo is cut (launch). kit-draft gives 7 landings (the template timeline, D7g); the log has 3 per cast."
         }
       ],

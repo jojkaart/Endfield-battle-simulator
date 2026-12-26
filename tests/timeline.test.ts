@@ -1463,7 +1463,7 @@ describe("timeline: ending an action; reaction hit filter", () => {
     const ctx = createContext(g, scenario([]));
     const s = advance(ctx, apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" }), 10);
     expect(s.acting[op]).toBeUndefined();
-    expect(s.scheduled.some((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && !h.detached)).toBe(false);
+    expect(s.scheduled.some((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && h.launchAt === undefined)).toBe(false);
     expect(earliestStart(ctx, s, { operator: op, skill: L + "attack1" })).toEqual({ frame: 10 });
     // The gate sees the end coming: from the cast itself, the next action may start when it's due.
     const cast = apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" });
@@ -1585,7 +1585,7 @@ describe("timeline: pass-3 gaps (set cooldowns, heal kinds, follow-ups, buffs be
     const left = (beside: boolean) => {
       const ctx = createContext(ultBeside(beside), { ...scenario([]), startStacks: { [op]: { melting_flame: 4 } } });
       const s = apply(ctx, apply(ctx, init(ctx), a("normal_skill")), a("ultimate_skill", 10));
-      return { acting: s.acting[op]?.skill, battleHits: s.scheduled.filter((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && !h.detached).length };
+      return { acting: s.acting[op]?.skill, battleHits: s.scheduled.filter((h) => h.kind === "hit" && h.skillId === L + "normal_skill" && h.launchAt === undefined).length };
     };
     expect(left(false)).toMatchObject({ acting: L + "ultimate_skill" });
     const kept = left(true);
@@ -1602,11 +1602,12 @@ describe("timeline: team energy at a skill's frames", () => {
     const s = apply(ctx, init(ctx), { operator: op, skill: L + "normal_skill" });
     expect(s.scheduled.filter((x) => x.kind === "energy").length).toBe(1);
     expect(apply(ctx, s, { operator: op, skill: L + "ultimate_skill", at: 10 }).scheduled.filter((x) => x.kind === "energy").length).toBe(0);
-    // A detached part (from an entity the skill left) stays.
-    const d: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills: kit.skills.map((x) => (x.skillId === L + "normal_skill" ? { ...x, teamEnergy: [{ frame: 50, ratio: 1, detached: true }] } : x)) } } } };
+    // A part from an entity the skill left stays once that is out.
+    const d: GameData = { ...data, kits: { ...data.kits, operators: { ...data.kits.operators, [op]: { ...kit, skills: kit.skills.map((x) => (x.skillId === L + "normal_skill" ? { ...x, teamEnergy: [{ frame: 50, ratio: 1, launch: 10 }] } : x)) } } } };
     const dctx = createContext(d, scenario([]));
     const ds = apply(dctx, init(dctx), { operator: op, skill: L + "normal_skill" });
-    expect(apply(dctx, ds, { operator: op, skill: L + "ultimate_skill", at: 10 }).scheduled.filter((x) => x.kind === "energy").length).toBe(1);
+    const leftAt = (at: number) => apply(dctx, ds, { operator: op, skill: L + "ultimate_skill", at }).scheduled.filter((x) => x.kind === "energy").length;
+    expect([leftAt(10), leftAt(9)]).toEqual([1, 0]);
   });
 
   it("comes in parts, each its ratio of the whole; a part whose condition fails at its frame gives nothing", () => {

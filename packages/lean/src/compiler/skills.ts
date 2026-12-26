@@ -105,9 +105,9 @@ export class Skills {
 
   /** When the team's ultimate energy for the SP comes; none: at the press. */
   private energyComes(parts: NonNullable<KitSkill["teamEnergy"]>, where: string): object[] {
-    return parts.map(({ frame, ratio, detached, ...rest }) => {
+    return parts.map(({ frame, ratio, launch, ...rest }) => {
       this.team.gaps.rest(rest, "teamEnergy", where);
-      return { at: frame, share: ratio, detached: detached === true };
+      return { at: frame, share: ratio, leaves: launch ?? frame };
     });
   }
 

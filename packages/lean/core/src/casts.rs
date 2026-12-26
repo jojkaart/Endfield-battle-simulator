@@ -9,7 +9,7 @@ use crate::giving::{gain_energy, give_to_cast, move_combo_cooldown_end};
 use crate::holds::{end_slowdowns, slow_down};
 use crate::ids::{CastId, HitId, OperatorId, SkillId};
 use crate::kinds::SkillKind;
-use crate::model::{ChainStep, Hit, Leaves, MOST_LINKS, Model};
+use crate::model::{ChainStep, Hit, MOST_LINKS, Model};
 use crate::schedule::{AttackAfter, Coming, ComingHit, Due, OfCast, Read};
 use crate::statistics::EnergyFrom;
 use crate::time::Frame;
@@ -71,7 +71,7 @@ fn slow_the_others(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId) 
             slow_down(model, fight, skill.operator, skill.slows_as, slowdown);
         } else {
             let frame = fight.now + slowdown.from;
-            let cast = Some(OfCast { cast, leaves: Some(frame) });
+            let cast = Some(OfCast { cast, leaves: frame });
             let what = Coming::SlowDown { slowdown, kind: skill.slows_as };
             fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
         }
@@ -133,7 +133,7 @@ fn give_energy_for_sp(model: &Model, fight: &mut Fight, id: SkillId, natural: f6
         }
         for comes in skill.energy_comes.iter().filter(|_| cast.is_some()) {
             let frame = fight.now + comes.at;
-            let leaves = (!comes.detached).then_some(frame);
+            let leaves = fight.now + comes.leaves;
             let what = Coming::Energy { to: operator, amount: gain * comes.share };
             let cast = cast.map(|cast| OfCast { cast, leaves });
             fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
@@ -147,20 +147,15 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
     let moment = Moment::with_count(count);
     let of_cast = |hit: &&HitId| met(fight, model.hits[hit.0].at_cast.as_ref(), moment);
     let landings_of = |&hit: &HitId| {
-        let Hit { frames, times, .. } = &model.hits[hit.0];
+        let Hit { landings, times, .. } = &model.hits[hit.0];
         let times = times.as_ref().map_or(1, |times| amount(fight, times, moment) as usize);
-        frames.iter().flat_map(move |&frame| repeat_n((hit, frame), times))
+        landings.iter().flat_map(move |&landing| repeat_n((hit, landing), times))
     };
     let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
-    let first = landings.iter().min_by_key(|(_, frame)| frame).filter(|_| skill.sp.is_some());
+    let first = landings.iter().min_by_key(|(_, landing)| landing.at).filter(|_| skill.sp.is_some());
     let controlled = Some(fight.acts.controlled());
     let first_to_come = first.and_then(|first| landings.iter().position(|x| x == first));
-    for (index, &(hit, frame)) in landings.iter().enumerate() {
-        let leaves = match model.hits[hit.0].leaves {
-            Leaves::AsItLands => Some(fight.now + frame),
-            Leaves::At(launch) => Some(fight.now + launch),
-            Leaves::Unknown => None,
-        };
+    for (index, &(hit, landing)) in landings.iter().enumerate() {
         let brings_sp_of = (first_to_come == Some(index)).then_some(id);
         let what = Coming::Hit(ComingHit {
             hit,
@@ -171,8 +166,8 @@ fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (c
             read,
             not_raised_by: None,
         });
-        let cast = Some(OfCast { cast, leaves });
-        fight.schedule.add(model, Due { frame: fight.now + frame, clock: skill.operator, cast, what });
+        let cast = Some(OfCast { cast, leaves: fight.now + landing.leaves });
+        fight.schedule.add(model, Due { frame: fight.now + landing.at, clock: skill.operator, cast, what });
     }
 }
 
@@ -183,7 +178,7 @@ fn schedule_path(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, pa
     let jumps = jumps.map(|(_, jump)| (jump.at, Coming::Jump(Skip { from: jump.at, to: jump.to })));
     for (frame, what) in jumps.chain(skill.ends.iter().map(|&end| (end, Coming::End))) {
         let frame = fight.now + frame;
-        let cast = Some(OfCast { cast, leaves: Some(frame) });
+        let cast = Some(OfCast { cast, leaves: frame });
         fight.schedule.add(model, Due { frame, clock: skill.operator, cast, what });
     }
 }

@@ -39,7 +39,7 @@ export function energyLine(data: GameData, s: KitSkill, kit: OperatorKit): strin
   const keyed = (v: unknown) => (typeof v === "string" && top?.blackboard[v] !== undefined ? `${v} (${top.blackboard[v]} at level ${top.level})` : valueWords(v));
   if (hits.length) parts.push(`its hits ${hits.map((h) => `${h.id} ${keyed(h.energy)}`).join(", ")} (source \`hits\`, scaled by Ultimate Gain Efficiency)`);
   const spCost = data.skills[s.skillId]?.levels.some((l) => l.costType === 1 && l.costValue > 0);
-  if (spCost) parts.push(`its SP cost's natural part ×${ENERGY.perNaturalSp} to each teammate${s.teamEnergy ? ` at frame ${s.teamEnergy.map((p) => `${p.frame} (×${p.ratio}${p.detached ? ", detached" : ""}${p.if !== undefined ? ` if ${pred(p.if)}` : ""})`).join(", ")}` : " at the cast"} (source \`sp\`)`);
+  if (spCost) parts.push(`its SP cost's natural part ×${ENERGY.perNaturalSp} to each teammate${s.teamEnergy ? ` at frame ${s.teamEnergy.map((p) => `${p.frame} (×${p.ratio}${p.launch !== undefined ? `, out at ${p.launch}` : ""}${p.if !== undefined ? ` if ${pred(p.if)}` : ""})`).join(", ")}` : " at the cast"} (source \`sp\`)`);
   if (s.energyBlockSeconds) parts.push(`blocks its operator's gain for ${s.energyBlockSeconds} s after the cast (energyBlockSeconds)`);
   const triggers = kit.triggers.flatMap((t) => {
     const on = t.on as { readonly skills?: readonly string[] };

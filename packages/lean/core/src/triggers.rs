@@ -107,7 +107,7 @@ fn act_or_wait(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by
     let trigger = &model.triggers[id.0];
     let Some(delay) = &trigger.delay else { return act(model, fight, id, event, by) };
     let frame = fight.now + delay.frames;
-    let of_cast = |cast: CastId| OfCast { cast, leaves: Some(delay.leaves.map_or(frame, |leaves| fight.now + leaves)) };
+    let of_cast = |cast: CastId| OfCast { cast, leaves: fight.now + delay.leaves };
     let cast = event.what.cast().filter(|_| delay.of_cast).map(of_cast);
     let clock = if cast.is_some() { event.operator } else { trigger.owner };
     let what = Coming::Actions { trigger: id, event, by, awaited: delay.awaited, after_hits: delay.after_hits };
@@ -236,12 +236,12 @@ fn schedule_hits(model: &Model, fight: &mut Fight, hits: &[TriggeredHit], now: b
             continue;
         }
         let coming = coming_hit(model, fight, triggered, event);
-        for &frame in &hit.frames {
-            if now && frame == 0 {
+        for landing in &hit.landings {
+            if now && landing.at == 0 {
                 land_now.push(coming);
             } else {
                 let what = Coming::Hit(coming);
-                fight.schedule.add(model, Due { frame: fight.now + frame, clock: hit.operator, cast: None, what });
+                fight.schedule.add(model, Due { frame: fight.now + landing.at, clock: hit.operator, cast: None, what });
             }
         }
     }
@@ -280,7 +280,7 @@ fn judge_jump(model: &Model, fight: &mut Fight, skill: SkillId, jump: usize, mom
         fight.schedule.drop_jump(acting.cast, skipped);
     } else if !fight.schedule.has_jump(acting.cast, skipped) {
         let frame = fight.now + jump.at - playing;
-        let cast = Some(OfCast { cast: acting.cast, leaves: Some(frame) });
+        let cast = Some(OfCast { cast: acting.cast, leaves: frame });
         let what = Coming::Jump(skipped);
         fight.schedule.add(model, Due { frame, clock: operator, cast, what });
     }

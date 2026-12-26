@@ -62,7 +62,7 @@ describe("efsim repair", () => {
   // Round 48 (the round-47-combo-windows report point 1): with another code's starts, a single step set to its start
   // there is tried first (earliest first), before the usual repair's cascade of moves and drops.
   it("sets the one step whose start differs at the other code (--against), else falls back", () => {
-    // Round 47's case: Perlica's combo pressed at 25 s finds its window open and starts at 25.6 s, before the 26 s the
+    // Round 47's case: Perlica's combo pressed at 25 s finds its window open and starts at 26.13 s, before the 26.67 s the
     // file's code started it at, so Arcane's ultimate right after it is short of energy; the usual repair moved 16
     // steps and dropped 9. On a fixed scenario: the example is searched again.
     const zero = join(ROOT, "tests/helpers/scenarios/perlica-combo-early.scenario.json");
@@ -72,7 +72,7 @@ describe("efsim repair", () => {
     expect(there.error).toBeUndefined();
     const dir = mkdtempSync(join(tmpdir(), "efsim-repair-against-"));
     const text = readFileSync(zero, "utf8");
-    const broken = text.replace('"skill": "chr_0004_pelica_combo_skill", "at": 26 ', '"skill": "chr_0004_pelica_combo_skill", "at": 25 ');
+    const broken = text.replace('"skill": "chr_0004_pelica_combo_skill", "at": 26.6667 ', '"skill": "chr_0004_pelica_combo_skill", "at": 25 ');
     expect(broken).not.toBe(text);
     const file = join(dir, "broken.scenario.json");
     writeFileSync(file, broken);
@@ -81,11 +81,11 @@ describe("efsim repair", () => {
     expect(here.error).toMatch(/chr_0032_lizhiyan_ultimate_skill/);
     const failing = here.starts.findIndex((s) => s === null);
     expect(scenario.rotation[failing - 1]?.skill).toBe("chr_0004_pelica_combo_skill");
-    expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 780, from: 768 });
+    expect(againstRepair(data, scenario, there.starts)).toMatchObject({ index: failing - 1, to: 800, from: 784 });
     const out = join(dir, "fixed.scenario.json");
     const report = repairScenario(data, file, { out, assume, against: { ref: "there", starts: there.starts } });
     expect(report).toContain(`repaired against there: one step set to its start there; total ${Math.round(simulate(data, read(zero)).total).toLocaleString("en-US")}.`);
-    expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26 s \(here it started at 25\.6 s\)$/m);
+    expect(report).toMatch(/ {2}set {5}step \d+ \(Perlica chr_0004_pelica_combo_skill at 25 s\) → at 26\.6667 s \(here it started at 26\.1333 s\)$/m);
     expect(simulate(data, read(out)).total).toBeCloseTo(simulate(data, read(zero)).total, 3);
     // No start there that plays: the usual repair, said so.
     const none = repairScenario(data, file, { assume, against: { ref: "there", starts: scenario.rotation.map(() => null) } });

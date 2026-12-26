@@ -286,7 +286,6 @@
         {
           "id": "projhit",
           "scale": ["atk_scale_2"],
-          "launch": 20,
           "note": "LaunchProjectile at 20 → attack4_projhit: 7 DamageActions 2 frames apart; travel isn't in the data (Ti2)."
         }
       ]
@@ -304,7 +303,7 @@
       "label": "Finisher",
       "damageType": "basic",
       "hits": [
-        { "id": "projhit_witheff", "scale": ["atk_scale"], "events": ["chr_0033_camille_power_attack_projhit_witheff"], "launch": 3 },
+        { "id": "projhit_witheff", "scale": ["atk_scale"], "events": ["chr_0033_camille_power_attack_projhit_witheff"] },
         { "id": "projhit", "scale": ["atk_scale"], "events": ["chr_0033_camille_power_attack_projhit"], "launch": 3 },
         { "id": "hit", "scale": ["atk_scale"], "events": ["chr_0033_camille_power_attack"] }
       ]
@@ -328,7 +327,6 @@
         {
           "id": "abilityrange_first",
           "scale": ["atk_scale"],
-          "launch": 12,
           "events": ["chr_0033_camille_normal_skill_abilityrange_first"],
           "applies": [{ "kind": "infliction", "element": "fire" }],
           "buffs": [{ "buff": "vesperwings", "beforeDamage": true }],

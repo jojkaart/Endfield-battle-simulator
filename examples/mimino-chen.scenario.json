@@ -28,7 +28,7 @@
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_normal_skill" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack1" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack2" },
-    { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_normal_skillcombo", "at": 11.0667 },
+    { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_normal_skillcombo", "at": 12.5667 },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack1" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack2" },
     { "operator": "chr_0039_mimino", "skill": "chr_0039_mimino_attack3" }

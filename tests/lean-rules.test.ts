@@ -404,9 +404,9 @@ describe("time standing still", () => {
   const hitStop = (frame: number, scales: readonly number[]): KitTrigger => when("stop", onCast("battle"), { kind: "timeDilation", skill: "a.strike", frame, scales, operator: true, target: false }, { delay: frame });
 
   it("moves what a skill still has to do by what its hit-stop has taken by then, and not what has left it", () => {
-    const hits = [{ at: 5 }, { at: 6 }, { at: 25 }, { at: 25, detached: true }, { at: 25, launch: 4 }];
+    const hits = [{ at: 5 }, { at: 6 }, { at: 25 }, { at: 26, launch: 6 }, { at: 25, launch: 5 }];
     const { landed } = play({ a: { skills: { strike: { kind: "battle", hits } }, triggers: [hitStop(5, [0, 0, 0.5, 0.5, 0.5, 0.5])] } }, [[0, "a.strike"]]);
-    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [29, "a.strike 4"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.strike 1"], [9, "a.strike 2"], [25, "a.strike 5"], [29, "a.strike 3"], [30, "a.strike 4"]]);
   });
 
   it("holds nothing that comes on the first frame of its hit-stop", () => {
@@ -456,9 +456,16 @@ describe("time standing still", () => {
 
 describe("a cast", () => {
   it("loses the hits that haven't left it when another skill starts", () => {
-    const long: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }, { at: 26, detached: true }, { at: 27, launch: 8 }] };
+    const long: Act = { kind: "battle", hits: [{ at: 5 }, { at: 25 }, { at: 26, launch: 10 }, { at: 27, launch: 11 }] };
     const { landed } = play({ a: { skills: { long, call: { kind: "combo", hits: [] } } } }, [[0, "a.long"], [10, "a.call"]]);
-    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.long 1"], [26, "a.long 3"], [27, "a.long 4"]]);
+    expect(landed.map(([frame, what]) => [frame, what])).toEqual([[5, "a.long 1"], [26, "a.long 3"]]);
+  });
+
+  it("loses of a volley the shots not yet thrown, and a player lets the last one out first", () => {
+    const volley: Act = { kind: "battle", hits: [{ frames: [10, 12, 30], count: 3, launch: [4, 8, 20] }] };
+    const team: { a: Kit } = { a: { skills: { volley, call: { kind: "combo", hits: [] } } } };
+    expect(play(team, [[0, "a.volley"], [8, "a.call"]]).landed.map(([frame]) => frame)).toEqual([10, 12]);
+    expect(press(team, [["a", "battle"], ["a", "combo"]])).toEqual(["0 a.volley", "20 a.call"]);
   });
 
   it("skips the frames of a jump", () => {

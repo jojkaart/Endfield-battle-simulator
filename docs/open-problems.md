@@ -192,25 +192,9 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
 7. **Liino's volley is dropped in the air**: fixed (round 129: a volley
    launches only while its launchers are up, kit buff `volley_launching`;
    docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
-8. **A shot not yet thrown survives its cast's cut** (round 129). A kit hit
-   that is `detached` and names no `launch` is kept by every cut, also one
-   before its projectile has left, and the operator's next cast doesn't wait
-   for it. 100 hits that land after frame 0 are so: Perlica's, Xaihi's,
-   Gilberta's, Fluorite's, Antal's, Mimino's and Typhoeus's shots, Ardelia's
-   and Zhuang Fangyi's (attacks 1 and 2) basics, Liino's attacks 3 and 4 and
-   her ultimate, Yvonne's bomb, Arcane's battle skill and combo touch, Si's
-   three skills, Laevatain's combo, Snowshine's, Catcher's and both
-   Endministrators' ultimates. What a cut would change: 91 land inside their
-   skill's exclusive frames, so only a skill of a higher priority (a combo, an
-   ultimate, a dodge) or a teammate's attack cut short by one can come before
-   them; the 9 past it (Snowshine's zone, Yvonne's bomb, Catcher's last
-   shockwave, Fluorite's explosion, Si's combo and ultimate) can be cut by any
-   next skill, but are an entity's or a buff's by their kits' notes, which
-   a cut leaves (Si's entities stand from frame 0: right as they are).
-   **Fix:** the loader gives a flying hit the data's launch
-   frame where the kit writes none (skillData.ts knows it), the others each by
-   their kit's spawn frame; one measure, as it moves every such kit. No test
-   pins it.
+8. **A shot not yet thrown survives its cast's cut**: fixed (round 134:
+   every hit that outlives its cast has its launch frame, from the data;
+   docs/design/timeline.md "Starting a skill ends the operator's current one").
 9. **Jumps and windows read a stopped skill's frame too low** (round 129).
    A stop moves a cast's start by all it takes at once, so inside it the
    skill's frame falls back by that much and climbs again. The channels that

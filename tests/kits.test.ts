@@ -75,19 +75,19 @@ describe("loaded kits against their snapshot (a regression baseline, not values 
   });
 });
 
-describe("a kit's explicit teamEnergy against the data's detached part (kitMatch.ts; round 52, the round-51-energy report point 1)", () => {
-  const te = (id: string, parts: readonly { frame: number; ratio: number; detached?: boolean }[]) => {
+describe("a kit's explicit teamEnergy against the data's part from what the skill left behind (kitMatch.ts; round 52, the round-51-energy report point 1)", () => {
+  const te = (id: string, parts: readonly { frame: number; ratio: number; launch?: number }[]) => {
     const c = compileSkill(id);
     if (!c) throw new Error(`${id}: no SkillData`);
     return matchSkill(c, { skillId: id, hits: [], teamEnergy: parts }, null).disagreements.filter((d) => d.field === "teamEnergy").map((d) => d.text);
   };
-  it("flags a part that drops the data's `detached` (Arcane's battle skill, fc63's short ultimates), and passes it written", () => {
-    expect(te("chr_0032_lizhiyan_normal_skill", [{ frame: 20, ratio: 1 }])).toEqual(["chr_0032_lizhiyan_normal_skill teamEnergy: kit 1@20, data 1@20 detached"]);
-    expect(te("chr_0032_lizhiyan_normal_skill", [{ frame: 20, ratio: 1, detached: true }])).toEqual([]);
+  it("flags a part that drops the data's `launch` (Arcane's battle skill, fc63's short ultimates), and passes it written", () => {
+    expect(te("chr_0032_lizhiyan_normal_skill", [{ frame: 20, ratio: 1 }])).toEqual(["chr_0032_lizhiyan_normal_skill teamEnergy: kit 1@20, data 1@20 out at 0"]);
+    expect(te("chr_0032_lizhiyan_normal_skill", [{ frame: 20, ratio: 1, launch: 0 }])).toEqual([]);
   });
   it("flags a kit that keeps a detached part on the cast, which then says why in its dataOverride.teamEnergy (Xaihi's crystal tick, Camille's projectile: the suite's kit check fails an unmarked one)", () => {
-    for (const [id, frame] of [["chr_0011_seraph_normal_skill", 37], ["chr_0033_camille_normal_skill", 12]] as const) {
-      expect(te(id, [{ frame, ratio: 1 }])).toEqual([`${id} teamEnergy: kit 1@${frame}, data 1@${frame} detached`]);
+    for (const [id, frame, launch] of [["chr_0011_seraph_normal_skill", 37, 7], ["chr_0033_camille_normal_skill", 12, 12]] as const) {
+      expect(te(id, [{ frame, ratio: 1 }])).toEqual([`${id} teamEnergy: kit 1@${frame}, data 1@${frame} out at ${launch}`]);
       // The why, from the kit file as written (rawKitFile: the compiled kit keeps no dataOverride; round 54).
       const owner = id.replace(/_normal_skill$/, "");
       const skills = rawKitFile(owner).raw["skills"] as readonly { skillId: string; dataOverride?: { teamEnergy?: string } }[];
@@ -125,5 +125,22 @@ describe("the kit files as written, and a stack's game buff", () => {
       const compiled = data.kits.operators[id]?.stacks ?? data.kits.equipment[id]?.stacks ?? [];
       for (const s of stacks) expect(compiled.find((c) => c.id === s.id)?.gameBuff).toBe(s.gameBuff);
     }
+  });
+});
+
+describe("when a hit leaves its cast (KitHit.launch, kitMatch.ts hitFacts; round 134)", () => {
+  const { operators } = loadGameData().kits;
+  const launchIn = (operator: string, skill: string, hit: string) => operators[operator]?.skills.find((s) => s.skillId === `${operator}_${skill}`)?.hits.find((h) => h.id === hit)?.launch;
+
+  it("is read from the data: each shot of a volley its own frame, an entity's hits its spawn, a buff's shot the buff", () => {
+    expect(launchIn("chr_0004_pelica", "attack3", "projhit")).toEqual([16, 19, 22]);
+    expect(launchIn("chr_0014_aurora", "ultimate_skill", "snow_zone")).toBe(62);
+    expect(launchIn("chr_0036_jsspsi", "combo_skill", "slash")).toBe(0);
+    expect(launchIn("chr_0017_yvonne", "normal_skill", "bomb")).toBe(5);
+  });
+
+  it("is known of every hit a cut of its cast can leave", () => {
+    const unknown = Object.values(operators).flatMap((kit) => (kit?.skills ?? []).flatMap((s) => s.hits.filter((h) => h.detached && h.launch === undefined).map((h) => `${s.skillId}/${h.id}`)));
+    expect(unknown).toEqual([]);
   });
 });

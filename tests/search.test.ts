@@ -297,9 +297,10 @@ const DUO_TOTAL_UNVALUED = 268625.1445;
  * 2026-11-14, ranked with the resources' worth (resourceValue, the default since): 269,663.155 → 269,201.817 (−0.2%);
  * unvalued as before. 2026-12-09 (round 69), a chain step's chain going on through its action (timing.ts chainAfter):
  * 268,163.806 (−0.4%), the beam keeping other states; unvalued 268,625.145. 2026-12-22 (round 91), her own hit-stops:
- * 268,804.554, the beam keeping other states; the other two as before.
+ * 268,804.554, the beam keeping other states; the other two as before. 2026-12-26 (round 134), a shot not yet thrown is
+ * lost with its cast and untimed casts wait for it (KitHit.launch): 255,271.780 (−5.0%), the beam keeping other states; unvalued as before.
  */
-const DUO_TOTAL = 268804.5537;
+const DUO_TOTAL = 255271.7804;
 /**
  * The same search without swaps, the default since 2026-10-25 (the owner doesn't swap in battle): the controlled
  * operator does every basic attack, the teammate casts its skills. Lower than with swaps (the swaps let both chains

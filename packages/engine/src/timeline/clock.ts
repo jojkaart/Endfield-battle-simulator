@@ -8,7 +8,7 @@ import { rampElapsed, type EnemyStatus, type HeldFreeze } from "../status.ts";
 import type { Acting, ChainStep, Scheduled, TimelineContext, TimelineState } from "./state.ts";
 import { everyTarget, targetEnemy, withTarget } from "./targets.ts";
 import { rebaseCooldowns } from "./resources.ts";
-import { ofCast, onOperator, shiftClock } from "./schedule.ts";
+import { castBound, ofCast, onOperator, shiftClock } from "./schedule.ts";
 import { engineReading, readingOf } from "../assumptions.ts";
 import { COMBO_CURVE, curveScales } from "./curves.ts";
 
@@ -624,9 +624,9 @@ export function freezeEnemy(ctx: TimelineContext, st: TimelineState, e: { readon
  * A hit-stop (TriggerAction timeDilation): a TimeDilationAction on one entity's own time, `scales` per frame from
  * `frame`: what comes after it by the frames it has taken when that frame of the clock is reached (heldFrames), all of
  * them once it's over. `operator`: the owner's running action, what it may press next and what that cast
- * still has to do (shiftOperator); not what is out already, a projectile or an entity running on its own time (launched
- * by then: Tangtang's spouts, out at frame 11 of her battle skill, tick on time through its stops at 27 to 36; a
- * detached hit without a launch is taken to come out later: Mimino's barrage), nor the buffs on it (round 89: Rossi's
+ * still has to do (shiftOperator); not what is out already (castBound), a projectile or an entity running on its own
+ * time (Tangtang's spouts, out at frame 11 of her battle skill, tick on time through its stops at 27 to 36; the arrows
+ * of Mimino's barrage still to come wait), nor the buffs on it (round 89: Rossi's
  * Wolven Blood ends on time across her combo's hit-stops, 489c 77.72 s, 1b17 113.99 s) but those that end with the cast,
  * whose end is the action's (as a jump moves them: casting.ts takeJump). The operator casts nothing until it ends
  * (Acting.stoppedUntil). `target`: the enemy's own clock
@@ -641,7 +641,7 @@ export function dilateClocks(ctx: TimelineContext, st: TimelineState, operator: 
   const cur = st.acting[operator];
   if (d.operator && cur) {
     const n = held(frame);
-    out = shiftOperator(out, operator, frame, n, (x) => ofCast(x, operator, cur.cast) && (x.launchAt ?? Infinity) > frame, (after) => heldFrames(d.scales, after));
+    out = shiftOperator(out, operator, frame, n, (x) => ofCast(x, operator, cur.cast) && castBound(x) > frame, (after) => heldFrames(d.scales, after));
     const later = moved(frame, n);
     // The end of a stop it was in already, moved with the rest: a shorter one inside it doesn't let the operator go.
     const running = out.acting[operator] as Acting;

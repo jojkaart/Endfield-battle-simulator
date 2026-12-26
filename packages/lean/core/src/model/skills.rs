@@ -96,8 +96,8 @@ pub struct EnergyComes {
     pub at: Frame,
     /// How much of it.
     pub share: f64,
-    /// It comes even when the cast is cut short before.
-    pub detached: bool,
+    /// When it leaves the cast, whose end doesn't stop it from then on.
+    pub leaves: Frame,
 }
 
 /// The skill goes on at another of its frames.

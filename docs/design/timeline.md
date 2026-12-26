@@ -416,11 +416,15 @@ When an operator may act again after casting a skill (engine
   round 129, tests/skill-timing-data.test.ts); a second choice of step does only
   in its own window. A skill with `dontInterruptCombo`
   keeps the chain for 1 s after its exclusive time; other skills clear it.
-- Starting a skill ends the operator's current one: its hits still to land
-  are cancelled, except detached ones (dealt from a projectile or entity
-  file, by their log event keys), and so are its delayed cast-trigger
-  actions (a skill's own effects at frames, unless the trigger is
-  `detached`) and the buffs that end with it (`endsWithCast`:
+- Starting a skill ends the operator's current one: what it hasn't sent
+  out yet is lost, its hits still to land, its delayed cast-trigger actions
+  (a skill's own effects at frames) and its later energy. A shot, an
+  entity's hit or a buff's is out from its `launch` frame (KitHit.launch,
+  from the data: the first launch, spawn or buff on the way to its damage)
+  and lands whatever its cast does since; one not yet thrown is lost like
+  any other (round 134: in the logs no shot due over 15 frames after the
+  cut landed, of 53, `node scripts/probes/timing/cut-shots.ts`). So are the
+  buffs that end with it (`endsWithCast`:
   CreateBuffAction `autoFinishByAction`, which also end at the skill's
   `durationFrame`). A recorded action without a time therefore waits for
   the current skill's own hits; one with `at` may interrupt.
@@ -716,13 +720,15 @@ of them).
 delayed trigger actions, team energy given later, jumps and ends on casts'
 timelines, Arts Bursts and the enemy's actions are one list. Each item has
 a header — its frame, the clock it runs on (`world`, `enemy` or an
-operator's), the cast it belongs to (`{operator, index}`), `detached`,
-`launchAt`, `pinned` — and a payload by kind. The header is all that a
+operator's), the cast it belongs to (`{operator, index}`), `launchAt`,
+`pinned` — and a payload by kind. The header is all that a
 slow-down (`shiftClock`: the items on a stopped clock after its start
 come later, a launch with them; pinned ones stay), an interrupt
 (`cancelCast`) and a jump (`jumpCast`) read, one pass each for every kind:
-what's bound to a cast is decided by its launch if it has one, else by its
-own frame, and nothing is for what's detached from the start (`castBound`).
+an item leaves its cast at its launch if it has one, else at its own frame
+(`castBound`), and a cut, a jump and the operator's own hit-stop each take
+what hasn't left yet. What is out from the start has its launch on the
+cast's first frame.
 Before, each of five lists had its own copy in each of these, and both
 time-stop bugs of 2026-10-24 were a list missing from one.
 

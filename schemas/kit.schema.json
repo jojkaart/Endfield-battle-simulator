@@ -2112,7 +2112,7 @@
                 "frame": { "type": "integer", "minimum": 0 },
                 "ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
                 "if": { "$ref": "#/$defs/predicate" },
-                "detached": { "type": "boolean", "description": "It comes from something the skill left behind (an ability entity): not dropped when the cast is cut short or jumps." }
+                "launch": { "type": "integer", "minimum": 0, "description": "It comes from something the skill leaves behind on this frame (an ability entity): from then on a cut of the cast or a jump doesn't drop it." }
               }
             }
           },
@@ -3775,7 +3775,7 @@
         },
         "detached": {
           "type": "boolean",
-          "description": "Lands even if the skill is interrupted before it (a projectile or ability entity already on its way); other hits still to land are cancelled when the operator starts another skill."
+          "description": "Lands even if the skill is interrupted before it, once it is out (`launch`: a projectile, an ability entity, a buff); other hits still to land are cancelled when the operator starts another skill."
         },
         "thrown": {
           "const": true,
@@ -3799,9 +3799,11 @@
           "description": "Its damage comes this many frames after the landing, on the enemy's clock (time stops hold it): a buff the landing puts on the enemy deals it after its triggerInterval (Typhoeus's Power Shot burst). The landing's applications, gains, buffs, SP and energy happen at its frame; the damage reads what they consumed."
         },
         "launch": {
-          "type": "integer",
-          "minimum": 0,
-          "description": "A detached hit's launch frame (its LaunchProjectile or SpawnAbilityEntity): until then the cast's own (a cut cast or a jump over it drops it; a jump before it moves it); after it, it lands whatever happens. Implies detached."
+          "anyOf": [
+            { "type": "integer", "minimum": 0 },
+            { "type": "array", "minItems": 1, "items": { "type": "integer", "minimum": 0 } }
+          ],
+          "description": "The skill frame a detached hit leaves the cast on (its LaunchProjectile, SpawnAbilityEntity or CreateBuff), one for all its landings or one each: until then the cast's own (a cut cast or a jump over it drops it; a jump before it moves it); after it, it lands whatever happens. Implies detached. The loader takes it from the data; written only where the data's landings don't say it."
         },
         "world": {
           "const": true,

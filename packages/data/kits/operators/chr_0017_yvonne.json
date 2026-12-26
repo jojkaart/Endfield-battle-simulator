@@ -343,7 +343,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 11,
           "events": [
             "chr_0017_yvonne_attack1_projhit"
           ]
@@ -365,7 +364,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 11,
           "events": [
             "chr_0017_yvonne_attack2_projhit"
           ]
@@ -375,7 +373,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 14,
           "events": [
             "chr_0017_yvonne_attack2_robot_projhit"
           ]
@@ -402,7 +399,6 @@
             18
           ],
           "launch": 6,
-          "detached": true,
           "events": ["chr_0017_yvonne_attack3_projhit"],
           "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
           "dataOverride": { "frames": "The landing, not the launch: the shot leaves at frame 6 and the data has no speed for it (see the note)." },
@@ -417,7 +413,6 @@
             21
           ],
           "launch": 9,
-          "detached": true,
           "events": ["chr_0017_yvonne_attack3_projhit"],
           "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
           "dataOverride": { "frames": "The landing, not the launch at frame 9: as the first shot." }
@@ -431,7 +426,6 @@
             24
           ],
           "launch": 12,
-          "detached": true,
           "events": ["chr_0017_yvonne_attack3_projhit"],
           "sp": { "if": { "controlled": true }, "then": { "product": ["atb", 0.333333] } },
           "dataOverride": { "frames": "The landing, not the launch at frame 12: as the first shot." }
@@ -464,8 +458,7 @@
           ],
           "frames": [
             11
-          ],
-          "launch": 11
+          ]
         }
       ]
     },
@@ -531,7 +524,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 8,
           "events": [
             "chr_0017_yvonne_power_attack_projhit"
           ],
@@ -578,7 +570,7 @@
         {
           "frame": 35,
           "ratio": 1,
-          "detached": true
+          "launch": 5
         }
       ],
       "note": "chr_0017_yvonne_normal_skill: buff _projectile (frame 5, 1 s, autoFinishByAction) launches the bomb at its finish (frame 35, or when her skill ends sooner: the kit lands it at 35 either way, detached). normal_skill_projhit: IfElse has_potential2 and one target: ForEach target: IfElse Cryo (1570888476) or Nature (-1411846745) Infliction >= 1: SaveBuffStackNum -> count, ForceSpellStatusAction Solidification consumedLayer count (consumption, then a forced Solidification at that level, before the DamageAction), atk_scale_final = atk_scale_layer x count + atk_scale + atk_scale2; else DamageAction atk_scale. After the loop: ObtainCostAction usp_base + usp_layer x max_count if max_count > 0 ('only 1 time'); P4: atb_return returned SP when it hits one enemy (the simulator's single target).",
@@ -673,7 +665,6 @@
           "frames": [
             19
           ],
-          "launch": 0,
           "energy": {
             "sum": [
               "usp",
@@ -692,7 +683,6 @@
             64,
             87
           ],
-          "launch": 0,
           "if": {
             "not": {
               "potentialAtLeast": 1
@@ -725,7 +715,6 @@
           "scale": [
             "atk_scale_boom"
           ],
-          "launch": 0,
           "applies": [
             {
               "kind": "forcedReaction",
@@ -762,7 +751,6 @@
           "frames": [
             9
           ],
-          "launch": 9,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -778,7 +766,6 @@
           "frames": [
             15
           ],
-          "launch": 15,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -794,7 +781,6 @@
           "frames": [
             21
           ],
-          "launch": 21,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -821,7 +807,6 @@
           "frames": [
             11
           ],
-          "launch": 11,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -837,7 +822,6 @@
           "frames": [
             14
           ],
-          "launch": 14,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -853,7 +837,6 @@
           "frames": [
             17
           ],
-          "launch": 17,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -868,8 +851,7 @@
           ],
           "frames": [
             21
-          ],
-          "launch": 21
+          ]
         }
       ]
     },
@@ -890,7 +872,6 @@
           "frames": [
             1
           ],
-          "launch": 1,
           "events": [
             "chr_0017_yvonne_ult_attack1_projhit",
             "chr_0017_yvonne_ult_attack2_projhit"
@@ -910,7 +891,6 @@
           "frames": [
             4
           ],
-          "launch": 4,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -926,7 +906,6 @@
           "frames": [
             7
           ],
-          "launch": 7,
           "events": [
             "chr_0017_yvonne_ult_attack1_projhit",
             "chr_0017_yvonne_ult_attack2_projhit"
@@ -945,8 +924,7 @@
           ],
           "frames": [
             11
-          ],
-          "launch": 11
+          ]
         }
       ]
     },
@@ -967,7 +945,6 @@
           "frames": [
             13
           ],
-          "launch": 13,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -983,7 +960,6 @@
           "frames": [
             15
           ],
-          "launch": 15,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -999,7 +975,6 @@
           "frames": [
             17
           ],
-          "launch": 17,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1015,7 +990,6 @@
           "frames": [
             19
           ],
-          "launch": 19,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1031,7 +1005,6 @@
           "frames": [
             21
           ],
-          "launch": 21,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1047,7 +1020,6 @@
           "frames": [
             23
           ],
-          "launch": 23,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1063,7 +1035,6 @@
           "frames": [
             25
           ],
-          "launch": 25,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1079,7 +1050,6 @@
           "frames": [
             27
           ],
-          "launch": 27,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1106,7 +1076,6 @@
           "frames": [
             1
           ],
-          "launch": 1,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1122,7 +1091,6 @@
           "frames": [
             3
           ],
-          "launch": 3,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1138,7 +1106,6 @@
           "frames": [
             5
           ],
-          "launch": 5,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1154,7 +1121,6 @@
           "frames": [
             7
           ],
-          "launch": 7,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1170,7 +1136,6 @@
           "frames": [
             9
           ],
-          "launch": 9,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1186,7 +1151,6 @@
           "frames": [
             11
           ],
-          "launch": 11,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1202,7 +1166,6 @@
           "frames": [
             13
           ],
-          "launch": 13,
           "buffs": [
             {
               "buff": "ult_layers",
@@ -1218,7 +1181,6 @@
           "frames": [
             15
           ],
-          "launch": 15,
           "buffs": [
             {
               "buff": "ult_layers",

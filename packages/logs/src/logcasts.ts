@@ -5,7 +5,7 @@
 // hit. The reaction replay applies the landing's own applications (L1) and
 // the casts' time stops (L5); the log check counts Link sources (L3).
 
-import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type KitSkill, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
+import { Attr, COMBO_CURVE, computeStats, cutAtResets, effectiveKit, evalContext, evaluate, FPS, hitAvailable, hitDecorations, launchOf, loggedDelay, operatorHeldStops, parseReactionEvent, pathElapsed, pathSlowdowns, pathTwin, skillParam, skillValue, triggerSkillId, allActions, type Build, type HitDecoration, type GameData, type KitHit, type KitSkill, type OperatorKit, type Predicate, readingOf, type Readings, type SkillTiming, type SkillType, type StatPanel } from "@efsim/engine";
 import type { LogFixture, LogHit } from "./zmdlogs.ts";
 import { pairCasts } from "./castpairs.ts";
 import { breakStops } from "./holds.ts";
@@ -222,9 +222,9 @@ export function ownStopLoggedFrame(timing: SkillTiming | null | undefined, hits:
   if (!timing || hits.length === 0) return frame;
   const launch = hits[0]?.launch;
   // A world-clock entity's hit: from its launch, that many frames after the stop's end; another detached one as it is.
-  const world = launch !== undefined && hits.every((h) => h.world && h.launch === launch);
+  const world = typeof launch === "number" && hits.every((h) => h.world && h.launch === launch);
   if (!world && hits.some((h) => h.detached || h.launch !== undefined || h.enemyDelay !== undefined)) return frame;
-  const at = world ? (launch as number) : frame;
+  const at = world ? launch : frame;
   for (const d of timing.slowdowns) {
     const i = at - d.from;
     if (i >= 0 && i < d.scales.length && (d.scales[i] as number) <= OWN_STOP_SCALE) return d.from + d.scales.findLastIndex((x) => x < 1) + 1 + (frame - at);
@@ -1299,10 +1299,11 @@ const msOf = (frames: number) => (frames * 1000) / FPS;
  * clock, a delay on the enemy's clock or a random count): it comes at its own frame after the launch, whatever the
  * cast does since. Not one the log keys as a buff's (a buff's timeline the cast creates, which the world's holds and
  * the enemy's state can hold: 9a8097fcf351's Rossi combo afterhits, buff_chr_0028_wulfa_combo_2_damage, the third 3.7 s
- * after the second).
+ * after the second), nor one out from the cast's first frame, which the logs give late with the cast's own (Si's combo:
+ * 9a8097fcf351's at 25.00 s lands its last four strikes 2.6 s of the world's time after its first, not 1.2 s).
  */
 function onEntityClock(h: KitHit): boolean {
-  return h.detached === true && h.launch !== undefined && h.travels === undefined && h.world === undefined && h.enemyDelay === undefined && h.landedCount === undefined && h.events.every((e) => !e.startsWith("buff_"));
+  return (launchOf(h, 0) ?? 0) > 0 && h.travels === undefined && h.world === undefined && h.enemyDelay === undefined && h.landedCount === undefined && h.events.every((e) => !e.startsWith("buff_"));
 }
 
 /**

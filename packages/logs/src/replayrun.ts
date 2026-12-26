@@ -25,7 +25,7 @@ import { fixtureRevivals, fixtureStageSp, fixtureStartEnergy } from "./stage.ts"
 import { fixtureData } from "./fixturedata.ts";
 import { loggedChoices, loggedPickupEvents } from "./choices.ts";
 import { valueFiringEvents } from "./valuefirings.ts";
-import { chainSteps, hitAt, hitCount, landedHits } from "@efsim/engine/core";
+import { chainSteps, hitAt, hitCount, landedHits, launchOf } from "@efsim/engine/core";
 
 /** A logged cast the replay made against its kit (BuffReplay.castFlags). */
 export interface CastFlag {
@@ -655,11 +655,12 @@ export function tailCuts(run: ReplayRun, fx: LogFixture, placement: Placement, r
     const there = (f: number) => fx.hits.some((h) => h.t >= ms(f) && h.t <= ms(f) + TAIL_NEAR_MS);
     const noEnemy = !there(first.frame);
     // A tail landing a cut at its last logged landing wouldn't have stopped (TAIL_WHIFF `cast-bound`): detached, or
-    // launched by then (schedule.ts castBound, from the kit: KitHit.detached, KitHit.launch on the cast's start).
+    // launched by then (schedule.ts castBound, from the kit: KitHit.launch on the cast's start; a volley by its first).
     const castFrame = run.st.casts[m.index]?.frame ?? frameOf(c.start);
     const goesOn = (x: LandedHit) => {
       const k = hitDefs.get(`${x.operator}|${x.skillId}|${x.hitId}`);
-      return k !== undefined && (k.detached === true || (k.launch !== undefined && castFrame + k.launch <= lastLogged));
+      const launch = k === undefined ? null : launchOf(k, 0);
+      return launch !== null && castFrame + launch <= lastLogged;
     };
     const whiff = TAIL_WHIFF === "cast-bound" ? !tail.some((x) => !goesOn(x) && there(x.frame)) : TAIL_WHIFF === "no-enemy" && noEnemy;
     const cutAt = noEnemy || whiff ? Math.max(lastLogged, first.frame - 1) : lastLogged;

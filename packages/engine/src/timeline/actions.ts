@@ -283,9 +283,9 @@ function runChain(ctx: TimelineContext, state: TimelineState, initial: readonly 
         if (t.delay || t.afterHits) {
           // A detached trigger's actions are the cast's own until their launch.
           const cast = e.type === "cast" && e.cast !== undefined && (!t.detached || t.launch !== undefined) ? { cast: { operator: e.operator, index: e.cast } } : undefined;
-          const launch = t.detached && t.launch !== undefined && cast ? { detached: true as const, launchAt: e.frame + t.launch } : {};
+          const launch = t.detached && t.launch !== undefined && cast ? { launchAt: e.frame + t.launch } : {};
           // On its cast's operator's clock (as the cast's hits), else its owner's; with a launch, thrown as they are.
-          st = schedule(st, [{ kind: "action", frame: e.frame + (t.delay ?? 0), clock: { operator: cast?.cast.operator ?? owner, ...(launch.detached ? { thrown: true as const } : {}) }, owner, trigger: t.id, event: e, origin, ...cast, ...launch, ...(t.awaited ? { awaited: true } : {}), ...(t.afterHits ? { afterHits: true } : {}) }]);
+          st = schedule(st, [{ kind: "action", frame: e.frame + (t.delay ?? 0), clock: { operator: cast?.cast.operator ?? owner, ...(launch.launchAt !== undefined ? { thrown: true as const } : {}) }, owner, trigger: t.id, event: e, origin, ...cast, ...launch, ...(t.awaited ? { awaited: true } : {}), ...(t.afterHits ? { afterHits: true } : {}) }]);
           continue;
         }
         const r = runActions(ctx, st, t, owner, e, origin, atEvent);

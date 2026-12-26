@@ -18,8 +18,14 @@ const mine = (st: TimelineState, skill: string) => landedHits(st).filter((h) => 
 const assume = (r: Readonly<Record<string, string>>): TimelineScenario => ({ ...example, options: { ...example.options, assume: { ...example.options.assume, ...r } } });
 const ampOf = (h: LandedHit) => Number(h.zones.amp.toFixed(6));
 
+/** The example with her ultimate pressed 10 frames after her combo, over the end of its barrage: untimed, she lets the last shot out first. */
+const PRESSED = 10;
+const comboStart = run(example).casts.find((c) => c.operator === M && c.skill === P + "combo_skill")?.frame ?? 0;
+const cutShort = { ...example, rotation: example.rotation.map((a) => (a.skill === P + "ultimate_skill" ? { ...a, at: comboStart + PRESSED } : a)) };
+
 describe("Mimino's kit", () => {
   const st = run(example);
+  const early = run(cutShort);
 
   it("the combo lands its 22-projectile barrage at 0.1 and the Defender shot (the display's 2.2 + 1.0), the ultimate 36 at 0.3 after its charge", () => {
     expect(mine(st, "combo_skill").map((h) => h.hitId).sort()).toEqual([...Array<string>(21).fill("projhit"), "projhit01", "projhit02"].sort());
@@ -27,14 +33,18 @@ describe("Mimino's kit", () => {
   });
 
   it("the combo sets the Defender off: the explosion (battle-skill damage, the battle skill's atk_scale2 × 1.25 at P5) 37 frames after the press, her own ultimate's stop holding the bomb (docs/design/timeline.md)", () => {
-    const press = st.casts.find((c) => c.operator === M && c.skill === P + "combo_skill");
-    const boom = mine(st, "normal_skill").filter((h) => h.hitId === "explosion");
+    const boom = mine(early, "normal_skill").filter((h) => h.hitId === "explosion");
     expect(boom).toHaveLength(1);
-    // The example presses her ultimate while the bomb is out: its 60 frames of stop hold her own entity.
-    const ultimate = st.casts.find((c) => c.operator === M && c.skill === P + "ultimate_skill");
-    expect((ultimate?.frame ?? 0) - (press?.frame ?? 0)).toBeGreaterThan(7);
-    expect((ultimate?.frame ?? 0) - (press?.frame ?? 0)).toBeLessThan(37);
-    expect(boom[0]?.frame).toBe((press?.frame ?? 0) + 37 + 60);
+    // Her ultimate comes while the bomb is out: its 60 frames of stop hold her own entity.
+    expect(early.casts.find((c) => c.operator === M && c.skill === P + "ultimate_skill")?.frame).toBe(comboStart + PRESSED);
+    expect(boom[0]?.frame).toBe(comboStart + 37 + 60);
+  });
+
+  it("her ultimate loses the shots of the combo's barrage not thrown yet", () => {
+    const shots = (s: typeof st) => mine(s, "combo_skill").length;
+    expect(shots(early)).toBeGreaterThan(0);
+    expect(shots(early)).toBeLessThan(shots(st));
+    expect(mine(early, "combo_skill").map((h) => h.hitId)).not.toContain("projhit02");
   });
 
   it("MOVE 2 only while a Defender sticks: the second MOVE 1 and MOVE 2 detonate it, MOVE 1 deals nothing", () => {
@@ -70,14 +80,14 @@ describe("Mimino's kit", () => {
   });
 
   it("Star of Tomorrow: her Vulnerable stacks give the team Physical DMG +dmg_up (one layer at a time)", () => {
-    const boom = mine(st, "normal_skill").find((h) => h.hitId === "explosion");
-    const withIt = landedHits(st).filter((h) => h.operator === M && h.modifiers.some((m) => m.source.includes("Star of Tomorrow")));
+    const boom = mine(early, "normal_skill").find((h) => h.hitId === "explosion");
+    const withIt = landedHits(early).filter((h) => h.operator === M && h.modifiers.some((m) => m.source.includes("Star of Tomorrow")));
     // From her first Vulnerable on (abilityEvent 206 runs before the output of the hit that gives it): the ultimate's
     // Lift, which comes before the explosion her own stop holds.
-    const lift = mine(st, "ultimate_skill").find((h) => h.hitId === "hit");
+    const lift = mine(early, "ultimate_skill").find((h) => h.hitId === "hit");
     expect(lift && boom && lift.frame < boom.frame).toBe(true);
     expect(withIt[0]?.frame).toBe(lift?.frame);
     // Chen's hits before any Vulnerable of Mimino's don't have it.
-    expect(landedHits(st).filter((h) => h.operator === C && lift && h.frame < lift.frame).some((h) => h.modifiers.some((m) => m.source.includes("Star of Tomorrow")))).toBe(false);
+    expect(landedHits(early).filter((h) => h.operator === C && lift && h.frame < lift.frame).some((h) => h.modifiers.some((m) => m.source.includes("Star of Tomorrow")))).toBe(false);
   });
 });

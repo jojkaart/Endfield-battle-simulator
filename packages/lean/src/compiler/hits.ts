@@ -8,6 +8,7 @@ import {
   followerShare,
   landedCountsAt,
   landingFrames,
+  launchOf,
   reactionBase,
   skillValue,
   spGrantOf,
@@ -181,9 +182,8 @@ export class Hits {
       operator,
       kind,
       class: this.classes.number(ofClass),
-      frames: landings.frames,
+      landings: landings.frames.map((at, i) => ({ at, leaves: launchOf(hit, i) ?? at })),
       times: landings.times,
-      leaves: launch !== undefined ? { at: launch } : detached ? "unknown" : "asItLands",
       clock: half === "damage" ? "enemy" : world ? "world" : "own",
       thrown: thrown === true && half !== "damage" && !world,
       // Judged before anything the hit does. One that never holds stays: the hit's frame counts for its cast.

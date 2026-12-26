@@ -854,7 +854,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 3,
           "events": [
             "chr_0027_tangtang_attack1_projhit"
           ]
@@ -870,15 +869,13 @@
           "id": "shot_1",
           "scale": [
             "atk_scale_1"
-          ],
-          "launch": 6
+          ]
         },
         {
           "id": "shot_2",
           "scale": [
             "atk_scale_2"
           ],
-          "launch": 10,
           "note": "ObtainCostAction atb × 0.5 if controlled: atb is 0 at every level (SkillPatchTable), so no SP."
         }
       ]
@@ -932,7 +929,6 @@
           "scale": [
             "atk_scale"
           ],
-          "launch": 22,
           "events": [
             "chr_0027_tangtang_attack5_projhit"
           ],
@@ -1288,7 +1284,6 @@
           "scale": [
             "atk_scale_1"
           ],
-          "launch": 76,
           "world": true,
           "if": {
             "not": {
@@ -1302,7 +1297,6 @@
           "scale": [
             "atk_scale_2"
           ],
-          "launch": 76,
           "world": true,
           "if": {
             "not": {

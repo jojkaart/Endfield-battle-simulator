@@ -16,11 +16,12 @@ import { withoutHitStops } from "../helpers/rotation.ts";
 const data = withoutHitStops(loadGameData());
 // Under the data's Stagger length and the buff rule before 2026-11-18 (engine assumptions stagger-recovery=none,
 // buff-in-stop=runs): with the 2 s Stagger recovery (test 110) or Twilight held by her own stop (tests 18, 21),
-// Laevatain alone settles into no exact loop within 12 rounds at beam 6; these tests are about the loop machinery.
+// Laevatain alone settles into no exact loop within 12 rounds; these tests are about the loop machinery.
 const read = readScenario(new URL("../../examples/laevatain-solo.scenario.json", import.meta.url).pathname);
 const example = { ...read, options: { ...read.options, assume: { "stagger-recovery": "none", "buff-in-stop": "runs" } } };
 const { rotation: _r, ...open } = example;
-const options = { beamWidth: 6, plays: 5 };
+// Beam 7 since round 134 (6 before): with 6 her fifth play starts a battle skill 6 frames late, which the result says.
+const options = { beamWidth: 7, plays: 5 };
 const LAEV = "chr_0016_laevat";
 const ULT = "chr_0016_laevat_ultimate_skill";
 
@@ -84,7 +85,7 @@ describe("opener and loop", () => {
 
   it("efsim search --loop prints the rounds, the loop and the total that simulate replays (the same again: deterministic)", () => {
     const r = loop();
-    const text = loopCommand(data, example, { beam: 6, loops: 5 });
+    const text = loopCommand(data, example, { beam: 7, loops: 5 });
     expect(text).toMatch(/Each round runs from Laevatain's ultimate/);
     expect(text).toMatch(/Loop: rounds \d+–\d+ play the same actions at the same times/);
     expect(text).toContain(`Opener and 5 plays of the loop: ${Math.round(r.total).toLocaleString("en-US")} damage in ${(r.frames / FPS).toFixed(1)} s`);

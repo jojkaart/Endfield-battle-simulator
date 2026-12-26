@@ -341,11 +341,9 @@ export interface ScheduledHeader {
   /** The cast it belongs to: ending the cast early drops it, a jump on the cast's timeline drops or moves it (castBound). */
   readonly cast?: CastRef;
   /**
-   * It goes on when its cast is cut short (a projectile or entity already on its way: KitHit.detached, a detached
-   * KitTrigger, a detached team-energy part), from `launchAt` on when that's set (KitHit.launch, KitTrigger.launch: the
-   * cast's own until then).
+   * The frame it leaves its cast on, whose end or jump doesn't touch it from then on (a projectile, an entity or a buff
+   * on its way: KitHit.launch, KitTrigger.launch, a team-energy part's launch); without it, the frame it's due.
    */
-  readonly detached?: true;
   readonly launchAt?: number;
   /**
    * On its cast's operator's clock (`clock`) until `launchAt`, on the world's from then (a KitHit.world hit with a

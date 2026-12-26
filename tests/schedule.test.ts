@@ -87,23 +87,23 @@ describe("the order within a frame", () => {
 
 describe("one pass per change for every kind of item", () => {
   it("shifts what's on a clock after the start, with its launch, but not a pinned item", () => {
-    const list = [hit(10, A, { detached: true, launchAt: 8 }), hit(10, A, { pinned: true }), hit(10, B), action(3), burst(10)];
+    const list = [hit(10, A, { launchAt: 8 }), hit(10, A, { pinned: true }), hit(10, B), action(3), burst(10)];
     const out = shiftClock(list, (c) => onOperator(c, A), 5, 4);
     expect(out.map((x) => x.frame)).toEqual([14, 10, 10, 3, 10]);
     expect(out[0]?.launchAt).toBe(12);
     expect(shiftClock(list, (c) => c === "enemy", 5, 4).map((x) => x.frame)).toEqual([10, 10, 10, 3, 14]);
   });
 
-  it("ends a cast: drops what it still had to do, keeps what's on its way and its launched detached items", () => {
+  it("ends a cast: drops what it still had to do, keeps what has left it", () => {
     const own = { cast: cast(A, 0) };
     const list = [
       hit(12, A, own), // dropped
-      hit(12, A, { ...own, detached: true }), // on its way from the start
-      hit(12, A, { ...own, detached: true, launchAt: 9 }), // launched by frame 10
-      hit(12, A, { ...own, detached: true, launchAt: 11 }), // not launched yet: dropped
+      hit(12, A, { ...own, launchAt: 0 }), // on its way from the start
+      hit(12, A, { ...own, launchAt: 10 }), // launched by frame 10
+      hit(12, A, { ...own, launchAt: 11 }), // not launched yet: dropped
       action(12, own), // dropped
       energy(12), // the same cast's: dropped
-      energy(12, { detached: true }), // kept
+      energy(12, { launchAt: 9 }), // kept
       jump(10), // a jump of the cast goes even at the end's own frame
       hit(12, A, { cast: cast(A, 1) }), // another cast's
     ];
@@ -117,32 +117,30 @@ describe("one pass per change for every kind of item", () => {
       hit(12, A, own), // skipped
       hit(30, A, own), // after: 10 sooner
       hit(12, A, { ...own, pinned: true }), // pinned: stays
-      hit(40, A, { ...own, detached: true, launchAt: 15 }), // its launch is skipped: dropped
-      hit(40, A, { ...own, detached: true, launchAt: 25 }), // launch after: both sooner
-      hit(40, A, { ...own, detached: true }), // on its way from the start
+      hit(40, A, { ...own, launchAt: 15 }), // its launch is skipped: dropped
+      hit(40, A, { ...own, launchAt: 25 }), // launch after: both sooner
+      hit(40, A, { ...own, launchAt: 0 }), // on its way from the start
       action(30, own),
       hit(30, B, { cast: cast(B, 0) }),
     ];
     const out = jumpCast(list, A, 0, 10, 10);
-    expect(out.map((x) => [x.frame, x.launchAt])).toEqual([[20, undefined], [12, undefined], [30, 15], [40, undefined], [20, undefined], [30, undefined]]);
+    expect(out.map((x) => [x.frame, x.launchAt])).toEqual([[20, undefined], [12, undefined], [30, 15], [40, 0], [20, undefined], [30, undefined]]);
   });
 
   // Round 55 (the round-53-laevatain report point 3): what a jump skips as one predicate, jumpCast's and replayCast's
   // check of a jump inside a part an earlier kept jump skips. The replay's JUMPDROP still judges a logged landing by
   // its own frame: skippedBy there is docs/tried/2026-12-06-launched-landing-no-jumpdrop.diff (held back, hold-outs
   // worse).
-  it("skippedBy is jumpCast's rule (a launched hit by its launch, a detached item never, a cast-bound hit by its frame)", () => {
+  it("skippedBy is jumpCast's rule (a launched hit by its launch, a cast-bound hit by its frame)", () => {
     const own = { cast: cast(A, 0) };
     const jump = { at: 30, length: 50 };
     // Cast-bound: inside (30, 80); at the jump's own frame it comes first (a jump comes after everything else in its frame).
     expect([29, 30, 31, 79, 80].map((f) => skippedBy(jump, hit(f, A, own)))).toEqual([false, false, true, true, false]);
     // Launched before the jump (the Magma Fragment's ticks, at 4), landing inside: never skipped; launched inside: skipped.
-    expect(skippedBy(jump, hit(40, A, { ...own, detached: true, launchAt: 4 }))).toBe(false);
-    expect(skippedBy(jump, hit(90, A, { ...own, detached: true, launchAt: 40 }))).toBe(true);
-    // Detached from the start: never.
-    expect(skippedBy(jump, hit(40, A, { ...own, detached: true }))).toBe(false);
+    expect(skippedBy(jump, hit(40, A, { ...own, launchAt: 4 }))).toBe(false);
+    expect(skippedBy(jump, hit(90, A, { ...own, launchAt: 40 }))).toBe(true);
     // jumpCast drops exactly what skippedBy says.
-    const list = [hit(31, A, own), hit(40, A, { ...own, detached: true, launchAt: 4 }), hit(90, A, { ...own, detached: true, launchAt: 40 }), hit(40, A, { ...own, detached: true }), hit(100, A, own)];
+    const list = [hit(31, A, own), hit(40, A, { ...own, launchAt: 4 }), hit(90, A, { ...own, launchAt: 40 }), hit(40, A, { ...own, launchAt: 0 }), hit(100, A, own)];
     const kept = jumpCast(list, A, 0, jump.at, jump.length);
     expect(kept.length).toBe(list.filter((x) => !skippedBy(jump, x)).length);
     expect(kept.map((x) => x.frame)).toEqual([40, 40, 50]);

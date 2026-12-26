@@ -109,7 +109,7 @@ function compileTrigger(parts: Parts, { operator, part }: Owned<KitTrigger>): ob
     condition: expressions.condition(allOf(part), reader),
     chance: chance === undefined ? null : expressions.mustBeFixed(chance, reader, "a trigger's chance"),
     limits: limitsOf(parts, part, reader),
-    delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? null, awaited: awaited === true || launch !== undefined } : null,
+    delay: delay || afterHits ? { frames: delay ?? 0, afterHits: afterHits === true, ofCast, leaves: launch ?? delay ?? 0, awaited: awaited === true || launch !== undefined } : null,
     actions: actions.flatMap((action) => compileAction(parts, action, ofActions)),
   };
 }

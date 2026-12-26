@@ -16,7 +16,7 @@ import { withoutHitStops } from "../helpers/rotation.ts";
 // Without her hit-stops (round 91): with them Laevatain alone settles into no exact loop within 12 rounds either.
 const still = withoutHitStops(loadGameData());
 // Nor with her attack 4's projectiles in flight (round 129: no loop at beams 4 to 12): as before, on their launch frames.
-const atLaunch = ({ launch, ...hit }: KitHit): KitHit => (launch === undefined ? hit : { ...hit, frames: [launch] });
+const atLaunch = ({ launch, ...hit }: KitHit): KitHit => (launch === undefined ? hit : { ...hit, frames: [launch].flat() });
 const operators = Object.fromEntries(Object.entries(still.kits.operators).map(([id, kit]) =>
   [id, id === "chr_0016_laevat" ? { ...kit, skills: kit.skills.map((s) => (s.skillId === "chr_0016_laevat_attack4" ? { ...s, hits: s.hits.map(atLaunch) } : s)) } : kit]));
 const data = { ...still, kits: { ...still.kits, operators } };
