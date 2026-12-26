@@ -47,6 +47,11 @@ Closed by round 135, 3a9b3269: as suggested, with rules.ts `teamOperator`, which
 - **Why it helps:** a factor missed there is in every simulation against that boss.
 - **From:** docs/friction-done/2026-12-24-backlog-after-round-110.md point 35 (the enemy's side)
 
+Closed by round 135, 64b19c26: `gamedata enemy` lists the attribute and damage modifiers of the buffs an enemy has from
+birth, its passive skills' and those they create, each with its loader or NOT READ, and names what isn't fetched. No
+fought enemy has an attribute modifier nobody reads; for eight of their templates the skills aren't fetched, so there
+it isn't known.
+
 ## 4. How much of a search's result is luck, and one command for its proof
 
 - **What happened:** after a change that was neutral on average (−0.05 ± 0.26% over 16 lists), single rows moved by up to
@@ -99,6 +104,11 @@ Closed by round 135, 3a9b3269: as suggested, with rules.ts `teamOperator`, which
 - **Needs:** tests/examples.test.ts, examples/roster.json
 - **Weight:** 1
 - **From:** docs/friction-done/2026-12-25-round-126-lists-and-pages.md point 6
+
+Closed by round 135, "Every team's builds are the roster's": tests/examples.test.ts compares each team scenario's builds
+(those with a rule list, and variants/) with the roster's; only gear differs, and `OTHER_GEAR` says why. It found one copy
+that is wrong, the roster's own Arcane (full artifice, so INT mode; the owner's is 3/0/3 on the accessories, WILL):
+reported to the lead, not changed.
 
 ## 8. Three reports whose numbers are of something else than their line says
 
