@@ -95,6 +95,9 @@ it isn't known.
 - **From:** docs/friction-done/2026-12-25-round-130-team-pages.md point 1, docs/friction-done/2026-12-25-round-130-team-pages.md
   point 2 (the turned rows), docs/friction-done/2026-12-25-round-130-team-pages.md point 3 (the lists to search again)
 
+Closed by round 135, ad1247ed: after its numbers a fill prints the lists of a file that are others than at the commit of the
+page's last fill, by rule; neighbouring rows that have changed places; and the lists that are the same and lost over 1%.
+
 ## 7. An owner's build stands in many files, and nothing holds the copies together
 
 - **What happened:** "every 5-star weapon at full dupes" was 13 scenario files, the roster, three pages and a snapshot, and

@@ -32,7 +32,9 @@ In doubt, the code review. A round that skips a step the table asks for says so 
 4. **Test**: the named tests and the smallest comparison or measure that shows the change works. Team tables, searches,
    snapshots:update, the journal's numbers and the whole premerge come after the review's fixes, which would void them.
    A new mechanism's author also asks whether a test would notice each of its rules broken: `node scripts/faults.ts
-   <faults file> -- <test files>` (the lean core's Rust: `node scripts/lean.ts break`).
+   <faults file> -- <test files>` (the lean core's Rust: `node scripts/lean.ts break`). The faults to try first are every
+   argument of every call in the new code, dropped or swapped for another of its type; only then those one thinks up. Each
+   fault runs the whole test file, so bring that under some 15 s before.
 5. **Code review**, by another fresh agent that reads the changed files whole, not only the diff. It looks for, in order: a
    wrong result (with the input that gives it); a roundabout way to do something, with the direct one; a broken principle
    (named); something that can be deleted; something it had to puzzle over. Each number a comment or doc of the change
