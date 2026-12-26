@@ -1,0 +1,23 @@
+// Typhoeus-Arcane-Liino-Perlica, fast reactions: the search from the old list found P-at-once and stopped. T-song and
+// L-at-once each lose from there, together they gain (docs/design/rules.md "How much of it is luck").
+// npm run -s efsim -- rules --forms scripts/probes/planning/found-round-144/perlica.forms --seeds 128 --first-seed 120001
+@scenario examples/typhoeus-arcane-liino-perlica
+# old
+file: f7dbfea6:examples/typhoeus-arcane-liino-perlica.rules.json
+# P-at-once
+= old
+1 Perlica.u: u:Perlica > Perlica.u
+# T-song
+= P-at-once
+9 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
+# L-at-once
+= P-at-once
+7 Liino.u: u:Liino > Liino.u
+# T-song-L-at-once
+= T-song
+7 Liino.u: u:Liino > Liino.u
+// With the order of today's list, which it then is.
+# new
+= T-song-L-at-once
+mv 1 6 Perlica.u
+mv 2 10 Arcane.b

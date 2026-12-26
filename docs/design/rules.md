@@ -1204,10 +1204,12 @@ without "nobody", whose gap moves by 0.4%. What follows:
 - **A search from a finished list ends beside it**, whatever the luck. That says the list is
   the best near it, not that there is no better one elsewhere: the first of those Akekuri lists
   deals 11% more than the one on her page's row, which had its own searches
-  (scripts/probes/planning/found-round-141/). A way out of it: the same list put in another order
-  by hand (combos first, each ultimate a rule of its own), itself about 1% better. From such
-  forms the Typhoeus teams' fast lists went up 2.5 and 2.9% in round 144, two lucks 1 to 1.5%
-  apart, where the lists themselves gave 0 and 1.9%.
+  (scripts/probes/planning/found-round-141/). Two such lists were found in round 144, 2.5 and 1%
+  above where the search stopped, each by a change it can't make: a movement of two presses taken
+  apart (Kay's ultimate a rule of its own in Liino's song, not right behind hers: 1.1% by itself, for
+  8 points of complexity), and two changes that lose 0.5 and 4.9% alone and gain 0.7% together
+  (Typhoeus's ultimate by the song, Liino's without waiting). Another order of the rules gave
+  nothing (scripts/probes/planning/found-round-144/).
 
 **Another luck or more starts?** From nothing at about the same time (`node
 scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the
