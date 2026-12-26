@@ -45,28 +45,6 @@ reopen it. Left:
 - Whether a perfect dodge lights Ember's and Purrchena's combos:
   [test 53](in-game-tests.md#test-53).
 
-## What is made while a stop runs
-
-What is made on the world's clock while a stop runs should wait out the
-stop's rest, one rule in both engines, read on the logs where they can tell
-(their listed ends after an ultimate's hits). Buffs, reactions and bursts do
-it. These don't ([lean-core.md](design/lean-core.md), "Changes on their
-way", with the test the rule should pass):
-
-- an infliction, Vulnerable, a combo's window, a trigger's own hit;
-- a Link, in the old engine alone;
-- the wait before the attacks of an operator the player lets go of, inside
-  the stop of the ultimate that took control;
-- Arcane's reset of the combos' slow-downs, which gives such things back
-  time they never waited; once they wait, it becomes a step of her cast.
-
-Small ones of the old engine, found by the core's random teams, which go
-with it at the latest: `holdNewStatuses` misses a reaction with by chance the
-start, end and level of the one it replaces; a buff kept for a whole cast
-(Aspirant, Glorious Memory: `whileCasting.until`) isn't held with the cast by
-a teammate's stop; `exclusiveUntil` frees a teammate from the jump, not from
-the skill's moved start (no kit has it).
-
 ## Engine and kit leads
 
 What makes one operator or one mechanism wrong in every simulation, the
@@ -105,6 +83,10 @@ the words in quotes.
   leaves out matches valued at another landing; a hold inside a Stagger that
   isn't a combo's ([test 125](in-game-tests.md#test-125)). Measured by
   `node scripts/probes/bias/operator-bias.ts --fights`.
+- **Small ones of the old engine**, which go with it at the latest: a buff
+  kept for a whole cast (Aspirant, Glorious Memory: `whileCasting.until`)
+  isn't held with the cast by a teammate's stop; `exclusiveUntil` frees a
+  teammate from the jump, not from the skill's moved start (no kit has it).
 - **In the engine, seen by few logs**: `launch` delays the next cast, a
   `beside` cast's too (timing.ts `ownHitsLanded`); the landing phases that
   read only the first of several targets
