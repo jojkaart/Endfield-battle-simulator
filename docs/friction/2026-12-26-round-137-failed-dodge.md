@@ -97,6 +97,9 @@ enemies. For the other direction, and for a rule the core doesn't have, I wrote 
 - **Weight:** 1
 - **Why it helps:** the largest single cost an agent can meet by accident, and it recurs with each new copy.
 
+Closed by round 140 A, 4c0de591: the closing line and the header say so. Leaving CLAUDE.md out of a copy: not built,
+the link checks of a copy's suite read it.
+
 ## 6. I called a 3 minute job a 20 minute one and it waited behind two test suites
 
 - **What happened:** controlled-idle.ts ran 174 s after a wait of 735 s. I had guessed `--expect 20`; under 10 the job goes

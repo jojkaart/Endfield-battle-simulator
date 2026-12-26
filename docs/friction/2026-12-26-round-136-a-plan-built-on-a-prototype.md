@@ -83,6 +83,8 @@ are unused, why the prototype lost hits). Both times I had a right number for an
 - **Weight:** 2
 - **Why it helps:** any trial in a file another agent holds is made this way, and its diff is what the next one builds on.
 
+Closed by round 140 A, 4c0de591: as suggested; `refresh −-from-copy` not built (nobody needed it yet).
+
 ## 5. "What gives the order of two hits of one frame?" has its answer in the code only
 
 - **What happened:** the first plan called the order inside a frame unknown, and the reviewer, taking "the log's own

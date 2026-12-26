@@ -26,6 +26,9 @@ didn't play it doesn't say.
 - **Weight:** 2
 - **Why it helps:** every team with Akekuri meets this, and the refused list was the best one both times.
 
+Closed by round 140 A, e0b8f69b: a final list the verify seeds see cut is guarded, then confirmed. The first guard is
+a state the game shows (`visibleBuffs`), not any buff cut: the longest one here, squad_atk, no rule may read.
+
 ## 2. The ladder calls a version "the one to play" without its checks
 
 - **What happened:** the Estella ladder's rung for fast reactions cuts an ultimate short in 4 of 96 fights at 0.3 s, in 23 at
@@ -39,6 +42,9 @@ didn't play it doesn't say.
   tests/rule-searches.test.ts
 - **Weight:** 1
 - **Why it helps:** it is the question before a rung goes into examples/, asked each time by hand.
+
+Closed by round 140 A, e0b8f69b: a rung is held to the verify seeds' checks beside the three runs it had already, so
+no column for it; `rules <a> <b>` is as it was.
 
 ## 3. The roster's own copy was the wrong one, and nothing in the file says who confirmed what
 

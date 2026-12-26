@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-26: Round 140, agent A: numbers that are of what their line says](2026-12-26-09-round-140-agent-a-numbers-that-are-of-what-their-line-says.md)
 - [2026-12-26: Round 139: what is made while a stop runs waits out its rest](2026-12-26-07-round-139-what-is-made-while-a-stop-runs-waits-out-its-rest.md)
 - [2026-12-26: Round 134: a cut, a jump and a stop take of a cast what has not left it](2026-12-26-06-round-134-a-cut-a-jump-and-a-stop-take-of-a-cast-what-has.md)
 - [2026-12-26: Round 136: can the log check play on the lean core, planned](2026-12-26-05-round-136-can-the-log-check-play-on-the-lean-core-planned.md)

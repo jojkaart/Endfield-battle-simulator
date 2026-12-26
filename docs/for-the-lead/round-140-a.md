@@ -22,3 +22,24 @@ cue alike, stays every command's default (the examples' and tests'
 numbers), and
 >>>>>>>
 ```
+
+The guided search's guard, and a line on at-commit's copies.
+
+```
+@@@ CLAUDE.md
+<<<<<<<
+list, a candidate failing them more often refused or tried with a
+`since` guard, policydiag.ts guardEdits, round 71; `--guided` with the
+=======
+list, a candidate or final list failing them more often tried with a
+guard, policydiag.ts guardEdits, rounds 71 and 140; `--guided` with the
+>>>>>>>
+<<<<<<<
+  plain copy smoke and verify-at use;
+  `--remove <dir>` after), then
+=======
+  plain copy smoke and verify-at use; opening a file of a copy loads this
+  whole page again: read the tree's own and the patch, or `git show`;
+  `--remove <dir>` after), then
+>>>>>>>
+```

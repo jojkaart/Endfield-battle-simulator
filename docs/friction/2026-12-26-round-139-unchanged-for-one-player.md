@@ -41,6 +41,9 @@ to mean.
 - **Why it helps:** every engine and kit round is judged by this table, and the pages' first numbers are the casual
   player's. It costs under a minute more.
 
+Closed by round 140 A, 87e67c5a: a row a list and player, "n of 64 fights differ" and the paired change; no
+"unchanged"; with the backlog's point 10.
+
 ## 2. `lean.ts same` doesn't compare what a fight ends with, so a changed timer reads as no change
 
 - **What happened:** the lead asked for proof that the prototype had acted at all: a patch that never ran looks the same.
@@ -66,6 +69,8 @@ to mean.
 - **Why it helps:** "behaviour-preserving" is claimed by this command. Today it would pass a change of any status's length
   that the fights at hand don't happen to ask about.
 
+Closed by round 140 A, 65352cb0: `same` compares each part of the end state too, named "<part> at the end".
+
 ## 3. The unaided simulation gives up a combo by the gate's name, not by what holds it
 
 - **What happened:** the unaided mean went from −21.2 to −21.4%, nearly all of it one fight, d9e5, from −16.1 to −40.7%. The
@@ -84,6 +89,9 @@ to mean.
 - **Weight:** 1
 - **Why it helps:** the unaided mean judges engine rules, and here again it counted against a right one (the backlog after
   round 133, point 12, from another side).
+
+Closed by round 140 A, 262bde29: as suggested. d9e5 −16.1%, the mean −21.4 to −21.2%, no other fight. Asked of a drop
+by any gate nine more moved, both ways: not taken.
 
 ## 4. The run that names every failure came last once more
 

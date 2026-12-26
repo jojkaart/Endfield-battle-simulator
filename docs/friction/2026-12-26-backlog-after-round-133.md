@@ -130,6 +130,9 @@ own Arcane (full artifice, so INT mode; the owner's is 3/0/3 on the accessories,
   docs/friction-done/2026-12-23-round-107-lean-contribution.md point 4,
   docs/friction-done/2026-12-24-backlog-after-round-110.md point 32
 
+Closed by round 140 A, 44e24b92: all three as suggested (`--history` reads the whole file; functions a fight, with
+their share; one key for a stage's factor).
+
 ## 9. A fast player's list is tuned to one delay, and the report doesn't show it
 
 - **What happened:** precise lists that led at 0.3 s fell behind at 0.45 s, found only when somebody asked. `rules --guided
@@ -154,6 +157,9 @@ Closed by round 135, fe5dcbcd: `rules --guided` at one delay plays the confirmat
 - **Weight:** 2
 - **From:** docs/friction-done/2026-12-23-round-106-combo-press.md point 1,
   docs/friction-done/2026-12-25-round-129-kit-and-engine-change.md point 3
+
+Closed by round 140 A, 87e67c5a: `team-ab −-base` is repeatable and `--list <scenario>:<rules>` (or `all`) takes given
+lists, each played at every commit.
 
 ## 11. No test that the placement expects a hit where the engine lands it
 
