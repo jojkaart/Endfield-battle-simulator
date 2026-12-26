@@ -71,7 +71,7 @@ import { DROP_Z, dropped, playOptionsOf, playSettings, type PlayOptions, type Pl
 import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
 import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
-import { rolloutEdits } from "./rolloutedits.ts";
+import { FIGHTS, FIRST_SEED, rolloutEdits } from "./rolloutedits.ts";
 import { ladderFrom, LADDER_SEED, MOST_LOST, PLAY_PRICE, type Ladder } from "./ladder.ts";
 import { playerWords } from "./player.ts";
 import { alternatives, gainText, holds, underAssume, verdict } from "./assume.ts";
@@ -90,6 +90,8 @@ const MERGES = 3;
  * part the one those seeds suit.
  */
 const [WALK_SEED, HUNDRED] = [11001, 100];
+/** The search's own seeds and those it chooses among several lists on, so much later by `luck` (GuidedOptions.luck): no two lucks share one. */
+export const luckSeeds = (luck = 0) => 100_000 * luck;
 /** What a wide round's lists are screened on: all on the first seeds, then the most promising few on more. */
 const PICKED_SEEDS = 16;
 const WALK_SCREEN = [{ seeds: 2, most: Infinity }, { seeds: 6, most: 150 }, { seeds: PICKED_SEEDS, most: 36 }] as const;
@@ -143,6 +145,11 @@ export interface GuidedOptions extends PlayOptions {
    * list --out writes against the input list, written to --out only when its worth clears twice its standard error.
    */
   readonly verifySeeds?: number;
+  /**
+   * Another whole number, another run of luck (default 0): all the search decides on is other fights, those of the check and
+   * the confirmation aren't. No option of a command: scripts/probes/planning/guided-ab.ts measures how far searches end apart by it.
+   */
+  readonly luck?: number;
   /** Whether what was found for one delay, by a player without a profile, is confirmed at others too (OTHER_DELAYS); it decides nothing. */
   readonly delays?: boolean;
   /** Rungs of the ladder of plainer lists at most (ladder.ts; default 0: none). */
@@ -175,7 +182,7 @@ interface Gain {
   readonly se: number;
 }
 
-/** A list's runs on each start scored (the given one first), seeds 1…n on each. */
+/** A list's runs on each start scored (the given one first), on the same seeds each. */
 type Played = readonly (readonly ListRun[])[];
 
 /** An edit of the current list. */
@@ -398,13 +405,15 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const core = new SearchRuns(data, settings);
   const readings = o.assumptions ? alternatives(data, scenario) : [];
   const elapsed = () => `${((performance.now() - t0) / 1000).toFixed(0)} s`;
+  /** The first of the search's own seeds (GuidedOptions.luck). */
+  const own = 1 + luckSeeds(o.luck);
   /** A list on every start, seeds first…first + n − 1; `checked`: with the example checks. */
-  const play = (list: ResolvedRuleList, n: number, first = 1, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
+  const play = (list: ResolvedRuleList, n: number, first = own, checked = false): ListRun[][] => starts.map((st) => core.play(st.scenario, list, n, first, checked ? { checked: n } : {}));
   /** A list's example checks on the screening seeds' runs (every start), kept per list. */
   const checked = new Map<string, ListChecks>();
   const checksOf = (list: ResolvedRuleList): ListChecks => {
     const k = JSON.stringify(list);
-    const c = checked.get(k) ?? checksIn(play(list, S, 1, true).flat());
+    const c = checked.get(k) ?? checksIn(play(list, S, own, true).flat());
     checked.set(k, c);
     return c;
   };
@@ -430,7 +439,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   const tried = new Set<string>([input, ...rounds.flatMap((rd) => rd.tried.map(({ list }) => list))].map((list) => JSON.stringify(list)));
   let stuck = rounds.at(-1)?.kept === null;
   /** The first of the seeds the current rounds play. */
-  let seed = 1;
+  let seed = own;
   /** What a wide round found and didn't keep, as edits of the list it had: tried again on the lists after it. */
   let near: { readonly of: RuleList; readonly round: number; readonly edits: readonly Edit[] } | null = null;
   let alsoBase: number[] | null = null;
@@ -476,7 +485,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   for (let round = (rounds.at(-1)?.round ?? 0) + 1; round <= last; round++) {
     const isWide = stuck && o.walk === true;
     if (isWide || near?.round === round - 1) {
-      seed = seed === 1 ? WALK_SEED : seed + HUNDRED;
+      seed = seed === own ? luckSeeds(o.luck) + WALK_SEED : seed + HUNDRED;
       curRuns = play(cur, C, seed);
       alsoBase = null;
     }
@@ -500,7 +509,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       else leftOut.add(k);
     };
     listEdits(data, cur).forEach((edit) => add(edit));
-    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, round, price);
+    const e = rolloutEdits(data, core, starts.map((st) => st.scenario), cur, seenCues, luckSeeds(o.luck) + FIRST_SEED + FIGHTS * (round - 1), price);
     o.progress?.(`round ${round}: ${e.rollouts} rollouts at ${e.moments} moments of ${e.fights} fights: ${e.proposals.length} edits (${elapsed()})`);
     e.proposals.forEach(({ list, text }) => add({ list, kind: "rollout", text }));
     for (const { list, text } of near?.edits ?? []) {
@@ -643,7 +652,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     const checks = verifiedChecks(cur);
     if (checks.fails > verifiedChecks(given).fails) guardCurrent("the final list", checks, (rounds.at(-1)?.round ?? 0) + 1, verifiedChecks);
   }
-  if (seed !== 1) curRuns = play(cur, C);
+  if (seed !== own) curRuns = play(cur, C);
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
   const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), learn: learnability(cur), fired };
   // Each rule that fired on no seed: the list without it on the same seeds and starts, the same run on every one?
@@ -1016,16 +1025,17 @@ export function compareGuided(data: GameData, scenario: Omit<TimelineScenario, "
   const starts = guidedStarts(scenario, o, objective);
   const core = new SearchRuns(data, playSettings(data, scenario, playOptionsOf(o)).settings);
   const K = o.seeds ?? VERIFY_SEEDS;
-  o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${COMPARE_SEED} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
+  const first = luckSeeds(o.luck) + COMPARE_SEED;
+  o.progress?.(`compare: ${lists.length} final lists on ${K} seeds from ${first} on ${starts.length} start${starts.length === 1 ? "" : "s"}`);
   const team = scenario.team.map((b) => b.operator);
-  const played = lists.map((l): Played => starts.map((st) => core.play(st.scenario, resolveRuleList(data, team, l.list), K, COMPARE_SEED)));
+  const played = lists.map((l): Played => starts.map((st) => core.play(st.scenario, resolveRuleList(data, team, l.list), K, first)));
   const obj = played.map((p) => objectiveOf(p));
   const means = obj.map(mean);
   const complexity = lists.map(({ list }) => learnability(list).complexity);
   const worth = means.map((dps, i) => dps / (means[0] as number) - (o.price ?? COMPLEXITY_PRICE) * (complexity[i] as number));
   const best = worth.indexOf(Math.max(...worth));
   const rows = lists.map((l, i) => ({ file: l.file, mean: means[i] as number, complexity: complexity[i] as number, perStart: (played[i] as Played).map((rs) => mean(rs.map((x) => x.dps))), ...pairedGain(obj[best] as number[], obj[i] as number[]) }));
-  return { seeds: K, first: COMPARE_SEED, starts: starts.map((s) => s.label), rows, best };
+  return { seeds: K, first, starts: starts.map((s) => s.label), rows, best };
 }
 
 /** compareGuided's report: a row per list, the objective, each start's mean (the best per start marked), its complexity and the change against the best. */

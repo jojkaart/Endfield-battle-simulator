@@ -2,7 +2,7 @@
 
 import { readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMPLEXITY_PRICE, resolveRuleList, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
+import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
 import { parseAssume, underAssume } from "../assume.ts";
 import { zeroCompanion } from "../companion.ts";
@@ -10,15 +10,12 @@ import { formRow, readForms } from "../forms.ts";
 import { playOptionsOf, playSettings } from "../diagnose.ts";
 import { formatComparison, formatGuided, writeGuided, type GuidedOptions } from "../guided.ts";
 import { SearchRuns } from "../ruleruns.ts";
-import { bestStarts, plainLists, searchFromEach } from "../searchstarts.ts";
+import { searchFromEach, simpleStarts } from "../searchstarts.ts";
 import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
 import { FIGHT_OPTIONS, opt, wholeAtLeast, withBattleOptions } from "./shared.ts";
-
-/** Of the simple lists of a team, how many a search without a list of its own begins with. */
-const SIMPLE_STARTS = 3;
 
 /** What the table of a forms file's cases takes. */
 const FORMS_OPTIONS = new Set([...Object.keys(FIGHT_OPTIONS), "forms", "out", "player", "duration", "reaction", "seeds", "first-seed", "assume", "json"]);
@@ -349,11 +346,7 @@ export default command({
       const title = `Guided rule search: ${team.map((op) => data().operators[op]?.name ?? op).join(", ")}`;
       const simple = () => {
         const runs = new SearchRuns(data(), playSettings(data(), scenario, playOptionsOf(options)).settings);
-        const fights = [scenario, ...(also ? [alsoScenario()] : [])];
-        const lists = plainLists(data(), team);
-        // Before they are ranked, which leaves out those it can't play.
-        runs.refuse(fights, lists[0] as ResolvedRuleList);
-        return bestStarts(runs, lists.map((list) => ({ list, fights, words: "" })), SIMPLE_STARTS).map(({ list }, i) => ({ file: `simple list ${i + 1}`, list }));
+        return simpleStarts(data(), runs, [scenario, ...(also ? [alsoScenario()] : [])]);
       };
       const { file, g, compared } = searchFromEach(data(), scenario, files.length > 0 ? files.map((one) => ({ file: one, list: readRuleList(one) })) : simple(), options);
       let text = [...(compared ? [formatComparison(compared).join("\n")] : []), formatGuided(data(), g, compared ? `${title} (from ${file})` : title, file), ...(notes.length ? [notes.join("\n")] : [])].join("\n\n");

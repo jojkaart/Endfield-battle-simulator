@@ -2,7 +2,7 @@
 // ends at the best list near its first one, so which list that is decides as much as the search does: the lists there are,
 // played, and the simple ones any team has.
 import { resolveRuleList, visibleBuffs, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { compareGuided, guidedSearch, keptList, objectiveOf, refuseSearch, type GuidedComparison, type GuidedOptions, type GuidedResult } from "./guided.ts";
+import { compareGuided, guidedSearch, keptList, luckSeeds, objectiveOf, refuseSearch, type GuidedComparison, type GuidedOptions, type GuidedResult } from "./guided.ts";
 import type { SearchRuns } from "./ruleruns.ts";
 
 /** Seeds a start is chosen on: the search's own, which plays its start again. */
@@ -25,16 +25,16 @@ export interface PlayedStart extends Start {
 }
 
 /** What a list deals, seed by seed, on the seeds a start is chosen on: one that deals the same is the same list in other words. */
-export const startDps = (runs: SearchRuns, fights: readonly TimelineScenario[], list: ResolvedRuleList, seeds = START_SEEDS): number[] =>
-  objectiveOf(fights.map((fight) => runs.play(fight, list, seeds)));
+export const startDps = (runs: SearchRuns, fights: readonly TimelineScenario[], list: ResolvedRuleList, luck?: number, seeds = START_SEEDS): number[] =>
+  objectiveOf(fights.map((fight) => runs.play(fight, list, seeds, 1 + luckSeeds(luck))));
 
 const mean = (xs: readonly number[]) => xs.reduce((sum, x) => sum + x, 0) / xs.length;
 
 /** The start that deals most of those the core can play; none of those in `searched` (startDps, joined), which a search has begun or ended with. */
-export const bestStart = (runs: SearchRuns, starts: readonly Start[], searched?: ReadonlySet<string>): PlayedStart | null => bestStarts(runs, starts, 1, searched)[0] ?? null;
+export const bestStart = (runs: SearchRuns, starts: readonly Start[], searched?: ReadonlySet<string>, luck?: number): PlayedStart | null => bestStarts(runs, starts, 1, searched, luck)[0] ?? null;
 
-/** So many of them, the best first, no two of which deal the same. */
-export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: number, searched: ReadonlySet<string> = new Set()): PlayedStart[] {
+/** So many of them, the best first, no two of which deal the same; `luck`: the search's (GuidedOptions.luck). */
+export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: number, searched: ReadonlySet<string> = new Set(), luck?: number): PlayedStart[] {
   const named = new Set<string>();
   const playable = starts.filter(({ fights: [fight], list }) => {
     const one = JSON.stringify([list.opener, list.rules, list.sets, fight?.controlled]);
@@ -43,7 +43,7 @@ export function bestStarts(runs: SearchRuns, starts: readonly Start[], count: nu
     named.add(one);
     return runs.lacks(fight as TimelineScenario, list).length === 0;
   });
-  const played = (few: readonly Start[], seeds: number): PlayedStart[] => few.map((start) => ({ ...start, dps: startDps(runs, start.fights, start.list, seeds) })).sort((a, b) => mean(b.dps) - mean(a.dps));
+  const played = (few: readonly Start[], seeds: number): PlayedStart[] => few.map((start) => ({ ...start, dps: startDps(runs, start.fights, start.list, luck, seeds) })).sort((a, b) => mean(b.dps) - mean(a.dps));
   const best: PlayedStart[] = [];
   const seen = new Set(searched);
   for (let left: readonly Start[] = playable.length > FEW ? played(playable, GLANCE_SEEDS) : playable; left.length > 0 && best.length < count; left = left.slice(FEW))
@@ -66,6 +66,16 @@ export function plainLists(data: GameData, team: readonly string[]): ResolvedRul
   const renewed = team.flatMap((operator) => visibleBuffs(data, operator).map((buff) => press(operator, "battle", { not: { buff: { operator, buff } } })));
   const battles = team.flatMap((id) => [[], ...team.filter((other) => other !== id).map((other) => [at(200, other)]), ...renewed.map((rule) => [rule])].map((before) => [...before, at(100, id)]));
   return battles.flatMap((some) => [[...combos, ...ultimates, ...some], [...ultimates, ...combos, ...some]]).map((rules) => resolveRuleList(data, team, { opener: [], rules }));
+}
+
+/** Of the simple lists of a team, how many a search without a list of its own begins with. */
+const SIMPLE_STARTS = 3;
+/** The best of a team's simple lists, for searchFromEach; what the core can't play of the team is refused. */
+export function simpleStarts(data: GameData, runs: SearchRuns, fights: readonly TimelineScenario[], luck?: number): { readonly file: string; readonly list: ResolvedRuleList }[] {
+  const lists = plainLists(data, (fights[0] as TimelineScenario).team.map(({ operator }) => operator));
+  // Before they are ranked, which leaves out those it can't play.
+  runs.refuse(fights, lists[0] as ResolvedRuleList);
+  return bestStarts(runs, lists.map((list) => ({ list, fights, words: "" })), SIMPLE_STARTS, undefined, luck).map(({ list }, i) => ({ file: `simple list ${i + 1}`, list }));
 }
 
 /** A guided search on the fight's one or two starts. */

@@ -21,7 +21,7 @@ import {
 import { readBuild } from "./commands.ts";
 import { playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { num } from "./format.ts";
-import { COMPARE_SEED, keptList, objectiveOf } from "./guided.ts";
+import { COMPARE_SEED, keptList, luckSeeds, objectiveOf } from "./guided.ts";
 import { codeProvenance } from "./provenance.ts";
 import { SearchRuns, exampleChecks, type Fight } from "./ruleruns.ts";
 import { buildProblem, readRules, ruleListText, rulesTable, teamOperator } from "./rules.ts";
@@ -184,6 +184,8 @@ export interface SlotQuestion {
   readonly player?: PlayerProfile | undefined;
   /** The fights' length; not given, a list's own. */
   readonly seconds?: number | undefined;
+  /** Another run of luck for all its searches and what they begin with (GuidedOptions.luck), for the probes; the table's seeds are the same. */
+  readonly luck?: number;
 }
 
 /** A list, and who was in the slot. */
@@ -237,7 +239,7 @@ function searchedIn(path: string): Searched | null | undefined {
 
 /** Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them. */
 export function slotTable(data: GameData, question: SlotQuestion, out: string, progress: (line: string) => void = () => {}): string {
-  const { scenario, second, slot, candidates, player, roster, seconds } = question;
+  const { scenario, second, slot, candidates, player, roster, seconds, luck } = question;
   const play: PlayOptions = { ...(player && { player }), ...(seconds !== undefined && { seconds }) };
   const nameOf = (id: Who) => (id === null ? "empty slot" : (data.operators[id]?.name ?? id));
   const controlled = scenario.controlled ?? (scenario.team[0] as Build).operator;
@@ -286,14 +288,14 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   /** A search for a row from the best of its starts; null where the core can play none, or none is left that wasn't searched from. */
   const searchFor = (row: Row, pass: Pass, lists: readonly Known[]): Searched | null => {
     const at = performance.now();
-    const best = bestStart(core, startsOf(row, pass, lists), pass === "walk" ? new Set() : row.searched);
+    const best = bestStart(core, startsOf(row, pass, lists), pass === "walk" ? new Set() : row.searched, luck);
     const path = foundIn(row, pass);
     if (best === null) {
       if (row.searched.size > 0) writeFileSync(recordOf(path), "null");
       return null;
     }
     const { fights, list: start, words } = best;
-    const search = searchFrom(data, fights, start, { ...play, walk: pass === "walk" });
+    const search = searchFrom(data, fights, start, { ...play, walk: pass === "walk", ...(luck !== undefined && { luck }) });
     writeFileSync(path, ruleListText(data, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
     const searched: Searched = { code, controlled: fights[0]?.controlled, start, words, given: search.given, seconds: (performance.now() - at) / 1000 };
     // Whole or not there: a run stopped in the middle of it searches again.
@@ -317,7 +319,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
       if (searched === null) continue;
       row.fights = row.fights.filter(([fight]) => fight?.controlled === searched.controlled);
       const list = readRules(path, data, teamWith(row.who));
-      const [before, after] = [searched.start, list].map((one) => startDps(core, row.fights[0] as readonly TimelineScenario[], one)) as [number[], number[]];
+      const [before, after] = [searched.start, list].map((one) => startDps(core, row.fights[0] as readonly TimelineScenario[], one, luck)) as [number[], number[]];
       row.dps = Math.max(row.dps, mean(before), mean(after));
       row.starts.push(searched.given);
       row.searched.add(before.join()).add(after.join());
@@ -334,7 +336,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     const fights = row.fights[0] as readonly TimelineScenario[];
     const [first] = fights as readonly [TimelineScenario];
     const its = [...row.starts, ...known.filter(({ who, list }) => who === row.who && plays(fights, list)).map(({ list }) => list)];
-    const own = its.map((list) => ({ list, passes: passes(fights, list), dps: mean(dpsOf(fights, list, CHOICE_SEEDS, COMPARE_SEED)) }));
+    const own = its.map((list) => ({ list, passes: passes(fights, list), dps: mean(dpsOf(fights, list, CHOICE_SEEDS, luckSeeds(luck) + COMPARE_SEED)) }));
     const { list } = own.reduce((best, one) => ((one.passes === best.passes ? one.dps > best.dps : one.passes) ? one : best));
     const label = controlled === slot && row.who !== slot ? `${row.name} (${nameOf(first.controlled ?? null)} controlled)` : row.name;
     return { row, fights, list, label, dps: dpsOf(fights, list, TABLE_SEEDS, TABLE_SEED) };
