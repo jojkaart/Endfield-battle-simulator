@@ -18,6 +18,8 @@ In doubt, the code review. A round that skips a step the table asks for says so 
 
 1. **Plan.** At most a page, in the branch's journal entry: what the change must do and for whom, the parts and which file
    owns each, what it replaces and deletes, the simplest version considered and why it isn't enough, how it will be proven.
+   A prototype's number comes with the cases its change makes worse, each with its cause or "not looked at" (round 136: an
+   average that rose hid 14 fights that got worse, a mistake in the prototype).
 2. **Plan review**, before the code: a fresh agent that gets the plan, the principles and the code as it is, not the
    author's reasons in chat. **Its first question is whether the way is too complex or convoluted** (the owner, 2026-12-22):
    it says in a few sentences how it would do the same job itself, as simply as it can, and compares. Signs to look for:
@@ -26,7 +28,7 @@ In doubt, the code review. A round that skips a step the table asks for says so 
    another by hand; an explanation longer than the thing explained. Complexity has to have a useful purpose: some of it is
    the game's own and stays, and the reviewer asks of the rest what it is for. A simpler way that does the job wins, unless
    the plan says what it would lose. Then: what exists already, which principle the plan breaks, and which case would break the
-   plan. The author answers each point in the plan.
+   plan, and where a prototype's number stands without its worse cases, those. The author answers each point in the plan.
 3. **Implement**, in commits a reader can follow, the fast tests green at each. Before old code goes, its answers are saved
    as JSON lines, each with its inputs, and the new code is compared with them until the review is over.
 4. **Test**: the named tests and the smallest comparison or measure that shows the change works. Team tables, searches,

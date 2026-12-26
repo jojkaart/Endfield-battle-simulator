@@ -646,7 +646,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | The steps of a frame | schedule.ts IN_FRAME | the engine's from the start; the logs only for hits before jumps and bursts before ticks |
 | On one frame the hits of an operator with one that uses up an infliction come first | schedule.ts consumerOperators | one log |
 | The enemy's attacks come at drawn times and are held by whatever holds the enemy; what the team does never changes which come | timeline/enemyattacks.ts | assumed: a rhythm fitted to the logs (timeline.md) |
-| Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter |
+| Then by operator id | schedule.ts dueBefore | arbitrary; the owner: too rare to matter. The logs give the order, of the row above too, where hits of one ms carry Stagger bars (castassembly.ts batchOrder): c4f3 and 802e contradict it, and how often is to be counted ([lean-core-stage5.md](lean-core-stage5.md)) |
 | Triggers on one event act in team order; all their conditions are judged before any acts | actions.ts runTriggers | assumed |
 | What an action sets off waits until every trigger on the event has acted | actions.ts runTriggers | a test of the engine; no source |
 | But what a status it applies sets off acts at once, before the trigger's next action | landing.ts landTriggerStatuses | as a hit's own statuses do; no log decides it (round 97) |

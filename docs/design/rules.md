@@ -1246,6 +1246,11 @@ table's order are for whoever fills the page to put right:
 - each `file:` list that is the same and lost over 1%: worth another search?
   Not an ablation, nor a list at a commit.
 
+**After a changed build.** A changed mode, weapon or set asks for
+`efsim slot --slot <op> --with <op>` with the old lists as `--lists`, not for
+a longer search from the old list: that one ended 3 to 4% lower, and said
+"confirmed" (round 135, a list made for Arcane in INT mode).
+
 **The order of a refresh.** It starts once no open round changes the engine,
 the core or the owner's builds: each of those voids it. Then the ladder over
 the pages' lists (`rules --guided --rounds 0`), a new search where a list
