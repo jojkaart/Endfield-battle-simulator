@@ -50,16 +50,12 @@ export interface SeenKits {
   readonly cast: (skill: string, more?: { readonly byItself?: boolean; readonly jumps?: readonly (readonly [from: number, to: number])[]; readonly hits?: readonly SeenHitOf[] }) => Seen;
   readonly chose: (trigger: string, ...options: number[]) => Seen;
   readonly control: (operator: Name) => Seen;
-  readonly end: (operator: Name) => Seen;
-  readonly goesOn: (operator: Name) => Seen;
   /** Hits of the skill by their places in it, from 1. */
   readonly misses: (skill: string, ...hits: number[]) => Seen;
-  readonly lit: (skill: string, element: string) => Seen;
   readonly stacks: (stacks: number) => Seen;
   readonly staggered: (by: Name, stops?: boolean) => Seen;
   readonly lasts: (buff: string, when: { readonly given?: number; readonly ends?: number; readonly ticks?: number }) => Seen;
   readonly touched: (trigger: string) => Seen;
-  readonly undone: (trigger: string, until: number) => Seen;
 }
 
 /** The hit's place in its skill, from 1. */
@@ -88,15 +84,11 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
       }),
       chose: (id, ...options) => ({ chose: { trigger: trigger(id), options } }),
       control: (name) => ({ control: operator(name) }),
-      end: (name) => ({ end: operator(name) }),
-      goesOn: (name) => ({ goesOn: operator(name) }),
       misses: (skill, ...hits) => ({ misses: hitsOf(skill).filter((x) => hits.includes(Number(names.hits[x]?.hitId))) }),
-      lit: (skill, element) => ({ lit: { window: names.windows.findIndex(({ skills }) => skills.includes(skill)), element } }),
       stacks: (stacks) => ({ stacks }),
       staggered: (name, stops = true) => ({ staggered: { by: operator(name), stops } }),
       lasts: (id, { given = null, ends = null, ticks = null }) => ({ lasts: { buff: buff(id), given, ends, ticks } }),
       touched: (id) => ({ touched: trigger(id) }),
-      undone: (id, until) => ({ undone: { trigger: trigger(id), until } }),
     }),
   };
   const energy = energyAtStart(names, scenario);

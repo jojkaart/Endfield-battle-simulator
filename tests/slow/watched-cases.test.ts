@@ -68,6 +68,8 @@ it("the states of the two engines never part where all the log tells is said (e3
   expect(partings(composed, log, false)).toEqual([]);
   expect(without("control")).toContain("SP");
   expect(without("hold")).toContain("buff");
+  expect(without("sp")).toEqual(["SP"]);
+  expect(without("energy")).toEqual(["energy"]);
 });
 
 describe("the two checks' numbers (c779, its first 12 s)", () => {

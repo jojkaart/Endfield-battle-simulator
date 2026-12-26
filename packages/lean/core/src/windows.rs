@@ -40,10 +40,6 @@ impl Windows {
         self.open[window.0] = Some(OpenWindow { count, ..new });
     }
 
-    pub fn shut_all(&mut self) {
-        self.open.fill(None);
-    }
-
     /// The last opening of a window; gates.rs says whether it is still open.
     pub fn opened(&self, window: WindowId) -> Option<&OpenWindow> {
         self.open[window.0].as_ref()

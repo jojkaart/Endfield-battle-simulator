@@ -49,7 +49,7 @@ fn usable(model: &Model, fight: &Fight, id: SkillId) -> bool {
         && fight.energy.enough(skill.operator, skill.energy_cost)
 }
 
-pub fn is_open(fight: &Fight, window: WindowId) -> bool {
+fn is_open(fight: &Fight, window: WindowId) -> bool {
     let now = fight.now;
     let Some(open) = fight.windows.opened(window).filter(|open| open.until >= now) else { return false };
     open.while_buff

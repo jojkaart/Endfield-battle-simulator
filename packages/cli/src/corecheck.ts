@@ -38,9 +38,10 @@ const NEAR = 15;
 export function coreCheck(raw: GameData, fx: LogFixture, { parts = "each kind" }: { readonly parts?: "each kind" | "first" | "none" } = {}): CoreCheck {
   const composed = composeCheck(raw, fx);
   const log = watchLog(raw, fx, composed);
-  const compared = new ComparedLog(composed, fx, log);
-  return { ...compared.numbers(), parts: parts === "none" ? [] : partings(composed, log, parts === "first"), notSaid: log.notSaid };
+  return { ...compareHits(composed, fx, log), parts: parts === "none" ? [] : partings(composed, log, parts === "first"), notSaid: log.notSaid };
 }
+
+export const compareHits = (composed: CheckComposition, fx: LogFixture, log: WatchedLog) => new ComparedLog(composed, fx, log).numbers();
 
 type Zones = Readonly<Record<string, number>>;
 

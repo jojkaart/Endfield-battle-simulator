@@ -3,22 +3,18 @@
 
 use crate::acting::{MOST_JUMPS, Path, Skip};
 use crate::buffs::Lasts;
-use crate::casts::{cast, end_running, take_control};
-use crate::events::Happened;
+use crate::casts::{cast, take_control};
 use crate::fight::Fight;
-use crate::gates::is_open;
-use crate::giving::{bar_broke, move_combo_cooldown_end};
+use crate::giving::bar_broke;
 use crate::holds::stand_still;
-use crate::ids::{HitId, OperatorId, SkillId, TriggerId, WindowId};
-use crate::kinds::{Element, SkillKind};
+use crate::ids::{HitId, OperatorId, SkillId, TriggerId};
 use crate::model::{Model, Skill};
 use crate::play::{advance, start};
 use crate::resources::Energy;
 use crate::schedule::SeenHit;
 use crate::statuses::Infliction;
-use crate::time::{Frame, NEVER};
+use crate::time::Frame;
 use crate::triggers::{hear_cast, hear_new, touch};
-use crate::windows::OpenWindow;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -51,8 +47,6 @@ enum What {
     },
     /// The player controls them.
     Control(OperatorId),
-    /// The operator's running skill is over.
-    End(OperatorId),
     /// The share of its HP the enemy has.
     Enemy(f64),
     /// The world's clock stands still for so many frames; `all`: everyone's.
@@ -60,28 +54,14 @@ enum What {
         frames: Frame,
         all: bool,
     },
-    /// A combo's icon is lit for the press on this frame: where nothing lit it here, by an infliction of this element.
-    Lit {
-        window: WindowId,
-        element: Element,
-    },
     /// What is still to come of these hits finds nothing, but for those seen to land.
     Misses(Vec<HitId>),
-    /// What this trigger was to do up to a frame doesn't come.
-    Undone {
-        trigger: TriggerId,
-        until: Frame,
-    },
-    /// The operator's running skill comes to its last frame, whatever is cast before that.
-    GoesOn(OperatorId),
     /// The team has so much SP, none of it returned by skills.
     Sp(f64),
     /// Each operator has so much ultimate energy.
     Energy(Vec<f64>),
     /// The enemy's infliction has so many stacks, if it has one.
     Stacks(i32),
-    /// The combos can be used, and no icon is lit.
-    CombosReady,
     /// The Stagger bar breaks, and `stops` the clocks unless they were seen to stand still for it already.
     Staggered {
         by: OperatorId,
@@ -113,13 +93,9 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
             fight.choices.extend(options.iter().map(|&option| (*trigger, option)));
         }
         What::Control(operator) => take_control(model, fight, *operator),
-        What::End(operator) => end_running(model, fight, *operator),
         What::Enemy(share) => fight.enemy_hp = *share,
         What::Hold { frames, all } => stand_still(model, fight, *frames, *all),
-        What::Lit { window, element } => light(fight, *window, *element),
         What::Misses(hits) => fight.schedule.miss(hits),
-        What::Undone { trigger, until } => fight.schedule.undo(*trigger, *until),
-        What::GoesOn(operator) => fight.acts.goes_on(model, *operator),
         What::Sp(amount) => fight.sp.set(fight.now, *amount),
         What::Energy(amounts) => fight.energy = Energy::new(model, amounts),
         What::Stacks(stacks) => {
@@ -127,7 +103,6 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
                 fight.statuses.set_infliction(Infliction { stacks: *stacks, ..there });
             }
         }
-        What::CombosReady => make_combos_ready(model, fight),
         What::Staggered { by, stops } => {
             fight.stagger.break_down();
             bar_broke(model, fight, *by, *stops);
@@ -150,20 +125,4 @@ fn begin(model: &Model, fight: &mut Fight, SeenCast { skill, by_itself, jumps, h
     let seen_to = fight.schedule.put(cast, fight.now, hits);
     fight.acts.saw(*operator, cast, seen_to);
     hear_cast(model, fight, *skill, cast, start);
-}
-
-fn light(fight: &mut Fight, window: WindowId, element: Element) {
-    if !is_open(fight, window) {
-        let (now, by) = (fight.now, Happened::Inflicted { element, before: 0 });
-        fight.windows.open(window, OpenWindow { from: now, until: now, count: 1, while_buff: None, by }, now);
-    }
-}
-
-fn make_combos_ready(model: &Model, fight: &mut Fight) {
-    fight.windows.shut_all();
-    let combos = model.skills.iter().enumerate().filter(|(_, skill)| skill.kind == SkillKind::Combo);
-    for skill in combos.map(|(number, _)| SkillId(number)) {
-        fight.cooldowns.add(skill, fight.now, -NEVER);
-        move_combo_cooldown_end(model, fight, skill);
-    }
 }

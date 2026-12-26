@@ -1,7 +1,7 @@
 //! The hits of a watched fight whose frame is known (watched.rs).
 
 use super::{Coming, Entry, OfCast, Schedule, Step};
-use crate::ids::{CastId, HitId, TriggerId};
+use crate::ids::{CastId, HitId};
 use crate::model::{Deed, Model};
 use crate::time::Frame;
 use serde::{Deserialize, Serialize};
@@ -56,12 +56,6 @@ impl Schedule {
     pub fn miss(&mut self, hits: &[HitId]) {
         let is = |x: &Entry| matches!(&x.due.what, Coming::Hit(coming) if hits.contains(&coming.hit));
         self.entries.retain(|x| !is(x) || x.seen().is_some());
-    }
-
-    /// What a trigger was to do up to a frame doesn't come.
-    pub fn undo(&mut self, of: TriggerId, until: Frame) {
-        let is = |x: &Entry| matches!(x.due.what, Coming::Actions { trigger, .. } if trigger == of);
-        self.entries.retain(|x| !is(x) || x.due.frame > until);
     }
 
     /// What a cast cut short was seen to come to doesn't stop the operator or cast another skill: they are at the next.

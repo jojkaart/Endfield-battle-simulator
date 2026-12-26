@@ -1,7 +1,7 @@
-// How long the buffs of a logged fight lasted and when they ticked, where the log shows it (docs/design/lean-core-stage5.md,
-// section 3): as the old replay reads it, which holds a buff's clock to the log's own events and listing.
+// When the buffs of a logged fight ended and ticked, where the log shows it (docs/design/lean-core-stage5.md): its listing
+// for an end, its hits, as they were placed, for a tick.
 import type { CompiledFight } from "@efsim/lean";
-import type { EngineCheck } from "@efsim/logs";
+import { loggedJoinedTicks, loggedTickLandings, type EngineCheck, type Placement } from "@efsim/logs";
 
 /** What is said on a frame of a buff that is on then: the frames it ends and next ticks at, null where nothing tells. */
 export interface BuffClock {
@@ -17,17 +17,14 @@ export interface BuffClock {
 /** How long before its time is over a buff's later end is said: the two engines' clocks part by a few frames. */
 const EARLY_FRAMES = 10;
 
-/** How long before a tick or an end it is said, so that one the core has too early waits: the most the old replay holds one. */
-const AHEAD_FRAMES = 30;
-
 type Replay = EngineCheck["replay"];
 type Kits = CompiledFight["ctx"]["kits"];
 
-export function buffClocks(kits: Kits, replay: Replay): BuffClock[] {
-  return [...endsListed(replay), ...endsShown(replay), ...ticksByHits(kits, replay), ...ticksLogged(kits, replay)];
+export function buffClocks(kits: Kits, placement: Placement, replay: Replay): BuffClock[] {
+  return [...endsListed(replay), ...endsShown(replay), ...ticksByHits(kits, placement)];
 }
 
-/** The ends of buffs the log lists for longer than they last by themselves. */
+/** The ends of buffs the log lists for longer than they last by themselves; when that is over, the old replay tells. */
 function endsListed(replay: Replay): BuffClock[] {
   return replay.logEnds.flatMap(({ buff: key, appliedAt, end }) => {
     const [owner, buff] = key.split(":") as [string, string];
@@ -48,38 +45,12 @@ function endsShown(replay: Replay): BuffClock[] {
 }
 
 /** The ticks the log shows by their hits alone. */
-function ticksByHits(kits: Kits, replay: Replay): BuffClock[] {
-  const ticks = new Map<string, BuffClock>();
-  for (const { operator, fired } of replay.hits) {
-    const kit = kits.get(operator);
-    const { on, delay = 0 } = (fired && kit?.triggers.find(({ id }) => id === fired.trigger)) ?? {};
-    if (!fired || on?.event !== "buffTick" || !("buff" in on) || !kit?.buffs.find(({ id }) => id === on.buff)?.ticksShownByHits) continue;
-    const waits = (frame: number) => replay.stateAt(frame)?.scheduled.some((x) => x.kind === "action" && x.owner === operator && x.trigger === fired.trigger) ?? false;
-    // A trigger that acts a while after the tick waits for it, longer where a stop holds it.
-    let frame = fired.frame - delay;
-    while (delay > 0 && frame > 0 && waits(frame - 1)) frame--;
-    ticks.set(`${frame} ${operator} ${on.buff}`, { frame, owner: operator, buff: on.buff, ends: null, ticks: frame });
-  }
-  return [...ticks.values()];
-}
-
-/** The ticks the log has as casts of a skill, with the end that goes with one. */
-function ticksLogged(kits: Kits, replay: Replay): BuffClock[] {
-  return replay.skipped.flatMap(({ cast, frame, tick }) => {
-    const { buffs = [] } = kits.get(cast.operator) ?? {};
-    const [parent] = buffs.filter(({ id, ticksLoggedAs }) => tick && ticksLoggedAs === cast.skillId && running(replay, cast.operator, id, frame - 1));
-    if (!parent) return [];
-    const [before, after] = [running(replay, cast.operator, parent.id, frame - 1), running(replay, cast.operator, parent.id, frame)];
-    const ends = parent.endFollowsTick ? (after?.expiresAt ?? frame) : null;
-    const of = { owner: cast.operator, buff: parent.id, ends };
-    // The buff ticked by itself before the log has it: only what comes next is put right.
-    const isLate = (before?.nextTick ?? 0) - frame > (before?.every ?? 0) / 2;
-    if (isLate) return after?.nextTick === undefined ? [] : [{ ...of, frame, ticks: after.nextTick }];
-    const ofAll = [{ ...of, ticks: frame }, ...buffs.filter(({ childOf }) => ends !== null && childOf === parent.id).map(({ id }) => ({ ...of, buff: id, ticks: null }))];
-    return [frame - AHEAD_FRAMES, frame - 1].flatMap((said) => ofAll.map((x) => ({ ...x, frame: said })));
-  });
-}
-
-function running(replay: Replay, owner: string, buff: string, frame: number) {
-  return replay.stateAt(frame)?.buffs.find((x) => x.owner === owner && x.id === buff && x.expiresAt >= frame);
+function ticksByHits(kits: Kits, placement: Placement): BuffClock[] {
+  const all = [...kits.values()];
+  return [loggedTickLandings(all, placement), loggedJoinedTicks(all, placement)].flatMap((ticks) =>
+    [...ticks].flatMap(([key, frames]) => {
+      const [owner, buff] = key.split("|") as [string, string];
+      return frames.map((frame) => ({ frame, owner, buff, ends: null, ticks: frame }));
+    }),
+  );
 }

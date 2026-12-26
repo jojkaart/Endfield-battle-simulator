@@ -37,21 +37,16 @@ export type Seen =
   | { readonly cast: SeenCast }
   | { readonly chose: { readonly trigger: number; readonly options: readonly number[] } }
   | { readonly control: number }
-  | { readonly end: number }
-  | { readonly goesOn: number }
   | { readonly misses: readonly number[] }
   | { readonly enemy: number }
   | { readonly hold: { readonly frames: number; readonly all: boolean } }
-  | { readonly lit: { readonly window: number; readonly element: string } }
   | { readonly sp: number }
   | { readonly energy: readonly number[] }
   | { readonly stacks: number }
   | { readonly staggered: { readonly by: number; readonly stops: boolean } }
   | { readonly lasts: { readonly buff: number; readonly given: number | null; readonly ends: number | null; readonly ticks: number | null } }
   | { readonly touched: number }
-  | { readonly undone: { readonly trigger: number; readonly until: number } }
-  | "calm"
-  | "combosReady";
+  | "calm";
 
 export interface SeenCast {
   readonly skill: number;
