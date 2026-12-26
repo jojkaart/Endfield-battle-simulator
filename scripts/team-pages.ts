@@ -22,9 +22,10 @@
 // file says the seeds, the shares' and the SP's under the name `shares`. The page's first line, a comment too, says the
 // commit and the seeds, and what the numbers are made of, for --check.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
@@ -176,6 +177,17 @@ export function turnedRows(page: string, numbers: readonly Filled[]): string[] {
     const by = (of: "was" | "now") => numberOf(one[of])[0] - numberOf(next[of])[0];
     return by("was") * by("now") < 0 ? [`${one.line} and ${next.line}: ${one.was} and ${next.was} → ${one.now} and ${next.now}`] : [];
   });
+}
+
+/**
+ * The commit with the lists a page was last filled from: the one that brought its head, for a page is often filled before
+ * its lists are committed; the head's own where that fill isn't committed itself. Undefined: never filled.
+ */
+export function filledAt(path: string, page: string): string | undefined {
+  const [, code, made] = /^<!-- .*; code at (\w+)[^;]*;.* made of (.*) -->/.exec(page) ?? [];
+  if (made === undefined) return undefined;
+  const brought = spawnSync("git", ["log", "-1", "--format=%h", `-S${made}`, "--", basename(path)], { cwd: dirname(path), encoding: "utf8" });
+  return brought.stdout.trim() || code;
 }
 
 /** What of a filled page is to be read again: lines under what they are. */
@@ -373,16 +385,16 @@ export class TeamPage {
     return `<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ${this.name}.forms; ${code}; seeds ${[...seeds].join(", ")}; made of ${made.join(" ")} -->\n${text}`;
   }
 
-  /** The cases that are a list of a file, and since when each is another: its changed rules, or why that can't be told. */
+  /** The files whose list is another than at a commit: the changed rules, or why that can't be told. */
   private otherLists(since: string): Map<string, string[]> {
-    const lists = this.forms.flatMap(({ name, file }) => (file === undefined || file.includes(":") ? [] : [[name, file] as const]));
+    const files = new Set(this.forms.flatMap(({ file }) => (file === undefined || file.includes(":") ? [] : [file])));
     const bare = (file: string) => JSON.parse(listText(readRuleList(scenarioFile(file)))) as RuleList;
-    return new Map(lists.flatMap(([name, file]): [string, string[]][] => {
+    return new Map([...files].flatMap((file): [string, string[]][] => {
       try {
         const changed = ruleListDiff(this.data, bare(`${since}:${file}`), bare(file));
-        return changed.length > 0 ? [[name, changed]] : [];
+        return changed.length > 0 ? [[file, changed]] : [];
       } catch (error) {
-        return [[name, [(error as Error).message]]];
+        return [[file, [(error as Error).message]]];
       }
     }));
   }
@@ -396,11 +408,11 @@ export class TeamPage {
     const numbers: Filled[] = [];
     mapNumbers(filled, (marker, now, line) => void numbers.push({ marker, was: before.shift() as string, now, line }));
     const at = (line: number | string) => `${this.name}.md:${line}`;
-    const [, code = "", since] = /^<!-- .*; (code at (\w+)[^;]*);/.exec(this.text) ?? [];
+    const since = filledAt(this.path, this.text);
     const others = since === undefined ? new Map<string, string[]>() : this.otherLists(since);
-    const files = new Set(this.forms.filter(({ file, name }) => file !== undefined && !file.includes(":") && !others.has(name)).map(({ name }) => name));
+    const same = new Set(this.forms.filter(({ file }) => file !== undefined && !file.includes(":") && !others.has(file)).map(({ name }) => name));
     const loss = ({ was, now }: Filled) => 1 - numberOf(now)[0] / numberOf(was)[0];
-    const lost = numbers.filter((one) => one.marker.kind === "dps" && files.has(one.marker.of) && loss(one) > 0.01);
+    const lost = numbers.filter((one) => one.marker.kind === "dps" && same.has(one.marker.of) && loss(one) > 0.01);
     return [
       {
         what: "the words around these numbers may no longer fit",
@@ -409,7 +421,7 @@ export class TeamPage {
           return why ? [`${at(line)}: ${was} → ${now} ${why} <!--${textOf(marker)}-->`] : [];
         }),
       },
-      { what: `these lists are others than at the page's last fill (${code}), so its words may describe the old ones`, lines: [...others].flatMap(([name, changed]) => [`${name}:`, ...changed.map((one) => `  ${one}`)]) },
+      { what: `these lists are others than at the page's last fill (${since}), so its words may describe the old ones`, lines: [...others].flatMap(([file, changed]) => [`${this.forms.filter((form) => form.file === file).map(({ name }) => name).join(", ")}:`, ...changed.map((one) => `  ${one}`)]) },
       { what: "these rows have changed places by their last number", lines: turnedRows(filled, numbers).map((row) => at(row)) },
       { what: "search again? These lists are the same and deal over 1% less", lines: [...new Set(lost.map((one) => `${textOf(one.marker)}: ${one.was} → ${one.now} (−${percent(loss(one))})`))] },
     ].filter(({ lines }) => lines.length > 0);

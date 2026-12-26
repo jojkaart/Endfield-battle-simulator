@@ -1,5 +1,6 @@
 // The team pages' numbers by script (scripts/team-pages.ts; docs/design/rules.md "The team pages' numbers").
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -9,7 +10,7 @@ import { learnability, PLAYER_PROFILES, pairedGain, resolveRuleList, rulesFight,
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
-import { changes, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows } from "../scripts/team-pages.ts";
+import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows } from "../scripts/team-pages.ts";
 
 const data = loadGameData();
 const core = new CorePlayer(data);
@@ -244,12 +245,33 @@ Its timeline: 0<!--ink-melt 60s-->.
     // An ablation or an old list is nobody's to play.
     expect(again(words)).toEqual({ the: expect.anything() as unknown, search: [expect.stringMatching(/^list tight: 999,999 → [\d,]+ \(−\d+\.\d%\)$/)] });
     // Ink Melt's list was another at that commit; what it deals isn't the same list's loss.
-    const { these = [], ...others } = again(`<!-- x; code at d263f94e with uncommitted changes; made of lists=0 -->\n${words}`);
+    const { these = [], ...others } = again(`<!-- x; code at d263f94e; made of lists=0 -->\n${words}`);
     expect(these[0]).toBe("list:");
     expect(these[1]).toMatch(/^ {2}opener: Ardelia's battle skill, then Si's battle skill, then Laevatain's battle skill → /);
     expect(these.slice(2).join("\n")).toMatch(/^ {2}rule \d+ (removed|added): When /m);
     expect(Object.keys(others)).toEqual(["the"]);
     expect(again(`<!-- x; code at 0000000; made of lists=0 -->\n${words}`)).toMatchObject({ these: ["list:", expect.stringMatching(/0000000 isn't a commit/)] });
+  });
+
+  it("was filled at the commit that brought its head, whose lists that has; at the head's own while none did", () => {
+    const at = (code: string, made: string) => `<!-- x; code at ${code} with uncommitted changes; seeds 2 from 5; made of ${made} -->\nWords.\n`;
+    const path = join(dir, "repo", "p.md");
+    mkdirSync(join(dir, "repo"));
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: join(dir, "repo"), encoding: "utf8" }).trim();
+    const commit = (text: string) => {
+      writeFileSync(path, text);
+      git("add", "p.md");
+      git("commit", "-q", "-m", "x");
+      return git("rev-parse", "--short", "HEAD");
+    };
+    git("init", "-q");
+    expect(filledAt(path, at("aaaaaaaa", "lists=1 kits=1"))).toBe("aaaaaaaa");
+    commit(at("aaaaaaaa", "lists=1 kits=1"));
+    const filled = commit(at("bbbbbbbb", "lists=2 kits=1"));
+    commit(`${at("bbbbbbbb", "lists=2 kits=1")}More words.\n`);
+    expect(filledAt(path, at("bbbbbbbb", "lists=2 kits=1"))).toBe(filled);
+    expect(filledAt(path, at("cccccccc", "lists=3 kits=1"))).toBe("cccccccc");
+    expect(filledAt(path, "Words.")).toBeUndefined();
   });
 
   it("knows what its lists compile to, for the player who plays them", () => {
