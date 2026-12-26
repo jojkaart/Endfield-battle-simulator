@@ -21,9 +21,10 @@ only where it hides such a mechanism.
 
 Rules come before lists, lists before the pages: a changed rule makes both old.
 
-1. **Dodging, what is left of it**: a failed dodge isn't worth a mechanism
-   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)). Open is
-   what a dodge that works gives and costs, and an enemy that moves
+1. **Dodging, what is left of it**: neither a failed dodge
+   ([2% of DPS for one a minute, 3 to 4% with Laevatain](design/failed-dodge.md)) nor an enemy
+   that moves ([1 to 5% for a casual player, no order turned](design/moving-enemy.md)) is worth a
+   mechanism. Open is what a dodge that works gives and costs
    ([details](roadmap-details.md#dodges-that-work-and-an-enemy-that-moves)).
 2. **Errors that shift one operator's teams alike in every fight**: Laevatain's lock
    after her combo and Twilight's length, a boss rush's starting SP ([details](roadmap-details.md#engine-and-kit-leads)).
