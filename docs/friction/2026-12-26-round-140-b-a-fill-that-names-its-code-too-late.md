@@ -25,6 +25,8 @@ Two points. The first is a mistake of mine that is on main, found while writing 
 - **Files:** scripts/team-pages.ts, tests/team-pages.test.ts
 - **Why it helps:** the point asked for exactly this never to happen: "a wrong 'still today's' is worse than ten minutes".
 
+Closed by the lead: the key is read first in `fill`.
+
 ## 2. A fill can't be stopped by the usual signal
 
 - **What happened:** the trial above sent the fill SIGTERM at each of its 16 cases, and it played on until I killed it by

@@ -508,12 +508,13 @@ function check(asked: readonly string[]): boolean {
 }
 
 function fill(asked: readonly string[]): void {
+  // Whatever is kept goes by the code as it is now, so that has to be the code that plays: read before anything is loaded.
+  const [now, earlier] = [treeCodeKey(ROOT), answerCache(ROOT, {})];
   const untested = untestedLine(changedFiles(), unpassedTests);
   if (untested) console.log(untested);
   const data = loadGameData();
   const core = new CorePlayer(data);
-  // Whatever is kept goes by the code as it is now, so that has to be the code that plays: any fight loads the core.
-  const [now, earlier] = [treeCodeKey(ROOT), answerCache(ROOT, {})];
+  // Any fight loads the core.
   core.rotationDamage(readScenario(join(ROOT, "examples/ink-melt.scenario.json")));
   const coreMade = coreHash();
   if (treeCodeKey(ROOT) !== now) throw new Error("the code was changed while it was loaded: start again");
