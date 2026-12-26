@@ -9,7 +9,7 @@ import { learnability, PLAYER_PROFILES, pairedGain, resolveRuleList, rulesFight,
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
-import { changes, mapNumbers, moved, pageNames, parseMarker, TeamPage } from "../scripts/team-pages.ts";
+import { changes, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows } from "../scripts/team-pages.ts";
 
 const data = loadGameData();
 const core = new CorePlayer(data);
@@ -76,6 +76,21 @@ describe("a number the words around it may no longer fit", () => {
     expect(moved("dps", "100,000", "98,900", 0)).toBe("by more than 1%");
     expect(moved("dps", "100,000", "99,100", 0)).toBeUndefined();
     expect(moved("rules", "9", "8", 0)).toBe("another one");
+  });
+});
+
+describe("two rows of a table", () => {
+  const numbers = (was: readonly string[], now: readonly string[], markers = "abc".split("").map((name) => `${name} tight`)) => was.map((number, i) => ({ marker: parseMarker(markers[i] as string), was: number, now: now[i] as string, line: i + 2 }));
+  const table = "head\n| a |\n| b |\n| c |";
+  it("have changed places where their last numbers now stand the other way round", () => {
+    expect(turnedRows(table, numbers(["1,200", "1,100", "900"], ["1,200", "1,000", "1,100"]))).toEqual(["3 and 4: 1,100 and 900 → 1,000 and 1,100"]);
+    expect(turnedRows(table, numbers(["+0.4% ± 0.1", "−0.2%", "−0.3%"], ["−0.5% ± 0.1", "−0.2%", "−0.2%"], ["a/x tight", "b/x tight", "c/x tight"]))).toEqual(["2 and 3: +0.4% ± 0.1 and −0.2% → −0.5% ± 0.1 and −0.2%"]);
+  });
+  it("haven't by an earlier number of theirs, by numbers of two kinds, or outside a table", () => {
+    const [first] = numbers(["1"], ["9"]);
+    expect(turnedRows(table, [first as NonNullable<typeof first>, ...numbers(["5", "4"], ["5", "4"])])).toEqual([]);
+    expect(turnedRows(table, numbers(["5", "4"], ["4", "5"], ["a tight", "b rules"]))).toEqual([]);
+    expect(turnedRows("head\na\nb", numbers(["5", "4"], ["4", "5"]))).toEqual([]);
   });
 });
 
@@ -207,8 +222,9 @@ Its timeline: 0<!--ink-melt 60s-->.
   it("is written unless someone has changed it since, and says which words to read again", () => {
     const old = filled.replace(/[\d,]+(?=<!--all casual-->)/, "2").replace(/[+−]?[\d.]+%(?=<!--all\/none casual full)/, "−1.0%");
     const one = page(old);
-    const lines = one.write(one.filled("code at abc", true));
+    const [{ what, lines } = { what: "", lines: [] }, ...more] = one.write(one.filled("code at abc", true));
     expect(readFileSync(join(dir, "x.md"), "utf8")).toBe(filled);
+    expect([what, more]).toEqual(["the words around these numbers may no longer fit", []]);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/^x\.md:3: 2 → [\d,]+ by more than 1% <!--all casual-->$/);
     expect(lines[1]).toMatch(/^x\.md:4: −1\.0% → \+[\d.]+% another sign <!--all\/none casual full-->$/);
@@ -216,6 +232,23 @@ Its timeline: 0<!--ink-melt 60s-->.
     writeFileSync(join(dir, "x.md"), `${old}Words of someone's.\n`);
     expect(() => other.write(filled)).toThrow(/was changed while its numbers were played/);
     expect(readFileSync(join(dir, "x.md"), "utf8")).toContain("someone's");
+  });
+
+  it("says by its rules which list of a file is another than at its last fill, and which is the same and lost over 1%", () => {
+    const forms = "@scenario examples/ink-melt\n@seeds 2 from 5\n# list\nfile: examples/ink-melt.rules.json\n# list-old\nfile: d263f94e:examples/ink-melt.rules.json\n# less\n= list\n-3 Si.u Laevatain.u";
+    const again = (text: string) => {
+      const one = page(text, forms);
+      return Object.fromEntries(one.write(one.filled("code at abc", true)).map(({ what, lines }) => [what.replace(/[ ,;?(].*/, ""), lines]));
+    };
+    const words = "of 999,999<!--list tight-->, 1<!--list casual-->, 999,999<!--list-old tight--> and 999,999<!--less tight-->";
+    // An ablation or an old list is nobody's to play.
+    expect(again(words)).toEqual({ the: expect.anything() as unknown, search: [expect.stringMatching(/^list tight: 999,999 → [\d,]+ \(−\d+\.\d%\)$/)] });
+    // Ink Melt's list was another at that commit; what it deals isn't the same list's loss.
+    const { these = [], ...others } = again(`<!-- x; code at d263f94e with uncommitted changes; made of lists=0 -->\n${words}`);
+    expect(these[0]).toBe("list:");
+    expect(these.slice(1).join("\n")).toMatch(/^ {2}rule \d+ (removed|added): When /m);
+    expect(Object.keys(others)).toEqual(["the"]);
+    expect(again(`<!-- x; code at 0000000; made of lists=0 -->\n${words}`)).toMatchObject({ these: ["list:", expect.stringMatching(/0000000 isn't a commit/)] });
   });
 
   it("knows what its lists compile to, for the player who plays them", () => {

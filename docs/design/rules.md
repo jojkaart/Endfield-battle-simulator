@@ -1223,10 +1223,17 @@ wrote them. Three pieces:
   premerge prints it. Without a page's name the script plays only the pages
   that are behind.
 
-After a fill it prints the numbers whose words may no longer fit: a gain
-with another sign or on the other side of two standard errors, a share or
-gain moved by more than a point, a DPS by more than 1%. The words, the bold
-and a table's order are for whoever fills the page to put right.
+After a fill it prints what to read again; the words, the bold and a
+table's order are for whoever fills the page to put right:
+
+- the numbers whose words may no longer fit: a gain with another sign or on
+  the other side of two standard errors, a share or gain moved by more than a
+  point, a DPS by more than 1%;
+- each `file:` list that is another than at the commit of the page's last
+  fill, with its changed rules;
+- rows of a table that have changed places by their last marked number;
+- each `file:` list that is the same and lost over 1%: worth another search?
+  Not an ablation, nor a list at a commit.
 
 The check doesn't see everything: how the script itself sums runs up isn't
 in it, nor a number changed by hand, and a changed comment in the core's Rust behind code on the same line

@@ -208,6 +208,10 @@ One commit of docs. Each cost its report an hour or more, or a wrong conclusion:
 - **From:** docs/friction-done/2026-12-25-round-125-slot.md point 2,
   docs/friction-done/2026-12-26-round-133-a-searches.md point 5
 
+Closed by round 135, 56dff7fc: each list found has a record beside it (`.search.json`: what the search began with, what
+both deal, its seconds and code), so going on ranks no start twice; the report says what the searches took, by row. The
+minutes stand in `efsim slot`'s usage alone.
+
 ## 15. A command's own lines have no test
 
 - **What happened:** `efsim rules --guided` without a rules file crashed on a fight the core can't play, and only the review
