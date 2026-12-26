@@ -43,6 +43,8 @@ enemies. For the other direction, and for a rule the core doesn't have, I wrote 
 - **Files:** scripts/probes/enemy/reactions.ts (new), scripts/probes/README.md, docs/design/failed-dodge.md
 - **Weight:** 1
 - **Why it helps:** a later question about armor, shields or an operator's hover starts from these tables.
+- Closed by the round's own branch, commit "Round 137: the probes behind the failed dodge's numbers": reactions.ts, with
+  `--armor`; the page cites it.
 
 ## 3. The committed idle probe doesn't print the numbers its document quotes
 
@@ -57,6 +59,8 @@ enemies. For the other direction, and for a rule the core doesn't have, I wrote 
 - **Files:** scripts/probes/enemy/controlled-idle.ts, docs/review.md
 - **Weight:** 1
 - **Why it helps:** the ± is what decides here: without it the table looks as if it separated enemies that it doesn't.
+- Closed by the round's own branch, commit "Round 137: the probes behind the failed dodge's numbers": the probe prints the
+  page's table first. Doing it showed two enemies the page had left out. The line for docs/review.md is still open.
 
 ## 4. A trial rule of the core, at several strengths, over the casual lists, took a script of its own
 

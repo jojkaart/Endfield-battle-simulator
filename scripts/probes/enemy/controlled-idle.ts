@@ -5,9 +5,11 @@
 // controlled operator act again (gatesview.ts gateRows' lock) and its next press, the same operator still controlled.
 // A stretch over a second inside a Stagger can't be an enemy's hit (a Staggered enemy doesn't attack), so the rate
 // there is the player's own (walking, looking); the rate outside less that one is a ceiling for hits taken, dodges and
-// walking out of an attack together. Printed: seconds controlled, the stretches by length per minute, outside a
-// Stagger and inside one, over all fights, by enemy and by operator controlled; how often the attack chain starts over
-// after one. A stretch that touches an away stretch (the enemy gone) is left out.
+// walking out of an attack together. Printed, first the table of docs/design/failed-dodge.md: the stretches by length
+// per minute outside a Stagger and inside one, and the first less the second ± its standard error (counts n and m over
+// a and b minutes: n/a - m/b ± √(n/a² + m/b²)); then the same by enemy and by operator controlled, with that difference
+// at 2 s and more and, for an operator, everyone else's; how often the attack chain starts over after one. A stretch
+// that touches an away stretch (the enemy gone) is left out.
 //
 // Development logs only, several-targets fights left out. About 3 min of one thread for all of them: under the lock
 // (`node scripts/with-lock.ts --name controlled-idle --kind single node scripts/probes/enemy/controlled-idle.ts --rows
@@ -54,6 +56,19 @@ export function perMinute(rows: readonly Pick<IdleRow, "idle">[], frames: number
   return LENGTHS.map((s) => (frames ? (rows.filter((r) => r.idle >= s * FPS).length * 60 * FPS) / frames : 0));
 }
 
+/**
+ * How many stretches of at least `s` seconds a minute there are more outside a Stagger than inside, and the standard
+ * error of that from the two counts; null without time on both sides. `frames`: controlled outside and inside.
+ */
+export function moreOutside(rows: readonly Pick<IdleRow, "idle" | "staggered">[], frames: readonly [number, number], s: number): readonly [number, number] | null {
+  const [a, b] = [frames[0] / FPS / 60, frames[1] / FPS / 60];
+  if (!a || !b) return null;
+  const long = rows.filter((r) => r.idle >= s * FPS);
+  const m = long.filter((r) => r.staggered).length;
+  const n = long.length - m;
+  return [n / a - m / b, Math.sqrt(n / a ** 2 + m / b ** 2)];
+}
+
 function fightOf(data: GameData, short: string, fx: Parameters<typeof logBuffReplay>[1]): IdleFight {
   data = fixtureData(data, fx);
   const { replay } = logBuffReplay(data, fx);
@@ -94,21 +109,26 @@ function fightOf(data: GameData, short: string, fx: Parameters<typeof logBuffRep
 export function tables(data: GameData, fights: readonly IdleFight[]): string[] {
   const lines: string[] = [];
   const all = fights.flatMap((f) => f.rows);
-  const line = (label: string, rows: readonly IdleRow[], frames: readonly [number, number]) => {
+  const more = (rows: readonly IdleRow[], frames: readonly [number, number], s: number) => moreOutside(rows, frames, s)?.map((x) => x.toFixed(2)).join(" ± ") ?? "-";
+  const line = (label: string, rows: readonly IdleRow[], frames: readonly [number, number], others = "") => {
     const out = rows.filter((r) => !r.staggered);
     const cell = (xs: number[]) => xs.map((x) => x.toFixed(2).padStart(6)).join("");
-    lines.push(`${label.padEnd(30)} outside ${(frames[0] / FPS / 60).toFixed(1).padStart(5)} min${cell(perMinute(out, frames[0]))}   inside ${(frames[1] / FPS / 60).toFixed(1).padStart(5)} min${cell(perMinute(rows.filter((r) => r.staggered), frames[1]))}`);
+    lines.push(`${label.padEnd(30)} outside ${(frames[0] / FPS / 60).toFixed(1).padStart(5)} min${cell(perMinute(out, frames[0]))}   inside ${(frames[1] / FPS / 60).toFixed(1).padStart(5)} min${cell(perMinute(rows.filter((r) => r.staggered), frames[1]))}   2 s: ${more(rows, frames, 2)}${others}`);
   };
   const sum = (fs: readonly IdleFight[], op?: string): [number, number] => {
     const s: [number, number] = [0, 0];
     for (const f of fs) for (const [o, [a, b]] of Object.entries(f.controlled)) if (op === undefined || o === op) { s[0] += a; s[1] += b; }
     return s;
   };
-  lines.push(`Stretches a minute of at least ${LENGTHS.join(" / ")} s, the enemy not Staggered (outside) and Staggered (inside)`);
-  line(`all ${fights.length} fights`, all, sum(fights));
+  const frames = sum(fights);
+  const [outside, inside] = [all.filter((r) => !r.staggered), all.filter((r) => r.staggered)].map((rows, i) => perMinute(rows, frames[i as 0 | 1])) as [number[], number[]];
+  lines.push(`idle at least   outside a Stagger (${(frames[0] / FPS / 60).toFixed(0)} min)   inside (${(frames[1] / FPS / 60).toFixed(0)} min)   more outside, a minute`);
+  for (const [i, s] of LENGTHS.entries()) lines.push(`${`${s} s`.padStart(13)}${(outside[i] as number).toFixed(2).padStart(29)}${(inside[i] as number).toFixed(2).padStart(18)}   ${more(all, frames, s).padStart(22)}`);
+  lines.push("", `Stretches a minute of at least ${LENGTHS.join(" / ")} s, the enemy not Staggered (outside) and Staggered (inside), and how many more of 2 s outside`);
+  line(`all ${fights.length} fights`, all, frames);
   for (const e of [...new Set(fights.map((f) => f.enemy))].sort()) line(e, all.filter((r) => r.enemy === e), sum(fights.filter((f) => f.enemy === e)));
   lines.push("by operator controlled");
-  for (const o of [...new Set(all.map((r) => r.operator))].sort()) line(data.operators[o]?.name ?? o, all.filter((r) => r.operator === o), sum(fights, o));
+  for (const o of [...new Set(all.map((r) => r.operator))].sort()) line(data.operators[o]?.name ?? o, all.filter((r) => r.operator === o), sum(fights, o), `, everyone else ${more(all.filter((r) => r.operator !== o), sum(fights).map((x, i) => x - sum(fights, o)[i as 0 | 1]) as [number, number], 2)}`);
   const mid = all.filter((r) => /_attack\d$/.test(r.next) && data.skills[r.prev.replace(/_attack(\d)$/, (_, n: string) => `_attack${Number(n) + 1}`)] !== undefined && /_attack\d$/.test(r.prev));
   for (const s of [0, ...LENGTHS]) {
     const xs = mid.filter((r) => r.idle >= s * FPS);

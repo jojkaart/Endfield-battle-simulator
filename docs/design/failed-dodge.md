@@ -13,13 +13,17 @@ tell". The logs' good players go down at most every minute and a half. So
 
 ## What a hit does
 
-From the enemies' skill files (game 1.7.2):
+From the enemies' skill files (game 1.7.2), counted by
+[reactions.ts](../../scripts/probes/enemy/reactions.ts) (`--armor`: the
+operators' armor):
 
 - **Two kinds of reaction**: a flinch, or a blow that throws the operator
   into the air and down. 344 of the 607 reactions of the logged enemies
   whose files we have are blows, and only the Woodcraft Slug has none.
 - **How long** isn't there to read. The hurt animations last 2.5 to 3.0 s
-  in all, and the push in them ends after 0.4 to 2.4 s. When the player
+  in all, and the push in them ends after 0.4 to 2.4 s (the root motion
+  curves in `anim_cfg_<operator>.json` for Typhoeus, Si, Rossi, Laevatain
+  and Arcane: where each ends, and where it last moves). When the player
   gets control back is in the game's code. The numbers below are for 0.5
   to 4 s.
 - **What still works**: an operator who is down can't use a skill, a combo
@@ -35,7 +39,8 @@ From the enemies' skill files (game 1.7.2):
 - **A shield** takes the damage, not the blow: the two are separate
   actions, and none asks for a shield.
 - **Typhoeus** hovers with 25, 35 under her Protective Barrier. Only one
-  enemy attack we have is marked as missing a hovering operator. She
+  enemy attack we have is marked as missing a hovering operator
+  (`efsim gamedata who -- -157829992`: the Ballista's fifth skill). She
   avoids the others by being above them, which no table says.
 
 ## How often
@@ -57,8 +62,10 @@ walking together.
 | 3 s | 0.54 | 0.15 | 0.39 ± 0.10 |
 
 - By enemy, 2 s and more: Si as a boss 3.0 ± 0.9, Alleikhreos 1.9 ± 0.8,
-  Rhodagn 1.6 ± 0.5, the Blitzcrash Blightshade 0.8 ± 0.4; the Craghowler,
-  the Siegeknuckles and the Ballista none.
+  Rhodagn 1.6 ± 0.5, the YSTF Captain 1.1 ± 0.4, the Blitzcrash Blightshade
+  0.8 ± 0.4, a stage boss without a name in our data
+  (`eny_0090_wgabyss_hdg010`, 3 fights) 3.1 ± 1.0; the Craghowler, the
+  Siegeknuckles and the Ballista none.
 - Typhoeus: 0.2 ± 0.5 against 0.8 ± 0.3 for everyone else. It fits "she is
   hit less" and doesn't prove it.
 - A blow also breaks the basic chain. After 1.5 s and more between two
