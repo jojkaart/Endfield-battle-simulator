@@ -435,15 +435,22 @@ When an operator may act again after casting a skill (engine
   frames the logs say they are: an ultimate starts at once and cuts the
   finisher (SkillTiming channels' `finisher`, timing.ts afterCantCast,
   engine assumption `finisher-ultimate`). Follow-up casts (CastSkill)
-  aren't held. A stop moves the action's start by all it takes at once, so
-  its playhead falls back and climbs again; whether it is in such a channel
-  is asked of the playhead as much later as the running stops still take
-  (timing.ts `stillHeld`, `pastChannel`; round 129: a stop on the channel's
-  first frames had let a combo in, one after the channel had shut it again).
+  aren't held.
+- A stop moves the action's start by all it takes at once, so its playhead
+  falls back and climbs again. Where the action really is, is the playhead
+  as much later as the running stops still take (timing.ts `skillFrameAt`,
+  the core's `Fight::skill_frame`); when it comes to a frame, `comesTo`:
+  at once where it has come to it already. Whatever asks about now asks
+  these: the windows, the exclusive frame and the end that let another
+  skill in, the channels that let none, a kit's jump from or judged at a
+  frame, a counter's range, a condition on the running action (round 129
+  the channels, round 134 the rest: a stop after a window had opened it
+  again, one after the exclusive frame had held the next skill until the
+  stop's end and as long again as the skill had needed to that frame).
   The jumps already taken move with the start, as a teammate's pause counts
-  from them. That is the frame the skill is on, but where a jump comes due inside a slow-down that isn't a full stop: the
-  engine takes it late. Jumps and windows still go by the playhead alone
-  (open-problems "Jumps and windows read a stopped skill's frame too low").
+  from them. What falls due inside a slow-down that isn't a full stop comes
+  as late as the whole takes (open-problems "What falls due inside a
+  slow-down").
 - Dive attacks (`skillSpecification` 6, `canCastInAir`): a rotation action
   `{operator, skill: "<op>_plunging_attack_end"}` of the controlled
   operator is a jump, the fall (`plunging_attack_start`, no damage) and the

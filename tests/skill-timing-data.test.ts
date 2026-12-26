@@ -46,7 +46,7 @@ describe("the attack input kept for the chain's next step", () => {
   });
 });
 
-// timing.ts pastChannel and the core's gates.rs lets_go: where a skill is in a stop leaves its own hit-stops out. In one,
+// timing.ts skillFrameAt and the core's Fight::skill_frame: where a skill is in a stop leaves its own hit-stops out. In one,
 // only an ultimate may start, and an ultimate's own doesn't come again before its skill is over.
 describe("a channel that lets no skill start, but in a finisher", () => {
   it("shares a skill with a hit-stop of its operator's only in ultimates", () => {

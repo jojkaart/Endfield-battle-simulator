@@ -1,6 +1,6 @@
 //! A fight's state: each subsystem's own, which only its file changes. A copy of it is a branch of the fight.
 
-use crate::acting::Acts;
+use crate::acting::{Acting, Acts};
 use crate::attacks::EnemyAttacks;
 use crate::buffs::Buffs;
 use crate::events::Events;
@@ -13,7 +13,7 @@ use crate::stagger::Stagger;
 use crate::statistics::Statistics;
 use crate::statuses::Statuses;
 use crate::stops::Stops;
-use crate::time::{Frame, NEVER};
+use crate::time::{Frame, NEVER, rounded};
 use crate::windows::Windows;
 use serde::Serialize;
 
@@ -70,6 +70,14 @@ impl Fight {
             events: Events::default(),
             statistics,
         }
+    }
+
+    /// The frame of its skill a running one is on. A stop moves its start and the jumps it took by all it takes at once:
+    /// where it really is, it shows on the frame that adds what is still to take.
+    pub fn skill_frame(&self, model: &Model, acting: &Acting) -> Frame {
+        let operator = model.skills[acting.skill.0].operator;
+        let still = self.stops.still_to_take(model, Some(operator), Some(acting.cast), self.now);
+        acting.skill_frame(self.now + rounded(still))
     }
 
     /// A buff a cast keeps goes the frame after the cast's last hit, one for the whole cast not before that is over.

@@ -103,7 +103,7 @@ impl Noticing {
             }
             Cue::ComboCooled(operator) => combo_cooled(model, fight, *operator),
             Cue::Energy { operator, amount } => fight.energy.enough(*operator, *amount),
-            Cue::Fight(condition) => met(fight, Some(condition), Moment::with_count(1)),
+            Cue::Fight(condition) => met(model, fight, Some(condition), Moment::with_count(1)),
             Cue::FinalStrikes { press, at_least } => self.presses[*press].strikes >= *at_least,
             Cue::Since { press, delays } => self.presses[*press]
                 .last
@@ -129,7 +129,7 @@ impl Noticing {
         if model.faster_cooldowns.iter().any(|faster| fight.buffs.has(faster.buff, now)) {
             return now + 1;
         }
-        let costs = model.skills.iter().map(|skill| amount(fight, &skill.sp_cost, Moment::with_count(1)));
+        let costs = model.skills.iter().map(|skill| amount(model, fight, &skill.sp_cost, Moment::with_count(1)));
         let by_themselves = [
             costs.map(|cost| fight.sp.next_enough(&model.sp, now, cost)).min().unwrap_or(NEVER),
             fight.cooldowns.next_over(now),

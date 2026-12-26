@@ -3,7 +3,7 @@
 use crate::events::{Event, Happened, Remains};
 use crate::fight::Fight;
 use crate::ids::OperatorId;
-use crate::model::{Condition, Value};
+use crate::model::{Condition, Model, Value};
 
 /// What a condition or a value reads of the event it is judged for.
 #[derive(Clone, Copy)]
@@ -37,25 +37,26 @@ impl Moment {
 }
 
 /// Whether a condition holds; one that isn't there does.
-pub fn met(fight: &Fight, condition: Option<&Condition>, moment: Moment) -> bool {
-    condition.is_none_or(|condition| holds(fight, condition, moment))
+pub fn met(model: &Model, fight: &Fight, condition: Option<&Condition>, moment: Moment) -> bool {
+    condition.is_none_or(|condition| holds(model, fight, condition, moment))
 }
 
-fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
+fn holds(model: &Model, fight: &Fight, condition: &Condition, moment: Moment) -> bool {
     let now = fight.now;
     match condition {
-        Condition::All(parts) => parts.iter().all(|part| holds(fight, part, moment)),
-        Condition::Any(parts) => parts.iter().any(|part| holds(fight, part, moment)),
+        Condition::All(parts) => parts.iter().all(|part| holds(model, fight, part, moment)),
+        Condition::Any(parts) => parts.iter().any(|part| holds(model, fight, part, moment)),
         Condition::AnyBuff(buffs) => buffs.iter().any(|&buff| fight.buffs.has(buff, now)),
-        Condition::AtLeast { value, number } => amount(fight, value, moment) >= *number,
+        Condition::AtLeast { value, number } => amount(model, fight, value, moment) >= *number,
         Condition::Breached => fight.statuses.breach(now).is_some(),
         Condition::Controlled(operator) => moment.controlled(fight) == *operator,
         Condition::ControlledNow(operator) => fight.acts.controlled() == *operator,
-        Condition::EventOperator(by) => moment.operator.is_some_and(|x| holds(fight, &by[x.0], moment)),
+        Condition::EventOperator(by) => moment.operator.is_some_and(|x| holds(model, fight, &by[x.0], moment)),
 
-        Condition::Not(part) => !holds(fight, part, moment),
+        Condition::Not(part) => !holds(model, fight, part, moment),
         Condition::Playing { operator, before } => fight.acts.running(*operator).is_some_and(|acting| {
-            before.iter().any(|&(skill, frame)| acting.skill == skill && now < acting.frame_of(frame))
+            let playing = fight.skill_frame(model, acting);
+            before.iter().any(|&(skill, frame)| acting.skill == skill && playing < frame)
         }),
         Condition::Reaction { reaction, at_least } => {
             fight.statuses.reaction(*reaction, now).is_some_and(|x| x.level >= *at_least)
@@ -65,14 +66,14 @@ fn holds(fight: &Fight, condition: &Condition, moment: Moment) -> bool {
 }
 
 /// What a value is worth now.
-pub fn amount(fight: &Fight, value: &Value, moment: Moment) -> f64 {
-    let worth = |part: &Value| amount(fight, part, moment);
+pub fn amount(model: &Model, fight: &Fight, value: &Value, moment: Moment) -> f64 {
+    let worth = |part: &Value| amount(model, fight, part, moment);
     match value {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
         Value::Fixed(number) => *number,
         Value::If { condition, then, otherwise } => {
-            worth(if holds(fight, condition, moment) { then } else { otherwise })
+            worth(if holds(model, fight, condition, moment) { then } else { otherwise })
         }
         Value::InflictionStacks(element) => {
             let infliction = fight.statuses.infliction(fight.now).filter(|x| x.element == *element);

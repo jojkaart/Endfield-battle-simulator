@@ -315,7 +315,7 @@
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack2", "at": 53.9667 },
     { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_normal_skill", "at": 54.0667 },
     { "operator": "chr_0035_liino", "skill": "chr_0035_liino_ultimate_skill", "at": 55.2 },
-    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack3", "at": 54.5667 },
+    { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack3", "at": 57.7333 },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack4", "at": 57.7333 },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack5", "at": 58.6667 },
     { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_ultimate_skillfloating", "at": 59.5 }

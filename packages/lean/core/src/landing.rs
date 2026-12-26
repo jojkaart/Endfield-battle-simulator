@@ -33,7 +33,7 @@ pub fn land_hit(model: &Model, fight: &mut Fight, coming: ComingHit) {
 /// one it stands in for, so there is no circle of them.
 fn that_lands(model: &Model, fight: &Fight, hit: HitId, moment: Moment) -> Option<HitId> {
     let mut in_place = successors(Some(hit), |id| model.hits[id.0].otherwise.inspect(|other| assert!(other.0 < id.0)));
-    in_place.find(|id| met(fight, model.hits[id.0].condition.as_ref(), moment))
+    in_place.find(|id| met(model, fight, model.hits[id.0].condition.as_ref(), moment))
 }
 
 fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, moment: Moment, sp_of_cast: Range<usize>) {
@@ -42,12 +42,12 @@ fn land_one(model: &Model, fight: &mut Fight, coming: ComingHit, moment: Moment,
     let opener = if let Read::Opener(what) = coming.read { Some(what) } else { None };
     let consumed = if let Read::Consumed(stacks) = coming.read { stacks } else { 0 };
     let mut moment = Moment { opener, consumed, ..moment };
-    let strength = strength(fight, hit, moment);
+    let strength = strength(model, fight, hit, moment);
 
     let afflicted = afflict(model, fight, &hit.applies, by, &mut moment);
     let gained = give_before_damage(model, fight, hit, by, moment);
     land_first(model, fight, &afflicted, by);
-    let strength = strength * amount(fight, &hit.at_damage, moment);
+    let strength = strength * amount(model, fight, &hit.at_damage, moment);
     let crit = deal_damage(model, fight, coming, strength, moment.consumed);
 
     let late = afflict(model, fight, &hit.applies_after, by, &mut moment);
@@ -92,14 +92,14 @@ fn give_before_damage(model: &Model, fight: &mut Fight, hit: &Hit, by: Origin, m
 }
 
 /// A hit's multiplier, 0 where it has none.
-fn strength(fight: &Fight, hit: &Hit, moment: Moment) -> f64 {
-    if let HitDamage::Strength(strength) = &hit.damage { amount(fight, strength, moment) } else { 0.0 }
+fn strength(model: &Model, fight: &Fight, hit: &Hit, moment: Moment) -> f64 {
+    if let HitDamage::Strength(strength) = &hit.damage { amount(model, fight, strength, moment) } else { 0.0 }
 }
 
 fn give_buffs(model: &Model, fight: &mut Fight, buffs: &[GivenBuff], by: OperatorId, moment: Moment) -> Range<usize> {
     let start = fight.events.end();
     for given in buffs {
-        if met(fight, given.condition.as_ref(), moment) {
+        if met(model, fight, given.condition.as_ref(), moment) {
             give_buff(model, fight, &given.giving, by, moment);
         }
     }
@@ -150,7 +150,7 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
         gain_sp(model, fight, gain, hit.operator, moment);
     }
     if let Some(energy) = &hit.energy {
-        let gain = amount(fight, energy, moment);
+        let gain = amount(model, fight, energy, moment);
         gain_energy(model, fight, hit.operator, gain, EnergyFrom::Hit);
     }
     if let Some(given) = &hit.heals {
@@ -160,6 +160,6 @@ fn gain_from_hit(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) ->
 }
 
 fn deal_stagger(model: &Model, fight: &mut Fight, hit: &Hit, moment: Moment) -> Range<usize> {
-    let stagger = hit.stagger.as_ref().map_or(0.0, |stagger| amount(fight, stagger, moment));
+    let stagger = hit.stagger.as_ref().map_or(0.0, |stagger| amount(model, fight, stagger, moment));
     stagger_enemy(model, fight, hit.operator, stagger)
 }

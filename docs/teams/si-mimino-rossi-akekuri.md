@@ -158,7 +158,7 @@ among combos: a line's place says only which other presses go before it.
 3. Rossi's combo (both parts).
 4. Si's combo.
 5. Si's button shows Initial Stroke: Rossi's battle skill.
-6. Akekuri's combo, then Mimino's battle skill.
+6. Akekuri's combo, then Mimino's battle skill; not while Akekuri fires her flares.
 7. Mimino's ultimate.
 8. Si's ultimate is ready: Si's, then Akekuri's, then Rossi's.
 9. Si's button offers the battle skill, and the bar is at half or more or the enemy has

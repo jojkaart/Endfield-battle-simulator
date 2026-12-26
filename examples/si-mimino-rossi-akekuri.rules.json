@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/rules.schema.json",
-  "description": "Si, Mimino, Rossi, Akekuri for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"If you react fast\"), in today's gear; the casual player's is examples/variants/si-mimino-rossi-akekuri-casual.rules.json. Round 126 (2026-12-25), searched from the casual list with one ultimate at a time and Mimino at P5, judged at reactions of 0.2 to 0.5 s. On top of the casual list: Rossi's battle skill whenever the enemy's Stagger bar is below half, Si's only from half on or with fewer than 3 Vulnerable stacks. The numbers are on the page. The example checks pass.",
+  "description": "Si, Mimino, Rossi, Akekuri for the player with fast reactions (docs/teams/si-mimino-rossi-akekuri.md \"If you react fast\"), in today's gear; the casual player's is examples/variants/si-mimino-rossi-akekuri-casual.rules.json. Round 126 (2026-12-25), searched from the casual list with one ultimate at a time and Mimino at P5, judged at reactions of 0.2 to 0.5 s. On top of the casual list: Rossi's battle skill whenever the enemy's Stagger bar is below half, Si's only from half on or with fewer than 3 Vulnerable stacks. Since round 134 Akekuri's combo waits for the end of her ultimate, as in the casual list (it cut it short in some fights; worth +0.03% ± 0.02). The numbers are on the page. The example checks pass.",
   "opener": [],
   "rules": [
     {"when": {"combo": "Mimino"}, "do": {"operator": "Mimino", "cast": "combo"}},
@@ -8,7 +8,7 @@
     {"when": {"combo": "Rossi"}, "do": {"operator": "Rossi", "cast": "combo"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
     {"when": {"buff": {"operator": "Si", "buff": "artful_intent"}}, "do": {"operator": "Rossi", "cast": "battle"}},
-    {"when": {"combo": "Akekuri"}, "do": [{"operator": "Akekuri", "cast": "combo"}, {"operator": "Mimino", "cast": "battle"}]},
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": [{"operator": "Akekuri", "cast": "combo"}, {"operator": "Mimino", "cast": "battle"}]},
     {"when": {"ultimate": "Mimino"}, "do": {"operator": "Mimino", "cast": "ultimate"}},
     {"when": {"ultimate": "Si"}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Akekuri", "cast": "ultimate"}, {"operator": "Rossi", "cast": "ultimate"}]},
     {"when": {"all": [{"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, {"any": [{"stagger": {"atLeast": 50}}, {"vulnerable": {"below": 3}}]}]}, "do": {"operator": "Si", "cast": "battle"}}

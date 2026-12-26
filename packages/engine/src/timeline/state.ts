@@ -1036,7 +1036,7 @@ export interface Acting {
   /**
    * Jumps it took: from skill frame `from` to `to`, at real frame `at`, `length` real frames skipped. `at` moves with
    * `frame`, by all a stop takes as it begins: it says how long ago the jump was (a teammate's pause counts from it),
-   * and inside a stop, where it can lie ahead, not whether the jump was taken (timing.ts stillHeld).
+   * and inside a stop, where it can lie ahead, not whether the jump was taken (timing.ts skillFrameAt).
    */
   readonly skips?: readonly { readonly from: number; readonly to: number; readonly at: number; readonly length: number }[];
   /** Its conditional windows (indexes in SkillTiming.windows) whose kit condition held at the cast (KitSkill.windows). */

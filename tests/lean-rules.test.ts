@@ -574,6 +574,33 @@ describe("a cast", () => {
     expect([start([6, 25], 5), start([0, 20], 14)]).toEqual(["37 a.combo", "14 a.combo"]);
   });
 
+  // Round 134: whatever is asked of the frame a skill is on is asked of the one the stop found it on.
+  it("lets a skill go where the stop found it: before a window, inside it, past it and once it is free", () => {
+    const long: Act = { kind: "battle", hits: [], timing: { windows: [{ from: 10, to: 20, skills: ["a.long"] }], exclusiveFrames: 40, durationFrames: 60 } };
+    const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }] } };
+    const start = (stop: number) => {
+      const wait: Act = { kind: "battle", hits: [{ at: stop }], timing: { exclusiveFrames: 1, durationFrames: 2 } };
+      const presses = [["a", "battle"], ["b", "battle"], ["b", "ultimate"], ["a", "battle"]] as const;
+      return press({ a: { skills: { long } }, b: { skills: { wait, burst } } }, presses, { durationFrames: 200 }, "frames").at(-1);
+    };
+    expect([5, 10, 20, 21, 39, 40, 59].map(start)).toEqual(["40 a.long", "10 a.long", "20 a.long", "70 a.long", "70 a.long", "40 a.long", "59 a.long"]);
+  });
+
+  it("jumps from the frame a stop found the skill on, or not at all once that is past", () => {
+    const burst: Act = { kind: "ultimate", energy: 0, hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(30).fill(0) }], exclusiveFrames: 1, durationFrames: 2 } };
+    const b: Kit = { skills: { burst, call: { kind: "combo", comboWindow: false, hits: [] } } };
+    const landed = (a: Kit, skill: string, stop: number) => play({ a, b }, [[0, skill], [stop, "b.burst"], [stop + 5, "b.call"]], { durationFrames: 200 }).landed.map(([frame]) => frame);
+    const whenCalled = (...actions: KitTrigger["do"]): KitTrigger => ({ id: "called", on: { event: "cast", kinds: ["combo"] }, by: "teammate", do: actions });
+    const long: Act = { kind: "battle", hits: [{ at: 50 }], timing: { exclusiveFrames: 100, durationFrames: 120 } };
+    const jumps: Kit = { skills: { long }, triggers: [whenCalled({ kind: "jump", skill: "a.long", from: 10, until: 30, to: 45 })] };
+    // From its frame 20 to 45, five short of the hit; on 38 it is past the part it jumps from.
+    expect([landed(jumps, "a.long", 20), landed(jumps, "a.long", 38)]).toEqual([[55], [80]]);
+    const skips: Act = { ...long, hits: [{ at: 15 }], jumps: [{ at: 7, to: 20, if: { buffActive: "mark" } }], timing: { ...long.timing, jumps: [{ at: 7, to: 20, conditional: true }] } };
+    const judges: Kit = { skills: { skips }, buffs: [raises("mark", 0)], triggers: [whenCalled(gives("mark"), { kind: "judgeJump", skill: "a.skips", at: 7 })] };
+    // Judged again on its frame 5, and on 10, when it has gone past the jump.
+    expect([landed(judges, "a.skips", 5), landed(judges, "a.skips", 10)]).toEqual([[], [45]]);
+  });
+
   it("goes on with the attack chain in the next step's window, and else starts it anew", () => {
     const window = { from: 10, to: 25, skills: ["a.two"] };
     const skills = {

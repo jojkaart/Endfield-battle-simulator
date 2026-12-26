@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { advance, apply, createContext, earliestStart, init, type Build, type RotationAction, type TimelineScenario, type TimelineState, landedHits } from "@efsim/engine";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
+import { counters } from "../packages/engine/src/timeline/timing.ts";
 import { withoutHitStops } from "./helpers/rotation.ts";
 
 const data = withoutHitStops(loadGameData());
@@ -77,6 +78,15 @@ describe("Ember's battle skill (Forward March)", () => {
     expect(hitsOf(guarded, "normal_skill", "slam")).toHaveLength(1);
     expect(dealt(guarded)).toBeCloseTo(20, 6);
     expect(run(dodging(45), [op("normal_skill")], 60).casts.some((c) => c.skill === "dodge")).toBe(true);
+  });
+
+  it("in a teammate's stop the range counts from the frame the stop found her on (round 134)", () => {
+    const ctx = createContext(data, scenario({}));
+    const s = run(scenario({}), [op("normal_skill")], 1);
+    const cur = s.acting[C] as NonNullable<TimelineState["acting"][string]>;
+    // A stop of 30 frames from frame `at` on has moved her start by all of it.
+    const guards = (at: number) => counters(ctx, { ...s, slowdowns: [{ start: at, scales: new Array<number>(30).fill(0), exempt: CATCHER, casts: 9 }] }, C, { ...cur, frame: cur.frame + 30 }, at + 5);
+    expect([37, 38].map(guards)).toEqual([true, false]);
   });
 
   it("talent 1: Protection (attribute 63, shelterrate + P1's extrashelter) in frames 0–38; P1: a second one for extratime (1.5 s) from the slam", () => {

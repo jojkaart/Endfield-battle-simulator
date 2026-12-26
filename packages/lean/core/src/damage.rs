@@ -40,7 +40,7 @@ fn add_buffs(model: &Model, fight: &Fight, class: &DamageClass, asking: Asking, 
         }
         if !outranked(model, fight, index, class.operator) {
             let moment = Moment { controlled: asking.controlled, ..Moment::with_count(1) };
-            let hold = effects.iter().filter(|x| met(fight, x.condition.as_ref(), moment));
+            let hold = effects.iter().filter(|x| met(model, fight, x.condition.as_ref(), moment));
             hold.for_each(|x| zones.add(Raiser::Buff(active.buff), x.zone, x.amount * active.value));
         }
     }

@@ -5,7 +5,7 @@ use crate::fight::Fight;
 use crate::ids::{OperatorId, SkillId, WindowId};
 use crate::kinds::SkillKind;
 use crate::model::{BasicAttack, Deed, Model};
-use crate::time::{Frame, rounded};
+use crate::time::Frame;
 
 /// Whether a press of the skill starts it on this frame. The attack button asks on every frame, so what is quick to
 /// ask and mostly says no comes first. No ultimate starts while another's cinematic runs: the logs have a team's stops
@@ -19,14 +19,14 @@ pub fn can_start(model: &Model, fight: &Fight, id: SkillId) -> bool {
         && (!skill.finisher
             || fight.stagger.can_be_finished(fight.now) && !attacks_are_enhanced(model, fight, skill.operator))
         && press.basic.is_none_or(|basic| fits_the_chain(model, fight, id, basic))
-        && (own_hits_left(fight, skill.operator) || met(fight, Some(&skill.beside), Moment::with_count(1)))
-        && met(fight, press.available.as_ref(), Moment::with_count(1))
+        && (own_hits_left(fight, skill.operator) || met(model, fight, Some(&skill.beside), Moment::with_count(1)))
+        && met(model, fight, press.available.as_ref(), Moment::with_count(1))
         && older_icon(model, fight, id).is_none()
 }
 
 /// Whether the attack button is one of the attacks a battle skill or an ultimate brings.
 fn attacks_are_enhanced(model: &Model, fight: &Fight, operator: OperatorId) -> bool {
-    met(fight, Some(&model.operators[operator.0].buttons.enhanced), Moment::with_count(1))
+    met(model, fight, Some(&model.operators[operator.0].buttons.enhanced), Moment::with_count(1))
 }
 
 /// Whether the player takes back whom they control from the one whose ultimate took it: once that ultimate can be cut
@@ -34,7 +34,8 @@ fn attacks_are_enhanced(model: &Model, fight: &Fight, operator: OperatorId) -> b
 pub fn swaps_back(model: &Model, fight: &Fight) -> bool {
     let controlled = fight.acts.controlled();
     let running = fight.acts.running(controlled);
-    let is_taking = running.is_some_and(|x| model.skills[x.skill.0].takes_control && x.free_from(model) > fight.now);
+    let is_taking = running
+        .is_some_and(|x| model.skills[x.skill.0].takes_control && fight.skill_frame(model, x) < x.free_at(model));
     controlled != model.controlled && !is_taking && !attacks_are_enhanced(model, fight, controlled)
 }
 
@@ -44,7 +45,7 @@ fn usable(model: &Model, fight: &Fight, id: SkillId) -> bool {
     let skill = &model.skills[id.0];
     fight.cooldowns.over(id) <= fight.now
         && skill.window.is_none_or(|window| is_open(fight, window))
-        && fight.sp.enough(&model.sp, fight.now, amount(fight, &skill.sp_cost, Moment::with_count(1)))
+        && fight.sp.enough(&model.sp, fight.now, amount(model, fight, &skill.sp_cost, Moment::with_count(1)))
         && fight.energy.enough(skill.operator, skill.energy_cost)
 }
 
@@ -65,24 +66,20 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
     if acting.in_hit_stop(fight.now) && skill.kind != SkillKind::Ultimate {
         return false;
     }
-    let playing = acting.skill_frame(fight.now);
+    let playing = fight.skill_frame(model, acting);
     let goes_over = || {
         let mut ways = running.goes_over.iter().filter(|way| way.skills.contains(&id));
         ways.any(|way| {
-            // In a stop `playing` can fall behind a jump taken already.
-            acting.frame_of(acting.first_played(way.from)) <= fight.now
+            acting.first_played(way.from) <= playing
                 && playing <= way.until
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })
     };
-    // A stop moves the running skill's start and the jumps it took by all it takes at once: where the skill really is,
-    // it shows on the frame that adds what is still to take.
-    let still = || fight.stops.still_to_take(model, Some(skill.operator), Some(acting.cast), fight.now);
-    let held_off = running.held_off.iter().any(|x| {
-        let reached = acting.skill_frame(fight.now + rounded(still()));
-        x.from <= reached && reached < x.until && !(x.but_ultimates && skill.kind == SkillKind::Ultimate)
-    });
-    let free = skill.priority > running.priority || acting.free_from(model) <= fight.now || goes_over();
+    let held_off = running
+        .held_off
+        .iter()
+        .any(|x| x.from <= playing && playing < x.until && !(x.but_ultimates && skill.kind == SkillKind::Ultimate));
+    let free = skill.priority > running.priority || playing >= acting.free_at(model) || goes_over();
     free && !held_off
 }
 
@@ -153,7 +150,7 @@ pub fn shown(model: &Model, fight: &Fight, operator: OperatorId, button: SkillKi
         let press = skill.press.as_ref().expect("a button shows a skill no press casts");
         let window = skill.window.filter(|_| press.shown_by_window);
         window.is_none_or(|window| is_open(fight, window))
-            && met(fight, press.available.as_ref(), Moment::with_count(1))
+            && met(model, fight, press.available.as_ref(), Moment::with_count(1))
     })
 }
 

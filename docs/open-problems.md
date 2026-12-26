@@ -165,48 +165,32 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
      compiled skill's hitStops has; clock.ts `dilateClocks` holds the
      operator's running cast, not the one that made the stop (they differ
      only in a replay's kept tail).
-6. **The rule player overlooks a way on whose first frame a jump skipped**
-   (round 100, the lean core's code review). By events, the default of
-   `efsim rules`, the driver looks only where something can change
-   (timeline/wake.ts `nextChangeAfter`), and the start of a window of a
-   running skill is one such time, where the skill reaches it. If a jump
-   skipped that frame, the window opens where the jump lands (timing.ts
-   `windowReached`), and wake.ts names the jump's own frame. The two
-   differ when a stop begins on the jump's frame: a combo that jumps
-   4 → 15 with a way into a battle skill from its frame 10, all stopped
-   for 14 frames from frame 4, lets it go at 18; by events it is pressed
-   at 53, when the combo is over; frame by frame (`stepping: "frames"`)
-   at 18. Kits with such a window: Laevatain's battle skill in her
-   ultimate (33–75, its jump 24 → 75), Alesh's combo, Purrchena's looping
-   battle skill. **What it is worth:** nothing in a list's own fights:
-   Ink Melt, three players, both starts, 16 seeds each, 300 s: the same
-   presses both ways in all 96. With another press tried in them it shows
-   (round 111): in 2 of 2,545 rollouts Ardelia's ultimate stops
-   Laevatain's attack in her ultimate, and the next press comes 40 frames
-   late, up to 1.3% of the fight's damage; with the fix none of them
-   differs from the core. Rollouts are the core's since, so what is left
-   of it goes with the old player. **Fix:** wake.ts marks each skipped stretch's end too
-   (`actionFrame(cur, k.to)` for `cur.skips`; tried on the made-up fight:
-   18). It costs the driver a look more at a jump. Pinned:
-   tests/policy-stepping.test.ts "looks where a jump lands".
+6. **The rule player overlooks a way on whose first frame a jump skipped**:
+   fixed (round 134, with 9: the way on is open on the jump's own frame,
+   where the driver looks, whatever stop begins there;
+   tests/policy-stepping.test.ts "looks where a jump lands").
 7. **Liino's volley is dropped in the air**: fixed (round 129: a volley
    launches only while its launchers are up, kit buff `volley_launching`;
    docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
 8. **A shot not yet thrown survives its cast's cut**: fixed (round 134:
    every hit that outlives its cast has its launch frame, from the data;
    docs/design/timeline.md "Starting a skill ends the operator's current one").
-9. **Jumps and windows read a stopped skill's frame too low** (round 129).
-   A stop moves a cast's start by all it takes at once, so inside it the
-   skill's frame falls back by that much and climbs again. The channels that
-   let no skill start add what the stop is still to take (timing.ts
-   `pastChannel`, the core's gates.rs `lets_go`); a counter's range
-   (`counters`), a jump or an end between two frames (actions.ts, the core's
-   triggers.rs) and a window's last frame (gates.rs `goes_over`) still go by
-   the fallen-back one: a press that would come too late for a window in the
-   game can still have it inside the stop. A jump due inside a slow-down that
-   isn't a full stop comes late for the same reason, and with it a channel
-   it jumps past. **Fix:** the same term there, in both engines, measured
-   alone. No test pins it.
+9. **Jumps and windows read a stopped skill's frame too low**: fixed (round
+   134: whatever asks where a skill is, asks timing.ts `skillFrameAt`, the
+   core's `Fight::skill_frame`; docs/design/timeline.md "A stop moves the
+   action's start").
+10. **What falls due inside a slow-down comes as late as the whole of it
+   takes** (written down in round 134). A stop moves everything still to
+   come on a clock by all it takes. For a full stop that is right; in a
+   combo's slow-down, where the clock runs on slowly, a hit or a jump of the
+   skill it slows that is due inside comes up to its whole hold (18 frames
+   at most) later, not by what it has held until then, and with a jump a
+   channel it jumps past. What comes after the slow-down is right, so it
+   moves single landings against a buff's end, not the fight. The log check
+   lands hits on their logged frames and doesn't show it. **Fix:** an own
+   hit-stop's way (schedule.ts `shiftClock`'s `by`), in both engines, with
+   what a reset gives back and a slow-down inside another counted the same
+   way. No test pins it.
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 

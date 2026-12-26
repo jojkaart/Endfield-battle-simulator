@@ -70,7 +70,7 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
         let acts_in = event.what.phase(trigger.before_damage, trigger.on_infliction);
         let hears = phase.is_none_or(|phase| phase == acts_in)
             && trigger.only_from.as_ref().is_none_or(|kinds| kinds.contains(&from));
-        hears && met(fight, trigger.condition.as_ref(), Moment::of(&event))
+        hears && met(model, fight, trigger.condition.as_ref(), Moment::of(&event))
     };
     // All conditions are judged before any trigger acts.
     let acting: Vec<TriggerId> = listeners(model, &event).iter().copied().filter(acts).collect();
@@ -139,7 +139,7 @@ pub fn act(model: &Model, fight: &mut Fight, id: TriggerId, event: Event, by: Op
 /// Actions, one after the other.
 fn act_all(model: &Model, fight: &mut Fight, actions: &[Action], cause: Cause, moment: &mut Moment) {
     for action in actions {
-        if met(fight, action.condition.as_ref(), *moment) {
+        if met(model, fight, action.condition.as_ref(), *moment) {
             act_once(model, fight, &action.what, cause, moment);
         }
     }
@@ -156,7 +156,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         }
         Deed::ChangeCooldowns(change) => change_cooldowns(model, fight, change, *moment),
         Deed::Choose(choices) => {
-            if let Some(choice) = choose(fight, choices, *moment) {
+            if let Some(choice) = choose(model, fight, choices, *moment) {
                 act_all(model, fight, &choice.actions, cause, moment);
             }
         }
@@ -164,7 +164,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::EndBuff { buff, layers } => end_buff(fight, *buff, *layers, owner),
         Deed::EndSkill => end_running(model, fight, owner),
         Deed::ExtendBuff { buff, frames, at_least } => {
-            let frames = rounded(amount(fight, frames, *moment));
+            let frames = rounded(amount(model, fight, frames, *moment));
             fight.buffs.extend(*buff, frames, *at_least, fight.now);
         }
         Deed::GainStacks(gains) => gain_stacks(model, fight, gains, owner, *moment),
@@ -174,7 +174,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         }
         Deed::GiveEnergy { amount: more, unblocked, raised } => {
             let gain = if *unblocked { gain_energy_unblocked } else { gain_energy };
-            let more = amount(fight, more, *moment);
+            let more = amount(model, fight, more, *moment);
             gain(model, fight, owner, more, EnergyFrom::Trigger { id: trigger, raised: *raised });
         }
         Deed::GiveSp(gains) => gain_sp(model, fight, gains.of(kind), owner, *moment),
@@ -189,8 +189,8 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
 
 /// One of them by chance, each as often as its weight says. A number is drawn whatever they weigh, so that the draws
 /// after it don't depend on them.
-fn choose<'a>(fight: &mut Fight, choices: &'a [Choice], moment: Moment) -> Option<&'a Choice> {
-    let weights: Vec<f64> = choices.iter().map(|choice| amount(fight, &choice.weight, moment)).collect();
+fn choose<'a>(model: &Model, fight: &mut Fight, choices: &'a [Choice], moment: Moment) -> Option<&'a Choice> {
+    let weights: Vec<f64> = choices.iter().map(|choice| amount(model, fight, &choice.weight, moment)).collect();
     let mut left = fight.chances.draw() * weights.iter().sum::<f64>();
     let mut chosen = None;
     for (choice, weight) in choices.iter().zip(weights).filter(|&(_, weight)| weight > 0.0) {
@@ -207,7 +207,7 @@ fn choose<'a>(fight: &mut Fight, choices: &'a [Choice], moment: Moment) -> Optio
 fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
     let operator = model.skills[taken.skill.0].operator;
     let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.skill == taken.skill) else { return };
-    let playing = acting.skill_frame(fight.now);
+    let playing = fight.skill_frame(model, &acting);
     if taken.from <= playing && playing < taken.until && playing < taken.to {
         jump(model, fight, operator, acting.cast, Skip { from: playing, to: taken.to });
     }
@@ -232,7 +232,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, hits: &[TriggeredHit], now: b
     let mut land_now = Vec::new();
     for triggered in hits {
         let hit = &model.hits[triggered.hit.0];
-        if !met(fight, hit.at_cast.as_ref(), Moment::of(&event)) {
+        if !met(model, fight, hit.at_cast.as_ref(), Moment::of(&event)) {
             continue;
         }
         let coming = coming_hit(model, fight, triggered, event);
@@ -249,7 +249,7 @@ fn schedule_hits(model: &Model, fight: &mut Fight, hits: &[TriggeredHit], now: b
 }
 
 fn coming_hit(model: &Model, fight: &Fight, triggered: &TriggeredHit, event: Event) -> ComingHit {
-    let damage = triggered.damage.as_ref().map(|damage| Read::Damage(amount(fight, damage, Moment::of(&event))));
+    let damage = triggered.damage.as_ref().map(|damage| Read::Damage(amount(model, fight, damage, Moment::of(&event))));
     let read = damage.unwrap_or(Read::Nothing);
     let hit = ComingHit {
         hit: triggered.hit,
@@ -271,15 +271,14 @@ fn judge_jump(model: &Model, fight: &mut Fight, skill: SkillId, jump: usize, mom
     let operator = model.skills[skill.0].operator;
     let jump = &model.skills[skill.0].jumps[jump];
     let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.skill == skill) else { return };
-    let playing = acting.skill_frame(fight.now);
-    if playing >= jump.at {
+    if fight.skill_frame(model, &acting) >= jump.at {
         return;
     }
     let skipped = Skip { from: jump.at, to: jump.to };
-    if !met(fight, jump.condition.as_ref(), moment) {
+    if !met(model, fight, jump.condition.as_ref(), moment) {
         fight.schedule.drop_jump(acting.cast, skipped);
     } else if !fight.schedule.has_jump(acting.cast, skipped) {
-        let frame = fight.now + jump.at - playing;
+        let frame = acting.frame_of(jump.at);
         let cast = Some(OfCast { cast: acting.cast, leaves: frame });
         let what = Coming::Jump(skipped);
         fight.schedule.add(model, Due { frame, clock: operator, cast, what });

@@ -205,15 +205,15 @@ describe("a skill's way into another", () => {
   const breaks: Act = { ...strike, hits: [{ at: 4, poise: 100_000 }] };
   const jumps = (kind: Act["kind"], from: number): Act => ({ kind, hits: [], timing: { inputMap: ["a.next"], durationFrames: 60, exclusiveFrames: 50, jumps: [{ at: 4, to: 15, conditional: false }], windows: [{ from, to: 30, skills: ["a.next"] }] } });
 
-  it("isn't open yet while a stop holds the skill, though the skill has jumped past it on the stop's first frame", () => {
+  it("is open inside a stop too, where the skill has come to it by a jump on the stop's first frame", () => {
     const next: Act = { kind: "basic", hits: [], chainStep: true };
-    expect(press({ a: { skills: { one: jumps("basic", 4), next } }, b: { skills: { breaks } } }, [["b", "battle"], ["a", "basic"], ["a", "basic"]]).slice(0, 3)).toEqual(["0 b.breaks", "0 a.one", "18 a.next"]);
+    expect(press({ a: { skills: { one: jumps("basic", 4), next } }, b: { skills: { breaks } } }, [["b", "battle"], ["a", "basic"], ["a", "basic"]]).slice(0, 3)).toEqual(["0 b.breaks", "0 a.one", "4 a.next"]);
   });
 
   it("opens where the jump lands if the jump skips its first frame, whether a stop holds the skill or not", () => {
     const next: Act = { kind: "battle", hits: [] };
     const third = (from: number, first: Act) => press({ a: { skills: { one: jumps("combo", from), next } }, b: { skills: { first } } }, [["b", "battle"], ["a", "combo"], ["a", "battle"]], {}, "frames")[2];
-    expect([4, 10, 15, 17].map((from) => third(from, breaks))).toEqual(["18 a.next", "18 a.next", "18 a.next", "20 a.next"]);
+    expect([4, 10, 15, 17].map((from) => third(from, breaks))).toEqual(["4 a.next", "4 a.next", "4 a.next", "20 a.next"]);
     expect([4, 10, 15, 17].map((from) => third(from, none))).toEqual(["4 a.next", "4 a.next", "4 a.next", "6 a.next"]);
   });
 

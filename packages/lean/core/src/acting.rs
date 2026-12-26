@@ -73,7 +73,8 @@ impl Acting {
         landing.map_or(skill_frame, |jump| jump.skipped.to)
     }
 
-    /// The frame of the skill that plays now.
+    /// How far it is by its operator's clock, which a stop has moved by all it takes at once: the frame it is really on
+    /// is `Fight::skill_frame`.
     pub fn skill_frame(&self, now: Frame) -> Frame {
         let taken = self.jumps.iter().flatten().filter(|jump| jump.on <= now);
         now - self.started + taken.map(|jump| jump.skipped.length()).sum::<Frame>()
@@ -83,13 +84,18 @@ impl Acting {
         self.frame_of(model.skills[self.skill.0].duration)
     }
 
-    /// The frame from which any skill can cut it short.
+    /// When it comes to the frame from which any skill can cut it short, or came to it, by its operator's clock.
     pub fn free_from(&self, model: &Model) -> Frame {
+        self.frame_of(self.free_at(model))
+    }
+
+    /// The frame of the skill from which any other can cut it short.
+    pub fn free_at(&self, model: &Model) -> Frame {
         let skill = &model.skills[self.skill.0];
         let skipped = |mark: Frame| self.jumps.iter().flatten().any(|jump| jump.skipped.passes(mark));
         let marks = &skill.exclusive;
         let mark = marks.iter().find(|&&mark| !skipped(mark)).or(marks.last());
-        self.over(model).min(self.frame_of(*mark.expect("a skill nothing can cut short")))
+        skill.duration.min(*mark.expect("a skill nothing can cut short"))
     }
 }
 

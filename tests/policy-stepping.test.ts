@@ -31,15 +31,15 @@ describe("event stepping", () => {
     expect(at("events")).toEqual(at("frames"));
   });
 
-  // The known model error "The rule player overlooks a way on whose first frame a jump skipped": by events 53, once fixed 18.
-  it("looks where a jump lands, but for a window whose first frame it skipped as a stop began", () => {
+  // By events it was 53 and frame by frame 18 until round 134: a stop beginning on the jump's frame hid where it landed.
+  it("looks where a jump lands, with a stop beginning on its frame", () => {
     const one: Act = { kind: "combo", hits: [], timing: { durationFrames: 60, exclusiveFrames: 50, jumps: [{ at: 4, to: 15, conditional: false }], windows: [{ from: 10, to: 30, skills: ["a.next"] }] } };
     const breaks: Act = { kind: "battle", hits: [{ at: 4, poise: 100_000 }] };
     const made = fightOf({ a: { skills: { one, next: { kind: "battle", hits: [] } } }, b: { skills: { breaks } } }, {});
     const [a, b] = made.scenario.team.map((x) => x.operator) as [string, string];
     const list = { opener: [{ operator: b, cast: "battle" }, { operator: a, cast: "combo" }, { operator: a, cast: "battle" }], rules: [] } as const;
     const at = (stepping: "events" | "frames") => playRules(made.data, made.scenario, list, { seed: 1, stepping }).rotation[2]?.at;
-    expect([at("frames"), at("events")]).toEqual([18, 53]);
+    expect([at("frames"), at("events")]).toEqual([4, 4]);
   });
 
   it.each(EXAMPLE_TEAMS)("%s: the same run as stepping frame by frame (several seeds, full energy and from zero)", (t) => {

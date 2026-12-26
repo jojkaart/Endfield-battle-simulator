@@ -55,10 +55,10 @@
   "perOperator": {
    "chr_0032_lizhiyan": 103725.518
   },
-  "digest": "5a2cd73cb892",
+  "digest": "5c166eaa2a03",
   "windows": [
-   "ef9a0fb20fc6",
-   "61c4a6d57338"
+   "67ff2488edaa",
+   "fe047a758124"
   ]
  },
  "arclight-solo.scenario.json": {
@@ -196,23 +196,23 @@
   ]
  },
  "estella-si-akekuri-arcane.scenario.json": {
-  "total": 2995600.464,
+  "total": 2992987.71,
   "hits": 306,
-  "casts": 121,
+  "casts": 122,
   "perOperator": {
-   "chr_0019_karin": 279816.689,
-   "chr_0036_jsspsi": 1445922.271,
-   "chr_0021_whiten": 1058020.633,
-   "chr_0032_lizhiyan": 211840.871
+   "chr_0019_karin": 277809.452,
+   "chr_0036_jsspsi": 1445551.496,
+   "chr_0021_whiten": 1057992.42,
+   "chr_0032_lizhiyan": 211634.342
   },
-  "digest": "68edbbab00b6",
+  "digest": "0460814227f2",
   "windows": [
    "e508b323bba3",
    "5f83aa7885f6",
-   "4a6889084364",
-   "b62885ec8274",
-   "13aa2a81673e",
-   "3d176d3f5e32"
+   "c81cde3ea184",
+   "0ee78f948056",
+   "7b83aacf4ffd",
+   "236560df8c5c"
   ]
  },
  "estella-solidification.scenario.json": {
@@ -606,23 +606,23 @@
   ]
  },
  "typhoeus-arcane-liino-perlica.scenario.json": {
-  "total": 4989493.974,
-  "hits": 418,
+  "total": 5062788.017,
+  "hits": 420,
   "casts": 126,
   "perOperator": {
-   "chr_0034_typhoea": 3850602.639,
-   "chr_0032_lizhiyan": 355151.216,
+   "chr_0034_typhoea": 3890450.965,
+   "chr_0032_lizhiyan": 388596.933,
    "chr_0035_liino": 205720.713,
    "chr_0004_pelica": 578019.406
   },
-  "digest": "7771d7b56b1a",
+  "digest": "3bad51834edf",
   "windows": [
    "a99656dc174f",
    "a043af82b5a5",
    "43c039a07e5c",
    "87f47b6188df",
-   "f27f581eb791",
-   "ee4bce746ccb"
+   "462b3569480f",
+   "02f2e94f6e46"
   ]
  },
  "typhoeus-gilberta.scenario.json": {

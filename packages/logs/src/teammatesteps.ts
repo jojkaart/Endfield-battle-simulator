@@ -10,7 +10,7 @@
 // step's last hit to the next's start: castassembly.ts's run of basic casts) and how many reach the chain's Final Strike.
 
 import {
-  advance, applyNow, createContext, exclusiveUntil, FPS, init, landedTotal, ownHitsLanded,
+  advance, applyNow, createContext, FPS, freeFrom, init, landedTotal, ownHitsLanded,
   type GameData, type LandedHit, type TimelineContext, type TimelineState,
 } from "@efsim/engine";
 import { landedHits } from "@efsim/engine/core";
@@ -213,8 +213,8 @@ export function forcedTeammateRun(data: GameData, fx: LogFixture, opts: { readon
       if (kind === "basic") continue;
       const mine = own.get(op) as Map<string, { from: number; to: number; kind: BusyKind }>;
       const key = `${a.frame}|${a.skill}`;
-      // The action's own end (exclusiveUntil from its start: not clamped to the state's frame) and its own hits'.
-      const to = Math.max(a.frame, exclusiveUntil(ctx, { ...st, frame: a.frame }, op), ownHitsLanded(st, op));
+      // The action's own end (freeFrom: not clamped to the state's frame) and its own hits'.
+      const to = Math.max(a.frame, freeFrom(ctx, a), ownHitsLanded(st, op));
       const had = mine.get(key);
       if (!had) for (const w of mine.values()) if (w.from < a.frame) w.to = Math.min(w.to, a.frame);
       mine.set(key, { from: a.frame, to: had ? Math.max(had.to, to) : to, kind });

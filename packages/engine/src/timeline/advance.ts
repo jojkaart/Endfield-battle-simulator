@@ -12,7 +12,7 @@ import { comboReadyFrame, cooldownEndCombos, kitSkill, panelAt, timingOf } from 
 import { breakHold, holdWorld, notBurst, pauseHold, shiftOperator, slowDown } from "./clock.ts";
 import { gainEnergy, gainSp, interruptPoise, levelRevivalAnswer, rebaseCooldowns, refillPoise, reviveTeam, spAt } from "./resources.ts";
 import { breakPhaseStart, enrageCast } from "./stagerules.ts";
-import { actionFrame, counters } from "./timing.ts";
+import { counters, skillFrameAt } from "./timing.ts";
 import { attackerSide, retakeTickSnapshots, situationAt } from "./situation.ts";
 import { engineReading } from "../assumptions.ts";
 import { runActions, runTriggers } from "./actions.ts";
@@ -111,12 +111,12 @@ function enemyAct(ctx: TimelineContext, state: TimelineState, a: PendingEnemyAct
   const cur = state.acting[op];
   if (cur) {
     const t = timingOf(ctx, cur.skill);
-    if (t.specification === 5 && a.frame < actionFrame(cur, t.exclusiveFrames)) return runTriggers(ctx, state, events, null);
+    if (t.specification === 5 && skillFrameAt(state, op, cur, a.frame) < t.exclusiveFrames) return runTriggers(ctx, state, events, null);
     // Nor in the air (a dive whose landing is still to come; assumed: no dash in mid-air).
     if (state.scheduled.some((j) => j.kind === "jump" && ofCast(j, op, cur.cast) && j.then !== undefined)) return runTriggers(ctx, state, events, null);
   }
   // No dash at an attack the current skill would counter (a kit's `attacked` trigger that jumps this skill from where its playhead is).
-  if (cur && counters(ctx, op, cur, a.frame)) return runTriggers(ctx, state, events, null);
+  if (cur && counters(ctx, state, op, cur, a.frame)) return runTriggers(ctx, state, events, null);
   const roll = draw(ctx, state, "dodge");
   if (roll.value >= dodge.chance) return runTriggers(ctx, roll.state, events, null);
   const ended = endCurrentSkill(roll.state, op, a.frame);

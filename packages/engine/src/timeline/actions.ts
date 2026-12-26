@@ -16,7 +16,7 @@ import { enemyAwayAt, panelAt, skillCosts, timingOf } from "./context.ts";
 import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
-import { actionFrame, ownWindowSkills, playheadOf } from "./timing.ts";
+import { actionFrame, ownWindowSkills, skillFrameAt } from "./timing.ts";
 import { artsIntensity, attackerSide, eventCountOf, eventSourceOf, healEvents, situationAt, statusTweaks, triggerCheckContext, triggerSituation } from "./situation.ts";
 import { delayBursts, draw, landHit, landTriggerStatuses, withLoggedReactionLevel } from "./landing.ts";
 import { castSkill, endCurrentSkill, takeJump, ultimateChannelHold } from "./casting.ts";
@@ -480,8 +480,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
       case "jump": {
         const cur = st.acting[owner];
         if (!cur || cur.skill !== a.skill || cur.cast === undefined) break;
-        // The playhead: real frames since the start, plus what jumps skipped, in skill frames.
-        const playhead = playheadOf(cur, frame);
+        const playhead = skillFrameAt(st, owner, cur, frame);
         if (playhead < a.from || playhead >= a.until || a.to <= playhead) break;
         const r = takeJump(st, { kind: "jump", frame, clock: { operator: owner }, cast: { operator: owner, index: cur.cast }, operator: owner, from: playhead, to: a.to });
         st = rebaseCooldowns(ctx, st, r.state, frame);
@@ -491,7 +490,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
       case "judgeJump": {
         const cur = st.acting[owner];
         if (!cur || cur.skill !== a.skill || cur.cast === undefined) break;
-        const playhead = playheadOf(cur, frame);
+        const playhead = skillFrameAt(st, owner, cur, frame);
         if (playhead >= a.at) break;
         const skill = ctx.kits.get(owner)?.skills.find((s) => s.skillId === a.skill);
         const kit = skill?.jumps?.find((k) => k.at === a.at && !k.off);
@@ -513,7 +512,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         const mine = (x: (typeof st.scheduled)[number]) => x.kind === "jump" && !x.end && x.then === undefined && ofCast(x, owner, index) && x.from === a.at && x.to === data.to;
         const has = st.scheduled.some(mine);
         if (!taken && has) st = { ...st, scheduled: st.scheduled.filter((x) => !mine(x)) };
-        else if (taken && !has) st = schedule(st, [{ kind: "jump", frame: frame + (a.at - playhead), clock: { operator: owner }, cast: { operator: owner, index }, operator: owner, from: a.at, to: data.to }]);
+        else if (taken && !has) st = schedule(st, [{ kind: "jump", frame: actionFrame(cur, a.at), clock: { operator: owner }, cast: { operator: owner, index }, operator: owner, from: a.at, to: data.to }]);
         break;
       }
       case "cooldown": {

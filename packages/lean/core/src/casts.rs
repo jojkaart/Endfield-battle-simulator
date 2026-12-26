@@ -21,7 +21,7 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
     let operator = skill.operator;
     let cast = CastId(fight.casts);
     fight.casts += 1;
-    let beside = met(fight, Some(&skill.beside), Moment::with_count(1));
+    let beside = met(model, fight, Some(&skill.beside), Moment::with_count(1));
     let natural = pay(model, fight, id);
     if beside {
         fight.acts.cast_beside(operator, cast);
@@ -29,7 +29,7 @@ pub fn cast(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) -> C
         end_running(model, fight, operator);
     }
     let path = judge_path(model, fight, id);
-    let is_open = |step: &ChainStep| met(fight, step.condition.as_ref(), Moment::with_count(1));
+    let is_open = |step: &ChainStep| met(model, fight, step.condition.as_ref(), Moment::with_count(1));
     let next = fight.acts.next_after(skill, fight.now, is_open);
     let (count, opener) = skill.window.map_or((1, None), |window| fight.windows.press(window, fight.now));
     give_energy_for_sp(model, fight, id, natural, (!beside).then_some(cast));
@@ -108,7 +108,7 @@ pub fn busy_until(model: &Model, fight: &Fight, operator: OperatorId) -> Option<
 /// The jumps it takes, judged as it starts, as one number: the first of `Skill.jumps` counts 1, the next 2, then 4.
 fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
     let jumps = model.skills[id.0].jumps.iter().enumerate();
-    let taken = jumps.filter(|(_, jump)| met(fight, jump.condition.as_ref(), Moment::with_count(1)));
+    let taken = jumps.filter(|(_, jump)| met(model, fight, jump.condition.as_ref(), Moment::with_count(1)));
     taken.map(|(index, _)| 1 << index).sum()
 }
 
@@ -117,7 +117,7 @@ fn judge_path(model: &Model, fight: &Fight, id: SkillId) -> usize {
 fn pay(model: &Model, fight: &mut Fight, id: SkillId) -> f64 {
     let skill = &model.skills[id.0];
     fight.energy.spend(skill.operator, skill.energy_cost);
-    let cost = amount(fight, &skill.sp_cost, Moment::with_count(1));
+    let cost = amount(model, fight, &skill.sp_cost, Moment::with_count(1));
     fight.statistics.noted_spent_sp(cost);
     fight.sp.spend(&model.sp, fight.now, cost)
 }
@@ -127,7 +127,7 @@ fn pay(model: &Model, fight: &mut Fight, id: SkillId) -> f64 {
 fn give_energy_for_sp(model: &Model, fight: &mut Fight, id: SkillId, natural: f64, cast: Option<CastId>) {
     let skill = &model.skills[id.0];
     for operator in (0..model.operators.len()).map(OperatorId).filter(|_| natural > 0.0) {
-        let gain = natural * amount(fight, &model.operators[operator.0].energy_per_sp, Moment::with_count(1));
+        let gain = natural * amount(model, fight, &model.operators[operator.0].energy_per_sp, Moment::with_count(1));
         if cast.is_none() || skill.energy_comes.is_empty() {
             gain_energy(model, fight, operator, gain, EnergyFrom::SpentSp);
         }
@@ -145,10 +145,10 @@ fn give_energy_for_sp(model: &Model, fight: &mut Fight, id: SkillId, natural: f6
 fn schedule_hits(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, (count, read): (i32, Read)) {
     let skill = &model.skills[id.0];
     let moment = Moment::with_count(count);
-    let of_cast = |hit: &&HitId| met(fight, model.hits[hit.0].at_cast.as_ref(), moment);
+    let of_cast = |hit: &&HitId| met(model, fight, model.hits[hit.0].at_cast.as_ref(), moment);
     let landings_of = |&hit: &HitId| {
         let Hit { landings, times, .. } = &model.hits[hit.0];
-        let times = times.as_ref().map_or(1, |times| amount(fight, times, moment) as usize);
+        let times = times.as_ref().map_or(1, |times| amount(model, fight, times, moment) as usize);
         landings.iter().flat_map(move |&landing| repeat_n((hit, landing), times))
     };
     let landings: Vec<_> = skill.hits.iter().filter(of_cast).flat_map(landings_of).collect();
