@@ -69,8 +69,9 @@ So does the made-over Laevatain of the synchronized loop's slow test, whose hits
 cut ever took: on her real ones that search finds no exact loop within 12 rounds
 (beams 6 and 8), as before this round with her projectiles in flight.
 The 60 s timelines of the Estella and the Typhoeus-Perlica team lost 5 and 17%
-to steps that no longer fit; a search from nothing found worse ones, so the
-repaired ones stay.
+to steps that no longer fit; a search from nothing found worse ones. After the merge
+`timeline-from-list.ts` (scripts/probes/planning/) found better ones for Typhoeus-Perlica
+in seconds, taken: 5,654,203 full, 3,888,692 from zero.
 
 ## 2026-12-26: Round 136: can the log check play on the lean core, planned
 

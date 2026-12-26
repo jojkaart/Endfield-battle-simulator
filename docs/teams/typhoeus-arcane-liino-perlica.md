@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 27e7ae46; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=701a587d23 builds=ea8aafe7f3 player=b4c416fd1a kits=4b7adcc866 core=c8cfa674f8 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at b03b80a8 with uncommitted changes; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=701a587d23 builds=ea8aafe7f3 player=b4c416fd1a kits=4b7adcc866 core=c8cfa674f8 -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
 **In short** (round 126, 2026-12-25), one ultimate at a time: for a casual player
@@ -318,9 +318,9 @@ full energy and 60,304<!--casual casual zero--> from zero, the fast one 80,261<!
 *How they were found.* Seven searches (round 126), from the three lists there were and
 from forms by hand with an answer to the new rule, and some 60 by hand.
 
-The 60 s timelines in the scenario files (4,903,998<!--typhoeus-arcane-liino-perlica 60s--> full, 3,697,047<!--typhoeus-arcane-liino-perlica-zero 60s--> from
-zero) are written down from runs of round 106's lists, not searched (again
-in round 124, whose ultimates no longer overlap; `node
+The 60 s timelines in the scenario files (5,654,203<!--typhoeus-arcane-liino-perlica 60s--> full, 3,888,692<!--typhoeus-arcane-liino-perlica-zero 60s--> from
+zero) are the best of 48 runs of each of today's lists, not searched (after
+round 134's rule for cuts, which had left the ones before 13% and 5% lower; `node
 scripts/probes/planning/timeline-from-list.ts`).
 
 ## Who contributes what
