@@ -392,6 +392,83 @@ fc63, 1d91; one rule for both moves the placement, an accuracy change). Tests: t
 hold made by its own function: a changed rule fails a named cell; round 23), tests/world-from-launch.test.ts,
 tests/world-clock-hits.test.ts, tests/world-clock.test.ts.
 
+### What is made or falls due inside a stop (round 139: the plan, not built yet)
+
+**What it is for.** Two gaps: what falls due inside a slow-down comes by the whole of it later, not by what it has held
+until then ([open-problems.md](../open-problems.md) "Known model errors" 10); and what is made inside a stop waits out
+its rest in some cases and not in others ([lean-core.md](lean-core.md) "Changes on their way"). Neither weighs much in
+a simulation (below), so the change is worth making only as one rule in place of the cases, with less code than now.
+
+**What the logs say** (`node scripts/probes/timing/made-in-stop.ts`, development logs; frames, logged less expected):
+
+| Case | Evidence | Answer |
+| --- | --- | --- |
+| A cast pressed inside a teammate's combo slow-down | 11 cases: 7 within 2 frames of running free, none of waiting | runs free, as now |
+| A trigger's own hit fired inside a combo's or ultimate's stop | 16 firings: 11 free, 2 held, 1 between, 2 later than either. Si's four bursts, whose start the log gives itself, come 12.6, 14.2, 14.2 and 14.4 frames after it; the kit says 13 and 14, waiting would say 19 or 20 | runs free, as now: **not what the brief and lean-core.md expected** |
+| The same inside a Stagger break's stop | 6 firings: of three on its first frame two held in full, one by half; one 3 frames in, mostly held; two late in it free | the breaking hit's own triggers seem to come before the stop. At most 14 frames, once a break: written down, not built |
+| A buff, a reaction, a burst | engine assumptions `buff-in-stop`, `status-in-stop`, `burst-stops` | waits, as now |
+| An infliction, Vulnerable, a Breach, a control, a Link | no log lists such an end. BuffData gives inflictions, Vulnerable and Links the same clock flags as the reactions | waits: from the data, not from the logs |
+| A combo's window | 134 presses out of an icon lit inside a stop, 133 before either end, none between the two | the logs can't tell; waits, as every timer of the world |
+| An operator the player lets go of, a teammate's pause | nothing separates the answers | begun by an operator: runs free, as now |
+| Falling due inside a combo's slow-down | 79 cases: the two answers differ by 0 to 5 frames, and both miss by the same 4.8 (the known longer hold) | the logs can't tell; the clock's own arithmetic decides |
+
+**What it does to teams** (a prototype of each in the core, `team-ab` against 00e36a3c, five teams, 32 seeds, both
+starts): the world's timers waiting: every seed of every team the same. Falling due by what was held: −0.13, +0.14,
++0.20, +0.26 and +0.29%, each about its standard error (0.17 to 0.24). Arcane's reset as a step of her cast: of 243 logged
+combos of hers 7 have her next cast or a teammate's ultimate before her frame 9, the only ones it could change.
+
+**The rule.** *A timer is over when its own clock has run its frames.* Which stops slow a clock:
+
+- the world's and the enemy's: every one, from when the timer is made;
+- an operator's: those that began before the thing did (its cast, or the firing of a trigger's hit), but for their own
+  and those they are spared, and none while their own ultimate's stop runs. What they have thrown, and an Arts Burst,
+  their own ultimate's too; an Arts Burst also waits for stops older than itself.
+
+**How.** Two questions to the list of stops, in both engines: `run(clock, from, to)`, the frames a clock runs between two
+frames, and `over(clock, from, frames)`, the frame it has run so many. Then
+- a timer made now is `over(clock, now, frames)`, whatever it is;
+- when the stops change (one begins, a reset ends some, a break makes the running ones wait), everything still to come moves
+  from `then` to `over(after, now, run(before, now, then))`. One table per clock, frames after now → how much later; an
+  own hit-stop has such a table already, a freeze is one of a single length.
+
+An operator's thing of no cast notes when it was made, so that a stop older than it neither holds it nor gives it time back.
+A reset can then be a step of the cast, and a cast cut, held or moved before it has none or a later one.
+
+**What goes.**
+- Core: `hold_on_new_timer`, `delay_over`, `held_by`, `still_to_take` as what a reset gives back, the second branch of
+  `stop_for_break`, `slow_own_skill`'s own mapping, `Stops.reset` and the cut worked out beforehand.
+- Engine: `heldFromNow`, `holdNewStatuses` (it guesses which reaction is new and can miss one), `operatorClockDue`,
+  `addedHold`, `lost` in `slowDown`, `shiftClock`'s `by`, `TimelineState.resets` and a slow-down's `spares` by a pending
+  reset. The readings nobody runs any more, their evidence staying in assumptions.md: `status-in-stop`, `burst-stops`,
+  `combo-reset`, and `buff-in-stop` if the tests that use it as an example can name another.
+- Docs: three entries of "Changes on their way", "What is made while a stop runs" in the roadmap, error 10.
+
+`stops.rs`, `holds.rs`, `clock.ts` and `schedule.ts` are 173, 174, 821 and 259 lines now. **If either engine ends with more
+code than it has, the mapping stays out there:** then only the world's timers get their one function, and error 10 is
+closed as "not worth its code" with the numbers above.
+
+**The simplest version considered:** only the world's timers. It closes the differences between the engines but keeps
+every special case of a stop that begins, and error 10. **The purest:** keep due times in the clock's own frames, so
+that a stop moves nothing. It rewrites the schedule of both engines and every reader of a frame in the log check.
+
+**Left alone:** pinned landings, cooldowns and SP (raw time), hidden holds, freezes, the longer hold of a combo on operators
+(`combo-operator-hold`), the few frames of the breaking hit's triggers.
+
+**How it is held**, each a made-up fight played on both engines (tests/lean-rules.test.ts, tests/lean-comparison.test.ts)
+and a rule for `lean.ts break`:
+1. a hit due 1, 10 and 30 frames into a combo's slow-down lands when its clock has run as long; one after it as now;
+2. a shot launched inside the slow-down stays when the cast is cut right after its launch; a teammate's next attack comes on
+   the frame its skill is free;
+3. a slow-down inside another, and one that begins inside an own ultimate's stop, count each frame once;
+4. an infliction, Vulnerable, a Breach, a control, a Link and a combo's window made inside a stop end by its rest later; a
+   trigger's own hit and a cast made there don't, and a reset gives them nothing back;
+5. a reaction that replaces one of the same start, end and level still waits;
+6. a.shot (a hit at 30) at frame 0, b's combo with a stop of 40 frames at 5, a's resetting combo at 10, a's ultimate that
+   cuts it at 15: the shot lands at 70.
+
+Then `lean.ts match`, `random` and `speed --against 00e36a3c`, and after the code's review the measure, smoke and
+team-ab.
+
 ## Skill timing
 
 When an operator may act again after casting a skill (engine
