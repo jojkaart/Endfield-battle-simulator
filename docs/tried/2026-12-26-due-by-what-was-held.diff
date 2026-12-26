@@ -6,10 +6,12 @@ What it does: in the lean core alone, a prototype: when a stop begins, what is s
 moves to where that clock, slowed by one more stop, has run as many frames (stops.rs `with_one_more`), instead of by all
 the stop takes. The enemy's and the world's clocks, resets and a break's hold inside another stop are as before.
 
-Measured (team-ab against 00e36a3c, 32 seeds, both starts, paired): ink-melt −0.13% ± 0.17, estella-si-akekuri-arcane
-+0.14 ± 0.21, typhoeus-arcane-liino-kay +0.20 ± 0.23, si-mimino-rossi-akekuri +0.26 ± 0.24 (from zero +1.00 ± 0.37),
-typhoeus-arcane-liino-perlica +0.29 ± 0.20. The logs can't tell: 79 landings inside a combo's slow-down, the two answers 0
-to 5 frames apart, both off by the same 4.8 (scripts/probes/timing/made-in-stop.ts).
+Measured (against 00e36a3c, `efsim rules --player`, 96 seeds from 1, both starts, paired; tight, logs, casual):
+ink-melt −0.27% ± 0.16, −0.14 ± 0.19, +0.22 ± 0.21; estella-si-akekuri-arcane +0.13 ± 0.17, +0.60 ± 0.25, −0.01 ± 0.35;
+si-mimino-rossi-akekuri +0.30 ± 0.21, +0.72 ± 0.44, +0.34 ± 0.42; typhoeus-arcane-liino-kay +0.06 ± 0.10, +0.07 ± 0.24,
+−0.06 ± 0.28; typhoeus-arcane-liino-perlica +0.02 ± 0.06, +0.07 ± 0.31, +0.01 ± 0.35. The logs can't tell: 79 landings
+inside a combo's slow-down, the two answers 0 to 5 frames apart, both off by the same 4.8
+(scripts/probes/timing/made-in-stop.ts).
 
 Why dropped: it needs the mapping in both engines, resets included, for less than the noise (the lead, round 139;
 docs/open-problems.md "Known model errors" 10). What would make it work: a kit or a list that lives by what happens inside

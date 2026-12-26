@@ -408,16 +408,22 @@ What the logs say (`node scripts/probes/timing/made-in-stop.ts`, development log
 | A trigger's own hit | 16 fired inside a combo's or ultimate's stop: 11 free, 2 held, 1 between, 2 later than either. Si's four bursts, whose start the log gives itself, come 12.6 to 14.4 frames after it: 13 and 14 by her kit, 19 or 20 if they waited | runs free |
 | An operator the player lets go of | nothing separates the answers | runs free, as what an operator does |
 
-Not looked at: the length of a Stagger whose break comes inside a slow-down (it runs from the breaking hit), and the
-mark a freeze leaves for the next one to overlap (it too counts from the hit). A reset gives a trigger's hit made inside
-the slow-down time back that it never waited (at most 18 frames: `resetSlowdowns`).
+Not built: a Stagger whose break comes inside a slow-down runs from the breaking hit. If it waited, the five example
+teams would move by −0.19 to +0.07%, and the logs' Staggers end up to a second and more off the engine's for other reasons
+(`zmdlogs stagger`). The mark a freeze leaves for the next one to overlap counts from its hit too. A reset gives a
+trigger's hit made inside the slow-down time back that it never waited (at most 18 frames: `resetSlowdowns`).
 
 **The mapping that was considered** (round 139, not built): a timer is over when its own clock has run its frames, for what
 falls due inside a slow-down too, which now comes later by all the slow-down takes
 ([open-problems.md](../open-problems.md) "Known model errors" 10). As a prototype in the core it moved five teams by
-−0.13 to +0.29%, each about its standard error, and in 79 logged landings the two answers miss by the same 4.8 frames
-(docs/tried/2026-12-26-due-by-what-was-held.diff). The world's timers above moved nothing at all: 3 to 20 a fight end later,
-and practically every one is renewed, used up or pressed before its old end.
+−0.3 to +0.3% under the fast player, each within two standard errors, and in 79 logged landings the two answers miss by the
+same 4.8 frames (docs/tried/2026-12-26-due-by-what-was-held.diff).
+
+**What waiting moves** (the five example lists, 96 seeds from both starts, `efsim rules --player`): 3 to 20 timers a fight
+end later. Under the fast player (`tight`) 5 of 960 fights differ, as practically every one is renewed, used up or pressed
+before its old end. A slower player presses some icons in the frames they gain: under `logs` 74 of 960 fights differ, under
+`casual` 133, most of them the Si team's; its mean moves by +0.52% ± 0.26 and −0.11% ± 0.30, the others' by −0.08 to
++0.42%. Nearly all of it is the combo's window, the one kind the logs leave open.
 
 ## Skill timing
 

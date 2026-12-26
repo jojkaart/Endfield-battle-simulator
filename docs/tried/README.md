@@ -400,5 +400,5 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   controlled operator down for a while; 2% of a team's DPS for each such hit a minute, 3 to 4% with Laevatain
   ([failed-dodge.md](../design/failed-dodge.md)).
 - [2026-12-26-due-by-what-was-held.diff](2026-12-26-due-by-what-was-held.diff): round 139's prototype in the core: what
-  falls due inside a slow-down comes by what it has held until then, not by all it takes; five teams −0.13 to +0.29%,
-  each about its standard error, and the logs can't tell ([open-problems.md](../open-problems.md) "Known model errors" 10).
+  falls due inside a slow-down comes by what it has held until then, not by all it takes; five teams −0.27 to +0.30%
+  under the fast player, and the logs can't tell ([open-problems.md](../open-problems.md) "Known model errors" 10).

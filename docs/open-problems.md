@@ -185,10 +185,11 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    attack (casts.rs `busy_until`) comes up to 18 frames later than its clock
    says; a cut there can lose a shot already thrown. Done right in the core as
    a prototype (docs/tried/2026-12-26-due-by-what-was-held.diff) it moves the
-   five example teams by −0.13, +0.14, +0.20, +0.26 and +0.29%, each about its
-   standard error (0.17 to 0.24), and in 79 logged landings both answers miss
-   by the same 4.8 frames. It would be worth it for a kit that lives inside
-   slow-downs, or a list that cuts there on purpose.
+   five example teams by −0.27 to +0.30% under the fast player (± 0.06 to
+   0.21) and by −0.14 to +0.72% under the two slower ones (± 0.19 to 0.44),
+   and in 79 logged landings both answers miss by the same 4.8 frames. It
+   would be worth it for a kit that lives inside slow-downs, or a list that
+   cuts there on purpose.
 11. **The breaking hit's own triggers wait for the break's stop**: their hits
    (6 logged: of three on its first frame two were held in full, one by half,
    one 3 frames in mostly, two late in it free) seem to have come before it.
