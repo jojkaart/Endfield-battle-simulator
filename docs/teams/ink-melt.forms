@@ -88,6 +88,13 @@ build: Liino.weapon.id=wpn_lance_0011
 = liino-fast
 build: Liino.weapon.id=wpn_lance_0010
 
+@scenario examples/variants/ink-melt-arcane
+@seeds 512 from 400001
+# arcane
+file: examples/variants/ink-melt-arcane.rules.json
+# arcane-fast
+file: examples/variants/ink-melt-arcane-precise.rules.json
+
 @scenario examples/variants/ink-melt-akekuri
 @seeds 512 from 400001
 @seeds 128 from 400001 for 0.1 0.2 0.45 0.6
