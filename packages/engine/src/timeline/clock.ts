@@ -331,9 +331,9 @@ export function stillToTake(stops: TimelineState["slowdowns"], who: string | nul
  * its time back: not an operator it spared, nor a skill pressed inside it. Until round 97 Arcane's own combo inside a
  * teammate's came up to 26 frames early (her touch a frame after her reset); the logs have it no sooner after her cast
  * event than her other combos' (37 inside a teammate's, 203 not: scripts/probes/timing/reset-touch.ts). What was made
- * inside it and belongs to no cast gets the time back too: right for a buff, a status and a burst, which were held by its
- * rest as they were made (heldFromNow, operatorClockDue); a combo window, an infliction and a trigger's own hit weren't,
- * so a reset brings their ends or landings up to its rest too soon (known, small: a combo's whole slow-down takes at most 18 frames).
+ * inside it and belongs to no cast gets the time back too: right for every timer of the world and a burst, which were held
+ * by its rest as they were made (heldFromNow, operatorClockDue); a trigger's own hit wasn't, so a reset brings its landing
+ * up to its rest too soon (known, small: a combo's whole slow-down takes at most 18 frames).
  */
 function resetSlowdowns(ctx: TimelineContext, st: TimelineState, reset: { readonly frame: number; readonly priority: number }): TimelineState {
   const cut = cutAtResets(st.slowdowns, [reset]);
@@ -382,8 +382,9 @@ export function holdWorld(st: TimelineState, frame: number, frames: number): Tim
 
 /**
  * The world's frames the time stops and slow-downs running at `frame` still take from it (the lowest scale where they
- * overlap, as slowDown counts them): what a buff created at `frame` is held by, as the buffs already running were when
- * each began (engine assumption `buff-in-stop`, reading `held`; actions.ts addBuff). 0 outside every stop.
+ * overlap, as slowDown counts them): what a timer made at `frame` is held by, as those already running were when each
+ * began: a buff's (engine assumption `buff-in-stop`, reading `held`; actions.ts addBuff), a status's on the enemy
+ * (status.ts applyToEnemy), a combo window's, a Link's. 0 outside every stop.
  */
 export function heldFromNow(st: TimelineState, frame: number, ultimatesOnly = false, spare?: string): number {
   // `spare`: an operator whose own slow-downs (not its time stops) don't hold the buff (own-slowdown: spareOf).
@@ -423,21 +424,6 @@ function onlyOn(b: ActiveBuff, operator: string): boolean {
 /** The operator whose own slow-downs don't hold buff `b` as it is created (heldFromNow's `spare`): its owner for a self buff, unless own-slowdown is `holds`. */
 export function spareOf(ctx: Pick<TimelineContext, "scenario">, b: ActiveBuff): string | undefined {
   return b.target === "self" && engineReading(ctx.scenario, "own-slowdown") !== "holds" ? b.owner : undefined;
-}
-
-/**
- * The enemy after an application at `frame`: the reaction statuses it created then (not one it left as it was) held by
- * the rest of the time stops and slow-downs running (heldFromNow), as a buff created then is (engine assumption
- * `status-in-stop`, default `held`; `runs`: as they are).
- */
-export function holdNewStatuses(ctx: TimelineContext, st: TimelineState, before: EnemyStatus, after: EnemyStatus, frame: number): EnemyStatus {
-  if (engineReading(ctx.scenario, "status-in-stop") !== "held") return after;
-  const n = heldFromNow(st, frame);
-  if (n <= 0) return after;
-  // Its ramp (Corrosion's appliedAt) too; a Combustion keeps its appliedAt, by which its snapshot is retaken.
-  const kept = (x: EnemyStatus["statuses"][number]) => before.statuses.some((y) => y.status === x.status && y.appliedAt === x.appliedAt && y.expiresAt === x.expiresAt && y.level === x.level);
-  const statuses = after.statuses.map((x) => (x.appliedAt === frame && !kept(x) ? { ...x, ...(x.status === "corrosion" ? { appliedAt: x.appliedAt + n } : {}), expiresAt: x.expiresAt + n, ...(x.nextTickAt !== undefined ? { nextTickAt: x.nextTickAt + n } : {}) } : x));
-  return { ...after, statuses };
 }
 
 /**
@@ -527,8 +513,8 @@ function shiftedStatuses(e: EnemyStatus, start: number, n: number): EnemyStatus 
       // had reached until then (ActiveStatus.rampHeld; moving appliedAt alone set it back by the stop at its start:
       // btl_upload_4d60e7fe92c2 at 73.65 s, Arcane's hit inside Zhuang Fangyi's ultimate stop read a level-4 Corrosion
       // 2.6 s younger than the log's). A stop still running has put appliedAt past `start` (the ramp's reference, not an
-      // event): another that begins meanwhile holds the ramp too, as it does the end, one timer in the data
-      // (status-in-stop), and a reset (resetSlowdowns: n < 0) brings it back.
+      // event): another that begins meanwhile holds the ramp too, as it does the end, one timer in the data (docs/design/
+      // assumptions.md buff-in-stop), and a reset (resetSlowdowns: n < 0) brings it back.
       ...(x.expiresAt > start
         ? { appliedAt: x.appliedAt + n, ...(x.status === "corrosion" ? { rampHeld: { until: Math.max(start + n, x.rampHeld && x.rampHeld.until > start ? x.rampHeld.until + n : 0), elapsed: rampElapsed(x, start) } } : {}) }
         : {}),

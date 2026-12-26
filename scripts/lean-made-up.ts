@@ -9,12 +9,9 @@
 // - what acts before the damage of a hit with a Lift, Knock Down or Crush that Shatters: the hit's own buff, a trigger on
 //   the Shatter; and a debuff conditional on the Solidification it ends;
 // - stops that overlap;
-// - a buff worth more by what another trigger on its event changes, and a trigger that takes from a stack others wait for;
-// - a Link given inside a stop, which the engine doesn't hold (the roadmap has it): Links come with battle skills alone.
-// Known, once or twice in a thousand: a reaction made on a frame a stop runs in can have by chance the start, end and
-// level of the one it replaces, moved by that stop. The engine takes it for that one and doesn't hold it (clock.ts
-// holdNewStatuses); the core is right. Rarer: what a trigger takes from the Arts Intensity as a Breach is made (the same
-// section). `MEANT` has the seeds found so far.
+// - a buff worth more by what another trigger on its event changes, and a trigger that takes from a stack others wait for.
+// Known, but rare: what a trigger takes from the Arts Intensity as a Breach is made (the same section). `MEANT` has the
+// seeds found so far.
 import { Attr, type ArtsElement, type KitApplication, type KitBuff, type KitBuffModifier, type KitHit, type KitTrigger, type PhysicalStatus, type ValueExpr } from "@efsim/engine";
 import { ComparedFight, USUAL_PLAYER, Unsupported, type Run } from "@efsim/lean";
 import { IDS, fightOf, gives, inflict, never, onCast, playBoth, raises, when, type Act, type Kit, type Name, type Presses } from "./lean-kits.ts";
@@ -78,7 +75,7 @@ class Maker {
     const buffs = BUFFS.map((id) => this.buff(id));
 
     const links = [
-      when("links", onCast("battle"), { kind: "link", count: this.one([1, 2]), seconds: this.one([1, 20]) }, { cooldown: 3 }),
+      when("links", { event: "cast" }, { kind: "link", count: this.one([1, 2]), seconds: this.one([1, 20]) }, { cooldown: 3 }),
       when("linked", { event: "linkGained" }, gives(this.one(BUFFS))),
     ];
     const triggers = [...BUFFS.map((id) => this.trigger(id)), ...BUFFS.map((_, i) => this.giving(`gives ${i}`)), ...(this.often(50) ? links : []), ...BUFFS.map((id) => never(id, gives(id)))];
@@ -364,14 +361,12 @@ export function madeUp(seed: number, about: About): MadeUp {
 }
 
 const WORTH = "what a buff is worth is read as it is given, after what the triggers before it on the same event did";
-const UNHELD = "a reaction made during a stop has by chance the times of the one it replaces, and the engine doesn't hold it";
 /**
  * The fights found so far that differ by something of docs/design/lean-core.md's "Meant differences" or "Changes on their
  * way", each with `keyOf` its differences: any other is an error. A change of what draws the fights deals the seeds anew,
  * and the slow suite then asks for this list's change.
  */
 const MEANT: Partial<Record<About, Meant>> = {
-  hits: { 738: [UNHELD, "6d3a603c"], 767: [UNHELD, "ad403349"], 2038: [UNHELD, "0817f1de"] },
   applying: { 72: [WORTH, "68ff74b3"], 195: [WORTH, "e00ea005"] },
   paths: {
     1751: ["SP below nothing", "ef7115ea"],

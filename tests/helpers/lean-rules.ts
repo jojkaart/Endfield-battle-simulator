@@ -16,6 +16,7 @@ export interface EndState {
   readonly sp: { readonly amount: number; readonly returned: number };
   readonly energy: readonly number[];
   readonly stacks: { readonly counts: readonly number[] };
+  readonly windows: { readonly open: readonly ({ readonly until: number } | null)[] };
   readonly stagger: { readonly bar: number; readonly staggered_until: number | null };
   readonly statuses: {
     readonly infliction: { readonly element: string; readonly stacks: number; readonly ends: number } | null;

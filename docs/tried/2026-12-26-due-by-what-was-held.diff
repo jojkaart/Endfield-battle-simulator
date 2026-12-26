@@ -1,0 +1,74 @@
+due by what was held (2026-12-26): what falls due inside a slow-down comes by what the slow-down has held until then.
+
+Base: ec6730cbfc8f69f3618030bff985ea677977c41c
+
+What it does: in the lean core alone, a prototype: when a stop begins, what is still to come on an operator's clock
+moves to where that clock, slowed by one more stop, has run as many frames (stops.rs `with_one_more`), instead of by all
+the stop takes. The enemy's and the world's clocks, resets and a break's hold inside another stop are as before.
+
+Measured (team-ab against 00e36a3c, 32 seeds, both starts, paired): ink-melt −0.13% ± 0.17, estella-si-akekuri-arcane
++0.14 ± 0.21, typhoeus-arcane-liino-kay +0.20 ± 0.23, si-mimino-rossi-akekuri +0.26 ± 0.24 (from zero +1.00 ± 0.37),
+typhoeus-arcane-liino-perlica +0.29 ± 0.20. The logs can't tell: 79 landings inside a combo's slow-down, the two answers 0
+to 5 frames apart, both off by the same 4.8 (scripts/probes/timing/made-in-stop.ts).
+
+Why dropped: it needs the mapping in both engines, resets included, for less than the noise (the lead, round 139;
+docs/open-problems.md "Known model errors" 10). What would make it work: a kit or a list that lives by what happens inside
+a slow-down, or one engine alone to change.
+
+diff --git a/packages/lean/core/src/stops.rs b/packages/lean/core/src/stops.rs
+--- a/packages/lean/core/src/stops.rs
++++ b/packages/lean/core/src/stops.rs
+@@ -112,6 +112,25 @@ impl Stops {
+         frame + rounded(delay - run).max(0)
+     }
+ 
++    /// PROTO: when what was to come at a frame of an operator's clock comes with one more stop.
++    pub fn with_one_more(&self, model: &Model, operator: OperatorId, more: &Stop, then: Frame) -> Frame {
++        if then <= more.start || then > 100_000 {
++            return then;
++        }
++        let old = |frame: Frame| self.speed_of(model, Some(operator), frame);
++        let new = |frame: Frame| {
++            let held = more.runs(frame) && !self.in_own(operator, SlowdownKind::Ultimate, frame);
++            if held { old(frame).min(more.scale(model, frame)) } else { old(frame) }
++        };
++        let mut left: f64 = (more.start..then).map(old).sum::<f64>() - 0.5;
++        let mut frame = more.start;
++        while left > 0.0 {
++            left -= new(frame);
++            frame += 1;
++        }
++        frame
++    }
++
+     /// Whom a new stop doesn't hold: combos pressed together each run on their own caster's clock.
+     pub fn spares(&self, stop: &Stop, operator: OperatorId) -> bool {
+         let combo = SlowdownKind::Combo;
+diff --git a/packages/lean/core/src/holds.rs b/packages/lean/core/src/holds.rs
+--- a/packages/lean/core/src/holds.rs
++++ b/packages/lean/core/src/holds.rs
+@@ -64,7 +64,9 @@ fn add_stop(model: &Model, fight: &mut Fight, mut stop: Stop) {
+         stop.spared[operator.0] = fight.stops.spares(&stop, operator);
+         if !stop.spared[operator.0] {
+             let hold = held_by(model, fight, &stop, Some(operator));
+-            hold_operator(model, fight, operator, hold);
++            let stops = &fight.stops;
++            fight.schedule.hold_by(model, operator, stop.start, |then| stops.with_one_more(model, operator, &stop, then));
++            fight.acts.hold(operator, hold);
+         }
+     }
+     // An Arts Burst on its way is the enemy's by then: its operator's own ultimate holds it as every other clock. It
+diff --git a/packages/lean/core/src/schedule.rs b/packages/lean/core/src/schedule.rs
+--- a/packages/lean/core/src/schedule.rs
++++ b/packages/lean/core/src/schedule.rs
+@@ -231,6 +231,10 @@ impl Schedule {
+         self.hold_entries(hold, |x| x.due.clock == operator && x.clock(model, hold.start) == Clock::Own);
+     }
+ 
++    pub fn hold_by(&mut self, model: &Model, operator: OperatorId, now: Frame, later: impl Fn(Frame) -> Frame) {
++        self.move_entries(later, |x| x.due.clock == operator && x.clock(model, now) == Clock::Own);
++    }
++
+     /// An operator's clock moves, by `hold` for each cast (None: what belongs to none, an Arts Burst too: it waited for
+     /// the stops it was made in). A teammate's next attack goes with their last cast.
+     pub fn hold_by_cast(

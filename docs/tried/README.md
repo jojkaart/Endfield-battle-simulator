@@ -399,3 +399,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
 - [2026-12-26-knocked-down.diff](2026-12-26-knocked-down.diff): round 137's experiment: an enemy's attack puts the
   controlled operator down for a while; 2% of a team's DPS for each such hit a minute, 3 to 4% with Laevatain
   ([failed-dodge.md](../design/failed-dodge.md)).
+- [2026-12-26-due-by-what-was-held.diff](2026-12-26-due-by-what-was-held.diff): round 139's prototype in the core: what
+  falls due inside a slow-down comes by what it has held until then, not by all it takes; five teams −0.13 to +0.29%,
+  each about its standard error, and the logs can't tell ([open-problems.md](../open-problems.md) "Known model errors" 10).

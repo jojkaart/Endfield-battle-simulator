@@ -580,9 +580,8 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | rule | in the engine | settled by |
 |---|---|---|
 | The same element stacks to 4 and bursts; another uses the infliction up for its own reaction, at the level of its stacks | status.ts applyToEnemy | Mechanics 3.1, 3.2 |
-| A reaction made while a stop runs waits for the rest of it | `status-in-stop` | logs |
-| Of two stops that overlap both hold a Corrosion's growth, as they do its end | `status-in-stop` | data (one timer); the logs weakly |
-| An infliction and Vulnerable made then don't | clock.ts holdNewStatuses | **no reason found** |
+| What is made while a stop runs waits for the rest of it | clock.ts heldFromNow | logs for the reactions; data for the others (timeline.md "What is made inside a stop") |
+| Of two stops that overlap both hold a Corrosion's growth, as they do its end | clock.ts shiftedStatuses | data (one timer); the logs weakly |
 | Damage the game keeps back some frames runs on the enemy's clock, with what its landing used up; the landing's gains come at once, a trigger hears the hit with the damage | landing.ts landHit | data and logs: Typhoeus's Power Shot |
 | Vulnerable or a physical status ends Solidification with a Shatter, which is whose the first Vulnerable stack was | status.ts addVulnerable | data (the buff's source) and a log: Ember's |
 | A freeze holds inflictions, Vulnerable, Stagger and debuffs, not the reactions | `freeze-ramp` | logs |
@@ -654,24 +653,13 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 
 **Changes on their way**
 
-- *What is made inside a stop waits out its rest only if it is a buff, a status or a burst.* An infliction, Vulnerable, a
-  combo's window, a trigger's own hit and the wait of an operator the player lets go of (before they attack by themselves;
-  the stop is that of the ultimate that took control) run on, in both engines; and a reset of the combos' slow-downs gives them back
-  time they never waited, as it does what rightly ran on (a buff that ends with a cast, an operator's own inside their
-  combo). One rule for all of them, checked on the logs, in the engine's next round; the core follows. Until then a reset
-  (Arcane's combo has the only one, on its frame 9) is worked out as the cast starts, in both: as a step of the cast it
-  would give time back to what was made in between, and her teams came apart (30 of 36 fights). Once whatever is made
-  inside a stop waits, it becomes a step of the cast in both, so that a cast cut, held or moved before that frame has no
-  reset or a later one. The rule's test then: a.shot (a hit at 30) at frame 0, b's combo with a stop of 40 frames at 5, a's
-  resetting combo at 10, a's ultimate that cuts it at 15: the shot lands at 70, not at 44. One thing differs until then:
-  from the press on the engine counts a Corrosion as older by what the reset will give back, so its growth can come up to
-  9 frames early (clock.ts `shiftedStatuses` moves `appliedAt`); in the core it grows when its second is over.
-
-- *A reaction made during a stop isn't always held by it.* The engine takes a new one for the one it replaces when it has
-  by chance the same start, end and level, both moved by the stop (clock.ts `holdNewStatuses`), and leaves it unheld: a
-  Combustion's ticks, a Corrosion's growth or an Electrification's end then come up to the stop's rest too early. The core
-  holds it. About one made-up fight in some hundreds has it (`random --made-up`).
-
+- *A reset is worked out as its cast starts* (Arcane's combo has the only one, on its frame 9), not as a step of the cast:
+  a cast cut, held or moved before that frame has it all the same. As a step it would give time back to what runs on though
+  it was made inside the slow-down (a trigger's own hit, a cast, the wait of an operator let go of, a buff that ends with a
+  cast: rightly, timeline.md "What is made inside a stop"), so each of them would have to note when it was made. Of 243
+  logged combos of hers 7 could tell. One thing differs: from the press on the engine counts a Corrosion as older by what
+  the reset will give back, so its growth can come up to 9 frames early (clock.ts `shiftedStatuses` moves `appliedAt`); in
+  the core it grows when its second is over.
 
 - *The ultimate that takes control is a teammate's itself.* Who counts as controlled for a cast's hits is who was as it
   began, and the control changes after that, in both engines: Laevatain's and Yvonne's own ultimates have nothing that asks
@@ -682,15 +670,10 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
   alone); in the core when it is over. The cast's own hits have it as long as they take in both. One hit parts, on a
   made-up kit: a cast of 40 frames pressed at 21 and held 30 by a teammate's ultimate, another hit of its operator at 70.
 
-- *A Link given while a stop runs* doesn't wait for the rest of the stop in the engine alone (actions.ts, `case "link"`);
-  every buff a trigger gives does, and here a Link is one. Seen by 2 frames, which no cast has met yet.
-
 **Those without a reason: remove from the engine first?** (principle 10; none is removed yet)
 
 - *A press waits for its operator's own hits.* Yes, but as a move: the game lets a player cut their own hits, so it is the
   player's rule. In the core it goes from the gates to the player when a list first wants to cut; the engine keeps it.
-- *An infliction and Vulnerable made in a stop run on.* Ask the logs first (their listed ends after an ultimate's hits). If
-  they wait too, one rule for every status, in both engines, and less code.
 - *A layer pushed out tells nobody.* Leave it: the plain reading of the data (a replaced buff doesn't finish), and no kit
   listens to such an end.
 - *The order of a landing's four groups of events*, *conditions judged before any trigger acts*, *what waits for the

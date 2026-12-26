@@ -39,6 +39,7 @@ export function applyStageRules(
   frame: number,
   operator: string,
   artsIntensity: number,
+  held = 0,
 ): StageRulesResult {
   let state = r.state;
   let sp = 0;
@@ -56,13 +57,13 @@ export function applyStageRules(
     if (inflictions > 0 && rules.inflictionConsumed) {
       sp += inflictions * rules.inflictionConsumed.sp;
       const n = inflictions * rules.inflictionConsumed.vulnerable;
-      if (n > 0) after(applyToEnemy(state, { kind: "vulnerable", stacks: n }, frame, operator, artsIntensity));
+      if (n > 0) after(applyToEnemy(state, { kind: "vulnerable", stacks: n }, frame, operator, artsIntensity, undefined, undefined, undefined, held));
     }
     const vulnerable = e.kind === "physical" && (e.status === "crush" || e.status === "breach") ? e.level : 0;
     if (vulnerable > 0 && rules.vulnerableConsumed) {
       sp += vulnerable * rules.vulnerableConsumed.sp;
       const element = first;
-      if (element !== undefined) for (let i = 0; i < vulnerable * rules.vulnerableConsumed.infliction; i++) after(applyToEnemy(state, { kind: "infliction", element }, frame, operator, artsIntensity));
+      if (element !== undefined) for (let i = 0; i < vulnerable * rules.vulnerableConsumed.infliction; i++) after(applyToEnemy(state, { kind: "infliction", element }, frame, operator, artsIntensity, undefined, undefined, undefined, held));
     }
   };
   for (const e of r.events) follow(e, 0);

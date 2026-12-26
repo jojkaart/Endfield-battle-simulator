@@ -182,7 +182,7 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
         Deed::Hits { hits, now } => schedule_hits(model, fight, hits, *now, event),
         Deed::JudgeJump { skill, jump } => judge_jump(model, fight, *skill, *jump, *moment),
         Deed::Jump(taken) => jump_now(model, fight, taken),
-        Deed::OpenCombo(opening) => open_combo(fight, opening, event),
+        Deed::OpenCombo(opening) => open_combo(model, fight, opening, event),
     }
 }
 
@@ -213,13 +213,13 @@ fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
 }
 
 /// Lights the combo skills' icons, but for a cooldown that still runs.
-fn open_combo(fight: &mut Fight, opening: &ComboOpening, event: Event) {
+fn open_combo(model: &Model, fight: &mut Fight, opening: &ComboOpening, event: Event) {
     let from = fight.now;
     let ready = fight.cooldowns.first_over(&opening.skills);
     if ready > from {
         return;
     }
-    let until = opening.frames.map_or(NEVER, |frames| from + frames);
+    let until = opening.frames.map_or(NEVER, |frames| from + frames + fight.stops.hold_on_new_timer(model, from, None));
     let Event { count, what: by, .. } = event;
     let new = OpenWindow { from, until, count, while_buff: opening.while_buff, by };
     for &window in &opening.windows {

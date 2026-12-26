@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { KitApplication, KitBuff, KitTrigger } from "@efsim/engine";
 import { builtCore } from "@efsim/lean";
-import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
 
@@ -190,6 +190,27 @@ describe("the enemy's statuses", () => {
     const { landed } = play({ a: { skills: { cryst: applies(inflict("cryst")), burst } } }, [[0, "a.cryst"], [40, "a.burst"]], { durationFrames: 140 });
     // Made on frame 45, of a stop until 70, and a tick every 30 frames.
     expect(landed.filter(([, what]) => what === "a combustionTick fire").map(([frame]) => frame)).toEqual([100, 130]);
+  });
+
+  // Each on frame 45, of a stop from 40 on; what it is over after, with the stop and without. A control: lean-enemy.test.ts.
+  const made = (does: KitTrigger["do"][number], stop: number, before: KitApplication = { kind: "vulnerable" }) => {
+    const burst: Act = { kind: "ultimate", hits: [], timing: { slowdowns: [{ from: 0, scales: new Array<number>(stop).fill(0) }] } };
+    return play({ a: { skills: { before: applies(before), burst, combo: { kind: "combo" } }, triggers: [when("made", onCast("ultimate"), does, { delay: 5, skill: "a.burst" })] } }, [[0, "a.before"], [40, "a.burst"]], { durationFrames: 80 });
+  };
+  it.each<[string, KitTrigger["do"][number], (state: EndState) => number | undefined]>([
+    ["an infliction", { kind: "apply", applies: [inflict("fire")] }, (state) => state.statuses.infliction?.ends],
+    ["Vulnerable", { kind: "apply", applies: [{ kind: "vulnerable" }] }, (state) => state.statuses.vulnerable?.ends],
+    ["a Breach", { kind: "apply", applies: [{ kind: "physicalStatus", status: "breach" }] }, (state) => state.statuses.breach?.ends],
+    ["a combo's icon", { kind: "openCombo" }, (state) => state.windows.open[0]?.until],
+    ["a Link", { kind: "link" }, (state) => state.buffs.active[0]?.ends],
+  ])("starts the time of %s after the stop it is made in", (_, does, ends) => {
+    const over = (stop: number) => ends(made(does, stop).state) as number;
+    expect(over(30) - over(0)).toBe(25);
+  });
+
+  it("lets a trigger's hit fired in a stop come as if there were none", () => {
+    const hits = { kind: "hits", hits: [hitOf("own", { frames: [10] })] } as const;
+    expect(made(hits, 30).landed).toEqual(made(hits, 0).landed);
   });
 
   it("raises a reaction's damage by what a trigger on it gives, but not by a DMG bonus", () => {

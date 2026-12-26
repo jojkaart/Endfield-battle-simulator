@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
 import { type Clock, type LandedHit, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, DODGE, JUMP, LINK_FRAMES } from "./rules.ts";
 import { enemyAwayAt, panelAt, skillCosts, timingOf } from "./context.ts";
-import { dilateClocks, endControl, freezeEnemy, heldFromNow, holdNewStatuses, spareOf } from "./clock.ts";
+import { dilateClocks, endControl, freezeEnemy, heldFromNow, spareOf } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, skillFrameAt } from "./timing.ts";
@@ -350,7 +350,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           break;
         }
         // …its timer paused while its operator's ultimate holds her channel (engine assumption combo-window-ultimate `held`).
-        const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS)) + ultimateChannelHold(ctx, st, owner, frame);
+        const until = (blocked && onCooldown === "ready" ? ready : frame) + (a.seconds === undefined ? (a.whileBuff ? Infinity : COMBO_WINDOW_FRAMES) : Math.round(evaluate(a.seconds, ec()) * FPS)) + heldFromNow(st, frame) + ultimateChannelHold(ctx, st, owner, frame);
         for (const key of a.skills ? a.skills.map((id) => `${owner}>${id}`) : [owner]) {
           // The window keeps the largest count of the events that opened it (Si's finisher reads it; the engine
           // assumption `combo-window-count`, test 10: or the latest).
@@ -381,12 +381,13 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
           if (!resolved) continue;
           const side = st;
           const was = expireStatus(st.enemy, frame);
+          const held = heldFromNow(st, frame);
           // A stage's status rules on what it did (EnemyData.statusRules), its SP on the team: as a hit's (landing.ts).
-          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, was, resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame)), frame, owner, ai);
+          const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, was, resolved, frame, owner), resolved, frame, owner, ai, (key) => skillValue(ctx.data, panel, build, triggerSkillId(owner, t), key), statusTweaks(ctx, st, owner, frame), () => attackerSide(side, owner, frame), held), frame, owner, ai, held);
           st = staged.st;
           const r = staged.r;
           const fromKind = origin && origin.operator === owner ? origin.kind : "none";
-          const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, frame) }, r.events, fromKind);
+          const d = delayBursts(ctx, { ...st, enemy: r.state }, r.events, fromKind);
           for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;
           st = landTriggerStatuses(ctx, d.state, d.now, was, { operator: owner, frame, fromKind, origin });
         }
@@ -464,7 +465,7 @@ export function runActions(ctx: TimelineContext, state: TimelineState, t: KitTri
         break;
       case "link": {
         const n = Math.max(0, Math.round(evaluate(a.count ?? 1, ec())));
-        const until = frame + Math.round(evaluate(a.seconds ?? LINK_FRAMES / FPS, ec()) * FPS);
+        const until = frame + heldFromNow(st, frame) + Math.round(evaluate(a.seconds ?? LINK_FRAMES / FPS, ec()) * FPS);
         st = { ...st, link: [...st.link.filter((f) => f > frame), ...Array.from({ length: n }, () => until)] };
         // Link stacks are the team's: every member gains them (BattleEvent linkGained).
         if (n > 0) events.push(...ctx.scenario.team.map((b): BattleEvent => ({ type: "linkGained", frame, operator: b.operator, from: owner, count: n })));

@@ -553,12 +553,12 @@ describe("what a trigger applies", () => {
     expect([after(39), after(40)]).toEqual([1.5, 1]);
   });
 
-  it("starts the time of a control on the enemy at once, though a stop runs", () => {
+  it("starts the time of a control on the enemy after the stop it is made in", () => {
     const bonus = raises("own", 0.5, { duration: 9, modifiers: [{ zone: "damageBonus", value: 0.5, if: { enemyControl: "slow" } }] });
     const stop: Act = { kind: "ultimate", hits: [{ at: 10, applies: [control(1)] }], timing: { slowdowns: [{ from: 0, scales: new Array<number>(20).fill(0) }] as never } };
     const kit = { skills: { strike, stop }, buffs: [bonus], triggers: [when("own", onCast("ultimate"), gives("own"))] };
     const after = (frame: number) => play({ a: kit }, [[0, "a.stop"], [frame, "a.strike"]]).landed.at(-1)?.[2];
-    expect([after(34), after(35)]).toEqual([1.5, 1]);
+    expect([after(44), after(45)]).toEqual([1.5, 1]);
   });
 
   it("doesn't stop an immune enemy, but holds the debuffs of whoever gives the control, once for controls at once", () => {

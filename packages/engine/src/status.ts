@@ -461,6 +461,8 @@ interface StatusOverrides {
   readonly durationFrames?: number;
   /** Frames added to this application's duration (HitApplication `extraSeconds`). */
   readonly extraFrames?: number;
+  /** Frames its time starts later (applyToEnemy's `held`). */
+  readonly held?: number;
   readonly damageScale?: { readonly key: string; readonly value: number };
   /** The applier's attacker-side modifiers now, kept by a status with damage ticks (Combustion): asked for only then. */
   readonly snapshot?: () => readonly Modifier[];
@@ -474,16 +476,18 @@ function withStatus(s: EnemyStatus, st: ReactionStatus, level: number, frame: nu
   // A Corrosion still on the enemy passes its shred on (buff_common_natural_*_triggered_wrapper).
   const running = st === "corrosion" ? s.statuses.find((x) => x.status === "corrosion" && x.expiresAt > frame) : undefined;
   const carried = running ? corrosionShred(running.level, (rampElapsed(running, frame) * 1000) / FPS, running.artsIntensity, running.capScale ?? 1, running.damageScale?.value ?? 1, running.carried ?? 0) : 0;
+  const starts = frame + (o.held ?? 0);
   const status: ActiveStatus = {
     status: st,
     level: checkLevel(level),
-    appliedAt: frame,
-    expiresAt: frame + (o.durationFrames ?? (STATUS_FRAMES[st][level - 1] as number)) + (o.extraFrames ?? 0) + (t?.extraFrames ?? 0),
+    // Corrosion's ramp counts from here; a Combustion's snapshot is found by the frame it was made on.
+    appliedAt: st === "corrosion" ? starts : frame,
+    expiresAt: starts + (o.durationFrames ?? (STATUS_FRAMES[st][level - 1] as number)) + (o.extraFrames ?? 0) + (t?.extraFrames ?? 0),
     ...(t && t.capScale !== 1 ? { capScale: t.capScale } : {}),
     ...(carried > 0 ? { carried } : {}),
     operator,
     artsIntensity,
-    ...(st === "combustion" ? { nextTickAt: frame + COMBUSTION_TICK_FRAMES } : {}),
+    ...(st === "combustion" ? { nextTickAt: starts + COMBUSTION_TICK_FRAMES } : {}),
     ...(o.damageScale ? { damageScale: o.damageScale } : {}),
     ...(st === "combustion" && o.snapshot ? { snapshot: o.snapshot() } : {}),
   };
@@ -509,7 +513,8 @@ function noSkillValues(key: string): number {
  * Applies what a hit does, at a frame, by an operator with the given Arts
  * Intensity. `skillValue` resolves the applying skill's blackboard keys;
  * `snapshot` gives the applier's attacker-side modifiers, which a Combustion
- * it applies keeps for its ticks (ActiveStatus.snapshot). Returns the new state and what happened (bursts and reactions to deal
+ * it applies keeps for its ticks (ActiveStatus.snapshot); `held` is how long the stops running now still hold what it
+ * makes (timeline/clock.ts heldFromNow). Returns the new state and what happened (bursts and reactions to deal
  * damage for, consumptions for skills that count them).
  */
 export function applyToEnemy(
@@ -521,11 +526,12 @@ export function applyToEnemy(
   skillValue: (key: string) => number = noSkillValues,
   tweaks: StatusTweaks = {},
   snapshot?: () => readonly Modifier[],
+  held = 0,
 ): { state: EnemyStatus; events: StatusEvent[] } {
   const s = expireStatus(state, frame);
   const cur = s.infliction;
   if (app.kind === "infliction") {
-    if (app.element === "enemy") return cur ? applyToEnemy(s, { ...app, element: cur.element }, frame, operator, artsIntensity, skillValue, tweaks, snapshot) : { state: s, events: [] };
+    if (app.element === "enemy") return cur ? applyToEnemy(s, { ...app, element: cur.element }, frame, operator, artsIntensity, skillValue, tweaks, snapshot, held) : { state: s, events: [] };
     const element = app.element;
     const stacks = app.stacks ?? 1;
     if (!Number.isInteger(stacks) || stacks < 1) throw new EngineError(`infliction stacks ${stacks}`);
@@ -533,27 +539,28 @@ export function applyToEnemy(
     if (!cur) {
       const n = Math.min(MAX_INFLICTION_STACKS, stacks);
       return {
-        state: { ...s, infliction: { element: element, stacks: n, expiresAt: frame + INFLICTION_FRAMES, by: by([], n) } },
+        state: { ...s, infliction: { element: element, stacks: n, expiresAt: frame + held + INFLICTION_FRAMES, by: by([], n) } },
         events: [{ kind: "inflicted", frame, operator, element: element, stacks: n }],
       };
     }
     if (cur.element === element) {
       const n = Math.min(MAX_INFLICTION_STACKS, cur.stacks + stacks);
       return {
-        state: { ...s, infliction: { element: cur.element, stacks: n, expiresAt: frame + INFLICTION_FRAMES, by: by(cur.by ?? [], n) } },
+        state: { ...s, infliction: { element: cur.element, stacks: n, expiresAt: frame + held + INFLICTION_FRAMES, by: by(cur.by ?? [], n) } },
         events: [{ kind: "inflicted", frame, operator, element: element, stacks: n }, { kind: "burst", frame, operator, element: element }],
       };
     }
     const status = REACTION_OF[element];
     const level = Math.min(MAX_INFLICTION_STACKS, cur.stacks);
     return {
-      state: withStatus({ ...s, infliction: null }, status, level, frame, operator, artsIntensity, snapshot ? { snapshot } : {}, tweaks),
+      state: withStatus({ ...s, infliction: null }, status, level, frame, operator, artsIntensity, { held, ...(snapshot ? { snapshot } : {}) }, tweaks),
       events: [{ kind: "reaction", frame, operator, status, element: element, level, consumed: cur.element, initialHit: true }],
     };
   }
   if (app.kind === "forcedReaction") {
     const level = app.level ?? 1;
     const o: StatusOverrides = {
+      held,
       ...(app.durationKey ? { durationFrames: Math.round(skillValue(app.durationKey) * FPS) } : {}),
       ...(app.extraSeconds ? { extraFrames: Math.round(app.extraSeconds * FPS) } : {}),
       ...(app.scaleKey ? { damageScale: { key: app.scaleKey, value: skillValue(app.scaleKey) } } : {}),
@@ -565,11 +572,11 @@ export function applyToEnemy(
     };
   }
   if (app.kind === "forcedBurst") return { state: s, events: [{ kind: "burst", frame, operator, element: app.element }] };
-  if (app.kind === "vulnerable") return addVulnerable(s, app.stacks ?? 1, frame, operator, true);
+  if (app.kind === "vulnerable") return addVulnerable(s, app.stacks ?? 1, frame, operator, true, held);
   if (app.kind === "control") {
     const frames = Math.round((app.durationKey ? skillValue(app.durationKey) : (app.seconds ?? 0)) * FPS);
     if (frames <= 0) throw new EngineError(`control status ${app.status}: ${frames} frames`);
-    const c: EnemyControl = { status: app.status, appliedAt: frame, expiresAt: frame + frames, operator };
+    const c: EnemyControl = { status: app.status, appliedAt: frame, expiresAt: frame + held + frames, operator };
     return {
       state: { ...s, controls: [...s.controls.filter((x) => x.status !== app.status), c] },
       events: [{ kind: "control", frame, operator, status: app.status, frames, freezes: app.freezes === true }],
@@ -580,12 +587,12 @@ export function applyToEnemy(
     const n = s.vulnerable?.stacks ?? 0;
     const lifting = app.status === "lift" || app.status === "knockdown";
     // Without Vulnerable (and not a forced Lift / Knock Down) it only adds a stack.
-    if (n === 0 && !(lifting && app.forced)) return addVulnerable(s, 1, frame, operator, true);
+    if (n === 0 && !(lifting && app.forced)) return addVulnerable(s, 1, frame, operator, true, held);
     const level = lifting ? 1 : n;
     const multiplier = app.multiplierKey ? skillValue(app.multiplierKey) : undefined;
-    const added = lifting ? addVulnerable(s, 1, frame, operator, false) : { state: { ...s, vulnerable: null }, events: [] };
+    const added = lifting ? addVulnerable(s, 1, frame, operator, false, held) : { state: { ...s, vulnerable: null }, events: [] };
     const phys: ActivePhysical = {
-      status: app.status, level, appliedAt: frame, expiresAt: frame + (PHYSICAL_FRAMES[app.status][level - 1] as number), operator, artsIntensity,
+      status: app.status, level, appliedAt: frame, expiresAt: frame + held + (PHYSICAL_FRAMES[app.status][level - 1] as number), operator, artsIntensity,
       ...(app.scaleKey ? { damageScale: { key: app.scaleKey, value: skillValue(app.scaleKey) } } : {}),
     };
     const state = { ...added.state, physical: [...added.state.physical.filter((x) => x.status !== app.status), phys] };
@@ -617,12 +624,12 @@ export function applyToEnemy(
  * started it, not to the stack's applier. 04d401ad257e: Catcher's Knock Down at 52.78, 143.12 and 300.02 s, on Ember's
  * Vulnerable, shatters at Ember's value (25,993; Catcher's would be about ÷6), the log crediting her.
  */
-function addVulnerable(s: EnemyStatus, n: number, frame: number, operator: string, shatters: boolean): { state: EnemyStatus; events: StatusEvent[] } {
+function addVulnerable(s: EnemyStatus, n: number, frame: number, operator: string, shatters: boolean, held: number): { state: EnemyStatus; events: StatusEvent[] } {
   if (!Number.isInteger(n) || n < 1) throw new EngineError(`Vulnerable stacks ${n}`);
   const cur = s.vulnerable;
   const stacks = Math.min(MAX_VULNERABLE_STACKS, (cur?.stacks ?? 0) + n);
   const by = cur ? (cur.by ?? operator) : operator;
-  const state: EnemyStatus = { ...s, vulnerable: { stacks, expiresAt: Math.max(cur?.expiresAt ?? 0, frame + VULNERABLE_FRAMES), by } };
+  const state: EnemyStatus = { ...s, vulnerable: { stacks, expiresAt: Math.max(cur?.expiresAt ?? 0, frame + held + VULNERABLE_FRAMES), by } };
   const events: StatusEvent[] = [{ kind: "vulnerable", frame, operator, stacks, before: cur?.stacks ?? 0 }];
   if (!shatters) return { state, events };
   const sh = shatter(state, frame, by);
