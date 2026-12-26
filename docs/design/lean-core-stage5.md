@@ -45,12 +45,19 @@ took the closer state above from 84.6 to 82.3%. Several targets (6 fights) and S
   timeline search and a third of the tests play on the old timeline besides.
 - Keeping both costs a rule written twice: from 22 to 26 December about half as much again as the core's own share. The
   comparison (`lean.ts match`, `random`) says when the two disagree.
-- What the gap is made of: crits a status makes that no trigger hears, in both engines ("Known model errors" 12 in
-  [open-problems.md](../open-problems.md)); and that the old check reads some answers off the log as it goes (which chain
-  step it was, a buff's end, a combo's icon), where the core plays by its own rules and stays wrong from there on.
+- What the gap is made of: crits a status makes, which the core isn't told (below); and that the old check reads some
+  answers off the log as it goes (which chain step it was, a buff's end, a combo's icon), where the core plays by its own
+  rules and stays wrong from there on.
 
-It is worth asking again once status crits are in both engines, or once the old engine has to be rewritten for a reason of
-its own. The question then costs a run of `zmdlogs core --all`, five minutes.
+It is worth asking again once the old engine has to be rewritten for a reason of its own. The question then costs a run of
+`zmdlogs core --all`, five minutes.
+
+**The crits of statuses** are heard in both engines since round 142, but a watched fight isn't told which of them the log
+shows: the core rolls them, so it now has such a layer at about the right number of moments, not at the right ones
+(82.4% plain over the 85 fights, 82.3% before).
+Saying them is some seventy lines, driver and core, for about 0.9 points of the hits exact; it was built and
+measured once (`git show c41cd068:docs/tried/2026-12-26-status-crits-heard.diff`, its input `crits`) and waits for the
+question above.
 
 ## 3. How a recorded fight is played
 
@@ -110,7 +117,7 @@ over, combos made ready by a revival, breaks inside an ultimate's stop.
 ## 5. What the round found
 
 **Every cause looked at was something the driver had left out or said wrongly. No rule of either engine was wrong at one**,
-so no rule list's number changed. The exception is the status crits above, wrong in both. What stays open is a list in
+so no rule list's number changed. The exception was the status crits above, wrong in both until round 142. What stays open is a list in
 [open-problems.md](../open-problems.md) ("Where the lean core and the old check part on a log").
 
 **The order of two hits on one frame** is arbitrary in the core (an operator who uses up an infliction first, then by

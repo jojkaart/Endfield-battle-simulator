@@ -218,6 +218,8 @@ scripts/lean-made-up.ts `MEANT`, each with the hash of its differences, and no f
   before them on their event that changes what they read; the first that does changes the core. That would need every
   trigger's worth kept from the moment its condition is judged, also over a trigger's delay. Made-up fights differ by it
   (`random --made-up --applying`).
+- **An infliction of the enemy's own element** that a trigger applies is tried for each element in turn. Where it sets off a
+  reaction that leaves an infliction of another element, that one is inflicted too. No kit's trigger does (seed 1167).
 - **Two triggers on one stack, the first of which takes from it:** the core judges all of them before any acts, as it does
   every condition; the old engine judges the second by what the first left, which fits the game's data better: one handler
   there checks the count and lowers it. No kit has two at once (Arclight's and Pogranichnik's two are one for each
@@ -359,7 +361,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5499 | 117 | 137 | 300 |
+| 5510 | 117 | 138 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -381,7 +383,9 @@ lines less, some lists stop. They were 5212 and 129 until a logged fight could b
 passed by. The things said were cut again to those a log needs (5545 lines before). The state fields are what such a fight remembers: the path and the last seen frame of a cast, a hit's crit and
 place, the options seen, the enemy's HP and who ends a Stagger. Less was tried: a cast that is cut short without the frame a
 seen hit had brought it to loses what its triggers do before that hit, and a second player that places hits by itself would
-have needed a copy of the cast.
+have needed a copy of the cast. They were 5496 and 137 until a status's own crit could be heard (round 142): fourteen lines
+and the crit an event carries. Tried instead: the crit as an event of its own, one kind and as many lines more, and in
+another order than the old engine's wherever another trigger hears the same status.
 
 About a tenth of the lines is the player and his rule list. A file that comes near 300 is to split, not to grow. The compiler
 and the comparison, TypeScript, have no ceiling: a table that grows by a line a feature is what they are for.
@@ -563,7 +567,7 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 | A tick of Combustion takes the ATK of the tick before; all else is read as it lands | `combustion-snapshot`, `combustion-snapshot-zones` | logs |
 | Combustion's last tick comes on the frame it ends, a burst on that frame or not | status.ts withDueTicks | logs count 10 ticks |
 | A Lift's or Knock Down's own Stagger comes right after its damage, before what it sets off and before the hit's damage; the hit's own after the statuses' damage; a hit and the reaction it makes are one blow; a Staggered enemy takes none | landing.ts dealStatusStagger, resources.ts dealPoise | logs (the bar), Mechanics 5 |
-| A hit triggers others with its crit; a status's crit is heard by nobody while its damage is the mean of both | landing.ts | **a doubt**, below |
+| A hit triggers others with its crit, and so does a status whose own damage crits, together with what else hears that status: after a hit's own triggers, but a Lift's, Knock Down's or Crush's before the hit. It is rolled only where somebody hears it | landing.ts recordStatus, events.ts statusCritMatches | data (abilityEvent 44), logs; that a reaction's comes after the hit's own is **a choice**: no log shows it |
 | Damage read from an event (a recorded burst) is raised by nothing and recorded by nothing | landing.ts | logs |
 | What a hit sets off acts once the hit is over, its events in the order: the hit, statuses, Stagger, SP | landing.ts landHit, actions.ts runTriggers | **no reason found** for the order of these four |
 
@@ -687,8 +691,6 @@ frame"](timeline.md#order-within-a-frame), a landing's phases in ["A landing's p
 **Doubts**, for the accuracy rounds:
 
 - *SP of a hit whose condition fails.* It comes, and no trigger hears it. No kit has such a hit.
-- *Any crit.* A team whose trigger waits for any crit (wpn_sword_0022, suit_criti01) never hears a status's crit, in
-  either engine; the logs show that it should ([open-problems.md](../open-problems.md) "Known model errors" 12).
 - *Vulnerable in a stop*: above.
 - *The Stagger bar after a Stagger.* From its end to the next hit that takes any, the player's cue reads the bar as full,
   in the engine (policy.ts `stagger`) and so in the core (stagger.rs `filled`), though both let that hit begin with an

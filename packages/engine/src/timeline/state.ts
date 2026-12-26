@@ -1017,7 +1017,7 @@ export interface TimelineContext {
    * without logged crits would have lost them. docs/design/timeline.md lists the record-only fields.
    */
   readonly replayed?: true;
-  /** The team's kit triggers on crits (`on: {event: hit, crit}`) with their owners: with crit `distribution`, the hits they could fire on roll their crit (landing.ts). */
+  /** The team's kit triggers on crits (`on: {event: hit, crit}`) with their owners: with crit `distribution`, the hits and the statuses' own damage they could fire on roll their crit (landing.ts). */
   readonly critListeners?: readonly { readonly owner: string; readonly trigger: KitTrigger }[];
   /**
    * The crit listeners (as `owner:trigger`) that never fire in this fight: crit `expected`, in which no hit counts as a

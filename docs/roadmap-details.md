@@ -7,7 +7,7 @@ the [journal](journal.md), an error's evidence in
 holds is a line and a link here, never a copy. (Cut down on 2026-12-26; the
 long text of before: `git show d4b2a98d:docs/roadmap-details.md`.)
 
-## Two engines, and a status's crit
+## Two engines
 
 Round 138 played every kept log on the lean core beside the old check: not
 equal, so both engines stay ([the numbers and what would reopen
@@ -15,10 +15,6 @@ it](design/lean-core-stage5.md)). Whatever plays a rule list plays on the
 new core; the log check, a single rotation (`efsim simulate`), the timeline
 search (stage 4's open part), some probes and tests on the old engine.
 
-- The status's crit: the patch to begin with, the failing comparison and the
-  logs to look at are in "Known model errors" 12 of
-  [open-problems.md](open-problems.md). It wants `team-ab` for the teams with
-  Rossi and Chen, and a review.
 - What the core still gets wrong on a log, small things:
   "Where the lean core and the old check part on a log" there.
 - What the core refuses, and who meets it:

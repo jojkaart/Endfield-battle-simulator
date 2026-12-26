@@ -1,6 +1,6 @@
 //! What happens in a fight that triggers can hear: one queue of events, and who hears each.
 
-use crate::ids::{BuffId, CastId, ControlId, HitId, OperatorId, SkillId, SpSourceId, StackId, TriggerId};
+use crate::ids::{BuffId, CastId, ClassId, ControlId, HitId, OperatorId, SkillId, SpSourceId, StackId, TriggerId};
 use crate::kinds::{Attack, Element, Physical, Reaction, SkillKind};
 use crate::model::Model;
 use crate::time::Frame;
@@ -15,6 +15,8 @@ pub struct Event {
     /// What a kit's "count" reads: a cast's from its combo window, a status's stacks or level, else 1.
     pub count: i32,
     pub what: Happened,
+    /// The class of the damage the status dealt by itself, if that crit.
+    pub crit: Option<ClassId>,
 }
 
 #[derive(Clone, Copy, Serialize)]
@@ -145,7 +147,7 @@ pub enum Phase {
 pub struct Origin {
     pub operator: OperatorId,
     pub kind: SkillKind,
-    /// None: a trigger's hit or a burst.
+    /// None: a trigger's hit.
     pub cast: Option<CastId>,
 }
 
@@ -169,7 +171,12 @@ const TOO_MANY: usize = 4096;
 impl Events {
     pub fn add(&mut self, operator: OperatorId, count: i32, what: Happened) {
         assert!(self.queue.len() < TOO_MANY, "triggers set each other off without an end");
-        self.queue.push(Event { operator, count, what });
+        self.queue.push(Event { operator, count, what, crit: None });
+    }
+
+    /// The own damage of the status that this event is about crit.
+    pub fn crit(&mut self, index: usize, class: ClassId) {
+        self.queue[index].crit = Some(class);
     }
 
     /// Where the next event goes.

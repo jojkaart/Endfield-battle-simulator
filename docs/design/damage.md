@@ -29,9 +29,14 @@ rolled crits and the spread over many (`simulateRuns`, `efsim simulate
 counts as a crit for triggers (`on: {event: "hit", crit: true}`):
 crit-triggered effects need `rolled` (Endaxis fires them on every
 crit-capable hit, which overstates them; Zero Sanity tracks expected stack
-counts). `distribution` (2026-11-13) is `expected` but for the kit hits a
-crit trigger could fire on, which are rolled: one seeded battle of the
-[damage distribution](#damage-distributions). With `expected` (and
+counts). `distribution` (2026-11-13) is `expected` but for what a
+crit trigger could fire on, which is rolled: one seeded battle of the
+[damage distribution](#damage-distributions). That is a kit's hit, and
+since round 142 a status's own damage (a Lift, a reaction, a burst; not
+Combustion's ticks, which can't crit): the game tells an effect on "any
+crit" of those too, and one that names skill kinds not
+([engine-rules](../engine-rules.md) C11). A team without an "any crit"
+effect (Lupine Scarlet, MI Security) rolls none of them. With `expected` (and
 `distribution`) each hit that may crit also carries its two values
 (`HitDamage.critSpread`: v and v(1 + crit DMG), its chance), so a battle's
 total is a distribution, not only its mean. Randomness comes from mulberry32
@@ -94,8 +99,8 @@ from them the standard deviation and approximate 5th / 95th percentiles.
   triggers with a `chance`, and crit-triggered effects. Then K seeded
   battles (default 8; `simulateDistribution` `battles`, `efsim simulate
   --battles k`) are played, crit-triggered teams in crit mode
-  `distribution`: only the hits a crit trigger could fire on (its operator
-  and `by`, its `on` filters but `crit`; engine-rules C8) roll their crit
+  `distribution`: only the hits and statuses a crit trigger could fire on (its
+  operator and `by`, its `on` filters but `crit`; engine-rules C8) roll their crit
   (stream `crit`) and count at their rolled value; every other hit counts
   as its five fields. The battles combine by the **law of total
   cumulance** (`combineBattles`), over battles B equally likely: mean

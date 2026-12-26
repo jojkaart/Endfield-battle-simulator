@@ -91,7 +91,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario, { watch
   // They add their own hits, whose events the listeners are asked for.
   const triggers = compileTriggers({ team, expressions, applications, buffs, hits, skills });
   const operators = team.builds.map((_, operator) => compileOperator(team, { applications, classes, expressions, hits }, operator));
-  const listeners = compileListeners(team, { applications, buffs, hits });
+  const listeners = compileListeners(team, { applications, buffs, classes, hits });
   const enemy = enemyRules(team, skills);
   const model = {
     fightFrames: scenario.durationFrames,

@@ -3,7 +3,7 @@
 use crate::acting::Skip;
 use crate::events::{Event, Happened, Origin};
 use crate::ids::{BuffId, CastId, HitId, OperatorId, SkillId, TriggerId};
-use crate::kinds::{Clock, Element, SkillKind};
+use crate::kinds::{Clock, Element};
 use crate::model::{Model, Slowdown, SlowdownKind};
 use crate::time::{Frame, Hold};
 use crate::zones::AtkOfThen;
@@ -58,10 +58,10 @@ pub enum Coming {
         #[serde(skip)]
         kind: SlowdownKind,
     },
-    /// `kind`: of the skill whose infliction made it.
+    /// `by`: what inflicted its element.
     Burst {
         element: Element,
-        kind: SkillKind,
+        by: Origin,
     },
     Actions {
         trigger: TriggerId,

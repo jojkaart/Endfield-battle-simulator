@@ -194,19 +194,12 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    (6 logged: of three on its first frame two were held in full, one by half,
    one 3 frames in mostly, two late in it free) seem to have come before it.
    At most 14 frames, once a break; not built (round 139).
-12. **A status's own crit is heard by no trigger**: open, for a round of its own (142). The game rolls a crit for the
-   hit of a Lift or a Knock Down, and the triggers on "any crit" of the operator who made it hear it. The logs: Chen's
-   Lifts in a9d7 (201 hits hang on it), Rossi's Lift in d572 at 5.50 s (her sword layer is there without another
-   crit), crit Lifts in 4e5e and c4f3. Neither engine's simulation hears one; the log check is told the layers it
-   makes by the log's listing. It reaches the layer of the weapon wpn_sword_0022 (Rossi, Chen) and the ATK of the gear
-   set suit_criti01, probably Rossi's Razor Clawmark, Chen's Breach in a9d7 (46 hits) and Fervent Morale.
-   **Fix:** a draw for the status's crit in landing.ts and an event its triggers hear; in the lean core the event, its
-   listeners in the compiler, and the draw. Kept as a patch, not finished: docs/tried/2026-12-26-status-crits-heard.diff
-   (with it the comparison of the two engines still parts on 2 landings of examples/si-mimino-rossi-akekuri).
-   **Moves:** rule lists with Rossi or Chen (team-ab says how much; unmeasured). On the logged fights played by the core it
-   gave about 0.9 points of the hits exact (0.5 without the stage fights), measured between two states of round 138: a9d7
-   +158 hits, 1b17 +65, 0c14 +32, 3f78 +21. In a9d7 a second error hides behind it: not telling the core which hits
-   found nothing raises that fight, so expect it to look worse for a while.
+12. **A status's own crit is heard by no trigger**: fixed (landing.ts statusCritMatters; the core's status_damage.rs
+   land_heard; docs/journal/2026-12-26-16-round-142-a-status-s-own-crit-is-heard-in-both-engines.md). Open: a second
+   error in a9d7, played on the core (61.0% of its hits exact, the old check 90.4%): not telling the core which hits found
+   nothing raises that fight. Ruled out as the crit's: Chen's Breach there (46 hits) and Fervent Morale, which hear no crit. Undecided by the logs:
+   whether a reaction's crit is heard before or after the triggers of the hit that made it (all cases at 16 layers), and
+   MI Security's ATK, whose layers aren't listed.
 
 ## Where the lean core and the old check part on a log (round 138, 2026-12-26)
 
