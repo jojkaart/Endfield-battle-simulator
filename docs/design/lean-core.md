@@ -269,7 +269,8 @@ core` stays, a second check of the core beside `lean.ts match`.
   made-up kits. `--lists 200` is the proof for a merge (1674 teams, two or three minutes), fewer are for between two steps.
 - Does a change of the core or the player that is to change nothing change nothing? `same --against <ref>`: every landing,
   gain and press of both commits' fights, exactly equal, over the example teams, `builds`' ones, random lists and made-up
-  kits (546 fights, a minute); a changed rule sees which fights it reaches and in what. The made-up kits are the ones that
+  kits (546 fights, a minute); a changed rule sees which fights it reaches and in what. A field only one of the two tells is
+  no difference: its line "not compared" names it with the number of fights. The made-up kits are the ones that
   notice a rule no example team has: tests/slow/lean-same.test.ts takes one out.
 - What is missing? `census` by feature, `--with` for what a feature would free.
 - Does a test hold this rule? `break <file.rs>:<line or text>` takes it out on a copy, names the tests that notice, and

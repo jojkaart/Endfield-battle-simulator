@@ -131,7 +131,33 @@ describe("same --against", () => {
     }
     const { isSame, said } = against({ ...lean, LeanCore: Telling });
     expect(isSame, said).toBe(true);
-    expect(said).toMatch(/other builds: \d\d+ the same, 0 different;.*\nrandom lists: 2 the same.*\nmade-up kits: 8 the same.*\nnot compared: more \(there alone\)\nthey had: /);
+    expect(said).toMatch(/other builds: \d\d+ the same, 0 different;.*\nrandom lists: 2 the same.*\nmade-up kits: 8 the same.*\nnot compared: more \(there alone\) in \d\d+\nthey had: /);
+  }, testTimeout(30_000));
+
+  /** This version, but for what it tells of a fight's end. */
+  const ending = (change: (state: { readonly schedule: { readonly entries: readonly object[] }; readonly statuses: object }) => object): Player => ({
+    ...lean,
+    LeanCore: class extends lean.LeanCore {
+      override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+        const report = super.playOne(...args);
+        return { ...report, endState: change(report.endState as Parameters<typeof change>[0]) };
+      }
+    },
+  });
+
+  // Round 138: three fields only a watched fight uses made every fight another.
+  it("is so for one whose state lacks a field, wherever it is, and names the field", () => {
+    const { isSame, said } = against(ending(({ statuses, ...state }) => ({ ...state, statuses: { ...statuses, only: { there: 1 } } })));
+    expect(isSame, said).toBe(true);
+    expect(said).toMatch(/\nnot compared: statuses at the end\.only \(there alone\) in \d\d+\n/);
+  }, testTimeout(30_000));
+
+  it("isn't where a field is called something else, or another differs beside a new one", () => {
+    const renamed = against(ending(({ schedule: { entries, ...schedule }, ...state }) => ({ ...state, schedule: { ...schedule, due: entries } })));
+    expect(renamed.said).toContain("made-up kits: 0 the same, 8 different (schedule at the end in 8)");
+    const both = against(ending(({ statuses, ...state }) => ({ ...state, statuses: { ...statuses, only: 1, vulnerable: { stacks: 1, ends: 9999 } } })));
+    expect(both.said).toContain("made-up kits: 0 the same, 8 different (statuses at the end in 8)");
+    expect([renamed.isSame, both.isSame]).toEqual([false, false]);
   }, testTimeout(30_000));
 
   it("isn't for one that doesn't tell the landings, or calls them something else", () => {

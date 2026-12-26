@@ -1,8 +1,8 @@
 // Do two versions of the lean core play the same fights (`node scripts/lean.ts same --against <ref>`)? Each with its own
 // kit compiler, player and core, all they tell of a fight exactly equal, its state at the end too: a timer that runs longer
 // may reach no landing in the fights at hand. For a change that is to change nothing, as a round
-// that removes or makes faster; a changed rule sees which fights it reaches and in what. The compiled fights alone, over
-// more teams: lean-models.ts.
+// that removes or makes faster; a changed rule sees which fights it reaches and in what. A field only one of them tells
+// is named, not a difference. The compiled fights alone, over more teams: lean-models.ts.
 import type { PlayerProfile, RotationAction } from "@efsim/engine";
 import { energyAtStart } from "@efsim/lean";
 import type * as Lean from "@efsim/lean";
@@ -26,46 +26,91 @@ export function told(tell: () => object): Told {
     return new Map(Object.entries(tell()).map(([part, what]) => [part, JSON.stringify(what, words)]));
   } catch (error) {
     // Each commit has its own class of refusal.
-    return new Map([[error instanceof Error && "gaps" in error ? "refused" : "stopped", String(error)]]);
+    return new Map([[error instanceof Error && "gaps" in error ? "refused" : "stopped", JSON.stringify(String(error))]]);
   }
 }
 
 /**
  * Says how many of each sort two versions tell the same of, and the first that differ, in which parts; whether all are the
- * same and any was told. `mayLack`: a part that only one version tells is a change of its report then, not a difference.
+ * same and any was told. `mayLack`: a part of which that is so, or a field in any part, that only one version tells is a
+ * change of what it tells then, not a difference; it is named with the number of those it was found in. Else the same is
+ * the same text.
  */
 export function compareSorts<T extends { readonly name: string }>(
   sorts: readonly (readonly [string, Iterable<T>])[],
   versions: readonly [(of: T) => Told, (of: T) => Told],
   say: (line: string) => void,
-  mayLack: (part: string) => boolean = () => false,
+  mayLack?: (part: string) => boolean,
 ): boolean {
-  const lacking = new Set<string>();
+  const lacking = new Map<string, number>();
   let compared = 0;
   const isSame = sorts.map(([sort, all]) => {
     const [counts, inParts] = [{ same: 0, different: 0, refused: 0, stopped: 0 }, new Map<string, number>()];
     for (const one of all) {
       const [then, now] = versions.map((version) => version(one)) as [Told, Told];
-      const differing = [...new Set([...then.keys(), ...now.keys()])].filter((part) => {
-        if (then.has(part) === now.has(part) || !mayLack(part)) return then.get(part) !== now.get(part);
-        lacking.add(`${part} (${then.has(part) ? "there" : "here"} alone)`);
-        return false;
+      const alone = new Set<string>();
+      const differing = [...new Set([...then.keys(), ...now.keys()])].flatMap((part): Difference[] => {
+        const [before, after] = [then.get(part), now.get(part)];
+        if (before === after) return [];
+        if (before !== undefined && after !== undefined) {
+          const found = mayLack ? difference(JSON.parse(before), JSON.parse(after), part, alone) : { part, before, after };
+          return found ? [{ ...found, part, place: found.part }] : [];
+        }
+        if (!mayLack?.(part)) return [{ part, before, after }];
+        alone.add(`${part} (${before === undefined ? "here" : "there"} alone)`);
+        return [];
       });
+      for (const what of alone) lacking.set(what, (lacking.get(what) ?? 0) + 1);
       if (now.has("refused")) counts.refused++;
       else if (now.has("stopped")) counts.stopped++;
       else compared++;
-      for (const part of differing) inParts.set(part, (inParts.get(part) ?? 0) + 1);
+      for (const { part } of differing) inParts.set(part, (inParts.get(part) ?? 0) + 1);
       const [first] = differing;
       if (first === undefined) counts.same++;
-      else if (counts.different++ < MOST_SHOWN) say(`  ${one.name} DIFFERS in ${differing.join(", ")}: ${firstDifference(then.get(first), now.get(first))}`);
+      else if (counts.different++ < MOST_SHOWN) say(`  ${one.name} DIFFERS in ${differing.map(({ part }) => part).join(", ")}: ${first.place && first.place !== first.part ? `at ${first.place}` : ""}${firstDifference(first.before, first.after)}`);
     }
     const reach = [...inParts].map(([part, times]) => `${part} in ${times}`).join(", ");
     say(`${sort}: ${counts.same} the same, ${counts.different} different${reach && ` (${reach})`}; ${counts.refused} refused by name, ${counts.stopped} stopped by an error`);
     return counts.different === 0;
   }).every(Boolean);
-  if (lacking.size > 0) say(`not compared: ${[...lacking].join(", ")}`);
+  if (lacking.size > 0) say(`not compared: ${[...lacking].map(([what, times]) => `${what} in ${times}`).join(", ")}`);
   if (compared === 0) say("nothing was compared");
   return isSame && compared > 0;
+}
+
+/** What two versions tell otherwise, as text; undefined: nothing. */
+interface Difference {
+  readonly part: string;
+  /** Where in the part. */
+  readonly place?: string;
+  readonly before: string | undefined;
+  readonly after: string | undefined;
+}
+
+/**
+ * The first place in a part where two versions' values differ. An object that has all the other's fields and more isn't
+ * another: those are added to `alone`. Where each has one the other lacks, it is another kind of thing.
+ */
+function difference(before: unknown, after: unknown, part: string, alone: Set<string>): Difference | undefined {
+  const other = { part, before: JSON.stringify(before), after: JSON.stringify(after) };
+  if (other.before === other.after) return undefined;
+  if (Array.isArray(before) && Array.isArray(after)) return before.length === after.length ? firstOf(before.map((x, i) => () => difference(x, after[i], `${part}[]`, alone))) : other;
+  if (!isObject(before) || !isObject(after)) return other;
+  const [there, here, both] = [Object.keys(before).filter((key) => !(key in after)), Object.keys(after).filter((key) => !(key in before)), Object.keys(before).filter((key) => key in after)];
+  if (both.length === 0 || (there.length > 0 && here.length > 0)) return other;
+  for (const key of there) alone.add(`${part}.${key} (there alone)`);
+  for (const key of here) alone.add(`${part}.${key} (here alone)`);
+  return firstOf(both.map((key) => () => difference(before[key], after[key], `${part}.${key}`, alone)));
+}
+
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+function firstOf(tries: readonly (() => Difference | undefined)[]): Difference | undefined {
+  for (const tried of tries) {
+    const found = tried();
+    if (found) return found;
+  }
+  return undefined;
 }
 
 function firstDifference(then = "nothing", now = "nothing"): string {
