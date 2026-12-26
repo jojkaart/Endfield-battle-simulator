@@ -174,7 +174,7 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    docs/journal/2026-12-25-10-round-129-liino-in-wulfgard-s-slot-her-volley-in-the-air-and.md).
 8. **A shot not yet thrown survives its cast's cut**: fixed (round 134:
    every hit that outlives its cast has its launch frame, from the data;
-   docs/design/timeline.md "Starting a skill ends the operator's current one").
+   docs/journal/2026-12-26-06-round-134-a-cut-a-jump-and-a-stop-take-of-a-cast-what-has.md).
 9. **Jumps and windows read a stopped skill's frame too low**: fixed (round
    134: whatever asks where a skill is, asks timing.ts `skillFrameAt`, the
    core's `Fight::skill_frame`; docs/design/timeline.md "A stop moves the
