@@ -1,0 +1,18 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Arcane, Ardelia: Ink Melt with Arcane in Wulfgard's place, for the player with fast reactions (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). efsim slot, 2026-12-26. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"combo": "Laevatain"}, {"sp": {"below": 100}}]}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}},
+    {"when": {"ultimate": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "ultimate"}},
+    {"when": {"ultimate": "Si"}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Ardelia"}, {"stagger": {"atLeast": 30}}]}, "do": {"operator": "Ardelia", "cast": "ultimate"}},
+    {"when": {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Laevatain", "cast": "battle", "shows": "Battle skill"}},
+    {"when": {"all": [{"ultimate": "Arcane"}, {"infliction": {"element": "heat"}}]}, "do": {"operator": "Arcane", "cast": "ultimate"}}
+  ]
+}

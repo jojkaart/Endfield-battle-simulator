@@ -152,3 +152,12 @@ Closed by round 132, e137631e: refused, with the background mode named.
 - One commit a part: "which commit moved this?" was at most six runs.
 - The answer cache: comparing the review's changes alone with the code before took no
   replay.
+
+## Outcome (round 133)
+
+- 1 (What a kit change moves outside the logs shows only in premerge): done by round 132, 0fad5859 and 48ae2aff
+- 2 (A taken jump's frame is read for two things, and every check but one missed it): done by round 132, 60978006 and b4faa989, but (b), which is known model error 9: round 134's
+- 3 ("The same list at these commits" is a script written again each round): carried (2026-12-26-backlog-after-round-133.md point 10)
+- 4 (A refused commit doesn't stop what I queued after it): declined by round 132: measuring an uncommitted tree is measure's normal use; CLAUDE.md has the sentence
+- 5 (The guard lets `&` through): done by round 132, e137631e
+- 6 (Numbers whose scripts go with the worktree): dropped: CLAUDE.md has the rule (such a script moves to scripts/probes/), and a line more in every entry would be filled in by habit; error 8's count is round 134's to keep

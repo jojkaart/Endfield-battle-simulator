@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 12e5afe0; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=6e8a410f08 builds=903ee8e424 player=40b92d04b7 kits=558060bb83 core=f288fa54ac -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at 4c15746a; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=8891d28de6 builds=cd3b9df80d player=40b92d04b7 kits=b4cd4023df core=f288fa54ac -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 126, 2026-12-25): one new list for every player,
@@ -135,23 +135,39 @@ SP: 12.4<!--list casual SP--> a second (casual), 12.5<!--list tight SP--> (fast)
 
 ## Is Wulfgard replaceable? (2026-12-25)
 
-**Yes: with Liino or Akekuri in his slot the team deals more**, for a casual player as
-for a fast one. Both searched again in round 126, one ultimate at a time, and Liino's
-fast list once more after round 129. DPS over 300 s, both starts, 512 seeds from 400001, against Wulfgard's list above:
+**Yes: with Arcane, Liino or Akekuri in his slot the team deals more**, for a casual player as
+for a fast one, and Arcane and Liino do about the same. Arcane's lists are `efsim slot`'s (2026-12-26, "Everyone else"
+below); the others' were searched in round 126, one ultimate at a time, and Liino's fast one once more after round 129.
+DPS over 300 s, both starts, 512 seeds from 400001, against Wulfgard's list above:
 
 | In the slot | Casual | As in the logs | At 0.3 s |
 |---|---|---|---|
+| **Arcane** (P0, WILL) | **67,451<!--arcane casual-->** (+14.9% ± 0.2<!--arcane/list casual-->) | 70,468<!--arcane logs--> (+14.6% ± 0.2<!--arcane/list logs-->) | **82,984<!--arcane-fast tight-->** (+21.4% ± 0.2<!--arcane-fast/list tight-->) |
 | **Liino** (P0) | **65,762<!--liino casual-->** (+12.0% ± 0.3<!--liino/list casual-->) | 68,506<!--liino logs--> (+11.4% ± 0.2<!--liino/list logs-->) | **81,809<!--liino-fast tight-->** (+19.7% ± 0.2<!--liino-fast/list tight-->) |
 | Akekuri (P5) | 64,326<!--akekuri casual--> (+9.6% ± 0.2<!--akekuri/list casual-->) | 66,650<!--akekuri logs--> (+8.4% ± 0.2<!--akekuri/list logs-->) | 74,748<!--akekuri-fast tight--> (+9.4% ± 0.2<!--akekuri-fast/list tight-->) |
 | Wulfgard (P5) | 58,695<!--list casual--> | 61,487<!--list logs--> | 68,335<!--list tight--> |
 
 Each has a list for the casual player (played as in the logs too) and one for fast
-reactions: [Liino's](../../examples/variants/ink-melt-liino.rules.json) and
+reactions: [Arcane's](../../examples/variants/ink-melt-arcane.rules.json) and
+[the fast one](../../examples/variants/ink-melt-arcane-precise.rules.json),
+[Liino's](../../examples/variants/ink-melt-liino.rules.json) and
 [the fast one](../../examples/variants/ink-melt-liino-precise.rules.json),
 [Akekuri's](../../examples/variants/ink-melt-akekuri.rules.json) and
 [the fast one](../../examples/variants/ink-melt-akekuri-precise.rules.json). The slot left
 empty is −19.3% ± 0.2<!--empty-slot/list tight--> at 0.3 s (`efsim slot`'s list, searched for the three who
 are left).
+
+**Arcane's list for a casual player is Wulfgard's with Arcane's presses in place of his**
+(rule 4 with one difference: the ultimate as soon as it is ready, not only when Si's combo
+is lit). Arcane's battle skill is never pressed.
+
+**Why Arcane, and only with this build.** Will above Intellect (WILL mode) lets the combo light on any
+Arts Infliction and repeat it: another stack of Heat for Laevatain, who fights with it. The
+ultimate and the weapon (Solemn Phalanx) then raise the Arts damage the enemy takes, which is most
+of what this team deals: of what Arcane is credited with, four fifths is on teammates' hits. With both
+Auxiliary Arms at 3/3/3 instead of the owner's 3/0/3, Intellect is the higher one, and the same
+search ended 7% behind Wulfgard (casual) and 12% (at 0.3 s). Arcane is also in the owner's Estella
+and Typhoeus teams. No development log has the four together, so nothing real confirms it yet.
 
 **Liino's list for a casual player**, the first that applies; else Laevatain's basic
 attacks:
@@ -194,25 +210,29 @@ Akekuri's costs the same 100 SP as one of hers for the same one stack, and deals
 about 20,000 against about 50,000. What Akekuri does give: team ATK (her weapon,
 her ultimate), Frontiers' damage bonus and SP.
 
-### Everyone else in the slot (before round 124's rule)
+### Everyone else in the slot (2026-12-26)
 
-*Not searched again: found when ultimates could overlap, against Wulfgard's list of
-then. The order of those within a few percent can change.* Precise player, 64 seeds
-from 60001, one guided search each:
+`efsim slot` over the whole roster (docs/design/rules.md "Who fits this slot"): two to four
+searches each, 64 seeds, both starts, against the best list it has for Wulfgard. Under 5% it can't tell.
 
-| In the slot | Against Wulfgard |
-|---|---|
-| Liino (P0) | +15.8% ± 0.6 |
-| Akekuri (P5) | +9.2% ± 0.6 |
-| Gilberta (P2) | +8.6% ± 0.7 |
-| Perlica (P5) | +2.4% ± 0.5 |
-| Antal (P5) | −3.3% ± 0.6 |
-| Arcane (P0) | −5.3% ± 0.6 |
+| In the slot | Casual | At 0.3 s |
+|---|---|---|
+| Arcane | +14.5% | +17.9% |
+| Liino | +14.4% | +17.8% |
+| Akekuri | +9.4% | +6.3% |
+| Perlica | +5.7% | +2.7% |
+| Rossi | −1.4% | −7.7% |
+| Alesh | −2.2% | −6.1% |
+| Gilberta | −3.4% | +1.5% |
+| Last Rite | −3.7% | −12.5% |
+| Kay | −5.2% | −14.1% |
+| Antal | −6.5% | −8.7% |
+| Typhoeus | −6.7% | −13.7% |
+| nobody | −14.4% | −20.9% |
 
-The stand-ins wear the gear of the teams they came from, not gear chosen for this
-one; Xaihi and Pogranichnik were only played on Wulfgard's list (17 to 18% behind
-it), the other operators not at all. Wulfgard's own list has gained more than 10% since, so
-all of them would be further behind it today unless their lists gain as much.
+The others (Chen Qianyu, the Endministrator, Arclight, Lifeng, Estella, Purrchena, Mimino, Xaihi, Snowshine,
+Pogranichnik, Da Pan, Fluorite, Avywenna, Catcher, Ember) are 7 to 13% behind for a casual player and 13 to 21%
+at 0.3 s. They wear the gear of the teams they came from or a default, not gear chosen for this one.
 
 **Without Wulfgard** the team loses far more than the report credits him
 with: what his presses set up for the others (his combo's Heat Infliction, his

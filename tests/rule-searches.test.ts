@@ -100,6 +100,25 @@ describe("the guided search", () => {
     expect(formatGuided(data, g, "t", "in")).toContain("reaction 0.2, 0.5 s ± 50%");
   });
 
+  it("tells what a list found at one delay gains at others, on the confirmation's seeds", () => {
+    const g = guidedSearch(data, given, ultimateAlone, { ...search, reaction: 0.3, also: fromZero, delays: true });
+    const at = (reaction: number, list: ResolvedRuleList) => {
+      const runs = new SearchRuns(data, { seconds: 20, reaction });
+      const [a, b] = [given, fromZero.scenario].map((scenario) => runs.dps(scenario, list, 3, 2001)) as [number[], number[]];
+      return a.map((x, i) => (x + (b[i] as number)) / 2);
+    };
+    const told = [0.2, 0.45].map((delay) => {
+      const [before, after] = [at(delay, ultimateAlone), at(delay, guidedOutList(g))];
+      return { delay, ...paired(before, after), start: mean(before), final: mean(after) };
+    });
+    expect(g.delays).toEqual(told);
+    expect(new Set([...told.map(({ final }) => final), g.verify?.final]).size).toBe(3);
+    expect(formatGuided(data, g, "t", "in")).toMatch(/\nThe same lists and seeds at other delays than the 0\.3 s [^\n]*\n {2}0\.2 s: [\d,]+ → [\d,]+: [+-][^\n]*\n {2}0\.45 s: /);
+    // Nothing found, several delays already, a player with delays of their own, or not asked for: no such lines.
+    const none = [{ rounds: 0, delays: true }, { reactions: [0.2, 0.5], delays: true }, { player: PLAYER_PROFILES.casual as PlayerProfile, delays: true }, {}];
+    for (const options of none) expect(guidedSearch(data, given, ultimateAlone, { ...search, ...options }).delays).toEqual([]);
+  });
+
   it("names what the core lacks, and counts the edits it left out for that", () => {
     speakingFor([{ operator: TYPHOEUS, cast: "dive" }]);
     const g = guidedSearch(data, given, ultimateAlone, { ...search, checkSeeds: 0, verifySeeds: 0 });

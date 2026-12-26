@@ -1,10 +1,10 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at 2f258d13; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=45543eea9c builds=7daa1c39ae player=b4c416fd1a kits=d72aa81cdd core=f288fa54ac -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from estella-si-akekuri-arcane.forms; code at e0b07f4a with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001; made of lists=17ac17eec0 builds=ab3d7ce401 player=b4c416fd1a kits=f4b0ce4f8c core=f288fa54ac -->
 # Estella, Si, Akekuri, Arcane (the owner's team, 2026-11-14)
 
-**In short** (round 126, 2026-12-25): one new rule list for everybody,
-[below](#what-to-play), found with one ultimate at a time and plainer than the one
-before (complexity 44<!--list complexity-->, before 52<!--list-old complexity-->). It deals 43,571<!--list casual--> DPS over 300 s to
-a casual player and 52,169<!--list tight--> to one who reacts to everything in 0.3 s.
+**In short** (round 135, 2026-12-26): one rule list for everybody,
+[below](#what-to-play), searched again because the files had Akekuri in two pieces the
+owner doesn't wear. It deals 43,913<!--list casual--> DPS over 300 s to
+a casual player and 49,636<!--list tight--> to one who reacts to everything in 0.3 s.
 
 Files:
 [estella-si-akekuri-arcane.scenario.json](../../examples/estella-si-akekuri-arcane.scenario.json)
@@ -13,8 +13,11 @@ Files:
 [the rule list](../../examples/estella-si-akekuri-arcane.rules.json).
 The builds are the owner's of 2026-11-14: Estella P5, JET 9/9/5; Si P0,
 Jade Vessel 9/9/4; Akekuri P5, Thermite Cutter 9/9/5; Arcane P0, Solemn
-Phalanx 9/9/4; the owner's gear pieces, base versions, weapons at 90
-assumed. Artifice is assumed full except Arcane's accessories' Intellect
+Phalanx 9/9/4; the owner's gear pieces, weapons at 90 assumed. Akekuri wears
+what the owner confirmed on 2026-12-22, Frontiers Protection Suit, Fiber Gloves T1,
+Extra O2 Tube T1 and Redeemer Seal, as in every other team (until round 135 the
+Blight RES Gloves and the plain Extra O2 Tube).
+Artifice is assumed full except Arcane's accessories' Intellect
 lines: the owner tunes her to the most Intellect just below Will
 (2026-11-15), which with these pieces is Intellect 472.44 against Will
 473.50, WILL mode (open-problems "Arcane's Array Arcana on a knife edge").
@@ -25,15 +28,16 @@ in round 57 (none of the 24 combo priorities beat it) and not since.
 
 ## What to play
 
-Start with **Si's battle skill**. Then at every moment play the first of
+Start with **Akekuri's ultimate**. Then at every moment play the first of
 these that applies and can start; when none does, Estella's basic attacks. One
 ultimate at a time: while an operator's ultimate is shown, no other one can be
 pressed.
 
-1. **The enemy is Staggered: Si's ultimate, then Estella's.** They wait for the
-   Stagger; only one ready, then that one.
-2. Akekuri's ultimate when it's ready.
-3. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's. **Right after
+1. **Si's ultimate when it's ready, then Estella's** (if Estella's isn't ready, Si's
+   alone).
+2. Akekuri's ultimate when it's ready and SP is below 150.
+3. The combos as they light up: Si's, Estella's, Arcane's, Akekuri's (Akekuri's not
+   during Akekuri's ultimate, which it would end). **Right after
    Arcane's combo: Estella's battle skill**, as one movement; that is the only time
    Estella's is pressed.
 4. Si's battle skill at 150 SP when her button offers it. Leave Initial
@@ -46,68 +50,72 @@ pressed.
 Never pressed: Arcane's battle skill. Nothing to count in the head and no stacks to
 watch.
 
-**New against the list before:** Si's ultimate waits for the Stagger like
-Estella's, Arcane's comes last, Si's battle skill waits for 150 SP instead of 115.
+**New against the list before:** Si's and Estella's ultimates no longer wait for the
+Stagger, Akekuri's opens the fight and later waits until SP is below 150. Akekuri's combo
+waits until Akekuri's ultimate is over: with today's gear the list before cut the
+ultimate short in nearly every fight of a fast player.
 
 *What each part is worth* (one thing changed at a time, both starts, 160 seeds from
 31001, paired against the list):
 
 | Change | Casual player | At 0.3 s |
 |---|---|---|
-| Arcane's combo without Estella's battle skill | −50.1% ± 0.3<!--arcane-combo-alone/list casual--> | −53.7% ± 0.1<!--arcane-combo-alone/list tight--> |
-| no battle skill of Akekuri's | −27.0% ± 0.4<!--no-akekuri-battle/list casual--> | −29.6% ± 0.1<!--no-akekuri-battle/list tight--> |
-| Akekuri's battle skill at 150 SP / at 250 SP | +1.0% ± 0.5<!--akekuri-battle-150/list casual--> / −3.9% ± 0.4<!--akekuri-battle-250/list casual--> | −4.1% ± 0.2<!--akekuri-battle-150/list tight--> / −3.1% ± 0.2<!--akekuri-battle-250/list tight--> |
-| Si's battle skill at 100 SP / at 200 SP | −0.4% ± 0.4<!--si-battle-100/list casual--> / −2.5% ± 0.4<!--si-battle-200/list casual--> | +0.1% ± 0.2<!--si-battle-100/list tight--> / −8.3% ± 0.3<!--si-battle-200/list tight--> |
-| Si's ultimate as soon as it's ready | +0.7% ± 0.4<!--si-ult-ready/list casual--> | −5.9% ± 0.2<!--si-ult-ready/list tight--> |
-| Estella's ultimate before Si's | −0.3% ± 0.4<!--estella-first/list casual--> | −1.7% ± 0.2<!--estella-first/list tight--> |
-| both already at a Stagger bar of 90% | +0.5% ± 0.3<!--bar-90/list casual--> | −2.4% ± 0.2<!--bar-90/list tight--> |
-| Akekuri's ultimate only on a Staggered enemy | −3.5% ± 0.4<!--akekuri-ult-staggered/list casual--> | −4.8% ± 0.3<!--akekuri-ult-staggered/list tight--> |
-| Arcane's ultimate only on a Staggered enemy | −1.5% ± 0.4<!--arcane-ult-staggered/list casual--> | −6.4% ± 0.2<!--arcane-ult-staggered/list tight--> |
+| Arcane's combo without Estella's battle skill | −50.1% ± 0.3<!--arcane-combo-alone/list casual--> | −52.6% ± 0.1<!--arcane-combo-alone/list tight--> |
+| no battle skill of Akekuri's | −27.2% ± 0.4<!--no-akekuri-battle/list casual--> | −26.2% ± 0.1<!--no-akekuri-battle/list tight--> |
+| Akekuri's battle skill at 150 SP / at 250 SP | −0.8% ± 0.4<!--akekuri-battle-150/list casual--> / −3.5% ± 0.4<!--akekuri-battle-250/list casual--> | −1.5% ± 0.2<!--akekuri-battle-150/list tight--> / +0.4% ± 0.2<!--akekuri-battle-250/list tight--> |
+| Si's battle skill at 100 SP / at 200 SP | −0.7% ± 0.3<!--si-battle-100/list casual--> / −3.7% ± 0.4<!--si-battle-200/list casual--> | −0.8% ± 0.2<!--si-battle-100/list tight--> / −7.0% ± 0.3<!--si-battle-200/list tight--> |
+| Si's and Estella's ultimates only on a Staggered enemy | −1.4% ± 0.4<!--si-ult-staggered/list casual--> | +0.7% ± 0.3<!--si-ult-staggered/list tight--> |
+| Estella's ultimate alone waits for the Stagger | +0.2% ± 0.4<!--estella-ult-staggered/list casual--> | +2.9% ± 0.2<!--estella-ult-staggered/list tight--> |
+| Akekuri's ultimate as soon as it's ready | −2.5% ± 0.4<!--akekuri-ult-ready/list casual--> | −5.9% ± 0.3<!--akekuri-ult-ready/list tight--> |
+| Akekuri's ultimate only on a Staggered enemy | −4.0% ± 0.4<!--akekuri-ult-staggered/list casual--> | −5.9% ± 0.3<!--akekuri-ult-staggered/list tight--> |
+| Arcane's ultimate only on a Staggered enemy | −1.8% ± 0.4<!--arcane-ult-staggered/list casual--> | −1.4% ± 0.2<!--arcane-ult-staggered/list tight--> |
 
 ### If you react fast
 
 [A second list](../../examples/variants/estella-si-akekuri-arcane-precise.rules.json)
-is worth +2.1% ± 0.1<!--fast/list tight--> more to a player who reacts in 0.3 s and less than the first
-to a casual one (−3.2% ± 0.3<!--fast/list casual-->). Its signs are harder to watch (complexity 71<!--fast complexity-->),
+is worth +5.0% ± 0.1<!--fast/list tight--> more to a player who reacts in 0.3 s and less than the first
+to a casual one (−10.6% ± 0.2<!--fast/list casual-->). Its signs are harder to watch (complexity 56<!--fast complexity--> against 46<!--list complexity-->),
 so the list above stays the one to learn first. What differs:
 
-- Open with **Akekuri's ultimate** instead of Si's battle skill; from then on it
-  goes off when ready, as above.
-- Si's ultimate waits for 200 SP, not for the Stagger. While it is ready and SP is
-  between 150 and 200, Si's battle skill leaves the SP alone; otherwise it goes at
-  115 SP.
-- Estella's ultimate alone waits for the Stagger.
-- Arcane's ultimate right after the combos, before the battle skills.
-- Akekuri's battle skill at 200 SP only once Si's combo is off cooldown or
-  the Stagger bar is at 70% or more; her combo last of all, not during her
-  ultimate.
+- Si's ultimate waits for 200 SP.
+- Estella's ultimate waits for the Stagger.
+- Akekuri's ultimate, after the opener, only when Si's combo lights up.
+- Arcane's ultimate right after the first three combos, before the battle skills.
+- Si's battle skill at 115 SP.
+- Akekuri's battle skill at 200 SP only once Si's combo is off cooldown; Akekuri's
+  combo last of all.
+
+[A stronger one](../../examples/variants/estella-si-akekuri-arcane-precise-stronger.rules.json)
+is worth another +2.0% ± 0.1<!--fast-stronger/fast tight--> (complexity 67<!--fast-stronger complexity-->): Akekuri's ultimate below 100 SP
+as long as the enemy isn't Staggered, or when Si's combo lights up; Akekuri's battle
+skill also at a Stagger bar of 70% or more, and not during Akekuri's ultimate.
 
 ## Numbers
 
 DPS over 300 s, 512 seeds from 400001 on which nothing was chosen. "The list
-before": the one there was until round 126, made while ultimates could overlap:
+before": round 126's, played with today's gear, for which it wasn't searched:
 
 | Player | List | the list before | **the new list** | the new one against it |
 |---|---|---|---|---|
-| casual | for everybody | 43,391<!--list-old casual--> | **43,571<!--list casual-->** | +0.4% ± 0.2<!--list/list-old casual--> |
-| as in the logs | for everybody | 45,928<!--list-old logs--> | **46,294<!--list logs-->** | +0.8% ± 0.2<!--list/list-old logs--> |
-| everything in 0.3 s | for everybody | 49,648<!--list-old tight--> | **52,169<!--list tight-->** | **+5.1% ± 0.1<!--list/list-old tight-->** |
-| everything in 0.3 s | for fast reactions | 51,141<!--fast-old tight--> | **53,258<!--fast tight-->** | +4.1% ± 0.1<!--fast/fast-old tight--> |
+| casual | for everybody | 42,436<!--list-old casual--> | **43,913<!--list casual-->** | +3.5% ± 0.2<!--list/list-old casual--> |
+| as in the logs | for everybody | 44,842<!--list-old logs--> | **46,342<!--list logs-->** | +3.3% ± 0.2<!--list/list-old logs--> |
+| everything in 0.3 s | for everybody | 49,875<!--list-old tight--> | **49,636<!--list tight-->** | −0.5% ± 0.1<!--list/list-old tight--> |
+| everything in 0.3 s | for fast reactions | 50,290<!--fast-old tight--> | **52,093<!--fast tight-->** | +3.6% ± 0.1<!--fast/fast-old tight--> |
 
-By start, the list for everybody: casual 43,960<!--list casual full--> from full energy and
-43,181<!--list casual zero--> from zero, at 0.3 s 53,362<!--list tight full--> and 50,976<!--list tight zero-->.
+By start, the list for everybody: casual 44,538<!--list casual full--> from full energy and
+43,287<!--list casual zero--> from zero, at 0.3 s 50,379<!--list tight full--> and 48,893<!--list tight zero-->.
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
 |---|---|---|---|---|---|
-| for everybody | 51,924<!--list 0.1--> | 51,830<!--list 0.2--> | 52,169<!--list tight--> | 51,447<!--list 0.45--> | 50,639<!--list 0.6--> |
-| for fast reactions | 53,769<!--fast 0.1--> | 53,504<!--fast 0.2--> | 53,258<!--fast tight--> | 52,406<!--fast 0.45--> | 51,815<!--fast 0.6--> |
+| for everybody | 50,463<!--list 0.1--> | 50,023<!--list 0.2--> | 49,636<!--list tight--> | 49,498<!--list 0.45--> | 49,373<!--list 0.6--> |
+| for fast reactions | 51,177<!--fast 0.1--> | 52,274<!--fast 0.2--> | 52,093<!--fast tight--> | 52,119<!--fast 0.45--> | 51,563<!--fast 0.6--> |
 
-*How they were found.* Four searches (round 126) from the two lists of before, for
-the casual player and for fast ones, and some 30 forms by hand.
+*How they were found.* Two searches (round 135) from the two lists of before, one for
+the casual player and one for fast ones; both lists are the plainest version worth
+playing of what they found.
 
-The 60 s timelines in the scenario files (3,529,716<!--estella-si-akekuri-arcane 60s--> full, 3,031,491<!--estella-si-akekuri-arcane-zero 60s--> from
-zero) are written down from runs of earlier lists, not searched (the full one
-again in round 124, whose ultimates no longer overlap, and in round 128).
+The 60 s timelines in the scenario files (3,473,994<!--estella-si-akekuri-arcane 60s--> full, 2,965,391<!--estella-si-akekuri-arcane-zero 60s--> from
+zero) are written down from runs of earlier lists, not searched.
 
 ## Who contributes what
 
@@ -117,23 +125,24 @@ on the others' hits included):
 
 | Operator | casual: own hits | credited | at 0.3 s: own hits | credited |
 |---|---|---|---|---|
-| Si | 41.1%<!--list casual Si own--> | 36.0%<!--list casual Si credited--> | 43.0%<!--list tight Si own--> | 36.8%<!--list tight Si credited--> |
-| Estella | 42.3%<!--list casual Estella own--> | 26.4%<!--list casual Estella credited--> | 41.2%<!--list tight Estella own--> | 25.0%<!--list tight Estella credited--> |
-| Akekuri | 9.4%<!--list casual Akekuri own--> | 19.0%<!--list casual Akekuri credited--> | 8.5%<!--list tight Akekuri own--> | 19.2%<!--list tight Akekuri credited--> |
-| Arcane | 7.2%<!--list casual Arcane own--> | 18.6%<!--list casual Arcane credited--> | 7.3%<!--list tight Arcane own--> | 19.0%<!--list tight Arcane credited--> |
+| Si | 41.9%<!--list casual Si own--> | 36.5%<!--list casual Si credited--> | 44.5%<!--list tight Si own--> | 38.4%<!--list tight Si credited--> |
+| Estella | 42.7%<!--list casual Estella own--> | 25.9%<!--list casual Estella credited--> | 40.9%<!--list tight Estella own--> | 24.7%<!--list tight Estella credited--> |
+| Akekuri | 8.2%<!--list casual Akekuri own--> | 19.4%<!--list casual Akekuri credited--> | 7.4%<!--list tight Akekuri own--> | 18.1%<!--list tight Akekuri credited--> |
+| Arcane | 7.1%<!--list casual Arcane own--> | 18.2%<!--list casual Arcane credited--> | 7.2%<!--list tight Arcane own--> | 18.8%<!--list tight Arcane credited--> |
 
 **Arcane is worth more to this team than the credited share says**: it loses about 27% without
 Arcane, its list searched again (round 131), because the others use up the inflictions
 Arcane puts on the enemy, and that damage counts as theirs. For Estella it is the other
 way round, about 13%: the SP Estella spends would go to the others.
 
-SP: 14.0<!--list casual SP--> a second (casual), 14.4<!--list tight SP--> (at 0.3 s).
+SP: 14.2<!--list casual SP--> a second (casual), 14.2<!--list tight SP--> (at 0.3 s).
 
 ## Gear (2026-11-16, played by the rules; the examples keep the owner's gear)
 
 *Both gear sections are of November 2026, before the rules of rounds 91 to
 97, with the list of that time; not measured since. Read the gains as
-hints, not as today's numbers.*
+hints, not as today's numbers. "The owner's" pieces of Akekuri are in both those
+the files had until round 135; the Fiber Gloves T1 recommended here are worn now.*
 
 `efsim diagnose` and `efsim gear --rules` (docs/design/rules.md "Diagnosis,
 marginal values, gear on rules"): the rule list above played over 300 s

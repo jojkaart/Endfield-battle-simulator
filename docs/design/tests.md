@@ -1037,6 +1037,9 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
     (runstate.ts waitProgress): the lock queue's estimate ("in the lock's
     queue for 12 min, estimated ~20 min more") or the tests' count
     ("tests: 295 of 348 files done").
+  The next step needn't wait: while a suite or snapshots:update reads the
+  tree, its work goes into a copy (`node scripts/at-commit.ts HEAD`), is
+  tested there and comes back as a patch (round 106: an hour of a round).
 - **A test that a child is gone** reads `/proc/<pid>/status`'s `State`
   (`Z`, a zombie, counts as gone), not `process.kill(pid, 0)`, which a
   zombie passes: this container's init reaps orphans about a second late,

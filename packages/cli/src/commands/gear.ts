@@ -4,7 +4,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { operatorId } from "@efsim/data";
 import { EngineError, FPS, simulate as simulateScenario, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
-import { parseAssume, underAssume, zeroCompanion } from "../assume.ts";
+import { parseAssume, underAssume } from "../assume.ts";
+import { zeroCompanion } from "../companion.ts";
 import { formatGear, gearAscent, gearCandidates, type GearCandidatesFile } from "../gear.ts";
 import { formatRuleGear, gearOnRules } from "../gearrules.ts";
 import { logFixtureFiles } from "@efsim/logs";
@@ -61,7 +62,8 @@ export default command({
   usage: `  efsim gear <scenario.json>              Each operator's gear from the loadouts seen in the logs (fixtures; hold-outs left out), scored
                                           on the scenario's rotation with only that operator's gear swapped (full artifice), best
                                           per operator with the others fixed until nothing changes; a table per operator
-                [--candidates file]       More loadouts to try: {"candidates": [{"operator", "gear": [4 ids], "source"}]}
+                [--candidates file]       More loadouts to try: {"candidates": [{"operator", "gear": [4 ids], "source"}]},
+                                          the operator a name or an id, one of the team
                 [--keep <operator>]       Don't vary this operator (a name or an id; repeatable); its candidates' mode
                                           attributes are shown
                 [--min-count n] [--top n] Log loadouts seen at least n times (default 2), at most n per operator (default 6)

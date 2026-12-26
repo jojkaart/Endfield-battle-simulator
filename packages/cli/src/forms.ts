@@ -3,7 +3,7 @@
 // scripts/team-pages.ts the ones a team page's numbers ask for.
 import { readFileSync } from "node:fs";
 import { resolveRuleList, type GameData, type PolicyCue, type PolicyRule, type PolicyStep, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
-import { zeroCompanion } from "./assume.ts";
+import { zeroCompanion } from "./companion.ts";
 import { PLAYER_NAMES } from "./player.ts";
 import { buildVariant, checkedRuleList, controlledVariant, readRuleList, teamOperator, type ScenarioVariant, type TableRow } from "./rules.ts";
 import { scenarioFile } from "./simulate.ts";
@@ -20,6 +20,8 @@ export interface Form {
   /** Where it stands, for a refusal: "x.forms: line 12, case no-combo". */
   readonly at: string;
   readonly list: RuleList;
+  /** The rules file it begins with, the repository's or `<ref>:<path>`. */
+  readonly file?: string;
   /** The case it was copied from. */
   readonly copyOf?: string;
   /** Its scenario without `.scenario.json`; none: the one the command names. */
@@ -171,8 +173,10 @@ function apply(form: Draft, line: string, find: (name: string) => Form): void {
   if (key === "=") {
     take(find(value).list);
     form.copyOf = value;
-  } else if (key === "file:") take(readRuleList(scenarioFile(value)));
-  else if (key === "opener:") form.list = { ...form.list, opener: presses(value) };
+  } else if (key === "file:") {
+    take(readRuleList(scenarioFile(value)));
+    form.file = value;
+  } else if (key === "opener:") form.list = { ...form.list, opener: presses(value) };
   else if (key === "controlled:") form.controlled = value;
   else if (key === "without:") form.without = value;
   else if (key === "build:") form.builds = [...form.builds, value];

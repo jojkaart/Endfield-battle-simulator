@@ -1,0 +1,164 @@
+knocked down (2026-12-26): round 137's experiment: an enemy's attack puts the controlled operator down for a while.
+
+Base: b5028b9bcf804625a1677f1a20ff17b33355a873
+
+What it does: with KNOCK=<every>,<down> in the environment (frames; compile.ts reads it), the first attack of the enemy
+after every so many frames ends the controlled operator's cast and basic chain and lets it press nothing for so many
+frames, but for its own ultimate (play.rs attack_the_team; acting.rs put_down; gates.rs lets_go; noticing.rs next_change).
+
+Measured: scripts/probes/enemy/knocked-down.ts, ten teams' casual lists: 2 s down twice a minute costs a team that plays
+through Si, Estella or Typhoeus 2.6 to 4.8% of its DPS, one that plays through Laevatain 7.0 to 8.5%
+(docs/design/failed-dodge.md). No log check reads it.
+
+Why dropped: never meant to stay. At the rate the logs allow (under one a minute) it moves no comparison by 5%. What
+would make it work: a player who goes down three times a minute; then as a field of the player's profile, drawn by the
+attack's number, with the operator's armor, a made-up kit's test and a line in the report.
+
+diff --git a/packages/lean/core/src/model.rs b/packages/lean/core/src/model.rs
+--- a/packages/lean/core/src/model.rs
++++ b/packages/lean/core/src/model.rs
+@@ -23,6 +23,9 @@ use serde::Deserialize;
+ #[serde(deny_unknown_fields, rename_all = "camelCase")]
+ pub struct Model {
+     pub fight_frames: Frame,
++    /// Round 137's throwaway: the first attack of the enemy after every so many frames puts whoever is controlled down
++    /// for so many; none where the first is 0.
++    pub knock: (Frame, Frame),
+     /// Whom the player controls at the start.
+     pub controlled: OperatorId,
+     /// Frames between two chains of a teammate's own attacks.
+diff --git a/packages/lean/src/compiler/compile.ts b/packages/lean/src/compiler/compile.ts
+--- a/packages/lean/src/compiler/compile.ts
++++ b/packages/lean/src/compiler/compile.ts
+@@ -88,6 +88,7 @@ export function compileFight(data: GameData, scenario: TimelineScenario): Compil
+   const enemy = enemyRules(team, skills);
+   const model = {
+     fightFrames: scenario.durationFrames,
++    knock: (process.env["KNOCK"] ?? "0,0").split(",").map(Number) as [number, number],
+     controlled: team.controlled,
+     chainPause: teammatePauseFrames(ctx),
+     operators,
+diff --git a/packages/lean/core/src/acting.rs b/packages/lean/core/src/acting.rs
+--- a/packages/lean/core/src/acting.rs
++++ b/packages/lean/core/src/acting.rs
+@@ -107,6 +107,7 @@ struct OperatorActs {
+     running: Option<Acting>,
+     last_cast: Option<CastId>,
+     chain: Vec<NextStep>,
++    down_until: Frame,
+ }
+ 
+ #[derive(Clone, Serialize)]
+@@ -178,6 +179,20 @@ impl Acts {
+         }
+     }
+ 
++    pub fn is_down(&self, operator: OperatorId, now: Frame) -> bool {
++        now < self.operators[operator.0].down_until
++    }
++
++    pub fn put_down(&mut self, operator: OperatorId, until: Frame) {
++        let acts = &mut self.operators[operator.0];
++        acts.chain.clear();
++        acts.down_until = until;
++    }
++
++    pub fn next_up(&self, now: Frame) -> Frame {
++        self.operators.iter().map(|x| x.down_until).filter(|&x| x > now).min().unwrap_or(crate::time::NEVER)
++    }
++
+     pub fn end(&mut self, operator: OperatorId) {
+         self.operators[operator.0].running = None;
+     }
+@@ -198,6 +213,7 @@ impl Acts {
+     /// The operator's clock stands still.
+     pub fn hold(&mut self, operator: OperatorId, hold: Hold) {
+         let acts = &mut self.operators[operator.0];
++        hold.delays(&mut acts.down_until);
+         if let Some(acting) = &mut acts.running {
+             acting.started += hold.frames;
+             hold.delays(&mut acting.stopped_until);
+diff --git a/packages/lean/core/src/fight.rs b/packages/lean/core/src/fight.rs
+--- a/packages/lean/core/src/fight.rs
++++ b/packages/lean/core/src/fight.rs
+@@ -35,6 +35,7 @@ pub struct Fight {
+     pub windows: Windows,
+     pub stops: Stops,
+     pub enemy_attacks: EnemyAttacks,
++    pub next_knock: Frame,
+     pub limits: Limits,
+     pub crits: Random,
+     /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
+@@ -64,6 +65,7 @@ impl Fight {
+             windows: Windows::new(model),
+             stops: Stops::new(),
+             enemy_attacks: EnemyAttacks::new(model, seed),
++            next_knock: model.knock.0,
+             limits: Limits::new(),
+             crits: Random::new(seed, CRITS),
+             chances: Random::new(seed, CHANCES),
+diff --git a/packages/lean/core/src/play.rs b/packages/lean/core/src/play.rs
+--- a/packages/lean/core/src/play.rs
++++ b/packages/lean/core/src/play.rs
+@@ -1,7 +1,7 @@
+ //! Playing a fight: whatever comes next, in its order, up to a frame.
+ 
+ use crate::buffs::ActiveBuff;
+-use crate::casts::{end_cast, jump, take_control};
++use crate::casts::{end_cast, end_running, jump, take_control};
+ use crate::damage::atk_of_now;
+ use crate::events::Happened;
+ use crate::fight::Fight;
+@@ -9,7 +9,7 @@ use crate::gates::can_start;
+ use crate::giving::gain_energy;
+ use crate::holds::slow_down;
+ use crate::ids::{CastId, OperatorId, SkillId};
+-use crate::kinds::Attack;
++use crate::kinds::{Attack, SkillKind};
+ use crate::landing::land_hit;
+ use crate::model::{FasterCooldowns, Model};
+ use crate::schedule::{Coming, Due, Step};
+@@ -147,6 +147,19 @@ fn happen(model: &Model, fight: &mut Fight, due: Due) {
+ fn attack_the_team(model: &Model, fight: &mut Fight) {
+     let attack = fight.enemy_attacks.take();
+     let controlled = fight.acts.controlled().0;
++    let (every, down) = model.knock;
++    if every > 0 && fight.now >= fight.next_knock {
++        let operator = OperatorId(controlled);
++        let running = fight.acts.running(operator);
++        let immune = running.is_some_and(|x| {
++            model.skills[x.skill.0].kind == SkillKind::Ultimate && x.free_from(model) > fight.now
++        });
++        if !immune {
++            fight.next_knock += every;
++            end_running(model, fight, operator);
++            fight.acts.put_down(operator, fight.now + down);
++        }
++    }
+     let met = if attack == Attack::Charge { controlled..controlled + 1 } else { 0..model.operators.len() };
+     met.for_each(|operator| fight.events.add(OperatorId(operator), 1, Happened::EnemyAttack(attack)));
+ }
+diff --git a/packages/lean/core/src/gates.rs b/packages/lean/core/src/gates.rs
+--- a/packages/lean/core/src/gates.rs
++++ b/packages/lean/core/src/gates.rs
+@@ -60,6 +60,9 @@ fn is_open(fight: &Fight, window: WindowId) -> bool {
+ /// ultimate cuts short.
+ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
+     let skill = &model.skills[id.0];
++    if fight.acts.is_down(skill.operator, fight.now) {
++        return false;
++    }
+     let Some(acting) = fight.acts.running(skill.operator).filter(|acting| !acting.by_itself) else { return true };
+     let running = &model.skills[acting.skill.0];
+     if acting.in_hit_stop(fight.now) && skill.kind != SkillKind::Ultimate {
+diff --git a/packages/lean/core/src/noticing.rs b/packages/lean/core/src/noticing.rs
+--- a/packages/lean/core/src/noticing.rs
++++ b/packages/lean/core/src/noticing.rs
+@@ -136,6 +136,7 @@ impl Noticing {
+             fight.windows.next_close(now),
+             fight.statuses.next_end(now),
+             fight.stagger.next_end(now),
++            fight.acts.next_up(now),
+         ];
+         let by_cue = list.things.iter().map(|thing| match &thing.cue {
+             Cue::Since { press, delays } => self.presses[*press].last.map_or(NEVER, |last| {

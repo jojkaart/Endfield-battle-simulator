@@ -90,3 +90,11 @@ tested at 59ec4305, merged. Points 1 to 3 are gaps of the script itself, met in 
 - The lead's order for the end: the four settled pages first, Ink Melt when its list was there. And their list of
   what had moved, to hold my reading against.
 - `premerge --preflight` and the reuse of passed test files: one premerge, passed, 16.5 min.
+
+## Outcome (round 133)
+
+- 1 (A filled page counts as today's while its words still describe the list before): carried (2026-12-26-backlog-after-round-133.md point 6)
+- 2 (Row order, bold and unmarked numbers are still found by reading the whole page): the turned rows carried (2026-12-26-backlog-after-round-133.md point 6); bold and unmarked numbers dropped: more lines to read than they save
+- 3 (A rule change leaves conditions behind that do nothing, and nobody is told to look): the lists to search again carried (2026-12-26-backlog-after-round-133.md point 6), the order after a rule change point 13
+- 4 (The roadmap repeats the pages' numbers): done by this round: docs/roadmap.md names the pages and no DPS
+- 5 (The proof that a page looks the same is a tool only I had): carried (2026-12-26-backlog-after-round-133.md point 13)

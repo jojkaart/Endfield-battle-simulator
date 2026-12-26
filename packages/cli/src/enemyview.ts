@@ -11,10 +11,10 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fetchGlob, levelScriptSignals, loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, pathMatches, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, treeFiles, type StageNotRead } from "@efsim/data";
-import { Attr, type GameData } from "@efsim/engine";
+import { actionsOfType, fetchGlob, levelScriptSignals, listedFile, listedFiles, loadBornStaggerScales, loadEnemyAliases, loadNumberShieldRules, NUMBER_SHIELD_BUFFS, parseJsonExact, pathMatches, readTable, sourceDir, sourceFilesNamed, STAGE_SP_KEYS, STAGE_STATUS_BUFFS, stageRulesNotRead, treeFiles, type EnemyAlias, type StageNotRead } from "@efsim/data";
+import { Attr, attrLabel, type AttrType, type EnemyData, type GameData } from "@efsim/engine";
 import { devFixtures, fixtureStageOf, missingEnemyFacts, readDevFixture, stageParamReads, unreadStageParams, type LogFixture } from "@efsim/logs";
-import { filesNamed, whoMentions } from "./gamedata.ts";
+import { filesNamed, shortType, whoMentions } from "./gamedata.ts";
 
 /** EnemyTemplateDisplayInfoTable's displayType, as 555me's DisplayEnemyTypeTable names it (EnemyData.rank). */
 /** The paramList keys the project reads, and by what: the stage's team SP (loadStageSp), a born buff's status rules (STAGE_STATUS_BUFFS). */
@@ -235,6 +235,79 @@ function textOf(i18n: Readonly<Record<string, unknown>>, ref: unknown): string {
   return t.replace(/<@[^>]*>|<\/>/g, "").trim();
 }
 
+/**
+ * The modifiers an enemy has from its birth, each with the stageRules.ts loader that read it, or NOT READ (round 135:
+ * Hard 11's boss takes a fifth of the Stagger outside its phase, and this view said nothing of it): its born buffs'
+ * and its passive skills' (castType 1), and those of every buff they create in turn, whomever they put it on. What one
+ * of its other skills creates isn't followed: when it casts one is its AI's.
+ */
+export function enemyModifierLines(alias: EnemyAlias, e: EnemyData | undefined): string[] {
+  const read = (folder: "BuffData" | "SkillData", id: string) => {
+    const file = listedFile(folder, id);
+    return file ? (parseJsonExact(readFileSync(file, "utf8")) as Record<string, unknown>) : undefined;
+  };
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter(isObj) : []);
+  /** A parameter's value, or its blackboard key's default. */
+  const paramOf = (param: unknown, defaults: ReadonlyMap<unknown, unknown>) => {
+    const p = isObj(param) ? param : {};
+    const key = p["useBlackboardKey"] === true ? p["blackboardKey"] : undefined;
+    const raw = key === undefined ? p["value"] : defaults.get(key);
+    const value = typeof raw === "number" ? Math.round(raw * 1e6) / 1e6 : undefined;
+    return { value, words: `${value ?? "?"}${key === undefined ? "" : ` [${String(key)}, its default]`}` };
+  };
+  const made = (json: unknown) => actionsOfType(json, "CreateBuffAction").flatMap(({ action }) => list(action["buffs"]));
+  const skills = listedFiles("SkillData", `${alias.displayTemplate}_`);
+  const from = new Map<string, string>(alias.bornBuffs.map((id) => [id, "born"]));
+  const follow = (buffs: readonly Record<string, unknown>[], by: string) => {
+    for (const { buffId } of buffs) if (typeof buffId === "string" && buffId && !from.has(buffId)) from.set(buffId, `by ${by}`);
+  };
+  for (const id of skills) {
+    const skill = read("SkillData", id);
+    if (skill?.["castType"] === 1) follow([...list(skill["buffs"]), ...made(skill)], id);
+  }
+  const scales = loadBornStaggerScales("rmxlinux", { [alias.id]: alias }).rules[alias.id] ?? {};
+  const readerOf = (buff: string, attr: number, value: unknown): string | undefined => {
+    if (alias.bornBuffs.includes(buff) && attr in scales) return "loadBornStaggerScales";
+    if (e?.breakPhases?.some((p) => p.buff === buff)) return "loadBreakPhases";
+    // The calm state's buff isn't kept in the enemy's data, so its factor is known by its value.
+    if (attr === Attr.PoiseDamageTakenScalar && e?.breakPhases?.some((p) => p.calmPoiseTaken === value)) return "loadBreakPhases, outside its phase";
+    return undefined;
+  };
+  const lines: string[] = [];
+  const unfetched: string[] = [];
+  const say = (buff: string, what: string, reader: string | undefined) => lines.push(`    ${buff} (${from.get(buff)}): ${what}: ${reader ? `read (${reader})` : "NOT READ"}`);
+  // A Map's iteration takes what is added on the way.
+  for (const id of from.keys()) {
+    const buff = read("BuffData", id);
+    if (!buff) {
+      unfetched.push(id);
+      continue;
+    }
+    follow(made(buff), id);
+    const defaults = new Map(list(buff["blackboard"]).map((b) => [b["key"], b["valueDouble"]]));
+    for (const m of list(isObj(buff["attributeModifier"]) ? buff["attributeModifier"]["attributeModifiers"] : undefined)) {
+      const { value, words } = paramOf(m["param"], defaults);
+      say(id, `${attrLabel(Number(m["attributeType"]) as AttrType)} ${words} in formulaItem ${String(m["formulaItem"])}`, readerOf(id, Number(m["attributeType"]), value));
+    }
+    for (const d of list(buff["damageModifier"])) {
+      for (const p of list(d["damageProcessors"])) {
+        const type = shortType(String(p["$type"]));
+        // What a hit's number looks like.
+        if (type === "DamageTextProcessor") continue;
+        const what = type === "DamageScaleProcessor" ? `${paramOf(p["addition"], defaults).words} in ${String(p["zoneName"])}` : `${type}${"multiplier" in p ? ` ×${paramOf(p["multiplier"], defaults).words}` : ""}`;
+        const condition = isObj(d["condition"]) && list(d["condition"]["actionData"]).length > 0 ? ", on a condition" : "";
+        say(id, `damage ${(p["side"] ?? d["enableSide"]) === 1 ? "taken" : "dealt"} ${what}${condition}`, id === "buff_common_eny_numshield" && (e?.openingShield || e?.numberShield) ? "the number shield above" : undefined);
+      }
+    }
+  }
+  return [
+    `  modifiers of the ${from.size} buffs it has from birth (born with, its passive skills', and what those create, a condition on the way not judged; NOT READ: no simulation against it has that one):${lines.length ? "" : " none"}`,
+    ...lines,
+    ...(skills.length ? [] : [`    not known, its skills aren't fetched: what a passive one gives (SkillData ${alias.displayTemplate}_*)`]),
+    ...(unfetched.length ? [`    not known, not fetched: ${unfetched.join(", ")}`] : []),
+  ];
+}
+
 /** The lines of `gamedata enemy`. */
 export function enemyView(data: GameData, arg: string): string {
   const fx = arg.startsWith("eny_") ? undefined : readDevFixture(arg);
@@ -314,7 +387,10 @@ export function enemyView(data: GameData, arg: string): string {
   // Round 22 (the Estella-Akekuri report point 2): what kits or the engine read that the data lacks, said at once.
   const missing = missingEnemyFacts(data, id);
   if (missing.length) out.push(`  missing in the data: ${missing.join("; ")}`);
-  for (const n of stageRulesNotRead("rmxlinux", loadEnemyAliases("rmxlinux")).filter((x) => x.enemies.includes(id))) out.push(`  ${notReadLine(n)}`);
+  const aliases = loadEnemyAliases("rmxlinux");
+  for (const n of stageRulesNotRead("rmxlinux", aliases).filter((x) => x.enemies.includes(id))) out.push(`  ${notReadLine(n)}`);
+  const alias = aliases[id];
+  if (alias) out.push(...enemyModifierLines(alias, e));
   if (fx && e) {
     const max = e.levels[fx.enemy.level - 1]?.[Attr.MaxHp];
     const total = fx.hits.reduce((s, h) => s + h.value, 0);

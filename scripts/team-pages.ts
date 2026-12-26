@@ -4,7 +4,9 @@
 //
 // Usage: node scripts/team-pages.ts [<page>…]    play the named pages, or without a name those that are behind; background mode, some
 //                                                minutes a page in one thread; a page is written once all its cases are played, and
-//                                                each number that the words around it may no longer fit is printed with its line
+//                                                what to read again is printed: each number that the words around it may no longer
+//                                                fit, each list that is another than the page described, rows of a table that have
+//                                                changed places, lists that lost over 1% and may be worth another search
 //        node scripts/team-pages.ts --check [<page>…]   play nothing; a line a page: what has changed since it was filled (exit 1)
 //
 // A marker is a comment right behind its number, no space between and none at its start: 74,527<!--casual logs-->. GitHub
@@ -20,9 +22,10 @@
 // file says the seeds, the shares' and the SP's under the name `shares`. The page's first line, a comment too, says the
 // commit and the seeds, and what the numbers are made of, for --check.
 
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { loadGameData } from "@efsim/data";
@@ -30,10 +33,12 @@ import { readScenario } from "@efsim/cli";
 import { learnability, pairedGain, PLAYER_PROFILES, POLICY_REACTION_SECONDS, rulesFight, startsObjective, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { compileFight, compileRules } from "@efsim/lean";
 import { formRow, isReaction, readForms, type Form, type Seeds } from "../packages/cli/src/forms.ts";
+import { ruleListDiff } from "../packages/cli/src/guided.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
 import { codeProvenance } from "../packages/cli/src/provenance.ts";
 import { CorePlayer, withReportCrits, type ListRun } from "../packages/cli/src/ruleruns.ts";
-import { contributionRecord } from "../packages/cli/src/rules.ts";
+import { contributionRecord, readRuleList } from "../packages/cli/src/rules.ts";
+import { scenarioFile } from "../packages/cli/src/simulate.ts";
 import { ROOT } from "./accuracy.ts";
 import { doneJob } from "./done-line.ts";
 import { printHelp } from "./usage.ts";
@@ -137,9 +142,12 @@ const listText = (list: RuleList) => JSON.stringify(list, (key, value: unknown) 
 /** The kinds of number that no fight is played for, and what it means when a page has another. */
 const UNPLAYED: Partial<Record<Marker["kind"], string>> = { "60s": "other 60 s timelines", complexity: "another complexity", rules: "another count of rules" };
 
+/** A page's number, and its standard error where it has one. */
+const numberOf = (text: string) => text.replaceAll(",", "").replace("−", "-").split(" ± ").map(parseFloat) as [number, number?];
+
 /** Whether the words around a number may no longer fit it, and why. `se`: a gain's standard error, where the page has none. */
 export function moved(kind: Marker["kind"], was: string, now: string, se: number): string | undefined {
-  const [[from, fromSe], [to]] = [was, now].map((text) => text.replaceAll(",", "").replace("−", "-").split(" ± ").map(parseFloat)) as [[number, number?], [number]];
+  const [[from, fromSe], [to]] = [numberOf(was), numberOf(now)];
   if (kind === "gain") {
     const by = 100 * se;
     if (from * to < 0) return "another sign";
@@ -150,6 +158,40 @@ export function moved(kind: Marker["kind"], was: string, now: string, se: number
   if (now.includes("%")) return Math.abs(to - from) > 1 ? "by more than a point" : undefined;
   return Math.abs(to - from) > 0.01 * from ? "by more than 1%" : undefined;
 }
+
+/** A marked number of a page before and after a fill, and its line. */
+interface Filled {
+  readonly marker: Marker;
+  readonly was: string;
+  readonly now: string;
+  readonly line: number;
+}
+
+/** Rows of a table, one below the other, whose last numbers stood in one order and now stand in the other. */
+export function turnedRows(page: string, numbers: readonly Filled[]): string[] {
+  const text = page.split("\n");
+  const last = new Map(numbers.filter(({ line }) => text[line - 1]?.startsWith("|")).map((one) => [one.line, one]));
+  return [...last.values()].flatMap((one) => {
+    const next = last.get(one.line + 1);
+    if (next?.marker.kind !== one.marker.kind) return [];
+    const by = (of: "was" | "now") => numberOf(one[of])[0] - numberOf(next[of])[0];
+    return by("was") * by("now") < 0 ? [`${one.line} and ${next.line}: ${one.was} and ${next.was} → ${one.now} and ${next.now}`] : [];
+  });
+}
+
+/**
+ * The commit with the lists a page was last filled from: the one that brought its head, for a page is often filled before
+ * its lists are committed; the head's own where that fill isn't committed itself. Undefined: never filled.
+ */
+export function filledAt(path: string, page: string): string | undefined {
+  const [, code, made] = /^<!-- .*; code at (\w+)[^;]*;.* made of (.*) -->/.exec(page) ?? [];
+  if (made === undefined) return undefined;
+  const brought = spawnSync("git", ["log", "-1", "--format=%h", `-S${made}`, "--", basename(path)], { cwd: dirname(path), encoding: "utf8" });
+  return brought.stdout.trim() || code;
+}
+
+/** What of a filled page is to be read again: lines under what they are. */
+export type Again = readonly { readonly what: string; readonly lines: readonly string[] }[];
 
 /** What has changed between two states, in words. */
 export function changes(was: Partial<Made>, now: Made): string[] {
@@ -174,6 +216,7 @@ export class TeamPage {
   /** Of the core it is played on (coreHash). */
   private readonly coreMade: string;
   private readonly path: string;
+  private readonly forms: readonly Form[];
   private readonly cases = new Map<string, Case>();
   private readonly markers: Marker[] = [];
   /** What was played, by case, player and seeds: each start's runs. */
@@ -188,8 +231,8 @@ export class TeamPage {
     this.path = resolve(ROOT, folder, `${name}.md`);
     this.text = readFileSync(this.path, "utf8");
     mapNumbers(this.text, (marker) => void this.markers.push(marker));
-    const forms = readForms(resolve(ROOT, folder, `${name}.forms`));
-    const byName = new Map(forms.map((form) => [form.name, form]));
+    this.forms = readForms(resolve(ROOT, folder, `${name}.forms`));
+    const byName = new Map(this.forms.map((form) => [form.name, form]));
     const unused = new Set(byName.keys());
     for (const { kind, of, other } of this.markers) {
       if (kind === "60s") continue;
@@ -342,20 +385,46 @@ export class TeamPage {
     return `<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ${this.name}.forms; ${code}; seeds ${[...seeds].join(", ")}; made of ${made.join(" ")} -->\n${text}`;
   }
 
-  /** Writes the filled page, unless someone else has meanwhile; what of it to read again, a line each. */
-  write(filled: string): string[] {
+  /** The files whose list is another than at a commit: the changed rules, or why that can't be told. */
+  private otherLists(since: string): Map<string, string[]> {
+    const files = new Set(this.forms.flatMap(({ file }) => (file === undefined || file.includes(":") ? [] : [file])));
+    const bare = (file: string) => JSON.parse(listText(readRuleList(scenarioFile(file)))) as RuleList;
+    return new Map([...files].flatMap((file): [string, string[]][] => {
+      try {
+        const changed = ruleListDiff(this.data, bare(`${since}:${file}`), bare(file));
+        return changed.length > 0 ? [[file, changed]] : [];
+      } catch (error) {
+        return [[file, [(error as Error).message]]];
+      }
+    }));
+  }
+
+  /** Writes the filled page, unless someone else has meanwhile; what of it to read again. */
+  write(filled: string): Again {
     if (readFileSync(this.path, "utf8") !== this.text) throw new Error(`${this.name}.md was changed while its numbers were played: nothing is written, fill it again`);
     writeFileSync(this.path, filled);
     const before: string[] = [];
     mapNumbers(this.text, (_marker, number) => void before.push(number));
-    const lines: string[] = [];
-    mapNumbers(filled, (marker, now, line) => {
-      const was = before.shift() as string;
-      const why = was === now ? undefined : moved(marker.kind, was, now, marker.kind === "gain" ? this.gain(marker).se : 0);
-      if (why) lines.push(`${this.name}.md:${line}: ${was} → ${now} ${why} <!--${textOf(marker)}-->`);
-      return undefined;
-    });
-    return lines;
+    const numbers: Filled[] = [];
+    mapNumbers(filled, (marker, now, line) => void numbers.push({ marker, was: before.shift() as string, now, line }));
+    const at = (line: number | string) => `${this.name}.md:${line}`;
+    const since = filledAt(this.path, this.text);
+    const others = since === undefined ? new Map<string, string[]>() : this.otherLists(since);
+    const same = new Set(this.forms.filter(({ file }) => file !== undefined && !file.includes(":") && !others.has(file)).map(({ name }) => name));
+    const loss = ({ was, now }: Filled) => 1 - numberOf(now)[0] / numberOf(was)[0];
+    const lost = numbers.filter((one) => one.marker.kind === "dps" && same.has(one.marker.of) && loss(one) > 0.01);
+    return [
+      {
+        what: "the words around these numbers may no longer fit",
+        lines: numbers.flatMap(({ marker, was, now, line }) => {
+          const why = was === now ? undefined : moved(marker.kind, was, now, marker.kind === "gain" ? this.gain(marker).se : 0);
+          return why ? [`${at(line)}: ${was} → ${now} ${why} <!--${textOf(marker)}-->`] : [];
+        }),
+      },
+      { what: `these lists are others than at the page's last fill (${since}), so its words may describe the old ones`, lines: [...others].flatMap(([file, changed]) => [`${this.forms.filter((form) => form.file === file).map(({ name }) => name).join(", ")}:`, ...changed.map((one) => `  ${one}`)]) },
+      { what: "these rows have changed places by their last number", lines: turnedRows(filled, numbers).map((row) => at(row)) },
+      { what: "search again? These lists are the same and deal over 1% less", lines: [...new Set(lost.map((one) => `${textOf(one.marker)}: ${one.was} → ${one.now} (−${percent(loss(one))})`))] },
+    ].filter(({ lines }) => lines.length > 0);
   }
 }
 
@@ -407,8 +476,8 @@ function fill(asked: readonly string[]): void {
     const page = new TeamPage(data, core, coreMade, name);
     const text = page.filled(code, asked.length > 0);
     const again = text === page.text ? [] : page.write(text);
-    console.log(`team-pages: ${name}: ${text === page.text ? "nothing to change" : "written"}${again.length > 0 ? `; the words around these ${again.length} may no longer fit:` : ""}`);
-    for (const line of again) console.log(`  ${line}`);
+    console.log(`team-pages: ${name}: ${text === page.text ? "nothing to change" : "written"}`);
+    for (const { what, lines } of again) console.log([`  ${what}:`, ...lines.map((line) => `    ${line}`)].join("\n"));
   }
 }
 

@@ -10,23 +10,26 @@
 file: examples/estella-si-akekuri-arcane.rules.json
 # fast
 file: examples/variants/estella-si-akekuri-arcane-precise.rules.json
+# fast-stronger
+file: examples/variants/estella-si-akekuri-arcane-precise-stronger.rules.json
+// Round 126's lists, played with today's gear.
 # list-old
-file: d263f94e:examples/estella-si-akekuri-arcane.rules.json
+file: 4ddd6291:examples/estella-si-akekuri-arcane.rules.json
 # fast-old
-file: d263f94e:examples/variants/estella-si-akekuri-arcane-precise.rules.json
+file: 4ddd6291:examples/variants/estella-si-akekuri-arcane-precise.rules.json
 
 // What each part is worth
 @seeds 160 from 31001
-# si-ult-ready
+# si-ult-staggered
+= list
+1 Si.u Estella.u: u:Si & stag > Si.u Estella.u
+# estella-ult-staggered
 = list
 1 Si.u Estella.u: u:Si > Si.u
 +2 Akekuri.u: stag > Estella.u
-# estella-first
+# akekuri-ult-ready
 = list
-1 Si.u Estella.u: stag > Estella.u Si.u
-# bar-90
-= list
-1 Si.u Estella.u: stag|stg>=90 > Si.u Estella.u
+2 Akekuri.u: u:Akekuri > Akekuri.u
 # akekuri-ult-staggered
 = list
 2 Akekuri.u: u:Akekuri & stag > Akekuri.u

@@ -18,7 +18,8 @@ import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { readRules } from "../scripts/team-ab.ts";
 import { checksLines, compareGuided, COMPARE_SEED, deletionEdits, formatComparison, formatGuided, guidedOutList, guidedSearch, outChangeLines, partialPath, repairInput, ruleListDiff, rungPath, unconfirmedPath, writeGuided, type GuidedResult } from "../packages/cli/src/guided.ts";
-import { alternatives, holds, parseAssume, underAssume, zeroCompanion } from "../packages/cli/src/assume.ts";
+import { alternatives, holds, parseAssume, underAssume } from "../packages/cli/src/assume.ts";
+import { zeroCompanion } from "../packages/cli/src/companion.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 

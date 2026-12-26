@@ -1,7 +1,7 @@
 // efsim slot: who fits a slot of a team (slot.ts).
 
 import { basename, join } from "node:path";
-import { zeroCompanion } from "../assume.ts";
+import { zeroCompanion } from "../companion.ts";
 import { command } from "../command.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readRuleList, teamOperator } from "../rules.ts";

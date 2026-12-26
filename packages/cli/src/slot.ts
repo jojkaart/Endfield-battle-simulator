@@ -2,7 +2,7 @@
 // incumbent and nobody among them, gets the same: starting lists made from the ones there are, a guided search from the
 // best of them, and once more when all have found a list; whoever could still be the best, two more. Then the lists on
 // seeds that chose nothing.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
   learnability,
@@ -208,6 +208,31 @@ interface Row {
   readonly searched: Set<string>;
   /** The most a list of its searches deals, on the seeds a start is chosen on. */
   dps: number;
+  /** What its searches took. */
+  seconds: number;
+}
+
+/**
+ * What is kept of a search beside the list it found, for a run that goes on from there: its starts aren't ranked again.
+ * Lists, not what they dealt: another code's numbers would decide beside today's who is far behind.
+ */
+interface Searched {
+  readonly code: string;
+  /** Who was controlled. */
+  readonly controlled: string | undefined;
+  /** The best start and its words. */
+  readonly start: ResolvedRuleList;
+  readonly words: string;
+  /** What the search made of it, guarded where it cut an ultimate short. */
+  readonly given: ResolvedRuleList;
+  /** The ranking of its starts and the search. */
+  readonly seconds: number;
+}
+const recordOf = (path: string) => path.replace(/\.rules\.json$/, ".search.json");
+/** An earlier run's search, whatever changed in the code since; null where it had no start left for one, undefined where there was no such run. */
+function searchedIn(path: string): Searched | null | undefined {
+  const searched = existsSync(recordOf(path)) ? (JSON.parse(readFileSync(recordOf(path), "utf8")) as Searched | null) : undefined;
+  return searched && !existsSync(path) ? undefined : searched;
 }
 
 /** Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them. */
@@ -236,7 +261,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     const build = who === null ? null : who === slot ? (scenario.team.find(({ operator }) => operator === who) as Build) : (roster.get(who) as Owned).build;
     const fights = given.map((fight) => inSlot(fight, slot, build));
     const chosenLater = controlled === slot && who !== slot;
-    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set(), dps: 0 };
+    return { who, name: nameOf(who), file: nameOf(who).toLowerCase().replaceAll(" ", "-"), fights: chosenLater ? teamWith(who).map((operator) => fights.map((fight) => ({ ...fight, controlled: operator }))) : [fights], starts: [], searched: new Set(), dps: 0, seconds: 0 };
   });
   const foundIn = ({ file }: Row, pass: Pass) => join(out, `${file}.${PASSES.indexOf(pass) + 1}.rules.json`);
   const earlier = earlierLists(out, rows.flatMap((row) => PASSES.map((pass) => foundIn(row, pass))));
@@ -258,6 +283,24 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
   const [began, code] = [performance.now(), codeProvenance()];
   let near: readonly Row[] = rows;
   let [done, left] = [0, rows.length * PASSES.reduce((sum, pass) => sum + COST[pass], 0)];
+  /** A search for a row from the best of its starts; null where the core can play none, or none is left that wasn't searched from. */
+  const searchFor = (row: Row, pass: Pass, lists: readonly Known[]): Searched | null => {
+    const at = performance.now();
+    const best = bestStart(core, startsOf(row, pass, lists), pass === "walk" ? new Set() : row.searched);
+    const path = foundIn(row, pass);
+    if (best === null) {
+      if (row.searched.size > 0) writeFileSync(recordOf(path), "null");
+      return null;
+    }
+    const { fights, list: start, words } = best;
+    const search = searchFrom(data, fights, start, { ...play, walk: pass === "walk" });
+    writeFileSync(path, ruleListText(data, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
+    const searched: Searched = { code, controlled: fights[0]?.controlled, start, words, given: search.given, seconds: (performance.now() - at) / 1000 };
+    // Whole or not there: a run stopped in the middle of it searches again.
+    writeFileSync(`${recordOf(path)}.part`, JSON.stringify(searched));
+    renameSync(`${recordOf(path)}.part`, recordOf(path));
+    return searched;
+  };
   for (const pass of PASSES) {
     if (pass === "simple") {
       const [incumbent] = rows as [Row, ...Row[]];
@@ -268,25 +311,22 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     const lists = [...known];
     for (const row of near) {
       left -= COST[pass];
-      const start = bestStart(core, startsOf(row, pass, lists), pass === "walk" ? new Set() : row.searched);
-      if (start === null) continue;
-      const { fights, words } = start;
       const path = foundIn(row, pass);
-      const search = existsSync(path) ? null : searchFrom(data, fights, start.list, { ...play, walk: pass === "walk" });
-      if (search) writeFileSync(path, ruleListText(data, keptList(search), `efsim slot: ${row.name} in ${nameOf(slot)}'s slot, found from ${words}; ${code}.`));
+      const earlierOne = searchedIn(path);
+      const searched = earlierOne === undefined ? searchFor(row, pass, lists) : earlierOne;
+      if (searched === null) continue;
+      row.fights = row.fights.filter(([fight]) => fight?.controlled === searched.controlled);
       const list = readRules(path, data, teamWith(row.who));
-      const dps = startDps(core, fights, list);
-      if (search) {
-        done += COST[pass];
-        const minutes = ((performance.now() - began) / 60_000 / done) * left;
-        const [before, after] = [mean(start.dps), mean(dps)];
-        progress(`slot: ${row.name}, ${PASS_WORDS[pass]} from ${words}: ${n0(before)} -> ${n0(after)} DPS (${percent(after / before - 1)}, complexity ${learnability(start.list).complexity} -> ${learnability(list).complexity}); at most ${Math.ceil(minutes)} min left`);
-      }
-      row.fights = [fights];
-      row.dps = Math.max(row.dps, mean(start.dps), mean(dps));
-      row.starts.push(search?.given ?? (passes(fights, start.list) ? start.list : searchFrom(data, fights, start.list, { ...play, rounds: 0 }).given));
-      row.searched.add(start.dps.join()).add(dps.join());
+      const [before, after] = [searched.start, list].map((one) => startDps(core, row.fights[0] as readonly TimelineScenario[], one)) as [number[], number[]];
+      row.dps = Math.max(row.dps, mean(before), mean(after));
+      row.starts.push(searched.given);
+      row.searched.add(before.join()).add(after.join());
+      row.seconds += searched.seconds;
       known.push({ list, who: row.who, words: `${row.name}'s list` });
+      if (earlierOne !== undefined) continue;
+      done += COST[pass];
+      const minutes = ((performance.now() - began) / 60_000 / done) * left;
+      progress(`slot: ${row.name}, ${PASS_WORDS[pass]} from ${searched.words}: ${n0(mean(before))} -> ${n0(mean(after))} DPS (${percent(mean(after) / mean(before) - 1)}, complexity ${learnability(searched.start).complexity} -> ${learnability(list).complexity}); at most ${Math.ceil(minutes)} min left`);
     }
   }
 
@@ -321,6 +361,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     if (note !== undefined) noted.set(note, [...(noted.get(note) ?? []), name]);
   }
   const notes = [...noted].map(([note, names]) => `  ${names.join(", ")}: ${note}`);
+  const minutes = (of: readonly Row[]) => (of.reduce((sum, { seconds: took }) => sum + took, 0) / 60).toFixed(1);
   const unplayed = rows.filter(({ searched }) => searched.size === 0).map(({ name }) => name);
   const far = rows.filter((row) => row.searched.size > 0 && !near.includes(row)).map(({ name }) => name);
   return [
@@ -334,6 +375,7 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     "",
     table,
     "",
+    `The searches took ${minutes(rows)} min of one thread: ${played.map(({ row }) => `${row.name} ${minutes([row])}`).join(", ")}.`,
     `Each one's list and fight: ${out}/<who>.rules.json, <who>.scenario.json. Before playing one, efsim rules <who>.scenario.json <who>.rules.json --guided --rounds 0 --ladder with the same --player and --duration says it in words and finds its plainer versions.`,
   ].join("\n");
 }
@@ -381,7 +423,7 @@ function whoseList(data: GameData, others: readonly string[], known: readonly st
 
 /** What to say of the lists a run is to find that are there already: whatever changed in the code since, they aren't searched again. */
 function earlierLists(out: string, files: readonly string[]): string[] {
-  const codes = files.filter((file) => existsSync(file)).map((file) => /; (code at [^".]*)\."/.exec(readFileSync(file, "utf8"))?.[1] ?? "code not said");
+  const codes = files.flatMap((file) => searchedIn(file)?.code ?? []);
   return codes.length > 0 ? [`${codes.length} of ${files.length} lists are from an earlier run (${[...new Set(codes)].join(", ")}); delete ${out} to search again.`] : [];
 }
 

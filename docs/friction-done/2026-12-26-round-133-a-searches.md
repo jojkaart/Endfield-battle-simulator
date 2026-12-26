@@ -106,3 +106,11 @@ first call to the merge, 288 min of them in `runstate.ts wait` for searches.
 Scratch worth keeping, in this worktree until it goes: known.ts and new2.jobs (point 1), and known/ with the lists by hand
 under slot-shortfall.ts's names, which known.ts makes again. The one list worth keeping is committed
 (scripts/probes/planning/found-round-133/).
+
+## Outcome (round 133)
+
+- 1 (The proof of a search change is put together by hand, and I played it three times): carried (2026-12-26-backlog-after-round-133.md point 4)
+- 2 (`with-lock --at` leaves a scenario's zero-energy file behind, and the run answers another question): carried (2026-12-26-backlog-after-round-133.md point 1)
+- 3 (Nobody can say how much of a search's result is luck): carried (2026-12-26-backlog-after-round-133.md point 4)
+- 4 (A command's own code has no test, so its crash went to the review): carried (2026-12-26-backlog-after-round-133.md point 15)
+- 5 (What a search costs is said nowhere, so the docs' minutes are reckoned): carried (2026-12-26-backlog-after-round-133.md point 14)

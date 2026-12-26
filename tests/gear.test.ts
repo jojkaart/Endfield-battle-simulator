@@ -49,6 +49,14 @@ describe("the ascent", () => {
     expect(() => gearCandidates(data, scenario, { files: [], extra: { candidates: [{ operator: perlica.operator, gear: pulser.slice(0, 3), source: "x" }] } })).toThrow(/four pieces/);
   });
 
+  it("takes a file's operator by name, and refuses one who isn't in the team", () => {
+    const at = (operator: string) => gearCandidates(data, scenario, { files: [], extra: { candidates: [{ operator, gear: pulser, source: "site" }] } }).get(perlica.operator);
+    expect(at("Perlica")).toHaveLength(2);
+    expect(at("Perlica")).toEqual(at(perlica.operator));
+    expect(() => at("Si")).toThrow(/^Si isn't an operator of the team \(Perlica = /);
+    expect(() => at("chr_0036_jsspsi")).toThrow(/isn't an operator of the team/);
+  });
+
   it("takes each operator's best candidate on the rotation, keeps operators it's told to, and scores each by the replay", () => {
     const c = gearCandidates(data, scenario, { files: [], extra: { candidates: [{ operator: perlica.operator, gear: pulser, source: "site" }] } });
     const r = gearAscent(data, scenario, c, { keep: new Set(["chr_0021_whiten"]) });

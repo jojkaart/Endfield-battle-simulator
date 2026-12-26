@@ -4,9 +4,126 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 489 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 492 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 137: a failed dodge costs 2% of a team's DPS, and isn't built
+
+**Goal.** Every rules run dodges every attack at no cost. What does a
+failed dodge cost, and should a simulation have it? A study, no engine code.
+
+**Answer** ([failed-dodge.md](design/failed-dodge.md)). Down for 2 s once
+a minute costs a team about 2% of its DPS, a team that plays through
+Laevatain 3 to 4%. The logs' players go down less than once a minute.
+At that rate no comparison moves by the 5% our numbers can tell, so nothing
+is built; the numbers are quoted instead (rules.md, the team pages' index).
+
+**How.**
+
+- The enemies' skill files: 344 of 607 reactions throw the operator down. How
+  long the player has no control is in the game's code, so the cost was
+  played for 0.5, 1, 2 and 4 s. A shield doesn't stop a blow, an ultimate
+  does, an operator's armor sometimes.
+- No export and no raw battle shows a hit taken. The new probe
+  `enemy/controlled-idle.ts` measures how late the controlled operator's next
+  press comes, outside a Stagger against inside one, where no enemy attacks:
+  0.68 ± 0.23 more stretches of 2 s a minute. That is a ceiling: walking is
+  in it.
+- The cost: a throwaway patch of the core on a copy
+  ([diff](tried/2026-12-26-knocked-down.diff)), ten teams, the casual
+  player, 128 seeds, both starts (`enemy/knocked-down.ts`).
+
+**What surprised.** The share of basic attacks doesn't matter: Typhoeus deals
+three quarters of her team's damage with hers and loses what Si does. What
+matters is whether the damage comes in long sequences a hit can break.
+
+**Not done, and why.** No in-game test was added: the length and the dash out
+of a knock-down change the sizes, not the verdict. What would change it is
+how often the owner goes down, a question for the owner (the roadmap).
+[Test 53](in-game-tests.md#test-53) has its "Investigated" line: the logs
+can't decide it. The lists weren't searched again under hits, and the armor
+isn't in the patch.
+
+## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
+
+**Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
+[the backlog after round 133](friction/2026-12-26-backlog-after-round-133.md), each
+the simplest thing that settles it; then the two wrong builds point 7 found.
+
+**The points** (how each was closed stands under it in the backlog):
+
+- `with-lock --at` treats a scenario's `-zero` file as if the command had named it.
+- A gear candidates file, and a list handed to a command, may not name an unknown
+  operator.
+- `efsim gamedata enemy` lists the modifiers an enemy has from birth, each with its
+  loader or NOT READ. On the enemies the logs and examples fight, only Hard 31's
+  number shield is unread; for nine templates and five born buffs the files aren't
+  fetched ([roadmap-details.md](roadmap-details.md) has the globs).
+- A test holds the owner's builds together: `OTHER_GEAR` in tests/examples.test.ts says
+  why a team wears something else than [the roster](../examples/roster.json).
+- A guided search ends with its list at other delays.
+- `efsim slot` keeps the lists it began with and says what it cost. It keeps no
+  number: the review showed one report mixing what two codes had said.
+- A page's fill prints what its words may no longer fit: moved numbers, other lists,
+  turned rows, lists worth another search.
+
+**Two builds were wrong, one of them the roster's own.** Arcane had full artifice
+beside Si, Rossi and Akekuri, so Intellect above Will, another mode than the owner plays;
+Akekuri had two old pieces in the Estella team. Put right, their lists were searched
+again:
+
+- **Arcane is second for Mimino's slot**, not behind Mimino: +9.3% for the casual player
+  (before −2.8%), +8.5% at 0.3 s (before −6.1%), behind Gilberta's +12.7% and +15.1%. For
+  fast reactions `efsim slot` found a better list than a search from the list of the
+  other mode: a changed mode wants other starts, not only a longer search.
+- **The Estella list for everybody** cut Akekuri's ultimate short with Akekuri's combo in
+  nearly every fight at 0.3 s. The new one deals +3.5% for the casual player and as
+  much as before at 0.3 s (−0.5%); the one for fast reactions +3.6%, a stronger one beside it
+  +2.0% more. With the right gear the team deals less to a fast player than the page
+  said (49,636, before 52,169).
+
+**Dead ends.** Writing the 60 s timelines anew from the new lists gave less than the old
+ones with the one press left out that no longer starts, so those stay.
+
+**Left.** Pogranichnik's and Perlica's lists for Mimino's slot are of round 126, before
+today's search; `efsim slot` would say who is really behind Arcane.
+
+## 2026-12-26: Round 133: one friction backlog of 16 points, a roadmap of one screen
+
+**Goal:** the paperwork of round 133, docs only: docs/friction/ held 16 files with
+107 numbered points, and docs/roadmap.md, which every agent reads first, was 51 KB
+of "one screen".
+
+**Friction.** Each point was checked against the commits and the code. 58 were done,
+most of them long ago without a word under them; 28 are carried and make 16 points
+of [the new backlog](friction/2026-12-26-backlog-after-round-133.md), for one
+change often settles several; 19 are dropped, each with its reason; one was done in
+part and one is no longer needed. The 16 files are in docs/friction-done/ with their
+outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
+them. How it was decided:
+
+- A point goes in only if it saves clearly more than it costs, or keeps a wrong number
+  from passing (the owner: complexity has to have a useful purpose). What was hit once
+  and costs a tool to prevent is dropped, not parked; nothing is parked any more.
+- The order is by worth: 1 to 9 are about numbers that can be wrong or misread without
+  a word, the first of them `with-lock --at`, which leaves a scenario's zero-energy file
+  behind and plays one start of two.
+
+**Roadmap.** Now 68 lines: what runs, ten steps in the order of the owner's focus, what
+waits for the owner. The log check on the new core is first (the finest check should
+judge the core we use, and every rule is written twice until then), then what a failed
+dodge costs and the one rule for what a stop holds, for rules come before lists and
+lists before pages. [roadmap-details.md](roadmap-details.md) went from 89 to 15 KB:
+it holds the open leads in the same order and links to the sections of
+open-problems.md for the log's own errors. What was done is out, the journal has it;
+the old text is `git show d4b2a98d:docs/roadmap-details.md`.
+
+**Problems:** the draft of `friction.ts outcomes` read the digits of dates in a From
+line that names several reports as point numbers, so the outcomes were written by hand.
+It is in no backlog: once, and the draft is read anyway.
+
+**Next:** the roadmap's steps; the backlog's points 1 and 2 are small and first.
 
 ## 2026-12-26: Round 133, A: one search from several starts that walks on
 
@@ -537,283 +654,3 @@ files read once before the first fight and without tries.rs, and the model's nam
 **Dead ends.** Keeping old means in the .forms file so that a gain over an older engine's number could still move with
 the new list: machinery for numbers that only grow older. The page's head first called the code uncommitted when only
 another page or a doc had changed; it looks at packages/, examples/ and the script now.
-
-## 2026-12-25: Round 129: Liino in Wulfgard's slot, her volley in the air, and what an attack press casts
-
-**Goal:** one unchanged list for Laevatain, Si, Liino and Ardelia lost about
-5% over round 128. Is Liino undervalued now, or was she overvalued before?
-
-**She was overvalued: the old number held a press the game doesn't allow.**
-The list on 96 seeds from 1001, DPS over 300 s:
-
-| commit | full start | empty start | both |
-|---|---|---|---|
-| c0ff2190, before | 78,063 | 70,254 | 74,159 |
-| 4cdd3d0f, an ultimate's stop holds what its own operator threw | 77,594 | 70,258 | 73,926 |
-| 7e611bbd, Yvonne's, Kay's and Zhuang Fangyi's flights | the same | the same | the same |
-| d23d3b7c, Liino's battle skill flies | 71,654 | 70,246 | 70,950 |
-| a24a95a2, her volley flies; b4067349, now | 71,635 | 70,236 | 70,935 |
-
-The loss is the full start's opening. At 6 s Si's combo stops Liino's clock on
-the first frame of her battle skill, and her ultimate started on that same
-frame. The battle skill lets no other skill in for its first 90 frames
-(cantCastSkill), but in a stop its own frame count is below 0, and the check
-reads "from frame 0" as not begun. Since d23d3b7c the ultimate waits for the
-battle skill's projectiles instead. The old code with only that check
-corrected gives 70,946: today's number. Her flights themselves cost this team
-about nothing.
-
-What a list wins back: eight small changes by hand, nothing (-1.7 to -5.0%). A
-guided search: +3.2% ± 0.3 on the same seeds (73,231), +3.4% ± 0.4 on 48
-fresh ones, by leaving out Liino's ultimate and holding Laevatain's battle
-skill while Liino's combo is lit. It gains 11.8% on the full start and loses
-5.5% on the empty one.
-
-### What changed
-
-The plan was reviewed before the code; what became of each finding is said
-with its part.
-
-**1. Liino's volley (known model error 7).** The game ends the buffs that
-launch (`…_animation_hitl` / `hitr`), and nothing in the combo's or the battle
-skill's file ends a projectile. In the logs a volley in the air comes: five
-combos and one end of her stance fell between launch and landing (2495
-44.60 s, 9c6e 46.85, a1aa 50.00, d774 97.88, d7fb 14.01; 2ca3 50.60), and 19 or
-20 hits landed after the press.
-
-- Each tick now gives her a buff `volley_launching`; 28 frames later (the
-  middle of the launches at 24 to 33) the six hits leave if it is still on. Her
-  combo and the stance's end end it. `cancelHits` is gone from both engines, the
-  compiler and the schema: she was its only user. The log check reads a tick
-  from its first hit less the trigger's delay.
-- *Finding: let the buff end with the cast (`endsWithCast`), without her combo's
-  trigger.* Not done: it would also drop the volley of a tick inside her combo,
-  when the stance resumes at the combo's frame 67. The logs have those: first
-  hits 86 to 99 frames after the combo's start, where a tick at the resume can't
-  hit before 106 (bdf2 10.87 s, 4bfc 38.90 and 124.97, 9847 99.03, a7a7 20.87).
-- A pre-fight press leaves out its delayed hits too (replayrun.ts
-  `withCastBeforeLog`): five logs had a volley in their first two seconds, from
-  a tick before the fight, that none of them shows.
-- The log check: seven volleys land that didn't before. One is in its log (2ca3
-  50.60 s, all six hits). The other six aren't: 4d60's tick is some 16 frames
-  early in the replay, 9847's log lacks the hits before the cut too, 4360's has
-  one hit of the six before it; 9c6e 29.60 s, af7c 24.50 and 8bca 68.40 are
-  unexplained. Four of the six are at her ultimate: whether a shot in the air
-  outlives her own ultimate is open for her (open-problems).
-
-**2. A channel that lets no skill start, in a stop.** The cause was wider than
-the plan's "below 0" (the review): a stop moves the running skill's start by all
-it takes at once, so its frame falls back and climbs again. A channel just begun
-let a skill in, one long over shut again. Both engines now add what the running
-stops are still to take: no field stored, exact inside a slow-down too. An
-operator's own hit-stop isn't among those; only an ultimate starts inside one,
-and of the skills with such a channel only ultimates have one
-(tests/skill-timing-data.test.ts). Alone it moves no log and no unaided fight,
-and the example teams by at most 0.08%, within their noise. Jumps and windows
-still read the fallen-back frame: known model error 9. The code review found
-that a stop also moved the jumps its skill had already taken, so it counted as
-not jumped inside the stop, both ways wrong (Ardelia's and Purrchena's ultimates
-can meet it). Leaving the jump's frame where it was mends that but lets a
-teammate attack a stop's length too early, whose pause counts from the jump
-(`lean.ts random --made-up --paths` found it, seed 242); so the jump still moves
-with the skill's start, and the frame the skill is on is read as much later as
-the stops are still to take. Both forms mend the same cells of the review's
-1,152 (46 left, all slow-downs that aren't a full stop). No log and
-no unaided fight moves with it.
-
-**3. Perlica's chain (known model error 3).** The plan's field is not needed (the
-review): no attack is free before the game keeps its next step's input
-(ComboCacheAction), which a test holds over every kit. So the chain's first next
-step holds attack 1 off from the cast on, a later choice of step from its window
-as before. Perlica alone in 60 s: 121 first attacks before, 18 chains now; every
-other operator's chain is unchanged to the frame.
-
-**4. Projectiles that landed on their launch frame.** `efsim kit-census` lists
-them; docs/kit-process.md has the step; each flight is from
-scripts/probes/timing/flight-times.ts.
-
-| kit hit | launch | flight in the logs (frames) | casts, logs | |
-|---|---|---|---|---|
-| Rossi's wolves | 230 | 12 to 13 | 34, 15 | changed |
-| Laevatain's attack 4 | 12, 19 | 3 | 86, 15 | changed |
-| Estella's battle skill | 21 | 1 | 23, 6 | within the grain, noted |
-| Wulfgard's battle shots | 6, 23 | 4, 3 | 15 and 16, 5 | within the grain, noted |
-| Ardelia's attack 3 | | at least 4 | 41, 9 | not settled |
-| Mimino's ultimate | | about 4 | 5, 3 | not settled |
-| Xaihi's attack 4 | | at least 3 | 62, 12 | not settled |
-
-The attack chains of Perlica, Gilberta, Mimino and Wulfgard can't be measured:
-every step flies, so nothing marks the cast. Akekuri, Si and Arcane have no such
-hit. Zhuang Fangyi's attack 2 stays held back. Each change alone in the log
-check: Rossi, 2 hold-outs better and none worse, their stage fights' mean error
-4.1 → 3.9%, the unaided mean −20.5 → −20.6%; Laevatain, no verdict moved,
-unaided −20.6 → −20.7%.
-
-**Parts 1 to 3 together in the log check:** one development log better, two
-worse, one mixed, one hold-out worse, the development ones by 0.1 to 0.3 points;
-every group's mean the same but the several-targets one, 3.3 → 3.2%; the unaided
-mean −20.7 → −20.6%.
-
-**The whole round against main with round 126** (f60ee752): development 1 log
-better, 2 worse, 1 mixed; hold-outs 2 better, 1 worse, their stage fights 4.1 →
-3.9%; several targets 3.3 → 3.2%, the other groups the same; the unaided mean
-−20.5 → −20.6%, mean size 20.9 → 21.1%. The example teams, both starts, 32
-seeds: Ink Melt +1.4% ± 0.6, Si-Mimino-Rossi-Akekuri +1.1% ± 0.3, the other
-three within their noise. The pages' main lists, both starts, 96 seeds from
-600001: all within 1.3% but one, **Ink Melt's fast list with Liino, 80,913 →
-77,564 (−4.1% ± 0.4)**. All of that is Laevatain's attack 4 landing 3 frames
-later: the list was tuned on one narrow loop, and now falls out of step (the
-spread over reaction delays 910 → 4,206 DPS, Si's combos 2.4 → 2.0 a minute,
-the ultimates less often inside the Stagger). A list to search again, not a
-kit's fault; the casual list with Liino is unmoved (+0.2% ± 0.5).
-
-Tests moved with a cause (three more took another list or left the flight out, for
-what they check needs a fight that shows it): tests/search.test.ts's ranking by damage alone
-finds a rotation 3% worse with its beam of 8 (the old one still totals the same,
-and the default ranking finds it); in 9c6e the replay fires one volley where it
-had made two, 3 frames apart, of one logged volley.
-
-**Found and left:** 100 kit hits are `detached` with no launch, so no cut drops
-them before they leave (known model error 8). The logs' late hits after a combo
-(0.6 to 1.2 s) look like the export's batches in a stop, which nothing here
-decides.
-
-## 2026-12-25: Round 126: every team's list again, for one ultimate at a time
-
-**Goal:** since round 124 an ultimate waits until another operator's is over.
-Every list was found when they could overlap, so no two teams could be
-compared fairly.
-
-**Done:** the six teams of docs/teams/ and the stand-ins for Mimino's and
-Wulfgard's slots have new lists; all numbers of the pages come from one
-commit, 512 seeds nothing was chosen on, today's builds. DPS over 300 s,
-both starts, before the rule → the old list under it → the new one:
-
-| Team | casual | fast (0.3 s) |
-|---|---|---|
-| Si, Gilberta, Rossi, Akekuri | 76,783 → 74,747 → 75,209 | 92,819 → 77,163 → 102,227 |
-| Typhoeus, Arcane, Liino, Kay | 72,548 → 72,199 → 74,527 | 91,015 → 87,533 → 93,452 |
-| Si, Mimino, Rossi, Akekuri | 69,146 → 67,032 → 66,791 | 82,698 → 78,082 → 88,276 |
-| Typhoeus, Arcane, Liino, Perlica | 63,499 → 63,162 → 63,162 | 79,585 → 79,226 → 79,281 |
-| Estella, Si, Akekuri, Arcane | 43,483 → 43,390 → 43,563 | 52,764 → 51,120 → 53,258 |
-| Ink Melt | 50,355 → 50,233 → 58,947 | 56,375 → 55,362 → 68,274 |
-
-**What the lists have in common.** The support's ultimate goes first and the
-damage dealer's waits for it: Gilberta's field before Rossi's, Si's before
-Laevatain's. Gilberta's precise list gained most, its field now lies over
-nearly all of Rossi's ultimate. Where ultimates chained freely before, the
-old lists let one fire into the other's stop and arrive late.
-
-**Decisions**
-
-- *Forms by hand first, then a search from the best.* A guided search from
-  the old list stayed near it; plain forms with an answer to the new rule,
-  and a walk over every small change from the best (neighbour-walk), went
-  further and ended simpler.
-- *Precise lists are judged at 0.2 to 0.5 s*, not at 0.3 s alone: some tuned
-  at 0.3 s fell apart at 0.45 s.
-- *The casual list where both do about as well.* Ink Melt keeps one list for
-  both players.
-- *Not searched again:* the Endministrator's team (replaced) and the INT
-  loadout, which plays the team's casual list.
-
-**On the way**
-
-- The owner's 5-star weapons are at full dupes and Wulfgard is P5: Star of
-  Tomorrow and Rational Farewell at 9/9/9 in the examples, a commit of its
-  own. No list lost to a small change by it (788 and 869 tried for Mimino).
-- Round 128 (what an operator has thrown stands still in their own ultimate's
-  stop) moved no list by more than 1.7%. Searched once more under it: Perlica's
-  fast list, and the four for Wulfgard's slot, each with the same walk (Rational
-  Farewell, Star of Tomorrow, Akekuri, Liino, casual and fast). Only Liino's
-  fast one gained enough to change (+3.8% at 0.3 s).
-- The 20 s rotation of Si, Laevatain, Liino and Gilberta, searched again:
-  2,364,563 against 1,487,477 for the repaired one.
-- A known error stays in the numbers (round 129: a press on the first frame of
-  a skill that forbids it, inside a combo's slow-down); the pages say how much
-  it moves. No list opens with such a press.
-- tests/slot.test.ts read the examples' lists and broke with them; it reads
-  fixed ones now.
-
-**Dead ends:** a mental timer of 20 s in Mimino's list (too much to ask of a
-player); a second casual walk for Ink Melt, no better; one more for its new
-builds, +1.4% casual but −3.5% at 0.3 s, left out.
-
-**Next:** the gear loop with these lists; `efsim slot` for the pages' other
-slots.
-
-## 2026-12-25: Round 128: why the unaided simulation refuses what players pressed
-
-**Goal:** played by its own rules, the simulation deals 21.3% less than the
-97 logged fights. Which rule refuses or delays what the game let players do?
-
-**What came out:** no single wrong rule. The refused presses, sorted by cause
-(open-problems "Round 128: which refusals cost, and why"), split into nine
-kinds of shut window, and each of the largest single losses is its own
-fight's story. Three things were wrong in the engine or the kits, and a
-stage's rule was missing:
-
-- *An ultimate's stop holds what its own operator has thrown.* A projectile
-  in the air, a bomb on its fuse went on through its caster's own
-  stop, up to two seconds early. The logs: of 151 hits due inside such a stop
-  149 come after it. In both engines; reviewed, the findings in a commit of
-  their own.
-- *Projectiles that fly.* The data has a projectile's launch and no speed, so
-  some kits landed them at launch. Measured from casts whose start something
-  else gives: Yvonne's, Kay's and Zhuang Fangyi's attack 3, Liino's battle
-  skill (her stance itself comes at the data's frame 15).
-- *Tower 22's extra Stagger* (5 for each skill hit) is read from its stage.
-
-**Numbers.** The unaided mean, all of it together: −21.3 → −20.5% (mean size
-21.9 → 20.9), 47 of 97 fights moved; the own stop alone −21.1. Most comes from
-three fights: 5082 −71.0 → −41.8% by Yvonne's flight, Tower 22's two −23.0 →
-−7.1%; Liino alone moves nothing. So the question's gap stands nearly whole.
-The log check: verified logs 82.8 → 83.7% plain, development as before (85.0% plain, mean error 1.2%, 9 logs
-better and 5 worse). **The hold-outs: plain 75.3% → 75.6%, but the mean error 2.6 →
-2.9%:** all from the stage fights (3.5 → 4.1%), with the own stop. It stays, for
-the logs decide it 149 to 2; what goes wrong there isn't known.
-Teams (32 seeds, against the base): five of five within the noise, four of them
-lower by 0.4% (± 0.3 to 0.4).
-
-**Two examples repaired** for the own stop, which cost them presses: Estella
-3,548,272 → 3,529,716, Si-Laevatain-Liino-Gilberta 2,054,729 → 1,486,642. The
-second is a hand-made timeline that lost a chain of steps, not a team that
-got weaker: it wants a new search.
-
-**How much of the 21% is a simulation's own error?** Perhaps 3 to 6 points,
-an estimate and no measurement; the rest is replaying a log (a press placed a
-few frames before our gate opens costs its fight 10 to 30 points, and all that
-follows). Team comparisons suffer from the first only.
-
-**Dead ends:**
-- Zhuang Fangyi's attack 2 flies too (58 casts, 22 frames), but the hold-outs
-  get worse by it (plain 75.3 → 74.9%, mean error 2.9 → 3.5%). 154 altered copies
-  of her development fights don't show why: totals within 0.4 points, the
-  ultimates the same. Held back on the hold-outs' word alone
-  (docs/tried/2026-12-25-zhuangfy-attack2-flight.diff).
-- Two tail rules beside the own stop, dropped with their diffs.
-- A combo trigger kept in the cooldown's last half second: +3.7 points in one half
-  of the fights, −27.0 in the other.
-- Arcane's fourth attack hits twice while Si's Inksoul is out, against the
-  skill's text, in 30 of 43 casts. Neither the time in the Inksoul nor who is
-  controlled separates them, so no kit change: in-game-tests.md "Oddities to
-  think about with the owner" 5.
-
-
-**Three checks that were right:** Liino's change had cost 8915 a press, for the
-replay recognised a press by its first hit only; it now reads what the cast
-itself gives, too. And the negative control went over its bound in 0eef: her stance's
-volley, which I had written off as unmeasurable, flies 15 frames as her waves
-do, and without that the replay missed it. It has its flight now; one already in
-the air is still dropped by her combo (open-problems "Known model errors" 7).
-Last, the double-count screen found the check trying Yvonne's talent DMG on a
-shot already flying; the kit now names the Final Strike it belongs to, as the
-game's data does.
-
-**An older fault the premerge met:** tests/slot.test.ts left its stand-in for the
-example checks in its worker, and tests/rule-searches.test.ts failed six tests
-whenever it ran there next, at the base too. It gives them back now.
-
-**A lesson:** a landing frame taken from the placement confirms itself, for the
-placement puts the cast where the kit's frame says. A flight can only be measured from
-a cast whose start something else gives.

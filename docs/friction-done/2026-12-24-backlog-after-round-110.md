@@ -507,3 +507,44 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
 Not carried here: the list (about 35 entries) is in [the backlog after round
 84](../friction-done/2026-12-22-backlog-after-round-84.md) until theme 29 checks it against the code and moves what is
 left to docs/open-problems.md.
+
+## Outcome (round 133)
+
+- 1 (Keep the built core for every checkout): done by round 114, 3ce25d38
+- 2 (Done lines for `match`, `builds` and `random`): done by round 114, db4e4c7f
+- 3 (`break` says what holds a line): done by round 114, a81d0ff9
+- 4 (Random fights that report everything): done by round 114, c02d299d
+- 5 ("The same fights as that commit", and one tool that times): done by round 114, 024439f5
+- 6 (The mutation test names the fight): done by round 114, bbbb0a33
+- 7 ("To add a feature" says all of it, and made-up kits are easier to write): done by round 114, a029ef49
+- 8 (docs/review.md gets four rules): done by round 112, 6ae9363a
+- 9 (Does any test notice?): done by round 112, 7a87708c
+- 10 (bench refuses an option it doesn't know): done by round 112, 4b673ff4
+- 11 (`which`'s test runs with the usage lines): done by round 112, ab0a72b6
+- 12 (commit-hunks takes every `--edits`): done by round 112, 178992fd
+- 13 (edit.ts takes a deleted line's newline along): done by round 112, 5667df2a
+- 14 (The entry guard's short spelling passes): done by round 112, bfb069f9
+- 15 (profile's test asks the commands): done by round 112, 2529ab3e
+- 16 (The journal's old links don't hold a document): done by round 112, d1fa890d
+- 17 (The final checks fill themselves in): done by round 112, 216f1a23
+- 18 (A timing change is asked for its quick test): done by round 127, f53ec183
+- 19 (A fight that never ends): done by round 127, 9f8d62ae
+- 20 (Snapshots of the kits or the examples alone): done by round 127, 6b95fc41
+- 21 (Tests don't pin an example's list or one seed's frame): done by round 127, b6654e75; the register of readers by round 130
+- 22 (team-ab and one variant file): done by round 127, d0add953
+- 23 (An unconfirmed search leaves what was good): dropped: a search takes minutes now, not hours, and its `.unconfirmed` list can be a start of the next one
+- 24 (One team's edits tried on its neighbours): done by round 133, 09fa2648: a neighbour's list is a start of its own
+- 25 (From a found list to one a person plays): done by round 123, 45c52bd2 (the ladder), and round 130 (`--forms`, a rule changed a line)
+- 26 (Look into a list's runs): done in part (timeline-from-list.ts writes a list's best run as a rotation); the rest dropped: `diagnose` and `--forms` answer it
+- 27 (A refused edit tries the state before a timer): dropped: one list, since searched again from several starts
+- 28 (A reading states its base rate): carried (2026-12-26-backlog-after-round-133.md point 13)
+- 29 (The accuracy list moves to open problems): dropped as a task: the list is about replaying and placing logs, which the lean core's stage 5 builds anew; docs/roadmap-details.md names it there and keeps its entries on the engine
+- 30 (One place for the standing answer): dropped: a second line to keep in step with the registry's default and the evidence beside it
+- 31 (The placement expects a hit where the engine lands it): carried (2026-12-26-backlog-after-round-133.md point 11)
+- 32 (The modifier census has one name for a stage factor): carried (2026-12-26-backlog-after-round-133.md point 8)
+- 33 (The rule or the placement?): dropped: a tool for the old log check's hidden holds, met in one round
+- 34 (Short jobs in the short lane): done by round 133, 5f24f28d: the lane that starts it sooner; the order by time waited made the waits longer
+- 35 (Who uses this attribute, and does the engine read it?): the enemy's side carried (2026-12-26-backlog-after-round-133.md point 3); the general view dropped: one question asked for it
+- 36 (A press judged ahead starts where it would later): dropped: one episode, in the engine that goes at stage 5
+- 37 (One function for a press's cooldown): dropped: the reading its probes were for is settled (round 97)
+- 38 (Tests that run one command read all of scripts/): done by round 133, 783e7e2e, f576ff67 and 74171ebe

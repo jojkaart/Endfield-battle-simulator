@@ -1386,6 +1386,7 @@ takes a fixture's path or its id, e.g. `0c14`, and operators by name):
 | How long after its event each of a kit trigger's own landings (an entity's follow-ups, harasses, lasers) lands, in the replay and in the log; the follow-ups one side has | `efsim zmdlogs followups <fixture…\|--all> --operator <op> [--trigger <re>]` (LandedHit.fired, a replay's record; takes `--kit`, `--assume`; round 19) |
 | What an ability entity (`abilityentity_…`, no file of its own in the export) does: the actions that spawn it and the skill it runs | `efsim gamedata tree <entity id>` (round 19) |
 | An enemy's tables and its stage's own text (several targets, shields, phases: read it first for a stage log), a fight's total in Max HPs | `efsim gamedata enemy <enemy id\|fixture>` (round 19: Hard 33's "They are legion") |
+| Does the engine have every factor an enemy carries from its birth (Stagger or damage taken, a shield) | `efsim gamedata enemy <enemy id\|fixture>`: "modifiers of the … buffs it has from birth", each with its loader or NOT READ (round 135) |
 | A several-targets fight's targets as spans in time: each target's first and last logged hit, its kill, its hits and who dealt them, the number shields its hits broke | `efsim zmdlogs targets <fixture>` (the check's assignment, not `replay --targets`' landing labels; round 31) |
 | The open assumptions `--assume` takes, their readings and their evidence | `efsim assumptions [<re>]` (evidence: [assumptions.md](assumptions.md)) |
 | Operator ids and weapon names of the logs | `efsim zmdlogs list --ids [--with <op>]` |

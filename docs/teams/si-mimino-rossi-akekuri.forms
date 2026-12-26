@@ -266,4 +266,6 @@ file: examples/variants/si-perlica-rossi-akekuri-precise.rules.json
 # arcane
 file: examples/variants/si-arcane-rossi-akekuri.rules.json
 # arcane-fast
+file: examples/variants/si-arcane-rossi-akekuri-precise-stronger.rules.json
+# arcane-plain
 file: examples/variants/si-arcane-rossi-akekuri-precise.rules.json

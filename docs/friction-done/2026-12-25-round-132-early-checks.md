@@ -73,3 +73,9 @@ the test asks it of `--paths`.
 - The code review found what my own tests couldn't: that lint:changed's last line said nothing for a kit alone.
 - `npm run merge -- --resolve` for the journal's conflict: seconds, nothing by hand.
 - One premerge, passed at the first try.
+
+## Outcome (round 133)
+
+- 1 (A commit of docs alone makes 88 test files run again, the core's mutations among them): done by round 132, 03838036
+- 2 (Which files failed in past premerges is kept nowhere): done by round 132, 77eb54ff
+- 3 (The made-up kits' count says nothing of what a mode is there to try): done by round 132, 791327ec

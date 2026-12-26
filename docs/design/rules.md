@@ -1137,16 +1137,15 @@ weigh a list's complexity as `--guided` does; the rows go by DPS, with the
 complexity beside it. Arcane's search in the Si team gave up 5% of the DPS for
 a list 48 points plainer, and her row plays what it began with.
 
-**Its cost:** about 45 min of one thread for the whole roster on Ink Melt (tight,
-28 rows, round 133), eight of them close to Wulfgard. Gilberta was 8.9% behind him
-after two searches and is 1.5% ahead after four. The two more searches of a
-close row take 2 to 10 min, longest for the casual player and beside Typhoeus. The
-six questions above, with 18 of their 20 rows close, went from 42 min to about two
-hours in all, so a slot with many close rows takes over an hour. It takes no lock.
-Each list found is written as it comes to `--out`; the same command again goes on from there, and a folder with
-another question's lists is refused. Lists found by other code are gone on
-with too, and the report says how many and which code; to search again,
-delete the folder.
+**Its cost** is in its usage (`efsim slot`), and what a run's searches took, by
+row, under its table. The two more searches of a close row are most of it, and
+worth it: on Ink Melt (tight) Gilberta was 8.9% behind Wulfgard after two and is
+1.5% ahead after four. It takes no lock. Each list found is written as it comes
+to `--out`, and beside it (`.search.json`) what the search began with and its
+seconds, so the same command again goes on from there without ranking a start
+twice; a folder with another question's lists is refused. Lists found by other
+code are gone on with too, played by today's, and the report says how many and
+which code; to search again, delete the folder.
 
 **A stand-in who is dropped early** saves little and costs the good ones: in
 the first pass Da Pan was 21st of 28 on Ink Melt, and is 12th at the end. So
@@ -1224,10 +1223,24 @@ wrote them. Three pieces:
   premerge prints it. Without a page's name the script plays only the pages
   that are behind.
 
-After a fill it prints the numbers whose words may no longer fit: a gain
-with another sign or on the other side of two standard errors, a share or
-gain moved by more than a point, a DPS by more than 1%. The words, the bold
-and a table's order are for whoever fills the page to put right.
+After a fill it prints what to read again; the words, the bold and a
+table's order are for whoever fills the page to put right:
+
+- the numbers whose words may no longer fit: a gain with another sign or on
+  the other side of two standard errors, a share or gain moved by more than a
+  point, a DPS by more than 1%;
+- each `file:` list that is another than at the commit that brought the
+  page's last fill, with its changed rules;
+- rows of a table that have changed places by their last marked number;
+- each `file:` list that is the same and lost over 1%: worth another search?
+  Not an ablation, nor a list at a commit.
+
+**The order of a refresh.** It starts once no open round changes the engine,
+the core or the owner's builds: each of those voids it. Then the ladder over
+the pages' lists (`rules --guided --rounds 0`), a new search where a list
+lost over 1%, the fill, and the words last. A new layout is checked by
+rendering the page with and without its comments, which must look the same
+(cmarkgfm in a virtual environment outside the repository).
 
 The check doesn't see everything: how the script itself sums runs up isn't
 in it, nor a number changed by hand, and a changed comment in the core's Rust behind code on the same line
@@ -1451,7 +1464,9 @@ objective paired: `--out` is written only when the list's worth clears twice
 its standard error (since round 123 the worth, not the gain: a list as good
 and plainer is a better one), else the list goes to `<out>.unconfirmed` and `--out`
 stays as it was; the rounds' kept lists go to `<out>.partial`, removed
-at the end.
+at the end. A search at one delay then plays both lists on those seeds at
+0.2, 0.3 and 0.45 s too (round 135): it decides nothing, and shows a list
+tuned to the delay it was found at.
 
 **The bar is the noise**: a paired difference's standard error is
 0.5–1.2% at 32 seeds (the fight is chaotic: a held ultimate moves every
@@ -2009,7 +2024,8 @@ twilights, kay-weapons, pickup-value, alloc-census) and some fifteen test
 files. No command plays a list there since round 116, so the pool of
 worker threads is gone too.
 
-**A player who anticipates, a failed dodge that costs time**: both would be
+**A player who anticipates, a failed dodge that costs time**: neither is
+built (the second [isn't worth it](failed-dodge.md), round 137). Both would be
 in the core, and a rollout goes on with copies of the fight and the player, so
 it has them without a line. Two things to mind. A press that is tried is made at once, which is
 an anticipating player's; for one who doesn't, the gain read is too high,
@@ -2667,9 +2683,12 @@ Before round 97 the Akekuri list lost −7.8% by the same change; why it is
 less now wasn't looked into.
 
 Reports flag the hard classes a list reads (corner, timer: `efsim player`,
-gear-loop's report), since dodging isn't modelled and the owner's cost of
-looking at a corner bar (a missed dodge) isn't counted: prefer a list
-without them at the same damage.
+gear-loop's report), since the owner's cost of looking at a corner bar (a
+missed dodge) isn't counted: prefer a list without them at the same
+damage. What it is worth: 2 s on the ground once a minute costs about 2%
+of a team's DPS, 3 to 4% where Laevatain is controlled
+([failed-dodge.md](failed-dodge.md)), so a rule that costs one dodge a
+minute has to gain more than that.
 
 **A press timed by a ring** (round 89; KitSkill.pressRing, buttons.ts
 `pressRing`). The game closes a ring on Rossi's sequence 2 icon

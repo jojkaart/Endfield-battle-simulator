@@ -39,3 +39,8 @@ worktree-agent-a91329a6655ec7c8f, base 4ab95d65.
 - **Weight:** 2
 - **Why it helps:** the searches keep adding such openers, and a reader takes
   the gain for play.
+
+## Outcome (round 133)
+
+- 1 (Making a found list plain is hand work, and it is what won): done by round 123, 45c52bd2: the ladder
+- 2 (Sustained DPS and an opener that can't start): done by round 123, 870aa994: every DPS is the whole fight's, so an opener that waits costs what it costs

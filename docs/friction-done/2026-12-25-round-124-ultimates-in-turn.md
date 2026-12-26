@@ -150,3 +150,12 @@ listed globs aren't fetched, and a side's data line names them.
   search test came from the rule and not from the search.
 - The lead's reviews: the table with "can't tell" and "fits, if" in it, and
   the question behind it, are what brought the wrong chains to light.
+
+## Outcome (round 133)
+
+- 1 (Whether two ultimates fit one after the other was worked out by hand, pair by pair): dropped: how a log's ultimates are placed, no simulation reads it; the open pairs stand in docs/open-problems.md
+- 2 (Three of six premerges failed, each after 18 to 26 minutes): done by round 127, f53ec183, and round 132, 0fad5859
+- 3 (The unaided simulation doesn't say when the log's own placement breaks the rule it applies): carried (2026-12-26-backlog-after-round-133.md point 12)
+- 4 (Numbers written into the docs go stale within the same round): done by round 130: the pages' numbers are written by script; the roadmap names no DPS since this round
+- 5 (A timing change can't be committed until `--expect` guesses the right words): done by round 127, bcff6b7a and 6b95fc41
+- 6 (The answer cache's key doesn't see a data file fetched later): done by round 127, aa1c9e6d

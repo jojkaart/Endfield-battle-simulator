@@ -188,3 +188,14 @@ Closed by round 130: a marker of point 1 (`<!--ink-melt 60s-->`), compared by `-
   gain had to be guessed.
 - `premerge --preflight` said that no log snapshots were due; one premerge, passed.
 - The lead's early word on round 128, and the hand-back after two teams.
+
+## Outcome (round 133)
+
+- 1 (A team page is filled in by hand, and a changed rule or build fills it in again): done by round 130: scripts/team-pages.ts
+- 2 (Rule runs are played again although nothing they read has changed): dropped by round 130, counted: under half the replays would be spared
+- 3 (The lists were searched while the rules they are searched for still moved): the order carried (2026-12-26-backlog-after-round-133.md point 13); the rest dropped: the lead's briefs give the order now, and a sub-agent isn't left waiting for a merge
+- 4 (The searches start too near the old list; hand forms were the way out): done by round 130 (`--forms`) and round 133, 09fa2648 (several starts)
+- 5 (A fast player's list tuned to 0.3 s): done by round 133, 09fa2648 (`--reaction` with several delays), but the last lines at other delays: carried (2026-12-26-backlog-after-round-133.md point 9)
+- 6 (One build stands in many files): carried (2026-12-26-backlog-after-round-133.md point 7); the test alone, no new form of scenario file
+- 7 (A test read the example lists that searches replace): done by round 130: tests/example-list-readers.test.ts
+- 8 (A page's 60 s total goes stale unseen): done by round 130: a marker of the pages' script

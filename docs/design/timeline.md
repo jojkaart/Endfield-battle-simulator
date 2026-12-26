@@ -656,7 +656,8 @@ counted with them until round 124, are Ember's guard beside a Knock Down).
 target, never a perfect dodge (options.dodge stays off). The logs agree for
 the one kit they can judge: each of Ember's 8 combos in 04d4 comes 1.8 to
 2.7 s after a listed start of her ATK talent, which only a hit taken
-gives, so its players took the hit that lights her combo. Whether a
+gives, so its players took the hit that lights her combo. What a hit costs
+the controlled operator isn't counted: [failed-dodge.md](failed-dodge.md). Whether a
 perfect dodge would light it too is in-game test 53 (the engine's
 assumption: it doesn't). A shield's bash or block (Snowshine, Catcher,
 Purrchena, Ember's guard) is the defence itself: the attack meets the

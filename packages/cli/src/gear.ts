@@ -8,6 +8,7 @@
 import { apply, attrLabel, computeStats, createContext, EngineError, init, searchBeams, simulate, totalAt, type Build, type GameData, type TimelineContext, type TimelineScenario, type TimelineState } from "@efsim/engine";
 import { modePair } from "./edge.ts";
 import { num, table } from "./format.ts";
+import { teamOperator } from "./rules.ts";
 import { readLogFixture } from "@efsim/logs";
 
 /** Where a candidate loadout comes from. */
@@ -60,14 +61,15 @@ function byTeamCount(x: LogLoadout, y: LogLoadout): number {
   return y.total - x.total;
 }
 
-/** A candidates file: loadouts given by hand, each with what to cite. */
+/** A candidates file: loadouts given by hand, each with what to cite; `operator`: a name or an ID. */
 export interface GearCandidatesFile {
   readonly candidates: readonly { readonly operator: string; readonly gear: readonly string[]; readonly source: string }[];
 }
 
 /**
  * Each varied operator's candidates: its gear in the scenario, the logs' loadouts seen at least `minCount` times (at
- * most `top`, most teammates first), and the file's. A loadout from several places is one candidate with every source.
+ * most `top`, most teammates first), and the file's (an operator there who isn't in the team is refused: a loadout left
+ * out without a word read as one the search had tried). A loadout from several places is one candidate with every source.
  */
 export function gearCandidates(
   data: GameData,
@@ -75,6 +77,7 @@ export function gearCandidates(
   options: { readonly files: readonly string[]; readonly extra?: GearCandidatesFile; readonly minCount?: number; readonly top?: number },
 ): Map<string, GearCandidate[]> {
   const ops = scenario.team.map((b) => b.operator);
+  const given = (options.extra?.candidates ?? []).map((c) => ({ ...c, operator: teamOperator(data, ops, c.operator) }));
   const out = new Map<string, GearCandidate[]>();
   for (const b of scenario.team) {
     const list: { gear: string[]; sources: GearSource[]; logs?: GearCandidate["logs"] }[] = [];
@@ -98,7 +101,7 @@ export function gearCandidates(
       const l = seen.find((x) => key(x.gear) === key(e.gear));
       if (l) e.logs = { total: l.total, byTeammates: l.byTeammates };
     }
-    for (const c of options.extra?.candidates ?? []) if (c.operator === b.operator) add(c.gear, { kind: "file", label: c.source });
+    for (const c of given) if (c.operator === b.operator) add(c.gear, { kind: "file", label: c.source });
     out.set(b.operator, list.map((e) => ({ operator: b.operator, gear: e.gear, sources: e.sources, ...(e.logs ? { logs: e.logs } : {}) })));
   }
   return out;

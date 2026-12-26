@@ -3,9 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { atJsonPath, buffCreators, curveView, dataTree, eventHandlers, findActions, formatFound, formatHandlers, formatTargetedDilations, gamedataTree, parseJsonPath, renderTree, shortType, targetedDilations, whoMentions } from "../packages/cli/src/gamedata.ts";
 import { deadKitBuffs } from "../packages/cli/src/commands/kit-census.ts";
-import { actionsOfType, buffActions, dilationCurve, loadGameData } from "@efsim/data";
+import { actionsOfType, buffActions, dilationCurve, loadEnemyAliases, loadGameData, type EnemyAlias } from "@efsim/data";
 import type { GameData } from "@efsim/engine";
-import { enemyView, fillParams, stageBuffCandidates, stagesView } from "../packages/cli/src/enemyview.ts";
+import { enemyModifierLines, enemyView, fillParams, stageBuffCandidates, stagesView } from "../packages/cli/src/enemyview.ts";
 import { textView } from "../packages/cli/src/textview.ts";
 import gamedataCommand from "../packages/cli/src/commands/gamedata.ts";
 
@@ -55,6 +55,27 @@ describe("gamedata enemy and an ability entity's tree", () => {
     expect(v).toMatch(/^indie_battletower021_ex "[^"]+": atb -0\.3\n {4}- SP Regen Rate: −30% \[atb -0\.3\]\.$/m);
     expect(v).toMatch(/^indie_battletower025_ex "[^"]+": dmg 0\.5, cd 0\.04, max_stack 40, atb 10$/m);
     expect(v).not.toMatch(/atb_max/);
+  });
+
+  // Round 135: Hard 11's boss takes a fifth of the Stagger outside its phase, and the view had said nothing of it.
+  it("follows the buffs an enemy has from birth, and says of each modifier which loader reads it, or that none does", () => {
+    const aliases = loadEnemyAliases("rmxlinux");
+    const of = (id: string) => enemyModifierLines(aliases[id] as EnemyAlias, data.enemies[id]).join("\n");
+    const calm = "buff_eny_0090_wgabyss_State_Normal_hdg010 (by buff_eny_0090_wgabyss_State_Normal): PoiseDamageTakenScalar 0.2 in formulaItem 4";
+    const hard11 = enemyView(data, "c6d8");
+    expect(hard11).toContain("buff_eny_0091_wgshoal_hdg010 (born): PoiseRecTimeScalar 0.8 in formulaItem 1: read (loadBornStaggerScales)");
+    expect(hard11).toContain(`${calm}: read (loadBreakPhases, outside its phase)`);
+    expect(hard11).not.toMatch(/: NOT READ$/m);
+    // The story's variant has the same passive skill and no phase that any loader reads.
+    expect(of("eny_0090_wgabyss")).toContain(`${calm}: NOT READ`);
+    // A value its creator may set, and factors on the damage; a number shield only where one is read.
+    expect(of("eny_0120_klbear_cc")).toMatch(/buff_eny_0120_klbear_angry_fx \(by [^)]*\): ATK 0\.1 \[ratio_atk, its default\] in formulaItem 1: NOT READ/);
+    expect(of("eny_0120_klbear_cc")).toContain("buff_eny_0120_klbear_skill06 (by buff_eny_0120_klbear_born_cc): damage taken -0.9 [ratio_damagetaken, its default] in ProdCalcZone, on a condition: NOT READ");
+    expect(of("eny_0127_bigents")).toMatch(/buff_common_eny_numshield \(by [^)]*\): damage taken -9999 in ProdCalcZone: read \(the number shield above\)/);
+    expect(of("eny_0128_babyents")).toMatch(/buff_common_eny_numshield \(by [^)]*\): damage taken -9999 in ProdCalcZone: NOT READ/);
+    // What isn't fetched is said, never taken for nothing.
+    expect(of("eny_0120_klbear_tower015")).toContain("not known, not fetched: buff_eny_klcommon_mech");
+    expect(of("eny_0075_lbroshan_tower024")).toContain("what a passive one gives (SkillData eny_0075_lbroshan_*)");
   });
 
   it("marks the stages that only list the enemy's template, at other levels, as not the fight's", () => {

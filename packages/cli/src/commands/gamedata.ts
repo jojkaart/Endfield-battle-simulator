@@ -57,7 +57,9 @@ const gamedataCommand: Command = command({
                                           or its template with the stage's English name, description and features
                                           (I18nTextTable_EN: several targets, shields, phases are written there),
                                           the files naming it; a fixture adds its logged total ÷ Max HP; a stage
-                                          with params, its candidate buffs by their blackboard keys (an inference)
+                                          with params, its candidate buffs by their blackboard keys (an inference);
+                                          each modifier of the buffs it has from birth (its passive skills' too) with
+                                          the loader that reads it, or NOT READ
   efsim gamedata stages --params <key|text>  Every stage whose paramList has that key or whose features name the
                                           text: its params (the keys the project reads marked) and those feature
                                           lines with the values filled in (Tower 21's atb against Tower 25's)
