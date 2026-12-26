@@ -1125,6 +1125,8 @@ those over 5% from four to two. Which searches a row gets was settled on Ink
 Melt, but for one thing: simple lists among the starts of the first two
 searches, tried first, left Gilberta 15.5% short in the Si team (tight),
 so they have a search of their own. The Typhoeus team's rows chose nothing.
+Four rows were over 10% behind and got no more searches: Perlica in the Typhoeus
+team, Arcane and Pogranichnik in the Si team (tight).
 
 So the margin doesn't cover every row, and a gap of 5 to 8% can still be the
 luck of a search. A row that matters and stands within 10% is worth a search of
@@ -1135,9 +1137,9 @@ a list 48 points plainer, and her row plays what it began with.
 
 **Its cost:** 36 min of one thread for the whole roster on Ink Melt (tight, 28
 rows, round 133), four of them close to the best. The two more searches of a
-close row took 2 to 5 min in five of the six questions above, and 7 min in the
-last (the Si team, casual); the 20 rows, all of them close, went from 42 to 121 min
-in all. So a slot with many close rows takes over an hour. It takes no lock. Each list found is written as it comes to
+close row took 2 to 10 min of the six questions above (2 to 4 on Ink Melt and the
+Si team for the tight player, 7 on the Si team for the casual one, 6 and 10 for
+Kay); with 16 of the 20 rows close they went from 42 to 121 min in all. So a slot with many close rows takes over an hour. It takes no lock. Each list found is written as it comes to
 `--out`; the same command again goes on from there, and a folder with
 another question's lists is refused. Lists found by other code are gone on
 with too, and the report says how many and which code; to search again,

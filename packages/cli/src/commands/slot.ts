@@ -19,7 +19,7 @@ export default command({
                                           of the best by then two more, from the simple lists of the team and from the
                                           best list they have. Each is played on fresh seeds; who is ahead, who is
                                           behind, and where that can't be told (docs/design/rules.md "Who fits this
-                                          slot"). A minute or two per operator, and two to seven more for those, in one
+                                          slot"). A minute or two per operator, and two to ten more for those, in one
                                           thread, without the lock: the whole roster takes most of an hour, more where many
                                           are close. A run that was stopped goes on where it was
                 [--with <operator>]       Only this one (repeatable), beside the operator as they are and nobody
