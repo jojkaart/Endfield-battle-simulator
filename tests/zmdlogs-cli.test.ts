@@ -36,8 +36,8 @@ describe("zmdlogs --assume", () => {
     const data = loadGameData();
     const fx = readDevFixture("db87");
     const start = (assume?: Record<string, string>) => castsRecords(data, fx, { from: 40500, to: 42200, ...(assume ? { assume } : {}) }).records.find((r) => r.kind === "CAST" && r.skill.includes("normal_skill_during_ult"))?.t;
-    // db87's Laevatain press (logged 40.78 s): held by Si's combo under `6f`, as the replay places it.
-    expect(Math.round(start() ?? 0)).toBe(41035);
+    // db87's Laevatain press (logged 40.78 s): before Si's combo of 40.90 s only with the longer hold of `6f`.
+    expect(Math.round(start() ?? 0)).toBe(41569);
     expect(start({ "combo-operator-hold": "6f" })).toBeLessThan(40900);
     const r = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "zmdlogs", "casts", "db87", "--assume", "hidden-holds=none"], { cwd: ROOT, encoding: "utf8" });
     expect(r.status).not.toBe(0);
