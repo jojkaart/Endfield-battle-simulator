@@ -1,0 +1,17 @@
+{
+  "$schema": "../../schemas/rules.schema.json",
+  "description": "Laevatain, Si, Arcane, Ardelia: Ink Melt with Arcane in Wulfgard's place, for the casual player (docs/teams/ink-melt.md \"Is Wulfgard replaceable?\"). efsim slot, 2026-12-26: Wulfgard's casual list with Arcane's presses in place of his. The numbers are on the page. The example checks pass.",
+  "opener": [],
+  "rules": [
+    {"when": {"combo": "Ardelia"}, "do": {"operator": "Ardelia", "cast": "combo"}},
+    {"when": {"status": "corrosion"}, "do": {"operator": "Ardelia", "cast": "battle"}},
+    {"when": {"all": [{"ultimate": "Si"}, {"ultimate": "Laevatain"}]}, "do": [{"operator": "Si", "cast": "ultimate"}, {"operator": "Laevatain", "cast": "ultimate"}]},
+    {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
+    {"when": {"sp": {"atLeast": 200}}, "do": {"operator": "Laevatain", "cast": "battle"}},
+    {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Si", "cast": "battle", "shows": "Battle skill (Artful Intent)"}},
+    {"when": {"combo": "Laevatain"}, "do": {"operator": "Laevatain", "cast": "combo"}},
+    {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
+    {"when": {"all": [{"not": {"status": "combustion"}}, {"infliction": {"element": "heat"}}]}, "do": [{"operator": "Laevatain", "cast": "battle"}, {"operator": "Laevatain", "cast": "combo"}]},
+    {"when": {"combo": "Arcane"}, "do": {"operator": "Arcane", "cast": "combo"}}
+  ]
+}
