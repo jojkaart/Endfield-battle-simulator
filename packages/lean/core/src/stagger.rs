@@ -1,7 +1,7 @@
 //! The enemy's Stagger bar.
 
 use crate::model::EnemyRules;
-use crate::time::{Frame, Hold, next_after};
+use crate::time::{Frame, Hold, NEVER, next_after};
 use serde::Serialize;
 
 #[derive(Clone, Serialize)]
@@ -12,6 +12,8 @@ pub struct Stagger {
     staggered_until: Option<Frame>,
     /// Each Stagger can be finished once.
     finished: bool,
+    /// Somebody watches the fight and says when the bar breaks and is full again: no hit empties it.
+    watched: bool,
 }
 
 /// What a hit did to the bar.
@@ -23,7 +25,24 @@ pub struct Blow {
 
 impl Stagger {
     pub fn new(rules: &EnemyRules) -> Stagger {
-        Stagger { bar: rules.stagger_bar, staggered_until: None, finished: false }
+        Stagger { bar: rules.stagger_bar, staggered_until: None, finished: false, watched: false }
+    }
+
+    pub fn watch(&mut self) {
+        self.watched = true;
+    }
+
+    /// The bar was seen to break, and the Stagger lasts until it is seen to be over.
+    pub fn break_down(&mut self) {
+        self.bar = 0.0;
+        self.finished = false;
+        self.staggered_until = Some(NEVER);
+    }
+
+    /// The bar is full.
+    pub fn calm(&mut self, rules: &EnemyRules) {
+        self.bar = rules.stagger_bar;
+        self.staggered_until = None;
     }
 
     pub fn staggered(&self, now: Frame) -> bool {
@@ -56,7 +75,7 @@ impl Stagger {
         let before = if self.staggered_until.is_some() { rules.stagger_bar } else { self.bar };
         self.bar = (before - amount).max(0.0);
         self.finished = false;
-        let broke = self.bar == 0.0;
+        let broke = self.bar == 0.0 && !self.watched;
         self.staggered_until = broke.then_some(now + rules.staggered_frames);
         let passed = rules.stagger_nodes.iter().filter(|&&node| before > node && self.bar <= node);
         Blow { nodes: passed.count(), taken: before - self.bar, broke }

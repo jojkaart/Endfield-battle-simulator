@@ -73,6 +73,8 @@ pub enum Happened {
     StackChanged(StackId),
     StaggerNode,
     Staggered,
+    /// Somebody walked onto what a kit left on the ground: only a watched fight tells, and the one trigger it is for.
+    Touched,
     Vulnerable {
         before: i32,
     },
@@ -223,6 +225,7 @@ pub fn listeners<'a>(model: &'a Model, event: &Event) -> &'a [TriggerId] {
         Happened::StackChanged(stack) => &heard.stack_changed[stack.0],
         Happened::StaggerNode => &heard.stagger_node[by],
         Happened::Staggered => &heard.staggered[by],
+        Happened::Touched => &[],
         Happened::Vulnerable { before } => &heard.vulnerable[before as usize].of(event.count)[by],
     }
 }

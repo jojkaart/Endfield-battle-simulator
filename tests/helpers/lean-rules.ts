@@ -1,7 +1,7 @@
 // Made-up kits (scripts/lean-kits.ts) for a rule's test (tests/lean-rules.test.ts, tests/lean-player.test.ts), played by
 // the lean core and by the engine: both must come to the same landings and state.
 import { FPS, PLAYER_PROFILES, playRules, type CueClass, type CueDelay, type PlayerProfile, type PolicyRule, type PolicyStep, type RuleList } from "@efsim/engine";
-import { ComparedFight, compileRules, energyAtStart, type Player } from "@efsim/lean";
+import { ComparedFight, LeanCore, compileFight, compileRules, energyAtStart, type Names, type Player, type Report, type Seen, type Watched } from "@efsim/lean";
 import { expect } from "vitest";
 import { IDS, fightOf, playBoth, type Kit, type More, type Name, type Presses } from "../../scripts/lean-kits.ts";
 
@@ -34,11 +34,59 @@ export function play(kits: Partial<Record<Name, Kit>>, presses: Presses, more: M
   const { model, by, energy, names, report, problems } = playBoth(kits, presses, more);
   madeUpFights.push({ test: testNow(), model, by, energy });
   expect(problems).toEqual([]);
-  const landed = (report.statistics.record?.landings ?? []).map(({ frame, source, damage }): Landed => {
+  return { landed: landedOf(report, names), state: report.endState as EndState };
+}
+
+function landedOf({ statistics }: Report, names: Names): Landed[] {
+  return (statistics.record?.landings ?? []).map(({ frame, source, damage }): Landed => {
     const what = "hit" in source ? hitName(names.hits[source.hit]) : statusName(names.classes[source.status]);
     return [frame, what, Number((damage / UNIT).toFixed(4))];
   });
-  return { landed, state: report.endState as EndState };
+}
+
+/** What was seen of a fight of made-up kits: a skill as "a.strike", a hit by its place in the skill, a trigger as "a.lights". */
+export interface SeenKits {
+  readonly cast: (skill: string, more?: { readonly byItself?: boolean; readonly jumps?: readonly (readonly [from: number, to: number])[]; readonly hits?: readonly SeenHitOf[] }) => Seen;
+  readonly chose: (trigger: string, ...options: number[]) => Seen;
+  readonly control: (operator: Name) => Seen;
+  readonly end: (operator: Name) => Seen;
+  readonly staggered: (by: Name) => Seen;
+  readonly touched: (trigger: string) => Seen;
+}
+
+/** The hit's place in its skill, from 1. */
+export type SeenHitOf = readonly [hit: number, frame: number, seen?: { readonly nth?: number; readonly crit?: boolean; readonly place?: number }];
+
+/** The core alone plays what was seen of a fight: the engine has no such player. */
+export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => readonly Watched[], more: More = {}): { readonly landed: Landed[]; readonly state: EndState } {
+  const { data, scenario } = fightOf(kits, more);
+  const { model, names } = compileFight(data, scenario, { watched: true });
+  const operator = (name: string) => names.operators.indexOf(IDS[name as Name]);
+  const trigger = (id: string) => names.triggers.findIndex((x) => x.owner === IDS[id.slice(0, 1) as Name] && x.id === id.slice(2));
+  const by: Player = {
+    watched: seen({
+      cast: (skill, { byItself = false, jumps, hits = [] } = {}) => ({
+        cast: {
+          skill: names.skills.findIndex((x) => x.id === skill),
+          byItself,
+          jumps: jumps?.map(([from, to]) => ({ from, to })) ?? null,
+          // A hit whose damage comes later is two of the core's; the cast has the one.
+          hits: hits.flatMap(([hit, frame, { nth = 0, crit, place } = {}]) =>
+            names.hits.flatMap((x, i) => (x.skillId === skill && x.hitId === String(hit) ? [{ hit: i, nth, frame, seen: { crit: crit ?? null, place: place ?? null } }] : [])),
+          ),
+        },
+      }),
+      chose: (id, ...options) => ({ chose: { trigger: trigger(id), options } }),
+      control: (name) => ({ control: operator(name) }),
+      end: (name) => ({ end: operator(name) }),
+      staggered: (name) => ({ staggered: operator(name) }),
+      touched: (id) => ({ touched: trigger(id) }),
+    }),
+  };
+  const energy = energyAtStart(names, scenario);
+  madeUpFights.push({ test: testNow(), model, by, energy });
+  const report = new LeanCore(model, "checked").playOne(1, by, { energy, record: true, endState: true });
+  return { landed: landedOf(report, names), state: report.endState as EndState };
 }
 
 /**

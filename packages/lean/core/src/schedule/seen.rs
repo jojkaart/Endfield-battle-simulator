@@ -1,0 +1,69 @@
+//! The hits of a watched fight whose frame is known (watched.rs).
+
+use super::{Coming, Entry, OfCast, Schedule, Step};
+use crate::ids::{CastId, HitId};
+use crate::time::Frame;
+use serde::{Deserialize, Serialize};
+
+/// What a watched fight says of a hit whose frame it knows: nothing moves it from there or keeps it from coming.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Seen {
+    /// None: chance decides.
+    pub crit: Option<bool>,
+    /// Its place among the hits of its frame, where that is known.
+    pub place: Option<usize>,
+}
+
+/// A hit of a cast on the frame it was seen.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct SeenHit {
+    pub hit: HitId,
+    /// Of the landings that hit has in the cast, by their time.
+    pub nth: usize,
+    pub frame: Frame,
+    pub seen: Seen,
+}
+
+/// Two ways through a skill land the same hit so close to the same moment.
+const ALIKE: Frame = 2;
+
+impl Schedule {
+    /// Puts hits of a cast that has just begun on the frames they were seen. The frame of the skill the last of them
+    /// leaves it, if any was: the cast has come to that one.
+    pub fn put(&mut self, cast: CastId, now: Frame, hits: &[SeenHit]) -> Option<Frame> {
+        let mut last = None;
+        // Which each is, before any is moved.
+        let found: Vec<_> = hits.iter().filter_map(|hit| Some((self.number_of(cast, hit)?, hit))).collect();
+        for (number, SeenHit { frame, seen, .. }) in found {
+            assert!(*frame >= now, "a hit is seen on frame {frame}, before its cast on {now}");
+            let entry = self.entries.iter_mut().find(|x| x.number == number).expect("a hit found before");
+            if let Coming::Hit(coming) = &mut entry.due.what {
+                coming.seen = Some(*seen);
+            }
+            entry.due.frame = *frame;
+            last = last.max(entry.due.cast.map(|of| of.leaves - now));
+            entry.due.cast = Some(OfCast { cast, leaves: now });
+            entry.order = seen.place.unwrap_or(entry.order);
+        }
+        self.sort();
+        last
+    }
+
+    /// The hit of a cast that was seen: one on frames the cast skips is the one that comes at the same moment after the
+    /// jump.
+    fn number_of(&self, cast: CastId, seen: &SeenHit) -> Option<usize> {
+        let hits = || self.entries.iter().rev().filter(|x| x.step == Step::Hit && x.of_cast(cast).is_some());
+        let is = |x: &&Entry| matches!(x.due.what, Coming::Hit(coming) if coming.hit == seen.hit);
+        let named = hits().filter(is).nth(seen.nth)?;
+        let leaves = named.due.cast?.leaves;
+        let mut jumps = self.of_cast(cast).filter_map(|(_, due)| {
+            let Coming::Jump(skip) = due.what else { return None };
+            (due.frame < leaves && leaves < due.frame + skip.length()).then_some(skip.length())
+        });
+        let Some(length) = jumps.next() else { return Some(named.number) };
+        let off = |x: &&Entry| (x.due.frame - named.due.frame - length).abs();
+        Some(hits().filter(|x| off(x) <= ALIKE).min_by_key(off).unwrap_or(named).number)
+    }
+}

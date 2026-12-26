@@ -49,10 +49,13 @@ export class Team {
   readonly triggers: readonly Owned<KitTrigger>[];
   /** By operator, every action of their triggers. */
   readonly actions: readonly (readonly TriggerAction[])[];
+  /** Whether somebody says what happened in the fight (compile.ts). */
+  readonly watched: boolean;
   private readonly skillsBy: readonly (readonly number[])[];
 
-  constructor(ctx: TimelineContext, gaps: Gaps) {
+  constructor(ctx: TimelineContext, gaps: Gaps, watched: boolean) {
     this.ctx = ctx;
+    this.watched = watched;
     this.data = ctx.data;
     this.gaps = gaps;
     this.builds = ctx.scenario.team;
@@ -69,7 +72,8 @@ export class Team {
     this.stacks = this.owned((kit) => kit.stacks);
     const actions = this.actions.flat();
     const hits = [...this.skills.flatMap(({ part }) => part.hits), ...hitsOf(actions)];
-    this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => CAUSED[on.event]?.({ hits, actions }) ?? true));
+    const isCaused = (event: TriggerOn["event"]) => (watched && event === "pickup") || (CAUSED[event]?.({ hits, actions }) ?? true);
+    this.triggers = this.owned((kit) => kit.triggers.filter(({ on }) => isCaused(on.event)));
   }
 
   private owned<T>(parts: (kit: OperatorKit) => readonly T[]): Owned<T>[] {

@@ -1,7 +1,7 @@
 //! Triggers: who acts on an event, and what they do then. A trigger's hit can land inside its event (landing.rs), which
 //! sets off triggers again, as a status's damage does (status_damage.rs): the one circle between files.
 
-use crate::acting::Skip;
+use crate::acting::{Acting, Skip};
 use crate::casts::{cast, end_running, jump};
 use crate::conditions::{Moment, amount, met};
 use crate::events::{Event, Happened, Origin, Phase, listeners};
@@ -48,11 +48,26 @@ pub fn act_on(model: &Model, fight: &mut Fight, events: Range<usize>, phase: Pha
 
 /// Casts a skill (casts.rs) and lets the triggers act on it.
 pub fn cast_skill(model: &Model, fight: &mut Fight, id: SkillId, by_itself: bool) {
-    let skill = &model.skills[id.0];
     let start = fight.events.end();
-    let cast = cast(model, fight, id, by_itself);
+    let cast = cast(model, fight, id, by_itself, None);
+    hear_cast(model, fight, id, cast, start);
+}
+
+/// Lets the triggers act on a cast that has just begun, whose events are those since `start`.
+pub fn hear_cast(model: &Model, fight: &mut Fight, id: SkillId, cast: CastId, start: usize) {
+    let skill = &model.skills[id.0];
     hear_new(model, fight, start, Some(Origin { operator: skill.operator, kind: skill.kind, cast: Some(cast) }));
     fight.let_go_of_buffs(model);
+}
+
+/// A trigger acts on something that a watched fight alone tells, if it does at all.
+pub fn touch(model: &Model, fight: &mut Fight, id: TriggerId) {
+    let event = Event { operator: fight.acts.controlled(), count: 1, what: Happened::Touched };
+    let holds = met(model, fight, model.triggers[id.0].condition.as_ref(), Moment::of(&event));
+    if holds && starts(model, fight, id, event.operator, None) {
+        act_or_wait(model, fight, id, event, None);
+    }
+    hear_new(model, fight, 0, None);
 }
 
 /// `phase` None: every trigger, whatever its phase.
@@ -151,11 +166,11 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
             apply_each(model, fight, applications, Origin { operator: owner, kind, cast: None }, moment);
         }
         Deed::Cast(skill) => {
-            cast(model, fight, *skill, false);
+            cast(model, fight, *skill, false, None);
         }
         Deed::ChangeCooldowns(change) => change_cooldowns(model, fight, change, *moment),
         Deed::Choose(choices) => {
-            if let Some(choice) = choose(model, fight, choices, *moment) {
+            if let Some(choice) = choose(model, fight, trigger, choices, *moment) {
                 act_all(model, fight, &choice.actions, cause, moment);
             }
         }
@@ -188,7 +203,16 @@ fn act_once(model: &Model, fight: &mut Fight, deed: &Deed, cause: Cause, moment:
 
 /// One of them by chance, each as often as its weight says. A number is drawn whatever they weigh, so that the draws
 /// after it don't depend on them.
-fn choose<'a>(model: &Model, fight: &mut Fight, choices: &'a [Choice], moment: Moment) -> Option<&'a Choice> {
+fn choose<'a>(
+    model: &Model,
+    fight: &mut Fight,
+    trigger: TriggerId,
+    choices: &'a [Choice],
+    moment: Moment,
+) -> Option<&'a Choice> {
+    if let Some(seen) = fight.choice_seen(trigger) {
+        return choices.get(seen);
+    }
     let weights: Vec<f64> = choices.iter().map(|choice| amount(model, fight, &choice.weight, moment)).collect();
     let mut left = fight.chances.draw() * weights.iter().sum::<f64>();
     let mut chosen = None;
@@ -205,7 +229,8 @@ fn choose<'a>(model: &Model, fight: &mut Fight, choices: &'a [Choice], moment: M
 /// The running skill goes on at another of its frames, from any frame of a part of it.
 fn jump_now(model: &Model, fight: &mut Fight, taken: &JumpNow) {
     let operator = model.skills[taken.skill.0].operator;
-    let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.skill == taken.skill) else { return };
+    let goes_on = |acting: &&Acting| acting.skill == taken.skill && !acting.keeps_to_path;
+    let Some(&acting) = fight.acts.running(operator).filter(goes_on) else { return };
     let playing = fight.skill_frame(model, &acting);
     if taken.from <= playing && playing < taken.until && playing < taken.to {
         jump(model, fight, operator, acting.cast, Skip { from: playing, to: taken.to });
@@ -258,6 +283,7 @@ fn coming_hit(model: &Model, fight: &Fight, triggered: &TriggeredHit, event: Eve
         brings_sp_of: None,
         read,
         not_raised_by: None,
+        seen: None,
     };
     let Happened::BuffTick { buff, at_its_start, atk_of_last_tick } = event.what else { return hit };
     let not_raised_by = at_its_start.then_some((buff, fight.now));
@@ -269,7 +295,8 @@ fn coming_hit(model: &Model, fight: &Fight, triggered: &TriggeredHit, event: Eve
 fn judge_jump(model: &Model, fight: &mut Fight, skill: SkillId, jump: usize, moment: Moment) {
     let operator = model.skills[skill.0].operator;
     let jump = &model.skills[skill.0].jumps[jump];
-    let Some(&acting) = fight.acts.running(operator).filter(|acting| acting.skill == skill) else { return };
+    let goes_on = |acting: &&Acting| acting.skill == skill && !acting.keeps_to_path;
+    let Some(&acting) = fight.acts.running(operator).filter(goes_on) else { return };
     if fight.skill_frame(model, &acting) >= jump.at {
         return;
     }

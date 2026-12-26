@@ -4,6 +4,7 @@ use crate::acting::{Acting, Acts};
 use crate::attacks::EnemyAttacks;
 use crate::buffs::Buffs;
 use crate::events::Events;
+use crate::ids::TriggerId;
 use crate::limits::Limits;
 use crate::model::Model;
 use crate::random::{CHANCES, CRITS, Random};
@@ -39,6 +40,10 @@ pub struct Fight {
     pub crits: Random,
     /// For what a kit's trigger leaves to chance: the crits stay the same whatever a kit draws.
     pub chances: Random,
+    /// What was seen instead: the options some triggers take next, one after the other.
+    pub choices: Vec<(TriggerId, usize)>,
+    /// Of the enemy's whole: only a watched fight says when it is less.
+    pub enemy_hp: f64,
     #[serde(skip)]
     pub events: Events,
     /// What happened so far; no rule reads it.
@@ -67,9 +72,17 @@ impl Fight {
             limits: Limits::new(),
             crits: Random::new(seed, CRITS),
             chances: Random::new(seed, CHANCES),
+            choices: Vec::new(),
+            enemy_hp: 1.0,
             events: Events::default(),
             statistics,
         }
+    }
+
+    /// The option a trigger takes, where it was seen.
+    pub fn choice_seen(&mut self, trigger: TriggerId) -> Option<usize> {
+        let next = self.choices.iter().position(|&(of, _)| of == trigger)?;
+        Some(self.choices.remove(next).1)
     }
 
     /// The frame of its skill a running one is on. A stop moves its start and the jumps it took by all it takes at once:

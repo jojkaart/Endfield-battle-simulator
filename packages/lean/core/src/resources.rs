@@ -53,6 +53,11 @@ impl Sp {
         self.paused_until <= now
     }
 
+    /// The team has what it began the fight with.
+    pub fn start_again(&mut self, rules: &SpRules, now: Frame) {
+        *self = Sp { counted_at: now, paused_until: self.paused_until, ..Sp::new(rules) };
+    }
+
     /// What the full bar doesn't take is returned.
     pub fn gain(&mut self, rules: &SpRules, now: Frame, gain: f64, natural: bool) -> f64 {
         self.regenerate(rules, now);

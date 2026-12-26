@@ -138,6 +138,7 @@ fn deal_damage(model: &Model, fight: &mut Fight, coming: ComingHit, strength: f6
         crit_rate: read.of(Zone::CritRate),
         crit_damage: read.of(Zone::CritDamage),
         rolls: hit.rolls,
+        seen: coming.seen.and_then(|seen| seen.crit),
         raises: read.raises,
     };
     land(model, fight, strike)

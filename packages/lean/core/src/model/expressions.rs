@@ -46,6 +46,8 @@ pub enum Value {
     Consumed,
     /// The event's count: a combo's from its window.
     Count,
+    /// The share of its HP the enemy still has.
+    EnemyHp,
     Fixed(f64),
     If {
         condition: Condition,

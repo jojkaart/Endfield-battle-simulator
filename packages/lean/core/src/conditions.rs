@@ -71,6 +71,7 @@ pub fn amount(model: &Model, fight: &Fight, value: &Value, moment: Moment) -> f6
     match value {
         Value::Consumed => f64::from(moment.consumed),
         Value::Count => f64::from(moment.count),
+        Value::EnemyHp => fight.enemy_hp,
         Value::Fixed(number) => *number,
         Value::If { condition, then, otherwise } => {
             worth(if holds(model, fight, condition, moment) { then } else { otherwise })

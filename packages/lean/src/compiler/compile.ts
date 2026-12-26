@@ -22,6 +22,7 @@ import {
   type TimelineContext,
   type TimelineScenario,
 } from "@efsim/engine";
+import { NEVER } from "../core.ts";
 import { Applications } from "./applies.ts";
 import { Buffs, type EnergyEfficiency, type FasterCooldowns } from "./buffs.ts";
 import { checkFight } from "./checks.ts";
@@ -70,11 +71,16 @@ export interface CompiledFight {
   readonly ctx: TimelineContext;
 }
 
-export function compileFight(data: GameData, scenario: TimelineScenario): CompiledFight {
+/**
+ * `watched`: a fight somebody saw, to be played by what they saw (core.ts Watched). Then teammates attack only when they
+ * were seen to, a kit can ask for the enemy's HP and for what was picked up, and a stage's rules on the damage, which the
+ * core doesn't play, are whoever's reads the landings.
+ */
+export function compileFight(data: GameData, scenario: TimelineScenario, { watched = false }: { readonly watched?: boolean } = {}): CompiledFight {
   const ctx = createContext(data, { ...scenario, rotation: [] });
   const gaps = new Gaps();
-  checkFight(ctx, gaps);
-  const team = new Team(ctx, gaps);
+  checkFight(ctx, gaps, watched);
+  const team = new Team(ctx, gaps, watched);
   const expressions = new Expressions(team);
   const classes = new Classes(team);
   const buffs = new Buffs(team, expressions, classes);
@@ -167,8 +173,8 @@ function compileOperator(team: Team, { applications, classes, expressions, hits 
     energyMax: maxEnergy(ctx, id),
     energyPerSp: times(hits.energyFactor(operator), ENERGY.perNaturalSp),
     orderInFrame: ids.indexOf(id),
-    openingDelay: teammateStartFrames(ctx, id, true),
-    attackDelay: teammateStartFrames(ctx, id),
+    openingDelay: team.watched ? NEVER : teammateStartFrames(ctx, id, true),
+    attackDelay: team.watched ? NEVER : teammateStartFrames(ctx, id),
     buttons: buttonsOf(team, expressions, operator),
     comboRank: comboRank(ctx, id),
     statusHits: statusHits(team, classes, operator, (status) => applications.factor(operator, status), hits.statusStaggerFactor(operator)),

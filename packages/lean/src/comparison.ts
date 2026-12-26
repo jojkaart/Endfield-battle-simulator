@@ -308,7 +308,7 @@ function coreLanding(names: Names, landing: Landing): ComparedLanding {
 const eachOnce = (names: readonly string[]) => [...new Set(names)].sort();
 
 /** What the two states are compared by, in numbers and words a reader knows. */
-interface State {
+export interface State {
   /** By operator. */
   readonly acting: readonly string[];
   readonly buffs: readonly string[];
@@ -353,7 +353,7 @@ function buffWords(name: string, buff: { readonly given: number; readonly ends: 
   return [`${name} from ${buff.given} to ${frameOf(buff.ends)}, next tick ${frameOf(buff.nextTick)}, recorded ${buff.recorded.toPrecision(8)}`];
 }
 
-function engineWords(state: TimelineState, names: Names): State {
+export function engineWords(state: TimelineState, names: Names): State {
   const { infliction, vulnerable, statuses, physical } = state.enemy;
   const windowOf = (window: Names["windows"][number]) => {
     const operator = names.operators[window.operator] as string;
@@ -429,7 +429,8 @@ function together(amounts: readonly (readonly [from: string, amount: number])[])
   return [...sums].sort(([a], [b]) => (a < b ? -1 : 1));
 }
 
-function coreWords({ endState, statistics }: Report, names: Names): State {
+/** Its record and end state were asked for. */
+export function coreWords({ endState, statistics }: Report, names: Names): State {
   const state = endState as CoreState;
   const { now, statuses } = state;
   const { sp, energy } = statistics.record as FightRecord;

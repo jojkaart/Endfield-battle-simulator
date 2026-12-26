@@ -10,6 +10,10 @@ use crate::zones::AtkOfThen;
 use serde::Serialize;
 use std::cmp::Reverse;
 
+mod seen;
+
+pub use seen::{Seen, SeenHit};
+
 /// The order of what falls on one frame. The logs settle it (docs/design/lean-core.md, "Settled rules").
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub enum Step {
@@ -93,6 +97,7 @@ pub struct ComingHit {
     pub read: Read,
     /// A buff's tick at its very start isn't raised by that buff, given at this frame.
     pub not_raised_by: Option<(BuffId, Frame)>,
+    pub seen: Option<Seen>,
 }
 
 /// What a hit's trigger read at its event, or its combo of its window.
@@ -151,9 +156,13 @@ impl Entry {
         self.due.cast.filter(|of| of.cast == cast)
     }
 
+    fn seen(&self) -> Option<Seen> {
+        if let Coming::Hit(coming) = self.due.what { coming.seen } else { None }
+    }
+
     fn move_to(&mut self, later: impl Fn(Frame) -> Frame) {
         // No stop holds a cooldown.
-        if self.step == Step::ComboCooldownEnd {
+        if self.step == Step::ComboCooldownEnd || self.seen().is_some() {
             return;
         }
         self.due.frame = later(self.due.frame);
@@ -196,7 +205,8 @@ impl Schedule {
         let step = due.what.step();
         let by_operator = matches!(step, Step::Hit | Step::TeammateAttack);
         let order = if by_operator { model.operators[due.clock.0].order_in_frame } else { 0 };
-        let new = Entry { due, step, order, number: self.added };
+        let mut new = Entry { due, step, order, number: self.added };
+        new.order = new.seen().and_then(|seen| seen.place).unwrap_or(order);
         let index = self.entries.partition_point(|x| x.place() > new.place());
         self.entries.insert(index, new);
         self.added += 1;
@@ -215,6 +225,9 @@ impl Schedule {
             || self.entries.iter().enumerate().rev().take_while(|(_, x)| (x.due.frame, x.step) == (frame, Step::Hit));
         let consumes = |x: &Entry| matches!(x.due.what, Coming::Hit(coming) if model.hits[coming.hit.0].consumes);
         let (_, consumer) = hits().find(|(_, x)| consumes(x))?;
+        if hits().any(|(_, x)| x.seen().is_some_and(|seen| seen.place.is_some())) {
+            return None;
+        }
         hits().find(|(_, x)| x.due.clock == consumer.due.clock).map(|(index, _)| index)
     }
 

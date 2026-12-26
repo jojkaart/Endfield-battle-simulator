@@ -47,6 +47,8 @@ mod teammates;
 
 mod play;
 
+mod watched;
+
 mod rules;
 
 mod noticing;
