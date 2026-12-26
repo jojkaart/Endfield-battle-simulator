@@ -45,6 +45,8 @@ Two points, by what they cost me.
 - **Weight:** 2
 - **Why it helps:** every agent of every round pays for it, several times in a long task. Round 140 closed the case of a
   copy under scratch/at/ bringing the file in again (round 137's failed-dodge report, point 5); this is the file itself.
+- **Closed by** the lead (the owner said yes, 2026-12-26): docs/design/diagnosis-views.md, which `zmdlogs which` reads,
+  and a size limit in tests/doc-links.test.ts.
 
 ## What worked well
 

@@ -4,9 +4,23 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 507 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 508 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: CLAUDE.md shortened: the diagnosis views on their own page
+
+The owner said yes to shortening CLAUDE.md: 145 KB, read by every agent and again after each summary. Its paragraph
+of views (26 KB) is now [docs/design/diagnosis-views.md](design/diagnosis-views.md), word for word (checked by the
+script that moved it), a point per view. No rule was dropped or reworded; what the paragraph said about builds, pauses
+and `verify-at` stays where it was. CLAUDE.md is at 120 KB.
+
+- **Can they still be found?** 22 questions of past rounds, asked of `efsim zmdlogs which` (first five answers): 18
+  before, 19 now that it reads the page too. Two of the other three get a probe written for that very question; the last
+  is found in the page's own words, not in mine.
+- tests/doc-links.test.ts holds CLAUDE.md under 125 KB, so that a round adding a paragraph sees it.
+- Next in size: "Snapshots …" (39 KB, of which this was a part) and "Tests" (22 KB). Not touched: the owner was asked
+  about the views only.
 
 ## 2026-12-26: Round 148: an enemy that moves costs everyone about alike, and nothing is built
 
@@ -315,25 +329,3 @@ numbers are of three lucks a question, the pairs of them not independent.
 
 **Problem on the way:** twice three of my jobs ran side by side where the brief allowed two (`with-lock --each` starts up
 to three, and later I started a second chain too soon). The extra ones were stopped and run again after the others.
-
-## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
-
-**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
-the two agents built is in their entries of today;
-[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
-
-**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
-part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
-141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
-points of one weight each. Four more are about how the old engine places a log, and wait
-for round 138's decision whether that code stays.
-
-**Decisions.**
-
-- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
-  more than it costs. Dropped so: a helper for calling a command from a test, a list of
-  who names a file, a hint about a job's guessed minutes, one test a list.
-- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
-  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
-
-**Checks:** scripts/friction.ts and documents alone, so no snapshots run.

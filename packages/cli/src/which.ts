@@ -4,7 +4,8 @@
 // entries, ranked by the words they share (a word's weight by how rare it is among the entries), the best few shown.
 // Since round 24 (round 23's own report point 1: two reports asked for what measure --hits and edit.ts already did) also
 // every scripts/*.ts header's usage (its --help text): one entry per script and one per option line. Since round 60
-// (the round-59-combo-windows report point 3) every probe's under scripts/probes/ too.
+// (the round-59-combo-windows report point 3) every probe's under scripts/probes/ too, and every point of
+// docs/design/diagnosis-views.md, which had been CLAUDE.md's.
 // Before suggesting a view in a friction report: `zmdlogs which` (docs/friction/README.md's request).
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -13,7 +14,7 @@ import { REPO_ROOT } from "@efsim/data";
 
 /** One searchable entry: where it is from, the question or usage text, and the command. */
 export interface WhichEntry {
-  readonly from: "data.md" | "usage" | "script";
+  readonly from: "data.md" | "views" | "usage" | "script";
   readonly question: string;
   readonly command: string;
 }
@@ -56,6 +57,18 @@ export function dataQuestions(text: string): WhichEntry[] {
     const [q, c] = [cells[1] ?? "", cells.slice(2, -1).join(" | ")];
     if (!q || q === "Question" || /^-+$/.test(q)) continue;
     out.push({ from: "data.md", question: q.replace(/\\\|/g, "|"), command: c.replace(/\\\|/g, "|") });
+  }
+  return out;
+}
+
+/** docs/design/diagnosis-views.md's points, each its own entry; the points under a view name that view first. */
+export function viewsEntries(text: string): WhichEntry[] {
+  const out: WhichEntry[] = [];
+  let view = "";
+  for (const point of text.split(/\n(?= *- )/).slice(1)) {
+    const words = point.replace(/\s+/g, " ").replace(/^ ?- /, "").trim();
+    if (point.startsWith("- ")) view = /`([^`]+)`/.exec(words)?.[1] ?? "";
+    out.push({ from: "views", question: words, command: view });
   }
   return out;
 }
@@ -176,11 +189,12 @@ export function rankWhich(question: string, entries: readonly WhichEntry[], top 
 /** The view: the best entries, each its question (shortened) and its command, with the words it matched. */
 export function whichView(question: string, usage: string, opts: { readonly top?: number; readonly dataMd?: string; readonly scripts?: readonly WhichEntry[] } = {}): string {
   const text = opts.dataMd ?? readFileSync(join(REPO_ROOT, "docs/design/data.md"), "utf8");
-  const ranked = rankWhich(question, [...dataQuestions(text), ...usageEntries(usage), ...(opts.scripts ?? allScriptEntries())], opts.top ?? 6);
+  const views = viewsEntries(readFileSync(join(REPO_ROOT, "docs/design/diagnosis-views.md"), "utf8"));
+  const ranked = rankWhich(question, [...dataQuestions(text), ...views, ...usageEntries(usage), ...(opts.scripts ?? allScriptEntries())], opts.top ?? 6);
   const cut = (x: string, n: number) => (x.length > n ? `${x.slice(0, n - 1)}…` : x);
-  if (!ranked.length) return `No entry shares a word with "${question}" (docs/design/data.md "Questions and the command that answers them", efsim zmdlogs --help, the scripts' --help): say the question in the views' words (a buff, a clock, a hold, a tail, a target), or it isn't built yet.`;
+  if (!ranked.length) return `No entry shares a word with "${question}" (docs/design/data.md "Questions and the command that answers them", docs/design/diagnosis-views.md, efsim zmdlogs --help, the scripts' --help): say the question in the views' words (a buff, a clock, a hold, a tail, a target), or it isn't built yet.`;
   return [
-    `The entries closest to "${question}" (docs/design/data.md's question table, efsim zmdlogs' usage and the --help of scripts/*.ts and scripts/probes/; by the words shared, rarer words weigh more):`,
+    `The entries closest to "${question}" (docs/design/data.md's question table, docs/design/diagnosis-views.md, efsim zmdlogs' usage and the --help of scripts/*.ts and scripts/probes/; by the words shared, rarer words weigh more):`,
     ...ranked.map((r) => `  ${r.entry.from === "data.md" ? cut(r.entry.command, 140) : r.entry.command}\n      ${cut(r.entry.question, 200)}  [${r.words.join(", ")}]`),
   ].join("\n");
 }

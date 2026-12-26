@@ -1,9 +1,9 @@
 // `efsim zmdlogs which` (round 22, round 21's own report point 2): a question's words against docs/design/data.md's
 // question table and the zmdlogs usage, so a report doesn't ask for a view that exists (`hits --against` since round 13).
-// scans: packages/cli/src/commands/zmdlogs/, packages/cli/src/commands/zmdlogs.ts, scripts/, docs/design/data.md
+// scans: packages/cli/src/commands/zmdlogs/, packages/cli/src/commands/zmdlogs.ts, scripts/, docs/design/data.md, docs/design/diagnosis-views.md
 import { describe, expect, it } from "vitest";
 import zmdlogs from "../packages/cli/src/commands/zmdlogs.ts";
-import { allScriptEntries, dataQuestions, rankWhich, scriptEntries, stem, usageEntries, whichView, whichWords } from "../packages/cli/src/which.ts";
+import { allScriptEntries, dataQuestions, rankWhich, scriptEntries, stem, usageEntries, viewsEntries, whichView, whichWords } from "../packages/cli/src/which.ts";
 
 const TABLE = ["**Questions and the command that answers them** (round 4):", "", "| Question | Command |", "|---|---|", "| Who is controlled when | `efsim zmdlogs control <fixture>` |", "| A buff's listed runs \\| lanes | `efsim zmdlogs lanes <fixture>` |", "", "after"].join("\n");
 const USAGE = ["  efsim zmdlogs stops <fixture…|--all>    The slow-downs each replay applied", "                [--differ] [--operator <op>]  Only the lines that differ", "                                          (not as listed)", "  efsim other thing                        not zmdlogs"].join("\n");
@@ -15,6 +15,17 @@ describe("zmdlogs which", () => {
     expect(u.map((e) => e.command)).toEqual(["efsim zmdlogs stops <fixture…|--all>", "efsim zmdlogs stops <fixture…|--all> [--differ] [--operator <op>]"]);
     expect(u[1]?.question).toBe("Only the lines that differ (not as listed)");
     expect(whichWords("The stops it applies, firing")).toEqual(["stop", "apply", "fir"]);
+  });
+
+  it("reads the views' page point by point, a point under a view naming that view", () => {
+    const page = ["# Views", "", "- `unaided <fixture>` (the presses", "  as a simulation;", "  - `--stagger`: the bar per press;", "- `boundaries` (a base rate),"].join("\n");
+    expect(viewsEntries(page).map((e) => [e.command, e.question])).toEqual([
+      ["unaided <fixture>", "`unaided <fixture>` (the presses as a simulation;"],
+      ["unaided <fixture>", "`--stagger`: the bar per press;"],
+      ["boundaries", "`boundaries` (a base rate),"],
+    ]);
+    const usage = (zmdlogs as unknown as { usage: string }).usage;
+    expect(whichView("an operator's non-plain hits as runs in time", usage)).toMatch(/groups --operator <op> --runs/);
   });
 
   it("ranks by the shared words, rarer ones heavier", () => {
