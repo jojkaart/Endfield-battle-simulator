@@ -1223,6 +1223,17 @@ wrote them. Three pieces:
   premerge prints it. Without a page's name the script plays only the pages
   that are behind.
 
+**A fill plays only the cases that are new to it** (round 140: a changed list
+moves one or two rows of a page, and all 137 were played again, 12 minutes).
+What a case came to is kept in measure's answer cache, and taken from there
+only where nothing that could move it is another: every file under packages/
+and schemas/, the game data, this script, and of the case the list, the team
+with its enemy and both starts, the player and the seeds. A fight is worked
+out from these alone, so the kept number is the one a fill would play; nothing
+judges whether a change "matters", so any edit of code plays everything again.
+The last line of a page says how many it took from there.
+`EFSIM_NO_ANSWER_CACHE=1` plays them all.
+
 After a fill it prints what to read again; the words, the bold and a
 table's order are for whoever fills the page to put right:
 
