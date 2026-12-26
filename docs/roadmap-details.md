@@ -140,12 +140,11 @@ says how long it takes.
 
 ## The searches
 
-- **How much is luck**: point 4 of
-  [the backlog](friction/2026-12-26-backlog-after-round-133.md). Until it is
+- **How much is luck**: round 141 measures it (what is asked:
+  [point 4](friction-done/2026-12-26-backlog-after-round-133.md)). Until it is
   known, 5% between two teams is "can't tell".
 - A list judged at more than one reaction: at 0.3 s alone the search finds a
-  rhythm ([rules.md](design/rules.md), "It stops early"; the backlog's
-  point 9).
+  rhythm ([rules.md](design/rules.md), "It stops early").
 - More plain versions beside the strong lists: 0.4% a point of complexity is
   one "probably" of the owner's; ask about another team's.
 - The timeline search (`efsim search`), little used since rule lists do the

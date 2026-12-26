@@ -110,3 +110,10 @@ moment they were for: what named the next step named another one.
 
 Nothing. The count of shots after a cut is committed (scripts/probes/timing/cut-shots.ts). The rest are one-off edits, and
 the numbers above come from committed commands.
+
+## Outcome (round 140)
+
+- 1 (An example's broken timeline is repaired by the weaker tool, and the better one is named nowhere): done by agent B, f184f4b5: `efsim repair` plays the team's lists too and keeps the better timeline, one that still plays only for over 1%; the probe is part of it. Three timelines rose, Ink Melt's from zero by 20.7%
+- 2 (A wrongly placed cast looked like proof against a right rule): carried: it waits for round 138's decision (2026-12-26-backlog-after-round-140.md, "Waiting for round 138's decision")
+- 3 (A kit field was read by the log placement, and nothing said so until every log had been replayed): carried: it waits for round 138's decision (2026-12-26-backlog-after-round-140.md, "Waiting for round 138's decision")
+- 4 (After the review the change was "small", and I skipped the run that names every failure): done by agent B, 2ed71ec5: docs/review.md step 6 says where fixes start again. The preflight of snapshots:update doesn't ask: the page fill does (round 139's point 4), and a second place would repeat it

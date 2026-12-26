@@ -15,7 +15,7 @@ only where it hides such a mechanism.
 
 ## In progress
 
-- **Round 138**: the comparison of step 1.
+- **Round 138**: the comparison of step 1. **Round 141**: step 7.
 
 ## Next steps
 
@@ -42,14 +42,14 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
    last searched in November and December, before the player and the rules changed
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 7. **A search whose luck is known**: how far two searches of one team end apart decides which
-   gaps between teams mean anything ([the backlog](friction/2026-12-26-backlog-after-round-133.md),
-   point 4; what else the search misses: [details](roadmap-details.md#the-searches)). After
+   gaps between teams mean anything (round 141; what else the search misses:
+   [details](roadmap-details.md#the-searches)). After
    round 134 the fast lists of Typhoeus-Perlica and Typhoeus-Kay are the ones to search again.
 8. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
-9. **The friction backlog**: [16 points](friction/2026-12-26-backlog-after-round-133.md), the
-   first nine about numbers that can be wrong without a word.
+9. **The friction backlog**: [5 small points](friction/2026-12-26-backlog-after-round-140.md), and
+   four that wait for step 1's decision.
 
 After these: the README's rows without a cause, the errors only a log's replay has, and the
 longer list ([details](roadmap-details.md#errors-only-a-logs-replay-has)).

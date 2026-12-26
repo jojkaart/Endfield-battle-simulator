@@ -4,9 +4,31 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 497 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 498 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
+
+**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
+the two agents built is in their entries of today;
+[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
+
+**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
+part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
+141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
+points of one weight each. Four more are about how the old engine places a log, and wait
+for round 138's decision whether that code stays.
+
+**Decisions.**
+
+- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
+  more than it costs. Dropped so: a helper for calling a command from a test, a list of
+  who names a file, a hint about a job's guessed minutes, one test a list.
+- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
+  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
+
+**Checks:** scripts/friction.ts and documents alone, so no snapshots run.
 
 ## 2026-12-26: Round 140, agent A: numbers that are of what their line says
 
@@ -271,7 +293,7 @@ isn't in the patch.
 ## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
 
 **Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
-[the backlog after round 133](friction/2026-12-26-backlog-after-round-133.md), each
+[the backlog after round 133](friction-done/2026-12-26-backlog-after-round-133.md), each
 the simplest thing that settles it; then the two wrong builds point 7 found.
 
 **The points** (how each was closed stands under it in the backlog):
@@ -320,7 +342,7 @@ of "one screen".
 
 **Friction.** Each point was checked against the commits and the code. 58 were done,
 most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](friction/2026-12-26-backlog-after-round-133.md), for one
+of [the new backlog](friction-done/2026-12-26-backlog-after-round-133.md), for one
 change often settles several; 19 are dropped, each with its reason; one was done in
 part and one is no longer needed. The 16 files are in docs/friction-done/ with their
 outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
@@ -399,59 +421,3 @@ her search from the list that ends higher.
 - A better precise list for the owner's Gilberta team is kept in scripts/probes/planning/found-round-133/, not in the
   examples: the owner has been asked.
 - Theme 23 of the backlog (an unconfirmed search leaves what was good): not done, no weight left.
-
-## 2026-12-25: Round 133, B: a change runs the tests that can read it, a short job takes the lane that starts it sooner
-
-
-Goal: a change runs the tests it can break and no others. Six friction points of rounds 124 to 131, two themes of the
-backlog; three of them were done already.
-
-**A probe's data was an input of every test** (round 131's joining study, point 2; theme 38). Between 04eb7d6c and
-491adb3d, the two commits of that report, all 448 test files ran again for 13 data files; now 72. As summed file time,
-each file's last recorded seconds added up and not what a run takes on the wall: 2,352 s, now 185. None of the 72 is the
-lean core's.
-
-- A file under scripts/probes/ that is neither code nor prose counts for the tests that reach a module of its topic, or
-  whose code names or imports its place (scripts/test-inputs.ts `probeData`). The log check's own exception for the
-  probes went: every key has it now.
-- Two wrong dependencies removed instead of exempted: three CLI modules named one script in pieces, which reads as all of
-  scripts/, and the lean tests took their fights from scripts/lean.ts and with it the whole CLI (now
-  scripts/lean-fights.ts).
-- Proof: the default suite in a copy without the 28 data files: 425 of 426 pass, and the one that fails,
-  tests/guided-ab.test.ts, still has them in its key. The slow suite wasn't run so.
-- 64 of the 72 run because which.ts lists scripts/. That is true, so no line exempts it.
-
-**A one-thread job of a few minutes takes the lane that starts it sooner** (round 125, point 3; theme 34).
-`with-lock --kind single` under 10 min always went to the side lane, where short jobs take turns. It now plays the queue
-forward in both (lockqueue.ts `jobLane`). `with-lock --history 72 --what-if` plays the history's last 500 runs both ways:
-such jobs waited 771 → 380 min, premerges 175 → 134, all 3,544 → 2,897; no kind of job waits longer in sum, and no
-longest wait grew. The tickets' format is as it was.
-
-**How much of a study's data to keep** (round 131, point 4): a paragraph in scripts/probes/README.md.
-
-**Done before this round:** what a kit change moves shows early (rounds 127 and 132), `vi.mock` refused (132), the answer
-cache's key and data fetched later (127).
-
-**The code review** found nothing that blocks and five points, all fixed:
-
-- Three ordinary ways to read a probe's data kept an old pass: an imported JSON, a template holding part of a file's
-  name, "../.." and then "probes". No file does so today; the test has them now. A glob over the tree and `git ls-files`
-  can't be seen, and the rule says so where it stands.
-- A job queued again chose its lane as if it arrived now, then took the place it had left: about 10 min in the main lane
-  where the side lane gave it 2. The kept place is looked up first.
-- No test held the line that applies the lane rule. The choice is one pure function now; four faults put in (never the
-  main lane, several threads asked too, the place ignored, a place kept for one lane only) are each noticed.
-- Numbers without what they were counted over, a lane said twice, and "kind" where short and single now share a place.
-- The new test's paths were imports to the keys, so some 36 test files reached tests/guided-ab.test.ts. It compares names;
-  the docs' tests beside it did the same and do now too.
-
-**Tried and dropped**, played on the history (804 runs, 7,136 min of waits as queued):
-
-- An order by time waited over time expected: 7,263 min for the short jobs, 7,889 with the single ones.
-- The same choice of lane for jobs of several threads: 6,736 min against 6,053 with the one-thread jobs alone. In the main
-  lane they take the single jobs' slots.
-- A premerge as a short job from 5 min instead of 2: one run of 61 moved in 72 h, nothing saved; in the week before two of
-  65, 5,502 → 5,430 min.
-
-**Dead ends:** the first rule for the probes' data took "." and "/" for places (100 files). A test's path string as a file
-instead of a module: 72 → 71 files, no seconds.

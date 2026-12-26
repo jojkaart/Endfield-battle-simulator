@@ -271,3 +271,22 @@ Not carried: the list in [the backlog after round 84](../friction-done/2026-12-2
 about how a log is replayed and placed, which the lean core's fifth stage builds anew. docs/roadmap-details.md "The
 lean core takes over the log check" names it as reading for that stage, and "Engine and kit leads" has its entries on the
 engine itself.
+
+## Outcome (round 140)
+
+- 1 (`with-lock --at` leaves a scenario's zero-energy file behind): done by round 135, 962a5e7d: the line under the point says how
+- 2 (A gear candidates file drops an operator it doesn't know): done by round 135, 3a9b3269: the line under the point says how
+- 3 (An enemy's buffs that the engine doesn't read are invisible): done by round 135, 64b19c26: the line under the point says how
+- 4 (How much of a search's result is luck, and one command for its proof): left to round 141, which measures it now: in no backlog any more
+- 5 ("No change beyond the noise" doesn't say what the gear search could have missed): the smallest gain the seeds could have told carried (2026-12-26-backlog-after-round-140.md point 1); the probe that starts the loop from a team's older gear dropped: it was for a round that changes the gear search, none is planned, and examples/variants/ has the `*-new-gear` lists for whoever starts one
+- 6 (A filled team page counts as today's while its words describe the list before): done by round 135, ad1247ed: the line under the point says how
+- 7 (An owner's build stands in many files, and nothing holds the copies together): done by round 135, 677c8b97: the line under the point says how
+- 8 (Three reports whose numbers are of something else than their line says): done by agent A, 44e24b92 and f6af487c: the line under the point says how
+- 9 (A fast player's list is tuned to one delay, and the report doesn't show it): done by round 135, fe5dcbcd: the line under the point says how
+- 10 ("These lists at these commits" is a script written again each round): done by agent A, 87e67c5a: the line under the point says how
+- 11 (No test that the placement expects a hit where the engine lands it): carried: it waits for round 138's decision (2026-12-26-backlog-after-round-140.md, "Waiting for round 138's decision")
+- 12 (The unaided simulation counts the placement's own errors against a right rule): carried: it waits for round 138's decision (2026-12-26-backlog-after-round-140.md, "Waiting for round 138's decision")
+- 13 (Sentences the documents lack): done by round 135, b6f0f26c and f158920d: the line under the point says how
+- 14 (`efsim slot` forgets what it ranked and what it cost): done by round 135, 56dff7fc: the line under the point says how
+- 15 (A command's own lines have no test): dropped: one crash in a round, found by the review it had; the lines have a test now, and the made-up context is one line in each of three files
+- 16 (`friction.ts size` counts closed points as open): done by the paperwork, 7423dec4: a closed point is named apart and has no weight, `--split` refuses it with its closing line; one closed "but for" or "in part", or with something "still open", counts on
