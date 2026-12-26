@@ -139,9 +139,9 @@ says how long it takes.
   with it, not 10% behind them; the page only names it). Not
   tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
   widest).
-- **A plainer start**: a finished list with fewer signs, made by hand, led the
-  search to +2.5 and +2.9% on the Typhoeus teams where the list itself led it to
-  nothing or less (round 144). Not tried: the other teams' fast lists; the search
+- **A start made by hand**: a finished list in another order (combos first, each
+  ultimate a rule of its own) led the search to +2.5 and +2.9% on the Typhoeus
+  teams where the list itself led it to 0 and +1.9% (round 144). Not tried: the other teams' fast lists; the search
   making such forms itself (`plainLists` knows only 56 fixed ones).
 - A list judged at more than one reaction: at 0.3 s alone the search finds a
   rhythm ([rules.md](design/rules.md), "It stops early").

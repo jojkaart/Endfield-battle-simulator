@@ -1204,9 +1204,10 @@ without "nobody", whose gap moves by 0.4%. What follows:
 - **A search from a finished list ends beside it**, whatever the luck. That says the list is
   the best near it, not that there is no better one elsewhere: the first of those Akekuri lists
   deals 11% more than the one on her page's row, which had its own searches
-  (scripts/probes/planning/found-round-141/). A way out of it: the same list with fewer signs,
-  made by hand, no better itself or hardly. From such forms the Typhoeus teams' fast lists went
-  up 2.5 and 2.9% in round 144, two lucks 1% apart, where the lists themselves gave 0 and 1.9%.
+  (scripts/probes/planning/found-round-141/). A way out of it: the same list put in another order
+  by hand (combos first, each ultimate a rule of its own), itself about 1% better. From such
+  forms the Typhoeus teams' fast lists went up 2.5 and 2.9% in round 144, two lucks 1 to 1.5%
+  apart, where the lists themselves gave 0 and 1.9%.
 
 **Another luck or more starts?** From nothing at about the same time (`node
 scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the

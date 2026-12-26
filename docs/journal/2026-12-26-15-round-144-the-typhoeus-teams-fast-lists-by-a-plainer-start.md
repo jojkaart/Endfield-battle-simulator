@@ -1,4 +1,4 @@
-## 2026-12-26: Round 144: the Typhoeus teams' fast lists by a plainer start, and three pieces worth farming
+## 2026-12-26: Round 144: the Typhoeus teams' fast lists by a start made by hand, and three pieces worth farming
 
 Goal: the rotations and the gear of the owner's team (Typhoeus, Arcane, Liino, Kay) and of the one with Perlica,
 searched again under today's rules and today's player. Round 134 had cost their fast lists 2 to 3%.
@@ -14,8 +14,8 @@ searched again under today's rules and today's player. Round 134 had cost their 
 
 - **From the finished lists the search found little** (nothing beside Kay, Perlica's ultimate at once for +1.9%), and from
   nothing it ended 2 to 5% short at 0.3 s and 5 to 8% short for the casual player.
-- **What helped was a plainer list by hand**: the present list's rules with fewer signs, combos first, level with it or 1% ahead.
-  Two searches from that form per team gave the new lists, the other luck one 1% behind each time. In docs/design/rules.md "How much
+- **What helped was another order by hand**: the present list with combos first and each ultimate a rule of its own (Perlica's also with
+  fewer signs), itself about 1% ahead. Two searches from that form per team gave the new lists, the other luck one 1 to 1.5% behind. In docs/design/rules.md "How much
   of it is luck".
 - The new lists are for fast reactions alone: the casual player loses 1.9% (Kay) and 0.9% (Perlica) with them.
 
