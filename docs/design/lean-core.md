@@ -361,7 +361,7 @@ makes needless, or the commit that raises the ceiling says what was tried instea
 
 | lines of code | kinds of condition, value, deed and so on | state fields | lines of the largest file |
 |---|---|---|---|
-| 5509 | 117 | 138 | 300 |
+| 5510 | 117 | 138 | 300 |
 
 The lines were 4829 until `diagnose`'s tables came from the core (round 107), which deleted the old engine's frame by frame
 reading for them. Less was tried: the sums of SP and energy went, and one look a press replaced a beginning and an end told by
@@ -383,7 +383,7 @@ lines less, some lists stop. They were 5212 and 129 until a logged fight could b
 passed by. The things said were cut again to those a log needs (5545 lines before). The state fields are what such a fight remembers: the path and the last seen frame of a cast, a hit's crit and
 place, the options seen, the enemy's HP and who ends a Stagger. Less was tried: a cast that is cut short without the frame a
 seen hit had brought it to loses what its triggers do before that hit, and a second player that places hits by itself would
-have needed a copy of the cast. They were 5496 and 137 until a status's own crit could be heard (round 142): thirteen lines
+have needed a copy of the cast. They were 5496 and 137 until a status's own crit could be heard (round 142): fourteen lines
 and the crit an event carries. Tried instead: the crit as an event of its own, one kind and as many lines more, and in
 another order than the old engine's wherever another trigger hears the same status.
 

@@ -36,7 +36,9 @@ no rule list's fight had that. It could only make Rossi and Chen too weak.
   rolls them: 82.4% of the hits exact against 82.3% before.
 - **The review** found two faults no kit meets, both fixed with a test: the core put the triggers of every event in the kit's
   order, a Link's too, whose list goes by who gained it; and it counted an Arts Burst's crit for no cast, where a trigger acts once a cast.
-- **Speed** of the core, against round 144 (`node scripts/lean.ts speed --against e3d5b194`): @@SPEED@@.
+- **Speed** of the core, against round 144: no slower by count, 31,445 instructions a landing for 31,469
+  (`node scripts/probes/speed/lean-instructions.ts e3d5b194`); by time undecided, on a busy machine
+  (`node scripts/lean.ts speed --against e3d5b194`: a run ×1.011, 0.965 to 1.060, a landing ×1.011, 0.964 to 1.059).
 - A dead end: a second event for the crit in the core, equal on every example team, apart on made-up kits. The kits made at
   random found it, not the examples.
 

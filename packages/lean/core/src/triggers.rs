@@ -89,7 +89,9 @@ fn hear_one(model: &Model, fight: &mut Fight, index: usize, phase: Option<Phase>
     // All conditions are judged before any trigger acts.
     let on_crit = event.crit.map_or(&[][..], |class| &model.listeners.status_crit[class.0]);
     let mut acting: Vec<TriggerId> = listeners(model, &event).iter().chain(on_crit).copied().filter(acts).collect();
-    acting.sort_unstable();
+    if !on_crit.is_empty() {
+        acting.sort_unstable();
+    }
     for id in acting {
         if starts(model, fight, id, event.subject(), by.and_then(|by| by.cast)) {
             act_or_wait(model, fight, id, event, by);

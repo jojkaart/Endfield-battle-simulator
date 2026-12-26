@@ -302,6 +302,13 @@ describe("the enemy's statuses", () => {
       expect(ended(teammates)).toBe(0);
     });
 
+    it("is one of its hit's cast for a trigger that acts once a cast, a burst's too", () => {
+      const kit = { triggers: [hears("crit", {}), { ...hears("once"), maxPerCast: 1 }] };
+      // A layer of each crit, and one more of each cast.
+      expect(ended(layers([[0, "a.weak"], [40, "a.lift"]], kit, { durationFrames: 60 }))).toBe(3 + 2);
+      expect(ended(layers([[0, "a.fire"], [40, "a.fire"]], kit, { durationFrames: 100 }))).toBe(3 + 2);
+    });
+
     it("lets the triggers on the status and on its crit act in the kit's order, before what either sets off", () => {
       const more = (id: string, on: KitTrigger["on"], then = {}) => when(id, on, { kind: "gain", gains: [{ stack: "n", amount: 1 }] }, then);
       const kit = { stacks: [{ id: "n", label: "n", max: 9 }], buffs: [layer, raises("late", 1)] };

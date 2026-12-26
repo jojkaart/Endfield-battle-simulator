@@ -147,7 +147,7 @@ pub enum Phase {
 pub struct Origin {
     pub operator: OperatorId,
     pub kind: SkillKind,
-    /// None: a trigger's hit or a burst.
+    /// None: a trigger's hit.
     pub cast: Option<CastId>,
 }
 
