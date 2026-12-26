@@ -73,6 +73,17 @@ export function exampleTeams(root = ROOT): string[] {
     .sort();
 }
 
+/** Every list of examples/ and examples/variants/ with the scenario it is played on; `precise`: for fast reactions alone. */
+export function exampleLists(root = ROOT): { readonly rules: string; readonly scenario: string; readonly precise: boolean }[] {
+  const [examples, variants] = [join(root, "examples"), join(root, "examples/variants")];
+  const teams = exampleTeams(root).map((team) => ({ rules: join(examples, `${team}.rules.json`), scenario: join(examples, `${team}.scenario.json`), precise: false }));
+  return [...teams, ...readdirSync(variants).filter((file) => file.endsWith(".rules.json")).sort().map((file) => {
+    const [, team, kind] = /^(.*?)(-casual|-precise)?(?:-stronger)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
+    const dir = existsSync(join(variants, `${team}.scenario.json`)) ? variants : examples;
+    return { rules: join(variants, file), scenario: join(dir, `${team}.scenario.json`), precise: kind === "-precise" };
+  })];
+}
+
 /** A rule list file, checked against schemas/rules.schema.json (operators still by ID or name: resolveRuleList). */
 export function readRuleList(file: string): RuleList {
   return checkedRuleList(JSON.parse(readFileSync(file, "utf8")), file);

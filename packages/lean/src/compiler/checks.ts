@@ -28,7 +28,6 @@ const READINGS: Readonly<Record<string, string>> = {
   "sp-start": "200",
   "stagger-freeze": "held",
   "status-hit-order": "first",
-  "status-in-stop": "held",
   "tick-snapshot": "last-tick",
   "trigger-cooldowns": "kit",
   "ultimate-in-stop": "waits",

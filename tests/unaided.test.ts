@@ -158,6 +158,14 @@ describe("unaidedRun", () => {
     expect(r.presses.indexOf(typhoeus)).toBeGreaterThan(r.presses.indexOf(si));
   });
 
+  // Round 139: her cast lock held it as well, and was the gate told; the icon outlasts the 15 s fight.
+  it("does so for a combo that its operator's lock holds too (d9e5 10.47 s: Arcane behind Gilberta)", () => {
+    const r = unaidedRun(data, "d9e5", { ...devFixture("d9e5") });
+    const [arcane, gilberta] = ["chr_0032_lizhiyan", "chr_0013_aglina"].map((operator) => r.presses.find((x) => x.operator === operator && x.kind === "combo")) as [UnaidedPress, UnaidedPress];
+    expect(arcane.gate).toBe("lock");
+    expect(arcane.start).toBeGreaterThanOrEqual(gilberta.start as number);
+  });
+
   it("starts the cooldown of a combo placed inside a teammate's ultimate stop where the press could first come (8f32 80.63 s: Endministrator)", () => {
     const press = (assume?: Record<string, string>) => unaidedRun(data, "8f32", { ...devFixture("8f32") }, assume ? { assume } : {}).presses.find((x) => x.skillId === "chr_0003_endminf_combo_skill" && Math.round(x.logged / 3) === 806);
     const held = press();

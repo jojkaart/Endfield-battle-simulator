@@ -180,27 +180,20 @@ Round 71's two (its summary, docs/friction-done/2026-12-19-round-71.md):
    core's `Fight::skill_frame`; docs/design/timeline.md "A stop moves the
    action's start").
 10. **What falls due inside a slow-down comes as late as the whole of it
-   takes** (written down in round 134). A stop moves everything still to
-   come on a clock by all it takes. For a full stop that is right; in a
-   combo's slow-down, where the clock runs on slowly, what the skill it
-   slows does inside comes up to its whole hold (18 frames at most) later,
-   not by what it has held until then. What comes after the slow-down is
-   right. Two things it gets wrong beside single landings, since a skill's
-   own frame does run on through the slow-down (timing.ts `skillFrameAt`):
-   - a launch falls due too late, so a cut inside the slow-down loses a
-     shot already thrown: Typhoeus's attack 1 (arrows out at 5 and 8) with
-     Perlica's combo at its frame 7 is on frame 8 or 9 when cut 6 to 16
-     frames later, and its second arrow never lands; a jump falls due as
-     late, and with it a channel it jumps past;
-   - a teammate's own next attack waits for the end of the running one's
-     exclusive time by its start alone (timeline/teammates.ts
-     `teammateAttack`, the core's casts.rs `busy_until`), not by the frame
-     it is on, as a press since round 134.
-
-   The log check lands hits on their logged frames and doesn't show it.
-   **Fix:** an own hit-stop's way (schedule.ts `shiftClock`'s `by`), in both
-   engines, with what a reset gives back and a slow-down inside another
-   counted the same way. No test pins it.
+   takes**: not worth its code (round 139). In a combo's slow-down, where the
+   clock runs on slowly, a landing, a launch, a jump or a teammate's next
+   attack (casts.rs `busy_until`) comes up to 18 frames later than its clock
+   says; a cut there can lose a shot already thrown. Done right in the core as
+   a prototype (docs/tried/2026-12-26-due-by-what-was-held.diff) it moves the
+   five example teams by −0.27 to +0.30% under the fast player (± 0.06 to
+   0.21) and by −0.14 to +0.72% under the two slower ones (± 0.19 to 0.44),
+   and in 79 logged landings both answers miss by the same 4.8 frames. It
+   would be worth it for a kit that lives inside slow-downs, or a list that
+   cuts there on purpose.
+11. **The breaking hit's own triggers wait for the break's stop**: their hits
+   (6 logged: of three on its first frame two were held in full, one by half,
+   one 3 frames in mostly, two late in it free) seem to have come before it.
+   At most 14 frames, once a break; not built (round 139).
 
 ## The timeline search: the beam loses the better order of two ultimates (round 124, 2026-12-25)
 
@@ -298,6 +291,13 @@ within ±2.3% for every operator (measure's kept bias records at
 +12.4%. Of the 8657 presses: 2731 held by a cast lock (2019 s summed),
 459 combos held or dropped by a shut window and 328 by the icon queue,
 66 by a cooldown, 26 by SP; 173 ultimates topped up (5636 energy).
+
+**Round 140: −21.4 → −21.2%, the view's own drop** of a combo that its
+operator's cast lock held beside an older icon: one fight, d9e5, −40.7 →
+−16.1%, as before round 139. Asked of a drop by any gate it moved nine
+more, both ways (6271 −27.6 → −20.4%, c77c −6.3 → −11.1%; the mean
+−21.1%): not taken, since a combo without an icon of its own waits behind
+none.
 
 **The gap split, round 84 (agent D's tools; not diagnosed)**, the 97
 fights at bc557a4d's rules, −153.5 M of 572.3 M (−26.8%): fewer
@@ -5453,7 +5453,7 @@ something holds or delays them that isn't modelled, or the hidden holds are exac
 part of it. No more was done on it in that round.
 
 **The ramp bounds' tolerance** (packages/logs rampsteps.ts RAMP_TOL_MS, 70 ms), a question of the log check's own: does
-it place hidden holds wrongly near a step's edge? Seen on 7910, whose 141 lost hits (assumption `status-in-stop`) come
+it place hidden holds wrongly near a step's edge? Seen on 7910, whose 141 lost hits (assumption `buff-in-stop`) come
 back with a tolerance of 0. That fight can't be the evidence: the question arose from it. Tried on 7910, 6a02 and 9847
 alone, not over the other logs.
 

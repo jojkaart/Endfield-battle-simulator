@@ -76,7 +76,7 @@ fn inflict(model: &Model, fight: &mut Fight, element: Element, stacks: i32, by: 
     }
     let before = there.map_or(0, |there| there.stacks);
     let stacks = MOST_STACKS.min(before + stacks);
-    let ends = fight.now + model.enemy.infliction_frames;
+    let ends = fight.now + model.enemy.infliction_frames + fight.stops.hold_on_new_timer(model, fight.now, None);
     fight.statuses.set_infliction(Infliction { element, stacks, ends });
     fight.events.add(by.operator, stacks, Happened::Inflicted { element, before });
     if there.is_some() {
@@ -110,8 +110,6 @@ struct New {
     scale: f64,
 }
 
-/// A reaction made while a stop runs waits for the rest of it, as a new buff does; an infliction's and Vulnerable's time
-/// runs from the hit (docs/design/lean-core.md, "Settled rules").
 fn start_reaction(model: &Model, fight: &mut Fight, new: New, by: OperatorId) {
     let New { reaction, level, frames, scale } = new;
     let starts = fight.now + fight.stops.hold_on_new_timer(model, fight.now, None);
@@ -191,7 +189,7 @@ fn make_vulnerable(model: &Model, fight: &mut Fight, stacks: i32, by: OperatorId
     let there = fight.statuses.vulnerable(fight.now);
     let before = there.map_or(0, |there| there.stacks);
     let stacks = MOST_STACKS.min(before + stacks);
-    let ends = fight.now + model.enemy.vulnerable_frames;
+    let ends = fight.now + model.enemy.vulnerable_frames + fight.stops.hold_on_new_timer(model, fight.now, None);
     let first = there.map_or(by, |there| there.by);
     let ends = there.map_or(ends, |there| there.ends.max(ends));
     fight.statuses.set_vulnerable(Vulnerable { stacks, ends, by: first });
@@ -224,7 +222,7 @@ pub fn breach(model: &Model, fight: &mut Fight, level: i32, by: OperatorId) {
     let Operator { status_effects: effects, status_hits: hits, .. } = &model.operators[by.0];
     let scale = intensity_effect(model, fight, hits.physical.of(Physical::Breach).of(level).class);
     let effect = effects.breached.of(level) * scale;
-    let ends = fight.now + effects.breach_frames.of(level);
+    let ends = fight.now + effects.breach_frames.of(level) + fight.stops.hold_on_new_timer(model, fight.now, None);
     fight.statuses.put_breach(Some(RunningStatus { level, ends, by, effect, ..RunningStatus::default() }));
 }
 

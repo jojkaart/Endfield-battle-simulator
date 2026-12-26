@@ -147,6 +147,20 @@ describe("same --against", () => {
     expect(said).toMatch(/made-up kits: 0 the same, 8 different \(landings in 8\)/);
   }, testTimeout(30_000));
 
+  // Round 139: a rule that lengthens timers in 66 of 240 of these fights read as "the same".
+  it("isn't for one whose timers end otherwise, though no landing hangs on them", () => {
+    class Longer extends lean.LeanCore {
+      override playOne(...args: Parameters<lean.LeanCore["playOne"]>) {
+        const report = super.playOne(...args);
+        const endState = report.endState as { readonly statuses: object };
+        return { ...report, endState: { ...endState, statuses: { ...endState.statuses, vulnerable: { stacks: 1, ends: 9999 } } } };
+      }
+    }
+    const { isSame, said } = against({ ...lean, LeanCore: Longer });
+    expect(isSame).toBe(false);
+    expect(said).toContain("made-up kits: 0 the same, 8 different (statuses at the end in 8)");
+  }, testTimeout(30_000));
+
   it("isn't where both refuse every fight", () => {
     const refusing = { ...lean, compileFight: () => { throw new lean.Unsupported([{ feature: "anything", where: "here" }]); } };
     const said: string[] = [];

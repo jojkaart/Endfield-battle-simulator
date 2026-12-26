@@ -158,16 +158,6 @@ export const SIMULATION_ASSUMPTIONS: readonly EngineAssumption[] = [
     },
   },
   {
-    id: "status-in-stop",
-    test: "18",
-    question: "Is an enemy status (Corrosion, Electrification, Combustion, Solidification) applied while a time stop or slow-down runs held by the rest of it, as a buff created then is (buff-in-stop; timeline/clock.ts holdNewStatuses)?",
-    default: "held",
-    readings: {
-      held: "held: its timer and ramp start when the world's clock runs again, as buff-in-stop's `held` for buffs; of two stops that overlap, both hold a status's ramp as they hold its end (round 101)",
-      runs: "runs: its timer and ramp start at once; only a stop that begins later holds it (the engine until 2026-11-23)",
-    },
-  },
-  {
     id: "combo-reset",
     question: "Does a global dilation back to scale 1 (TimeDilationAction, curve RESETto1: Arcane's combo at its frame 9) end the running slow-downs of its priority, its own and a teammate's combo slow-down (timeline/clock.ts cutAtResets, resetSlowdowns)?",
     default: "reaches",

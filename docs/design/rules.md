@@ -478,9 +478,10 @@ on it) the tools apply the same check. A cut records its rule, the
 ultimate's frame and when the buff would have ended (`ends`);
 `checkProblems` puts a set of runs' failures in words, by press and rule
 ("Akekuri's combo (rule 10) cut squad_atk, zone_hold, states of
-Akekuri's own ultimate (4 runs)"); `guardEdits` makes such a rule wait
-`since` that operator's ultimate for as long as the cut buffs would have
-lasted, and two seconds more. `efsim rules` prints the verdict on its
+Akekuri's own ultimate (4 runs)"); `guardEdits` has such a rule read only
+while the state isn't on, where the game shows it, else wait `since` that
+operator's ultimate for as long as the cut buffs would have lasted, or two
+seconds more. `efsim rules` prints the verdict on its
 first `REPORT_CHECKED` (10) seeds' runs (an "Example checks" line,
 RulesRecord `checks`; they can take several times the run), and with
 several lists a `checks` column from each list's first
@@ -705,7 +706,7 @@ played 12,024 DPS against 74,497, Laevatain no longer basic-attacking).
 start's per-seed DPS, the objective's, the paired change), so
 a later step pairs them again without replaying; with one list and no
 variant, `--json` is the plain report's `RulesRecord`, which
-scripts/team-ab.ts reads (its text only for an older base). Since round
+scripts/team-ab.ts reads. Since round
 71 (the si-mimino-rossi-endmin-team report point 4: "how much is
 Mimino's basic attack?" took a scratch replay, which played expected
 crits and gave 14.5M where `efsim rules` said 20.3M) the record also
@@ -1223,6 +1224,17 @@ wrote them. Three pieces:
   premerge prints it. Without a page's name the script plays only the pages
   that are behind.
 
+**A fill plays only the cases that are new to it** (round 140: a changed list
+moves one or two rows of a page, and all 137 were played again, 12 minutes).
+What a case came to is kept in measure's answer cache, and taken from there
+only where nothing that could move it is another: every file under packages/
+and schemas/, the game data, this script, and of the case the list, the team
+with its enemy and both starts, the player and the seeds. A fight is worked
+out from these alone, so the kept number is the one a fill would play; nothing
+judges whether a change "matters", so any edit of code plays everything again.
+The last line of a page says how many it took from there.
+`EFSIM_NO_ANSWER_CACHE=1` plays them all.
+
 After a fill it prints what to read again; the words, the bold and a
 table's order are for whoever fills the page to put right:
 
@@ -1234,6 +1246,11 @@ table's order are for whoever fills the page to put right:
 - rows of a table that have changed places by their last marked number;
 - each `file:` list that is the same and lost over 1%: worth another search?
   Not an ablation, nor a list at a commit.
+
+**After a changed build.** A changed mode, weapon or set asks for
+`efsim slot --slot <op> --with <op>` with the old lists as `--lists`, not for
+a longer search from the old list: that one ended 3 to 4% lower, and said
+"confirmed" (round 135, a list made for Arcane in INT mode).
 
 **The order of a refresh.** It starts once no open round changes the engine,
 the core or the owner's builds: each of those voids it. Then the ladder over
@@ -2018,10 +2035,11 @@ multipliers, the owner's idea the search began with) and "Achievement".
 what, not what a missing buff would have added.
 
 **What the old engine's rule player is still for** (`playRules`): the
-comparison of the engines (packages/lean comparison.ts, `match`), eight
-probes (rule-runs, timeline-from-list, allocations, press-value,
+comparison of the engines (packages/lean comparison.ts, `match`), `efsim
+repair` (an example's timeline from its list's runs), seven
+probes (rule-runs, allocations, press-value,
 twilights, kay-weapons, pickup-value, alloc-census) and some fifteen test
-files. No command plays a list there since round 116, so the pool of
+files. No other command plays a list there since round 116, so the pool of
 worker threads is gone too.
 
 **A player who anticipates, a failed dodge that costs time**: neither is
@@ -2059,7 +2077,9 @@ points and gains 0.3% isn't added, and a list as good and five points plainer
 is written to `--out`. What the example checks refuse is refused at any price.
 `gear-loop` goes by the same worth. A list that fails the example checks is
 guarded first (round 0), and what the search makes of it is held against the
-guarded one, DPS and points both.
+guarded one, DPS and points both. A final list that the 48 verify seeds a start
+are the first to see cut an ultimate short is guarded too, as a last round, and
+then confirmed (round 140). The guard offered first is that the state isn't on.
 
 **Two pools.** The price is charged where an edit is judged, on the 32 seeds. On
 the 6 seeds before, where a gain is known to ± 2%, it would settle most
@@ -2094,7 +2114,8 @@ beside what it has more; a gain within twice its standard error reads "not
 measurable". That needs the 384: on 96 the owner's 2.0% for 5 points read as
 0.75 ± 0.42% for three of them and 1.25% for two, and is 0.02 ± 0.24% and
 1.66 ± 0.34%. They cost about 40 s more a search. A rung that fails the
-example checks more often than the top one is passed over, and so is one that
+example checks more often than the top one, on their three runs and the verify
+seeds', is passed over (so the one to play has passed them), and so is one that
 loses over 3% on these seeds (on the first 96 already, where it is clear):
 the one thing they choose. With `--out` the rungs go to `<out>.rung1` and on;
 `--rounds 0` is the ladder of a list as it is.
@@ -2378,8 +2399,8 @@ takes the player's wording from there, not from the kit file).
 
 - **`tight`** has no classes: everything is noticed after the same uniform
   delay (`--reaction`, default 0.3 s ± 50%), buttons included, and a wait is
-  counted exactly. It is every command's default, so the examples, the tests
-  and team-ab play it; a report names the profile only when another is set
+  counted exactly. It is every command's default, so the examples and the
+  tests play it (team-ab all three); a report names the profile only when another is set
   (`gear --rules`, `diagnose`'s header and `gear-loop` always).
 - **`logs`**: the development logs' players, calibrated below.
 - **`casual`**: slower on top of `logs`, from the owner's own account of

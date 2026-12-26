@@ -1,51 +1,51 @@
-// The teams' numbers before and after a change, in one job: what every kit-change brief asks for (the team pages'
-// `efsim rules --seeds 32 --first-seed 1001`, full energy and from zero, base and new code) and what agents ran as four
-// to eight jobs and transcribed by hand (round-4 friction).
+// The teams' numbers before and after a change, in one job: each example team's rule list for all three players of the
+// lean core (`efsim rules --player`), and its scenario's 60 s timeline (`simulate --verbose`, every hit) from both starts.
 //
-// Every team's example plays on both sides: its scenario's timeline with every hit (`simulate --verbose`) and its rules
-// list over the seeds from both starts, on the lean core (since round 103: a base from before is refused, and a team or
-// list its commit still played on the old engine is a row that says so). The table: DPS (sd), as a bot, at 0.6 s, the
-// scenario's 60 s timeline, the shares, how many seeds' totals differ at all and whether the timeline does, and (round
-// 60, the round-59-rule-driver report point 1) the paired change ± its standard error per start and the objective
-// across starts (the mean of both starts per seed), in `efsim rules --compare`'s words. A team whose every seed and
-// timeline is the same on every side is one row a start, "unchanged".
+// Every list plays 32 seeds from full energy and as many from zero. A row a player: the mean DPS over both starts, how
+// many of the 64 fights differ from the first column's at all, and the paired change ± its standard error, each start's
+// behind it. All three players, always: what moves for one says nothing of the others (round 139: "unchanged", read off
+// the fast player alone, was 23 of 64 fights for the casual one). The bot, the double delay and the shares are the fast
+// player's, told where one of them moved.
 //
-// Usage: node scripts/team-ab.ts --base <ref> [--team <name>]… [--seeds n] [--first-seed n]
-//        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team <name>]… [--seeds n] [--first-seed n]
+// Usage: node scripts/team-ab.ts --base <ref>… [--team <name>]… [--list <scenario.json>:<rules.json>]… [--seeds n] [--first-seed n]
+//        node scripts/team-ab.ts --variant <id>=<r>[,<id>=<r>…]… [--team …]… [--list …]… [--seeds n] [--first-seed n]
+//   --base   the code before the change; several: a column each, all against the first ("which commit cost this list
+//            4%?"), the working tree the last
 //   --team   an examples/<name>.scenario.json with <name>-zero.scenario.json and <name>.rules.json beside it
-//            (default: every examples/<name>.rules.json with both scenarios, exampleTeams); a --team list that leaves
-//            out a team whose kits changed since --base says so
+//            (default: every examples/<name>.rules.json with both scenarios, exampleTeams), as each commit has them; a
+//            --team list that leaves out a team whose kits changed since --base says so
+//   --list   a list by its files instead, this checkout's at every commit; no timeline. `all`: every list of examples/
+//            and examples/variants/ (about 15 min)
 //   --variant  (repeatable; instead of --base) one tree, two or more readings (round 52, the round-51-combo-queue
 //            report point 1: a new reading whose default is the old behaviour is a no-op for --base): the working tree
 //            plain against each variant's readings (`--assume`; a comma joins readings into one variant), a column per
-//            variant with its change against plain. A team's seeds are one `efsim rules … --variant` table; it has no
-//            bot, no slow player and no shares. Its readings are checked against the kits' and the engine's
-//            assumptions, and one no rule list can be played under refused, first
+//            variant. A list's seeds are one `efsim rules … --variant` table a player, without bot, double delay and
+//            shares. The readings are checked against the kits' and the engine's assumptions, and one no rule list can
+//            be played under refused, first
 //   --now <commit>  that commit's code instead of a snapshot of the tree (measure --with-team-ab)
 //   A patch or an edits file (scripts/edit.ts) on the tree, without editing it:
 //     node scripts/at-commit.ts HEAD --patch <file> --run scripts/team-ab.ts -- --base HEAD
 //
 // An example that stops playing on one side (its `simulate` throws, round 51: Typhoeus's combo held past her hover
 // under combo-queue=queue) is a word of its row, with the error's first line, never a failed run; a side whose rules run
-// throws is a table row with its error.
+// throws is a cell with its error.
 //
-// Outside the test lock, two to four minutes of one thread for every team (round 127, backlog theme 22): 32 seeds of a list
-// take 3 s on the lean core. While they took minutes on the old engine, one seed's identity check decided which teams'
-// ran, in tickets of their own: it missed a rare change (round 101: 14 of 192 fights moved, "unchanged"), and its
-// seconds waited a quarter of an hour in the queue (round 103).
+// Outside the test lock, two to four minutes of one thread for the teams.
 // The code is fixed at the start (scripts/at-commit.ts snapshotCommit: a commit of the working tree, run in its own
 // worktree, removed after), so you can keep editing. Last line `EFSIM-DONE team-ab pass|fail`.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { readScenario } from "@efsim/cli";
 import { rulesFight, startsObjective } from "@efsim/engine";
+import { gainText } from "../packages/cli/src/assume.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
-import { pct as formatPct } from "../packages/cli/src/format.ts";
-import { RULES_SECONDS, exampleTeams, pairedText, readRules as readList, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { pct } from "../packages/cli/src/format.ts";
+import { PLAYER_NAMES } from "../packages/cli/src/player.ts";
+import { RULES_SECONDS, exampleLists, exampleTeams, pairedText, readRules as readList, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { atCommit, removeAtCommit, snapshotCommit, treeDataLine } from "./at-commit.ts";
 import { printHelp } from "./usage.ts";
 import { youngGenerationEnv } from "./young-generation.ts";
@@ -83,54 +83,30 @@ export function normalized(text: string): string {
   return text.replace(/code at [0-9a-f]+( with uncommitted changes)?/g, "code at …").replace(/; assuming [\w.-]+=[\w.-]+(?:, [\w.-]+=[\w.-]+)*$/gm, "");
 }
 
-/** The numbers of a rules run, rounded as its text rounds them (null: a variant's table, or a reference of another length, has none). */
-export interface RulesNumbers {
-  readonly dps: number;
-  readonly sd: number;
-  readonly bot: number | null;
-  readonly slow: number | null;
-  readonly timeline60: number | null;
-  readonly shares: string | null;
-  /** Each seed's DPS, not rounded. */
-  readonly perSeed: readonly number[];
+/** What a list deals: each start's DPS by seed, and of a plain run (a variant's table has none) the first start's bot, double delay and shares. */
+export interface Dealt {
+  readonly starts: readonly (readonly number[])[];
+  readonly robust?: string;
+  readonly shares?: string;
 }
 
-/** The numbers of a rules run's `--json` record. A tree before round 123 counted the DPS from the opener's end, so its DPS is made from the whole fight's damage, and its bot and slow player, which come without, are left out. */
-export function numbersOfRecord(r: Pick<RulesRecord, "totals" | "whole" | "robust" | "reference" | "shares"> & Partial<Pick<RulesRecord, "dps">>): RulesNumbers {
-  const ref = r.reference && r.reference.seconds === 60 ? Math.round(r.reference.total / r.reference.seconds) : null;
-  const perSeed = r.totals.map((total) => total / r.whole.seconds);
+/** What a rules run's `--json` output says. */
+export function readRules(json: string): Dealt {
+  const { perSeed, secondStart, robust, shares } = JSON.parse(json) as RulesRecord;
   return {
-    ...spreadOf(perSeed),
-    bot: r.dps ? Math.round(r.robust.bot) : null,
-    slow: r.dps ? Math.round(r.robust.slow) : null,
-    timeline60: ref,
-    shares: r.shares.map((s) => `${s.name} ${formatPct(s.share)}`).join(", "),
-    perSeed,
+    starts: [perSeed, ...(secondStart ? [secondStart] : [])],
+    robust: `${fmt(robust.bot)} / ${fmt(robust.slow)}`,
+    shares: shares.map((s) => `${s.name} ${pct(s.share)}`).join(", "),
   };
 }
 
-function spreadOf(perSeed: readonly number[]): Pick<RulesNumbers, "dps" | "sd"> {
-  const dps = mean(perSeed);
-  return { dps: Math.round(dps), sd: Math.round(Math.sqrt(mean(perSeed.map((x) => (x - dps) ** 2)))) };
-}
+/** The commit since which a list's DPS is the whole fight's (round 123): before, it was counted from the opener's end, or by the old engine. */
+const ONE_DPS = "870aa994";
 
-/** A side's numbers from a case of a rules table (`efsim rules … --variant <v> --json`) on one of its starts. */
-export function numbersOfCase({ perSeed }: Pick<TableCaseRecord, "perSeed">, start: number): RulesNumbers {
-  const xs = perSeed[start] ?? [];
-  return { ...spreadOf(xs), bot: null, slow: null, timeline60: null, shares: null, perSeed: xs };
-}
-
-/** The numbers of a rules run's `--json` output. A tree of rounds 103 to 115 fell back to the old engine and said so in its record. */
-export function readRules(json: string): SideNumbers {
-  const record = JSON.parse(json) as RulesRecord & { readonly engine?: string };
-  if (record.engine === "old engine") return { ok: false, error: "its commit played this on the old engine, whose numbers aren't compared with the lean core's" };
-  return { ok: true, numbers: numbersOfRecord(record) };
-}
-
-/** Throws where a base plays rule lists on the old engine alone. */
+/** Throws where a base's DPS isn't the same measure as today's. */
 export function checkBase(base: string, root = ROOT): void {
-  const { status } = spawnSync("git", ["cat-file", "-e", `${base}:packages/cli/src/ruleruns.ts`], { cwd: root, stdio: "ignore" });
-  if (status !== 0) throw new Error(`--base ${base}: its rule lists play on the old engine, whose numbers aren't compared with the lean core's: take a commit from round 103 on (2026-12-23), or run that commit's own team-ab`);
+  const { status } = spawnSync("git", ["merge-base", "--is-ancestor", ONE_DPS, base], { cwd: root, stdio: "ignore" });
+  if (status !== 0) throw new Error(`--base ${base}: its DPS isn't the same measure as today's: take a commit from round 123 on (${ONE_DPS}, 2026-12-25), or run that commit's own team-ab`);
 }
 
 /** A CLI run's output, or its failure: the error's last stderr line (a scenario that stops playing throws there). */
@@ -161,14 +137,15 @@ export function compareSides(a: CliResult, b: CliResult, labels: readonly [strin
 }
 const SAME = "the same";
 
-const fmt = (x: number | null) => (x === null ? "-" : Math.round(x).toLocaleString("en-US"));
-const pct = (a: number | null, b: number | null) => (a && b !== null ? `${b >= a ? "+" : ""}${((b / a - 1) * 100).toFixed(2)}%` : "-");
+const fmt = (x: number) => Math.round(x).toLocaleString("en-US");
 
+/** A list to play: a team's files by their path in each side's own tree, or any by their absolute path. */
 export interface Run {
-  readonly team: string;
-  readonly energy: "full" | "zero";
+  readonly name: string;
   readonly scenario: string;
   readonly rules: string;
+  /** The scenarios whose 60 s timelines are compared too, by their start's name. */
+  readonly timelines: Readonly<Record<string, string>>;
 }
 
 type Values = ReturnType<typeof parse>;
@@ -176,9 +153,10 @@ const parse = (argv: string[]) =>
   parseArgs({
     args: argv,
     options: {
-      base: { type: "string" },
+      base: { type: "string", multiple: true, default: [] },
       variant: { type: "string", multiple: true, default: [] },
       team: { type: "string", multiple: true, default: [] },
+      list: { type: "string", multiple: true, default: [] },
       seeds: { type: "string", default: "32" },
       "first-seed": { type: "string", default: "1001" },
       now: { type: "string" },
@@ -187,142 +165,133 @@ const parse = (argv: string[]) =>
 
 const shortRef = (ref: string) => execFileSync("git", ["rev-parse", "--short=9", "--verify", `${ref}^{commit}`], { cwd: ROOT, encoding: "utf8" }).trim();
 
-function runsOf(teams: readonly string[]): Run[] {
-  const runs = teams.flatMap((t): Run[] => [
-    { team: t, energy: "full", scenario: `examples/${t}.scenario.json`, rules: `examples/${t}.rules.json` },
-    { team: t, energy: "zero", scenario: `examples/${t}-zero.scenario.json`, rules: `examples/${t}.rules.json` },
-  ]);
-  for (const r of runs) for (const f of [r.scenario, r.rules]) if (!existsSync(join(ROOT, f))) throw new Error(`${f}: no such file (--team <name>: examples/<name>.scenario.json, -zero.scenario.json and .rules.json)`);
+/** The teams' runs, then the given lists'. */
+export function runsOf(teams: readonly string[], lists: readonly string[], root = ROOT): Run[] {
+  const runs = teams.map((t): Run => {
+    const [full, zero] = [`examples/${t}.scenario.json`, `examples/${t}-zero.scenario.json`];
+    return { name: t, scenario: full, rules: `examples/${t}.rules.json`, timelines: { "full energy": full, "from zero": zero } };
+  });
+  for (const given of lists.flatMap((l) => (l === "all" ? exampleLists(root).map(({ scenario, rules }) => `${scenario}:${rules}`) : [l]))) {
+    const files = /^(.+\.scenario\.json):(.+\.rules\.json)$/.exec(given);
+    if (!files) throw new Error(`--list ${given}: <scenario.json>:<rules.json>, or all`);
+    const [scenario, rules] = [files[1], files[2]].map((f) => resolve(root, f as string)) as [string, string];
+    const [team, name] = [basename(scenario, ".scenario.json"), basename(rules, ".rules.json")];
+    runs.push({ name: name.startsWith(team) ? name : `${name} on ${team}`, scenario, rules, timelines: {} });
+  }
+  for (const r of runs) for (const f of [r.scenario, r.rules, ...Object.values(r.timelines)]) if (!existsSync(resolve(root, f))) throw new Error(`${f}: no such file (--team <name>: examples/<name>.scenario.json, -zero.scenario.json and .rules.json)`);
   return runs;
 }
 
 /** What the run compares: --base or --variant, one of them (checked before anything runs). */
 export function checkMode(values: Pick<Values, "base" | "variant">): "base" | "variant" {
-  if (values.base && values.variant.length) throw new Error("team-ab takes --base <ref> (two trees) or --variant <id>=<r> (one tree, two readings), not both");
+  if (values.base.length && values.variant.length) throw new Error("team-ab takes --base <ref> (two trees) or --variant <id>=<r> (one tree, two readings), not both");
   if (values.variant.length) {
     for (const v of values.variant) if (!v.split(",").every((x) => /^[\w.-]+=[\w.-]+$/.test(x))) throw new Error(`--variant ${v}: <id>=<reading>[,<id>=<reading>…]`);
     return "variant";
   }
-  if (!values.base) throw new Error("team-ab takes --base <ref> (the code before the change), or --variant <id>=<r> (readings on this tree)");
+  if (!values.base.length) throw new Error("team-ab takes --base <ref> (the code before the change), or --variant <id>=<r> (readings on this tree)");
   return "base";
 }
 
 /** The checkouts: the code to compare (a commit's own worktree, removed after) and the sides run on them. */
-function trees(values: Values, commit: string): { sides: readonly Side[]; now: string; cleanup: () => void } {
+function trees(values: Values, commit: string): { sides: readonly Side[]; cleanup: () => void } {
   const now = resolve(ROOT, "scratch/at", `team-ab-${shortRef(commit)}-${process.pid}`);
   atCommit(commit, now);
   const cleanup = () => removeAtCommit(now);
-  if (values.variant.length) return { sides: [{ label: "plain", tree: now, assume: [] }, ...values.variant.map((v) => ({ label: v, tree: now, assume: assumeArgs(v) }))], now, cleanup };
-  const base = resolve(ROOT, "scratch/at", shortRef(values.base as string));
-  atCommit(values.base as string, base);
-  return { sides: [{ label: `Base (${values.base})`, tree: base, assume: [] }, { label: "Now", tree: now, assume: [] }], now, cleanup };
-}
-
-/** Per run and side after the first, how its scenario's timeline compares with the first side's, every hit (compareSides). */
-export function timelines(sides: readonly Side[], run: (tree: string, args: readonly string[]) => CliResult = cli): (r: Run) => readonly string[] {
-  return (r) => {
-    const outs = sides.map((s) => run(s.tree, ["simulate", r.scenario, "--verbose", ...s.assume]));
-    return sides.slice(1).map((s, i) => compareSides(outs[0] as CliResult, outs[i + 1] as CliResult, [(sides[0] as Side).label, s.label]));
-  };
-}
-
-/** How many seeds' DPS differ between two sides at all (past a float's rounding). */
-const differing = (a: readonly number[], b: readonly number[]) => a.filter((x, i) => !(Math.abs(x - (b[i] ?? NaN)) <= 1e-9 * Math.abs(x))).length;
-
-/**
- * The table: every run's rules numbers per side (`results`) and its timelines (`timeline`: a word per side after the
- * first); a column per side, each after the first with its change against the first ("Change" for two trees, "vs plain"
- * for variants). A team whose every seed and timeline is the same is one "unchanged" row a start. A side whose rules run
- * fails shows its error.
- */
-export function seedsRows(sides: readonly Side[], runs: readonly Run[], firstSeed: string, results: (r: Run, side: Side) => SideNumbers, timeline: (r: Run) => readonly string[]): string[] {
-  const change = sides.length === 2 && !sides[1]?.assume.length ? "Change" : "vs plain";
-  const head = `| Team | Energy | | ${sides.map((s, i) => (i ? `${s.label} | ${change}` : s.label)).join(" | ")} |`;
-  const rows: string[] = [head, `|${"---|".repeat(3 + 1 + (sides.length - 1) * 2)}`];
-  const blank = " |".repeat(1 + (sides.length - 1) * 2);
-  const played = runs.map((r) => {
-    const outs = sides.map((s) => results(r, s));
-    const times = timeline(r);
-    const [first] = outs;
-    const differ = outs.map((o) => (o.ok && first?.ok ? differing(first.numbers.perSeed, o.numbers.perSeed) : null));
-    return { r, outs, times, differ, same: differ.every((n) => n === 0) && times.every((t) => t === SAME) };
+  if (values.variant.length) return { sides: [{ label: "plain", tree: now, assume: [] }, ...values.variant.map((v) => ({ label: v, tree: now, assume: assumeArgs(v) }))], cleanup };
+  const bases = values.base.map((ref) => {
+    const tree = resolve(ROOT, "scratch/at", shortRef(ref));
+    atCommit(ref, tree);
+    return { label: `Base (${ref})`, tree, assume: [] };
   });
-  const perSeedOf = new Map<string, readonly (readonly number[])[]>();
-  for (const { r, outs, times, differ } of played) {
-    if (played.every((p) => p.r.team !== r.team || p.same)) {
-      rows.push(`| ${r.team} | ${r.energy} | unchanged${sides[1]?.assume.length ? " under every variant" : ""} (every seed of its list and its scenario's timeline the same: the team page's numbers) |${blank}`);
-      continue;
-    }
-    const nums = outs.map((o) => (o.ok ? o.numbers : null));
-    const has = (field: keyof RulesNumbers) => nums.some((x) => x && x[field] !== null);
-    const cell = (i: number, f: (x: RulesNumbers) => string) => (nums[i] ? f(nums[i] as RulesNumbers) : `fails: ${(outs[i] as { error: string }).error}`);
-    const line = (label: string, f: (x: RulesNumbers) => string, d: (a: RulesNumbers, b: RulesNumbers) => string) =>
-      `| ${label} | ${sides.map((_s, i) => (i ? `${cell(i, f)} | ${nums[0] && nums[i] ? d(nums[0], nums[i] as RulesNumbers) : "-"}` : cell(0, f))).join(" | ")} |`;
-    rows.push(line(`${r.team} | ${r.energy} | DPS (sd)`, (x) => `${fmt(x.dps)} (${fmt(x.sd)})`, (a, b) => pct(a.dps, b.dps)));
-    rows.push(`| | | seeds whose total differs at all; the scenario's timeline | ${sides.map((_s, i) => (i ? `${differ[i] === null ? "-" : `${differ[i]} of ${nums[i]?.perSeed.length}`}; ${times[i - 1]} | ` : "")).join(" | ")} |`);
-    if (has("bot")) rows.push(line("| | as a bot / at 0.6 s", (x) => `${fmt(x.bot)} / ${fmt(x.slow)}`, (a, b) => `${pct(a.bot, b.bot)} / ${pct(a.slow, b.slow)}`));
-    if (has("timeline60")) rows.push(line("| | the scenario's 60 s timeline", (x) => fmt(x.timeline60), (a, b) => pct(a.timeline60, b.timeline60)));
-    if (has("shares")) rows.push(line(`| | shares (seed ${firstSeed})`, (x) => x.shares ?? "-", () => ""));
-    // Round 60 (the round-59-rule-driver report point 1): the paired change ± its standard error per start, and the
-    // objective across starts (the mean of full energy and from zero per seed) once both starts ran, in `efsim rules
-    // --compare`'s words; only where every side's rules run went through.
-    const each = nums.flatMap((x) => (x ? [x.perSeed] : []));
-    if (each.length < sides.length) continue;
-    const pairedRow = (label: string, xs: readonly (readonly number[])[]) =>
-      `| ${label} | ${xs.map((s, i) => (i ? `${fmt(mean(s))} | ${pairedText(paired(xs[0] as readonly number[], s))}` : fmt(mean(s)))).join(" | ")} |`;
-    rows.push(pairedRow(`| | paired change ± se (seeds ${firstSeed}–${Number(firstSeed) + (each[0]?.length ?? 0) - 1})`, each));
-    perSeedOf.set(`${r.team} ${r.energy}`, each);
-    const full = perSeedOf.get(`${r.team} full`);
-    const zero = perSeedOf.get(`${r.team} zero`);
-    if (r.energy === "zero" && full && zero) rows.push(pairedRow(`${r.team} | across starts | the objective (mean of both starts per seed)`, full.map((f, i) => startsObjective([f, zero[i] as readonly number[]]))));
-  }
-  return rows;
+  return { sides: [...bases, { label: "Now", tree: now, assume: [] }], cleanup };
 }
+
+/** A scenario's timeline by side: its total, and after the first how it compares with the first side's, every hit (compareSides). */
+export function timelineCells(sides: readonly Side[], scenario: string, run: (tree: string, args: readonly string[]) => CliResult = cli): string[] {
+  const outs = sides.map((s) => run(s.tree, ["simulate", scenario, "--verbose", ...s.assume]));
+  return outs.map((o, i) => {
+    const total = (o.ok && /^Total ([\d,]+)/m.exec(o.text)?.[1]) || "-";
+    return i ? `${total} | ${compareSides(outs[0] as CliResult, o, [(sides[0] as Side).label, (sides[i] as Side).label])}` : total;
+  });
+}
+
+/** How `b` differs from `a`: in how many fights at all (past a float's rounding), then the paired change over both starts and in each. */
+export function changeText(a: Dealt, b: Dealt): string {
+  const [before, after] = [a.starts.flat(), b.starts.flat()];
+  const differ = before.filter((x, i) => !(Math.abs(x - (after[i] ?? NaN)) <= 1e-9 * Math.abs(x))).length;
+  const fights = `${differ} of ${before.length} fights differ`;
+  if (differ === 0) return fights;
+  const each = a.starts.map((s, i) => `${["full", "zero"][i]} ${gainText(paired(s, b.starts[i] as readonly number[]))}`);
+  return `${fights}: ${pairedText(paired(startsObjective(a.starts), startsObjective(b.starts)))}${each.length > 1 ? `; ${each.join(", ")}` : ""}`;
+}
+
+/** What a side's rules run dealt, or why it failed. */
+export type Played = { readonly ok: true; readonly dealt: Dealt } | { readonly ok: false; readonly error: string };
+
+/** A list's rows: one a player, its timelines (timelineCells by start), and the fast player's bot, double delay and shares where they aren't the same on every side. */
+export function listRows(name: string, sides: readonly Side[], play: (side: Side, player: string) => Played, timelines: Readonly<Record<string, readonly string[]>> = {}): string[] {
+  const row = (label: string, cells: readonly string[]) => `| ${label} | ${cells.join(" | ")} |`;
+  const outs = PLAYER_NAMES.map((player) => sides.map((s) => play(s, player)));
+  const players = outs.map((played, n) => {
+    const [first] = played as [Played];
+    return row(`${n ? "" : name} | ${PLAYER_NAMES[n]}`, played.map((o, i) => {
+      const dps = o.ok ? fmt(mean(startsObjective(o.dealt.starts))) : `fails: ${o.error}`;
+      return i ? `${dps} | ${first.ok && o.ok ? changeText(first.dealt, o.dealt) : "-"}` : dps;
+    }));
+  });
+  const fast = (label: string, field: "robust" | "shares") => {
+    const cells = (outs[0] as Played[]).map((o) => (o.ok ? o.dealt[field] : undefined) ?? "-");
+    return new Set(cells).size > 1 ? [row(` | ${PLAYER_NAMES[0]}, full energy: ${label}`, cells.map((c, i) => (i ? `${c} | ` : c)))] : [];
+  };
+  return [...players, ...Object.entries(timelines).map(([start, cells]) => row(` | 60 s timeline, ${start}`, cells)), ...fast("as a bot / at 0.6 s", "robust"), ...fast("shares, first seed", "shares")];
+}
+
+/** The table's head: a column per side, each after the first with its change against the first. */
+export const headRows = (sides: readonly Side[]): string[] => [`| List | | ${sides.map((s, i) => (i ? `${s.label} | against ${sides[0]?.label}` : s.label)).join(" | ")} |`, `|${"---|".repeat(1 + 2 * sides.length)}`];
 
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
-/** A side's rules numbers, or why its run failed. */
-export type SideNumbers = { readonly ok: true; readonly numbers: RulesNumbers } | { readonly ok: false; readonly error: string };
+type Seeds = Pick<Values, "seeds" | "first-seed">;
+const playArgs = (values: Seeds, player: string) => ["--player", player, "--json", "--seeds", values.seeds, "--first-seed", values["first-seed"]];
 
 /**
- * Every variant beside the plain run: a table for each team, its cases in the order of the sides, its starts the energies.
- * One that can't play fails the table for all of them, and is named.
+ * Every variant beside the plain run: a table for each list and player, its cases in the order of the sides. One that
+ * can't play fails the table for all of them, and is named.
  */
-export function variantResults(sides: readonly Side[], values: Pick<Values, "variant" | "seeds" | "first-seed">, run: (tree: string, args: readonly string[]) => CliResult = cli): (r: Run, side: Side) => SideNumbers {
+export function variantResults(sides: readonly Side[], values: Seeds & Pick<Values, "variant">, run: (tree: string, args: readonly string[]) => CliResult = cli): (r: Run, side: Side, player: string) => Played {
   const tables = new Map<string, CliResult>();
-  const tableOf = (tree: string, team: string, variants: readonly string[]) => {
-    const [full, zero] = ["", "-zero"].map((x) => `examples/${team}${x}.scenario.json`) as [string, string];
-    return run(tree, ["rules", full, `examples/${team}.rules.json`, "--also", zero, ...variants.flatMap((v) => ["--variant", v]), "--json", "--seeds", values.seeds, "--first-seed", values["first-seed"]]);
-  };
-  const named = (tree: string, team: string): CliResult => {
-    const table = tableOf(tree, team, values.variant);
-    if (table.ok) return table;
-    const failing = values.variant.map((v) => [v, tableOf(tree, team, [v])] as const).filter(([, alone]) => !alone.ok);
-    return failing.length > 0 ? { ok: false, error: failing.map(([v, alone]) => `under ${v}: ${alone.ok ? "" : alone.error}`).join("; ") } : table;
-  };
-  return ({ team, energy }, side) => {
-    const table = tables.get(team) ?? named(side.tree, team);
-    tables.set(team, table);
+  return (r, side, player) => {
+    const tableOf = (variants: readonly string[]) => run(side.tree, ["rules", r.scenario, r.rules, ...variants.flatMap((v) => ["--variant", v]), ...playArgs(values, player)]);
+    const named = (): CliResult => {
+      const table = tableOf(values.variant);
+      if (table.ok) return table;
+      const failing = values.variant.map((v) => [v, tableOf([v])] as const).filter(([, alone]) => !alone.ok);
+      return failing.length > 0 ? { ok: false, error: failing.map(([v, alone]) => `under ${v}: ${alone.ok ? "" : alone.error}`).join("; ") } : table;
+    };
+    const key = `${r.scenario} ${r.rules} ${player}`;
+    const table = tables.get(key) ?? named();
+    tables.set(key, table);
     if (!table.ok) return table;
     const cases = table.text.trim().split("\n").slice(1).map((line) => JSON.parse(line) as TableCaseRecord);
-    return { ok: true, numbers: numbersOfCase(cases[sides.indexOf(side)] as TableCaseRecord, energy === "full" ? 0 : 1) };
+    return { ok: true, dealt: { starts: (cases[sides.indexOf(side)] as TableCaseRecord).perSeed } };
   };
 }
 
 /** Each side's rules run at its own code. */
-const baseResults = (values: Values) => (r: Run, side: Side): SideNumbers => {
-  const out = cli(side.tree, ["rules", r.scenario, r.rules, "--seeds", values.seeds, "--first-seed", values["first-seed"], "--json"]);
-  return out.ok ? readRules(out.text) : out;
+const baseResults = (values: Seeds) => (r: Run, side: Side, player: string): Played => {
+  const out = cli(side.tree, ["rules", r.scenario, r.rules, ...playArgs(values, player)]);
+  return out.ok ? { ok: true, dealt: readRules(out.text) } : out;
 };
 
 /** The variants' readings checked against the kits' and the engine's assumptions (the CLI's own parseAssume), and that a rule list can be played under them, before anything plays. */
-export async function checkReadings(variants: readonly string[], runs: readonly Run[]): Promise<void> {
+export async function checkReadings(variants: readonly string[], runs: readonly Pick<Run, "scenario" | "rules">[]): Promise<void> {
   const [{ loadGameData }, { parseAssume, underAssume }, { CorePlayer }] = await Promise.all([import("@efsim/data"), import("../packages/cli/src/assume.ts"), import("../packages/cli/src/ruleruns.ts")]);
   const data = loadGameData();
   const readings = variants.map((v) => ({ named: v, assume: parseAssume(data, v.split(",").filter(Boolean)) }));
   const planned = runs.flatMap((run) => {
-    const scenario = readScenario(join(ROOT, run.scenario));
-    const list = readList(join(ROOT, run.rules), data, scenario.team);
+    const scenario = readScenario(resolve(ROOT, run.scenario));
+    const list = readList(resolve(ROOT, run.rules), data, scenario.team);
     return readings.map(({ named, assume }) => ({ scenario: rulesFight(underAssume(scenario, assume), RULES_SECONDS), list, named }));
   });
   new CorePlayer(data).refuse(planned, undefined);
@@ -330,24 +299,25 @@ export async function checkReadings(variants: readonly string[], runs: readonly 
 
 async function main(argv: string[]): Promise<void> {
   const values = parse(argv);
-  const runs = runsOf(values.team.length ? values.team : [...TEAMS]);
+  const runs = runsOf(values.team.length || values.list.length ? values.team : TEAMS, values.list);
   if (checkMode(values) === "base") {
-    checkBase(values.base as string);
-    const changed = execFileSync("git", ["diff", "--name-only", values.base as string, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
-    if (values.team.length) for (const l of leftOutTeams(values.team, changed)) process.stdout.write(`team-ab: --team leaves out ${l.team}, whose kits changed since ${values.base} (${l.operators.join(", ")}): its fight may move too\n`);
+    for (const base of values.base) checkBase(base);
+    const [base] = values.base as [string];
+    const changed = execFileSync("git", ["diff", "--name-only", base, "--", "packages/data/kits/operators"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean);
+    if (values.team.length) for (const l of leftOutTeams(values.team, changed)) process.stdout.write(`team-ab: --team leaves out ${l.team}, whose kits changed since ${base} (${l.operators.join(", ")}): its fight may move too\n`);
   } else await checkReadings(values.variant, runs);
-  const commit = values.now ?? snapshotCommit(ROOT).commit;
-  const t = trees(values, commit);
+  const { sides, cleanup } = trees(values, values.now ?? snapshotCommit(ROOT).commit);
   try {
     // The game data each side's simulations read: its own commit's newest version (at-commit.ts linkTreeData).
-    if (values.base) process.stdout.write(`team-ab: ${treeDataLine(`at ${values.base}`, t.sides[0]?.tree ?? t.now)}\n`);
-    process.stdout.write(`team-ab: ${treeDataLine("now", t.now)}\n`);
-    const results = values.variant.length ? variantResults(t.sides, values) : baseResults(values);
-    const timeline = timelines(t.sides);
-    const say = (r: Run) => (process.stderr.write(`team-ab: ${r.team} (${r.energy})…\n`), timeline(r));
-    process.stdout.write(seedsRows(t.sides, runs, values["first-seed"], results, say).join("\n") + "\n");
+    for (const { label, tree } of values.variant.length ? sides.slice(0, 1) : sides) process.stdout.write(`team-ab: ${treeDataLine(label, tree)}\n`);
+    const results = values.variant.length ? variantResults(sides, values) : baseResults(values);
+    process.stdout.write(`${headRows(sides).join("\n")}\n`);
+    for (const r of runs) {
+      const timelines = Object.fromEntries(Object.entries(r.timelines).map(([start, scenario]) => [start, timelineCells(sides, scenario)]));
+      process.stdout.write(`${listRows(r.name, sides, (side, player) => results(r, side, player), timelines).join("\n")}\n`);
+    }
   } finally {
-    t.cleanup();
+    cleanup();
   }
 }
 

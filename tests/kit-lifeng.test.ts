@@ -113,7 +113,7 @@ describe("Lifeng's kit: Link and the ultimate's third hit", () => {
     const s0 = run(example, rotation, 30 * 5);
     const combo = castAt(s0, "combo_skill");
     expect(run(example, rotation, combo + 18).link).toEqual([]);
-    expect(run(example, rotation, combo + 20).link).toEqual([combo + 19 + 20 * 30]);
+    expect(run(example, rotation, combo + 20).link).toEqual([combo + 19 + 20 * 30 + 2]); // + 2: held by the rest of her combo's slow-down
   });
 
   it("the ultimate after it uses the Link: ×1.20 on its hits, and its third hit lands", () => {
@@ -133,7 +133,7 @@ describe("Lifeng's kit: Link and the ultimate's third hit", () => {
   it("the Link lasts 20 s: an ultimate a second before it runs out has its third hit, one just after has not (test 78's question)", () => {
     const rotation = [op("normal_skill"), ...chain(), op("combo_skill")];
     const combo = castAt(run(example, rotation, 30 * 5), "combo_skill");
-    const late = run(example, [...rotation, { ...op("ultimate_skill"), at: combo + 19 + 20 * 30 + 1 }], combo + 30 * 30);
+    const late = run(example, [...rotation, { ...op("ultimate_skill"), at: combo + 19 + 20 * 30 + 2 + 1 }], combo + 30 * 30);
     expect(hitsOf(late, "ultimate_skill").map((h) => h.hitId)).toEqual(["slam", "slam_2"]);
     const inTime = run(example, [...rotation, { ...op("ultimate_skill"), at: combo + 19 + 20 * 30 - 30 }], combo + 30 * 30);
     expect(hitsOf(inTime, "ultimate_skill").map((h) => h.hitId)).toEqual(["slam", "slam_2", "link_hit"]);

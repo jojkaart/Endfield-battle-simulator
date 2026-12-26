@@ -7,7 +7,7 @@ import type { GameData } from "@efsim/engine";
 import { enemyView, stageCensusView, stagesView } from "../enemyview.ts";
 import { textView } from "../textview.ts";
 import { gameDataDiff } from "../gamedatadiff.ts";
-import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, formatTargetedDilations, gamedataTree, heldFrames, targetedDilations, whoMentions } from "../gamedata.ts";
+import { curveView, eventHandlers, findActions, formatFound, formatHandlers, formatMentions, formatTargetedDilations, gamedataTree, heldFrames, noneFound, targetedDilations, whoMentions, type FindOptions } from "../gamedata.ts";
 
 /** `gamedata dilations`: each skill's time-dilation actions and what the compiler made of them (RawSkillFile.dilations). */
 function dilationsView(data: GameData, re: RegExp | undefined, dropped: boolean): string {
@@ -73,12 +73,13 @@ const gamedataCommand: Command = command({
   efsim gamedata who <id>                 Every BuffData / SkillData file that names a buff or skill id: the action
                                           around it (who creates, finishes or checks it), its buff event or frame; a
                                           number (a tag: who -- -438154626) its applyTags and tagQuery places
-  efsim gamedata find <type>              Every action of a type (regex on the short $type: HitStop, TimeDilation,
-                                          Slow|Seal) in the BuffData / SkillData files: file, buff / ability event
-                                          or frame, its own fields (no selectors), JSON path
+  efsim gamedata find <type>              Every action of a type (a regex the whole short $type fits, its "Action"
+                                          aside: HitStop, TimeDilation, Slow|Seal, .*Armor.*) in the BuffData /
+                                          SkillData files: file, buff / ability event or frame, its own fields (no
+                                          selectors), JSON path; finding none, what comes near
                 [--file <regex>] [--folder BuffData|SkillData] [--enabled]  Only these files; not switched off (by
                                           its own isEnable false or a disabled action above it, which a line says)
-                [--fields a,b]            Only these fields
+                [--fields a,b]            Only these fields, a selector or list too, as JSON
                 [--count <field>]         Instead: the census of one field's values over the actions found, "(absent)"
                                           counted too: a report's claim about the data checked in one command
                                           (\`find '^CreateBuffAction$' --count finishWithNextSkillIfNotInherited\`:
@@ -168,8 +169,11 @@ const gamedataCommand: Command = command({
     if (sub === "text") return textView(ctx.data(), id);
     if (sub === "find") {
       if (values.folder !== undefined && values.folder !== "BuffData" && values.folder !== "SkillData") throw new Error("--folder takes BuffData or SkillData");
-      const found = findActions({ type: id, ...(values.file !== undefined ? { file: values.file } : {}), ...(values.folder !== undefined ? { folder: values.folder } : {}), enabled: values.enabled });
-      return formatFound(found, { ...(values.fields !== undefined ? { fields: values.fields.split(",") } : {}), ...(values.count !== undefined ? { count: values.count } : {}) });
+      const fields = values.fields?.split(",") ?? [];
+      const asked: FindOptions = { type: id, ...(values.file !== undefined ? { file: values.file } : {}), ...(values.folder !== undefined ? { folder: values.folder } : {}), enabled: values.enabled, fields: [...fields, ...(values.count !== undefined ? [values.count] : [])] };
+      const found = findActions(asked);
+      if (!found.length) return noneFound(asked);
+      return formatFound(found, { fields, ...(values.count !== undefined ? { count: values.count } : {}) });
     }
     if (sub === "who") return formatMentions(id, whoMentions(id));
     const depth = values.depth === undefined ? undefined : Number(values.depth);

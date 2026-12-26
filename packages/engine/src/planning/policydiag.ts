@@ -4,7 +4,7 @@
 // over reaction-delay seeds and crits (policyDistribution).
 
 import { Attr, EngineError, allActions, Z_95, FPS, type GameData, type OperatorKit, type DamageMoments, type Predicate } from "../core.ts";
-import type { PolicyCue, RuleList } from "./policy.ts";
+import { visibleBuffs, type PolicyCue, type RuleList } from "./policy.ts";
 
 /** Seconds an operator's ultimate was ready but not cast, by why. */
 export interface UltimateHeld {
@@ -267,31 +267,33 @@ export function checkProblems(data: GameData, runs: readonly (readonly CutUltima
 
 /**
  * Guards for the rules whose presses cut their operator's own ultimate state (CutUltimate): each such
- * rule read only once that many seconds have passed since the operator's ultimate (`since`, rank 7), the longest the
- * cut buffs would have lasted after it, rounded up, and that plus two. Each guard is one list (round 71, the
+ * rule read only while a state it cuts isn't on, where the game shows one (`not buff`, visibleBuffs; round 135: 3 points
+ * of complexity, where the seconds took a list from 51 to 71), then only once that many seconds have passed since the
+ * operator's ultimate (`since`, rank 7), the longest the cut buffs would have lasted after it, rounded up, and that
+ * plus two. Each guard is one list (round 71, the
  * si-mimino-rossi-endmin-team report point 1: the hand guard on Rossi's combo, `since: Rossi ultimate atLeast 7`, is
  * what the guided search now tries for a candidate that fails the checks).
  */
-export function guardEdits<L extends RuleList>(list: L, runs: readonly (readonly CutUltimate[])[]): { readonly list: L; readonly rule: number; readonly operator: string; readonly seconds: number }[] {
-  const longest = new Map<string, { rule: number; operator: string; frames: number }>();
+export function guardEdits<L extends RuleList>(data: GameData, list: L, runs: readonly (readonly CutUltimate[])[]): { readonly list: L; readonly rule: number; readonly operator: string; readonly cue: PolicyCue }[] {
+  const longest = new Map<string, { rule: number; operator: string; buffs: Set<string>; frames: number }>();
   for (const cuts of runs)
     for (const x of cuts) {
       if (x.rule === null || !Number.isFinite(x.ends)) continue;
       const k = `${x.rule} ${x.operator}`;
       const frames = x.ends - x.ultimate;
-      if ((longest.get(k)?.frames ?? -1) < frames) longest.set(k, { rule: x.rule, operator: x.operator, frames });
+      const at = longest.get(k) ?? { rule: x.rule, operator: x.operator, buffs: new Set<string>(), frames };
+      longest.set(k, { ...at, buffs: at.buffs.add(x.buff), frames: Math.max(at.frames, frames) });
     }
-  const out: { list: L; rule: number; operator: string; seconds: number }[] = [];
-  for (const { rule, operator, frames } of longest.values()) {
+  const out: { list: L; rule: number; operator: string; cue: PolicyCue }[] = [];
+  for (const { rule, operator, buffs, frames } of longest.values()) {
     const r = list.rules[rule];
     if (!r) continue;
+    const had = "all" in r.when ? r.when.all : [r.when];
+    const offer = (cue: PolicyCue, parts: readonly PolicyCue[]) => out.push({ list: { ...list, rules: list.rules.map((x, i) => (i === rule ? { ...x, when: { all: [...parts, cue] } } : x)) }, rule, operator, cue });
+    for (const buff of visibleBuffs(data, operator).filter((id) => buffs.has(id)))
+      if (!had.some((c) => "not" in c && "buff" in c.not && c.not.buff.operator === operator && c.not.buff.buff === buff)) offer({ not: { buff: { operator, buff } } }, had);
     const base = Math.ceil(frames / FPS);
-    for (const seconds of [base, base + 2]) {
-      const since: PolicyCue = { since: { operator, cast: "ultimate", atLeast: seconds } };
-      const parts = "all" in r.when ? r.when.all.filter((c) => !("since" in c && c.since.operator === operator && c.since.cast === "ultimate")) : [r.when];
-      const rules = list.rules.map((x, i) => (i === rule ? { ...x, when: { all: [...parts, since] } } : x));
-      out.push({ list: { ...list, rules }, rule, operator, seconds });
-    }
+    for (const atLeast of [base, base + 2]) offer({ since: { operator, cast: "ultimate", atLeast } }, had.filter((c) => !("since" in c && c.since.operator === operator && c.since.cast === "ultimate")));
   }
   return out;
 }

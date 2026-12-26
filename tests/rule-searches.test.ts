@@ -193,10 +193,10 @@ describe("what the guided search keeps", () => {
   const [ultimate] = ultimateAlone.rules as [RuleList["rules"][number]];
   const guarded: RuleList = { ...ultimateAlone, rules: [{ ...ultimate, when: { all: [ultimate.when, { sp: { atLeast: 0 } }] } }] };
   /** Fights nobody plays: what a list deals over 100 DPS, by seed, and what it cuts. */
-  const dealing = (of: (list: RuleList, seed: number) => number, cutsOf: (list: RuleList) => readonly CutUltimate[] = () => []) => {
+  const dealing = (of: (list: RuleList, seed: number) => number, cutsOf: (list: RuleList, seed: number) => readonly CutUltimate[] = () => []) => {
     vi.spyOn(SearchRuns.prototype, "rollouts").mockImplementation((_, __, ___, fights) => Array.from({ length: fights }, () => []));
     vi.spyOn(SearchRuns.prototype, "play").mockImplementation((_, list, seeds, first = 1) =>
-      Array.from({ length: seeds }, (__, i) => ({ dps: 100 * (1 + of(list, first + i)), fired: list.rules.map(() => 1), cuts: cutsOf(list) }) as unknown as ListRun),
+      Array.from({ length: seeds }, (__, i) => ({ dps: 100 * (1 + of(list, first + i)), fired: list.rules.map(() => 1), cuts: cutsOf(list, first + i) }) as unknown as ListRun),
     );
   };
   const few: GuidedOptions = { ...short, screenSeeds: 3, screenFirst: 2, confirmSeeds: 5, maxSeeds: 5, checkSeeds: 0, verifySeeds: 2, ladder: 1 };
@@ -302,6 +302,18 @@ describe("what the guided search keeps", () => {
     expect(g.verify).toMatchObject({ start: expect.closeTo(95, 9) as number, gain, credit: expect.closeTo(0.002 * (learnability(withGuard).complexity - learnability(ultimateAlone).complexity), 9) as number });
     expect(g.check).toMatchObject({ start: expect.closeTo(95, 9) as number, gain });
     expect(formatGuided(data, g, "t", "in")).toMatch(/\nConfirmed on 2 seeds .* the list --out writes against the input list with its cuts guarded: 95 → 96: /);
+  });
+
+  // Round 135: two searches' best lists were refused for a cut that only the verify seeds showed.
+  it("is guarded where only the verify seeds show what it cuts, and then confirmed and written", () => {
+    const has = (list: RuleList, cue: string) => JSON.stringify(list).includes(`"${cue}"`);
+    dealing((list) => (has(list, "sp") ? 0 : 0.1), (list, seed) => (seed === 2002 && !has(list, "sp") && !has(list, "since") ? [{ ...cut, rule: 0 }] : []));
+    const g = guidedSearch(data, given, guarded, few);
+    expect(g.rounds.map(({ kept }) => kept?.kind ?? null)).toEqual(["plainer", null, null, "guard"]);
+    expect(has(guidedOutList(g), "since")).toBe(true);
+    expect([g.verify?.confirmed, g.checks?.pass, g.ladder?.of]).toEqual([true, true, "final"]);
+    // Its plainest version is the list without the guard, which its three fights of the example checks don't refuse.
+    expect(g.ladder).toMatchObject({ rungs: [], play: 0, ends: "whatever goes next, an ultimate is cut short" });
   });
 
   it("is no better than its input where only that guard was kept", () => {

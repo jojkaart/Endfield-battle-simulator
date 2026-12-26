@@ -1,5 +1,6 @@
 // Do two versions of the lean core play the same fights (`node scripts/lean.ts same --against <ref>`)? Each with its own
-// kit compiler, player and core, all they tell of a fight exactly equal. For a change that is to change nothing, as a round
+// kit compiler, player and core, all they tell of a fight exactly equal, its state at the end too: a timer that runs longer
+// may reach no landing in the fights at hand. For a change that is to change nothing, as a round
 // that removes or makes faster; a changed rule sees which fights it reaches and in what. The compiled fights alone, over
 // more teams: lean-models.ts.
 import type { PlayerProfile, RotationAction } from "@efsim/engine";
@@ -114,11 +115,12 @@ export function sameFights(fight: Fight, [theirs, ours]: readonly [Player, Playe
     told(() => {
       const { model, names } = compileFight(data, scenario);
       const by = rotation ? { presses: pressesOf(names, rotation) } : { rules: compileRules(names, list, player) };
-      const report = new LeanCore(model).playOne(seed, by, { energy: energyAtStart(names, scenario), record: true, looks: true });
+      const report = new LeanCore(model).playOne(seed, by, { energy: energyAtStart(names, scenario), record: true, looks: true, endState: true });
       const { record, ...sums } = report.statistics;
       const presses = report.run?.presses ?? by.presses ?? [];
       if (counts) countIn(counts, { data, names, presses, report });
-      return { ...sums, ...record, ...report.run, presses };
+      const atTheEnd = Object.entries(report.endState ?? {}).map(([part, state]) => [`${part} at the end`, state as unknown]);
+      return { ...sums, ...record, ...report.run, presses, ...Object.fromEntries(atTheEnd) };
     });
   const sorts: readonly (readonly [string, Iterable<Played>])[] = [
     ["example teams", exampleFights(seeds)],

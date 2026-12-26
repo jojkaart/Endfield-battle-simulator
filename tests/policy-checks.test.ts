@@ -4,7 +4,6 @@
 // The checks play the lists' own 300 s fight (round 72), which pins docs/open-problems.md:
 // known model error "The Estella example list fails the example checks at 300 s".
 // scans: examples/
-import { existsSync, readdirSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
@@ -12,7 +11,7 @@ import { loadGameData } from "@efsim/data";
 import { checkProblems, guardEdits, onlyModifiersRead, PLAYER_PROFILES, playRules, resolveRuleList, rulesScenario, spentByPress, ultimateBuffs, type PlayerProfile } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore, RuleFight } from "@efsim/lean";
-import { exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
+import { exampleLists, exampleTeams, readRuleList } from "../packages/cli/src/rules.ts";
 import { SearchRuns, cutsOf, exampleChecks, type ListRun } from "../packages/cli/src/ruleruns.ts";
 import { testTimeout } from "./helpers/timeout.ts";
 
@@ -41,14 +40,11 @@ describe("rules runs: what a player of the list would do", () => {
   });
   // The variants' lists (round 103), each for the players it is for.
   it("a variant's list passes them too", () => {
-    const dir = join(ROOT, "examples/variants");
-    const failing = readdirSync(dir).filter((file) => file.endsWith(".rules.json")).flatMap((file) => {
-      const [, team, kind] = /^(.*?)(-casual|-precise)?(?:-stronger)?\.rules\.json$/.exec(file) as unknown as [string, string, string | undefined];
-      const scenarios = existsSync(join(dir, `${team}.scenario.json`)) ? dir : join(ROOT, "examples");
-      const [given, second] = ["", "-zero"].map((start) => readScenario(join(scenarios, `${team}${start}.scenario.json`))) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
-      const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(join(dir, file)));
-      return [undefined, ...(kind === "-precise" ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
-        exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${file} (${player ? "casual" : "tight"})`] : []);
+    const failing = exampleLists().slice(EXAMPLE_TEAMS.length).flatMap(({ rules, scenario, precise }) => {
+      const [given, second] = [scenario, scenario.replace(/(?=\.scenario\.json$)/, "-zero")].map(readScenario) as [ReturnType<typeof readScenario>, ReturnType<typeof readScenario>];
+      const list = resolveRuleList(data, given.team.map((b) => b.operator), readRuleList(rules));
+      return [undefined, ...(precise ? [] : [PLAYER_PROFILES.casual as PlayerProfile])].flatMap((player) =>
+        exampleChecks(data, given, second, list, player).flat().length > 0 ? [`${rules} (${player ? "casual" : "tight"})`] : []);
     });
     expect(failing).toEqual([]);
   }, testTimeout(60_000));
@@ -67,11 +63,20 @@ describe("rules runs: what a player of the list would do", () => {
     expect(c.every((x) => x.rule === 0 && x.ends > x.frame && x.ultimate < x.frame)).toBe(true);
     expect(checkProblems(data, [c, c]).map((p) => p.runs)).toEqual([2]);
     expect(checkProblems(data, [c])[0]?.text).toMatch(/^Liino's battle \(rule 1\) cut cosmovoice_amp, .*states of Liino's own ultimate$/);
-    const guards = guardEdits(l, [c]);
-    expect(guards.map((g) => [g.rule, g.operator, g.seconds - (guards[0]?.seconds ?? 0)])).toEqual([[0, "chr_0035_liino", 0], [0, "chr_0035_liino", 2]]);
-    const guarded = guards[0]?.list.rules[0]?.when;
-    expect(guarded).toEqual({ all: [{ buff: { operator: "chr_0035_liino", buff: "cosmovoice_amp" } }, { since: { operator: "chr_0035_liino", cast: "ultimate", atLeast: guards[0]?.seconds } }] });
-    expect(cutsBy(guards[1]?.list as typeof l)).toEqual([]);
+    const guards = guardEdits(data, l, [c]);
+    const LIINO = "chr_0035_liino";
+    const wait = Math.ceil(Math.max(...c.map((x) => x.ends - x.ultimate)) / 30);
+    // First the state the game shows, of those it cut (round 135), then the seconds.
+    expect(new Set(c.map((x) => x.buff)).size).toBeGreaterThan(1);
+    expect(guards.map((g) => [g.rule, g.operator, g.cue])).toEqual([
+      [0, LIINO, { not: { buff: { operator: LIINO, buff: "cosmovoice_amp" } } }],
+      ...[wait, wait + 2].map((atLeast) => [0, LIINO, { since: { operator: LIINO, cast: "ultimate", atLeast } }]),
+    ]);
+    for (const g of guards) expect(g.list.rules[0]?.when).toEqual({ all: [{ buff: { operator: LIINO, buff: "cosmovoice_amp" } }, g.cue] });
+    expect([0, 2].map((i) => cutsBy(guards[i]?.list as typeof l))).toEqual([[], []]);
+    // A rule that asks it already is offered the seconds alone.
+    const again = guardEdits(data, guards[0]?.list as typeof l, [c]);
+    expect(again.map((g) => Object.keys(g.cue))).toEqual([["since"], ["since"]]);
   });
   // Round 71 (the si-mimino-rossi-endmin-team report point 4): a scratch replay of playRules on rulesFight played
   // expected crits, which mute Rossi's crit triggers; rulesScenario is the fight with `efsim rules`' crit mode.

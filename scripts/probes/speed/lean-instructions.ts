@@ -1,7 +1,7 @@
 // How many instructions the lean core takes for a landing, at some commits or in this tree, and which functions differ:
 // an exact count, the same on a loaded machine, where `node scripts/lean.ts speed --against` measures CPU time in Node.
 // Each core is built for this machine, not as WebAssembly, and plays the rule runs of five seeds under valgrind; the
-// first seed's are taken off, and with them what loading costs. The functions' counts are of all five.
+// first seed's are taken off, and with them what loading costs. Every count is of a fight, a function's with its share.
 //
 // Usage: node scripts/probes/speed/lean-instructions.ts [--team <scenario>] [--presses] [<ref>…]   (without a ref: this
 //            tree alone)
@@ -42,9 +42,11 @@ fn main() {
 }
 `;
 
+/** The instructions of a fight, all and by function. */
 interface Counted {
+  readonly aLanding: number;
   readonly landings: number;
-  readonly instructions: number;
+  readonly aFight: number;
   readonly byFunction: ReadonlyMap<string, number>;
 }
 
@@ -93,7 +95,9 @@ async function count({ data, scenario, list }: Fight, tree: string, at: string, 
     return { counts, instructions: Number(/Collected : (\d+)/.exec(stderr)?.[1]), landings: reports.reduce((sum, { statistics }) => sum + landingsOf(statistics), 0) };
   };
   const [first, all] = [play(SEEDS.slice(0, 1)), play(SEEDS)];
-  return { landings: all.landings - first.landings, instructions: all.instructions - first.instructions, byFunction: byFunction(all.counts) };
+  const [landings, instructions, fights] = [all.landings - first.landings, all.instructions - first.instructions, SEEDS.length - 1];
+  const [ofFirst, ofAll] = [byFunction(first.counts), byFunction(all.counts)];
+  return { landings, aLanding: instructions / landings, aFight: instructions / fights, byFunction: new Map([...ofAll].map(([name, count]) => [name, (count - (ofFirst.get(name) ?? 0)) / fights])) };
 }
 
 /** callgrind_annotate has a line for each function and source file, a recursive call's own too. */
@@ -107,11 +111,11 @@ function byFunction(counts: string): Map<string, number> {
 }
 
 function tellDifference(then: Counted, now: Counted): void {
-  const millions = (of: Counted, name: string) => (of.byFunction.get(name) ?? 0) / 1e6;
   const names = [...new Set([...then.byFunction.keys(), ...now.byFunction.keys()])];
-  const rows = names.map((name) => ({ name, was: millions(then, name), is: millions(now, name) }));
+  const rows = names.map((name) => ({ name, was: then.byFunction.get(name) ?? 0, is: now.byFunction.get(name) ?? 0 }));
+  const told = (count: number, of: Counted) => `${(count / 1e6).toFixed(2).padStart(6)} (${((100 * count) / of.aFight).toFixed(1).padStart(4)}%)`;
   for (const { name, was, is } of rows.sort((a, b) => Math.abs(b.is - b.was) - Math.abs(a.is - a.was)).slice(0, DIFFERING)) {
-    process.stdout.write(`  ${(is - was).toFixed(1).padStart(7)} M  ${was.toFixed(1).padStart(7)} → ${is.toFixed(1).padStart(7)}  ${name}\n`);
+    process.stdout.write(`  ${((is - was) / 1e6).toFixed(2).padStart(6)} M a fight  ${told(was, then)} → ${told(is, now)}  ${name}\n`);
   }
 }
 
@@ -125,8 +129,7 @@ async function main(): Promise<void> {
     const tree = commit ? atDir(commit.slice(0, 9)) : resolve(".");
     if (commit) atCommit(commit, tree);
     const counted = await count(fight, tree, resolve("scratch/lean-instructions", commit ?? "tree"), presses);
-    const [aLanding, aFight] = [counted.instructions / counted.landings, counted.instructions / (SEEDS.length - 1) / 1e6];
-    process.stdout.write(`${ref ?? "this tree"}: ${aLanding.toFixed(0)} instructions a landing, over ${counted.landings} landings; ${aFight.toFixed(1)} M a fight\n`);
+    process.stdout.write(`${ref ?? "this tree"}: ${counted.aLanding.toFixed(0)} instructions a landing, over ${counted.landings} landings; ${(counted.aFight / 1e6).toFixed(1)} M a fight\n`);
     if (before) tellDifference(before, counted);
     before = counted;
   }

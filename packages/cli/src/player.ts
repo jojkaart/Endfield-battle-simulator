@@ -1,6 +1,6 @@
 // The player profiles the rule-playing commands take (`--player tight|logs|casual|<profile.json>`; engine
 // policyplayer.ts, docs/design/rules.md "The player model"): `tight` is no profile (the driver's one uniform delay,
-// `--reaction` ± 50%: every example's, test's and team-ab's numbers), `logs` and `casual` the engine's
+// `--reaction` ± 50%: every example's and test's numbers), `logs` and `casual` the engine's
 // PLAYER_PROFILES, a file a profile of its own, whole or `{"extends": "casual", …}` with the classes it changes.
 
 import { readFileSync } from "node:fs";

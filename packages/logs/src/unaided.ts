@@ -884,10 +884,12 @@ export function unaidedRun(data: GameData, short: string, fx: LogFixture, opts: 
     // The earliest logged head dropped is dropped for good: what its teammates press later in the log can't be what let
     // the player press it (a press that waits on a teammate's earlier press held past it is judged again below).
     let best = of(heads[0] as Pending);
-    // A combo the icon queue holds behind an older icon whose combo is its operator's next press by this one's next
-    // (two combos pressed inside one slow-down, the check's placement putting the newer first: open-problems "Time gates"
-    // item 9's 90; round 67, f978 5.17 s Ardelia behind Si): the older goes first, as the shared key fires it.
-    if (best.gate === "queue" && best.start === null) {
+    // A combo dropped behind an older icon whose combo is its operator's next press by this one's next (two combos
+    // pressed inside one slow-down, the check's placement putting the newer first: open-problems "Time gates" item 9's
+    // 90; round 67, f978 5.17 s Ardelia behind Si): the older goes first, as the shared key fires it. Her cast lock may
+    // hold it at its logged frame too, and is the gate told then (d9e5's Arcane, round 139). Not for the other gates: a
+    // combo dropped for its own window or cooldown has no icon, and windowsAhead then names every lit one.
+    if (best.start === null && (best.gate === "queue" || best.gate === "lock")) {
       const from = Math.max(state.frame, best.p.logged);
       const older = new Set(windowsAhead(ctx, advance(ctx, state, from), best.p.operator, best.p.skillId, from).map((k) => k.split(">")[0]));
       const first = heads.find((h) => h !== best.p && h.kind === "combo" && older.has(h.operator) && h.logged <= until(best.p));

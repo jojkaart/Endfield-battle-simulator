@@ -1,7 +1,7 @@
 ## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
 
 **Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
-[the backlog after round 133](../friction/2026-12-26-backlog-after-round-133.md), each
+[the backlog after round 133](../friction-done/2026-12-26-backlog-after-round-133.md), each
 the simplest thing that settles it; then the two wrong builds point 7 found.
 
 **The points** (how each was closed stands under it in the backlog):

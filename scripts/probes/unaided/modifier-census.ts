@@ -98,11 +98,14 @@ export interface CensusFight {
   readonly keys: readonly CensusKey[];
 }
 
+const STAGE_FACTOR = "stage factor";
+
 /**
  * A Modifier's census key: its kit buff, a listed game buff that names one team kit buff as that kit buff, else the
- * game buff, else its source (a trailing `(n)` dropped). A kit buff whose listed name several team kit buffs share
- * (`shared`: Camille's Bloodfount Revival and its team part) is keyed by that name on both sides, as the listing can't
- * tell them apart.
+ * game buff, else its source (a trailing `(n)` dropped), a stage's factor one key however the three places that make it
+ * word it (enginecheck.ts stageModifiers, situation.ts scenarioFactorModifiers, stagerules.ts breakPhaseModifiers). A
+ * kit buff whose listed name several team kit buffs share (`shared`: Camille's Bloodfount Revival and its team part) is
+ * keyed by that name on both sides, as the listing can't tell them apart.
  */
 export function censusKey(m: Pick<Modifier, "kitBuff" | "gameBuff" | "source">, kitOfGame: ReadonlyMap<string, string>, shared: ReadonlyMap<string, string> = new Map()): string {
   if (m.kitBuff) {
@@ -110,6 +113,7 @@ export function censusKey(m: Pick<Modifier, "kitBuff" | "gameBuff" | "source">, 
     return shared.get(k) ?? k;
   }
   if (m.gameBuff) return kitOfGame.get(m.gameBuff) ?? `game:${m.gameBuff}`;
+  if (/^(stage factor|break phase) /.test(m.source)) return STAGE_FACTOR;
   return m.source.replace(/\s*\(\d+\)$/, "");
 }
 
@@ -258,7 +262,8 @@ export function censusFight(data: GameData, short: string, fx: LogFixture, opera
           if (PANEL.test(m.source)) continue;
           const k = keyOf(m);
           const e = out.get(k) ?? { vals: [], sample: m };
-          e.vals.push(`${m.zone}:${m.element ?? ""}:${m.value.toPrecision(4)}`);
+          // The simulation gives a stage's factor by element, the check for every one.
+          e.vals.push(`${m.zone}:${k === STAGE_FACTOR ? "" : (m.element ?? "")}:${m.value.toPrecision(4)}`);
           out.set(k, e);
         }
         return out;

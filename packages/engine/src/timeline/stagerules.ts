@@ -104,10 +104,11 @@ export function withStageRules(
   frame: number,
   operator: string,
   artsIntensity: number,
+  held: number,
 ): { readonly st: TimelineState; readonly r: { readonly state: EnemyStatus; readonly events: StatusEvent[] } } {
   const rules = ctx.enemy.statusRules;
   if (!rules) return { st, r };
-  const x = applyStageRules(rules, r, st.stageElement, frame, operator, artsIntensity);
+  const x = applyStageRules(rules, r, st.stageElement, frame, operator, artsIntensity, held);
   let next: TimelineState = x.first !== st.stageElement ? { ...st, stageElement: x.first as ArtsElement } : st;
   if (x.sp > 0) next = gainSp(next, x.sp, frame, rules.spKind ?? "returned", { operator, source: STAGE_SP_SOURCE });
   return { st: next, r: { state: x.state, events: x.events } };

@@ -123,10 +123,10 @@ export function shortType(t: string): string {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** A value field ({useBlackboardKey, blackboardKey, value}) as text, or null when `v` isn't one. */
+/** A value field ({useBlackboardKey, blackboardKey, value}, what else it has at its default) as text, or null when `v` isn't one. */
 function valueField(v: Record<string, unknown>): string | null {
   if (!("useBlackboardKey" in v) || !("value" in v)) return null;
-  const extra = Object.keys(v).filter((k) => !["useBlackboardKey", "blackboardKey", "value"].includes(k));
+  const extra = Object.keys(v).filter((k) => !["useBlackboardKey", "blackboardKey", "value"].includes(k) && !isDefault(v[k]));
   if (extra.length) return null;
   const key = typeof v["blackboardKey"] === "string" ? v["blackboardKey"] : "";
   return v["useBlackboardKey"] ? `key ${key} (default ${String(v["value"])})` : String(v["value"]);
@@ -516,7 +516,9 @@ export interface Found {
   readonly folder: DataFolder;
   readonly file: string;
   readonly path: string;
-  /** Its own scalar and value fields (selectors and nested actions left out), as the tree shows them. */
+  /** Its short type. */
+  readonly type: string;
+  /** Its own scalar and value fields (selectors and nested actions left out but those asked for), as the tree shows them. */
   readonly fields: Readonly<Record<string, string>>;
   /** The buff event, ability event or frame it sits under. */
   readonly context: string | null;
@@ -539,20 +541,30 @@ function contextOf(v: Record<string, unknown>, context: string | null): string |
         : context;
 }
 
+/** What findActions looks for. `fields`: named by the asker, so read whatever they hold; `part`: a piece of the type will do. */
+export interface FindOptions {
+  readonly type: string;
+  readonly file?: string;
+  readonly folder?: DataFolder;
+  readonly enabled?: boolean;
+  readonly fields?: readonly string[];
+  readonly part?: boolean;
+}
+
 /**
- * Every action (any object with a `$type`) of a type in the BuffData / SkillData files: `type` matches the short type
- * ("HitStop" or "HitStopAction", a regex), `file` the file name, `enabled` keeps only those not switched off
- * (isEnable false). For questions like "who applies a slow to the enemy" without a walker per agent.
+ * Every action (any object with a `$type`) of a type in the BuffData / SkillData files: `type` matches the whole short
+ * type ("HitStop" or "HitStopAction", a regex), `file` the file name without its .json, `enabled` keeps only those not
+ * switched off (isEnable false). For questions like "who applies a slow to the enemy" without a walker per agent.
  */
-export function findActions(opts: { readonly type: string; readonly file?: string; readonly folder?: DataFolder; readonly enabled?: boolean }): Found[] {
-  const type = new RegExp(`^(${opts.type})(Action)?$`);
+export function findActions(opts: FindOptions): Found[] {
+  const type = opts.part ? new RegExp(opts.type, "i") : new RegExp(`^(${opts.type})(Action)?$`);
   const fileRe = opts.file ? new RegExp(opts.file) : null;
   const out: Found[] = [];
   for (const f of opts.folder ? [opts.folder] : (["BuffData", "SkillData"] as const)) {
     const dir = folder(f);
     for (const name of readdirSync(dir).sort()) {
-      if (!name.endsWith(".json") || (fileRe && !fileRe.test(name))) continue;
       const file = name.replace(/\.json$/, "");
+      if (file === name || (fileRe && !fileRe.test(file))) continue;
       // `off`: the disabled action above (its short type), which switches off everything under it.
       const visit = (v: unknown, path: string, context: string | null, off: string | null) => {
         if (Array.isArray(v)) return v.forEach((x, i) => visit(x, `${path}[${i}]`, context, off));
@@ -560,7 +572,7 @@ export function findActions(opts: { readonly type: string; readonly file?: strin
         const c = contextOf(v, context);
         const t = typeof v["$type"] === "string" ? shortType(v["$type"]) : null;
         const disabledBy = off ?? (t && v["isEnable"] === false ? "itself" : null);
-        if (t && type.test(t) && !(opts.enabled && disabledBy)) out.push({ folder: f, file, path, fields: ownFields(v), context: c, ...(disabledBy ? { disabledBy } : {}) });
+        if (t && type.test(t) && !(opts.enabled && disabledBy)) out.push({ folder: f, file, path, type: t, fields: ownFields(v, opts.fields), context: c, ...(disabledBy ? { disabledBy } : {}) });
         const below = off ?? (t && v["isEnable"] === false ? t : null);
         for (const [k, x] of Object.entries(v)) visit(x, `${path}.${k}`, c, below);
       };
@@ -568,6 +580,21 @@ export function findActions(opts: { readonly type: string; readonly file?: strin
     }
   }
   return out;
+}
+
+/**
+ * What `gamedata find` says where it finds nothing: whether the type is there without the other options, else the types
+ * whose name has the text (round 137's report: three questions put wrong each read as "the data has none").
+ */
+export function noneFound(opts: FindOptions): string {
+  const count = (found: readonly Found[]) => `${found.length} action(s) in ${new Set(found.map((x) => x.file)).size} file(s)`;
+  const asked = [...(opts.file ? [`--file ${opts.file}`] : []), ...(opts.folder ? [`--folder ${opts.folder}`] : []), ...(opts.enabled ? ["--enabled"] : [])].join(" ");
+  const without = asked ? findActions({ type: opts.type }) : [];
+  if (without.length) return `0 actions of the type ${opts.type} with ${asked}; without it ${count(without)}`;
+  const types = new Map<string, number>();
+  for (const { type } of findActions({ type: opts.type, part: true })) types.set(type, (types.get(type) ?? 0) + 1);
+  const near = [...types].sort((a, b) => b[1] - a[1]).map(([type, n]) => `${type} (${n})`);
+  return `0 actions of the type ${opts.type} (the whole short type is matched, "Action" at its end aside) in any fetched file; ${near.length ? `types whose name has it: ${near.join(", ")}` : "no type's name has it either"}`;
 }
 
 /** The BuffData and SkillData files whose name contains `part` (an enemy's short name: `slwood`), as folder/file. */
@@ -580,15 +607,14 @@ export function filesNamed(part: string): string[] {
   );
 }
 
-/** An action's own scalar and value fields (selectors and nested actions left out), as the tree shows them. */
-function ownFields(v: Record<string, unknown>): Record<string, string> {
+/** An action's own scalar and value fields, as the tree shows them; selectors and nested actions only where `asked` for, as JSON. */
+function ownFields(v: Record<string, unknown>, asked: readonly string[] = []): Record<string, string> {
   const fields: Record<string, string> = {};
   for (const [k, x] of Object.entries(v)) {
-    if (k === "$type" || SKIP_KEY.test(k)) continue;
-    if (isObj(x)) {
-      const val = valueField(x);
-      if (val !== null) fields[k] = val;
-    } else if (!Array.isArray(x)) fields[k] = scalar(k, x);
+    if (k === "$type" || (SKIP_KEY.test(k) && !asked.includes(k))) continue;
+    const val = isObj(x) ? valueField(x) : null;
+    if (val !== null) fields[k] = `${k}: ${val}`;
+    else if ((!isObj(x) && !Array.isArray(x)) || asked.includes(k)) fields[k] = scalar(k, x);
   }
   return fields;
 }
@@ -636,10 +662,10 @@ export function formatFound(found: readonly Found[], opts: { readonly fields?: r
     return [`${found.length} action(s) in ${new Set(found.map((x) => x.file)).size} file(s), by ${opts.count}:`, ...[...n].sort((a, b) => b[1] - a[1]).map(([k, c]) => `  ${String(c).padStart(6)}  ${k}`)].join("\n");
   }
   const lines = found.map((x) => {
-    const fs = Object.entries(x.fields).filter(([k]) => !opts.fields?.length || opts.fields.includes(k));
+    const fs = opts.fields?.length ? opts.fields.map((k) => x.fields[k] ?? `${k} (absent)`) : Object.values(x.fields);
     // Switched off by a parent (its own isEnable false shows among its fields).
     const off = x.disabledBy && x.disabledBy !== "itself" ? `  DISABLED (by a disabled ${x.disabledBy} above it)` : "";
-    return `  ${x.folder}/${x.file}${x.context ? `  [${x.context}]` : ""}${off}  ${fs.map(([, v]) => v).join(", ")}  ${x.path}`;
+    return `  ${x.folder}/${x.file}${x.context ? `  [${x.context}]` : ""}${off}  ${fs.join(", ")}  ${x.path}`;
   });
   return [`${found.length} action(s) in ${new Set(found.map((x) => x.file)).size} file(s):`, ...lines].join("\n");
 }
@@ -666,8 +692,8 @@ export function eventHandlers(kind: "abilityEvent" | "buffEvent", n: number, opt
   for (const f of opts.folder ? [opts.folder] : (["BuffData", "SkillData"] as const)) {
     const dir = folder(f);
     for (const name of readdirSync(dir).sort()) {
-      if (!name.endsWith(".json") || (fileRe && !fileRe.test(name))) continue;
       const file = name.replace(/\.json$/, "");
+      if (file === name || (fileRe && !fileRe.test(file))) continue;
       const actions = (v: unknown, off: boolean, en: Map<string, number>, dis: Map<string, number>) => {
         if (Array.isArray(v)) return v.forEach((x) => actions(x, off, en, dis));
         if (!isObj(v)) return;

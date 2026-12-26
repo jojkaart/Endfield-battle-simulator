@@ -29,10 +29,13 @@
 // hash> (round 56, the round-55-rule-driver report point 3: a patched copy took the commit's own directory, and smoke
 // (a --set's patch counts as one of its patches, so its sets are in that hash)
 // and verify-at, which run there at that commit, threw on its local changes after a queue wait). A patched copy keeps
-// its patches' hash in its git directory (efsim-patches), so making it again with the same patches reuses it. Then, e.g.:
+// its patches' hash in its git directory (efsim-patches), so making it again with the same patches reuses it, and says so
+// where its files were edited since (round 136). Then, e.g.:
 //   npm run bench -- "node scratch/at/<hash>/packages/cli/src/main.ts simulate x.json" \
 //                               "node packages/cli/src/main.ts simulate x.json"
 // Its tests: run vitest from inside that directory (its own configs).
+// Reading a file in a copy, by any tool, gives an agent the copy's whole CLAUDE.md again (143 KB; round 137): read the
+// tree's own file and the patch, or `git show <ref>:<path>`. A change made in a copy: tried.ts new --from-copy.
 //
 // The game data each tree reads is its own commit's (docs/design/data.md#game-versions; the Kay report point 1: every
 // tree read the main checkout's data, so a pin bump measured as "nothing moved"): the tree's data/ submodule folders
@@ -52,6 +55,7 @@ import { listedNotFetched, readAtCommit, readOnDisk } from "../packages/logs/src
 import { editsDiff, isEditsText } from "./edit.ts";
 import { ensurePins, gitlinkPins, SUBMODULES } from "./fetch-data.ts";
 import { setsPatchFile } from "./set-constants.ts";
+import { HOLDOUT_PATHSPECS } from "./holdout-paths.ts";
 import { setupWorktree } from "./worktree-links.ts";
 import { printHelp } from "./usage.ts";
 import { runRecordFile } from "./runstate.ts";
@@ -78,8 +82,14 @@ export const copyCode = (short: string, patches: readonly string[]): string => (
 /** A copy's default directory: scratch/at/<copyCode>. */
 export const atDir = (short: string, patches: readonly string[] = [], root = ROOT): string => join(root, "scratch", "at", copyCode(short, patches));
 
-/** The file in a copy's git directory that keeps its patches' hash (outside the work tree: no local change). */
+/** The file in a copy's git directory that keeps its patches' hash and, from round 140, the copy as the patches left it (snapshotCommit; outside the work tree: no local change). */
 const patchMarker = (dir: string) => resolve(dir, git(["rev-parse", "--git-dir"], dir), "efsim-patches");
+
+/** What stands otherwise in a patched copy than its patches left it (`made`: patchMarker's snapshot), in a line; null: nothing. */
+export function editedSince(dir: string, made: string): string | null {
+  const files = git(["diff", "--name-only", made, snapshotCommit(dir, { quiet: true }).commit, "--", ".", ...HOLDOUT_PATHSPECS], dir).split("\n").filter(Boolean);
+  return files.length ? `at-commit: ${dir} isn't the commit with its patches any more, edited since: ${files.join(", ")}; --remove it first for a fresh one` : null;
+}
 
 /**
  * Makes (or reuses, when it is already at that commit) a worktree of `ref` in `dir`; returns the commit. With patches,
@@ -96,8 +106,12 @@ export function atCommit(ref: string, dir: string, patch?: string | readonly str
     if (head !== commit) throw new Error(`${dir} exists at ${head.slice(0, 9)}, not ${commit.slice(0, 9)}: --remove it first or pass another --dir`);
     // The data links (linkTreeData) replace the submodule folders: not a local change.
     const dirty = git(["status", "--porcelain", "--ignore-submodules=all"], dir) !== "";
-    const marker = existsSync(patchMarker(dir)) ? readFileSync(patchMarker(dir), "utf8").trim() : "";
-    if (dirty && marker && marker === want) apply = false;
+    const [marker = "", made] = existsSync(patchMarker(dir)) ? readFileSync(patchMarker(dir), "utf8").trim().split("\n") : [];
+    if (dirty && marker && marker === want) {
+      apply = false;
+      const edited = made === undefined ? null : editedSince(dir, made);
+      if (edited !== null) process.stderr.write(`${edited}\n`);
+    }
     else if (dirty && !patches.length) throw new Error(`${dir} has local changes (${marker ? `a --patch copy, patches ${marker}` : "an earlier --patch?"}): --remove it first (since round 56 a patched copy's default directory is scratch/at/<hash>-p<patches' hash>)`);
     else if (dirty) throw new Error(`${dir} has local changes${marker ? ` (patches ${marker}, not these: ${want})` : ""}: --remove it first or pass another --dir`);
   } else {
@@ -106,7 +120,7 @@ export function atCommit(ref: string, dir: string, patch?: string | readonly str
   }
   if (apply) {
     for (const p of patches) applyPatch(p, dir, ref, commit);
-    if (patches.length) writeFileSync(patchMarker(dir), want + "\n");
+    if (patches.length) writeFileSync(patchMarker(dir), `${want}\n${snapshotCommit(dir, { quiet: true }).commit}\n`);
   }
   setupWorktree(dir);
   linkTreeData(dir, commit);
@@ -394,6 +408,7 @@ function main(argv: string[]): number {
       // One text, not a path of its own: this file runs no CLI, and test-inputs.ts takes a path for one it reads.
       `  its CLI:   node ${rel}/packages/cli/src/main.ts <command> …`,
       `  its tests: run npx vitest from ${dir}`,
+      `  its files: read the tree's own and the patch, or git show ${commit.slice(0, 9)}:<path>; opening one here loads its whole CLAUDE.md again`,
       `  remove:    node scripts/at-commit.ts --remove ${rel}`,
     ].join("\n") + "\n",
   );

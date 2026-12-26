@@ -2,14 +2,14 @@
 // a timing change, fixed by moving or dropping the steps that can't start, the file rewritten with only its rotation
 // changed.
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { EngineError, engineAssumption, simulate } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
-import { againstRepair, priorityView, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
+import { againstRepair, fromLists, listsOf, priorityView, repairScenario, stepStarts, withRotation } from "../packages/cli/src/commands/repair.ts";
 import { underAssume } from "../packages/cli/src/assume.ts";
 import { readingsView } from "../packages/cli/src/commands/simulate.ts";
 import { refScenario, scenarioFile } from "../packages/cli/src/simulate.ts";
@@ -57,6 +57,42 @@ describe("efsim repair", () => {
     expect(readFileSync(out, "utf8")).toContain(`{ "operator": "chr_0016_laevat", "skill": "chr_0016_laevat_normal_skill", "at": 2.5 }`);
     expect(simulate(data, readScenario(out)).total).toBeGreaterThan(0);
     expect(withRotation(readFileSync(file, "utf8"), readScenario(file), fixed)).toBe(readFileSync(out, "utf8"));
+  });
+
+  // Round 140 (the round-134-a-field-s-hidden-readers report point 1).
+  it("takes the best run of the team's rule lists where that deals more", () => {
+    const dir = mkdtempSync(join(tmpdir(), "efsim-repair-lists-"));
+    mkdirSync(join(dir, "variants"));
+    const doc = JSON.parse(readFileSync(example, "utf8")) as { team: string[]; rotation: { skill: string }[] };
+    const team = doc.team.map((f) => join(ROOT, "examples", f));
+    const [ultimate, battle] = doc.rotation as [object, object];
+    const write = (name: string, value: object) => {
+      writeFileSync(join(dir, name), JSON.stringify(value, null, 2));
+      return join(dir, name);
+    };
+    const list = (rules: object[]) => ({ opener: [], rules });
+    const press = [{ when: { sp: { atLeast: 100 } }, do: { operator: "Laevatain", cast: "battle" } }];
+    // Two ultimates in a row, the second without energy: the repair leaves one press of three.
+    const broken = write("pair-zero.scenario.json", { ...doc, team, durationSeconds: 15, rotation: [ultimate, { ...ultimate, at: 1 }, battle] });
+    const usual = simulate(data, { ...readScenario(broken), rotation: repairRotation(data, readScenario(broken), { variants: true }).rotation }).total;
+    expect(repairScenario(data, broken)).not.toContain("rule lists");
+    write("other-pair.rules.json", list(press));
+    write("pair-other.rules.json", list(press));
+    write("pair.rules.json", list(press));
+    write("variants/pair-casual-stronger.rules.json", list(press));
+    expect(listsOf(broken)).toEqual([join(dir, "pair.rules.json"), join(dir, "variants/pair-casual-stronger.rules.json")]);
+    const best = fromLists(data, readScenario(broken), listsOf(broken));
+    expect(best?.total).toBeGreaterThan(usual);
+    const out = join(dir, "fixed.scenario.json");
+    expect(repairScenario(data, broken, out)).toMatch(/repaired: .*\n(.*\n)* {2}taken instead: the best run of its rule lists .*\nWrote /);
+    expect(simulate(data, readScenario(out)).total).toBeCloseTo(best?.total as number, 3);
+    // One that plays goes only for over 1%: not for its own list's run again.
+    const again = write("pair.scenario.json", JSON.parse(readFileSync(out, "utf8")) as object);
+    const before = readFileSync(again, "utf8");
+    expect(repairScenario(data, again, again)).toMatch(/plays as it is \(total [\d,]+\); nothing to repair\.\n {2}not taken: .*\(\+0\.00%; pair\.rules\.json/);
+    expect(readFileSync(again, "utf8")).toBe(before);
+    // A scenario without a rotation is one for the lists alone.
+    expect(repairScenario(data, write("pair.scenario.json", { ...doc, team, rotation: [] }))).toMatch(/nothing to repair\.$/);
   });
 
   // Round 48 (the round-47-combo-windows report point 1): with another code's starts, a single step set to its start

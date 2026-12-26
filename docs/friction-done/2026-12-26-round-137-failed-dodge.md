@@ -97,6 +97,9 @@ enemies. For the other direction, and for a rule the core doesn't have, I wrote 
 - **Weight:** 1
 - **Why it helps:** the largest single cost an agent can meet by accident, and it recurs with each new copy.
 
+Closed by round 140 A, 4c0de591: the closing line and the header say so. Leaving CLAUDE.md out of a copy: not built,
+the link checks of a copy's suite read it.
+
 ## 6. I called a 3 minute job a 20 minute one and it waited behind two test suites
 
 - **What happened:** controlled-idle.ts ran 174 s after a wait of 735 s. I had guessed `--expect 20`; under 10 the job goes
@@ -125,3 +128,12 @@ enemies. For the other direction, and for a rule the core doesn't have, I wrote 
   does without any hit. Worth remembering for other things no log records.
 - A brief that allowed "not worth it, and here is the number": it kept the experiment small and the question clear.
 - `gamedata tree` and `who`, and premerge's reuse for a branch of docs and probes.
+
+## Outcome (round 140)
+
+- 1 (`gamedata find` answers "none" where the question was put wrong, and leaves fields out without a word): done by agent B, 7f74f078: `--file` is held against the name as printed, nothing found says what is near, and a field asked for is printed whatever it holds
+- 2 (No view says what an enemy's attack does to the operator it hits): done by the report's own branch: the line under the point says how
+- 3 (The committed idle probe doesn't print the numbers its document quotes): done by the report's own branch but for the sentence in docs/review.md, carried (2026-12-26-backlog-after-round-140.md point 4)
+- 4 (A trial rule of the core, at several strengths, over the casual lists, took a script of its own): done in part by agent A, 87e67c5a: team-ab plays given lists for all three players at several commits. A patch as a base dropped: `at-commit --patch <file> --run scripts/team-ab.ts` plays one, `--set` changes its strength, and one study has asked; so the names of the `--json` fields in the help
+- 5 (Reading one file in a patched copy loads the whole of CLAUDE.md again): done by agent A, 4c0de591: the line under the point says how
+- 6 (I called a 3 minute job a 20 minute one and it waited behind two test suites): dropped: from the second run on with-lock knows a job's minutes by itself when `--expect` is left out, so the wrong guess costs one wait

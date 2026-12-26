@@ -13,17 +13,22 @@
 // Round 56 (the round-55-combo-order report point 1: an order rule, combo-queue `queue`, needs a step pressed before
 // another, which later starts and drops can't do): `--reorder` searches reorders first (gear.ts reorderRotation) and
 // keeps them where they beat the usual repair; `--priority` tries every combo priority order of the team.
+//
+// Round 140 (the round-134-a-field-s-hidden-readers report point 1: two repaired examples stood 5 and 15% below what
+// a probe of round 106 wrote down from their rule lists in seconds): a scenario with rule lists has them played too, and
+// the better timeline is kept (fromLists).
 
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { EngineError, FPS, apply, createContext, init, simulate, type GameData, type TimelineScenario } from "@efsim/engine";
+import { EngineError, FPS, apply, createContext, init, playRules, simulate, type GameData, type TimelineScenario } from "@efsim/engine";
 import { parseAssume, underAssume } from "../assume.ts";
 import { command } from "../command.ts";
-import { num } from "../format.ts";
+import { num, signedPct } from "../format.ts";
 import { reorderRotation, repairRotation, type RepairedRotation, type ReorderMove } from "../gear.ts";
 import { addPropertyEdit, applyEdits, parseSpans, prop } from "../jsonEdit.ts";
+import { readRules } from "../rules.ts";
 import { readScenario, refScenario, scenarioFile } from "../simulate.ts";
 
 const sec = (frames: number) => +(frames / FPS).toFixed(4);
@@ -104,6 +109,38 @@ export function withRotation(text: string, scenario: TimelineScenario, fixed: Re
   };
   const body = fixed.rotation.map((x) => `${indent}${line(x)}`).join(",\n");
   return applyEdits(text, [{ start: node.span.start, end: node.span.end, text: `[\n${body}\n${closing}]` }]);
+}
+
+/** The rule lists of a scenario's team, by their names: beside it and in variants/, for any player and either start. */
+export function listsOf(file: string): string[] {
+  const team = basename(file).replace(/(-zero)?\.scenario\.json$/, "");
+  return [dirname(file), join(dirname(file), "variants")].filter(existsSync).flatMap((dir) =>
+    readdirSync(dir).filter((f) => f.startsWith(team) && /^(-casual|-precise)?(-stronger)?\.rules\.json$/.test(f.slice(team.length))).sort().map((f) => join(dir, f)));
+}
+
+/** The seeds and reactions each list is played with, and what a list's timeline has to gain on one that plays. */
+const LIST_SEEDS = 16;
+const LIST_REACTIONS = [0, 0.1, 0.3];
+const LIST_GAIN = 0.01;
+
+/** The best timeline written down from runs of the lists on the scenario's own fight: what each run pressed, simulated. */
+export function fromLists(data: GameData, scenario: TimelineScenario, lists: readonly string[]): { readonly total: number; readonly rotation: TimelineScenario["rotation"]; readonly from: string } | undefined {
+  let best: ReturnType<typeof fromLists>;
+  for (const path of lists) {
+    const list = readRules(path, data, scenario.team);
+    for (const reactionSeconds of LIST_REACTIONS) {
+      for (let seed = 1001; seed < 1001 + LIST_SEEDS; seed++) {
+        const { rotation } = playRules(data, scenario, list, { seed, reactionSeconds });
+        try {
+          const { total } = simulate(data, { ...scenario, rotation });
+          if (total > (best?.total ?? 0)) best = { total, rotation, from: `${basename(path)}, seed ${seed}, reaction ${reactionSeconds} s` };
+        } catch (e) {
+          if (!(e instanceof EngineError)) throw e;
+        }
+      }
+    }
+  }
+  return best;
 }
 
 /** repairScenario's options: the file to write, the readings to run under, the other code's starts (startsAt) and its name, the reorders' search (reorderRotation). */
@@ -189,11 +226,18 @@ export function repairScenario(data: GameData, file: string, opts: RepairOptions
     : win
       ? win
       : (plain ?? usual());
-  if (!fixed.moved.length && !fixed.dropped.length && !win) return `${file}: plays as it is${before !== null ? ` (total ${num(Math.round(before), 0)})` : ""}; nothing to repair.`;
+  const asItIs = !fixed.moved.length && !fixed.dropped.length && !win;
   const after = simulate(data, { ...scenario, rotation: fixed.rotation }).total;
+  // A scenario without a rotation is one its lists play alone.
+  const listed = scenario.rotation.length ? fromLists(data, scenario, listsOf(file)) : undefined;
+  const better = listed && listed.total > after * (before === null ? 1 : 1 + LIST_GAIN) ? listed : undefined;
+  const listLine = listed ? [`  ${better ? "taken instead" : "not taken"}: the best run of its rule lists deals ${num(Math.round(listed.total), 0)} (${signedPct(listed.total / after - 1)}; ${listed.from})`] : [];
+  if (asItIs && !better) return [`${file}: plays as it is${before !== null ? ` (total ${num(Math.round(before), 0)})` : ""}; nothing to repair.`, ...listLine].join("\n");
   const fromReorder = new Set(win ? win.reorders.filter((r) => r.kind === "drop").map((r) => r.index) : []);
   const stepAt = (i: number) => step(i, scenario.rotation[i] as TimelineScenario["rotation"][number]);
-  const lines = win
+  const lines = asItIs
+    ? [`${file}: plays as it is (total ${num(Math.round(after), 0)}).`]
+    : win
     ? [
         `${file}: doesn't play (an EngineError); reordered: ${win.reorders.length} reorder(s), then ${fixed.moved.length} step(s) moved, ${fixed.dropped.length - fromReorder.size} dropped; total ${num(Math.round(after), 0)} (the usual repair ${num(Math.round(plainTotal ?? 0), 0)}).`,
         ...win.reorders.map((r) => reorderLine(r, stepAt)),
@@ -212,10 +256,11 @@ export function repairScenario(data: GameData, file: string, opts: RepairOptions
         ...fixed.moved.map((m) => `  moved   ${step(m.index, m.step)} → ${m.as ? `as ${m.as} ` : ""}at ${sec(m.to)} s`),
         ...fixed.dropped.map((d) => `  dropped ${step(d.index, d.step)}: no later start within 15 s works`),
       ];
+  lines.push(...listLine);
   if (out) {
-    writeFileSync(out, withRotation(readFileSync(file, "utf8"), scenario, fixed));
+    writeFileSync(out, withRotation(readFileSync(file, "utf8"), scenario, better ? { rotation: [...better.rotation], moved: [], dropped: [], over: false } : fixed));
     const check = simulate(data, underAssume(readScenario(out), assume)).total;
-    lines.push(`Wrote ${out} (only its rotation changed); it plays: total ${num(Math.round(check), 0)}. Then \`npm run snapshots:update\` for the examples' snapshot.`);
+    lines.push(`Wrote ${out} (only its rotation changed); it plays: total ${num(Math.round(check), 0)}. Then \`EFSIM_UPDATE_SNAPSHOTS=1 npx vitest run tests/examples.test.ts\` for the examples' snapshot (seconds), and \`node scripts/team-pages.ts --check\` for a page that quotes its total.`);
   }
   return lines.join("\n");
 }
@@ -225,7 +270,9 @@ export default command({
   usage: `  efsim repair <scenario.json>            A timeline that stops playing (an EngineError after a timing change):
                                           each failing step tried as its other variants at the same time, then moved
                                           to the first later start that works, else dropped (gear.ts repairRotation);
-                                          prints what moved
+                                          prints what moved. Where its team has rule lists (<team>.rules.json beside
+                                          it, and in variants/), the timeline their best run presses instead, if that
+                                          deals more (over 1% more where the file's own plays); 5 s a list
                                           (<ref>:<path>, as git show names it: the scenario at a commit, its builds
                                           read there too, under scratch/at-files/; --out, never --write)
                 [--write | --out <file>]  Rewrite the file (or write another) with only its rotation changed

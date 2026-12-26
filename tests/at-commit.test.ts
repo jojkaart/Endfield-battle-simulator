@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { applyPatch, atDir, patchesHash, pinnedDir, runInTree, snapshotCommit, snapshotLines } from "../scripts/at-commit.ts";
+import { applyPatch, atDir, editedSince, patchesHash, pinnedDir, runInTree, snapshotCommit, snapshotLines } from "../scripts/at-commit.ts";
 import { SUBMODULES } from "../scripts/fetch-data.ts";
 import { setsPatchFile } from "../scripts/set-constants.ts";
 
@@ -54,6 +54,28 @@ describe("at-commit --patch", () => {
     writeFileSync(edits, "@@@ src/view.ts\n<<<<<<<\ntwo\n=======\n2\n>>>>>>>\n");
     applyPatch(edits, repo, "HEAD", "0123456789abcdef");
     expect(readFileSync(join(repo, "src/view.ts"), "utf8")).toBe("one\n2\nthree\n");
+  });
+});
+
+// Round 136: a copy edited by hand was given again as "with <the diff> applied", without a word.
+describe("a patched copy made before", () => {
+  it("is told by the files edited or added since its patches", () => {
+    const repo = join(dir, "edited");
+    mkdirSync(join(repo, "src"), { recursive: true });
+    const git = (...args: string[]) => spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+    git("init", "-q");
+    git("config", "user.name", "t");
+    git("config", "user.email", "t@t");
+    writeFileSync(join(repo, "src/view.ts"), "one\n");
+    writeFileSync(join(repo, "src/other.ts"), "one\n");
+    git("add", ".");
+    git("commit", "-qm", "base");
+    writeFileSync(join(repo, "src/view.ts"), "patched\n");
+    const made = snapshotCommit(repo, { quiet: true }).commit;
+    expect(editedSince(repo, made)).toBeNull();
+    writeFileSync(join(repo, "src/other.ts"), "by hand\n");
+    writeFileSync(join(repo, "src/new.ts"), "by hand\n");
+    expect(editedSince(repo, made)).toMatch(/edited since: src\/new\.ts, src\/other\.ts; --remove it first for a fresh one$/);
   });
 });
 

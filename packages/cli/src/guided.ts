@@ -20,12 +20,15 @@
 // ultimate buff, which the example checks refused only after every number had been measured on it): a
 // candidate is kept only when its runs on the screening seeds fail them (engine policydiag.ts CutUltimate) no more often
 // than the current list's; one that fails more is tried with a guard on each rule whose presses cut their operator's
-// own ultimate state (guardEdits: the rule read only so many seconds after that ultimate), judged as an edit. --out
+// own ultimate state (guardEdits: the rule read only while that state isn't on, or only so many seconds after that
+// ultimate), judged as an edit. --out
 // is written only when the list it writes fails exampleChecks (every example list's runs) no more than the input list, and the
 // verify seeds' checks no more often. An input list that fails them itself gets the same guards before the first round
 // (round 0, repairInput: round 84, the round-80-slot-swap report point 4: Akekuri's starting list cut her own ultimate in
 // 4 runs of 6, no edit failed more often than that, and the search handed back a list still cutting it): the guards
-// that take cuts away are kept whatever they cost, their cost said, since a list that fails would be refused anyway.
+// that take cuts away are kept whatever they cost, their cost said, since a list that fails would be refused anyway. A
+// final list the verify seeds are the first to see cut gets them too, before it is confirmed (round 135: two searches'
+// best lists were refused for a cut in 1 and 3 runs of 96).
 //
 // Scenario variants (round 71, the si-mimino-rossi-endmin-team report point 3: a team whose controlled operator is
 // open needed one search per operator, and each found its own local optimum): GuidedOptions.variants adds each
@@ -335,23 +338,23 @@ const checksIn = (runs: readonly ListRun[]): ListChecks => {
 };
 
 /**
- * The guards (guardEdits) that take an input list's own cuts away, one at a time: of the current list's guarded
- * versions the one with the fewest cuts (the shorter wait on a tie) that fails no more runs, until none has fewer.
- * `checksOf`: a list's checks on the screening runs.
+ * The guards (guardEdits) that take a list's own cuts away, one at a time: of the current list's guarded
+ * versions the one with the fewest cuts (the first offered, the cheapest, on a tie) that fails no more runs, until none
+ * has fewer. `checksOf`: a list's checks on the runs `checks` are of.
  */
-export function repairInput(list: ResolvedRuleList, checks: ListChecks, checksOf: (l: ResolvedRuleList) => ListChecks): { readonly list: ResolvedRuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits<ResolvedRuleList>> } {
+export function repairInput(data: GameData, list: ResolvedRuleList, checks: ListChecks, checksOf: (l: ResolvedRuleList) => ListChecks): { readonly list: ResolvedRuleList; readonly fails: number; readonly guards: ReturnType<typeof guardEdits<ResolvedRuleList>> } {
   const cuts = (c: ListChecks) => c.cuts.flat().length;
   const guards: ReturnType<typeof guardEdits<ResolvedRuleList>> = [];
   let at = { list, checks };
   while (at.checks.fails > 0) {
     let best: { g: ReturnType<typeof guardEdits<ResolvedRuleList>>[number]; checks: ListChecks } | null = null;
-    for (const g of guardEdits(at.list, at.checks.cuts)) {
+    for (const g of guardEdits(data, at.list, at.checks.cuts)) {
       const c = checksOf(g.list);
       if (c.fails <= at.checks.fails && cuts(c) < cuts(best?.checks ?? at.checks)) best = { g, checks: c };
     }
     if (!best) break;
     // A longer guard on a rule guarded before replaces that guard (guardEdits rewrites the rule's `since`).
-    const same = guards.findIndex((x) => x.rule === best.g.rule && x.operator === best.g.operator);
+    const same = guards.findIndex((x) => "since" in x.cue && "since" in best.g.cue && x.rule === best.g.rule && x.operator === best.g.operator);
     if (same >= 0) guards.splice(same, 1);
     guards.push(best.g);
     at = { list: best.g.list, checks: best.checks };
@@ -448,24 +451,25 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
       runs,
     };
   };
-  const guardWords = (g: ReturnType<typeof guardEdits<ResolvedRuleList>>[number]) => `rule ${g.rule + 1} only ${g.seconds} s after ${data.operators[g.operator]?.name ?? g.operator}'s ultimate`;
+  const guardWords = (g: ReturnType<typeof guardEdits<ResolvedRuleList>>[number]) => `rule ${g.rule + 1} only when ${describeCue(data, g.cue)}`;
+  /** Keeps the guards that take away the current list's cuts (`checks`, of the runs `checksOf` plays) as a round of their own; `whose`: the list in words. */
+  const guardCurrent = (whose: string, checks: ListChecks, round: number, checksOf: (l: ResolvedRuleList) => ListChecks): void => {
+    o.progress?.(`checks: ${whose} fails the example checks on ${checks.fails} of ${checks.cuts.length} runs: its rules' guards (${elapsed()})`);
+    const repair = repairInput(data, cur, checks, checksOf);
+    if (!repair.guards.length) return;
+    const curDps = objectiveOf(curRuns);
+    const kept = guardTry(repair.list, `Guards: ${repair.guards.map(guardWords).join("; ")}`, "guard", curDps);
+    tried.add(JSON.stringify(kept.list));
+    const { runs: _r, ...said } = kept;
+    rounds.push({ round, first: seed, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
+    cur = kept.list;
+    curRuns = kept.runs as Played;
+    o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${checks.cuts.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
+    if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (${whose}'s own cuts guarded, ${elapsed()}).`));
+  };
   // Round 0: an input list that fails the example checks, guarded until no guard takes a cut away (module comment).
   const inputChecks = checksOf(input);
-  if (inputChecks.fails > 0 && !o.from) {
-    o.progress?.(`checks: the input list fails the example checks on ${inputChecks.fails} of ${inputChecks.cuts.length} runs: its rules' guards (${elapsed()})`);
-    const repair = repairInput(cur, inputChecks, checksOf);
-    if (repair.guards.length) {
-      const curDps = objectiveOf(curRuns);
-      const kept = guardTry(repair.list, `Guards: ${repair.guards.map(guardWords).join("; ")}`, "guard", curDps);
-      tried.add(JSON.stringify(kept.list));
-      const { runs: _r, ...said } = kept;
-      rounds.push({ round: 0, first: seed, base: mean(curDps), tried: [said], kept: { ...kept, runs: [] }, alternatives: [], refused: [] });
-      cur = kept.list;
-      curRuns = kept.runs as Played;
-      o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${inputChecks.cuts.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
-      if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (the input list's own cuts guarded, ${elapsed()}).`));
-    }
-  }
+  if (inputChecks.fails > 0 && !o.from) guardCurrent("the input list", inputChecks, 0, checksOf);
   // The search doesn't pay for the guards the input can't do without. It is paid for doing without them after all.
   const given = o.from?.given ?? cur;
   const last = o.from && !o.walk ? 0 : (o.rounds ?? (o.walk ? 30 : 12));
@@ -591,7 +595,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
         kept = t;
         break;
       }
-      const guards = veto ? [] : guardEdits(t.list, c.cuts).filter((g) => !tried.has(JSON.stringify(g.list)));
+      const guards = veto ? [] : guardEdits(data, t.list, c.cuts).filter((g) => !tried.has(JSON.stringify(g.list)));
       refused.push({ text: t.text, problems: checkProblems(data, c.cuts), guards: guards.length });
       o.progress?.(`round ${round}: "${t.text.slice(0, 80)}" fails the example checks on ${c.fails} of ${c.cuts.length} runs (the current list on ${baseFails})${guards.length ? `: ${guards.length} guarded version${guards.length === 1 ? "" : "s"} on ${C} seeds` : ""} (${elapsed()})`);
       for (const g of guards) {
@@ -625,6 +629,20 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
     if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
   }
+  const V = o.verifySeeds ?? VERIFY_SEEDS;
+  /** A list's runs on the verify seeds, with the example checks. */
+  const verifyRuns = new Map<string, ListRun[][]>();
+  const verified = (list: ResolvedRuleList): ListRun[][] => {
+    const k = JSON.stringify(list);
+    const runs = verifyRuns.get(k) ?? play(list, V, VERIFY_SEED, true);
+    verifyRuns.set(k, runs);
+    return runs;
+  };
+  const verifiedChecks = (list: ResolvedRuleList) => checksIn(verified(list).flat());
+  if (rounds.some((r) => r.kept)) {
+    const checks = verifiedChecks(cur);
+    if (checks.fails > verifiedChecks(given).fails) guardCurrent("the final list", checks, (rounds.at(-1)?.round ?? 0) + 1, verifiedChecks);
+  }
   if (seed !== 1) curRuns = play(cur, C);
   const fired = cur.rules.map((_, i) => curRuns.reduce((a, rs) => a + rs.slice(0, C).reduce((b, r) => b + (r.fired[i] ?? 0), 0), 0));
   const final = { list: cur, dps: objectiveOf(curRuns, C), perStart: meanPerStart(curRuns, C), learn: learnability(cur), fired };
@@ -652,7 +670,6 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   }
   let verify: GuidedResult["verify"] = null;
   let checks: GuidedResult["checks"] = null;
-  const V = o.verifySeeds ?? VERIFY_SEEDS;
   const drop = new Set(unfired.filter((u) => u.same).map((u) => u.index));
   const outList = drop.size ? { ...cur, rules: cur.rules.filter((_, i) => !drop.has(i)) } : cur;
   let verifyChecks: NonNullable<GuidedResult["checks"]>["verify"] = null;
@@ -660,7 +677,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   let delayedFights = 0;
   if (V > 0 && rounds.some((r) => r.kept)) {
     o.progress?.(`verify: the input list and the list --out writes on ${V} seeds from ${VERIFY_SEED}, with the example checks (${elapsed()})`);
-    const [a, b] = [play(given, V, VERIFY_SEED, true), play(outList, V, VERIFY_SEED, true)];
+    const [a, b] = [verified(given), verified(outList)];
     const g = pairedGain(objectiveOf(a), objectiveOf(b));
     const credit = plainerBy(given, outList, price);
     verify = { seeds: V, first: VERIFY_SEED, ...g, credit, start: mean(objectiveOf(a)), final: mean(objectiveOf(b)), confirmed: verdict(credited(g, credit)) === "gain" };
@@ -687,8 +704,12 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
   if ((o.ladder ?? 0) > 0) {
     const of = isRefused({ verify, checks }) ? "input" : "final";
     o.progress?.(`ladder: plainer lists under the ${of} one (${elapsed()})`);
-    /** A slower player can cut an ultimate short that the 0.3 s one doesn't (Akekuri's, by her combo in it). */
-    const failing = (l: ResolvedRuleList) => [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
+    /**
+     * On the example lists' runs and the verify seeds', as the list --out writes: a rung that cut an ultimate short in 4
+     * runs of 96 passed the three (round 135). A slower player can cut one short that the 0.3 s one doesn't (Akekuri's, by
+     * her combo in it).
+     */
+    const failing = (l: ResolvedRuleList) => verifiedChecks(l).fails + [undefined, ...(o.player ? [o.player] : [])].flatMap((player) => exampleChecks(data, scenario, o.also?.scenario, l, player)).filter((cuts) => cuts.length > 0).length;
     const fights = { dps: (l: ResolvedRuleList, n: number, first: number) => objectiveOf(play(l, n, first)), failing, playable };
     ladder = { ...ladderFrom(data, team, of === "final" ? outList : given, o.ladder ?? 0, fights), of };
   }

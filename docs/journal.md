@@ -4,9 +4,149 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 494 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 498 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 140: numbers that say what they are of, and a friction backlog of five small points
+
+**Goal:** close the reports of rounds 134 to 139 and the last backlog, 44 points. What
+the two agents built is in their entries of today;
+[the round's summary](friction-done/2026-12-26-round-140.md) has the causes.
+
+**Where the points went.** 29 are done, 8 of them since round 135; 3 are done but for a
+part; 4 are dropped, each with its reason; one, how much of a search is luck, is round
+141's. [The new backlog](friction/2026-12-26-backlog-after-round-140.md) has five
+points of one weight each. Four more are about how the old engine places a log, and wait
+for round 138's decision whether that code stays.
+
+**Decisions.**
+
+- A point is in the backlog only if it keeps a wrong number from passing or saves clearly
+  more than it costs. Dropped so: a helper for calling a command from a test, a list of
+  who names a file, a hint about a job's guessed minutes, one test a list.
+- `friction.ts size` leaves points with a "Closed by" line out of its count, and `--split`
+  refuses them. The folder stood at 44 points by the old count and at 25 by the new one.
+
+**Checks:** scripts/friction.ts and documents alone, so no snapshots run.
+
+## 2026-12-26: Round 140, agent A: numbers that are of what their line says
+
+**Goal.** Six points of the friction reports where a tool said less, or
+something else, than was true.
+
+**What changed.**
+
+- `team-ab` said "unchanged" of the fast player alone. It plays all three now
+  and says how many of 64 fights differ; given lists and several commits go
+  through it too, in place of a script written again each round. Commits
+  before round 123 are refused, and what read them went.
+- `lean.ts same` compares what a fight ends with. Against round 139's base it
+  names 66 of 240 made-up fights as changed, nine of them by a window's end
+  alone and 57 by a status's, which it had called the same.
+- The unaided view drops d9e5's combo no longer (−40.7 → −16.1%; the mean
+  over 97 fights −21.4 → −21.2%).
+- `with-lock --history` reads the hours asked for (72 h: 804 runs, not 500);
+  lean-instructions.ts counts a function by the fight, as the line above it;
+  the modifier census has one name for a stage's factor.
+- A guided search guards the list it *finds*, first by the state itself
+  ("Akekuri isn't in her ultimate"), and holds each rung of its ladder to the
+  verify seeds' checks.
+- A patched `at-commit` copy says what was edited in it, and
+  `tried.ts new --from-copy` keeps that.
+
+**Decisions and why.** The unaided view's rescue was first asked of any
+dropped combo. That moved ten fights, both ways (6271 +7 points, c77c −5),
+for a wrong reason: a combo with no icon of its own counted as behind every
+lit one. Now it is asked where the queue or her cast lock is the gate, and
+one fight moves.
+
+**Dead end.** The guard on "the buff that lasts longest" passed every test,
+their buffs being made up; the Estella team's own list then broke it:
+squad_atk is no state a player sees. It takes only shown ones.
+
+**Not built.** Copies without CLAUDE.md (their suite's link checks read it),
+`refresh --from-copy`, a "cuts" column for the ladder (a rung that cuts more
+isn't on it) or for `rules <a> <b>`.
+
+## 2026-12-26: Round 140, B: a broken timeline taken from the team's lists, a page filled only where it changed
+
+**Goal:** the friction points of rounds 134 to 139 on examples, team pages and
+documents, each the simplest thing that settles it.
+
+- **`efsim repair` plays the team's rule lists too** (16 seeds, three reactions) and
+  keeps the best run where a repaired timeline deals less, or where one that still
+  plays deals over 1% less. The probe that did this apart is gone. Over the examples
+  with a list it raised three 60 s timelines: Ink Melt from zero +20.7%,
+  Typhoeus-Perlica +2.1%, from zero +7.1%. The two Estella ones gain under 1% and
+  Ink Melt's full one is better than its list's: left.
+- **`gamedata find` says what is near** where it finds nothing: how many there are
+  without the filters, or the types with that text in their name; a field asked for
+  is printed whatever it holds. "None" had been taken for an answer.
+- **A page's fill plays only new cases.** What a case came to is kept in measure's
+  answer cache, under all code of packages/, the data, and the case's list, team,
+  player and seeds. Any edit of code voids all of it: judging which edit matters
+  would be the way to a wrong "still today's". Typhoeus-Perlica's page: 5 min 12 s,
+  then 2 s. A 60 s total is played, not read from a snapshot that may be old
+  (round 135: old totals written into the Estella page).
+- **A fill says first** when the branch moves fights and test files have no pass at
+  the code it plays, and goes on. docs/review.md names where fixes start again.
+- **Documents:** a prototype's worse cases in a plan, where two plays of one fight
+  part, what the logs say of the order inside a frame, `efsim slot` after a changed
+  build.
+
+**Not done:** of round 135's point 6 only what `repair` brings. A found list's
+`$schema` path and its old "Found by" sentence are written in guided.ts and rules.ts
+of the CLI, the other agent's files this round. Nor does snapshots:update's
+preflight ask for the suites' pass (round 134's point 4): the fill is the long run,
+and a second place to say it would only repeat it.
+
+## 2026-12-26: Round 139: what is made while a stop runs waits out its rest
+
+**Goal.** One rule, in both engines, for what is made or falls due while time
+is stopped or slowed: known model error 10
+([open-problems](open-problems.md)) and the roadmap's "What is made while a
+stop runs".
+
+**What the logs say.** `scripts/probes/timing/made-in-stop.ts` measured each
+case on the development logs. What an operator does runs free: a cast pressed
+inside a teammate's slow-down (7 of 11 within 2 frames of it, none waiting) and
+a trigger's own hit (11 of 16; Si's four bursts to the frame). For an
+infliction, Vulnerable, a Link and a combo's icon they can't tell: no end is
+listed, and of 134 presses out of such icons none came between the two ends.
+The data gives those timers the clock of the reactions, which do wait.
+
+**What was built.** A timer on the world's clock made while a stop runs (an
+infliction, Vulnerable, a Breach, a control, an icon, the old engine's Link)
+waits out the stop's rest, by the function each engine had for buffs
+([timeline.md](design/timeline.md) "What is made inside a stop"). The guess
+that found the new reactions afterwards (`holdNewStatuses`) and its reading
+`status-in-stop` went. Both engines ended shorter: 13 lines fewer in the
+engine, one in the core.
+
+**What was not, and why.** The whole mapping (what falls due inside a
+slow-down comes by what the stop has held until then) stood in the plan. As a
+prototype in the core it moved the five example teams by −0.3 to +0.3% under
+the fast player, within two standard errors, and in 79 logged landings both
+answers miss by the same 4.8 frames. The lead decided it isn't worth its code;
+the diff is [kept](tried/2026-12-26-due-by-what-was-held.diff). Nor was a
+Stagger whose break comes inside a slow-down, −0.19 to +0.07%, which the logs
+don't settle.
+
+**What it moved.** The log check: nothing. The rule lists on 96 seeds from
+both starts: under the fast player 5 of 960 fights, no mean; under `logs` 74 and
+under `casual` 133, the largest means +0.52 ± 0.26% (Si's team, `logs`) and
++0.42 ± 0.18% (Estella's, `casual`). The team pages, filled again: every
+list's number −0.1 to +0.35%, no row turned. The unaided simulation −21.2 →
+−21.4%, nearly all of it one 15 s fight, d9e5, and there the view's own flaw:
+it drops a combo that waits behind an icon which outlasts the fight ("The
+unaided simulation of the logs" in open-problems).
+
+**A claim corrected on the way.** "Every seed of every team the same" was true
+of the fast player on 32 seeds only. The prototype did act: 3 to 20 timers a
+fight ended later, but he renews, uses or presses nearly every one before its
+old end. A slower player presses icons in the frames they gain. So a rule on
+an icon's length is measured under all three players.
 
 ## 2026-12-26: Round 134: a cut, a jump and a stop take of a cast what has not left it
 
@@ -69,8 +209,9 @@ So does the made-over Laevatain of the synchronized loop's slow test, whose hits
 cut ever took: on her real ones that search finds no exact loop within 12 rounds
 (beams 6 and 8), as before this round with her projectiles in flight.
 The 60 s timelines of the Estella and the Typhoeus-Perlica team lost 5 and 17%
-to steps that no longer fit; a search from nothing found worse ones, so the
-repaired ones stay.
+to steps that no longer fit; a search from nothing found worse ones. After the merge
+`timeline-from-list.ts` (scripts/probes/planning/) found better ones for Typhoeus-Perlica
+in seconds, taken: 5,654,203 full, 3,888,692 from zero.
 
 ## 2026-12-26: Round 136: can the log check play on the lean core, planned
 
@@ -152,7 +293,7 @@ isn't in the patch.
 ## 2026-12-26: Round 135: eight tool points, two builds put right, Arcane second beside Si, Rossi and Akekuri
 
 **Goal:** points 1, 2, 3, 7, 9, 14, 6 and 13 of
-[the backlog after round 133](friction/2026-12-26-backlog-after-round-133.md), each
+[the backlog after round 133](friction-done/2026-12-26-backlog-after-round-133.md), each
 the simplest thing that settles it; then the two wrong builds point 7 found.
 
 **The points** (how each was closed stands under it in the backlog):
@@ -201,7 +342,7 @@ of "one screen".
 
 **Friction.** Each point was checked against the commits and the code. 58 were done,
 most of them long ago without a word under them; 28 are carried and make 16 points
-of [the new backlog](friction/2026-12-26-backlog-after-round-133.md), for one
+of [the new backlog](friction-done/2026-12-26-backlog-after-round-133.md), for one
 change often settles several; 19 are dropped, each with its reason; one was done in
 part and one is no longer needed. The 16 files are in docs/friction-done/ with their
 outcomes, and [the round's summary](friction-done/2026-12-26-round-133.md) beside
@@ -280,322 +421,3 @@ her search from the list that ends higher.
 - A better precise list for the owner's Gilberta team is kept in scripts/probes/planning/found-round-133/, not in the
   examples: the owner has been asked.
 - Theme 23 of the backlog (an unconfirmed search leaves what was good): not done, no weight left.
-
-## 2026-12-25: Round 133, B: a change runs the tests that can read it, a short job takes the lane that starts it sooner
-
-
-Goal: a change runs the tests it can break and no others. Six friction points of rounds 124 to 131, two themes of the
-backlog; three of them were done already.
-
-**A probe's data was an input of every test** (round 131's joining study, point 2; theme 38). Between 04eb7d6c and
-491adb3d, the two commits of that report, all 448 test files ran again for 13 data files; now 72. As summed file time,
-each file's last recorded seconds added up and not what a run takes on the wall: 2,352 s, now 185. None of the 72 is the
-lean core's.
-
-- A file under scripts/probes/ that is neither code nor prose counts for the tests that reach a module of its topic, or
-  whose code names or imports its place (scripts/test-inputs.ts `probeData`). The log check's own exception for the
-  probes went: every key has it now.
-- Two wrong dependencies removed instead of exempted: three CLI modules named one script in pieces, which reads as all of
-  scripts/, and the lean tests took their fights from scripts/lean.ts and with it the whole CLI (now
-  scripts/lean-fights.ts).
-- Proof: the default suite in a copy without the 28 data files: 425 of 426 pass, and the one that fails,
-  tests/guided-ab.test.ts, still has them in its key. The slow suite wasn't run so.
-- 64 of the 72 run because which.ts lists scripts/. That is true, so no line exempts it.
-
-**A one-thread job of a few minutes takes the lane that starts it sooner** (round 125, point 3; theme 34).
-`with-lock --kind single` under 10 min always went to the side lane, where short jobs take turns. It now plays the queue
-forward in both (lockqueue.ts `jobLane`). `with-lock --history 72 --what-if` plays the history's last 500 runs both ways:
-such jobs waited 771 → 380 min, premerges 175 → 134, all 3,544 → 2,897; no kind of job waits longer in sum, and no
-longest wait grew. The tickets' format is as it was.
-
-**How much of a study's data to keep** (round 131, point 4): a paragraph in scripts/probes/README.md.
-
-**Done before this round:** what a kit change moves shows early (rounds 127 and 132), `vi.mock` refused (132), the answer
-cache's key and data fetched later (127).
-
-**The code review** found nothing that blocks and five points, all fixed:
-
-- Three ordinary ways to read a probe's data kept an old pass: an imported JSON, a template holding part of a file's
-  name, "../.." and then "probes". No file does so today; the test has them now. A glob over the tree and `git ls-files`
-  can't be seen, and the rule says so where it stands.
-- A job queued again chose its lane as if it arrived now, then took the place it had left: about 10 min in the main lane
-  where the side lane gave it 2. The kept place is looked up first.
-- No test held the line that applies the lane rule. The choice is one pure function now; four faults put in (never the
-  main lane, several threads asked too, the place ignored, a place kept for one lane only) are each noticed.
-- Numbers without what they were counted over, a lane said twice, and "kind" where short and single now share a place.
-- The new test's paths were imports to the keys, so some 36 test files reached tests/guided-ab.test.ts. It compares names;
-  the docs' tests beside it did the same and do now too.
-
-**Tried and dropped**, played on the history (804 runs, 7,136 min of waits as queued):
-
-- An order by time waited over time expected: 7,263 min for the short jobs, 7,889 with the single ones.
-- The same choice of lane for jobs of several threads: 6,736 min against 6,053 with the one-thread jobs alone. In the main
-  lane they take the single jobs' slots.
-- A premerge as a short job from 5 min instead of 2: one run of 61 moved in 72 h, nothing saved; in the week before two of
-  65, 5,502 → 5,430 min.
-
-**Dead ends:** the first rule for the probes' data took "." and "/" for places (100 files). A test's path string as a file
-instead of a module: 72 → 71 files, no seconds.
-
-## 2026-12-25: All four ultimates together beside Gilberta: free efficiency pays, gear can't give it
-
-**Goal:** the owner's question whether Si's, Gilberta's, Akekuri's and Rossi's
-ultimates belong in one window, and then whether gear could bring them ready
-together ("Test synced ultimates"). With the gear as it is, waiting costs (the entry
-of the fast lists, the same day).
-
-**Free Ultimate Gain Efficiency** (`scripts/probes/gear/ultimate-window.ts`; 96 seeds
-from 40001, both starts, against today's team and list). The lists beside the probe's
-own: the team's list with its ultimate rules replaced by "all four ready: Gilberta's,
-Si's, Akekuri's" (or Si's, Gilberta's, Akekuri's) and "Rossi's ready and the other
-three bars under half: Rossi's". Akekuri's right before Rossi's was better in every
-setup than Gilberta's there.
-
-| Lines given for nothing | casual: today's list | casual: all four | at 0.3 s: today's list | at 0.3 s: all four |
-|---|---|---|---|---|
-| none | 75,535 | −3.1% ± 0.8 | 95,661 | about −10% (24 seeds) |
-| Si +1, Akekuri +1 | +2.7% ± 0.7 | +2.3% ± 0.8 | −3.2% ± 0.4 | −3.3% ± 0.3 |
-| Si +2, Akekuri +2 | +5.4% ± 0.9 | **+10.4% ± 0.9** | +0.1% ± 0.3 | **+3.8% ± 0.4** |
-| Si +2.4 or 2.9, Akekuri +3.3: every bar in Rossi's time | +7.1% ± 0.8 | **+12.7% ± 0.8** | −7.2% ± 0.4 | **+5.6% ± 0.4** |
-| Si alone, +2.5 | +3.3% ± 0.8 | three together, Akekuri's when ready: +5.7% ± 0.7 | +1.8% ± 0.4 | worse than today's list |
-
-**Real gear** (`team-gear.ts`, Gilberta's, Si's, Akekuri's before Rossi's, 2,160 teams
-and lists, 256 seeds from 60001). The best gear for a list that waits comes to +1.5%
-± 0.4 casual and −5.0% ± 0.2 at 0.3 s; the best for today's list to +6.8% ± 0.4 and
-+4.8% ± 0.0. The reason is Akekuri: her gear has 2.9 lines of efficiency already, the most
-that keeps Frontiers, and the loadouts with more lose 3% and up. Si has 1.0 and could
-have 3.6 for −0.6% ± 0.7 at 0.3 s. No weapon was tried on either.
-
-**A find beside it:** Si in MI Security (Overalls, Hands PPE, Armband) with the LYNX
-Slab. Against the advised AIC Fieldwork set, 192 seeds from 500001: beside Gilberta
-+2.6% ± 0.5 casual, +0.7% ± 0.4 as in the logs, −4.2% ± 0.3 for the six fast rules;
-beside Mimino −4.1% ± 0.5 casual. The advice stays: AIC Fieldwork is the one that is
-good everywhere. Rossi's Redeemer Gloves for hers are within 0.6% either way.
-
-**Limits:** team-gear.ts keeps five loadouts an operator, chosen alone and with
-today's list, which doesn't favour efficiency; the lists that wait weren't searched.
-
-**Next:** worth another look when an operator, a weapon or a set gives Akekuri or the
-team Ultimate Gain Efficiency: two lines each on Si and Akekuri is what it takes.
-
-## 2026-12-25: Round 131: is the contribution report's credit the damage a team gains by an operator?
-
-**Goal:** the owner's idea: teams without an operator could "suggest how to
-value the contribution for things that do not directly affect the damage
-output of others in a measurable way". A study first, code only if it finds a
-rule.
-
-**Answer: no rule.** For the supports whose work is buffs, SP or energy, the
-credit is mostly within 3 points of what a team gains by them (Liino's 6 beside
-Typhoeus are the split described below). Rossi's large difference is mostly
-how a raised hit is split between who deals it and who raises it, a
-convention. Si's is so for a third at most: Si is credited 5 to 9 points more
-than joining gives on top of it. What the credit misses most is an operator whose inflictions others use up: Ink Melt's Wulfgard,
-Estella's team's Arcane. No simple rule tried gives them that without making
-other rows worse.
-
-### The two numbers
-
-Per team, the casual player's list, 300 s, both starts. *Credited*: the
-report. *By joining*: the average gain over every order of joining, from the
-DPS of all 15 parts of the team. *Split alike*: the report's own fights, with
-raised damage (and SP, energy and Artful Intent's bursts) shared half and half
-as joining does, and nothing else changed. So credited to split alike is
-convention, and split alike to joining is what the report doesn't see.
-
-| Team | Operator | Credited | Split alike | By joining | Team without them |
-|---|---|---|---|---|---|
-| Si, Gilberta, Rossi, Akekuri | Si | 31.7 | 29.2 | 24.1 | −36% |
-| | Gilberta | 16.9 | 14.7 | 15.3 | −25% |
-| | Rossi | 37.2 | 45.1 | 44.7 | −57% |
-| | Akekuri | 14.2 | 11.0 | 15.9 | −26% |
-| Si, Mimino, Rossi, Akekuri | Si | 35.5 | 32.8 | 24.1 | −34% |
-| | Mimino | 11.5 | 10.5 | 8.8 | −15% |
-| | Rossi | 36.0 | 43.2 | 49.6 | −61% |
-| | Akekuri | 17.1 | 13.6 | 17.6 | −25% |
-| Typhoeus, Arcane, Liino, Kay | Typhoeus | 38.9 | 51.3 | 45.7 | −64% |
-| | Arcane | 22.9 | 18.1 | 19.0 | −34% |
-| | Liino | 20.2 | 14.3 | 14.1 | −28% |
-| | Kay | 18.0 | 16.4 | 21.2 | −33% |
-| Ink Melt with Wulfgard | Laevatain | 41.9 | 49.9 | 40.1 | −36% |
-| | Si | 32.9 | 27.4 | 26.7 | −37% |
-| | Wulfgard | 6.3 | 7.6 | **16.4** | −14% |
-| | Ardelia | 18.8 | 15.1 | 16.7 | −22% |
-| Ink Melt with Liino | Laevatain | 34.8 | 45.0 | 45.7 | −58% |
-| | Si | 29.7 | 25.4 | 22.3 | −34% |
-| | Liino | 16.1 | 12.8 | 13.8 | −24% |
-| | Ardelia | 19.5 | 16.8 | 18.3 | −23% |
-| Estella, Si, Akekuri, Arcane | Akekuri | 19.4 | 17.7 | 18.0 | −17% |
-| | Si | 36.0 | 35.4 | 33.9 | −47% |
-| | Estella | 26.0 | 31.3 | 21.1 | −13% |
-| | Arcane | 18.5 | 15.7 | **27.0** | −27% |
-
-**How sure:** each part had three searches from different starts, then its
-best list was walked on (neighbour-walk.ts). The walk raised a part's DPS by
-up to 10% and moved no share by more than 1.2 points. Redrawing the three
-searches scatters a share by 0.3 to 1.5 points, Estella's the most. One
-search a part, as in the first draft, is 5 to 8 points off in places (Rossi
-beside Gilberta 48.7 from one start, 44.4 from another; Arcane 23.5 to 31.2).
-So a difference under 2 points says nothing, and one of 3 or more is real for
-these lists. Only the casual player was measured.
-
-**SP:** the bar's own regeneration and the controlled operator's attacks give
-11 to 13.5 SP a second whoever is there, and nearly every part spends it (Liino
-alone doesn't: 0.7 spent, 5.8 lost). So a part has as much of that SP as the
-whole team, for fewer users: a joiner who only spends it takes it from the
-others. That is why Estella deals 41.8% of the damage, is credited 26.0%, and
-the team loses 13% without them. Skills' SP (Akekuri's and Kay's, 1.3 to 3.0 a
-second) comes on top, and there credit and joining agree within 2 points for
-Akekuri and 3 for Kay.
-
-**Convention:** Rossi beside Gilberta gains 7.5 points from credited to
-joining, and the split alone gives 7.9. Beside Mimino it gives 7.2 of 13.6.
-Si's 7.6 and 11.4 points less are the split for 2.5 and 2.7. Part of the rest
-is Akekuri's SP, which is worth more to the team than its average share (below):
-moving half of what it made possible to Akekuri brings the split-alike numbers
-beside Gilberta from 3.6 to 1.8 points off, Si at 27.0. The credit itself has
-Akekuri about right, for it gives the SP's whole share and not half. The rest
-of Si's difference beside Mimino isn't explained by any one effect.
-In the Liino team
-Liino's lower number and Laevatain's higher one are the split almost entirely.
-
-### One effect off at a time
-
-The effect cut from the kit, 48 seeds a start; where the team lost 3% or more,
-the list searched again. The loss is in points of the team's damage. "Unseen"
-is what the others lost on their own hits, which the report credits the
-effect's owner nothing for.
-
-| Effect | The team | Unseen |
-|---|---|---|
-| Wulfgard's inflictions and Combustion | −10.7 ± 0.6 | 5.8: Laevatain 3.5, Si 2.5 |
-| Kay's Nature inflictions and bursts | −26.3 ± 0.7 | 13.4 |
-| Arcane's inflictions, beside Typhoeus | −19.8 ± 0.5 | 7.4 |
-| Arcane's inflictions, beside Estella | −12.5 ± 0.5 | 6.1 |
-| Mimino's Vulnerable and Lift | −9.9 ± 0.9 | 4.9 |
-| Gilberta's inflictions and Lift | −7.1 ± 0.9 | 2.8 |
-| Ardelia's Corrosion, beside Wulfgard / Liino | −19.5 / −23.4 | 2.6 / 5.9 |
-| Si's inflictions (five teams) | −9.2 to −23.6 | 3.4 to 14.4 |
-| Combos lit by Laevatain, beside Wulfgard / Liino | −31.9 / −35.5 | 18.8 / 23.6 |
-| by Rossi, beside Gilberta / Mimino | −11.7 / −17.2 | 6.9 / 11.7 |
-| by Akekuri, beside Estella | −9.8 ± 0.6 | 8.8 |
-| by Si (five teams) | 0 to −9.5 | 0 to 6.0 |
-| by Ardelia, beside Wulfgard / Liino | −1.5 / −6.3 | 0.8 / 4.7 |
-| by Arcane / Kay, beside Typhoeus | −7.0 / −6.2 | 4.7 / 4.8 |
-| by Wulfgard | −0.3 ± 0.5 | 0.4 |
-| Stagger, a support's | 0 to −6.1 | 0 to 4.3 |
-| Akekuri's SP (three teams) | −19.2 to −22.9 | 5.7 to 10.1, beside 13 credited |
-| Kay's SP | −12.0 ± 0.5 | 4.4, beside 7.3 credited |
-| Liino's heals (both teams) | −11.4 | 3.6 and 4.3, beside 7.1 to 7.8 credited |
-| Gilberta's Ultimate Gain Efficiency | −2.1 ± 0.9 | 0.4 |
-
-These are upper bounds: one search from a list built around the effect can
-stay stuck. Estella's inflictions read −49% and the combos Estella lights −36%,
-while the team without Estella at all loses 13%; Rossi's statuses, −47.6% beside
-Gilberta and −14.8% beside Mimino, are as doubtful. Those are left out above.
-
-### Why no rule
-
-**A combo to who lit it** gives most to the carries, who press most:
-Laevatain lights Si's and Ardelia's combos, often by using up Wulfgard's
-infliction, and credit goes one step only. Wulfgard would fall from 6.3 to
-5.6, Laevatain rise from 41.9 to 50.6 (by half).
-
-**What an infliction made possible to who applied it** helps Wulfgard (6.3 to
-9.2 by half, 12.0 whole; 16.4 by joining) and hurts others: beside Mimino, Si
-goes from 35.5 to 40.2 with joining at 24.1, for Rossi uses Si's inflictions.
-And these amounts come from a second fight: one fight's record has who applied
-a status, not which presses there would have been without it.
-
-Over the six teams (24 rows), the root mean square distance from joining:
-
-| | Points off |
-|---|---|
-| the credit as it is | 6.4 |
-| split alike | 5.3 |
-| credit, with half (all) of what statuses made possible | 8.0 (10.8) |
-| with half (all) of what lit combos made possible | 6.9 (10.1) |
-| with Stagger's | 6.5 (6.8) |
-| with SP's | 6.5 (6.9) |
-| with heals' | 6.6 (6.8) |
-
-Leaving out one team at a time turns one of these around: without Estella's,
-half of the lit combos gives 5.6 against the credit's 6.6. That is the carries
-getting back what the split takes from them, not a support's work: begun from
-split alike it is worse there too (6.7 against 4.6).
-
-**Wulfgard's 16.4% isn't all enabling, either.** Joined to Laevatain's parts
-Wulfgard adds 5.2 to 8.4 thousand DPS (9 to 14% of the team's); alone, or with
-Si and without Laevatain, 11.8 to 18.6 thousand, for there the SP and the
-inflictions are Wulfgard's to use. The whole team's list never presses Wulfgard's battle skill. So for
-the team as it is played, the fair number is between the credited 6.3% and
-the 14% it loses.
-
-**Tools:** scripts/probes/planning/ team-parts.ts (the parts' lists),
-joining.ts (the three shares), effects-off.ts, enabled-credit.ts (the rules
-against joining); the lists and one output a table in
-scripts/probes/planning/joining-round-131/. All numbers are of the code and
-builds at efcb95a4.
-No product code changed.
-
-**Dead ends:** the unchanged list alone misleads for effects its rules wait
-on (Arcane's inflictions beside Typhoeus −63.9%, −19.8% searched again).
-
-## 2026-12-25: Fast lists again after round 129: Liino's, and a plain one beside Gilberta
-
-**Goal:** the two fast lists that round 129's rules had weakened: Liino's in Ink
-Melt (−4.1% at 0.3 s) and Gilberta's (nothing at 0.3 s, −4% at 0.45 s).
-
-**Liino in Ink Melt** (0327fa2d): two walks (`neighbour-walk.ts --reactions
-0.2,0.3,0.4,0.5`), from the old fast list and from the casual one. The first
-one's list is taken: on 96 seeds from 700001, both starts, against the old one
-+6.1% at 0.2 s, +5.8% at 0.3, +1.8% at 0.4 and +1.5% at 0.5, complexity 59 → 61.
-The other's is stronger from full energy and weaker from none, −2.8% at 0.3 s
-over both. For a casual player it deals 2.1% ± 0.7 more than the casual list, at
-complexity 66 against 56: under the price of a version to play (0.4% a point),
-so not kept.
-
-**Beside Gilberta:** three walks. From the fast list itself: none of 1,370
-neighbours kept. From the casual list: 2.3% behind the fast one over the four
-reactions. From `-stronger`: 3.6% behind, but **nine rules at complexity 40**
-against 64. By the price of a version to play that one wins at every reaction
-tried, so it is `-precise` now and the list before it `-precise-stronger`, as the
-other lists are named. By hand on it (`efsim rules --forms`): Akekuri's combo
-not while her ultimate lasts (complexity 43; without it one check in six failed
-at 0.3 s); saving SP for Rossi's battle skill costs 14%. It is worse than the
-casual list for a casual player (−4.7%) and as in the logs (−4.8%). With Mimino
-in Gilberta's place the same rules deal 34% less than her own list, so they
-aren't a rule for the slot.
-
-**The fast list's Combustion condition went** (rule 3; `--guided --rounds 0`
-named it): the same DPS at 0.2 to 0.6 s, complexity 64 → 61. The ladder's next
-rung, the finish over Rossi's combo, is even at 0.3 s but costs 1.0 to 1.2% at 0.4
-and 0.5 s: kept.
-
-**The combo rules weren't an order** (the owner, the same day: "you can't choose the
-combo order"). The engine and the core play it so (`combo-queue`: a combo cue holds
-only for the oldest icon), and another order of the three combo rules plays the same
-fights to the digit; but the page wrote them as rules 1, 2, 3 and 9. Asked again with
-that in mind (96 seeds from 31001): all four combos first and without the guard is even
-at 0.3 s (−0.2% ± 0.2), +0.5% ± 0.2 at 0.45 s and +0.7% ± 0.3 at 0.6 s, likely because a combo
-that waits holds up the queue. So the list is six habits, complexity 40; the pages now
-say what a combo line's place means. The check that no press cuts its operator's own
-ultimate passes at 0.3 s and fails for a casual player, for whom the list isn't.
-
-**All four ultimates in one window?** (the owner's idea, the same day.) By hand on the
-six habits and on the casual list, the other rules left as they are, nothing searched
-again; 32 seeds from 31001, both starts. Waiting for all four, the best of six orders:
-−10.3% ± 0.6 at 0.3 s (Gilberta, Si, Akekuri, Rossi), −3.5% ± 1.3 casual (Si, Gilberta,
-Akekuri, Rossi). Each ultimate of Rossi's then deals about 17% more, but there are 7 in
-300 s instead of 10 (hers is ready every 30 s, Si's every 46 s, Akekuri's every 43 s), and
-her battle skills deal 23% less; why those do wasn't followed up. Si's, Gilberta's and
-Rossi's together only when all three happen to be ready (48 seeds): even at 0.3 s, −1.5%
-± 0.7 casual. Not tried: more Ultimate Gain Efficiency on Si and Akekuri, so that the four
-come ready together.
-
-**Learned:** a ladder judged at 0.3 s alone passes over what a condition is for at
-other reactions; and a walk from the plainest list there is found what none from
-the strong ones did.
-
-**Next:** `complexity` counts each "press it when lit" as a rule of its own, though
-they are one key and one habit: a list with all four pays for it in every search.

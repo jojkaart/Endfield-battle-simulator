@@ -444,6 +444,18 @@ describe("friction.ts size", () => {
   });
 
   // Round 54 (the round-52-views-records report point 4): a split's weighted total per agent, refused over the ceiling.
+  it("leaves a closed point out of the count and refuses it in a split, one closed but for a part stays open", () => {
+    const text = ["# R", "", "## 1. done", "", "- **Files:** a.ts", "- **Weight:** 4", "", "Closed by round 9 A, abc1234: as", "suggested.", "", "## 2. open", "", '- **What happened:** its report said so in a "Closed by" line.', "- **Files:** b.ts", "", "## 3. mostly done", "", "- **Files:** c.ts", "", "Closed by round 9 but for (b): def5678.", "", "## 4. done by its own branch", "", "- **Files:** d.ts", "- Closed by the round's own branch: the probe. The line for the", "  review is still open.", ""].join("\n");
+    const out = sizeReport([{ name: "r.md", text }], true);
+    expect(out).toContain("3 points  r.md (closed, not counted: 1)");
+    expect(out).toContain("3 points in all: at most 15, one round");
+    expect(out).not.toContain("1. done");
+    expect(splitReport([{ name: "r.md", text }], [["A", ["r.2", "r.3"]]])).toEqual({ ok: true, text: ["A: 2 weighted point(s) (at most 12): r 2, r 3", "no agent takes 1 point(s) (carried: the backlog): r 4"].join("\n") });
+    const refused = splitReport([{ name: "r.md", text }], [["A", ["r.1"]]]);
+    expect(refused.ok).toBe(false);
+    expect(refused.text).toContain('A: r.md point 1 is closed: "Closed by round 9 A, abc1234: as suggested."');
+  });
+
   it("weighs a split per agent and refuses one over its ceiling", () => {
     const tools = { name: "2026-12-06-round-9-tools.md", text: Array.from({ length: 6 }, (_, i) => `## ${i + 1}. P\n- **Files:** scripts/x.ts.`).join("\n") };
     const views = { name: "2026-12-06-round-9-views.md", text: ["## 1. A record", "- **Files:** packages/engine/src/timeline/state.ts.", "## 2. B", "- **Files:** packages/logs/src/y.ts."].join("\n") };

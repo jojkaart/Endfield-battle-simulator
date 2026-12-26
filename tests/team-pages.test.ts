@@ -3,14 +3,15 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { learnability, PLAYER_PROFILES, pairedGain, resolveRuleList, rulesFight, startsObjective, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
+import { answerCache } from "../packages/logs/src/answercache.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
-import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows } from "../scripts/team-pages.ts";
+import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, turnedRows, untestedLine } from "../scripts/team-pages.ts";
 
 const data = loadGameData();
 const core = new CorePlayer(data);
@@ -77,6 +78,15 @@ describe("a number the words around it may no longer fit", () => {
     expect(moved("dps", "100,000", "98,900", 0)).toBe("by more than 1%");
     expect(moved("dps", "100,000", "99,100", 0)).toBeUndefined();
     expect(moved("rules", "9", "8", 0)).toBe("another one");
+  });
+});
+
+describe("a fill for a change that no suite has seen", () => {
+  it("says so first where the change moves fights", () => {
+    const kit = "packages/data/kits/operators/chr_0016_laevat.json";
+    expect(untestedLine(["docs/a.md", kit], () => 7)).toMatch(/^team-pages: 7 test file\(s\).*premerge\.ts --only test,logs comes first/);
+    expect(untestedLine([kit], () => 0)).toBeUndefined();
+    expect(untestedLine(["docs/a.md", "examples/ink-melt.rules.json"], () => expect.unreachable("nobody asks"))).toBeUndefined();
   });
 });
 
@@ -193,6 +203,37 @@ Its timeline: 0<!--ink-melt 60s-->.
     expect(page(kitChanged).filled("code at abc", false)).toBe(filled);
   });
 
+  it("takes from an earlier fill only what was played with the same of everything", () => {
+    const earlier = (code = process.cwd()) => answerCache(code, {}, join(dir, "answers"));
+    let was = "";
+    /** The cases a fill plays, by their runs asked of the core; what it writes is what one without any earlier fill does. */
+    const played = (text = PAGE, forms = FORMS, code?: string) => {
+      page(text, forms);
+      const runs = vi.spyOn(CorePlayer.prototype, "runs");
+      was = new TeamPage(data, core, "c0", "x", dir, earlier(code)).filled("", true);
+      const cases = runs.mock.calls.length / 2;
+      runs.mockRestore();
+      expect(was).toBe(page(text, forms).filled("", true));
+      return cases;
+    };
+    expect(played()).toBe(4);
+    const first = was;
+    expect(played()).toBe(0);
+    expect(was).toBe(first);
+    // `none` alone is another list; its name alone isn't.
+    expect(played(PAGE, `${FORMS}\n1 Si.c: c:Ardelia > Ardelia.c`)).toBe(1);
+    expect(played(PAGE.replaceAll("none", "zero"), FORMS.replace("# none", "# zero"))).toBe(0);
+    // The seeds of all but the shares, a player, a build, a start.
+    expect(played(PAGE, FORMS.replace("3 from 5", "3 from 6"))).toBe(3);
+    expect(played(PAGE.replace("0.6-->", "0.5-->"))).toBe(1);
+    expect(played(PAGE, FORMS.replace("examples/ink-melt", scenario("same", {})))).toBe(4);
+    expect(played(PAGE, FORMS.replace("examples/ink-melt", scenario("same", { Si: 5 })))).toBe(4);
+    // Other code.
+    mkdirSync(join(dir, "other/packages"), { recursive: true });
+    writeFileSync(join(dir, "other/packages/a.ts"), "");
+    expect(played(PAGE, FORMS, join(dir, "other"))).toBe(4);
+  });
+
   it("is behind when only its start from zero has changed", () => {
     const made = (zero: object) => page("1<!--all tight-->", FORMS.replace(/# none[\s\S]*/, "").replace("examples/ink-melt", scenario("t", zero))).madeOf();
     expect(changes(made({ Si: 0 }), made({ Si: 10 }))).toEqual(["other builds"]);
@@ -251,6 +292,9 @@ Its timeline: 0<!--ink-melt 60s-->.
     expect(these.slice(2).join("\n")).toMatch(/^ {2}rule \d+ (removed|added): When /m);
     expect(Object.keys(others)).toEqual(["the"]);
     expect(again(`<!-- x; code at 0000000; made of lists=0 -->\n${words}`)).toMatchObject({ these: ["list:", expect.stringMatching(/0000000 isn't a commit/)] });
+    // The repository's first commit had no lists.
+    const root = execFileSync("git", ["rev-list", "--max-parents=0", "HEAD"], { encoding: "utf8" }).trim().split("\n")[0] ?? "";
+    expect(again(`<!-- x; code at ${root}; made of lists=0 -->\n${words}`)).toMatchObject({ these: ["list:", "  new"] });
   });
 
   it("was filled at the commit that brought its head, whose lists that has; at the head's own while none did", () => {
@@ -294,6 +338,6 @@ Its timeline: 0<!--ink-melt 60s-->.
     // What a case is copied from is used with it.
     expect(() => page("1<!--none tight-->")).not.toThrow();
     expect(() => page("1<!--nothing 60s--> 1<!--none tight-->").behind()).not.toThrow();
-    expect(() => page("1<!--nothing 60s--> 1<!--none tight-->").filled("", false)).toThrow(/has no nothing/);
+    expect(() => page("1<!--nothing 60s--> 1<!--none tight-->").filled("", false)).toThrow(/nothing\.scenario\.json/);
   });
 });

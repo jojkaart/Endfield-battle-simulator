@@ -19,7 +19,7 @@ import { artsIntensity, attackerSide, buffSituation, damageOptions, healEvents, 
 import { addBuff, buffAppliedEvent, changedStacks, gainStacks, runTriggers } from "./actions.ts";
 import { ofKind, schedule } from "./schedule.ts";
 import { hitAt, hitCount } from "./hitlog.ts";
-import { breakHold, holdNewStatuses, operatorClockDue } from "./clock.ts";
+import { breakHold, heldFromNow, operatorClockDue } from "./clock.ts";
 import { landingTargetsOf, onTarget, targetEnemy, withTarget } from "./targets.ts";
 import { followerModifiers } from "./reach.ts";
 import { withStageRules, withStageStagger } from "./stagerules.ts";
@@ -453,10 +453,11 @@ function applyPhase(scope: LandingScope, state: TimelineState, consumedSoFar: nu
     const resolved = resolveApplication(app, (v) => evaluate(v, landingEval(scope, st, consumed)), hit.eventSource, windowSourceAt(ctx, st, hit));
     if (!resolved) continue;
     const side = st;
-    const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, st.enemy, resolved, hit.frame, hit.operator), resolved, hit.frame, hit.operator, ai, (key) => skillValue(ctx.data, panel, build, hit.skillId, key), statusTweaks(ctx, st, hit.operator, hit.frame), () => attackerSide(side, hit.operator, hit.frame)), hit.frame, hit.operator, ai);
+    const held = heldFromNow(st, hit.frame);
+    const staged = withStageRules(ctx, st, applyToEnemy(withLoggedReactionLevel(ctx, st.enemy, resolved, hit.frame, hit.operator), resolved, hit.frame, hit.operator, ai, (key) => skillValue(ctx.data, panel, build, hit.skillId, key), statusTweaks(ctx, st, hit.operator, hit.frame), () => attackerSide(side, hit.operator, hit.frame), held), hit.frame, hit.operator, ai, held);
     st = staged.st;
     const r = staged.r;
-    const d = delayBursts(ctx, { ...st, enemy: holdNewStatuses(ctx, st, st.enemy, r.state, hit.frame) }, r.events, kind, castIndex);
+    const d = delayBursts(ctx, { ...st, enemy: r.state }, r.events, kind, castIndex);
     st = d.state;
     out.push(...d.now);
     for (const x of r.events) if (x.kind === "consumed") consumed += x.stacks;

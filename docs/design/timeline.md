@@ -127,8 +127,8 @@ the clocks back what they would still have lost (engine assumption `combo-reset`
 the slow-down held, not to an operator it spared nor to a skill pressed inside it, Arcane's own combo first of all (round
 97: her touch comes no sooner after her cast event inside a teammate's combo, 37 of them, than elsewhere, 203;
 scripts/probes/timing/reset-touch.ts). What was made inside it and belongs to no cast gets time back all the same: right
-for a buff, a status and a burst, which its rest had held as they were made; too much, by its rest at most, for a combo
-window, an infliction and a trigger's own hit, which nothing had held and which don't say when they were made. The engine shifts
+for a timer of the world and a burst, which its rest had held as they were made; too much, by its rest at most, for a
+trigger's own hit, which nothing had held and which doesn't say when it was made. The engine shifts
 what comes after the slow-down's start by the lost frames, which is exact
 for a stop and, for a partial slow-down, for everything after it ends;
 for an operator still in its own ultimate's stop (which another
@@ -391,6 +391,39 @@ no caller passes it; tests/placement-cases.test.ts "the own-stop rule" pins both
 fc63, 1d91; one rule for both moves the placement, an accuracy change). Tests: tests/clock-table.test.ts (the table's rows on one synthetic state, each
 hold made by its own function: a changed rule fails a named cell; round 23), tests/world-from-launch.test.ts,
 tests/world-clock-hits.test.ts, tests/world-clock.test.ts.
+
+### What is made inside a stop
+
+**A timer on the world's clock made while a stop runs waits out the stop's rest**, as those already running were moved
+when it began: clock.ts `heldFromNow`, the core's `hold_on_new_timer` (round 139). An operator's own things run on.
+What the logs say (`node scripts/probes/timing/made-in-stop.ts`, development logs, frames):
+
+| What | Evidence | Answer |
+| --- | --- | --- |
+| A buff, a reaction | engine assumption `buff-in-stop` | waits |
+| An Arts Burst | `burst-stops` | waits, on its operator's clock (`operatorClockDue`) |
+| An infliction, Vulnerable, a Breach, a control, a Link | no log lists such an end; BuffData gives inflictions, Vulnerable and Links the same clock flags as the reactions | waits, by the data |
+| A combo's window | 134 presses out of an icon lit inside a stop: 133 before either end, none between the two | the logs can't tell; waits, as the rest of the world's |
+| A cast | 11 pressed inside a teammate's slow-down: 7 within 2 frames of running free, none of waiting | runs free |
+| A trigger's own hit | 16 fired inside a combo's or ultimate's stop: 11 free, 2 held, 1 between, 2 later than either. Si's four bursts, whose start the log gives itself, come 12.6 to 14.4 frames after it: 13 and 14 by her kit, 19 or 20 if they waited | runs free |
+| An operator the player lets go of | nothing separates the answers | runs free, as what an operator does |
+
+Not built: a Stagger whose break comes inside a slow-down runs from the breaking hit. If it waited, the five example
+teams would move by −0.19 to +0.07%, and the logs' Staggers end up to a second and more off the engine's for other reasons
+(`zmdlogs stagger`). The mark a freeze leaves for the next one to overlap counts from its hit too. A reset gives a
+trigger's hit made inside the slow-down time back that it never waited (at most 18 frames: `resetSlowdowns`).
+
+**The mapping that was considered** (round 139, not built): a timer is over when its own clock has run its frames, for what
+falls due inside a slow-down too, which now comes later by all the slow-down takes
+([open-problems.md](../open-problems.md) "Known model errors" 10). As a prototype in the core it moved five teams by
+−0.3 to +0.3% under the fast player, each within two standard errors, and in 79 logged landings the two answers miss by the
+same 4.8 frames (docs/tried/2026-12-26-due-by-what-was-held.diff).
+
+**What waiting moves** (the five example lists, 96 seeds from both starts, `efsim rules --player`): 3 to 20 timers a fight
+end later. Under the fast player (`tight`) 5 of 960 fights differ, as practically every one is renewed, used up or pressed
+before its old end. A slower player presses some icons in the frames they gain: under `logs` 74 of 960 fights differ, under
+`casual` 133, most of them the Si team's; its mean moves by +0.52% ± 0.26 and −0.11% ± 0.30, the others' by −0.08 to
++0.42%. Nearly all of it is the combo's window, the one kind the logs leave open.
 
 ## Skill timing
 
