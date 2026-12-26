@@ -576,8 +576,10 @@ function fill(asked: readonly string[]): void {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (printHelp(process.argv.slice(2), import.meta.url)) process.exit(0);
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: "boolean", default: false } } });
+  // --in-child: the fill itself. It plays without a pause, in which no signal is heard, so the job that hears them is another process.
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { check: { type: "boolean", default: false }, "in-child": { type: "boolean", default: false } } });
   process.chdir(ROOT);
   if (values.check) process.exitCode = check(positionals) ? 0 : 1;
-  else process.exitCode = await doneJob("team-pages", undefined, () => Promise.resolve(fill(positionals)).then(() => 0));
+  else if (values["in-child"]) fill(positionals);
+  else process.exitCode = await doneJob("team-pages", undefined, (run) => run([process.execPath, fileURLToPath(import.meta.url), "--in-child", ...positionals]));
 }

@@ -1,5 +1,5 @@
 // The team pages' numbers by script (scripts/team-pages.ts; docs/design/rules.md "The team pages' numbers").
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -130,6 +130,35 @@ describe("what has changed since a page was filled", () => {
     expect(changes(made, { ...made, kits: "2" })).toEqual(["other kits"]);
     expect(changes(made, { ...made, lists: "2", kits: "2", core: "2" })).toEqual(["other lists", "another core"]);
     expect(changes({}, made)).toEqual(["other lists", "other builds", "another player", "another core"]);
+  });
+});
+
+describe("a fill", () => {
+  it("stops at the usual signal, whatever it is at", async () => {
+    const child = spawn(process.execPath, ["scripts/team-pages.ts", "typhoeus-arcane-liino-kay"]);
+    let out = "";
+    child.stdout.on("data", (text: Buffer) => (out += text.toString()));
+    const ended = new Promise<number | null>((done) => child.on("exit", done));
+    const playing = () => Number(execFileSync("ps", ["-A", "-o", "pid=,ppid=,args="], { encoding: "utf8" }).split("\n").map((line) => line.trim().split(/\s+/)).find(([, parent, ...args]) => Number(parent) === child.pid && args.includes("--in-child"))?.[0] ?? 0);
+    const alive = (pid: number) => {
+      try {
+        return process.kill(pid, 0);
+      } catch {
+        return false;
+      }
+    };
+    let pid = 0;
+    try {
+      pid = await vi.waitUntil(playing, { timeout: 20_000, interval: 200 });
+      child.kill("SIGTERM");
+      expect(await Promise.race([ended, new Promise((late) => setTimeout(late, 15_000, "it plays on"))])).toBe(143);
+      expect(out.trim().split("\n").at(-1)).toBe("EFSIM-DONE team-pages killed");
+      expect(alive(pid)).toBe(false);
+    } finally {
+      child.kill("SIGKILL");
+      // Left to itself it would write the page.
+      if (pid > 0 && alive(pid)) process.kill(pid, "SIGKILL");
+    }
   });
 });
 
