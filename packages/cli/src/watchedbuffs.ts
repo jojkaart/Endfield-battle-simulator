@@ -23,8 +23,8 @@ const AHEAD_FRAMES = 30;
 type Replay = EngineCheck["replay"];
 type Kits = CompiledFight["ctx"]["kits"];
 
-export function buffClocks(kits: Kits, replay: Replay): BuffClock[] {
-  return [...endsListed(replay), ...endsShown(replay), ...ticksByHits(kits, replay), ...ticksLogged(kits, replay)];
+export function buffClocks(kits: Kits, replay: Replay, frames: number): BuffClock[] {
+  return [...endsListed(replay), ...endsShown(replay), ...endsWithTheEnemy(kits, replay, frames), ...ticksByHits(kits, replay), ...ticksLogged(kits, replay)];
 }
 
 /** The ends of buffs the log lists for longer than they last by themselves. */
@@ -47,6 +47,17 @@ function endsShown(replay: Replay): BuffClock[] {
   return replay.skipped.flatMap(({ cast, frame }) => (cast.expires && cast.whileBuff ? [{ frame, owner: cast.operator, buff: cast.whileBuff.buff, ends: frame, ticks: null }] : []));
 }
 
+/** The ends of what an entity holds on an enemy that left: a simulation's never leaves. */
+function endsWithTheEnemy(kits: Kits, replay: Replay, frames: number): BuffClock[] {
+  const held = [...kits].flatMap(([owner, { buffs }]) => buffs.filter((x) => x.targetCheck).map(({ id }) => ({ owner, buff: id })));
+  return held.flatMap(({ owner, buff }) =>
+    Array.from({ length: frames }, (_, frame) => frame + 1).flatMap((frame) => {
+      const [before, after] = [running(replay, owner, buff, frame - 1), running(replay, owner, buff, frame)];
+      return before && after && after.expiresAt < before.expiresAt ? [{ frame, owner, buff, ends: after.expiresAt, ticks: null }] : [];
+    }),
+  );
+}
+
 /** The ticks the log shows by their hits alone. */
 function ticksByHits(kits: Kits, replay: Replay): BuffClock[] {
   const ticks = new Map<string, BuffClock>();
@@ -67,9 +78,9 @@ function ticksByHits(kits: Kits, replay: Replay): BuffClock[] {
 function ticksLogged(kits: Kits, replay: Replay): BuffClock[] {
   return replay.skipped.flatMap(({ cast, frame, tick }) => {
     const { buffs = [] } = kits.get(cast.operator) ?? {};
-    const [parent] = buffs.filter(({ id, ticksLoggedAs }) => tick && ticksLoggedAs === cast.skillId && on(replay, cast.operator, id, frame - 1));
+    const [parent] = buffs.filter(({ id, ticksLoggedAs }) => tick && ticksLoggedAs === cast.skillId && running(replay, cast.operator, id, frame - 1));
     if (!parent) return [];
-    const [before, after] = [on(replay, cast.operator, parent.id, frame - 1), on(replay, cast.operator, parent.id, frame)];
+    const [before, after] = [running(replay, cast.operator, parent.id, frame - 1), running(replay, cast.operator, parent.id, frame)];
     const ends = parent.endFollowsTick ? (after?.expiresAt ?? frame) : null;
     const of = { owner: cast.operator, buff: parent.id, ends };
     // The buff ticked by itself before the log has it: only what comes next is put right.
@@ -80,6 +91,6 @@ function ticksLogged(kits: Kits, replay: Replay): BuffClock[] {
   });
 }
 
-function on(replay: Replay, owner: string, buff: string, frame: number) {
+function running(replay: Replay, owner: string, buff: string, frame: number) {
   return replay.stateAt(frame)?.buffs.find((x) => x.owner === owner && x.id === buff && x.expiresAt >= frame);
 }

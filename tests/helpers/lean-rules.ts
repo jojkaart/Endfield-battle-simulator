@@ -55,7 +55,7 @@ export interface SeenKits {
   readonly misses: (skill: string, ...hits: number[]) => Seen;
   readonly lit: (skill: string, element: string) => Seen;
   readonly stacks: (stacks: number) => Seen;
-  readonly staggered: (by: Name) => Seen;
+  readonly staggered: (by: Name, stops?: boolean) => Seen;
   readonly lasts: (buff: string, when: { readonly given?: number; readonly ends?: number; readonly ticks?: number }) => Seen;
   readonly touched: (trigger: string) => Seen;
   readonly undone: (trigger: string, until: number) => Seen;
@@ -92,7 +92,7 @@ export function watch(kits: Partial<Record<Name, Kit>>, seen: (is: SeenKits) => 
       misses: (skill, ...hits) => ({ misses: hitsOf(skill).filter((x) => hits.includes(Number(names.hits[x]?.hitId))) }),
       lit: (skill, element) => ({ lit: { window: names.windows.findIndex(({ skills }) => skills.includes(skill)), element } }),
       stacks: (stacks) => ({ stacks }),
-      staggered: (name) => ({ staggered: operator(name) }),
+      staggered: (name, stops = true) => ({ staggered: { by: operator(name), stops } }),
       lasts: (id, { given = null, ends = null, ticks = null }) => ({ lasts: { buff: buff(id), given, ends, ticks } }),
       touched: (id) => ({ touched: trigger(id) }),
       undone: (id, until) => ({ undone: { trigger: trigger(id), until } }),

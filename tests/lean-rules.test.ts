@@ -846,6 +846,11 @@ describe("a fight somebody watched", () => {
     expect(watch({ a: { skills: { strike } } }, (is) => [[0, is.staggered("a")], [800, is.cast("a.strike")]], { durationFrames: 900 }).landed).toEqual([[805, "a.strike 1", 1.3]]);
   });
 
+  it("stops the clocks as the bar breaks, unless they were seen to stand still for it already", () => {
+    const lands = (stops: boolean) => watch({ a: { skills: { strike } } }, (is) => [[10, is.cast("a.strike")], [12, is.staggered("a", stops)]]).landed.map(([frame]) => frame);
+    expect([lands(true), lands(false)]).toEqual([[29], [15]]);
+  });
+
   it("has a full Stagger bar as the enemy is seen to be calm, whose nodes the next hits pass again", () => {
     const heavy: Act = { kind: "battle", hits: [{ poise: 9999 }] };
     const strikes = when("strikes", { event: "staggerNode" }, gives("more"));

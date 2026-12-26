@@ -178,13 +178,15 @@ pub fn stagger_enemy(model: &Model, fight: &mut Fight, by: OperatorId, amount: f
         fight.events.add(by, 1, Happened::StaggerNode);
     }
     if blow.broke {
-        bar_broke(model, fight, by);
+        bar_broke(model, fight, by, true);
     }
     fight.events.since(start)
 }
 
 /// The Stagger bar has just broken.
-pub fn bar_broke(model: &Model, fight: &mut Fight, by: OperatorId) {
+pub fn bar_broke(model: &Model, fight: &mut Fight, by: OperatorId, stops: bool) {
     fight.events.add(by, 1, Happened::Staggered);
-    stop_for_break(model, fight);
+    if stops {
+        stop_for_break(model, fight);
+    }
 }

@@ -2,10 +2,10 @@
 // `Watched` takes it. The casts, holds and the crits read from values are the old replay's, which settled them. Of its
 // states only what it read off the log itself: how long a buff was listed, whose infliction a combo repeats. What the log
 // says (choices, pickups, Staggers, the enemy's HP and lives) comes from packages/logs' readers.
-import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, FPS, engineReading, windowKey, skillCosts, spStart, staggerFrames, type GameData, type KitHit, type TimelineScenario } from "@efsim/engine";
+import { COMBO_WINDOW_FRAMES, afterCantCast, allActions, breakHoldFrames, FPS, engineReading, windowKey, skillCosts, spStart, staggerFrames, type GameData, type KitHit, type TimelineScenario } from "@efsim/engine";
 import { LeanCore, SHIELD_BROKEN, compileFight, energyAtStart, type CompiledFight, type Report, type Seen, type SeenHit, type Watched } from "@efsim/lean";
 import {
-  awayWindows, fixtureData, fixtureRevivals, frameOf, logClockHolds, loggedChoices, loggedEnemyHp, loggedPickups, loggedReactionLevels, loggedStagger,
+  awayWindows, breakHoldStarts, fixtureData, fixtureRevivals, frameOf, logClockHolds, loggedBreaks, loggedChoices, loggedEnemyHp, loggedPickups, loggedReactionLevels, loggedStagger,
   primaryCritRead, unaidedScenario, valueFirings,
   type CheckComposition, type EngineCheck, type LogFixture, type LogHit,
 } from "@efsim/logs";
@@ -101,14 +101,18 @@ export function watchLog(raw: GameData, fx: LogFixture, composed: CheckCompositi
   }
   for (const { frame, level } of loggedReactionLevels(data, fx, composed.placement, replay)) say(frame - 1, LAST, { stacks: level });
   const later = (at: number | null) => (at === null ? null : at + lead);
-  for (const { frame, owner, buff, given = null, ends, ticks } of buffClocks(ctx.kits, replay)) {
+  for (const { frame, owner, buff, given = null, ends, ticks } of buffClocks(ctx.kits, replay, durationFrames)) {
     // What one operator alone is given is as many buffs of the core as there are operators.
     const all = names.buffs.flatMap((x, index) => (x.owner === owner && x.id === buff ? [index] : []));
     for (const one of all) say(frame, FIRST, { lasts: { buff: one, given: later(given), ends: later(ends), ticks: later(ticks) } });
   }
-  for (const { frame, frames, clocks } of logClockHolds(fx, { hidden: replay.hiddenHolds?.holds ?? [] })) say(frame, FIRST, { hold: { frames, all: clocks === "all" } });
+  const breakFrames = breakHoldFrames(undefined);
+  // The log has some breaks a while after the clocks stood still for them; none do inside an ultimate's stop.
+  const early = breakHoldStarts(fx, breakFrames, undefined).filter((x) => x.from < x.at);
+  const inUltimate = (frame: number) => replay.appliedStops.some((x) => x.ultimate && frame >= x.start && frame < x.start + x.scales.length);
+  for (const { frame, frames, clocks } of logClockHolds(fx, { hidden: replay.hiddenHolds?.holds ?? [], breaks: early.filter((x) => !inUltimate(x.from)), breakFrames })) say(frame, FIRST, { hold: { frames, all: clocks === "all" } });
   for (const { from, by, calm } of staggersOf(fx, staggerFrames(ctx))) {
-    say(from, LAST, { staggered: operator(by) });
+    say(from, LAST, { staggered: { by: operator(by), stops: !early.some((x) => x.at === from) } });
     say(calm, FIRST, "calm");
   }
   for (const { owner, trigger: { id }, at } of loggedPickups(data, fx)) if (trigger(owner, id) >= 0) say(frameOf(at), FIRST, { touched: trigger(owner, id) });
@@ -295,7 +299,7 @@ const BREAK_BEFORE = 4 * FPS;
  * more. One the log shows no end of takes its usual time.
  */
 export function staggersOf(fx: LogFixture, usual: number): { readonly from: number; readonly by: string; readonly calm: number }[] {
-  const breaks = fx.hits.filter((hit) => hit.poise?.bar === 0).map(({ t, operator }) => ({ frame: frameOf(t), operator }));
+  const breaks = loggedBreaks(fx).map((t) => ({ frame: frameOf(t), operator: fx.hits.find((hit) => hit.t === t && hit.poise?.bar === 0)?.operator }));
   const staggers: { from: number; by: string; calm: number }[] = [];
   let running: { from: number; by: string; to: number } | null = null;
   let calmSince = -Infinity;

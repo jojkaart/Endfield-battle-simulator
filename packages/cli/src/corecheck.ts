@@ -176,9 +176,10 @@ class ComparedLog {
     const { buffs } = this.log.compiled.names;
     const more = new Map<string, number>();
     const add = (by: string, amount: number) => more.set(by, (more.get(by) ?? 0) + amount);
-    for (const { by, amount } of raises) add(typeof by === "object" ? `${buffs[by.buff]?.owner}:${buffs[by.buff]?.id}` : by, amount);
+    const kitBuffOf = ({ owner, id }: (typeof buffs)[number]) => (id === "link" ? id : `${owner}:${id}`);
+    for (const { by, amount } of raises) add(typeof by === "object" ? kitBuffOf(buffs[by.buff] as (typeof buffs)[number]) : by, amount);
     for (const { zone, value, kitBuff, source } of old.modifiers) {
-      const by = kitBuff ? `${kitBuff.owner}:${kitBuff.id}` : /^(breach|corrosion|electrification|stagger)/i.exec(source)?.[0].toLowerCase();
+      const by = kitBuff ? `${kitBuff.owner}:${kitBuff.id}` : NAMED_ALIKE.exec(source)?.[0].toLowerCase();
       const scale = zone === "atk" ? (this.baseAtk.get(old.operator) as number) : (ZONES[zone]?.[1] ?? 1);
       if (by !== undefined) add(by, -value * scale);
     }
@@ -302,6 +303,9 @@ function product(zones: Zones, ofStatus: boolean): number {
 
 /** What the enemy's defence leaves of a hit (engine damage.ts). */
 const defenceFactor = (data: GameData, defence: number) => (defence >= 0 ? 1 / (1 + data.constants.efficiencyOfDEF * defence) : 2 - 0.99 ** -defence);
+
+/** What raises a hit without being a kit's buff, as both name it. */
+const NAMED_ALIKE = /^(breach|corrosion|electrification|stagger|link)/i;
 
 /** An old landing's key, as the core's have it: a status goes by its element. */
 function keyOfOld({ operator, skillId, hitId, inputs }: LandedHit, element = inputs?.kind === "status" ? inputs.reaction.element : hitId): string {

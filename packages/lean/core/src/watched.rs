@@ -82,8 +82,11 @@ enum What {
     Stacks(i32),
     /// The combos can be used, and no icon is lit.
     CombosReady,
-    /// The Stagger bar breaks.
-    Staggered(OperatorId),
+    /// The Stagger bar breaks, and `stops` the clocks unless they were seen to stand still for it already.
+    Staggered {
+        by: OperatorId,
+        stops: bool,
+    },
     /// The bar is full, and a Stagger over.
     Calm,
     Lasts(Lasts),
@@ -125,9 +128,9 @@ fn happen(model: &Model, fight: &mut Fight, what: &What) {
             }
         }
         What::CombosReady => make_combos_ready(model, fight),
-        What::Staggered(by) => {
+        What::Staggered { by, stops } => {
             fight.stagger.break_down();
-            bar_broke(model, fight, *by);
+            bar_broke(model, fight, *by, *stops);
         }
         What::Calm => fight.stagger.calm(&model.enemy),
         What::Lasts(seen) => fight.buffs.lasts(fight.now, seen),

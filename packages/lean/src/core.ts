@@ -46,7 +46,7 @@ export type Seen =
   | { readonly sp: number }
   | { readonly energy: readonly number[] }
   | { readonly stacks: number }
-  | { readonly staggered: number }
+  | { readonly staggered: { readonly by: number; readonly stops: boolean } }
   | { readonly lasts: { readonly buff: number; readonly given: number | null; readonly ends: number | null; readonly ticks: number | null } }
   | { readonly touched: number }
   | { readonly undone: { readonly trigger: number; readonly until: number } }
