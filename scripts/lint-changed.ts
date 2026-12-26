@@ -2,6 +2,7 @@
 // by default, committed or not, and the untracked ones), in seconds to a minute, where premerge takes the lock and
 // twenty. In order:
 //   - ESLint on the changed .ts / .js files (its config's ignores apply), and the lean core's rustfmt and clippy;
+//   - for an entry the change adds to what the lean core is handed, whether it matters in a fight (borderPlaces);
 //   - the fixture-data rule's scan of a changed packages/logs module (fixture-data-scan.ts), a changed test file that
 //     scans a source tree unregistered (test-inputs.ts unregisteredScan);
 //   - whether the branch reaches the pending logs' check (test-inputs.ts logReach: what snapshots:update and premerge
@@ -124,6 +125,30 @@ export function examplesDue(changed: readonly string[]): string | undefined {
   const parts = [...(kits ? ["kit files"] : []), ...(engine.length ? [`the engine's timing rules (${engine.slice(0, 3).join(", ")}${engine.length > 3 ? `, … ${engine.length - 3} more` : ""})`] : [])];
   return parts.length ? parts.join(" and ") : undefined;
 }
+
+/** The entries of what the lean core reads, as `<type>.<name in JSON>`: the fields of its Deserialize types, and a variant that holds something. */
+export function borderEntries(rust: string): string[] {
+  const types = rust.matchAll(/^#\[derive\([^)]*\bDeserialize\b[^)]*\)\]\n(?:#\[.*\]\n)*(?:pub )?(?:struct|enum) (\w+)[^\n]*\{\n([\s\S]*?)^\}/gm);
+  return [...types].flatMap(([, type, body]) =>
+    [...(body as string).matchAll(/^ +(?:pub )?(?:([a-z]\w*): |([A-Z]\w*)(?=\(| \{))/gm)].map(([, field, variant]) => {
+      const name = field ? field.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()) : `${(variant as string)[0]?.toLowerCase()}${(variant as string).slice(1)}`;
+      return `${type}.${name}`;
+    }),
+  );
+}
+
+/**
+ * The places (tests/slow/lean-mutations.test.ts, EFSIM_LEAN_PLACES) of the entries that the core's sources read `now` and
+ * not `then`; undefined where there is none (round 138: three entries no test showed cost a premerge).
+ */
+export function borderPlaces(then: readonly string[], now: readonly string[]): string | undefined {
+  const known = new Set(then.flatMap(borderEntries));
+  const names = new Set(now.flatMap(borderEntries).filter((entry) => !known.has(entry)).map((entry) => entry.slice(entry.indexOf(".") + 1)));
+  return names.size ? `\\.(${[...names].sort().join("|")})\\b` : undefined;
+}
+
+/** Shows of each entry the lean core is handed whether it matters. */
+const BORDER_TEST = "tests/slow/lean-mutations.test.ts";
 
 /** The seconds up to which restLines gives the files themselves to run, not both suites. */
 const REST_BY_NAME_S = 120;
@@ -597,6 +622,17 @@ async function main(argv: string[]): Promise<number> {
     recordFilePasses(passesFile, sameInputs(ok, ok.length ? inputKeys(diskTree(), got.run.passed) : []).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
     if (got.status !== 0) failItems(what, got.run.failing, (left) => againDetail(got.again) ?? failingDetail(left, todo), runErrors(got.run));
   };
+  const rust = changed.filter((f) => /^packages\/lean\/core\/src\/.*\.rs$/.test(f));
+  const places = borderPlaces(rust.map((f) => textAt(mergeBase, f)), rust.map((f) => read(f)?.toString() ?? ""));
+  if (places !== undefined) {
+    const names = `EFSIM_LEAN_PLACES=${places}`;
+    process.stdout.write(`lint:changed: the change adds to what the lean core is handed: ${BORDER_TEST} for ${places}\n`);
+    if (notPassed([BORDER_TEST], names, passes).length) {
+      const { status, run } = npxVitest(["--config", "vitest.logs.config.ts", BORDER_TEST], { EFSIM_LEAN_PLACES: places });
+      if (status === 0) recordFilePasses(passesFile, inputKeys(graph.tree, [BORDER_TEST], graph).map((k) => ({ file: k.file, key: passKey(k.key, names, graph.tree.text(k.file)), at: Date.now(), worktree: `${basename(ROOT)} (lint:changed)` })));
+      else failItems(`${BORDER_TEST}, ${names}`, run.failing, () => "an entry that changes no fight: a small fight in tests/lean-rules.test.ts shows it, or the core doesn't need it", runErrors(run));
+    }
+  }
   for (const run of registryRuns(checks)) {
     const only = run.names === "." ? "" : ` -t "${run.names}"`;
     process.stdout.write(`lint:changed: ${run.files.join(", ")} changed: ${run.tests.join(" ")}${only}\n`);
