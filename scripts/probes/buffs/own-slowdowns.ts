@@ -1,5 +1,5 @@
-// Round 30 (2026-12-01): does a skill's slow-down hold the buffs on the operator it spares (engine assumption
-// own-slowdown)? For each listed buff run the hold placement kept as a clock (holdClocks, verdict "bound"), on a holder
+// Round 30 (2026-12-01): does a skill's slow-down hold the buffs on the operator it spares? It
+// does (round 143). For each listed buff run the hold placement kept as a clock (holdClocks, verdict "bound"), on a holder
 // other than the enemy: the log's last listed hit and the next unlisted hit on the holder as world time past the replay's
 // expiry without hidden holds (lo, hi; s), and X: what the holder's own non-ultimate slow-downs held inside the instance
 // beyond the other stops (Xsrc: the buff's owner's). Rule A (every stop holds it): no hidden hold fits where hi < 0;

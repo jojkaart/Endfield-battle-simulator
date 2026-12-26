@@ -119,7 +119,6 @@ export class Buffs {
       owner: operator,
       reaches,
       onEnemy: target === "enemy",
-      own: target === "self",
       limit: instances !== undefined && limit === 0 ? null : Math.max(1, Math.round(limit)),
       endsAsOne: instances !== undefined,
       sharedTimer: sharedTimer === true,

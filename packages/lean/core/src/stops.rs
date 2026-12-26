@@ -87,14 +87,11 @@ impl Stops {
         self.running.iter().any(|stop| stop.caster == Some(operator) && stop.kind == kind && stop.runs(frame))
     }
 
-    /// How long a timer that starts now is held by the stops that already run. An own buff's isn't held by its owner's
-    /// combo (`spared_by`), only by their ultimate's stop.
-    pub fn hold_on_new_timer(&self, model: &Model, now: Frame, spared_by: Option<OperatorId>) -> Frame {
-        let counts =
-            |stop: &Stop| stop.kind == SlowdownKind::Ultimate || spared_by.is_none() || stop.caster != spared_by;
-        let running = self.running.iter().filter(|stop| counts(stop) && stop.start <= now);
+    /// How long a timer that starts now is held by the stops that already run, their own caster's buffs' too.
+    pub fn hold_on_new_timer(&self, model: &Model, now: Frame) -> Frame {
+        let running = self.running.iter().filter(|stop| stop.start <= now);
         let end = running.map(Stop::end).max().unwrap_or(now);
-        rounded((now..end).map(|frame| 1.0 - self.speed(model, frame, counts)).sum())
+        rounded((now..end).map(|frame| 1.0 - self.speed_of(model, None, frame)).sum())
     }
 
     /// The frame a delay on an operator's clock is over when it starts now. Their ultimate's stop holds it as the

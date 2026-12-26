@@ -13,7 +13,7 @@ import { FPS } from "../units.ts";
 import { type Clock, type LandedHit, type Origin, type PendingHit, type Stacks, type TimelineContext, type TimelineState, type TriggerRefusal, type WindowOpener, windowBefore, withWindowEvent } from "./state.ts";
 import { COMBO_WINDOW_FRAMES, DODGE, JUMP, LINK_FRAMES } from "./rules.ts";
 import { enemyAwayAt, panelAt, skillCosts, timingOf } from "./context.ts";
-import { dilateClocks, endControl, freezeEnemy, heldFromNow, spareOf } from "./clock.ts";
+import { dilateClocks, endControl, freezeEnemy, heldFromNow } from "./clock.ts";
 import { engineReading } from "../assumptions.ts";
 import { cooldownEnd, gainEnergy, gainSp, maxEnergy, rateProgress, rateReady, readySettings, rebaseCooldowns, spGrantOf } from "./resources.ts";
 import { actionFrame, ownWindowSkills, skillFrameAt } from "./timing.ts";
@@ -62,9 +62,10 @@ export function addBuff(ctx: TimelineContext, st: TimelineState, owner: string, 
   if (!b) return { state: st, applied: false, buff: null };
   // Created inside a running time stop or slow-down: held by the rest of it, as the buffs already running were when it
   // began (shiftWorld); one that ends with its owner's skill keeps that end (engine assumption buff-in-stop). Its
-  // owner's own slow-downs don't hold a self buff (own-slowdown: Rossi's crit buff at her combo's frame 0).
+  // owner's own combo holds it too: Rossi's crit buff and Si's ATK from their combos' frame 0 (docs/open-problems.md
+  // "Rossi's combo Crit DMG window").
   const inStop = engineReading(ctx.scenario, "buff-in-stop");
-  const held = b.endsWithCast === undefined && inStop !== "runs" ? heldFromNow(st, frame, inStop === "ultimates", spareOf(ctx, b)) : 0;
+  const held = b.endsWithCast === undefined && inStop !== "runs" ? heldFromNow(st, frame, inStop === "ultimates") : 0;
   if (held > 0) b = { ...b, expiresAt: b.expiresAt + held, ...(b.nextTick !== undefined && b.nextTick > frame ? { nextTick: b.nextTick + held } : {}) };
   // What made it (ActiveBuff.createdBy): the skill, and its owner's latest cast of it.
   const made = castableSkill(ctx, owner, skillId) ? st.casts.findLastIndex((c) => c.operator === owner && c.skill === skillId) : -1;

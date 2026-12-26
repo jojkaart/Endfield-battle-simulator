@@ -219,14 +219,6 @@ life's damage ([open-problems.md](../open-problems.md), "The damage factors"). T
   cooldown reduction as a length multiplier (1 − 0.04 n, none from 25 layers) in place of the 1 + 0.04 n recovery
   rate; dropped: the six development Tower 25 logs unmoved (the late COOLDOWN pairs are records only), one hold-out
   worse (round 38 combo window element, lead 2; resources.ts is the stages agent's file).
-- [2026-12-03-si-batched-combo-starts.diff](2026-12-03-si-batched-combo-starts.diff): a combo's first landings
-  batched inside its own slow-down date its start by the batch's latest slot (Si's combos 8 frames earlier, −5 ms
-  against their later slashes); dropped: on main at f3b624c development plain 86.1 → 86.0%, hold-out mismatch 8.8 →
-  8.9%, |damage error| 3.6 → 3.7% (db87's Laevatain press, 6a02's and c7dd's Corrosion read well only with the late
-  stop: the world held longer at Si's combo than the curve says) (round 38 slow-downs, lead 1). Refreshed on 4283614
-  and measured again by round 39's combo-hold agent: the same groups; no hold of Si's own (her teammates' excess after
-  her combo is every combo's), db87 wants combo-operator-hold `6f`, which costs more elsewhere, 6a02, c7dd and 802e
-  are the hidden holds re-placed.
 - [2026-12-04-ultimate-event-press-over-hit.diff](2026-12-04-ultimate-event-press-over-hit.diff): a hitless
   ultimate inside another's stop, a press at its event over another operator's logged hit, read at its stop's end
   (dbae's Xaihi Amp 1.32 s late); dropped: no group moved, dbae mixed (−3.0 → +2.7%, Liino's stop then moved by
