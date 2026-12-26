@@ -12,12 +12,8 @@ file: examples/variants/typhoeus-arcane-liino-kay-casual.rules.json
 file: examples/variants/typhoeus-arcane-liino-kay-casual-stronger.rules.json
 # fast
 file: examples/typhoeus-arcane-liino-kay.rules.json
-# casual-old
-file: d263f94e:examples/variants/typhoeus-arcane-liino-kay-casual.rules.json
-# stronger-old
-file: d263f94e:examples/variants/typhoeus-arcane-liino-kay-casual-stronger.rules.json
 # fast-old
-file: d263f94e:examples/typhoeus-arcane-liino-kay.rules.json
+file: f7dbfea6:examples/typhoeus-arcane-liino-kay.rules.json
 
 // What each part is worth
 @seeds 256 from 31001
@@ -79,35 +75,80 @@ mv 7 3 Typhoeus.u
 = casual
 5 Liino.u Kay.u: u:Liino & (stag|stg>=90) > Liino.u Kay.u
 
+// What to farm: one operator's pieces changed at a time
+# casual.gear-typhoeus
+= casual
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+# casual.gear-lynx
+= casual
+build: Typhoeus.gear.0.id=item_equip_t4_suit_heal01_edc_03
+# casual.gear-arcane
+= casual
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+# casual.gear-kay
+= casual
+build: Kay.gear.3.id=item_equip_t4_suit_attri01_hand_01
+# casual.gear-new
+= casual
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+# fast.gear-typhoeus
+= fast
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+# fast.gear-lynx
+= fast
+build: Typhoeus.gear.0.id=item_equip_t4_suit_heal01_edc_03
+# fast.gear-arcane
+= fast
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+# fast.gear-kay
+= fast
+build: Kay.gear.3.id=item_equip_t4_suit_attri01_hand_01
+# fast.gear-new
+= fast
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+
 @seeds 128 from 31001
 # fast.L-when-ready
 = fast
-5 Liino.u Kay.u: u:Liino > Liino.u Kay.u
+7 Liino.u: u:Liino > Liino.u
 # fast.L-70
 = fast
-5 Liino.u Kay.u: u:Liino & (stag|stg>=70) > Liino.u Kay.u
-# fast.kay-later-in-song
+7 Liino.u: u:Liino & (stag|stg>=70) > Liino.u
+# fast.kay-behind-liino
 = fast
-5 Liino.u Kay.u: u:Liino & stk:Typhoeus.arrows>=1 > Liino.u
-+6 Arcane.u: u:Kay & bf:Liino.cosmovoice_amp > Kay.u
+-11 Kay.u
+7 Liino.u: u:Liino & stk:Typhoeus.arrows>=1 > Liino.u Kay.u
 # fast.arcane-when-ready
 = fast
-6 Arcane.u: u:Arcane > Arcane.u
+8 Arcane.u: u:Arcane > Arcane.u
 # fast.T-not-in-song
 = fast
-7 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+9 Typhoeus.u Arcane.c: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u Arcane.c
 # fast.T-air
 = fast
-7 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp > Typhoeus.u
+9 Typhoeus.u Arcane.c: u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp > Typhoeus.u Arcane.c
+# fast.T-alone
+= fast
+9 Typhoeus.u Arcane.c: u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
 # fast.kay-any-stance
 = fast
-3 Kay.b: stk:Kay.weapons<1 > Kay.b
+5 Kay.b: stk:Kay.weapons<1 > Kay.b
 # fast.arcane-250
 = fast
-11 Arcane.b: sp>=250 > Arcane.b
+12 Arcane.b: sp>=250 > Arcane.b
 # fast.no-arcane-300
 = fast
--11 Arcane.b
+-12 Arcane.b
 # fast.no-opener
 = fast
 opener:

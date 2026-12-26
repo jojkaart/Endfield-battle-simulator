@@ -1,11 +1,12 @@
 <!-- scripts/team-pages.ts wrote each number with a comment behind it, from typhoeus-arcane-liino-perlica.forms; code at 0efb144c; seeds 512 from 400001, 256 from 31001, 128 from 400001, 128 from 31001, 32 from 500001; made of lists=701a587d23 builds=ea8aafe7f3 player=b4c416fd1a kits=4b7adcc866 core=268e4193ea -->
 # Typhoeus, Arcane (WILL), Liino, Perlica (2026-11-15)
 
-**In short** (round 126, 2026-12-25), one ultimate at a time: for a casual player
-[10 plain rules](#for-a-casual-player), 61,957<!--casual casual--> DPS over 300 s; the list is the
-one of before, no search found a better plain one. For a player who reacts to
-everything in 0.3 s [another](#with-fast-reactions), new and much simpler than the one
-before, 77,009<!--fast tight--> DPS. Control Typhoeus: [nobody else comes near](#who-to-control).
+**In short** (round 144, 2026-12-26). For a casual player
+[plain rules](#for-a-casual-player), 61,957<!--casual casual--> DPS over 300 s: every press as soon as it
+lights up or is ready, with two things to look at, Typhoeus's arrows and the SP. For a player
+who reacts to everything in 0.3 s [three things more](#with-fast-reactions), 79,159<!--fast tight--> DPS,
+new in this round. [Worth farming](#gear-what-to-farm-next) first, whoever plays: two pieces for
+Typhoeus. Control Typhoeus: [nobody else comes near](#who-to-control).
 Kay in Perlica's place plays 73,323<!--kay casual--> casually, +18.3%<!--kay/casual casual-->
 ([that team](typhoeus-arcane-liino-kay.md)).
 
@@ -50,128 +51,44 @@ only for her controlled), Perlica 48,512, Liino 40,297, Arcane 34,720.
 Her Final Strikes also open Perlica's combo (the controlled operator's
 Final Strike).
 
-## Gear played by the rules (2026-11-16)
+## Gear: what to farm next
 
-*Both gear sections are of November 2026, before the rules of rounds 91 to
-99, with the lists of that time; not measured since. Read the gains as
-hints, not as today's numbers.*
+The builds above come from loadouts seen in the logs and from EndfieldHub's guides
+([Typhoeus](https://endfieldhub.org/blog/typhoeus-build-guide-weapons-gear-teams-endfield),
+[her teams](https://endfieldhub.org/blog/typhoeus-best-teams-who-to-pair-endfield),
+[Liino, Arcane and Perlica](https://endfieldhub.org/blog/liino-zhuang-arcane-perlica-team)),
+compared in November 2026. In round 144 `efsim gear-loop` varied every operator's gear over the
+whole game's again, for the casual player, and searched the list again on what it found: the
+list stays the same. One operator's gear changed at a time, each player with their own list, 256
+seeds from 31001:
 
-`efsim diagnose` and `efsim gear --rules` (docs/design/rules.md "Diagnosis,
-marginal values, gear on rules"): the rule list below played over 300 s
-on common seeds (8, more for noisy gains), 1,322 runs in 24 min on 3
-workers.
+| Change | Casual player | At 0.3 s |
+|---|---|---|
+| **Typhoeus:** a second Deep Rampart Comms and Rift Trekker HVY Gauntlets, for the Qingbo Bamboo Cutter and the Deep Rampart Gauntlets | **+2.4% ± 0.0<!--casual.gear-typhoeus/casual casual-->** | **+2.5% ± 0.0<!--fast.gear-typhoeus/fast tight-->** |
+| Arcane: an Eternal Xiranite Bracing Slab for one of the two Auxiliary Arms | +1.2% ± 0.3<!--casual.gear-arcane/casual casual--> | +0.8% ± 0.1<!--fast.gear-arcane/fast tight--> |
+| **these two together** | **+3.6% ± 0.3<!--casual.gear-new/casual casual-->** | **+3.3% ± 0.1<!--fast.gear-new/fast tight-->** |
+| Perlica: Qingbo Gloves, Qingbo Cask ×2 and Redeemer Armor, all four pieces | +3.3% ± 0.3<!--casual.gear-perlica/casual casual--> | −2.6% ± 0.2<!--fast.gear-perlica/fast tight--> |
 
-**What's inefficient:**
+- **The first two are the same three pieces as [beside Kay](typhoeus-arcane-liino-kay.md#gear-what-to-farm-next)**,
+  so farmed once they serve both teams. Typhoeus's two belong together: the second Comms without
+  the Gauntlets loses 2%.
+- **Perlica's Qingbo set is for the casual player only.** Her combo comes back sooner with it, and
+  with it Typhoeus's battle skill. Who reacts fast is better off with the gear she has.
+- **Liino keeps hers**; nothing found was better.
 
-- Typhoeus deals 80% of the damage; her best lines are main attribute
-  (+14.7% for +26.9%), Nature DMG (+9.7%), Arts Intensity (+6.9%) and DMG
-  to Staggered (+6.5%). Her Ultimate Gain Efficiency is worth nothing
-  measurable (+0.9% ± 0.7).
-- Perlica's ultimate sits ready 114 s of 300, held by its rule's
-  condition (cast just before a grounded Typhoeus combo), and 40% of her
-  energy overflows: her efficiency is worth nothing either (+0.6% ± 0.7).
-- Liino's combo is lit but unused 96 s (32%).
-- Arcane wastes 35% of her energy; more Intellect on her loses 3–4% (it
-  flips her to INT mode on its own, without the gear below).
+What can be seen: Typhoeus's change leaves every press where it was and shows to a hundredth of
+a percent; the others move the fight and show from about half a percent on.
 
-**What changed in the example:** Perlica's Pulser Labs Probe + Hot Work
-Power Cartridge → Pulser Labs Calibrator + LYNX Slab (an Arts Intensity
-line for main attribute +26.9%, an Agility line for more Intellect): **+0.87% ± 0.04**
-on 8 fresh seeds (damage only, so nearly exact), and +0.3% / +0.6% on the
-examples' 60 s rotations replayed (5,774,076 / 5,019,331).
-
-**Arcane in INT mode (round 126).** With Arcane on the logs' Hot Work loadout (below) this
-team's casual list, with Arcane's battle skill at 150 SP instead of 200, deals 64,527<!--arcane-int casual--> DPS
-to a casual player, +4.1% ± 0.2<!--arcane-int/casual casual--> on the WILL team; for the fast player it is
-−4.5% ± 0.1<!--arcane-int/fast tight--> against the WILL team's fast list. Arcane's combo then has to wait until 12 s
-after her ultimate, or it ends the second part's Amp, and the game shows no sign for that: a
-count in the head. Nobody has searched a list for it. So the Hot Work loadout isn't the
-first thing to farm for this team, and the example stays WILL
+**Arcane in INT mode.** On the logs' Hot Work gear (Exo-Rig, Hands PPE, Insulation Slab, LYNX
+Slab) Arcane's Intellect passes their Will and the kit works the other way round. With this
+team's casual list, their battle skill at 150 SP instead of 200, that deals 64,527<!--arcane-int casual--> DPS to a
+casual player, +4.1% ± 0.2<!--arcane-int/casual casual--> on the WILL team; for the fast player it is −7.0% ± 0.1<!--arcane-int/fast tight--> against the
+WILL team's fast list. Arcane's combo then has to wait until 12 s after their ultimate, or it ends
+the second part's Amp, and the game shows no sign for that: a count in the head. A search from
+that list (round 144) found nothing better. It is four pieces, no use to the player who gets fast,
+and 2 to 5% worse beside Kay, so not what to farm first
 ([the INT list](../../examples/variants/typhoeus-arcane-int.rules.json), on
 [its scenario](../../examples/variants/typhoeus-arcane-int.scenario.json)).
-
-**Measured 2026-11-16 (superseded above): Arcane in INT mode.** The ascent's biggest
-gain is Arcane on the logs' Hot Work loadout (Exo-Rig, Hands PPE,
-Insulation Slab + LYNX Slab, 3 logs): Intellect 813 against Will 363,
-so INT mode. **+5.9% ± 0.7** on 24 fresh seeds (52,441 → 55,542): her
-own damage rises from 7% to 23% of the team's, Typhoeus's falls 11%
-(her WILL Susceptibility and burst Arts DMG Taken are gone), and her
-energy waste drops from 35% to 16%. The list was searched for WILL mode,
-so a list searched for INT mode may gain more (it doesn't: above).
-
-## Gear from the logs and guide sites
-
-`efsim gear` (docs/design/gear.md "Gear from the logs"): per operator the
-loadouts seen at least twice in the log fixtures (hold-outs left out),
-counted by how many of the team's other three the log has; the loadouts
-of the screened ZMDLogs exports not imported (counts in brackets: with
-0/1/2/3 teammates); and guide-site loadouts (EndfieldHub, looked up by
-hand, facts only): [Typhoeus build guide](https://endfieldhub.org/blog/typhoeus-build-guide-weapons-gear-teams-endfield)
-(single and multi-target), [Typhoeus best teams](https://endfieldhub.org/blog/typhoeus-best-teams-who-to-pair-endfield)
-(Perlica's and Liino's in Typhoeus teams with Arcane), [Liino, Zhuang
-Fangyi, Arcane & Perlica team guide](https://endfieldhub.org/blog/liino-zhuang-arcane-perlica-team).
-Each scored by replaying the team's rotation with only that operator's
-gear swapped; coordinate ascent until nothing changes; run on the
-beam-12 rotations of both start energies, then again on the rotations
-searched with the chosen gear (tables below: the last, full energy /
-from zero, against the chosen loadout).
-
-Typhoeus (logs: 19 battles with her, 11 with the Deep Rampart ×4 loadout):
-
-| Loadout | Source | Logs (0/1/2/3 teammates) | Full energy | From zero |
-|---|---|---|---|---|
-| **Deep Rampart Armor, Gauntlets, Comms; Qingbo Bamboo Cutter** | EndfieldHub build guide (multi-target) | | 5,472,033 | 3,932,836 (−0.0%) |
-| Deep Rampart Armor, Gauntlets, Comms; LYNX Slab | logs | 7 (0/0/7/0) | −0.1% | 3,932,887 |
-| Deep Rampart Armor, Gauntlets, Comms ×2 (the logs' most common, with the team too) | logs; exports 2 (0/0/0/2) | 8 (0/0/6/2) | −2.0% | −2.1% |
-| Bonekrusha Poncho T1; Deep Rampart Gauntlets, Comms ×2 | EndfieldHub build guide (single target) | | −6.8% | −6.5% |
-
-Liino (29 battles):
-
-| Loadout | Source | Logs | Full energy | From zero |
-|---|---|---|---|---|
-| **LYNX Gauntlets T1, Slab ×2; Eternal Xiranite Light Armor** (the logs' most common, with the team too) | logs; EndfieldHub best teams (Typhoeus, Arcane, Ardelia, Liino); exports 1 | 5 (1/1/3/0) | 5,472,033 | 3,932,887 |
-| Eternal Xiranite Light Armor, Hands, Bracing Slab T1; LYNX Slab | logs | 2 (0/1/0/1) | −2.7% | −2.2% |
-| Eternal Xiranite Light Armor, Hands, Auxiliary Arm; LYNX Slab | logs | 3 (0/1/1/1) | −2.7% | −2.3% |
-| Eternal Xiranite Light Armor, Auxiliary Arm; LYNX Gauntlets T1, Slab | EndfieldHub best teams (faster-rotation variant) | | −3.4% | −2.5% |
-| LYNX Cuirass T1, Gauntlets T1, Slab; Eternal Xiranite Auxiliary Arm | logs | 2 (0/0/2/0) | −4.1% | −2.9% |
-| Eternal Xiranite Light Armor, Bracing Slab T1 ×2; LYNX Gauntlets T1 | logs | 2 (0/0/2/0) | −6.0% | −4.6% |
-| LYNX Gauntlets T1, Aegis Injector ×2; Rift Trekker Light Armor | EndfieldHub (Liino, Zhuang Fangyi, Arcane, Perlica) | | −6.0% | −15.1% (searched) |
-| Catastrophe Heavy Armor T1, Gloves, Filter; LYNX Slab | logs | 2 (0/0/2/0) | −11.6% (searched) | −16.9% (searched) |
-
-Perlica (23 battles; few with this team):
-
-| Loadout | Source | Logs | Full energy | From zero |
-|---|---|---|---|---|
-| **Pulser Labs Disruptor Suit, Gloves, Probe; Hot Work Power Cartridge** | EndfieldHub (Liino, Zhuang Fangyi, Arcane, Perlica) | | 5,472,033 | 3,932,887 |
-| Pulser Labs Disruptor Suit, Calibrator ×2; Hot Work Gloves (the logs' most common with the whole team) | exports 2 (0/0/0/2), logs 1 (0/0/1/0) | | −1.5% | −1.8% |
-| Pulser Labs Disruptor Suit, Calibrator ×2; Qingbo Gloves | logs; exports 1 | 2 (0/2/0/0) | −1.7% | −1.6% |
-| Pulser Labs Disruptor Suit, Calibrator ×2; Eternal Xiranite Gloves T1 | EndfieldHub best teams (Typhoeus, Arcane, Gilberta, Perlica); exports 1 | | −1.7% | −1.6% |
-| Qingbo Light Armor, Cask ×2; Hot Work Gloves | exports 1 (0/0/1/0) | | −5.0% | −5.0% |
-| Qingbo Light Armor, Gloves, Cask; Pulser Labs Calibrator | exports 1 (1/0/0/0) | | −5.3% | −5.1% |
-
-Overall (all her logs and ZMDLogs' profile counts) Perlica's most common
-pieces are Qingbo's (combo cooldown); with this team players run Pulser
-Labs, and Qingbo loses 5% here.
-
-- **The sites against the logs:** for Typhoeus the guide's multi-target
-  build (a Qingbo Bamboo Cutter as the fourth piece) beats the logs' most
-  common Deep Rampart ×4 by 2.0% and ties the logs' Deep Rampart + LYNX
-  Slab; its single-target build (Bonekrusha Poncho, for Ultimate Gain)
-  loses 6.5–6.8%. For Perlica the team guide's Pulser Labs + Hot Work
-  Power Cartridge beats the logs' choices by 1.5–1.8%. For Liino the
-  site's pick for a Typhoeus team is the logs' most common and wins; the
-  Rift Trekker healer build loses 6–15%.
-- **Arcane** is kept on the owner's build. With full artifice, the logs'
-  Tide Surge and Hot Work Exo-Rig loadouts would flip her to INT (Intellect
-  812.80 / Will 362.50); every Eternal Xiranite alternative stays WILL.
-- Scores: replays of a rotation searched with other gear (a lower bound
-  for a loadout it doesn't suit); "searched": the rotation couldn't be
-  played with it, so a beam-12 search against the chosen loadout's own.
-  A first version compared a beam-6 search with a replay directly, and
-  that search noise (two beam-6 searches of one team 50% apart) picked
-  Rift Trekker for Liino from zero; beam-12 searches of both Liino
-  loadouts settle it: 3,932,836 against 3,447,964 from zero, 5,472,033
-  against 5,234,292 with full energy.
 
 ## What to play
 
@@ -182,7 +99,7 @@ pressed.
 
 ### Which of the lists?
 
-The two lists share their combos; the fast one is about when the ultimates go. DPS
+The two lists have the same order; the fast one asks for three things more. DPS
 over 300 s, both starts, 512 seeds from 400001 on which nothing was chosen:
 
 | Player | casual list | [-stronger](#two-things-more-typhoeus-in-the-air-and-on-the-ground) | list for fast reactions |
@@ -190,7 +107,7 @@ over 300 s, both starts, 512 seeds from 400001 on which nothing was chosen:
 | casual | 61,957<!--casual casual--> | **63,115<!--stronger casual-->** | 61,662<!--fast casual--> |
 | as in the logs | 65,013<!--casual logs--> | **66,258<!--stronger logs-->** | 65,777<!--fast logs--> |
 | everything in 0.3 s | 71,746<!--casual tight--> | 73,944<!--stronger tight--> | **77,009<!--fast tight-->** |
-| rules, complexity | 10<!--casual rules-->, 46<!--casual complexity--> | 10<!--stronger rules-->, 53<!--stronger complexity--> | 10<!--fast rules-->, 57<!--fast complexity--> |
+| complexity | 46<!--casual complexity--> | 53<!--stronger complexity--> | 53<!--fast complexity--> |
 
 When in doubt take the casual one.
 
@@ -247,76 +164,66 @@ is **+1.9% ± 0.2<!--stronger/casual casual-->** ahead for a casual player, +1.9
 
 ### With fast reactions
 
-[The list](../../examples/typhoeus-arcane-liino-perlica.rules.json) (round 126). The
-combos are the casual list's, no opener. What comes on top is one sign on the enemy,
-**Electrification**, which Perlica puts there:
+[The list](../../examples/typhoeus-arcane-liino-perlica.rules.json) (new in round 144) is the
+casual list with three things more, all about Typhoeus and none of them on the enemy:
 
-- **Liino's ultimate waits for Electrification** on the enemy.
-- **Perlica's ultimate while Typhoeus hovers.**
-- **Typhoeus's ultimate with Electrification on the enemy, when she stands on the
-  ground.** Her arrows don't matter for it.
-- **Typhoeus's combo only once her Hunting Arrows are gone.**
-- Arcane's battle skill at 250 SP instead of 200, and then before the combos.
+- **Typhoeus's ultimate in Liino's song**: Liino's ultimate goes as soon as it's ready, her
+  song lasts about 15 s, and in it Typhoeus shoots what arrows she has. Once she has none left
+  and stands on the ground, some 13 s after Liino's, hers.
+- **Typhoeus's combo only without Hunting Arrows.** If her icon is the next one and she still has
+  arrows, shoot them first.
+- **Arcane's battle skill at 250 SP** instead of 200, and only when nothing else is left to press.
 
-As a list, the first that applies. The combo key fires the combo that lit up first, so the combo lines aren't an order
-among combos: a line's place says only which other presses go before it.
+As a list, the first that applies:
 
-1. Perlica's ultimate when it's ready and Typhoeus hovers.
-2. Typhoeus's combo when it's lit and she has no Hunting Arrows, then Arcane's battle
-   skill.
-3. Arcane's battle skill at 250 SP.
-4. Arcane's combo.
-5. Perlica's combo, then Typhoeus's battle skill.
-6. Liino's combo.
-7. Liino's ultimate when it's ready and the enemy has Electrification.
-8. Arcane's ultimate when it's ready (both parts).
-9. Typhoeus's ultimate when it's ready, the enemy has Electrification and she stands
-   on the ground.
-10. Liino's battle skill whenever her button shows it (never End Stance).
+1. A combo lights up: press it, Typhoeus's and Perlica's with **the battle skill right after**
+   (Arcane's behind Typhoeus's, Typhoeus's behind Perlica's). The key fires the oldest icon
+   first, so there is nothing to choose; only Typhoeus's waits for her last arrow.
+2. Perlica's, Liino's or Arcane's ultimate (both parts) is ready: press it.
+3. Typhoeus's ultimate is ready, Liino sings, and Typhoeus stands on the ground without arrows:
+   press it.
+4. Liino's battle skill whenever her button shows it (never End Stance).
+5. SP reaches 250: Arcane's battle skill.
+
+No opener, and Perlica's battle skill is never pressed. **New against the list before** (round
+126's): Electrification on the enemy no longer matters, nor whether Typhoeus hovers when Perlica's
+ultimate is ready.
 
 | You notice everything in | 0.1 s | 0.2 s | 0.3 s | 0.45 s | 0.6 s |
 |---|---|---|---|---|---|
-| this list | 77,139<!--fast 0.1--> | 77,037<!--fast 0.2--> | 77,009<!--fast tight--> | 75,777<!--fast 0.45--> | 75,298<!--fast 0.6--> |
+| this list | 77,139<!--fast 0.1--> | 77,037<!--fast 0.2--> | 79,159<!--fast tight--> | 75,777<!--fast 0.45--> | 75,298<!--fast 0.6--> |
 | the casual list | 72,313<!--casual 0.1--> | 72,222<!--casual 0.2--> | 71,746<!--casual tight--> | 70,454<!--casual 0.45--> | 69,354<!--casual 0.6--> |
 
 *What each part is worth* (at 0.3 s, 128 seeds from 31001):
 
 | Change | At 0.3 s |
 |---|---|
-| Perlica's combo without Typhoeus's battle skill | −57.7% ± 0.2<!--fast.perlica-combo-alone/fast tight--> |
-| Liino's ultimate whenever it's ready | −4.4% ± 0.2<!--fast.liino-ult-ready/fast tight--> |
-| Perlica's ultimate whenever it's ready | +1.6% ± 0.2<!--fast.perlica-ult-ready/fast tight--> |
-| Typhoeus's ultimate without Electrification | −7.2% ± 0.2<!--fast.typhoeus-no-elec/fast tight--> |
-| … when she has no arrows, instead | −0.4% ± 0.2<!--fast.typhoeus-no-arrows/fast tight--> |
-| … while Liino sings, instead | 0.0% ± 0.2<!--fast.typhoeus-song/fast tight--> |
-| … also in the air | −6.3% ± 0.2<!--fast.typhoeus-in-air/fast tight--> |
-| Typhoeus's combo as soon as it's lit | −0.3% ± 0.2<!--fast.typhoeus-combo-lit/fast tight--> |
-| Arcane's battle skill at 200 / at 300 SP | −3.6% ± 0.3<!--fast.arcane-200/fast tight--> / −0.1% ± 0.2<!--fast.arcane-300/fast tight--> |
-
-Since round 134 changed what a cut and a stop take from a cast, three signs of this list
-no longer pay: Perlica's ultimate is better pressed at once than kept for the hovering,
-Typhoeus's combo needn't wait for the last arrow, and 250 or 300 SP is the same. The list
-hasn't been searched again since.
+| Perlica's combo without Typhoeus's battle skill | −66.8% ± 0.1<!--fast.perlica-combo-alone/fast tight--> |
+| Typhoeus's ultimate with arrows left | −7.4% ± 0.3<!--fast.typhoeus-with-arrows/fast tight--> |
+| … also in the air | −5.5% ± 0.2<!--fast.typhoeus-in-air/fast tight--> |
+| … also outside the song | −1.8% ± 0.1<!--fast.typhoeus-no-song/fast tight--> |
+| Arcane's battle skill at 200 / at 300 SP | −4.2% ± 0.2<!--fast.arcane-200/fast tight--> / −2.3% ± 0.2<!--fast.arcane-300/fast tight--> |
+| Liino's ultimate waits for Electrification, as in the list before | −1.7% ± 0.2<!--fast.liino-elec/fast tight--> |
+| Typhoeus's combo as soon as it's lit | −1.4% ± 0.2<!--fast.typhoeus-combo-lit/fast tight--> |
 
 ## Numbers
 
-"The list before": the one there was until round 126, made while ultimates could
-overlap. DPS over 300 s, both starts, the same 512 seeds, each list with the player it
-is for:
+DPS over 300 s, both starts, 512 seeds from 400001. **The list for fast reactions**: 77,009<!--fast-old tight-->
+before round 144, now **79,159<!--fast tight-->**, **+2.9% ± 0.1<!--fast/fast-old tight-->**, with 53<!--fast complexity--> points of complexity
+instead of 57<!--fast-old complexity-->. A slower player gets nothing from it: −0.9% ± 0.2<!--fast/fast-old casual--> for the casual one, −0.8% ± 0.2<!--fast/fast-old logs-->
+as in the logs, who have lists of their own above.
 
-| List | the list before | the new list | the new one against it |
-|---|---|---|---|
-| casual | 61,957<!--casual casual--> | the same | |
-| casual, -stronger | 62,681<!--stronger-old casual--> | **63,115<!--stronger casual-->** | +0.7% ± 0.2<!--stronger/stronger-old casual--> |
-| fast reactions | 77,045<!--fast-old tight--> | **77,009<!--fast tight-->** | 0.0% ± 0.1<!--fast/fast-old tight--> |
+**The casual lists stay.** Two searches from nothing (round 144) ended 5 to 6% short of the plain
+one, two from the list itself found nothing better, or half a percent for three points of
+complexity more.
 
-The new fast list deals as much as the one before (0.0%<!--fast/fast-old tight-->), with
-57<!--fast complexity--> points of complexity instead of 75<!--fast-old complexity-->, and more for anyone slower: +7.0%<!--fast/fast-old casual--> for a
-casual player, +4.9%<!--fast/fast-old logs--> as in the logs. By start, the casual list plays 63,627<!--casual casual full--> from
+By start, the casual list plays 63,627<!--casual casual full--> from
 full energy and 60,287<!--casual casual zero--> from zero, the fast one 80,261<!--fast tight full--> and 73,756<!--fast tight zero-->.
 
-*How they were found.* Seven searches (round 126), from the three lists there were and
-from forms by hand with an answer to the new rule, and some 60 by hand.
+*How the fast one was found* (round 144). Three searches from the list before each found one
+thing, Perlica's ultimate at once, +1.9%; two from nothing ended 2% short of it. A plainer form by
+hand, in the order of the Kay team's list, gave two more searches their start, and one of them this
+list.
 
 The 60 s timelines in the scenario files (5,774,376<!--typhoeus-arcane-liino-perlica 60s--> full, 4,164,037<!--typhoeus-arcane-liino-perlica-zero 60s--> from
 zero) are the best of 48 runs of each of today's lists, not searched

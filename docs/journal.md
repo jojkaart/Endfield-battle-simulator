@@ -4,9 +4,49 @@
 
 A concise record of each working session: what was attempted, decisions and
 their reasons, dead ends, and anything a future session should know. Newest
-entry first; this page shows the last 10. All 501 entries: [journal/README.md](journal/README.md).
+entry first; this page shows the last 10. All 502 entries: [journal/README.md](journal/README.md).
 Each entry is a file under docs/journal/; add one with
 `npm run journal:new -- "Title"`, then `npm run journal` (CLAUDE.md "Journal and roadmap").
+
+## 2026-12-26: Round 144: the Typhoeus teams' fast lists by a plainer start, and three pieces worth farming
+
+Goal: the rotations and the gear of the owner's team (Typhoeus, Arcane, Liino, Kay) and of the one with Perlica,
+searched again under today's rules and today's player. Round 134 had cost their fast lists 2 to 3%.
+
+**The lists** (512 seeds nothing was chosen on, both starts):
+
+| List | Before | After | Complexity |
+|---|---|---|---|
+| Kay, fast reactions | 90,867 | 93,090 (+2.45% ± 0.13) | 68 → 73 |
+| Perlica, fast reactions | 76,923 | 79,159 (+2.91% ± 0.11) | 57 → 53 |
+| Kay, casual and its stronger one | 73,323, 74,472 | the same play | 56 → 53, 62 → 59 |
+| Perlica, casual and its stronger one | 62,140, 63,046 | unchanged | 46, 53 |
+
+- **From the finished lists the search found little** (nothing beside Kay, Perlica's ultimate at once for +1.9%), and from
+  nothing it ended 2 to 5% short at 0.3 s and 5 to 8% short for the casual player.
+- **What helped was a plainer list by hand**: the present list's rules with fewer signs, combos first, level with it or 1% ahead.
+  Two searches from that form per team gave the new lists, the other luck one 1% behind each time. In docs/design/rules.md "How much
+  of it is luck".
+- The new lists are for fast reactions alone: the casual player loses 1.9% (Kay) and 0.9% (Perlica) with them.
+
+**The gear** (`efsim gear-loop`, casual, then single changes paired on 256 fresh seeds, both players): a second Deep Rampart
+Comms and Rift Trekker HVY Gauntlets for Typhoeus, +2.4% in both teams; one Eternal Xiranite Bracing Slab for Arcane, +2.0%
+beside Kay and +1.4% beside Perlica; together +4.6% and +3.8%. The list stays the same on them. Perlica's Qingbo set gains 3.3% for a
+casual player and costs a fast one 2.4%; Kay's and Liino's gear isn't worth changing. What a change must gain to be seen: 0.5% where
+it moves the timing, a hundredth where it doesn't. The examples keep the owner's gear; the pages have a section "Gear: what to farm
+next", played live from `build:` lines of their `.forms`, instead of the tables of November and December.
+
+**Arcane in INT mode beside Kay**, the roadmap's open question: −2 to −5%, with their combo and battle skill waiting as in the
+INT list too.
+
+**Decisions.** The casual list asks for "4 Hunting Arrows", one number the player sees, instead of "on the ground and an arrow left", since the
+two play alike (+0.01% ± 0.01). Combos stand on the pages as one rule. A tried casual list 0.6% ahead for three points of
+complexity stayed out.
+
+**Main while I worked:** rounds 138 and 145 moved none of these lists' numbers.
+
+**On the way:** the first searches from nothing were queued as one long job each and had to be stopped and cut smaller; some
+4.2 hours of one thread in all.
 
 ## 2026-12-26: Round 138: the lean core plays every kept log beside the old check, and both engines stay
 
@@ -351,40 +391,3 @@ put on outside the core, since damage changes nothing in it.
 contradicts the core's own order in c4f3 and 802e: the round counts how often. Deleting the old engine takes more than the
 log check: 137 test files, `simulate` and the timeline search play on it. The prototype is kept as
 [a diff](tried/2026-12-26-log-check-on-the-lean-core.diff), to have its numbers again.
-
-## 2026-12-26: Round 137: a failed dodge costs 2% of a team's DPS, and isn't built
-
-**Goal.** Every rules run dodges every attack at no cost. What does a
-failed dodge cost, and should a simulation have it? A study, no engine code.
-
-**Answer** ([failed-dodge.md](design/failed-dodge.md)). Down for 2 s once
-a minute costs a team about 2% of its DPS, a team that plays through
-Laevatain 3 to 4%. The logs' players go down less than once a minute.
-At that rate no comparison moves by the 5% our numbers can tell, so nothing
-is built; the numbers are quoted instead (rules.md, the team pages' index).
-
-**How.**
-
-- The enemies' skill files: 344 of 607 reactions throw the operator down. How
-  long the player has no control is in the game's code, so the cost was
-  played for 0.5, 1, 2 and 4 s. A shield doesn't stop a blow, an ultimate
-  does, an operator's armor sometimes.
-- No export and no raw battle shows a hit taken. The new probe
-  `enemy/controlled-idle.ts` measures how late the controlled operator's next
-  press comes, outside a Stagger against inside one, where no enemy attacks:
-  0.68 ± 0.23 more stretches of 2 s a minute. That is a ceiling: walking is
-  in it.
-- The cost: a throwaway patch of the core on a copy
-  ([diff](tried/2026-12-26-knocked-down.diff)), ten teams, the casual
-  player, 128 seeds, both starts (`enemy/knocked-down.ts`).
-
-**What surprised.** The share of basic attacks doesn't matter: Typhoeus deals
-three quarters of her team's damage with hers and loses what Si does. What
-matters is whether the damage comes in long sequences a hit can break.
-
-**Not done, and why.** No in-game test was added: the length and the dash out
-of a knock-down change the sizes, not the verdict. What would change it is
-how often the owner goes down, a question for the owner (the roadmap).
-[Test 53](in-game-tests.md#test-53) has its "Investigated" line: the logs
-can't decide it. The lists weren't searched again under hits, and the armor
-isn't in the patch.

@@ -12,10 +12,8 @@ file: examples/variants/typhoeus-arcane-liino-perlica-casual.rules.json
 file: examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json
 # fast
 file: examples/typhoeus-arcane-liino-perlica.rules.json
-# stronger-old
-file: d263f94e:examples/variants/typhoeus-arcane-liino-perlica-casual-stronger.rules.json
 # fast-old
-file: d263f94e:examples/typhoeus-arcane-liino-perlica.rules.json
+file: f7dbfea6:examples/typhoeus-arcane-liino-perlica.rules.json
 
 // What each part is worth
 @seeds 256 from 31001
@@ -59,37 +57,73 @@ opener: Perlica.b
 = casual
 8 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
 
+// What to farm: one operator's pieces changed at a time
+# casual.gear-typhoeus
+= casual
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+# casual.gear-perlica
+= casual
+build: Perlica.gear.0.id=item_equip_t4_suit_combo_cd01_edc_03
+build: Perlica.gear.1.id=item_equip_t4_parts_wuling01_body_02
+build: Perlica.gear.2.id=item_equip_t4_suit_combo_cd01_edc_03
+build: Perlica.gear.3.id=item_equip_t4_suit_combo_cd01_hand_02
+# casual.gear-arcane
+= casual
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+# casual.gear-new
+= casual
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+# fast.gear-typhoeus
+= fast
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+# fast.gear-perlica
+= fast
+build: Perlica.gear.0.id=item_equip_t4_suit_combo_cd01_edc_03
+build: Perlica.gear.1.id=item_equip_t4_parts_wuling01_body_02
+build: Perlica.gear.2.id=item_equip_t4_suit_combo_cd01_edc_03
+build: Perlica.gear.3.id=item_equip_t4_suit_combo_cd01_hand_02
+# fast.gear-arcane
+= fast
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+# fast.gear-new
+= fast
+build: Typhoeus.gear.0.id=item_equip_t4_suit_spellburst_edc_01
+build: Typhoeus.gear.3.id=item_equip_t4_parts_wuling02_hand_06
+build: Arcane.gear.2.id=item_equip_t4_suit_usp02_edc_04
+build: Arcane.gear.2.artifice=[3,3,3]
+
 @seeds 128 from 31001
-# fast.liino-ult-ready
-= fast
-7 Liino.u: u:Liino > Liino.u
-# fast.perlica-ult-ready
-= fast
-1 Perlica.u: u:Perlica > Perlica.u
-# fast.typhoeus-no-elec
-= fast
-9 Typhoeus.u: u:Typhoeus & !bf:Typhoeus.hovering > Typhoeus.u
-# fast.typhoeus-in-air
-= fast
-9 Typhoeus.u: u:Typhoeus & s:electrification > Typhoeus.u
-# fast.typhoeus-song
-= fast
-9 Typhoeus.u: u:Typhoeus & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
-# fast.typhoeus-no-arrows
-= fast
-9 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
 # fast.typhoeus-combo-lit
 = fast
-2 Typhoeus.c Arcane.b: c:Typhoeus > Typhoeus.c Arcane.b
-# fast.arcane-200
-= fast
-3 Arcane.b: sp>=200 > Arcane.b
-# fast.arcane-300
-= fast
-3 Arcane.b: sp>=300 > Arcane.b
+1 Typhoeus.c Arcane.b: c:Typhoeus > Typhoeus.c Arcane.b
 # fast.perlica-combo-alone
 = fast
-5 Perlica.c Typhoeus.b: c:Perlica > Perlica.c
+3 Perlica.c Typhoeus.b: c:Perlica > Perlica.c
+# fast.liino-elec
+= fast
+6 Liino.u: u:Liino & s:electrification > Liino.u
+# fast.typhoeus-no-song
+= fast
+8 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & !bf:Typhoeus.hovering > Typhoeus.u
+# fast.typhoeus-in-air
+= fast
+8 Typhoeus.u: u:Typhoeus & stk:Typhoeus.arrows<1 & bf:Liino.cosmovoice_amp > Typhoeus.u
+# fast.typhoeus-with-arrows
+= fast
+8 Typhoeus.u: u:Typhoeus & bf:Liino.cosmovoice_amp & !bf:Typhoeus.hovering > Typhoeus.u
+# fast.arcane-200
+= fast
+10 Arcane.b: sp>=200 > Arcane.b
+# fast.arcane-300
+= fast
+10 Arcane.b: sp>=300 > Arcane.b
 
 @seeds 128 from 400001
 # casual.arcane-controlled

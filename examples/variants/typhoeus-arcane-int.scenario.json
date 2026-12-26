@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/scenario.schema.json",
-  "description": "Typhoeus, Arcane, Liino, Perlica (docs/teams/typhoeus-arcane-liino-perlica.md \"Gear played by the rules\") with Arcane on the logs' Hot Work loadout (Hot Work Exo-Rig, Hot Work Hands PPE, Hot Work Insulation Slab, LYNX Slab; full artifice): Intellect above Will, so INT mode. The team page's example otherwise (full energy). For rule lists only (efsim rules, --guided): no timeline rotation.",
+  "description": "Typhoeus, Arcane, Liino, Perlica (docs/teams/typhoeus-arcane-liino-perlica.md \"Gear: what to farm next\") with Arcane on the logs' Hot Work loadout (Hot Work Exo-Rig, Hot Work Hands PPE, Hot Work Insulation Slab, LYNX Slab; full artifice): Intellect above Will, so INT mode. The team page's example otherwise (full energy). For rule lists only (efsim rules, --guided): no timeline rotation.",
   "team": [
     {
       "operator": "chr_0034_typhoea",

@@ -38,13 +38,13 @@ Rules come before lists, lists before the pages: a changed rule makes both old.
 5. **Laevatain in Mimino's slot of the Si team**: her number there is an artefact of the old
    player, who made no basic attacks any more after her ultimate
    ([details](roadmap-details.md#the-team-pages-slots)).
-6. **The gear loop under today's player**, with today's lists: the Typhoeus teams' gear was
-   last searched in November and December, before the player and the rules changed
+6. **The gear loop under today's player** for Estella's team and Ink Melt, whose gear was never
+   searched for the casual player
    ([details](roadmap-details.md#the-gear-loop-under-todays-player)).
 7. **The fast lists searched again**, each with more than one luck: a page's can be 10% short
    ([round 141](design/rules.md#how-much-of-it-is-luck-round-141)). First Akekuri's in Wulfgard's
-   slot, where a list 11% better is found, then Typhoeus-Perlica's and Typhoeus-Kay's; what else
-   the search misses: [details](roadmap-details.md#the-searches).
+   slot, where a list 11% better is found, then the others from a plainer form of themselves; what
+   else the search misses: [details](roadmap-details.md#the-searches).
 8. **New content**: a kit for Argent Flow, the only playable operator without one (every other
    operator, weapon and gear set has its kit); Mimino's open tests; new logs at each patch
    ([details](roadmap-details.md#new-content-and-game-versions)).
