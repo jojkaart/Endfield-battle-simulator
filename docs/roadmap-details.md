@@ -115,13 +115,11 @@ says how long it takes.
 ## The gear loop under today's player
 
 `efsim gear-loop` ([gear.md](design/gear.md#the-gear-loop-round-71)) under
-`casual` and `logs`, for the player of round 119, from round 126's lists:
+`casual` and `logs`, for the player of round 119:
 
-- the Typhoeus teams first, their gear last measured in November and December;
-  Estella's team and Ink Melt never under `casual`;
-- **Arcane in INT mode**: beside Perlica better for the casual player, worse
-  for the precise one with the team's list, no list searched for it; beside
-  Kay not tried;
+- Estella's team and Ink Melt, never under `casual`;
+- **Arcane in INT mode** beside Perlica: +4% for the casual player, −7% for
+  the precise one, no list searched for the latter;
 - the loop with starting lists that wait for the ultimates
   ([gear.md](design/gear.md#ultimates-ready-together-round-104)): the Kay
   team's, stopped unfinished, against the loop without them, and a third
@@ -141,6 +139,10 @@ says how long it takes.
   with it, not 10% behind them; the page only names it). Not
   tried: `efsim slot`'s close rows searched twice (its margin at 0.3 s is the
   widest).
+- **A start made by hand**: a finished list in another order (combos first, each
+  ultimate a rule of its own) led the search to +2.5 and +2.9% on the Typhoeus
+  teams where the list itself led it to 0 and +1.9% (round 144). Not tried: the other teams' fast lists; the search
+  making such forms itself (`plainLists` knows only 56 fixed ones).
 - A list judged at more than one reaction: at 0.3 s alone the search finds a
   rhythm ([rules.md](design/rules.md), "It stops early").
 - More plain versions beside the strong lists: 0.4% a point of complexity is

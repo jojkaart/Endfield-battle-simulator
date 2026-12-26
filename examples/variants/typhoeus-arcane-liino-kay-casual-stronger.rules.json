@@ -1,6 +1,6 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "typhoeus-arcane-liino-kay-casual.rules.json with one thing more to watch for: Typhoeus's ultimate waits for the 70% Stagger bar too, and until she stands on the ground (docs/teams/typhoeus-arcane-liino-kay.md \"For a casual player\"). 75,746 DPS under --player casual, +1.7% ± 0.2 on the main list, and +3.3% ± 0.2 under tight (round 126, 2026-12-25; the mean of both starts over 300 s on 512 seeds from 400001 no list was chosen on).",
+  "description": "typhoeus-arcane-liino-kay-casual.rules.json with one thing more to watch for: Typhoeus's ultimate waits for the 70% Stagger bar too, and until she stands on the ground (docs/teams/typhoeus-arcane-liino-kay.md \"For a casual player\"). The numbers are on the page.",
   "opener": [],
   "rules": [
     {"when": {"combo": "Typhoeus"}, "do": [{"operator": "Typhoeus", "cast": "combo"}, {"operator": "Arcane", "cast": "battle"}, {"operator": "Arcane", "cast": "combo"}]},
@@ -12,7 +12,7 @@
     {"when": {"all": [{"ultimate": "Typhoeus"}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "below": 1}}, {"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"stagger": {"atLeast": 70}}]}, "do": {"operator": "Typhoeus", "cast": "ultimate"}},
     {"when": {"sp": {"atLeast": 100}}, "do": {"operator": "Liino", "cast": "battle", "shows": "Battle skill"}},
     {"when": {"stacks": {"operator": "Kay", "stack": "weapons", "below": 1}}, "do": {"operator": "Kay", "cast": "battle"}},
-    {"when": {"all": [{"not": {"buff": {"operator": "Typhoeus", "buff": "hovering"}}}, {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 1}}]}, "do": {"operator": "Typhoeus", "cast": "battle"}},
+    {"when": {"stacks": {"operator": "Typhoeus", "stack": "arrows", "atLeast": 4}}, "do": {"operator": "Typhoeus", "cast": "battle"}},
     {"when": {"sp": {"atLeast": 250}}, "do": {"operator": "Arcane", "cast": "battle"}}
   ]
 }
