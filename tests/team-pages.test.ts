@@ -7,11 +7,10 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { learnability, PLAYER_PROFILES, pairedGain, resolveRuleList, rulesFight, startsObjective, type ResolvedRuleList, type TimelineScenario } from "@efsim/engine";
-import { answerCache } from "../packages/logs/src/answercache.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { parseForms } from "../packages/cli/src/forms.ts";
 import { fixedRules } from "./helpers/rule-lists.ts";
-import { changes, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, tooClose, turnedRows, untestedLine } from "../scripts/team-pages.ts";
+import { changes, earlierFills, filledAt, mapNumbers, moved, pageNames, parseMarker, TeamPage, tooClose, turnedRows, untestedLine } from "../scripts/team-pages.ts";
 
 const data = loadGameData();
 const core = new CorePlayer(data);
@@ -251,7 +250,7 @@ Its timeline: 0<!--ink-melt 60s-->.
   });
 
   it("takes from an earlier fill only what was played with the same of everything", () => {
-    const earlier = (code = process.cwd()) => answerCache(code, {}, join(dir, "answers"));
+    const earlier = (code?: string) => earlierFills(code, join(dir, "answers")).earlier;
     let was = "";
     /** The cases a fill plays, by their runs asked of the core; what it writes is what one without any earlier fill does. */
     const played = (text = PAGE, forms = FORMS, code?: string) => {
@@ -275,10 +274,12 @@ Its timeline: 0<!--ink-melt 60s-->.
     expect(played(PAGE.replace("0.6-->", "0.5-->"))).toBe(1);
     expect(played(PAGE, FORMS.replace("examples/ink-melt", scenario("same", {})))).toBe(4);
     expect(played(PAGE, FORMS.replace("examples/ink-melt", scenario("same", { Si: 5 })))).toBe(4);
-    // Other code.
-    mkdirSync(join(dir, "other/packages"), { recursive: true });
-    writeFileSync(join(dir, "other/packages/a.ts"), "");
-    expect(played(PAGE, FORMS, join(dir, "other"))).toBe(4);
+    // Other code: the core's and the CLI's too, which the logs' answers leave out.
+    for (const file of ["a.ts", "lean/core/b.rs", "cli/src/c.ts"]) {
+      mkdirSync(join(dir, "other/packages", file, ".."), { recursive: true });
+      writeFileSync(join(dir, "other/packages", file), "");
+      expect(played(PAGE, FORMS, join(dir, "other")), file).toBe(4);
+    }
   });
 
   it("is behind when only its start from zero has changed", () => {

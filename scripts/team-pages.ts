@@ -36,7 +36,7 @@ import { loadGameData } from "@efsim/data";
 import { readScenario } from "@efsim/cli";
 import { learnability, pairedGain, PLAYER_PROFILES, POLICY_REACTION_SECONDS, rulesFight, simulate, startsObjective, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { compileFight, compileRules } from "@efsim/lean";
-import { answerCache, treeCodeKey, type AnswerCache } from "../packages/logs/src/answercache.ts";
+import { answerCache, answerCacheDir, treeCodeKey, type AnswerCache } from "../packages/logs/src/answercache.ts";
 import { formRow, isReaction, readForms, type Form, type Seeds } from "../packages/cli/src/forms.ts";
 import { ruleListDiff } from "../packages/cli/src/guided.ts";
 import { readPlayer } from "../packages/cli/src/player.ts";
@@ -529,6 +529,12 @@ function unpassedTests(): number {
   return (["test", "logs"] as const).flatMap((suite) => fileReuse(suite, ROOT, commit)?.todo ?? []).filter(({ closure }) => closure.some(movesFights)).length;
 }
 
+/** A tree's code, the CLI and the core included (answercache.ts KeyFor), and what earlier fills played with it. */
+export function earlierFills(tree = ROOT, dir = answerCacheDir()): { readonly code: string; readonly earlier: AnswerCache | undefined } {
+  const code = treeCodeKey(tree, "fight");
+  return { code, earlier: answerCache(tree, {}, dir, code) };
+}
+
 const tell = (again: Again) => {
   for (const { what, lines } of again) console.log([`  ${what}:`, ...lines.map((line) => `    ${line}`)].join("\n"));
 };
@@ -554,7 +560,7 @@ function check(asked: readonly string[]): boolean {
 
 function fill(asked: readonly string[]): void {
   // Whatever is kept goes by the code as it is now, so that has to be the code that plays: read before anything is loaded.
-  const [now, earlier] = [treeCodeKey(ROOT), answerCache(ROOT, {})];
+  const { code: now, earlier } = earlierFills();
   const untested = untestedLine(changedFiles(), unpassedTests);
   if (untested) console.log(untested);
   const data = loadGameData();
@@ -562,7 +568,7 @@ function fill(asked: readonly string[]): void {
   // Any fight loads the core.
   core.rotationDamage(readScenario(join(ROOT, "examples/ink-melt.scenario.json")));
   const coreMade = coreHash();
-  if (treeCodeKey(ROOT) !== now) throw new Error("the code was changed while it was loaded: start again");
+  if (treeCodeKey(ROOT, "fight") !== now) throw new Error("the code was changed while it was loaded: start again");
   // A page filled just before, or a doc being written, is no change of the code.
   const code = codeProvenance(ROOT, ["packages", "examples", "scripts/team-pages.ts"]);
   for (const name of pageNames(asked)) {

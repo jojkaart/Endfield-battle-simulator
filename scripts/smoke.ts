@@ -78,7 +78,7 @@ import { atCommit, removeAtCommit, snapshotCommit } from "./at-commit.ts";
 import { doneJob, doneLine, type Runner } from "./done-line.ts";
 import { readRun, RERUN_ARGS, RERUN_ENV } from "./vitest-progress.ts";
 import { fixtureTestLines, fixtureTests, ImportGraph, inputKeys, logIdsOf, mainMergeBase, namedSplit, passKey, pathReaders, recordFilePasses, relatedTests, runCommands, sameInputs, suiteFiles, testFilePassesFile, textAt, treeAt } from "./test-inputs.ts";
-import { commitCodeKey, commitsBackWords, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
+import { commitCodeKey, commitsBackWords, inLogKey, KEPT_ANCESTOR_DEPTH, nearestKeptCommit } from "../packages/logs/src/answercache.ts";
 import { fixtureKey, keptFromCache } from "../packages/logs/src/measuredrecords.ts";
 import { logFixtureFiles } from "../packages/logs/src/logs.ts";
 import { recordedMs } from "./lockqueue.ts";
@@ -238,7 +238,8 @@ export function olderCodeLine(commit: string, back: number, files: number): stri
  * keptMoves' lines for smoke, and the test files to run: the logs a measure of `commit`'s code moved against `base`'s,
  * read from the answer cache (development logs only: logFixtureFiles never lists the hold-outs), with the tests naming
  * them; with none kept at `commit`, those of the newest ancestor (first parents, NEAREST_KEPT_DEPTH) whose code has
- * them, flagged as an older code's (round 60), else the measure that keeps them. Nothing when the two codes are one.
+ * them, flagged as an older code's (round 60), else the measure that keeps them. Nothing when the two codes are one to a
+ * log: packages/cli and packages/lean move none (answercache.ts KeyFor).
  */
 export function keptMovedLines(commit: string, base: string, root = ROOT, depth = NEAREST_KEPT_DEPTH): { readonly lines: readonly string[]; readonly tests: readonly string[] } {
   const baseCode = commitCodeKey(base, root);
@@ -262,7 +263,7 @@ export function keptMovedLines(commit: string, base: string, root = ROOT, depth 
     if (near) {
       r = keptMoves(keys, (key) => near.found.get({ key, what: "entry" }), (key) => there.get({ key, what: "entry" }));
       const diff = spawnSync("git", ["diff", "--name-only", near.commit, commit, "--", "packages", "schemas"], { cwd: root, encoding: "utf8" });
-      older.push(olderCodeLine(near.commit, near.back, (diff.stdout ?? "").split("\n").filter(Boolean).length));
+      older.push(olderCodeLine(near.commit, near.back, (diff.stdout ?? "").split("\n").filter(inLogKey).length));
       at = `${near.commit.slice(0, 9)}'s code`;
     }
   }

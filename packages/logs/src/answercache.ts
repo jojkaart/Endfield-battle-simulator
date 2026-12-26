@@ -2,8 +2,9 @@
 // cost, and half of every measure was a base run some measure had made before: the merge base with main, measured by
 // every agent on it, or the same --base twice in one task, the cooldowns report point 3). An answer (a log's snapshot
 // entry, its placement signature, its negative control, its identity hashes) depends only on
-//   - the code: every file under the measured tree's packages/ (node_modules and dot folders left out, and this module
-//     and measuredrecords.ts: KEY_LEFT_OUT) and schemas/, the workers' answer format (ANSWER_FORMAT below, since round
+//   - the code: every file under the measured tree's packages/ (node_modules and dot folders left out, this module
+//     and measuredrecords.ts: KEY_LEFT_OUT, and packages/cli and packages/lean, which no worker reads: KeyFor) and
+//     schemas/, the workers' answer format (ANSWER_FORMAT below, since round
 //     30 in place of the worker's text: a describing extra added keeps every kept answer) and scripts/code-errors.ts,
 //     the game data the tree reads (its commit's gitlinks, and its packages/data/versions.json among the files: each
 //     tree reads its own commit's data, scripts/at-commit.ts linkTreeData; EFSIM_DATA_DIR when set), what tables.json
@@ -57,6 +58,16 @@ export const CACHE_KEEP = 24;
  */
 export const KEY_LEFT_OUT: ReadonlySet<string> = new Set(["packages/logs/src/answercache.ts", "packages/logs/src/measuredrecords.ts"]);
 
+/**
+ * What an answer comes from: a "log" by the measure workers (measure, identity and the views reading their records),
+ * which reach nothing of packages/cli and packages/lean (tests/answer-cache.test.ts), so that a change there alone
+ * keeps the logs' answers; or a "fight" the CLI's code or the lean core plays (scripts/team-pages.ts), which goes by
+ * all of packages/.
+ */
+export type KeyFor = "log" | "fight";
+/** The packages only a fight's key reads. */
+const FIGHTS_ONLY = /^packages\/(?:cli|lean)\//;
+
 /** The cache folder: the main checkout's node_modules/.cache/efsim/measure-answers (EFSIM_CACHE_DIR's, when set). */
 export function answerCacheDir(root = ROOT): string {
   const base = process.env["EFSIM_CACHE_DIR"] || join(mainCheckoutOf(root) ?? root, "node_modules", ".cache", "efsim");
@@ -86,8 +97,10 @@ export const blobId = (content: Buffer) => createHash("sha1").update(`blob ${con
 
 /** The code folders a key reads. */
 const CODE_DIRS = ["packages", "schemas"];
-/** Whether a path under the code folders is code (node_modules and dot entries aren't: filesUnder; nor KEY_LEFT_OUT). */
-const codePath = (p: string) => !KEY_LEFT_OUT.has(p) && !p.split("/").some((part) => part === "node_modules" || part.startsWith("."));
+/** Whether a path under the code folders is code a key reads (node_modules and dot entries aren't: filesUnder; nor KEY_LEFT_OUT). */
+const codePath = (p: string, of: KeyFor) => !KEY_LEFT_OUT.has(p) && !(of === "log" && FIGHTS_ONLY.test(p)) && !p.split("/").some((part) => part === "node_modules" || part.startsWith("."));
+/** Whether a changed file makes the logs' kept answers stale. */
+export const inLogKey = (p: string): boolean => CODE_DIRS.some((dir) => p.startsWith(`${dir}/`)) && codePath(p, "log");
 
 /**
  * The code key of a list of (path, blob id) pairs (sorted by path), with the worker's own files and the game data: the
@@ -152,9 +165,9 @@ function gitlinksOf(commit: string, cwd: string): string {
 
 const byPath = (a: readonly [string, string], b: readonly [string, string]) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
-/** The key of a tree's code as the workers read it (see the top of this file): its files on disk. */
-export function treeCodeKey(tree: string): string {
-  const files = CODE_DIRS.flatMap((dir) => filesUnder(join(tree, dir)).map((f) => `${dir}/${f}`).filter(codePath).map((p) => [p, blobId(readFileSync(join(tree, p)))] as const));
+/** The key of a tree's code (see the top of this file, and KeyFor): its files on disk. */
+export function treeCodeKey(tree: string, of: KeyFor = "log"): string {
+  const files = CODE_DIRS.flatMap((dir) => filesUnder(join(tree, dir)).map((f) => `${dir}/${f}`).filter((p) => codePath(p, of)).map((p) => [p, blobId(readFileSync(join(tree, p)))] as const));
   return keyOf(files.sort(byPath), gitlinksOf("HEAD", tree), listedNotFetched(readOnDisk(tree), tree));
 }
 
@@ -170,9 +183,9 @@ export function commitBlobs(commit: string, dirs: readonly string[], root = ROOT
   return map;
 }
 
-/** The key treeCodeKey gives a checkout of a commit, from git alone (measure's queue-time check, round 25). */
+/** The key treeCodeKey gives a checkout of a commit for its logs, from git alone (measure's queue-time check, round 25). */
 export function commitCodeKey(commit: string, root = ROOT): string {
-  return keyOf([...commitBlobs(commit, CODE_DIRS, root)].filter(([p]) => codePath(p)).sort(byPath), gitlinksOf(commit, root), listedNotFetched(readAtCommit(commit, root), root));
+  return keyOf([...commitBlobs(commit, CODE_DIRS, root)].filter(([p]) => codePath(p, "log")).sort(byPath), gitlinksOf(commit, root), listedNotFetched(readAtCommit(commit, root), root));
 }
 
 /**
@@ -199,9 +212,10 @@ export interface AnswerCache {
 
 /**
  * The cache of one tree's answers under some readings, or undefined when it is off. A job's fixture is read from the
- * tree's own fixtures/ unless the job names another folder.
+ * tree's own fixtures/ unless the job names another folder. Answers played by the CLI or the lean core: `code` is
+ * treeCodeKey(tree, "fight").
  */
-export function answerCache(tree: string, assume: Readonly<Record<string, string>>, dir = answerCacheDir()): AnswerCache | undefined {
+export function answerCache(tree: string, assume: Readonly<Record<string, string>>, dir = answerCacheDir(), code = treeCodeKey(tree)): AnswerCache | undefined {
   if (answerCacheOff()) return undefined;
   const fixtureHash = new Map<string, string>();
   // A job without a fixture (identity.ts's "data": the compiled data) hashes none.
@@ -211,7 +225,7 @@ export function answerCache(tree: string, assume: Readonly<Record<string, string
     if (fx === undefined) fixtureHash.set(file, (fx = existsSync(file) && statSync(file).isFile() ? blobId(readFileSync(file)) : "none"));
     return fx;
   };
-  return cacheAt(treeCodeKey(tree), assume, fixtureOf, dir);
+  return cacheAt(code, assume, fixtureOf, dir);
 }
 
 /**

@@ -869,7 +869,10 @@ Round 3 (2026-11-18), after agents spent half their sessions waiting on
   `hits`, `split`) are separate jobs there, so each estimate is its own.
 - **Work a job needn't do** (round 25): measure and identity keep each
   log's answer by its code (git blob ids of packages/ and schemas/, the
-  worker's answer format, the game data), its fixture, the readings and the job, in the
+  worker's answer format, the game data; packages/cli and packages/lean are
+  left out, as no worker reads them, but for the fights of the team pages,
+  which they play: answercache.ts `KeyFor`, round 150), its fixture, the
+  readings and the job, in the
   main checkout's node_modules/.cache/efsim/measure-answers/, shared by
   every worktree (scripts/answer-cache.ts; `--fresh` measures again): a
   base run any measure made before, the merge base with main for one,
