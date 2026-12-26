@@ -292,13 +292,12 @@ within ±2.3% for every operator (measure's kept bias records at
 459 combos held or dropped by a shut window and 328 by the icon queue,
 66 by a cooldown, 26 by SP; 173 ultimates topped up (5636 energy).
 
-**A press behind an icon that outlasts the fight is dropped too soon
-(round 139, the view's, not mended).** unaided.ts `judgeFrom` takes "can't
-start before the fight ends" as final, though the older icon's own press
-would free it a moment later. d9e5: Gilberta's icon, lit under two
-ultimates, now ends at 16.07 s instead of 13.70 s, past the fight's 15.20 s;
-Arcane's combo, which used to start with Gilberta's at 10.47 s, is dropped,
-and the fight goes from −16.1 to −40.7%.
+**Round 140: −21.4 → −21.2%, the view's own drop** of a combo that its
+operator's cast lock held beside an older icon: one fight, d9e5, −40.7 →
+−16.1%, as before round 139. Asked of a drop by any gate it moved nine
+more, both ways (6271 −27.6 → −20.4%, c77c −6.3 → −11.1%; the mean
+−21.1%): not taken, since a combo without an icon of its own waits behind
+none.
 
 **The gap split, round 84 (agent D's tools; not diagnosed)**, the 97
 fights at bc557a4d's rules, −153.5 M of 572.3 M (−26.8%): fewer
