@@ -36,7 +36,7 @@
 // mean, so one search scores a candidate under every controlled operator or build at once; the check's per-start
 // lines say which variant a list wins on. Several start lists: searchstarts.ts.
 
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import {
   describeCue,
   describeRule,
@@ -68,7 +68,7 @@ import {
 } from "@efsim/engine";
 import { num, table } from "./format.ts";
 import { DROP_Z, dropped, playOptionsOf, playSettings, type PlayOptions, type PlaySettings } from "./diagnose.ts";
-import { describeRuleList, ruleListText, type ScenarioVariant } from "./rules.ts";
+import { describeRuleList, foundText, writeRuleList, type ScenarioVariant } from "./rules.ts";
 import { EXAMPLE_CHECK_RUNS, EXAMPLE_CHECK_SECONDS, SearchRuns, cutsOf, exampleChecks, type ListRun } from "./ruleruns.ts";
 import { codeProvenance } from "./provenance.ts";
 import { FIGHTS, FIRST_SEED, rolloutEdits } from "./rolloutedits.ts";
@@ -474,7 +474,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     cur = kept.list;
     curRuns = kept.runs as Played;
     o.progress?.(`checks: ${repair.guards.map(guardWords).join("; ")}: ${repair.fails} of ${checks.cuts.length} runs fail now, ${pm(kept.judged as EditJudgement)} (${elapsed()})`);
-    if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (${whose}'s own cuts guarded, ${elapsed()}).`));
+    if (o.out) writeRuleList(data, partialPath(o.out), cur, `Partial result of efsim rules --guided (${whose}'s own cuts guarded, ${elapsed()}).`);
   };
   // Round 0: an input list that fails the example checks, guarded until no guard takes a cut away (module comment).
   const inputChecks = checksOf(input);
@@ -636,7 +636,7 @@ export function guidedSearch(data: GameData, scenario: Omit<TimelineScenario, "r
     alsoBase = kept.alsoRuns ? [...kept.alsoRuns] : null;
     // A long run's partial result: the list kept so far, saved as it goes beside --out (round 62: --out itself takes only
     // a confirmed final list, GuidedResult.verify; writeGuided removes the partial).
-    if (o.out) writeFileSync(partialPath(o.out), ruleListText(data, cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`));
+    if (o.out) writeRuleList(data, partialPath(o.out), cur, `Partial result of efsim rules --guided (after round ${round}, ${elapsed()}): the list kept so far.`);
   }
   const V = o.verifySeeds ?? VERIFY_SEEDS;
   /** A list's runs on the verify seeds, with the example checks. */
@@ -983,7 +983,7 @@ export const rungPath = (out: string, rung: number) => `${out}.rung${rung}`;
 export const unconfirmedPath = (out: string) => `${out}.unconfirmed`;
 
 /**
- * Writes the final list in the examples' form (ruleListText), the input's description with how it was found appended,
+ * Writes the final list in the examples' form (writeRuleList), the input's description with how it was found (foundText),
  * to --out when the confirmation passed (or there was none), else beside it (unconfirmedPath, --out left as it was);
  * removes the rounds' partial list. Each rung of the ladder goes beside it (rungPath), an earlier run's go. Returns the
  * path written.
@@ -993,8 +993,8 @@ export function writeGuided(data: GameData, r: GuidedResult, out: string, file: 
   const v = r.verify;
   const found = `Found by efsim rules --guided from ${file}: ${n0(mean(r.final.dps))} DPS over ${r.settings.seconds} s ${r.settings.player ? `under player ${r.settings.player.name}` : `at a ${reactionsOf(r)} s reaction delay`} (${r.confirmSeeds} seeds; start ${n0(mean(r.start.dps))}${r.starts.length > 1 ? `; the mean of ${r.starts.join(" and ")}` : ""})${r.check ? `; on ${r.check.seeds} fresh seeds ${pm(r.check)}` : ""}${v ? `; ${v.confirmed ? "confirmed" : "not confirmed"} on ${v.seeds} seeds from ${v.first} ${pm(v)}${creditWords(v.credit)} against ${givenWords(r)}` : ""}${r.checks && !r.checks.pass ? "; fails the example checks more often than the input list" : ""}; complexity ${r.final.learn.complexity}${dropped.length ? `; its never-fired rule${dropped.length === 1 ? "" : "s"} ${dropped.join(", ")} left out (the same runs without)` : ""}.`;
   const path = isRefused(r) ? unconfirmedPath(out) : out;
-  writeFileSync(path, ruleListText(data, guidedOutList(r), [r.start.list.description, found].filter(Boolean).join(" ")));
-  r.ladder?.rungs.forEach((rung, i) => writeFileSync(rungPath(out, i + 1), ruleListText(data, rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : givenWords(r)} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`)));
+  writeRuleList(data, path, guidedOutList(r), foundText(r.start.list.description, found));
+  r.ladder?.rungs.forEach((rung, i) => writeRuleList(data, rungPath(out, i + 1), rung.list, `Rung ${i + 1} of the ladder of efsim rules --guided from ${file}: complexity ${rung.complexity}, ${n0(rung.dps)} DPS (${pm(rung)} against ${r.ladder?.of === "final" ? "the search's list" : givenWords(r)} on ${r.ladder?.seeds} seeds from ${LADDER_SEED})${r.ladder?.play === i + 1 ? ", the version to play" : ""}. ${rung.text}.`));
   for (let rung = (r.ladder?.rungs.length ?? 0) + 1; existsSync(rungPath(out, rung)); rung++) rmSync(rungPath(out, rung));
   rmSync(partialPath(out), { force: true });
   return path;

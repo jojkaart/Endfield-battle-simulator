@@ -1,7 +1,7 @@
 // The rule tooling around the driver (cli rules.ts, assume.ts; docs/design/rules.md "Rule-based rotations"): comparing two
 // lists on common and fresh seeds, the kits' assumption switches (in-game test 109's alternative for Si's Haste), and
 // the zero-energy companion scenario the guided search and gear on rules judge by default.
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ import {
 } from "@efsim/engine";
 import { readScenario } from "@efsim/cli";
 import { builtCore } from "@efsim/lean";
-import { buildVariant, caseGrid, controlledVariant, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
+import { buildVariant, caseGrid, controlledVariant, foundText, objectiveText, orders, pairedText, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type RulesOptions, type RulesRecord, type TableCaseRecord } from "../packages/cli/src/rules.ts";
 import { CorePlayer } from "../packages/cli/src/ruleruns.ts";
 import { paired } from "../packages/cli/src/diagnose.ts";
 import { readRules } from "../scripts/team-ab.ts";
@@ -401,6 +401,22 @@ describe("the rules searches' --out", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("names the schema from the folder the list is written to, and says once how it was found", () => {
+    mkdirSync(join(ROOT, "scratch"), { recursive: true });
+    const dir = mkdtempSync(join(ROOT, "scratch", "rules-schema-"));
+    try {
+      const file = join(dir, "x.rules.json");
+      writeRuleList(data, file, fixedRules("estella-flat"));
+      expect((JSON.parse(readFileSync(file, "utf8")) as { $schema: string }).$schema).toBe("../../schemas/rules.schema.json");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const [earlier, now] = ["Found by efsim rules --guided from a.rules.json: 90,000 DPS at a 0.3 s delay (+1.2% ± 0.3); complexity 50.", "Found by efsim gear-loop from b.rules.json (player tight; 2 rounds): +0.4% ± 0.1."];
+    expect(foundText(`For Kay. ${earlier} ${now} The owner plays it.`, earlier)).toBe(`For Kay. The owner plays it. ${earlier}`);
+    expect(foundText(earlier, now)).toBe(now);
+    expect(foundText(undefined, now)).toBe(now);
   });
 
   it("the guided search flags a rule that never fired and leaves it out of --out when the runs are the same without it", async () => {

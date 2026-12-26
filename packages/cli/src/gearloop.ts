@@ -9,7 +9,6 @@
 // on seeds no choice was made on (FINAL_SEED…, both starts' mean), and for each operator the loadouts the last ascent
 // couldn't tell from the chosen one, played against it there: one clear best, or the set statistically tied with it.
 
-import { writeFileSync } from "node:fs";
 import { resolveRuleList, type Build, type GameData, type PlayerProfile, type ResolvedRuleList, type RuleList, type TimelineScenario } from "@efsim/engine";
 import { beyondNoise, mvText, paired, playOptionsOf, playSettings, type PlayOptions } from "./diagnose.ts";
 import { describeGear, type GearCandidate } from "./gear.ts";
@@ -17,7 +16,7 @@ import { formatShortlists, gearOnRules, type RuleGearOptions, type RuleGearResul
 import { creditWords, guidedOutList, guidedSearch, ruleListDiff, type GuidedOptions, type GuidedResult } from "./guided.ts";
 import { hardCueLines, playerWords } from "./player.ts";
 import { codeProvenance } from "./provenance.ts";
-import { ruleListText } from "./rules.ts";
+import { foundText, writeRuleList } from "./rules.ts";
 import { num } from "./format.ts";
 import { SearchRuns } from "./ruleruns.ts";
 
@@ -235,5 +234,5 @@ export function formatGearLoop(data: GameData, r: GearLoopResult, title: string)
 /** Writes the final list in the examples' form (never over an example: the caller checks the path). */
 export function writeLoopList(data: GameData, r: GearLoopResult, out: string, from: string): void {
   const how = `Found by efsim gear-loop from ${from} (${r.player ? `player ${r.player.name}` : "player tight"}; ${r.rounds.length} round${r.rounds.length === 1 ? "" : "s"}, ${r.stop}; with the gear the loop chose: ${r.team.map((b) => `${data.operators[b.operator]?.name ?? b.operator} ${describeGear(data, b.gear.map((g) => g.id))}`).join("; ")}): ${mvText(r.gain)} over the start on ${r.gain.seeds} seeds from ${FINAL_SEED}.`;
-  writeFileSync(out, ruleListText(data, r.list, [r.startList.description, how].filter(Boolean).join(" ")));
+  writeRuleList(data, out, r.list, foundText(r.startList.description, how));
 }

@@ -22,7 +22,7 @@ import { readRules } from "@efsim/cli";
 import { paired } from "../../../packages/cli/src/diagnose.ts";
 import { describeGear } from "../../../packages/cli/src/gear.ts";
 import { readPlayer } from "../../../packages/cli/src/player.ts";
-import { ruleListText } from "../../../packages/cli/src/rules.ts";
+import { writeRuleList } from "../../../packages/cli/src/rules.ts";
 import { readScenario } from "../../../packages/cli/src/simulate.ts";
 import { printHelp } from "../../usage.ts";
 import { Setup, mean, pct, resolvedLists, windowLists, type Fight, type Played } from "./fights.ts";
@@ -147,7 +147,7 @@ function main(argv: readonly string[]): number {
   if (v.out) {
     mkdirSync(v.out, { recursive: true });
     writeSetup([file, zero], join(v.out, `step-${steps.length - 1}`), (steps.at(-1) as Step).gear);
-    for (const [k, l] of lists) writeFileSync(join(v.out, `${k.replace(/[^a-z0-9]+/gi, "-")}.rules.json`), ruleListText(data, l));
+    for (const [k, l] of lists) writeRuleList(data, join(v.out, `${k.replace(/[^a-z0-9]+/gi, "-")}.rules.json`), l);
   }
 
   const n = Number(v.seeds);

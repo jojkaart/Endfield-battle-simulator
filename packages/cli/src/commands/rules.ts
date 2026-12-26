@@ -1,6 +1,6 @@
 // efsim rules: a rule-based rotation played by a simulated player (and its guided search).
 
-import { readdirSync, statSync, writeFileSync } from "node:fs";
+import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { COMPLEXITY_PRICE, resolveRuleList, type TimelineScenario } from "@efsim/engine";
 import { command } from "../command.ts";
@@ -11,7 +11,7 @@ import { playOptionsOf, playSettings } from "../diagnose.ts";
 import { formatComparison, formatGuided, writeGuided, type GuidedOptions } from "../guided.ts";
 import { SearchRuns } from "../ruleruns.ts";
 import { searchFromEach, simpleStarts } from "../searchstarts.ts";
-import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, type ScenarioVariant, type TableRow } from "../rules.ts";
+import { buildVariant, caseGrid, controlledVariant, orders, readRuleList, ruleListText, rulesCommand, rulesTable, splitCase, teamCases, variantNotes, variantSecondStart, writeRuleList, type ScenarioVariant, type TableRow } from "../rules.ts";
 import { PLAY_PRICE } from "../ladder.ts";
 import { PLAYER_NAMES, readPlayer } from "../player.ts";
 import { readScenario } from "../simulate.ts";
@@ -225,7 +225,7 @@ export default command({
       if (!first) throw new Error(`${values.forms}: no case in it`);
       if (values.out !== undefined) {
         if (rows.length > 1) throw new Error("--out writes one case: --forms <file>:<case>");
-        writeFileSync(values.out, ruleListText(data(), first.list));
+        writeRuleList(data(), values.out, first.list);
         return `Wrote ${values.out} (the case ${first.label}).`;
       }
       if (rows.length < 2) throw new Error("--forms plays cases against the first: name two at least, or one with --out");
@@ -301,9 +301,9 @@ export default command({
     if (values.json && (values.format || values.guided)) throw new Error(`--json is the report's record: not with --${values.format ? "format" : "guided"}`);
     if (values.format) {
       const team = readScenario(args[0] as string).team.map((b) => b.operator);
-      const text = ruleListText(data(), resolveRuleList(data(), team, readRuleList(args[1] as string)));
-      if (!values.out) return text.trimEnd();
-      writeFileSync(values.out, text);
+      const list = resolveRuleList(data(), team, readRuleList(args[1] as string));
+      if (!values.out) return ruleListText(data(), list).trimEnd();
+      writeRuleList(data(), values.out, list);
       return `Wrote ${values.out} (the list in the examples' form).`;
     }
     if (values.guided) {
