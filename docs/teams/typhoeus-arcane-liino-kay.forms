@@ -48,9 +48,6 @@ file: f7dbfea6:examples/typhoeus-arcane-liino-kay.rules.json
 # casual.tb-no-arrows
 = casual
 10 Typhoeus.b: !bf:Typhoeus.hovering > Typhoeus.b
-# casual.tb-air
-= casual
-10 Typhoeus.b: stk:Typhoeus.arrows>=1 > Typhoeus.b
 # casual.ults-first
 = casual
 mv 5 1 Liino.u Kay.u

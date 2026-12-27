@@ -1205,7 +1205,7 @@ without "nobody", whose gap moves by 0.4%. What follows:
   Liino 9.5, 13.9 and 9.3%: ahead both, the better one a matter of luck.
 - **A search from a finished list ends beside it**, whatever the luck. That says the list is
   the best near it, not that there is no better one elsewhere: the first of those Akekuri lists
-  deals 11% more than the one on her page's row, which had its own searches
+  deals 11% more than the one that was on her page's row until round 151, which had its own searches
   (scripts/probes/planning/found-round-141/). Two such lists were found in round 144, 2.5 and 1%
   above where the search stopped, each by a change it can't make: a movement of two presses taken
   apart (Kay's ultimate a rule of its own in Liino's song, not right behind hers: 1.1% by itself, for
@@ -1219,7 +1219,8 @@ without "nobody", whose gap moves by 0.4%. What follows:
   CPU: 37 end the same, three better by 0.5, 1.3 and 2.4%. The better of two lucks gives +0.4% for twice the
   CPU (24 of those searches), the same for its time, and needs no code: from Estella's finished fast list the three
   lucks ended 2.3, 2.3 and 4.3% up, from Gilberta's casual one 0, 1.5 and 2.8%. **So a finished list is searched
-  again with several lucks**; the better lists they gave are in scripts/probes/planning/found-round-147/.
+  again with several lucks**; the better lists they gave are in scripts/probes/planning/found-round-147/,
+  and since round 151 in the examples, where nothing beat them.
 
 **Another luck or more starts?** From nothing at about the same time (`node
 scripts/probes/planning/restarts.ts`, those six questions, three lucks each; short of the
