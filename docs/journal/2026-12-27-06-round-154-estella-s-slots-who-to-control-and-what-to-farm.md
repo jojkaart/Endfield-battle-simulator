@@ -26,9 +26,10 @@ costs 2.2% for 6 points, just inside the price of 0.4%; the page keeps the ultim
 what leaving it out costs. Of Last Rite's, the plainer one is the list (−1.2% for 6 points).
 
 **Problems.** A `.forms` case `= x.si` takes x.si's list only, not its controlled operator (the format says so): 14 gear cases
-came out against the wrong fight and were caught by a direct run beside them. The sweeps took 60 to 75 min each, and
-`with-lock --each` planned them at 12, so two calls ended partial.
+came out against the wrong fight and were caught by a direct run beside them. The sweeps took 63 to 91 min each, and
+a `with-lock --each` call (110 min) has room for one, so three calls ended partial.
 
-**Limits, and what is open.** Last Rite's and Laevatain's gear is ours, not the owner's. The sweeps play one controlled operator, Estella.
+**Limits, and what is open.** Last Rite's and Laevatain's gear is ours, not the owner's. The sweeps play one controlled operator, Estella:
+with Si controlled Laevatain's +8.7% in Arcane's slot is only 1 to 2% (casual; 128 seeds from 710001, today's lists), +10% at 0.3 s.
 Rossi and Last Rite together, or whoever would then replace Estella, weren't tried. No development log has any of the three new
 teams.

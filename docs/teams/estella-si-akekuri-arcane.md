@@ -159,6 +159,9 @@ The others (Chen Qianyu, the Endministrator, Ardelia, Lifeng, Typhoeus, Ember, P
 Fluorite, Arclight, Xaihi, Avywenna, Antal) are 13 to 32% behind Arcane or Akekuri and 28 to 49% behind Si.
 The rows that are ahead and most of the close ones were searched once more by themselves. That changed only two, both in Akekuri's slot at 0.3 s: Kay is
 level with Akekuri there (−1%), Perlica 6% behind.
+**All of it with Estella controlled.** With Si controlled today's team gains 7.7%, Laevatain's in Arcane's slot 0.5% (each the
+same list as before): of that lead over Arcane 1 to 2% is left for a casual player, which can't be told from level. At 0.3 s it
+stays at about 10%.
 Whoever isn't in one of the owner's teams wears gear chosen for another team or a default, Last Rite and
 Laevatain too: for them the gaps are less sure than for Rossi, whose build is the owner's.
 
