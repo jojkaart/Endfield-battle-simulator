@@ -75,7 +75,7 @@ export function pathsFight(draw: Draw): MadeUp {
     const { timing: jumps, ...way } = often(40) ? path(kind) : {};
     const exclusiveFrames = one([8, 15, 25]);
     const slowdowns = stop.length > 0 ? [{ from: 0, scales: stop, ...(kind === "combo" ? { priority: COMBOS } : {}) }] : [];
-    const channel = () => ({ from: one([0, 4, 10]), to: one([14, 20, 28]), cantCastSkill: true, cantSwitch: false, ...maybe(30, () => ({ finisher: true as const })), ...maybe(25, () => ({ cantCastSkill: false, cantCastCombo: true as const })) });
+    const channel = () => ({ from: one([0, 4, 10]), to: one([14, 20, 28]), cantCastSkill: true, cantSwitch: false, ...maybe(30, () => ({ finisher: true as const })), ...maybe(25, () => ({ cantCastSkill: false, forbids: one([["combo"], ["battle"], ["battle", "combo"]] as const) })), ...maybe(20, () => ({ whileControlled: true as const })) });
     const timing = { exclusiveFrames, durationFrames: exclusiveFrames + one([0, 10, 30]), slowdowns, ...maybe(10, () => ({ ends: [one([10, 20])] })), ...maybe(25, () => ({ channels: [channel()] })), ...jumps, ...more.timing };
     return { hits: [hit(), hit()].slice(draw(2)), ...way, ...more, kind, timing };
   };

@@ -119,7 +119,7 @@ describe("Rossi's battle skill and talent 1", () => {
   // Round 149: the skill's AddTagAction, frames 215 to 248, with a tag of the game's query DisableCastComboSkill. Her own
   // Lift may light her combo at frame 35: pressed at once it would cut the skill before its wolves leave at 230.
   it("no combo of hers can be cast on its frames 215 to 248, after the jump; an ultimate can", () => {
-    expect(data.skills[P + "normal_skill"]?.timing?.channels).toEqual([{ from: 215, to: 248, cantCastSkill: false, cantSwitch: false, cantCastCombo: true }]);
+    expect(data.skills[P + "normal_skill"]?.timing?.channels).toEqual([{ from: 215, to: 248, cantCastSkill: false, cantSwitch: false, forbids: ["combo"] }]);
     const ctx = createContext(data, scenario({}, "never", { options: { ...example.options, crit: "never", assume: { ...example.options.assume, "combo-queue": "free" } } }));
     let s = init(ctx);
     for (const a of [...opener, r("normal_skill")]) s = apply(ctx, s, a);

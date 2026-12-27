@@ -75,8 +75,9 @@ fn lets_go(model: &Model, fight: &Fight, id: SkillId) -> bool {
                 && (!way.as_next_step || is_next_step(fight, skill.operator, id))
         })
     };
-    let held_off =
-        running.held_off.iter().any(|x| x.from <= playing && playing < x.until && x.kinds.contains(&skill.kind));
+    let is_controlled = fight.acts.controlled() == skill.operator;
+    let mut counts = running.held_off.iter().filter(|x| is_controlled || !x.while_controlled);
+    let held_off = counts.any(|x| x.from <= playing && playing < x.until && x.kinds.contains(&skill.kind));
     let free = skill.priority > running.priority || playing >= acting.free_at(model) || goes_over();
     free && !held_off
 }

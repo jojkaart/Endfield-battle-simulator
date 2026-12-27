@@ -89,11 +89,12 @@ export interface SkillTiming {
   /**
    * ChannelingCastingAction: the caster can't cast skills / can't be swapped out, from `from` to `to`. `finisher`: the
    * channel is a finisher's disable-cast buff (buff_common_power_attack_disable_cast_skill), which an ultimate goes
-   * through, cutting the finisher (engine assumption finisher-ultimate). `cantCastCombo`: an AddTagAction with a tag of
-   * the game's query DisableCastComboSkill, on whose frames the caster can't cast a combo skill (round 149: Rossi's
-   * battle skill, its frames 215 to 248, around her wolves' launch at 230).
+   * through, cutting the finisher (engine assumption finisher-ultimate). `forbids`: the kinds of skill the caster can't
+   * cast on these frames, by an AddTagAction with a tag of the game's query for them, DisableCastComboSkill (round 149:
+   * Rossi's battle skill, its frames 215 to 248, around her wolves' launch at 230); `whileControlled`: only while the
+   * player controls the caster (Typhoeus's fifth attack in the air).
    */
-  readonly channels: readonly { readonly from: number; readonly to: number; readonly cantCastSkill: boolean; readonly cantSwitch: boolean; readonly finisher?: true; readonly cantCastCombo?: true }[];
+  readonly channels: readonly { readonly from: number; readonly to: number; readonly cantCastSkill: boolean; readonly cantSwitch: boolean; readonly finisher?: true; readonly forbids?: readonly SkillType[]; readonly whileControlled?: true }[];
   /** skillSpecification: 1 basic attack, 3 battle skill, 4 combo, 5 ultimate, 6 plunging, 8 finisher. */
   readonly specification: number;
   /** dontInterruptCombo: casting it keeps the basic-attack chain's next step. */

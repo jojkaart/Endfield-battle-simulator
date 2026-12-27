@@ -361,8 +361,8 @@ export function counters(ctx: TimelineContext, st: TimelineState, operator: stri
 /**
  * Which gate of the operator's running action holds a start of `skillId` from `frame`, in words, and the frame it
  * gives (views only: the log replay's INSIDE line). The options actionGate weighs (the action's end, its uncuttable
- * frames, the priority, each window that lists the skill), the one it takes, then a cantCastSkill channel
- * (afterCantCast) on top: round 23, the break-combo report point 1 (458b's two INSIDE lines named "its uncuttable
+ * frames, the priority, each window that lists the skill), the one it takes, then a channel that holds its kind off,
+ * a cantCastSkill one or one that forbids it (afterCantCast), on top: round 23, the break-combo report point 1 (458b's two INSIDE lines named "its uncuttable
  * frames" where a channel to frame 119 and a skillSpecification of 0 held them; an hour in the raw data).
  */
 export function startGateWords(ctx: TimelineContext, state: TimelineState, operator: string, skillId: string, frame: number, until?: number): { readonly frame: number; readonly words: string } {
@@ -391,12 +391,12 @@ export function startGateWords(ctx: TimelineContext, state: TimelineState, opera
   });
   const best = options.reduce((a, b) => (b.frame < a.frame ? b : a));
   const kind = kitSkill(ctx, operator, skillId).kind;
-  const holds = channelHolds(ctx, kind);
+  const holds = channelHolds(ctx, state, operator, kind);
   const channel = [...ct.channels].sort((a, b) => a.from - b.from).filter((c) => holds(c) && pastChannel(state, operator, cur, c, best.frame) > best.frame);
   const last = channel.at(-1);
   const after = afterCantCast(ctx, state, operator, best.frame, kind);
   const windows = ct.windows.some((w) => w.skills.includes(skillId)) ? "" : "; no window of it lists the skill";
-  const own = `${best.words}${windows}${last ? `; then ${last.cantCastSkill ? "a cantCastSkill channel" : "the frames without a combo skill"} of ${cur.skill} to its frame ${last.to}${last.finisher ? " (a finisher's disable-cast)" : ""}` : ""}`;
+  const own = `${best.words}${windows}${last ? `; then ${last.cantCastSkill ? "a cantCastSkill channel" : `the frames without a ${kind} skill`} of ${cur.skill} to its frame ${last.to}${last.finisher ? " (a finisher's disable-cast)" : ""}` : ""}`;
   // A later start than the running action allows (`until`, earliestStart's): one of startFrom's other gates.
   if (until === undefined || until <= after) return { frame: after, words: own };
   const then = advance(ctx, state, Math.max(state.frame, until - 1));
@@ -535,18 +535,19 @@ function pastChannel(st: TimelineState, operator: string, cur: Acting, channel: 
 /**
  * Which channels of an operator's action hold a cast of this kind: a cantCastSkill one any, but a finisher's
  * disable-cast buff no ultimate (engine assumption finisher-ultimate, `cuts`: the ultimate cuts the finisher, its hits
- * still to come with it), and a cantCastCombo one a combo skill alone.
+ * still to come with it), and one that `forbids` some kinds those alone, a `whileControlled` one only of whom the
+ * player controls.
  */
-function channelHolds(ctx: TimelineContext, kind: SkillType | undefined): (c: SkillTiming["channels"][number]) => boolean {
+function channelHolds(ctx: TimelineContext, state: TimelineState, operator: string, kind: SkillType | undefined): (c: SkillTiming["channels"][number]) => boolean {
   const through = kind === "ultimate" && engineReading(ctx.scenario, "finisher-ultimate") === "cuts";
-  return (c) => (c.cantCastSkill && !(through && c.finisher)) || (c.cantCastCombo === true && kind === "combo");
+  return (c) => (!c.whileControlled || state.controlled === operator) && ((c.cantCastSkill && !(through && c.finisher)) || (kind !== undefined && c.forbids?.includes(kind) === true));
 }
 
 /** The first frame at or after `frame` outside the channels of the operator's current skill that hold a cast of this kind. */
 export function afterCantCast(ctx: TimelineContext, state: TimelineState, operator: string, frame: number, kind?: SkillType): number {
   const cur = state.acting[operator];
   if (!cur || cur.auto) return frame;
-  const holds = channelHolds(ctx, kind);
+  const holds = channelHolds(ctx, state, operator, kind);
   let f = frame;
   for (const c of [...timingOf(ctx, cur.skill).channels].sort((a, b) => a.from - b.from)) {
     if (holds(c)) f = pastChannel(state, operator, cur, c, f);

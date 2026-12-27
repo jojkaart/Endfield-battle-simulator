@@ -88,6 +88,8 @@ pub struct HeldOff {
     pub from: Frame,
     pub until: Frame,
     pub kinds: Vec<SkillKind>,
+    /// Only while the player controls the skill's operator.
+    pub while_controlled: bool,
 }
 
 #[derive(Deserialize)]

@@ -6,7 +6,7 @@
 // the timeline holds them):
 //   - the lock: the frame the previous cast's own action let this skill start from (BuffReplay.gateAt, timing.ts
 //     lockOnSkill on the path the cast will play: its end, its uncuttable frames, a window of it listing the skill, a
-//     priority over it; a cantCastSkill channel), and for a basic-attack chain step the chain's window for it too
+//     priority over it; a channel that lets no skill, or none of its kind, start), and for a basic-attack chain step the chain's window for it too
 //     (TimelineState.chainNext);
 //   - the cooldown: the frame the replay's cooldown had the skill ready from (TimelineState.readyAt), where the skill
 //     was cast before;

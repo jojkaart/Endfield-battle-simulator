@@ -178,8 +178,8 @@ export function replayCast(ctx: TimelineContext, state: TimelineState, operator:
   const index = advanced.casts.length;
   // The cast's chance jumps the log decides (opts.chanceJumps): not rolled; a taken one's jump scheduled below.
   const decided = opts.chanceJumps ? chanceJumpsOf(ctx.kits.get(operator)?.triggers ?? [], skillId).filter((c) => opts.chanceJumps?.[c.trigger] !== undefined).map((c) => ({ ...c, taken: opts.chanceJumps?.[c.trigger] === true })) : [];
-  // Inside its operator's own cantCastSkill channel the game couldn't have cut the running cast: its hits and actions
-  // stand (dbaee23b801d: a hit of Xaihi's attack 1 placed 0.45 s into her ultimate, whose Amp comes at frame 58).
+  // Inside a channel of its operator's that lets no skill of its kind start (cantCastSkill, or one that forbids the
+  // kind) the game couldn't have cut the running cast: its hits and actions stand (dbaee23b801d: a hit of Xaihi's attack 1 placed 0.45 s into her ultimate, whose Amp comes at frame 58).
   // A logged cast after which the previous one's logged hits go on keeps what that one had to come, but the follow-ups its
   // timeline would cast (bdf223db8e49: Typhoeus's shot 3 cuts the loop shot 2 started, whose landing at its frame 27 would
   // end her hover).

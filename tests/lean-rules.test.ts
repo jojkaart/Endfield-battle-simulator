@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { Attr, type KitApplication, type KitBuff, type KitTrigger, type StageSp } from "@efsim/engine";
 import { SHIELD_BROKEN, builtCore, type Seen } from "@efsim/lean";
-import { gives, grid, hitOf, inflict, onCast, play, press, raises, strike, watch, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
+import { IDS, gives, grid, hitOf, inflict, onCast, play, press, raises, strike, watch, when, type Act, type EndState, type Kit, type Landed } from "./helpers/lean-rules.ts";
 
 builtCore("checked");
 
@@ -646,7 +646,7 @@ describe("a cast", () => {
 
   // Round 149: frames on which the game's tag forbids a combo skill alone (Rossi's battle skill around its wolves' launch).
   it("holds off a combo on the frames that let none, though it outranks the skill, and nothing else", () => {
-    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 10, to: 28, cantCastSkill: false, cantSwitch: false, cantCastCombo: true }], exclusiveFrames: 15, durationFrames: 40 } };
+    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 10, to: 28, cantCastSkill: false, cantSwitch: false, forbids: ["combo"] }], exclusiveFrames: 15, durationFrames: 40 } };
     const wait = (at: number): Act => ({ kind: "battle", hits: [{ at }], timing: { exclusiveFrames: 1, durationFrames: 2 } });
     const skills = { holds, combo: { kind: "combo", comboWindow: false, hits: [] }, ultimate: { kind: "ultimate", energy: 0, hits: [] } } as const;
     const next = (at: number, cast: "battle" | "combo" | "ultimate", ...how: ["frames"] | []) =>
@@ -654,6 +654,13 @@ describe("a cast", () => {
     expect([next(9, "combo"), next(10, "combo"), next(27, "combo"), next(28, "combo")]).toEqual(["9 a.combo", "28 a.combo", "28 a.combo", "28 a.combo"]);
     expect(next(10, "combo", "frames")).toBe("28 a.combo");
     expect([next(12, "battle"), next(12, "ultimate")]).toEqual(["15 a.holds", "12 a.ultimate"]);
+  });
+
+  // Typhoeus's fifth attack in the air: the tag stands behind a check of whether she is controlled.
+  it("holds a combo off on frames that count only while its operator is controlled, only then", () => {
+    const holds: Act = { kind: "battle", hits: [], timing: { channels: [{ from: 0, to: 20, cantCastSkill: false, cantSwitch: false, forbids: ["combo"], whileControlled: true }] } };
+    const next = (controlled: "a" | "b") => press({ a: { skills: { holds, combo: { kind: "combo", comboWindow: false, hits: [] } } }, b: { skills: { strike } } }, [["a", "battle"], ["a", "combo"]], { durationFrames: 40, controlled: IDS[controlled] }).at(-1);
+    expect([next("a"), next("b")]).toEqual(["20 a.combo", "0 a.combo"]);
   });
 
   // Round 129: a stop moves a running skill's start at once by all it holds. Channel 0–20 in a skill of 120 frames, a

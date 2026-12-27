@@ -8,7 +8,7 @@ import { arr, at, get, int, num, obj, str, type Ctx } from "./fields.ts";
 import { parseJsonExact } from "./json.ts";
 import { DATA_FILES, globToRegExp, isFileListed, sourceDir } from "./sources.ts";
 import { versionCache } from "./versions.ts";
-import { COMBO_CURVE, COMBO_CURVES, type SkillTiming, type SpKind } from "@efsim/engine/core";
+import { COMBO_CURVE, COMBO_CURVES, type SkillTiming, type SkillType, type SpKind } from "@efsim/engine/core";
 
 export interface RawSkillFile {
   /** When the skill lets its operator act again (engine SkillTiming). */
@@ -46,7 +46,10 @@ export interface SkillDilation {
   readonly compiled: string;
 }
 
-/** The tags of a query of the game's GameplayTagPredefineTable, by version: what one of them on an operator means there. */
+/** The kinds of skill the game has a query of GameplayTagPredefineTable for: under a tag of it an operator casts none. */
+const FORBIDDING_QUERIES = { combo: "DisableCastComboSkill" } as const satisfies Partial<Record<SkillType, string>>;
+
+/** The tags of such a query, by version. */
 const queryTags = versionCache<string, ReadonlySet<number>>();
 function tagsOfQuery(query: string): ReadonlySet<number> {
   let tags = queryTags.get().get(query);
@@ -55,19 +58,62 @@ function tagsOfQuery(query: string): ReadonlySet<number> {
     const ctx: Ctx = { source: "rmxlinux", path: file };
     const queries = get(obj(parseJsonExact(readFileSync(join(sourceDir("rmxlinux"), file), "utf8")), ctx), "predefinedQuery", ctx, obj);
     const where = at(at(ctx, "predefinedQuery"), query);
-    tags = new Set(get(obj(queries[query], where), "tags", where, arr).map((t, i) => get(obj(t, at(where, i)), "tagId", at(where, i), int)));
+    tags = new Set(tagsAnyOf(obj(queries[query], where), where));
     queryTags.get().set(query, tags);
   }
   return tags;
 }
 
-/** Whether an action gives the skill's owner (targetSource 1 or 4), on its frames, a tag under which no combo skill can be cast. */
-function forbidsCombos(o: Record<string, unknown>): boolean {
-  if (typeof o["$type"] !== "string" || !o["$type"].includes("AddTagAction+Data")) return false;
+/** The tags of a query that asks for any one of them (queryType 0, a plain list): another kind isn't read. */
+export function tagsAnyOf(query: Record<string, unknown>, where: Ctx): number[] {
+  const others = Object.keys(query).filter((k) => k !== "$type" && k !== "queryType" && k !== "tags" && isSet(query[k]));
+  if ((query["queryType"] ?? 0) !== 0 || others.length > 0) {
+    throw new Error(`${where.source} ${where.path}: a tag query that isn't "any of these tags" (queryType ${String(query["queryType"])}${others.length ? `, with ${others.join(", ")}` : ""})`);
+  }
+  return get(query, "tags", where, arr).map((t, i) => get(obj(t, at(where, i)), "tagId", at(where, i), int));
+}
+
+/** Whether a field says something: not absent, empty or zero. */
+const isSet = (v: unknown): boolean => (typeof v === "object" && v !== null ? Object.values(v).some(isSet) : v !== undefined && v !== null && v !== false && v !== 0 && v !== "");
+
+/** The kinds of skill an AddTagAction keeps the skill's owner from casting; one whose tag or owner can't be told is refused. */
+function kindsForbidden(o: Record<string, unknown>, skillId: string): SkillType[] {
+  if (typeof o["$type"] !== "string" || !o["$type"].includes("AddTagAction+Data") || o["isEnable"] === false) return [];
+  const ownTag = o["tag"] as { useBlackboardKey?: unknown; blackboardKey?: unknown } | null | undefined;
+  if (ownTag?.useBlackboardKey === true) throw new Error(`${skillId}: an AddTagAction whose tag is the blackboard's (${String(ownTag.blackboardKey)}): whether it forbids a skill can't be told`);
+  const tags = ((o["tags"] ?? []) as { tagId?: unknown }[]).map((t) => t.tagId as number);
+  const kinds = (Object.keys(FORBIDDING_QUERIES) as (keyof typeof FORBIDDING_QUERIES)[]).filter((kind) => tags.some((t) => tagsOfQuery(FORBIDDING_QUERIES[kind]).has(t)));
   const owner = (o["tagOwner"] as { targetSource?: unknown } | undefined)?.targetSource;
-  if (owner !== 1 && owner !== 4) return false;
-  const forbidding = tagsOfQuery("DisableCastComboSkill");
-  return ((o["tags"] ?? []) as { tagId?: unknown }[]).some((t) => typeof t.tagId === "number" && forbidding.has(t.tagId));
+  if (kinds.length > 0 && owner !== 1 && owner !== 4) throw new Error(`${skillId}: an AddTagAction that forbids a ${kinds.join(" and a ")} skill to another than the skill's owner (targetSource ${String(owner)})`);
+  return kinds;
+}
+
+/**
+ * The frames on which a skill gives its owner a tag that keeps them from casting some kinds of skill (SkillTiming
+ * channels' `forbids`). A sequence stops at its first failing check: a check of whether the owner is controlled, before
+ * the tag, holds the channel to that; the tag behind any other one is refused.
+ */
+export function forbiddingChannels(timelineActions: readonly Record<string, unknown>[], skillId: string): SkillTiming["channels"][number][] {
+  return timelineActions.flatMap((ta) => {
+    const from = Number(ta["_startFrame"]);
+    const to = Number(ta["_endFrame"] ?? from);
+    const sequence = (((ta["_sequenceActionData"] as Record<string, unknown> | undefined)?.["actionData"] ?? []) as Record<string, unknown>[]).filter((a) => a["isEnable"] !== false);
+    const refuse = (kinds: readonly SkillType[], why: string) => {
+      if (kinds.length > 0) throw new Error(`${skillId} frame ${from}: a tag that forbids a ${kinds.join(" and a ")} skill ${why}`);
+    };
+    const checks: string[] = [];
+    return sequence.flatMap((a) => {
+      const within = (node: unknown): SkillType[] => {
+        if (typeof node !== "object" || node === null || (node as { isEnable?: unknown }).isEnable === false) return [];
+        return [...kindsForbidden(node as Record<string, unknown>, skillId), ...Object.values(node).flatMap(within)];
+      };
+      refuse(Object.values(a).flatMap(within), `inside a ${shortType(a)}`);
+      if (isConditionAction(String(a["$type"]))) checks.push(shortType(a));
+      const forbids = kindsForbidden(a, skillId);
+      if (checks.some((check) => check !== "CheckMainCharacterCondition")) refuse(forbids, `behind a check that isn't read (${checks.join(", ")})`);
+      return forbids.length > 0 ? [{ from, to, cantCastSkill: false, cantSwitch: false, forbids, ...(checks.length > 0 ? { whileControlled: true as const } : {}) }] : [];
+    });
+  });
 }
 
 /** What readSkillFile makes of a time-dilation action (SkillDilation.compiled), by the rules it compiles with. */
@@ -279,7 +325,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
   const windows: { from: number; to: number; skills: string[]; conditional?: true }[] = [];
   // ComboCacheAction mappings of the basic-attack input (cmdType 0): what the next attack input becomes.
   const inputMap = new Set<string>();
-  const channels: { from: number; to: number; cantCastSkill: boolean; cantSwitch: boolean; finisher?: true; cantCastCombo?: true }[] = [];
+  const channels: SkillTiming["channels"][number][] = [];
   const slowdowns: { from: number; scales: number[]; priority?: number; n: number }[] = [];
   const resets: { at: number; priority: number }[] = [];
   const shows: number[] = [];
@@ -328,7 +374,6 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
     if (o["isEnable"] !== false && type.includes("CreateBuffAction") && o["autoFinishByAction"] === true && ((o["buffs"] ?? []) as { buffId?: unknown }[]).some((b) => b.buffId === "buff_common_power_attack_disable_cast_skill")) {
       channels.push({ from, to, cantCastSkill: true, cantSwitch: false, finisher: true });
     }
-    if (o["isEnable"] !== false && !conditional && forbidsCombos(o)) channels.push({ from, to, cantCastSkill: false, cantSwitch: false, cantCastCombo: true });
     const under = conditional || (o["isEnable"] !== false && (type.includes("TogglableAction") || type.includes("IfElseAction")));
     for (const v of Object.values(o)) find(v, from, to, under);
   };
@@ -337,7 +382,8 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
   const ends: number[] = [];
   const recasts: number[] = [];
   const interruptibleFrom: number[] = [];
-  for (const ta of (group["timelineActions"] ?? []) as Record<string, unknown>[]) {
+  const timelineActions = (group["timelineActions"] ?? []) as Record<string, unknown>[];
+  for (const ta of timelineActions) {
     const from = Number(ta["_startFrame"]);
     find(ta["_sequenceActionData"], from, ta["_endFrame"] === undefined ? from : Number(ta["_endFrame"]));
     // Jumps and ends on the timeline itself; those inside conditions or event handlers are the kit's to say.
@@ -360,6 +406,7 @@ export function readSkillFile(skillId: string): RawSkillFile | null {
       if (type.includes("IfElseAction")) for (const to of branchJumps(a)) if (to > from) jumps.push({ at: from, to, conditional: true });
     }
   }
+  channels.push(...forbiddingChannels(timelineActions, skillId));
   const timing: SkillTiming = {
     durationFrames: get(j, "durationFrame", ctx, int),
     exclusiveFrames: get(j, "exclusiveFrame", ctx, int),
@@ -447,10 +494,13 @@ function switchCastsOf(j: Record<string, unknown>): string[] {
  * (sic), OrConditionAction, and NotNextCheckAction (which negates the next).
  */
 export function isConditionAction(type: string): boolean {
-  const name = (type.split(",")[0] ?? "").split(".").pop() ?? "";
-  const short = name.split("+")[0] ?? name;
+  const short = shortName(type);
   return type.includes(".Conditions.") || type.includes(".Condition.") || /^(Check|Compare)/.test(short) || short === "Probablity" || short === "OrConditionAction" || short === "NotNextCheckAction";
 }
+
+/** An action's type without its namespace and "+Data": "Beyond.….AddTagAction+Data, …" → "AddTagAction". */
+const shortName = (type: string): string => ((type.split(",")[0] ?? "").split(".").pop() ?? "").split("+")[0] ?? "";
+const shortType = (action: Record<string, unknown>): string => shortName(String(action["$type"]));
 
 /** The destinations of the JumpToActions in an IfElse's branches (its success and fail action lists, at any depth of nested IfElses). */
 function branchJumps(ifElse: Record<string, unknown>): number[] {

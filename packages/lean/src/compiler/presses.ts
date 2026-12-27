@@ -58,9 +58,9 @@ export function interruptions(team: Team, operator: number, timing: SkillTiming,
     team.gaps.lackIf(from < timing.exclusiveFrames && into.length < all.length, where, "a conditional window into a skill that is no next step");
     return { from, until: to, skills: into, asNextStep: condition !== null };
   });
-  const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill, cantCastCombo }) => {
-    const kinds = SKILL_TYPES.filter((kind) => (cantCastSkill && !(finisher && kind === "ultimate")) || (cantCastCombo && kind === "combo"));
-    return kinds.length > 0 ? [{ from, until: to, kinds }] : [];
+  const heldOff = timing.channels.flatMap(({ from, to, finisher, cantCastSkill, forbids, whileControlled }) => {
+    const kinds = SKILL_TYPES.filter((kind) => (cantCastSkill && !(finisher && kind === "ultimate")) || forbids?.includes(kind));
+    return kinds.length > 0 ? [{ from, until: to, kinds, whileControlled: whileControlled === true }] : [];
   });
   const marks = (timing.interruptibleFrom ?? []).filter((mark) => mark < timing.exclusiveFrames);
   return { priority: Math.min(priorityOf(timing), TOP_PRIORITY), goesOver, heldOff, exclusive: [...marks, timing.exclusiveFrames] };
