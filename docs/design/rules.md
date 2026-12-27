@@ -1102,7 +1102,10 @@ controlled, and the row says who it is.
 4. The operator as they are, and whoever is no more than 10% (`REACH`) behind
    them by now, get two more: one from the best of the team's *simple lists*
    ("Where a search begins", below), and one from the best list the row has,
-   which *walks* ("The guided rule search"). The report says who didn't.
+   which *walks* ("The guided rule search"). The report says who didn't,
+   and names those up to 20% behind: the same command with `--reach 20`
+   goes on in the finished folder with those alone. Of ten rows searched so in round 153
+   Si gained 4 to 9% and turned one of the Kay team's slots into "can't tell"; the others at most 2%.
 5. A row plays the best of its lists that pass the example checks, on seeds
    from 3001. What its searches began with is among them (with the guards,
    where it cut an ultimate short), for a search can sell DPS for a plainer

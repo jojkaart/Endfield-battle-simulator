@@ -48,8 +48,10 @@ type Pass = (typeof PASSES)[number];
 const PASS_WORDS: Readonly<Record<Pass, string>> = { given: "a search", all: "another", simple: "a third", walk: "a walk" };
 /** What each takes of a row's time. */
 const COST: Readonly<Record<Pass, number>> = { given: 1, all: 1, simple: 1, walk: 3 };
-/** How far behind the incumbent, against whom the rows are judged, one can be after two searches and still be close: what more of them bring is less. */
-const REACH = 0.1;
+/** How far behind the incumbent, against whom the rows are judged, one can be after two searches and still be close: what more of them bring is mostly less. */
+export const REACH = 0.1;
+/** Up to here it was more now and then (Si, from 15.3 to 7.4% behind in Arcane's slot, round 153): the report says how to ask. */
+const WORTH_A_LOOK = 0.2;
 /** The table's seeds, which nothing was chosen on. */
 const TABLE_SEEDS = 64;
 const TABLE_SEED = 9001;
@@ -255,8 +257,11 @@ function searchedIn(path: string): Searched | null | undefined {
   return searched && !existsSync(path) ? undefined : searched;
 }
 
-/** Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them. */
-export function slotTable(data: GameData, question: SlotQuestion, out: string, progress: (line: string) => void = () => {}): string {
+/**
+ * Who fits the slot, in words. The lists found and their scenarios are in `out`; a run that was stopped goes on from them, and
+ * so does one with a wider `reach`: that chooses who is searched, not what, so it is no part of the question.
+ */
+export function slotTable(data: GameData, question: SlotQuestion, out: string, progress: (line: string) => void = () => {}, reach = REACH): string {
   const { scenario, second, slot, candidates, player, roster, seconds, luck } = question;
   const play: PlayOptions = { ...(player && { player }), ...(seconds !== undefined && { seconds }) };
   const nameOf = (id: Who) => (id === null ? "empty slot" : (data.operators[id]?.name ?? id));
@@ -336,11 +341,14 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     renameSync(`${recordOf(path)}.part`, recordOf(path));
     return searched;
   };
+  /** The rows no further behind the incumbent by now. */
+  const within = (behind: number) => rows.filter((row) => row.searched.size > 0 && row.dps >= (rows[0] as Row).dps * (1 - behind));
+  let worthALook: readonly Row[] = [];
   for (const pass of PASSES) {
     if (pass === "simple") {
-      const [incumbent] = rows as [Row, ...Row[]];
-      near = rows.filter((row) => row.searched.size > 0 && row.dps >= incumbent.dps * (1 - REACH));
+      near = within(reach);
       left = near.length * (COST.simple + COST.walk);
+      worthALook = within(WORTH_A_LOOK).filter((row) => !near.includes(row));
     }
     // Every row of a pass begins with the same lists: whose turn comes later has no more to choose from.
     const lists = [...known];
@@ -405,7 +413,8 @@ export function slotTable(data: GameData, question: SlotQuestion, out: string, p
     ...verdictLines(ranked.map(({ label, dps }) => ({ label, dps })), marginFor(player)),
     ...controlledLines(withOthers, marginFor(player)),
     ...(unplayed.length > 0 ? [`Not played, for the simulator can't play any list of theirs: ${unplayed.join(", ")}.`] : []),
-    ...(far.length > 0 ? [`Searched twice, not four times, for being over ${100 * REACH}% behind ${nameOf(slot)} by then: ${far.join(", ")}.`] : []),
+    ...(far.length > 0 ? [`Searched twice, not four times, for being over ${Math.round(100 * reach)}% behind ${nameOf(slot)} by then: ${far.join(", ")}.`] : []),
+    ...(worthALook.length > 0 ? [`No more than ${100 * WORTH_A_LOOK}% behind, and maybe only for want of the other two searches: ${worthALook.map(({ name }) => name).join(", ")}. The same command with --reach ${100 * WORTH_A_LOOK} makes those alone.`] : []),
     ...earlier,
     ...(notes.length > 0 ? ["", "What to know of a build:", ...notes] : []),
     "",
