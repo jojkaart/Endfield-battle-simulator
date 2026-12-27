@@ -61,6 +61,15 @@ mv 1 10 Si.b
 # list.star-of-tomorrow
 = list
 build: Wulfgard.weapon.id=wpn_pistol_0013
+# list.si-today
+= list
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# list.laevatain-aic
+= list
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
 
 // Who could replace Wulfgard
 @scenario examples/variants/ink-melt-liino
@@ -71,6 +80,25 @@ build: Wulfgard.weapon.id=wpn_pistol_0013
 file: examples/variants/ink-melt-liino.rules.json
 # liino-fast
 file: examples/variants/ink-melt-liino-precise.rules.json
+@seeds 128 from 400001
+# liino.si-today
+= liino
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# liino.laevatain-aic
+= liino
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
+# liino-fast.si-today
+= liino-fast
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# liino-fast.laevatain-aic
+= liino-fast
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
 
 @seeds 128 from 400001
 # liino.jet
@@ -92,6 +120,25 @@ build: Liino.weapon.id=wpn_lance_0010
 file: examples/variants/ink-melt-arcane.rules.json
 # arcane-fast
 file: examples/variants/ink-melt-arcane-precise.rules.json
+@seeds 128 from 400001
+# arcane.si-today
+= arcane
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# arcane.laevatain-aic
+= arcane
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
+# arcane-fast.si-today
+= arcane-fast
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# arcane-fast.laevatain-aic
+= arcane-fast
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
 
 @scenario examples/variants/ink-melt-akekuri
 @seeds 512 from 400001
@@ -101,6 +148,25 @@ file: examples/variants/ink-melt-arcane-precise.rules.json
 file: examples/variants/ink-melt-akekuri.rules.json
 # akekuri-fast
 file: examples/variants/ink-melt-akekuri-precise.rules.json
+@seeds 128 from 400001
+# akekuri.si-today
+= akekuri
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# akekuri.laevatain-aic
+= akekuri
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
+# akekuri-fast.si-today
+= akekuri-fast
+build: Si.gear.1.id=item_equip_t4_parts_wuling02_hand_01
+build: Si.gear.3.id=item_equip_t4_suit_atk02_edc_06
+# akekuri-fast.laevatain-aic
+= akekuri-fast
+build: Laevatain.gear.0.id=item_equip_t4_parts_wuling00_body_02
+build: Laevatain.gear.1.id=item_equip_t4_parts_wuling00_hand_01
+build: Laevatain.gear.2.id=item_equip_t4_parts_wuling00_edc_01
 
 @seeds 128 from 31001
 # akekuri-fast.akekuri-battle

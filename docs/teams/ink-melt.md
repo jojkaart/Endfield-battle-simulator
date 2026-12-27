@@ -1,4 +1,4 @@
-<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at ae0dbb71 with uncommitted changes; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=6ea1feff6a builds=2f9cc3cb43 player=40b92d04b7 kits=dc8d912fea core=62018dcb15 -->
+<!-- scripts/team-pages.ts wrote each number with a comment behind it, from ink-melt.forms; code at ba3cde97; seeds 512 from 400001, 160 from 31001, 128 from 400001, 32 from 500001, 128 from 31001; made of lists=fcb95a13f4 builds=065bb1288f player=40b92d04b7 kits=a945fc0d85 core=62018dcb15 -->
 # Ink Melt (Laevatain, Si, Wulfgard, Ardelia)
 
 **In short** (round 151, 2026-12-27): one list for every player,
@@ -6,7 +6,7 @@
 59,110<!--list casual--> DPS over 300 s to a casual player and 71,212<!--list tight--> to
 one who reacts to everything in 0.3 s. **More comes from
 [who stands in Wulfgard's place](#is-wulfgard-replaceable-2026-12-25)**: Arcane, Liino and Akekuri
-all deal more.
+all deal more. [To farm](#what-to-farm) for it: two pieces of Si's.
 
 EndfieldHub's top-rated team (2026-11-05 list), simulated under the
 assumptions of the owner's first team
@@ -20,16 +20,15 @@ zero. Files:
 ## Builds
 
 The 6-stars P0 with their signature weapons at 9/9/4, Wulfgard P5 with his at
-9/9/9, as the owner has their 4- and 5-stars and every 5-star weapon (until
-2026-12-25 the example had him at P0 and 9/9/4; the sections marked as older
-are of that build). Level 90, skills 12, weapons at
-90, full artifice; gear from `efsim gear` (below; base versions):
+9/9/9, as the owner has their 4- and 5-stars and every 5-star weapon. Level 90,
+skills 12, weapons at 90, full artifice. Laevatain's, Wulfgard's and Ardelia's gear is our choice (2026-11-15), and so is
+Si's here, which the owner doesn't have yet ([What to farm](#what-to-farm), 2026-12-27); base versions:
 
 | Slot | Operator | Weapon | Gear |
 |---|---|---|---|
 | 1 | Laevatain | Forgeborn Scathe | Hot Work Exo-Rig, Gauntlets, Pyrometer; LYNX Slab |
 | 2 | Si | Jade Vessel | Type 50 Yinglung Soft Armor, Gloves, Beacon; LYNX Slab |
-| 3 | Wulfgard | Rational Farewell | Hot Work Exoskeleton, Power Bank ×2; Bonekrusha Wristband (until 2026-11-15: Hot Work Gloves) |
+| 3 | Wulfgard | Rational Farewell | Hot Work Exoskeleton, Power Bank ×2; Bonekrusha Wristband |
 | 4 | Ardelia | Dreams of the Starry Beach | Hot Work Exo-Rig, Hands PPE, Insulation Slab; LYNX Slab |
 
 Laevatain in slot 1 turns Si's infliction to Heat and gives Laevatain her
@@ -270,134 +269,47 @@ with: what his presses set up for the others (his combo's Heat Infliction, his
 ultimate's Combustion) isn't credited (docs/design/rules.md "The contribution report",
 "Not credited").
 
-## Gear played by the rules (2026-11-16; the example keeps its gear)
+## What to farm
 
-*Both gear sections are of November 2026, before the rules of rounds 91 to
-97, with the list of that time; not measured since. Read the gains as
-hints, not as today's numbers.*
+**Si's Type 50 Yinglung Gloves (Hands PPE) and LYNX Slab**, the two pieces that Si wears on this page and not yet in the
+owner's other teams, where it's the Rift Trekker Gloves and a second Beacon. They are the same two that
+[Estella's team](estella-si-akekuri-arcane.md#what-to-farm) wants, and only pay together. What the team deals without them,
+both starts, 128 seeds from 400001:
 
-`efsim diagnose` and `efsim gear --rules` (docs/design/rules.md "Diagnosis,
-marginal values, gear on rules"): the rule list below played over 300 s
-on common seeds (8, more for noisy gains).
+| In Wulfgard's slot | Casual | At 0.3 s |
+|---|---|---|
+| Arcane | −1.6% ± 0.3<!--arcane.si-today/arcane casual--> | +0.2% ± 0.4<!--arcane-fast.si-today/arcane-fast tight--> |
+| Liino | −1.9% ± 0.2<!--liino.si-today/liino casual--> | −2.1% ± 0.0<!--liino-fast.si-today/liino-fast tight--> |
+| Akekuri | −1.8% ± 0.2<!--akekuri.si-today/akekuri casual--> | −3.4% ± 0.3<!--akekuri-fast.si-today/akekuri-fast tight--> |
+| Wulfgard | −1.3% ± 0.4<!--list.si-today/list casual--> | −4.0% ± 0.2<!--list.si-today/list tight--> |
 
-**What's inefficient:**
+The AIC Fieldwork set that [the Rossi teams](si-mimino-rossi-akekuri.md#what-to-farm) want on Si costs 3 to 6% in every one of these four.
 
-- Wulfgard's ultimate is the bottleneck: one Ultimate Gain Efficiency
-  line on him is worth +6.6% ± 1.5 (16 seeds), five times his best damage
-  line (main attribute +26.9%: +1.3%). His ultimate's buffs drive
-  Laevatain, who deals 62% of the damage.
-- Laevatain's own efficiency is worth less than nothing (−3.1% ± 1.1):
-  her ultimate would come sooner but at worse moments for this list; her
-  best lines are main attribute (+10.5% for +26.9%), Heat DMG (+6.7%) and
-  DMG to Staggered (+5.8%). Si's efficiency likewise (−3.4% ± 1.1).
-- Ardelia's ultimate is never cast (the list leaves it out on purpose:
-  the search found it worth nothing), so her energy all overflows; it
-  costs nothing but means her Ultimate Gain lines are dead weight.
-- Wulfgard's combo is lit but unused 51 s of 300 (17%), Laevatain's 27 s.
-- Team SP never reaches the cap.
+**Laevatain, Ardelia and Wulfgard: nothing.** What they wear is only our choice, so a better set would simply replace it here.
+`efsim gear-loop` (2026-12-27) looked for one, for a casual and for a fast player, in this team and with each of the three in
+Wulfgard's slot, and searched the list again for what it found.
 
-**What to change:** Wulfgard's Bonekrusha Wristband → LYNX Gloves (an
-Ultimate Gain Efficiency line for his Wristband's damage lines): his
-ultimates go from 0.80 to 1.00 a minute, Laevatain's energy wasted at a
-full bar from 8.8% to 5.4%. **+3.9% ± 1.0** on 24 fresh seeds (66,418 →
-69,007; +2.1% ± 2.5 on 8 others, +7.3% ± 2.4 in the ascent, which is
-biased up by choosing the best of many). Nothing else beyond the noise
-(Si, Laevatain and Ardelia keep the logs' most common loadouts). The
-rule-played gain is for a long fight; the example's 60 s timeline,
-replayed with the LYNX Gloves, is 1.5% lower (4,661,951 against
-4,732,088: it was searched with the Wristband, and full energy at the
-start makes Wulfgard's efficiency worth less), so the example keeps the
-Wristband. The earlier timeline-based choice (Hot Work Gloves →
-Bonekrusha Wristband, +0.9%) is the opposite trade for the opposite
-reason. 1,000 runs, 18 min on 3 workers.
+One set beats today's, **and only beside Wulfgard**: Laevatain in **AIC Fieldwork Plate, Gloves and Machete**, with the LYNX Slab
+that is already there. Fully artificed, both starts, 128 seeds from 400001, against Hot Work with the same list:
 
-## Gear from the logs and guide sites (2026-11-15)
+| In Wulfgard's slot | Casual | At 0.3 s |
+|---|---|---|
+| Wulfgard | **+2.4% ± 0.5<!--list.laevatain-aic/list casual-->** | **+4.1% ± 0.2<!--list.laevatain-aic/list tight-->** |
+| Arcane | −6.7% ± 0.3<!--arcane.laevatain-aic/arcane casual--> | −12.1% ± 0.3<!--arcane-fast.laevatain-aic/arcane-fast tight--> |
+| Liino | −4.6% ± 0.4<!--liino.laevatain-aic/liino casual--> | −11.0% ± 0.2<!--liino-fast.laevatain-aic/liino-fast tight--> |
+| Akekuri | −6.3% ± 0.3<!--akekuri.laevatain-aic/akekuri casual--> | −8.3% ± 0.3<!--akekuri-fast.laevatain-aic/akekuri-fast tight--> |
 
-The gear above was a template assumption (each operator's most common
-loadout overall). `efsim gear` (docs/design/gear.md "Gear from the logs"), as
-for the Typhoeus team: per operator the loadouts seen at least twice in
-the log fixtures (hold-outs left out), counted by how many of the team's
-other three the log has, and guide-site loadouts (EndfieldHub, looked up
-by hand, facts only): the operator pages for
-[Laevatain](https://endfieldhub.org/characters/laevatain),
-[Si](https://endfieldhub.org/characters/si) (with a build for this very
-team), [Wulfgard](https://endfieldhub.org/characters/wulfgard) (Laevatain
-teams, by potential) and [Ardelia](https://endfieldhub.org/characters/ardelia),
-the [Si build guide](https://endfieldhub.org/blog/best-si-build-arknights-endfield)
-and the per-operator variants of [Best Gear Sets by
-Operator](https://endfieldhub.org/database/gear-sets) (not tied to a
-team); the [Si teams post](https://endfieldhub.org/blog/si-best-teams-arknights-endfield)
-lists this team but no gear for it. Each scored by replaying the team's
-example rotation with only that operator's gear swapped (pieces at full
-artifice), coordinate ascent until nothing changes. Tables: the last
-pass, full energy / from zero, against the chosen loadout.
+- **Why it turns.** Hot Work gives its wearer +50% Heat DMG for 10 s when *they* set the enemy on fire (Combustion). Beside Wulfgard his
+  ultimate often does that, and Laevatain's set sleeps. With anyone else in the slot the fire is hers. AIC Fieldwork's
+  bonus is smaller, but always on.
+- **So the example keeps Hot Work**: with it Laevatain can go into the three better teams as they are. Whoever stays with Wulfgard
+  and has the AIC pieces anyway can wear them, all three at once: any one of them alone loses 5 to 10%, because it breaks Hot Work.
+- With its own search the new set got the same list for a casual player. At 0.3 s one list was 1.6% better in it, a few signs simpler too.
+- **Everybody else keeps what they wear.** Ardelia's and Wulfgard's other sets are worth 1.3% at most, for four pieces, and only
+  at 0.3 s; Liino's best new set is +1.2% ± 0.4 for four pieces.
 
-Laevatain:
-
-| Loadout | Source | Logs (0/1/2/3 teammates) | Full energy | From zero |
-|---|---|---|---|---|
-| **Hot Work Exo-Rig, Gauntlets, Pyrometer; LYNX Slab** (the logs' most common) | logs; EndfieldHub Laevatain (single target / boss) | 9 (1/4/4/0) | 4,732,088 | 4,642,409 |
-| Hot Work Exoskeleton, Gauntlets, Pyrometer; LYNX Slab | EndfieldHub Laevatain (3+ enemies, with Gilberta) | | −5.3% | −5.1% |
-| Hot Work Exo-Rig, Gauntlets, Pyrometer; Type 50 Yinglung Knife T1 | EndfieldHub gear sets (V1) | | −6.1% | −6.0% |
-| Redeemer Armor; Hot Work Gauntlets, Pyrometer ×2 | logs; EndfieldHub Laevatain (2+ enemies) | 6 (1/3/2/0) | −7.2% | −7.2% |
-| Tide Fall Light Armor; Hot Work Gauntlets, Pyrometer ×2 | logs | 2 (0/0/2/0) | −7.5% | −7.6% |
-| Tide Fall Light Armor, Deepsink Gloves, Turbid Cutting Torch; Eternal Xiranite Rangefinder | EndfieldHub gear sets (V3) | | −11.3% | −15.0% |
-| Redeemer Armor, Seal ×2; Eternal Xiranite Gloves | EndfieldHub Laevatain (full AoE) | | −23.2% | −23.2% |
-
-Si:
-
-| Loadout | Source | Logs | Full energy | From zero |
-|---|---|---|---|---|
-| **Type 50 Yinglung Soft Armor, Gloves, Beacon; LYNX Slab** (the logs' most common) | logs | 15 (7/5/3/0) | 4,732,088 | 4,642,409 |
-| Type 50 Yinglung Soft Armor, Gloves, Beacon ×2 | logs | 3 (2/1/0/0) | −0.8% | −1.1% |
-| Type 50 Yinglung Soft Armor, Beacon ×2; Eternal Xiranite Channeling Gloves (the same lines as Yinglung's Gloves) | EndfieldHub Si page and build guide (a teammate on Eternal Xiranite) | | −0.8% | −1.1% |
-| Type 50 Yinglung Soft Armor, Beacon ×2; Rift Trekker Gloves | logs | 4 (2/0/2/0) | −2.5% | −2.9% |
-| Type 50 Yinglung Soft Armor, Gloves, Beacon; Redeemer Seal | logs | 11 (7/2/2/0) | −2.8% | −3.3% |
-| Eternal Xiranite MOD Armor, Channeling Gloves, Rangefinder ×2 | EndfieldHub Si page (no teammate on Eternal Xiranite) | | −3.2% | −3.6% |
-| AIC Fieldwork Plate, Hands, Ember; Eternal Xiranite Power Core | EndfieldHub Si page (**this team**: Ultimate Gain) | | −10.4% | −11.4% |
-
-Wulfgard (P0 here; few logs):
-
-| Loadout | Source | Logs | Full energy | From zero |
-|---|---|---|---|---|
-| **Hot Work Exoskeleton, Power Bank ×2; Bonekrusha Wristband** | EndfieldHub Wulfgard (Laevatain teams, P0) | | 4,732,088 | 4,642,409 |
-| Hot Work Exoskeleton, Gloves, Power Bank ×2 (the logs' most common; the example's until now) | logs | 2 (0/1/1/0) | −0.9% | −0.9% |
-| Hot Work Exoskeleton, Gloves, Power Bank; Eternal Xiranite Heavy Slab | EndfieldHub gear sets (V2) | | −1.7% | −1.5% |
-| Hot Work Exoskeleton, Pyrometer ×2; MI Security Gloves | logs | 2 (0/2/0/0) | −2.6% | −2.9% |
-| Qingbo Heavy Armor, Gauntlets, Bamboo Cutter; Æthertech Watch | EndfieldHub gear sets (V1) | | −2.6% | −2.0% |
-| Type 50 Yinglung Heavy Armor T1; LYNX Gloves; Æthertech Watch ×2 | EndfieldHub Wulfgard (Laevatain teams, P5 with OBJ) | | −4.0% | −3.2% |
-| Type 50 Yinglung Heavy Armor T1; LYNX Gloves; Æthertech Watch; Eternal Xiranite Power Core | EndfieldHub Wulfgard (Laevatain teams, P5) | | −4.6% | −3.4% |
-
-Ardelia:
-
-| Loadout | Source | Logs | Full energy | From zero |
-|---|---|---|---|---|
-| **Hot Work Exo-Rig, Hands PPE, Insulation Slab; LYNX Slab** (the logs' most common) | logs | 2 (2/0/0/0) | 4,732,088 | 4,642,409 |
-| Hot Work Exo-Rig, Gauntlets T1, Insulation Slab; Turbid Cutting Torch T1 | EndfieldHub gear sets (V3) | | −0.1% | −0.1% |
-| Eternal Xiranite Armor, Gloves T1, Power Core T1; Hot Work Power Cartridge | EndfieldHub Ardelia (P4) | | −2.3% | −2.0% |
-| Eternal Xiranite Armor, Gloves T1, Auxiliary Arm; Hot Work Power Cartridge | EndfieldHub Ardelia (more Arts Intensity) | | −2.3% | −2.0% |
-| Eternal Xiranite Armor, Wraps, Auxiliary Arm; Hot Work Power Cartridge | EndfieldHub gear sets (V1) | | −2.3% | −2.1% |
-| Eternal Xiranite Armor, Gloves T1, Power Core T1, Auxiliary Arm | EndfieldHub Ardelia (generic) | | −2.5% | −2.6% |
-| Bonekrusha Poncho T1; Eternal Xiranite Gloves T1, Auxiliary Arm ×2 | EndfieldHub Ardelia (full energy) | | −2.9% | −3.2% |
-| LYNX Cuirass, Gauntlets, Slab; Eternal Xiranite Power Core T1 | EndfieldHub gear sets (V2) | | −3.8% | −4.7% |
-| Qingbo Light Armor; Catastrophe Gloves, Filter ×2 | logs | 2 (0/0/2/0) | −25.9% (without 15 steps) | −4.2% |
-| Catastrophe Heavy Armor T1, Gauze Cartridge T1, Filter; Hot Work Gloves | logs | 2 (2/0/0/0) | −26.6% (without 15 steps) | −5.2% |
-
-- **The sites against the logs:** for Laevatain the site's single-target
-  pick is the logs' most common and wins; its multi-target ones lose
-  5–23%. For Si the site's build for this team (AIC Fieldwork, for
-  Ultimate Gain) loses 10–11% on a replay, and its general pick (Yinglung
-  with Channeling Gloves) 0.8–1.1% against the logs' LYNX Slab variant.
-  For Wulfgard the site's P0 pick for Laevatain teams (a Bonekrusha
-  Wristband for Hot Work Gloves) beats the logs' Hot Work ×4 by 0.9%
-  with both energies: the only change. For Ardelia the logs' Hot Work +
-  LYNX Slab beats every site pick (Eternal Xiranite ones by 2–3%).
-- Replays favour the gear the rotation was searched with: a loadout whose
-  worth is earlier ultimates (Si's AIC Fieldwork, Ultimate Gain) can't show
-  it on a fixed rotation, so its −10% is a lower bound.
-- "Without 15 steps": the rotation couldn't be played with that loadout
-  (Stagger and combo windows move), so it's the replay without the steps
-  it couldn't play: a loose lower bound.
+(The two gear sections of November 2026, with the logs' and the guide sites' loadouts, were measured with older lists and rules
+and are gone; `git show 337c6e26:docs/teams/ink-melt.md` has them.)
 
 ## EndfieldHub's numbers are not comparable
 

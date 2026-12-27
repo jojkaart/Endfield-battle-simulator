@@ -8,6 +8,7 @@ the heading `## YYYY-MM-DD: Title` (CLAUDE.md "Journal and roadmap").
 
 ## 2026-12
 
+- [2026-12-27: Round 154: Estella's slots, who to control, and what to farm for Estella and Ink Melt](2026-12-27-06-round-154-estella-s-slots-who-to-control-and-what-to-farm.md)
 - [2026-12-27: Round 151: every list behind a team page searched again](2026-12-27-05-round-151-every-list-behind-a-team-page-searched-again.md)
 - [2026-12-27: Round 152: the tools say why, and a friction backlog that is empty](2026-12-27-04-round-152-the-tools-say-why-and-a-friction-backlog-that-is.md)
 - [2026-12-27: Round 147 A: the search looks two steps ahead and gains too little, the gear loop says which piece pays](2026-12-27-03-round-147-a-the-search-looks-two-steps-ahead-and-gains-too.md)
