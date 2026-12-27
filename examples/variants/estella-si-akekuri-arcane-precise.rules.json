@@ -1,17 +1,16 @@
 {
   "$schema": "../../schemas/rules.schema.json",
-  "description": "Estella, Si, Akekuri, Arcane for a player with fast reactions (docs/teams/estella-si-akekuri-arcane.md \"If you react fast\"). Round 135 (2026-12-26), searched again with Akekuri in the gear the owner has, judged at reactions of 0.2 to 0.5 s, the plain version of what was found: Si's ultimate waits for 200 SP, Estella's for the Stagger, Akekuri's for Si's combo. The numbers are on the page. The example checks pass.",
+  "description": "Estella, Si, Akekuri, Arcane, the list for a player with fast reactions, in the gear the owner wears (docs/teams/estella-si-akekuri-arcane.md \"If you react fast\"). Round 151 (2026-12-27): round 147's find, on which round 151's searches after round 149's rule on combos inside an operator's own skills end again; it is plainer than the list before and replaces its stronger version too. For the casual player examples/estella-si-akekuri-arcane.rules.json is better. The numbers are on the page. The example checks pass.",
   "opener": [{"operator": "Akekuri", "cast": "ultimate"}],
   "rules": [
-    {"when": {"all": [{"ultimate": "Si"}, {"sp": {"atLeast": 200}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Estella"}, {"staggered": true}]}, "do": {"operator": "Estella", "cast": "ultimate"}},
-    {"when": {"all": [{"ultimate": "Akekuri"}, {"combo": "Si"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
     {"when": {"combo": "Si"}, "do": {"operator": "Si", "cast": "combo"}},
-    {"when": {"combo": "Estella"}, "do": {"operator": "Estella", "cast": "combo"}},
-    {"when": {"combo": "Arcane"}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
+    {"when": {"all": [{"ultimate": "Si"}, {"not": {"combo": "Arcane"}}]}, "do": {"operator": "Si", "cast": "ultimate"}},
+    {"when": {"all": [{"ultimate": "Akekuri"}, {"combo": "Si"}]}, "do": {"operator": "Akekuri", "cast": "ultimate"}},
+    {"when": {"combo": "Estella"}, "do": [{"operator": "Estella", "cast": "combo"}, {"operator": "Estella", "cast": "ultimate"}]},
+    {"when": {"all": [{"combo": "Arcane"}, {"sp": {"below": 200}}]}, "do": [{"operator": "Arcane", "cast": "combo"}, {"operator": "Estella", "cast": "battle"}]},
     {"when": {"ultimate": "Arcane"}, "do": {"operator": "Arcane", "cast": "ultimate"}},
-    {"when": {"all": [{"sp": {"atLeast": 115}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
+    {"when": {"all": [{"sp": {"atLeast": 150}}, {"not": {"buff": {"operator": "Si", "buff": "artful_intent"}}}]}, "do": {"operator": "Si", "cast": "battle"}},
     {"when": {"all": [{"sp": {"atLeast": 200}}, {"comboCooldown": "Si"}]}, "do": {"operator": "Akekuri", "cast": "battle"}},
-    {"when": {"combo": "Akekuri"}, "do": {"operator": "Akekuri", "cast": "combo"}}
+    {"when": {"all": [{"combo": "Akekuri"}, {"not": {"buff": {"operator": "Akekuri", "buff": "zone_hold"}}}]}, "do": {"operator": "Akekuri", "cast": "combo"}}
   ]
 }

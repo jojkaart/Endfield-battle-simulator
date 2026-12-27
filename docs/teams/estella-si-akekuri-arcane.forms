@@ -10,13 +10,11 @@
 file: examples/estella-si-akekuri-arcane.rules.json
 # fast
 file: examples/variants/estella-si-akekuri-arcane-precise.rules.json
-# fast-stronger
-file: examples/variants/estella-si-akekuri-arcane-precise-stronger.rules.json
-// Round 126's lists, played with today's gear.
-# list-old
-file: 4ddd6291:examples/estella-si-akekuri-arcane.rules.json
+// The two fast lists of before round 151.
 # fast-old
-file: 4ddd6291:examples/variants/estella-si-akekuri-arcane-precise.rules.json
+file: 55d69f6b:examples/variants/estella-si-akekuri-arcane-precise.rules.json
+# fast-stronger-old
+file: 55d69f6b:examples/variants/estella-si-akekuri-arcane-precise-stronger.rules.json
 
 // What each part is worth
 @seeds 160 from 31001
