@@ -39,6 +39,7 @@ export default command({
     duration: { type: "string" },
     out: { type: "string" },
   },
+  long: () => true,
   run: (ctx) => {
     ctx.need(2);
     const { values, args, data } = ctx;

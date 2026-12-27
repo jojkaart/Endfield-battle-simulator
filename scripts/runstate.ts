@@ -57,7 +57,9 @@
 //                                                a minute; or, round 70, the round-69-team-chains report point 6, no
 //                                                process has the file open and it is quiet 5 s: a job without a done
 //                                                line, a plain view, ended, or died), or the limit (115 min) passes;
-//                                                checked every 15 s. It prints the done line, then `EFSIM-DONE wait
+//                                                checked every 15 s. A writer that ended with another job's done line
+//                                                (premerge --only's premerge-only) is answered by that line, named so.
+//                                                It prints the done line, then `EFSIM-DONE wait
 //                                                done|stopped|limit|missing`; exit 0 a done line saying its job's
 //                                                success (pass, `exit 0`, identity's `same`, wait-ref's `moved`:
 //                                                DONE_SUCCESS; round 70, the round-68-friction-tools report point 1),
@@ -76,7 +78,7 @@
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -154,19 +156,26 @@ export function codeId(): string {
 export const runRecordFile = (job: string, root = ROOT) => join(root === ROOT ? RUNS_DIR : join(root, RUNS_FOLDER), `${job.replace(/[^\w.-]/g, "_")}.json`);
 const fileOf = (job: string) => runRecordFile(job);
 
+/** Whole or not at all: a `wait` reads every record, one being written included. */
+function writeRecord(job: string, s: RunState): void {
+  const file = fileOf(job);
+  writeFileSync(`${file}.${process.pid}.part`, JSON.stringify(s, null, 1) + "\n");
+  renameSync(`${file}.${process.pid}.part`, file);
+}
+
 export function startRun(job: string, note?: string, pid = process.pid): RunState {
   mkdirSync(RUNS_DIR, { recursive: true });
   const out = fdFile(1);
   const argv = pid === process.pid ? commandLine() : [];
   const s: RunState = { job, started: new Date().toISOString(), code: codeId(), pid, boot: boot(), ...(note ? { note } : {}), ...(out ? { out } : {}), ...(argv.length ? { argv } : {}) };
-  writeFileSync(fileOf(job), JSON.stringify(s, null, 1) + "\n");
+  writeRecord(job, s);
   return s;
 }
 
 export function endRun(job: string, result: string): void {
   const file = fileOf(job);
   const s = existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as RunState) : { job, started: "?", code: "?", pid: 0, boot: "" };
-  writeFileSync(file, JSON.stringify({ ...s, finished: new Date().toISOString(), result }, null, 1) + "\n");
+  writeRecord(job, { ...s, finished: new Date().toISOString(), result });
 }
 
 function running(s: RunState): boolean {
@@ -571,19 +580,21 @@ export async function waitDone(file: string, job: string | undefined, o: { reado
       if (done) return { result: "done", line: done };
       const run = world.runOf(file);
       const age = world.age(file) ?? 0;
+      const left = !run?.live && age >= idle && world.writers?.(file) === 0;
+      // Ended under another name (premerge --only: premerge-only). A recorded run that died says nothing by the line of the job before it.
+      const last = text.split("\n").findLast((l) => l.trim()) ?? "";
+      if (doneLineOf(last) && (run ? run.finished !== undefined : left) && (left || age >= quiet)) return { result: "done", line: last };
       if (run && !run.live && age >= quiet)
         return { result: "stopped", line: run.finished ? `its run ${run.job} finished (${run.finished}) without an EFSIM-DONE ${job ?? ""} line` : `STOPPED: its run ${run.job}'s process is gone and the file has no EFSIM-DONE ${job ?? ""} line: start the run again (node scripts/runstate.ts --rerun)` };
-      if (!run?.live && age >= idle && world.writers?.(file) === 0) {
-        const last = text.split("\n").filter((l) => l.trim()).at(-1) ?? "";
+      if (left)
         return { result: "stopped", line: `STOPPED: no process has ${file} open and it has no EFSIM-DONE ${job ?? ""} line: its writer ended (a job that prints no done line, or one that died)${last ? `; its last line: ${last.slice(0, 200)}` : "; the file is empty"}` };
-      }
     } else if (waited >= missing) return { result: "missing", line: `no file ${file} after ${Math.round(waited / 1000)} s` };
-    const left = limit - waited;
-    if (left <= 0) {
+    const remaining = limit - waited;
+    if (remaining <= 0) {
       const last = (text ?? "").split("\n").filter((l) => l.trim()).at(-1) ?? "";
       return { result: "limit", line: last };
     }
-    await world.sleep(Math.min(every, left));
+    await world.sleep(Math.min(every, remaining));
   }
 }
 
@@ -644,6 +655,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`runstate: waiting for EFSIM-DONE ${o.job ?? "<any job>"} in ${o.file} (at most ${o.limitMs / 60_000} min, checked every 15 s)\n`);
     const r = await waitDone(o.file, o.job, o);
     const progress = r.result === "limit" ? waitProgress(readFileSync(o.file, "utf8")) : undefined;
+    if (r.result === "done" && o.job && !doneLineOf(r.line, o.job)) process.stdout.write(`runstate: no ${o.job} line, but the file's writer ended with this one:\n`);
     process.stdout.write(`${r.result === "limit" ? `runstate: no done line after ${o.limitMs / 60_000} min; still running${progress ? ` (${progress})` : ""}: call it again${r.line ? `; its last line: ${r.line.slice(0, 200)}` : ""}` : r.line}\n`);
     process.stdout.write(`EFSIM-DONE wait ${r.result}\n`);
     return r.result === "done" ? doneExit(r.line) : WAIT_EXIT[r.result];

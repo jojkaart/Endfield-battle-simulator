@@ -191,6 +191,7 @@ export default command({
     "check-seeds": { type: "string" },
     "verify-seeds": { type: "string" },
   },
+  long: ({ guided }) => guided,
   run: async (ctx) => {
     const { values, data } = ctx;
     const player = readPlayer(values.player);

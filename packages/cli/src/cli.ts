@@ -10,6 +10,8 @@ import { COMMANDS } from "./commands/index.ts";
 import { GLOBAL_NOTES, GLOBAL_OPTIONS } from "./commands/shared.ts";
 
 const USAGE = usageText(COMMANDS, GLOBAL_NOTES);
+/** The command under way, if one that says how it ended (Command.long). */
+let longRun: string | undefined;
 
 async function main(argv: string[]): Promise<number> {
   const name = commandName(argv, GLOBAL_OPTIONS);
@@ -68,6 +70,7 @@ async function main(argv: string[]): Promise<number> {
       if (refused) throw new Error(`${refused}\n\n${USAGE}`);
     },
   };
+  if (cmd.long?.(values)) longRun = command;
   const text = await cmd.run(ctx);
   process.stdout.write(text + "\n");
   // On stderr, after the output: stdout stays the command's own (JSON a pipe reads). What was asked for wasn't done, so the run fails.
@@ -84,16 +87,11 @@ async function main(argv: string[]): Promise<number> {
   return 1;
 }
 
-main(process.argv.slice(2)).then(
-  (code) => {
-    process.exitCode = code;
-  },
-  (error: unknown) => {
-    if (error instanceof CommandDone) {
-      process.exitCode = error.code;
-      return;
-    }
-    process.stderr.write(`efsim: ${error instanceof Error ? error.message : String(error)}\n`);
-    process.exitCode = 1;
-  },
-);
+main(process.argv.slice(2)).catch((error: unknown) => {
+  if (error instanceof CommandDone) return error.code;
+  process.stderr.write(`efsim: ${error instanceof Error ? error.message : String(error)}\n`);
+  return 1;
+}).then((code) => {
+  process.exitCode = code;
+  if (longRun) process.stderr.write(`EFSIM-DONE ${longRun} ${code === 0 ? "pass" : "fail"}\n`);
+});

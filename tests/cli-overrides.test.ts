@@ -1,6 +1,6 @@
 // What-if options of the CLI: --kit <file> (withKitFiles: a kit file in place of the operator's own, loaded and
 // checked as the loader does) and --duration on simulate and search.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,6 +51,18 @@ describe("an option the command never read", () => {
   it("fails the run after its output, naming what takes it", () => {
     expect(() => cli("gamedata", "text", "Si", "--census")).toThrow(/gamedata text never read --census \(gamedata stages takes it\), so what stands above was worked out without it/);
     expect(cli("gamedata", "text", "Si")).toContain("Si");
+  });
+});
+
+// Round 151: `runstate.ts wait` read a slot sweep that had ended well as STOPPED.
+describe("a command of minutes that runs outside the lock", () => {
+  it("ends with a done line on stderr, how it ended in it", () => {
+    const run = (...args: string[]) => spawnSync("node", [join(ROOT, "packages/cli/src/main.ts"), ...args], { encoding: "utf8" });
+    const example = [join(ROOT, "examples/ink-melt.scenario.json"), "none.json"];
+    const slot = run("slot", ...example, "--slot", "nobody");
+    expect([slot.status, slot.stderr.trimEnd().split("\n").at(-1), slot.stdout]).toEqual([1, "EFSIM-DONE slot fail", ""]);
+    expect(run("rules", ...example, "--guided", "--reaction", "x").stderr).toMatch(/\nEFSIM-DONE rules fail\n$/);
+    expect(run("rules", ...example, "--reaction", "x").stderr).not.toContain("EFSIM-DONE");
   });
 });
 

@@ -130,6 +130,23 @@ describe("runstate --where", () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
+  // Round 151: `premerge --only test,logs` ends as premerge-only; waited for as premerge it read STOPPED, that line quoted.
+  it("answers by another job's done line where the writer ended with it", async () => {
+    const world = (text: string, run?: ReturnType<DoneWorld["runOf"]>, writers = 0): DoneWorld => {
+      let t = 0;
+      return { read: () => text, age: () => 120_000, runOf: () => run, writers: () => writers, sleep: async (ms) => void (t += ms), now: () => t };
+    };
+    const ended = "x\nEFSIM-DONE premerge-only pass\n";
+    const wait = (w: DoneWorld) => waitDone("f", "premerge", { limitMs: 3000 }, w);
+    const done = { result: "done", line: "EFSIM-DONE premerge-only pass" };
+    expect(await wait(world(ended))).toEqual(done);
+    expect(await wait(world(ended, { job: "premerge-only", live: false, finished: "pass" }))).toEqual(done);
+    // Still written to, followed by more, or followed by a job that died without a word: no answer.
+    expect((await wait(world(ended, undefined, 1))).result).toBe("limit");
+    expect((await wait(world(`${ended}more\n`))).result).toBe("stopped");
+    expect((await wait(world(ended, { job: "measure", live: false }))).result).toBe("stopped");
+  });
+
   // Every `EFSIM-DONE <job> <word>` form the scripts write or name is a success for its job or a failure word, so a new
   // verdict word (identity's `same` read as a failure) is classed in runstate.ts before a wait reads it.
   it("knows every done-line word the scripts write (DONE_SUCCESS, DONE_FAILURE)", () => {

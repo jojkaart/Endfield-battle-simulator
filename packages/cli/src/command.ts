@@ -57,6 +57,8 @@ export interface Command {
    */
   readonly subcommands?: readonly { readonly name: string; readonly options: ParseArgsOptionsConfig }[];
   readonly run: (ctx: CommandContext<Record<string, unknown>>) => string | Promise<string>;
+  /** Whether a call takes minutes without the test lock, whose wrapper would say how it ended: cli.ts ends it with `EFSIM-DONE <name> pass|fail` on stderr. */
+  readonly long?: (values: Record<string, unknown>) => boolean;
 }
 
 /**
@@ -78,6 +80,7 @@ export function command<const O extends ParseArgsOptionsConfig>(c: {
   readonly options: O;
   readonly subcommands?: Command["subcommands"];
   readonly run: (ctx: CommandContext<ValuesOf<O>>) => string | Promise<string>;
+  readonly long?: (values: ValuesOf<O>) => boolean;
 }): Command {
   return c as unknown as Command;
 }
