@@ -56,3 +56,8 @@ Two points, by what they cost me.
 
 - `cooldown-ends.ts report` from round 95: its split by a teammate's stop was the split that answered the question.
 - `with-lock --each`: two jobs from one call, each with its own ticket.
+
+## Outcome (round 152)
+
+- 1 (Each combo-icon probe replays every log for rows of its own): done in part by round 150 (0f835ada), two replays in place of three; the rest declined there
+- 2 (A Stagger taken from the log lights no icon, and no view says so): done by round 150 (940a8c8a)

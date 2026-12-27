@@ -21,6 +21,8 @@ with the queue. Two points, both about `scripts/probes/planning/guided-ab.ts`.
 - **Why it helps:** over two fifths of the CPU of such a comparison, or twice the searches for the same time: 24 pairs decided nothing
   here. It doesn't help a change to what every round tries.
 
+Closed by round 152, 63ec265b: `--before`, for a stage whose rounds the search marks (`GuidedRound.trial`).
+
 ## 2. A better list found by a comparison has no way out of its rows
 
 - **What happened:** 40 searches from finished lists found eight better ones, one by 10.6%. `--read` compares the two sides and prints
@@ -38,3 +40,10 @@ with the queue. Two points, both about `scripts/probes/planning/guided-ab.ts`.
 - **Files:** scripts/probes/planning/guided-ab.ts, packages/cli/src/rules.ts (`writeRuleList`)
 - **Why it helps:** roadmap step 6 searches the fast lists again with several lucks, which is this command's rows, and what
   it is after is exactly these lists.
+
+Closed by round 152, 22ccd2e4: as suggested; the first of the 200 seeds is another one than any search's.
+
+## Outcome (round 152)
+
+- 1 (A stage added at a search's end is compared by searching everything twice): done (63ec265b): `guided-ab.ts --before`, one side searched
+- 2 (A better list found by a comparison has no way out of its rows): done (22ccd2e4): `guided-ab.ts --found … [--write <folder>]`

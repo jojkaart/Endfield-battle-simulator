@@ -20,6 +20,8 @@ frames, in both engines. Two points cost real time, the reviewer's as well as mi
 - **Why it helps:** "Known model errors" 13 has four more givers of the battle skill's tag to settle, and the table has
   queries neither engine reads. Without the list, each such question starts with a script over the whole data.
 
+Closed by round 152, 030af718: as suggested (packages/cli/src/gametags.ts).
+
 ## 2. The function that gives a skill's frame wrongly in a stop is exported beside the right one
 
 - **What happened:** my probe of what comes after a skill (scripts/probes/timing/after-skill.ts) asked `playheadOf` for the
@@ -35,3 +37,10 @@ frames, in both engines. Two points cost real time, the reviewer's as well as mi
 - **Files:** packages/engine/src/timeline/timing.ts (playheadOf, skillFrameAt), packages/engine/src/timeline/casting.ts
 - **Why it helps:** round 134 moved every question about "now" to `skillFrameAt`; the next probe or view can still take the
   old one, and its numbers look right except in stops.
+
+Closed by round 152, 676e0970: the comment, the least of the three.
+
+## Outcome (round 152)
+
+- 1 (Nothing lists who gives a tag that forbids something, nor under which check): done (030af718): `gamedata who <query>`
+- 2 (The function that gives a skill's frame wrongly in a stop is exported beside the right one): done (676e0970) as a comment. A new name would have had every pending log replayed for a function with one reader outside its file

@@ -36,9 +36,16 @@ One point.
 - **Why it helps:** two rounds have measured pauses with this number and both first had Rossi wrong. The next probe that counts
   from a lock gets the right one, or an error instead of a plausible table.
 
+Closed by round 149, 91fac514: `plannedAction` judges an end too, `replayGate` throws where a lock comes before its cast,
+and tests/gates-view-locks.test.ts holds 489c's at 98 frames after it.
+
 ## What worked well
 
 - Round 137's probes: their rows, their Stagger control and their team player were half of this study, exported in
   minutes.
 - `at-commit --patch … --run <script>`: a throwaway rule played over a copy, and this point's fix tried, without touching a
   file another agent held.
+
+## Outcome (round 152)
+
+- 1 (`zmdlogs gates` gives a lock 142 frames before the cast that sets it): done by round 149 (91fac514), checked in round 152: the throw, the test and the roadmap's line

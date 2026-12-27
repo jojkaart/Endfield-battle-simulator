@@ -88,3 +88,14 @@ Suggestions declined for good, with why: a later round doesn't rebuild them.
   against the hold-outs (docs/design/tests.md "What a hold-out output may say"). A placement rule's hold-out loss is
   traced on development logs (`cli-ab.ts <ref> --placement`, `zmdlogs decisions --all`), with the hold-outs' aggregates
   as the check.
+
+## Outcome (round 152)
+
+- 1 ("No change beyond the noise" doesn't say what the gear search could have missed): done by round 147 A, the line under it
+- 2 (The roster doesn't say which builds the owner named): done by round 147 (62a8599e)
+- 3 (A page's fill can't be stopped by the usual signal): done by round 147 (0f024977)
+- 4 (A study's document names a command that doesn't print its numbers): done by round 147 (97eb6cc2)
+- 5 (A list a search wrote is mended by hand before it is an example): done by round 147 A (f49f2479)
+
+The four about the old engine's replay: points 11 and 12 of the backlog after round 133 are parked, as no new report hit them; points 2
+and 3 of the round 134 report are two paragraphs in docs/kit-process.md (73ed651c), their tools declined (the new backlog says why).

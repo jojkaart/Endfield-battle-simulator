@@ -53,3 +53,8 @@ Two points, by what they cost me.
 - `measure --variant own-slowdown=holds` beside the plain tree: one run said which of the two changes cost what.
 - The reviewer's scripts left in a folder: each claim could be run again, which is how the wrong one showed.
 - `measure --variant-patch` on three named logs, outside the lock: the bomb's three candidate times in under a minute.
+
+## Outcome (round 152)
+
+- 1 (The placement's summary counts the casts a rule moved, not which way or why, nor what now hangs wrong on them): done by round 147 (7ca88e4a)
+- 2 (`premerge --only test,logs` before the last measure is red for every change that moves a log): done by round 147 (23958734)

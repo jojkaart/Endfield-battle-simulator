@@ -48,3 +48,8 @@ Two points, by what they cost me.
 - **Files:** scripts/lean-made-up.ts, tests/lean-made-up-fights.test.ts
 - **Why it helps:** the made-up kits are what finds rules no example team has. Here they found the wrong order of the crit
   itself, and would have found these two.
+
+## Outcome (round 152)
+
+- 1 (`lean.ts same` calls every fight different once an event has a new field): done by round 147 (08572228)
+- 2 (The made-up kits have few of a trigger's options, and adding one loses their pinned seeds): done by round 150, the line under it
