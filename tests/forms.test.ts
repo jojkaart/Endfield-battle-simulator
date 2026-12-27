@@ -1,4 +1,5 @@
 // Rule lists in the short notation (cli forms.ts; docs/design/rules.md "Many lists in one file").
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -131,6 +132,18 @@ describe("a case's fight", () => {
       expect(teamOf("build: Rossi.level=1")[start]?.team.find(({ operator }) => operator === rossi)?.level).toBe(1);
       expect(teamOf("without: Rossi")[start]?.team.map(({ operator }) => operator)).toEqual(given.team.map(({ operator }) => operator).filter((operator) => operator !== rossi));
     }
+  });
+});
+
+// Round 151: `rules … --seed 2900001` played seeds 1001 on, as if it had not been given.
+describe("a seed for efsim rules", () => {
+  it("is refused by the name rotations have for it, and a file's own seeds are said not to be the table's", () => {
+    const rules = (...args: string[]) => spawnSync(process.execPath, [join(import.meta.dirname, "../packages/cli/src/main.ts"), "rules", ...args], { encoding: "utf8" });
+    const { status, stderr } = rules("a.scenario.json", "a.rules.json", "--seed", "7");
+    expect([status, stderr]).toEqual([1, expect.stringMatching(/rules has no option --seed \(.*did you mean .*--first-seed/)]);
+    const page = (...more: string[]) => rules("--forms", "docs/teams/ink-melt.forms:list,empty-slot", "--seeds", "1", "--duration", "5", ...more).stderr;
+    expect(page()).toMatch(/^rules: the file's @seeds are its team page's/);
+    expect(page("--first-seed", "9")).not.toContain("@seeds");
   });
 });
 

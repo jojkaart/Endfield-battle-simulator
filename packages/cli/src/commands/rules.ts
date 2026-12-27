@@ -223,6 +223,7 @@ export default command({
       const rows = forms.map((form) => formRow(data(), form, read, ctx.args[0]));
       const [first] = rows;
       if (!first) throw new Error(`${values.forms}: no case in it`);
+      if (values.out === undefined && values["first-seed"] === undefined && forms.some(({ seeds }) => Object.keys(seeds).length > 0)) process.stderr.write("rules: the file's @seeds are its team page's (scripts/team-pages.ts); this table plays --seeds from --first-seed\n");
       if (values.out !== undefined) {
         if (rows.length > 1) throw new Error("--out writes one case: --forms <file>:<case>");
         writeRuleList(data(), values.out, first.list);

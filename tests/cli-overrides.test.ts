@@ -46,6 +46,14 @@ describe("--kit", () => {
   });
 });
 
+// Round 155: a run that hadn't done what it was asked ended 0.
+describe("an option the command never read", () => {
+  it("fails the run after its output, naming what takes it", () => {
+    expect(() => cli("gamedata", "text", "Si", "--census")).toThrow(/gamedata text never read --census \(gamedata stages takes it\), so what stands above was worked out without it/);
+    expect(cli("gamedata", "text", "Si")).toContain("Si");
+  });
+});
+
 describe("--duration", () => {
   it("shortens a simulation's fight", () => {
     const scenario = join(ROOT, "examples/perlica-estella.scenario.json");

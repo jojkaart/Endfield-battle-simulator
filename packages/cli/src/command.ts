@@ -199,9 +199,9 @@ export function subcommandOptions(c: Pick<Command, "name" | "usage">, sub: strin
   return [...new Set([...text.matchAll(/--([a-z][a-z0-9-]*)/g)].map((m) => m[1] as string))];
 }
 
-/** The subcommands whose usage blocks mention an option, in usage order. */
-export function subcommandsWith(c: Pick<Command, "name" | "usage">, option: string): string[] {
-  const re = new RegExp(`--${option.replace(/[-]/g, "\\-")}(?![a-z0-9-])`);
+/** The subcommands whose usage blocks mention an option, in usage order; without one, all of them. */
+export function subcommandsWith(c: Pick<Command, "name" | "usage">, option?: string): string[] {
+  const re = option === undefined ? /^/ : new RegExp(`--${option.replace(/[-]/g, "\\-")}(?![a-z0-9-])`);
   return [...new Set(usageBlocks(c.usage, c.name).filter((b) => b.sub !== undefined && re.test(b.text)).map((b) => b.sub as string))];
 }
 
