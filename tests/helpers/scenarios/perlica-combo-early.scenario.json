@@ -1,6 +1,6 @@
 {
  "$schema": "../../../schemas/scenario.schema.json",
- "description": "A fixed scenario of tests/repair.test.ts: the first 30 s of examples/typhoeus-arcane-liino-perlica-zero.scenario.json as it was before round 97 (played under combo-window-cooldown `trigger`, its reading then; the combo at 26.6667 s, once 26 s, since round 134, which took the arrows of attacks cut on their first frame).",
+ "description": "A fixed scenario of tests/repair.test.ts: the first 30 s of examples/typhoeus-arcane-liino-perlica-zero.scenario.json as it was before round 97 (played under combo-window-cooldown `trigger`, its reading then; the combo at 26.8 s, once 26 s, since round 134, which took the arrows of attacks cut on their first frame, and round 149, which lets no combo follow Typhoeus's fifth attack in the air: from 4 s to 10 s she is on the ground).",
  "team": [
   {
    "operator": "chr_0034_typhoea",
@@ -138,15 +138,15 @@
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack4", "at": 3.066666666666667 },
   { "operator": "chr_0035_liino", "skill": "chr_0035_liino_normal_skill", "at": 3.066666666666667 },
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack5", "at": 4 },
-  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_combo_skillfloating", "at": 4 },
+  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_combo_skill", "at": 4 },
   { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 4 },
-  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack1", "at": 5.9 },
-  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack2", "at": 6.5 },
-  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack3", "at": 6.5 },
+  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack1", "at": 5.9 },
+  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack2", "at": 6.5 },
+  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack3", "at": 6.5 },
   { "operator": "chr_0035_liino", "skill": "chr_0035_liino_normal_skill_end", "at": 6.6 },
   { "operator": "chr_0035_liino", "skill": "chr_0035_liino_combo_skill", "at": 6.6 },
-  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack4", "at": 8.3 },
-  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack5", "at": 9.233333333333333 },
+  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack4", "at": 8.3 },
+  { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack5", "at": 9.233333333333333 },
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack1", "at": 10.4 },
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_normal_skill_floating_start", "at": 10.4 },
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_floating_attack1", "at": 11.266666666666667 },
@@ -171,7 +171,7 @@
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack4", "at": 23.566666666666666 },
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_attack5", "at": 24.466666666666665 },
   { "operator": "chr_0034_typhoea", "skill": "chr_0034_typhoea_normal_skill_floating_start", "at": 24.466666666666665 },
-  { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 26.6667 },
+  { "operator": "chr_0004_pelica", "skill": "chr_0004_pelica_combo_skill", "at": 26.8 },
   { "operator": "chr_0032_lizhiyan", "skill": "chr_0032_lizhiyan_ultimate_skill", "at": 25.2 },
   { "operator": "chr_0035_liino", "skill": "chr_0035_liino_normal_skill", "at": 25.2 }
  ]

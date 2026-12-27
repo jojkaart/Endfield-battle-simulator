@@ -52,13 +52,13 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
   };
 
   /** A run's combo presses with the icon each was made on, and an operator's icon at the end of every frame. */
-  const played = () => {
+  const played = (seed = 1) => {
     const combos: { readonly operator: string; readonly frame: number; readonly ahead: readonly string[] | undefined }[] = [];
     const press: NonNullable<PolicyObserver["press"]> = ({ operator, skill }, frame, _step, _rule, { ctx, st }) => {
       // Typhoeus's has two forms (combo_skillfloating).
       if (skill.startsWith(`${operator}_combo_skill`)) combos.push({ operator, frame, ahead: comboIcon(ctx, st, operator, frame)?.ahead });
     };
-    const { rotation } = playRules(data, fight, resolved(noLiino), { seed: 1, observer: { press } });
+    const { rotation } = playRules(data, fight, resolved(noLiino), { seed, observer: { press } });
     const { ctx, samples } = replayStates(data, { ...fight, rotation }, { every: 1 });
     // The press waited for the end of her own hit-stop (timing.ts actionGate).
     const wasStopped = (operator: string, frame: number) => samples[frame - 1]?.acting[operator]?.stoppedUntil === frame;
@@ -80,12 +80,14 @@ describe("the Kay team without Liino's combo rule (round 57's list before its fi
     // cues read the state before them): 1 frame after where the icon ahead ran out, 2 where it was pressed (gone from
     // `waiting` on its own frame, for the cue on the next). With the delay drawn when she became next (0.15–0.45 s,
     // 5 frames at least) neither could be.
-    const { combos, waiting, wasStopped, longUp } = played();
-    const atOnce = [KAY, "chr_0034_typhoea"].flatMap((operator) => {
-      const waits = waiting(operator);
-      return combos.filter((press) => press.operator === operator).flatMap(({ frame }) => {
-        const at = waits.slice(0, frame).findLastIndex((ahead) => ahead.length > 0);
-        return at >= 0 && frame - at < 5 && longUp(operator, frame) ? [{ pressed: combos.some((press) => waits[at]?.includes(press.operator) && press.frame === at + 1), frames: frame - at, stopped: wasStopped(operator, frame) }] : [];
+    const atOnce = [1, 2, 3].flatMap((seed) => {
+      const { combos, waiting, wasStopped, longUp } = played(seed);
+      return [KAY, "chr_0034_typhoea"].flatMap((operator) => {
+        const waits = waiting(operator);
+        return combos.filter((press) => press.operator === operator).flatMap(({ frame }) => {
+          const at = waits.slice(0, frame).findLastIndex((ahead) => ahead.length > 0);
+          return at >= 0 && frame - at < 5 && longUp(operator, frame) ? [{ pressed: combos.some((press) => waits[at]?.includes(press.operator) && press.frame === at + 1), frames: frame - at, stopped: wasStopped(operator, frame) }] : [];
+        });
       });
     });
     for (const a of atOnce.filter((x) => !x.stopped)) expect(a.frames).toBe(a.pressed ? 2 : 1);
